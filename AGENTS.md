@@ -77,7 +77,7 @@ Zed's GPU-accelerated UI framework.
 | `xtask` | `cargo xtask`: versioning, fingerprinted builds, packaging, artwork, delta updates, the resource budget and the demo sandbox. |
 | `tools/mandara-delta` | The delta-update format and CLI, outside the workspace so plugin authors can `cargo install` it alone. |
 | `plugins/examples` | Example third-party plugins (`moon-phase`), built on their own for `wasm32-wasip2`. |
-| `docs` | Guides: [Studio](docs/studio.md), [commands](docs/commands.md), [configuration](docs/configuration.md), [login manager](docs/login-manager.md), [releasing](docs/releasing.md), [development](docs/development.md), `screenshots/`, and the internals: [architecture](docs/architecture/workspace-inventory.md) (workspace inventory, process boundaries, dependency graph) and [performance baselines](docs/performance/baseline-2026-12-01.md). |
+| `docs` | Guides: [Studio](docs/studio.md), [commands](docs/commands.md), [configuration](docs/configuration.md), [login manager](docs/login-manager.md), [releasing](docs/releasing.md), [development](docs/development.md), `screenshots/`, and the internals: [architecture](docs/architecture/workspace-inventory.md) (workspace inventory, process boundaries, dependency graph) and [performance](docs/performance/build-workflow.md) (build workflow and baselines). |
 | `assets` | Brand marks, plugin icons and covers, `catalog.json` and the artwork index ([`assets/README.md`](assets/README.md)). |
 | `packaging` | The desktop entry and icon, the PAM file, the Arch `PKGBUILD` template and AUR recipes. |
 | `.github/workflows` | CI (`ci.yml`) and the release pipeline (`release.yml`). |
@@ -91,11 +91,16 @@ cmake libxkbcommon-dev libwayland-dev libvulkan-dev libfontconfig-dev
 libfreetype-dev`).
 
 ```bash
-cargo check --workspace --all-targets        # fast type check of everything, tests included
+cargo check --workspace --all-targets        # fast type check of everything, tests included (same as `cargo quick`)
+cargo check -p <crate>                       # the fastest signal while working: no codegen
 cargo test --workspace                       # unit, integration and doc tests
 cargo clippy --workspace --all-targets       # lints (CI reports them)
 cargo build --release -p mandara-app         # the shipped binary → target/release/mandara
 ```
+
+Why each loop uses which command, with measured build times, is
+[docs/performance/build-workflow.md](docs/performance/build-workflow.md). Never
+run a release build to look at a change.
 
 Release builds use fat LTO and one codegen unit (`[profile.release]` in
 `Cargo.toml`), so they take a while. Aliases in `.cargo/config.toml`:

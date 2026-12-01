@@ -58,6 +58,7 @@ For a visual tour, try the [Look previews on the website](https://thehamdiz.gith
 | [Architecture: process boundaries](architecture/process-boundaries.md) | Which parts run in which process, how they talk and how they are supervised |
 | [Architecture: dependency graph](architecture/dependency-graph.md) | The ranked expensive dependency clusters and the inverted edges |
 | [Performance baseline](performance/baseline-2026-12-01.md) | Measured build numbers, the runtime workloads, and what is still unmeasured |
+| [Build workflow](performance/build-workflow.md) | Every profile and alias, the measured fast-profile decision, the command for each loop, caching |
 | [Releasing](releasing.md) | Versioning, signed releases, the changelog |
 | [AGENTS.md](../AGENTS.md) | The repository map and the rules, for people and coding agents |
 

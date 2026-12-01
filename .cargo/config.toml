@@ -1,4 +1,5 @@
 # Build aliases.
+#   cargo quick    → type-check the workspace, tests included (no codegen)
 #   cargo dist     → portable maximum-performance release build
 #   cargo native   → same, tuned for the build machine's CPU (target-cpu=native)
 #   cargo profiling → release code with symbols + line tables, for perf/samply
@@ -7,6 +8,9 @@
 #                    checksums, resource-check, sandbox (docs/development.md)
 [alias]
 xtask = "run --quiet --package xtask --"
+# The signal to reach for after an edit: no codegen, so a crate that takes a
+# minute to build takes seconds to check (docs/performance/build-workflow.md).
+quick = "check --workspace --all-targets"
 dist = "build --release -p mandara-app"
 profiling = "build --profile profiling -p mandara-app"
 fast = "build --profile fast -p mandara-app"

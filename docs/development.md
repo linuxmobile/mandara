@@ -201,6 +201,12 @@ final link.
 
 ## Local checks and cold builds
 
+Which command to use for which loop — type check, focused test, sandbox run,
+`fast`, release — is [Build workflow](performance/build-workflow.md),
+with the measured reasons. In short: `cargo quick` (a workspace-wide
+`check --all-targets`) after an edit, `cargo test -p <crate>` for one crate,
+and only reach for a real build when you need to see pixels.
+
 For a focused edit, start with the affected crate and its callers, for
 example `cargo test -p mandara-install --locked`. Before a pull request,
 run the full workspace tests and clippy; CI keeps both checks.
