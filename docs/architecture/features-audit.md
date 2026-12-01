@@ -1,0 +1,128 @@
+# Cargo features and duplicate dependencies (P2-010 … P2-012)
+
+> **Status:** Phase 2 design + audit. The duplication table is measured
+> (`cargo tree -d -p mandara-app -e normal,build`, then `cargo tree -i` per
+> entry to find the requirer); the feature proposals are not implemented.
+>
+> Reference: [dependency-graph.md](dependency-graph.md) for cluster sizes,
+> [crate-boundaries.md](crate-boundaries.md) for why the bounds are where they are.
+
+## P2-010 — Feature gating today: almost none
+
+The whole workspace declares features in only three crates:
+
+| Crate | Features | Purpose |
+|---|---|---|
+| `mandara-app` | `alloc-mimalloc`, `alloc-mimalloc-v2`, `alloc-jemalloc`, `alloc-system`, `alloc-system-tuned` (default), `mock-release`, `fake-system-update` | Allocator choice and two test-only switches |
+| `mandara-services` | `mock-release`, `fake-system-update` | The same two, for sandbox tests |
+| `tools/mandara-delta` (own root) | `archive`, `create`, `verify`, `sign` | Release tooling vs the shell's apply side |
+
+**No optional capability is gated.** Inference, OCR, AV1 encoding and every
+compositor driver are unconditional, so the four heavy clusters
+(candle 136, tract 108, pure-onnx-ocr 144, rav1e 51) are in every build,
+including `mandara-webp`-sized work and CI jobs that use none of them.
+
+### Proposed gates
+
+Names are chosen to be visible in `cargo tree -e features` output. All of them
+are **on in the distribution build** (default), so nothing user-facing changes.
+
+```toml
+# crates/mandara-services/Cargo.toml
+[features]
+default = ["ai", "vision"]
+# Local inference: the command agent, local AI, night light's model, the
+# tokenizer and grammar-constrained sampling.
+ai = ["dep:candle-core", "dep:candle-nn", "dep:candle-transformers",
+      "dep:tokenizers", "dep:llguidance", "dep:toktrie_hf_tokenizers",
+      "dep:half", "dep:memmap2"]
+# Screen text recognition and the wallpaper depth model (ONNX through tract).
+vision = ["dep:pure-onnx-ocr", "dep:tract-onnx"]
+```
+
+```toml
+# crates/mandara-pack? / mandara-media/Cargo.toml — only if step 1 of
+# crate-boundaries.md lands first:
+[features]
+default = ["encode"]
+encode = ["dep:rav1e"]     # the AV1 sink; off for decode-only consumers
+```
+
+Optional per-driver features belong to Phase 4 (P4-003), not here; the
+compositor crate is 146 packages and all ten drivers share one contract.
+
+### What "off" must do
+
+An optional capability that vanishes must fail **honestly**, in the project's
+established way:
+
+1. The `CommandSpec` still exists (so `mandara commands` and the launcher are
+   stable) and returns `Err("this build was compiled without local AI")`.
+2. Studio shows the control locked with a reason via `registry::locked`, never
+   hidden and never silently ignored.
+3. No `#[cfg(feature = …)]` may leave a dead branch that returns fake data
+   ("Real data only" in AGENTS.md).
+
+That rules out a naive `cfg` sprinkle: each gate needs its failure path written
+and tested, which is why this is a separate step from moving code.
+
+## P2-011 — Developer feature sets
+
+Proposed sets, each with a purpose, so a subsystem can be worked on without the
+whole graph:
+
+| Set | Command | What it builds | Use for |
+|---|---|---|---|
+| `minimal` | `cargo check -p mandara-services --no-default-features` | System integration, audio, network, session — no inference, no ONNX | DBus/network/power work; ~250 fewer packages |
+| `vision` | `--no-default-features --features vision` | OCR and depth only | OCR/depth model work |
+| `ai` | `--no-default-features --features ai` | Inference only | Agent/model work |
+| `ui-dev` | `cargo check -p mandara-ui` (deps decide) | The shell UI with whatever the workspace default is | Most UI work |
+| `full` (CI) | `cargo check --workspace --all-targets` | Everything, as shipped | The gate that keeps optional combinations honest |
+
+**Two jobs stay mandatory in CI**: the full-feature build (already there) and a
+new `--no-default-features` check per optional crate, because a gate whose "off"
+path is never compiled rots within days. Feature combinations that produce a
+misleading product build (e.g. `ai` on but `vision` off while night light needs
+both) must be rejected at compile time with `compile_error!` rather than
+producing a binary that half-works.
+
+Document which functionality is missing per set in Studio's own locked rows
+(that is the user-facing answer) and in this table (the contributor-facing one).
+
+## P2-012 — Duplicate dependencies, and which ones we can actually fix
+
+62 package names appear in more than one version in the shell's build (143
+entries). Forcing alignment without evidence is exactly what the plan forbids,
+so each of the expensive ones was traced to its requirer:
+
+| Duplicate | Versions | Required by | Ours to fix? |
+|---|---|---|---|
+| **`syn`** | 1.0.109, 2.0.119, 3.0.9 | 1 ← `full_moon_derive 0.11` (via `full_moon 3.0`, our direct dep in `mandara-config`); 2 ← most derive crates; 3 ← `async-recursion` (via `zbus 5`) | **No.** `full_moon_derive` is at version 0.11 even in `full_moon` 3.1, so the Lua parser keeps `syn 1` until upstream moves. `syn 3` arrives through zbus, i.e. through GPUI. **This is ~65 s of every cold build** (25 + 23 + 16.5 s measured) and it is not addressable from this repository |
+| `thiserror` | 1.0.69, 2.0.21 | 1 ← `filedescriptor 0.8.3` ← `gpui_linux` (vendored) | **Maybe.** Only path is patching the vendored tree to a `filedescriptor` on thiserror 2, which is a GPUI-platform change (Phase 6 territory, needs the patch matrix) |
+| `strum` | 0.26.3, 0.28.0 | 0.26 ← `rav1d 1.1.0` (our direct dep) | **No**, until rav1d updates |
+| `miette` | 5.10.0, 7.6.0 | 5 ← `kdl 4.7.1` which is a dependency of `kdl 6.7.1` itself | **No** |
+| `fancy-regex` | 0.14, 0.17, 0.19 | 0.14 ← `tokenizers 0.21` (ours); others ← `llguidance`/others | **Partly**: `tokenizers` 0.21 vs 0.23 (candle uses 0.23) is our choice, but aligning means moving `mandara-services` to `tokenizers 0.23` and checking the grammar adapter |
+| `rand`, `rand_core`, `getrandom`, `hashbrown`, `bitflags`, `base64`, `png`, `quick-xml`, `nom`, `roxmltree`, `derive_more`, `downcast-rs`, `rustc-hash`, `parking_lot`, `kdl` | 2–4 each | Transitive, in several unrelated branches | **No** without forking; `parking_lot` is deliberate (documented in the workspace manifest) |
+| `tokenizers` | 0.21.4, 0.23.2 | 0.21 ← our `toktrie_hf_tokenizers`; 0.23 ← candle | **Only as a pair**: both must move together, so this belongs with the `ai` gate work |
+
+### Verdict
+
+- **The single largest avoidable-looking cost is not avoidable.** `syn` ×3 is
+  65 s of the 589 s cold run measured in the baseline, and it is upstream of us
+  in two directions. Say so instead of pretending a Cargo edit fixes it.
+- **Re-evaluate after P1-004 and P2-010**, not before: a gate that removes
+  `candle`+`tract`+`onnx` removes `tokenizers 0.23` from the tree entirely, which
+  is a bigger win than any version alignment available today.
+- **No version alignment is in scope for this phase.** Nothing here is blocked by
+  a duplicate; each candidate needs an API and behaviour check that belongs with
+  the crate that owns it.
+
+## Phase 2 exit criteria — how they will be judged
+
+| Criterion | Evidence that will settle it |
+|---|---|
+| A documented dependency direction exists | [crate-boundaries.md](crate-boundaries.md) (this phase) |
+| AI/OCR/heavy media are isolated or proven unnecessary | `cargo tree -p mandara-services --no-default-features` package count, quoted in the commit |
+| New crates have clear ownership and a consumer | none are proposed without naming the consumer and the caller count |
+| A focused build avoids optional subsystems | the `minimal`/`vision`/`ai` sets above, each checked in CI |
+| Full-feature builds and tests still pass | existing CI plus one new `--no-default-features` job |

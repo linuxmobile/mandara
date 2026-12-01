@@ -57,6 +57,10 @@ For a visual tour, try the [Look previews on the website](https://thehamdiz.gith
 | [Architecture: workspace inventory](architecture/workspace-inventory.md) | Every crate, target and vendored tree, and what each one costs to compile |
 | [Architecture: process boundaries](architecture/process-boundaries.md) | Which parts run in which process, how they talk and how they are supervised |
 | [Architecture: dependency graph](architecture/dependency-graph.md) | The ranked expensive dependency clusters and the inverted edges |
+| [Architecture: crate boundaries](architecture/crate-boundaries.md) | What each crate owns, the dependency-direction rules and the approved exceptions |
+| [Architecture: services audit](architecture/services-audit.md) | The 126 modules of `mandara-services`, the AI/OCR gating proposal and what not to split |
+| [Architecture: media boundary](architecture/media-boundary.md) | The frame-processing contract, and the AV1 sink move that fixes the inverted edges |
+| [Architecture: features and duplicates](architecture/features-audit.md) | Feature gating, developer feature sets, and which duplicate crates can actually be fixed |
 | [Performance baseline](performance/baseline-2026-12-01.md) | Measured build numbers, the runtime workloads, and what is still unmeasured |
 | [Build workflow](performance/build-workflow.md) | Every profile and alias, the measured fast-profile decision, the command for each loop, caching |
 | [Releasing](releasing.md) | Versioning, signed releases, the changelog |
