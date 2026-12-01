@@ -1,9 +1,12 @@
 # Media, wallpaper and the frame boundary (P2-007 … P2-009)
 
-> **Status:** Phase 2 design, with the one concrete refactor specified in
-> enough detail to implement without re-deciding anything. Measured claims
-> only: package counts from `cargo tree -e normal,build`, import sites from
-> grep.
+> **Status:** Phase 2 design **and implemented** for P2-008. The AV1 sink moved
+> from `mandara-services::recording` to `mandara_media::sink`, behind a feature
+> that decode-only consumers turn off. Measured effect: `mandara-wallgen`
+> 506 → **119** packages, with no consumer edits.
+>
+> Measured claims only: package counts from `cargo tree -e normal,build`,
+> import sites from grep, tests run as listed at the end.
 
 ## P2-007 — What the three media crates own today
 
@@ -36,68 +39,88 @@ Both halves are "the video pipeline", they live in different crates, and the
   `mandara_services::recording::WebmWriter` as a dev-dependency, which is the
   same inversion seen from the other side.
 
-## P2-008 — Move the sink into `mandara-media`
+## P2-008 — Move the sink into `mandara-media` (done)
 
-### What moves (exact inventory, from `crates/mandara-services/src/recording.rs`)
+### Result, measured
 
-| Item | Lines | Kind |
-|---|---:|---|
-| `SinkOptions` + `VideoSink` (`create`, `size`, `frames`, `last_at`, `push_yuv420`, `push_yuv420_10`, `push_rgb`, `push_rgb16`, `finish`) | ~230 | rav1e encoder + mux orchestration |
-| `WebmWriter` (`create`, `write_frame`, `finish`) | ~80 | WebM/EBML muxing |
-| `to_yuv420`, `rgb16_to_yuv420_10` | ~140 | RGB → YUV conversion (the mirror of `media::yuv`) |
-| `encode_size`, `encode_size_within` | ~25 | fit-to-budget arithmetic used by both |
-| `default_path` | ~10 | `$XDG_VIDEOS` default |
+| Crate | Before | After | Note |
+|---|---:|---:|---|
+| `mandara-wallgen` | 506 | **119** | no longer depends on `mandara-services` at all |
+| `mandara-media` | 55 | 94 | `+rav1e`, kept behind the `encode` feature |
+| `mandara-theme` | 87 | **87** | unchanged: it depends on media with `default-features = false` |
+| `mandara-services` | 504 | 504 | gained `mandara-media`, lost `rav1e` (it came back through media) |
 
-**What stays in `mandara-services::recording`** (the part that is real system
-integration): `RecordOptions`, `Recording`, `start`, and the `backend`, `plan`,
-`history` and `session` submodules — detecting `gpu-screen-recorder`, composing
-its command line, where files go, recent-recording history, and the UI-facing
-session state.
+The last two rows are the interesting ones. Moving the encoder into
+`mandara-media` alone would have pushed `rav1e` (51 packages) into
+`mandara-theme` and therefore into `mandara-config`, `mandara-compositor` and
+`mandara-core` — the same contamination in the other direction. The fix is one
+feature:
 
-### Why this direction and not the other
-
-- `mandara-media` already owns the *other* half of the same maths (`yuv.rs`
-  converts YUV→RGB; the sink does RGB→YUV) and already owns WebM (as a
-  demuxer). Putting both halves in one crate makes the pixel conventions
-  checkable in one place (see P2-009).
-- The dependency direction becomes `services → media`, which matches every
-  other crate in the graph, and lets `mandara-wallgen` depend on the 55-package
-  crate instead of the 504-package one.
-- `mandara-media` gains `rav1e` (51 packages, mostly already in the tree via
-  services). Its closure becomes roughly *55 + the rav1e part it does not
-  already have*; `mandara-wallgen` falls from **506 to about 100**.
-
-### Migration with zero consumer churn
-
-1. Add `mandara-media/src/sink.rs` (the table above), exported from `lib.rs`.
-2. Add `rav1e` to `mandara-media`, keep it out of the decode-only path via a
-   feature only if P2-010 makes it worth splitting the crate's users.
-3. In `mandara-services::recording`, replace the moved code with
-   `pub use mandara_media::sink::{…};` for **every** public name. All ~14 existing
-   call sites (`mandara-ui/src/plugins/screenshot/record.rs`,
-   `mandara-studio/src/app/recorder_row.rs`, `registry/recorder_settings.rs`,
-   `mandara-services` examples) keep compiling unchanged.
-4. `mandara-wallgen/src/video.rs`: change the import to `mandara_media::sink`,
-   drop `mandara-services` from `Cargo.toml`.
-5. `mandara-media/examples/clipgen`: import from the crate itself; drop the
-   `mandara-services` dev-dependency.
-6. `mandara-services`: add `mandara-media` to `[dependencies]`.
-
-### Verification (in the commit that does it)
-
-```bash
-cargo tree -p mandara-wallgen -e normal,build --prefix none --format '{p}' \
-  | awk '{print $1}' | sort -u | wc -l        # 506 before, ~100 after
-cargo check -p mandara-media -p mandara-wallgen
-cargo check -p mandara-services               # the expensive one: 504 packages
-cargo test -p mandara-media                   # decode + sink round-trip
+```toml
+# mandara-media
+[features]
+default = ["encode"]                     # the shipped build records and renders
+encode = ["dep:rav1e"]                   # the sink and the WebM muxer
 ```
 
-Keep `mandara-theme → mandara-media`: after this move the edge still exists, but
-it is now consistent (a low-level crate using another low-level crate), and the
-35 packages it costs are the price of colour extraction from video wallpapers,
-which the wallpapers feature genuinely needs. If Phase 7 (Zig kernels) ever
-touches YUV conversion, this is the seam it would slot behind.
+`mandara-theme` takes `mandara-media = { …, default-features = false }`, so a
+palette engine never compiles an encoder, while `mandara-services` and
+`mandara-wallgen` get the default. Cargo unifies features upward, so the shell
+build still has the sink.
+
+### What moved (exact inventory)
+
+From `crates/mandara-services/src/recording.rs` to
+`crates/mandara-media/src/sink.rs` (592 lines, with its tests):
+
+| Item | Kind |
+|---|---|
+| `SinkOptions`, `VideoSink` (`create`, `size`, `frames`, `last_at`, `push_yuv420`, `push_yuv420_10`, `push_rgb`, `push_rgb16`, `finish`) | rav1e encoder + mux orchestration |
+| `WebmWriter` (`create`, `write_frame`, `finish`), `vint`, `el`, `uint` | WebM/EBML muxing |
+| `to_yuv420`, `rgb16_to_yuv420_10` | RGB → YUV conversion (the mirror of `media::yuv`) |
+| `encode_size`, `encode_size_within` | fit-to-budget arithmetic |
+| `MIN_FPS`, `MAX_FPS`, `RECORD_QUANTIZER`, `RECORD_MIN_QUANTIZER` and the encoder constants | tunables |
+| the whole `mod tests` block (mux round-trip, 8/10-bit RGB sink, YUV levels, vint, sizes) | tests |
+
+**What stayed in `mandara-services::recording`** (373 lines): `RecordOptions`,
+`Recording`, `start`, the capture→encode thread loop, `default_path` (XDG
+videos, a service concern), and the `backend`, `plan`, `history` and `session`
+submodules — backend detection, command composition, history and UI state.
+
+### Compatibility
+
+`recording` re-exports every name the move took away:
+
+```rust
+pub use mandara_media::sink::{MAX_FPS, MIN_FPS, RECORD_MIN_QUANTIZER,
+    RECORD_QUANTIZER, SinkOptions, VideoSink, WebmWriter, encode_size,
+    encode_size_within, rgb16_to_yuv420_10, to_yuv420};
+```
+
+So `recording::backend`, `recording::plan` (which uses `super::RECORD_QUANTIZER`),
+the Studio recorder rows and the screenshot plugin's record flow compile
+unchanged. The only two callers that changed are the ones that were reaching
+across the boundary in the first place: `mandara-wallgen/src/video.rs` and
+`mandara-media/examples/clipgen`.
+
+One behaviour change: encoder failures are now plain technical English from
+`mandara-media` ("video encoder failed: …"), because a low-level crate has no
+catalog. Everything a user sees through a panel still goes through the UI's own
+strings.
+
+### Verification actually run
+
+```bash
+cargo check -p mandara-media -p mandara-theme -p mandara-wallgen
+cargo check -p mandara-services --all-targets      # 504 packages, ~2 min
+cargo check -p mandara-config -p mandara-compositor -p mandara-core
+cargo test  -p mandara-media                       # 27 + 8 pass, incl. the moved sink tests
+cargo test  -p mandara-wallgen                     # 30 + 13 pass
+```
+
+`mandara-ui`, `mandara-studio` and `mandara-greeter` were not rebuilt: they use
+`recording::backend`/`history`/`plan`/`session` only (checked by grep), none of
+which moved.
 
 ## P2-009 — The frame-processing contract
 
