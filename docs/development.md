@@ -246,6 +246,65 @@ requiring it for every contributor, for example
 Changing compiler flags creates another set of artifacts. Use the pruning
 tool below to keep the total bounded.
 
+### Keeping `target/` small: `cargo gc`
+
+Optional, and purely a local convenience: nothing in the repository, CI or
+packaging depends on it.
+
+[`cargo-gc`](https://crates.io/crates/cargo-gc) (`cargo install cargo-gc`)
+is a generational garbage collector for build directories. It wraps a Cargo
+command and collects afterwards:
+
+```bash
+cargo gc build -p mandara-ui          # build, then remove artifacts no
+                                      # recent generation used
+cargo gc --unused                     # also remove what predates tracking
+cargo gc --keep 3 --max-size 40G      # bound history and total size
+cargo gc --dry-run build              # show what would go, change nothing
+```
+
+A *generation* is a run that built units never seen before, as after a
+dependency, feature, flag or toolchain change; rebuilding and alternating
+between known configurations ages nothing. Options go before the Cargo
+command, everything after it belongs to Cargo. The same bounds can live in a
+Cargo config file as `gc.keep` and `gc.max-size`, so a checkout or
+`~/.cargo/config.toml` can set them once.
+
+A shell wrapper is a convenient way to never think about it: all build-
+shaped subcommands go through the collector, everything else is passed
+through untouched. For fish:
+
+```fish
+function cargo --description 'Cargo with automatic target/ garbage collection'
+    if not set -q argv[1]
+        command cargo
+        return $status
+    end
+    set -l cmd $argv[1]
+    if string match -q -- '+*' $cmd
+        set cmd $argv[2]
+    end
+    switch $cmd
+        case build check test clippy run bench rustc rustdoc nextest
+            command cargo gc $argv
+        case '*'
+            command cargo $argv
+    end
+end
+```
+
+`cargo gc-all` in such a wrapper (a loop over your checkouts running
+`cargo gc --unused`) is a convenient sweep, but it also deletes the artifacts
+built before tracking started, so the next build in each checkout is a cold
+one.
+
+It is not a substitute for [`cargo xtask prune`](#build-artefacts-cargo-xtask-prune):
+`prune` measures every target directory this project creates, including the
+example plugins' and the sandbox's, and enforces a size budget; `cargo gc`
+tracks generations inside the directories it is told about. Use `prune` when
+the disk is full, `cargo gc` when the *variety* of configurations is the
+problem (profile switches, feature sets, toolchains).
+
 ## The demo sandbox: `cargo xtask sandbox`
 
 A private, headless Mandara desktop for screenshots, demos and end-to-end
@@ -470,6 +529,9 @@ in this order:
 A profile whose `.cargo-lock` is held by a running build is skipped.
 `target/sandbox` is never deleted. `--watch MINUTES` repeats the check;
 run that from a copy of the binary outside the directories it prunes.
+
+For the complementary problem (many configurations rather than too much
+total space), see [`cargo gc`](#keeping-target-small-cargo-gc) above.
 
 Sparkle icons are reserved for AI features. Use symbols for the function of
 ordinary tools, automation and procedural generation.
