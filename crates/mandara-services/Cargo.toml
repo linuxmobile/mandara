@@ -29,6 +29,10 @@ toktrie_hf_tokenizers = "1.9.1"
 # Match the grammar adapter's tokenizer; no native regex or HTTP backend.
 tokenizers = { version = "0.21.2", default-features = false, features = ["fancy-regex"] }
 mandara-compositor.workspace = true
+# The video pipeline's encode side (the AV1 sink and WebM muxer) and its decode
+# side live in the low-level media crate; this crate only orchestrates
+# recording (docs/architecture/media-boundary.md).
+mandara-media.workspace = true
 wayland-protocols-plasma.workspace = true
 mandara-theme.workspace = true
 mandara-config.workspace = true
@@ -73,7 +77,6 @@ sha-crypt.workspace = true
 ab_glyph = "0.2"
 # 0.23: the fontdb cosmic-text 0.19 (GPUI's text stack) uses.
 fontdb = "0.23"
-rav1e.workspace = true
 pulseaudio.workspace = true
 # Qur'an recitation (MP3) and internet radio (MP3, AAC/ADTS, Ogg Vorbis),
 # decoded in pure Rust.

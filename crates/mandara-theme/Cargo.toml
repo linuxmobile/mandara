@@ -10,8 +10,10 @@ authors.workspace = true
 palette.workspace = true
 material-colors.workspace = true
 image.workspace = true
-# Representative frames of video wallpapers for colour extraction.
-mandara-media.workspace = true
+# Representative frames of video wallpapers for colour extraction. Decode only:
+# a palette never encodes, so the AV1 encoder stays out of every crate that
+# depends on this one (docs/architecture/media-boundary.md).
+mandara-media = { workspace = true, default-features = false }
 serde = { workspace = true, features = ["rc"] }
 anyhow.workspace = true
 thiserror.workspace = true

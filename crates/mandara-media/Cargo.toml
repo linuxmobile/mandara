@@ -1,27 +1,37 @@
 [package]
 name = "mandara-media"
-description = "Pure-Rust video pipeline: WebM / Matroska and IVF demuxing, AV1 decoding (rav1d), YUV conversion and threaded players"
+description = "Pure-Rust video pipeline: WebM / Matroska and IVF demuxing, AV1 decoding (rav1d) and encoding (rav1e), the YUV frame sink and muxer, YUV conversion and threaded players"
 version = "0.2.20"
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
 
+[features]
+# On by default: the shipped build records and renders video wallpapers.
+default = ["encode"]
+# The AV1 frame sink and the WebM muxer (screen recording, video wallpaper
+# loops). Decoding and encoding share the frame types here, so the pixel
+# conventions are checkable in one place (docs/architecture/media-boundary.md).
+# Decode-only consumers turn it off: `mandara-theme` wants a still frame, and
+# pulling the encoder into every crate that touches a palette is exactly the
+# contamination this crate split was meant to remove.
+encode = ["dep:rav1e"]
+
 [dependencies]
 rav1d.workspace = true
+rav1e = { workspace = true, optional = true }
 image.workspace = true
 libc.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-# Test clips are encoded in pure Rust (rav1e) and muxed with the screen
-# recorder's WebM writer.
-rav1e.workspace = true
-mandara-services.workspace = true
+# Synthetic test clips are encoded in pure Rust and muxed by the sink above.
 tempfile.workspace = true
 
 [[example]]
 name = "make_test_clip"
 path = "examples/make_test_clip.rs"
+required-features = ["encode"]
 
 [[example]]
 name = "decode_bench"
