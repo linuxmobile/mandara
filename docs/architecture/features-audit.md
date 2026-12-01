@@ -66,6 +66,41 @@ established way:
 That rules out a naive `cfg` sprinkle: each gate needs its failure path written
 and tested, which is why this is a separate step from moving code.
 
+### What the gate actually costs (measured)
+
+Gated public modules are reached from **41 call sites outside this crate**:
+
+| Module | References from `mandara-ui`/`-studio`/`-app`/`-greeter`/`-plugins` |
+|---|---:|
+| `command_agent` | 13 |
+| `local_ai` | 9 |
+| `models` | 9 |
+| `ocr` | 5 |
+| `depth_model` | 4 |
+| `night_light` | 1 |
+
+The external surface is small in *types* (`command_agent::worker_main`,
+`command_agent::catalog`, `command_agent::models`, plus each module's settings
+catalog and a handful of command handlers), so the work is:
+
+1. Keep every gated module compiling with the same public names, and give the
+   `#[cfg(not(feature = "…"))]` branch a real body: `Err("this build was
+   compiled without local AI")` for commands, `None`/`false` for probes, and
+   `registry::locked` rows in Studio.
+2. Move the optional `use` statements behind the feature in those 41 sites (a
+   `cfg` on the call, not on the module: the module keeps its API).
+3. Add one CI job: `cargo check -p mandara-services --no-default-features` and
+   `--no-default-features --features vision`, so the "off" path cannot rot.
+4. Ship with the features on: the distribution build is unchanged, which is what
+   the plan's exit criterion ("preserve the normal supported distribution feature
+   set") requires.
+
+Estimated effect with both gates off: `mandara-services` loses the candle (136),
+tract (108) and pure-onnx-ocr (144) clusters — roughly 250 of its 504 packages —
+and `mandara-plugins`, `mandara-ui`, `mandara-studio` and `mandara-app` inherit
+that. Not done yet in this phase because it is a 41-site change with a stub
+behaviour that has to be reviewed; it is the next task, not a leftover.
+
 ## P2-011 — Developer feature sets
 
 Proposed sets, each with a purpose, so a subsystem can be worked on without the
