@@ -1,5 +1,5 @@
 //! Seamless video loops: frames at loop phases `t = i / n` encoded to AV1
-//! WebM through the screen recorder's [`VideoSink`]. Every style's motion
+//! WebM through the shared [`VideoSink`]. Every style's motion
 //! is periodic in `t` (orbits, whole cycles of sines, noise lattices that
 //! wrap in depth), so the frame after the last is the first and the clip
 //! loops without a seam. Rendering of the next frame overlaps encoding of
@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use mandara_i18n::t;
-use mandara_services::recording::{SinkOptions, VideoSink};
+use mandara_media::sink::{SinkOptions, VideoSink};
 
 use crate::output::{self, Generated};
 use crate::recipe::Recipe;

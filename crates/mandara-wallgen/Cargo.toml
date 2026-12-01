@@ -9,8 +9,10 @@ authors.workspace = true
 [dependencies]
 mandara-i18n.workspace = true
 mandara-webp.workspace = true
-# The shared AV1 + WebM frame sink (recording.rs) for video loops.
-mandara-services.workspace = true
+# The AV1 frame sink for video wallpaper loops. This is the low-level media
+# crate on purpose: the service actors (D-Bus, power, network, inference) are
+# not needed to render a wallpaper (docs/architecture/media-boundary.md).
+mandara-media.workspace = true
 image.workspace = true
 palette.workspace = true
 serde.workspace = true

@@ -123,7 +123,7 @@ pub fn write_clip(path: &Path, spec: &ClipSpec) -> Result<(), String> {
     while !drain(&mut ctx, &mut packets)? {}
 
     if spec.webm {
-        let mut mux = mandara_services::recording::WebmWriter::create(path, spec.width, spec.height, &ctx.container_sequence_header()).map_err(|e| e.to_string())?;
+        let mut mux = mandara_media::sink::WebmWriter::create(path, spec.width, spec.height, &ctx.container_sequence_header()).map_err(|e| e.to_string())?;
         for (data, n, key) in &packets {
             mux.write_frame(data, Duration::from_secs_f64(*n as f64 / spec.fps as f64), *key).map_err(|e| e.to_string())?;
         }

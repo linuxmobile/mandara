@@ -1,16 +1,22 @@
 //! The pure-Rust video pipeline: WebM/Matroska and IVF demuxing, AV1
 //! decoding with rav1d, YUV → BGRA / RGBA conversion (whole frames, or a
-//! cropped region scaled straight into a caller's buffer) and threaded
-//! players.
+//! cropped region scaled straight into a caller's buffer), threaded
+//! players, and the encode side ([`sink`]: AV1 through rav1e, muxed to WebM).
 //!
-//! No GUI types: the greeter wraps [`Player`] frames in GPUI images, the
-//! desktop background converts [`FrameStream`] pictures directly into its
-//! `wl_shm` buffers, and [`first_frame`] / [`representative_frame`] give
-//! stills for thumbnails, crossfades and colour extraction.
+//! No GUI types and no desktop services: the greeter wraps [`Player`] frames
+//! in GPUI images, the desktop background converts [`FrameStream`] pictures
+//! directly into its `wl_shm` buffers, [`first_frame`] / [`representative_frame`]
+//! give stills for thumbnails, crossfades and colour extraction, and the
+//! wallpaper engine writes video loops through `sink::VideoSink` (feature
+//! `encode`).
 
 pub mod av1;
 pub mod ivf;
 pub mod player;
+/// The encode side: the AV1 frame sink and the WebM muxer (feature
+/// `encode`, on by default; decode-only consumers turn it off).
+#[cfg(feature = "encode")]
+pub mod sink;
 pub mod webm;
 pub mod yuv;
 
