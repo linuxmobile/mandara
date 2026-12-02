@@ -76,6 +76,18 @@ jobs:
             cargo check --locked -p mandara-app --no-default-features --features "$f"
           done
 
+      # Optional capabilities stay optional: the local-AI and vision clusters
+      # (candle, llguidance, tract, ONNX) are compiled only when asked for, and
+      # each combination has to keep building or the "off" path rots
+      # (docs/architecture/features-audit.md). The shipped build is the default
+      # one, tested above.
+      - name: Optional capabilities
+        run: |
+          cargo check --locked -p mandara-services --no-default-features --all-targets
+          for f in ai vision; do
+            cargo check --locked -p mandara-services --no-default-features --all-targets --features "$f"
+          done
+
       # Warnings are errors ([workspace.lints] in Cargo.toml): any rustc or
       # clippy warning fails the build, so this step gates the PR.
       - name: Clippy

@@ -8,16 +8,23 @@
 //! Engines are kept warm for two minutes after use, then dropped to give
 //! the memory back.
 
+#[cfg(feature = "vision")]
 use std::collections::HashMap;
+#[cfg(feature = "vision")]
 use std::sync::{Arc, Mutex, OnceLock};
+#[cfg(feature = "vision")]
 use std::time::{Duration, Instant};
 
-use mandara_i18n::{t, tf, tr};
+use mandara_i18n::t;
+#[cfg(feature = "vision")]
+use mandara_i18n::{tf, tr};
+#[cfg(feature = "vision")]
 use pure_onnx_ocr::{DetLimitType, OcrEngine, OcrEngineBuilder, OcrResult};
 
 use crate::models::{self, Model};
 
 /// How often idle OCR engines are checked for release (memory housekeeping).
+#[cfg(feature = "vision")]
 const REAP_EVERY: Duration = Duration::from_secs(30);
 
 /// Which script(s) to read.
@@ -52,13 +59,16 @@ pub fn missing_models(script: Script) -> Vec<&'static Model> {
     std::iter::once("ocr-det").chain(script.recognizers().iter().copied()).filter_map(models::find).filter(|m| !m.installed()).collect()
 }
 
+#[cfg(feature = "vision")]
 const IDLE: Duration = Duration::from_secs(120);
 
+#[cfg(feature = "vision")]
 struct Warm {
     engines: HashMap<&'static str, Arc<OcrEngine>>,
     used: Instant,
 }
 
+#[cfg(feature = "vision")]
 fn warm() -> &'static Mutex<Option<Warm>> {
     static WARM: OnceLock<Mutex<Option<Warm>>> = OnceLock::new();
     WARM.get_or_init(|| {
@@ -78,6 +88,7 @@ fn warm() -> &'static Mutex<Option<Warm>> {
     })
 }
 
+#[cfg(feature = "vision")]
 fn engine(rec: &'static str) -> Result<Arc<OcrEngine>, String> {
     let mut guard = warm().lock().unwrap_or_else(|e| e.into_inner());
     let w = guard.get_or_insert_with(|| Warm { engines: HashMap::new(), used: Instant::now() });
@@ -102,6 +113,7 @@ fn engine(rec: &'static str) -> Result<Arc<OcrEngine>, String> {
 
 /// A recognized line in image pixels.
 #[derive(Clone, Debug)]
+#[cfg(feature = "vision")]
 struct Line {
     text: String,
     confidence: f32,
@@ -112,6 +124,7 @@ struct Line {
     arabic: bool,
 }
 
+#[cfg(feature = "vision")]
 fn has_arabic(s: &str) -> bool {
     s.chars().any(|c| matches!(c as u32, 0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF))
 }
@@ -140,6 +153,7 @@ pub fn arabic_logical(visual: &str) -> String {
     parts.concat()
 }
 
+#[cfg(feature = "vision")]
 fn to_lines(results: Vec<OcrResult>, arabic_model: bool) -> Vec<Line> {
     results
         .into_iter()
@@ -159,6 +173,7 @@ fn to_lines(results: Vec<OcrResult>, arabic_model: bool) -> Vec<Line> {
         .collect()
 }
 
+#[cfg(feature = "vision")]
 fn overlap(a: &Line, b: &Line) -> f64 {
     let w = (a.x1.min(b.x1) - a.x0.max(b.x0)).max(0.0);
     let h = (a.y1.min(b.y1) - a.y0.max(b.y0)).max(0.0);
@@ -168,6 +183,7 @@ fn overlap(a: &Line, b: &Line) -> f64 {
 }
 
 /// Per detected box, keeps the most confident reading across recognizers.
+#[cfg(feature = "vision")]
 fn merge(mut primary: Vec<Line>, others: Vec<Line>) -> Vec<Line> {
     for o in others {
         match primary.iter_mut().max_by(|a, b| overlap(a, &o).total_cmp(&overlap(b, &o))).filter(|p| overlap(p, &o) > 0.5) {
@@ -181,6 +197,7 @@ fn merge(mut primary: Vec<Line>, others: Vec<Line>) -> Vec<Line> {
 
 /// Lines in reading order: rows top to bottom; within a row left to right,
 /// or right to left when the row is mostly Arabic.
+#[cfg(feature = "vision")]
 fn assemble(mut lines: Vec<Line>) -> String {
     lines.sort_by(|a, b| (a.y0 + a.y1).total_cmp(&(b.y0 + b.y1)));
     let mut rows: Vec<Vec<Line>> = Vec::new();
@@ -207,6 +224,7 @@ fn assemble(mut lines: Vec<Line>) -> String {
 
 /// Reads the text in `img`. Fails with a clear message when models are
 /// missing (Studio → Maintenance downloads them).
+#[cfg(feature = "vision")]
 pub fn recognize(img: &image::RgbaImage, script: Script) -> Result<String, String> {
     let missing = missing_models(script);
     if !missing.is_empty() {
@@ -235,13 +253,16 @@ pub fn recognize(img: &image::RgbaImage, script: Script) -> Result<String, Strin
     if text.trim().is_empty() { Err(t("No text found in the selection").into()) } else { Ok(text) }
 }
 
+/// Without the `vision` feature there is no engine to run: say so instead of
+/// pretending the selection was empty (`docs/architecture/features-audit.md`).
+#[cfg(not(feature = "vision"))]
+pub fn recognize(_img: &image::RgbaImage, _script: Script) -> Result<String, String> {
+    Err(t("This build was compiled without text recognition").into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn line(text: &str, x0: f64, y0: f64, conf: f32) -> Line {
-        Line { text: text.into(), confidence: conf, x0, x1: x0 + 100.0, y0, y1: y0 + 20.0, arabic: has_arabic(text) }
-    }
 
     #[test]
     fn arabic_visual_to_logical() {
@@ -249,6 +270,15 @@ mod tests {
         assert_eq!(arabic_logical("ابحرم"), "مرحبا");
         // Latin runs (spaces included) move as one block, as in PaddleOCR.
         assert_eq!(arabic_logical("ABC 12 مس"), "سمABC 12 ");
+    }
+}
+
+#[cfg(all(test, feature = "vision"))]
+mod engine_tests {
+    use super::*;
+
+    fn line(text: &str, x0: f64, y0: f64, conf: f32) -> Line {
+        Line { text: text.into(), confidence: conf, x0, x1: x0 + 100.0, y0, y1: y0 + 20.0, arabic: has_arabic(text) }
     }
 
     #[test]

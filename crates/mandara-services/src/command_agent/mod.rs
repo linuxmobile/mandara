@@ -5,16 +5,33 @@
 //! release the entire inference runtime, including dependency thread pools.
 
 pub mod catalog;
+// The inference implementation is behind `ai` (docs/architecture/features-audit.md):
+// the catalog, the model metadata and the public protocol stay compiled either
+// way, so no caller needs a `cfg` of its own, and the gated path fails honestly.
+#[cfg(feature = "ai")]
 mod compiler;
+#[cfg(feature = "ai")]
 mod embeddings;
+#[cfg(feature = "ai")]
 mod gemma;
+#[cfg(feature = "ai")]
 mod mapped;
 pub mod models;
+#[cfg(feature = "ai")]
 mod native_call;
+#[cfg(feature = "ai")]
 mod qwen;
+#[cfg(feature = "ai")]
 mod selection;
+#[cfg(feature = "ai")]
 mod worker;
+#[cfg(not(feature = "ai"))]
+mod worker_off;
+
+#[cfg(feature = "ai")]
 pub use worker::{Job, active_requests, purge, run, worker_main};
+#[cfg(not(feature = "ai"))]
+pub use worker_off::{Job, active_requests, purge, run, worker_main};
 
 use catalog::{Action, Command};
 use serde::{Deserialize, Serialize};

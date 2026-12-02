@@ -8473,6 +8473,9 @@ This app is gone
 This article has no web address
 This article is no longer in the feed
 This battery's charge limit can't be changed from here
+This build was compiled without local AI
+This build was compiled without text recognition
+This build was compiled without the depth model
 This clock face only shows the time.
 This collection is empty
 This command is too long
@@ -9148,7 +9151,6 @@ Vesper
 Vibrant
 Video
 Video bitrate of the Custom quality
-Video encoder failed: {error}
 Video loop
 Video memory
 Video of the focused window
