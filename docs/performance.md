@@ -22,14 +22,14 @@ offline with its system bus disabled, so real network, power and Bluetooth
 services were not exercised. Integrations had no configured accounts or feeds;
 this does not measure every plugin or an active video wallpaper.
 
-| Measurement | Result |
-|---|---|
-| Startup peak RSS, three runs | Under 175 MiB |
-| Settled bar RSS | Under 50 MiB |
+| Measurement                            | Result        |
+| -------------------------------------- | ------------- |
+| Startup peak RSS, three runs           | Under 175 MiB |
+| Settled bar RSS                        | Under 50 MiB  |
 | RSS after the panel and theme workload | Under 100 MiB |
-| Video memory after that workload | Under 210 MiB |
-| Threads after that workload | 27 |
-| Typical sampled frame-build time | About 0.1 ms |
+| Video memory after that workload       | Under 210 MiB |
+| Threads after that workload            | 27            |
+| Typical sampled frame-build time       | About 0.1 ms  |
 
 These figures include program code and shared libraries resident in the shell
 process. Studio runs separately. The headless output was configured for
@@ -97,19 +97,19 @@ resources through these controls:
 
 ## Wallpaper depth model
 
-The depth clock's *Model* mode ([details](plugins.md#wallpaper-depth)) runs
+The depth clock's _Model_ mode ([details](plugins.md#wallpaper-depth)) runs
 Depth Anything V2 Small once per wallpaper, in a helper process the shell
 starts and forgets, so none of its memory is ever the shell's. Measured on a
 Ryzen 9 9950X while the machine was busy compiling (load around 50), with
 the optimized development build in the demo sandbox; the release build's
 in-process model run took about 2.2 s per 4K wallpaper:
 
-| | 4K JPEG | 8K PNG |
-|---|---|---|
-| Helper CPU time (one core, decode + model + write) | under 6 s | under 7 s |
-| Helper wall time at idle priority | 4–17 s | 35 s |
-| Helper peak memory | under 220 MiB | under 360 MiB |
-| Shell after the run | no new threads, no helper left, resident memory back under its level before the run | same |
+|                                                    | 4K JPEG                                                                             | 8K PNG        |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------- |
+| Helper CPU time (one core, decode + model + write) | under 6 s                                                                           | under 7 s     |
+| Helper wall time at idle priority                  | 4–17 s                                                                              | 35 s          |
+| Helper peak memory                                 | under 220 MiB                                                                       | under 360 MiB |
+| Shell after the run                                | no new threads, no helper left, resident memory back under its level before the run | same          |
 
 The wall time is mostly waiting: at `SCHED_IDLE` the helper only gets CPU
 time nothing else wants. The download is 27 MB, once. A cached mask makes

@@ -3,9 +3,9 @@
 - **Material You** palettes (HCT/CAM16: Tonal Spot, Vibrant, Expressive,
   Fidelity, Fruit Salad, Monochrome) from your wallpaper. Seeds are re-ranked
   so vivid colors lead, never a grey sky.
-- **Mandara presets** inspired by Alexandria: *Mandara Corniche*, *Montaza
-  Twilight*, *Mandara Obsidian*, *Qaitbay Citadel*, *Pharos Night* and
-  *Stanley Sunset*. Community favorites are included too: Catppuccin, Rosé
+- **Mandara presets** inspired by Alexandria: _Mandara Corniche_, _Montaza
+  Twilight_, _Mandara Obsidian_, _Qaitbay Citadel_, _Pharos Night_ and
+  _Stanley Sunset_. Community favorites are included too: Catppuccin, Rosé
   Pine, Kanagawa, Tokyo Night, Nord, Gruvbox, Eldritch and Vesper.
 - **OKLCH tweening**: theme changes crossfade without passing through muddy
   greys.
@@ -34,7 +34,7 @@
   `include=~/.cache/mandara/themes/foot.ini`, Alacritty
   `general.import = ["~/.cache/mandara/themes/alacritty.toml"]`, WezTerm
   `color_scheme = "Mandara"`, Helix `theme = "mandara"`, Neovim
-  `:colorscheme mandara`, KDE *Colors → Mandara*.
+  `:colorscheme mandara`, KDE _Colors → Mandara_.
   **Firefox / Zen** (opt-in): `~/.cache/mandara/themes/firefox/colors.json`
   is pywal-format (point Pywalfox at it, e.g. symlink it to
   `~/.cache/wal/colors.json` if you don't use pywal) and `userChrome.css`

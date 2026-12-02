@@ -25,23 +25,23 @@ machines — the one bootloader configured here. When it can't tell (two
 bootloaders configured and the firmware doesn't say), it changes no boot
 menu at all.
 
-| Bootloader | What Boot look changes | Files |
-|---|---|---|
-| **GRUB** | A theme folder, `GRUB_THEME`, the menu resolution (`GRUB_GFXMODE`, when the theme is made for one) and, only if GRUB draws on the text console, the graphical terminal (`GRUB_TERMINAL_OUTPUT` gets `gfxterm`, a serial console stays alongside, and a `GRUB_TERMINAL` that sets both is split so your input stays as it was) so the theme can show. Then the menu is rebuilt. | `/boot/grub/themes/<theme>/` (`/boot/grub2/…` on Fedora and openSUSE); `/etc/default/grub` — or, where `grub-mkconfig` reads drop-ins (Debian, Ubuntu, Mint), only Mandara's own `/etc/default/grub.d/99-mandara-boot-look.cfg`; `grub.cfg` rebuilt |
-| **Limine** | Look options only: wallpaper and its style, backdrop, the branding line's colour (and text, if you set one), the help line's colour, the terminal's sixteen colours, foreground and background. Your boot entries are never touched. | A marked block before the first entry in Limine's config (`$ESP_PATH/limine.conf` on CachyOS); the wallpaper at `<ESP>/mandara-boot-look/wallpaper.png` |
-| **rEFInd** | A theme folder and one `include themes/<theme>/<file>.conf` line (other theme includes are retired). | `<ESP>/EFI/refind/themes/<theme>/`, `refind.conf` |
-| **systemd-boot** | Nothing: it has no themes or colours. Boot look says so. | — |
-| **Plymouth** (splash) | Installs the theme, makes it the default with `plymouth-set-default-theme`, and rebuilds the initramfs the way your distribution does. | `/usr/share/plymouth/themes/<theme>/`, `/etc/plymouth/plymouthd.conf`, the initramfs |
+| Bootloader            | What Boot look changes                                                                                                                                                                                                                                                                                                                                                         | Files                                                                                                                                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **GRUB**              | A theme folder, `GRUB_THEME`, the menu resolution (`GRUB_GFXMODE`, when the theme is made for one) and, only if GRUB draws on the text console, the graphical terminal (`GRUB_TERMINAL_OUTPUT` gets `gfxterm`, a serial console stays alongside, and a `GRUB_TERMINAL` that sets both is split so your input stays as it was) so the theme can show. Then the menu is rebuilt. | `/boot/grub/themes/<theme>/` (`/boot/grub2/…` on Fedora and openSUSE); `/etc/default/grub` — or, where `grub-mkconfig` reads drop-ins (Debian, Ubuntu, Mint), only Mandara's own `/etc/default/grub.d/99-mandara-boot-look.cfg`; `grub.cfg` rebuilt |
+| **Limine**            | Look options only: wallpaper and its style, backdrop, the branding line's colour (and text, if you set one), the help line's colour, the terminal's sixteen colours, foreground and background. Your boot entries are never touched.                                                                                                                                           | A marked block before the first entry in Limine's config (`$ESP_PATH/limine.conf` on CachyOS); the wallpaper at `<ESP>/mandara-boot-look/wallpaper.png`                                                                                             |
+| **rEFInd**            | A theme folder and one `include themes/<theme>/<file>.conf` line (other theme includes are retired).                                                                                                                                                                                                                                                                           | `<ESP>/EFI/refind/themes/<theme>/`, `refind.conf`                                                                                                                                                                                                   |
+| **systemd-boot**      | Nothing: it has no themes or colours. Boot look says so.                                                                                                                                                                                                                                                                                                                       | —                                                                                                                                                                                                                                                   |
+| **Plymouth** (splash) | Installs the theme, makes it the default with `plymouth-set-default-theme`, and rebuilds the initramfs the way your distribution does.                                                                                                                                                                                                                                         | `/usr/share/plymouth/themes/<theme>/`, `/etc/plymouth/plymouthd.conf`, the initramfs                                                                                                                                                                |
 
 Distribution specifics are handled explicitly:
 
-| Layout | GRUB | Initramfs (splash) |
-|---|---|---|
-| Arch, EndeavourOS, Manjaro | `grub-mkconfig`, `/boot/grub`, edits `/etc/default/grub` | `mkinitcpio -P` |
-| CachyOS with Limine | — (Limine: `limine-entry-tool` keeps managing the entries) | `limine-mkinitcpio`, which also re-hashes the Limine entries; plain `mkinitcpio` would leave entries whose checksums no longer match |
-| Debian, Ubuntu, Mint, Pop!_OS | `grub-mkconfig` (what `update-grub` runs), `/boot/grub`, a drop-in in `/etc/default/grub.d` | `update-initramfs -u -k all` |
-| Fedora, RHEL, Alma, Rocky | `grub2-mkconfig`, `/boot/grub2` (BLS entries; the theme still comes from `GRUB_THEME`). The small `grub.cfg` on the ESP that loads `/boot/grub2/grub.cfg` is never touched; the older layout with the whole menu on the ESP is refused | `dracut --force --regenerate-all` |
-| openSUSE | `grub2-mkconfig`, `/boot/grub2`, `/etc/default/grub` | `dracut --force --regenerate-all` |
+| Layout                        | GRUB                                                                                                                                                                                                                                   | Initramfs (splash)                                                                                                                   |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Arch, EndeavourOS, Manjaro    | `grub-mkconfig`, `/boot/grub`, edits `/etc/default/grub`                                                                                                                                                                               | `mkinitcpio -P`                                                                                                                      |
+| CachyOS with Limine           | — (Limine: `limine-entry-tool` keeps managing the entries)                                                                                                                                                                             | `limine-mkinitcpio`, which also re-hashes the Limine entries; plain `mkinitcpio` would leave entries whose checksums no longer match |
+| Debian, Ubuntu, Mint, Pop!_OS | `grub-mkconfig` (what `update-grub` runs), `/boot/grub`, a drop-in in `/etc/default/grub.d`                                                                                                                                            | `update-initramfs -u -k all`                                                                                                         |
+| Fedora, RHEL, Alma, Rocky     | `grub2-mkconfig`, `/boot/grub2` (BLS entries; the theme still comes from `GRUB_THEME`). The small `grub.cfg` on the ESP that loads `/boot/grub2/grub.cfg` is never touched; the older layout with the whole menu on the ESP is refused | `dracut --force --regenerate-all`                                                                                                    |
+| openSUSE                      | `grub2-mkconfig`, `/boot/grub2`, `/etc/default/grub`                                                                                                                                                                                   | `dracut --force --regenerate-all`                                                                                                    |
 
 GRUB themes are always installed under `/boot/grub*/themes`, where GRUB can
 read them even when the root file system is encrypted. A theme that ships
@@ -86,7 +86,7 @@ edit a file Limine doesn't read.
 6. **Rollback.** If any step fails, everything already changed is put back
    (and the initramfs is rebuilt again from the restored settings), and the
    message says so.
-7. **Restore.** *Restore before …* on the Boot tab (or `mandara msg boot
+7. **Restore.** _Restore before …_ on the Boot tab (or `mandara msg boot
    restore`) undoes the last apply: files you haven't touched since come
    back byte for byte; files you edited since keep your edits and only
    Mandara's lines are reverted; the theme folder Mandara installed is
@@ -118,20 +118,20 @@ scripts that come with a theme are **never run**; for themes assembled by
 their script (grub2-themes), Boot look copies the same files the script
 would, read from it.
 
-| Theme | For | Licence | Author |
-|---|---|---|---|
-| Vimix, Tela, Stylish, WhiteSur (1080p, 2K, 4K) | GRUB | GPL-3.0 | Vince Liuice ([grub2-themes](https://github.com/vinceliuice/grub2-themes)) |
-| Minegrub | GRUB | MIT | [Lxtharia](https://github.com/Lxtharia/minegrub-theme) |
-| Distro themes (Arch Linux, Debian, Fedora, Ubuntu, Linux Mint, openSUSE, NixOS, EndeavourOS, Manjaro) | GRUB | GPL-3.0 | [Adison Cavani](https://github.com/AdisonCavani/distro-grub-themes) |
-| Fallout | GRUB | MIT | [shvchk](https://github.com/shvchk/fallout-grub-theme) |
-| Catppuccin (Mocha, Macchiato, Frappé, Latte) | GRUB | MIT | [Catppuccin](https://github.com/catppuccin/grub) |
-| Poly dark | GRUB | MIT | [shvchk](https://github.com/shvchk/poly-dark) |
-| Dracula | GRUB | MIT | [Dracula Theme](https://github.com/dracula/grub) |
-| rEFInd minimal | rEFInd | MIT | [Evan Purkhiser](https://github.com/evanpurkhiser/rEFInd-minimal) |
-| Catppuccin for rEFInd | rEFInd | MIT | [Catppuccin](https://github.com/catppuccin/refind) |
-| Plymouth collection: Rings, Angular, Circle flow, Colourful loop, Cubes, Hexagon dots, Lone, Sphere, Spinner, Connect, Liquid, Abstract ring, Cuts | Plymouth | GPL-3.0 | [Aditya Shakya](https://github.com/adi1090x/plymouth-themes) |
-| Catppuccin splash | Plymouth | MIT | [Catppuccin](https://github.com/catppuccin/plymouth) |
-| Dracula splash | Plymouth | MIT | [Dracula Theme](https://github.com/dracula/plymouth) |
+| Theme                                                                                                                                              | For      | Licence | Author                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------- | -------------------------------------------------------------------------- |
+| Vimix, Tela, Stylish, WhiteSur (1080p, 2K, 4K)                                                                                                     | GRUB     | GPL-3.0 | Vince Liuice ([grub2-themes](https://github.com/vinceliuice/grub2-themes)) |
+| Minegrub                                                                                                                                           | GRUB     | MIT     | [Lxtharia](https://github.com/Lxtharia/minegrub-theme)                     |
+| Distro themes (Arch Linux, Debian, Fedora, Ubuntu, Linux Mint, openSUSE, NixOS, EndeavourOS, Manjaro)                                              | GRUB     | GPL-3.0 | [Adison Cavani](https://github.com/AdisonCavani/distro-grub-themes)        |
+| Fallout                                                                                                                                            | GRUB     | MIT     | [shvchk](https://github.com/shvchk/fallout-grub-theme)                     |
+| Catppuccin (Mocha, Macchiato, Frappé, Latte)                                                                                                       | GRUB     | MIT     | [Catppuccin](https://github.com/catppuccin/grub)                           |
+| Poly dark                                                                                                                                          | GRUB     | MIT     | [shvchk](https://github.com/shvchk/poly-dark)                              |
+| Dracula                                                                                                                                            | GRUB     | MIT     | [Dracula Theme](https://github.com/dracula/grub)                           |
+| rEFInd minimal                                                                                                                                     | rEFInd   | MIT     | [Evan Purkhiser](https://github.com/evanpurkhiser/rEFInd-minimal)          |
+| Catppuccin for rEFInd                                                                                                                              | rEFInd   | MIT     | [Catppuccin](https://github.com/catppuccin/refind)                         |
+| Plymouth collection: Rings, Angular, Circle flow, Colourful loop, Cubes, Hexagon dots, Lone, Sphere, Spinner, Connect, Liquid, Abstract ring, Cuts | Plymouth | GPL-3.0 | [Aditya Shakya](https://github.com/adi1090x/plymouth-themes)               |
+| Catppuccin splash                                                                                                                                  | Plymouth | MIT     | [Catppuccin](https://github.com/catppuccin/plymouth)                       |
+| Dracula splash                                                                                                                                     | Plymouth | MIT     | [Dracula Theme](https://github.com/dracula/plymouth)                       |
 
 Splash themes already installed on your system (for example from your
 distribution's packages) are listed too and can be selected the same way.

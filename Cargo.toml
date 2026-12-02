@@ -4,24 +4,24 @@ resolver = "2"
 # tool is its own root so plugin authors can `cargo install` it alone.
 exclude = ["plugins", "tools/mandara-delta", "vendor/xkbcommon"]
 members = [
-    "crates/mandara-app",
-    "crates/mandara-compositor",
-    "crates/mandara-core",
-    "crates/mandara-plugins",
-    "crates/mandara-services",
-    "crates/mandara-studio",
-    "crates/mandara-config",
-    "crates/mandara-theme",
-    "crates/mandara-ui",
-    "crates/mandara-i18n",
-    "crates/mandara-greeter",
-    "crates/mandara-media",
-    "crates/mandara-wallgen",
-    "crates/mandara-install",
-    "crates/mandara-vet",
-    "crates/mandara-version",
-    "crates/mandara-webp",
-    "xtask",
+  "crates/mandara-app",
+  "crates/mandara-compositor",
+  "crates/mandara-core",
+  "crates/mandara-plugins",
+  "crates/mandara-services",
+  "crates/mandara-studio",
+  "crates/mandara-config",
+  "crates/mandara-theme",
+  "crates/mandara-ui",
+  "crates/mandara-i18n",
+  "crates/mandara-greeter",
+  "crates/mandara-media",
+  "crates/mandara-wallgen",
+  "crates/mandara-install",
+  "crates/mandara-vet",
+  "crates/mandara-version",
+  "crates/mandara-webp",
+  "xtask",
 ]
 
 [workspace.package]
@@ -71,15 +71,27 @@ mandara-install = { path = "crates/mandara-install" }
 mandara-vet = { path = "crates/mandara-vet" }
 # Delta-update format (own root so plugin authors can `cargo install` it);
 # the shell uses the apply side only, release tooling adds `create`.
-mandara-delta = { path = "tools/mandara-delta", default-features = false, features = ["archive", "verify"] }
+mandara-delta = { path = "tools/mandara-delta", default-features = false, features = [
+  "archive",
+  "verify",
+] }
 semver = "1"
 
 # UI — upstream Zed GPUI pinned to a revision with native zwlr_layer_shell_v1
 # windows and `Window::set_input_region`.
-gpui = { git = "https://github.com/zed-industries/zed", rev = "ec86047d67acd6fddd81392f44ed6ebcc6e7f531", default-features = false, features = ["wayland", "font-kit"] }
-gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "ec86047d67acd6fddd81392f44ed6ebcc6e7f531", default-features = false, features = ["wayland", "font-kit"] }
+gpui = { git = "https://github.com/zed-industries/zed", rev = "ec86047d67acd6fddd81392f44ed6ebcc6e7f531", default-features = false, features = [
+  "wayland",
+  "font-kit",
+] }
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "ec86047d67acd6fddd81392f44ed6ebcc6e7f531", default-features = false, features = [
+  "wayland",
+  "font-kit",
+] }
 # The renderer itself (patched below): Mandara sets its font fallback chain.
-gpui_wgpu = { git = "https://github.com/zed-industries/zed", rev = "ec86047d67acd6fddd81392f44ed6ebcc6e7f531", default-features = false, features = ["vulkan", "gles"] }
+gpui_wgpu = { git = "https://github.com/zed-industries/zed", rev = "ec86047d67acd6fddd81392f44ed6ebcc6e7f531", default-features = false, features = [
+  "vulkan",
+  "gles",
+] }
 wayland-protocols-plasma = { version = "0.3.12", features = ["client"] }
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
@@ -103,7 +115,12 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 # Config & serialization
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-minijinja = { version = "3.1.0", default-features = false, features = ["builtins", "debug", "serde", "fuel"] }
+minijinja = { version = "3.1.0", default-features = false, features = [
+  "builtins",
+  "debug",
+  "serde",
+  "fuel",
+] }
 # Read + serde everywhere; crates that also write TOML add `display`.
 toml = { version = "1.2", default-features = false, features = ["std", "parse", "serde"] }
 # Format-preserving edits of a user's TOML config (Umbriel's include line).
@@ -137,7 +154,12 @@ nucleo-matcher = "0.3"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 pulseaudio = "0.3"
 # Pure-Rust MP3 decoding only: the Qur'an plugin's per-ayah recitation.
-symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "aac", "ogg", "vorbis"] }
+symphonia = { version = "0.5.5", default-features = false, features = [
+  "mp3",
+  "aac",
+  "ogg",
+  "vorbis",
+] }
 rustfft = "6.4"
 flate2 = "1.1"
 # No `xattr`: Mandara never restores extended attributes when unpacking.
@@ -156,14 +178,22 @@ rav1e = { version = "0.8", default-features = false, features = ["threading"] }
 rav1d = { version = "1.1", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
 # Lean: no `parallel-compilation` (a rayon pool for a one-time compile —
 # compiled plugins are cached on disk), no cache/pooling/profiling/WASI-p1.
-wasmtime = { version = "50", default-features = false, features = ["runtime", "cranelift", "component-model", "std"] }
+wasmtime = { version = "50", default-features = false, features = [
+  "runtime",
+  "cranelift",
+  "component-model",
+  "std",
+] }
 wasmtime-wasi = { version = "50", default-features = false }
 
 # Async & errors
 # 5: the major GPUI's accesskit, ashpd and oo7 use, so one zbus is linked.
 zbus = { version = "5", default-features = false, features = ["async-io"] }
 # Share GPUI's keyring client and async runtime rather than linking another.
-oo7 = { git = "https://github.com/zed-industries/oo7", rev = "731c1215edb6905876c6137ab300428c7b8d7c13", default-features = false, features = ["async-std", "native_crypto"] }
+oo7 = { git = "https://github.com/zed-industries/oo7", rev = "731c1215edb6905876c6137ab300428c7b8d7c13", default-features = false, features = [
+  "async-std",
+  "native_crypto",
+] }
 async-io = "2"
 pure-onnx-ocr = "0.3.2"
 # The ONNX engine pure-onnx-ocr runs on (same version, nothing new to
@@ -179,7 +209,11 @@ thiserror = "2"
 parking_lot = "0.12"
 
 # Time
-chrono = { version = "0.4", default-features = false, features = ["clock", "std", "unstable-locales"] }
+chrono = { version = "0.4", default-features = false, features = [
+  "clock",
+  "std",
+  "unstable-locales",
+] }
 
 # Browser CSS declarations; color parsing and serialization are not used.
 cssparser = { version = "0.38", default-features = false, features = ["fast_match_byte"] }
@@ -273,6 +307,12 @@ debug = false
 inherits = "release"
 lto = "thin"
 codegen-units = 4
+
+# Same speed of build as `linkfast` with symbols kept, so `perf` and `nm` can say
+# where startup time and resident code come from (docs/performance/).
+[profile.symbols]
+inherits = "linkfast"
+strip = "none"
 
 [profile.release]
 # Maximum runtime performance: whole-program (fat) LTO, a single codegen

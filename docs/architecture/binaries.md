@@ -13,15 +13,15 @@
 One executable (`mandara`, `crates/mandara-app`, 700 packages) serves five
 products. Everything below is current behaviour that a split must preserve.
 
-| Invocation | What happens |
-|---|---|
-| `mandara` | The supervisor starts `mandara run` as a child, probes IPC every 5 s, restarts on crash (60 s window, 6 crashes, 250 ms → 5 s backoff) and kills after 8 s of `SIGTERM` grace |
-| `mandara run` | The shell: layer surfaces, services, IPC server |
-| `mandara studio …` | `run_studio`: requires `WAYLAND_DISPLAY`; hands its section to an already-running Studio over `$XDG_RUNTIME_DIR/mandara-studio.sock` and exits; otherwise takes `mandara-studio.lock`, binds the socket, starts a config watch, pings `mandara.sock` on a **separate thread** to decide who saves config, starts a `Mirror` to the shell, then runs the Studio GPUI app |
-| shell → Studio | `spawn_studio` re-executes `paths::self_exe()` with `studio <section>`, `process_group(0)`, null stdin, reaped in a thread so it never becomes a zombie |
-| `mandara greeter` | `mandara_greeter::cli::main`; started by greetd |
-| `mandara install`, `setup`, `update`, `lock`, hidden workers | One-shot CLI paths in `main.rs` |
-| root-side helpers | `pkexec mandara system-update` / `boot-admin`, and `mandara-admin` (`/usr/local/lib/mandara/mandara-admin`) — a **root-owned byte-comparable copy** of the running binary, chosen by `mandara_config::admin`'s trust checks, never by path guesswork |
+| Invocation                                                   | What happens                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mandara`                                                    | The supervisor starts `mandara run` as a child, probes IPC every 5 s, restarts on crash (60 s window, 6 crashes, 250 ms → 5 s backoff) and kills after 8 s of `SIGTERM` grace                                                                                                                                                                                           |
+| `mandara run`                                                | The shell: layer surfaces, services, IPC server                                                                                                                                                                                                                                                                                                                         |
+| `mandara studio …`                                           | `run_studio`: requires `WAYLAND_DISPLAY`; hands its section to an already-running Studio over `$XDG_RUNTIME_DIR/mandara-studio.sock` and exits; otherwise takes `mandara-studio.lock`, binds the socket, starts a config watch, pings `mandara.sock` on a **separate thread** to decide who saves config, starts a `Mirror` to the shell, then runs the Studio GPUI app |
+| shell → Studio                                               | `spawn_studio` re-executes `paths::self_exe()` with `studio <section>`, `process_group(0)`, null stdin, reaped in a thread so it never becomes a zombie                                                                                                                                                                                                                 |
+| `mandara greeter`                                            | `mandara_greeter::cli::main`; started by greetd                                                                                                                                                                                                                                                                                                                         |
+| `mandara install`, `setup`, `update`, `lock`, hidden workers | One-shot CLI paths in `main.rs`                                                                                                                                                                                                                                                                                                                                         |
+| root-side helpers                                            | `pkexec mandara system-update` / `boot-admin`, and `mandara-admin` (`/usr/local/lib/mandara/mandara-admin`) — a **root-owned byte-comparable copy** of the running binary, chosen by `mandara_config::admin`'s trust checks, never by path guesswork                                                                                                                    |
 
 What `mandara-app` calls into Studio (the coupling a split must keep):
 `studio::run`, `studio::open_at`, `studio::ui_state::{load, flush}`,
@@ -42,7 +42,7 @@ A second **binary target** (`mandara-studio`) in the same package:
 - **Does not buy:** compile time for Studio. Studio's own graph is 693 packages
   (`mandara-ui` 661 + `mandara-greeter` + `mandara-wallgen` + services), so a
   Studio build compiles almost exactly what the shell does. Anyone promising
-  "Studio compiles in a fraction" is wrong; the honest claim is "the *shell* is
+  "Studio compiles in a fraction" is wrong; the honest claim is "the _shell_ is
   not relinked for a Studio-only edit".
 - **Does not buy:** a smaller `mandara` for people who never open Studio —
   unless Studio is a **separate package** and therefore a separate artifact the
@@ -50,10 +50,10 @@ A second **binary target** (`mandara-studio`) in the same package:
 
 ### The two options
 
-| Option | Shape | Pros | Cons |
-|---|---|---|---|
-| **A. Second bin target** in `crates/mandara-app` (`[[bin]] mandara-studio`) | `mandara studio` execs the sibling binary; falls back to the in-process path if it is absent | No packaging change; small diff; both binaries always co-installed | Both binaries link the same graph, so disk grows; the shell still contains the Studio code |
-| **B. Separate package** (`apps/mandara-studio`) | `mandara-studio` becomes its own artifact; `mandara` dispatches to it, erroring clearly if missing | Shell image drops Studio; optional install becomes possible | Packaging: Nix `package.nix`, Arch/AUR, `install.sh`, `update apply` (two binaries, two signatures), the desktop entry, and `mandara-admin`'s "same contents as the running binary" check |
+| Option                                                                      | Shape                                                                                              | Pros                                                               | Cons                                                                                                                                                                                      |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Second bin target** in `crates/mandara-app` (`[[bin]] mandara-studio`) | `mandara studio` execs the sibling binary; falls back to the in-process path if it is absent       | No packaging change; small diff; both binaries always co-installed | Both binaries link the same graph, so disk grows; the shell still contains the Studio code                                                                                                |
+| **B. Separate package** (`apps/mandara-studio`)                             | `mandara-studio` becomes its own artifact; `mandara` dispatches to it, erroring clearly if missing | Shell image drops Studio; optional install becomes possible        | Packaging: Nix `package.nix`, Arch/AUR, `install.sh`, `update apply` (two binaries, two signatures), the desktop entry, and `mandara-admin`'s "same contents as the running binary" check |
 
 **Recommendation: A first, and only then B if link time proves to be the pain.**
 Option A is reversible in one commit and needs no packaging work. Both keep
@@ -74,21 +74,21 @@ compatibility line the plan draws.
 6. Admin actions still find a root-owned copy of the binary that is
    byte-comparable to the build asking for it (`admin::current_admin_exe`);
    a split must not leave the helper copy stale.
-7. Version skew between shell and Studio stays a *config* problem, not a crash:
+7. Version skew between shell and Studio stays a _config_ problem, not a crash:
    both read the same `ConfigStore` and the same `ui_state`.
 
 ## P3-003 — Shared contracts
 
 What may move into low-level crates, and what must not:
 
-| Contract | Today | Decision |
-|---|---|---|
-| Config schema + `ConfigStore` | `mandara-config` | Already a crate; correct home |
-| Theme and palette tokens | `mandara-theme` | Already a crate |
-| IPC message shape (`{"args": [...]}`, reply `{"ok", "data"\|"error"}`) | `mandara-app/src/ipc.rs`, private | **Do not extract.** One protocol, one producer; its bounds and timeouts are unit-tested there. Extracting it into `mandara-ipc` would add a crate for one client family |
-| `ShellLink`/`ShellQuery` seam (Studio → shell) | `mandara-studio` defines the trait, `mandara-app` implements it | **Keep as is.** This is the pattern that makes a split free: Studio already talks to the shell through a trait, not through `mandara-app` |
-| Studio UI state (`ui_state`) | `mandara-studio` | Keep: it belongs to Studio |
-| `agent_settings_catalog` | `mandara-studio`, passed into services by `mandara-app` | Keep, but a split must pass it **within** the Studio binary and keep the CLI fallback for `agent-worker` pointed at Studio's crate |
+| Contract                                                               | Today                                                           | Decision                                                                                                                                                                |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Config schema + `ConfigStore`                                          | `mandara-config`                                                | Already a crate; correct home                                                                                                                                           |
+| Theme and palette tokens                                               | `mandara-theme`                                                 | Already a crate                                                                                                                                                         |
+| IPC message shape (`{"args": [...]}`, reply `{"ok", "data"\|"error"}`) | `mandara-app/src/ipc.rs`, private                               | **Do not extract.** One protocol, one producer; its bounds and timeouts are unit-tested there. Extracting it into `mandara-ipc` would add a crate for one client family |
+| `ShellLink`/`ShellQuery` seam (Studio → shell)                         | `mandara-studio` defines the trait, `mandara-app` implements it | **Keep as is.** This is the pattern that makes a split free: Studio already talks to the shell through a trait, not through `mandara-app`                               |
+| Studio UI state (`ui_state`)                                           | `mandara-studio`                                                | Keep: it belongs to Studio                                                                                                                                              |
+| `agent_settings_catalog`                                               | `mandara-studio`, passed into services by `mandara-app`         | Keep, but a split must pass it **within** the Studio binary and keep the CLI fallback for `agent-worker` pointed at Studio's crate                                      |
 
 No new crate is proposed by this phase. The config/theme/i18n/media boundaries
 from Phase 2 already carry every shared type that matters.
@@ -119,11 +119,11 @@ first**, then the launch path is mechanical.
 A clean `cargo dist` on the baseline machine produced them (full table in
 [the baseline](../performance/baseline-2026-12-01.md#release-build-measured-2026-12-02)):
 
-| Metric | Value |
-|---|---|
-| Whole release build | 48 m 27 s |
+| Metric                                                                        | Value                             |
+| ----------------------------------------------------------------------------- | --------------------------------- |
+| Whole release build                                                           | 48 m 27 s                         |
 | `mandara-app`'s own unit — its compile **and the fat-LTO whole-program link** | **30 m 18 s** (63 % of the build) |
-| Shipped binary | **191 MiB**, stripped |
+| Shipped binary                                                                | **191 MiB**, stripped             |
 
 So the benefit of Option A is no longer a hypothesis: **any change that reaches
 the binary costs a ~30-minute relink**, and today that includes every
@@ -134,7 +134,7 @@ What is still missing:
 
 - **The split's own link time** — how long `mandara-studio` takes to link, which
   is only knowable after the target exists. It will be the same order (same
-  graph, same LTO), so the win is *not* "Studio links fast"; it is "the shell is
+  graph, same LTO), so the win is _not_ "Studio links fast"; it is "the shell is
   not relinked for a Studio edit".
 - **A decision on Option B** plus a packaging plan (P3-006) covering Nix,
   Arch/AUR, `install.sh` and `update apply`.

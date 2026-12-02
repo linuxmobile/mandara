@@ -4,19 +4,19 @@ Open **Studio → Motion** to choose a preset. Each one is a tile with its name
 and a line on how it feels; point at a tile to preview it without changing
 anything, click it to use it.
 
-| Preset | How it feels | What it sets |
-| --- | --- | --- |
-| **Default** | Mandara's balanced spring with a soft landing | The shipped spring |
-| **Snappy** | Quick and firm, settling almost at once | Stiff, well damped, played 1.3× faster |
-| **Smooth** | Slow and silky, with no bounce | Soft and fully damped |
-| **Bouncy** | Playful springs that swing past and back | Lightly damped |
-| **Subtle** | Brisk and calm, barely any overshoot | Well damped, played 1.4× faster |
-| **Corniche tide** | Everything rises like a swell, lists rolling in wave after wave | A slow swell (a little extra mass); content rises from below, a strong cascade, some parallax |
-| **Lighthouse sweep** | A quick beam sweeps across, lighting each row in turn | A fast, firm spring; content sweeps in from the side where reading starts, with the longest cascade |
-| **Felucca drift** | Heavy and unhurried: surfaces glide in on a slant, content trailing like a sail | A heavy, slow spring played at 0.9×; content drifts in on a slant from the side where reading ends, with deep parallax |
-| **Magnetic** | Pulled into place with one crisp tick past and back | A very stiff, lightly damped spring: a fast pull and one short overshoot, with a little stretch |
-| **Mercury** | Liquid metal: shapes stretch as they travel and round off at rest | A lively spring with strong liquid stretch, a light cascade and parallax |
-| **Raindrop** | Drops in from above and lands with an elastic bounce | The bounciest spring; content drops in from above and lands past its rest, with a cascade and some stretch |
+| Preset               | How it feels                                                                    | What it sets                                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Default**          | Mandara's balanced spring with a soft landing                                   | The shipped spring                                                                                                     |
+| **Snappy**           | Quick and firm, settling almost at once                                         | Stiff, well damped, played 1.3× faster                                                                                 |
+| **Smooth**           | Slow and silky, with no bounce                                                  | Soft and fully damped                                                                                                  |
+| **Bouncy**           | Playful springs that swing past and back                                        | Lightly damped                                                                                                         |
+| **Subtle**           | Brisk and calm, barely any overshoot                                            | Well damped, played 1.4× faster                                                                                        |
+| **Corniche tide**    | Everything rises like a swell, lists rolling in wave after wave                 | A slow swell (a little extra mass); content rises from below, a strong cascade, some parallax                          |
+| **Lighthouse sweep** | A quick beam sweeps across, lighting each row in turn                           | A fast, firm spring; content sweeps in from the side where reading starts, with the longest cascade                    |
+| **Felucca drift**    | Heavy and unhurried: surfaces glide in on a slant, content trailing like a sail | A heavy, slow spring played at 0.9×; content drifts in on a slant from the side where reading ends, with deep parallax |
+| **Magnetic**         | Pulled into place with one crisp tick past and back                             | A very stiff, lightly damped spring: a fast pull and one short overshoot, with a little stretch                        |
+| **Mercury**          | Liquid metal: shapes stretch as they travel and round off at rest               | A lively spring with strong liquid stretch, a light cascade and parallax                                               |
+| **Raindrop**         | Drops in from above and lands with an elastic bounce                            | The bounciest spring; content drops in from above and lands past its rest, with a cascade and some stretch             |
 
 A preset writes its values (stiffness, damping, mass, animation speed and the
 choreography below) and nothing else: reduce motion, follow system
@@ -25,10 +25,10 @@ any of its values afterwards shows **Custom**, and your existing tuning is
 preserved on upgrade.
 
 The six choreographed presets reach further when you let them. Under
-**Presets**, *Presets style the dock and wallpaper* (on by default) also sets
+**Presets**, _Presets style the dock and wallpaper_ (on by default) also sets
 each one's [dock animations](#dock) and wallpaper transition: Corniche tide →
 Tide, Lighthouse sweep → Wipe, Felucca drift → Dissolve, Magnetic → Glitch,
-Mercury → Shatter, Raindrop → Ripple. *Presets style windows too* (off by
+Mercury → Shatter, Raindrop → Ripple. _Presets style windows too_ (off by
 default) also sets the matching [window animations](#windows). The five
 classic presets change only `[motion]`. The two switches are
 `[motion] preset_desktop` and `preset_windows`. From the command line, `mandara msg motion presets`
@@ -49,10 +49,10 @@ spring. They are worked out from each surface's own spring as it moves, so
 they add no timers, and every surface still comes to rest exactly where it
 would without them.
 
-- **Entrance**: where entering content comes from. *From its button or
-  edge* (the default) keeps each surface's own path; *Rise from below*,
-  *Drop from above* (it lands on the spring's overshoot, so a loose spring
-  bounces), *Sweep from the reading side* and *Drift in on a slant* move the
+- **Entrance**: where entering content comes from. _From its button or
+  edge_ (the default) keeps each surface's own path; _Rise from below_,
+  _Drop from above_ (it lands on the spring's overshoot, so a loose spring
+  bounces), _Sweep from the reading side_ and _Drift in on a slant_ move the
   content of drop-down panels, the launcher, notification popups and
   on-screen displays from that direction instead. Sideways entrances mirror
   in right-to-left languages.
@@ -119,27 +119,27 @@ parallax = 0.4
 
 ## Windows
 
-**Window animations** (the *Windows* group) sets how windows open, close,
-move and switch workspaces: *Your compositor's own* (the default: Mandara
-writes nothing), *Fade*, *Swell* (rise from below), *Beam* (a quick sideways
-sweep), *Drift* (a slow, eased glide), *Snap* (zoom past and back),
-*Liquid* (a springy zoom) or *Drop* (fall in and bounce). **Window animation
+**Window animations** (the _Windows_ group) sets how windows open, close,
+move and switch workspaces: _Your compositor's own_ (the default: Mandara
+writes nothing), _Fade_, _Swell_ (rise from below), _Beam_ (a quick sideways
+sweep), _Drift_ (a slow, eased glide), _Snap_ (zoom past and back),
+_Liquid_ (a springy zoom) or _Drop_ (fall in and bounce). **Window animation
 speed** plays the style faster or slower (0.25× to 3×).
 
 These lines go only into Mandara's generated drop-in, never into your own
 config, and only for compositors whose own checker accepted them:
 
-| Compositor | What Mandara writes | Checked with |
-| --- | --- | --- |
-| MangoWM | `animation_type_open/close` (slide, zoom or fade), fades, durations, Bézier curves, zoom ratios, tag direction | `mango -p` |
-| Niri | `window-open` / `window-close` (duration and curve), springs for `window-movement` and `workspace-switch` | `niri validate` (26.04) |
-| Hyprland 0.55+ (Lua config) | `hl.curve` Bézier curves and `hl.animation` for windowsIn/Out/Move, fadeIn/Out and workspaces | `Hyprland --verify-config` (0.57) |
+| Compositor                  | What Mandara writes                                                                                            | Checked with                      |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| MangoWM                     | `animation_type_open/close` (slide, zoom or fade), fades, durations, Bézier curves, zoom ratios, tag direction | `mango -p`                        |
+| Niri                        | `window-open` / `window-close` (duration and curve), springs for `window-movement` and `workspace-switch`      | `niri validate` (26.04)           |
+| Hyprland 0.55+ (Lua config) | `hl.curve` Bézier curves and `hl.animation` for windowsIn/Out/Move, fadeIn/Out and workspaces                  | `Hyprland --verify-config` (0.57) |
 
 Older Hyprland setups (hyprlang) get none, since no Hyprland that reads that
 format was available to check them; Studio says so. Sway, River and labwc
 have no window animations, COSMIC and Plasma set their own, and Mandara can't
 set them on Umbriel or Aqueous yet: on those the controls stay visible with
-the reason instead. With *Compositor → Effects → Animations* off, nothing is
+the reason instead. With _Compositor → Effects → Animations_ off, nothing is
 written. MangoWM picks the edge a window slides from itself, and Niri has no
 slide or zoom of its own, so it gets each style's timing and springs.
 
@@ -148,8 +148,8 @@ The config is `[compositor.look.windows]` with `style` (`compositor`, `fade`,
 
 ## Wallpaper change
 
-The **Wallpaper change** card shows the same settings as *Studio →
-Wallpaper*: random transition each change, the fixed transition, where it
+The **Wallpaper change** card shows the same settings as _Studio →
+Wallpaper_: random transition each change, the fixed transition, where it
 starts and its length (`wallpaper.random_transition`, `transition`,
 `transition_origin`, `crossfade_ms`). With **Random transition each change**
 on, every wallpaper switch picks a different effect (never the same one
@@ -157,18 +157,18 @@ twice in a row when another choice exists); your chosen transition is kept
 for when the toggle is off. A slideshow that uses its own transition still
 uses that style.
 
-| Transition | How it looks | Drawn by |
-| --- | --- | --- |
-| Fade | The new wallpaper fades in | Compositor |
-| Wipe | The new wallpaper sweeps in from the reading side | Compositor |
-| Grow | A rounded window opens from the centre while the new image settles from a slight zoom | GPU |
-| Ripple | A wave spreads from the pointer or the centre, refracting both images, with a bright ring on its crest | GPU |
-| Tide | A noise-edged wave rises from the bottom with foam on its crest | GPU |
-| Tear | A jagged rip runs down the old image; both halves bend apart, then slide away and fall, with a paper-white torn edge and a drop shadow | GPU |
-| Glitch | Scan bands shear sideways with a brief red and cyan split, then settle on the new image | GPU |
-| Shatter | The old image cracks into 40 to 120 Voronoi shards (more on bigger screens and at a higher motion intensity) that burst from the origin, spin, catch the light on their edges and fall | GPU |
-| Dissolve | The old image burns away along a noise edge that glows in the theme's accent | GPU |
-| Sketch | See [below](#sketch-wallpaper-transition) | GPU |
+| Transition | How it looks                                                                                                                                                                           | Drawn by   |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Fade       | The new wallpaper fades in                                                                                                                                                             | Compositor |
+| Wipe       | The new wallpaper sweeps in from the reading side                                                                                                                                      | Compositor |
+| Grow       | A rounded window opens from the centre while the new image settles from a slight zoom                                                                                                  | GPU        |
+| Ripple     | A wave spreads from the pointer or the centre, refracting both images, with a bright ring on its crest                                                                                 | GPU        |
+| Tide       | A noise-edged wave rises from the bottom with foam on its crest                                                                                                                        | GPU        |
+| Tear       | A jagged rip runs down the old image; both halves bend apart, then slide away and fall, with a paper-white torn edge and a drop shadow                                                 | GPU        |
+| Glitch     | Scan bands shear sideways with a brief red and cyan split, then settle on the new image                                                                                                | GPU        |
+| Shatter    | The old image cracks into 40 to 120 Voronoi shards (more on bigger screens and at a higher motion intensity) that burst from the origin, spin, catch the light on their edges and fall | GPU        |
+| Dissolve   | The old image burns away along a noise edge that glows in the theme's accent                                                                                                           | GPU        |
+| Sketch     | See [below](#sketch-wallpaper-transition)                                                                                                                                              | GPU        |
 
 The GPU transitions are one fragment shader that samples the old and new
 desktops and computes each pixel, so there are no pieces and no seams
@@ -201,15 +201,15 @@ transitions** (zero makes them instant), stop while the dock is hidden, and
 with reduced motion every one of them is off: changes apply at once. At rest
 the dock always sits exactly where and how it would without them.
 
-| Setting | Styles (default first) | What moves |
-| --- | --- | --- |
-| **Opening apps** | *Bounce*, *Pulse*, *Ripple*, *Off* | A launching app's icon hops, swells and settles, or sends rings out from under it, until its first window appears |
-| **Apps asking for attention** | *Bounce*, *Pulse*, *Wiggle*, *Off* | An app with an urgent window or a critical notification calls you in short bursts with a rest between them |
-| **Running indicators** | *Grow*, *Fade*, *Instant* | The dots (or bar) under an app grow in as it opens windows and shrink away as it closes them |
-| **Minimizing** | *Dip*, *Pulse*, *Off* | The app's icon squashes into the dock and springs back, or swells once, when one of its windows minimizes (the window's own animation is the compositor's) |
-| **Adding and removing** | *Grow*, *Fade*, *Instant* | New icons grow in, removed ones shrink out, and the others slide over, also after you drag one to a new place |
-| **Showing and hiding** | *Slide*, *Fade*, *Zoom* | The dock slides in from its edge, fades in place, or grows out of its edge while fading in, for auto-hide too |
-| **Hover** | *Off*, *Lift*, *Highlight* | The icon under the pointer rises a little (`dock.hover_lift`, 0–16 px, 6 by default) or gets a soft plate behind it, on a spring, on top of magnification |
+| Setting                       | Styles (default first)             | What moves                                                                                                                                                 |
+| ----------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Opening apps**              | _Bounce_, _Pulse_, _Ripple_, _Off_ | A launching app's icon hops, swells and settles, or sends rings out from under it, until its first window appears                                          |
+| **Apps asking for attention** | _Bounce_, _Pulse_, _Wiggle_, _Off_ | An app with an urgent window or a critical notification calls you in short bursts with a rest between them                                                 |
+| **Running indicators**        | _Grow_, _Fade_, _Instant_          | The dots (or bar) under an app grow in as it opens windows and shrink away as it closes them                                                               |
+| **Minimizing**                | _Dip_, _Pulse_, _Off_              | The app's icon squashes into the dock and springs back, or swells once, when one of its windows minimizes (the window's own animation is the compositor's) |
+| **Adding and removing**       | _Grow_, _Fade_, _Instant_          | New icons grow in, removed ones shrink out, and the others slide over, also after you drag one to a new place                                              |
+| **Showing and hiding**        | _Slide_, _Fade_, _Zoom_            | The dock slides in from its edge, fades in place, or grows out of its edge while fading in, for auto-hide too                                              |
+| **Hover**                     | _Off_, _Lift_, _Highlight_         | The icon under the pointer rises a little (`dock.hover_lift`, 0–16 px, 6 by default) or gets a soft plate behind it, on a spring, on top of magnification  |
 
 **Animate opening applications** and **Bounce for attention** in **Studio →
 Dock** still turn the first two off, whatever their style. The icons the dock
@@ -240,7 +240,7 @@ reveal = "scale"
 
 ## Sketch wallpaper transition
 
-**Sketch** (the *Transition* choice in the **Wallpaper change** card, and in
+**Sketch** (the _Transition_ choice in the **Wallpaper change** card, and in
 **Studio → Wallpaper → Fit & effects**) draws line art of the new
 wallpaper first, over the old one washed in paper or night, then fills the
 image in. The lines are the picture's edges, found per pixel on the GPU.
@@ -252,15 +252,15 @@ from it and the distance from the nearest line, at half the screen's
 resolution) is made once per change on the job that loads the wallpaper,
 uploaded with the images and dropped.
 
-| Setting | Choices (default first) | What it does |
-| --- | --- | --- |
-| **Line colour** | *Theme accent*, *Ink black*, *White*, *The wallpaper's own colour* | Dark lines draw over a paper-light wash, light ones over a dark wash |
-| **Line thickness** | 2 px (0.5 to 6) | How thick the strokes are |
-| **Glow** | on | A soft halo under the lines |
-| **Drawing order** | *Subject first, then the background*, *Top to bottom*, *From the centre*, *From the pointer* | Which lines are drawn first |
-| **Drawing vs filling** | 0.55 (0.2 to 0.85) | The share of **Transition length** spent drawing; the rest fills the image in |
-| **Fill style** | *Watercolour bleed from the lines*, *Fade in*, *Wipe along the strokes* | How the image arrives once its lines are drawn |
-| **Keep the outline** | off | Leaves a faint copy of the lines over the wallpaper afterwards (it does not animate) |
+| Setting                | Choices (default first)                                                                      | What it does                                                                         |
+| ---------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| **Line colour**        | _Theme accent_, _Ink black_, _White_, _The wallpaper's own colour_                           | Dark lines draw over a paper-light wash, light ones over a dark wash                 |
+| **Line thickness**     | 2 px (0.5 to 6)                                                                              | How thick the strokes are                                                            |
+| **Glow**               | on                                                                                           | A soft halo under the lines                                                          |
+| **Drawing order**      | _Subject first, then the background_, _Top to bottom_, _From the centre_, _From the pointer_ | Which lines are drawn first                                                          |
+| **Drawing vs filling** | 0.55 (0.2 to 0.85)                                                                           | The share of **Transition length** spent drawing; the rest fills the image in        |
+| **Fill style**         | _Watercolour bleed from the lines_, _Fade in_, _Wipe along the strokes_                      | How the image arrives once its lines are drawn                                       |
+| **Keep the outline**   | off                                                                                          | Leaves a faint copy of the lines over the wallpaper afterwards (it does not animate) |
 
 Sketch reads best with a longer **Transition length** (1.5 to 2 s). With
 reduced motion it is a plain fade. The subject is drawn first only for
@@ -274,11 +274,11 @@ transition = "sketch"
 crossfade_ms = 1800
 
 [wallpaper.sketch]
-ink = "wallpaper"        # accent, ink, white, wallpaper
+ink = "wallpaper" # accent, ink, white, wallpaper
 line_width = 2.5
 glow = true
-draw_order = "subject"   # subject, top-down, center, pointer
+draw_order = "subject" # subject, top-down, center, pointer
 draw_share = 0.55
-fill_style = "bleed"     # fade, bleed, wipe
+fill_style = "bleed" # fade, bleed, wipe
 keep_outline = false
 ```

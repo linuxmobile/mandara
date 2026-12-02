@@ -14,11 +14,11 @@ show retrieval candidates and the final action preview in Classic, Grid and
 Beacon. Enter runs the previewed actions through Mandara's command dispatcher;
 Esc cancels. The preview is a proposal, so check its command and target values.
 
-| Component | Download including tokenizer | License |
-|---|---:|---|
-| Arctic Embed XS, int8 ONNX | about 24 MB | Apache-2.0 |
-| FunctionGemma 270M, Q4_K_M, default compiler | about 287 MB | Gemma |
-| Qwen3 0.6B, Q4_K_M, optional compiler | about 409 MB | Apache-2.0 |
+| Component                                    | Download including tokenizer | License    |
+| -------------------------------------------- | ---------------------------: | ---------- |
+| Arctic Embed XS, int8 ONNX                   |                  about 24 MB | Apache-2.0 |
+| FunctionGemma 270M, Q4_K_M, default compiler |                 about 287 MB | Gemma      |
+| Qwen3 0.6B, Q4_K_M, optional compiler        |                 about 409 MB | Apache-2.0 |
 
 The default setup downloads about 311 MB. These are verified artifact sizes,
 not RAM requirements. Inference needs additional working memory. The models

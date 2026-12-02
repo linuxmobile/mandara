@@ -35,7 +35,7 @@ Mandara is a platform as much as a shell:
 - **Show progress.** A long build, a backup or an AI agent can put a live
   progress ring in the bar (`mandara msg progress set build 40%`) and
   finish with a notification (`progress done build`).
-- **Name routines.** Launcher *skills* chain commands into one named step,
+- **Name routines.** Launcher _skills_ chain commands into one named step,
   and slash commands (`/g`, `/yt`, `/todo`, your own) turn the launcher into
   a command line.
 - **Theme everything, if you want.** One palette drives the shell and, for each app you switch on, your terminal,

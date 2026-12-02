@@ -10,12 +10,12 @@ The chevron beside each switch shows its setup information. Existing GTK,
 Qt, Kvantum, KDE, terminal and editor integrations are described in
 [Color science](color-science.md). Four more apps have native theme files:
 
-| App | Generated file, relative to `$XDG_CONFIG_HOME` (normally `~/.config`) | Activate it |
-|---|---|---|
-| Cava | `cava/themes/mandara` | Set `theme = 'mandara'` in your config's `[color]` section; press `r` to reload that selection, then `c` for later palette changes. |
-| tmux | `tmux/mandara.conf` | Add `source-file ~/.config/tmux/mandara.conf` to your tmux config, adapting the path if you use another config directory. Reload that file in tmux after a palette change. |
-| Zellij | `zellij/themes/mandara.kdl` | Set `theme "mandara"` in `zellij/config.kdl`. Theme files are reloaded live. |
-| Spicetify | `spicetify/Themes/Mandara/color.ini` and `user.css` | After installing and setting up Spicetify, select `current_theme Mandara` and `color_scheme Mandara` with its `config` command, then run `spicetify apply`. Use `spicetify refresh` after palette changes. |
+| App       | Generated file, relative to `$XDG_CONFIG_HOME` (normally `~/.config`) | Activate it                                                                                                                                                                                                |
+| --------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cava      | `cava/themes/mandara`                                                 | Set `theme = 'mandara'` in your config's `[color]` section; press `r` to reload that selection, then `c` for later palette changes.                                                                        |
+| tmux      | `tmux/mandara.conf`                                                   | Add `source-file ~/.config/tmux/mandara.conf` to your tmux config, adapting the path if you use another config directory. Reload that file in tmux after a palette change.                                 |
+| Zellij    | `zellij/themes/mandara.kdl`                                           | Set `theme "mandara"` in `zellij/config.kdl`. Theme files are reloaded live.                                                                                                                               |
+| Spicetify | `spicetify/Themes/Mandara/color.ini` and `user.css`                   | After installing and setting up Spicetify, select `current_theme Mandara` and `color_scheme Mandara` with its `config` command, then run `spicetify apply`. Use `spicetify refresh` after palette changes. |
 
 These built-in switches write only generated files. They do not edit apps' main
 configs, run Spicetify or signal other processes. Switching a built-in integration

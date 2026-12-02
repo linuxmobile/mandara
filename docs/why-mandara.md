@@ -41,41 +41,41 @@ widgets and plugins. Mandara takes the best idea from each and rebuilds them
 in Rust as one native, compiled program, with plugins compiled to sandboxed
 WebAssembly.
 
-| | **Mandara** | Noctalia v5 | Dux (DMS 2.0) | Caelestia |
-|---|---|---|---|---|
-| Runtime | **Native Rust binary (GPUI, wgpu/Vulkan)** | Native C++ binary (OpenGL ES, no Qt/GTK) | Quickshell + QML (+ Go) | Quickshell + QML |
-| Interpreted UI layer | **None** | None in the core; Luau for scripted widgets | QML/JS | QML/JS |
-| Animation | **Analytical spring physics, interruptible, ready for 1000 Hz** | Native (C++) | Qt animations | Qt animations |
-| Color engine | **Material You (HCT) palettes + OKLCH tweening** | Material You | Material You (matugen) | Material You |
-| Plugins | **Rust → sandboxed WebAssembly, hot-reloaded, GitHub marketplace** | Luau | QML | — |
-| Plugin crash isolation | **A trapping plugin is disabled; the shell keeps running** | In-process Luau VM | Shared process | Shared process |
-| Compositors | **MangoWM (tags), Niri, Hyprland, Umbriel, Sway, River (tags), KWin, Aqueous, labwc, COSMIC, all with native drivers** | Niri, Hyprland, … | Niri, Hyprland, … | Hyprland |
-| Compositor settings GUI | **Gaps, borders, rounding, blur, rules, keybinds; non-destructive drop-ins** | Partial | Yes | — |
-| Bar layouts | **Edge frame, glass pills, dynamic island, hairline, micro pill, notch; any screen edge** | Several | Several | Island |
-| Screen recording | **Built in (native screencopy → AV1/WebM, pure Rust)** | External tools | External tools | External tools |
-| OCR (copy text from screen) | **Built in, offline: English, العربية, Español, Français…** | — | — | — |
-| Interface languages | **21, with RTL Arabic, Persian and Urdu** | Several | Several | English |
-| Settings app | **Mandara Studio: 31 pages in six groups, live preview, drag-and-drop layout designer, maintenance and repair** | Settings panel | Settings app | Config files |
+|                             | **Mandara**                                                                                                            | Noctalia v5                                 | Dux (DMS 2.0)           | Caelestia        |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------- | ---------------- |
+| Runtime                     | **Native Rust binary (GPUI, wgpu/Vulkan)**                                                                             | Native C++ binary (OpenGL ES, no Qt/GTK)    | Quickshell + QML (+ Go) | Quickshell + QML |
+| Interpreted UI layer        | **None**                                                                                                               | None in the core; Luau for scripted widgets | QML/JS                  | QML/JS           |
+| Animation                   | **Analytical spring physics, interruptible, ready for 1000 Hz**                                                        | Native (C++)                                | Qt animations           | Qt animations    |
+| Color engine                | **Material You (HCT) palettes + OKLCH tweening**                                                                       | Material You                                | Material You (matugen)  | Material You     |
+| Plugins                     | **Rust → sandboxed WebAssembly, hot-reloaded, GitHub marketplace**                                                     | Luau                                        | QML                     | —                |
+| Plugin crash isolation      | **A trapping plugin is disabled; the shell keeps running**                                                             | In-process Luau VM                          | Shared process          | Shared process   |
+| Compositors                 | **MangoWM (tags), Niri, Hyprland, Umbriel, Sway, River (tags), KWin, Aqueous, labwc, COSMIC, all with native drivers** | Niri, Hyprland, …                           | Niri, Hyprland, …       | Hyprland         |
+| Compositor settings GUI     | **Gaps, borders, rounding, blur, rules, keybinds; non-destructive drop-ins**                                           | Partial                                     | Yes                     | —                |
+| Bar layouts                 | **Edge frame, glass pills, dynamic island, hairline, micro pill, notch; any screen edge**                              | Several                                     | Several                 | Island           |
+| Screen recording            | **Built in (native screencopy → AV1/WebM, pure Rust)**                                                                 | External tools                              | External tools          | External tools   |
+| OCR (copy text from screen) | **Built in, offline: English, العربية, Español, Français…**                                                            | —                                           | —                       | —                |
+| Interface languages         | **21, with RTL Arabic, Persian and Urdu**                                                                              | Several                                     | Several                 | English          |
+| Settings app                | **Mandara Studio: 31 pages in six groups, live preview, drag-and-drop layout designer, maintenance and repair**        | Settings panel                              | Settings app            | Config files     |
 
 Desktop and system features:
 
-| | **Mandara** | Noctalia v5 | Dux (DMS 2.0) | Caelestia |
-|---|---|---|---|---|
-| Idle & screens off | **Lock / screens off / sleep, mains vs battery timeouts, lock before sleep (`ext-idle-notify`)** | Yes | Yes | n/s |
-| Night light | **Sun schedule or fixed times, transitions, app exceptions (`wlr-gamma-control`)** | Yes | Yes | n/s |
-| Display settings | **Arrangement, modes, scale, VRR, revert countdown, auto profiles, DDC/CI brightness** | External-monitor brightness | Yes | n/s |
-| App dock | **Plugin: magnification, smart auto-hide, per display** | Yes | Yes | n/s |
-| Alt-Tab window switcher | **Live previews, MRU, screen time** | Yes | Compositor overview | n/s |
-| Hot corners | **Yes, any action or command** | Yes | Yes | n/s |
-| Calendar events | **ICS / webcal feeds and folders, reminders (no CalDAV yet)** | CalDAV / ICS | Tasks only | n/s |
-| VPN & hotspot | **VPN switch, WireGuard / OpenVPN import, hotspot with QR** | VPN | VPN + hotspot | n/s |
-| Keyboard, mouse & touchpad | **Written to compositor drop-ins, layout labels** | Layout labels | Yes | n/s |
-| Settings profiles & backup | **Profiles, undo, export / import, support report** | Export, support report | Theme registry | n/s |
-| User accounts | **AccountsService: create, edit, photos, passwords** | — | Yes | n/s |
-| Lock screen | **`ext-session-lock` + PAM, configurable look** | Yes | Yes | Yes |
-| Polkit agent | **Built in** | Yes | n/s | n/s |
-| Keyring unlock | **GCR prompter, unlock at login (GNOME Keyring, KWallet), KeePassXC dialog** | n/s | n/s | n/s |
-| System tray | **StatusNotifierWatcher + menus** | Yes | Yes | Yes |
+|                            | **Mandara**                                                                                      | Noctalia v5                 | Dux (DMS 2.0)       | Caelestia |
+| -------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------- | ------------------- | --------- |
+| Idle & screens off         | **Lock / screens off / sleep, mains vs battery timeouts, lock before sleep (`ext-idle-notify`)** | Yes                         | Yes                 | n/s       |
+| Night light                | **Sun schedule or fixed times, transitions, app exceptions (`wlr-gamma-control`)**               | Yes                         | Yes                 | n/s       |
+| Display settings           | **Arrangement, modes, scale, VRR, revert countdown, auto profiles, DDC/CI brightness**           | External-monitor brightness | Yes                 | n/s       |
+| App dock                   | **Plugin: magnification, smart auto-hide, per display**                                          | Yes                         | Yes                 | n/s       |
+| Alt-Tab window switcher    | **Live previews, MRU, screen time**                                                              | Yes                         | Compositor overview | n/s       |
+| Hot corners                | **Yes, any action or command**                                                                   | Yes                         | Yes                 | n/s       |
+| Calendar events            | **ICS / webcal feeds and folders, reminders (no CalDAV yet)**                                    | CalDAV / ICS                | Tasks only          | n/s       |
+| VPN & hotspot              | **VPN switch, WireGuard / OpenVPN import, hotspot with QR**                                      | VPN                         | VPN + hotspot       | n/s       |
+| Keyboard, mouse & touchpad | **Written to compositor drop-ins, layout labels**                                                | Layout labels               | Yes                 | n/s       |
+| Settings profiles & backup | **Profiles, undo, export / import, support report**                                              | Export, support report      | Theme registry      | n/s       |
+| User accounts              | **AccountsService: create, edit, photos, passwords**                                             | —                           | Yes                 | n/s       |
+| Lock screen                | **`ext-session-lock` + PAM, configurable look**                                                  | Yes                         | Yes                 | Yes       |
+| Polkit agent               | **Built in**                                                                                     | Yes                         | n/s                 | n/s       |
+| Keyring unlock             | **GCR prompter, unlock at login (GNOME Keyring, KWallet), KeePassXC dialog**                     | n/s                         | n/s                 | n/s       |
+| System tray                | **StatusNotifierWatcher + menus**                                                                | Yes                         | Yes                 | Yes       |
 
 The comparison reflects the projects as we understand them at the time of
 writing. The second table comes from a survey of Noctalia v5.4.0's and Dux

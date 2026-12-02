@@ -25,11 +25,11 @@ mandara greeter --demo
 
 The demo opens as an overlay on your current session. Nothing is real:
 
-* greetd is never contacted, the password is **not** checked against the
+- greetd is never contacted, the password is **not** checked against the
   system (any non-empty password "works"; type `wrong` to see the failure
   animation), no session is started;
-* Sleep / Restart / Shut Down are disabled (they never call logind);
-* **Esc Esc** or the **Exit demo** button closes it; a "successful login"
+- Sleep / Restart / Shut Down are disabled (they never call logind);
+- **Esc Esc** or the **Exit demo** button closes it; a "successful login"
   plays the zoom-and-dissolve transition and closes it.
 
 Options: `--lang ar`, `--theme mandara-obsidian`, `--background
@@ -98,27 +98,27 @@ Login screen — switch plan
   Undo: sudo mandara greeter restore latest
 ```
 
-* **greetd greeters**: only the `command` line of `[default_session]`
+- **greetd greeters**: only the `command` line of `[default_session]`
   changes — comments, `user` (`greeter`, `_greetd`, …), `[terminal]` and
   `[initial_session]` stay exactly as they were. The rewrite is checked
   (it must parse and differ only in that key) and a config that doesn't
   parse is never touched. Mandara Login runs in `cage` like `install` does
   (`--compositor niri|hyprland` for the others) and its runtime files are
   put in place too.
-* **Display managers**: the current one is disabled and the chosen one
+- **Display managers**: the current one is disabled and the chosen one
   enabled (`systemctl disable/enable`, never `--now`).
-* It refuses without root, validates first (binary installed, unit present,
+- It refuses without root, validates first (binary installed, unit present,
   config parses), keeps a timestamped backup with a `manifest.toml` per
   switch in `/var/lib/mandara-greeter-backups` (only root can change it,
   unlike the folder the login screen's user owns), and rolls back files and units if
   a step fails.
-* `restore latest` (or a backup id) puts the backed-up files back, removes
+- `restore latest` (or a backup id) puts the backed-up files back, removes
   files the switch created, and with `--apply` moves `display-manager.service`
   back if the switch had moved it. It runs only the service commands that
   switch could have written, for its own units. Backups made by older
   releases in `/var/lib/mandara-greeter/backups` still restore when root
   owns them and nobody else can write them.
-* `MANDARA_GREETER_DRY_RUN=1` turns `use` and `restore` (and Studio's
+- `MANDARA_GREETER_DRY_RUN=1` turns `use` and `restore` (and Studio's
   switch) into plan-only runs.
 
 Changes take effect the next time the login screen starts — normally the
@@ -155,6 +155,7 @@ never runs on its own):
    command = "cage -s -m last -- /usr/local/lib/mandara/mandara-greeter greeter"
    user = "greeter"
    ```
+
 6. detects the enabled display manager (`display-manager.service` → sddm,
    plasmalogin, gdm, lightdm, ly, …) and prints the switch commands; with `--apply` it
    runs them:
@@ -191,7 +192,7 @@ e.g. `sudo systemctl disable greetd && sudo systemctl enable sddm`.
 Mandara Login runs on FreeBSD under greetd and `cage` like anywhere else;
 only the plumbing differs:
 
-* **greetd isn't packaged for FreeBSD yet** (a port is under review), and
+- **greetd isn't packaged for FreeBSD yet** (a port is under review), and
   upstream greetd builds only on Linux. Build its FreeBSD branch (it adds
   FreeBSD's VTs, an rc script and a PAM sample). Install the tools as
   root:
@@ -226,11 +227,12 @@ only the plumbing differs:
 
   Then `sudo mandara greeter use mandara --apply` (or Studio → Login
   screen → Login manager) points greetd at Mandara Login.
-* **Config:** `/usr/local/etc/greetd/config.toml` (greetd's FreeBSD
+
+- **Config:** `/usr/local/etc/greetd/config.toml` (greetd's FreeBSD
   build reads it before `/etc/greetd/config.toml`). A config Mandara
   writes from scratch uses VT 8 (`/dev/ttyv8`, past the eight gettys of
   `/etc/ttys`).
-* **Switching** uses rc.conf instead of systemd: the active login screen is
+- **Switching** uses rc.conf instead of systemd: the active login screen is
   the one with `<name>_enable="YES"` (`greetd`, `sddm`, `gdm`, `lightdm`…,
   rc scripts in `/usr/local/etc/rc.d` and `/etc/rc.d`), and `--apply` runs
   `sysrc -s sddm sddm_enable=NO` and `sysrc -s greetd greetd_enable=YES`.
@@ -239,7 +241,7 @@ only the plumbing differs:
   setting that counts is the one changed. `greeter restore` puts back
   the value each setting had, in the file it was in, and removes one that
   wasn't set anywhere. Nothing is started or stopped.
-* **Power buttons:** Sleep, Restart and Shut Down on the login screen ask
+- **Power buttons:** Sleep, Restart and Shut Down on the login screen ask
   ConsoleKit2, which `mandara install` installs (D-Bus starts it when
   asked). The login screen's user (greetd's `[default_session] user`,
   usually `greeter`) has no ConsoleKit2 session, so ConsoleKit2 refuses it
@@ -278,7 +280,8 @@ only the plumbing differs:
   `acpiconf -s 3` directly, which FreeBSD allows only to root and
   `operator`. Mandara doesn't add anyone there, so the login screen then
   shows what went wrong and points to this section.
-* **PAM:** OpenPAM looks for greetd's policy in `/etc/pam.d/greetd`, then
+
+- **PAM:** OpenPAM looks for greetd's policy in `/etc/pam.d/greetd`, then
   in the `greetd` lines of `/etc/pam.conf`, then in ports'
   `/usr/local/etc/pam.d/greetd`, and uses the first one it finds
   (pam.conf(5)). `keyring-unlock` copies greetd's file from
@@ -299,7 +302,7 @@ only the plumbing differs:
   Add the lines to `/etc/pam.conf` yourself, each starting with `greetd`
   (`greetd auth optional pam_gnome_keyring.so`), or move greetd's lines
   into `/etc/pam.d/greetd` first.
-* **Password prompts** (polkit) need a ConsoleKit2 session for apps other
+- **Password prompts** (polkit) need a ConsoleKit2 session for apps other
   than the shell. First make sure ConsoleKit2 is installed
   (`sudo pkg install consolekit2`) and that
   `/usr/local/lib/pam_ck_connector.so` exists: OpenPAM fails the whole
@@ -335,16 +338,16 @@ sudo mandara greeter keyring-unlock --apply    # add the lines (backed up first)
 sudo mandara greeter keyring-unlock --remove   # take Mandara's lines out again
 ```
 
-* Only installed modules are added: the module directories of every
+- Only installed modules are added: the module directories of every
   distribution are searched (`/usr/lib/security`, `/usr/lib64/security`,
   `/lib/x86_64-linux-gnu/security`, `/usr/lib/aarch64-linux-gnu/security`,
   …). Packages: Arch `gnome-keyring` / `kwallet-pam`; Debian and Ubuntu
   `libpam-gnome-keyring` / `libpam-kwallet5`; Fedora `gnome-keyring-pam` /
   `pam-kwallet`; openSUSE `gnome-keyring-pam` / `pam_kwallet6`.
-* A module the stack already runs — wired by the distribution (openSUSE's
+- A module the stack already runs — wired by the distribution (openSUSE's
   `pam-config` puts gnome-keyring in `common-auth`) or by hand — is left
   alone: includes and substacks are followed.
-* The `auth` lines go right after the stack that checks your password (the
+- The `auth` lines go right after the stack that checks your password (the
   last `include` / `substack` / `@include` that runs `pam_unix` or similar —
   on Fedora before `auth include postlogin`, like GDM's file), the `session`
   lines after the last session line. They are `optional` and start with
@@ -361,17 +364,18 @@ sudo mandara greeter keyring-unlock --remove   # take Mandara's lines out again
   `pam_kwallet5.so` gets `force_run` (and `auto_start` for the session):
   greetd sets `XDG_SESSION_TYPE` only after authentication, so the module
   would otherwise skip the login as "not graphical".
-* The file is `/etc/pam.d/greetd` (or the service named by greetd's
+
+- The file is `/etc/pam.d/greetd` (or the service named by greetd's
   `[general] service`). When only the distribution's `/usr/lib/pam.d/greetd`
   exists (openSUSE), a copy goes to `/etc/pam.d`, which takes precedence,
   and `--remove` deletes it again.
-* It refuses without root, backs the file up under
+- It refuses without root, backs the file up under
   `/var/lib/mandara-greeter-backups/<timestamp>/` (so `greeter restore
   latest` undoes it too), checks that nothing outside its markers changes,
   verifies the write and rolls back on any error. Running it twice changes
   nothing; a module installed later is added on the next run.
   `MANDARA_GREETER_DRY_RUN=1` turns it into a plan-only run.
-* `sudo mandara greeter install --apply` sets this up by default
+- `sudo mandara greeter install --apply` sets this up by default
   (`--no-keyring-unlock` skips it), and `mandara install` offers it after
   switching to Mandara Login.
 
@@ -407,7 +411,7 @@ the password is checked; reduced motion holds it still.
 
 Three looks put the sign-in somewhere other than the middle:
 
-* **Ghostline**, on the left: graphite and ice-white hairlines with one
+- **Ghostline**, on the left: graphite and ice-white hairlines with one
   cold cyan accent and a sparing pink-magenta one. A bracketed wireframe
   panel holds a ruled header with the computer's name, live readouts (the
   keyboard layout, the uptime and the time zone, read from the system and
@@ -417,14 +421,14 @@ Three looks put the sign-in somewhere other than the middle:
   digits stack beside a ruler of the day whose marker shows the time, and
   a measured frame (corner brackets, a faint grid, tick rulers and a slow
   scan line) sits over the backdrop.
-* **Chrome Halo**, on the right: deep ink and holographic light, warm. A
+- **Chrome Halo**, on the right: deep ink and holographic light, warm. A
   light clock and the date sit inside a luminous ring of iridescent arcs
   in the theme's three accents; the arcs turn slowly, step with each key,
   brighten while you type and flash coral on a wrong password, and a small
   satellite traces an outer orbit. The sign-in is a machined double-bezel
   module (an outer tray with a hairline rim around an inner core) with a
   recessed field and a pill button whose arrow sits in a circle of its own.
-* **Meridian**: no card and no boxes. One calm field (dawn ivory to pale
+- **Meridian**: no card and no boxes. One calm field (dawn ivory to pale
   stone, or deep ink with the light colours off) crossed by a single
   hairline at the golden height, which draws itself in from the centre and
   brightens around the caret. Your name and the characters you type are
@@ -470,7 +474,7 @@ The secure locker keeps its existing password handling and blank-display policy.
 </tr>
 </table>
 
-**Dynamic colour** (`theme.from_wallpaper`, *Colours from the wallpaper* in
+**Dynamic colour** (`theme.from_wallpaper`, _Colours from the wallpaper_ in
 Theme & glass) builds Material's dark tonal scheme from the leading colour of
 the still behind the login screen: the picked person's shared wallpaper or
 your slideshow. It is picked from a small copy while the still is decoded,
@@ -487,16 +491,16 @@ missing and the package to install (e.g. "greetd isn't installed — install it
 first (package greetd)"). With `MANDARA_GREETER_DRY_RUN=1` Studio's switch is
 a dry run.
 
-* **Drag elements on the preview.** They snap to the nearest of nine anchors
+- **Drag elements on the preview.** They snap to the nearest of nine anchors
   (corners, edges, center) and keep their offset; guides show while you
   drag. Click an element to edit its anchor, offset, scale and visibility;
   `+` / `−` in the element list change the stacking order.
-* Groups: Login manager · Layout · Background · Clock & date · User & password · Session &
+- Groups: Login manager · Layout · Background · Clock & date · User & password · Session &
   power · Theme & glass · Motion · Accessibility.
-* Preview buttons play the entrance, typing, a wrong password, the success
+- Preview buttons play the entrance, typing, a wrong password, the success
   transition, or the idle clock.
-* **Preview full screen** runs `mandara greeter --demo` with the draft.
-* **Apply to login screen** runs `pkexec <admin> greeter apply-config`
+- **Preview full screen** runs `mandara greeter --demo` with the draft.
+- **Apply to login screen** runs `pkexec <admin> greeter apply-config`
   (validates the draft and installs it as `/etc/mandara/greeter.toml`; the
   previous file is kept as `.bak`).
 
@@ -509,7 +513,6 @@ Studio checks that root owns the file and every folder above it. Without
 one yet, the first such action installs the helper from your binary (`pkexec
 install -D -o root -g root -m 0755 …`, one more approval), and after that your
 own copy never runs as root.
-
 
 ## Public widgets
 
@@ -549,70 +552,70 @@ calendar events and account data are not available to these widgets.
 1080-pixel-tall reference screen and scale with the output.
 
 ```toml
-language = "auto"                # or en, ar, fa, ur, es, pt, fr, it, de, tr, ru, hi, mr, bn, te, id, sw, vi, zh, ja, ko
+language = "auto" # or en, ar, fa, ur, es, pt, fr, it, de, tr, ru, hi, mr, bn, te, id, sw, vi, zh, ja, ko
 
 [background]
-user_wallpaper = true            # the picked person's own wallpaper, when shared
-mode = "auto"                    # auto | video | stills | aurora | solid
-video = "auto"                   # auto | lite | off (decoding)
+user_wallpaper = true # the picked person's own wallpaper, when shared
+mode = "auto" # auto | video | stills | aurora | solid
+video = "auto" # auto | lite | off (decoding)
 video_dirs = ["/usr/share/mandara/login/videos"]
 image_dirs = ["/usr/share/mandara/login/backgrounds"]
 shuffle = true
-playlist = []                    # file names in order (optional)
-clip_seconds = 30                # with several clips, each plays at least this long
+playlist = [] # file names in order (optional)
+clip_seconds = 30 # with several clips, each plays at least this long
 crossfade_ms = 1400
 still_seconds = 16
 still_fade_ms = 2600
-ken_burns = 0.12                 # zoom range of the slideshow
-playback_rate = 1.0              # 0.5 = dreamy slow motion
+ken_burns = 0.12 # zoom range of the slideshow
+playback_rate = 1.0 # 0.5 = dreamy slow motion
 dim = 0.08
 vignette = 0.4
 grain = 1.0
-blur = 0.0                       # stills blurred; videos at reduced resolution
-tint = ""                        # "#rrggbb"
+blur = 0.0 # stills blurred; videos at reduced resolution
+tint = "" # "#rrggbb"
 tint_strength = 0.0
-solid = ""                       # color for mode = "solid"
-orbs = true                      # drifting light orbs
+solid = "" # color for mode = "solid"
+orbs = true # drifting light orbs
 orb_intensity = 0.5
-parallax = 14.0                  # pointer parallax depth (px)
-overlay = "none"                 # none | hud (a measured frame) | prism (holographic light) | horizon (a calm field and a line; covers the backdrop)
+parallax = 14.0 # pointer parallax depth (px)
+overlay = "none" # none | hud (a measured frame) | prism (holographic light) | horizon (a calm field and a line; covers the backdrop)
 
 [clock]
 format_24h = true
 seconds = false
-font = ""                        # empty = display font (Alexandria)
+font = "" # empty = display font (Alexandria)
 size = 150.0
 weight = 700
-idle_weight = 0                  # weight of the big idle clock (0 = the same)
+idle_weight = 0 # weight of the big idle clock (0 = the same)
 opacity = 0.95
 roll_digits = true
-stacked = false                  # hours over minutes
-tint = false                     # hours in a tone of the accent
-face = "digits"                  # digits | ruler (beside a ruler of the day) | halo (in a ring of light) | vast (enormous, behind everything)
+stacked = false # hours over minutes
+tint = false # hours in a tone of the accent
+face = "digits" # digits | ruler (beside a ruler of the day) | halo (in a ring of light) | vast (enormous, behind everything)
 
 [date]
-format = ""                      # strftime; empty = the language's default
+format = "" # strftime; empty = the language's default
 font = ""
 size = 24.0
 weight = 600
 opacity = 0.9
 
 [user]
-list = "all"                     # all | last-user | manual
-avatar_shape = "circle"          # circle | squircle | rounded | bare (no frame) | cookie (scalloped)
-avatar_source = "auto"           # auto (AccountsService / ~/.face) | monogram | icon
+list = "all" # all | last-user | manual
+avatar_shape = "circle" # circle | squircle | rounded | bare (no frame) | cookie (scalloped)
+avatar_source = "auto" # auto (AccountsService / ~/.face) | monogram | icon
 avatar_size = 108.0
-glow_ring = true                 # breathing accent ring
+glow_ring = true # breathing accent ring
 show_name = true
 name_size = 20.0
-hidden = []                      # login names never listed
-switcher = "faces"               # faces | chips (the other people)
+hidden = [] # login names never listed
+switcher = "faces" # faces | chips (the other people)
 
 [password]
-style = "glass"                  # glass | solid | inset | outline | underline | filled | terminal | recessed
-submit = "inside"                # inside | beside | hidden (Enter signs in) | pill (a full-width pill under the field)
-mask = "dots"                    # dots | shapes (a varied shape per character)
-accent_border = false            # accent border while focused
+style = "glass" # glass | solid | inset | outline | underline | filled | terminal | recessed
+submit = "inside" # inside | beside | hidden (Enter signs in) | pill (a full-width pill under the field)
+mask = "dots" # dots | shapes (a varied shape per character)
+accent_border = false # accent border while focused
 text_size = 15.0
 width = 340.0
 height = 48.0
@@ -623,53 +626,53 @@ keystroke_ripple = true
 glow = true
 
 [session]
-default = ""                     # e.g. "niri"; a user's last choice wins
+default = "" # e.g. "niri"; a user's last choice wins
 x11 = true
-style = "pill"                   # pill | field (full width) | chip (with a menu)
+style = "pill" # pill | field (full width) | chip (with a menu)
 
 [power]
 suspend = true
 reboot = true
 poweroff = true
 labels = true
-style = "soft"                   # soft | outlined | tonal
+style = "soft" # soft | outlined | tonal
 size = 44.0
 
-[card]                           # user, password and session on one card
+[card] # user, password and session on one card
 enabled = false
 width = 460.0
 padding = 22.0
 radius = 22.0
-fill = ""                        # #rrggbb, empty = the theme's surface
+fill = "" # #rrggbb, empty = the theme's surface
 opacity = 1.0
 border = 1.0
-border_color = ""                # #rrggbb, empty = the theme's outline
-back_button = true               # back to the user switcher
+border_color = "" # #rrggbb, empty = the theme's outline
+back_button = true # back to the user switcher
 session_inside = true
-style = "plain"                  # plain | hud (wireframe, live readouts) | bezel (double bezel) | horizon (no card: on a line)
+style = "plain" # plain | hud (wireframe, live readouts) | bezel (double bezel) | horizon (no card: on a line)
 
-[logo]                           # shown with the "logo" layout element
-path = ""                        # PNG / SVG, empty = Mandara's emblem
+[logo] # shown with the "logo" layout element
+path = "" # PNG / SVG, empty = Mandara's emblem
 size = 56.0
 opacity = 0.9
-accent = false                   # the emblem in a tone of the accent
+accent = false # the emblem in a tone of the accent
 
 [keyboard]
-layout = ""                      # empty = detected
+layout = "" # empty = detected
 
 [banner]
-text = ""                        # e.g. "Authorized use only"
+text = "" # e.g. "Authorized use only"
 size = 14.0
 
 [theme]
-preset = "montaza-twilight"      # `mandara themes`
-accent = ""                      # "#rrggbb" override
+preset = "montaza-twilight" # `mandara themes`
+accent = "" # "#rrggbb" override
 glass = 0.18
 rim = 0.6
 roundness = 1.0
-switcher = []                    # schemes the "themes" element offers (ids)
-from_wallpaper = false           # colours from the picture behind (dynamic colour)
-light = false                    # the theme's light colours: light controls with dark text (text on the backdrop follows the backdrop)
+switcher = [] # schemes the "themes" element offers (ids)
+from_wallpaper = false # colours from the picture behind (dynamic colour)
+light = false # the theme's light colours: light controls with dark text (text on the backdrop follows the backdrop)
 
 [motion]
 entrance = true
@@ -681,12 +684,12 @@ shake_strength = 1.0
 shake_spring = { stiffness = 1100.0, damping = 16.0 }
 success_spring = { stiffness = 55.0, damping = 15.0 }
 success_zoom = 0.10
-idle_seconds = 30                # back to the big idle clock (0 = never)
+idle_seconds = 30 # back to the big idle clock (0 = never)
 start_idle = true
 idle_spring = { stiffness = 140.0, damping = 22.0 }
 
 [accessibility]
-reduced_motion = false           # springs snap, nothing drifts or rolls
+reduced_motion = false # springs snap, nothing drifts or rolls
 large_text = false
 high_contrast = false
 
@@ -696,7 +699,7 @@ high_contrast = false
 # With the card on, the user element places the whole card.
 [[layout]]
 element = "clock"
-anchor = "top"                   # top-left … bottom-right, center
+anchor = "top" # top-left … bottom-right, center
 x = 0.0
 y = 108.0
 scale = 1.0
@@ -730,17 +733,17 @@ dav1d, built without assembly) feeds a conversion thread (BT.709 / BT.601 /
 BT.2020, limited or full range → BGRA) through a small queue; the UI shows
 the newest frame that is due and drops late ones, so it never waits on the
 decoder. If decoding falls behind for a sustained period the clock pauses
-instead of jumping, then it switches to *lite* decoding (CDEF and loop
+instead of jumping, then it switches to _lite_ decoding (CDEF and loop
 restoration off, no film grain, half-resolution conversion above 1080p),
 and if that still can't keep up it falls back to the slideshow / aurora.
 
 Measured on a Ryzen 9 9950X (16 cores), synthetic textured AV1 clips
 (`crates/mandara-media/examples/make_test_clip.rs`), release-optimized decoder:
 
-| clip | decode | decode + convert (pipelined) | in the greeter |
-| --- | --- | --- | --- |
-| 1080p | 83–97 fps (114 lite) | ~70–90 fps | 24/24 fps, 0 dropped, ~5–7 ms per frame |
-| 2160p | 41 fps (all cores), 21 fps (4 threads), 10 fps (2 threads) | ~34–41 fps | — |
+| clip  | decode                                                     | decode + convert (pipelined) | in the greeter                          |
+| ----- | ---------------------------------------------------------- | ---------------------------- | --------------------------------------- |
+| 1080p | 83–97 fps (114 lite)                                       | ~70–90 fps                   | 24/24 fps, 0 dropped, ~5–7 ms per frame |
+| 2160p | 41 fps (all cores), 21 fps (4 threads), 10 fps (2 threads) | ~34–41 fps                   | —                                       |
 
 Real footage is heavier than the synthetic clips; on 4-core machines prefer
 1080p/1440p. Measure your own clip:
@@ -801,7 +804,7 @@ under the field, follow-up prompts (OTP codes, "new password") reuse it.
 
 ## Troubleshooting
 
-* **Slow rendering on older graphics hardware** — the login screen can use
+- **Slow rendering on older graphics hardware** — the login screen can use
   OpenGL without shader storage buffers or compute support. Update Mandara
   through **Studio → About → Update now**, then refresh its separate installed
   login-screen copy with `sudo mandara greeter use mandara --apply`. Review
@@ -813,10 +816,10 @@ under the field, follow-up prompts (OTP codes, "new password") reuse it.
   Its terminal output names the selected adapter and reports frame timings;
   Esc twice closes the preview. A fast solid preview alone does not establish
   whether the installed login screen is using the same driver or background.
-* **Black screen / greetd falls back to a text prompt** — check
+- **Black screen / greetd falls back to a text prompt** — check
   `journalctl -u greetd -b`. Make sure `cage` is installed and that
   `/usr/local/lib/mandara/mandara-greeter greeter` exists and is executable.
-* **A TTY/terminal flashes around login, restart or shutdown** — Mandara
+- **A TTY/terminal flashes around login, restart or shutdown** — Mandara
   wraps the login compositor and every Wayland and X11 session with
   `mandara greeter handoff`, which keeps the login VT in graphics mode until
   the display takes over. Power actions blank the console before logind
@@ -825,7 +828,7 @@ under the field, follow-up prompts (OTP codes, "new password") reuse it.
   path greetd runs. Other login managers and display managers start their own
   sessions outside this handoff, and kernel shutdown messages after logind
   are outside the shell's control.
-* **"Calling import-environment without a list of variable names is
+- **"Calling import-environment without a list of variable names is
   deprecated" at login** — Niri's `niri-session` wrapper still uses the bare
   `systemctl --user import-environment` call. When Mandara Login starts a Niri
   session, its handoff puts a tiny user-owned `systemctl` shim at the front of
@@ -835,19 +838,19 @@ under the field, follow-up prompts (OTP codes, "new password") reuse it.
   updates cannot bring the warning back. Refresh the installed greeter with `sudo mandara
   greeter use mandara --apply` to get the new handoff. Sessions started by
   other login managers are outside this handoff.
-* **"GREETD_SOCK is not set"** — `mandara greeter` without `--demo` only runs
+- **"GREETD_SOCK is not set"** — `mandara greeter` without `--demo` only runs
   under greetd.
-* **No avatar** — the greeter user can't read `~/.face`; set a picture in
+- **No avatar** — the greeter user can't read `~/.face`; set a picture in
   your desktop's user settings (AccountsService,
   `/var/lib/AccountsService/icons/<user>`).
-* **Videos don't play** — only AV1 is supported; check the log for the clip's
+- **Videos don't play** — only AV1 is supported; check the log for the clip's
   error and convert it as above. Clips in your home folder aren't readable
   by the greeter user: copy them to `/usr/share/mandara/login/videos/`.
-* **Wrong language / layout** — set `language` and `[keyboard] layout` in
+- **Wrong language / layout** — set `language` and `[keyboard] layout` in
   `/etc/mandara/greeter.toml`. Translations use the selected version's external
   `.mlang` pack in `/usr/local/share/mandara/locales/<version>/` (or the package's
   system data directory). Installing or applying the login configuration prepares
   that pack. Login wording shares the shell's pack under separate `greeter:` keys;
   neither catalog is embedded in the executable. The login process never downloads
   languages and falls back to English if its pack is missing.
-* **Go back to your old display manager** — `sudo mandara greeter uninstall --apply`.
+- **Go back to your old display manager** — `sudo mandara greeter uninstall --apply`.

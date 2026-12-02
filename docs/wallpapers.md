@@ -20,11 +20,11 @@ The wallpaper picker and engine, and Mandara's own wallpaper generator.
   drawn per pixel on the GPU (see [Motion](motion.md#wallpaper-change) for
   how each looks), optional **random transition each change**, separate
   **light and dark wallpapers** and **per-display wallpapers**.
-- **In Studio** (*Studio → Wallpaper*): the page opens on the wallpaper on
+- **In Studio** (_Studio → Wallpaper_): the page opens on the wallpaper on
   your desktop, large, with its size, folder and colours, then every
   wallpaper in your folder as a fast, paged grid of thumbnails: click (or
   use the arrow keys and Enter) to switch, filter by name, add to the
-  slideshow playlist. Tabs hold the slideshow, *Fit & effects*, and the
+  slideshow playlist. Tabs hold the slideshow, _Fit & effects_, and the
   generator and Wallhaven when those plugins are on.
 
 <table>
@@ -36,8 +36,8 @@ The wallpaper picker and engine, and Mandara's own wallpaper generator.
 
 ### Sketch transition
 
-Pick **Sketch** as the transition (*Studio → Wallpaper → Fit & effects*, or
-*Studio → Motion → Wallpaper change*) and line art of the new wallpaper draws
+Pick **Sketch** as the transition (_Studio → Wallpaper → Fit & effects_, or
+_Studio → Motion → Wallpaper change_) and line art of the new wallpaper draws
 itself first, its subject's contour first when Mandara has a depth mask for
 it, then the image fills in: fading, bleeding outward from the lines like
 watercolour, or wiping along the strokes. Line colour (theme accent, ink
@@ -54,13 +54,13 @@ A third-party plugin can play live wallpapers, such as Wallpaper Engine
 scenes and videos from your Steam Workshop folder, when
 [`linux-wallpaperengine`](https://github.com/Almamu/linux-wallpaperengine)
 (a build with `--layer`) is installed. Give the plugin the folder once
-(*Studio → Plugins → the plugin → Permissions*, *See the pictures and
-projects in folders you choose for it*), and it can show every project
+(_Studio → Plugins → the plugin → Permissions_, _See the pictures and
+projects in folders you choose for it_), and it can show every project
 inside it with its title and preview. Playing them is a second permission
-(*Play live wallpapers…*), and a scene starts only when you click in the
+(_Play live wallpapers…_), and a scene starts only when you click in the
 plugin. Mandara runs the renderer itself: on one display or all of them,
 silent, without the mouse, at your video wallpaper frame-rate limit, and
-paused by the video wallpaper rules (*Fit & effects*: behind windows, on
+paused by the video wallpaper rules (_Fit & effects_: behind windows, on
 battery, while locked or with the screens off). Your desktop widgets and
 clock stay above the scene and below your windows. The scene ends when you
 pick another wallpaper anywhere, switch off either permission or the
@@ -69,12 +69,12 @@ Web projects don't run (they run scripts).
 
 ## Slideshow
 
-Turn it on in *Studio → Wallpaper → Slideshow* or with
+Turn it on in _Studio → Wallpaper → Slideshow_ or with
 `mandara msg wallpaper slideshow on`. Nothing runs while it is off; while it
 is on, one timer sleeps until the next change.
 
 - **How often**: one-click intervals from 5 minutes to a day, or your own
-  (`45`, `90m`, `2h`, `1d`, up to a week). *Previous* and *Next* step
+  (`45`, `90m`, `2h`, `1d`, up to a week). _Previous_ and _Next_ step
   through it by hand.
 - **Order**: shuffle (every wallpaper once before any repeats, the default
   for new setups), random, by name or newest first.
@@ -100,7 +100,7 @@ is on, one timer sleeps until the next change.
   screens off and on battery; the picker marks them with a badge, and Match
   colors themes the desktop from a frame of the clip.
 - **Depth desktop clock**: a big Alexandria / Cairo clock, a Gregorian +
-  Hijri date pill and a ring that moves with your music, drawn *behind* the
+  Hijri date pill and a ring that moves with your music, drawn _behind_ the
   wallpaper's subject. Mandara finds the subject itself, either with its
   hand-tuned finder (no download, skipped when unsure) or with a small depth
   model downloaded on demand and run once per wallpaper at idle priority,
@@ -140,7 +140,7 @@ Make your own wallpapers on your machine, in pure Rust: twelve styles (mesh
 gradients, landscapes, the Corniche, aurora, dunes, silk flow, contours,
 bokeh, low poly, liquid, waves and glass), the curated palettes, your theme's
 colors or your own, and every variable on a slider. An opt-in plugin
-(*Studio → Plugins*).
+(_Studio → Plugins_).
 
 - **Designed in Studio**: a live preview that follows your sliders, a style
   gallery in your palette, clickable variations, a seed you can shuffle or

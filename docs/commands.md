@@ -643,7 +643,6 @@ After installing the models, `agent prepare` builds the semantic command index.
 preview without running its actions. `agent purge` cancels the shell's active
 requests. See [Local shell commands](command-agent.md).
 
-
 ## Backups, storage and app permissions
 
 Enable the optional plugins in **Studio → Plugins** first. Configure the
