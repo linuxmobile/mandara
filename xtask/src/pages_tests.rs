@@ -16,7 +16,7 @@ mod picker;
 fn the_favicon_and_stylesheet_resolve_under_a_project_base_url() {
     let head = std::fs::read_to_string(crate::root().join("_includes/head-custom.html")).unwrap();
     assert!(head.contains("head-custom-google-analytics.html"));
-    assert!(head.contains("rel=\"icon\" type=\"image/png\" sizes=\"128x128\""));
+    assert!(squash(&head).contains(&squash("rel=\"icon\" type=\"image/png\" sizes=\"128x128\"")));
     let paths: Vec<_> = head.split("{{ '").skip(1).map(|s| s.split("' | relative_url }}").next().unwrap()).collect();
     assert_eq!(paths.len(), 3);
     for path in paths {
@@ -95,7 +95,7 @@ fn contrast(a: &str, b: &str) -> f64 {
 fn page_text_links_and_muted_ink_pass_contrast_in_both_themes() {
     let css = std::fs::read_to_string(crate::root().join("assets/css/pages.css")).unwrap();
     assert!(css.contains("@media (prefers-color-scheme: dark)"));
-    assert!(css.contains(".markdown-body img { background-color: transparent; }"));
+    assert!(squash(&css).contains(&squash(".markdown-body img { background-color: transparent; }")));
     assert!(!css.contains(".highlight span"), "token spans must retain their syntax colours");
     let themes: Vec<_> = css.split(":root {").skip(1).map(|block| {
         block.split('}').next().unwrap().split(';').filter_map(|decl| decl.trim().split_once(": "))
@@ -156,7 +156,18 @@ fn has_class(node: roxmltree::Node<'_, '_>, class: &str) -> bool {
 }
 
 fn text_of(node: roxmltree::Node<'_, '_>) -> String {
-    node.descendants().filter(|n| n.is_text()).filter_map(|n| n.text()).collect::<String>()
+    let text = node.descendants().filter(|n| n.is_text()).filter_map(|n| n.text()).collect::<String>();
+    squash(&text)
+}
+
+/// Collapses whitespace runs to one space and trims.
+///
+/// The docs, the stylesheets and the generated pages are reflowed by a
+/// formatter, so every guard here compares `squash`ed text: a wrapped line is
+/// not a documentation change, and a test that says otherwise only guards the
+/// formatter's settings.
+fn squash(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Opt-in faith plugins never appear in the homepage's pictures or showcases.
@@ -255,7 +266,7 @@ fn the_hero_film_reserves_its_frame_and_loads_late() {
     let controls = film.descendants().find(|n| has_class(*n, "film-controls")).unwrap();
     assert!(controls.has_attribute("hidden"), "controls appear only once the film has a frame");
     let css = site_css();
-    assert!(css.contains(".film { padding: 0; aspect-ratio: 16 / 9;"));
+    assert!(squash(&css).contains(&squash(".film { padding: 0; aspect-ratio: 16 / 9;")));
     let script = std::fs::read_to_string(crate::root().join("assets/js/site.js")).unwrap();
     assert!(script.contains(r#"if (reduceMotion.matches) video.removeAttribute("autoplay");"#));
     assert!(script.contains(r#"window.addEventListener("load", later, { once: true });"#));
@@ -329,13 +340,27 @@ fn the_homepage_palettes_are_the_shells_own() {
     }
     let page = std::fs::read_to_string(&index).unwrap();
     let embedded = page.split_once(PALETTE_SCRIPT).unwrap().1.split_once("</script>").unwrap().0;
-    assert_eq!(embedded, json, "regenerate with MANDARA_PAGES_DUMP=1 cargo test -p xtask pages");
-    assert!(std::fs::read_to_string(&css_path).unwrap().contains(&css), "regenerate with MANDARA_PAGES_DUMP=1 cargo test -p xtask pages");
+    // Compared by value: the page is reflowed by a formatter, so indentation
+    // is not a palette change.
+    let embedded_value: serde_json::Value = serde_json::from_str(embedded).unwrap();
+    let expected_value: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(embedded_value, expected_value, "regenerate with MANDARA_PAGES_DUMP=1 cargo test -p xtask pages");
+    assert!(
+        squash(&std::fs::read_to_string(&css_path).unwrap()).contains(&squash(&css)),
+        "regenerate with MANDARA_PAGES_DUMP=1 cargo test -p xtask pages"
+    );
     let parsed: serde_json::Value = serde_json::from_str(embedded).unwrap();
     assert_eq!(parsed["palettes"].as_object().unwrap().len(), 1 + mandara_config::looks::LOOKS.len());
     let script = std::fs::read_to_string(crate::root().join("assets/js/site.js")).unwrap();
     let listed = script.split("const ROLES = [").nth(1).unwrap().split(']').next().unwrap();
-    assert_eq!(listed.split(", ").map(|r| r.trim_matches('"')).collect::<Vec<_>>(), ROLES, "site.js paints every role");
+    // Split on commas, not on ", ": the script is reflowed by a formatter, so
+    // the roles arrive one per line.
+    let listed: Vec<&str> = listed
+        .split(',')
+        .map(|role| role.trim().trim_matches('"'))
+        .filter(|role| !role.is_empty())
+        .collect();
+    assert_eq!(listed, ROLES, "site.js paints every role");
 }
 
 /// Every palette the page can wear keeps text readable (WCAG AA) on every
@@ -418,7 +443,7 @@ fn every_bar_style_has_a_control_a_shot_and_its_command() {
     assert_eq!(ids.iter().copied().filter(|id| *id != "side-bars").collect::<BTreeSet<_>>(), styles.iter().copied().collect());
     assert_eq!(ids.len(), styles.len() + 1, "all styles plus the independent side-bar example");
     assert_eq!(inputs.iter().filter(|n| n.has_attribute("checked")).count(), 1);
-    assert!(css.contains(".bar-shot { display: none;"), "unpicked shots stay unloaded");
+    assert!(squash(&css).contains(&squash(".bar-shot { display: none;")), "unpicked shots stay unloaded");
     for id in ids {
         let class = format!("bar-{id}");
         let label = page.descendants().find(|n| n.has_tag_name("label") && n.attribute("for") == Some(class.as_str())).unwrap();
@@ -537,7 +562,7 @@ fn the_homepage_install_command_matches_the_guide() {
     let guide = std::fs::read_to_string(crate::root().join("docs/install.md")).unwrap();
     let command = page.descendants().find(|node| node.has_tag_name("div") && node.attribute("class") == Some("install-command")).unwrap()
         .children().find(|node| node.has_tag_name("code")).unwrap().text().unwrap();
-    assert!(guide.lines().any(|line| line == command));
+    assert!(squash(&guide).contains(&squash(command)));
     assert!(guide.contains("nix run github:theHamdiz/mandara"));
     assert!(source.contains("<code>nix run github:theHamdiz/mandara</code>"));
 }
@@ -582,7 +607,7 @@ fn launcher_examples_on_the_homepage_start_with_bang() {
 #[test]
 fn the_page_is_never_wider_than_the_screen() {
     let css = site_css();
-    assert!(css.contains("overflow-x: hidden; overflow-x: clip; }"), "the root clips sideways overflow");
+    assert!(squash(&css).contains(&squash("overflow-x: hidden; overflow-x: clip; }")), "the root clips sideways overflow");
     let hero = css.split("\n.hero {").nth(1).and_then(|r| r.split('}').next()).unwrap();
     assert!(hero.contains("overflow-x: clip;"), "the hero clips its blobs");
     let search = css.split("\n.keys-search {").nth(1).and_then(|r| r.split('}').next()).unwrap();
@@ -595,5 +620,5 @@ fn the_page_is_never_wider_than_the_screen() {
 #[test]
 fn the_agent_line_keeps_its_own_ink() {
     let css = site_css();
-    assert!(css.contains(".agent p.agent-line, .agent-line { color: var(--ink); }"));
+    assert!(squash(&css).contains(&squash(".agent p.agent-line, .agent-line { color: var(--ink); }")));
 }
