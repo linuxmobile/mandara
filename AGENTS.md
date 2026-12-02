@@ -105,7 +105,10 @@ run a release build to look at a change.
 Release builds use fat LTO and one codegen unit (`[profile.release]` in
 `Cargo.toml`), so they take a while. Aliases in `.cargo/config.toml`:
 `cargo dist` (the same release build), `cargo native` (tuned for your CPU),
-`cargo profiling` (release code with symbols, for `perf` or `samply`).
+`cargo profiling` (release code with symbols, for `perf` or `samply`), and
+`cargo linkfast` (thin LTO: a release-like binary in 21 minutes instead of 48,
+at +17 MiB of disk and +22 MiB resident — for verifying a change, never for
+shipping; see [build-workflow](docs/performance/build-workflow.md)).
 Release builds **unwind** on panic: the plugin guard and the PAM
 conversation rely on `catch_unwind`, so never switch them to `abort`.
 
