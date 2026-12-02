@@ -144,9 +144,40 @@ not compile, and the reason is structural: **the registry sits above both
    that release builds leave off. Only after that does the shell stop linking
    Studio.
 
-Step 2 is where a live session is mandatory: live preview, settings sync,
-reconnect and shell-not-running behaviour all have to be watched, and a headless
-session cannot see a single one of them.
+Step 1 landed (`a214c3c2`): `crates/mandara-services/data/agent-settings.json`
+holds the 1,108 settings as data, built from the registry by a Studio test that
+asserts the committed text byte-for-byte, and the shell's worker passes
+`mandara_services::command_agent::catalog_file::settings_catalog` instead of
+`mandara_studio::agent_settings_catalog`. That removed the *data* dependency.
+
+### Step 2 is a bootstrap extraction, measured
+
+The shell's remaining 12 references are all the launch path, but they are not
+separable as they stand: `crates/mandara-app/src/main.rs` is **one 955-line
+file** holding both entry points, and the Studio one needs the shell's own
+bootstrap:
+
+| Shared by both entry points | Lines |
+|---|---:|
+| `main.rs` itself (both `run` and `run_studio`, `application()`, `build_registry()`, `build_info()`) | 955 |
+| `ipc.rs` (the shell's command socket and `ipc::send`) | 568 |
+| `config_mirror.rs` (edits mirrored to the shell, saved locally when it is down) | 201 |
+| `plugin_relay.rs` (plugin events relayed to the shell) | 38 |
+
+So the workstream is: `mandara-app` becomes a **library** (`mandara_shell`) with
+the bootstrap and *without* Studio, plus two thin binaries — `mandara` (shell,
+execs the sibling for Studio) and `mandara-studio` (depends on `mandara_shell` +
+`mandara_studio`). Only then does the shell stop linking Studio, and the
+measured 41 m 15 s per Studio edit becomes Studio's own link.
+
+That is ~1,800 lines of reshuffle across the entry points, not an afternoon,
+and it is the last thing standing between this roadmap and its Phase 3 exit
+criterion.
+
+**Step 2 is where a live session is mandatory**: live preview, settings sync,
+reconnect, shell-not-running, the single-instance socket and `mandara studio`
+launching from the bar all have to be watched, and a headless session cannot see
+a single one of them.
 
 ## The two numbers, now measured
 
