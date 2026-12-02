@@ -334,11 +334,7 @@ fn run() -> Result<()> {
             Ok(())
         }
         Some(Cmd::Studio { section, plugin, settings, tab, scroll, demo }) => {
-            if demo {
-                mandara_studio::app::set_users_demo();
-                mandara_studio::app::set_time_demo();
-            }
-            run_studio(match (plugin, tab) {
+            launch_studio(match (plugin, tab) {
                 // Studio's target syntax: `plugins/<id>[/settings]` and
                 // `plugins/<tab>[/<section>]`.
                 (Some(id), _) => Some(format!("plugins/{id}{}", if settings { "/settings" } else { "" })),
@@ -346,7 +342,7 @@ fn run() -> Result<()> {
                 // without a section the tab is a Plugins tab.
                 (None, Some(tab)) => Some(format!("{}/{tab}{}", section.as_deref().filter(|s| !s.eq_ignore_ascii_case("plugins")).unwrap_or("plugins"), scroll.map(|s| format!("/{s}")).unwrap_or_default())),
                 (None, None) => section,
-            })
+            }, demo)
         }
         Some(Cmd::Greeter(args)) => mandara_greeter::cli::main(args),
         Some(Cmd::Lock { demo, timeout }) => mandara_ui::lock::run(mandara_ui::lock::LockOptions { demo, timeout: timeout.map(Duration::from_secs) }),
@@ -654,16 +650,53 @@ fn run_shell() -> Result<()> {
     lifetime.finished()
 }
 
+/// Opens Studio: the sibling binary when the build ships one, otherwise
+/// in-process. `demo` seeds Studio's demo data before the window opens, so it
+/// is handed to the sibling as `--demo`.
+fn launch_studio(section: Option<String>, demo: bool) -> Result<()> {
+    use std::os::unix::process::CommandExt as _;
+    if let Some(bin) = studio_binary() {
+        let mut cmd = std::process::Command::new(&bin);
+        if let Some(section) = section.as_deref().filter(|section| !section.is_empty()) {
+            cmd.arg(section);
+        }
+        if demo {
+            cmd.arg("--demo");
+        }
+        // A running Studio takes the section from that process and exits.
+        let error = cmd.exec();
+        return Err(anyhow::Error::new(error)).with_context(|| format!("executing {}", bin.display()));
+    }
+    if demo {
+        mandara_studio::app::set_users_demo();
+        mandara_studio::app::set_time_demo();
+    }
+    run_studio(section)
+}
+
+/// The Studio binary that ships beside this one, when the build installs it.
+///
+/// Studio is its own executable so editing it does not relink the shell
+/// (docs/architecture/binaries.md). A single-binary build has no sibling and
+/// runs Studio in-process instead (`studio-embedded`).
+fn studio_binary() -> Option<std::path::PathBuf> {
+    let exe = paths::self_exe();
+    let candidate = exe.parent()?.join("mandara-studio");
+    (candidate != exe && candidate.is_file()).then_some(candidate)
+}
+
 /// Launches `mandara studio [section]` detached from the shell's process
 /// group (a running Studio just focuses itself).
 fn spawn_studio(section: Option<String>) {
     use std::os::unix::process::CommandExt as _;
-    let exe = paths::self_exe();
-    let mut cmd = std::process::Command::new(exe);
     // `section` may carry flags after the page (`date --demo`); the page
     // itself can have spaces ("Login screen").
     let (flags, words): (Vec<&str>, Vec<&str>) = section.as_deref().unwrap_or_default().split_whitespace().partition(|w| w.starts_with("--"));
-    cmd.arg("studio");
+    let Some(bin) = studio_binary() else {
+        tracing::error!("mandara-studio is not installed beside mandara; this build has no embedded Studio");
+        return;
+    };
+    let mut cmd = std::process::Command::new(bin);
     if !words.is_empty() {
         cmd.arg(words.join(" "));
     }
