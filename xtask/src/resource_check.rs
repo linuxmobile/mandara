@@ -34,6 +34,16 @@ const SETTLE_SECS: &str = "180";
 const CPU_SECS: &str = "60";
 /// The headless output: 4K at 144 Hz, scale 1.5.
 const OUTPUT: (u32, u32, u32, f64) = (3840, 2160, 144, 1.5);
+
+/// Output size override for the headless session, `WIDTHxHEIGHT[@REFRESH]`.
+///
+/// The default is a 4K panel, which is what the budget was set against; smaller
+/// outputs measure how much of the resident size is surface allocation rather
+/// than the shell's own state.
+const OUTPUT_SPEC: &str = "RESOURCE_CHECK_OUTPUT";
+
+/// Output scale override for the headless session.
+const OUTPUT_SCALE: &str = "RESOURCE_CHECK_SCALE";
 /// The compositor's renderer and GPU unless the environment picks others.
 const DEFAULT_RENDERER: &str = "gles2";
 const DEFAULT_DRM_DEVICE: &str = "/dev/dri/renderD128";
@@ -60,6 +70,34 @@ fn unique_dir(base: &str) -> Result<PathBuf> {
         }
     }
     unreachable!("u32 range exhausted")
+}
+
+/// The headless output, from the environment when it is set.
+fn output() -> Result<(u32, u32, u32, f64)> {
+    let spec = env_or(OUTPUT_SPEC, &format!("{}x{}@{}", OUTPUT.0, OUTPUT.1, OUTPUT.2));
+    let scale = env_or(OUTPUT_SCALE, &OUTPUT.3.to_string());
+    parse_output(&spec, &scale)
+}
+
+/// Parses `WIDTHxHEIGHT[@REFRESH]` and a scale.
+///
+/// A zero width or height is refused: layer surfaces are never sized from 0
+/// (it is a viewport protocol error), so a typo must not reach the compositor.
+fn parse_output(spec: &str, scale: &str) -> Result<(u32, u32, u32, f64)> {
+    let invalid = || format!("{OUTPUT_SPEC}={spec} {OUTPUT_SCALE}={scale}: expected WIDTHxHEIGHT[@REFRESH] and a positive scale");
+    let (size, refresh) = spec.split_once('@').map_or((spec, None), |(s, r)| (s, Some(r)));
+    let (w, h) = size.split_once('x').ok_or_else(invalid)?;
+    let w: u32 = w.trim().parse().map_err(|_| invalid())?;
+    let h: u32 = h.trim().parse().map_err(|_| invalid())?;
+    let refresh = match refresh {
+        Some(r) => r.trim().parse().map_err(|_| invalid())?,
+        None => OUTPUT.2,
+    };
+    let scale: f64 = scale.trim().parse().map_err(|_| invalid())?;
+    if w == 0 || h == 0 || refresh == 0 || !scale.is_finite() || scale <= 0.0 {
+        return Err(invalid());
+    }
+    Ok((w, h, refresh, scale))
 }
 
 /// The session's children and directories, torn down on drop (also on
@@ -128,7 +166,7 @@ fn run(args: &[String]) -> Result<bool> {
         std::fs::copy(config, h.join("config/mandara/config.toml")).map_err(|e| format!("{}: {e}", config.display()))?;
     }
     let mango_conf = h.join("config/mango/config.conf");
-    let (w, hgt, refresh, scale) = OUTPUT;
+    let (w, hgt, refresh, scale) = output()?;
     std::fs::write(&mango_conf, headless::monitor_rule(w, hgt, refresh, scale) + "\n").map_err(|e| e.to_string())?;
     let bus_conf = work.join("bus.conf");
     std::fs::write(&bus_conf, headless::bus_config(&runtime)).map_err(|e| e.to_string())?;
@@ -283,6 +321,17 @@ mod tests {
         assert!(check("idle_cpu_pct", "0.12", "0.5"));
         assert!(!check("threads", "33", "32"));
         assert!(check("threads", "32", "32"));
+    }
+
+    #[test]
+    fn output_is_parsed_or_refused() {
+        assert_eq!(parse_output("1920x1080@60", "1").unwrap(), (1920, 1080, 60, 1.0));
+        assert_eq!(parse_output("1280x720", "2").unwrap(), (1280, 720, OUTPUT.2, 2.0));
+        for bad in ["1920", "0x1080", "1920x0", "1920x1080@0", "-1x1080"] {
+            assert!(parse_output(bad, "1").is_err(), "{bad} must be refused");
+        }
+        assert!(parse_output("1920x1080", "0").is_err());
+        assert!(parse_output("1920x1080", "nan").is_err());
     }
 
     #[test]
