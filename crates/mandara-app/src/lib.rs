@@ -206,6 +206,14 @@ pub fn main_entry() -> Result<()> {
     run().inspect_err(|error| tracing::error!("{error:#}"))
 }
 
+/// Studio's entry point, called by `src/bin/mandara-studio.rs`.
+///
+/// `section` is the settings page to open, as `mandara studio <section>` names
+/// it. A second start hands the section to the running Studio and exits.
+pub fn studio_entry(section: Option<String>) -> Result<()> {
+    run_studio(section).inspect_err(|error| tracing::error!("{error:#}"))
+}
+
 fn run() -> Result<()> {
     alloc::init();
     if mandara_services::app_themes::firefox::launched(std::env::args().skip(1)) {
