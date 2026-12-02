@@ -78,6 +78,30 @@ runs W5 (scrolling and animation) with and without it. What is *not* deferred is
 the cheaper lever: `cargo check` is the everyday loop (7× cheaper than the same
 slice built), and it needs no profile at all.
 
+## P0-004/P0-005 — What the build actually costs, by change type
+
+Measured on the baseline machine (Ryzen 7 5700U, 16 threads), each number from
+`cargo --timings` or the wall clock of one run:
+
+| Change | Command | Cost |
+|---|---|---:|
+| Type error anywhere | `cargo check -p <crate>` | 13 s (`mandara-config`) to 1 m 52 s (`mandara-app`) |
+| One crate's code, dev | `cargo build -p <crate>` | seconds to ~1 min |
+| Whole workspace, dev | `cargo build -p mandara-app`, cold cache | **13 m 42 s** (523 units) |
+| Crates after `mandara-services` feature change | `cargo build -p mandara-app` | 4 m 21 s (rebuild of dependents, no release link) |
+| **Anything that reaches the binary, release** | `cargo build --release -p mandara-app` | **+30 m 18 s** of fat-LTO link (the unit is `mandara-app`) |
+| Studio-only edit, release | same | **41 m 15 s** measured — Studio recompiles *and* the shell relinks |
+| Whole release build, empty `target/release` | `cargo dist` | **48 m 27 s** (961 units, 11,417 s unit time) |
+| Tests | `cargo test --workspace` | not measured (deferred: the only remaining unmeasured profile) |
+
+Two conclusions worth acting on:
+
+- **The link is the wall.** 30 of the 48 minutes of a release build is one unit,
+  and every edit under it pays that again. That is what the Studio split would
+  remove for Studio edits (41 m 15 s → Studio's own link).
+- **`cargo check` is the only cheap loop** for our crates, and it is 7× cheaper
+  than building the same slice — the reason `cargo quick` exists.
+
 ## P1-003 — The command for each workflow
 
 | You want to… | Run | Why this one |
