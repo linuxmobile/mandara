@@ -251,7 +251,7 @@ fn run() -> Result<()> {
     match cli.command {
         Some(Cmd::StorageAdmin { args }) => std::process::exit(mandara_services::backups::filesystem::admin::main(&args)),
         Some(Cmd::AgentWorker) => {
-            mandara_services::command_agent::worker_main(mandara_studio::agent_settings_catalog)
+            mandara_services::command_agent::worker_main(mandara_services::command_agent::catalog_file::settings_catalog)
         }
         Some(Cmd::PanelCaptureWorker) => mandara_services::screencopy::panel::worker_main(),
         Some(Cmd::SystemUpdate { args }) => {
