@@ -114,6 +114,40 @@ That is why the split is a workstream and not an afternoon. Recorded here so
 the next attempt starts at the right place: **decouple the settings registry
 first**, then the launch path is mechanical.
 
+### The registry cannot move down (attempted, reverted)
+
+The obvious fix — move `mandara-studio/src/registry.rs` (5,059 lines, 16
+modules) into `mandara-config` so the shell can read it without Studio — does
+not compile, and the reason is structural: **the registry sits above both
+`mandara-ui` and `mandara-services`**, with 43 references to them:
+
+- `mandara_ui::plugins::window::{MAX_W_RANGE, MAX_W_PX}`, `AUR_HELPER_AUTO`, and
+  `mandara_ui::plugins::wallpaper_depth::ID` — the registry's sliders and
+  choices carry *the owning plugin's* bounds and ids, so the settings table and
+  the plugins cannot drift;
+- `mandara_services::sysupdate::aur::AurHelper` and
+  `mandara_services::updates::installed_aur_helpers` — one control's choices are
+  the AUR helpers actually installed.
+
+`mandara-config` is below both, so the move is a dependency cycle. Reverted.
+
+**What the next attempt should do instead**, in this order:
+
+1. **Give the AI worker its own catalog.** The shell's need is one function:
+   `worker_main(settings_catalog)`. A static table in `mandara-services` (behind
+   `ai`) replaces the function pointer, and a test in Studio asserts the table
+   equals `registry::settings()` — the drift guard the registry's own
+   bounds-sharing already implies. That removes `mandara_studio` from the
+   worker path without moving the registry anywhere.
+2. **Then** the launch path: a `mandara-studio` bin target, the shell execs the
+   sibling, and the in-process fallback moves behind a `studio-embedded` feature
+   that release builds leave off. Only after that does the shell stop linking
+   Studio.
+
+Step 2 is where a live session is mandatory: live preview, settings sync,
+reconnect and shell-not-running behaviour all have to be watched, and a headless
+session cannot see a single one of them.
+
 ## The two numbers, now measured
 
 A clean `cargo dist` on the baseline machine produced them (full table in
