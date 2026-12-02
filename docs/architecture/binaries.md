@@ -93,15 +93,32 @@ What may move into low-level crates, and what must not:
 No new crate is proposed by this phase. The config/theme/i18n/media boundaries
 from Phase 2 already carry every shared type that matters.
 
-## What is missing before anyone implements this
+## The two numbers, now measured
 
-- **Link time and binary size, measured.** `cargo dist` puts the two link steps
-  in `target/release`; until that exists, the benefit of Option A is a
-  hypothesis, not a number. The measurement is:
-  `touch crates/mandara-studio/src/app/about_page.rs && cargo build -p mandara-app`
-  against the same edit with a split target.
-- **A decision on Option B** that waits for that number, plus a packaging plan
-  (P3-006) covering Nix, Arch/AUR, `install.sh` and `update apply`.
+A clean `cargo dist` on the baseline machine produced them (full table in
+[the baseline](../performance/baseline-2026-12-01.md#release-build-measured-2026-12-02)):
+
+| Metric | Value |
+|---|---|
+| Whole release build | 48 m 27 s |
+| `mandara-app`'s own unit — its compile **and the fat-LTO whole-program link** | **30 m 18 s** (63 % of the build) |
+| Shipped binary | **191 MiB**, stripped |
+
+So the benefit of Option A is no longer a hypothesis: **any change that reaches
+the binary costs a ~30-minute relink**, and today that includes every
+Studio-only edit, because Studio is linked into the same unit. A sibling
+`mandara-studio` target pays its own link and leaves the shell's alone.
+
+What is still missing:
+
+- **The split's own link time** — how long `mandara-studio` takes to link, which
+  is only knowable after the target exists. It will be the same order (same
+  graph, same LTO), so the win is *not* "Studio links fast"; it is "the shell is
+  not relinked for a Studio edit".
+- **A decision on Option B** plus a packaging plan (P3-006) covering Nix,
+  Arch/AUR, `install.sh` and `update apply`.
+- The 191 MiB is the size argument: Studio (64k lines) and the greeter are inside
+  that image.
 
 ## Deliberately not proposed
 
