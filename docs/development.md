@@ -269,7 +269,7 @@ cargo gc --keep 3 --max-size 40G      # bound history and total size
 cargo gc --dry-run build              # show what would go, change nothing
 ```
 
-A *generation* is a run that built units never seen before, as after a
+A _generation_ is a run that built units never seen before, as after a
 dependency, feature, flag or toolchain change; rebuilding and alternating
 between known configurations ages nothing. Options go before the Cargo
 command, everything after it belongs to Cargo. The same bounds can live in a
@@ -308,7 +308,7 @@ It is not a substitute for [`cargo xtask prune`](#build-artefacts-cargo-xtask-pr
 `prune` measures every target directory this project creates, including the
 example plugins' and the sandbox's, and enforces a size budget; `cargo gc`
 tracks generations inside the directories it is told about. Use `prune` when
-the disk is full, `cargo gc` when the *variety* of configurations is the
+the disk is full, `cargo gc` when the _variety_ of configurations is the
 problem (profile switches, feature sets, toolchains).
 
 ## The demo sandbox: `cargo xtask sandbox`

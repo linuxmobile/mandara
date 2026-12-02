@@ -61,9 +61,9 @@ The rest of what's built in.
     entries survive clears like pinned ones; collections are saved in
     `~/.cache/mandara/clipboard/collections.json`, even when the history
     itself is kept in memory only.
-  - **Settings** (Studio → Plugins → Clipboard): *Filter by kind* (the
-    chips), *Preview lines* (lines of code, CSS and Markdown a row shows,
-    0 = one line) and *Entries in collections* (how many are kept).
+  - **Settings** (Studio → Plugins → Clipboard): _Filter by kind_ (the
+    chips), _Preview lines_ (lines of code, CSS and Markdown a row shows,
+    0 = one line) and _Entries in collections_ (how many are kept).
   - **Alt+V** opens it (as does Super+Shift+V). Arrow Up and Down move
     through the list, turning the page when they reach its end; Enter
     copies the selected entry (or pastes it, where the panel is set to
@@ -169,7 +169,7 @@ The rest of what's built in.
   same host-wide capacity.
 - **Drives**: UDisks2 storage panel with usage rings, filesystem and
   encryption badges, mount / unmount, open in the file manager, LUKS unlock
-  from an inline passphrase sheet and one-click *Safely remove* (unmount →
+  from an inline passphrase sheet and one-click _Safely remove_ (unmount →
   lock → eject or power off), all through the polkit dialog. The chip pulses
   and a notification appears when a drive is plugged in.
 - **Containers**: Docker and Podman over their Unix-socket APIs (a small
@@ -180,8 +180,8 @@ The rest of what's built in.
   when units have failed, search and filters, state pills, start / stop /
   restart / enable / disable (system units ask through polkit) and each
   unit's recent journal (read with `journalctl`).
-- **Power**: two panel styles (Studio → Power & idle → *Power panel
-  style*). **Classic**, the default, shows the power-profiles-daemon
+- **Power**: two panel styles (Studio → Power & idle → _Power panel
+  style_). **Classic**, the default, shows the power-profiles-daemon
   profiles as cards (Performance / Balanced / Power saver, each with a
   one-line description), the apps holding a profile and the "performance
   degraded" reason, then each battery as a card: a dotted charge ring,
@@ -199,12 +199,12 @@ The rest of what's built in.
   where UPower can change it); the technical readouts UPower reports
   (rate, energy, voltage, cycles, temperature, the CPU scaling and
   platform drivers, a charge limit set by the firmware) wait in a collapsed
-  *Details* fold. Classic names no CPU driver at all. Both read the
+  _Details_ fold. Classic names no CPU driver at all. Both read the
   charge history only while the panel is open, list peripheral batteries,
-  scroll on short screens, and on desktops show *No battery* beside the
+  scroll on short screens, and on desktops show _No battery_ beside the
   profiles. Right-click the chip
   to cycle profiles. The chip breathes gently while the battery charges
-  (Studio → Power & idle → *Pulse the battery while charging*; never with
+  (Studio → Power & idle → _Pulse the battery while charging_; never with
   Reduce motion). Low and critical battery alerts (notification and/or OSD,
   once per discharge), a critical action (sleep, hibernate or shut down
   after a warning; plugging in cancels), peripheral warnings with
@@ -215,7 +215,7 @@ The rest of what's built in.
   → sleep with separate mains and battery timeouts, read from the
   compositor (`ext-idle-notify-v1`, so a fullscreen video's inhibitor
   counts) and switched with `wlr-output-power-management` (Niri / Hyprland / Umbriel / Sway
-  IPC as fallback). *Keep awake* (also for N minutes) holds it all back; playing
+  IPC as fallback). _Keep awake_ (also for N minutes) holds it all back; playing
   media holds back screens-off and sleep but never the lock; screens go dark sooner on the lock screen; your own commands run
   after N idle seconds with a resume command. Lock before sleeping (a logind
   delay inhibitor waits until the lock is really up), on lid close, at
@@ -255,11 +255,11 @@ The rest of what's built in.
 - **Updates**: pacman (`checkupdates`), the AUR (paru / yay), APT, DNF,
   Zypper, XBPS, apk and Flatpak checked read-only every few hours (3 h by
   default) with a count badge, old → new versions by source and the latest
-  Arch news. *Update* installs them right in the panel, with live progress and
+  Arch news. _Update_ installs them right in the panel, with live progress and
   Mandara's own password dialog; on NixOS the panel manages generations
   ([System updates](apps-and-updates.md#system-updates)).
 - **Resources**: CPU, memory and every GPU (load, VRAM, temperature, clock),
-  plus component temperatures in °C or °F, set by the global *Units* setting
+  plus component temperatures in °C or °F, set by the global _Units_ setting
   that the weather follows too.
 - **Color picker**: an eyedropper over a frozen frame of the screen with a
   magnifier loupe (pixel grid, crosshair, live HEX; arrows nudge a pixel,
@@ -269,7 +269,7 @@ The rest of what's built in.
 - **Soundscapes**: an ambient mixer synthesized live in Rust, with no audio
   files: Corniche sea waves, rain, wind, café murmur, a crackling fireplace
   and white / pink / brown noise. Each layer has its own volume, plus master,
-  presets (*Corniche night*, *Rainy study*, *Deep focus*, *Fireside*) and a
+  presets (_Corniche night_, _Rainy study_, _Deep focus_, _Fireside_) and a
   sleep timer that fades out. It plays as "Mandara Soundscapes" in your
   mixer, and its audio thread runs only while sound is playing.
 - **World clock**: cities from a curated list (with Arabic names: الإسكندرية,
@@ -295,7 +295,7 @@ The rest of what's built in.
   panels with submenus, check and radio items. Left-click activates,
   middle-click is the secondary action, the wheel scrolls.
 - **Brightness**: a slider in the sidebar's quick settings (also available as
-  a sun-and-percentage chip if you add *Quick settings* to your bar items).
+  a sun-and-percentage chip if you add _Quick settings_ to your bar items).
   The laptop brightness keys work out of the box (`mandara msg brightness up|down`
   through logind, no root needed; a key your compositor config already
   binds is left alone). External monitors follow over DDC/CI. With software

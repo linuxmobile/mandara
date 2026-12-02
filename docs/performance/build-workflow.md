@@ -8,14 +8,14 @@
 
 Verified against `Cargo.toml`, `.cargo/config.toml` and `.github/workflows/ci.yml`.
 
-| Profile | Settings | Purpose | Trade-off |
-|---|---|---|---|
-| `dev` (default) | our code `opt-level 1`, `debug = "line-tables-only"`, `split-debuginfo = unpacked`; deps `opt-level 2`, no debug; `wgpu-types` debug assertions off; `rav1d` and `mandara-media` at `opt-level 3` | Interactive development: run the shell in the sandbox and watch it | Our own code is the most expensive thing to compile here (see P1-002) |
-| `test` | `opt-level 0`, `debug = false`, `incremental = false`; deps `opt-level 1` | CI and `cargo test` | A separate artifact set from `dev`, deliberately: assertions and small artifacts |
-| `release` | `opt-level 3`, `lto = "fat"`, `codegen-units = 1`, no debug, stripped, `panic = "unwind"` | The shipped binary | Minutes of linking; never for iteration. `panic = "unwind"` is required by the plugin guard and the PAM conversation |
-| `release-native` | `release` plus `-C target-cpu=native` | Fast local benchmarking | Not portable |
-| `profiling` | `release` with thin LTO, 16 CGUs, symbols kept | `perf`, `samply`, `heaptrack` | Not for shipping |
-| `fast` | `release` with thin LTO, 8 CGUs | A *runnable* optimized binary without fat-LTO cost | Not a distribution build; still links the whole graph |
+| Profile          | Settings                                                                                                                                                                                          | Purpose                                                            | Trade-off                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `dev` (default)  | our code `opt-level 1`, `debug = "line-tables-only"`, `split-debuginfo = unpacked`; deps `opt-level 2`, no debug; `wgpu-types` debug assertions off; `rav1d` and `mandara-media` at `opt-level 3` | Interactive development: run the shell in the sandbox and watch it | Our own code is the most expensive thing to compile here (see P1-002)                                                |
+| `test`           | `opt-level 0`, `debug = false`, `incremental = false`; deps `opt-level 1`                                                                                                                         | CI and `cargo test`                                                | A separate artifact set from `dev`, deliberately: assertions and small artifacts                                     |
+| `release`        | `opt-level 3`, `lto = "fat"`, `codegen-units = 1`, no debug, stripped, `panic = "unwind"`                                                                                                         | The shipped binary                                                 | Minutes of linking; never for iteration. `panic = "unwind"` is required by the plugin guard and the PAM conversation |
+| `release-native` | `release` plus `-C target-cpu=native`                                                                                                                                                             | Fast local benchmarking                                            | Not portable                                                                                                         |
+| `profiling`      | `release` with thin LTO, 16 CGUs, symbols kept                                                                                                                                                    | `perf`, `samply`, `heaptrack`                                      | Not for shipping                                                                                                     |
+| `fast`           | `release` with thin LTO, 8 CGUs                                                                                                                                                                   | A _runnable_ optimized binary without fat-LTO cost                 | Not a distribution build; still links the whole graph                                                                |
 
 Aliases in `.cargo/config.toml`: `cargo dist` (= `build --release -p mandara-app`),
 `cargo fast` (= `build --profile fast -p mandara-app`), `cargo native`,
@@ -36,13 +36,13 @@ profile directory: `cargo build -p mandara-compositor` (146 packages, protocol
 and config code, no GPUI). Wall clock and the per-unit times come from
 `--timings`.
 
-| Run | Profile | Wall | Unit time | `mandara-config` |
-|---|---|---:|---:|---:|
-| A | `dev` as shipped (ours@1, debug, deps@2) | **160 s** | 723 s | **101 s** |
-| B | ours@1, debug, **deps@0** | 138 s | 507 s | 99 s |
-| C | ours@0, no debug, deps@0 | **67 s** | 414 s | 29 s |
-| D | ours@0, no debug, **deps@2** | 121 s | 1024 s | 29 s |
-| E | ours@1, **no debug**, deps@2 | 185 s | 1138 s | 91 s |
+| Run | Profile                                  |      Wall | Unit time | `mandara-config` |
+| --- | ---------------------------------------- | --------: | --------: | ---------------: |
+| A   | `dev` as shipped (ours@1, debug, deps@2) | **160 s** |     723 s |        **101 s** |
+| B   | ours@1, debug, **deps@0**                |     138 s |     507 s |             99 s |
+| C   | ours@0, no debug, deps@0                 |  **67 s** |     414 s |             29 s |
+| D   | ours@0, no debug, **deps@2**             |     121 s |    1024 s |             29 s |
+| E   | ours@1, **no debug**, deps@2             |     185 s |    1138 s |             91 s |
 
 Comparing per-unit times (valid across runs even though whole-run totals differ,
 because each run rebuilt proc macros fresh or not):
@@ -74,7 +74,7 @@ for never arrived in the form expected: P0-008 measured idle CPU and memory, not
 frame times, so nothing exists that could show whether `opt-level 0` hurts our
 UI code — the one thing `dev` pays for. `dev` therefore keeps our code at
 `opt-level 1`, and the iterate profile stays a rejected candidate until someone
-runs W5 (scrolling and animation) with and without it. What is *not* deferred is
+runs W5 (scrolling and animation) with and without it. What is _not_ deferred is
 the cheaper lever: `cargo check` is the everyday loop (7× cheaper than the same
 slice built), and it needs no profile at all.
 
@@ -83,16 +83,16 @@ slice built), and it needs no profile at all.
 Measured on the baseline machine (Ryzen 7 5700U, 16 threads), each number from
 `cargo --timings` or the wall clock of one run:
 
-| Change | Command | Cost |
-|---|---|---:|
-| Type error anywhere | `cargo check -p <crate>` | 13 s (`mandara-config`) to 1 m 52 s (`mandara-app`) |
-| One crate's code, dev | `cargo build -p <crate>` | seconds to ~1 min |
-| Whole workspace, dev | `cargo build -p mandara-app`, cold cache | **13 m 42 s** (523 units) |
-| Crates after `mandara-services` feature change | `cargo build -p mandara-app` | 4 m 21 s (rebuild of dependents, no release link) |
-| **Anything that reaches the binary, release** | `cargo build --release -p mandara-app` | **+30 m 18 s** of fat-LTO link (the unit is `mandara-app`) |
-| Studio-only edit, release | same | **41 m 15 s** measured — Studio recompiles *and* the shell relinks |
-| Whole release build, empty `target/release` | `cargo dist` | **48 m 27 s** (961 units, 11,417 s unit time) |
-| Tests | `cargo test --workspace` | not measured (deferred: the only remaining unmeasured profile) |
+| Change                                         | Command                                  |                                                               Cost |
+| ---------------------------------------------- | ---------------------------------------- | -----------------------------------------------------------------: |
+| Type error anywhere                            | `cargo check -p <crate>`                 |                13 s (`mandara-config`) to 1 m 52 s (`mandara-app`) |
+| One crate's code, dev                          | `cargo build -p <crate>`                 |                                                  seconds to ~1 min |
+| Whole workspace, dev                           | `cargo build -p mandara-app`, cold cache |                                          **13 m 42 s** (523 units) |
+| Crates after `mandara-services` feature change | `cargo build -p mandara-app`             |                  4 m 21 s (rebuild of dependents, no release link) |
+| **Anything that reaches the binary, release**  | `cargo build --release -p mandara-app`   |         **+30 m 18 s** of fat-LTO link (the unit is `mandara-app`) |
+| Studio-only edit, release                      | same                                     | **41 m 15 s** measured — Studio recompiles _and_ the shell relinks |
+| Whole release build, empty `target/release`    | `cargo dist`                             |                      **48 m 27 s** (961 units, 11,417 s unit time) |
+| Tests                                          | `cargo test --workspace`                 |     not measured (deferred: the only remaining unmeasured profile) |
 
 Two conclusions worth acting on:
 
@@ -109,19 +109,19 @@ The shipped `release` profile is `opt-level = 3`, `lto = "fat"`,
 `lto = "thin"` and four codegen units. Both built from an empty target directory,
 same 961 units:
 
-| | `release` | `linkfast` | |
-|---|---:|---:|---|
-| Whole build | 48 m 27 s | **20 m 51 s** | **−57 %** |
-| `mandara-app` unit (compile + link) | 30 m 18 s | **7 m 50 s** | −22 min |
-| `.text` | 142.6 MiB | 153.9 MiB | +11.3 |
-| Binary (stripped) | 191 MiB | 208 MiB | +17 |
-| CLI startup (`mandara commands`) | 11 ms | 8 ms | noise |
-| Idle RSS (Umbriel, 720p) | 135 MiB | 157.8 MiB | **+22** |
-| Anonymous, threads, idle CPU | 20 MiB / 34 / 0.33 % | 21.7 MiB / 28 / 0.33 % | ~same |
+|                                     |            `release` |             `linkfast` |           |
+| ----------------------------------- | -------------------: | ---------------------: | --------- |
+| Whole build                         |            48 m 27 s |          **20 m 51 s** | **−57 %** |
+| `mandara-app` unit (compile + link) |            30 m 18 s |           **7 m 50 s** | −22 min   |
+| `.text`                             |            142.6 MiB |              153.9 MiB | +11.3     |
+| Binary (stripped)                   |              191 MiB |                208 MiB | +17       |
+| CLI startup (`mandara commands`)    |                11 ms |                   8 ms | noise     |
+| Idle RSS (Umbriel, 720p)            |              135 MiB |              157.8 MiB | **+22**   |
+| Anonymous, threads, idle CPU        | 20 MiB / 34 / 0.33 % | 21.7 MiB / 28 / 0.33 % | ~same     |
 
 So the whole-program link is 22 of the 48 minutes, and buying it back costs
 **22 MiB of resident memory** and 17 MiB of disk — the same layout effect the AI
-gates showed from the other direction: looser code is larger *and* more resident,
+gates showed from the other direction: looser code is larger _and_ more resident,
 because resident code is what runs, not what exists.
 
 The conclusion is not "switch the release profile" — frame times are not measured,
@@ -136,20 +136,20 @@ and the project rule is that speed wins over memory until they are. It is:
 
 ## P1-003 — The command for each workflow
 
-| You want to… | Run | Why this one |
-|---|---|---|
-| Catch type errors after an edit | `cargo check -p <crate>` | No codegen; the fastest possible signal (sec–min) |
-| Type-check everything, tests included | `cargo quick` | Same as `cargo check --workspace --all-targets`; what review needs |
-| Run one crate's tests | `cargo test -p <crate>` | Keeps to one artifact set (`test` profile) |
-| Run the whole suite | `cargo test --workspace` | CI parity; slow first time |
-| Lint | `cargo clippy -p <crate> --all-targets` (or `--workspace` before a PR) | Warnings are errors in this workspace |
-| See a change in the shell | `cargo build -p mandara-app` then the sandbox (`cargo xtask sandbox up`) | `dev` profile: optimized dependencies, so the UI is honest |
-| A faster runnable optimized binary | `cargo fast` | Thin LTO, 8 CGUs; not for distribution |
-| Performance work | `cargo profiling` + `mandara msg diagnostics frames` | Symbols and line tables for `perf`/`samply` |
-| The shipped binary | `cargo dist` | Fat LTO, one CGU; the only build whose numbers count |
-| Probe one crate's compile cost | `cargo check -p <crate> --timings` then `cargo xtask timings` | The second prints the ranking this page is built from |
-| New or changed translations | `MANDARA_I18N_DUMP=1 cargo test -p mandara-i18n` | Refreshes `locales/keys.txt` |
-| Changed a magic-number literal | `MANDARA_LITERALS_DUMP=1 cargo test -p mandara-ui --test no_hardcoded` | Rewrites the ratchet counts |
+| You want to…                          | Run                                                                      | Why this one                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Catch type errors after an edit       | `cargo check -p <crate>`                                                 | No codegen; the fastest possible signal (sec–min)                  |
+| Type-check everything, tests included | `cargo quick`                                                            | Same as `cargo check --workspace --all-targets`; what review needs |
+| Run one crate's tests                 | `cargo test -p <crate>`                                                  | Keeps to one artifact set (`test` profile)                         |
+| Run the whole suite                   | `cargo test --workspace`                                                 | CI parity; slow first time                                         |
+| Lint                                  | `cargo clippy -p <crate> --all-targets` (or `--workspace` before a PR)   | Warnings are errors in this workspace                              |
+| See a change in the shell             | `cargo build -p mandara-app` then the sandbox (`cargo xtask sandbox up`) | `dev` profile: optimized dependencies, so the UI is honest         |
+| A faster runnable optimized binary    | `cargo fast`                                                             | Thin LTO, 8 CGUs; not for distribution                             |
+| Performance work                      | `cargo profiling` + `mandara msg diagnostics frames`                     | Symbols and line tables for `perf`/`samply`                        |
+| The shipped binary                    | `cargo dist`                                                             | Fat LTO, one CGU; the only build whose numbers count               |
+| Probe one crate's compile cost        | `cargo check -p <crate> --timings` then `cargo xtask timings`            | The second prints the ranking this page is built from              |
+| New or changed translations           | `MANDARA_I18N_DUMP=1 cargo test -p mandara-i18n`                         | Refreshes `locales/keys.txt`                                       |
+| Changed a magic-number literal        | `MANDARA_LITERALS_DUMP=1 cargo test -p mandara-ui --test no_hardcoded`   | Rewrites the ratchet counts                                        |
 
 Rules of thumb that follow from the numbers, worth stating plainly:
 
@@ -165,7 +165,7 @@ Rules of thumb that follow from the numbers, worth stating plainly:
 
 **Not adopted now.** Evaluated, but the conditions the plan sets are not met:
 
-- `sccache` helps when the *same* compilation repeats across checkouts, branches
+- `sccache` helps when the _same_ compilation repeats across checkouts, branches
   or a reset `target/`. It does nothing for a first compile of a new profile or
   a changed flag set, which is where this project's time goes (proc macros and
   duplicate `syn` majors, see

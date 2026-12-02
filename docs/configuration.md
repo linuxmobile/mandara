@@ -17,10 +17,10 @@ it that way (see [Guard](#guard)).
 
 ## How a setting is stored
 
-| Kind | Where | Read by |
-|---|---|---|
-| Shell settings | a table per area: `[bar]`, `[panels]`, `[lock]`, `[notifications]` … | the shell, from the current config snapshot |
-| Plugin settings | `[plugins.settings.<plugin-id>]` | that plugin; shown in its settings modal (Studio → Plugins → the plugin → Settings) |
+| Kind            | Where                                                                | Read by                                                                             |
+| --------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Shell settings  | a table per area: `[bar]`, `[panels]`, `[lock]`, `[notifications]` … | the shell, from the current config snapshot                                         |
+| Plugin settings | `[plugins.settings.<plugin-id>]`                                     | that plugin; shown in its settings modal (Studio → Plugins → the plugin → Settings) |
 
 Numbers outside a setting's range are clamped to it, so a hand-edited value
 never breaks the layout.
@@ -31,10 +31,10 @@ A changed default only affects new installs. Two tables record which
 defaults they were written for, and an older config is brought forward on
 load (in memory; the next write saves it), never losing what it had on:
 
-| Key | Since | What an older config gets |
-|---|---|---|
-| `[plugins] defaults_version = 1` | 0.2 | Fifteen built-ins became opt-in (containers, services, drives, updates, process hunter, authenticator, soundscapes, world clock, network speed, color picker, Pomodoro, notes, to-do, privacy, app installer) and Wallhaven and cursor themes became the opt-in `wallhaven` and `cursors` plugins. A config without the key keeps each of these on (written into `enabled`) unless it had switched it off or removed it; `wallhaven` is on when the old `wallpaper.wallhaven` was, `cursors` when any `compositor.input.cursor.*` was set. |
-| `[integrations] version = 1` | 0.2 | Every app theme (and compositor borders) is off by default. A table still exactly at the 0.1 defaults is recorded as off and the files 0.1 wrote stay as they were; a table you had changed keeps every value. Compositor borders keep their value (they live in Mandara's own drop-in). |
+| Key                              | Since | What an older config gets                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `[plugins] defaults_version = 1` | 0.2   | Fifteen built-ins became opt-in (containers, services, drives, updates, process hunter, authenticator, soundscapes, world clock, network speed, color picker, Pomodoro, notes, to-do, privacy, app installer) and Wallhaven and cursor themes became the opt-in `wallhaven` and `cursors` plugins. A config without the key keeps each of these on (written into `enabled`) unless it had switched it off or removed it; `wallhaven` is on when the old `wallpaper.wallhaven` was, `cursors` when any `compositor.input.cursor.*` was set. |
+| `[integrations] version = 1`     | 0.2   | Every app theme (and compositor borders) is off by default. A table still exactly at the 0.1 defaults is recorded as off and the files 0.1 wrote stay as they were; a table you had changed keeps every value. Compositor borders keep their value (they live in Mandara's own drop-in).                                                                                                                                                                                                                                                   |
 
 `[plugins] enabled` lists opt-in plugins you switched on, `disabled` the
 ones you switched off; a plugin in neither follows its default. Exports
@@ -180,20 +180,20 @@ off. These tables reuse the shell's named choices and control ranges.
 Frame measurements are logical pixels. Studio clamps hand-edited values to
 these ranges:
 
-| `studio.frame` key | Mandara preset | Range / choices |
-|---|---|---|
-| `design` | `classic` | `classic`, `glass`, `header`, `chassis`, `console`, `comic`, `editorial`, `terminal` |
-| `header_accent`, `controls_at_start` | `false` | Boolean |
-| `opacity` | 1 | 0.5–1 |
-| `inset`, `sidebar_inset` | 0 | 0–28 |
-| `radius` | 18 | 0–48 |
-| `border` | 1 | 0–6 |
-| `title_height` | 44 | 32–80 |
-| `sidebar_width` | 232 | 180–340 |
-| `nav_height` | 38 | 28–56 |
-| `nav_radius` | 9 | 0–48 |
-| `card_radius` | 18 | 0–32 |
-| `card_padding` | 18 | 4–28 |
+| `studio.frame` key                   | Mandara preset | Range / choices                                                                      |
+| ------------------------------------ | -------------- | ------------------------------------------------------------------------------------ |
+| `design`                             | `classic`      | `classic`, `glass`, `header`, `chassis`, `console`, `comic`, `editorial`, `terminal` |
+| `header_accent`, `controls_at_start` | `false`        | Boolean                                                                              |
+| `opacity`                            | 1              | 0.5–1                                                                                |
+| `inset`, `sidebar_inset`             | 0              | 0–28                                                                                 |
+| `radius`                             | 18             | 0–48                                                                                 |
+| `border`                             | 1              | 0–6                                                                                  |
+| `title_height`                       | 44             | 32–80                                                                                |
+| `sidebar_width`                      | 232            | 180–340                                                                              |
+| `nav_height`                         | 38             | 28–56                                                                                |
+| `nav_radius`                         | 9              | 0–48                                                                                 |
+| `card_radius`                        | 18             | 0–32                                                                                 |
+| `card_padding`                       | 18             | 4–28                                                                                 |
 
 Other presets save their own values. A manually supplied partial
 `[studio.frame]` table defaults its missing title height and sidebar width
@@ -207,45 +207,45 @@ Grouped by Studio page. Keys are config paths (`table.key`).
 
 ### Look & feel
 
-| Page | Settings |
-|---|---|
-| Themes | **looks** — six one-click looks and *Restore my look* (`looks.*`, see [Looks](#looks)); light / dark / automatic and its schedule (`theme.*`), palette tuning (`theme.adjustments`), theme crossfade (`theme.transition_ms`), icons (`appearance.*`), corner roundness, shadows, borders, backdrop dim; under **Components**, the **slider design** of the thick volume, brightness and mixer sliders (`style.slider_design` = `classic`, the default: the fill, a small gap, an upright handle, another gap and the rest of the track ending in a stop dot; `continuous`: one track with a short grip inside the fill's end; `pill`: a round knob on the fill's end that stretches into a pill while held; `wavy`: the classic layout with a gentle wave along the fill that flows only while you drag; `segmented`: ten rounded steps that fill in turn; thin sliders always keep the classic look); the other **component designs**, each `classic` by default: `style.button_design` (`classic`, `square`, `expressive`, `cut`, `elevated`), `style.toggle_design` (`classic`, `material`, `expressive`, `round`), `style.input_design` (`classic`, `filled`, `outlined`, `pill`), `style.chip_design` (`classic`, `material`, `connected`), `style.progress_design` (`classic`, `material`, `wavy`, `segmented`; bars, meters and progress rings, always at their classic size), `style.surface_corners` (`rounded`, `asymmetric`, `square`, `squircle`, `cut`; `style.radius_scale` still sets the size; squircle and cut cards clip their contents to the rounded rectangle inside their shape) and `style.card_style` (`tonal`, `raised` — no shadow while `style.shadows` is off —, `outlined`); the Components **presets** write these and `style.slider_design` together (`looks.keep_components`: picking a look keeps your designs instead of applying the look's); and the **slider handle** (`style.slider_handle` = `line`: the upright handle between a slider's fill and its track, with a small gap on each side and a stop dot at the track's end, or the grip of the continuous design; `none`: the fill's rounded end alone; the pill and segmented designs ignore it) (`style.*`); the theme; **other apps** — the app theming switches, all off by default (`integrations.*`, see [App theming](#app-theming-integrations)); **cursor** (the opt-in `cursors` plugin) — theme, size, hide while typing / when idle, Hyprland's software cursor and hide on touch (`compositor.input.cursor.theme`, `.size`, `.hide_when_typing`, `.hide_after_secs`, `.no_hardware_cursors`, `.hide_on_touch`; themes Mandara downloaded are listed in `~/.local/share/mandara/cursor-themes.json`) |
-| Wallpaper | folder, picker style / size / focus / names, fill and colour, transitions, random transition each change (`wallpaper.random_transition`), crossfade (`wallpaper.crossfade_ms`), light / dark and per-display variants, depth effect (`wallpaper.depth_effect`) and how its subject is found: `wallpaper.depth.mode` (`hand-tuned` or `model`), `auto_split`, `split` (0.05–0.95, model mode) (`wallpaper.*`); video wallpapers: pause behind windows / on battery, frame-rate limit, first frame only (`wallpaper.video.*`, see [Video wallpapers](#video-wallpapers)); the slideshow (`wallpaper.slideshow.*`, see [Wallpaper slideshow](#wallpaper-slideshow)) |
-| Desktop | clocks (24 faces, including depth, analog, word, split-flap, glass-tube and binary), system monitor, gauges, meters and thermals, weather, world clock, countdown, progress, to-do, sticky note, focus timer, quote, notebook tabs, calendars, sun / moon / globe, profile, shortcuts, toggles, sliders, palette, desk cat, bubbles, photo frame, sticker, six media layouts, machine card, screen time, prayer times, search, at a glance, GitHub, exchange rates, AI usage, games, decorations, plane visualizer, per-widget plate shape, outline, shadow, header, frame, rotation and mirror, alignment, font, numerals, calendar and language, show / hide them all (`desktop.widgets.*`, see [Desktop widgets](#desktop-widgets)); desktop cards and visualizers (`cards.*`, `visualizers.*`); the right-click menu: ring or list, items and their order, custom programs, size, labels, gesture, glass and animation (`desktop.menu.*`, see [Desktop menu](#desktop-menu)) |
-| Typography | interface / display / Arabic / monospace fonts, text scale, weight (`typography.*`); opt-in **system font sync** (`typography.sync.enabled` plus `fontconfig` / `gtk` / `qt` / `kde` / `browsers`) pushes those families to the desktop and restores Mandara's writes when turned off |
-| Motion | stiffness, damping, mass, animation speed, reduce motion (`motion.*`) |
+| Page       | Settings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Themes     | **looks** — six one-click looks and _Restore my look_ (`looks.*`, see [Looks](#looks)); light / dark / automatic and its schedule (`theme.*`), palette tuning (`theme.adjustments`), theme crossfade (`theme.transition_ms`), icons (`appearance.*`), corner roundness, shadows, borders, backdrop dim; under **Components**, the **slider design** of the thick volume, brightness and mixer sliders (`style.slider_design` = `classic`, the default: the fill, a small gap, an upright handle, another gap and the rest of the track ending in a stop dot; `continuous`: one track with a short grip inside the fill's end; `pill`: a round knob on the fill's end that stretches into a pill while held; `wavy`: the classic layout with a gentle wave along the fill that flows only while you drag; `segmented`: ten rounded steps that fill in turn; thin sliders always keep the classic look); the other **component designs**, each `classic` by default: `style.button_design` (`classic`, `square`, `expressive`, `cut`, `elevated`), `style.toggle_design` (`classic`, `material`, `expressive`, `round`), `style.input_design` (`classic`, `filled`, `outlined`, `pill`), `style.chip_design` (`classic`, `material`, `connected`), `style.progress_design` (`classic`, `material`, `wavy`, `segmented`; bars, meters and progress rings, always at their classic size), `style.surface_corners` (`rounded`, `asymmetric`, `square`, `squircle`, `cut`; `style.radius_scale` still sets the size; squircle and cut cards clip their contents to the rounded rectangle inside their shape) and `style.card_style` (`tonal`, `raised` — no shadow while `style.shadows` is off —, `outlined`); the Components **presets** write these and `style.slider_design` together (`looks.keep_components`: picking a look keeps your designs instead of applying the look's); and the **slider handle** (`style.slider_handle` = `line`: the upright handle between a slider's fill and its track, with a small gap on each side and a stop dot at the track's end, or the grip of the continuous design; `none`: the fill's rounded end alone; the pill and segmented designs ignore it) (`style.*`); the theme; **other apps** — the app theming switches, all off by default (`integrations.*`, see [App theming](#app-theming-integrations)); **cursor** (the opt-in `cursors` plugin) — theme, size, hide while typing / when idle, Hyprland's software cursor and hide on touch (`compositor.input.cursor.theme`, `.size`, `.hide_when_typing`, `.hide_after_secs`, `.no_hardware_cursors`, `.hide_on_touch`; themes Mandara downloaded are listed in `~/.local/share/mandara/cursor-themes.json`) |
+| Wallpaper  | folder, picker style / size / focus / names, fill and colour, transitions, random transition each change (`wallpaper.random_transition`), crossfade (`wallpaper.crossfade_ms`), light / dark and per-display variants, depth effect (`wallpaper.depth_effect`) and how its subject is found: `wallpaper.depth.mode` (`hand-tuned` or `model`), `auto_split`, `split` (0.05–0.95, model mode) (`wallpaper.*`); video wallpapers: pause behind windows / on battery, frame-rate limit, first frame only (`wallpaper.video.*`, see [Video wallpapers](#video-wallpapers)); the slideshow (`wallpaper.slideshow.*`, see [Wallpaper slideshow](#wallpaper-slideshow))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Desktop    | clocks (24 faces, including depth, analog, word, split-flap, glass-tube and binary), system monitor, gauges, meters and thermals, weather, world clock, countdown, progress, to-do, sticky note, focus timer, quote, notebook tabs, calendars, sun / moon / globe, profile, shortcuts, toggles, sliders, palette, desk cat, bubbles, photo frame, sticker, six media layouts, machine card, screen time, prayer times, search, at a glance, GitHub, exchange rates, AI usage, games, decorations, plane visualizer, per-widget plate shape, outline, shadow, header, frame, rotation and mirror, alignment, font, numerals, calendar and language, show / hide them all (`desktop.widgets.*`, see [Desktop widgets](#desktop-widgets)); desktop cards and visualizers (`cards.*`, `visualizers.*`); the right-click menu: ring or list, items and their order, custom programs, size, labels, gesture, glass and animation (`desktop.menu.*`, see [Desktop menu](#desktop-menu))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Typography | interface / display / Arabic / monospace fonts, text scale, weight (`typography.*`); opt-in **system font sync** (`typography.sync.enabled` plus `fontconfig` / `gtk` / `qt` / `kde` / `browsers`) pushes those families to the desktop and restores Mandara's writes when turned off                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Motion     | stiffness, damping, mass, animation speed, reduce motion (`motion.*`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ### Desktop
 
-| Page | Settings |
-|---|---|
-| Bars | **Bar**: layout and appearance (`bar.*`); **Sidebars**: what each side edge holds, then the left/right plugin bars (`side_bars.*`) and the sidebar panel's widget tabs, cards and appearance (`sidebar.*`, `sidebar.look.*`); **Drop-down panels**: geometry, material, main menu and animation (`panels.*`, `bar.panel_radius`); **Edges & corners**: hover triggers (`edges.*`, `sidebar.hover_reveal`), hot corners (`hot_corners.*`) and rounded screen corners (`screen_corners.*`) |
-| Dock | layout (position, size — default 56 px, magnification, `dock.spring_feel` = `crisp` / `fluid` / `taut` / `off`), behaviour (auto-hide, delays, slide speed, bounces, `dock.click_behavior` = `focus-cycle` / `minimize-restore`, minimize into icon; window geometry is checked periodically only for Smart hiding), apps (`pinned` order — `"@launcher"` is the launcher button, at any position; it replaces 0.22's `launcher_button` / `launcher_at_end`, which are moved into `pinned` once — running, recent apps, indicators, badges), stacks (`[[dock.stacks]]` path / view / sort / display, `stack_items`, `fan_items`, `stack_names`), the Applications folder (`[dock.applications]` enabled / view / order / icon_size; replaces 0.1's `applications_slot`), Trash, the now-playing chip (`dock.media_chip`), appearance (freestanding icons, `dock.auto_squircle`, opacity, tint, radius, padding, spacing, shadow, rim; `dock.material` = `classic`, the default, or `liquid`, with `dock.gloss` and `dock.refraction`, 0–1; grain under `[dock.grain]`, see [Surface grain](#surface-grain); `dock.separator_style` = `line` or `space`), indicators (`dock.indicator` = `dots`, `dot`, `bar`, `glow` or `none`), name labels (`dock.tooltip_style` = `pill` or `material`, `dock.tooltip_delay_ms`, 0–1000, 0 by default), the hover lift (`dock.hover_lift`, 0–16 px, with `[dock.motion] hover`) — every number clamped to `mandara_config::dock::ranges` (`dock.*`) |
-| Launcher | ready-made looks ([Launcher looks](#launcher-looks)), style (classic / beacon), placement (`launcher.look.position`, see [Launcher placement](#launcher-placement)), align to the launcher button, width / height when attached and in the center, layout, grid columns and icon size, category chips, grouped results, keyboard hints, Beacon bar width and height, dim, results (`launcher.max_results`), providers and prefixes, ranking half-life and recent count, launching (`launcher.launch.*`, including `running_apps = "focus"` or `"launch"`) |
-| Window switcher | style, previews, scope, thumbnail width, columns (`switcher.*`); screen time retention, idle and limits (`screen_time.*`) |
-| Notifications | position, width, scale, opacity, joined to the bar (`notifications.joined`, off by default), timeouts per urgency, maximum visible, history size and age, do not disturb, quiet hours, rules (`notifications.*`) |
-| On-screen displays | kinds, hold time, scale, opacity, offsets (`osd.*`) |
+| Page               | Settings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bars               | **Bar**: layout and appearance (`bar.*`); **Sidebars**: what each side edge holds, then the left/right plugin bars (`side_bars.*`) and the sidebar panel's widget tabs, cards and appearance (`sidebar.*`, `sidebar.look.*`); **Drop-down panels**: geometry, material, main menu and animation (`panels.*`, `bar.panel_radius`); **Edges & corners**: hover triggers (`edges.*`, `sidebar.hover_reveal`), hot corners (`hot_corners.*`) and rounded screen corners (`screen_corners.*`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Dock               | layout (position, size — default 56 px, magnification, `dock.spring_feel` = `crisp` / `fluid` / `taut` / `off`), behaviour (auto-hide, delays, slide speed, bounces, `dock.click_behavior` = `focus-cycle` / `minimize-restore`, minimize into icon; window geometry is checked periodically only for Smart hiding), apps (`pinned` order — `"@launcher"` is the launcher button, at any position; it replaces 0.22's `launcher_button` / `launcher_at_end`, which are moved into `pinned` once — running, recent apps, indicators, badges), stacks (`[[dock.stacks]]` path / view / sort / display, `stack_items`, `fan_items`, `stack_names`), the Applications folder (`[dock.applications]` enabled / view / order / icon_size; replaces 0.1's `applications_slot`), Trash, the now-playing chip (`dock.media_chip`), appearance (freestanding icons, `dock.auto_squircle`, opacity, tint, radius, padding, spacing, shadow, rim; `dock.material` = `classic`, the default, or `liquid`, with `dock.gloss` and `dock.refraction`, 0–1; grain under `[dock.grain]`, see [Surface grain](#surface-grain); `dock.separator_style` = `line` or `space`), indicators (`dock.indicator` = `dots`, `dot`, `bar`, `glow` or `none`), name labels (`dock.tooltip_style` = `pill` or `material`, `dock.tooltip_delay_ms`, 0–1000, 0 by default), the hover lift (`dock.hover_lift`, 0–16 px, with `[dock.motion] hover`) — every number clamped to `mandara_config::dock::ranges` (`dock.*`) |
+| Launcher           | ready-made looks ([Launcher looks](#launcher-looks)), style (classic / beacon), placement (`launcher.look.position`, see [Launcher placement](#launcher-placement)), align to the launcher button, width / height when attached and in the center, layout, grid columns and icon size, category chips, grouped results, keyboard hints, Beacon bar width and height, dim, results (`launcher.max_results`), providers and prefixes, ranking half-life and recent count, launching (`launcher.launch.*`, including `running_apps = "focus"` or `"launch"`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Window switcher    | style, previews, scope, thumbnail width, columns (`switcher.*`); screen time retention, idle and limits (`screen_time.*`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Notifications      | position, width, scale, opacity, joined to the bar (`notifications.joined`, off by default), timeouts per urgency, maximum visible, history size and age, do not disturb, quiet hours, rules (`notifications.*`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| On-screen displays | kinds, hold time, scale, opacity, offsets (`osd.*`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ### System
 
-| Page | Settings |
-|---|---|
-| Displays | per-display shell surfaces, external-monitor and software brightness (`displays.brightness.*`, `displays.soft_brightness.enabled` — overlay dimming below the hardware floor, off by default; the quick-settings slider marks that range), night light (`displays.*`, `night_light.*`) |
-| Audio & media | volume step, over-amplification, devices, routes (`audio.*`), players (`media.*`), sounds (`sounds.*`); visualizer and lyrics (Media plugin). Sound and sidebar device pickers share the labels and hidden-device choices configured here: click the current output or microphone name to choose a device |
-| Network & Bluetooth | `network.*`, `bluetooth.*` |
-| Power & idle | idle stages per power source, lock grace, battery alert levels (`power.low_percent`, `power.critical_percent`, `power.peripheral_low_percent` — also the coral mark of the battery OSD and the Bluetooth device rings), power profiles, session menu (its entries, the edge dock, grid or cards style — `session_menu.style` = `dock`, `grid` or `cards`, the cards lined up by `session_menu.cards_layout` = `row`, the default, or `column`, both centred and wrapping when they don't fit —, and where the dock opens: `session_menu.position` = `side`, the default, opposite the sidebar; `left`; `right`; `top`; `bottom`. At the bar, the menu joins an edge-frame bar or opens as a card beside a floating bar; away from the bar, it opens from the screen edge. Around the Notch bar, the background dim follows its rounded ends and shoulders, keeping the bar bright without leaving bright wallpaper at the screen corners. A bottom dock keeps it in a card above the dock), hooks (`idle.*`, `power.*`, `session_menu.*`, `hooks.*`) |
-| Date, time & location | formats, the clock panel's calendar (week numbers, `weekend` days, `hijri_dates`, `eastern_numerals`), calendars (refresh, reminders, agenda days), location, weather refresh (`datetime.*`, `calendar.*`, `location.*`, `weather.*`) |
-| Applications | default and preferred apps, autostart (`apps.*`) |
-| Compositor | the generated drop-in (`compositor.manage`), window look, effects, rules, tags and layouts (`compositor.*`), border colours (`integrations.compositor_borders`); on MangoWM, which overview the shell opens (`compositor.mango_overview.style` = `classic`, the default packed-card overview, or a MangoWM 0.19+ workspace overview: `workspace-all`, `workspace-occupied`, `workspace-scroll-all`, `workspace-scroll-occupied`) and optional workspace-overview visuals (`gap`, `scroll_direction`, `focused_dim_opacity`, `unfocused_dim_opacity` — written only when set); the Config doctor's start-up notification about new problems in your compositor config (`compositor.doctor_notify`, on by default) |
+| Page                  | Settings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Displays              | per-display shell surfaces, external-monitor and software brightness (`displays.brightness.*`, `displays.soft_brightness.enabled` — overlay dimming below the hardware floor, off by default; the quick-settings slider marks that range), night light (`displays.*`, `night_light.*`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Audio & media         | volume step, over-amplification, devices, routes (`audio.*`), players (`media.*`), sounds (`sounds.*`); visualizer and lyrics (Media plugin). Sound and sidebar device pickers share the labels and hidden-device choices configured here: click the current output or microphone name to choose a device                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Network & Bluetooth   | `network.*`, `bluetooth.*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Power & idle          | idle stages per power source, lock grace, battery alert levels (`power.low_percent`, `power.critical_percent`, `power.peripheral_low_percent` — also the coral mark of the battery OSD and the Bluetooth device rings), power profiles, session menu (its entries, the edge dock, grid or cards style — `session_menu.style` = `dock`, `grid` or `cards`, the cards lined up by `session_menu.cards_layout` = `row`, the default, or `column`, both centred and wrapping when they don't fit —, and where the dock opens: `session_menu.position` = `side`, the default, opposite the sidebar; `left`; `right`; `top`; `bottom`. At the bar, the menu joins an edge-frame bar or opens as a card beside a floating bar; away from the bar, it opens from the screen edge. Around the Notch bar, the background dim follows its rounded ends and shoulders, keeping the bar bright without leaving bright wallpaper at the screen corners. A bottom dock keeps it in a card above the dock), hooks (`idle.*`, `power.*`, `session_menu.*`, `hooks.*`) |
+| Date, time & location | formats, the clock panel's calendar (week numbers, `weekend` days, `hijri_dates`, `eastern_numerals`), calendars (refresh, reminders, agenda days), location, weather refresh (`datetime.*`, `calendar.*`, `location.*`, `weather.*`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Applications          | default and preferred apps, autostart (`apps.*`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Compositor            | the generated drop-in (`compositor.manage`), window look, effects, rules, tags and layouts (`compositor.*`), border colours (`integrations.compositor_borders`); on MangoWM, which overview the shell opens (`compositor.mango_overview.style` = `classic`, the default packed-card overview, or a MangoWM 0.19+ workspace overview: `workspace-all`, `workspace-occupied`, `workspace-scroll-all`, `workspace-scroll-occupied`) and optional workspace-overview visuals (`gap`, `scroll_direction`, `focused_dim_opacity`, `unfocused_dim_opacity` — written only when set); the Config doctor's start-up notification about new problems in your compositor config (`compositor.doctor_notify`, on by default)                                                                                                                                                                                                                                                                                                                                     |
 
 ### Security & accounts
 
-| Page | Settings |
-|---|---|
-| Login & Lock Screens → Login | the greeter's own designer (look, timings, backgrounds) |
-| Login & Lock Screens → Lock | **design** (`lock.design`: `mandara`, `midnight-card`, `material-you`, `ghostline`, `chrome-halo` or `meridian`), clock, background, blur, dim, what it shows, OLED care, **low-battery mark** (`lock.low_battery_percent`), **password symbols** (`lock.password_symbols`: shapes or dots) |
-| Privacy | indicators, ignored apps, camera poll (`privacy.*`) |
-| General → Security | polkit agent, keyring prompter, **password dialog width** (`general.auth_dialog_width`, 360–640 px, both the polkit and keyring-unlock dialogs) |
+| Page                         | Settings                                                                                                                                                                                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Login & Lock Screens → Login | the greeter's own designer (look, timings, backgrounds)                                                                                                                                                                                                                                     |
+| Login & Lock Screens → Lock  | **design** (`lock.design`: `mandara`, `midnight-card`, `material-you`, `ghostline`, `chrome-halo` or `meridian`), clock, background, blur, dim, what it shows, OLED care, **low-battery mark** (`lock.low_battery_percent`), **password symbols** (`lock.password_symbols`: shapes or dots) |
+| Privacy                      | indicators, ignored apps, camera poll (`privacy.*`)                                                                                                                                                                                                                                         |
+| General → Security           | polkit agent, keyring prompter, **password dialog width** (`general.auth_dialog_width`, 360–640 px, both the polkit and keyring-unlock dialogs)                                                                                                                                             |
 
 ### Extend — plugin settings
 
@@ -253,47 +253,47 @@ Each plugin's modal also lists the shell settings it drives. New in this
 pass are the refresh intervals, list lengths and thresholds that used to be
 fixed:
 
-| Plugin | Keys (`plugins.settings.<id>.…`) | Default |
-|---|---|---|
-| Resources (`resources`) | `refresh_ms` (also the bar rings), `disks_every_s`, `top_apps`, `temps_shown`, `disk_warn_percent`, `disk_full_percent`, `bar_style` (`rings`, `icon`, `numbers`, `sparkline`, `chart`), `bar_metrics` (`both`, `cpu`, `memory`), `bar_refresh_ms` (the Numbers, Sparkline and Chart chips while the bar shows them, 500–10000 ms) | 1500 ms, 15 s, 5, 8, 80 %, 90 %, rings, both, 1000 ms |
-| Process hunter (`processes`) | `refresh_ms`, `hot_cpu_percent` | 1500 ms, 50 % |
-| Containers (`containers`) | `hot_cpu_percent`, `refresh_s` (list refresh while the panel is closed, 5–600 s) (plus engine, stopped containers, log lines) | 80 %, 30 s |
-| Updates (`updates`) | `first_check_delay_s` (0–600 s after login), `news_count` (Arch news headlines, 1–5), `run_in` (`mandara`: in the panel with progress, or `terminal`), `nixos_keep` (generations a NixOS clean-up keeps, 1–30) | 20 s, 1, `mandara`, 5 |
-| Media (`media`) | `lyrics_rows` (odd, 3–9), `bar_title` (the track beside the icon in the bar), `hide_when_paused` (the bar item only while something plays) | 5, on, off |
-| Workspaces (`workspaces`) | `labels` (`auto`: the number or a name of up to two characters, `number`, `dots`), `app_icons` (the apps' icons on each pill), `hide_empty` (only tags / workspaces with windows, plus the active and urgent ones) | auto, on, off |
-| Active window (`active-window`) | `show` (`app-and-title`, `app`, `title`), `max_width` (120–720 px) | app and title, 420 px |
-| Audio (`audio`) | `bar_level` (the volume beside the speaker icon) | on |
-| Power (`power`) | `bar_percent` (the charge beside the battery icon) | on |
-| Screenshot (`screenshot`) | `toolbar_position` (`top`, `bottom`; the toolbar's arrow button or M flips it live), `toolbar_scale` (0.75–1.5 ×, also its hint strip), `countdown` ("Capture in N s" and `--delay` without a number, 1–10 s) | top, 1 ×, 3 s |
-| Screen recorder (`screenshot`, `record_*`) | `record_backend` (`auto`, `gpu-screen-recorder`, `wf-recorder`, `builtin`), `record_source` (`screen`, `region`, `window`: what `record start` and shortcuts take), `record_monitor` (an output name; empty = the focused display), `record_resolution` (`native`, `1080p`, `1440p`, `4k`: a limit, never upscaled), `record_fps` (24, 30, 60, 90, 120), `record_codec` (`h264`, `hevc`, `av1`), `record_quality` (`low`, `medium`, `high`, `custom`), `record_bitrate` (custom quality, 1000–150000 kbit/s), `record_container` (`mp4`, `mkv`, `webm`), `record_width` (the built-in encoder's width limit, 640–3840 px), `record_audio` (`none`, `system`, `mic`, `both`), `record_audio_output` / `record_audio_input` (device names; empty = the default), `record_countdown` (0, 3, 5, 10 s), `record_directory`, `record_filename` (strftime), `record_open_folder` | auto, screen, focused, native, 30, H.264, high, 12000, MP4, 1600 px, none, default, 0 s, Videos/Recordings, `Recording_%Y-%m-%d_%H-%M-%S`, off |
-| Clipboard (`[clipboard]`) | `pinned_shown` (pinned rows above the history, 0–12), `preview_lines` (lines of code, CSS and Markdown per row, 0–8), `kind_chips` (filter chips by kind), `max_collected` (entries kept in collections) | 4, 3, on, 500 |
-| Services (`services`) | `list_refresh_s`, `failed_check_s` (plus default view, alert, journal lines) | 4 s, 60 s |
-| Drives (`drives`) | `usage_every_s`, `full_warn_percent` | 10 s, 90 % |
-| Network speed (`net-speed`) | `interval_s` | 1 s |
-| Network (`network`) | `networks_shown`, `vpns_shown`, `bar_style` (`icon`, `name`, `signal`, `both`), `bar_width` (room for the name, 60–240 px) | 7, 4, icon, 120 px |
-| Clock (`clock`) | `agenda_rows` | 5 |
-| To-do (`todo`) | `panel_rows`, `card_rows`, `default_list` (list name; empty: Inbox), `show_completed`, `sort` (`newest`, `oldest`, `alphabetical`), `bar_count` (empty: all lists, or a list name) | 14, 8, Inbox, on, newest, all |
-| Notes (`notes`) | `default_topic` (empty: Notes), `storage_folder` (empty: `~/.local/share/mandara/notes`), `preview_by_default`, `editor_font` (`sans`, `mono`), `editor_size` | Notes, data folder, on, sans, 13 px |
-| Bluetooth (`bluetooth`) | `battery_warn_percent` (coral follows Power → peripheral alerts), `bar_style` (`icon`, `name`, `battery`), `bar_width` (room for the device's name, 60–240 px) | 30 %, icon, 120 px |
-| Notifications (`notifications`) | `bar_style` (`icon`: the bell and badge, `latest`: the latest notification and the count), `bar_width` (room for its text, 80–360 px) | icon, 180 px |
-| Authenticator (`authenticator`) | `visible_rows` | 6 |
-| Wallpaper generator (`wallpaper-generator`) | recipe, size, format, folder, schedule and video loops: see [Wallpaper generator](#wallpaper-generator) | |
-| Wallhaven (`wallhaven`, opt-in) | `wallpaper.wallhaven_query` (default search; empty: the toplist), `wallpaper.wallhaven_sorting` (`toplist`, `date_added`, `views`, `favorites`, `random`) — shown on Studio → Wallpaper while the plugin is on; off, no Wallhaven request is made | empty, toplist |
-| Cursor themes (`cursors`, opt-in) | `compositor.input.cursor.*` — written to the compositor drop-in, `~/.icons/default` and applied live only while the plugin is on | unset |
-| Sound themes (`sound-themes`, opt-in) | `sounds.theme` (the theme Mandara's own sounds play from, set by Apply; used whether or not the plugin is on), `sounds.desktop_sync` (Apply to apps: GTK's `org.gnome.desktop.sound`, existing `settings.ini` files and `kdeglobals`, only while the plugin is on); the event switches `sounds.lock`, `devices`, `trash`, `brightness_change`, `complete` and `sounds.quiet_in_dnd` | your desktop's, on; on, on, on, off, on; on |
-| Task progress (`progress`, opt-in) | `notify` (a notification when a task is done or fails), `show_when_idle` (a quiet ring in the bar when nothing is running) | on, off |
-| Eye breaks (`breaks`, opt-in) | `every_min` (active minutes between short breaks), `short_s`, `long_every_min` (0: no long breaks), `long_min`, `style` (`notification`, `overlay`), `skip_fullscreen` | 20 min, 20 s, 60 min, 5 min, notification, on |
-| Presentation mode (`presentation`, opt-in) | `auto_screen_share` (on while an app shares the screen) | off |
-| Share to phone (`share`, opt-in) | `minutes` (the link stops after this long, 1–120), `once` (stop after the first download) | 10 min, on |
-| Uptime monitor (`uptime`, opt-in) | `checks` (`https://…`, `http://…` or `host:port`, optionally `Name=target`, comma-separated), `interval_s` (10–3600), `notify` | empty, 60 s, on |
-| Local AI (`local-ai`, opt-in) | `provider`, `server`, `model`, `use_api_key`, `reply_tokens`, `context_bytes` | Ollama, provider's local address, no model selected, no optional key, 1024 tokens, 16384 bytes; an existing Ollama `url` is preserved ([guide](local-ai.md)) |
-| Git repositories (`git-repos`, opt-in) | `roots` (folders to look in, comma-separated), `depth` (1–6) | `~/projects, ~/Projects, ~/code, ~/src, ~/dev, ~/git`, 3 |
-| CI status (`ci`, opt-in) | `repos` (`owner/name`, comma-separated), `use_gh_token` (the `gh` CLI's login for private repos and higher limits; else `GITHUB_TOKEN`), `notify` | empty, on, on |
-| Crash reports (`crashes`, opt-in) | `notify` (a notification for a new crash) | on |
-| Jannah (`jannah`, opt-in) | `rotate` (`daily`, `hourly`: how often the desktop widgets change their reminder; the panel and sidebar pick a fresh one each time they open), `sources` (`both`, `quran`, `hadith`), `show_translation`, `arabic_size` (`small`, `medium`, `large`), `bar_label` (`glyph`, `step`), `morning_reminder`, `language` | daily, both, on, medium, glyph, off, follow |
-| Qur'an (`quran`, opt-in) | `reciter` (`ar.yasseraldossari`, `mp3quran.258`, `ar.abdulsamad`, `ar.husary`, …), `translation` (an edition id; empty: the plugin language's default), `arabic_size`, `language` | Yasser Al-Dossary, default, medium, follow |
-| Hadith (`hadith`, opt-in) | `collections` (downloaded ones), `show_translation`, `arabic_size`, `hide_chain` (fold the chain of narrators), `rotate` (`daily`, `hourly`), `daily_collections`, `bar_label` (`glyph`, `reference`), `language` | bukhari, muslim; on; medium; on; daily; bukhari, muslim; glyph; follow |
-| Prayer times (`prayer-times`, opt-in) | `language`, `adhan` (the call to prayer at each prayer; the recording downloads once when you turn it on) | follow, off |
+| Plugin                                      | Keys (`plugins.settings.<id>.…`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Default                                                                                                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Resources (`resources`)                     | `refresh_ms` (also the bar rings), `disks_every_s`, `top_apps`, `temps_shown`, `disk_warn_percent`, `disk_full_percent`, `bar_style` (`rings`, `icon`, `numbers`, `sparkline`, `chart`), `bar_metrics` (`both`, `cpu`, `memory`), `bar_refresh_ms` (the Numbers, Sparkline and Chart chips while the bar shows them, 500–10000 ms)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 1500 ms, 15 s, 5, 8, 80 %, 90 %, rings, both, 1000 ms                                                                                                        |
+| Process hunter (`processes`)                | `refresh_ms`, `hot_cpu_percent`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 1500 ms, 50 %                                                                                                                                                |
+| Containers (`containers`)                   | `hot_cpu_percent`, `refresh_s` (list refresh while the panel is closed, 5–600 s) (plus engine, stopped containers, log lines)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 80 %, 30 s                                                                                                                                                   |
+| Updates (`updates`)                         | `first_check_delay_s` (0–600 s after login), `news_count` (Arch news headlines, 1–5), `run_in` (`mandara`: in the panel with progress, or `terminal`), `nixos_keep` (generations a NixOS clean-up keeps, 1–30)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 20 s, 1, `mandara`, 5                                                                                                                                        |
+| Media (`media`)                             | `lyrics_rows` (odd, 3–9), `bar_title` (the track beside the icon in the bar), `hide_when_paused` (the bar item only while something plays)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 5, on, off                                                                                                                                                   |
+| Workspaces (`workspaces`)                   | `labels` (`auto`: the number or a name of up to two characters, `number`, `dots`), `app_icons` (the apps' icons on each pill), `hide_empty` (only tags / workspaces with windows, plus the active and urgent ones)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | auto, on, off                                                                                                                                                |
+| Active window (`active-window`)             | `show` (`app-and-title`, `app`, `title`), `max_width` (120–720 px)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | app and title, 420 px                                                                                                                                        |
+| Audio (`audio`)                             | `bar_level` (the volume beside the speaker icon)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | on                                                                                                                                                           |
+| Power (`power`)                             | `bar_percent` (the charge beside the battery icon)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | on                                                                                                                                                           |
+| Screenshot (`screenshot`)                   | `toolbar_position` (`top`, `bottom`; the toolbar's arrow button or M flips it live), `toolbar_scale` (0.75–1.5 ×, also its hint strip), `countdown` ("Capture in N s" and `--delay` without a number, 1–10 s)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | top, 1 ×, 3 s                                                                                                                                                |
+| Screen recorder (`screenshot`, `record_*`)  | `record_backend` (`auto`, `gpu-screen-recorder`, `wf-recorder`, `builtin`), `record_source` (`screen`, `region`, `window`: what `record start` and shortcuts take), `record_monitor` (an output name; empty = the focused display), `record_resolution` (`native`, `1080p`, `1440p`, `4k`: a limit, never upscaled), `record_fps` (24, 30, 60, 90, 120), `record_codec` (`h264`, `hevc`, `av1`), `record_quality` (`low`, `medium`, `high`, `custom`), `record_bitrate` (custom quality, 1000–150000 kbit/s), `record_container` (`mp4`, `mkv`, `webm`), `record_width` (the built-in encoder's width limit, 640–3840 px), `record_audio` (`none`, `system`, `mic`, `both`), `record_audio_output` / `record_audio_input` (device names; empty = the default), `record_countdown` (0, 3, 5, 10 s), `record_directory`, `record_filename` (strftime), `record_open_folder` | auto, screen, focused, native, 30, H.264, high, 12000, MP4, 1600 px, none, default, 0 s, Videos/Recordings, `Recording_%Y-%m-%d_%H-%M-%S`, off               |
+| Clipboard (`[clipboard]`)                   | `pinned_shown` (pinned rows above the history, 0–12), `preview_lines` (lines of code, CSS and Markdown per row, 0–8), `kind_chips` (filter chips by kind), `max_collected` (entries kept in collections)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 4, 3, on, 500                                                                                                                                                |
+| Services (`services`)                       | `list_refresh_s`, `failed_check_s` (plus default view, alert, journal lines)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 4 s, 60 s                                                                                                                                                    |
+| Drives (`drives`)                           | `usage_every_s`, `full_warn_percent`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 10 s, 90 %                                                                                                                                                   |
+| Network speed (`net-speed`)                 | `interval_s`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 1 s                                                                                                                                                          |
+| Network (`network`)                         | `networks_shown`, `vpns_shown`, `bar_style` (`icon`, `name`, `signal`, `both`), `bar_width` (room for the name, 60–240 px)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 7, 4, icon, 120 px                                                                                                                                           |
+| Clock (`clock`)                             | `agenda_rows`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 5                                                                                                                                                            |
+| To-do (`todo`)                              | `panel_rows`, `card_rows`, `default_list` (list name; empty: Inbox), `show_completed`, `sort` (`newest`, `oldest`, `alphabetical`), `bar_count` (empty: all lists, or a list name)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 14, 8, Inbox, on, newest, all                                                                                                                                |
+| Notes (`notes`)                             | `default_topic` (empty: Notes), `storage_folder` (empty: `~/.local/share/mandara/notes`), `preview_by_default`, `editor_font` (`sans`, `mono`), `editor_size`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Notes, data folder, on, sans, 13 px                                                                                                                          |
+| Bluetooth (`bluetooth`)                     | `battery_warn_percent` (coral follows Power → peripheral alerts), `bar_style` (`icon`, `name`, `battery`), `bar_width` (room for the device's name, 60–240 px)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 30 %, icon, 120 px                                                                                                                                           |
+| Notifications (`notifications`)             | `bar_style` (`icon`: the bell and badge, `latest`: the latest notification and the count), `bar_width` (room for its text, 80–360 px)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | icon, 180 px                                                                                                                                                 |
+| Authenticator (`authenticator`)             | `visible_rows`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 6                                                                                                                                                            |
+| Wallpaper generator (`wallpaper-generator`) | recipe, size, format, folder, schedule and video loops: see [Wallpaper generator](#wallpaper-generator)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |                                                                                                                                                              |
+| Wallhaven (`wallhaven`, opt-in)             | `wallpaper.wallhaven_query` (default search; empty: the toplist), `wallpaper.wallhaven_sorting` (`toplist`, `date_added`, `views`, `favorites`, `random`) — shown on Studio → Wallpaper while the plugin is on; off, no Wallhaven request is made                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | empty, toplist                                                                                                                                               |
+| Cursor themes (`cursors`, opt-in)           | `compositor.input.cursor.*` — written to the compositor drop-in, `~/.icons/default` and applied live only while the plugin is on                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | unset                                                                                                                                                        |
+| Sound themes (`sound-themes`, opt-in)       | `sounds.theme` (the theme Mandara's own sounds play from, set by Apply; used whether or not the plugin is on), `sounds.desktop_sync` (Apply to apps: GTK's `org.gnome.desktop.sound`, existing `settings.ini` files and `kdeglobals`, only while the plugin is on); the event switches `sounds.lock`, `devices`, `trash`, `brightness_change`, `complete` and `sounds.quiet_in_dnd`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | your desktop's, on; on, on, on, off, on; on                                                                                                                  |
+| Task progress (`progress`, opt-in)          | `notify` (a notification when a task is done or fails), `show_when_idle` (a quiet ring in the bar when nothing is running)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | on, off                                                                                                                                                      |
+| Eye breaks (`breaks`, opt-in)               | `every_min` (active minutes between short breaks), `short_s`, `long_every_min` (0: no long breaks), `long_min`, `style` (`notification`, `overlay`), `skip_fullscreen`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 20 min, 20 s, 60 min, 5 min, notification, on                                                                                                                |
+| Presentation mode (`presentation`, opt-in)  | `auto_screen_share` (on while an app shares the screen)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | off                                                                                                                                                          |
+| Share to phone (`share`, opt-in)            | `minutes` (the link stops after this long, 1–120), `once` (stop after the first download)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 10 min, on                                                                                                                                                   |
+| Uptime monitor (`uptime`, opt-in)           | `checks` (`https://…`, `http://…` or `host:port`, optionally `Name=target`, comma-separated), `interval_s` (10–3600), `notify`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | empty, 60 s, on                                                                                                                                              |
+| Local AI (`local-ai`, opt-in)               | `provider`, `server`, `model`, `use_api_key`, `reply_tokens`, `context_bytes`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Ollama, provider's local address, no model selected, no optional key, 1024 tokens, 16384 bytes; an existing Ollama `url` is preserved ([guide](local-ai.md)) |
+| Git repositories (`git-repos`, opt-in)      | `roots` (folders to look in, comma-separated), `depth` (1–6)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `~/projects, ~/Projects, ~/code, ~/src, ~/dev, ~/git`, 3                                                                                                     |
+| CI status (`ci`, opt-in)                    | `repos` (`owner/name`, comma-separated), `use_gh_token` (the `gh` CLI's login for private repos and higher limits; else `GITHUB_TOKEN`), `notify`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | empty, on, on                                                                                                                                                |
+| Crash reports (`crashes`, opt-in)           | `notify` (a notification for a new crash)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | on                                                                                                                                                           |
+| Jannah (`jannah`, opt-in)                   | `rotate` (`daily`, `hourly`: how often the desktop widgets change their reminder; the panel and sidebar pick a fresh one each time they open), `sources` (`both`, `quran`, `hadith`), `show_translation`, `arabic_size` (`small`, `medium`, `large`), `bar_label` (`glyph`, `step`), `morning_reminder`, `language`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | daily, both, on, medium, glyph, off, follow                                                                                                                  |
+| Qur'an (`quran`, opt-in)                    | `reciter` (`ar.yasseraldossari`, `mp3quran.258`, `ar.abdulsamad`, `ar.husary`, …), `translation` (an edition id; empty: the plugin language's default), `arabic_size`, `language`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Yasser Al-Dossary, default, medium, follow                                                                                                                   |
+| Hadith (`hadith`, opt-in)                   | `collections` (downloaded ones), `show_translation`, `arabic_size`, `hide_chain` (fold the chain of narrators), `rotate` (`daily`, `hourly`), `daily_collections`, `bar_label` (`glyph`, `reference`), `language`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | bukhari, muslim; on; medium; on; daily; bukhari, muslim; glyph; follow                                                                                       |
+| Prayer times (`prayer-times`, opt-in)       | `language`, `adhan` (the call to prayer at each prayer; the recording downloads once when you turn it on)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | follow, off                                                                                                                                                  |
 
 `language` (Jannah, Qur'an, Hadith, Prayer times) is `follow` (Mandara's
 language) or a language code (`en`, `ar`, `fa`, `ur`, `es`, `pt`, `fr`,
@@ -312,14 +312,14 @@ tray, drives, containers, services) are unchanged.
 Some values deliberately have no knob of their own because a global one
 already scales them:
 
-| Values | Covered by |
-|---|---|
-| per-element corner radii | Themes → Corner roundness (`style.radius_scale`), bar / panel / card radii |
-| panel and card spacing, padding, widths | `panels.width_scale`, `panels.padding`, `sidebar.look.*` |
-| text and icon sizes | `typography.scale`, `bar.text_scale`, `bar.icon_scale` |
-| animation durations and springs | `motion.*` (speed, reduce motion), panel / sidebar spring overrides |
-| colours, glows and alphas | the theme's tokens, `*.opacity`, `bar.tint`, `style.backdrop_dim` |
-| the plugins' quick toasts | `panels.toast_ms` (they stay 65 % as long) |
+| Values                                  | Covered by                                                                 |
+| --------------------------------------- | -------------------------------------------------------------------------- |
+| per-element corner radii                | Themes → Corner roundness (`style.radius_scale`), bar / panel / card radii |
+| panel and card spacing, padding, widths | `panels.width_scale`, `panels.padding`, `sidebar.look.*`                   |
+| text and icon sizes                     | `typography.scale`, `bar.text_scale`, `bar.icon_scale`                     |
+| animation durations and springs         | `motion.*` (speed, reduce motion), panel / sidebar spring overrides        |
+| colours, glows and alphas               | the theme's tokens, `*.opacity`, `bar.tint`, `style.backdrop_dim`          |
+| the plugins' quick toasts               | `panels.toast_ms` (they stay 65 % as long)                                 |
 
 ## Guard
 
@@ -391,7 +391,7 @@ no timer, no sampler. Each `[[desktop.widgets.items]]` is one widget; its
 `kind` picks the variant and the variant's keys sit beside the common ones.
 `desktop.widgets.hidden = true` hides every widget at once — the depth
 clock and the cards too — without switching any off (the desktop menu's
-*Hide desktop widgets*, `mandara msg desktop widgets hide|show|toggle`);
+_Hide desktop widgets_, `mandara msg desktop widgets hide|show|toggle`);
 desktop edit mode shows them anyway.
 
 The clock `face` values also include `word`, `split-flap`, `nixie` and
@@ -409,30 +409,30 @@ are excluded. Text decorations keep their custom text when copied: that
 text remains public on the login or lock screen. See the
 [login/lock editor](lock-and-login.md#widgets-on-login-and-lock-screens).
 
-| Key | Meaning |
-|---|---|
-| `id`, `enabled` | stable id (`clock-2`), on / off |
-| `place.displays` | connector names it shows on; empty = every display |
-| `place.anchor` | `top-left` … `bottom-right`, `center`: the display point and the widget point pinned together |
-| `place.x`, `place.y` | offset from the anchor, fractions of the display (−1 … 1) |
-| `place.scale` | 1 = designed size on a 1080 px tall display (0.25 … 4) |
-| `place.opacity` | 0 … 1 |
-| `place.depth` | `behind` (between the wallpaper and its subject; needs a depth mask and Fill = Cover) or `front` |
-| `place.rotation`, `place.flip_x`, `place.flip_y` | turn the painted widget (−180 … 180 degrees) and mirror it; interactive cards stay upright |
-| `look.tone`, `look.accent` | `auto` (light or dark against the wallpaper under it), `on-surface`, `accent`, `custom` with `look.custom_color` / `custom_accent` (`#rrggbb` or `oklch(L C H)`) |
-| `look.font` | `widgets` (Typography → Desktop widgets, `typography.widgets_font`; the display face when that is empty), `display`, `ui`, `arabic`, `mono`, or `custom` with `look.font_family` |
-| `look.effect`, `look.effect_strength` | `none`, `shadow`, `glow`; strength 0.1 … 2 (1 = as designed) |
-| `look.align` | `auto` (with the anchor; decorations centre), `start`, `center`, `end` |
-| `look.plate` | `none`, `glass` (theme surface at `look.plate_opacity`, 0.05 … 1, with a specular rim) or `solid`; `look.plate_radius` (0 … 64) and `look.plate_padding` (0 … 96), reference px. On a plate, `auto` colours read against the plate. |
-| `look.plate_shape` | `rect` (corners from `plate_radius`), `circle`, `squircle`, `cookie` and `flower` (`plate_lobes` 3 … 24, `plate_depth` 0.02 … 0.3), `pentagon`, `chamfer` (`plate_chamfer` 0 … 64), `skew` (`plate_skew` −30 … 30 degrees), `deckle` (torn paper). The same shapes serve check boxes, cells, covers and markers where a kind has a shape option. |
-| `look.outline_width`, `outline_tone`, `outline_color` | an outline round the plate (0 … 12 reference px), `auto` / `on-surface` / `accent` / `custom` |
-| `look.shadow` | `none`, `soft` or `hard` (a solid offset copy, the sticker look); `shadow_x`, `shadow_y` (−40 … 40), `shadow_blur` (0 … 60), `shadow_opacity` (0 … 1), `shadow_tone` / `shadow_color` |
-| `look.header`, `header_size`, `header_rule` | a title line over the widget, its size and a rule under it |
-| `look.chrome` | `none`, `window` (a classic title bar with the header in it), `tape` (washi tape across the top, `tape_angle` 0 … 60) or `polaroid` (a white border with a deeper bottom); `chrome_tone` / `chrome_color` |
-| `locale.numerals` | `auto` (Eastern Arabic in Arabic, else Western), `western`, `eastern-arabic` |
-| `locale.calendar` | `gregorian`, `hijri`, `both` or `none` (clocks and the countdown; the Hijri day begins at Maghrib and follows Prayer times' correction) |
-| `locale.language` | a language code for names and words (`ar`, `de`, …; empty = the interface's); it also sets the reading direction |
-| `locale.hijri_in_arabic` | write the Hijri date in Arabic with its own digits (default `true`) |
+| Key                                                   | Meaning                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`, `enabled`                                       | stable id (`clock-2`), on / off                                                                                                                                                                                                                                                                                                                  |
+| `place.displays`                                      | connector names it shows on; empty = every display                                                                                                                                                                                                                                                                                               |
+| `place.anchor`                                        | `top-left` … `bottom-right`, `center`: the display point and the widget point pinned together                                                                                                                                                                                                                                                    |
+| `place.x`, `place.y`                                  | offset from the anchor, fractions of the display (−1 … 1)                                                                                                                                                                                                                                                                                        |
+| `place.scale`                                         | 1 = designed size on a 1080 px tall display (0.25 … 4)                                                                                                                                                                                                                                                                                           |
+| `place.opacity`                                       | 0 … 1                                                                                                                                                                                                                                                                                                                                            |
+| `place.depth`                                         | `behind` (between the wallpaper and its subject; needs a depth mask and Fill = Cover) or `front`                                                                                                                                                                                                                                                 |
+| `place.rotation`, `place.flip_x`, `place.flip_y`      | turn the painted widget (−180 … 180 degrees) and mirror it; interactive cards stay upright                                                                                                                                                                                                                                                       |
+| `look.tone`, `look.accent`                            | `auto` (light or dark against the wallpaper under it), `on-surface`, `accent`, `custom` with `look.custom_color` / `custom_accent` (`#rrggbb` or `oklch(L C H)`)                                                                                                                                                                                 |
+| `look.font`                                           | `widgets` (Typography → Desktop widgets, `typography.widgets_font`; the display face when that is empty), `display`, `ui`, `arabic`, `mono`, or `custom` with `look.font_family`                                                                                                                                                                 |
+| `look.effect`, `look.effect_strength`                 | `none`, `shadow`, `glow`; strength 0.1 … 2 (1 = as designed)                                                                                                                                                                                                                                                                                     |
+| `look.align`                                          | `auto` (with the anchor; decorations centre), `start`, `center`, `end`                                                                                                                                                                                                                                                                           |
+| `look.plate`                                          | `none`, `glass` (theme surface at `look.plate_opacity`, 0.05 … 1, with a specular rim) or `solid`; `look.plate_radius` (0 … 64) and `look.plate_padding` (0 … 96), reference px. On a plate, `auto` colours read against the plate.                                                                                                              |
+| `look.plate_shape`                                    | `rect` (corners from `plate_radius`), `circle`, `squircle`, `cookie` and `flower` (`plate_lobes` 3 … 24, `plate_depth` 0.02 … 0.3), `pentagon`, `chamfer` (`plate_chamfer` 0 … 64), `skew` (`plate_skew` −30 … 30 degrees), `deckle` (torn paper). The same shapes serve check boxes, cells, covers and markers where a kind has a shape option. |
+| `look.outline_width`, `outline_tone`, `outline_color` | an outline round the plate (0 … 12 reference px), `auto` / `on-surface` / `accent` / `custom`                                                                                                                                                                                                                                                    |
+| `look.shadow`                                         | `none`, `soft` or `hard` (a solid offset copy, the sticker look); `shadow_x`, `shadow_y` (−40 … 40), `shadow_blur` (0 … 60), `shadow_opacity` (0 … 1), `shadow_tone` / `shadow_color`                                                                                                                                                            |
+| `look.header`, `header_size`, `header_rule`           | a title line over the widget, its size and a rule under it                                                                                                                                                                                                                                                                                       |
+| `look.chrome`                                         | `none`, `window` (a classic title bar with the header in it), `tape` (washi tape across the top, `tape_angle` 0 … 60) or `polaroid` (a white border with a deeper bottom); `chrome_tone` / `chrome_color`                                                                                                                                        |
+| `locale.numerals`                                     | `auto` (Eastern Arabic in Arabic, else Western), `western`, `eastern-arabic`                                                                                                                                                                                                                                                                     |
+| `locale.calendar`                                     | `gregorian`, `hijri`, `both` or `none` (clocks and the countdown; the Hijri day begins at Maghrib and follows Prayer times' correction)                                                                                                                                                                                                          |
+| `locale.language`                                     | a language code for names and words (`ar`, `de`, …; empty = the interface's); it also sets the reading direction                                                                                                                                                                                                                                 |
+| `locale.hijri_in_arabic`                              | write the Hijri date in Arabic with its own digits (default `true`)                                                                                                                                                                                                                                                                              |
 
 On split-flap, Nixie and binary clocks, **No date** removes the whole date
 caption. The word clock shows only time, so Studio locks its calendar control
@@ -595,7 +595,7 @@ y = 0.1
 
 ## Wallpaper slideshow
 
-`[wallpaper.slideshow]`, edited in *Studio → Wallpaper → Slideshow* or with
+`[wallpaper.slideshow]`, edited in _Studio → Wallpaper → Slideshow_ or with
 `mandara msg wallpaper slideshow …`. Keys added after 0.4.0 default to the
 behaviour before them, so an older table keeps its folder, order, interval
 and pause.
@@ -603,24 +603,24 @@ and pause.
 ```toml
 [wallpaper.slideshow]
 enabled = true
-interval_minutes = 30          # 1 to 10080 (a week)
-order = "shuffle"              # shuffle (each once per round) | random | alphabetical | newest
-source = "folder"              # folder | playlist
-directory = ""                 # empty: the wallpaper folder
-subfolders = false             # every sub-folder (else one level, like the picker)
-playlist = []                  # wallpapers picked for source = "playlist"
-light_directory = ""           # used instead while the theme is light (empty: the folder above)
-dark_directory = ""            # …and while it is dark
-on_start = false               # a new wallpaper each time the shell starts
+interval_minutes = 30 # 1 to 10080 (a week)
+order = "shuffle" # shuffle (each once per round) | random | alphabetical | newest
+source = "folder" # folder | playlist
+directory = "" # empty: the wallpaper folder
+subfolders = false # every sub-folder (else one level, like the picker)
+playlist = [] # wallpapers picked for source = "playlist"
+light_directory = "" # used instead while the theme is light (empty: the folder above)
+dark_directory = "" # …and while it is dark
+on_start = false # a new wallpaper each time the shell starts
 pause_on_fullscreen = true
 pause_on_battery = false
-pause_when_locked = true       # also while the screens are off
-hours = false                  # only change between `from` and `until` (may cross midnight)
+pause_when_locked = true # also while the screens are off
+hours = false # only change between `from` and `until` (may cross midnight)
 from = "08:00"
 until = "22:00"
-transition = "desktop"         # desktop (wallpaper.transition and crossfade_ms) | fade | wipe | grow | none
-transition_ms = 1200           # 100 to 5000, when transition isn't "desktop"
-per_display = false            # each display its own wallpaper (written to wallpaper.variants.monitors)
+transition = "desktop" # desktop (wallpaper.transition and crossfade_ms) | fade | wipe | grow | none
+transition_ms = 1200 # 100 to 5000, when transition isn't "desktop"
+per_display = false # each display its own wallpaper (written to wallpaper.variants.monitors)
 ```
 
 No timer runs while the slideshow is off. While it is on, one timer sleeps
@@ -658,12 +658,12 @@ behind the clock and the desktop widgets.
   decoder is let go and its memory with it. A still wallpaper never starts
   any of this.
 
-| Key (`[wallpaper.video]`) | Default | |
-|---|---|---|
-| `pause_when` | `covered` | `covered` (a tiled or fullscreen window on the visible workspace), `fullscreen`, `never` |
-| `pause_on_battery` | `true` | Keep the current frame while unplugged |
-| `max_fps` | `30` | Highest frame rate drawn (1–60); frames above it are skipped, but every frame is still decoded |
-| `still_frame` | `false` | Show the first frame only: the cost of a still image |
+| Key (`[wallpaper.video]`) | Default   |                                                                                                |
+| ------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
+| `pause_when`              | `covered` | `covered` (a tiled or fullscreen window on the visible workspace), `fullscreen`, `never`       |
+| `pause_on_battery`        | `true`    | Keep the current frame while unplugged                                                         |
+| `max_fps`                 | `30`      | Highest frame rate drawn (1–60); frames above it are skipped, but every frame is still decoded |
+| `still_frame`             | `false`   | Show the first frame only: the cost of a still image                                           |
 
 Decoding is the cost of a playing video wallpaper, and it depends mostly on
 the clip's detail and bitrate. Measured with a release build in the demo
@@ -671,10 +671,10 @@ sandbox (2560 × 1440 output, 16-core Ryzen 9 9950X with other builds
 running, synthetic 30 fps clips from `mandara-media`'s `make_test_clip`),
 in CPU of one core for the whole shell process:
 
-| clip | smooth gradients (≈ 0.3–0.5 Mbit/s) | dense texture and grain (≈ 5–9 Mbit/s) |
-|---|---|---|
-| 1080p30 | about 55 % | about 130–175 % |
-| 1440p30 | about 95 % | about 200 % |
+| clip    | smooth gradients (≈ 0.3–0.5 Mbit/s) | dense texture and grain (≈ 5–9 Mbit/s) |
+| ------- | ----------------------------------- | -------------------------------------- |
+| 1080p30 | about 55 %                          | about 130–175 %                        |
+| 1440p30 | about 95 %                          | about 200 %                            |
 
 Paused, the shell is back at its idle cost (0.2 % in the same sandbox). A
 playing clip also holds the decoder's pictures: plan for about 60–140 MiB
@@ -686,32 +686,32 @@ makes) are the efficient choice; check a clip with
 ## Wallpaper generator
 
 The `wallpaper-generator` plugin (opt-in) keeps its settings in
-`[plugins.settings.wallpaper-generator]`, edited in *Studio → Wallpaper →
-Generator*. Only values that differ from the defaults are written; a
+`[plugins.settings.wallpaper-generator]`, edited in _Studio → Wallpaper →
+Generator_. Only values that differ from the defaults are written; a
 missing or invalid key falls back to its default on its own, and numbers
 are clamped to their ranges.
 
-| Key | Default | |
-|---|---|---|
-| `recipe` | *(empty)* | The current recipe as the engine's TOML table (`style`, hex `seed`, `palette = { named = "…" }` / `{ custom = [hex…] }` / `{ theme = […] }`, `[params]`); empty: a mesh gradient in Mandara Corniche |
-| `tone` | `theme` | `theme` (follow light / dark mode), `dark`, `light` |
-| `size` | `display` | `display` (the 4K class fitted to the primary display's shape), `1080p`, `1440p`, `4k`, `5k`, `8k`, `uw1440`, `portrait4k`, `custom` |
-| `custom_width`, `custom_height` | `3840`, `2160` | For `custom` (640–16384 px per side, at most 7680 × 4320 = 33 177 600 px in total; a larger area is shortened) |
-| `format` | `webp` | `webp` (lossless), `png` (lossless), `jpeg` |
-| `jpeg_quality` | `92` | 60–100 |
-| `directory` | *(empty)* | Output folder (`~` allowed); empty: `Generated` inside the wallpaper folder, which the picker lists |
-| `apply` | `true` | Set a wallpaper you generate as the desktop background |
-| `seed_locked` | `false` | Shuffles and variations keep the layout seed |
-| `variation` | `0.6` | How far variations stray (0.05–1) |
-| `schedule.enabled` | `false` | Opt-in: no timer and no thread exist while it is off |
-| `schedule.every_minutes` | `360` | 15 minutes to a week |
-| `schedule.mode` | `random` | `random` (any style), `variation` (of the current recipe), `reseed` (the recipe, new layout) |
-| `schedule.kind` | `still` | `still` or `video` |
-| `schedule.apply` | `true` | Each result becomes the wallpaper |
-| `schedule.keep` | `30` | Newest generated files kept in the folder (0–1000; 0 keeps all); only files with a recipe sidecar are ever removed |
-| `video.seconds`, `video.fps` | `10`, `24` | Loop length (2–60 s) and frame rate (12–60) |
-| `video.size` | `1080p` | Size class of loops (`custom` isn't offered: AV1 in pure Rust takes about 30 s for a 10 s 1080p loop) |
-| `video.quality` | `70` | 0 (smallest) – 100 (best picture) |
+| Key                             | Default        |                                                                                                                                                                                                      |
+| ------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recipe`                        | _(empty)_      | The current recipe as the engine's TOML table (`style`, hex `seed`, `palette = { named = "…" }` / `{ custom = [hex…] }` / `{ theme = […] }`, `[params]`); empty: a mesh gradient in Mandara Corniche |
+| `tone`                          | `theme`        | `theme` (follow light / dark mode), `dark`, `light`                                                                                                                                                  |
+| `size`                          | `display`      | `display` (the 4K class fitted to the primary display's shape), `1080p`, `1440p`, `4k`, `5k`, `8k`, `uw1440`, `portrait4k`, `custom`                                                                 |
+| `custom_width`, `custom_height` | `3840`, `2160` | For `custom` (640–16384 px per side, at most 7680 × 4320 = 33 177 600 px in total; a larger area is shortened)                                                                                       |
+| `format`                        | `webp`         | `webp` (lossless), `png` (lossless), `jpeg`                                                                                                                                                          |
+| `jpeg_quality`                  | `92`           | 60–100                                                                                                                                                                                               |
+| `directory`                     | _(empty)_      | Output folder (`~` allowed); empty: `Generated` inside the wallpaper folder, which the picker lists                                                                                                  |
+| `apply`                         | `true`         | Set a wallpaper you generate as the desktop background                                                                                                                                               |
+| `seed_locked`                   | `false`        | Shuffles and variations keep the layout seed                                                                                                                                                         |
+| `variation`                     | `0.6`          | How far variations stray (0.05–1)                                                                                                                                                                    |
+| `schedule.enabled`              | `false`        | Opt-in: no timer and no thread exist while it is off                                                                                                                                                 |
+| `schedule.every_minutes`        | `360`          | 15 minutes to a week                                                                                                                                                                                 |
+| `schedule.mode`                 | `random`       | `random` (any style), `variation` (of the current recipe), `reseed` (the recipe, new layout)                                                                                                         |
+| `schedule.kind`                 | `still`        | `still` or `video`                                                                                                                                                                                   |
+| `schedule.apply`                | `true`         | Each result becomes the wallpaper                                                                                                                                                                    |
+| `schedule.keep`                 | `30`           | Newest generated files kept in the folder (0–1000; 0 keeps all); only files with a recipe sidecar are ever removed                                                                                   |
+| `video.seconds`, `video.fps`    | `10`, `24`     | Loop length (2–60 s) and frame rate (12–60)                                                                                                                                                          |
+| `video.size`                    | `1080p`        | Size class of loops (`custom` isn't offered: AV1 in pure Rust takes about 30 s for a 10 s 1080p loop)                                                                                                |
+| `video.quality`                 | `70`           | 0 (smallest) – 100 (best picture)                                                                                                                                                                    |
 
 Every generated file has a hidden recipe sidecar next to it
 (`.<file>.recipe.toml`): `wallgen remix`, the picker's Remix and Studio's
@@ -732,19 +732,19 @@ shows and is destroyed when it hides. `place.*` works as for every widget
 (anchor, offset, displays, scale, opacity); cards keep clear of the bar's
 reserved edge, and right-to-left languages mirror the anchor.
 
-| `card` | Shows | `options` |
-|---|---|---|
-| `now-playing` | album art (decoded at its display size), title, artist, a wavy progress line, previous / play / next, synced lyric lines with the current one glowing. Only while a player is loaded; fades out `grace_s` after it stops. Redraws once a second while playing. | `width` (280–520), `lyric_lines` (0–4), `squiggle`, `grace_s` (0–60, default 8) |
-| `calendar` | this month, today highlighted, previous / next / Today, the next `[calendar]` event. Redraws at midnight and when calendars reload. | `width` (240–420), `agenda` |
-| `wave` | a smoothed, mirrored spectrum filling a strip along the anchor's top or bottom edge, accent gradient with a soft glow | `height` (40–320), `glow`, `opacity` |
-| `framed-bars` | a bordered glass box of segmented bars with falling peak caps | `width`, `height`, `bars` (8–96), `opacity` |
-| `mirrored-bars` | a full-width strip of bars mirrored round its middle | `height` (24–200), `bars`, `opacity` |
-| `plugin:<id>/<widget>` | a third-party plugin's desktop widget, drawn by its `desktop-widget` export on a glass card ([PLUGINS.md](../PLUGINS.md#desktop-widgets)) | `width` (120–720), `height` (60–640), `numerals`, `calendar`, `language` (told to the plugin) |
+| `card`                 | Shows                                                                                                                                                                                                                                                          | `options`                                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `now-playing`          | album art (decoded at its display size), title, artist, a wavy progress line, previous / play / next, synced lyric lines with the current one glowing. Only while a player is loaded; fades out `grace_s` after it stops. Redraws once a second while playing. | `width` (280–520), `lyric_lines` (0–4), `squiggle`, `grace_s` (0–60, default 8)               |
+| `calendar`             | this month, today highlighted, previous / next / Today, the next `[calendar]` event. Redraws at midnight and when calendars reload.                                                                                                                            | `width` (240–420), `agenda`                                                                   |
+| `wave`                 | a smoothed, mirrored spectrum filling a strip along the anchor's top or bottom edge, accent gradient with a soft glow                                                                                                                                          | `height` (40–320), `glow`, `opacity`                                                          |
+| `framed-bars`          | a bordered glass box of segmented bars with falling peak caps                                                                                                                                                                                                  | `width`, `height`, `bars` (8–96), `opacity`                                                   |
+| `mirrored-bars`        | a full-width strip of bars mirrored round its middle                                                                                                                                                                                                           | `height` (24–200), `bars`, `opacity`                                                          |
+| `plugin:<id>/<widget>` | a third-party plugin's desktop widget, drawn by its `desktop-widget` export on a glass card ([PLUGINS.md](../PLUGINS.md#desktop-widgets))                                                                                                                      | `width` (120–720), `height` (60–640), `numerals`, `calendar`, `language` (told to the plugin) |
 
 `[visualizers]` paces the three visualizers: `fps` (15–60, default 30 — a
 timer asks for the next frame, the display's refresh never drives them)
 and `silence_s` (1–60, default 5). They subscribe to the spectrum only
-while a player is *playing*; after `silence_s` of silence they drop the
+while a player is _playing_; after `silence_s` of silence they drop the
 subscription and stop drawing (zero CPU); while the player still says it
 is playing a new track wakes them, and they listen again for 1 s every 30 s (a quiet intro); a
 quiet subscription is only checked four times a second, never drawn at
@@ -774,18 +774,18 @@ Labels in the middle wrap to two lines, then shorten with an ellipsis.
 Text and shortcuts stay inside the circle with padding; smaller circles
 prioritize the label when a shortcut would crowd it.
 
-| Key | Values | Default |
-|---|---|---|
-| `style` | `ring` (icon buttons round the click) or `classic` (the glass list) | `ring` |
-| `labels` | `hub` (the middle names the item under the pointer), `around` (a label beside it, outside the ring), `always` (every item named under its icon; the ring grows to fit) | `hub` |
-| `gesture` | `both`, `click` (right-click, then click an item), `drag` (hold the right button, move toward an item, let go; letting go anywhere else closes it) | `both` |
-| `submenu` | when Add widget's outer ring opens: `hover` or `click` | `hover` |
-| `radius` | centre to the items, logical px (80–160; it grows on its own when many items need room) | `100` |
-| `item_size` | an item's button, logical px (36–56) | `44` |
-| `opacity` | the glass (0.6–1) | `0.96` |
-| `animation` | `follow` (Studio → Motion's popup speed, feel and reduced motion) or `own` | `follow` |
-| `speed` | with `animation = "own"`: playback speed (0–3, 0 opens and closes at once); reduced motion still applies | `1` |
-| `items` | the items in menu order (below) | every built-in item |
+| Key         | Values                                                                                                                                                                 | Default             |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `style`     | `ring` (icon buttons round the click) or `classic` (the glass list)                                                                                                    | `ring`              |
+| `labels`    | `hub` (the middle names the item under the pointer), `around` (a label beside it, outside the ring), `always` (every item named under its icon; the ring grows to fit) | `hub`               |
+| `gesture`   | `both`, `click` (right-click, then click an item), `drag` (hold the right button, move toward an item, let go; letting go anywhere else closes it)                     | `both`              |
+| `submenu`   | when Add widget's outer ring opens: `hover` or `click`                                                                                                                 | `hover`             |
+| `radius`    | centre to the items, logical px (80–160; it grows on its own when many items need room)                                                                                | `100`               |
+| `item_size` | an item's button, logical px (36–56)                                                                                                                                   | `44`                |
+| `opacity`   | the glass (0.6–1)                                                                                                                                                      | `0.96`              |
+| `animation` | `follow` (Studio → Motion's popup speed, feel and reduced motion) or `own`                                                                                             | `follow`            |
+| `speed`     | with `animation = "own"`: playback speed (0–3, 0 opens and closes at once); reduced motion still applies                                                               | `1`                 |
+| `items`     | the items in menu order (below)                                                                                                                                        | every built-in item |
 
 `[[desktop.menu.items]]` lists the items in order, each with an `id` and
 `enabled`. The built-in ids are `edit-desktop`, `add-widget`,
@@ -874,10 +874,10 @@ With `bar.item_capsules` on, every bar item sits on a shape of its own:
 ```toml
 [bar]
 item_capsules = true
-item_shape = "tile"      # capsule | tile (Material corners) | squircle | connected (a group whose items touch)
-icon_shape = "circle"    # match (the item shape) | circle | cookie | clover | flower | burst | squircle
-icon_fill = "accent"     # match (capsule_fill) | accent | tertiary: solid tones icon items are drawn in
-item_inset = 6           # 0–14: space between the items and the bar's long edges (default 3)
+item_shape = "tile" # capsule | tile (Material corners) | squircle | connected (a group whose items touch)
+icon_shape = "circle" # match (the item shape) | circle | cookie | clover | flower | burst | squircle
+icon_fill = "accent" # match (capsule_fill) | accent | tertiary: solid tones icon items are drawn in
+item_inset = 6 # 0–14: space between the items and the bar's long edges (default 3)
 ```
 
 An icon-sized item (about as long as it is thick) takes `icon_shape`; any
@@ -889,10 +889,10 @@ circles. `side_bars.icon_shape` does the same for a side bar's pill items
 styles.
 
 **Bar styles** set all of this at once: Studio → Bars → Presets
-(*Expressive*, *Tile dock*, *Rail*, *Segmented*, *System monitor*,
-*Stanley Bridge*, *Pharos Beam*, *Raml Tram*, *Taskbar*) or
+(_Expressive_, _Tile dock_, _Rail_, _Segmented_, _System monitor_,
+_Stanley Bridge_, _Pharos Beam_, _Raml Tram_, _Taskbar_) or
 `mandara msg bar style expressive|tile-dock|rail|segmented|system-monitor|stanley-bridge|pharos-beam|raml-tram|taskbar|none`.
-*Taskbar* is a full-width bottom bar with the workspaces at its start, the
+_Taskbar_ is a full-width bottom bar with the workspaces at its start, the
 launcher and the **Taskbar** item (`taskbar`: the dock's pinned apps, then every app with a
 window, from the window list; on a compositor without one, the
 compositor's own client list marks what runs and a click starts the app)
@@ -909,13 +909,13 @@ its title), `window_count`, `urgent` (apps asking for attention turn coral,
 on by default), `icon_size` (14–24 px) and `spacing` (0–12 px).
 A style sets the layout, edge and height, the item and icon shapes and
 colours, insets and spacing, the screen frame, the notch's width
-(*Pharos Beam*), the bar font (*System monitor* uses your monospace font,
-`typography.bar_font`), and for *Expressive* and *Raml Tram* a rail joined
+(_Pharos Beam_), the bar font (_System monitor_ uses your monospace font,
+`typography.bar_font`), and for _Expressive_ and _Raml Tram_ a rail joined
 to the bar (`[side_bars]`, left side on, right side off: scalloped
 buttons for Expressive, flowers for Raml Tram). The bar remembers it as
 `bar.style`; picking any other preset or a Look, or `bar style none`,
 first puts every field the style changed back to its default. Studio's
-presets can lay out their own items too (*Use the preset's items*);
+presets can lay out their own items too (_Use the preset's items_);
 `bar style` never does.
 
 **Your items stay.** Whatever a preset or a Look lays out on the bars is
@@ -959,33 +959,33 @@ never on the main bar's own edge. They are off by default:
 
 ```toml
 [side_bars]
-enabled = false          # the master switch
-joined = true            # one frame with the top / bottom bar (see below)
-shape = "pills"          # separate side bars: pills | island | slab
-width = 40               # 28–72 px
-edge_gap = 6             # 0–32: gap to the screen edge (separate) and around the end groups
-chip_size = 34           # 16–72: an item's extent across the bar (at most the width)
-chip_padding = 7         # 0–20: space above and below an item's content
-chip_spacing = 4         # 0–24: gap between items
-chips = "icons"          # icons | pills (a pill per item) | island (one per group)
-icon_shape = "match"     # pill items about as long as they're thick: match (the bar's icon_shape) | circle | cookie | clover | flower | burst | squircle
-chip_fill = 1.0          # 0–3: strength of the pill / island wash
-align = "screen"         # middle group: screen (middle of the edge) | between | start | end
-corner_radius = 16       # 0–36: pills, island, slab and items (times Style → roundness)
-flare_radius = 18        # 0–40: the curves where it meets the bar, the screen edge and its panels
-opacity = 1.0            # separate side bars: background opacity (0–1)
-tint = 0.0               # separate: share of the side's accent in the fill (0–0.6)
-glass = false            # separate: your wallpaper, frosted, under the fill
-rim = true               # separate: the specular rim light…
-rim_intensity = 1.0      # …and its strength (0–2)
-shadow = true            # separate: a soft shadow (strength: bar.shadow_strength)
-reveal_delay_ms = 150    # unpinned: rest on the edge this long to slide it out (0–1500)
-hide_delay_ms = 600      # unpinned: it slides away this long after the pointer leaves (0–3000)
+enabled = false # the master switch
+joined = true # one frame with the top / bottom bar (see below)
+shape = "pills" # separate side bars: pills | island | slab
+width = 40 # 28–72 px
+edge_gap = 6 # 0–32: gap to the screen edge (separate) and around the end groups
+chip_size = 34 # 16–72: an item's extent across the bar (at most the width)
+chip_padding = 7 # 0–20: space above and below an item's content
+chip_spacing = 4 # 0–24: gap between items
+chips = "icons" # icons | pills (a pill per item) | island (one per group)
+icon_shape = "match" # pill items about as long as they're thick: match (the bar's icon_shape) | circle | cookie | clover | flower | burst | squircle
+chip_fill = 1.0 # 0–3: strength of the pill / island wash
+align = "screen" # middle group: screen (middle of the edge) | between | start | end
+corner_radius = 16 # 0–36: pills, island, slab and items (times Style → roundness)
+flare_radius = 18 # 0–40: the curves where it meets the bar, the screen edge and its panels
+opacity = 1.0 # separate side bars: background opacity (0–1)
+tint = 0.0 # separate: share of the side's accent in the fill (0–0.6)
+glass = false # separate: your wallpaper, frosted, under the fill
+rim = true # separate: the specular rim light…
+rim_intensity = 1.0 # …and its strength (0–2)
+shadow = true # separate: a soft shadow (strength: bar.shadow_strength)
+reveal_delay_ms = 150 # unpinned: rest on the edge this long to slide it out (0–1500)
+hide_delay_ms = 600 # unpinned: it slides away this long after the pointer leaves (0–3000)
 
 [side_bars.left]
 enabled = true
-pinned = true            # stays, with its depth reserved so windows tile beside it
-accent = "theme"         # theme | secondary | tertiary | emerald | amber | coral
+pinned = true # stays, with its depth reserved so windows tile beside it
+accent = "theme" # theme | secondary | tertiary | emerald | amber | coral
 top = ["workspaces"]
 middle = []
 bottom = ["wallpaper", "screenshot"]
@@ -1005,20 +1005,20 @@ key left out follows the shared `[side_bars]` setting (`chips`,
 
 ```toml
 [side_bars.right]
-chips = "pills"          # icons | pills | island
-item_shape = "squircle"  # capsule | tile | squircle | connected
-icon_shape = "squircle"  # match (like the other items) | circle | cookie | clover | flower | burst | squircle
-icon_fill = "accent"     # match (the wash) | accent | tertiary
-item_inset = 3           # 0–20: space between the items and the bar's long edges (sets the item size)
-style = "tile-dock"      # the bar style that set these (see below)
+chips = "pills" # icons | pills | island
+item_shape = "squircle" # capsule | tile | squircle | connected
+icon_shape = "squircle" # match (like the other items) | circle | cookie | clover | flower | burst | squircle
+icon_fill = "accent" # match (the wash) | accent | tertiary
+item_inset = 3 # 0–20: space between the items and the bar's long edges (sets the item size)
+style = "tile-dock" # the bar style that set these (see below)
 ```
 
 A **bar style for one side bar** sets those keys at once:
-Studio → Bars → Sidebars (the *Style* chips above each bar's groups) or
+Studio → Bars → Sidebars (the _Style_ chips above each bar's groups) or
 `mandara msg side-bar style left|right expressive|tile-dock|rail|segmented|none`
 (the four original styles; the newer ones shape the whole bar).
 It shapes that bar alone: the main bar, the other side bar and the shared
-settings stay as they are. Another style, or `none` (*Shared*), clears
+settings stay as they are. Another style, or `none` (_Shared_), clears
 exactly what the last one set; a side bar you shaped by hand is never
 cleared.
 
@@ -1060,16 +1060,16 @@ left|right [on|off|toggle]`, `side-bars status`.
 
 Right-clicking empty bar space opens the main menu (`bar.right_click`).
 A split bar (glass pills, the island, the micro pill, the notch, and the
-*Segmented* and *Tile dock* styles built from them) has gaps between its
+_Segmented_ and _Tile dock_ styles built from them) has gaps between its
 pieces, and those are the desktop: a right-click there opens the desktop's
 menu. To have the main menu there too:
 
 ```toml
 [bar]
-right_click_gaps = true   # default false: the gaps are the desktop
+right_click_gaps = true # default false: the gaps are the desktop
 
 [panels]
-menu_rail_height = "stretch"   # hug (the default): as tall as its buttons
+menu_rail_height = "stretch" # hug (the default): as tall as its buttons
 ```
 
 With `right_click_gaps` on, a right-click anywhere in the strip the bar
@@ -1078,12 +1078,12 @@ between a floating bar and the screen edge) opens the main menu. The
 desktop's menu is still a right-click anywhere else on the desktop, and
 the main menu's **Apps & tools** page gains a **Desktop menu** tile that
 opens it where you clicked. Studio shows the setting (Bars → Bar →
-Behaviour → *Main menu in the bar's gaps*) locked for a full-width bar or
+Behaviour → _Main menu in the bar's gaps_) locked for a full-width bar or
 a side bar (no gaps), while clicks pass through empty bar space, and while
 empty bar space opens the desktop's menu itself.
 
 `menu_rail_height = "stretch"` (Bars → Drop-down panels → Main menu →
-*Rail height*) makes the main menu's rail as tall as the panel beside it,
+_Rail height_) makes the main menu's rail as tall as the panel beside it,
 with its buttons spread evenly over that height: each sits in a slot of
 the same height, so the gaps between them are equal and the divider stays
 halfway between the pages and the shortcuts. With tile patterns on
@@ -1115,19 +1115,19 @@ recorded in `looks.settings` so the next look puts back what it changed;
 and the plugins it switched on or off. Everything else is yours and no
 look touches it: the wallpaper image, the desktop widgets you added or
 changed (ids, places, settings — a look's widget you move becomes yours
-and stays), your bar items (see *Your items stay* above), the plugins you
+and stays), your bar items (see _Your items stay_ above), the plugins you
 switched on (only the dock: a look without one — Redmond and the looks
 with a bottom bar — switches it off while it's on, and the next look
 switches it back on), the bar's size unless the look carries a bar style, and
 every other setting. A config written before looks recorded their widgets
 is read safely: widgets equal to the active look's own are its, the rest
-are yours, and *Restore my look* also brings back widgets an older look
+are yours, and _Restore my look_ also brings back widgets an older look
 replaced. Designed themes (palette presets such as
 Catppuccin) only set colours and carry no component designs: they combine
 with any components. Applying one from your own setup first saves the
 paths it touches as the look profile **Before looks** in
 `~/.config/mandara/profiles/`; switching between looks keeps that
-snapshot, and *Restore my look* / `mandara msg look restore` applies it
+snapshot, and _Restore my look_ / `mandara msg look restore` applies it
 back. `mandara msg look list`, `mandara msg look apply <id>
 [wallpaper-colors]`.
 
@@ -1136,27 +1136,27 @@ bars. Restoring keeps their original positions, including hidden groups,
 while retaining plugins added during a Look. Older snapshots cannot recover
 vertical positions that were never recorded.
 
-| id | Look | Components |
-|---|---|---|
-| `corniche-dusk` | rose glass pills, headline clock, system monitor, now-playing card | Classic |
-| `pharos-ink` | monochrome hairline bar with mini stats, greeting clock, calendar card | Minimal |
-| `montaza-crimson` | red island bar, framed spectrum box, Arabic clock, vertical calligraphy | Expressive |
-| `qaitbay-forest` | green edge frame, giant stacked clock behind the subject, dock now-playing chip | Material You |
-| `anfushi-wave` | ocean micro pill, full-width glowing wave, katakana accent | Expressive |
-| `night-frame` | violet side bar with screen frame, greeting, calendar card, mirrored bars | Brutalist soft |
-| `redmond` | a Windows 11-style desktop: the *Taskbar* style (launcher and apps centred, stacked clock), notifications bottom right, the launcher's drawer from the bottom, no dock, light | Minimal |
-| `cupertino` | a macOS-style desktop: a slim top menu bar (launcher, focused app, status items, clock), the magnifying dock, a Spotlight-style search (Beacon), notifications top right, light | Classic |
-| `corniche-frame` | the *Expressive* style in a framed screen, day-block clock, glowing wave | Expressive |
-| `raml-line` | the *Raml Tram* style, split-flap clock, now-playing card | Material You |
-| `lighthouse-rail` | the *Rail* style only, giant numerals, calendar card | Expressive |
-| `phosphor` | the *System monitor* style in monospace, pixel clock, system monitor column | Brutalist soft |
-| `pharos-lantern` | the *Pharos Beam* style, ring clock | Expressive |
-| `stanley-arches` | the *Stanley Bridge* style, analog clock, mirrored bars | Material You |
-| `souk-tiles` | the *Tile dock* style, a clock of boxes, light | Classic |
-| `sea-glass` | the *Segmented* style (no bar, only islands), orbit clock, music and calendar cards | Expressive |
-| `library-desk` | the *Productive* bar at the bottom (tasks, notes, focus timer), minimal clock, calendar, light | Minimal |
-| `ink-rush` | a cel-shaded comic desktop: `[style.ink]` outlines, hard shadows and halftone, inked widget plates, the dock, bouncy motion, light | Expressive |
-| `zen` | one tiny auto-hiding pill, hot corners (launcher, notifications, overview, session), word clock | Minimal |
+| id                | Look                                                                                                                                                                            | Components     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `corniche-dusk`   | rose glass pills, headline clock, system monitor, now-playing card                                                                                                              | Classic        |
+| `pharos-ink`      | monochrome hairline bar with mini stats, greeting clock, calendar card                                                                                                          | Minimal        |
+| `montaza-crimson` | red island bar, framed spectrum box, Arabic clock, vertical calligraphy                                                                                                         | Expressive     |
+| `qaitbay-forest`  | green edge frame, giant stacked clock behind the subject, dock now-playing chip                                                                                                 | Material You   |
+| `anfushi-wave`    | ocean micro pill, full-width glowing wave, katakana accent                                                                                                                      | Expressive     |
+| `night-frame`     | violet side bar with screen frame, greeting, calendar card, mirrored bars                                                                                                       | Brutalist soft |
+| `redmond`         | a Windows 11-style desktop: the _Taskbar_ style (launcher and apps centred, stacked clock), notifications bottom right, the launcher's drawer from the bottom, no dock, light   | Minimal        |
+| `cupertino`       | a macOS-style desktop: a slim top menu bar (launcher, focused app, status items, clock), the magnifying dock, a Spotlight-style search (Beacon), notifications top right, light | Classic        |
+| `corniche-frame`  | the _Expressive_ style in a framed screen, day-block clock, glowing wave                                                                                                        | Expressive     |
+| `raml-line`       | the _Raml Tram_ style, split-flap clock, now-playing card                                                                                                                       | Material You   |
+| `lighthouse-rail` | the _Rail_ style only, giant numerals, calendar card                                                                                                                            | Expressive     |
+| `phosphor`        | the _System monitor_ style in monospace, pixel clock, system monitor column                                                                                                     | Brutalist soft |
+| `pharos-lantern`  | the _Pharos Beam_ style, ring clock                                                                                                                                             | Expressive     |
+| `stanley-arches`  | the _Stanley Bridge_ style, analog clock, mirrored bars                                                                                                                         | Material You   |
+| `souk-tiles`      | the _Tile dock_ style, a clock of boxes, light                                                                                                                                  | Classic        |
+| `sea-glass`       | the _Segmented_ style (no bar, only islands), orbit clock, music and calendar cards                                                                                             | Expressive     |
+| `library-desk`    | the _Productive_ bar at the bottom (tasks, notes, focus timer), minimal clock, calendar, light                                                                                  | Minimal        |
+| `ink-rush`        | a cel-shaded comic desktop: `[style.ink]` outlines, hard shadows and halftone, inked widget plates, the dock, bouncy motion, light                                              | Expressive     |
+| `zen`             | one tiny auto-hiding pill, hot corners (launcher, notifications, overview, session), word clock                                                                                 | Minimal        |
 
 The looks that name another app's desktop carry no logos, fonts or
 artwork of theirs: they are arrangements of Mandara's own bar styles,
@@ -1165,17 +1165,17 @@ icons, fonts and settings.
 ### Your own Looks
 
 Change anything a look owns after applying it and Studio keeps the result
-as a **child look**: *‹Look› · Custom* (renamable) in
+as a **child look**: _‹Look› · Custom_ (renamable) in
 `~/.config/mandara/looks/<id>.toml`, made once per look per Studio session
 and updated as you go on (a check runs 1.5 s after your last change, off
 the UI thread; Studio does it while it runs, and when it starts for
 changes made meanwhile, from the desktop edit mode or `mandara msg`).
-*Save as new Look* keeps it under a name right away. A built-in look is
+_Save as new Look_ keeps it under a name right away. A built-in look is
 never written. A child records its built-in **parent** and only what you
 changed (a delta): applying it applies the parent and then your changes,
 so a parent improved in a later release passes on everything you didn't
 change. Your looks sit in the gallery beside the built-in ones (badge
-*Yours*, the look they come from) and are applied, renamed, duplicated,
+_Yours_, the look they come from) and are applied, renamed, duplicated,
 exported and deleted like them; built-in looks export too.
 
 ```toml
@@ -1187,9 +1187,9 @@ author = ""
 parent = "corniche-dusk"
 created = "2026-11-11"
 wallpaper_colors = false
-unset = []                 # look-owned settings you unset (dotted paths)
+unset = [] # look-owned settings you unset (dotted paths)
 
-[settings.bar]             # what differs from the parent
+[settings.bar] # what differs from the parent
 position = "bottom"
 
 [settings.typography]
@@ -1200,9 +1200,9 @@ ui_font = "Cairo"
 
 **Export and import** (`mandara msg look export <id> [file]`, by default
 `~/Downloads/<id>.mandara-look.toml`; `look import <file>`; Studio's
-*Export* button and *Import a Look…*, the desktop portal's file picker). A
+_Export_ button and _Import a Look…_, the desktop portal's file picker). A
 look file carries no assets and nothing personal: its colours are a seed,
-a built-in theme or the *wallpaper colors* flag (the importer's own
+a built-in theme or the _wallpaper colors_ flag (the importer's own
 wallpaper drives it — a wallpaper path is never written); no file paths,
 commands, output names, pinned apps, plugin settings or credentials, and
 only portable desktop widgets (clocks, monitors, decorations, visualizers,
@@ -1220,17 +1220,17 @@ runs) makes the child from what differs.
 ### Ink style
 
 `[style.ink]` draws surfaces like a comic: any look or you can use it
-(Studio → Themes → Fine-tune → *Ink*).
+(Studio → Themes → Fine-tune → _Ink_).
 
 ```toml
 [style.ink]
-outline = 3.0          # px, 0–6: an ink outline round bar items, panels, popups,
-                       #   the launcher, the dock, notifications and cards (0: hairlines)
-shadow = 5.0           # px, 0–10: a hard offset ink shadow instead of the soft one
-texture = "halftone"   # none | halftone (dots) | hatch: shading in the far corner
-bubbles = true         # notifications pop up as comic speech bubbles, the tail
-                       #   toward the notification corner (not inside a drawer
-                       #   joined to the bar)
+outline = 3.0 # px, 0–6: an ink outline round bar items, panels, popups,
+#   the launcher, the dock, notifications and cards (0: hairlines)
+shadow = 5.0 # px, 0–10: a hard offset ink shadow instead of the soft one
+texture = "halftone" # none | halftone (dots) | hatch: shading in the far corner
+bubbles = true # notifications pop up as comic speech bubbles, the tail
+#   toward the notification corner (not inside a drawer
+#   joined to the bar)
 ```
 
 The ink has a touch of the accent's hue: near black on light surfaces and
@@ -1244,6 +1244,7 @@ stay crisp: a hand-drawn wobble would need every edge drawn as a path
 instead of the GPU's rounded rectangles, at a cost on every frame. The textures are one cached image each, drawn once on
 first use; nothing animates. Text keeps its surface colours, so contrast
 is unchanged.
+
 ### Surface grain
 
 A fine texture a surface can wear: one settings table for every surface
@@ -1252,32 +1253,32 @@ style and strength from `[plugins.settings.taskbar]`), off by default.
 
 ```toml
 [dock.grain]
-style = "film"      # none (default), fine, film, paper, speckle
-amount = 0.05       # strongest speck's alpha, 0–0.12
-scale = 1.0         # speck size, 1–3 logical px
-contrast = 1.0      # 0.5–1.5: higher makes strong specks stand out
-tint = "neutral"    # or "surface": specks in the hue of the theme's surfaces
-seed = 0            # another random field
+style = "film" # none (default), fine, film, paper, speckle
+amount = 0.05 # strongest speck's alpha, 0–0.12
+scale = 1.0 # speck size, 1–3 logical px
+contrast = 1.0 # 0.5–1.5: higher makes strong specks stand out
+tint = "neutral" # or "surface": specks in the hue of the theme's surfaces
+seed = 0 # another random field
 ```
 
 The same table grains the rest of the shell, each surface on its own and
 all off by default (Studio → Themes → Components → Grain):
 
 ```toml
-[grain.studio]      # Mandara Studio, behind its pages
+[grain.studio] # Mandara Studio, behind its pages
 style = "paper"
-[grain.cards]       # cards and grouped lists, in the shell and in Studio
+[grain.cards] # cards and grouped lists, in the shell and in Studio
 style = "fine"
-[grain.bars]        # the bars and their capsules
-[grain.launcher]    # the launcher
-[grain.panels]      # drop-down and plugin panels
+[grain.bars] # the bars and their capsules
+[grain.launcher] # the launcher
+[grain.panels] # drop-down and plugin panels
 ```
 
 Tiles are drawn once off the UI thread and shared; a surface without a
 style draws nothing.
 
-*Fine* is an even single-pixel sand, *Film* soft clumps like fast film,
-*Paper fibre* short horizontal fibres over a faint tooth, *Speckle* sparse
+_Fine_ is an even single-pixel sand, _Film_ soft clumps like fast film,
+_Paper fibre_ short horizontal fibres over a faint tooth, _Speckle_ sparse
 dark flecks on a clean surface. Every number is clamped to its range when
 read. Each distinct grain is one 128 × 128 tile drawn once on a background
 thread and painted pixel for pixel (crisp at fractional scales, and still
@@ -1288,13 +1289,13 @@ recently used leaving the GPU atlas first.
 
 ```toml
 [launcher.look]
-position = "bottom-center"   # center | top-left | top-center | top-right | bottom-left | bottom-center | bottom-right
-align_to_button = true       # in the bar's launcher-button zone, grow out of the button
-width = 600.0                # attached (440–960)
-height = 560.0               # attached, tallest it grows (240–1000)
-center_width = 720.0         # the floating card (480–1280)
-center_height = 640.0        # (240–1000)
-dim = 0.0                    # 0–0.7; a bar the launcher hangs from stays bright
+position = "bottom-center" # center | top-left | top-center | top-right | bottom-left | bottom-center | bottom-right
+align_to_button = true # in the bar's launcher-button zone, grow out of the button
+width = 600.0 # attached (440–960)
+height = 560.0 # attached, tallest it grows (240–1000)
+center_width = 720.0 # the floating card (480–1280)
+center_height = 640.0 # (240–1000)
+dim = 0.0 # 0–0.7; a bar the launcher hangs from stays bright
 ```
 
 - **Attached at the bar's edge** it grows out of the bar exactly like a
@@ -1329,23 +1330,23 @@ look <id>`). Every value stays editable afterwards; the look then shows as
 customized. `mandara msg launcher looks` lists them as JSON with the
 applied one marked (`"active": "custom"` after your own changes).
 
-| id | Look |
-|---|---|
-| `classic` (default) | the list launcher: a drawer rising from the bottom edge, search next to the edge |
-| `grid` | every app as a large icon in a card in the middle, category chips above, the screen dimmed a little |
-| `beacon` | a centred glass search bar in the upper part of the screen in the style of macOS Spotlight, mode buttons beside it, grouped results under it as you type |
+| id                  | Look                                                                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `classic` (default) | the list launcher: a drawer rising from the bottom edge, search next to the edge                                                                         |
+| `grid`              | every app as a large icon in a card in the middle, category chips above, the screen dimmed a little                                                      |
+| `beacon`            | a centred glass search bar in the upper part of the screen in the style of macOS Spotlight, mode buttons beside it, grouped results under it as you type |
 
 ```toml
 [launcher.look]
-style = "classic"            # classic | beacon (a centred search bar; the placement doesn't apply)
-layout = "list"              # list | grid
-grid_columns = 6             # most tiles per row (3–10); fewer fit a narrower launcher
-grid_icon_size = 48.0        # px (32–96)
-grid_categories = true       # All / Pinned / category chips above the grid (Tab switches)
-group_results = false        # a Top hit, then headings: Applications, Actions & settings, Files…
-hints = false                # keyboard hints under the results
-beacon_width = 680.0         # the Beacon bar, px (480–960); its mode buttons sit beside it
-beacon_top = 0.24            # the Beacon bar's top, a share of the screen height (0.08–0.45)
+style = "classic" # classic | beacon (a centred search bar; the placement doesn't apply)
+layout = "list" # list | grid
+grid_columns = 6 # most tiles per row (3–10); fewer fit a narrower launcher
+grid_icon_size = 48.0 # px (32–96)
+grid_categories = true # All / Pinned / category chips above the grid (Tab switches)
+group_results = false # a Top hit, then headings: Applications, Actions & settings, Files…
+hints = false # keyboard hints under the results
+beacon_width = 680.0 # the Beacon bar, px (480–960); its mode buttons sit beside it
+beacon_top = 0.24 # the Beacon bar's top, a share of the screen height (0.08–0.45)
 ```
 
 - **Grid** shows while nothing is typed and while you type plain words;
@@ -1376,12 +1377,12 @@ beacon_top = 0.24            # the Beacon bar's top, a share of the screen heigh
 
 ```toml
 [sidebar]
-notifications_tab = true    # the built-in Notifications tab, after yours
-always_first_tab = false    # true: every opening shows the first tab
-add_tab_button = true       # the "+" at the end of the tab strip
+notifications_tab = true # the built-in Notifications tab, after yours
+always_first_tab = false # true: every opening shows the first tab
+add_tab_button = true # the "+" at the end of the tab strip
 
 [[sidebar.tabs]]
-id = "overview"             # stable id (commands, the last-tab state)
+id = "overview" # stable id (commands, the last-tab state)
 name = "Overview"
 icon = "grid"
 cards = ["quick-settings", "weather", "media", "todo"]
@@ -1390,7 +1391,7 @@ cards = ["quick-settings", "weather", "media", "todo"]
 id = "focus"
 name = "Focus"
 icon = "timer"
-cards = ["pomodoro", "todo", "notes"]   # a widget may sit on several tabs (one shared instance)
+cards = ["pomodoro", "todo", "notes"] # a widget may sit on several tabs (one shared instance)
 ```
 
 Configs written before tabs had `[sidebar] cards = [...]`: that list loads
@@ -1421,30 +1422,30 @@ Studio → Plugins → the plugin → Settings writes these keys under
 `[plugins.settings.<id>]`. API keys belong in Studio’s masked keyring
 field and must not be placed in TOML.
 
-| Plugin | Key | Default and bounds |
-| --- | --- | --- |
-| `translator` | `provider` | `deepl-free`; also `deepl-pro` and `libretranslate` |
-| `translator` | `server` | Empty; LibreTranslate only, including any proxy path |
-| `translator` | `use_api_key` | `false` for LibreTranslate; DeepL always needs a key |
-| `translator` | `target` | `EN`, resolved against the provider’s language list |
-| `feeds` | `feeds` | Empty; up to 64 `[[plugins.settings.feeds.feeds]]` tables with `url` and optional `title`, `folder` and `color` (`#rrggbb`) |
-| `feeds` | `subscriptions` | Older space-separated addresses; read while `feeds` is absent |
-| `feeds` | `refresh_seconds` | 300; 60–3,600; feeds older than this refresh when the panel opens |
-| `feeds` | `background_refresh` | `false`; refresh while the panel is closed |
-| `feeds` | `background_minutes` | 60; 15–360 |
-| `feeds` | `notify` | `false`; one new-articles notification at most every 30 minutes |
-| `feeds` | `items_per_feed` | 50; 10–200, saved articles on top |
-| `feeds` | `retention_days` | 14; 1–90 days after an article left its feed |
-| `feeds` | `images` | `thumbnails`; also `off` and `all` (pictures inside articles) |
-| `feeds` | `open_in` | `reader`; or `browser` |
-| `feeds` | `mark_read_on_open` | `true` |
-| `feeds` | `bar_style` | `badge`; also `count` and `icon` (a dot) |
-| `feeds` | `card_folder` | Empty (every feed); the sidebar card's folder |
-| `home-assistant` | `server` | Empty; your instance address |
-| `home-assistant` | `entities` | Empty; up to 24 space-separated entity ids |
-| `home-assistant` | `refresh_seconds` | 30; 5–300 |
-| `phone-connect` | `refresh_seconds` | 15; 5–300 |
-| `phone-connect` | `show_unpaired` | `true`; pairing still requires confirmation |
+| Plugin           | Key                  | Default and bounds                                                                                                          |
+| ---------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `translator`     | `provider`           | `deepl-free`; also `deepl-pro` and `libretranslate`                                                                         |
+| `translator`     | `server`             | Empty; LibreTranslate only, including any proxy path                                                                        |
+| `translator`     | `use_api_key`        | `false` for LibreTranslate; DeepL always needs a key                                                                        |
+| `translator`     | `target`             | `EN`, resolved against the provider’s language list                                                                         |
+| `feeds`          | `feeds`              | Empty; up to 64 `[[plugins.settings.feeds.feeds]]` tables with `url` and optional `title`, `folder` and `color` (`#rrggbb`) |
+| `feeds`          | `subscriptions`      | Older space-separated addresses; read while `feeds` is absent                                                               |
+| `feeds`          | `refresh_seconds`    | 300; 60–3,600; feeds older than this refresh when the panel opens                                                           |
+| `feeds`          | `background_refresh` | `false`; refresh while the panel is closed                                                                                  |
+| `feeds`          | `background_minutes` | 60; 15–360                                                                                                                  |
+| `feeds`          | `notify`             | `false`; one new-articles notification at most every 30 minutes                                                             |
+| `feeds`          | `items_per_feed`     | 50; 10–200, saved articles on top                                                                                           |
+| `feeds`          | `retention_days`     | 14; 1–90 days after an article left its feed                                                                                |
+| `feeds`          | `images`             | `thumbnails`; also `off` and `all` (pictures inside articles)                                                               |
+| `feeds`          | `open_in`            | `reader`; or `browser`                                                                                                      |
+| `feeds`          | `mark_read_on_open`  | `true`                                                                                                                      |
+| `feeds`          | `bar_style`          | `badge`; also `count` and `icon` (a dot)                                                                                    |
+| `feeds`          | `card_folder`        | Empty (every feed); the sidebar card's folder                                                                               |
+| `home-assistant` | `server`             | Empty; your instance address                                                                                                |
+| `home-assistant` | `entities`           | Empty; up to 24 space-separated entity ids                                                                                  |
+| `home-assistant` | `refresh_seconds`    | 30; 5–300                                                                                                                   |
+| `phone-connect`  | `refresh_seconds`    | 15; 5–300                                                                                                                   |
+| `phone-connect`  | `show_unpaired`      | `true`; pairing still requires confirmation                                                                                 |
 
 [Connected plugins](integrations.md) explains their behaviour and privacy.
 
@@ -1497,20 +1498,19 @@ keybinds, input or layout.
 MangoWM requires `width`, `height` and `refresh_mhz` together when saving a
 resolution; scale, position and rotation can be saved independently.
 
-
 ### Backups (`backups`)
 
 The opt-in plugin's Settings stores these keys under `[plugins.settings.backups]`.
 Locations start empty; Mandara never selects personal folders automatically.
 
-| Key | Meaning | Default |
-| --- | --- | --- |
-| `repository` | Absolute local restic repository path | empty |
-| `password_file` | Path to an existing private password file owned by you (`0600`); its contents are not stored in config | empty |
-| `sources` | Up to 32 absolute source-folder paths | empty list |
-| `snapshot_source` | Existing Btrfs subvolume on the selected mount | empty |
-| `snapshot_directory` | Existing destination folder on that mount | empty |
-| `cleanup_age_days` | Minimum cache-file age, 1–3650 days; separate from Trash previews | 30 |
+| Key                  | Meaning                                                                                                | Default    |
+| -------------------- | ------------------------------------------------------------------------------------------------------ | ---------- |
+| `repository`         | Absolute local restic repository path                                                                  | empty      |
+| `password_file`      | Path to an existing private password file owned by you (`0600`); its contents are not stored in config | empty      |
+| `sources`            | Up to 32 absolute source-folder paths                                                                  | empty list |
+| `snapshot_source`    | Existing Btrfs subvolume on the selected mount                                                         | empty      |
+| `snapshot_directory` | Existing destination folder on that mount                                                              | empty      |
+| `cleanup_age_days`   | Minimum cache-file age, 1–3650 days; separate from Trash previews                                      | 30         |
 
 See [Backups and storage](backups.md) for the review, restore and maintenance
 flows. [App permissions](app-permissions.md) uses Flatpak's personal override

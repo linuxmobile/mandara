@@ -43,23 +43,23 @@
 
 ## Every process, and who starts it
 
-| Process | Started by | Lifetime | Talks over |
-|---|---|---|---|
-| `mandara` (supervisor) | Session autostart (compositor drop-in or user unit) | Session | Spawns and waits on `mandara run`; probes `mandara.sock` |
-| `mandara run` (shell) | The supervisor | Until it exits or is restarted | Wayland, D-Bus (session + system), compositor control sockets, `mandara.sock`, inotify |
-| `mandara studio` | Shell (`spawn_studio`, detached with `process_group(0)`), or the user | Until Studio exits | Its own Wayland connection, `mandara-studio.sock` (section handoff), `mandara.sock` (config mirror + liveness ping), config file watch |
-| `mandara greeter` | greetd | One login session | Wayland, D-Bus, PAM |
-| `mandara lock` | User / idle timer | While locked (in the shell process) | ext-session-lock-v1, PAM |
-| `mandara agent-worker` | Shell | One inference request batch | stdin/stdout protocol with the shell |
-| `mandara panel-capture-worker` | Shell | One capture | Screencopy buffers |
-| `mandara depth-worker` | Shell | One depth inference | Files in, file out |
-| `mandara renderer-worker` | Its controller | While the controller lives | Its own renderer |
-| `mandara storage-admin` | Shell (privileged) | One action | Fixed, revalidated storage actions |
-| `mandara system-update`, `boot-admin` | pkexec | One update | args, files, package managers |
-| `mandara` as askpass / `sudo -A` wrapper | sudo / an AUR helper | One prompt | argv0-detected in `main` |
-| Plugin instances | Shell (wasmtime) | While loaded | **In-process** host calls, not IPC |
+| Process                                  | Started by                                                            | Lifetime                            | Talks over                                                                                                                             |
+| ---------------------------------------- | --------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `mandara` (supervisor)                   | Session autostart (compositor drop-in or user unit)                   | Session                             | Spawns and waits on `mandara run`; probes `mandara.sock`                                                                               |
+| `mandara run` (shell)                    | The supervisor                                                        | Until it exits or is restarted      | Wayland, D-Bus (session + system), compositor control sockets, `mandara.sock`, inotify                                                 |
+| `mandara studio`                         | Shell (`spawn_studio`, detached with `process_group(0)`), or the user | Until Studio exits                  | Its own Wayland connection, `mandara-studio.sock` (section handoff), `mandara.sock` (config mirror + liveness ping), config file watch |
+| `mandara greeter`                        | greetd                                                                | One login session                   | Wayland, D-Bus, PAM                                                                                                                    |
+| `mandara lock`                           | User / idle timer                                                     | While locked (in the shell process) | ext-session-lock-v1, PAM                                                                                                               |
+| `mandara agent-worker`                   | Shell                                                                 | One inference request batch         | stdin/stdout protocol with the shell                                                                                                   |
+| `mandara panel-capture-worker`           | Shell                                                                 | One capture                         | Screencopy buffers                                                                                                                     |
+| `mandara depth-worker`                   | Shell                                                                 | One depth inference                 | Files in, file out                                                                                                                     |
+| `mandara renderer-worker`                | Its controller                                                        | While the controller lives          | Its own renderer                                                                                                                       |
+| `mandara storage-admin`                  | Shell (privileged)                                                    | One action                          | Fixed, revalidated storage actions                                                                                                     |
+| `mandara system-update`, `boot-admin`    | pkexec                                                                | One update                          | args, files, package managers                                                                                                          |
+| `mandara` as askpass / `sudo -A` wrapper | sudo / an AUR helper                                                  | One prompt                          | argv0-detected in `main`                                                                                                               |
+| Plugin instances                         | Shell (wasmtime)                                                      | While loaded                        | **In-process** host calls, not IPC                                                                                                     |
 
-## What is *not* a process boundary
+## What is _not_ a process boundary
 
 - **Plugins.** Third-party plugins are WebAssembly components run inside the
   shell by wasmtime, with a per-call time budget and a trap that disables only
@@ -75,14 +75,14 @@
 
 ## IPC transports
 
-| Transport | Path / name | Protocol | Used by |
-|---|---|---|---|
-| Shell IPC | `$XDG_RUNTIME_DIR/mandara.sock`, mode 0600 | One request per connection, newline-terminated JSON `{"args": [...]}` (a bare line of words also works); reply `{"ok", "data"\|"error"}` | `mandara msg`, Studio's config mirror, the supervisor's watchdog |
-| Studio handoff | `$XDG_RUNTIME_DIR/mandara-studio.sock`, 0600, plus `mandara-studio.lock` | One line: the section to show | A second `mandara studio …` |
-| D-Bus session | — | MPRIS, notifications, tray, keyring, portals | Service actors |
-| D-Bus system | — | UPower, NetworkManager, BlueZ, polkit, AccountsService, logind | Service actors, admin helpers |
-| Wayland (wl_display) | `$WAYLAND_DISPLAY` | zwlr_layer_shell_v1, wlr-foreign-toplevel, ext-workspace, ext-session-lock-v1, screencopy, wl_touch, … | Shell, Studio, greeter, backdrop's own connection |
-| Compositor control | MangoWM `$MANGO_INSTANCE_SIGNATURE`; Niri `$NIRI_SOCKET` (JSON + events); Hyprland `$HYPRLAND_INSTANCE_SIGNATURE`/`.socket.sock` + `.socket2.sock`; River `river-control` + `river-status` (Wayland); Sway/KWin/Aqueous/labwc/COSMIC via their own channels | Per-compositor | `mandara-compositor` |
+| Transport            | Path / name                                                                                                                                                                                                                                                 | Protocol                                                                                                                                 | Used by                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Shell IPC            | `$XDG_RUNTIME_DIR/mandara.sock`, mode 0600                                                                                                                                                                                                                  | One request per connection, newline-terminated JSON `{"args": [...]}` (a bare line of words also works); reply `{"ok", "data"\|"error"}` | `mandara msg`, Studio's config mirror, the supervisor's watchdog |
+| Studio handoff       | `$XDG_RUNTIME_DIR/mandara-studio.sock`, 0600, plus `mandara-studio.lock`                                                                                                                                                                                    | One line: the section to show                                                                                                            | A second `mandara studio …`                                      |
+| D-Bus session        | —                                                                                                                                                                                                                                                           | MPRIS, notifications, tray, keyring, portals                                                                                             | Service actors                                                   |
+| D-Bus system         | —                                                                                                                                                                                                                                                           | UPower, NetworkManager, BlueZ, polkit, AccountsService, logind                                                                           | Service actors, admin helpers                                    |
+| Wayland (wl_display) | `$WAYLAND_DISPLAY`                                                                                                                                                                                                                                          | zwlr_layer_shell_v1, wlr-foreign-toplevel, ext-workspace, ext-session-lock-v1, screencopy, wl_touch, …                                   | Shell, Studio, greeter, backdrop's own connection                |
+| Compositor control   | MangoWM `$MANGO_INSTANCE_SIGNATURE`; Niri `$NIRI_SOCKET` (JSON + events); Hyprland `$HYPRLAND_INSTANCE_SIGNATURE`/`.socket.sock` + `.socket2.sock`; River `river-control` + `river-status` (Wayland); Sway/KWin/Aqueous/labwc/COSMIC via their own channels | Per-compositor                                                                                                                           | `mandara-compositor`                                             |
 
 ### Hard limits that are part of the contract
 

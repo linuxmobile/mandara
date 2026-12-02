@@ -23,13 +23,13 @@ Required: `kind`, `subscribe_events`, `get_navigation_state`,
 
 Provided with a default, overridden only where the compositor differs:
 
-| Method | Default | Overridden by |
-|---|---|---|
-| `version()` | `None` | the drivers that gate version-specific config (e.g. Niri 26.04's blur) |
-| `switch_keyboard_layout()` | MangoWM-style `dispatch_raw` | Niri, Hyprland, Umbriel (their own requests) |
-| `apply_cursor()` | no-op | Hyprland (`setcursor`: it only reads `env` lines for apps started later) |
-| `target()` | `kind().target()` | never |
-| `sync_managed_config()` | emit + write the drop-in, skipping the user's binds | never |
+| Method                     | Default                                             | Overridden by                                                            |
+| -------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------ |
+| `version()`                | `None`                                              | the drivers that gate version-specific config (e.g. Niri 26.04's blur)   |
+| `switch_keyboard_layout()` | MangoWM-style `dispatch_raw`                        | Niri, Hyprland, Umbriel (their own requests)                             |
+| `apply_cursor()`           | no-op                                               | Hyprland (`setcursor`: it only reads `env` lines for apps started later) |
+| `target()`                 | `kind().target()`                                   | never                                                                    |
+| `sync_managed_config()`    | emit + write the drop-in, skipping the user's binds | never                                                                    |
 
 The vocabulary is deliberately compositor-shaped rather than a lowest common
 denominator: MangoWM and River have bitmask tags (`toggle_secondary` =
@@ -40,18 +40,18 @@ pretending.
 
 ### The drivers
 
-| Driver | LOC | Transport | Version source | Tests |
-|---|---:|---|---|---:|
-| `river` | 1008 | its own Wayland protocols (`river-control`, `river-status`), generated from `protocols/*.xml` | `None` (no version request) | 8 |
-| `sway` | 850 | i3 IPC over `$SWAYSOCK` / `$I3SOCK` | the running server's `version` reply | 14 + 4 (`watch`) |
-| `umbriel` | 704 | JSON-lines socket (`$UMBRIEL_SOCKET`) | its own reply | 9 |
-| `mango` | 686 | one socket per topic under `$MANGO_INSTANCE_SIGNATURE`, polled from one thread | `mango -v` | 9 |
-| `hyprland` | 657 | `.socket.sock` (requests) + `.socket2.sock` (events) | `HYPRLAND_INSTANCE_SIGNATURE` | 8 + 5 (`watch`) |
-| `niri` | 610 | JSON requests + event stream over `$NIRI_SOCKET` | its version reply (parsed and gated) | 13 |
-| `kwin` | 3 modules | Plasma window-management + virtual-desktop Wayland protocols | — | 1 + 4 (`state`) |
-| `aqueous` | 3 modules | acknowledged JSON state batches (`$AQUEOUS_SOCKET`) | — | 7 + 4 + 4 |
-| `ext_workspace` | shared | standard `ext-workspace-v1` (serves **labwc and COSMIC**) | — | 5 + 10 (`state`) + 2 (`session`) |
-| shared | 401 + 49 | `stream.rs` (reconnect, line cutting, dedup, live state), `roundtrip.rs` (bounded Wayland waits) | — | 7 |
+| Driver          |       LOC | Transport                                                                                        | Version source                       |                            Tests |
+| --------------- | --------: | ------------------------------------------------------------------------------------------------ | ------------------------------------ | -------------------------------: |
+| `river`         |      1008 | its own Wayland protocols (`river-control`, `river-status`), generated from `protocols/*.xml`    | `None` (no version request)          |                                8 |
+| `sway`          |       850 | i3 IPC over `$SWAYSOCK` / `$I3SOCK`                                                              | the running server's `version` reply |                 14 + 4 (`watch`) |
+| `umbriel`       |       704 | JSON-lines socket (`$UMBRIEL_SOCKET`)                                                            | its own reply                        |                                9 |
+| `mango`         |       686 | one socket per topic under `$MANGO_INSTANCE_SIGNATURE`, polled from one thread                   | `mango -v`                           |                                9 |
+| `hyprland`      |       657 | `.socket.sock` (requests) + `.socket2.sock` (events)                                             | `HYPRLAND_INSTANCE_SIGNATURE`        |                  8 + 5 (`watch`) |
+| `niri`          |       610 | JSON requests + event stream over `$NIRI_SOCKET`                                                 | its version reply (parsed and gated) |                               13 |
+| `kwin`          | 3 modules | Plasma window-management + virtual-desktop Wayland protocols                                     | —                                    |                  1 + 4 (`state`) |
+| `aqueous`       | 3 modules | acknowledged JSON state batches (`$AQUEOUS_SOCKET`)                                              | —                                    |                        7 + 4 + 4 |
+| `ext_workspace` |    shared | standard `ext-workspace-v1` (serves **labwc and COSMIC**)                                        | —                                    | 5 + 10 (`state`) + 2 (`session`) |
+| shared          |  401 + 49 | `stream.rs` (reconnect, line cutting, dedup, live state), `roundtrip.rs` (bounded Wayland waits) | —                                    |                                7 |
 
 ### Ownership, threading and reconnection (the part that always surprises)
 
@@ -94,7 +94,7 @@ does not depend on `mandara-ui`, and nothing in its graph does.
 
 ## P4-003 / P4-004 — Per-driver features and per-driver crates: rejected
 
-The plan asks for these *where practical* and says to create a crate only when
+The plan asks for these _where practical_ and says to create a crate only when
 it gives meaningful compile isolation. Measured answer:
 
 ```
@@ -110,8 +110,8 @@ Those 11 are its own crate plus the Wayland client stack:
 
 **All ten drivers share those 11 packages.** The only per-driver dependency in
 the whole crate is `wayland-protocols-plasma` (KWin's window-management and
-DPMS) — one package. A feature per driver would therefore save *one package out
-of 146* at best, and cost:
+DPMS) — one package. A feature per driver would therefore save _one package out
+of 146_ at best, and cost:
 
 - a `cfg` on every driver constructor, detection branch and test,
 - a feature matrix in CI to stop the combinations rotting,
@@ -127,7 +127,7 @@ work is upstream, not here** — and one part of it is already pulled: the
 So: no features, no per-driver crates. What a developer gets instead is in
 P4-006, and it is what they actually need — a one-crate test loop.
 
-### What *would* change this verdict
+### What _would_ change this verdict
 
 - A driver that needs a heavy dependency of its own (a protocol crate with a C
   library, or a second event loop). None exists today.
@@ -139,17 +139,17 @@ P4-006, and it is what they actually need — a one-crate test loop.
 `cargo test -p mandara-compositor` → **132 tests, 130 pass, 2 ignored** (2 s).
 The ignored pair need a real compositor. What the suite covers:
 
-| Concern | Where |
-|---|---|
-| Detection precedence, nesting, inherited sockets, near-miss socket names | `lib.rs` (two long table tests) |
-| Each driver's replies and event parsing: workspaces, windows, monitors, focus, layouts, tags | per-driver `mod tests` |
-| Malformed and oversized input, unknown entries, partial lines | `stream.rs` (line cutting, bursts) + per-driver "skipped not fatal" tests |
-| Reconnection behaviour | `stream.rs::backoff_grows_to_the_cap_and_restarts_after_a_healthy_stream` |
-| Deduplication of events the shell already has, live state for one-shot queries | `stream.rs` |
-| Timeouts against a stalled compositor | `umbriel` (`a_command_that_outlasts_the_deadline_is_killed`), `roundtrip.rs` by construction |
-| Version-gated behaviour | `niri` (`parses_niri_versions`, 26.04 blur), `hyprland` (`hyprland_057_replies`) |
-| Recorded real-session data | `tests/fixtures/{river,sway}` replay |
-| Live sessions | env-gated (`MANDARA_TEST_RIVER`) or `#[ignore]` (KWin container, labwc/COSMIC, keyboard layout) |
+| Concern                                                                                      | Where                                                                                           |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Detection precedence, nesting, inherited sockets, near-miss socket names                     | `lib.rs` (two long table tests)                                                                 |
+| Each driver's replies and event parsing: workspaces, windows, monitors, focus, layouts, tags | per-driver `mod tests`                                                                          |
+| Malformed and oversized input, unknown entries, partial lines                                | `stream.rs` (line cutting, bursts) + per-driver "skipped not fatal" tests                       |
+| Reconnection behaviour                                                                       | `stream.rs::backoff_grows_to_the_cap_and_restarts_after_a_healthy_stream`                       |
+| Deduplication of events the shell already has, live state for one-shot queries               | `stream.rs`                                                                                     |
+| Timeouts against a stalled compositor                                                        | `umbriel` (`a_command_that_outlasts_the_deadline_is_killed`), `roundtrip.rs` by construction    |
+| Version-gated behaviour                                                                      | `niri` (`parses_niri_versions`, 26.04 blur), `hyprland` (`hyprland_057_replies`)                |
+| Recorded real-session data                                                                   | `tests/fixtures/{river,sway}` replay                                                            |
+| Live sessions                                                                                | env-gated (`MANDARA_TEST_RIVER`) or `#[ignore]` (KWin container, labwc/COSMIC, keyboard layout) |
 
 **The real gap is not unit coverage, it is CI**: only sway and River get their
 config checkers run (`compositor-checkers` job). The other eight drivers are
@@ -181,7 +181,7 @@ Rules that apply to this crate specifically (from AGENTS.md):
 
 - Emitters write only to `~/.config/mandara/generated/`; the driver never edits a
   user's file. A driver change cannot touch the non-destructive-dotfiles rule;
-  an *emitter* change must.
+  an _emitter_ change must.
 - Every option an emitter writes comes from the compositor's own documentation
   and must pass its checker; the tests in `mandara-config` are the proof.
 - Test against the sandbox, never a real session. Synthetic input and commands go

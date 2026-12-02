@@ -6,7 +6,7 @@
 >
 > The headline: the plugin **model** is already in good shape — host contract
 > separate from implementations, idle work gated per plugin and covered by
-> tests. The remaining questions are about *compile* coupling, and the measured
+> tests. The remaining questions are about _compile_ coupling, and the measured
 > answer is that splitting plugins into crates or features would not pay.
 
 ## P5-001 — Inventory
@@ -23,16 +23,16 @@ Everything lives in `crates/mandara-ui/src/plugins/` (84 modules plus the shared
 
 ### By size, and by what makes them expensive
 
-| Domain | Largest examples (lines) | Notes |
-|---|---|---|
-| Desktop & dock | `dock` 8,503 (10 files), `stash` 4,994 (11), `desktop_edit` 1,521, `main_menu` 1,244, `tiles` 113 | The dock is the single biggest plugin and the most stateful (magnification, stacks, Trash, auto-hide) |
-| Session & system | `lock` 5,034 (8), `powerctl` 3,614 (7), `power` 1,898, `resources` 1,877, `services` 1,636, `processes` 1,482, `system_admin` 926 | Privileged paths: PAM, polkit, power, keyring |
-| Media | `media` 1,587, `radio` 2,561 (5), `quran` 3,539 (5), `soundscapes` 683, `sound_themes` 284 | `quran`/`radio` decode audio (`symphonia`), all through `mandara-services` |
-| Feeds & web | `feeds` 2,554 (6), `reddit` 2,811 (9), `home_assistant` 279, `weather` 1,095, `wallhaven` 16 | Network is a capability, brokered by services |
-| Productivity | `clipboard` 1,793, `notes` 1,268, `todo` 1,173, `pomodoro` 243, `breaks` 879 | Local state only |
-| Information | `clock` 281, `calendar` 353, `world_clock` 1,310, `net_speed` 1,276, `uptime` 699, `mini_stats` 184, `bar_chip` 333 | Cheap, high-frequency rendering |
-| Apps & maintenance | `app_installer` 969, `updates` 1,695, `backups` 1,459 (8), `crashes` 847, `containers` 2,045, `drives` 1,299 | Mostly act through pkexec helpers |
-| Developer & AI | `git_repos` 808, `ci` 820, `ports` 914, `local_ai` 1,176, `diagnostics` 502 | `local_ai` is the only plugin touching the inference cluster |
+| Domain             | Largest examples (lines)                                                                                                          | Notes                                                                                                 |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Desktop & dock     | `dock` 8,503 (10 files), `stash` 4,994 (11), `desktop_edit` 1,521, `main_menu` 1,244, `tiles` 113                                 | The dock is the single biggest plugin and the most stateful (magnification, stacks, Trash, auto-hide) |
+| Session & system   | `lock` 5,034 (8), `powerctl` 3,614 (7), `power` 1,898, `resources` 1,877, `services` 1,636, `processes` 1,482, `system_admin` 926 | Privileged paths: PAM, polkit, power, keyring                                                         |
+| Media              | `media` 1,587, `radio` 2,561 (5), `quran` 3,539 (5), `soundscapes` 683, `sound_themes` 284                                        | `quran`/`radio` decode audio (`symphonia`), all through `mandara-services`                            |
+| Feeds & web        | `feeds` 2,554 (6), `reddit` 2,811 (9), `home_assistant` 279, `weather` 1,095, `wallhaven` 16                                      | Network is a capability, brokered by services                                                         |
+| Productivity       | `clipboard` 1,793, `notes` 1,268, `todo` 1,173, `pomodoro` 243, `breaks` 879                                                      | Local state only                                                                                      |
+| Information        | `clock` 281, `calendar` 353, `world_clock` 1,310, `net_speed` 1,276, `uptime` 699, `mini_stats` 184, `bar_chip` 333               | Cheap, high-frequency rendering                                                                       |
+| Apps & maintenance | `app_installer` 969, `updates` 1,695, `backups` 1,459 (8), `crashes` 847, `containers` 2,045, `drives` 1,299                      | Mostly act through pkexec helpers                                                                     |
+| Developer & AI     | `git_repos` 808, `ci` 820, `ports` 914, `local_ai` 1,176, `diagnostics` 502                                                       | `local_ai` is the only plugin touching the inference cluster                                          |
 
 Opt-in (52) is the project's answer to niche or faith-specific features:
 `quran`, `hadith`, `jannah`, `prayer`, `authenticator`, `keepassxc_prompt`,
@@ -44,13 +44,13 @@ way; opt-in is a runtime default, not a build variant.
 None import a heavy dependency that is not already reachable through
 `mandara-services`:
 
-| Plugin | What it uses | Already in the graph? |
-|---|---|---|
-| `quran`, `radio` | `symphonia` (MP3/AAC/Vorbis) | yes, `mandara-services` |
-| `local_ai` | candle + tokenizers (through services' command agent) | yes |
-| `wallpaper_depth` | `mandara-services::depth_model` (tract) | yes |
-| `feeds`, `reddit`, `weather`, `wallhaven` | `ureq`/`serde_json` through services | yes |
-| `wallpaper_generator` | `mandara-wallgen` (119 packages since P2-008) | yes |
+| Plugin                                    | What it uses                                          | Already in the graph?   |
+| ----------------------------------------- | ----------------------------------------------------- | ----------------------- |
+| `quran`, `radio`                          | `symphonia` (MP3/AAC/Vorbis)                          | yes, `mandara-services` |
+| `local_ai`                                | candle + tokenizers (through services' command agent) | yes                     |
+| `wallpaper_depth`                         | `mandara-services::depth_model` (tract)               | yes                     |
+| `feeds`, `reddit`, `weather`, `wallhaven` | `ureq`/`serde_json` through services                  | yes                     |
+| `wallpaper_generator`                     | `mandara-wallgen` (119 packages since P2-008)         | yes                     |
 
 ## P5-002 — Host and implementations are already separate
 
@@ -80,10 +80,10 @@ Measured reality:
 - All 88 plugins are inside `mandara-ui`, whose build is **661 packages**:
   `gpui` (232), `mandara-services` (504), `mandara-config` (135) and the rest.
 - **No plugin group has a heavy dependency of its own** (table above). Moving
-  `quran`, `radio` or `local_ai` into their own crate would move *source*, not
+  `quran`, `radio` or `local_ai` into their own crate would move _source_, not
   dependencies: each new crate would still depend on `gpui` and
   `mandara-services`.
-- A plugin-group *feature* would remove code from the binary but not a single
+- A plugin-group _feature_ would remove code from the binary but not a single
   dependency, so `cargo check`/`build` time for the shell is unchanged; only the
   link and the image size would move, and the shipped build has them all on.
 
@@ -92,12 +92,12 @@ that change together (566 of the 1,216 recent commits touch `mandara-ui`). The
 honest win for iteration is the one already documented: `cargo check -p
 mandara-ui` for type errors, and the reduces below.
 
-### What *would* change this
+### What _would_ change this
 
 - A plugin that needs a heavy dependency nothing else uses (a GPU renderer, a
   codec, a protocol crate). None does today.
 - A plugin that a distribution wants to ship off. The plan's rule is that
-  optional *capabilities* are gated, not optional *widgets*; a clock costs no
+  optional _capabilities_ are gated, not optional _widgets_; a clock costs no
   dependency.
 
 ## P5-004 — Idle behaviour: the rule is implemented and pinned by tests
@@ -121,7 +121,7 @@ registers". The implementation lives in `crates/mandara-ui/src/hub.rs`:
 - **Third-party plugins declare `refresh-ms`** (the WIT export); the host uses
   the longest the plugin asks for, and the plugin is only rendered while shown.
 
-Static limitation, stated plainly: the *number* of timer-ish call sites (the
+Static limitation, stated plainly: the _number_ of timer-ish call sites (the
 inventory above counts them per module) says nothing about idle CPU. Proving
 "no avoidable background work" needs the runtime workload **W7
 (plugin-heavy)** from [the baseline](../performance/baseline-2026-12-01.md),
@@ -146,15 +146,15 @@ Keep Wasm for what it is for: `plugins/examples/moon-phase` and the marketplace.
 
 ## P5-006 — Tests and documentation that already exist
 
-| Concern | Where |
-|---|---|
-| Registration cost (startup budget) | `crates/mandara-ui/tests/startup_budget.rs` |
-| Allocation behaviour per plugin surface | `tests/plugin_allocations.rs`, `…_allocations.rs` family |
-| Host policy, permissions, crash isolation | `crates/mandara-plugins/tests/extension.rs`, `src/extension.rs` |
-| Compliance vetting (broken / malicious / placeholder) | `crates/mandara-plugins/src/vet.rs`, `tests/vet.rs` |
-| Marketplace install → load | `crates/mandara-plugins/tests/marketplace.rs` |
-| Idle services | `hub.rs` tests |
-| Authoring guide and design standard | [PLUGINS.md](../../PLUGINS.md) |
+| Concern                                               | Where                                                           |
+| ----------------------------------------------------- | --------------------------------------------------------------- |
+| Registration cost (startup budget)                    | `crates/mandara-ui/tests/startup_budget.rs`                     |
+| Allocation behaviour per plugin surface               | `tests/plugin_allocations.rs`, `…_allocations.rs` family        |
+| Host policy, permissions, crash isolation             | `crates/mandara-plugins/tests/extension.rs`, `src/extension.rs` |
+| Compliance vetting (broken / malicious / placeholder) | `crates/mandara-plugins/src/vet.rs`, `tests/vet.rs`             |
+| Marketplace install → load                            | `crates/mandara-plugins/tests/marketplace.rs`                   |
+| Idle services                                         | `hub.rs` tests                                                  |
+| Authoring guide and design standard                   | [PLUGINS.md](../../PLUGINS.md)                                  |
 
 The gap is not tests for the host; it is per-plugin regression coverage. Plugins
 are exercised through the widget gallery and the sandbox screenshots, which is a

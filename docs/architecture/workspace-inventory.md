@@ -36,11 +36,11 @@ library itself compiles.
 and edition 2024. Three trees are deliberately **not** members, each with its
 own root:
 
-| Excluded tree | Why | Own `Cargo.lock` |
-|---|---|---|
-| `plugins/` | Example third-party plugins build for `wasm32-wasip2` alone | yes |
-| `tools/mandara-delta` | Plugin authors install it with `cargo install` without GPUI | yes |
-| `vendor/xkbcommon` | Patched `xkbcommon` bindings, built only where Cargo needs them | no |
+| Excluded tree         | Why                                                             | Own `Cargo.lock` |
+| --------------------- | --------------------------------------------------------------- | ---------------- |
+| `plugins/`            | Example third-party plugins build for `wasm32-wasip2` alone     | yes              |
+| `tools/mandara-delta` | Plugin authors install it with `cargo install` without GPUI     | yes              |
+| `vendor/xkbcommon`    | Patched `xkbcommon` bindings, built only where Cargo needs them | no               |
 
 `vendor/gpui`, `vendor/gpui_linux`, `vendor/gpui_wgpu` and
 `vendor/pure-onnx-ocr` are workspace members or patches, not separate
@@ -52,26 +52,26 @@ Snapshot of the checkout. "Pkgs" is the number of distinct packages that
 crate's own build pulls in (`-e normal,build`), which is the number that
 predicts incremental rebuild cost.
 
-| Crate | Rust lines | Files | Pkgs | Target kinds | Runtime role |
-|---|---:|---:|---:|---|---|
-| `mandara-app` | 5,735 | 22 | 700 | bin `mandara` + 7 integration tests | Entry point: CLI dispatch, supervisor, IPC server, bootstrap |
-| `mandara-ui` | 223,431 | 484 | 661 | lib + 3 examples + 27 integration tests | Bar, panels, sidebar, launcher, OSDs, lock screen, desktop, all 88 built-in plugins |
-| `mandara-services` | 125,506 | 382 | 505 | lib + 9 examples + 20 integration tests | D-Bus/system service actors, audio, AI inference, OCR, media capture, updater |
-| `mandara-studio` | 64,465 | 137 | 693 | lib + 2 integration tests | Studio pages, settings registry, design tokens, plugin store |
-| `mandara-config` | 54,841 | 131 | 135 | lib + 1 integration test | TOML schema, reactive `ConfigStore`, compositor config emitters, config doctor |
-| `mandara-greeter` | 16,593 | 28 | 692 | lib | Mandara Login (greetd greeter) UI |
-| `mandara-compositor` | 11,778 | 36 | 146 | lib + 1 integration test | Ten compositor drivers and the `CompositorBackend` contract |
-| `mandara-media` | 2,633 | 10 | 55 | lib + 2 examples + 1 test | WebM/IVF demux, AV1 decode (rav1d), YUV conversion, players |
-| `mandara-core` | 8,880 | 24 | 276 | lib + 2 examples | Layer-shell surfaces, springs, OKLCH tweening, input masking, shm canvas |
-| `mandara-theme` | 9,305 | 35 | 87 | lib | HCT/OKLCH colour engine, palettes, wallpaper quantization, theme catalog |
-| `mandara-install` | 7,645 | 19 | 82 | lib | Installer/uninstaller, per-distribution package tables |
-| `mandara-wallgen` | 7,062 | 32 | 506 | lib + 3 examples + 1 test | Procedural wallpaper engine (twelve styles) and video loops |
-| `mandara-plugins` | 6,319 | 18 | **352** | lib + 3 integration tests | Plugin manifests, registry, `CommandSpec`, wasmtime host, WIT contract |
-| `mandara-vet` | 160 | 1 | 19 | lib | Compliance verdicts (`Class`, `Finding`) and the untrusted-archive predicates the host and the installers share |
-| `mandara-webp` | 782 | 1 | 1 | lib | Lossless VP8L encoder, no dependencies |
-| `mandara-i18n` | 1,945 | 6 | 17 | lib + 1 test | Twenty-one language catalogs and language packs |
-| `mandara-version` | 1,223 | 4 | 16 | lib | Version identity, git revision, content hashes |
-| `xtask` | 10,060 | 32 | 173 | bin `xtask` | Versioning, fingerprinted builds, packaging, artwork, sandbox, resource checks |
+| Crate                | Rust lines | Files |    Pkgs | Target kinds                            | Runtime role                                                                                                    |
+| -------------------- | ---------: | ----: | ------: | --------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `mandara-app`        |      5,735 |    22 |     700 | bin `mandara` + 7 integration tests     | Entry point: CLI dispatch, supervisor, IPC server, bootstrap                                                    |
+| `mandara-ui`         |    223,431 |   484 |     661 | lib + 3 examples + 27 integration tests | Bar, panels, sidebar, launcher, OSDs, lock screen, desktop, all 88 built-in plugins                             |
+| `mandara-services`   |    125,506 |   382 |     505 | lib + 9 examples + 20 integration tests | D-Bus/system service actors, audio, AI inference, OCR, media capture, updater                                   |
+| `mandara-studio`     |     64,465 |   137 |     693 | lib + 2 integration tests               | Studio pages, settings registry, design tokens, plugin store                                                    |
+| `mandara-config`     |     54,841 |   131 |     135 | lib + 1 integration test                | TOML schema, reactive `ConfigStore`, compositor config emitters, config doctor                                  |
+| `mandara-greeter`    |     16,593 |    28 |     692 | lib                                     | Mandara Login (greetd greeter) UI                                                                               |
+| `mandara-compositor` |     11,778 |    36 |     146 | lib + 1 integration test                | Ten compositor drivers and the `CompositorBackend` contract                                                     |
+| `mandara-media`      |      2,633 |    10 |      55 | lib + 2 examples + 1 test               | WebM/IVF demux, AV1 decode (rav1d), YUV conversion, players                                                     |
+| `mandara-core`       |      8,880 |    24 |     276 | lib + 2 examples                        | Layer-shell surfaces, springs, OKLCH tweening, input masking, shm canvas                                        |
+| `mandara-theme`      |      9,305 |    35 |      87 | lib                                     | HCT/OKLCH colour engine, palettes, wallpaper quantization, theme catalog                                        |
+| `mandara-install`    |      7,645 |    19 |      82 | lib                                     | Installer/uninstaller, per-distribution package tables                                                          |
+| `mandara-wallgen`    |      7,062 |    32 |     506 | lib + 3 examples + 1 test               | Procedural wallpaper engine (twelve styles) and video loops                                                     |
+| `mandara-plugins`    |      6,319 |    18 | **352** | lib + 3 integration tests               | Plugin manifests, registry, `CommandSpec`, wasmtime host, WIT contract                                          |
+| `mandara-vet`        |        160 |     1 |      19 | lib                                     | Compliance verdicts (`Class`, `Finding`) and the untrusted-archive predicates the host and the installers share |
+| `mandara-webp`       |        782 |     1 |       1 | lib                                     | Lossless VP8L encoder, no dependencies                                                                          |
+| `mandara-i18n`       |      1,945 |     6 |      17 | lib + 1 test                            | Twenty-one language catalogs and language packs                                                                 |
+| `mandara-version`    |      1,223 |     4 |      16 | lib                                     | Version identity, git revision, content hashes                                                                  |
+| `xtask`              |     10,060 |    32 |     173 | bin `xtask`                             | Versioning, fingerprinted builds, packaging, artwork, sandbox, resource checks                                  |
 
 Two numbers stand out and drive later phases:
 
@@ -85,13 +85,13 @@ Two numbers stand out and drive later phases:
 
 ### Vendored crates and patches
 
-| Vendored tree | Patch target | Mandara's delta |
-|---|---|---|
-| `vendor/gpui` | `gpui` | Rounded content masks, `.hover()` without `.id()`, narrowed image decoders |
-| `vendor/gpui_linux` | `gpui_linux` | `wl_touch` into GPUI's touch recognizer |
-| `vendor/gpui_wgpu` | `gpui_wgpu` | Per-window GPU memory, MSAA/present mode, atlas sizes, Vulkan-first |
-| `vendor/xkbcommon` | `xkbcommon` (crates.io) | Patched bindings |
-| `vendor/pure-onnx-ocr` | `pure-onnx-ocr` (crates.io) | Manifest only: no `image` default features |
+| Vendored tree          | Patch target                | Mandara's delta                                                            |
+| ---------------------- | --------------------------- | -------------------------------------------------------------------------- |
+| `vendor/gpui`          | `gpui`                      | Rounded content masks, `.hover()` without `.id()`, narrowed image decoders |
+| `vendor/gpui_linux`    | `gpui_linux`                | `wl_touch` into GPUI's touch recognizer                                    |
+| `vendor/gpui_wgpu`     | `gpui_wgpu`                 | Per-window GPU memory, MSAA/present mode, atlas sizes, Vulkan-first        |
+| `vendor/xkbcommon`     | `xkbcommon` (crates.io)     | Patched bindings                                                           |
+| `vendor/pure-onnx-ocr` | `pure-onnx-ocr` (crates.io) | Manifest only: no `image` default features                                 |
 
 Every delta is listed in that tree's `MANDARA-PATCHES.md`. Phase 6 (GPUI Fast)
 must classify each of them; the file lists are the input to that matrix.
@@ -108,20 +108,20 @@ There is exactly **one shipped executable**: `mandara`
 `mandara` is one binary that dispatches into every role. The subcommand enum
 (`Cmd`) is the complete list:
 
-| Subcommand | Role | Runs in |
-|---|---|---|
-| *(none)* | Restart supervisor: runs `mandara run`, restarts on crash, probes IPC | own process (parent) |
-| `run` | The shell: bar, panels, sidebar, wallpaper, lock screen, IPC server | child of the supervisor |
-| `studio [section]` | Mandara Studio, single-instance, `app_id = org.mandara.studio` | its own top-level process |
-| `msg`, `commands`, `themes` | CLI clients of the running shell | short-lived process |
-| `greeter` | Mandara Login, started by greetd | greetd's session process |
-| `lock [--demo]` | Lock screen (in the shell's process) | shell process |
-| `setup`, `install`, `uninstall`, `update`, `changelog` | Installer, compositor hookup, self-update | short-lived process |
-| `storage-admin`, `system-update`, `boot-admin` | Root-side helpers, started through pkexec | separate, privileged process |
-| `agent-worker` | Local inference worker (command agent) | separate, short-lived process |
-| `panel-capture-worker` | Screencopy of a panel | separate, short-lived process |
-| `renderer-worker` | Owns a live renderer for a controlled child | separate process |
-| `depth-worker` | Isolated depth-model inference | separate process |
+| Subcommand                                             | Role                                                                  | Runs in                       |
+| ------------------------------------------------------ | --------------------------------------------------------------------- | ----------------------------- |
+| _(none)_                                               | Restart supervisor: runs `mandara run`, restarts on crash, probes IPC | own process (parent)          |
+| `run`                                                  | The shell: bar, panels, sidebar, wallpaper, lock screen, IPC server   | child of the supervisor       |
+| `studio [section]`                                     | Mandara Studio, single-instance, `app_id = org.mandara.studio`        | its own top-level process     |
+| `msg`, `commands`, `themes`                            | CLI clients of the running shell                                      | short-lived process           |
+| `greeter`                                              | Mandara Login, started by greetd                                      | greetd's session process      |
+| `lock [--demo]`                                        | Lock screen (in the shell's process)                                  | shell process                 |
+| `setup`, `install`, `uninstall`, `update`, `changelog` | Installer, compositor hookup, self-update                             | short-lived process           |
+| `storage-admin`, `system-update`, `boot-admin`         | Root-side helpers, started through pkexec                             | separate, privileged process  |
+| `agent-worker`                                         | Local inference worker (command agent)                                | separate, short-lived process |
+| `panel-capture-worker`                                 | Screencopy of a panel                                                 | separate, short-lived process |
+| `renderer-worker`                                      | Owns a live renderer for a controlled child                           | separate process              |
+| `depth-worker`                                         | Isolated depth-model inference                                        | separate process              |
 
 The process view of the same list, with lifetimes and supervision, is
 [process-boundaries.md](process-boundaries.md).

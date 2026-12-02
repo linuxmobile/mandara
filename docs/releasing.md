@@ -38,22 +38,22 @@ since the component's last tag, counting commits that touch its folder or
 the folder of any component it's built from (the same set its content hash
 covers), so a `feat:` in the updater makes a minor shell release:
 
-| Commits | Bump | Pre-1.0 |
-|---|---|---|
-| `fix:`, `perf:`, `refactor:`, anything else | patch | patch |
-| `feat:` | minor | minor |
-| `feat!:`, `fix!:`, `BREAKING CHANGE:` in the body | major | minor |
+| Commits                                           | Bump  | Pre-1.0 |
+| ------------------------------------------------- | ----- | ------- |
+| `fix:`, `perf:`, `refactor:`, anything else       | patch | patch   |
+| `feat:`                                           | minor | minor   |
+| `feat!:`, `fix!:`, `BREAKING CHANGE:` in the body | major | minor   |
 
 A component whose own folder and dependencies only saw `fix:`-type commits
 gets a patch bump.
 
 ### Tags
 
-| Component | Tag |
-|---|---|
+| Component                 | Tag                                   |
+| ------------------------- | ------------------------------------- |
 | the shell (`mandara-app`) | `v0.4.2`, which is the GitHub release |
-| any other crate | `mandara-ui-v0.3.1` |
-| a plugin | `plugin-moon-phase-v1.2.0` |
+| any other crate           | `mandara-ui-v0.3.1`                   |
+| a plugin                  | `plugin-moon-phase-v1.2.0`            |
 
 ### Build identity
 
@@ -164,21 +164,21 @@ On every push to `main` (not on its own `chore(release)` commits):
    (`cargo xtask build --no-readme`) optimized release builds: fat LTO, one
    codegen unit, stripped. Each build's manifest is added to the job summary.
 
-   | Artifact | Platform |
-   |---|---|
-   | `mandara-<v>-x86_64-linux-gnu.tar.gz` | any x86_64 |
-   | `mandara-<v>-x86_64-linux-gnu-x86-64-v3.tar.gz` | x86_64 with AVX2 (Haswell, Zen and later) |
-   | `mandara-<v>-aarch64-linux-gnu.tar.gz` | ARM64 |
-   | `mandara_<v>-1_amd64.deb`, `mandara_<v>-1_arm64.deb` | Debian, Ubuntu |
-   | `mandara-<v>-1.x86_64.rpm`, `mandara-<v>-1.aarch64.rpm` | Fedora, openSUSE |
-   | `PKGBUILD` | Arch (`mandara-shell-bin`, the same recipe as the AUR package) |
-   | `<plugin>.mandara.tar.gz` | bundled plugins |
-   | `mandara-<v>-<target>[-<variant>].build.toml` | build manifest: source fingerprint, toolchain, binary SHA-256, lines of code |
-   | `mandara-<old>-to-<v>-<target>[-<variant>].patch.zst` | delta update from each of the last five releases (see below) |
-   | `mandara-<v>-<code>.mlang`, `mandara-<v>-<code>.mlang.zst` | language packs, one per language (see [Language packs](#language-packs)); the `.zst` is what the shell downloads |
-   | `update.json` | update manifest: per target the tarball, `bin/mandara` and patches, with SHA-256s and sizes; `locales`: the language packs |
-   | `SHA256SUMS` | checksums of everything |
-   | `SHA256SUMS.sig` | Ed25519 signature of `SHA256SUMS` by the release key (see [Signed releases](#signed-releases)) |
+   | Artifact                                                   | Platform                                                                                                                   |
+   | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+   | `mandara-<v>-x86_64-linux-gnu.tar.gz`                      | any x86_64                                                                                                                 |
+   | `mandara-<v>-x86_64-linux-gnu-x86-64-v3.tar.gz`            | x86_64 with AVX2 (Haswell, Zen and later)                                                                                  |
+   | `mandara-<v>-aarch64-linux-gnu.tar.gz`                     | ARM64                                                                                                                      |
+   | `mandara_<v>-1_amd64.deb`, `mandara_<v>-1_arm64.deb`       | Debian, Ubuntu                                                                                                             |
+   | `mandara-<v>-1.x86_64.rpm`, `mandara-<v>-1.aarch64.rpm`    | Fedora, openSUSE                                                                                                           |
+   | `PKGBUILD`                                                 | Arch (`mandara-shell-bin`, the same recipe as the AUR package)                                                             |
+   | `<plugin>.mandara.tar.gz`                                  | bundled plugins                                                                                                            |
+   | `mandara-<v>-<target>[-<variant>].build.toml`              | build manifest: source fingerprint, toolchain, binary SHA-256, lines of code                                               |
+   | `mandara-<old>-to-<v>-<target>[-<variant>].patch.zst`      | delta update from each of the last five releases (see below)                                                               |
+   | `mandara-<v>-<code>.mlang`, `mandara-<v>-<code>.mlang.zst` | language packs, one per language (see [Language packs](#language-packs)); the `.zst` is what the shell downloads           |
+   | `update.json`                                              | update manifest: per target the tarball, `bin/mandara` and patches, with SHA-256s and sizes; `locales`: the language packs |
+   | `SHA256SUMS`                                               | checksums of everything                                                                                                    |
+   | `SHA256SUMS.sig`                                           | Ed25519 signature of `SHA256SUMS` by the release key (see [Signed releases](#signed-releases))                             |
 
 3. **Publish:** a GitHub release `v<version>` whose notes are the
    version's `CHANGELOG.md` entry (`cargo xtask changelog <version>`),
@@ -226,7 +226,8 @@ commit:
 
 One short paragraph saying what the release is about.
 
-### New          ← also: Improved, Fixed, Under the hood
+### New ← also: Improved, Fixed, Under the hood
+
 - **Short lead.** What changed and why it matters, wrapped over indented
   lines as needed.
 ```
@@ -322,16 +323,36 @@ every other artifact. Each extra patch adds about a minute to a build job.
 
 ```json
 {
-  "schema": 1, "name": "mandara", "version": "0.2.0",
+  "schema": 1,
+  "name": "mandara",
+  "version": "0.2.0",
   "targets": {
     "x86_64-linux-gnu-x86-64-v3": {
-      "archive": { "file": "mandara-0.2.0-x86_64-linux-gnu-x86-64-v3.tar.gz", "sha256": "…", "size": 41958862 },
+      "archive": {
+        "file": "mandara-0.2.0-x86_64-linux-gnu-x86-64-v3.tar.gz",
+        "sha256": "…",
+        "size": 41958862
+      },
       "binary": { "path": "bin/mandara", "sha256": "…", "size": 103729296 },
-      "patches": [ { "from": "0.1.9", "from_sha256": "…", "file": "mandara-0.1.9-to-0.2.0-x86_64-linux-gnu-x86-64-v3.patch.zst", "sha256": "…", "size": 7223906 } ]
+      "patches": [
+        {
+          "from": "0.1.9",
+          "from_sha256": "…",
+          "file": "mandara-0.1.9-to-0.2.0-x86_64-linux-gnu-x86-64-v3.patch.zst",
+          "sha256": "…",
+          "size": 7223906
+        }
+      ]
     }
   },
   "locales": {
-    "ar": { "file": "mandara-0.2.0-ar.mlang.zst", "sha256": "…", "size": 214377, "pack_sha256": "…", "pack_size": 1015805 }
+    "ar": {
+      "file": "mandara-0.2.0-ar.mlang.zst",
+      "sha256": "…",
+      "size": 214377,
+      "pack_sha256": "…",
+      "pack_size": 1015805
+    }
   }
 }
 ```
@@ -477,16 +498,16 @@ while idle, and build times are the p95 / p99 view-build ms from
 runs. Other engineers were rebuilding and restarting at the same time, so
 treat differences under about 30 MB as noise.
 
-| Allocator | Idle RSS | After workload | 60 s later | Peak | Idle CPU | Build p95/p99 | Startup |
-|---|---|---|---|---|---|---|---|
-| glibc (`alloc-system`) | 215 | 241 | 241 | 246 | 0.3 | 0.22 / 0.27 | 416 ms |
-| glibc tuned (default) | 100 | 101 | **75** | 211 | 0.2–2.4* | 0.19 / 0.24 | 394 ms |
-| glibc tuned (default) | 152 | 170 | 168 | 206 | 0.2* | 0.15 / 0.18 | 377 ms |
-| jemalloc | 160 | 126 | 119 | 258 | 0.2 | 0.16 / 0.20 | 464 ms |
-| jemalloc | 163 | 193 | 191 | 260 | 0.2 | 0.16 / 0.23 | 377 ms |
-| mimalloc v3 | 219 | 247 | 247 | 324 | 0.2 | 0.16 / 0.18 | 603 ms |
-| mimalloc v3, `MIMALLOC_PURGE_DELAY=0 MIMALLOC_ARENA_EAGER_COMMIT=0` | 188 | 221 | 221 | 231 | 0.3 | 0.16 / 0.18 | 389 ms |
-| mimalloc v2 | 318 | 256 | 254 | 363 | 0.3 | 0.14 / 0.17 | 505 ms |
+| Allocator                                                           | Idle RSS | After workload | 60 s later | Peak | Idle CPU | Build p95/p99 | Startup |
+| ------------------------------------------------------------------- | -------- | -------------- | ---------- | ---- | -------- | ------------- | ------- |
+| glibc (`alloc-system`)                                              | 215      | 241            | 241        | 246  | 0.3      | 0.22 / 0.27   | 416 ms  |
+| glibc tuned (default)                                               | 100      | 101            | **75**     | 211  | 0.2–2.4* | 0.19 / 0.24   | 394 ms  |
+| glibc tuned (default)                                               | 152      | 170            | 168        | 206  | 0.2*     | 0.15 / 0.18   | 377 ms  |
+| jemalloc                                                            | 160      | 126            | 119        | 258  | 0.2      | 0.16 / 0.20   | 464 ms  |
+| jemalloc                                                            | 163      | 193            | 191        | 260  | 0.2      | 0.16 / 0.23   | 377 ms  |
+| mimalloc v3                                                         | 219      | 247            | 247        | 324  | 0.2      | 0.16 / 0.18   | 603 ms  |
+| mimalloc v3, `MIMALLOC_PURGE_DELAY=0 MIMALLOC_ARENA_EAGER_COMMIT=0` | 188      | 221            | 221        | 231  | 0.3      | 0.16 / 0.18   | 389 ms  |
+| mimalloc v2                                                         | 318      | 256            | 254        | 363  | 0.3      | 0.14 / 0.17   | 505 ms  |
 
 \* A per-thread check over a separate quiet 60 s measured 0.18 % for the
 whole tuned process. Each trim costs about 15 ms on a service thread. The
@@ -512,11 +533,11 @@ RADV), with copies of the real config, notes, to-dos and clipboard history,
 the binary evicted from the page cache before each start (resident file
 pages otherwise depend on what the cache holds), release builds:
 
-| Build | RSS | Anonymous | Threads | Idle CPU | VRAM |
-|---|---|---|---|---|---|
-| `1d80c15` (0.1.0) | 158 MiB | 48.8 MiB | 37 | 0.10 % | 174.7 MiB |
-| 0.1.0 + the sidebar tabs, dock, installer, keyrings… | 161 MiB | 49.3 MiB | 38 | 0.12 % | 174.7 MiB |
-| with the changes below | 41–51 MiB | 18.9–19.6 MiB | 29 | 0.10–0.12 % | 162.4 MiB |
+| Build                                                | RSS       | Anonymous     | Threads | Idle CPU    | VRAM      |
+| ---------------------------------------------------- | --------- | ------------- | ------- | ----------- | --------- |
+| `1d80c15` (0.1.0)                                    | 158 MiB   | 48.8 MiB      | 37      | 0.10 %      | 174.7 MiB |
+| 0.1.0 + the sidebar tabs, dock, installer, keyrings… | 161 MiB   | 49.3 MiB      | 38      | 0.12 %      | 174.7 MiB |
+| with the changes below                               | 41–51 MiB | 18.9–19.6 MiB | 29      | 0.10–0.12 % | 162.4 MiB |
 
 Opening panels and the launcher is unchanged: 0.062 ms p95 view build and a
 6.08 ms median frame interval before and after (`mandara msg diagnostics
@@ -526,10 +547,10 @@ frames` over 15 openings), launcher IPC 21 ms.
 release binary measured on the development machine above (discrete RX 9070 XT)
 and on an AMD Ryzen 7 5700U iGPU (RADV RENOIR) reads:
 
-| Machine | RSS | Anonymous | Threads | Idle CPU |
-|---|---|---|---|---|
-| RX 9070 XT (design machine) | 41–51 MiB | ~19 MiB | 29 | 0.10–0.12 % |
-| RENOIR iGPU, 720p and 4K, MangoWM and Umbriel | **130–137 MiB** | 20.5 MiB | 34 | 0.33 % |
+| Machine                                       | RSS             | Anonymous | Threads | Idle CPU    |
+| --------------------------------------------- | --------------- | --------- | ------- | ----------- |
+| RX 9070 XT (design machine)                   | 41–51 MiB       | ~19 MiB   | 29      | 0.10–0.12 % |
+| RENOIR iGPU, 720p and 4K, MangoWM and Umbriel | **130–137 MiB** | 20.5 MiB  | 34      | 0.33 %      |
 
 The 90 MiB difference is the driver: 31 MiB `libLLVM` (RADV's shader
 compiler), 18 MiB `libvulkan_radeon`, and 60 MiB of the shell's own code image,
@@ -541,27 +562,27 @@ core count, see below) and `CPU_MAX_PCT` as the portable gates.
 
 What made the difference, each measured by switching it off alone:
 
-* **Depth subject pixels released after painting** (`backdrop/mod.rs`,
+- **Depth subject pixels released after painting** (`backdrop/mod.rs`,
   `RELEASE_CUT_PIXELS`): the wallpaper's cut-out subject (premultiplied, its
   bounding box at output resolution) stayed on the heap for repaints that
   rarely come; with transparent huge pages on it also grew 22 MiB of huge
   pages around it. The compositor holds the plane; a repaint cuts it out
   again on the loader thread while the old plane stays up. −24 MiB
   anonymous.
-* **Vulkan-first wgpu instance** (`vendor/gpui_wgpu`, patch 7): the GL half
+- **Vulkan-first wgpu instance** (`vendor/gpui_wgpu`, patch 7): the GL half
   of the instance initialized EGL and radeonsi on every start. −7 threads,
   −3.2 MiB anonymous, −13.8 MiB VRAM, no libgallium / libLLVM pages from GL.
-* **Historical file-page cleanup.** The measurements below included process-wide
+- **Historical file-page cleanup.** The measurements below included process-wide
   page advice after startup. That cleanup has been removed: a procfs snapshot
   cannot keep mappings alive while advice runs. The kernel now controls file
   reclaim, and the existing glibc hook reclaims freed heap pages.
-* **App icons decoded at the size they are drawn** (`icon_raster.rs`):
+- **App icons decoded at the size they are drawn** (`icon_raster.rs`):
   `img(path)` rendered SVG app icons at twice their canvas (a 512 px canvas
   is a 4 MiB bitmap). Opening the dock's Applications grid (~100 apps)
   went from +126 to +26 MiB anonymous and +258 to +136 MiB VRAM while open
   (with the mmap threshold below: +8.6 MiB anonymous). Applies to every app
   icon (launcher, dock, switcher, bar).
-* **Fixed glibc mmap threshold** (`alloc.rs`, `MMAP_THRESHOLD` = 512 KiB):
+- **Fixed glibc mmap threshold** (`alloc.rs`, `MMAP_THRESHOLD` = 512 KiB):
   glibc raises its mmap threshold to the size of the first large block
   freed (up to 32 MiB) and doubles the trim threshold with it. Large
   buffers then came from a malloc arena whose free top `malloc_trim` never
@@ -569,16 +590,16 @@ What made the difference, each measured by switching it off alone:
   +16.2 MiB anonymous 40 s later; now +3.4–6.1 MiB (and +7.5–8.6 instead
   of +24–26 MiB while open). It also removes the 30 MiB huge-page arena seen in two of
   about ten settled runs. Panel frame times unchanged.
-* **RELR relocations** (`mandara-app/build.rs`, `-z pack-relative-relocs`,
+- **RELR relocations** (`mandara-app/build.rs`, `-z pack-relative-relocs`,
   x86 GNU ld targets only):
   `.rela.dyn` 4.0 MiB → 6 KiB plus a 52 KiB `.relr.dyn`, read at every
   start. Needs glibc ≥ 2.36 at run time (release builds already need 2.39).
-* **No idle blocking-pool threads** (`mandara-services` `runtime.rs`):
+- **No idle blocking-pool threads** (`mandara-services` `runtime.rs`):
   `unblock` runs each job on a thread that ends with it; the `blocking`
   crate's pool (zbus, smol) never shrinks below its 500-thread limit, so
   every thread it ever started woke twice a second forever. Capped at 2.
   −2 threads, −4 wake-ups/s.
-* **Smaller retained caches**: a weather HTTP agent per refresh instead of
+- **Smaller retained caches**: a weather HTTP agent per refresh instead of
   one kept with its connection and ~0.5 MiB of buffers, and the desktop
   clock's glyph bitmaps released after each paint.
 
@@ -605,22 +626,22 @@ Once the anonymous memory was down, most of what remained was the binary's
 own code: a real session kept 36–45 MiB of its 100 MB `.text` resident. A
 page fault maps the whole page-cache folio it lands in (around a small one,
 the kernel's 64 KiB fault-around window), so resident code is roughly
-*distinct 64 KiB pieces touched × 64 KiB*, and the code that runs is
+_distinct 64 KiB pieces touched × 64 KiB_, and the code that runs is
 scattered over the whole segment. Measured 2026-10-29 in the headless
 session above at 2560 × 1440 (3840 × 2160 at 1.5 within the noise), copies
 of the real config, a demo MPRIS player and private PipeWire, the shell in
-a scope that cannot swap; *settled* is 80 s after start (35 s after the
-first drop), *activity* is 5 minutes of opening media and quick settings,
+a scope that cannot swap; _settled_ is 80 s after start (35 s after the
+first drop), _activity_ is 5 minutes of opening media and quick settings,
 the launcher, a notification and a track change every 25 s with audio
 playing. This historical comparison includes the executable-cache discard
 that has since been removed; it does not describe the current memory limit.
 RSS / file-backed / code, MiB:
 
-| Build | Page cache | Settled | After activity | Panel frames p50 / build p95 | Launcher IPC | Audio CPU | Start → IPC |
-|---|---|---|---|---|---|---|---|
-| before | read from disk | 43.7 / 23.6 / 15.8 | 76.9 / 52.5 / 30.1 | 6.08 / 0.056 ms | 20 ms | 1.98 % | 300 ms |
-| before | just written (`cp`) | 73.8 / 54.3 / 37.7 | — | — | — | — | — |
-| page-cache refresh + cold sections | just written | 52.6 / 32.6 / 18.3 | 76.4 / 52.2 / 30.6 | 6.07 / 0.050 ms | 20 ms | see below | see below |
+| Build                              | Page cache          | Settled            | After activity     | Panel frames p50 / build p95 | Launcher IPC | Audio CPU | Start → IPC |
+| ---------------------------------- | ------------------- | ------------------ | ------------------ | ---------------------------- | ------------ | --------- | ----------- |
+| before                             | read from disk      | 43.7 / 23.6 / 15.8 | 76.9 / 52.5 / 30.1 | 6.08 / 0.056 ms              | 20 ms        | 1.98 %    | 300 ms      |
+| before                             | just written (`cp`) | 73.8 / 54.3 / 37.7 | —                  | —                            | —            | —         | —           |
+| page-cache refresh + cold sections | just written        | 52.6 / 32.6 / 18.3 | 76.4 / 52.2 / 30.6 | 6.07 / 0.050 ms              | 20 ms        | see below | see below   |
 
 Settled code varies 15–23 MiB between runs (which minute boundary, weather
 fetch or D-Bus burst falls before the snapshot); file-backed memory also
@@ -633,12 +654,12 @@ of the `opt-level` list below, on a quiet machine: 321 ms and 1.73 % (before: 30
 1.98 %); the final binary was only re-timed under an unrelated 27-core
 build, so re-check those two on a quiet machine before quoting them.
 
-* **File mappings stay under kernel control.** The shell no longer scans and
+- **File mappings stay under kernel control.** The shell no longer scans and
   advises arbitrary process mappings or discards the executable's file cache.
   This avoids a mapping-lifetime race and forced disk faults during cleanup.
   Earlier settled RSS figures include the removed cleanup and are historical,
   not a ceiling for current builds. Measure current behavior before quoting it.
-* **Cold functions grouped** (`mandara-app/build.rs`,
+- **Cold functions grouped** (`mandara-app/build.rs`,
   `-z keep-text-section-prefix`): what LLVM marks cold (`#[cold]`, panic and
   error paths) goes to its own 2.2 MB `.text.unlikely` instead of sitting
   between live functions. Builds probe the configured toolchain before
@@ -647,19 +668,19 @@ build, so re-check those two on a quiet machine before quoting them.
 
 Measured and not shipped, speed first:
 
-* `opt-level = "s"` for ~100 cold crates (OCR, plugin compilation, D-Bus,
+- `opt-level = "s"` for ~100 cold crates (OCR, plugin compilation, D-Bus,
   HTTPS, config/IPC/CLI parsing, archive and rare image formats): −12.7 MB
   of `.text` but under 1 MiB less resident code, panel frames / audio
   unchanged — yet several of those crates sit on user-triggered paths
   (Studio's `config apply`, compositor events, notifications, OCR, first
   plugin load) that were not benchmarked, so it stays at 3.
-* An earlier drop when `RssFile` regrows 8 MiB over the idle level (sheds a
+- An earlier drop when `RssFile` regrows 8 MiB over the idle level (sheds a
   panel's code a minute after use instead of up to ten): the next panel
   opened after such a drop pays its minor faults again.
-* LLVM hot/cold splitting (`-C llvm-args=-hot-cold-split`): 0.4 MB more out
+- LLVM hot/cold splitting (`-C llvm-args=-hot-cold-split`): 0.4 MB more out
   of `.text`, no resident difference, and needs `RUSTFLAGS` (the release
   workflow sets its own).
-* **PGO** (`-Cprofile-generate` → one 5-minute training run here →
+- **PGO** (`-Cprofile-generate` → one 5-minute training run here →
   `-Cprofile-use`, with the prefix flag): the 10.4 MB of code the training
   ran lands in `.text` / `.text.hot`, the other 62 MB in `.text.unlikely`;
   resident code 9.4 MiB settled and 14.5 after activity (−41 % / −51 %),
@@ -681,32 +702,32 @@ RADV's libLLVM touches when it loads, and the fonts it scanned stayed
 resident until the first cold-page drop, and loading a wallpaper briefly
 held several full-size copies of it. Measured 2026-11-03 in the demo
 sandbox (`cargo xtask sandbox up`, Vulkan, scale 1.5, three runs each,
-median and range; *peak* is `VmHWM` 20 s after start, *at 15 s* and
-*settled* (median over 60–90 s) are `smaps_rollup` RSS sampled every
+median and range; _peak_ is `VmHWM` 20 s after start, _at 15 s_ and
+_settled_ (median over 60–90 s) are `smaps_rollup` RSS sampled every
 ~0.12 s), release builds, MiB:
 
-| Setup | Peak before → after | At 15 s before → after | Settled before → after |
-|---|---|---|---|
-| 3840 × 2160, default config | 112.0 (112.0–112.1) → 101.0 (100.9–101.8) | 111.1 (110.3–111.3) → 37.3 (37.3–37.9) | 45.8 (40.2–45.8) → 42.0 (41.0–45.8) |
-| 1600 × 1000, default config | 111.8 (111.3–112.2) → 102.4 (101.9–103.5) | 111.3 (110.2–111.5) → 37.5 (36.9–37.5) | 42.2 (42.0–45.7) → 45.3 (42.2–45.8) |
+| Setup                                                         | Peak before → after                       | At 15 s before → after                 | Settled before → after              |
+| ------------------------------------------------------------- | ----------------------------------------- | -------------------------------------- | ----------------------------------- |
+| 3840 × 2160, default config                                   | 112.0 (112.0–112.1) → 101.0 (100.9–101.8) | 111.1 (110.3–111.3) → 37.3 (37.3–37.9) | 45.8 (40.2–45.8) → 42.0 (41.0–45.8) |
+| 1600 × 1000, default config                                   | 111.8 (111.3–112.2) → 102.4 (101.9–103.5) | 111.3 (110.2–111.5) → 37.5 (36.9–37.5) | 42.2 (42.0–45.7) → 45.3 (42.2–45.8) |
 | 3840 × 2160, demo config (1080p wallpaper, depth clock, dock) | 240.8 (240.7–241.0) → 203.6 (202.9–204.6) | 122.6 (122.5–122.6) → 39.3 (39.1–39.9) | 45.0 (44.2–54.2) → 43.4 (43.1–50.8) |
-| 3840 × 2160, demo config with a 4K JPEG wallpaper | 198.4 (198.2–198.8) → 168.3 (167.3–169.3) | — | — |
+| 3840 × 2160, demo config with a 4K JPEG wallpaper             | 198.4 (198.2–198.8) → 168.3 (167.3–169.3) | —                                      | —                                   |
 
 Settled RSS is within run-to-run noise, and anonymous memory (18.1–18.3
 MiB default, 19.8–20.3 MiB demo) and video memory (163.5 MiB default and
 178.5 MiB demo at 4K, 57.7 MiB at 1600 × 1000) are unchanged, also after
 opening and closing the sidebar, the launcher and a panel.
 
-* **Historical early cold-page drop.** The former 8-second, 45-second and
+- **Historical early cold-page drop.** The former 8-second, 45-second and
   10-minute mapping drops contributed to these results and are now removed.
-* **One face per fallback-chain family** (`vendor/gpui_wgpu` patch 11, and
+- **One face per fallback-chain family** (`vendor/gpui_wgpu` patch 11, and
   `lock::paint::TextPainter` asking a fallback family for its weight only
   when the text reaches it): an English desktop mapped and parsed every
   face of the five installed Arabic families at its first frame. 52 → 2
   font files mapped (default config; 53 → 4 with the desktop clock), font
   pages resident at 4 s 11.0 → 4.8 MiB (17.5 → 8.2 MiB). It is all of
   the −9 to −11 MiB peak with the default config (no wallpaper there).
-* **A wallpaper placed without full-size copies** (`backdrop::paint::background`):
+- **A wallpaper placed without full-size copies** (`backdrop::paint::background`):
   the picture is resampled before the canvas is allocated, the source
   dropped once resampled, and copied onto the canvas from its own RGB or
   RGBA pixels instead of an RGBA copy. At 4K that is one 31.6 MiB buffer
@@ -784,11 +805,11 @@ clock steps. The file watchers could share one thread and the clock-step
 timer could run on a service executor; neither changes memory measurably,
 so they were left.
 
-* **Wallpapers and depth masks resampled one row at a time**
+- **Wallpapers and depth masks resampled one row at a time**
   (`resample::triangle`, used by `wallpaper::shrink_region`,
   `backdrop::paint::background` and the depth mask's `align`). `image`'s
   triangle-filter resize first filters the whole picture vertically into
-  an `f32` RGBA copy of *source width × new height* (16 bytes a pixel),
+  an `f32` RGBA copy of _source width × new height_ (16 bytes a pixel),
   plus a cropped copy of the source: 63 MiB to bring a 1080p wallpaper to
   4K, 95 MiB for a 2880 × 1620 one, 53 MiB for a 1600 × 900 depth mask.
   The new resampler does the same arithmetic in the same order with one
@@ -799,15 +820,15 @@ so they were left.
   wallpaper with the depth clock); a switch's peak is `VmHWM` reset just
   before it:
 
-  | Setup | Before | After |
-  |---|---|---|
-  | 3840 × 2160, start-up (`VmHWM` at 20 s) | 204.9 (204.1–205.0) | 169.9 (169.5–170.8) |
+  | Setup                                          | Before              | After               |
+  | ---------------------------------------------- | ------------------- | ------------------- |
+  | 3840 × 2160, start-up (`VmHWM` at 20 s)        | 204.9 (204.1–205.0) | 169.9 (169.5–170.8) |
   | 3840 × 2160, switch to a 2880 × 1620 wallpaper | 201.6 (193.6–205.3) | 124.7 (123.1–125.4) |
-  | 3840 × 2160, switch to one with a depth mask | 238.0 (229.5–239.9) | 149.4 (149.3–149.8) |
-  | 3840 × 2160, switch to the 1080p wallpaper | 160.5 (152.1–161.8) | 127.2 (126.9–127.3) |
-  | 1600 × 1000, start-up | 147.1 (145.6–148.0) | 116.2 (115.6–117.2) |
-  | 1600 × 1000, switch to one with a depth mask | 102.3 (102.2–103.1) | 86.9 (86.1–87.1) |
-  | 1600 × 1000, switch to the 1080p wallpaper | 104.8 (104.7–106.0) | 74.0 (73.8–74.6) |
+  | 3840 × 2160, switch to one with a depth mask   | 238.0 (229.5–239.9) | 149.4 (149.3–149.8) |
+  | 3840 × 2160, switch to the 1080p wallpaper     | 160.5 (152.1–161.8) | 127.2 (126.9–127.3) |
+  | 1600 × 1000, start-up                          | 147.1 (145.6–148.0) | 116.2 (115.6–117.2) |
+  | 1600 × 1000, switch to one with a depth mask   | 102.3 (102.2–103.1) | 86.9 (86.1–87.1)    |
+  | 1600 × 1000, switch to the 1080p wallpaper     | 104.8 (104.7–106.0) | 74.0 (73.8–74.6)    |
 
   A 2880 × 1620 wallpaper on the 1600 × 1000 output is box-averaged as
   before (71.6 → 71.4). Settled anonymous memory (21.1 at 4K, 21.0 at

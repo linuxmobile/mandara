@@ -8,14 +8,14 @@ This plugin connects to a server you run. It does not install models or start
 an inference engine. The [AI Shell Agent](command-agent.md) is the separate
 feature that turns launcher requests into desktop commands.
 
-| Provider | Default server address | Before connecting |
-|---|---|---|
-| Ollama | `http://127.0.0.1:11434` | Run Ollama and install a model |
-| llama.cpp | `http://127.0.0.1:8080/v1` | Start `llama-server` with your model |
-| Jan | `http://127.0.0.1:1337/v1` | Start Jan's Local API Server with a local model |
-| LM Studio | `http://127.0.0.1:1234/v1` | Start its local API server |
-| AnythingLLM | `http://127.0.0.1:3001/api` | Enable API access and create a workspace |
-| OpenAI-compatible | `http://127.0.0.1:8080/v1` | Use a server with `/models` and streaming `/chat/completions` |
+| Provider          | Default server address      | Before connecting                                             |
+| ----------------- | --------------------------- | ------------------------------------------------------------- |
+| Ollama            | `http://127.0.0.1:11434`    | Run Ollama and install a model                                |
+| llama.cpp         | `http://127.0.0.1:8080/v1`  | Start `llama-server` with your model                          |
+| Jan               | `http://127.0.0.1:1337/v1`  | Start Jan's Local API Server with a local model               |
+| LM Studio         | `http://127.0.0.1:1234/v1`  | Start its local API server                                    |
+| AnythingLLM       | `http://127.0.0.1:3001/api` | Enable API access and create a workspace                      |
+| OpenAI-compatible | `http://127.0.0.1:8080/v1`  | Use a server with `/models` and streaming `/chat/completions` |
 
 Leave **Server address** empty to use the preset, or enter your server's API
 base, including any reverse-proxy prefix. Existing Ollama addresses are kept.

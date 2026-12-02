@@ -10,12 +10,12 @@ Install apps the way you would on a Mac: drop the file on the **dock** or on
 (`mandara msg apps install <file>` works too). App Installer is a Mandara
 plugin, so you can switch it off or remove it like any other.
 
-| You drop | What happens | Password? |
-|---|---|---|
-| **AppImage** | read without running it; its icon, name and launcher are extracted; installed in your home folder | no |
-| **Flatpak** (`.flatpak`, `.flatpakref`) | `flatpak install --user` | no |
-| **Portable app** (`.tar`, `.tar.gz`, `.tar.xz`, `.tar.zst`, `.tar.bz2`, `.zip`) | unpacked safely, main program and icon found, launcher created | no |
-| **Native package** (`.deb`, `.rpm`, `.pkg.tar.zst`, `.apk`, `.xbps`) | your own package manager installs it, after showing what else it would pull in | yes, through the polkit dialog |
+| You drop                                                                        | What happens                                                                                      | Password?                      |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------ |
+| **AppImage**                                                                    | read without running it; its icon, name and launcher are extracted; installed in your home folder | no                             |
+| **Flatpak** (`.flatpak`, `.flatpakref`)                                         | `flatpak install --user`                                                                          | no                             |
+| **Portable app** (`.tar`, `.tar.gz`, `.tar.xz`, `.tar.zst`, `.tar.bz2`, `.zip`) | unpacked safely, main program and icon found, launcher created                                    | no                             |
+| **Native package** (`.deb`, `.rpm`, `.pkg.tar.zst`, `.apk`, `.xbps`)            | your own package manager installs it, after showing what else it would pull in                    | yes, through the polkit dialog |
 
 - **A proper installer sheet:** the app's icon, version, developer,
   summary, description and up to three screenshots from inside the package,
@@ -27,11 +27,11 @@ plugin, so you can switch it off or remove it like any other.
   when you drop several files, a progress ring with its steps and elapsed
   time, a spring bounce with Open / Keep in Dock / Show in Applications when
   it's ready, an offer to move the file you installed from to the Trash
-  (Studio → Plugins → App installer → *After installing*), and failure cards that explain what went wrong and offer a fix
+  (Studio → Plugins → App installer → _After installing_), and failure cards that explain what went wrong and offer a fix
   (for example "Not enough space" with Open folder, or "Find it on Flathub"
   for a package built for another distribution).
 - **In Studio → Applications:** a drop card ("Drop an app here, or choose a
-  file") and an *Installed by Mandara* history with source file, date, size,
+  file") and an _Installed by Mandara_ history with source file, date, size,
   Show in Files and Uninstall.
 - **On your `$PATH` too, if you like:** a `~/.local/bin/<name>` link (or a
   two-line `flatpak run` wrapper), never overwriting anything of yours.
@@ -91,15 +91,15 @@ the panel. Press **Update all**, or **Update** on one source:
 - **Live progress.** The card in the panel shows the phase (refreshing
   databases, downloading 3/46, checking packages, installing 12/46, running
   hooks), a progress bar, the step, the elapsed time and the latest lines of
-  the package manager's output (*Show log*; *Full log* opens
+  the package manager's output (_Show log_; _Full log_ opens
   `~/.cache/mandara/system-update.log`). Close the panel and the update
   carries on; open it again to see where it is.
-- **Cancel when it's safe.** *Cancel* is offered while databases refresh
+- **Cancel when it's safe.** _Cancel_ is offered while databases refresh
   and packages download, and never once installing has started.
 - **A clear ending.** The summary says how many packages changed and how
   long it took, and suggests a restart when the kernel, the init system,
   the C library or the graphics driver changed (or the package manager asks
-  for one). *Restart…* opens the session menu.
+  for one). _Restart…_ opens the session menu.
 - **Problems explained.** Another program holding the package database, no
   network, a conflict that needs your decision, a full disk or a signature
   problem each get their own message. Mandara never forces anything
@@ -108,27 +108,27 @@ the panel. Press **Update all**, or **Update** on one source:
 - **Flatpak** updates afterwards as you (`flatpak update -y
   --noninteractive`), no password needed for your own apps.
 
-| Family | Refresh | Download | Install |
-|---|---|---|---|
-| Arch and derivatives | `pacman -Syuw --noconfirm` (sync and download) | | `pacman -Su --noconfirm` |
-| Debian, Ubuntu | `apt-get update` | `apt-get -y -d dist-upgrade` | `apt-get -y dist-upgrade`, keeping your changed config files |
-| Fedora (dnf or dnf5) | | `dnf -y upgrade --refresh --downloadonly` | `dnf -y upgrade` |
-| openSUSE Tumbleweed / Slowroll | `zypper -n refresh` | `zypper -n dup --download-only` | `zypper -n dup` |
-| openSUSE Leap | `zypper -n refresh` | `zypper -n update --download-only` | `zypper -n update` |
-| Void | `xbps-install -S` | `xbps-install -uyD` | `xbps-install -uy` (xbps updates itself first when it must) |
-| Alpine | `apk update` | | `apk upgrade` |
-| FreeBSD | `pkg update` | `pkg upgrade -U -F -y`, then `freebsd-update fetch` | `pkg upgrade -U -y`, then `freebsd-update install` |
-| FreeBSD, packaged base | `pkg update` | `pkg upgrade -U -F -y` | `pkg upgrade -U -y` |
+| Family                         | Refresh                                        | Download                                            | Install                                                      |
+| ------------------------------ | ---------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------ |
+| Arch and derivatives           | `pacman -Syuw --noconfirm` (sync and download) |                                                     | `pacman -Su --noconfirm`                                     |
+| Debian, Ubuntu                 | `apt-get update`                               | `apt-get -y -d dist-upgrade`                        | `apt-get -y dist-upgrade`, keeping your changed config files |
+| Fedora (dnf or dnf5)           |                                                | `dnf -y upgrade --refresh --downloadonly`           | `dnf -y upgrade`                                             |
+| openSUSE Tumbleweed / Slowroll | `zypper -n refresh`                            | `zypper -n dup --download-only`                     | `zypper -n dup`                                              |
+| openSUSE Leap                  | `zypper -n refresh`                            | `zypper -n update --download-only`                  | `zypper -n update`                                           |
+| Void                           | `xbps-install -S`                              | `xbps-install -uyD`                                 | `xbps-install -uy` (xbps updates itself first when it must)  |
+| Alpine                         | `apk update`                                   |                                                     | `apk upgrade`                                                |
+| FreeBSD                        | `pkg update`                                   | `pkg upgrade -U -F -y`, then `freebsd-update fetch` | `pkg upgrade -U -y`, then `freebsd-update install`           |
+| FreeBSD, packaged base         | `pkg update`                                   | `pkg upgrade -U -F -y`                              | `pkg upgrade -U -y`                                          |
 
 ### The AUR
 
 On Arch and its derivatives, **Update all** also updates your AUR packages,
 in the same card: pacman updates the repositories first (as administrator),
 then your AUR helper builds and installs the AUR packages **as you**, then
-Flatpak. The AUR source's own *Update* button updates only the AUR. Mandara
+Flatpak. The AUR source's own _Update_ button updates only the AUR. Mandara
 finds the helper you have installed, preferring **paru**, then **yay**,
 then pikaur, Aura, trizen and CachyOS's **Shelly**; pick another under
-Studio → Plugins → Updates → *AUR helper* (locked, with the reason, when
+Studio → Plugins → Updates → _AUR helper_ (locked, with the reason, when
 none is installed).
 
 - **Never as root.** The helper runs as you, without a terminal, with
@@ -154,7 +154,7 @@ none is installed).
   the environment or the log, and its memory is wiped right after use.
   Cancelling the dialog stops the step instead of asking again.
 - **Progress and cancel.** The card names the helper and the package being
-  downloaded, built or installed, with built/total counts. *Cancel* stops
+  downloaded, built or installed, with built/total counts. _Cancel_ stops
   the build; while the helper's pacman installs what was built, a cancel
   waits until that package is in, so nothing is left half installed.
 - **When a build fails**, the card names the package and the line that
@@ -177,7 +177,7 @@ log lines, summary) and `updates cancel`.
 
 **If no password dialog appears**, polkit is missing or its agent isn't
 running: install your distribution's polkit package (`polkit`, `polkitd`
-and `pkexec` on Debian), and keep Studio → General → Security → *Authentication dialogs* on.
+and `pkexec` on Debian), and keep Studio → General → Security → _Authentication dialogs_ on.
 `mandara install` installs both.
 
 ### FreeBSD
@@ -199,7 +199,7 @@ the same password dialog and progress:
   system first, so you can boot back into it.
 - **A packaged base** (the base system installed as `FreeBSD-*` packages:
   the default in FreeBSD 15's VM and cloud images, and the installer's
-  *Packages* choice; its *Distribution Sets* choice gives a traditional
+  _Packages_ choice; its _Distribution Sets_ choice gives a traditional
   base, which freebsd-update patches as above): pkg updates the base
   system along with everything else, from the `FreeBSD-base` repository, so the panel
   counts those updates too and freebsd-update, which refuses such a
@@ -231,9 +231,9 @@ NixOS updates through its own configuration, so on NixOS the panel manages
 - **Generations list:** every system generation with its number, date,
   NixOS version, kernel and configuration revision, which one is running
   and which one booted, plus your home-manager generations.
-- **Update or rebuild:** *Update* refreshes your flake's inputs
+- **Update or rebuild:** _Update_ refreshes your flake's inputs
   (`/etc/nixos/flake.nix`, followed when it links to your own folder) or
-  your channels, then builds; *Rebuild* builds the configuration as it is.
+  your channels, then builds; _Rebuild_ builds the configuration as it is.
   Pick what happens to the result: **Switch** (now and at boot), **Next
   boot**, **Test** (now, not at boot) or **Build only**. The build's own
   structured progress (paths copied, derivations built) drives the bar, and
@@ -243,7 +243,7 @@ NixOS updates through its own configuration, so on NixOS the panel manages
 - **Compare** a generation with the running one: the packages that changed
   (old → new version) and how much the closure grew or shrank.
 - **Clean up:** keep the newest N generations (5 by default, Studio →
-  Plugins → Updates → *Generations to keep*), delete the rest and collect
+  Plugins → Updates → _Generations to keep_), delete the rest and collect
   garbage, showing the space freed. The running and the booted generation
   are never deleted.
 - Scriptable: `mandara msg updates nixos generations`,

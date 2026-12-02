@@ -10,11 +10,11 @@
 
 ## P2-007 — What the three media crates own today
 
-| Crate | Owns | Depends on | Lines | Pkgs |
-|---|---|---|---:|---:|
-| `mandara-media` | WebM/Matroska + IVF **demuxing**, AV1 **decoding** (rav1d), YUV→BGRA/RGBA (whole frame or crop → caller buffer), threaded players and looping frame streams, first/representative stills | rav1d, image, libc, tracing | 2,633 | 55 |
-| `mandara-wallgen` | Twelve procedural wallpaper styles, OKLab palettes, recipes (TOML), row-parallel rendering, lossless WebP output, **and AV1 video loops** | webp, image, palette, serde, toml, i18n, **services** | 7,062 | 506 |
-| `mandara-webp` | Lossless VP8L encoding, no dependencies | — | 782 | 1 |
+| Crate             | Owns                                                                                                                                                                                     | Depends on                                            | Lines | Pkgs |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----: | ---: |
+| `mandara-media`   | WebM/Matroska + IVF **demuxing**, AV1 **decoding** (rav1d), YUV→BGRA/RGBA (whole frame or crop → caller buffer), threaded players and looping frame streams, first/representative stills | rav1d, image, libc, tracing                           | 2,633 |   55 |
+| `mandara-wallgen` | Twelve procedural wallpaper styles, OKLab palettes, recipes (TOML), row-parallel rendering, lossless WebP output, **and AV1 video loops**                                                | webp, image, palette, serde, toml, i18n, **services** | 7,062 |  506 |
+| `mandara-webp`    | Lossless VP8L encoding, no dependencies                                                                                                                                                  | —                                                     |   782 |    1 |
 
 ### The split is by direction, not by capability
 
@@ -26,7 +26,7 @@
 ```
 
 Both halves are "the video pipeline", they live in different crates, and the
-*average* direction of the dependencies is backwards:
+_average_ direction of the dependencies is backwards:
 
 - `mandara-wallgen → mandara-services`: one file, `src/video.rs`, imports
   `mandara_services::recording::{SinkOptions, VideoSink}` — **two types**, and
@@ -35,7 +35,7 @@ Both halves are "the video pipeline", they live in different crates, and the
   `representative_frame(path)` for colour extraction out of a video wallpaper.
   35 packages (the AV1 decoder) ride along into `mandara-config`,
   `mandara-compositor`, `mandara-core` and everything above them.
-- `mandara-media`'s own `examples/clipgen` reaches *back* into
+- `mandara-media`'s own `examples/clipgen` reaches _back_ into
   `mandara_services::recording::WebmWriter` as a dev-dependency, which is the
   same inversion seen from the other side.
 
@@ -43,12 +43,12 @@ Both halves are "the video pipeline", they live in different crates, and the
 
 ### Result, measured
 
-| Crate | Before | After | Note |
-|---|---:|---:|---|
-| `mandara-wallgen` | 506 | **119** | no longer depends on `mandara-services` at all |
-| `mandara-media` | 55 | 94 | `+rav1e`, kept behind the `encode` feature |
-| `mandara-theme` | 87 | **87** | unchanged: it depends on media with `default-features = false` |
-| `mandara-services` | 504 | 504 | gained `mandara-media`, lost `rav1e` (it came back through media) |
+| Crate              | Before |   After | Note                                                              |
+| ------------------ | -----: | ------: | ----------------------------------------------------------------- |
+| `mandara-wallgen`  |    506 | **119** | no longer depends on `mandara-services` at all                    |
+| `mandara-media`    |     55 |      94 | `+rav1e`, kept behind the `encode` feature                        |
+| `mandara-theme`    |     87 |  **87** | unchanged: it depends on media with `default-features = false`    |
+| `mandara-services` |    504 |     504 | gained `mandara-media`, lost `rav1e` (it came back through media) |
 
 The last two rows are the interesting ones. Moving the encoder into
 `mandara-media` alone would have pushed `rav1e` (51 packages) into
@@ -59,8 +59,8 @@ feature:
 ```toml
 # mandara-media
 [features]
-default = ["encode"]                     # the shipped build records and renders
-encode = ["dep:rav1e"]                   # the sink and the WebM muxer
+default = ["encode"] # the shipped build records and renders
+encode = ["dep:rav1e"] # the sink and the WebM muxer
 ```
 
 `mandara-theme` takes `mandara-media = { …, default-features = false }`, so a
@@ -73,14 +73,14 @@ build still has the sink.
 From `crates/mandara-services/src/recording.rs` to
 `crates/mandara-media/src/sink.rs` (592 lines, with its tests):
 
-| Item | Kind |
-|---|---|
-| `SinkOptions`, `VideoSink` (`create`, `size`, `frames`, `last_at`, `push_yuv420`, `push_yuv420_10`, `push_rgb`, `push_rgb16`, `finish`) | rav1e encoder + mux orchestration |
-| `WebmWriter` (`create`, `write_frame`, `finish`), `vint`, `el`, `uint` | WebM/EBML muxing |
-| `to_yuv420`, `rgb16_to_yuv420_10` | RGB → YUV conversion (the mirror of `media::yuv`) |
-| `encode_size`, `encode_size_within` | fit-to-budget arithmetic |
-| `MIN_FPS`, `MAX_FPS`, `RECORD_QUANTIZER`, `RECORD_MIN_QUANTIZER` and the encoder constants | tunables |
-| the whole `mod tests` block (mux round-trip, 8/10-bit RGB sink, YUV levels, vint, sizes) | tests |
+| Item                                                                                                                                    | Kind                                              |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `SinkOptions`, `VideoSink` (`create`, `size`, `frames`, `last_at`, `push_yuv420`, `push_yuv420_10`, `push_rgb`, `push_rgb16`, `finish`) | rav1e encoder + mux orchestration                 |
+| `WebmWriter` (`create`, `write_frame`, `finish`), `vint`, `el`, `uint`                                                                  | WebM/EBML muxing                                  |
+| `to_yuv420`, `rgb16_to_yuv420_10`                                                                                                       | RGB → YUV conversion (the mirror of `media::yuv`) |
+| `encode_size`, `encode_size_within`                                                                                                     | fit-to-budget arithmetic                          |
+| `MIN_FPS`, `MAX_FPS`, `RECORD_QUANTIZER`, `RECORD_MIN_QUANTIZER` and the encoder constants                                              | tunables                                          |
+| the whole `mod tests` block (mux round-trip, 8/10-bit RGB sink, YUV levels, vint, sizes)                                                | tests                                             |
 
 **What stayed in `mandara-services::recording`** (373 lines): `RecordOptions`,
 `Recording`, `start`, the capture→encode thread loop, `default_path` (XDG
@@ -130,15 +130,15 @@ when the sink moves.
 
 ### Decoded frames (`mandara_media::yuv::YuvFrame`)
 
-| Field | Meaning |
-|---|---|
-| `width`, `height` | Luma pixels (chroma is derived from `layout`) |
-| `layout` | `I400` (mono), `I420` (4:2:0), `I422`, `I444` |
-| `y`, `u`, `v` | Borrowed `&[S]` planes, **samples not bytes**; `u`/`v` are empty for `I400` |
-| `y_stride`, `uv_stride` | **In samples**, may exceed the visible width (decoders pad) |
-| `bits` | 8, 10 or 12 |
-| `full_range` | limited (16–235) vs full (0–255) |
-| `matrix` | `Bt709`, `Bt601`, `Bt2020` (luma weights live here) |
+| Field                   | Meaning                                                                     |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `width`, `height`       | Luma pixels (chroma is derived from `layout`)                               |
+| `layout`                | `I400` (mono), `I420` (4:2:0), `I422`, `I444`                               |
+| `y`, `u`, `v`           | Borrowed `&[S]` planes, **samples not bytes**; `u`/`v` are empty for `I400` |
+| `y_stride`, `uv_stride` | **In samples**, may exceed the visible width (decoders pad)                 |
+| `bits`                  | 8, 10 or 12                                                                 |
+| `full_range`            | limited (16–235) vs full (0–255)                                            |
+| `matrix`                | `Bt709`, `Bt601`, `Bt2020` (luma weights live here)                         |
 
 `S` is `u8` or `u16` (`Sample`). Ownership: **borrowed from the decoder**
 (`Picture`), which owns the allocation and releases it when the last `Arc`
@@ -146,12 +146,12 @@ drops. Nothing in the pipeline copies a plane to hand it to a consumer.
 
 ### Destination buffers (`Target`)
 
-| Field | Meaning |
-|---|---|
-| `data` | `&mut [u8]`, **caller-owned** |
-| `width`, `height` | Pixels to write |
-| `stride` | **Bytes** per row (≥ `width * 4`) |
-| `order` | `Bgra` or `Rgba` — packed 4-byte pixels, **alpha is always `0xFF`** |
+| Field             | Meaning                                                             |
+| ----------------- | ------------------------------------------------------------------- |
+| `data`            | `&mut [u8]`, **caller-owned**                                       |
+| `width`, `height` | Pixels to write                                                     |
+| `stride`          | **Bytes** per row (≥ `width * 4`)                                   |
+| `order`           | `Bgra` or `Rgba` — packed 4-byte pixels, **alpha is always `0xFF`** |
 
 The length check is explicit: `stride * (height - 1) + width * 4`, so a short
 buffer is rejected rather than overrun. Conversion is integer fixed-point in
@@ -162,11 +162,11 @@ a sub-rectangle of a larger buffer.
 
 ### Encoded frames (`mandara_media::sink`, after P2-008)
 
-| Entry point | Input | Notes |
-|---|---|---|
-| `push_yuv420(y, u, v, at)` | Planar 8-bit 4:2:0, **tightly packed** | The cheapest path; what wallgen and the recorder use |
-| `push_yuv420_10(y, u, v, at)` | Planar 10-bit in `u16` | HDR-ish path |
-| `push_rgb(rgb, at)` / `push_rgb16(rgb16, at)` | Packed RGB | Converted internally through `rgb16_to_yuv420_10` |
+| Entry point                                   | Input                                  | Notes                                                |
+| --------------------------------------------- | -------------------------------------- | ---------------------------------------------------- |
+| `push_yuv420(y, u, v, at)`                    | Planar 8-bit 4:2:0, **tightly packed** | The cheapest path; what wallgen and the recorder use |
+| `push_yuv420_10(y, u, v, at)`                 | Planar 10-bit in `u16`                 | HDR-ish path                                         |
+| `push_rgb(rgb, at)` / `push_rgb16(rgb16, at)` | Packed RGB                             | Converted internally through `rgb16_to_yuv420_10`    |
 
 Sink ownership: the sink owns the encoder context, the muxer and the output
 file; the caller owns each frame buffer and may reuse it immediately after the

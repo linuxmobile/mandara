@@ -30,20 +30,20 @@
     in and out. Pick each style (or turn it off) in **Studio → Motion →
     Dock**; see [Motion](motion.md#dock). A **Hover** style there makes
     the icon under the pointer rise a little or gain a soft plate behind it.
-  - **Material and grain:** the dock is *Classic glass* (the frame colour,
-    a 1 px specular rim and a soft shadow) or *Liquid glass*: a translucent
+  - **Material and grain:** the dock is _Classic glass_ (the frame colour,
+    a 1 px specular rim and a soft shadow) or _Liquid glass_: a translucent
     tinted body that deepens toward the bottom, a bright top edge, light
     gathered inside its edges and a soft lens across its upper half, with
     **Gloss** and **Refraction** to taste. Both are drawn by Mandara itself,
     so they look the same with or without your compositor's blur, and keep
-    their shadows tight. Either can wear **grain** (*Fine*, *Film*, *Paper
-    fibre* or *Speckle*, neutral or in the theme's surface colour, with its
+    their shadows tight. Either can wear **grain** (_Fine_, _Film_, _Paper
+    fibre_ or _Speckle_, neutral or in the theme's surface colour, with its
     strength, speck size and contrast): one small tile drawn once in the
     background and painted pixel for pixel, so it stays crisp at fractional
     scales. Every edge, icon and mark lands on the device pixel grid, and
     the hover plate's corners are concentric with the glass round it.
   - **Indicators and labels:** running apps get one dot, a dot per window,
-    a bar, a soft line of light (*Glow*) or nothing; separators are a
+    a bar, a soft line of light (_Glow_) or nothing; separators are a
     hairline or only a gap; app names show as a pill or in the dock's own
     material, at once or after a delay you set (then they follow the
     pointer from icon to icon at once).
@@ -71,7 +71,7 @@
     the new icon.
   - **macOS stacks:** Downloads and any folder you add open as a fan of the
     newest files on an arc that pops up out of the icon as one piece, with
-    *Open Downloads · N more* on top for the rest; or as a glass grid with
+    _Open Downloads · N more_ on top for the rest; or as a glass grid with
     keyboard navigation, type-to-filter and a right-click menu. A file
     opens in the app you picked for its type in Studio → Applications →
     Defaults (else your system's default), a folder in your file manager.
@@ -100,7 +100,7 @@
   seconds if a drive does not respond.
   It learns what you open (frecency, kept on this computer, with up to 1,024
   recent ranking entries), shows pinned
-  and recent apps first, and lists desktop actions (*New Private Window*).
+  and recent apps first, and lists desktop actions (_New Private Window_).
   **Put it anywhere:** float it in the middle of the screen or attach it to
   the top or bottom edge at the left, middle or right. On the bar's edge it
   grows out of the bar like a panel (flares on the edge frame, a floating

@@ -75,16 +75,16 @@ Telugu, each at its closest weight. Portuguese, Italian, Vietnamese and Swahili 
 the same Latin faces as English. `mandara install` installs the extra
 faces with the other fonts. To install them yourself:
 
-| Distribution | Korean, Chinese, Japanese | Devanagari, Bengali, Telugu |
-|---|---|---|
-| Arch | `noto-fonts-cjk` | `noto-fonts` |
-| Debian, Ubuntu | `fonts-noto-cjk` | `fonts-noto-core` |
-| Fedora | `google-noto-sans-cjk-fonts` | `google-noto-sans-devanagari-fonts`, `google-noto-sans-bengali-fonts`, `google-noto-sans-telugu-fonts` |
-| openSUSE | `noto-sans-cjk-fonts` | `noto-sans-devanagari-fonts`, `noto-sans-bengali-fonts`, `noto-sans-telugu-fonts` |
-| Void | `noto-fonts-cjk` | `noto-fonts-ttf` |
-| Alpine | `font-noto-cjk` | `font-noto-devanagari`, `font-noto-bengali`, `font-noto-telugu` |
-| Gentoo | `media-fonts/noto-cjk` | `media-fonts/noto` |
-| NixOS | `noto-fonts-cjk-sans` | `noto-fonts` |
+| Distribution   | Korean, Chinese, Japanese    | Devanagari, Bengali, Telugu                                                                            |
+| -------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Arch           | `noto-fonts-cjk`             | `noto-fonts`                                                                                           |
+| Debian, Ubuntu | `fonts-noto-cjk`             | `fonts-noto-core`                                                                                      |
+| Fedora         | `google-noto-sans-cjk-fonts` | `google-noto-sans-devanagari-fonts`, `google-noto-sans-bengali-fonts`, `google-noto-sans-telugu-fonts` |
+| openSUSE       | `noto-sans-cjk-fonts`        | `noto-sans-devanagari-fonts`, `noto-sans-bengali-fonts`, `noto-sans-telugu-fonts`                      |
+| Void           | `noto-fonts-cjk`             | `noto-fonts-ttf`                                                                                       |
+| Alpine         | `font-noto-cjk`              | `font-noto-devanagari`, `font-noto-bengali`, `font-noto-telugu`                                        |
+| Gentoo         | `media-fonts/noto-cjk`       | `media-fonts/noto`                                                                                     |
+| NixOS          | `noto-fonts-cjk-sans`        | `noto-fonts`                                                                                           |
 
 ## Dates and the rest
 

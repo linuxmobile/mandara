@@ -78,11 +78,11 @@ items, ready for a new review.
 Open **Cleanup → Filesystem maintenance** and select a filesystem. Each action
 shows a review before administrator approval:
 
-| Action | What it does |
-| --- | --- |
-| **Check integrity** | Runs Btrfs scrub over data and metadata. Redundant good copies can repair damaged copies. It does not clean files. |
+| Action                   | What it does                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Check integrity**      | Runs Btrfs scrub over data and metadata. Redundant good copies can repair damaged copies. It does not clean files.                               |
 | **Reclaim empty chunks** | Runs a Btrfs balance filtered to completely empty data and metadata block groups. It does not convert redundancy profiles or run a full balance. |
-| **Trim unused blocks** | Tells a supported SSD or thin-provisioned device which blocks are unused. It does not delete files or increase filesystem free space. |
+| **Trim unused blocks**   | Tells a supported SSD or thin-provisioned device which blocks are unused. It does not delete files or increase filesystem free space.            |
 
 Trim is offered for writable Btrfs, ext4, XFS, F2FS, FAT, exFAT and ntfs3 mounts;
 the device and mount must also support discard. Unsupported and read-only

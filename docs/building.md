@@ -53,13 +53,13 @@ to fetch pinned GitHub dependencies, including the first build on Nix runners.
 The `mandara` binary picks its global allocator at build time with exactly
 one `alloc-*` feature of `mandara-app`:
 
-| Feature | Allocator | Notes |
-|---|---|---|
-| `alloc-system-tuned` (default) | glibc malloc, tuned | no C allocator: at most 2 arenas, `malloc_trim(0)` every 30 s |
-| `alloc-jemalloc` | jemalloc | C (`tikv-jemallocator`); background purge thread, 2 arenas, short decay |
-| `alloc-mimalloc` | mimalloc v3 | C, vendored by the `mimalloc` crate |
-| `alloc-mimalloc-v2` | mimalloc v2 | the previous mimalloc line |
-| `alloc-system` | glibc malloc | untouched, for comparison |
+| Feature                        | Allocator           | Notes                                                                   |
+| ------------------------------ | ------------------- | ----------------------------------------------------------------------- |
+| `alloc-system-tuned` (default) | glibc malloc, tuned | no C allocator: at most 2 arenas, `malloc_trim(0)` every 30 s           |
+| `alloc-jemalloc`               | jemalloc            | C (`tikv-jemallocator`); background purge thread, 2 arenas, short decay |
+| `alloc-mimalloc`               | mimalloc v3         | C, vendored by the `mimalloc` crate                                     |
+| `alloc-mimalloc-v2`            | mimalloc v2         | the previous mimalloc line                                              |
+| `alloc-system`                 | glibc malloc        | untouched, for comparison                                               |
 
 ```bash
 # the default (tuned system allocator)
@@ -75,21 +75,21 @@ default are in [docs/releasing.md](releasing.md#memory-allocator).
 
 The workspace contains these crates:
 
-| Crate | Role |
-|---|---|
-| `mandara-app` | binary, CLI, IPC, supervisor, setup |
-| `mandara-core` | layer-shell surfaces, input masking, springs, OKLCH |
-| `mandara-config` | reactive config store, compositor emitters |
-| `mandara-theme` | HCT + OKLCH engine, presets, app theme templates |
-| `mandara-compositor` | MangoWM, Niri, Hyprland, Umbriel, Sway, River, KWin, Aqueous, labwc and COSMIC drivers |
-| `mandara-services` | D-Bus services, audio, spectrum, OCR, screenshots, recording, Wallhaven, marketplace |
-| `mandara-plugins` | plugin registry, commands, WebAssembly host |
-| `mandara-vet` | compliance verdicts and untrusted-archive predicates, shared by the plugin host |
-| `mandara-i18n` | localization |
-| `mandara-version` | build identity: per-component versions and content hashes |
-| `xtask` | dev and release tooling: `cargo xtask status / bump / verify / dist`, `resource-check`, the demo `sandbox` ([development.md](development.md)) |
-| `mandara-ui` | the shell's views and built-in plugins |
-| `mandara-studio` | Mandara Studio |
+| Crate                | Role                                                                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mandara-app`        | binary, CLI, IPC, supervisor, setup                                                                                                           |
+| `mandara-core`       | layer-shell surfaces, input masking, springs, OKLCH                                                                                           |
+| `mandara-config`     | reactive config store, compositor emitters                                                                                                    |
+| `mandara-theme`      | HCT + OKLCH engine, presets, app theme templates                                                                                              |
+| `mandara-compositor` | MangoWM, Niri, Hyprland, Umbriel, Sway, River, KWin, Aqueous, labwc and COSMIC drivers                                                        |
+| `mandara-services`   | D-Bus services, audio, spectrum, OCR, screenshots, recording, Wallhaven, marketplace                                                          |
+| `mandara-plugins`    | plugin registry, commands, WebAssembly host                                                                                                   |
+| `mandara-vet`        | compliance verdicts and untrusted-archive predicates, shared by the plugin host                                                               |
+| `mandara-i18n`       | localization                                                                                                                                  |
+| `mandara-version`    | build identity: per-component versions and content hashes                                                                                     |
+| `xtask`              | dev and release tooling: `cargo xtask status / bump / verify / dist`, `resource-check`, the demo `sandbox` ([development.md](development.md)) |
+| `mandara-ui`         | the shell's views and built-in plugins                                                                                                        |
+| `mandara-studio`     | Mandara Studio                                                                                                                                |
 
 `vendor/gpui_wgpu` is GPUI's wgpu renderer with Mandara's video-memory
 patches, applied through `[patch]` in the workspace manifest; its
@@ -120,19 +120,20 @@ lines of code ([`docs/releasing.md`](releasing.md#build-fingerprint)).
 
 <!-- build-info:start -->
 <!-- Generated by `cargo xtask build`; edits here are overwritten. -->
-| Build | |
-|---|---|
-| Version | `0.22.1-dev` |
-| Source fingerprint | `b59c219a62f6` |
-| Toolchain | `rustc 1.99.1 (58cf8f9c3 2026-10-13)`, LLVM 23.1.1 |
-| Target · profile | `x86_64-unknown-linux-gnu` · `release` |
-| Features | `alloc-system-tuned` (default) |
-| `mandara` SHA-256 | `73d74433cd2fa300…` |
-| Rust | 300,241 code · 40,980 comments · 25,425 blank · 17 crates · 876 files |
-| Vendored Rust | 101,457 code · 17,415 comments · 12,683 blank · 155 files |
-| Plugin examples | 265 code · 38 comments · 37 blank · 1 file |
-| Locales · WIT | 164,768 lines in 38 catalogs · 83 lines in 1 WIT file |
-| Built | 2026-11-08 14:29:05 UTC |
+
+| Build              |                                                                       |
+| ------------------ | --------------------------------------------------------------------- |
+| Version            | `0.22.1-dev`                                                          |
+| Source fingerprint | `b59c219a62f6`                                                        |
+| Toolchain          | `rustc 1.99.1 (58cf8f9c3 2026-10-13)`, LLVM 23.1.1                    |
+| Target · profile   | `x86_64-unknown-linux-gnu` · `release`                                |
+| Features           | `alloc-system-tuned` (default)                                        |
+| `mandara` SHA-256  | `73d74433cd2fa300…`                                                   |
+| Rust               | 300,241 code · 40,980 comments · 25,425 blank · 17 crates · 876 files |
+| Vendored Rust      | 101,457 code · 17,415 comments · 12,683 blank · 155 files             |
+| Plugin examples    | 265 code · 38 comments · 37 blank · 1 file                            |
+| Locales · WIT      | 164,768 lines in 38 catalogs · 83 lines in 1 WIT file                 |
+| Built              | 2026-11-08 14:29:05 UTC                                               |
 
 <details><summary>Full hashes and lines per crate</summary>
 
@@ -141,26 +142,26 @@ source fingerprint  b59c219a62f6cfb6a69824a1cc44638aa885981ec78ba6d6802d7ac299e9
 mandara             73d74433cd2fa300db82a7cfaa2581a91c71f9ff3df15fa054b307c48f251131
 ```
 
-| Crate | Files | Code | Comments | Blank |
-|---|---:|---:|---:|---:|
-| `mandara-app` | 13 | 2,127 | 359 | 172 |
-| `mandara-compositor` | 15 | 4,242 | 517 | 509 |
-| `mandara-config` | 50 | 21,916 | 4,689 | 2,164 |
-| `mandara-core` | 16 | 4,497 | 843 | 478 |
-| `mandara-greeter` | 21 | 8,267 | 1,079 | 722 |
-| `mandara-i18n` | 6 | 1,372 | 355 | 158 |
-| `mandara-install` | 16 | 4,534 | 722 | 447 |
-| `mandara-media` | 10 | 2,133 | 296 | 204 |
-| `mandara-plugins` | 12 | 2,552 | 499 | 338 |
-| `mandara-services` | 201 | 55,950 | 7,710 | 5,760 |
-| `mandara-studio` | 95 | 38,986 | 4,061 | 2,380 |
-| `mandara-theme` | 11 | 3,514 | 447 | 326 |
-| `mandara-ui` | 349 | 136,730 | 16,968 | 10,524 |
-| `mandara-version` | 4 | 907 | 191 | 92 |
-| `mandara-wallgen` | 31 | 5,108 | 1,290 | 461 |
-| `mandara-webp` | 1 | 637 | 77 | 47 |
-| `xtask` | 25 | 6,769 | 877 | 643 |
-| **Total** | **876** | **300,241** | **40,980** | **25,425** |
+| Crate                |   Files |        Code |   Comments |      Blank |
+| -------------------- | ------: | ----------: | ---------: | ---------: |
+| `mandara-app`        |      13 |       2,127 |        359 |        172 |
+| `mandara-compositor` |      15 |       4,242 |        517 |        509 |
+| `mandara-config`     |      50 |      21,916 |      4,689 |      2,164 |
+| `mandara-core`       |      16 |       4,497 |        843 |        478 |
+| `mandara-greeter`    |      21 |       8,267 |      1,079 |        722 |
+| `mandara-i18n`       |       6 |       1,372 |        355 |        158 |
+| `mandara-install`    |      16 |       4,534 |        722 |        447 |
+| `mandara-media`      |      10 |       2,133 |        296 |        204 |
+| `mandara-plugins`    |      12 |       2,552 |        499 |        338 |
+| `mandara-services`   |     201 |      55,950 |      7,710 |      5,760 |
+| `mandara-studio`     |      95 |      38,986 |      4,061 |      2,380 |
+| `mandara-theme`      |      11 |       3,514 |        447 |        326 |
+| `mandara-ui`         |     349 |     136,730 |     16,968 |     10,524 |
+| `mandara-version`    |       4 |         907 |        191 |         92 |
+| `mandara-wallgen`    |      31 |       5,108 |      1,290 |        461 |
+| `mandara-webp`       |       1 |         637 |         77 |         47 |
+| `xtask`              |      25 |       6,769 |        877 |        643 |
+| **Total**            | **876** | **300,241** | **40,980** | **25,425** |
 
 </details>
 <!-- build-info:end -->

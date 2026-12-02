@@ -15,8 +15,8 @@
   Qur'an, Hadith, Radio (now playing, favourite, previous / play / next and
   volume), Feeds (your newest unread articles), Reddit (a community's top
   posts), and live Sudoku and 2048 boards, plus any third-party plugin's
-  card. Pick them under *Add a widget* in Studio → Bars → Sidebars →
-  **Tabs**, with *Add to sidebar* on a plugin's page, from an empty tab's
+  card. Pick them under _Add a widget_ in Studio → Bars → Sidebars →
+  **Tabs**, with _Add to sidebar_ on a plugin's page, from an empty tab's
   **Add widgets** button, or with
   `mandara msg sidebar tab widget add Overview feeds`. Placing a card
   switches its plugin on. A plugin you switch off takes its card out of

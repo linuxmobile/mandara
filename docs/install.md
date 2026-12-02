@@ -115,25 +115,25 @@ used, and brings them up to date when they can't (see
 When no compositor Mandara runs on is installed yet, it offers to install
 one (see [No compositor yet](#no-compositor-yet)).
 
-| Option | Meaning |
-|---|---|
-| `--latest` | Download and install the latest release instead of this binary |
-| `--version X.Y.Z` | Download and install that release instead of this binary |
-| `--from-source` | Build from source (installs Rust and build tools) |
-| `--prefix DIR` | Install into `DIR/bin` (default `~/.local`) |
-| `--no-deps` | Skip system packages; shortcut checks still need libxkbcommon |
-| `--no-autostart` | Don't start Mandara with the compositor |
-| `--no-greeter` | Keep your login screen |
+| Option                                                                                   | Meaning                                                                                                                                                                                          |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--latest`                                                                               | Download and install the latest release instead of this binary                                                                                                                                   |
+| `--version X.Y.Z`                                                                        | Download and install that release instead of this binary                                                                                                                                         |
+| `--from-source`                                                                          | Build from source (installs Rust and build tools)                                                                                                                                                |
+| `--prefix DIR`                                                                           | Install into `DIR/bin` (default `~/.local`)                                                                                                                                                      |
+| `--no-deps`                                                                              | Skip system packages; shortcut checks still need libxkbcommon                                                                                                                                    |
+| `--no-autostart`                                                                         | Don't start Mandara with the compositor                                                                                                                                                          |
+| `--no-greeter`                                                                           | Keep your login screen                                                                                                                                                                           |
 | `--compositor mango\|niri\|hyprland\|umbriel\|sway\|river\|kwin\|aqueous\|labwc\|cosmic` | Pick the compositor to integrate with. Missing compositors can be installed from your distribution's repositories after asking (`--yes` accepts); KWin requires an existing Plasma installation. |
-| `--repo OWNER/NAME` | Releases and sources from another repository |
-| `--dry-run` | Show everything that would happen, change nothing |
-| `--yes` | Don't ask; take every default |
-| `--no-verify` | Install this binary even if its published checksum is unavailable or doesn't match |
+| `--repo OWNER/NAME`                                                                      | Releases and sources from another repository                                                                                                                                                     |
+| `--dry-run`                                                                              | Show everything that would happen, change nothing                                                                                                                                                |
+| `--yes`                                                                                  | Don't ask; take every default                                                                                                                                                                    |
+| `--no-verify`                                                                            | Install this binary even if its published checksum is unavailable or doesn't match                                                                                                               |
 
 With a terminal, `mandara install` opens on its own screen: the MANDARA
 wordmark and an arrow-key menu that picks the compositor to integrate with
-(the cursor suggests one you already have; the row stays on *detect
-automatically* until you choose) and switches autostart and the login screen
+(the cursor suggests one you already have; the row stays on _detect
+automatically_ until you choose) and switches autostart and the login screen
 on or off before anything is installed. Every choice there is also a
 flag: one you pass is left out of the menu, and `--yes`, `--dry-run` or a
 run without a terminal skips the screen and prints the one-line plan
@@ -159,8 +159,8 @@ languages you use.
 
 ## No compositor yet
 
-The setup screen's *Compositor* row covers this in a terminal: leave it on
-*detect automatically* and, when nothing is installed, the installer falls
+The setup screen's _Compositor_ row covers this in a terminal: leave it on
+_detect automatically_ and, when nothing is installed, the installer falls
 back to this numbered list. It still needs an interactive terminal for your
 answer, but it does not need arrow keys or the setup screen.
 
@@ -190,14 +190,14 @@ Only official repositories are used; the installer never adds one. Where
 a compositor comes only from a third-party source (the AUR, Copr, a PPA,
 Gentoo's GURU), install it yourself and run `mandara setup`.
 
-| | MangoWM | Niri | Hyprland |
-|---|---|---|---|
-| Arch and derivatives | `mangowm` | `niri` | `hyprland` |
-| Debian, Ubuntu | | | `hyprland` (Debian unstable, Ubuntu 26.04; not Debian 13) |
-| Fedora | | `niri` | |
-| openSUSE Tumbleweed | | `niri` | `hyprland` |
-| Void | | `niri` | |
-| Alpine | `mangowm` | `niri` | `hyprland` |
+|                      | MangoWM   | Niri   | Hyprland                                                  |
+| -------------------- | --------- | ------ | --------------------------------------------------------- |
+| Arch and derivatives | `mangowm` | `niri` | `hyprland`                                                |
+| Debian, Ubuntu       |           |        | `hyprland` (Debian unstable, Ubuntu 26.04; not Debian 13) |
+| Fedora               |           | `niri` |                                                           |
+| openSUSE Tumbleweed  |           | `niri` | `hyprland`                                                |
+| Void                 |           | `niri` |                                                           |
+| Alpine               | `mangowm` | `niri` | `hyprland`                                                |
 
 Before offering one it also asks the package manager whether your release
 has it (pacman, apt, xbps and apk can say so quickly), so Debian stable,
@@ -212,12 +212,12 @@ a container, a cleared cache) can't install anything: pacman reports
 package, apt says `Unable to locate package`. The installer checks the
 files before it installs anything, the same in every language:
 
-| | It checks | It runs |
-|---|---|---|
-| Arch (pacman) | a database in `/var/lib/pacman/sync/` for every repository in `pacman.conf` | `sudo pacman -Syu`, a full system upgrade, after asking |
-| Debian, Ubuntu (apt) | the package lists in `/var/lib/apt/lists/` | `sudo apt-get update` (every time; it changes no packages) |
-| Gentoo | the repository tree in `/var/db/repos/gentoo` | `sudo emerge --sync` |
-| Fedora, openSUSE, Alpine, Solus | nothing: they fetch their metadata themselves | `dnf makecache --refresh`, `zypper refresh`, `apk update` or `eopkg update-repo`, only if installing failed |
+|                                 | It checks                                                                   | It runs                                                                                                     |
+| ------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Arch (pacman)                   | a database in `/var/lib/pacman/sync/` for every repository in `pacman.conf` | `sudo pacman -Syu`, a full system upgrade, after asking                                                     |
+| Debian, Ubuntu (apt)            | the package lists in `/var/lib/apt/lists/`                                  | `sudo apt-get update` (every time; it changes no packages)                                                  |
+| Gentoo                          | the repository tree in `/var/db/repos/gentoo`                               | `sudo emerge --sync`                                                                                        |
+| Fedora, openSUSE, Alpine, Solus | nothing: they fetch their metadata themselves                               | `dnf makecache --refresh`, `zypper refresh`, `apk update` or `eopkg update-repo`, only if installing failed |
 
 On Arch it is always the full `pacman -Syu`, never `pacman -Sy` followed by
 an install: that is a partial upgrade, which Arch doesn't support. Since it
@@ -238,11 +238,11 @@ shows the question and the commands; `--yes` takes the default answer.
 
 Three package recipes, pick one:
 
-| Package | What you get |
-|---|---|
+| Package             | What you get                                              |
+| ------------------- | --------------------------------------------------------- |
 | `mandara-shell-bin` | the prebuilt release binary (fastest; x86_64 and aarch64) |
-| `mandara-shell` | the same release, built from source on your machine |
-| `mandara-shell-git` | the latest `main`, built from source |
+| `mandara-shell`     | the same release, built from source on your machine       |
+| `mandara-shell-git` | the latest `main`, built from source                      |
 
 They are on their way to the **AUR** (new AUR accounts are paused right
 now; once the packages are published, `paru -S mandara-shell-bin` or
@@ -351,16 +351,16 @@ pkg install wayland libxkbcommon vulkan-loader mesa-libs mesa-dri fontconfig fre
 Mandara reads FreeBSD's own interfaces where Linux has procfs, sysfs or a
 Linux-only daemon:
 
-| Feature | On FreeBSD |
-|---|---|
-| Processes, CPU, memory, swap, load, uptime | `kern.proc`, `kern.cp_time(s)`, `vm.stats.vm`, `vm.swap_info`, `kern.boottime` (the process hunter, Resources, mini stats, the desktop system monitor, Studio → Performance) |
-| CPU temperature | `dev.cpu.N.temperature`, once `coretemp` (Intel) or `amdtemp` (AMD) is loaded: `kldload coretemp`, or `coretemp_load="YES"` in `/boot/loader.conf` |
-| Drives | `getfsstat`: UFS, ZFS pools, FAT, ext2 and exFAT mounts |
-| Battery and AC | UPower when it runs, else `hw.acpi.battery.*`, `hw.acpi.acline` and `acpiconf -i 0` |
-| Sound | PulseAudio or PipeWire when one runs; else the default OSS device through `mixer(8)` (volume and mute of output and input). Changing the default device runs `mixer -d` as root. Per-app volume and the visualizer need PulseAudio or PipeWire |
-| Network | `ifconfig`, the default route and a routing socket for changes; Wi-Fi through wpa_supplicant's control socket (`ctrl_interface_group=wheel` in `/etc/wpa_supplicant.conf` opens it to the `wheel` group). Joining hands wpa_supplicant the network's key, never your passphrase in a command line; `update_config=1` keeps it for the next boot. Turning Wi-Fi on or off runs `ifconfig wlan0 up/down` as root |
-| Brightness | backlight(9) devices in `/dev/backlight` (the `video` group may change them) |
-| Lock, sleep, restart, shut down | Mandara's own lock screen; ConsoleKit2 when it's on the system bus, else `shutdown -p now`, `shutdown -r now` and `acpiconf -s 3` through pkexec and Mandara's password dialog |
+| Feature                                    | On FreeBSD                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Processes, CPU, memory, swap, load, uptime | `kern.proc`, `kern.cp_time(s)`, `vm.stats.vm`, `vm.swap_info`, `kern.boottime` (the process hunter, Resources, mini stats, the desktop system monitor, Studio → Performance)                                                                                                                                                                                                                                   |
+| CPU temperature                            | `dev.cpu.N.temperature`, once `coretemp` (Intel) or `amdtemp` (AMD) is loaded: `kldload coretemp`, or `coretemp_load="YES"` in `/boot/loader.conf`                                                                                                                                                                                                                                                             |
+| Drives                                     | `getfsstat`: UFS, ZFS pools, FAT, ext2 and exFAT mounts                                                                                                                                                                                                                                                                                                                                                        |
+| Battery and AC                             | UPower when it runs, else `hw.acpi.battery.*`, `hw.acpi.acline` and `acpiconf -i 0`                                                                                                                                                                                                                                                                                                                            |
+| Sound                                      | PulseAudio or PipeWire when one runs; else the default OSS device through `mixer(8)` (volume and mute of output and input). Changing the default device runs `mixer -d` as root. Per-app volume and the visualizer need PulseAudio or PipeWire                                                                                                                                                                 |
+| Network                                    | `ifconfig`, the default route and a routing socket for changes; Wi-Fi through wpa_supplicant's control socket (`ctrl_interface_group=wheel` in `/etc/wpa_supplicant.conf` opens it to the `wheel` group). Joining hands wpa_supplicant the network's key, never your passphrase in a command line; `update_config=1` keeps it for the next boot. Turning Wi-Fi on or off runs `ifconfig wlan0 up/down` as root |
+| Brightness                                 | backlight(9) devices in `/dev/backlight` (the `video` group may change them)                                                                                                                                                                                                                                                                                                                                   |
+| Lock, sleep, restart, shut down            | Mandara's own lock screen; ConsoleKit2 when it's on the system bus, else `shutdown -p now`, `shutdown -r now` and `acpiconf -s 3` through pkexec and Mandara's password dialog                                                                                                                                                                                                                                 |
 
 Locked on FreeBSD, with the reason in Studio: Bluetooth (no BlueZ), power
 profiles (no power-profiles-daemon; `powerd` sets the CPU speed), the
@@ -387,7 +387,7 @@ writable `/usr`), and hands over to `mandara install`, which:
   compositor (`~/.config/mandara/generated/`);
 - checks every package it would install elsewhere against the **running
   image**, so nothing the image already ships is layered again. It asks
-  what *provides* each one (`rpm -q --whatprovides`, `pacman -T`;
+  what _provides_ each one (`rpm -q --whatprovides`, `pacman -T`;
   `dpkg-query` on Vanilla OS), so a replacement the image ships under
   another name counts: Bazzite's own BlueZ and WirePlumber builds, or
   tuned-ppd standing in for power-profiles-daemon. On rpm-ostree, packages
@@ -404,12 +404,12 @@ writable `/usr`), and hands over to `mandara install`, which:
 - does everything that needs no reboot first, then says when a reboot is
   needed.
 
-| System | Detected by | Missing packages are added with | Root-owned files that survive updates |
-|---|---|---|---|
-| Fedora Atomic: Silverblue, Kinoite, Sway Atomic and the others; Bazzite, Bluefin, Aurora | `/run/ostree-booted` | `rpm-ostree install --idempotent` (layering) | `/etc`, `/var`, `/usr/local` (a link to `/var/usrlocal`) |
-| openSUSE Aeon, Kalpa, MicroOS | `os-release` (`aeon`, `kalpa`, `microos` in `ID`/`ID_LIKE`) | `transactional-update pkg install` (a new snapshot) | `/etc`, `/var`, `/usr/local` (its own subvolume) |
-| Vanilla OS 2 | `abroot`, or `NAME="Vanilla OS"` | `abroot pkg add`, then `abroot pkg apply` once | `/etc`, `/var`, `/usr/local` (a link to `/var/usrlocal`) |
-| SteamOS | `ID=steamos` | nothing (see below) | `/etc`, `/var`, `/home` |
+| System                                                                                   | Detected by                                                 | Missing packages are added with                     | Root-owned files that survive updates                    |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------- |
+| Fedora Atomic: Silverblue, Kinoite, Sway Atomic and the others; Bazzite, Bluefin, Aurora | `/run/ostree-booted`                                        | `rpm-ostree install --idempotent` (layering)        | `/etc`, `/var`, `/usr/local` (a link to `/var/usrlocal`) |
+| openSUSE Aeon, Kalpa, MicroOS                                                            | `os-release` (`aeon`, `kalpa`, `microos` in `ID`/`ID_LIKE`) | `transactional-update pkg install` (a new snapshot) | `/etc`, `/var`, `/usr/local` (its own subvolume)         |
+| Vanilla OS 2                                                                             | `abroot`, or `NAME="Vanilla OS"`                            | `abroot pkg add`, then `abroot pkg apply` once      | `/etc`, `/var`, `/usr/local` (a link to `/var/usrlocal`) |
+| SteamOS                                                                                  | `ID=steamos`                                                | nothing (see below)                                 | `/etc`, `/var`, `/home`                                  |
 
 The packages arrive with the **next boot**. Until then, Mandara already
 runs if the image had its runtime libraries (every desktop image above
@@ -429,7 +429,7 @@ prints. It writes greetd's config in `/etc/greetd` (kept across updates), and
 its media folders go to `/usr/local/share/mandara/login` because
 `/usr/share` is read-only.
 
-**Updates.** Studio → About → *Update now* keeps Mandara itself current, as
+**Updates.** Studio → About → _Update now_ keeps Mandara itself current, as
 everywhere, because it lives in your home folder. The system updates with
 its own tool (`rpm-ostree upgrade`, `ujust update` on Universal Blue images,
 `transactional-update dup`, `abroot upgrade`), and Mandara's Updates panel
@@ -557,25 +557,25 @@ Changing `flake.lock` alone does not replace an existing boot generation; see
 
 With `programs.mandara.enable` you get:
 
-| | |
-|---|---|
-| The package | `mandara` on your `PATH`, Mandara Studio in your app launcher |
-| Lock screen | the `mandara-lock` PAM service `mandara lock` checks your password with |
-| polkit | enabled; Mandara is your session's authentication agent, so don't run another one |
-| Desktop portals | `xdg.portal` with GTK's portal as the fallback; your compositor's NixOS module adds its own |
-| Fonts and icons | Inter, JetBrains Mono, Noto (with CJK and colour emoji), Papirus icons, the freedesktop sound theme |
-| Services | AccountsService, GeoClue, UDisks2, UPower, power-profiles-daemon (unless TLP or auto-cpufreq is on) and GNOME Keyring, each a default you can override |
+|                 |                                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The package     | `mandara` on your `PATH`, Mandara Studio in your app launcher                                                                                          |
+| Lock screen     | the `mandara-lock` PAM service `mandara lock` checks your password with                                                                                |
+| polkit          | enabled; Mandara is your session's authentication agent, so don't run another one                                                                      |
+| Desktop portals | `xdg.portal` with GTK's portal as the fallback; your compositor's NixOS module adds its own                                                            |
+| Fonts and icons | Inter, JetBrains Mono, Noto (with CJK and colour emoji), Papirus icons, the freedesktop sound theme                                                    |
+| Services        | AccountsService, GeoClue, UDisks2, UPower, power-profiles-daemon (unless TLP or auto-cpufreq is on) and GNOME Keyring, each a default you can override |
 
-| Option | Default | Meaning |
-|---|---|---|
-| `programs.mandara.enable` | `false` | Everything in the table above |
-| `programs.mandara.package` | built with host Nixpkgs | The Mandara package |
-| `programs.mandara.fonts.enable` | `true` | Install the fonts |
-| `programs.mandara.services.enable` | `true` | Enable the services Studio talks to |
-| `programs.mandara.binaryCache.enable` | `false` | Download prebuilt Mandara from `mandara.cachix.org` when your Nixpkgs revision matches one it was built with ([Binary cache](#binary-cache)) |
-| `programs.mandara.monitorBrightness.enable` | `false` | Load `i2c-dev` for external monitor brightness (DDC/CI); add yourself to the `i2c` group |
-| `programs.mandara.greeter.enable` | `false` | Mandara Login on greetd, in `cage`, listing the sessions of every compositor you enabled; turn your other display manager off |
-| `programs.mandara.greeter.unlockKeyring` | GNOME Keyring's state | Unlock GNOME Keyring with the password you type at Mandara Login |
+| Option                                      | Default                 | Meaning                                                                                                                                      |
+| ------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `programs.mandara.enable`                   | `false`                 | Everything in the table above                                                                                                                |
+| `programs.mandara.package`                  | built with host Nixpkgs | The Mandara package                                                                                                                          |
+| `programs.mandara.fonts.enable`             | `true`                  | Install the fonts                                                                                                                            |
+| `programs.mandara.services.enable`          | `true`                  | Enable the services Studio talks to                                                                                                          |
+| `programs.mandara.binaryCache.enable`       | `false`                 | Download prebuilt Mandara from `mandara.cachix.org` when your Nixpkgs revision matches one it was built with ([Binary cache](#binary-cache)) |
+| `programs.mandara.monitorBrightness.enable` | `false`                 | Load `i2c-dev` for external monitor brightness (DDC/CI); add yourself to the `i2c` group                                                     |
+| `programs.mandara.greeter.enable`           | `false`                 | Mandara Login on greetd, in `cage`, listing the sessions of every compositor you enabled; turn your other display manager off                |
+| `programs.mandara.greeter.unlockKeyring`    | GNOME Keyring's state   | Unlock GNOME Keyring with the password you type at Mandara Login                                                                             |
 
 The module doesn't enable a compositor (`programs.hyprland.enable`,
 `programs.niri.enable`, … stay yours), PipeWire, NetworkManager or
@@ -612,13 +612,13 @@ For per-user settings, import the Home Manager module:
 }
 ```
 
-| Option | Default | Meaning |
-|---|---|---|
-| `programs.mandara.enable` | `false` | Install Mandara for this user |
-| `programs.mandara.package` | built with host Nixpkgs | The Mandara package |
-| `programs.mandara.settings` | `{ }` | Settings written to `~/.config/mandara/config.toml` ([configuration.md](configuration.md)) |
-| `programs.mandara.systemd.enable` | `false` | Start Mandara as a systemd user service |
-| `programs.mandara.systemd.target` | `graphical-session.target` | The user target that starts and stops it |
+| Option                            | Default                    | Meaning                                                                                    |
+| --------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------ |
+| `programs.mandara.enable`         | `false`                    | Install Mandara for this user                                                              |
+| `programs.mandara.package`        | built with host Nixpkgs    | The Mandara package                                                                        |
+| `programs.mandara.settings`       | `{ }`                      | Settings written to `~/.config/mandara/config.toml` ([configuration.md](configuration.md)) |
+| `programs.mandara.systemd.enable` | `false`                    | Start Mandara as a systemd user service                                                    |
+| `programs.mandara.systemd.target` | `graphical-session.target` | The user target that starts and stops it                                                   |
 
 **Settings and Studio.** Studio edits `config.toml` live. While
 `settings` is empty (the default) Home Manager leaves the file alone and
@@ -641,15 +641,15 @@ colours to `~/.config/mandara/generated/` and never edits a file Home
 Manager made (it can't: those live in the read-only Nix store). Add the
 include line to your compositor's Home Manager config yourself:
 
-| Compositor | Add to your Home Manager config |
-|---|---|
-| **MangoWM** | `source_optional=~/.config/mandara/generated/mango.conf` in the config text |
-| **Niri** 25.11+ | `include optional=true "/home/you/.config/mandara/generated/niri.kdl"` in `config.kdl` (plain `include` before 26.04) |
-| **Hyprland 0.57+** | `pcall(dofile, "/home/you/.config/mandara/generated/hyprland.lua")` in `hyprland.lua` |
+| Compositor          | Add to your Home Manager config                                                                                                                                |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **MangoWM**         | `source_optional=~/.config/mandara/generated/mango.conf` in the config text                                                                                    |
+| **Niri** 25.11+     | `include optional=true "/home/you/.config/mandara/generated/niri.kdl"` in `config.kdl` (plain `include` before 26.04)                                          |
+| **Hyprland 0.57+**  | `pcall(dofile, "/home/you/.config/mandara/generated/hyprland.lua")` in `hyprland.lua`                                                                          |
 | **Hyprland ≤ 0.56** | `source = ~/.config/mandara/generated/hyprland.conf`, e.g. `wayland.windowManager.hyprland.settings.source = [ "~/.config/mandara/generated/hyprland.conf" ];` |
-| **Umbriel** | `"/home/you/.config/mandara/generated/umbriel.toml"` in `[include.optional] files` of `config.toml` |
-| **Sway** | `include ~/.config/mandara/generated/sway.conf` at the end, e.g. `wayland.windowManager.sway.extraConfig` |
-| **River Classic** | no include line: add `riverctl spawn mandara` to your `init` |
+| **Umbriel**         | `"/home/you/.config/mandara/generated/umbriel.toml"` in `[include.optional] files` of `config.toml`                                                            |
+| **Sway**            | `include ~/.config/mandara/generated/sway.conf` at the end, e.g. `wayland.windowManager.sway.extraConfig`                                                      |
+| **River Classic**   | no include line: add `riverctl spawn mandara` to your `init`                                                                                                   |
 
 After `home-manager switch`, run `mandara setup` once: it finds your line
 and writes the drop-in. Run it before adding the line and it changes
@@ -675,19 +675,19 @@ own files ([see below](#aqueous)). labwc and COSMIC are followed over
 standard Wayland protocols; their settings stay in labwc's own files and in
 COSMIC Settings ([labwc](#labwc), [COSMIC](#cosmic)).
 
-| | Include line in your config | Autostart |
-|---|---|---|
-| **MangoWM** | `source_optional=~/.config/mandara/generated/mango.conf`, or a source in TOML's `[global]` | `exec_once=` |
-| **Niri** 25.11+ | `include optional=true "…/mandara/generated/niri.kdl"` (plain `include` before 26.04) | `spawn-at-startup` |
-| **Hyprland 0.57+** (Lua only) | `pcall(dofile, "…/mandara/generated/hyprland.lua")` in `hyprland.lua` | `hl.on("hyprland.start", …)` |
-| **Hyprland ≤ 0.56** | `source = ~/.config/mandara/generated/hyprland.conf` | `exec-once =` |
-| **Umbriel** | `"…/mandara/generated/umbriel.toml"` in `[include.optional] files` of `~/.config/umbriel/config.toml` (added to your list if you have one) | `general.autostart` |
-| **Sway** | `include …/mandara/generated/sway.conf` at the end of `~/.config/sway/config` (or whichever file sway reads: `~/.sway/config`, `~/.i3/config`…) | `exec` |
-| **River** 0.3 | none: Mandara never edits `~/.config/river/init` | the one line you add to `init`: `riverctl spawn /path/to/mandara` |
-| **KWin / Plasma (Wayland)** | none: Mandara leaves `kwinrc` unchanged | its own `org.mandara.shell.desktop` XDG autostart entry, only for KDE |
-| **Aqueous** | none: Mandara writes nothing in `~/.config/aqueous` | a systemd user unit you add ([see below](#aqueous)) |
-| **labwc** 0.8.3+ | none for shell settings; imported app colours can use `themerc-override` | the line you add to `~/.config/labwc/autostart`: `mandara &` |
-| **COSMIC** | none: COSMIC's settings stay in COSMIC Settings | add `mandara` in COSMIC Settings → Applications → Startup applications |
+|                               | Include line in your config                                                                                                                     | Autostart                                                              |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **MangoWM**                   | `source_optional=~/.config/mandara/generated/mango.conf`, or a source in TOML's `[global]`                                                      | `exec_once=`                                                           |
+| **Niri** 25.11+               | `include optional=true "…/mandara/generated/niri.kdl"` (plain `include` before 26.04)                                                           | `spawn-at-startup`                                                     |
+| **Hyprland 0.57+** (Lua only) | `pcall(dofile, "…/mandara/generated/hyprland.lua")` in `hyprland.lua`                                                                           | `hl.on("hyprland.start", …)`                                           |
+| **Hyprland ≤ 0.56**           | `source = ~/.config/mandara/generated/hyprland.conf`                                                                                            | `exec-once =`                                                          |
+| **Umbriel**                   | `"…/mandara/generated/umbriel.toml"` in `[include.optional] files` of `~/.config/umbriel/config.toml` (added to your list if you have one)      | `general.autostart`                                                    |
+| **Sway**                      | `include …/mandara/generated/sway.conf` at the end of `~/.config/sway/config` (or whichever file sway reads: `~/.sway/config`, `~/.i3/config`…) | `exec`                                                                 |
+| **River** 0.3                 | none: Mandara never edits `~/.config/river/init`                                                                                                | the one line you add to `init`: `riverctl spawn /path/to/mandara`      |
+| **KWin / Plasma (Wayland)**   | none: Mandara leaves `kwinrc` unchanged                                                                                                         | its own `org.mandara.shell.desktop` XDG autostart entry, only for KDE  |
+| **Aqueous**                   | none: Mandara writes nothing in `~/.config/aqueous`                                                                                             | a systemd user unit you add ([see below](#aqueous))                    |
+| **labwc** 0.8.3+              | none for shell settings; imported app colours can use `themerc-override`                                                                        | the line you add to `~/.config/labwc/autostart`: `mandara &`           |
+| **COSMIC**                    | none: COSMIC's settings stay in COSMIC Settings                                                                                                 | add `mandara` in COSMIC Settings → Applications → Startup applications |
 
 The setup picker offers KWin only when `kwin_wayland` is installed, and
 the installer warns when Plasma’s login session is missing
@@ -797,13 +797,13 @@ itself: that package brings `kwin_wayland` but not Plasma’s session file
 have nothing to offer. `mandara setup --compositor kwin` and `mandara install`
 check for it and, when it is missing, name the package that adds it:
 
-| Distribution | Package with Plasma’s login session |
-|---|---|
-| Arch, Debian, Fedora, Void, Alpine, Solus | `plasma-workspace` |
-| Ubuntu and distributions built on it | `plasma-session-wayland` |
-| openSUSE | `plasma6-session` |
-| Gentoo | `kde-plasma/plasma-workspace` |
-| FreeBSD | `plasma6-plasma-workspace` |
+| Distribution                              | Package with Plasma’s login session |
+| ----------------------------------------- | ----------------------------------- |
+| Arch, Debian, Fedora, Void, Alpine, Solus | `plasma-workspace`                  |
+| Ubuntu and distributions built on it      | `plasma-session-wayland`            |
+| openSUSE                                  | `plasma6-session`                   |
+| Gentoo                                    | `kde-plasma/plasma-workspace`       |
+| FreeBSD                                   | `plasma6-plasma-workspace`          |
 
 Install it, then choose **Plasma** at the login screen.
 
@@ -1028,7 +1028,7 @@ and explains each problem it reports (River has no checker; see below):
 
 - **where**: the file and line, with the line itself;
 - **whose**: your own files, or Mandara's generated drop-in;
-- **what**: an unknown option (and whether it was *removed in the update*
+- **what**: an unknown option (and whether it was _removed in the update_
   you just installed), a deprecated one, a syntax error, an invalid value,
   a duplicate keybind, a missing included file, or something Mandara wrote
   that this compositor version doesn't support.
@@ -1054,8 +1054,8 @@ drop-in or include line the compositor rejects is rolled back), every time
 the shell rewrites the drop-in, and once at start-up when your config files
 or the compositor's version changed since the last check (off the UI
 thread). New problems are announced with one notification whose button opens
-Studio → Compositor → Config doctor; turn that off with *Tell me about config
-problems* on the same page.
+Studio → Compositor → Config doctor; turn that off with _Tell me about config
+problems_ on the same page.
 
 ```bash
 mandara setup --check                  # report only; exit statuses are listed below
@@ -1068,7 +1068,6 @@ for shortcut conflicts, 11 for compositor configuration errors, missing
 configs or disconnected MangoWM autostart, 12 when a
 required keyboard library is unavailable, or 13 for failed KWin availability
 checks. The installer offers conflict retirement only after status 10.
-
 
 MangoWM, Niri, Umbriel and Sway output is read as those checkers print it
 (tested against MangoWM 0.18.4, Niri 26.04, Umbriel 0.1.0 and Sway 1.12).
@@ -1098,14 +1097,14 @@ Every [release](https://github.com/theHamdiz/mandara/releases) is built by
 CI for each distribution family and CPU, with build provenance
 attestations:
 
-| | x86_64 | x86_64-v3 (AVX2-era CPUs) | aarch64 (ARM64) |
-|---|---|---|---|
-| Any glibc distribution (tarball) | ✓ | ✓ | ✓ |
-| Alpine, Void musl, Chimera (musl tarball) | ✓ | | ✓ |
-| Debian, Ubuntu, Mint, Pop!_OS (`.deb`) | ✓ | | ✓ |
-| Fedora, openSUSE, RHEL family (`.rpm`) | ✓ | | ✓ |
-| Arch, Manjaro, EndeavourOS, CachyOS (`PKGBUILD`) | ✓ | | ✓ |
-| FreeBSD 14.4 and newer, 15 included (tarball) | ✓ (amd64) | | |
+|                                                  | x86_64    | x86_64-v3 (AVX2-era CPUs) | aarch64 (ARM64) |
+| ------------------------------------------------ | --------- | ------------------------- | --------------- |
+| Any glibc distribution (tarball)                 | ✓         | ✓                         | ✓               |
+| Alpine, Void musl, Chimera (musl tarball)        | ✓         |                           | ✓               |
+| Debian, Ubuntu, Mint, Pop!_OS (`.deb`)           | ✓         |                           | ✓               |
+| Fedora, openSUSE, RHEL family (`.rpm`)           | ✓         |                           | ✓               |
+| Arch, Manjaro, EndeavourOS, CachyOS (`PKGBUILD`) | ✓         |                           | ✓               |
+| FreeBSD 14.4 and newer, 15 included (tarball)    | ✓ (amd64) |                           |                 |
 
 Plus the bundled plugins, a build manifest per binary (source fingerprint,
 toolchain, SHA-256, lines of code), binary patches from the last five
@@ -1152,7 +1151,6 @@ If application icons are missing after installation, open **Studio →
 Maintenance** and refresh its health checks. A missing icon theme links to
 **Themes → Icons**; install the named theme or select one already present.
 The check does not reset your choice.
-
 
 ### Optional storage and permission tools
 
