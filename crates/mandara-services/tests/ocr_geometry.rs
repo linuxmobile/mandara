@@ -1,4 +1,8 @@
 //! Pixel and region contracts for the geometry used by screenshot OCR.
+//!
+//! Only built with the `vision` feature: it asserts against the engine's own
+//! post-processing (`docs/architecture/features-audit.md`).
+#![cfg(feature = "vision")]
 
 use image::{Rgb, RgbImage};
 use pure_onnx_ocr::{DetPostProcessor, DetPostProcessorConfig, crop_quad};

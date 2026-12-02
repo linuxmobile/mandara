@@ -3071,6 +3071,9 @@
 "NetworkManager's OpenVPN plugin isn't installed (networkmanager-openvpn)" = "NetworkManager کا OpenVPN پلگ اِن انسٹال نہیں (networkmanager-openvpn)"
 "Networking isn't available" = "نیٹ ورکنگ دستیاب نہیں"
 "Networks shown" = "دکھائے گئے نیٹ ورکس"
+"This build was compiled without local AI" = "یہ بلڈ مقامی AI کے بغیر مرتب کی گئی ہے"
+"This build was compiled without text recognition" = "یہ بلڈ متن کی شناخت کے بغیر مرتب کی گئی ہے"
+"This build was compiled without the depth model" = "یہ بلڈ گہرائی ماڈل کے بغیر مرتب کی گئی ہے"
 "VPNs shown" = "دکھائے گئے VPN"
 
 # ── Bar chips (live bar items) ──

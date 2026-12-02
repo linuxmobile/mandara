@@ -3071,6 +3071,9 @@
 "NetworkManager's OpenVPN plugin isn't installed (networkmanager-openvpn)" = "NetworkManager의 OpenVPN 플러그인이 설치되어 있지 않습니다(networkmanager-openvpn)"
 "Networking isn't available" = "네트워크를 사용할 수 없습니다"
 "Networks shown" = "표시할 네트워크 수"
+"This build was compiled without local AI" = "이 빌드는 로컬 AI 없이 컴파일되었습니다"
+"This build was compiled without text recognition" = "이 빌드는 텍스트 인식 없이 컴파일되었습니다"
+"This build was compiled without the depth model" = "이 빌드는 깊이 모델 없이 컴파일되었습니다"
 "VPNs shown" = "표시할 VPN 수"
 
 # ── Bar chips (live bar items) ──

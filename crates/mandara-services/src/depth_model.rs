@@ -225,9 +225,18 @@ pub fn to_aspect(square: &[f32], side: u32, aspect: (u32, u32)) -> DepthMap {
 
 // ── Inference ────────────────────────────────────────────────────────────
 
+/// Without the `vision` feature there is no runtime to run the model on.
+/// Everything above (preprocessing, the filters, the split) is pure maths and
+/// stays available and tested.
+#[cfg(not(feature = "vision"))]
+pub fn estimate(_model: &Path, _img: &DynamicImage, _budget: Duration) -> Result<DepthMap, String> {
+    Err(mandara_i18n::t("This build was compiled without the depth model").into())
+}
+
 /// Runs the model at `model` on `img` (blocking; normally inside the
 /// helper process). The model is loaded, run once and dropped here;
 /// `budget` is this process's CPU time spent so far plus the run's.
+#[cfg(feature = "vision")]
 pub fn estimate(model: &Path, img: &DynamicImage, budget: Duration) -> Result<DepthMap, String> {
     use tract_onnx::prelude::*;
     let deadline = cpu_time() + budget;

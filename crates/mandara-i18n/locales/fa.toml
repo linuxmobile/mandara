@@ -3071,6 +3071,9 @@
 "NetworkManager's OpenVPN plugin isn't installed (networkmanager-openvpn)" = "افزونهٔ OpenVPN برای NetworkManager نصب نیست (networkmanager-openvpn)"
 "Networking isn't available" = "شبکه در دسترس نیست"
 "Networks shown" = "تعداد شبکه‌های نمایش‌داده‌شده"
+"This build was compiled without local AI" = "این نسخه بدون هوش مصنوعی محلی کامپایل شده است"
+"This build was compiled without text recognition" = "این نسخه بدون تشخیص متن کامپایل شده است"
+"This build was compiled without the depth model" = "این نسخه بدون مدل عمق کامپایل شده است"
 "VPNs shown" = "VPNهای نمایش‌داده‌شده"
 
 # ── Bar chips (live bar items) ──
