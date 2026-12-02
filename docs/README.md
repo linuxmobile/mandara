@@ -64,6 +64,7 @@ For a visual tour, try the [Look previews on the website](https://thehamdiz.gith
 | [Architecture: compositor drivers](architecture/compositor-drivers.md) | The backend contract, reconnect semantics, what the tests cover, and how to work on one driver |
 | [Architecture: plugins](architecture/plugins-audit.md) | The 88 built-in plugins by domain, why no plugin crate or feature pays, and how idle work is gated |
 | [Architecture: GPUI patches and GPUI Fast](architecture/gpui-patches.md) | The pinned fork, Mandara's 44 patches and which of them survive |
+| [Architecture: executable targets](architecture/binaries.md) | How `mandara` dispatches to the shell, Studio and helpers, and what a split would really buy |
 | [Performance baseline](performance/baseline-2026-12-01.md) | Measured build numbers, the runtime workloads, and what is still unmeasured |
 | [Build workflow](performance/build-workflow.md) | Every profile and alias, the measured fast-profile decision, the command for each loop, caching |
 | [Releasing](releasing.md) | Versioning, signed releases, the changelog |
