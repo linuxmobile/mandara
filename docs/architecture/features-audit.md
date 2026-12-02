@@ -22,31 +22,47 @@ compositor driver are unconditional, so the four heavy clusters
 (candle 136, tract 108, pure-onnx-ocr 144, rav1e 51) are in every build,
 including `mandara-webp`-sized work and CI jobs that use none of them.
 
-### Proposed gates
+### Implemented gates
 
 Names are chosen to be visible in `cargo tree -e features` output. All of them
 are **on in the distribution build** (default), so nothing user-facing changes.
 
 ```toml
-# crates/mandara-services/Cargo.toml
+# crates/mandara-services/Cargo.toml (shipped as it stands)
 [features]
 default = ["ai", "vision"]
-# Local inference: the command agent, local AI, night light's model, the
-# tokenizer and grammar-constrained sampling.
-ai = ["dep:candle-core", "dep:candle-nn", "dep:candle-transformers",
+# Local inference: the command agent's catalog compiler, its two models and the
+# tract-backed routing embedder.
+ai = ["dep:candle-core", "dep:candle-nn", "dep:candle-transformers", "dep:half",
       "dep:tokenizers", "dep:llguidance", "dep:toktrie_hf_tokenizers",
-      "dep:half", "dep:memmap2"]
-# Screen text recognition and the wallpaper depth model (ONNX through tract).
+      "dep:memmap2", "dep:tract-onnx", "dep:tract-linalg"]
+# Screen text recognition and the wallpaper depth model.
 vision = ["dep:pure-onnx-ocr", "dep:tract-onnx"]
 ```
 
 ```toml
-# crates/mandara-pack? / mandara-media/Cargo.toml — only if step 1 of
-# crate-boundaries.md lands first:
+# crates/mandara-media/Cargo.toml (implemented in P2-008)
 [features]
 default = ["encode"]
 encode = ["dep:rav1e"]     # the AV1 sink; off for decode-only consumers
 ```
+
+### Measured effect
+
+| Crate | Configuration | Packages |
+|---|---|---:|
+| `mandara-services` | default (the shipped build) | 504 |
+| `mandara-services` | `--no-default-features` | **410** (−94) |
+| `mandara-services` | `--no-default-features --features ai` | 491 |
+| `mandara-services` | `--no-default-features --features vision` | 455 |
+
+**Correction to this page's earlier estimate.** It claimed "roughly 250 of its
+504 packages" would go. Measured, the win is **94**: the candle/tract/ONNX
+closures overlap heavily with what `mandara-services` already compiles (zbus,
+image, rustls, serde), so only the packages *no other path* needs disappear.
+The estimate was wrong and the measurement stands; the gate is still worth
+keeping because 94 packages (19 %) is a real per-build cost for a developer
+working on D-Bus, audio, network or session code.
 
 Optional per-driver features belong to Phase 4 (P4-003), not here; the
 compositor crate is 146 packages and all ten drivers share one contract.
@@ -66,7 +82,7 @@ established way:
 That rules out a naive `cfg` sprinkle: each gate needs its failure path written
 and tested, which is why this is a separate step from moving code.
 
-### What the gate actually costs (measured)
+### What it cost (measured, now paid)
 
 Gated public modules are reached from **41 call sites outside this crate**:
 
@@ -95,11 +111,18 @@ catalog and a handful of command handlers), so the work is:
    the plan's exit criterion ("preserve the normal supported distribution feature
    set") requires.
 
-Estimated effect with both gates off: `mandara-services` loses the candle (136),
-tract (108) and pure-onnx-ocr (144) clusters — roughly 250 of its 504 packages —
-and `mandara-plugins`, `mandara-ui`, `mandara-studio` and `mandara-app` inherit
-that. Not done yet in this phase because it is a 41-site change with a stub
-behaviour that has to be reviewed; it is the next task, not a leftover.
+Effort as delivered: **no caller changed.** Keeping every gated module's public
+API (and giving the `cfg(not(feature))` branch a real body) meant the 41 call
+sites needed nothing. The work was three stub bodies
+(`command_agent::worker_off`, `ocr::recognize`, `depth_model::estimate`), the
+`cfg` on the implementation modules, and the feature list. Two lessons:
+
+1. **A gate that keeps its API is cheap; one that removes modules is not.**
+2. **Feature sets can differ in more than size.** `--features ai` alone failed
+   to compile its benchmark because tract's multithread executor arrives *by
+   accident* through `pure-onnx-ocr`; the `ai` feature now asks for
+   `tract-linalg/multithread-mm` itself. This is exactly why the CI job below
+   compiles every combination instead of only the shipped one.
 
 ## P2-011 — Developer feature sets
 
