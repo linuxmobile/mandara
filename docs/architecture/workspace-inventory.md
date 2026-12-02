@@ -32,7 +32,7 @@ library itself compiles.
 
 ## The workspace
 
-`Cargo.toml` declares sixteen member crates plus `xtask`, with `resolver = "2"`
+`Cargo.toml` declares seventeen member crates plus `xtask`, with `resolver = "2"`
 and edition 2024. Three trees are deliberately **not** members, each with its
 own root:
 
@@ -56,7 +56,7 @@ predicts incremental rebuild cost.
 |---|---:|---:|---:|---|---|
 | `mandara-app` | 5,735 | 22 | 700 | bin `mandara` + 7 integration tests | Entry point: CLI dispatch, supervisor, IPC server, bootstrap |
 | `mandara-ui` | 223,431 | 484 | 661 | lib + 3 examples + 27 integration tests | Bar, panels, sidebar, launcher, OSDs, lock screen, desktop, all 88 built-in plugins |
-| `mandara-services` | 125,506 | 382 | 504 | lib + 9 examples + 20 integration tests | D-Bus/system service actors, audio, AI inference, OCR, media capture, updater |
+| `mandara-services` | 125,506 | 382 | 505 | lib + 9 examples + 20 integration tests | D-Bus/system service actors, audio, AI inference, OCR, media capture, updater |
 | `mandara-studio` | 64,465 | 137 | 693 | lib + 2 integration tests | Studio pages, settings registry, design tokens, plugin store |
 | `mandara-config` | 54,841 | 131 | 135 | lib + 1 integration test | TOML schema, reactive `ConfigStore`, compositor config emitters, config doctor |
 | `mandara-greeter` | 16,593 | 28 | 692 | lib | Mandara Login (greetd greeter) UI |
@@ -66,7 +66,8 @@ predicts incremental rebuild cost.
 | `mandara-theme` | 9,305 | 35 | 87 | lib | HCT/OKLCH colour engine, palettes, wallpaper quantization, theme catalog |
 | `mandara-install` | 7,645 | 19 | 82 | lib | Installer/uninstaller, per-distribution package tables |
 | `mandara-wallgen` | 7,062 | 32 | 506 | lib + 3 examples + 1 test | Procedural wallpaper engine (twelve styles) and video loops |
-| `mandara-plugins` | 6,319 | 18 | 617 | lib + 3 integration tests | Plugin manifests, registry, `CommandSpec`, wasmtime host, WIT contract |
+| `mandara-plugins` | 6,319 | 18 | **352** | lib + 3 integration tests | Plugin manifests, registry, `CommandSpec`, wasmtime host, WIT contract |
+| `mandara-vet` | 160 | 1 | 19 | lib | Compliance verdicts (`Class`, `Finding`) and the untrusted-archive predicates the host and the installers share |
 | `mandara-webp` | 782 | 1 | 1 | lib | Lossless VP8L encoder, no dependencies |
 | `mandara-i18n` | 1,945 | 6 | 17 | lib + 1 test | Twenty-one language catalogs and language packs |
 | `mandara-version` | 1,223 | 4 | 16 | lib | Version identity, git revision, content hashes |
@@ -171,3 +172,6 @@ and the release workflow in the same change.
    (Phase 4.)
 5. **Built-in plugins are 84 modules inside `mandara-ui`,** so they share one
    compile unit with the shell's UI. (Phase 5.)
+6. **The plugin host no longer depends on `mandara-services`** (Phase 2, P2-006):
+   it needs two verdict types and one path predicate, which now live in
+   `mandara-vet`, so `mandara-plugins` compiles 352 packages instead of 617.

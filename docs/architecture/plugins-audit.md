@@ -56,7 +56,10 @@ None import a heavy dependency that is not already reachable through
 
 - **Contract and runtime:** `crates/mandara-plugins` — manifests, registry,
   `CommandSpec`, lifecycle, the wasmtime host and the WIT contract. It does not
-  depend on `mandara-ui`.
+  depend on `mandara-ui`, and since Phase 2 it does not depend on
+  `mandara-services` either: the two verdict types and the archive predicate it
+  needs live in `mandara-vet`, which took the host from **617 to 352 packages**
+  without touching a single call site.
 - **Implementations:** `crates/mandara-ui/src/plugins/` — 88 plugins that build
   GPUI views and register commands.
 - **Consumers:** `mandara-app` composes them; `mandara-studio` reads the registry

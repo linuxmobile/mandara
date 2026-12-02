@@ -84,6 +84,7 @@ The workspace contains these crates:
 | `mandara-compositor` | MangoWM, Niri, Hyprland, Umbriel, Sway, River, KWin, Aqueous, labwc and COSMIC drivers |
 | `mandara-services` | D-Bus services, audio, spectrum, OCR, screenshots, recording, Wallhaven, marketplace |
 | `mandara-plugins` | plugin registry, commands, WebAssembly host |
+| `mandara-vet` | compliance verdicts and untrusted-archive predicates, shared by the plugin host |
 | `mandara-i18n` | localization |
 | `mandara-version` | build identity: per-component versions and content hashes |
 | `xtask` | dev and release tooling: `cargo xtask status / bump / verify / dist`, `resource-check`, the demo `sandbox` ([development.md](development.md)) |

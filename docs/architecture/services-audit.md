@@ -98,12 +98,13 @@ Everything else would compile without those clusters.
   pays 504 packages for it. `mandara-plugins` is a dependency of `mandara-ui`,
   `mandara-studio` and `mandara-app`, so that single exception is on the critical
   path of everything.
-- Proposed fix (small, verifiable): move those to a low-level crate with two
-  consumers — `Class`/`Finding`/`Vetting` and `safe_relative` in a
-  `mandara-plugin-format`-sized crate (or inside `mandara-plugins`, with
-  `mandara-services` re-exporting them, if a cycle-check shows that is legal).
-  Then `mandara-plugins` drops its `mandara-services` dependency and the
-  approved exception in [crate-boundaries.md](crate-boundaries.md) disappears.
+- **Done (Phase 2):** the verdict types (`Class`, `Finding`) and the archive
+  predicates (`safe_relative`, `link_stays_inside`) moved to
+  `crates/mandara-vet`, with `mandara-services` re-exporting them so its own
+  call sites and the boot look's duplicate copy collapsed into one. Measured:
+  `mandara-plugins` **617 → 352 packages** and no longer reaches this crate;
+  `mandara-services` went 504 → 505 (it gained the small crate). The approved
+  exception in [crate-boundaries.md](crate-boundaries.md) is retired.
 
 ## What not to do
 

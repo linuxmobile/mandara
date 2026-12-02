@@ -32,7 +32,8 @@ existing layout is already close to right in several places.
 | `mandara-config` | TOML schema, `ConfigStore`, emitters, doctor | Schema types + `ConfigStore` | theme, i18n | compositor, services, app, ui, studio | 135 | 277 |
 | `mandara-compositor` | Ten drivers + `CompositorBackend` | `CompositorBackend`, navigation model, events | config, i18n | app, services, studio | 146 | 105 |
 | `mandara-core` | Layer-shell surfaces, springs, OKLCH tween, input masks, shm canvas, outputs | `SurfaceSpec`, `SpringValue`, `InputMaskRegistry`, `shm_canvas` | gpui, theme | ui, studio, greeter, app | 276 | 89 |
-| `mandara-plugins` | Manifests, registry, `CommandSpec`, wasmtime host, WIT | `PluginRegistry`, `PluginManifest`, `CommandSpec`, `guard` | gpui, **services**, config, i18n | app, ui, studio | 617 | 105 |
+| `mandara-plugins` | Manifests, registry, `CommandSpec`, wasmtime host, WIT | `PluginRegistry`, `PluginManifest`, `CommandSpec`, `guard` | gpui, **vet**, config, i18n, wasmtime | app, ui, studio | **352** | 105 |
+| `mandara-vet` | Compliance verdicts (`Class`, `Finding`) and untrusted-archive predicates | `Class`, `Finding`, `safe_relative`, `link_stays_inside` | i18n, serde | plugins, services (re-export) | 19 | — |
 | `mandara-services` | Service actors (system, audio, network, power, notifications, media capture, updates) **plus** AI inference, OCR, recording, feeds, Qur'an/Hadith content | 126 flat `pub mod` modules | config, compositor, theme, i18n, zbus, candle, tract, onnx, rav1e, symphonia, pulseaudio | ui (116 of 126 modules), studio (45), app (14), greeter (5), plugins (2) | 504 | 312 |
 | `mandara-wallgen` | Procedural wallpaper engine | `Style`, `Recipe`, render entry points | media, webp, image, palette | ui, studio | **119** | 79 |
 | `mandara-install` | Installer, per-distro package tables | `install`, `uninstall` | delta, i18n, ureq | app, greeter, services | 82 | 165 |
@@ -92,21 +93,20 @@ allowed *and* documented below with its reason.
 |---|---|---|
 | `mandara-core → gpui` | The layer-shell surface, spring solver and input masking *are* GPUI types; extracting them would mean a re-export shim with no isolation gain | Low: core is already the narrowest GPUI consumer |
 | `mandara-plugins → gpui` | A plugin's declarative view tree is rendered into GPUI elements by the host | Low |
-| `mandara-plugins → mandara-services` | Only for the marketplace's compliance types (`vet`'s `Finding`s). It is a data type, not an actor | Medium: this is why `mandara-plugins` compiles 617 packages. See [services-audit.md](services-audit.md) |
 | `mandara-studio → mandara-greeter` | Studio edits the login screen's settings with the greeter's own config types | Low |
 | `mandara-theme → mandara-media` (decode only) | Representative frames of video wallpapers drive colour extraction | Low: it takes `default-features = false`, so no encoder is compiled |
 
-The last two are the only edges this phase asks to remove. Everything else in
-the graph already obeys the rules.
+This phase removed the inverted media edges and the `mandara-plugins →
+mandara-services` exception. Everything else in the graph now obeys the rules.
 
 ## Sequencing (what to do first, and why)
 
 | Order | Move | Why first | Verified by |
 |---:|---|---|---|
-| ~~1~~ | ~~Move the AV1 sink into `mandara-media`~~ | **Done** — `mandara-wallgen` went 506 → 119 packages, `mandara-theme` stayed at 87 because it takes media with `default-features = false` | `cargo tree`, `cargo test -p mandara-media`, [media-boundary.md](media-boundary.md) |
-| 2 | Feature-gate inference and OCR in `mandara-services` | Largest optional cluster (candle 136 + tract 108 + onnx 144) | `cargo check -p mandara-services --no-default-features` |
-| 3 | Move OCR/vision behind one module boundary (not a crate yet) | Makes step 2 possible without touching 880 UI call sites | the same check |
-| 4 | Re-assess a `mandara-services` crate split | Only after 1–3, with numbers in hand | package counts per new crate |
+| ~~1~~ | ~~Move the AV1 sink into `mandara-media`~~ | **Done** — `mandara-wallgen` 506 → 119 packages, `mandara-theme` stayed at 87 (`default-features = false`) | `cargo tree`, `cargo test -p mandara-media`, [media-boundary.md](media-boundary.md) |
+| ~~2~~ | ~~Feature-gate inference and OCR~~ | **Done** — `mandara-services` 504 → 410 packages with `--no-default-features` | [features-audit.md](features-audit.md) |
+| ~~3~~ | ~~Extract the compliance types and archive predicates~~ | **Done** — `mandara-plugins` 617 → **352** packages and no longer reaches `mandara-services` at all | `cargo tree -p mandara-plugins`, `cargo test -p mandara-plugins` |
+| 4 | Re-assess a `mandara-services` crate split | Only now, with numbers in hand: 505 packages, 410 with the gates off | package counts per new crate |
 
 Steps 2–4 are [services-audit.md](services-audit.md)'s subject. Step 1 is
 [media-boundary.md](media-boundary.md)'s.
