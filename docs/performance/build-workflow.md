@@ -102,6 +102,38 @@ Two conclusions worth acting on:
 - **`cargo check` is the only cheap loop** for our crates, and it is 7× cheaper
   than building the same slice — the reason `cargo quick` exists.
 
+## What the fat-LTO link costs (measured 2026-12-02)
+
+The shipped `release` profile is `opt-level = 3`, `lto = "fat"`,
+`codegen-units = 1`. `[profile.linkfast]` is the same thing with
+`lto = "thin"` and four codegen units. Both built from an empty target directory,
+same 961 units:
+
+| | `release` | `linkfast` | |
+|---|---:|---:|---|
+| Whole build | 48 m 27 s | **20 m 51 s** | **−57 %** |
+| `mandara-app` unit (compile + link) | 30 m 18 s | **7 m 50 s** | −22 min |
+| `.text` | 142.6 MiB | 153.9 MiB | +11.3 |
+| Binary (stripped) | 191 MiB | 208 MiB | +17 |
+| CLI startup (`mandara commands`) | 11 ms | 8 ms | noise |
+| Idle RSS (Umbriel, 720p) | 135 MiB | 157.8 MiB | **+22** |
+| Anonymous, threads, idle CPU | 20 MiB / 34 / 0.33 % | 21.7 MiB / 28 / 0.33 % | ~same |
+
+So the whole-program link is 22 of the 48 minutes, and buying it back costs
+**22 MiB of resident memory** and 17 MiB of disk — the same layout effect the AI
+gates showed from the other direction: looser code is larger *and* more resident,
+because resident code is what runs, not what exists.
+
+The conclusion is not "switch the release profile" — frame times are not measured,
+and the project rule is that speed wins over memory until they are. It is:
+
+- **Keep `release` as shipped.** Nothing here justifies changing what users run.
+- **Use `linkfast` when you need a release-like binary in a hurry** — `cargo build
+  --profile linkfast -p mandara-app` lands in `target/linkfast`, so it never
+  disturbs `target/release`. Half an hour for every full-binary verification is
+  the difference between measuring a change and skipping it.
+- **`cargo check` is still cheaper than either** for the everyday loop.
+
 ## P1-003 — The command for each workflow
 
 | You want to… | Run | Why this one |
