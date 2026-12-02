@@ -4,15 +4,15 @@
 `crates/mandara-plugins/tests/extension.rs`. Its `mode` setting picks what
 it does:
 
-| `mode`   | What it does                                                  |
-|----------|---------------------------------------------------------------|
+| `mode`   | What it does                                                                                                           |
+| -------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `ok`     | negotiates real features; a view with a field, switch and list; events that submit broker requests and log the answers |
-| `future` | negotiates a feature no host has (`ui.webview`)               |
-| `huge`   | returns a view of 5000 nodes                                  |
-| `spin`   | `launcher-query` never returns                                |
-| `sneaky` | asks for the clipboard while rendering (no user gesture)      |
-| `async`  | returns no launcher results until its folder-list reply arrives |
-| `live`   | shows status, list-projects, render and stop buttons for Studio relay tests |
+| `future` | negotiates a feature no host has (`ui.webview`)                                                                        |
+| `huge`   | returns a view of 5000 nodes                                                                                           |
+| `spin`   | `launcher-query` never returns                                                                                         |
+| `sneaky` | asks for the clipboard while rendering (no user gesture)                                                               |
+| `async`  | returns no launcher results until its folder-list reply arrives                                                        |
+| `live`   | shows status, list-projects, render and stop buttons for Studio relay tests                                            |
 
 Every event and broker reply is appended to a log that the view's first
 text node shows, so the tests read what the plugin saw.

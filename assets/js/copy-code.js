@@ -8,7 +8,9 @@
   // words again instead of leaving the region unchanged.
   const ANNOUNCE_DELAY_MS = 100;
 
-  for (const code of document.querySelectorAll(".install-command > code, .markdown-body pre > code")) {
+  for (const code of document.querySelectorAll(
+    ".install-command > code, .markdown-body pre > code",
+  )) {
     const block = code.parentElement;
     if (block.classList.contains("copy-ready")) continue;
     block.classList.add("copy-ready");
@@ -33,7 +35,10 @@
     button.className = "command-copy-button";
     button.type = "button";
     button.textContent = "Copy";
-    button.setAttribute("aria-label", block.matches(".install-command") ? "Copy installation command" : "Copy code");
+    button.setAttribute(
+      "aria-label",
+      block.matches(".install-command") ? "Copy installation command" : "Copy code",
+    );
     controls.append(status, button);
     container.prepend(controls);
 

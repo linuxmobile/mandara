@@ -73,7 +73,13 @@ y = -0.13
 depth = "front"
 
 [dock]
-pinned = ["org.mandara.demo.files", "org.mandara.demo.browser", "org.mandara.demo.terminal", "org.mandara.demo.music", "org.mandara.demo.photos"]
+pinned = [
+  "org.mandara.demo.files",
+  "org.mandara.demo.browser",
+  "org.mandara.demo.terminal",
+  "org.mandara.demo.music",
+  "org.mandara.demo.photos",
+]
 
 [location]
 shared = true

@@ -92,18 +92,18 @@ and tick off tasks where they sit.
 
 ## At a glance
 
-| | |
-|---|---|
-| **What** | Bar, dynamic island, dock, launcher, side bars, sidebar, notifications, on-screen displays, wallpapers, widgets, lock screen, login manager and settings app |
-| **Compositors** | Ten native drivers, including River Classic 0.3; your compositor's own tags, workspaces and windows |
-| **Built with** | 100 % Rust, one binary (`mandara`), GPU-rendered with GPUI and wgpu |
-| **Resources** | [Measurements and current limits](docs/performance.md); the 100 MiB startup and operation target remains open |
-| **Settings** | Live in Mandara Studio (`mandara studio`), saved to `~/.config/mandara/config.toml`; [thirteen colour launcher icons](docs/configuration.md#launcher-button-artwork) |
-| **Automation** | JSON replies through `mandara msg`; the full catalog in `mandara commands --json` |
-| **Plugins** | 88 built in, plus third-party Rust plugins in sandboxed WebAssembly |
-| **Widgets** | Mechanical, word and binary clocks, calendars and weather dials; passive widgets work on lock and login screens too |
-| **Languages** | 21, including right-to-left Arabic, Persian and Urdu |
-| **License** | GPL-3.0-or-later |
+|                 |                                                                                                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **What**        | Bar, dynamic island, dock, launcher, side bars, sidebar, notifications, on-screen displays, wallpapers, widgets, lock screen, login manager and settings app         |
+| **Compositors** | Ten native drivers, including River Classic 0.3; your compositor's own tags, workspaces and windows                                                                  |
+| **Built with**  | 100 % Rust, one binary (`mandara`), GPU-rendered with GPUI and wgpu                                                                                                  |
+| **Resources**   | [Measurements and current limits](docs/performance.md); the 100 MiB startup and operation target remains open                                                        |
+| **Settings**    | Live in Mandara Studio (`mandara studio`), saved to `~/.config/mandara/config.toml`; [thirteen colour launcher icons](docs/configuration.md#launcher-button-artwork) |
+| **Automation**  | JSON replies through `mandara msg`; the full catalog in `mandara commands --json`                                                                                    |
+| **Plugins**     | 88 built in, plus third-party Rust plugins in sandboxed WebAssembly                                                                                                  |
+| **Widgets**     | Mechanical, word and binary clocks, calendars and weather dials; passive widgets work on lock and login screens too                                                  |
+| **Languages**   | 21, including right-to-left Arabic, Persian and Urdu                                                                                                                 |
+| **License**     | GPL-3.0-or-later                                                                                                                                                     |
 
 ## What sets Mandara apart
 

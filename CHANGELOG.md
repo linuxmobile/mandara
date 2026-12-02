@@ -21,7 +21,7 @@ Connect and disconnect your VPNs right from the bar's Network panel.
   NetworkManager VPNs (WireGuard, OpenVPN and other plugins) with a switch
   to connect or disconnect each one, without opening Studio. Connecting
   one also makes it the VPN `network vpn up` reconnects. How many are
-  listed is Studio → Plugins → Network → *VPNs shown* (4 by default).
+  listed is Studio → Plugins → Network → _VPNs shown_ (4 by default).
 
 ## 0.44.3 — 2026-12-01
 
@@ -99,7 +99,7 @@ Software dimming now reaches fullscreen windows, has a wider range, and brightne
   the backlight still stops at 1%, but the slider now fades gradually through
   0–3% instead of only 0–1%. Hardware ramps continuously up to that ceiling,
   so it never jumps when the overlay ends.
-- **Brightness can live on the bar.** Add the *Quick settings* plugin to your
+- **Brightness can live on the bar.** Add the _Quick settings_ plugin to your
   bar items for a sun chip with the current percentage; its sun turns the
   accent colour while dimming is software-based, and clicking it opens the
   sidebar's quick settings.
@@ -109,7 +109,7 @@ Software dimming now reaches fullscreen windows, has a wider range, and brightne
 - **Software dimming now covers fullscreen windows.** While the toggle is on,
   the shell surfaces use the overlay layer, so a fullscreen game or video
   can no longer sit above the dimming tint. (This also puts the bar above
-  fullscreen windows, the same as the existing *over fullscreen* option.)
+  fullscreen windows, the same as the existing _over fullscreen_ option.)
 - **Desktop right-click on Niri when a Nix rule matched desktop too.** Mandara's
   Niri drop-in now also sets `place-within-backdrop false` on `mandara-desktop`
   (and the desktop menu / edit surfaces), so a combined
@@ -178,11 +178,11 @@ instead of a grey backdrop.
 
 ### New
 
-- **Software dimming below the hardware brightness floor.** Turn on *Studio →
-  Displays → Software dimming* and the one brightness slider keeps working
+- **Software dimming below the hardware brightness floor.** Turn on _Studio →
+  Displays → Software dimming_ and the one brightness slider keeps working
   past the backlight's lowest step: hardware stays at the floor and a soft
   overlay supplies the rest. It also works on machines with no backlight,
-  dims the lock screen, and shows a *Software dimming* note whenever the
+  dims the lock screen, and shows a _Software dimming_ note whenever the
   range is overlay-based.
 
 ### Improved
@@ -436,8 +436,8 @@ Default fonts and opt-in system font sync, plus robustness and performance fixes
 
 ### New
 
-- **Default fonts match Studio's Families.** New installs use *Inter*,
-  *Alexandria* (UI display and Arabic) and *CaskaydiaCove Nerd Font Mono*.
+- **Default fonts match Studio's Families.** New installs use _Inter_,
+  _Alexandria_ (UI display and Arabic) and _CaskaydiaCove Nerd Font Mono_.
   When that Nerd Font is missing, the shell substitutes another installed
   Nerd Font mono (or Cascadia / JetBrains Mono). Studio → Maintenance →
   Mandara fonts warns and can Download / install CaskaydiaCove from the
@@ -484,7 +484,7 @@ Default fonts and opt-in system font sync, plus robustness and performance fixes
   growing delays instead of staying dead or retrying in a tight loop.
 
 - Bluetooth pairing prompts for PIN or passkey display update in place, only
-  an explicit *Accept* confirms a pairing, and the agent re-registers itself
+  an explicit _Accept_ confirms a pairing, and the agent re-registers itself
   when BlueZ restarts. The same goes for the polkit password prompt.
 
 - Opening a link or a drive no longer blocks the shell, and a lock request
@@ -500,7 +500,7 @@ Default fonts and opt-in system font sync, plus robustness and performance fixes
   Bluetooth no longer rebuilds its state on every scan result, and the
   notification housekeeper sleeps until it has something to do.
 
-- Playing audio in the background no longer stops the screen from locking: with *Stay awake while media plays* on, media holds back turning the screens off and sleeping, but the session still locks.
+- Playing audio in the background no longer stops the screen from locking: with _Stay awake while media plays_ on, media holds back turning the screens off and sleeping, but the session still locks.
 
 - A notification that replaces another one (volume, brightness, progress, now playing) stays for its full time instead of vanishing early.
 
@@ -514,7 +514,7 @@ Default fonts and opt-in system font sync, plus robustness and performance fixes
 
 - A plugin that answers every reply with a new request is slowed down instead of waking the shell 125 times a second.
 
-- **A frozen shell restarts by itself.** When Mandara is started by its supervisor (the plain `mandara` command, which is what your session runs), it now checks every few seconds that the shell's interface still answers. A shell that spins at full CPU or deadlocks is killed after about 30 seconds and restarted like after a crash, instead of leaving you with a dead bar. Turning off *Restart automatically after a crash* in Studio → General leaves a frozen shell alone.
+- **A frozen shell restarts by itself.** When Mandara is started by its supervisor (the plain `mandara` command, which is what your session runs), it now checks every few seconds that the shell's interface still answers. A shell that spins at full CPU or deadlocks is killed after about 30 seconds and restarted like after a crash, instead of leaving you with a dead bar. Turning off _Restart automatically after a crash_ in Studio → General leaves a frozen shell alone.
 
 - Stopping the supervisor (log out, `systemctl stop`, Ctrl-C) no longer hangs on a shell that ignores `SIGTERM`: it is killed after 8 seconds. A stop that arrives while the supervisor is waiting to restart a crashed shell now ends it right away instead of starting one more shell first, and a shell that asks for a restart on every start is slowed down instead of respawning in a tight loop.
 
@@ -540,7 +540,7 @@ Default fonts and opt-in system font sync, plus robustness and performance fixes
 
 - **niri actions with arguments that are not JSON now say so** instead of silently running with no arguments.
 
-- Dropping something onto a Stash shelf, or dragging one out, can no longer disconnect the whole shell when the other program offers only a move: the drop is just refused. Dragging out to a program that only copies leaves the items on the shelf, even with *Move items out* on, since nothing was moved.
+- Dropping something onto a Stash shelf, or dragging one out, can no longer disconnect the whole shell when the other program offers only a move: the drop is just refused. Dragging out to a program that only copies leaves the items on the shelf, even with _Move items out_ on, since nothing was moved.
 
 - Dragging a large picture or long text out of a shelf no longer freezes the shell while the other program reads it, and pasting while the compositor is busy no longer crashes it.
 
@@ -687,11 +687,11 @@ Default fonts and opt-in system font sync, plus robustness and performance fixes
 ## 0.37.0 — 2026-11-22
 
 Mandara speaks Italian: Studio, the shell and Mandara Login all follow
-*Italiano* (`it_IT`).
+_Italiano_ (`it_IT`).
 
 ### New
 
-- **Mandara speaks Italian.** Choose *Italiano* in Studio → General →
+- **Mandara speaks Italian.** Choose _Italiano_ in Studio → General →
   Language, or follow the system language (`it_IT`). The shell, Studio and
   Mandara Login are translated, and the Qur'an plugins show the Piccardo
   Italian meanings.
@@ -702,7 +702,7 @@ Studio can randomize the wallpaper change effect on every switch, so transitions
 
 ### New
 
-- *Studio → Wallpaper → Fit & effects* (and *Motion → Wallpaper change*) has **Random transition each change**: each wallpaper switch picks a different effect; your chosen transition is kept for when the toggle is off. Slideshows that use their own transition are unchanged.
+- _Studio → Wallpaper → Fit & effects_ (and _Motion → Wallpaper change_) has **Random transition each change**: each wallpaper switch picks a different effect; your chosen transition is kept for when the toggle is off. Slideshows that use their own transition are unchanged.
 
 ## 0.35.3 — 2026-11-19
 
@@ -779,7 +779,7 @@ Studio refinements, optional bar and dock effects, richer third-party plugins, a
 
 ### New
 
-- Bar items can be live chips: Resources shows labelled numbers, tiny live graphs or one inline chart of CPU and memory; Notifications shows your latest notification and the count; Network shows the network name and signal; Bluetooth shows your connected device and its battery. Pick a look under *In the bar* in each plugin's settings, or with `mandara msg bar display`; nothing changes until you do.
+- Bar items can be live chips: Resources shows labelled numbers, tiny live graphs or one inline chart of CPU and memory; Notifications shows your latest notification and the count; Network shows the network name and signal; Bluetooth shows your connected device and its battery. Pick a look under _In the bar_ in each plugin's settings, or with `mandara msg bar display`; nothing changes until you do.
 
 - The dock can be made of liquid glass, lift or highlight the icon under your pointer, glow under running apps and show app names after a delay you choose. The taskbar gains a glass tray, app names, window counts, a raised focus style and coral for apps that need you. All of it is off until you pick it.
 
@@ -801,7 +801,7 @@ Studio refinements, optional bar and dock effects, richer third-party plugins, a
 
 - In right-to-left languages Studio's close button sits at the outer edge of the title bar.
 
-- Studio → Input now offers every keyboard layout and variant your system has, including the rarer ones such as Arabic (ErgoArabic), Arabic with 4th-level extensions and Sun Type 6/7, marked *Extra*; searching a variant's name, like “ergoarabic”, finds its layout.
+- Studio → Input now offers every keyboard layout and variant your system has, including the rarer ones such as Arabic (ErgoArabic), Arabic with 4th-level extensions and Sun Type 6/7, marked _Extra_; searching a variant's name, like “ergoarabic”, finds its layout.
 
 ### Fixed
 
@@ -826,7 +826,7 @@ Install apps from any tar archive, tidy up the download afterwards, and skip the
 ### Improved
 
 - The App Installer takes plain `.tar` and `.tar.bz2` archives, and recognises every archive by what it really is, so a download no longer needs renaming to `.tar.gz` first.
-- Once an app is installed, the installer offers to move the file you installed it from to the Trash. Choose *Keep the file* or *Move it to the Trash* under Studio → Plugins → App installer → After installing to skip the question.
+- Once an app is installed, the installer offers to move the file you installed it from to the Trash. Choose _Keep the file_ or _Move it to the Trash_ under Studio → Plugins → App installer → After installing to skip the question.
 - NixOS can download Mandara prebuilt instead of compiling it. Turn on `programs.mandara.binaryCache.enable`, or accept the cache when `nix run` asks; it applies when your Nixpkgs matches a current NixOS channel.
 
 ## 0.32.1 — 2026-11-15
@@ -856,7 +856,6 @@ each behind a permission you grant and can take back.
 - Sensitive plugin actions (reading the clipboard, opening a page, setting a wallpaper, closing a window) only work right after you click or type in that plugin, plugin views, requests, queues and launcher time are bounded, and the compliance check now tries every new kind of plugin view.
 - The plugin interface is now one contract (`mandara:plugin@0.2.0`) with a single `render` for every surface. Third-party plugins built for the earlier interface no longer load until their authors rebuild them against the updated guide.
 - Two programs loading the same plugin at once can no longer crash on a half-written compiled-plugin cache.
-
 
 ## 0.31.0 — 2026-11-15
 
@@ -952,6 +951,7 @@ what they say.
 - **More apps can follow your colours.** Browse app-template catalogs in Studio → Themes → Other apps, install only what you need, or write your own template. Installed templates follow every Mandara palette offline, with light/dark colours, custom colours, setup commands, browser integration and KDE schemes. Setup commands are optional; errors and managed-file restoration are visible in Studio. (#123)
 
 ### Fixed
+
 - Save retries keep pending changes across background reloads, and interrupted app-import cleanup keeps its recovery records until removal is saved.
 - Display edits made during Apply stay in your draft. Browser font changes handle comments and quoted CSS values, and failed configuration syncs stay retryable.
 - Minute-based desktop widgets keep updating when shown on their own. Display drafts preserve edits made by other apps, and identical monitors keep their separate settings.
@@ -968,6 +968,7 @@ what they say.
 - **More widget controls do what they say.** Notes use your chosen text colour on paper sheets, dotted monitor gauges can also be wavy, and a continuous audio wave explains why its gap control is locked.
 
 ### Improved
+
 - App templates show their file destinations and commands before you enable them, with a keyboard-accessible review list. Updates ask for another review, and sharing a browser palette with other apps requires your explicit approval.
 
 - **A friendlier introduction to Mandara.** The README gets shorter, clearer copy while keeping every screenshot, feature list and gallery layout.
@@ -1037,7 +1038,7 @@ every preset as a tile. Window animations for MangoWM, Niri and Hyprland
 - **Stash**: floating shelves you drop anything onto (files, folders, pictures, text, links, any data) and drag back out into any app. Summon one by shaking the pointer over the desktop, bar, dock or a panel, with an edge catcher, the bar item, the tray, a keybind or `mandara msg stash new`. Shelves move to any display, resize, minimize to the bar or tray, and stay until you close them, even across restarts. Opt-in in Studio → Plugins.
 - **Stash's edge catchers** are off by default and only allowed on an edge nothing else uses. Studio names what uses an edge, offers to turn it off or move it, and asks which one keeps an edge when something later wants it.
 - **Boot look** (opt-in): restyle the boot menu (GRUB, Limine, rEFInd) and the boot splash (Plymouth) with popular themes or your own SVG or picture, in Studio → Themes → Boot or with `mandara msg boot …`. Every change shows its plan first, asks for approval, is backed up, is checked with the bootloader's own tools, and can be restored in one click.
-- **Icon themes.** Studio → Themes → Icons offers fifty popular open-source icon sets. Each downloads only when you pick it and installs only if its checksum matches. Apply sets your launcher, dock and tray icons and your apps' icons in one go, and *Follow your desktop* puts back what was there.
+- **Icon themes.** Studio → Themes → Icons offers fifty popular open-source icon sets. Each downloads only when you pick it and installs only if its checksum matches. Apply sets your launcher, dock and tray icons and your apps' icons in one go, and _Follow your desktop_ puts back what was there.
 - **Install your own cursor and icon themes** from an archive, a folder or a link. A link has no known checksum, so Studio asks before downloading it, and nothing inside a theme is ever run.
 - **Right-click the desktop for a ring menu.** Icons on chromatic glass bloom out around the pointer, and a glowing arc follows it. Add widget opens your widgets by shelf (clocks, music, system, productivity, weather and more), each with its own icon. Hold the right button and flick toward an item to pick it in one motion, even through the shelves, or use the arrow keys. Prefer the old list? Switch back in Studio → Desktop → Context menu.
 - **Studio → Desktop → Context menu**: choose the ring or the classic list, which items show and in which order, add your own programs, and set the ring's size, labels, gesture, glass and animation, with a live preview.
@@ -1056,7 +1057,7 @@ every preset as a tile. Window animations for MangoWM, Niri and Hyprland
 ### Fixed
 
 - **The dock's attention bounce keeps calling in bursts** instead of stopping after the first, and a launch animation ends on time even when the app never opens a window.
-- **Changing a bar preset or a Look no longer removes your desktop widgets or the bar items you added.** Your widgets keep their places and settings, your items stay where you put them, the plugins they need stay on, and *Restore my look* keeps what you added while a Look was on.
+- **Changing a bar preset or a Look no longer removes your desktop widgets or the bar items you added.** Your widgets keep their places and settings, your items stay where you put them, the plugins they need stay on, and _Restore my look_ keeps what you added while a Look was on.
 - **Expressive and Raml Tram show the workspaces once, down their rail.** Picking them while keeping your items no longer leaves the workspaces (or the screenshot button) on the bar as well, and setups that already picked them are tidied up on update.
 - **The launcher in Expressive and Raml Tram sits in the corner where the bar meets the rail**, centred, at every bar size and edge, and Studio's preset cards show it there.
 - **System monitor brings its stat blocks, meters and rates, and switches their plugins on**, even when you keep your items, from Studio or `mandara msg bar style system-monitor`; picking another preset takes them away again.
@@ -1096,7 +1097,7 @@ wider than your phone.
 
 ### New
 
-- **Three new login screen looks: Ghostline, Chrome Halo and Meridian.** Studio → Login screen → Looks now has six designs, three to a row, each with a small picture of where things sit. **Ghostline** puts the sign-in on the left in a bracketed wireframe panel on graphite, with live readouts (keyboard layout, uptime, time zone), a terminal password line that fills one cell per key, and a thin clock beside a ruler of the day on the right. **Chrome Halo** sets a light clock inside a slowly turning ring of iridescent light that brightens as you type, with a machined two-layer sign-in module and a pill button on the right. **Meridian** has no boxes at all: your name and password sit on one fine line across a calm dawn field, over enormous faint numerals, in light or dark. Every piece is also a setting you can mix into any look: clock faces, card styles, the terminal and recessed fields, the pill button, the HUD, prism and horizon overlays, and *Light colours*. All three work on FreeBSD too, and `mandara greeter --demo --look ghostline` (or `chrome-halo`, `meridian`, with `--scheme light` or `dark`) previews them.
+- **Three new login screen looks: Ghostline, Chrome Halo and Meridian.** Studio → Login screen → Looks now has six designs, three to a row, each with a small picture of where things sit. **Ghostline** puts the sign-in on the left in a bracketed wireframe panel on graphite, with live readouts (keyboard layout, uptime, time zone), a terminal password line that fills one cell per key, and a thin clock beside a ruler of the day on the right. **Chrome Halo** sets a light clock inside a slowly turning ring of iridescent light that brightens as you type, with a machined two-layer sign-in module and a pill button on the right. **Meridian** has no boxes at all: your name and password sit on one fine line across a calm dawn field, over enormous faint numerals, in light or dark. Every piece is also a setting you can mix into any look: clock faces, card styles, the terminal and recessed fields, the pill button, the HUD, prism and horizon overlays, and _Light colours_. All three work on FreeBSD too, and `mandara greeter --demo --look ghostline` (or `chrome-halo`, `meridian`, with `--scheme light` or `dark`) previews them.
 
 ### Improved
 
@@ -1121,7 +1122,7 @@ again, and the text on the AI Shell Agent card no longer jitters.
 ## 0.25.0 — 2026-11-10
 
 Mandara runs on FreeBSD: every release now has a FreeBSD build, with its
-system readings, updates and installer. On Arch, *Update all* updates your
+system readings, updates and installer. On Arch, _Update all_ updates your
 AUR packages inside Mandara too. The System monitor widget shows NVIDIA and
 AMD GPUs, files in the dock's Downloads open with your default app, and
 the Trash opens in your file manager.
@@ -1130,27 +1131,27 @@ the Trash opens in your file manager.
 
 - **Three new bar presets: Stanley Bridge, Pharos Beam and Raml Tram.** Studio → Bars → Presets has three more one-click bars named after Alexandria. **Stanley Bridge** splits the tile dock into three floating docks of squircle buttons that span the bottom like a bridge's arches. **Pharos Beam** hangs a narrow lantern of tonal tiles and scalloped accent buttons from the top edge. **Raml Tram** runs one line of flower stops along the top and down the left edge, a top bar joined to a rail. Each has its own little drawing on its card, everything in it stays adjustable afterwards, and picking another preset puts back exactly what it set. `mandara msg bar style stanley-bridge` (or `pharos-beam`, `raml-tram`) applies one from the terminal.
 - **System monitor is a monitoring bar now, not Classic with other items.** The preset became a style of its own: a slim status line along the bottom edge where every reading sits on a square-cornered stat block, CPU and memory meters and network rates up front in the middle, in your monospace font. Its card shows a little strip of bar graphs, so it no longer looks like Classic's. `mandara msg bar style system-monitor` applies it.
-- **App icons in the workspace buttons of every bar style.** The styled bars ignored *App icons* (Studio → Plugins → Workspaces): tags showed the plain pills, and on a rail only numbers. Now every style draws each tag as a button in its own shapes (a flower on Rail and Raml Tram, a cookie or circle on Expressive, a squircle on Tile dock, a burst on Pharos Beam, connected tiles on Segmented) with the icon of the app on it, the tag you're on in the accent and empty ones showing their number. Turning *App icons* off shows numbers only, as on the classic bar.
-- **Your AUR packages update in Mandara too.** On Arch, *Update all* now runs pacman, then your AUR helper, then Flatpak, all in the Updates panel's one progress card instead of opening a terminal, and the AUR's own *Update* button updates just the AUR. Mandara uses the AUR helper you have (paru first, then yay, pikaur, Aura, trizen or CachyOS's Shelly), or the one you pick under Studio → Plugins → Updates → *AUR helper*. The helper always runs as you, never as root, and when it installs what it built, its sudo asks for your password in Mandara's own password dialog (once more after the system step, since sudo can't reuse that approval; the dialog says so). The card shows which package is downloading, building or installing, *Cancel* stops a build, and a package that doesn't build is named with the reason, with *Open in terminal* when it needs you.
+- **App icons in the workspace buttons of every bar style.** The styled bars ignored _App icons_ (Studio → Plugins → Workspaces): tags showed the plain pills, and on a rail only numbers. Now every style draws each tag as a button in its own shapes (a flower on Rail and Raml Tram, a cookie or circle on Expressive, a squircle on Tile dock, a burst on Pharos Beam, connected tiles on Segmented) with the icon of the app on it, the tag you're on in the accent and empty ones showing their number. Turning _App icons_ off shows numbers only, as on the classic bar.
+- **Your AUR packages update in Mandara too.** On Arch, _Update all_ now runs pacman, then your AUR helper, then Flatpak, all in the Updates panel's one progress card instead of opening a terminal, and the AUR's own _Update_ button updates just the AUR. Mandara uses the AUR helper you have (paru first, then yay, pikaur, Aura, trizen or CachyOS's Shelly), or the one you pick under Studio → Plugins → Updates → _AUR helper_. The helper always runs as you, never as root, and when it installs what it built, its sudo asks for your password in Mandara's own password dialog (once more after the system step, since sudo can't reuse that approval; the dialog says so). The card shows which package is downloading, building or installing, _Cancel_ stops a build, and a package that doesn't build is named with the reason, with _Open in terminal_ when it needs you.
 - **`mandara install` on FreeBSD.** The installer recognises FreeBSD (and GhostBSD), installs everything from FreeBSD's own packages with pkg, turns on D-Bus and seatd in rc.conf and starts them, adds you to seatd's group so a compositor can open the seat, sets up the admin helper the FreeBSD way, and can install Niri, Hyprland, Sway or River Classic for you. What FreeBSD doesn't have (NetworkManager, BlueZ, monitor brightness over DDC/CI) is skipped with a short note instead of an error.
 - **Your system at a glance on FreeBSD.** The process hunter, Resources, mini stats, the desktop system monitor and Studio's Performance page read FreeBSD's own counters, so CPU, memory, swap, load, uptime, temperatures (with coretemp or amdtemp loaded), drives and network traffic all show real numbers. Batteries come from UPower or straight from ACPI, brightness from FreeBSD's backlight devices, and the volume keys and sound panel drive FreeBSD's own sound system when neither PulseAudio nor PipeWire runs.
 - **Network and power on FreeBSD.** The network panel shows your wired and Wi-Fi links from ifconfig and wpa_supplicant, updates the moment a link changes, and joins Wi-Fi networks without your passphrase ever showing up in a process list. Lock, sleep, restart and shut down go through ConsoleKit2, or through FreeBSD's own `shutdown` and `acpiconf` behind Mandara's password dialog. What FreeBSD can't do (Bluetooth, power profiles, hibernation, hotspots, and the plugins that manage systemd, coredumps, Linux sockets and Linux apps) is locked in Studio with a sentence saying why.
-- **Mandara Login on FreeBSD.** Once greetd is built (it isn't packaged for FreeBSD yet; the guide shows how), `mandara greeter use mandara` switches login screens through rc.conf, reads greetd's config from `/usr/local/etc/greetd`, and *Unlock keyrings at login* writes PAM lines FreeBSD understands. Mandara's password dialog works with FreeBSD's polkit and ConsoleKit2 sessions too.
-- **Mandara runs on FreeBSD.** Every release now comes with a FreeBSD build for FreeBSD 14.4 and newer on amd64, signed and checked like the Linux ones. The one-line install recognises FreeBSD, downloads that build (with FreeBSD's own `fetch` when curl isn't installed) and hands over to `mandara install`, and Studio → About → *Update now* keeps it current with small patches, just as on Linux. See the FreeBSD section of the install guide for the packages it uses and the compositors that run it.
-- **The main menu in your bar's gaps.** On glass pills, the island, the micro pill, the notch and the *Segmented* and *Tile dock* styles, the space between the pieces belongs to the desktop, so a right-click there opened the desktop's menu. Turn on *Main menu in the bar's gaps* (Studio → Bars → Bar → Behaviour) and a right-click anywhere in the bar's strip opens the main menu instead. The desktop's menu is still a right-click anywhere else on the desktop, or one tile away on the main menu's Apps & tools page (*Desktop menu*). Off by default; full-width and side bars have no gaps, so Studio says so there.
-- **A main menu rail as tall as the menu.** *Rail height* (Studio → Bars → Drop-down panels → Main menu) can stretch the main menu's rail to the height of the panel beside it. Its buttons spread out evenly from top to bottom, with equal gaps and the divider halfway between the pages and the shortcuts, and a mashrabiya lattice in the tiles' accent rises from the rail's foot and fades out on its way up, in every tile style, light and dark, and right to left. The rail still hugs its buttons by default.
+- **Mandara Login on FreeBSD.** Once greetd is built (it isn't packaged for FreeBSD yet; the guide shows how), `mandara greeter use mandara` switches login screens through rc.conf, reads greetd's config from `/usr/local/etc/greetd`, and _Unlock keyrings at login_ writes PAM lines FreeBSD understands. Mandara's password dialog works with FreeBSD's polkit and ConsoleKit2 sessions too.
+- **Mandara runs on FreeBSD.** Every release now comes with a FreeBSD build for FreeBSD 14.4 and newer on amd64, signed and checked like the Linux ones. The one-line install recognises FreeBSD, downloads that build (with FreeBSD's own `fetch` when curl isn't installed) and hands over to `mandara install`, and Studio → About → _Update now_ keeps it current with small patches, just as on Linux. See the FreeBSD section of the install guide for the packages it uses and the compositors that run it.
+- **The main menu in your bar's gaps.** On glass pills, the island, the micro pill, the notch and the _Segmented_ and _Tile dock_ styles, the space between the pieces belongs to the desktop, so a right-click there opened the desktop's menu. Turn on _Main menu in the bar's gaps_ (Studio → Bars → Bar → Behaviour) and a right-click anywhere in the bar's strip opens the main menu instead. The desktop's menu is still a right-click anywhere else on the desktop, or one tile away on the main menu's Apps & tools page (_Desktop menu_). Off by default; full-width and side bars have no gaps, so Studio says so there.
+- **A main menu rail as tall as the menu.** _Rail height_ (Studio → Bars → Drop-down panels → Main menu) can stretch the main menu's rail to the height of the panel beside it. Its buttons spread out evenly from top to bottom, with equal gaps and the divider halfway between the pages and the shortcuts, and a mashrabiya lattice in the tiles' accent rises from the rail's foot and fades out on its way up, in every tile style, light and dark, and right to left. The rail still hugs its buttons by default.
 - **Mandara installs on image-based systems.** On Bazzite, Silverblue, Kinoite, Bluefin, Aurora and the other Fedora Atomic images, on openSUSE Aeon, Kalpa and MicroOS, and on Vanilla OS, the same one-line install now puts Mandara in your home folder and adds only the system packages your image is missing, checked one by one so nothing it already ships is layered again. Everything that needs no reboot is set up right away; then, after one question, the missing packages go into your next image in one `rpm-ostree`, `transactional-update` or `abroot` step, and the installer tells you to restart. Mandara Login's greetd and cage come in the same step, and after the reboot it's one click away in Studio → Login screen. On SteamOS, whose system can't keep packages, Mandara installs into your home folder and tells you what it couldn't add. The Updates panel agrees: on these systems it shows your Flatpak updates and leaves the system itself to its own tool.
-- **System updates on FreeBSD.** The Updates panel counts your package updates with pkg, and *Update all* updates the whole system right in the panel, behind Mandara's own password dialog. On a traditional base system it updates your packages with pkg, then your release's security and errata patches with freebsd-update. On a base system installed from packages (FreeBSD 15's VM and cloud images, or its installer's *Packages* choice) the panel counts the base system's updates too, and pkg updates it alongside everything else, never freebsd-update. Everything downloads first (and can be cancelled until then), then installs, with the same live phases, counts and log as elsewhere; a new kernel or kernel module suggests a restart, and a -STABLE system or a release past its end of life gets its packages updated with a clear warning about the base system.
-- **Mandara runs on FreeBSD.** Every release now comes with a FreeBSD build for FreeBSD 14+ on amd64 (14.4 and newer, FreeBSD 15 included), signed and checked like the Linux ones. The one-line install recognises FreeBSD, downloads that build (with FreeBSD's own `fetch` when curl isn't installed) and hands over to `mandara install`, and Studio → About → *Update now* keeps it current with small patches, just as on Linux. See the FreeBSD section of the install guide for the packages it uses and the compositors that run it.
+- **System updates on FreeBSD.** The Updates panel counts your package updates with pkg, and _Update all_ updates the whole system right in the panel, behind Mandara's own password dialog. On a traditional base system it updates your packages with pkg, then your release's security and errata patches with freebsd-update. On a base system installed from packages (FreeBSD 15's VM and cloud images, or its installer's _Packages_ choice) the panel counts the base system's updates too, and pkg updates it alongside everything else, never freebsd-update. Everything downloads first (and can be cancelled until then), then installs, with the same live phases, counts and log as elsewhere; a new kernel or kernel module suggests a restart, and a -STABLE system or a release past its end of life gets its packages updated with a clear warning about the base system.
+- **Mandara runs on FreeBSD.** Every release now comes with a FreeBSD build for FreeBSD 14+ on amd64 (14.4 and newer, FreeBSD 15 included), signed and checked like the Linux ones. The one-line install recognises FreeBSD, downloads that build (with FreeBSD's own `fetch` when curl isn't installed) and hands over to `mandara install`, and Studio → About → _Update now_ keeps it current with small patches, just as on Linux. See the FreeBSD section of the install guide for the packages it uses and the compositors that run it.
 
 ### Improved
 
 - **Preset cards look like their bars.** The plain bar presets' cards now draw a dot for each item in each group, so a busy bar looks busy and Classic and Minimal no longer share one picture.
 - **Fresh login and lock screen pictures.** The README and the lock and login guides now show Mandara Login in all three of its designs (Mandara with its emblem, Midnight card and Material You), the lock screen in its Mandara and Material You designs, and Studio's Login screen page with its three looks.
-- **The System monitor desktop widget shows your NVIDIA GPU, and every reading is yours to pick.** The widget now reads its GPUs from the same place as the Resources panel, so NVIDIA cards (through `nvidia-smi`) show up next to AMD and Intel ones, with load, video memory, temperature and power draw, one line per GPU when you have several. Two new readings join the rest, **VRAM** and **Swap**, off until you switch them on. Pick what the widget shows in Studio → Desktop widgets → *Readings*, or right-click the widget in *Edit desktop* and choose *Readings* to tick them right there. A GPU reading your machine can't show is locked with the reason (no graphics card, `nvidia-smi` missing, or a card that doesn't report it), and the widget leaves it out instead of showing an empty row. Existing widgets look exactly as before.
+- **The System monitor desktop widget shows your NVIDIA GPU, and every reading is yours to pick.** The widget now reads its GPUs from the same place as the Resources panel, so NVIDIA cards (through `nvidia-smi`) show up next to AMD and Intel ones, with load, video memory, temperature and power draw, one line per GPU when you have several. Two new readings join the rest, **VRAM** and **Swap**, off until you switch them on. Pick what the widget shows in Studio → Desktop widgets → _Readings_, or right-click the widget in _Edit desktop_ and choose _Readings_ to tick them right there. A GPU reading your machine can't show is locked with the reason (no graphics card, `nvidia-smi` missing, or a card that doesn't report it), and the widget leaves it out instead of showing an empty row. Existing widgets look exactly as before.
 - **Discord and Ko-fi in the website's top bar.** Join the community or support Mandara right from the floating bar, next to GitHub, in the page's own colours.
 - **FreeBSD and immutable systems on the website.** The install section gets a FreeBSD card and an "Immutable? No problem!" card beside NixOS, each with how to install there. The "Ask in your words" card types its example without moving the text around it, and the bar styles' preview sits centred beside its list.
-- **Mandara in motion, right on the homepage.** The website's first screen now plays a 40-second film: Looks recolouring the whole desktop in one click, the four bar styles, the launcher, panels springing open, live widgets, Studio changing colours as you watch, the Material You lock screen, and a nod to FreeBSD. It loops quietly with the sound off, *Sound on* plays its original soundtrack, and it loads only after the rest of the page.
+- **Mandara in motion, right on the homepage.** The website's first screen now plays a 40-second film: Looks recolouring the whole desktop in one click, the four bar styles, the launcher, panels springing open, live widgets, Studio changing colours as you watch, the Material You lock screen, and a nod to FreeBSD. It loops quietly with the sound off, _Sound on_ plays its original soundtrack, and it loads only after the rest of the page.
 - **The `!` shell agent uses far less memory and answers sooner.** Its compilers now read their weights straight from the model file instead of copying them into memory, and Qwen keeps its word table compressed. In our tests a Qwen request's private memory fell from about 1.6 GiB to under 700 MiB and FunctionGemma's from about 570 MiB to about 470 MiB, and an English request with Qwen shows its candidates in about a fifth of a second instead of over a second, because Qwen now loads after the search. The previews are the same as before.
 - **A closed sidebar uses no memory for its cards.** Sudoku, 2048, Radio, Feeds, Reddit and every other sidebar card are now made when the sidebar opens and let go a moment after it closes: their views, rows, posts, pictures, timers and connections go, a game is saved and put away, a third-party plugin shown only in the sidebar is unloaded, and the memory goes back to the system. Before, every card was built at startup, even with the sidebar never opened, and stayed for good. Opening the sidebar is as quick as before, a quick close and reopen keeps the cards as they were, and anything you were in the middle of comes back: a half-typed task or list name in To-do, and in Notes the note you had open (in its editor, at the same spot), your search and a topic name you were typing.
 
@@ -1158,8 +1159,8 @@ the Trash opens in your file manager.
 
 - **Files in the dock's Downloads open again.** Clicking a file in a stack's fan did nothing: pressing on any file but the one next to the dock closed the fan before the click finished, and the files that did get through went to the desktop portal, which shows its own app chooser for files instead of using your default app and never said when that failed. Every file in the fan now takes the click, and files open straight in the app you picked for their type in Studio → Applications → Defaults, then your system's defaults (a type without an app of its own uses its parent's, so a `.log` opens in your text editor). Folders open in your file manager. If no app opens a file, or the app can't start, a notification says so and where to pick one.
 - **The Trash opens in your file manager.** Opening the Trash from the dock handed `trash:///` to whatever claims that address. It now opens in your own file manager (the one in Studio → Applications, or your default for folders): Nautilus, Nemo, Caja, Thunar, PCManFM and PCManFM-Qt get `trash:///`, Dolphin gets `trash:/`, and COSMIC Files and any other manager get the Trash folder itself (`~/.local/share/Trash/files`, created if it's missing). A desktop widget that opens `trash:///` does the same.
-- **The login screen preview keeps its buttons apart.** In `mandara greeter --demo`, the Midnight card's colour scheme switcher no longer sits on top of *Exit demo*: anything in a top corner moves just below the preview's buttons, in right-to-left languages too. The real login screen keeps the switcher where it was.
-- **The Feeds and Reddit sidebar cards show up.** Both plugins came with a sidebar card, but Studio's *Add a widget* list, the *Add to sidebar* button on their plugin pages and `mandara msg sidebar tab widget add` didn't offer them, so you couldn't put them on a tab. They're there now, next to the Radio, Sudoku and 2048 cards, and a check keeps every future card on that list. The Reddit card also shows a *Find communities* button when you follow no community, instead of nothing at all.
+- **The login screen preview keeps its buttons apart.** In `mandara greeter --demo`, the Midnight card's colour scheme switcher no longer sits on top of _Exit demo_: anything in a top corner moves just below the preview's buttons, in right-to-left languages too. The real login screen keeps the switcher where it was.
+- **The Feeds and Reddit sidebar cards show up.** Both plugins came with a sidebar card, but Studio's _Add a widget_ list, the _Add to sidebar_ button on their plugin pages and `mandara msg sidebar tab widget add` didn't offer them, so you couldn't put them on a tab. They're there now, next to the Radio, Sudoku and 2048 cards, and a check keeps every future card on that list. The Reddit card also shows a _Find communities_ button when you follow no community, instead of nothing at all.
 - **Login screen backups only root can touch.** `mandara greeter use` kept its backups inside the login screen user's own folder, so that user could swap in a backup that `sudo mandara greeter restore` would then carry out. Backups now go to `/var/lib/mandara-greeter-backups`, which only root can change, and a restore runs only the service commands its switch could have made, for that switch's own login managers. Backups made by older releases still restore when root owns them and nobody else can change them.
 
 ### Under the hood
@@ -1177,19 +1178,19 @@ strip. The Mandara emblem shows on the login screen again.
 
 ### New
 
-- **Update your whole system from the Updates panel.** *Update all* now installs your updates right in the panel instead of opening a terminal: Mandara runs your distribution's own package manager (pacman, APT, DNF, Zypper, XBPS or apk) and asks for your password with its own dialog, then updates your Flatpak apps. You see each phase as it happens (refreshing, downloading 3/46, installing 12/46, running hooks) with a progress bar and the latest log lines, you can cancel while it's still downloading, and the update keeps going if you close the panel. When it's done you get a clear summary, a gentle "restart to finish" when the kernel or another core package changed, and plain explanations when something needs you (another program using the package manager, no network, a conflict, a full disk). Nothing is ever forced, and the AUR, image-based systems and the new *Run updates → In a terminal* setting still use your terminal.
-- **NixOS generations in the Updates panel.** On NixOS the panel now lists your system generations (date, NixOS version, kernel, which one is running and which one booted) and your home-manager generations. Update your flake inputs or channels and rebuild with *Switch*, *Next boot*, *Test* or *Build only* while the build's own progress fills the bar, see which inputs changed, roll back or switch to any generation after a confirmation, compare a generation with the running one (changed packages and closure size), and clean up old generations, keeping the running and booted ones.
-- **A Material You design for the login and lock screens.** Studio → Login screen → Looks has a third look next to Mandara and Midnight card, and Studio → Lock appearance has a new **Design** choice with it. Its colours come from your wallpaper (Material's tonal scheme from the picture behind, cross-fading when another person's wallpaper takes over); the clock is big and stacked, hours in a tone of your accent, and its variable weight grows from thin as the screen wakes; your picture sits in Material's scalloped twelve-sided shape, which turns a little with each key you press and morphs into a circle while your password is checked. The password field is Material's filled field (the hint floats up as you type, the line under it turns your accent or red), with a round button beside it that squares off while held, and the sessions and other people are Material chips and menus, with tonal power buttons. The shape password symbols, right-to-left languages and reduced motion all work as before. Every part stays editable in the Login screen's other tabs (new choices: *Hours over minutes*, *Hours in the accent colour*, *Weight while idle*, a *Scalloped* avatar, *Chips* for other users, a *Filled* field, a *Chip* session picker, *Tonal* power buttons, *Emblem in the accent colour* and *Colours from the wallpaper*), and the Mandara and Midnight card designs look exactly as they did.
-- **Pick how your buttons, toggles, fields, chips, meters and cards look.** Studio → Themes has a new **Components** tab, next to *Colors & style*, for every control the shell and Studio draw. **Buttons** can be *Square*, *Expressive* (round at rest, the corners square off while you press and spring back), *Cut* (corners cut at an angle) or *Elevated* (a soft shadow that lifts on hover); **toggles** can be *Material* (an outlined switch whose thumb grows and shows a check), *Expressive* (the thumb stretches as it slides, check boxes round into circles as they fill, radio dots spring in) or *Round*; **text fields and search boxes** can be *Filled*, *Outlined* (the hint floats up into a gap in the outline as you type) or *Pill*; **chips and choices** can be *Material* (an outlined group with fine dividers) or *Connected* (separate buttons that round fully when chosen); **meters, progress bars and rings** can be *Material* (a gap and a stop dot), *Wavy* or *Segmented*, always in the same space as before; and **cards** get *Asymmetric*, *Square*, smooth *Squircle* or *Cut* corners and a *Raised* or *Outlined* style. The designs apply everywhere at once: panels, the sidebar, the main menu, the bar's resource rings and layout pill, notification actions, the volume and brightness OSD, the launcher's search field and chips, tray menus, the installer and Studio itself, which follows a change the moment you make it. Every design is drawn as a real preview of the control on cards of one size, and five **presets** at the top (Classic, Material You, Expressive, Minimal and Brutalist soft) set every component in one click, leaving your corner size, shadows, panel edges and slider handle alone. Nothing changes until you pick something: every component keeps its classic look by default, right-to-left languages are mirrored, and reduced motion turns the springs off.
-- **Looks bring their own components.** Each of the six Looks now comes with fitting component designs (Pharos Ink with *Minimal*, Night Frame with *Brutalist soft*, Anfushi Wave and Montaza Crimson with *Expressive*, Qaitbay Forest with *Material You*, Corniche Dusk with the classic ones), shown on the Look as a small badge. Picking a Look applies them along with the rest of the Look; a design you choose afterwards stays yours until you pick a Look or preset again, and *Keep my component designs when changing looks* under Themes → Components keeps your own designs whatever Look you pick. Restore my look brings your designs back too.
+- **Update your whole system from the Updates panel.** _Update all_ now installs your updates right in the panel instead of opening a terminal: Mandara runs your distribution's own package manager (pacman, APT, DNF, Zypper, XBPS or apk) and asks for your password with its own dialog, then updates your Flatpak apps. You see each phase as it happens (refreshing, downloading 3/46, installing 12/46, running hooks) with a progress bar and the latest log lines, you can cancel while it's still downloading, and the update keeps going if you close the panel. When it's done you get a clear summary, a gentle "restart to finish" when the kernel or another core package changed, and plain explanations when something needs you (another program using the package manager, no network, a conflict, a full disk). Nothing is ever forced, and the AUR, image-based systems and the new _Run updates → In a terminal_ setting still use your terminal.
+- **NixOS generations in the Updates panel.** On NixOS the panel now lists your system generations (date, NixOS version, kernel, which one is running and which one booted) and your home-manager generations. Update your flake inputs or channels and rebuild with _Switch_, _Next boot_, _Test_ or _Build only_ while the build's own progress fills the bar, see which inputs changed, roll back or switch to any generation after a confirmation, compare a generation with the running one (changed packages and closure size), and clean up old generations, keeping the running and booted ones.
+- **A Material You design for the login and lock screens.** Studio → Login screen → Looks has a third look next to Mandara and Midnight card, and Studio → Lock appearance has a new **Design** choice with it. Its colours come from your wallpaper (Material's tonal scheme from the picture behind, cross-fading when another person's wallpaper takes over); the clock is big and stacked, hours in a tone of your accent, and its variable weight grows from thin as the screen wakes; your picture sits in Material's scalloped twelve-sided shape, which turns a little with each key you press and morphs into a circle while your password is checked. The password field is Material's filled field (the hint floats up as you type, the line under it turns your accent or red), with a round button beside it that squares off while held, and the sessions and other people are Material chips and menus, with tonal power buttons. The shape password symbols, right-to-left languages and reduced motion all work as before. Every part stays editable in the Login screen's other tabs (new choices: _Hours over minutes_, _Hours in the accent colour_, _Weight while idle_, a _Scalloped_ avatar, _Chips_ for other users, a _Filled_ field, a _Chip_ session picker, _Tonal_ power buttons, _Emblem in the accent colour_ and _Colours from the wallpaper_), and the Mandara and Midnight card designs look exactly as they did.
+- **Pick how your buttons, toggles, fields, chips, meters and cards look.** Studio → Themes has a new **Components** tab, next to _Colors & style_, for every control the shell and Studio draw. **Buttons** can be _Square_, _Expressive_ (round at rest, the corners square off while you press and spring back), _Cut_ (corners cut at an angle) or _Elevated_ (a soft shadow that lifts on hover); **toggles** can be _Material_ (an outlined switch whose thumb grows and shows a check), _Expressive_ (the thumb stretches as it slides, check boxes round into circles as they fill, radio dots spring in) or _Round_; **text fields and search boxes** can be _Filled_, _Outlined_ (the hint floats up into a gap in the outline as you type) or _Pill_; **chips and choices** can be _Material_ (an outlined group with fine dividers) or _Connected_ (separate buttons that round fully when chosen); **meters, progress bars and rings** can be _Material_ (a gap and a stop dot), _Wavy_ or _Segmented_, always in the same space as before; and **cards** get _Asymmetric_, _Square_, smooth _Squircle_ or _Cut_ corners and a _Raised_ or _Outlined_ style. The designs apply everywhere at once: panels, the sidebar, the main menu, the bar's resource rings and layout pill, notification actions, the volume and brightness OSD, the launcher's search field and chips, tray menus, the installer and Studio itself, which follows a change the moment you make it. Every design is drawn as a real preview of the control on cards of one size, and five **presets** at the top (Classic, Material You, Expressive, Minimal and Brutalist soft) set every component in one click, leaving your corner size, shadows, panel edges and slider handle alone. Nothing changes until you pick something: every component keeps its classic look by default, right-to-left languages are mirrored, and reduced motion turns the springs off.
+- **Looks bring their own components.** Each of the six Looks now comes with fitting component designs (Pharos Ink with _Minimal_, Night Frame with _Brutalist soft_, Anfushi Wave and Montaza Crimson with _Expressive_, Qaitbay Forest with _Material You_, Corniche Dusk with the classic ones), shown on the Look as a small badge. Picking a Look applies them along with the rest of the Look; a design you choose afterwards stays yours until you pick a Look or preset again, and _Keep my component designs when changing looks_ under Themes → Components keeps your own designs whatever Look you pick. Restore my look brings your designs back too.
 - **Read Reddit in a panel.** The new Reddit plugin (Studio → Plugins, off until you switch it on) shows your communities, their posts and whole comment threads right from the bar: hot, new, top rated or rising, search within a community, galleries and pictures sized for the panel, comments you can fold and expand, more replies loaded in place, and a button to open a post in your browser or copy its link. Discover has a starter list of communities by topic, and you add, remove and reorder yours there. NSFW posts stay hidden and spoilers covered unless you choose otherwise, and nothing refreshes while the panel is closed. It works right away in a clearly labelled limited mode on Reddit's public feeds (one request a minute, no scores or reply threads); add a free "installed app" you create once on Reddit for full mode, and the panel walks you through it. Its token never leaves memory and renews by itself. Pick cards, compact rows or a picture-first grid from the panel's header, and add a sidebar card with a community's top posts. Type `reddit`, `subreddit` or `r/linux` in the launcher to get there.
 - **Radio.** A new opt-in plugin plays internet radio: about seventy hand-checked stations on shelves for news, talk, pop, rock, jazz, classical, electronic, lo-fi, ambient, world music, Arabic, Qur'an recitation and kids, plus any station you add by its address (Mandara listens for a moment first to make sure it plays). The panel has a large now-playing card with the song title, live badge, format and buffer health, favourites you can reorder, search, a sleep timer that fades out and volume per station; the bar shows the station's art and a scrolling title, and a compact sidebar card (now playing, favourite, previous / play / next and volume) goes on any sidebar tab. Media keys, the media panel and the lock screen follow it, a dropped stream reconnects by itself, and you can search the radio-browser.info directory once you switch it on. Nothing runs until you press play. Turn it on in Studio → Plugins → Radio.
-- **Sudoku and 2048, in the bar and right on your desktop.** Two new games, off until you switch them on in Studio → Plugins (or type "sudoku", "2048" or "games" in the launcher and pick *Turn on*). Play them in the bar's drop-down panel, as a card in the sidebar, or add them as a desktop widget and play right there: click the board to give it the keyboard, click anywhere else to give it back. One game is shared between the panel, the sidebar and the desktop and kept when you close it, restart the shell or log out, along with your best times and scores.
+- **Sudoku and 2048, in the bar and right on your desktop.** Two new games, off until you switch them on in Studio → Plugins (or type "sudoku", "2048" or "games" in the launcher and pick _Turn on_). Play them in the bar's drop-down panel, as a card in the sidebar, or add them as a desktop widget and play right there: click the board to give it the keyboard, click anywhere else to give it back. One game is shared between the panel, the sidebar and the desktop and kept when you close it, restart the shell or log out, along with your best times and scores.
 - **Sudoku** deals puzzles with exactly one solution at four levels (Easy, Medium, Hard and Expert), with pencil marks, highlights for the selected cell's row, column, box and digit, red conflicts, undo and redo, counted hints and mistakes, and a timer that only runs while the game is in sight. Play with the arrows and number keys (N for notes, H for a hint), the mouse or touch; a solved board gets a little wave of light (none with reduced motion).
 - **2048** slides its tiles on the shell's springs and pops them as they merge, with a 4 × 4 board or a 3 × 3, 5 × 5 or 6 × 6 one, your score and best score, one step of undo, and the choice to keep going past 2048. Use the arrows or WASD, drag with the mouse or swipe with a finger. Studio → Plugins has each game's settings (level, highlights, timer, animations, undo, board size and accent colour), and Studio → Desktop widgets its width and style (Glass, Solid or Minimal). `mandara msg sudoku` and `mandara msg 2048` play them from a script.
 - **A power menu made of cards.** Studio → Power & idle → Session menu → Style has a new **Cards** choice: lock, log out, sleep, restart, shut down and your other entries each float as their own card in the middle of the screen over the dimmed desktop, with the icon on a soft plate and the name underneath. Pick **Card layout → Row** to line them up side by side (wrapping onto a second row when there are many) or **Column** to stack them (wrapping into more columns). The cards pop in one after another, follow your card corners and style from Themes → Components, and work with the arrow keys (which move the way they point, also in right-to-left languages), Tab, Home and End, the number keys, Enter and Esc. Hold to confirm and the entry selected on open work as before, with the mouse, the keyboard or a finger on a touchscreen. Reduced motion shows them all at once, and small screens shrink the cards so they always fit.
 - **Four bar styles that look nothing like the usual strip.** Studio → Bars → Presets has four new styles. **Expressive** is a tall bottom bar inside a thin frame round the whole screen, joined to a rail on the left: your tools sit on round accent buttons, widgets like the weather and the track playing on soft tonal tiles, and the launcher, clock, workspaces, sound, network and Bluetooth run down the rail on scalloped cookie badges. **Tile dock** is one floating island of large squircle tiles at the bottom, **Rail** a wide left rail of flower-shaped buttons in a screen frame, and **Segmented** drops the bar altogether for rows of connected tiles under the top edge. Each is made of settings you can keep tuning under Bars → Capsules and Spacing: items as capsules, tiles, squircles or connected groups, icon items as circles or Material 3 Expressive cookies, clovers, flowers and bursts in the accent or tertiary tone, how far items sit from the bar's edges, and a screen frame that now works round a top or bottom bar too. Panels still pour out of the new bars and morph back into their button. Picking any other preset or a Look puts back everything a style changed, and `mandara msg bar style expressive` (or `tile-dock`, `rail`, `segmented`, `none`) does the same from a script.
-- **Side bars take the bar styles too.** Each side bar can now have a look of its own: pick *Expressive*, *Tile dock*, *Rail* or *Segmented* above its groups in Studio → Bars → Side bars, or with `mandara msg side-bar style right tile-dock`, and only that bar changes, so a rail of squircle tiles can sit beside a bar of connected groups. Its item style, item shape, icon shape, icon colour and inset can also be set on their own, each falling back to the shared side bar look when unset. *Shared* (or `none`) puts back exactly what a style changed, and a side bar you shaped by hand is never touched.
+- **Side bars take the bar styles too.** Each side bar can now have a look of its own: pick _Expressive_, _Tile dock_, _Rail_ or _Segmented_ above its groups in Studio → Bars → Side bars, or with `mandara msg side-bar style right tile-dock`, and only that bar changes, so a rail of squircle tiles can sit beside a bar of connected groups. Its item style, item shape, icon shape, icon colour and inset can also be set on their own, each falling back to the shared side bar look when unset. _Shared_ (or `none`) puts back exactly what a style changed, and a side bar you shaped by hand is never touched.
 
 ### Improved
 
@@ -1206,7 +1207,7 @@ strip. The Mandara emblem shows on the login screen again.
 - **Panels close in one smooth motion.** A drop-down panel folding back into the bar no longer pops a sliver of itself back out a moment after it looked closed, which made it seem to close in two steps (most noticeable with a low damping in Studio's motion settings). It now slides home and stays there, and a hidden sidebar no longer peeks back in after sliding away. Opening keeps its springy feel, and your motion speed, spring settings and reduced motion still apply.
 - **Studio's mixer sets your music player's own volume.** Some players, such as Rufin, keep their own volume and put it back every time you play or pause, so a level set in Studio → Audio & media used to jump back. The row of the player the media panel follows now shows and sets that player's own volume, just like the shell's sound panel, whenever the player lets you change it. Other apps keep their usual sliders. You can also set it from a terminal with `mandara msg media volume set 40`.
 - **The Mandara emblem shows on Mandara Login.** The default Mandara design hid its logo, so the phoenix only appeared in the Midnight card design. It now shows above the keyboard pill in the Mandara design too, including on login screens installed before this update (a logo you had moved keeps its place and setting). Turn it off with **Show a logo** in Studio → Login screen.
-- **Jannah shows something new each time you open it.** Opening the Jannah panel or the sidebar used to bring back the same verse or hadith all day. Now every open picks a fresh one at random from the Qur'an and hadith you chose, never the one you just read or one of the last 16 you saw, and Jannah remembers them across restarts. A panel and a sidebar card open together still show the same reminder. *Next* on the reminder brings another fresh one and *Previous* goes back through the ones you saw. Each reminder shows its own number, such as #104 of 230, which stays the same for that verse or hadith. The desktop widgets keep theirs for the day (or the hour) and avoid what you saw lately, and today's step still changes once a day. The Qur'an's ayah of the day and Hadith's hadith of the day stay as they were.
+- **Jannah shows something new each time you open it.** Opening the Jannah panel or the sidebar used to bring back the same verse or hadith all day. Now every open picks a fresh one at random from the Qur'an and hadith you chose, never the one you just read or one of the last 16 you saw, and Jannah remembers them across restarts. A panel and a sidebar card open together still show the same reminder. _Next_ on the reminder brings another fresh one and _Previous_ goes back through the ones you saw. Each reminder shows its own number, such as #104 of 230, which stays the same for that verse or hadith. The desktop widgets keep theirs for the day (or the hour) and avoid what you saw lately, and today's step still changes once a day. The Qur'an's ayah of the day and Hadith's hadith of the day stay as they were.
 - **Hold to confirm keeps holding when the mouse moves.** In the power menu, nudging the mouse even a pixel while holding Log out, Restart or Shut down used to cancel the hold, so it rarely finished with a real mouse. Now the hold lasts as long as the button stays down on that entry, and ends when you let go or slide onto another one.
 
 ### Under the hood
@@ -1228,13 +1229,13 @@ Notes keep edits made in other apps. Clearer Copy feedback on the website.
 - **Notes keep edits made in other apps.** If another editor changes or removes a note's file while you are typing the same note in the Notes panel, Mandara no longer overwrites it. The panel keeps your text and says the note changed elsewhere, your other notes still save, and your next edit replaces the outside version on purpose, or recreates the note if its file was removed. (#111)
 - **Clearer Copy feedback on the website.** Screen readers now announce "Copied" again each time you press Copy, the message clears after a few seconds, and the instructions shown when copying is blocked stay until you try again. (#111)
 - **A clearer main menu.** Your name, login, uptime and version now sit on a soft dark scrim that keeps them readable on any wallpaper, light theme included. The rail no longer repeats the Studio and power buttons from the header: it holds the menu's pages, then, under a divider (and a "Panels" caption in the full rail), the panels it opens; Reload config moved to Apps & tools. Quick-toggle tiles give their detail line more room, so longer network and device names fit before they're cut off.
-- **Pick how your sliders look.** The volume, brightness and mixer sliders keep their familiar look by default (the fill, a small gap, an upright handle and the rest of the track ending in a dot), and Studio → Themes has a new **Components** section where you can switch them to *Continuous* (one track with a short grip), *Pill* (a round knob that stretches into a pill while you hold it), *Wavy* (a gentle wave along the fill that flows while you drag) or *Segmented* (ten rounded steps). Every design is shown as a real slider you can drag to try before you pick it, and the slider handle setting sits right under them. Icons, right-to-left languages, muting, touch dragging and reduced motion work the same in every design.
+- **Pick how your sliders look.** The volume, brightness and mixer sliders keep their familiar look by default (the fill, a small gap, an upright handle and the rest of the track ending in a dot), and Studio → Themes has a new **Components** section where you can switch them to _Continuous_ (one track with a short grip), _Pill_ (a round knob that stretches into a pill while you hold it), _Wavy_ (a gentle wave along the fill that flows while you drag) or _Segmented_ (ten rounded steps). Every design is shown as a real slider you can drag to try before you pick it, and the slider handle setting sits right under them. Icons, right-to-left languages, muting, touch dragging and reduced motion work the same in every design.
 - **Put the launcher button anywhere in the dock.** The dock's launcher button now lives among your pinned apps: drag it to the start, the middle or the end, drag it away or use its right-click menu to remove it, and bring it back with **Keep the launcher in the Dock** in the dock's right-click menu or **Add the launcher** in Studio → Dock, where it's listed and reordered with your apps. Your dock keeps its button where it was when you update (a button at the end moves just after your pinned apps).
 - **Widget pictures that show the widget.** In Studio → Desktop widgets, every Desktop info picture now shows its widget filled with sample data, marked "Preview": a sample machine, a week of screen time, a day of prayer times, a GitHub year, exchange rates, AI usage and a shelf of games. No more empty boxes, lone icons or lines of grey text, and the search field fills its tile. Painting these pictures never reads your machine, your logs or the network.
 - **Friendly empty desktop widgets.** When a desktop widget needs setting up or has nothing to show yet, it now says so properly: its icon in soft rings, a short title, one helpful line and, where a setting fixes it, a **Set up in Studio** button that opens that widget's settings or the plugin to switch on. GitHub contributions, exchange rates, AI usage, games, screen time and prayer times all do this, on light and dark wallpapers alike. Prayer times no longer disappears when its plugin is off, and screen time says when its plugin is off instead of showing old days.
 - **A tidier machine card and screen time.** The machine card centres its logo beside the text (a screen glyph on a soft tile when there's no distribution logo), draws a smooth line under your user@host and shows your theme's colours as a row of round dots. Screen time's total is a little smaller, so the days and apps under it carry the widget.
-- **Read every word of a verse or hadith.** The Jannah, Qur'an and Hadith sidebar cards, the Hadith panel's hadith of the day and Jannah's step evidence fold long text to a few lines that end on a whole word. *Read more* (or a click on the text) unfolds the card in place: it grows smoothly, the sidebar scrolls when it needs to, and *Show less* folds it back. Tab and Enter work too. *Open in the reader* opens that very item with every word, its chain of narrators and grades. A desktop widget says *Read more* when it had to shorten an item, and clicking it opens that verse or hadith in its reader instead of the panel's front page. Jannah's sidebar card now shows the same reminder as its panel.
-- **Fresh reminders every time.** *Next* and *Previous* never land on the item you were just reading. Jannah's and Hadith's daily or hourly rotation keeps the last few items away from the start of each new round, Jannah's desktop widget walks its own list of items that fit instead of showing one twice, and the Jannah and Hadith readers stop at the end of a list instead of wrapping back to the first item. Jannah's reminder shows where it stands in its round, such as 12 / 230.
+- **Read every word of a verse or hadith.** The Jannah, Qur'an and Hadith sidebar cards, the Hadith panel's hadith of the day and Jannah's step evidence fold long text to a few lines that end on a whole word. _Read more_ (or a click on the text) unfolds the card in place: it grows smoothly, the sidebar scrolls when it needs to, and _Show less_ folds it back. Tab and Enter work too. _Open in the reader_ opens that very item with every word, its chain of narrators and grades. A desktop widget says _Read more_ when it had to shorten an item, and clicking it opens that verse or hadith in its reader instead of the panel's front page. Jannah's sidebar card now shows the same reminder as its panel.
+- **Fresh reminders every time.** _Next_ and _Previous_ never land on the item you were just reading. Jannah's and Hadith's daily or hourly rotation keeps the last few items away from the start of each new round, Jannah's desktop widget walks its own list of items that fit instead of showing one twice, and the Jannah and Hadith readers stop at the end of a list instead of wrapping back to the first item. Jannah's reminder shows where it stands in its round, such as 12 / 230.
 
 ### Fixed
 
@@ -1689,7 +1690,7 @@ installer, display reconnection and native KWin support.
 - **The installer opens on a setup screen.** `mandara install` now starts
   with the MANDARA wordmark and an arrow-key menu: pick the compositor to
   integrate with (the list starts on one you already have; left alone, the
-  row stays on *detect automatically* and `setup` picks what's running),
+  row stays on _detect automatically_ and `setup` picks what's running),
   switch autostart and Mandara Login on or off, then choose Install. A
   choice you pass as a flag is left out of the menu, and `--yes`,
   `--dry-run` or a run without a terminal behave as before, with the
@@ -1705,7 +1706,7 @@ installer, display reconnection and native KWin support.
   Plasma’s secure locker.
 
 - **Choose where the power menu opens.** Studio → Power & idle → Session
-  menu → *Position* puts the edge dock on the left or right side, or at the
+  menu → _Position_ puts the edge dock on the left or right side, or at the
   top or bottom center. At the top it hangs from the bar as one piece with
   it, curves and all, just like the drop-down panels; next to a floating
   bar it opens as a card, and if the bar is on another edge it hangs from
@@ -1831,7 +1832,7 @@ installer, display reconnection and native KWin support.
   read "405.5%" for `rustc`, because the list measured each process
   against a single core while the Resources panel measured all of them.
   Both now show a share of your whole machine, so no row goes past 100%,
-  and the *hot* colour still starts at the same amount of work as before,
+  and the _hot_ colour still starts at the same amount of work as before,
   including when Mandara runs with a CPU quota or affinity limit or CPUs
   are brought online or taken offline.
   Thanks to @Hedayatbakhshi. (#68)
@@ -1885,7 +1886,7 @@ installer, display reconnection and native KWin support.
   both, it opens on top of the sidebar, fully opaque.
 
 - **Empty panels look right again** (#61). In short panels such as Wi-Fi's
-  *No networks found* and Bluetooth's *Bluetooth is off*, the icon sat high
+  _No networks found_ and Bluetooth's _Bluetooth is off_, the icon sat high
   in its round badge and the badge ran into the title. The badge now shrinks
   to fit, with its icon centred.
 
@@ -1950,8 +1951,8 @@ Fresh screenshots everywhere. Cleaner main menu tiles.
   and every tile wears a faint geometric pattern of its own: a grid for the
   launcher, rising hills for wallpapers, a honeycomb for Studio and more.
   The Kufic calligraphy is still there if you liked it: turn on Studio →
-  Bar → Main menu → *Kufic calligraphy*. Raised 3D and glass tiles are a
-  choice away under *Tile surface*.
+  Bar → Main menu → _Kufic calligraphy_. Raised 3D and glass tiles are a
+  choice away under _Tile surface_.
 
 - **Fresh screenshots.** Most screenshots in the README and the guides
   were shot again, each on its own wallpaper, so they no longer blur together and the
@@ -2079,9 +2080,9 @@ runs on River Classic.
   engraved into the tile like etched glass, deepen gently under the
   pointer, keep every label at full readable contrast in light and dark
   themes, and follow right-to-left layouts. Studio → Bar → Main menu
-  lets you make them yours: turn *Tile patterns* off for plain tiles, pick
-  a *Tile surface* (Flat, 3D or see-through Glass) and give the tiles a
-  *Tile shadow*.
+  lets you make them yours: turn _Tile patterns_ off for plain tiles, pick
+  a _Tile surface_ (Flat, 3D or see-through Glass) and give the tiles a
+  _Tile shadow_.
 
 ### Fixed
 
@@ -2172,21 +2173,21 @@ No more CPU driver names in the Power panel.
 ### New
 
 - **A Modern style for the Power panel.** Pick it in Studio → Power &
-  idle (*Power panel style*) and the battery leads: a large charge ring
+  idle (_Power panel style_) and the battery leads: a large charge ring
   with the percentage and its state inside, the time left right under it,
   health, capacity and chemistry at a glance, and a smooth graph of the
   last hours of charge. The power profiles become one simple Power saver /
   Balanced / Performance switch showing only the profiles your computer
   has, and the charge limit is a single switch that says when charging
   stops and resumes (shown only where it can really be changed). Voltage,
-  cycles, temperature and the CPU driver wait in a *Details* section that
+  cycles, temperature and the CPU driver wait in a _Details_ section that
   stays folded until you open it. The panel you know stays the default,
   as the Classic style. The design follows a suggestion in #26.
 - **The battery breathes while it charges.** Plug in and the battery in
   the bar gently pulses until it stops charging, so you can tell at a
   glance that power is going in. It stays still with Reduce motion on, and
-  you can turn it off in Studio → Power & idle (*Pulse the battery while
-  charging*).
+  you can turn it off in Studio → Power & idle (_Pulse the battery while
+  charging_).
 
 ### Improved
 
@@ -2206,7 +2207,7 @@ apply. Better translations.
 - **Notifications joined to the bar, on more setups.** With a bottom dock
   on one display only, bottom notifications on another display now join
   the bar there instead of staying floating cards (Studio no longer locks
-  *Join the bar* for them). Joined notifications also open on the display
+  _Join the bar_ for them). Joined notifications also open on the display
   whose bar they're shaped for, rather than sometimes taking one
   display's shape on another. And on a narrow screen under a wide notch,
   notifications stay as floating cards instead of squeezing into a
@@ -2216,11 +2217,11 @@ apply. Better translations.
   shows the ones that fit and the rest wait their turn; before, the last
   ones could hang off the edge and time out unseen.
 - **Studio shows what's saved, even when it can't apply.** A switch that
-  doesn't work with your current setup (like *Join the bar* under a
+  doesn't work with your current setup (like _Join the bar_ under a
   floating bar) used to show as off although it was still on. It now
   shows its saved state, dimmed, and you can still turn it off.
-- **Better translations.** In the bar designer, Russian *Move up* and
-  *Move down* now read as actions, and the presets' description is a
+- **Better translations.** In the bar designer, Russian _Move up_ and
+  _Move down_ now read as actions, and the presets' description is a
   full sentence in Hindi, Urdu and Turkish. The Bengali note about the
   dock and notifications reads more naturally.
 
@@ -2493,7 +2494,7 @@ developer tools.
   languages, in the author's own words where the original exists.
 
 - **Hide the slider handle.** Prefer a plain fill? Set Themes → Style →
-  **Slider handle** to *None* and sliders show just their rounded fill, with
+  **Slider handle** to _None_ and sliders show just their rounded fill, with
   no handle line. ([#20](https://github.com/theHamdiz/mandara/issues/20))
 
 - **Launcher looks.** Studio → Launcher has a new **Launcher looks** picker
@@ -2643,7 +2644,7 @@ clipboard and Print for screenshots.
   file, leaving out anything your compositor version doesn't support. It
   runs with `mandara setup`, whenever Mandara rewrites its file, and once
   at start-up after your config or compositor changed, with one
-  notification for new problems (and *Remind me later*). In a terminal:
+  notification for new problems (and _Remind me later_). In a terminal:
   `mandara setup --check` and `mandara setup --fix <id>=comment`.
 - **Desktop widgets take any shape.** Every desktop widget can now sit
   on a circle, a squircle, a scalloped cookie, a flower, a pentagon, a
@@ -2799,14 +2800,14 @@ clipboard and Print for screenshots.
   slideshow …` command.
 - **A sharper depth clock, if you want it.** The part of your wallpaper
   drawn over the desktop clock now comes from its own built-in plugin,
-  *Wallpaper depth*, with two modes in Studio → Wallpaper: *Hand-tuned*
-  (what you had, no download) or *Model*, a small depth model (27 MB,
+  _Wallpaper depth_, with two modes in Studio → Wallpaper: _Hand-tuned_
+  (what you had, no download) or _Model_, a small depth model (27 MB,
   downloaded once when you pick it) that sees what is near and far in the
   picture. It cuts out antlers, skylines and ridges cleanly, and lets you
   slide the clock deeper into the scene or nearer. It runs once per
   wallpaper at the lowest priority in a separate helper that exits right
   after, so the shell itself uses no extra memory.
-- **Place the clock for you.** *Place the clock* (or `mandara msg depth
+- **Place the clock for you.** _Place the clock_ (or `mandara msg depth
   place-clock`) moves the desktop clock to where the wallpaper's subject
   rises into it.
 
@@ -2846,7 +2847,7 @@ clipboard and Print for screenshots.
 
 - **The date stays readable over a depth wallpaper.** The clock's digits can
   still tuck behind the wallpaper's subject, but the date line now comes to
-  the front as soon as anything covers it, and *Place the clock* aims for a
+  the front as soon as anything covers it, and _Place the clock_ aims for a
   lighter overlap so no digit disappears.
 
 - **Sidebars fit the bar like puzzle pieces.** A flush sidebar now uses

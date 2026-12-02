@@ -127,14 +127,27 @@ y = -0.12
 depth = "front"
 
 [dock]
-pinned = ["org.mandara.demo.files", "org.mandara.demo.browser", "org.mandara.demo.terminal", "org.mandara.demo.music", "org.mandara.demo.photos"]
+pinned = [
+  "org.mandara.demo.files",
+  "org.mandara.demo.browser",
+  "org.mandara.demo.terminal",
+  "org.mandara.demo.music",
+  "org.mandara.demo.photos",
+]
 
 [location]
 shared = true
 
 [plugins]
 defaults_version = 1
-enabled = ["dock", "desktop-clocks", "desktop-calendar", "desktop-countdown", "desktop-weather", "wallpaper-generator"]
+enabled = [
+  "dock",
+  "desktop-clocks",
+  "desktop-calendar",
+  "desktop-countdown",
+  "desktop-weather",
+  "wallpaper-generator",
+]
 
 [wallpaper]
 path = "/home/demo/Pictures/Wallpapers/Generated/dunes-000029-2880x1620.png"

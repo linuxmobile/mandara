@@ -5,10 +5,10 @@ text, so accuracy comes first: every verse and hadith was copied by a
 program from the sources below. Nothing was retyped, paraphrased,
 shortened, "fixed" or reconstructed from memory.
 
-| File | What it holds |
-|---|---|
-| `quran.json` | 114 surahs (metadata) and the 123 verses that mention Paradise |
-| `hadith.json` | the 584 hadith of Sahih al-Bukhari (311) and Sahih Muslim (273) that mention Paradise |
+| File                    | What it holds                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `quran.json`            | 114 surahs (metadata) and the 123 verses that mention Paradise                                                     |
+| `hadith.json`           | the 584 hadith of Sahih al-Bukhari (311) and Sahih Muslim (273) that mention Paradise                              |
 | `hadith-ai-<lang>.json` | added separately: AI renderings of the hadith meanings in German, Spanish, Hindi, Chinese and Japanese (see below) |
 
 The paths (deeds and manners that lead to Jannah) are in
@@ -83,32 +83,32 @@ The paths (deeds and manners that lead to Jannah) are in
 
 #### Excluded: other words spelled جنة
 
-| Verses | Word | Meaning |
-|---|---|---|
-| 114:6, 7:184, 11:119, 23:25, 23:70, 32:13, 34:8, 34:46, 37:158 | `جِنَّة` (kasra) | jinn, or madness |
-| 53:32 | `أَجِنَّة` | embryos |
-| 58:16, 63:2 | `جُنَّة` (damma) | a shield (their oaths) |
+| Verses                                                         | Word          | Meaning                |
+| -------------------------------------------------------------- | ------------- | ---------------------- |
+| 114:6, 7:184, 11:119, 23:25, 23:70, 32:13, 34:8, 34:46, 37:158 | `جِنَّة` (kasra) | jinn, or madness       |
+| 53:32                                                          | `أَجِنَّة`        | embryos                |
+| 58:16, 63:2                                                    | `جُنَّة` (damma) | a shield (their oaths) |
 
 #### Excluded: earthly gardens
 
-| Verse | Why |
-|---|---|
-| 2:265, 2:266 | parables: a garden on a height; a garden burnt by a whirlwind |
-| 6:99, 6:141 | gardens grown by rain; trellised gardens and crops |
-| 13:4 | gardens of grapevines on earth |
-| 17:91 | the Quraysh demand a garden of palms |
-| 18:32, 18:33, 18:35, 18:39, 18:40 | the parable of the two gardens (18:34, 18:36–38, 18:41–42 do not use the word) |
-| 23:19 | gardens of palms and grapevines |
-| 25:8 | "does he not have a garden to eat from?" |
-| 25:10 | **borderline:** "gardens beneath which rivers flow, and palaces" that Allah could have given the Prophet ﷺ instead of what they demanded. Most commentators (al-Tabari via Mujahid, Ibn Kathir) read it as this world, so it is left out. |
-| 26:57, 26:134, 26:147 | the gardens of Pharaoh's people, of 'Ad, of Thamud |
-| 34:15, 34:16 | the two gardens of Saba' |
-| 36:34 | gardens of palms on the revived earth |
-| 44:25 | the gardens Pharaoh's people left behind |
-| 50:9 | gardens grown by blessed rain |
-| 68:17 | the owners of the garden (68:18–33 do not use the word) |
-| 71:12 | Noah promises gardens in this world |
-| 78:16 | gardens of entwined growth |
+| Verse                             | Why                                                                                                                                                                                                                                       |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2:265, 2:266                      | parables: a garden on a height; a garden burnt by a whirlwind                                                                                                                                                                             |
+| 6:99, 6:141                       | gardens grown by rain; trellised gardens and crops                                                                                                                                                                                        |
+| 13:4                              | gardens of grapevines on earth                                                                                                                                                                                                            |
+| 17:91                             | the Quraysh demand a garden of palms                                                                                                                                                                                                      |
+| 18:32, 18:33, 18:35, 18:39, 18:40 | the parable of the two gardens (18:34, 18:36–38, 18:41–42 do not use the word)                                                                                                                                                            |
+| 23:19                             | gardens of palms and grapevines                                                                                                                                                                                                           |
+| 25:8                              | "does he not have a garden to eat from?"                                                                                                                                                                                                  |
+| 25:10                             | **borderline:** "gardens beneath which rivers flow, and palaces" that Allah could have given the Prophet ﷺ instead of what they demanded. Most commentators (al-Tabari via Mujahid, Ibn Kathir) read it as this world, so it is left out. |
+| 26:57, 26:134, 26:147             | the gardens of Pharaoh's people, of 'Ad, of Thamud                                                                                                                                                                                        |
+| 34:15, 34:16                      | the two gardens of Saba'                                                                                                                                                                                                                  |
+| 36:34                             | gardens of palms on the revived earth                                                                                                                                                                                                     |
+| 44:25                             | the gardens Pharaoh's people left behind                                                                                                                                                                                                  |
+| 50:9                              | gardens grown by blessed rain                                                                                                                                                                                                             |
+| 68:17                             | the owners of the garden (68:18–33 do not use the word)                                                                                                                                                                                   |
+| 71:12                             | Noah promises gardens in this world                                                                                                                                                                                                       |
+| 78:16                             | gardens of entwined growth                                                                                                                                                                                                                |
 
 #### The garden of Adam
 
@@ -166,18 +166,18 @@ Every verse and hadith carries one or more of these fixed ids. They were
 assigned by reading each item (the Arabic and an English translation), not
 by keywords alone.
 
-| Id | Meaning |
-|---|---|
+| Id            | Meaning                                                                     |
+| ------------- | --------------------------------------------------------------------------- |
 | `description` | what Jannah is like: gardens, palaces, shade, rivers, food, drink, garments |
-| `deeds` | actions that lead there |
-| `barriers` | what keeps a person from it |
-| `people` | who enters, who enters first, its people's traits |
-| `mercy` | Allah's mercy, hope, forgiveness, intercession |
-| `levels` | degrees, gates, al-Firdaws |
-| `vision` | seeing Allah (including 10:26, "the best and more") |
-| `eternity` | forever, no death, no sorrow |
-| `family` | parents, children, spouses |
-| `adam` | the garden of Adam |
+| `deeds`       | actions that lead there                                                     |
+| `barriers`    | what keeps a person from it                                                 |
+| `people`      | who enters, who enters first, its people's traits                           |
+| `mercy`       | Allah's mercy, hope, forgiveness, intercession                              |
+| `levels`      | degrees, gates, al-Firdaws                                                  |
+| `vision`      | seeing Allah (including 10:26, "the best and more")                         |
+| `eternity`    | forever, no death, no sorrow                                                |
+| `family`      | parents, children, spouses                                                  |
+| `adam`        | the garden of Adam                                                          |
 
 ## Numbering and how to verify
 
@@ -219,22 +219,22 @@ To check a verse: `quran-2:25` is surah 2, ayah 25, on
 A translation is left out, never replaced, when it is a different hadith
 or misses or contradicts the Paradise content of the Arabic:
 
-| Hadith | Language | Why |
-|---|---|---|
-| Bukhari 1363 | tr | covers Thabit's hadith only; Jundub's ("I have forbidden Paradise for him") is missing |
-| Bukhari 1374 | tr | leaves out the believer's seat in Paradise |
-| Bukhari 1791 | tr | stops before the glad tidings to Khadija |
-| Bukhari 2826 | tr | leaves out that both men enter Paradise |
-| Bukhari 3450 | tr | covers only the Dajjal part |
-| Bukhari 3623 | tr | a different hadith (Abu Musa's dream) |
-| Bukhari 6306 | tr | cut off after the opening line |
-| Bukhari 6956 | tr | translates only the trailing fiqh remark |
-| Bukhari 7463 | tr | says "to put him in Hell" where the Arabic says "admit him to Paradise" |
-| Muslim 963a | tr | a commentary-laden text without the prayer for Paradise |
-| Muslim 2565a | tr | a different narration (deeds shown on Monday and Thursday) |
-| Muslim 11b, 12a, 17b | ru | cut off before the mention of Paradise |
-| Muslim 216a | ru | a different hadith |
-| Muslim 27b | fr | says "will never enter Hell" where the Arabic says "will not be kept from Paradise" |
+| Hadith               | Language | Why                                                                                    |
+| -------------------- | -------- | -------------------------------------------------------------------------------------- |
+| Bukhari 1363         | tr       | covers Thabit's hadith only; Jundub's ("I have forbidden Paradise for him") is missing |
+| Bukhari 1374         | tr       | leaves out the believer's seat in Paradise                                             |
+| Bukhari 1791         | tr       | stops before the glad tidings to Khadija                                               |
+| Bukhari 2826         | tr       | leaves out that both men enter Paradise                                                |
+| Bukhari 3450         | tr       | covers only the Dajjal part                                                            |
+| Bukhari 3623         | tr       | a different hadith (Abu Musa's dream)                                                  |
+| Bukhari 6306         | tr       | cut off after the opening line                                                         |
+| Bukhari 6956         | tr       | translates only the trailing fiqh remark                                               |
+| Bukhari 7463         | tr       | says "to put him in Hell" where the Arabic says "admit him to Paradise"                |
+| Muslim 963a          | tr       | a commentary-laden text without the prayer for Paradise                                |
+| Muslim 2565a         | tr       | a different narration (deeds shown on Monday and Thursday)                             |
+| Muslim 11b, 12a, 17b | ru       | cut off before the mention of Paradise                                                 |
+| Muslim 216a          | ru       | a different hadith                                                                     |
+| Muslim 27b           | fr       | says "will never enter Hell" where the Arabic says "will not be kept from Paradise"    |
 
 Kept as the dataset has them, although a reader may notice:
 

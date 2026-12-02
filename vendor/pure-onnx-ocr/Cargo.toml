@@ -23,10 +23,7 @@ publish = false
 
 [features]
 default = ["multithread"]
-multithread = [
-    "tract-linalg/multithread-mm",
-    "dep:rayon",
-]
+multithread = ["tract-linalg/multithread-mm", "dep:rayon"]
 
 [lib]
 name = "pure_onnx_ocr"

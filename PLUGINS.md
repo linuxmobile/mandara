@@ -80,7 +80,7 @@ cp target/wasm32-wasip2/release/my_plugin.wasm ~/.local/share/mandara/plugins-de
 ```
 
 The plugin appears in **Studio → Plugins** within a second: on Installed,
-under *Third-party*, with a *Development* badge. Plugins in the development
+under _Third-party_, with a _Development_ badge. Plugins in the development
 folder are enabled automatically. Add it to the bar from its product page
 or the bar designer (Studio → Bars → Bar), or open its panel with
 `mandara msg panel open my-plugin`.
@@ -129,15 +129,15 @@ and every setting type. A unit test checks it with the real parser
 (`mandara_plugins::authoring::EXAMPLE_MANIFEST`). The essentials:
 
 ```toml
-id = "moon-phase"            # 1–64 lowercase letters, digits, - and _; unique
+id = "moon-phase" # 1–64 lowercase letters, digits, - and _; unique
 name = "Moon phase"
 description = "Tonight's moon: phase, illumination and days to the next full moon"
 author = "Your Name"
-version = "0.1.0"            # default "0.0.0"
-zone = "right"               # default bar zone: left | center | right
-entry = "plugin.wasm"        # the component, relative to this folder (default; no absolute path, no `..`)
-permissions = []             # capabilities it asks for (see Capabilities)
-homepage = "https://github.com/you/mandara-moon-phase"   # "Homepage" button in Studio
+version = "0.1.0" # default "0.0.0"
+zone = "right" # default bar zone: left | center | right
+entry = "plugin.wasm" # the component, relative to this folder (default; no absolute path, no `..`)
+permissions = [] # capabilities it asks for (see Capabilities)
+homepage = "https://github.com/you/mandara-moon-phase" # "Homepage" button in Studio
 
 # Name and description per language (ISO 639-1 codes).
 [i18n.ar]
@@ -205,30 +205,30 @@ export!(MyPlugin);
 
 **Exports:** your plugin provides these.
 
-| Function | Purpose |
-|---|---|
-| `negotiate(host)` | Called first, with the API level, the host's features and Mandara's version. Return the features you use; a host lacking one refuses to load the plugin with a clear message instead of half-working. |
-| `init()` | Runs once after `negotiate`. Return `Err` to refuse to load. |
-| `render(theme, context)` | The view for a surface (`bar`, `panel`, `sidebar`, `desktop`, `studio`) and outlet (`""` for your bar item, panel and sidebar card; a `[[widgets]]` id; a `[[studio-tabs]]` id), or none for nothing there. |
-| `on-event(event)` | Input (a click, typed text, Enter, a switch, a slider, a choice, a key, a list's visible rows), a launcher choice, a command, and broker replies. Afterwards every surface of the plugin renders again. |
-| `refresh-ms()` | How often to render again while a surface is on screen, in milliseconds (`0` = only after events). While reduce motion is on, anything else is at least 250 ms (the recommended default); with full motion, down to 33 ms (~one animation frame). It runs only while a surface is drawn: a closed panel or a hidden sidebar costs nothing. |
-| `launcher-query(provider, query, limit)` | Results for one of your `[[launcher]]` providers, under a 30 ms launcher budget (past it the plugin stops). At most 24 results. |
-| `on-call(caller, operation, payload)` | Another plugin calls an operation you list in `serves`. JSON in, JSON out. |
+| Function                                 | Purpose                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `negotiate(host)`                        | Called first, with the API level, the host's features and Mandara's version. Return the features you use; a host lacking one refuses to load the plugin with a clear message instead of half-working.                                                                                                                                      |
+| `init()`                                 | Runs once after `negotiate`. Return `Err` to refuse to load.                                                                                                                                                                                                                                                                               |
+| `render(theme, context)`                 | The view for a surface (`bar`, `panel`, `sidebar`, `desktop`, `studio`) and outlet (`""` for your bar item, panel and sidebar card; a `[[widgets]]` id; a `[[studio-tabs]]` id), or none for nothing there.                                                                                                                                |
+| `on-event(event)`                        | Input (a click, typed text, Enter, a switch, a slider, a choice, a key, a list's visible rows), a launcher choice, a command, and broker replies. Afterwards every surface of the plugin renders again.                                                                                                                                    |
+| `refresh-ms()`                           | How often to render again while a surface is on screen, in milliseconds (`0` = only after events). While reduce motion is on, anything else is at least 250 ms (the recommended default); with full motion, down to 33 ms (~one animation frame). It runs only while a surface is drawn: a closed panel or a hidden sidebar costs nothing. |
+| `launcher-query(provider, query, limit)` | Results for one of your `[[launcher]]` providers, under a 30 ms launcher budget (past it the plugin stops). At most 24 results.                                                                                                                                                                                                            |
+| `on-call(caller, operation, payload)`    | Another plugin calls an operation you list in `serves`. JSON in, JSON out.                                                                                                                                                                                                                                                                 |
 
 **Host imports:** Mandara provides these.
 
-| Function | Purpose |
-|---|---|
-| `log(message)` | Writes to Mandara's log, tagged with your id. |
-| `now-unix-ms()` | The current time, in milliseconds since the Unix epoch. |
-| `setting(key)` | Your `[plugins.settings.<id>]` value, as JSON (the declared default until the user changes it). |
-| `command(line)` | Queues one of Mandara's interface commands. Needs the `commands` permission (and, for commands a capability covers, that capability). |
-| `locale()` | The interface language: `en`, `ar`, `fa`, `ur`, `es`, `pt`, `fr`, `it`, `de`, `tr`, `ru`, `hi`, `mr`, `bn`, `te`, `id`, `sw`, `vi`, `zh`, `ja` or `ko`. |
-| `translate(text)` | Looks `text` up in your `locales/` catalog. |
-| `submit(request)` | Asks a host service for something: returns a request id at once, never waits. The answer arrives as a `replies` event. |
-| `cancel(id)` | Ends a subscription or drops a waiting request. |
-| `granted()` | The capabilities granted right now. |
-| `asset-image(name)` | An image handle for a PNG, JPEG or WebP in your `assets/` folder (at most 512 KiB, no folders, no links out of `assets/`). |
+| Function                                               | Purpose                                                                                                                                                                                                                     |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `log(message)`                                         | Writes to Mandara's log, tagged with your id.                                                                                                                                                                               |
+| `now-unix-ms()`                                        | The current time, in milliseconds since the Unix epoch.                                                                                                                                                                     |
+| `setting(key)`                                         | Your `[plugins.settings.<id>]` value, as JSON (the declared default until the user changes it).                                                                                                                             |
+| `command(line)`                                        | Queues one of Mandara's interface commands. Needs the `commands` permission (and, for commands a capability covers, that capability).                                                                                       |
+| `locale()`                                             | The interface language: `en`, `ar`, `fa`, `ur`, `es`, `pt`, `fr`, `it`, `de`, `tr`, `ru`, `hi`, `mr`, `bn`, `te`, `id`, `sw`, `vi`, `zh`, `ja` or `ko`.                                                                     |
+| `translate(text)`                                      | Looks `text` up in your `locales/` catalog.                                                                                                                                                                                 |
+| `submit(request)`                                      | Asks a host service for something: returns a request id at once, never waits. The answer arrives as a `replies` event.                                                                                                      |
+| `cancel(id)`                                           | Ends a subscription or drops a waiting request.                                                                                                                                                                             |
+| `granted()`                                            | The capabilities granted right now.                                                                                                                                                                                         |
+| `asset-image(name)`                                    | An image handle for a PNG, JPEG or WebP in your `assets/` folder (at most 512 KiB, no folders, no links out of `assets/`).                                                                                                  |
 | `get(key)`, `set(key, value)`, `remove(key)`, `keys()` | Your private storage (`storage` interface): kept across restarts in `~/.local/share/mandara/plugin-storage/<id>.json`, out of every other plugin's reach, at most 1024 keys, 128-byte keys, 64 KiB values and 1 MiB in all. |
 
 **Features** `negotiate` may name (this host has all of them): `ui.layout`,
@@ -255,23 +255,23 @@ and keyboard focus across renders), `kind`, `text`, `hint` (placeholder,
 tooltip or image description), `action`, `value`, `min`, `max`, `step`,
 `index`, `children`, `style`, `options`, `image`, `marks` and `disabled`.
 
-| Kind | Meaning |
-|---|---|
-| `row` / `column` | Children side by side / stacked, `style.gap` apart. `style.align`: `auto` (rows centre, columns stretch), `start`, `center`, `end`, `stretch`. |
-| `group` | An inset grouped section: one quiet rounded surface whose children are rows separated by hairlines, the settings-list look. Prefer groups to cards in cards. |
-| `card` | A rounded card. |
-| `grid` | Children in `index` equal columns (1–12). |
-| `scroll` | A vertical scroll area, `style.height` tall. |
-| `list` | A virtual list: `index` rows of `style.min-height` each (default 36) in a `style.height` viewport. Send only the rows around what's visible as children (rows `value` .. `value + children`); scrolling elsewhere sends a `range(first, count)` event, and rows you haven't sent draw as placeholders. Mark rows `grow` to fill the width. |
-| `text`, `icon` | A label; a bundled icon by name. |
-| `button` | `style.tone`: `accent` is your one filled primary action, `muted` a plain text button, anything else a quiet tinted button. Children (an icon) come before `text`. |
-| `meter`, `spacer`, `divider` | Progress (`value` 0–1), flexible space, a thin rule. |
-| `input` | A text field: `text` is its value, `hint` its placeholder; sends `text` while typing and `submit` on Enter. |
-| `toggle` | A switch (on when `value` ≥ 0.5) with `text` as its label; sends `checked`. |
-| `slider` | `min`..`max`, snapping to `step`; sends `number` once per value reached, not per pointer move. |
-| `choice` | A segmented control: `options` (`value`, `label`), the chosen one at `index`, raised; sends `choice`. |
-| `image` | A host-issued image handle, drawn at `style.width` × `style.height` with `style.radius`. Pictures are decoded once at the size they're drawn by Mandara's bounded thumbnail worker, never full size. |
-| `canvas` | Vector `marks` (`rect`, `ellipse`, `line`) in fractions of the canvas, with a tone, opacity and corner radius: bars, rings, sparklines and charts. Without a width a canvas fills its parent. |
+| Kind                         | Meaning                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `row` / `column`             | Children side by side / stacked, `style.gap` apart. `style.align`: `auto` (rows centre, columns stretch), `start`, `center`, `end`, `stretch`.                                                                                                                                                                                             |
+| `group`                      | An inset grouped section: one quiet rounded surface whose children are rows separated by hairlines, the settings-list look. Prefer groups to cards in cards.                                                                                                                                                                               |
+| `card`                       | A rounded card.                                                                                                                                                                                                                                                                                                                            |
+| `grid`                       | Children in `index` equal columns (1–12).                                                                                                                                                                                                                                                                                                  |
+| `scroll`                     | A vertical scroll area, `style.height` tall.                                                                                                                                                                                                                                                                                               |
+| `list`                       | A virtual list: `index` rows of `style.min-height` each (default 36) in a `style.height` viewport. Send only the rows around what's visible as children (rows `value` .. `value + children`); scrolling elsewhere sends a `range(first, count)` event, and rows you haven't sent draw as placeholders. Mark rows `grow` to fill the width. |
+| `text`, `icon`               | A label; a bundled icon by name.                                                                                                                                                                                                                                                                                                           |
+| `button`                     | `style.tone`: `accent` is your one filled primary action, `muted` a plain text button, anything else a quiet tinted button. Children (an icon) come before `text`.                                                                                                                                                                         |
+| `meter`, `spacer`, `divider` | Progress (`value` 0–1), flexible space, a thin rule.                                                                                                                                                                                                                                                                                       |
+| `input`                      | A text field: `text` is its value, `hint` its placeholder; sends `text` while typing and `submit` on Enter.                                                                                                                                                                                                                                |
+| `toggle`                     | A switch (on when `value` ≥ 0.5) with `text` as its label; sends `checked`.                                                                                                                                                                                                                                                                |
+| `slider`                     | `min`..`max`, snapping to `step`; sends `number` once per value reached, not per pointer move.                                                                                                                                                                                                                                             |
+| `choice`                     | A segmented control: `options` (`value`, `label`), the chosen one at `index`, raised; sends `choice`.                                                                                                                                                                                                                                      |
+| `image`                      | A host-issued image handle, drawn at `style.width` × `style.height` with `style.radius`. Pictures are decoded once at the size they're drawn by Mandara's bounded thumbnail worker, never full size.                                                                                                                                       |
+| `canvas`                     | Vector `marks` (`rect`, `ellipse`, `line`) in fractions of the canvas, with a tone, opacity and corner radius: bars, rings, sparklines and charts. Without a width a canvas fills its parent.                                                                                                                                              |
 
 Nodes with an `action` are focusable: Enter or Space activates them, and
 other keys arrive as `key` events (with Ctrl, Alt, Shift and Super). A view
@@ -299,11 +299,11 @@ plugin:
 
 ```toml
 [[widgets]]
-id = "moon"                     # lowercase letters, digits and - (unique)
-name = "Moon tonight"           # translated through locales/
+id = "moon" # lowercase letters, digits and - (unique)
+name = "Moon tonight" # translated through locales/
 description = "Tonight's phase, large"
-icon = "moon"                   # a bundled icon (default "package")
-width = 280                     # logical px at scale 1 (default 320 × 180)
+icon = "moon" # a bundled icon (default "package")
+width = 280 # logical px at scale 1 (default 320 × 180)
 height = 200
 ```
 
@@ -389,32 +389,32 @@ time, and Mandara checks the live grants when each request arrives:
 revoking closes open subscriptions at once and image handles that relied on
 the grant stop drawing. Ask only for what you use.
 
-| Capability | Operations (payload → answer) |
-|---|---|
-| `commands` | Interface commands through `host::command` (declaring it is consent; commands a capability below covers need that capability too). |
-| `media.read` | `status` → the track (`title`, `artist`, `album`, `position`, `length`, `status`, `can_next`, `can_seek`, `volume`, `art` image handle, `at_ms`); `subscribe` → the same, again on every change. |
-| `media.control` | `play-pause`, `next`, `previous`, `seek {seconds}`, `volume {level 0–1}`. |
-| `wallpaper.read` | `current` → `{name, image}`; `list {offset, limit ≤ 60}` → `{total, offset, items: [{name, image}]}` of the wallpaper folder. |
-| `wallpaper.set` | `apply {image}`: a handle from `wallpaper.read` or `files.folders` only (needs a user gesture). |
-| `files.folders` | `folders` → the folders the person chose for you in Studio (`{id, name}`, never paths); `list {folder, offset, limit}` → image names and handles (or `list {project, offset, limit}` for the pictures inside one project); `projects {folder, offset, limit ≤ 60}` → `{total, offset, items: [{project, name, title, kind, live, preview}]}`, the folders directly inside it as opaque project handles, with the title and type from a `project.json`, `live` when it can run as a live wallpaper, and a preview image handle (its declared preview, else its first image, `0` when none); `choose` opens your Studio page to add one (needs a user gesture). |
-| `files.read` | With `files.folders` and an approved folder: `entries {folder, offset, limit ≤ 60}` (or `{directory: handle, ...}`) lists regular files and subfolders as `{name, kind, handle, size}`; `read {file: handle, offset, limit ≤ 65536}` returns `{encoding: "base64", body, size, offset, next_offset, eof}`. Entries scan at most 20,000 names and report `truncated`. Links and special files are skipped. This permission is separate from image/project browsing and must be granted explicitly. |
-| `wallpaper.live` | `render {project, output?}` plays a project handle from `projects` as a live wallpaper, on one display (a name from `status`) or on every display that shows the wallpaper (needs a user gesture) → `{rendering: [outputs], renderer}`; `stop {output?}` ends your scenes → `{stopped}`; `status` → `{renderer, problem?, outputs: [{output, state: off, running, paused or failed, plugin, error}]}`. Needs `files.folders` too. |
-| `notifications.send` | `send {title, body}`. |
-| `windows.read` | `list`, `active` (the JSON of `mandara msg window list` / `window active`). |
-| `windows.control` | `focus {id}`, `close {id}` (closing needs a user gesture). |
-| `workspaces.read` | `list`. |
-| `workspaces.control` | `view {workspace 1–32}`. |
-| `system.read` | `resources`, `power`. |
-| `clipboard.read` | `text` → the copied text (needs a user gesture). |
-| `clipboard.write` | `text {text}` copies it. |
-| `open.web` | `open {url}`: https only, no user name or password (needs a user gesture). |
-| `osd.show` | `show {title, icon, level 0–100}`. |
-| `theme.control` | `mode {mode: "light" or "dark"}`. |
-| `events` | `subscribe {topic}`: `theme`, `wallpaper`, and with their read capability `windows`, `workspaces` and `power`, and with `wallpaper.live` `live-wallpaper` (the `outputs` of `status`). Each change arrives as `{topic, value}`. |
-| `timers` | `after {ms}` (5 s to 1 day) or `every {ms}` (at least a minute): wake-ups arrive as replies. Needs no grant. |
-| `launcher.global` | Not a service: lets your `global` launcher providers see plain searches and add results to them (at most 2 plugins are asked per search). |
-| `net:<host>` | `fetch {url, method GET or POST, body}` returns text (256 KiB); `fetch-binary` returns up to 128 KiB as `{status, encoding: "base64", body}`; `fetch-image {url}` uses GET and returns `{status, image}` for a PNG, JPEG or WebP thumbnail (512 KiB encoded, at most 2048 px per side). All use the exact approved HTTPS host on port 443, no redirects/proxy/private addresses, and the existing 10 s network budget. Request bodies stay under 16 KiB. Two requests run at a time, with at most 32 waiting across plugins. |
-| `plugins.call:<id>` | Any operation plugin `<id>` lists in `serves`, with a JSON payload; answered on the next tick (calls never nest). |
+| Capability           | Operations (payload → answer)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `commands`           | Interface commands through `host::command` (declaring it is consent; commands a capability below covers need that capability too).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `media.read`         | `status` → the track (`title`, `artist`, `album`, `position`, `length`, `status`, `can_next`, `can_seek`, `volume`, `art` image handle, `at_ms`); `subscribe` → the same, again on every change.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `media.control`      | `play-pause`, `next`, `previous`, `seek {seconds}`, `volume {level 0–1}`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `wallpaper.read`     | `current` → `{name, image}`; `list {offset, limit ≤ 60}` → `{total, offset, items: [{name, image}]}` of the wallpaper folder.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `wallpaper.set`      | `apply {image}`: a handle from `wallpaper.read` or `files.folders` only (needs a user gesture).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `files.folders`      | `folders` → the folders the person chose for you in Studio (`{id, name}`, never paths); `list {folder, offset, limit}` → image names and handles (or `list {project, offset, limit}` for the pictures inside one project); `projects {folder, offset, limit ≤ 60}` → `{total, offset, items: [{project, name, title, kind, live, preview}]}`, the folders directly inside it as opaque project handles, with the title and type from a `project.json`, `live` when it can run as a live wallpaper, and a preview image handle (its declared preview, else its first image, `0` when none); `choose` opens your Studio page to add one (needs a user gesture). |
+| `files.read`         | With `files.folders` and an approved folder: `entries {folder, offset, limit ≤ 60}` (or `{directory: handle, ...}`) lists regular files and subfolders as `{name, kind, handle, size}`; `read {file: handle, offset, limit ≤ 65536}` returns `{encoding: "base64", body, size, offset, next_offset, eof}`. Entries scan at most 20,000 names and report `truncated`. Links and special files are skipped. This permission is separate from image/project browsing and must be granted explicitly.                                                                                                                                                             |
+| `wallpaper.live`     | `render {project, output?}` plays a project handle from `projects` as a live wallpaper, on one display (a name from `status`) or on every display that shows the wallpaper (needs a user gesture) → `{rendering: [outputs], renderer}`; `stop {output?}` ends your scenes → `{stopped}`; `status` → `{renderer, problem?, outputs: [{output, state: off, running, paused or failed, plugin, error}]}`. Needs `files.folders` too.                                                                                                                                                                                                                             |
+| `notifications.send` | `send {title, body}`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `windows.read`       | `list`, `active` (the JSON of `mandara msg window list` / `window active`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `windows.control`    | `focus {id}`, `close {id}` (closing needs a user gesture).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `workspaces.read`    | `list`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `workspaces.control` | `view {workspace 1–32}`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `system.read`        | `resources`, `power`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `clipboard.read`     | `text` → the copied text (needs a user gesture).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `clipboard.write`    | `text {text}` copies it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `open.web`           | `open {url}`: https only, no user name or password (needs a user gesture).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `osd.show`           | `show {title, icon, level 0–100}`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `theme.control`      | `mode {mode: "light" or "dark"}`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `events`             | `subscribe {topic}`: `theme`, `wallpaper`, and with their read capability `windows`, `workspaces` and `power`, and with `wallpaper.live` `live-wallpaper` (the `outputs` of `status`). Each change arrives as `{topic, value}`.                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `timers`             | `after {ms}` (5 s to 1 day) or `every {ms}` (at least a minute): wake-ups arrive as replies. Needs no grant.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `launcher.global`    | Not a service: lets your `global` launcher providers see plain searches and add results to them (at most 2 plugins are asked per search).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `net:<host>`         | `fetch {url, method GET or POST, body}` returns text (256 KiB); `fetch-binary` returns up to 128 KiB as `{status, encoding: "base64", body}`; `fetch-image {url}` uses GET and returns `{status, image}` for a PNG, JPEG or WebP thumbnail (512 KiB encoded, at most 2048 px per side). All use the exact approved HTTPS host on port 443, no redirects/proxy/private addresses, and the existing 10 s network budget. Request bodies stay under 16 KiB. Two requests run at a time, with at most 32 waiting across plugins.                                                                                                                                  |
+| `plugins.call:<id>`  | Any operation plugin `<id>` lists in `serves`, with a JSON payload; answered on the next tick (calls never nest).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 **User gestures.** Reading the clipboard, opening a page, setting a
 wallpaper, starting a live wallpaper, closing a window and opening the
@@ -544,8 +544,8 @@ in [`art/`](plugins/examples/moon-phase/art) for every phase and hemisphere.
 Read [`src/lib.rs`](plugins/examples/moon-phase/src/lib.rs) alongside this;
 the notes below cover the parts every plugin has.
 
-| Its panel | Its tab in Studio → Desktop |
-|---|---|
+| Its panel                                                                                                                                                                                                                           | Its tab in Studio → Desktop                                                                                                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | <img src="docs/screenshots/plugin-showcase-dark.webp" alt="The moon-phase panel in the dark theme" width="300"/> <img src="docs/screenshots/plugin-showcase-light.webp" alt="The moon-phase panel in the light theme" width="300"/> | <img src="docs/screenshots/plugin-studio-tab-dark.webp" alt="The moon calendar tab in Studio, dark" width="420"/> <img src="docs/screenshots/plugin-studio-tab-light.webp" alt="The moon calendar tab in Studio, light" width="420"/> |
 
 **Named sizes on a 4 px rhythm.** Every size and gap is a constant:
@@ -656,13 +656,13 @@ the moon changes slowly.
 
   ```toml
   [[settings]]
-  key = "hemisphere"            # lowercase letters, digits, - and _
-  type = "choice"               # bool | number | text | choice
-  label = "Hemisphere"          # translated through locales/<code>.toml
+  key = "hemisphere" # lowercase letters, digits, - and _
+  type = "choice" # bool | number | text | choice
+  label = "Hemisphere" # translated through locales/<code>.toml
   help = "Where you watch from: it decides which side of the moon is lit"
   default = "north"
   choices = [{ value = "north", label = "Northern" }, { value = "south", label = "Southern" }]
-
+  
   [[settings]]
   key = "show_percent"
   type = "bool"
@@ -679,20 +679,20 @@ the moon changes slowly.
   type = "number"
   label = "Refresh every"
   default = 15
-  min = 5                       # min + max → a slider; otherwise a number field
+  min = 5 # min + max → a slider; otherwise a number field
   max = 60
   step = 5
   unit = " min"
   ```
 
-  | Field | Applies to | Meaning |
-  |---|---|---|
-  | `key` | all | Required, at most 64 characters. The name you read with `host::setting`. |
-  | `type` | all | `bool` (switch, the default), `number`, `text` or `choice`. |
-  | `label`, `help` | all | Shown in Studio and translated through your catalog; the key is used when `label` is empty. |
-  | `default` | all | Used until the user changes it; must match `type` (for `choice`, one of the values). Without one: `false`, `min` (or 0), `""`, or the first choice. |
-  | `min`, `max`, `step`, `unit` | `number` | Slider range (both `min` and `max`), snapping step and suffix. |
-  | `choices` | `choice` | Plain strings (`["north", "south"]`) or `{ value, label }` tables. |
+  | Field                        | Applies to | Meaning                                                                                                                                             |
+  | ---------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `key`                        | all        | Required, at most 64 characters. The name you read with `host::setting`.                                                                            |
+  | `type`                       | all        | `bool` (switch, the default), `number`, `text` or `choice`.                                                                                         |
+  | `label`, `help`              | all        | Shown in Studio and translated through your catalog; the key is used when `label` is empty.                                                         |
+  | `default`                    | all        | Used until the user changes it; must match `type` (for `choice`, one of the values). Without one: `false`, `min` (or 0), `""`, or the first choice. |
+  | `min`, `max`, `step`, `unit` | `number`   | Slider range (both `min` and `max`), snapping step and suffix.                                                                                      |
+  | `choices`                    | `choice`   | Plain strings (`["north", "south"]`) or `{ value, label }` tables.                                                                                  |
 
   Invalid declarations (bad key, a choice without choices, a default of the
   wrong type, `min` ≥ `max`, a step that isn't positive, a duplicate key)
@@ -707,6 +707,7 @@ the moon changes slowly.
   Read them with `host::setting("hemisphere")`, which returns the JSON text
   `"south"` (the declared default when the user hasn't chosen yet). A change
   in Studio reaches your plugin before its next render.
+
 - **Commands:** with `permissions = ["commands"]`, `host::command("media play-pause")`
   runs one of Mandara's interface commands, the same as `mandara msg …`.
   Only interface actions are allowed, because commands run outside the
@@ -730,7 +731,7 @@ the moon changes slowly.
 - **No other access:** there is no filesystem, network, environment or
   subprocess access (WASI is linked but empty). Each call has a 100 ms time budget (1 s for `init`). A
   call that runs past it, or traps, stops the plugin: its surfaces show
-  *plugin stopped* until it is reloaded (a rebuild or any change to its
+  _plugin stopped_ until it is reloaded (a rebuild or any change to its
   files, or a shell restart). Components are compiled to native code once
   and cached in `~/.cache/mandara/plugins/`. Loading is lazy: a plugin is
   instantiated the first time one of its surfaces is shown.
@@ -770,11 +771,11 @@ of these it supports.
 
 ## Where plugins live
 
-| Folder | Origin | Default |
-|---|---|---|
-| `~/.local/share/mandara/plugins-dev/` | your own, in development | enabled |
-| `~/.local/share/mandara/plugins/` | installed (marketplace or by hand) | opt-in (a marketplace install switches it on) |
-| `$XDG_DATA_DIRS/mandara/plugins/` (e.g. `/usr/share/mandara/plugins/`) | distribution packages | opt-in |
+| Folder                                                                 | Origin                             | Default                                       |
+| ---------------------------------------------------------------------- | ---------------------------------- | --------------------------------------------- |
+| `~/.local/share/mandara/plugins-dev/`                                  | your own, in development           | enabled                                       |
+| `~/.local/share/mandara/plugins/`                                      | installed (marketplace or by hand) | opt-in (a marketplace install switches it on) |
+| `$XDG_DATA_DIRS/mandara/plugins/` (e.g. `/usr/share/mandara/plugins/`) | distribution packages              | opt-in                                        |
 
 Mandara's built-in plugins are composable: a calm default set is on (the bar
 essentials, quick settings, media, weather, wallpaper, screenshot and
@@ -805,7 +806,7 @@ Any plugin can be switched off (`plugins disable <id>`), which stops its bar
 item, sidebar card, launcher entries, commands (they answer that the plugin
 is off) and background work. A built-in can also be removed
 (`plugins remove <id>`): off, out of the bar and sidebar layouts, and listed
-under *Removed Mandara plugins* in Studio until `plugins restore <id>` puts
+under _Removed Mandara plugins_ in Studio until `plugins restore <id>` puts
 it back where it was. The launcher, the session menu and the main menu are
 core and refuse both. Config: `[plugins] enabled`, `disabled`, `removed`
 (+ `removed_places`).
@@ -853,7 +854,7 @@ and no review queue.
    ```
 
 4. **That's it.** If the store policy permits it, your plugin shows up in **Studio → Plugins → Community**
-   (and in Discover's *New & updated* and *Community picks* shelves),
+   (and in Discover's _New & updated_ and _Community picks_ shelves),
    ranked by stars. Users can install, update or remove it with one click.
    Installing switches it on (it's added to `plugins.enabled`) and it loads
    live, without restarting the shell.
@@ -861,8 +862,8 @@ and no review queue.
 The topic discovers plugins, and the store's moderation policy filters the
 results. Forks and archived repositories are included (archived ones carry
 a badge). A repository without a usable release is
-still listed; installing it says *No release yet* (or *No plugin file yet*
-when releases exist but none has the archive) and offers *Check again*.
+still listed; installing it says _No release yet_ (or _No plugin file yet_
+when releases exist but none has the archive) and offers _Check again_.
 
 - **Which release:** the latest release if it has the archive, otherwise
   the newest published release that does, pre-releases included. Drafts
@@ -961,8 +962,8 @@ A release that fails is classed as one of three:
   sidebar card all show nothing.
 
 A failing release doesn't install. Studio flags that version with the
-reason ("This version (v1.2) isn't recommended: …") and offers *Install
-anyway* (with a second confirmation for a malicious one); an update that
+reason ("This version (v1.2) isn't recommended: …") and offers _Install
+anyway_ (with a second confirmation for a malicious one); an update that
 fails isn't applied and the installed version keeps running. The flag
 belongs to that release only: your next release is checked afresh, and
 when it passes the warning disappears.
@@ -1021,7 +1022,7 @@ xtask plugin-delta` in Mandara's repository).
 ### Updates
 
 Mandara checks installed marketplace plugins with its own update check:
-Studio → Plugins → **Updates**, the *N plugin updates · Update all* banner
+Studio → Plugins → **Updates**, the _N plugin updates · Update all_ banner
 on Installed and the About update card (**Include marketplace plugins**),
 or the command line:
 
@@ -1113,7 +1114,7 @@ If a pass changes anything, run every pass again.
   whatever you allocate at the peak stays reserved for as long as the
   plugin runs. Keep peaks small. Stream instead of buffering, reuse one
   scratch buffer, and give every collection a fixed upper bound (a ring of
-  the last *n* readings, not an ever-growing list).
+  the last _n_ readings, not an ever-growing list).
 - **Render cheaply.** `render` runs for every surface each time it is
   drawn. Compute when state changes (in `on-event`, or when the time moves past a
   boundary), keep the result, and only rebuild the small view tree from it.

@@ -5,13 +5,13 @@
 setting, whose default each test writes into a `plugin.toml` next to a copy
 of the component:
 
-| `mode`  | What it does                          | Expected verdict |
-|---------|---------------------------------------|------------------|
-| `ok`    | a bar item with a label               | passes           |
-| `empty` | a bar item whose only label is blank  | Placeholder      |
-| `trap`  | `init` panics                         | Broken           |
-| `spin`  | `bar` never returns                   | Broken (budget)  |
-| `eager` | `init` queues a command               | Malicious        |
+| `mode`  | What it does                         | Expected verdict |
+| ------- | ------------------------------------ | ---------------- |
+| `ok`    | a bar item with a label              | passes           |
+| `empty` | a bar item whose only label is blank | Placeholder      |
+| `trap`  | `init` panics                        | Broken           |
+| `spin`  | `bar` never returns                  | Broken (budget)  |
+| `eager` | `init` queues a command              | Malicious        |
 
 It was built from `fixture/` (a crate outside the workspace, against the
 real `wit/plugin.wit`):
