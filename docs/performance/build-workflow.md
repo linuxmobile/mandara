@@ -86,7 +86,7 @@ measurement recipe is the table above, one run per candidate.
 | A faster runnable optimized binary | `cargo fast` | Thin LTO, 8 CGUs; not for distribution |
 | Performance work | `cargo profiling` + `mandara msg diagnostics frames` | Symbols and line tables for `perf`/`samply` |
 | The shipped binary | `cargo dist` | Fat LTO, one CGU; the only build whose numbers count |
-| Probe one crate's compile cost | `cargo check -p <crate> --timings`, then read `target/cargo-timings/` | The report this page is built from |
+| Probe one crate's compile cost | `cargo check -p <crate> --timings` then `cargo xtask timings` | The second prints the ranking this page is built from |
 | New or changed translations | `MANDARA_I18N_DUMP=1 cargo test -p mandara-i18n` | Refreshes `locales/keys.txt` |
 | Changed a magic-number literal | `MANDARA_LITERALS_DUMP=1 cargo test -p mandara-ui --test no_hardcoded` | Rewrites the ratchet counts |
 
@@ -127,7 +127,25 @@ sccache --show-stats          # hit rate, and where the cache lives
 Revisit after P2-012 (duplicate majors): removing two of the three `syn` builds
 makes every cold compile cheaper for everyone, cached or not.
 
-## P1-005 — Build-time regression tracking (proposed, not enforced)
+## P1-005 — Build-time regression tracking
+
+### The tool: `cargo xtask timings`
+
+```bash
+cargo check -p mandara-compositor --timings
+cargo xtask timings                    # newest report, top 15
+cargo xtask timings --top 30 --json     # for a script or a diff
+cargo xtask timings --report target/cargo-timings/cargo-timing-….html
+```
+
+It reads Cargo's report and prints the accumulated unit time, the measured span,
+the slowest units and **per-crate totals summed across versions** — which is the
+number that matters, because the same crate is often built more than once. On
+the run recorded in this page it printed `syn` at **102 s across 5 builds**,
+ahead of `mandara-config` at 91 s; counting three "syn builds" by hand had
+under-reported it.
+
+### The policy (proposed, still not enforced in CI)
 
 Thresholds in CI on shared runners are noise, and the plan says not to add them
 until runners are stable. The proposal:
@@ -146,7 +164,6 @@ until runners are stable. The proposal:
    come from the measurements above — check time for `-p mandara-compositor`
    and `-p mandara-app`, not a whole-workspace number.
 
-A possible follow-up (`cargo xtask timings`) would parse the newest report and
-print the ranked per-unit table, so this page can be regenerated instead of
-hand-transcribed. It is not implemented: it is tooling for a problem we can
-handle by hand at the current cadence.
+`cargo xtask timings` exists for step 3, so a measurement is a command rather
+than a hand-transcribed table. It has no CI wiring on purpose: the plan says not
+to fail builds on noisy wall clock.
