@@ -4359,6 +4359,7 @@ dependencies = [
  "mandara-config",
  "mandara-i18n",
  "mandara-services",
+ "mandara-vet",
  "serde",
  "serde_json",
  "sha2",
@@ -4416,6 +4417,7 @@ dependencies = [
  "mandara-media",
  "mandara-theme",
  "mandara-version",
+ "mandara-vet",
  "md-5",
  "memmap2",
  "num-bigint-dig",
@@ -4571,6 +4573,15 @@ version = "0.4.3"
 dependencies = [
  "sha2",
  "toml 1.2.0+spec-1.1.0",
+]
+
+[[package]]
+name = "mandara-vet"
+version = "0.1.0"
+dependencies = [
+ "mandara-i18n",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

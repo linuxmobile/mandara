@@ -18,6 +18,7 @@ members = [
     "crates/mandara-media",
     "crates/mandara-wallgen",
     "crates/mandara-install",
+    "crates/mandara-vet",
     "crates/mandara-version",
     "crates/mandara-webp",
     "xtask",
@@ -65,6 +66,9 @@ mandara-wallgen = { path = "crates/mandara-wallgen" }
 # Lossless WebP encoder (wallpapers, embedded plugin icons); no dependencies.
 mandara-webp = { path = "crates/mandara-webp" }
 mandara-install = { path = "crates/mandara-install" }
+# Compliance verdicts and archive predicates, so the plugin host does not need
+# the desktop's service actors to judge an untrusted archive.
+mandara-vet = { path = "crates/mandara-vet" }
 # Delta-update format (own root so plugin authors can `cargo install` it);
 # the shell uses the apply side only, release tooling adds `create`.
 mandara-delta = { path = "tools/mandara-delta", default-features = false, features = ["archive", "verify"] }

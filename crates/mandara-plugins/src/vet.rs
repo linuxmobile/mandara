@@ -15,14 +15,14 @@
 //! * **Placeholder:** the unchanged template or example, or a bar item,
 //!   panel and sidebar card that all show nothing.
 //!
-//! A failing release is flagged per version by the marketplace
-//! ([`mandara_services::marketplace::Vetting`]); the user can still install
-//! it anyway.
+//! A failing release is flagged per version by the marketplace (the
+//! `Vetting` type in `mandara-services`); the user can still install it
+//! anyway.
 
 use std::path::Path;
 
 use mandara_i18n::{t, tf};
-use mandara_services::marketplace::{Class, Finding};
+use mandara_vet::{Class, Finding};
 
 use crate::wasm::Palette;
 use crate::wasm::{self, Kind, ManifestFile, RenderContext, SurfaceKind, View, WasmPlugin};

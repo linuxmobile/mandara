@@ -11,8 +11,11 @@ repository.workspace = true
 gpui.workspace = true
 mandara-config.workspace = true
 mandara-i18n.workspace = true
-# The marketplace's compliance types (`vet` produces its `Finding`s).
-mandara-services.workspace = true
+# The marketplace's compliance types (`vet` produces its `Finding`s) and the
+# untrusted-archive predicate. Not `mandara-services`: the host needs two types
+# and one path check, not the desktop's service actors
+# (docs/architecture/crate-boundaries.md).
+mandara-vet.workspace = true
 serde.workspace = true
 toml.workspace = true
 serde_json.workspace = true
@@ -25,7 +28,10 @@ wasmtime-wasi.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
-# tests/marketplace.rs: search → install → load against a mock GitHub.
+# tests/marketplace.rs: search → install → load against a mock GitHub. The
+# marketplace itself lives in `mandara-services`, so the test target needs it;
+# the library does not (that is the point of `mandara-vet`).
+mandara-services.workspace = true
 flate2.workspace = true
 tar.workspace = true
 
