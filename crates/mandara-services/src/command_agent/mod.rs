@@ -17,6 +17,9 @@ mod gemma;
 #[cfg(feature = "ai")]
 mod mapped;
 pub mod models;
+// Not behind `ai`: it is a data table and its types, and Studio reads it to
+// check the table against its registry even in builds without the worker.
+pub mod catalog_file;
 #[cfg(feature = "ai")]
 mod native_call;
 #[cfg(feature = "ai")]

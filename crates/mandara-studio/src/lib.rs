@@ -17,7 +17,7 @@ use gpui::{App, AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowHa
 mod appearance;
 mod latest;
 
-pub use agent_catalog::settings_catalog as agent_settings_catalog;
+pub use agent_catalog::settings_catalog;
 pub use app::StudioView;
 pub use perf::{QueryError, ShellIpc, ShellLink, ShellQuery};
 
