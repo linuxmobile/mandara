@@ -63,6 +63,7 @@ For a visual tour, try the [Look previews on the website](https://thehamdiz.gith
 | [Architecture: features and duplicates](architecture/features-audit.md) | Feature gating, developer feature sets, and which duplicate crates can actually be fixed |
 | [Architecture: compositor drivers](architecture/compositor-drivers.md) | The backend contract, reconnect semantics, what the tests cover, and how to work on one driver |
 | [Architecture: plugins](architecture/plugins-audit.md) | The 88 built-in plugins by domain, why no plugin crate or feature pays, and how idle work is gated |
+| [Architecture: GPUI patches and GPUI Fast](architecture/gpui-patches.md) | The pinned fork, Mandara's 44 patches and which of them survive |
 | [Performance baseline](performance/baseline-2026-12-01.md) | Measured build numbers, the runtime workloads, and what is still unmeasured |
 | [Build workflow](performance/build-workflow.md) | Every profile and alias, the measured fast-profile decision, the command for each loop, caching |
 | [Releasing](releasing.md) | Versioning, signed releases, the changelog |
