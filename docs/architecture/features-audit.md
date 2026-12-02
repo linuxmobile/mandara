@@ -221,8 +221,30 @@ builds is guaranteed to have:
   failed in `mandara-ui` — a missing API the gate's own tests never exercised.
 
 CI now builds the shell itself with the gates off and with each one alone, so
-neither can rot again. The release-profile saving is not claimed here: it needs
-a release build with the gates off, which nothing has done.
+neither can rot again.
+
+### In the shipped profile, and the trap underneath it
+
+A release build with the gates off (`cargo build --release -p mandara-app
+--no-default-features --features alloc-system-tuned`, 37 m 15 s) says:
+
+| Shipped binary | default | gates off | |
+|---|---:|---:|---|
+| File size (stripped) | 191 MiB | **160 MiB** | −31 MiB |
+| `.text` | 142.6 MiB | **117.9 MiB** | −24.8 MiB (−17 %) |
+| Threads, idle | 34 | **27–28** | −6, and the 32-thread budget passes |
+| Idle CPU | 0.33 % | 0.30 % | unchanged |
+| **Idle RSS** | **135 MiB** | **166 MiB** | **+31 MiB — worse** |
+
+The last row is reproducible (each binary measured twice, same session
+settings) and it is the part nobody would guess: the smaller binary is *more*
+resident, because resident code is the code the shell actually touches, not the
+code it contains. With the AI stack gone, fat LTO lays the hot paths out
+differently and the touched set grows by 30 MiB while `.text` shrinks by 25.
+So dropping the AI stack is a **size and thread-count** win, not a memory win,
+and "ship without AI to save RAM" is wrong for this profile. Explaining the
+layout effect would need a release build with symbols (`strip = false`), which
+is a 50-minute rebuild nobody has done.
 
 ## Phase 2 exit criteria — how they will be judged
 
