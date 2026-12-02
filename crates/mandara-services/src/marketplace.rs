@@ -175,40 +175,10 @@ impl InstallError {
 
 // ── Compliance flags ─────────────────────────────────────────────────────
 
-/// Why a release failed the compliance check.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, serde::Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Class {
-    /// Impersonates a built-in, reaches outside the sandbox or acts unasked.
-    Malicious,
-    /// Shows nothing, or is the unchanged example or template.
-    Placeholder,
-    /// Doesn't load, crashes or runs past its time budget.
-    Broken,
-}
-
-impl Class {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Malicious => t("Malicious"),
-            Self::Placeholder => t("Placeholder"),
-            Self::Broken => t("Broken"),
-        }
-    }
-}
-
-/// A failed check: its class and a translated reason.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, Deserialize)]
-pub struct Finding {
-    pub class: Class,
-    pub reason: String,
-}
-
-impl Finding {
-    pub fn new(class: Class, reason: impl Into<String>) -> Self {
-        Self { class, reason: reason.into() }
-    }
-}
+// The verdict types live in `mandara-vet`, so the plugin host can judge a
+// release without compiling this crate (docs/architecture/crate-boundaries.md).
+// Re-exported here because the marketplace is where they are stored.
+pub use mandara_vet::{Class, Finding};
 
 /// A repository's flagged release. Only that tag carries the warning: the
 /// next release is checked afresh and clears or replaces it.

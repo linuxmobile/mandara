@@ -1,0 +1,19 @@
+[package]
+name = "mandara-vet"
+description = "Compliance verdicts and untrusted-input predicates for Mandara Shell: plugin check results and archive entry safety"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+# `Class::label` is shown in the plugin store.
+mandara-i18n.workspace = true
+# Verdicts are stored by the marketplace and read by Studio.
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

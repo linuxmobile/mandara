@@ -59,10 +59,9 @@ pub fn kept(rel: &Path) -> bool {
     !lower.starts_with('.') && Path::new(&lower).extension().and_then(|e| e.to_str()).is_some_and(|e| KEEP_EXT.contains(&e))
 }
 
-/// A plain relative path (no root, no `..`).
-pub fn safe_relative(rel: &Path) -> bool {
-    !rel.as_os_str().is_empty() && rel.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
-}
+/// A plain relative path (no root, no `..`). The same rule the app and plugin
+/// installers use, from `mandara-vet`.
+pub use mandara_vet::safe_relative;
 
 struct Budget {
     limits: Limits,

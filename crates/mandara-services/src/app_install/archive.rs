@@ -221,33 +221,9 @@ pub fn read_member(reader: Box<dyn Read + Send>, name: &str, limit: u64) -> Opti
     None
 }
 
-/// Whether `rel` is a plain relative path (no root, no `..`).
-pub fn safe_relative(rel: &Path) -> bool {
-    !rel.as_os_str().is_empty() && rel.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
-}
-
-/// Whether a symlink at `at` (relative to the root) pointing to `target`
-/// stays inside the root.
-pub fn link_stays_inside(at: &Path, target: &Path) -> bool {
-    if target.is_absolute() {
-        return false;
-    }
-    let mut depth: i64 = at.parent().map(|p| p.components().filter(|c| matches!(c, Component::Normal(_))).count() as i64).unwrap_or(0);
-    for c in target.components() {
-        match c {
-            Component::Normal(_) => depth += 1,
-            Component::ParentDir => {
-                depth -= 1;
-                if depth < 0 {
-                    return false;
-                }
-            }
-            Component::CurDir => {}
-            _ => return false,
-        }
-    }
-    true
-}
+// The untrusted-path predicates live in `mandara-vet` (the boot look and the
+// plugin host use the same rule); re-exported so extractors keep one import.
+pub use mandara_vet::{link_stays_inside, safe_relative};
 
 /// Progress of an extraction: bytes written so far.
 pub type OnBytes<'a> = &'a dyn Fn(u64);

@@ -796,7 +796,7 @@ impl ManifestFile {
     /// Parses plugin.toml text.
     pub fn parse(text: &str) -> Result<Self, String> {
         let file: Self = toml::from_str(text).map_err(|e| e.to_string().trim().to_string())?;
-        if !mandara_services::app_install::archive::safe_relative(Path::new(&file.entry)) {
+        if !mandara_vet::safe_relative(Path::new(&file.entry)) {
             return Err(format!("entry `{}` must be a relative path inside the plugin folder (no root, no `..`)", file.entry));
         }
         Ok(file)

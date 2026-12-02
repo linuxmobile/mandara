@@ -41,6 +41,8 @@ toktrie_hf_tokenizers = { version = "1.9.1", optional = true }
 # Match the grammar adapter's tokenizer; no native regex or HTTP backend.
 tokenizers = { version = "0.21.2", default-features = false, features = ["fancy-regex"], optional = true }
 mandara-compositor.workspace = true
+# Compliance verdicts and archive predicates shared with the plugin host.
+mandara-vet.workspace = true
 # The video pipeline's encode side (the AV1 sink and WebM muxer) and its decode
 # side live in the low-level media crate; this crate only orchestrates
 # recording (docs/architecture/media-boundary.md).
