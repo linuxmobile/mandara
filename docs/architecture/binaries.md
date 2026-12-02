@@ -93,6 +93,27 @@ What may move into low-level crates, and what must not:
 No new crate is proposed by this phase. The config/theme/i18n/media boundaries
 from Phase 2 already carry every shared type that matters.
 
+## What actually blocks the split (found while starting it)
+
+The plan said the work is "13 references in `main.rs`". Reading them, only one is
+structural and it is bigger than it looks:
+
+`mandara-app`'s AI worker child is started as this same binary and needs
+`mandara_studio::agent_settings_catalog` — the typed `config set` tools the model
+may call. That function is built from **Studio's settings registry**
+(`mandara-studio/src/registry.rs`): labels, help text, controls, bounds, choices.
+So the shell cannot drop its Studio dependency without either moving the
+registry out of Studio (kilolines, and the registry is Studio's declarative
+core) or having the child ask Studio for the catalog out of process.
+
+The other references are the launch path, which becomes "exec the sibling":
+`mandara_studio::run`, `open_at`, the three capability globals
+(`ShellLink`, `ShellIpc`, `ShellQuery`) and two demo hooks.
+
+That is why the split is a workstream and not an afternoon. Recorded here so
+the next attempt starts at the right place: **decouple the settings registry
+first**, then the launch path is mechanical.
+
 ## The two numbers, now measured
 
 A clean `cargo dist` on the baseline machine produced them (full table in

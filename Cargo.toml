@@ -265,6 +265,15 @@ incremental = false
 opt-level = 1
 debug = false
 
+# Experimental: the same code generation goals as `release` with a cheaper link,
+# for measuring what the fat-LTO link costs (docs/performance/build-workflow.md).
+# Not shipped; `cargo build --profile linkfast -p mandara-app` puts it in
+# `target/linkfast`, so it never disturbs the release artifacts.
+[profile.linkfast]
+inherits = "release"
+lto = "thin"
+codegen-units = 4
+
 [profile.release]
 # Maximum runtime performance: whole-program (fat) LTO, a single codegen
 # unit so LLVM sees every inlining opportunity, and no debug info / symbols
