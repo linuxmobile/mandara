@@ -10,6 +10,11 @@ authors.workspace = true
 name = "mandara"
 path = "src/main.rs"
 
+[lib]
+# The shell's bootstrap, shared with the Studio binary (docs/architecture/binaries.md).
+name = "mandara_shell"
+path = "src/lib.rs"
+
 [dependencies]
 gpui.workspace = true
 gpui_platform.workspace = true
