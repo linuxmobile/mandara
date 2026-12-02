@@ -29,9 +29,14 @@ fn run_sudo_by_name(socket_beside_link: bool) -> String {
 #[test]
 fn the_wrapper_started_by_name_hands_over_to_the_system_sudo() {
     let said = run_sudo_by_name(true);
-    // The system's sudo answers ("Sudo version …"), or, on a machine
-    // without one, the wrapper says it can't find it ("sudo: …").
-    assert!(said.starts_with("Sudo version") || said.starts_with("sudo: "), "dispatched to the wrapper: {said}");
+    // The system's sudo answers: classic sudo says "Sudo version …", sudo-rs
+    // says "sudo-rs x.y.z", and on a machine without one the wrapper says it
+    // can't find it ("sudo: …"). All three are the handover; Mandara's own
+    // command line would answer "mandara …", and that is what must not happen.
+    assert!(
+        said.starts_with("Sudo version") || said.starts_with("sudo-rs ") || said.starts_with("sudo: "),
+        "dispatched to the wrapper: {said}"
+    );
     assert!(!said.starts_with("mandara"), "{said}");
 }
 
@@ -40,5 +45,8 @@ fn a_sudo_link_outside_the_step_folder_is_not_the_wrapper() {
     // Same link found by name, but the socket lives elsewhere: this is
     // not the step's own folder, so Mandara's command line runs.
     let said = run_sudo_by_name(false);
-    assert!(!said.starts_with("Sudo version") && !said.starts_with("sudo: "), "not the wrapper: {said}");
+    assert!(
+        !said.starts_with("Sudo version") && !said.starts_with("sudo-rs ") && !said.starts_with("sudo: "),
+        "not the wrapper: {said}"
+    );
 }
