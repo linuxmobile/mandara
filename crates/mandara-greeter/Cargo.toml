@@ -30,7 +30,9 @@ dirs.workspace = true
 libc.workspace = true
 async-channel.workspace = true
 # AccountsService avatar lookup (accounts::avatar_candidates).
-mandara-services.workspace = true
+# No default features: whether the shell carries local AI and text recognition
+# is decided once, by `mandara-app` (docs/architecture/features-audit.md).
+mandara-services = { workspace = true, default-features = false }
 # Distribution families and the package-manager abstraction (`use --install`),
 # shared with `mandara install`.
 mandara-install.workspace = true

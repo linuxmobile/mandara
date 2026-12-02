@@ -191,6 +191,39 @@ so each of the expensive ones was traced to its requirer:
   a duplicate; each candidate needs an API and behaviour check that belongs with
   the crate that owns it.
 
+## What the gates are worth, measured
+
+The gates above were added for build-time and dependency reasons; nobody had
+measured what they take out of the *shipped binary*. `cargo bloat` on a release
+build is impossible here (the profile strips symbols), so this is the dev
+profile, where the ranking holds but the absolute sizes differ:
+
+| Build | `.text` |
+|---|---:|
+| default (local AI and text recognition on) | 147.8 MiB |
+| `--no-default-features --features alloc-system-tuned` | **117.9 MiB** |
+
+**29.9 MiB of code, 20 % of it**, is `tract`, `candle` and their friends.
+Removing them also removes 24 crates from the graph — they had no other
+consumer.
+
+Getting that number required fixing two things that made the gates
+**unreachable from the binary**, which is the failure mode a feature nobody
+builds is guaranteed to have:
+
+- **Feature unification.** `mandara-app`, `-ui`, `-studio` and `-greeter` each
+  depended on `mandara-services` with its default features on, so
+  `--no-default-features` on the app changed nothing: cargo took the union.
+  All four now say `default-features = false`, and `mandara-app` forwards `ai`
+  and `vision` itself, which keeps the default build identical.
+- **A stub without `Default`.** `command_agent::worker_off::Job` had no
+  `#[derive(Default)]` while the real one did, so the first build with `ai` off
+  failed in `mandara-ui` — a missing API the gate's own tests never exercised.
+
+CI now builds the shell itself with the gates off and with each one alone, so
+neither can rot again. The release-profile saving is not claimed here: it needs
+a release build with the gates off, which nothing has done.
+
 ## Phase 2 exit criteria — how they will be judged
 
 | Criterion | Evidence that will settle it |

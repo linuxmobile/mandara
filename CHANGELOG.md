@@ -6,6 +6,11 @@ About → What's new shows it too.
 
 ## Unreleased
 
+### Fixed
+
+- Building the shell without its local AI and text recognition now works, which
+  makes those optional parts 20 % of the code instead of always-on.
+
 ## 0.45.0 — 2026-12-01
 
 Connect and disconnect your VPNs right from the bar's Network panel.
