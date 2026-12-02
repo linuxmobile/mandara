@@ -12,6 +12,13 @@
 //! for comparing the shell across compositors. Both are wlroots sessions, so
 //! the isolation is identical.
 //!
+//! The budgets were calibrated on the design machine (discrete RX 9070 XT,
+//! 41–51 MiB resident). Resident size is *not* portable: the same binary on an
+//! AMD iGPU maps ~50 MiB of Vulkan driver and shader compiler, so a machine
+//! with an integrated GPU reads 90 MiB higher with identical shell behaviour.
+//! Anonymous memory, threads and idle CPU are the portable gates; read RSS
+//! against `RSS_MAX_KIB` for your own machine (docs/releasing.md).
+//!
 //! Budgets (override through the environment): `RSS_MAX_KIB`,
 //! `ANON_MAX_KIB`, `THREADS_MAX`, `CPU_MAX_PCT`. `SETTLE_SECS` (default 180)
 //! and `CPU_SECS` (60). Needs the chosen compositor and `dbus-daemon`;
@@ -389,6 +396,7 @@ fn run(args: &[String]) -> Result<bool> {
     if !ok {
         let file_backed = rss.parse::<u64>().unwrap_or(0).saturating_sub(anon.parse().unwrap_or(0));
         println!("rss {} KiB, anonymous {} KiB, file-backed (driver, shaders, fonts) {} KiB", rss, anon, file_backed);
+        println!("note resident size is not portable: the driver's mappings differ per GPU, anonymous memory and threads do not");
         println!("largest mappings:");
         for (kib, name) in mapping_totals(&std::fs::read_to_string(format!("/proc/{pid}/smaps")).unwrap_or_default())
             .into_iter()

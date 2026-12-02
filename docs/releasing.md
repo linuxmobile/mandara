@@ -522,6 +522,23 @@ Opening panels and the launcher is unchanged: 0.062 ms p95 view build and a
 6.08 ms median frame interval before and after (`mandara msg diagnostics
 frames` over 15 openings), launcher IPC 21 ms.
 
+**Resident size depends on the machine, the other figures do not.** The same
+release binary measured on the development machine above (discrete RX 9070 XT)
+and on an AMD Ryzen 7 5700U iGPU (RADV RENOIR) reads:
+
+| Machine | RSS | Anonymous | Threads | Idle CPU |
+|---|---|---|---|---|
+| RX 9070 XT (design machine) | 41–51 MiB | ~19 MiB | 29 | 0.10–0.12 % |
+| RENOIR iGPU, 720p and 4K, MangoWM and Umbriel | **130–137 MiB** | 20.5 MiB | 34 | 0.33 % |
+
+The 90 MiB difference is the driver: 31 MiB `libLLVM` (RADV's shader
+compiler), 18 MiB `libvulkan_radeon`, and 60 MiB of the shell's own code image,
+all file-backed. `resource-check` prints that breakdown whenever RSS is over
+budget, and `RESOURCE_CHECK_OUTPUT`/`RESOURCE_CHECK_SCALE` let the same binary be
+re-measured on any output size. Calibrate `RSS_MAX_KIB` for the machine that
+runs the check; keep `ANON_MAX_KIB` (leaks), `THREADS_MAX` (pools scale with
+core count, see below) and `CPU_MAX_PCT` as the portable gates.
+
 What made the difference, each measured by switching it off alone:
 
 * **Depth subject pixels released after painting** (`backdrop/mod.rs`,

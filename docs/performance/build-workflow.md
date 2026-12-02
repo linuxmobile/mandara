@@ -69,9 +69,14 @@ because each run rebuilt proc macros fresh or not):
   the same slice is **70 s cold** and `mandara-config` alone is **13 s** instead
   of 101 s. That is a 7× difference in the crate people most often wait for.
 
-Revisit this decision when P0-008 exists: if measured frame times survive
-`opt-level 0` for our crates, a `iter` profile becomes a real 25–60 % win. The
-measurement recipe is the table above, one run per candidate.
+**Closed (2026-12-02).** The decision stands, and the condition it was waiting
+for never arrived in the form expected: P0-008 measured idle CPU and memory, not
+frame times, so nothing exists that could show whether `opt-level 0` hurts our
+UI code — the one thing `dev` pays for. `dev` therefore keeps our code at
+`opt-level 1`, and the iterate profile stays a rejected candidate until someone
+runs W5 (scrolling and animation) with and without it. What is *not* deferred is
+the cheaper lever: `cargo check` is the everyday loop (7× cheaper than the same
+slice built), and it needs no profile at all.
 
 ## P1-003 — The command for each workflow
 
