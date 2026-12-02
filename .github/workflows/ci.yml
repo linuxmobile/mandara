@@ -87,6 +87,12 @@ jobs:
           for f in ai vision; do
             cargo check --locked -p mandara-services --no-default-features --all-targets --features "$f"
           done
+          # The shell itself has to build without them, or the gates are
+          # unreachable from the binary (they were: feature unification and a
+          # stub type without `Default`).
+          cargo check --locked -p mandara-app --no-default-features --features alloc-system-tuned
+          cargo check --locked -p mandara-app --no-default-features --features alloc-system-tuned,ai
+          cargo check --locked -p mandara-app --no-default-features --features alloc-system-tuned,vision
 
       # Warnings are errors ([workspace.lints] in Cargo.toml): any rustc or
       # clippy warning fails the build, so this step gates the PR.

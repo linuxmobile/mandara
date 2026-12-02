@@ -33,13 +33,21 @@ tracing-subscriber.workspace = true
 async-channel.workspace = true
 futures.workspace = true
 libc.workspace = true
-mandara-services.workspace = true
+# No default features: the `ai`/`vision` features below decide, so a build can
+# leave the local AI stack out (docs/architecture/features-audit.md).
+mandara-services = { workspace = true, default-features = false }
 # Global allocators (see src/alloc.rs); exactly one `alloc-*` feature.
 mimalloc = { version = "0.1.52", optional = true, default-features = false }
 tikv-jemallocator = { version = "0.7", optional = true, features = ["background_threads"] }
 
 [features]
-default = ["alloc-system-tuned"]
+default = ["alloc-system-tuned", "ai", "vision"]
+# The shell's own AI and text recognition, forwarded from `mandara-services`
+# (docs/architecture/features-audit.md). They are on by default; building with
+# `--no-default-features --features alloc-system-tuned` leaves ~24 MiB of ONNX
+# and candle out of the binary, and the affected features fail honestly.
+ai = ["mandara-services/ai"]
+vision = ["mandara-services/vision"]
 alloc-mimalloc = ["dep:mimalloc"]
 alloc-mimalloc-v2 = ["dep:mimalloc", "mimalloc/v2"]
 alloc-jemalloc = ["dep:tikv-jemallocator"]

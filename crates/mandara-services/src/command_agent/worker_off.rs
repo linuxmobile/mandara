@@ -31,6 +31,7 @@ pub fn active_requests() -> usize {
 
 /// Cancellation handle with the same shape as the real one: dropping it asks
 /// the (absent) work to stop.
+#[derive(Default)]
 pub struct Job(Arc<AtomicBool>);
 
 impl Job {

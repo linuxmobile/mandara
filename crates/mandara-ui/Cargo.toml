@@ -15,7 +15,9 @@ mandara-theme.workspace = true
 mandara-config.workspace = true
 mandara-i18n.workspace = true
 notify.workspace = true
-mandara-services.workspace = true
+# No default features: whether the shell carries local AI and text recognition
+# is decided once, by `mandara-app` (docs/architecture/features-audit.md).
+mandara-services = { workspace = true, default-features = false }
 mandara-plugins.workspace = true
 mandara-compositor.workspace = true
 serde.workspace = true
