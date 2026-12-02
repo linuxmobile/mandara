@@ -71,11 +71,25 @@ y = 0.06
 depth = "front"
 
 [dock]
-pinned = ["org.mandara.demo.files", "org.mandara.demo.browser", "org.mandara.demo.terminal", "org.mandara.demo.music", "org.mandara.demo.photos"]
+pinned = [
+  "org.mandara.demo.files",
+  "org.mandara.demo.browser",
+  "org.mandara.demo.terminal",
+  "org.mandara.demo.music",
+  "org.mandara.demo.photos",
+]
 
 [plugins]
 defaults_version = 1
-enabled = ["dock", "todo", "pomodoro", "desktop-productivity", "desktop-calendar", "desktop-clocks", "wallpaper-generator"]
+enabled = [
+  "dock",
+  "todo",
+  "pomodoro",
+  "desktop-productivity",
+  "desktop-calendar",
+  "desktop-clocks",
+  "wallpaper-generator",
+]
 
 [wallpaper]
 path = "/home/demo/Pictures/Wallpapers/Generated/mesh-000027-2880x1620.png"

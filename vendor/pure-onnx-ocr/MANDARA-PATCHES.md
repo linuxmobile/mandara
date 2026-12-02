@@ -11,7 +11,7 @@ changes are listed below.
 
 Upstream depends on `image = "0.25"` and `imageproc = "0.25"` with their
 default features. Cargo unifies features across the build, so that turned on
-every codec of the `image` crate in the whole shell, the AVIF *encoder*
+every codec of the `image` crate in the whole shell, the AVIF _encoder_
 (`ravif`) included, although nothing in Mandara writes AVIF and the engine
 itself never decodes a file: Mandara hands it pixels in memory
 (`OcrEngine::run_from_image`). Both now have `default-features = false` and

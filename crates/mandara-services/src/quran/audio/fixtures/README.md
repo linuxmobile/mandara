@@ -1,6 +1,5 @@
 The `hafs-258-*.json` files contain the ayah number and millisecond offsets
-from MP3Quran's public timing API for Hafs read 258, captured on 6 November
-2026. The source is
+from MP3Quran's public timing API for Hafs read 258, captured on 6 November 2026. The source is
 `https://www.mp3quran.net/api/v3/ayat_timing?surah=<number>&read=258`.
 Page coordinates and polygons were omitted because audio playback does not
 use them.

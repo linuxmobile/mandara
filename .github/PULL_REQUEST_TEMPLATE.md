@@ -8,8 +8,8 @@
 ## Checklist
 
 - [ ] **One topic**, in [Conventional Commits](https://www.conventionalcommits.org)
-      style (``feat:``, ``fix:``, ``perf:``, ``docs:``…). A breaking change says
-      so with ``!`` or a ``BREAKING CHANGE:`` footer.
+      style (`feat:`, `fix:`, `perf:`, `docs:`…). A breaking change says
+      so with `!` or a `BREAKING CHANGE:` footer.
 - [ ] **No hand-made version bump:** crate versions and `versions.toml` are
       released by `cargo xtask bump` on `main`.
 - [ ] **No shell, Python or other scripts:** tooling goes in `cargo xtask`,

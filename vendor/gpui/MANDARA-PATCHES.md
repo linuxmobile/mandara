@@ -13,21 +13,21 @@ built against this copy through the patch.
 ## 1. Rounded content masks (`window.rs`, `style.rs`)
 
 Upstream `ContentMask` is only a rectangle, so a `.rounded_*()`
-`.overflow_hidden()` card clipped its children to its *bounding box*: a cover
+`.overflow_hidden()` card clipped its children to its _bounding box_: a cover
 image, a colour band or a hover fill that reached the card's edge was drawn as
 a square over the card's rounded corners.
 
-* `ContentMask<P>` gains `corner_radii: Corners<P>` (`#[repr(C)]`, after
+- `ContentMask<P>` gains `corner_radii: Corners<P>` (`#[repr(C)]`, after
   `bounds`; all zero by default, which is exactly upstream's rectangle).
   `ContentMask::rect(bounds)` builds a rectangular mask, `is_rounded()` tells
   them apart, `scale()` scales the radii with the bounds.
-* `Style::overflow_mask` returns the element's own radii when overflow is not
+- `Style::overflow_mask` returns the element's own radii when overflow is not
   visible on **both** axes, resolved and clamped exactly as `Style::paint`
   resolves them for the background (`rounded_full` becomes half the shorter
   side). When a visible border insets the mask, each radius shrinks by the
   wider of its two adjacent border widths (the circular arc inside the
   border's inner edge). One hidden axis keeps upstream's square clip.
-* `ContentMask::intersect` (nesting in `with_content_mask`) intersects the
+- `ContentMask::intersect` (nesting in `with_content_mask`) intersects the
   bounds and gives each corner of the result the rounding of the mask(s) whose
   corner it is: the larger radius when both masks share it (within
   `CONTENT_MASK_CORNER_EPSILON`, 0.5 logical px), that mask's radius when only
@@ -35,18 +35,18 @@ a square over the card's rounded corners.
   the other). The SDF stays exact for a corner taken from one mask even when
   its radius exceeds half the intersected size, because the corner's circle
   keeps its centre. Approximation: a rounded corner that the other mask's edge
-  crosses *near*, not at, the corner is treated as square there.
+  crosses _near_, not at, the corner is treated as square there.
   `ContentMask<ScaledPixels>::intersect(other, scale_factor)` does the same in
   device pixels.
-* `snapped_content_mask` snaps a rounded mask with `snap_bounds` (rounding,
+- `snapped_content_mask` snaps a rounded mask with `snap_bounds` (rounding,
   as `paint_quad` snaps the container's own background) instead of
   `cover_bounds` (floor / ceil), so the clip coincides with the painted edge
   rather than leaving up to a device pixel of child content outside it.
   Rectangular masks are unchanged.
-* `paint_quad` does not split a border-only quad into edge strips when its
+- `paint_quad` does not split a border-only quad into edge strips when its
   mask is rounded (a strip-sized mask cannot carry the parent's arcs); the
   underline exclusion spans intersect with the mask instead of replacing it.
-* The 13 `ContentMask { bounds }` literals (window, list, uniform list, debug
+- The 13 `ContentMask { bounds }` literals (window, list, uniform list, debug
   overlay, style, tests) use `ContentMask::rect`.
 
 The scene's primitive structs embed `ContentMask<ScaledPixels>`, so every one
@@ -69,14 +69,14 @@ the first one (theHamdiz/mandara#2). `group_hover` without an id was already
 covered (`paint_hover_group_handler`), and `.on_hover` listeners have their own
 path.
 
-* For an element with a hover style and no `hover_state`, the paint step records
+- For an element with a hover style and no `hover_state`, the paint step records
   whether the hitbox is hovered in the frame being painted (the hit test is
   taken before paint, the same value the style was resolved from), and the
   mouse-move listener notifies the current view when that flips, exactly like
   upstream's text-element hover listener and group-hover handler. Elements with
   an id keep the `hover_state` path; cursor-only elements (no hover style)
   still never notify.
-* Cost: one comparison per hoverable element per mouse move, as before, and a
+- Cost: one comparison per hoverable element per mouse move, as before, and a
   re-render of the containing view only on an enter or leave, never while the
   pointer moves within an element. A cached view (`.cached(..)`) re-renders on
   its own, without its parent's cache key changing.
@@ -133,7 +133,7 @@ pieces, axis-aligned "shards", block-shaped dissolves. The scene now has a
 primitive for a per-pixel transition between two full-size images, and the
 vendored renderer (`gpui_wgpu` patch 16) draws it with one fragment shader.
 
-* `TransitionSprite { order, pad, bounds, content_mask, from, to, aux,
+- `TransitionSprite { order, pad, bounds, content_mask, from, to, aux,
   params }`: three atlas tiles (outgoing image, incoming image, an optional
   helper image, `to` again without one) and `TransitionParams`, plain data:
   kind (`TRANSITION_KIND_*`, fade to sketch), `TRANSITION_FLAG_*` bits
@@ -142,10 +142,10 @@ vendored renderer (`gpui_wgpu` patch 16) draws it with one fragment shader.
   intensity, device scale, line width, line / glow / wash colours, Sketch's
   drawing share, fill style and order, and Shatter's grid
   (`TRANSITION_MAX_SHARDS` = 128 cells at most).
-* `Scene::transitions`, `Primitive::Transition`, `PrimitiveKind::Transition`
+- `Scene::transitions`, `Primitive::Transition`, `PrimitiveKind::Transition`
   and `PrimitiveBatch::Transitions`: one batch per sprite (each binds its
   own textures). Cleared, shrunk and sorted with the other lists.
-* `Window::paint_transition(bounds, from, to, aux, params) -> Result<bool>`
+- `Window::paint_transition(bounds, from, to, aux, params) -> Result<bool>`
   takes each image as a `TransitionImage { id, size, bytes }`: the atlas
   gets it the first time (`get_or_insert_with`, which since `gpui_wgpu`
   patch 13 copies to wgpu's staging memory before returning), so the
@@ -154,7 +154,7 @@ vendored renderer (`gpui_wgpu` patch 16) draws it with one fragment shader.
   returns `Ok(false)` and paints nothing: the caller ends its transition.
   `Window::drop_transition_image(id)` removes one; a full-size image owns
   its atlas texture, which goes with it.
-* Other renderers: only the vendored `gpui_wgpu` consumes `PrimitiveBatch`
+- Other renderers: only the vendored `gpui_wgpu` consumes `PrimitiveBatch`
   in Mandara's build; upstream's Metal and DirectX renderers are not built.
 
 ## 14. Boxed transition primitive (`scene.rs`)
@@ -177,14 +177,14 @@ without the patch.
 
 `window::mandara_rounded_mask_tests` (unit and `TestAppContext`):
 
-* intersection: rectangles stay rectangles; a child filling a rounded parent
+- intersection: rectangles stay rectangles; a child filling a rounded parent
   keeps the parent's corners; shared corners take the larger radius and the
   operation is symmetric; a card scrolled half out of a rectangular viewport
   keeps its top corners and gets square bottom ones; corners within the
   epsilon count as shared and 2 px away do not; disjoint masks are empty and
   unrounded; device-pixel intersection scales the epsilon;
-* `scale` scales bounds and radii;
-* a real `div().rounded(..).overflow_hidden()` gives its child a rounded mask,
+- `scale` scales bounds and radii;
+- a real `div().rounded(..).overflow_hidden()` gives its child a rounded mask,
   `rounded_full` clamps, a visible border insets the mask and shrinks the
   radii, at 1.5× the child's quad carries a device-pixel mask snapped onto the
   card's own background quad, and without overflow (or with one hidden axis)
@@ -231,13 +231,13 @@ being updated, and `remove_asset` alone leaves the texture in every atlas.
 Views that release a page's pictures when it closes (Studio) run inside a
 window update, so their own atlas kept every texture.
 
-* `App::loaded_asset::<A>(source)` returns a finished asset's result without
+- `App::loaded_asset::<A>(source)` returns a finished asset's result without
   starting a load (`fetch_asset` starts one for an uncached source).
-* `ImageSource::evict(cx)` drops the decoded image from every window's atlas
+- `ImageSource::evict(cx)` drops the decoded image from every window's atlas
   that is not leased at the moment, then removes the asset. It never starts a
   decode; a pending load is forgotten, so its result is never uploaded. Call
   it from `App::defer` to reach the window that is updating.
-* `decode_static_image_from_decoder` moves its one frame into the frame list.
+- `decode_static_image_from_decoder` moves its one frame into the frame list.
   `SmallVec::from_elem(frame, 1)` cloned it, so every static decode (PNG,
   JPEG, WebP, BMP, TIFF, ICO) briefly held two full-size BGRA copies.
 
@@ -250,10 +250,10 @@ A card that clips its children to rounded corners (patch 1) and draws its
 own cut or squircle outline as a child canvas had that outline clipped by its
 own rounded mask too, so the cut corners and squircles came out rounded.
 
-* `ContentMask::<Pixels>::outline_within(outer)` is `outer` intersected with
+- `ContentMask::<Pixels>::outline_within(outer)` is `outer` intersected with
   the rectangle of `self`: the clip of the ancestors within the container,
   without the container's own corner radii.
-* `Window::with_outer_content_mask(f)` runs `f` under `outline_within` of the
+- `Window::with_outer_content_mask(f)` runs `f` under `outline_within` of the
   innermost content mask and the one before it, then restores the stack. Only
   a child painting its clipping container's own outline calls it, so the
   innermost mask is that container's.
@@ -271,12 +271,12 @@ uses, and the Wayland layer-shell types its Wayland client creates layer
 surfaces with. Each cfg now reads `any(target_os = "linux", target_os =
 "freebsd")`:
 
-* `mod queue` and `pub use queue::{PriorityQueueReceiver, PriorityQueueSender}`
+- `mod queue` and `pub use queue::{PriorityQueueReceiver, PriorityQueueSender}`
   (`gpui.rs`);
-* `pub mod layer_shell`, `PlatformWindow::set_exclusive_edge` and
+- `pub mod layer_shell`, `PlatformWindow::set_exclusive_edge` and
   `WindowKind::LayerShell` (`platform.rs`), still behind `feature = "wayland"`;
-* `Window::set_exclusive_edge` (`window.rs`);
-* `PlatformScreenCaptureFrame` with `screen-capture` (`platform.rs`), whose
+- `Window::set_exclusive_edge` (`window.rs`);
+- `PlatformScreenCaptureFrame` with `screen-capture` (`platform.rs`), whose
   `scap_screen_capture` module upstream already builds on FreeBSD.
 
 Linux is unchanged: every item keeps its Linux cfg. Nothing in `gpui_linux`
@@ -291,12 +291,12 @@ Mandara builds its sidebar cards when the sidebar opens and drops them when
 it closes, so views come and go all session. Two things kept a trace of each
 dropped view:
 
-* `App::notify(id)` takes the entity's window invalidators and always put
+- `App::notify(id)` takes the entity's window invalidators and always put
   the entry back, so notifying an entity after it was released (a redraw
   timer that fires late, a model telling the views it remembers) left one
   empty `window_invalidators_by_entity` entry per dead id for good. An empty
   list is now removed instead; a live entity's list is put back as before.
-* Hosts that remember views by `EntityId` to notify them later had no way to
+- Hosts that remember views by `EntityId` to notify them later had no way to
   tell a dropped one. `App::entity_alive(id)` (through
   `EntityMap::is_alive`) says whether the entity still has a strong handle,
   so they can forget it.
@@ -339,7 +339,7 @@ Upstream takes only local files from other programs (`text/uri-list` as
 a layer surface can't move once mapped. Mandara's Stash shelves take anything
 dragged in, give anything back out, and follow the pointer around the screen.
 
-* **Data in.** `ExternalData` is the value of a drag of anything that is not
+- **Data in.** `ExternalData` is the value of a drag of anything that is not
   a list of local files (text, HTML, links, pictures, any MIME type), over a
   window that opted in with `Window::set_accepts_data_drops(true)` (default
   off, so every other window still refuses such drags). It lists the offered
@@ -349,13 +349,13 @@ dragged in, give anything back out, and follow the pointer around the screen.
   `ExternalData` exactly as `Entered` becomes one of `ExternalPaths`, so
   `.on_drop::<ExternalData>()`, `.drag_over::<ExternalData>()` and
   `.on_drag_move::<ExternalData>()` work. File drags are unchanged.
-* **Data out.** `ExternalDragPayload::Data(DragData)` offers several MIME types
+- **Data out.** `ExternalDragPayload::Data(DragData)` offers several MIME types
   at once (`DragOffer`, the first of a type wins), each from shared bytes or a
   file streamed when the receiver asks (`DragContent::File`), so a large
   picture is never held in memory. `FileDropEvent::Delivered` reaches the
   source window just before `Ended` when the receiver took the drop and
   moved the data (the shelf removes items moved out; a copy leaves them).
-* **Moving layer surfaces.** `Window::set_layer_margin((top, right, bottom,
+- **Moving layer surfaces.** `Window::set_layer_margin((top, right, bottom,
   left))` sets a layer surface's margins and commits at once
   (`PlatformWindow::set_layer_margin`, a no-op elsewhere).
 

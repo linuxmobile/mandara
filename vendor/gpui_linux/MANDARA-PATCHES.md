@@ -20,7 +20,7 @@ touch drags (`gpui::gestures::TouchGestureRecognizer`, run by
 it, so a finger on any GPUI window or layer surface did nothing while the
 mouse worked (theHamdiz/mandara#130). The X11 client is unchanged.
 
-* **Device lifecycle.** When the seat's capabilities include `Touch` the
+- **Device lifecycle.** When the seat's capabilities include `Touch` the
   client gets a `wl_touch` (once: a repeated capabilities event, which a
   hotplugged mouse causes, keeps it and the fingers already down). When the
   capability goes away, when a new `wl_seat` global replaces the seat, and
@@ -28,27 +28,27 @@ mouse worked (theHamdiz/mandara#130). The X11 client is unchanged.
   its registry name for `global_remove`), the device is released and every
   finger still down ends as `TouchPhase::Cancelled`. `WaylandConnection`'s
   `Drop` releases it too.
-* **Events (`wayland/touch.rs`, `TouchPoints<W>`).** The protocol-to-GPUI
+- **Events (`wayland/touch.rs`, `TouchPoints<W>`).** The protocol-to-GPUI
   state machine, generic over the window type so it is unit-tested without a
   compositor:
-  * `down` starts a point on the window whose surface it hit (points on
+  - `down` starts a point on the window whose surface it hit (points on
     surfaces that are not GPUI windows are not tracked) with a fresh,
     never-reused `TouchId` (Wayland reuses its ids; GPUI requires that a
     window never reuse one). A down for an id that is still tracked cancels
     the stale contact first.
-  * `motion` updates the point's position (a point stays with the window of
+  - `motion` updates the point's position (a point stays with the window of
     its `down`, in that surface's coordinates) and is reported once per
     `frame`, as one `Moved` per moved point, so a fast digitizer costs one
     GPUI dispatch per point per hardware report.
-  * `up` flushes a pending motion and then ends the point at its last
+  - `up` flushes a pending motion and then ends the point at its last
     position (`up` has none).
-  * `cancel` ends every point as `Cancelled`, which GPUI's recognizer treats
+  - `cancel` ends every point as `Cancelled`, which GPUI's recognizer treats
     as "no tap".
-  * Positions are `wl_fixed` surface-local logical coordinates, the same space
+  - Positions are `wl_fixed` surface-local logical coordinates, the same space
     and conversion as `wl_pointer` (`touch_position`), so fractional scales,
     layer-shell surfaces and xdg toplevels all map correctly.
-  * Shape and orientation (v6) are ignored.
-* **Dispatch.** Each event becomes `PlatformInput::Touch(TouchEvent { .. })`
+  - Shape and orientation (v6) are ignored.
+- **Dispatch.** Each event becomes `PlatformInput::Touch(TouchEvent { .. })`
   for its window's `handle_input`, after the client state is released
   (`dispatch_touch`). GPUI then recognizes it: a tap is a left
   `MouseDown` + `MouseUp` at the lift position (click count from
@@ -57,18 +57,18 @@ mouse worked (theHamdiz/mandara#130). The X11 client is unchanged.
   `ScrollSource::Touch` (with fling momentum); a long press shows tooltips;
   an element can claim a finger as a `TouchDragEvent` stream before it
   becomes a tap or pan.
-* **Pointer untouched.** Touch never sets `mouse_focused_window`,
+- **Pointer untouched.** Touch never sets `mouse_focused_window`,
   `mouse_location`, `button_pressed`, the cursor or window hover, so a later
   mouse motion, click or leave behaves exactly as before. GPUI marks the
   window's input modality as touch, which suppresses hover styles until the
   next mouse motion.
-* **Serials.** A touch-down updates `SerialKind::MousePress` (and so the
+- **Serials.** A touch-down updates `SerialKind::MousePress` (and so the
   selection serial): it is the user's latest press, for activation tokens and
   clipboard ownership, and a window move requested after a tap carries it
   instead of an older pointer press.
-* **Closing windows.** `drop_window` forgets the points on the closing
+- **Closing windows.** `drop_window` forgets the points on the closing
   window without sending it anything.
-* **Cost.** `TouchPoints` keeps up to four fingers inline (`SmallVec`),
+- **Cost.** `TouchPoints` keeps up to four fingers inline (`SmallVec`),
   as does each event's output buffer; nothing is allocated per event below
   five simultaneous fingers, and the struct is idle when no touchscreen
   exists (the device is never requested).
@@ -83,7 +83,7 @@ Studio's title bar ignores a tap as a window move
 
 The Wayland side of GPUI core's patch 13 (Stash's shelves).
 
-* **Data in.** A window that accepts data drops
+- **Data in.** A window that accepts data drops
   (`WaylandWindowStatePtr::accepts_data_drops`, set through
   `PlatformWindow::set_accepts_data_drops`) takes any drag that carries no
   local files: when the offer has no `text/uri-list` (or its URIs are not
@@ -101,14 +101,14 @@ The Wayland side of GPUI core's patch 13 (Stash's shelves).
   drag's value goes, after the drop target has read what it needs. Windows
   that don't accept data drops behave exactly as upstream, and `http(s)`
   links in a `text/uri-list` are no longer logged as "not a file path".
-* **Data out.** `start_external_drag` offers every type of an
+- **Data out.** `start_external_drag` offers every type of an
   `ExternalDragPayload::Data` (`ExternalDragContent`); `Send` writes bytes
   through the clipboard's writer or streams a file on the background
   executor. `DndFinished` sends `FileDropEvent::Delivered` before `Ended` when the drop
   was a move (patch 5). A
   drag that replaces one that never ended destroys the old source, and the
   events of a replaced source are ignored.
-* **Margins.** `set_layer_margin` sets the layer surface's margins and
+- **Margins.** `set_layer_margin` sets the layer surface's margins and
   commits (`WaylandSurfaceState::set_margin`).
 
 ## 3. Whole-pixel surface sizes (`wayland/window.rs`)
@@ -144,23 +144,23 @@ ships it.
 
 ## 5. Drag and clipboard protocol robustness (`wayland/client.rs`, `wayland/clipboard.rs`)
 
-* **Finishing a drop.** `wl_data_offer.finish` is a fatal protocol error
+- **Finishing a drop.** `wl_data_offer.finish` is a fatal protocol error
   (`invalid_finish`, the whole connection) unless the compositor chose an
   action. The offers ask for `copy` only, so a source that offers just `move`
   or `ask` (or a drop the compositor never settled) used to kill the shell's
   connection. The offer's user data (`DataOfferState`) records
   `wl_data_offer.action`, and `finish_offer` finishes (data drops and file
   drops alike) only when one was chosen; otherwise the offer is only destroyed.
-* **Outbound bytes.** `send_bytes` (`write_when_writable`) makes the receiver's
+- **Outbound bytes.** `send_bytes` (`write_when_writable`) makes the receiver's
   pipe non-blocking before registering its calloop write source, so the
   `WouldBlock` path works: a large or stalled receiver no longer blocks the
   event loop (and with it Wayland dispatch and rendering) in `write`. It takes
   the bytes by `AsRef<[u8]>`, so a drag's `Arc<[u8]>` is shared instead of
   copied per request.
-* **Delivered means moved.** `wl_data_source.action` is recorded and
+- **Delivered means moved.** `wl_data_source.action` is recorded and
   `FileDropEvent::Delivered` is sent on `DndFinished` only when the final
   action is `move`; a copy leaves the dragged items where they were.
-* **Clipboard reads.** `read_bytes` no longer unwraps `connection.flush()`: a
+- **Clipboard reads.** `read_bytes` no longer unwraps `connection.flush()`: a
   full socket or a dead connection used to panic on a paste or a selection
   change.
 

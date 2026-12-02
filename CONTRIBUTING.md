@@ -6,12 +6,12 @@ guide.
 
 ## Start here
 
-| What you want to do | Where to go |
-|---|---|
+| What you want to do                        | Where to go                                                                                                                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Change the shell, Studio, greeter, or docs | **[AGENTS.md](AGENTS.md)** — repository map, build/check commands, hard rules, design principles, and how to add plugins, settings, commands and translations |
-| Write a third-party WebAssembly plugin | **[PLUGINS.md](PLUGINS.md)** |
-| Report a security issue | **[SECURITY.md](SECURITY.md)** |
-| Community standards | **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** |
+| Write a third-party WebAssembly plugin     | **[PLUGINS.md](PLUGINS.md)**                                                                                                                                  |
+| Report a security issue                    | **[SECURITY.md](SECURITY.md)**                                                                                                                                |
+| Community standards                        | **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)**                                                                                                                  |
 
 Please read [AGENTS.md](AGENTS.md) before opening a pull request. In short:
 

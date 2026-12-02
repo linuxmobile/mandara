@@ -3,11 +3,14 @@
 xkbcommon-rs is a set of bindings and safe wrappers for [libxkbcommon](http://xkbcommon.org/).
 
 For use with wayland:
+
 ```toml
 [dependencies]
 xkbcommon = { version = "0.8", features = ["wayland"] }
 ```
+
 For use with X11:
+
 ```toml
 [dependencies]
 xkbcommon = { version = "0.8", features = ["x11"] }

@@ -14,7 +14,18 @@ default = ["ai", "vision"]
 # Local inference: the offline command agent that turns a launcher query into
 # Mandara actions (candle for the models, llguidance for the grammar, tract for
 # the embedding router). Off = that command reports it is unavailable.
-ai = ["dep:candle-core", "dep:candle-nn", "dep:candle-transformers", "dep:half", "dep:tokenizers", "dep:llguidance", "dep:toktrie_hf_tokenizers", "dep:memmap2", "dep:tract-onnx", "dep:tract-linalg"]
+ai = [
+  "dep:candle-core",
+  "dep:candle-nn",
+  "dep:candle-transformers",
+  "dep:half",
+  "dep:tokenizers",
+  "dep:llguidance",
+  "dep:toktrie_hf_tokenizers",
+  "dep:memmap2",
+  "dep:tract-onnx",
+  "dep:tract-linalg",
+]
 # Screen text recognition and the wallpaper depth model (ONNX through tract).
 vision = ["dep:pure-onnx-ocr", "dep:tract-onnx"]
 # Sandbox tests only, never in a shipped build: also trust the release keys
@@ -39,7 +50,9 @@ half = { version = "2.7.1", optional = true }
 llguidance = { version = "1.9.1", default-features = false, features = ["lark"], optional = true }
 toktrie_hf_tokenizers = { version = "1.9.1", optional = true }
 # Match the grammar adapter's tokenizer; no native regex or HTTP backend.
-tokenizers = { version = "0.21.2", default-features = false, features = ["fancy-regex"], optional = true }
+tokenizers = { version = "0.21.2", default-features = false, features = [
+  "fancy-regex",
+], optional = true }
 mandara-compositor.workspace = true
 # Compliance verdicts and archive predicates shared with the plugin host.
 mandara-vet.workspace = true

@@ -54,12 +54,7 @@
     "motif": "globe",
     "angle": -1,
     "panel": "docs/screenshots/language.png",
-    "crop": [
-      2,
-      2,
-      628,
-      1414
-    ],
+    "crop": [2, 2, 628, 1414],
     "radius": 39
   },
   {
@@ -69,12 +64,7 @@
     "motif": "waves",
     "angle": 2,
     "panel": "docs/screenshots/media.png",
-    "crop": [
-      2,
-      2,
-      646,
-      790
-    ],
+    "crop": [2, 2, 646, 790],
     "radius": 39
   },
   {
@@ -84,12 +74,7 @@
     "motif": "dawn",
     "angle": -1,
     "panel": "docs/screenshots/prayer-times.png",
-    "crop": [
-      2,
-      2,
-      574,
-      847
-    ],
+    "crop": [2, 2, 574, 847],
     "radius": 39
   },
   {
@@ -128,12 +113,7 @@
     "motif": "sound",
     "angle": -2,
     "panel": "docs/screenshots/audio.png",
-    "crop": [
-      2,
-      2,
-      586,
-      733
-    ],
+    "crop": [2, 2, 586, 733],
     "radius": 39
   },
   {
@@ -175,12 +155,7 @@
     "motif": "bell",
     "angle": 1,
     "panel": "docs/screenshots/notifications.png",
-    "crop": [
-      2,
-      2,
-      622,
-      673
-    ],
+    "crop": [2, 2, 622, 673],
     "radius": 39
   },
   {
@@ -206,12 +181,7 @@
     "motif": "focus",
     "angle": -2,
     "panel": "docs/screenshots/pomodoro.png",
-    "crop": [
-      2,
-      2,
-      466,
-      517
-    ],
+    "crop": [2, 2, 466, 517],
     "radius": 39
   },
   {
@@ -221,12 +191,7 @@
     "motif": "sun",
     "angle": 2,
     "panel": "docs/screenshots/weather.png",
-    "crop": [
-      2,
-      2,
-      646,
-      885
-    ],
+    "crop": [2, 2, 646, 885],
     "radius": 39
   },
   {
@@ -259,12 +224,7 @@
     "motif": "waves",
     "angle": 1,
     "panel": "docs/screenshots/soundscapes.png",
-    "crop": [
-      2,
-      2,
-      622,
-      910
-    ],
+    "crop": [2, 2, 622, 910],
     "radius": 39
   },
   {
@@ -274,12 +234,7 @@
     "motif": "globe",
     "angle": 2,
     "panel": "docs/screenshots/world-clock.png",
-    "crop": [
-      2,
-      2,
-      622,
-      850
-    ],
+    "crop": [2, 2, 622, 850],
     "radius": 39
   },
   {
@@ -354,12 +309,7 @@
     "motif": "shelf",
     "angle": -2,
     "panel": "docs/screenshots/dock.png",
-    "crop": [
-      0,
-      0,
-      763,
-      96
-    ],
+    "crop": [0, 0, 763, 96],
     "radius": 1
   },
   {

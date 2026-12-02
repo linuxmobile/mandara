@@ -11,12 +11,12 @@ Measured with `cargo run -p mandara-core --example vram_probe -- W H 2`
 (invisible background-layer windows on a 1.5× output, process VRAM from DRM
 fdinfo; "second window" excludes the one-time device / pipeline cost):
 
-| Window (logical px) | Upstream, 2nd window | Patched, 2nd window |
-|---|---|---|
-| 2560 × 1440 (3840 × 2160 device) | 290 MiB | 131 MiB |
-| 1280 × 720 | 129 MiB | 37 MiB |
-| 420 × 520 | 40 MiB | 12 MiB |
-| 100 × 30 | 4 MiB | 4 MiB |
+| Window (logical px)              | Upstream, 2nd window | Patched, 2nd window |
+| -------------------------------- | -------------------- | ------------------- |
+| 2560 × 1440 (3840 × 2160 device) | 290 MiB              | 131 MiB             |
+| 1280 × 720                       | 129 MiB              | 37 MiB              |
+| 420 × 520                        | 40 MiB               | 12 MiB              |
+| 100 × 30                         | 4 MiB                | 4 MiB               |
 
 The first window also carries the device, pipelines and allocator blocks:
 43 → 39 MiB at 100 × 30. The live shell (bar/panel surface + wallpaper
@@ -37,17 +37,17 @@ Upstream `ensure_intermediate_textures` allocated, on the first frame of every
 window, a full-frame path intermediate texture (4 B/px) plus a 4× MSAA target
 (16 B/px) — ~166 MiB for a 3840 × 2160 surface that may never draw a path.
 
-* `prepare_path_textures` replaces it: frames without paths allocate nothing;
+- `prepare_path_textures` replaces it: frames without paths allocate nothing;
   frames with paths get textures covering only the union of the paths'
   clipped bounds (clamped to the frame, rounded up to
   `PATH_TEXTURE_GRANULARITY_PX` so an animating sparkline reuses them).
-* They are dropped after `PATH_TEXTURE_IDLE_FRAMES` frames without paths and
+- They are dropped after `PATH_TEXTURE_IDLE_FRAMES` frames without paths and
   reallocated smaller after the same number of frames in which they were more
   than `PATH_TEXTURE_SHRINK_FACTOR`× larger than needed, or once either
   condition has lasted `PATH_TEXTURE_IDLE_TIME` (1.5 s), whichever comes
   first: an idle shell draws only an occasional frame, and a frame count
   alone kept textures sized for a closed sidebar for minutes (~60 MB at 4K).
-* `GlobalParams` gains `path_texture_origin` / `path_texture_size`. Path
+- `GlobalParams` gains `path_texture_origin` / `path_texture_size`. Path
   rasterization shifts vertices into texture space (its globals' viewport is
   the texture) and evaluates gradients back in frame space; the composite pass
   maps frame positions to texture coordinates through the same rect. With
@@ -58,7 +58,7 @@ window, a full-frame path intermediate texture (4 B/px) plus a 4× MSAA target
 
 `gpui_wgpu::set_path_sample_count(n)` (or `GPUI_PATH_SAMPLE_COUNT=1|2|4`, which
 wins) picks the path MSAA count; the renderer uses the largest count ≤ `n`
-the *device* accepts. WebGPU guarantees 1 and 4; 2 and 8 also need
+the _device_ accepts. WebGPU guarantees 1 and 4; 2 and 8 also need
 `TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES`, which GPUI does not request, so
 the candidates are filtered by it (taking the adapter's word for 2 produced a
 validation error every frame on RADV). Default unchanged (4): at 1× the bar's
@@ -78,12 +78,12 @@ where they do help and for experiments.
 
 ## 4. Smaller initial atlas textures and instance buffer
 
-* `wgpu_atlas.rs`: the first atlas texture of each kind starts at
+- `wgpu_atlas.rs`: the first atlas texture of each kind starts at
   `INITIAL_ATLAS_EDGE_PX` (256²) instead of 1024², and each further texture of
   that kind doubles the edge up to upstream's 1024 (`MAX_DEFAULT_ATLAS_EDGE_PX`);
   images larger than that still get a texture of their own size. Saves up to
   ~4 MiB per window and kind for windows with a few glyphs and icons.
-* `wgpu_renderer.rs`: the instance buffer starts at `INITIAL_INSTANCE_DATA_SIZE`
+- `wgpu_renderer.rs`: the instance buffer starts at `INITIAL_INSTANCE_DATA_SIZE`
   (256 KiB) instead of 2 MiB; it already doubles on demand.
 
 There are no depth/stencil buffers to trim.
@@ -101,40 +101,40 @@ get their own allocation, returned to the driver when dropped.
 ## 6. Script fallback chain and variable font weights (`cosmic_text_system.rs`)
 
 Arabic set in Inter at semibold (Studio section headings, the selected nav
-row, card titles) rendered in *Reem Kufi*, a decorative Kufic display face:
+row, card titles) rendered in _Reem Kufi_, a decorative Kufic display face:
 upstream passes no fallback chain for fonts without `FontFallbacks`, and
 cosmic-text's own fallback only accepts a face whose weight matches exactly
 (or a variable face whose `wght` axis covers it). Noto Sans Arabic ships no
-600, so the search fell through to *any* installed face with a 600 that covers
+600, so the search fell through to _any_ installed face with a 600 that covers
 Arabic. Which face that is depends on the machine.
 
-* `set_default_font_fallbacks(families)`: a process-wide chain used for every
+- `set_default_font_fallbacks(families)`: a process-wide chain used for every
   font that has no chain of its own. Mandara sets it from
   `mandara_ui::fonts::fallback_chain`: the configured Arabic font, then Cairo,
   Alexandria, Noto Sans Arabic, and so on.
-* Chain spans ask each family for the weight it actually has (CSS Fonts 4
+- Chain spans ask each family for the weight it actually has (CSS Fonts 4
   § 5.2 matching, `css_nearest_weight`), or the exact weight when the family is
   variable, so cosmic-text never skips a chain family.
-* ASCII spaces and punctuation between two chain spans join them
+- ASCII spaces and punctuation between two chain spans join them
   (`absorb_neutral_spans`). cosmic-text resolves the direction of a
   punctuation-only span on its own, which moved the ":" of RTL text to the end
   of the line.
-* Lines are laid out with `Wrap::Word` and no width instead of `Wrap::None`.
+- Lines are laid out with `Wrap::Word` and no width instead of `Wrap::None`.
   cosmic-text 0.19's `Wrap::None` path gives a leading run whose direction
   differs from the line's an empty range, so the "5" of Arabic "5 د" (and the
   digits of every "{n} min" chip) vanished. With no width the word-wrapping path
   never wraps, so the output is still a single line.
-* Word spaces drawn by a fallback-chain face are at least
+- Word spaces drawn by a fallback-chain face are at least
   `FALLBACK_MIN_WORD_SPACE_EM` (0.34 em) wide; glyphs visually after a
   widened space shift by the difference. Cairo's 0.22 em space and its kerning
   around initial forms made «البحث في» read as one word at 12–13 px.
-* Variable faces are shaped and drawn at the requested weight. Upstream
+- Variable faces are shaped and drawn at the requested weight. Upstream
   shaped and drew every variable face at its default instance, so Alexandria
-  semibold rendered as regular. `font_id` returns a per-weight *instance*
+  semibold rendered as regular. `font_id` returns a per-weight _instance_
   (`LoadedFont::instance_weight` plus normalized `wght` coords), and glyphs
   from cosmic-text's own fallback map to an instance at the weight they were
   shaped at. Rasterization, advances and metrics use the instance's coords.
-* `CosmicTextSystem::face_summary(font_id)` (family, drawn weight, GSUB
+- `CosmicTextSystem::face_summary(font_id)` (family, drawn weight, GSUB
   feature tags) supports the regression tests in `mandara-ui/src/fonts.rs`.
 
 ## 7. Vulkan first, OpenGL only as a fallback (`wgpu_context.rs`, `wgpu_renderer.rs`)
@@ -155,10 +155,10 @@ Measured with the release shell in a headless MangoWM session (3840 × 2160 at
 1.5, 3 min settled, same config and data, only `WGPU_BACKEND` differing;
 `cargo xtask resource-check` runs the same setup):
 
-| | Threads | Anonymous | GL libraries mapped | VRAM |
-|---|---|---|---|---|
-| `VULKAN \| GL` instance (upstream) | 38 | 25.6 MiB | libgallium, libEGL_mesa, radeonsi's libLLVM pages | 176.6 MiB |
-| Vulkan first (patch 7) | 31 | 22.3 MiB | none | 162.8 MiB |
+|                                    | Threads | Anonymous | GL libraries mapped                               | VRAM      |
+| ---------------------------------- | ------- | --------- | ------------------------------------------------- | --------- |
+| `VULKAN \| GL` instance (upstream) | 38      | 25.6 MiB  | libgallium, libEGL_mesa, radeonsi's libLLVM pages | 176.6 MiB |
+| Vulkan first (patch 7)             | 31      | 22.3 MiB  | none                                              | 162.8 MiB |
 
 Without the shell's cold-page drop the GL driver's file pages were resident
 too: libLLVM 13–31 MiB and libgallium 2.7–9.5 MiB, depending on the page
@@ -182,26 +182,26 @@ The GPU half of `vendor/gpui`'s patch 1: `gpui::ContentMask` gained
 `corner_radii` after its bounds, so every primitive's mask is 8 words instead
 of 4.
 
-* WGSL `struct ContentMask { bounds: Bounds, corner_radii: Corners }` replaces
+- WGSL `struct ContentMask { bounds: Bounds, corner_radii: Corners }` replaces
   `content_mask: Bounds` in `Quad`, `Shadow`, `Underline`, `MonochromeSprite`,
   `PolychromeSprite`, `SubpixelSprite` and `SurfaceParams`, matching the Rust
   `#[repr(C)]` layout (all fields 4-byte, no new padding). The vertex shaders
   still clip to `content_mask.bounds` with the existing `clip_distances`.
-* `content_mask_alpha(position, mask)` returns 1 for a rectangular mask
+- `content_mask_alpha(position, mask)` returns 1 for a rectangular mask
   without touching the SDF (the branch every rectangular-mask primitive
   takes), otherwise `saturate(0.5 - quad_sdf(...))`: the same rounded-rect
   SDF and ~1 device px antialiasing as quad corners. Each fragment shader
   multiplies its coverage by it (quads also return early at 0). Glyph shaders
   (mono / subpixel sprites) get the mask as two flat varyings instead of
   re-loading the instance per fragment.
-* Paths: `PathRasterizationVertex` gains the path's `content_mask` (34 words,
+- Paths: `PathRasterizationVertex` gains the path's `content_mask` (34 words,
   was 26); rasterization multiplies coverage by the mask at the fragment's
   frame position, so the composite pass is unchanged.
-* WebGL decoders: word strides 44 / 32 / 34 / 20 / 32 / 28 (quad, shadow, path
+- WebGL decoders: word strides 44 / 32 / 34 / 20 / 32 / 28 (quad, shadow, path
   vertex, underline, mono, poly), and the fixed quad decoder reads 11 texels.
-* No new passes, bindings or allocations; the instance buffer grows by 16 B
+- No new passes, bindings or allocations; the instance buffer grows by 16 B
   per primitive.
-* `Cargo.toml` patches `gpui` to `../gpui` for this crate's own tests (ignored
+- `Cargo.toml` patches `gpui` to `../gpui` for this crate's own tests (ignored
   inside Mandara's workspace, whose root patch does the same).
 
 New test `rounded_content_masks_clip_to_the_rounded_shape` (headless
@@ -232,7 +232,7 @@ shader parse and pipeline build.
 ## 11. One face per default-chain family (`cosmic_text_system.rs`)
 
 Patch 6 resolved each family of the default fallback chain with
-`load_family`, which loads *every* face of the family (each weight, width
+`load_family`, which loads _every_ face of the family (each weight, width
 and slant: a `cosmic_text::Font` with its shaper data, cached by
 cosmic-text for the life of the process, and the face's file mapped) only
 to keep one of them: the upright face nearest to regular, whose charmap
@@ -328,14 +328,14 @@ outgoing, incoming and helper images and evaluates the transition per
 pixel. Every kind returns exactly the outgoing image at progress 0 and
 exactly the incoming one at 1.
 
-* **Its own module and bind group.** `shaders_transition.wgsl` is a
+- **Its own module and bind group.** `shaders_transition.wgsl` is a
   separate shader module with one bind group: a uniform block
   (`TransitionUniforms`, only `vec4`s, std140-compatible and readable by
   WebGL2 too), the three atlas textures and the atlas sampler. The renderer
   computes the tiles' texel rectangles and inverse texture sizes, so the
   shader samples each tile clamped to its texel centres; displaced samples
   never bleed into a neighbouring tile.
-* **Lazy and released.** Nothing exists until a frame draws a transition:
+- **Lazy and released.** Nothing exists until a frame draws a transition:
   then `TransitionResources` builds the module, pipeline (no blending: the
   output is opaque and replaces what is under it), a uniform buffer with
   `MAX_PER_FRAME` = 4 aligned slots and one cached bind group per slot,
@@ -343,7 +343,7 @@ exactly the incoming one at 1.
   release all of it after `IDLE_RELEASE` (1.5 s), and device recovery drops
   it with the other resources. `WgpuTextureInfo` gained the texture's size.
   A transition whose texture the atlas no longer has is skipped.
-* **Shatter's shards** are moved on the CPU: `transition::shards` computes,
+- **Shatter's shards** are moved on the CPU: `transition::shards` computes,
   per frame, each of up to 128 cells' rest centre (a jittered grid), the
   inverse of its rotation and scale, its current centre, alpha, depth and
   how far it has gone, into the uniform block. Each pixel then tests every
@@ -352,7 +352,7 @@ exactly the incoming one at 1.
   centres) contains the mapped point. Testing every shard, rather than only
   a neighbourhood around the pixel, stays exact however far a shard has
   flown, and the motion is a pure, tested function of the progress.
-* **Kinds.** Fade; Wipe (soft edge, RTL aware); Grow (rounded window,
+- **Kinds.** Fade; Wipe (soft edge, RTL aware); Grow (rounded window,
   settling zoom); Ripple (radial wave front refracting both images, a
   light ring on the crest); Tide (fbm-edged wave with foam and a wet band);
   Tear (an fbm seam with fine fibres runs down the old image, both halves
@@ -446,23 +446,23 @@ atlas, and the idle release.
 
 ## Tests
 
-* New `paths_render_through_bounding_box_textures` (headless renderer): a solid
+- New `paths_render_through_bounding_box_textures` (headless renderer): a solid
   and a gradient path away from the origin land on the right pixels, the
   gradient stays anchored to the path in frame space, the path texture is the
   rounded bounding box (256 × 128 for a 130 × 70 box in a 512 × 384 frame), no
   texture exists before the first path, and it is released after
   `PATH_TEXTURE_IDLE_FRAMES` path-less frames.
-* `remove_deallocates_tile_space_for_reuse` sizes its two images relative to
+- `remove_deallocates_tile_space_for_reuse` sizes its two images relative to
   `INITIAL_ATLAS_EDGE_PX` (upstream hard-coded 64 + 700 px, which assumed the
   1024² first texture).
-* New `hardware_on_any_backend_comes_before_software`: the passes are
+- New `hardware_on_any_backend_comes_before_software`: the passes are
   hardware then software, and recovery keeps refusing software.
-* New `recovery_waits_for_the_driver_then_backs_off_to_a_cap` and
+- New `recovery_waits_for_the_driver_then_backs_off_to_a_cap` and
   `idle_remaining_counts_down_and_stops_at_zero` (pure), and, in the headless
   transition tests, that path texture changes keep the transition resources
   (patch 21) and that `release_idle_resources` frees them without a frame
   (patch 20).
-* All crate tests pass (65 with patch 17), including naga validation of every shader variant
+- All crate tests pass (65 with patch 17), including naga validation of every shader variant
   and the updated WebGL record strides and fixed quad decoder.
   The cosmic-text tests `include_bytes!` Zed's `assets/`, so run them from a
   copy laid out like Zed's tree:
@@ -487,10 +487,10 @@ Patches 1, 2, 4, 5 and 10 are self-contained and behaviour-preserving
 (identical output, less memory); patch 2 also fixes a latent validation error. Patch 3's
 knobs are opt-in. Further steps not taken here:
 
-* one path texture per path *batch* instead of the frame's union: paths in
+- one path texture per path _batch_ instead of the frame's union: paths in
   opposite corners (bar rings top-right, sidebar top-left) currently share one
   wide box;
-* share one atlas between all windows of a `GpuContext` (glyphs and icons are
+- share one atlas between all windows of a `GpuContext` (glyphs and icons are
   uploaded once per window);
-* in wgpu-hal, size the swapchain from the present mode's own `minImageCount`
+- in wgpu-hal, size the swapchain from the present mode's own `minImageCount`
   (`VK_EXT_surface_maintenance1`): FIFO needs 3 images, not 4.
