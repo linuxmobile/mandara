@@ -110,3 +110,28 @@ central claim (unchanged frames cost nothing) is exactly the problem Mandara
 has, and the price of entry is a renderer patch re-base that we cannot estimate
 until someone reads the 21 `gpui_wgpu` patches against the fork's `fast/`
 module — one task, in one branch, on one machine, with a rollback path.
+
+## Decision (P6-010)
+
+**No GPUI Fast pilot for this roadmap.** Not a rejection of the framework —
+a rejection of a pilot nobody can justify with the evidence available:
+
+- **The patch inventory is the evidence, and it says the delta is 44 items**
+  across four domains — layer-shell, input regions, `wl_touch`, rounded clipping
+  and the GPU-memory knobs — of which the four Mandara depends on most
+  (touch, rounded content masks, transitions, memory hints) are **absent or
+  conflicting** in the Fast tree.
+- **The trees are not the same upstream.** Fast forks zed at `a36d4850`; Mandara
+  vendors `ec86047d`. Every patch has to be re-derived rather than rebased, and
+  the sync procedure at that divergence is a per-release cost, not a one-off.
+- **The question the pilot would answer cannot be answered cheaply.** It needs
+  the same workloads on both frameworks — the workloads W5–W8, which are exactly
+  the ones this baseline has not measured yet. A pilot would start by measuring
+  the current shell, which is where the work should go first.
+- **Re-evaluate when** upstream absorbs layer-shell and the rounded-mask and
+  touch patches into the Fast tree *and* W1–W8 exist for the current shell. Then
+  a prototype in Studio (P6-005) is a week, not a quarter.
+
+The patch inventory itself is worth keeping: it is what a future re-evaluation
+starts from, and it independently confirmed which Mandara patches are load
+bearing.
