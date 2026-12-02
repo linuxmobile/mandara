@@ -10,6 +10,12 @@ authors.workspace = true
 name = "mandara"
 path = "src/main.rs"
 
+[[bin]]
+# Studio as its own executable: editing it no longer relinks the shell
+# (docs/architecture/binaries.md).
+name = "mandara-studio"
+path = "src/bin/mandara-studio.rs"
+
 [lib]
 # The shell's bootstrap, shared with the Studio binary (docs/architecture/binaries.md).
 name = "mandara_shell"
