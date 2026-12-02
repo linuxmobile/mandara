@@ -450,7 +450,7 @@ light, shown with `<picture>`), converted to WebP.
 ## Resource budget: `cargo xtask resource-check`
 
 ```bash
-cargo xtask resource-check target/release/mandara [config.toml]
+cargo xtask resource-check target/release/mandara [config.toml] [--compositor umbriel]
 ```
 
 This runs the binary in a throw-away headless MangoWM session (3840 × 2160
@@ -458,11 +458,19 @@ at 1.5, its own runtime dir and session bus, a dead system bus). It lets
 the shell settle for 3 minutes, then checks resident memory, anonymous
 memory, threads and idle CPU against their budgets. It also checks that a
 Vulkan renderer didn't load the OpenGL driver. Exit status 1 means over
-budget, and the per-thread-name breakdown is printed. Details, measurements
-and environment overrides (`RSS_MAX_KIB`, `ANON_MAX_KIB`, `THREADS_MAX`,
-`CPU_MAX_PCT`, `SETTLE_SECS`, `CPU_SECS`, `MESA_CACHE`,
-`WLR_RENDER_DRM_DEVICE`) are in
-[releasing.md](releasing.md#resource-budget).
+budget, and the per-thread-name breakdown is printed — plus, when the
+resident size is over budget, a mapping breakdown that says where the bytes
+went (the shell's own image, the GPU driver and its shader compiler, the
+heap).
+
+`--compositor umbriel` hosts the same binary in Umbriel instead, for
+comparing the shell across compositors; Umbriel's headless backend picks its
+own output mode (1280 × 720), so `RESOURCE_CHECK_OUTPUT` applies to MangoWM
+only. `RESOURCE_CHECK_COMPOSITOR` sets the default. Details, measurements
+and the other environment overrides (`RSS_MAX_KIB`, `ANON_MAX_KIB`,
+`THREADS_MAX`, `CPU_MAX_PCT`, `SETTLE_SECS`, `CPU_SECS`, `MESA_CACHE`,
+`WLR_RENDER_DRM_DEVICE`, `RESOURCE_CHECK_OUTPUT`, `RESOURCE_CHECK_SCALE`)
+are in [releasing.md](releasing.md#resource-budget).
 
 Bar and sidebar plugin slots follow their placement lists, plugin switches,
 factory generation and orientation. Theme and geometry edits repaint those
