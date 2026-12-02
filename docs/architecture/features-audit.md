@@ -124,6 +124,22 @@ sites needed nothing. The work was three stub bodies
    `tract-linalg/multithread-mm` itself. This is exactly why the CI job below
    compiles every combination instead of only the shipped one.
 
+### Verification actually run
+
+| Check | Result |
+|---|---|
+| `cargo check --locked -p mandara-services --all-targets` (default) | clean |
+| `--no-default-features`, `--features ai`, `--features vision`, each `--all-targets` | clean (4 of 4) |
+| `cargo test -p mandara-services --lib` | **1404 passed**, 0 failed, 43 ignored |
+| `cargo test -p mandara-services --lib --no-default-features` (gated paths) | the stub and the ungated test pass |
+| `cargo test -p mandara-i18n` | 25 + 2 + 1 pass with the three new keys in 20 catalogs |
+| `cargo check -p mandara-ui` (the 41 call sites) | clean, 3 m 16 s |
+| `cargo check -p mandara-app` (the shipped binary) | clean, 1 m 52 s |
+
+The default build is **code-identical** to before: both features are on, so
+every `cfg` resolves to the code that already existed. Nothing user-facing
+changed, which is why there is no CHANGELOG line.
+
 ## P2-011 — Developer feature sets
 
 Proposed sets, each with a purpose, so a subsystem can be worked on without the
