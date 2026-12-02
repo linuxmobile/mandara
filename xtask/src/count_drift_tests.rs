@@ -168,7 +168,8 @@ fn the_plugin_guide_lists_every_builtin_and_counts_its_opt_ins() {
     let guide = std::fs::read_to_string(crate::root().join("docs/plugins.md")).unwrap();
     let rows: Vec<&str> = guide.lines().filter(|l| l.starts_with("| **")).collect();
     assert_eq!(rows.len(), builtin_ids().len(), "docs/plugins.md: one table row per built-in plugin");
-    let marked = rows.iter().filter(|r| r.contains("*(opt-in)*")).count();
+    // Both Markdown italic spellings mark it; the guide uses either.
+    let marked = rows.iter().filter(|r| r.contains("*(opt-in)*") || r.contains("_(opt-in)_")).count();
     let stated = guide.split_once(" first-party plugins (").and_then(|(_, rest)| number_at(rest)).expect("docs/plugins.md states how many plugins are opt-in");
     assert_eq!(stated, marked, "docs/plugins.md: the opt-in count differs from the rows marked opt-in");
 }

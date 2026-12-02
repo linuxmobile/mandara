@@ -1,4 +1,4 @@
-use super::{has_class, homepage, site_css, text_of};
+use super::{has_class, homepage, site_css, squash, text_of};
 
 #[test]
 fn looks_have_a_bounded_native_browser_and_optional_search() {
@@ -50,7 +50,7 @@ fn public_counts_follow_studios_presets_and_the_plugin_guide() {
     let guide = std::fs::read_to_string(crate::root().join("docs/plugins.md")).unwrap();
     let count = guide.lines().filter(|line| line.starts_with("| **")).count();
     assert_eq!(count, 88);
-    assert!(guide.contains("| **Taskbar** |"));
+    assert!(squash(&guide).contains(&squash("| **Taskbar** |")), "the guide's table lists Taskbar");
     for path in ["README.md", "llms.txt", "CITATION.cff", "AGENTS.md"] {
         let text = std::fs::read_to_string(crate::root().join(path)).unwrap();
         assert!(text.contains(&format!("{count} built-in plugins")), "{path}: plugin count");
