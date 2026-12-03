@@ -30,6 +30,7 @@ mod recorder_row;
 mod store_page;
 pub(crate) use store_page::{HIDDEN_PLUGINS, PLUGIN_CATEGORIES, plugin_art_cache_clear, plugin_icon, plugin_tile};
 mod about_links;
+mod anchor;
 mod about_page;
 mod admin_run;
 mod ddc_writes;
@@ -913,7 +914,7 @@ impl StudioView {
             let heading = if self.query.is_empty() { tr(title) }
                 else if let Some(tab) = tab { format!("{} · {} · {}", first.section.label(), tr(tab.title()), tr(title)) }
                 else { format!("{} · {}", first.section.label(), tr(title)) };
-            let head = fold::FoldHead { title: heading.into(), preview, badge, trailing: reset, closed: false };
+            let head = fold::FoldHead { icon: None, title: heading.into(), preview, badge, trailing: reset, closed: false };
             let list: Vec<Setting> = list.into_iter().cloned().collect();
             let fold = self.fold_at(key, head, p, cx, move |this, cx| {
                 let refs: Vec<&Setting> = list.iter().collect();

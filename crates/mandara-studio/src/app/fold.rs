@@ -24,6 +24,8 @@ pub(super) const PREVIEW_LABELS: usize = 4;
 
 /// What a fold shows in its header.
 pub(super) struct FoldHead {
+    /// A glyph or app icon before the title (a rule's app).
+    pub icon: Option<AnyElement>,
     pub title: SharedString,
     /// One line under the title while closed (what's inside).
     pub preview: String,
@@ -90,6 +92,7 @@ impl StudioView {
                 ICON_14_PX,
                 p.on_surface_variant,
             )))
+            .when_some(head.icon, |el, icon| el.child(icon))
             .child(
                 div()
                     .flex_1()

@@ -134,6 +134,15 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Improved
 
+- **Window rules read as labelled lines.** Each rule is a fold: closed it shows
+  its app and one line of what it does, open it shows the app id and title,
+  then a **Match** list (layout, output, scratchpad windows, dialogs,
+  maximized to edges) and a **Settings** list (floating, global, maximized,
+  opacities, border width, corner radius), each value right-aligned with the
+  option's help under its name. Tri-state options are one segmented control
+  everywhere (Any / On / Off, Any / Yes / No), the little compositor-initial
+  dots on every option are gone, and **Add rule** and **Pick running window**
+  sit above the list, so a rule you add opens and scrolls into view.
 - **Lower Clipboard memory usage.** Large copied text entries spill to disk
   rather than staying resident, clipboard thumbnails are pre-scaled once on
   disk and shared with the Launcher instead of warmed eagerly by the bar, pipe

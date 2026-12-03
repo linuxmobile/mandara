@@ -250,7 +250,7 @@ impl StudioView {
         let players = self.rows(registry::in_section(Section::Audio).filter(|s| s.group == PLAYERS), cfg, p, cx);
         let ignore = self.ignore_list("players", mandara_i18n::tk("Never follow these players"), &cfg.media.ignore_players, |c| &mut c.media.ignore_players, p, cx);
         let sounds = self.rows(registry::in_section(Section::Audio).filter(|s| s.group == SOUNDS || s.group == SOUND_EVENTS), cfg, p, cx);
-        let previews = self.fold("Listen", super::fold::FoldHead { title: t("Listen").into(), preview: t(LISTEN_HELP).to_string(), badge: None, trailing: None, closed: true }, p, cx, |this, cx| this.sound_previews(p, cx));
+        let previews = self.fold("Listen", super::fold::FoldHead { icon: None, title: t("Listen").into(), preview: t(LISTEN_HELP).to_string(), badge: None, trailing: None, closed: true }, p, cx, |this, cx| this.sound_previews(p, cx));
         div()
             .row()
             .flex_col()
