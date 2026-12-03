@@ -18,6 +18,10 @@ const STUDIO_REQUEST_BYTES: usize = 4096;
 const STUDIO_REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 /// A second Studio waits this long for the first to start listening.
 const STUDIO_STARTUP_WAIT: Duration = Duration::from_secs(5);
+/// How often a second `mandara studio` asks the starting one whether it is
+/// listening yet: fast enough to feel instant, slow enough to cost nothing
+/// while a cold start brings up the GPU.
+const STUDIO_STARTUP_POLL: Duration = Duration::from_millis(50);
 
 /// Hands `section` to a Studio that is already listening; false if none is.
 fn send_to_running_studio(sock: &std::path::Path, section: &str) -> bool {
@@ -61,7 +65,7 @@ pub fn run(section: Option<String>, demo: bool) -> Result<()> {
             if send_to_running_studio(&sock, section.as_deref().unwrap_or_default()) {
                 return Ok(());
             }
-            std::thread::sleep(Duration::from_millis(50));
+            std::thread::sleep(STUDIO_STARTUP_POLL);
         }
         anyhow::bail!("another Mandara Studio is starting but is not answering ({})", sock.display());
     }
