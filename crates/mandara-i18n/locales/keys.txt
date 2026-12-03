@@ -673,6 +673,7 @@ Any
 Any grade
 Any picture, cut out with a white border
 Any screen edge; panels open toward the middle (sideways from a side bar)
+Any window
 Anyone can hold the helm when the sea is calm.
 AnythingLLM manages the token limit in its workspace settings
 App
@@ -2562,6 +2563,7 @@ Every system package Mandara needs is already part of this system.
 Every task with its progress, elapsed time, ETA and status (JSON)
 Every variable of the style, then tone, light, texture and layout. The preview follows as you drag.
 Every version and its notes
+Every window, no settings
 Every {every}
 Every {every} min · {short} s
 Every {every} min · {short} s · long break every {long} min
@@ -4503,6 +4505,7 @@ Master area
 Master share
 Master size
 Master-Stack
+Match
 Match colors
 Match colors to wallpaper
 Match display

@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     AnyElement, ClickEvent, Context, Div, FontWeight, Global, InteractiveElement, IntoElement, ParentElement, SharedString, Stateful,
-    StatefulInteractiveElement, Styled, div, prelude::FluentBuilder as _, px,
+    StatefulInteractiveElement, Styled, canvas, div, prelude::FluentBuilder as _, px,
 };
 use mandara_compositor::{ClientInfo, MonitorInfo};
 use mandara_config::ShellConfig;
@@ -231,6 +231,8 @@ struct CompositorStudio {
     included: Option<(Instant, [bool; Target::ALL.len()])>,
     /// Open the window picker on first show (`…_TAB=<tab>,picker`).
     auto_picker: bool,
+    /// A rule you just added scrolls into view once laid out.
+    rule_anchor: super::anchor::Anchor,
 }
 impl Global for CompositorStudio {}
 
@@ -249,8 +251,8 @@ const GLYPH_GAP_PX: f32 = 1.5;
 /// Opacity of a sketch's secondary windows (a deck's stacked one shows more).
 const GLYPH_TILE_ALPHA: f32 = 0.32;
 const GLYPH_DECK_ALPHA: f32 = 0.55;
-/// App icons in a rule card and in the window picker.
-const RULE_APP_ICON_PX: f32 = 30.0;
+/// App icons in a rule's fold header and in the window picker.
+const RULE_APP_ICON_PX: f32 = 20.0;
 const PICKER_APP_ICON_PX: f32 = 28.0;
 /// Outputs for the monitor pickers are re-read this often while shown.
 const MONITORS_REFRESH: Duration = Duration::from_secs(10);
@@ -490,6 +492,9 @@ impl StudioView {
 
     pub(super) fn compositor_page(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         Self::refresh_monitors(cx);
+        let mut rule_anchor = Self::comp_state(cx).rule_anchor.clone();
+        self.anchor_scroll(&mut rule_anchor, cx);
+        Self::comp_state(cx).rule_anchor = rule_anchor;
         if std::mem::take(&mut Self::comp_state(cx).auto_picker) {
             self.open_picker(None, cx);
         }
@@ -589,7 +594,7 @@ impl StudioView {
                 .child(t("Manage the desktop in COSMIC Settings, or edit its native bindings in Keyboard shortcuts → Compositor. Default bindings become personal overrides; packaged defaults stay intact. To start Mandara with COSMIC, add it in COSMIC Settings → Applications → Startup applications."))
                 .into_any_element(),
             Target::Mango => {
-                let head = super::fold::FoldHead { title: t("Tag & layout studio").into(), preview: t("Pick a tag, then its layout, master share and scroller width. Tags without a rule keep MangoWM's default.").to_string(), badge: None, trailing: None, closed: true };
+                let head = super::fold::FoldHead { icon: None, title: t("Tag & layout studio").into(), preview: t("Pick a tag, then its layout, master share and scroller width. Tags without a rule keep MangoWM's default.").to_string(), badge: None, trailing: None, closed: true };
                 let tags = self.fold("Tag & layout studio", head, p, cx, |this, cx| this.tag_studio(cfg, p, cx));
                 let fx = self.rows(group("MangoWM"), cfg, p, cx);
                 div().row().flex_col().gap(px(SPACE_26_PX)).child(tags).child(fx).into_any_element()
@@ -684,16 +689,18 @@ impl StudioView {
             list = list.child(div().p(px(SPACE_14_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("No window rules yet. Add one, or pick a running window to start from it."))));
         }
         for (i, rule) in rules.iter().enumerate() {
-            list = list.child(self.rule_card(i, rule, tab, shown, p, cx));
+            list = list.child(self.rule_fold(i, rule, tab, shown, p, cx));
         }
         let actions = div()
             .row()
             .flex_wrap()
             .gap(px(SPACE_8_PX))
             .child(button("rule-pick-new", "crosshair", t("Pick running window"), true, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_picker(None, cx))))
-            .child(button("rule-add", "plus", t("Add rule"), false, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+            .child(button("rule-add", "plus", t("Add rule"), false, p).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 this.list_fields.retain(|k, _| !k.starts_with("wr-"));
+                let at = mandara_ui::state::config(cx).read(cx).get().compositor.window_rules.len();
                 update_config(cx, |c| c.compositor.window_rules.push(WindowRule { floating: Some(true), ..Default::default() }));
+                this.open_rule(tab, at, cx);
             })));
         let picker = self.picker(p, cx);
         // One desktop: no legend to compare against.
@@ -713,14 +720,85 @@ impl StudioView {
                         p,
                     ))
                     .when_some(legend, |el, legend| el.child(legend))
-                    .child(list)
                     .child(actions)
+                    .child(list)
                     .when_some(picker, |el, picker| el.child(picker)),
             )
             .into_any_element()
     }
 
-    fn rule_card(&mut self, i: usize, rule: &WindowRule, tab: Target, shown: &[Target], p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+    /// The fold key of one rule's card, per compositor tab (a collapsed rule
+    /// stays collapsed when you come back to its tab).
+    fn rule_key(tab: Target, i: usize) -> String {
+        format!("Compositor/{}/window-rule-{i}", tab.id())
+    }
+
+    /// Opens a rule's fold: the one just added, so it's ready to fill in
+    /// (`scroll_to_bottom` is a flag the next layout applies, so the rule is
+    /// already in the list when it lands).
+    fn open_rule(&mut self, tab: Target, i: usize, cx: &mut Context<Self>) {
+        self.ui.sections.insert(Self::rule_key(tab, i), true);
+        crate::ui_state::save(&self.ui);
+        Self::comp_state(cx).rule_anchor.request();
+        cx.notify();
+    }
+
+    /// One rule as a fold: its app and a one-line summary while closed, the
+    /// editor inside while open. Twenty rules stay twenty read-at-a-glance
+    /// lines instead of twenty walls of controls.
+    fn rule_fold(&mut self, i: usize, rule: &WindowRule, tab: Target, shown: &[Target], p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+        let literal = |s: &str| s.strip_prefix('^').and_then(|s| s.strip_suffix('$')).map(|s| s.replace('\\', "")).unwrap_or_else(|| s.to_string());
+        let title: SharedString = match (&rule.app_id, &rule.title) {
+            (Some(app), Some(title)) => format!("{} · {}", literal(app), literal(title)).into(),
+            (Some(app), None) => literal(app).into(),
+            (None, Some(title)) => literal(title).into(),
+            (None, None) => t("Any window").into(),
+        };
+        let icon_el = rule
+            .app_id
+            .as_deref()
+            .map(literal)
+            .filter(|id| !id.is_empty())
+            .map(|id| mandara_ui::plugins::workspaces::app_icon(&id, RULE_APP_ICON_PX, p.on_surface, false, p))
+            .unwrap_or_else(|| div().size(px(RULE_APP_ICON_PX)).rounded(px(RADIUS_6_PX)).row().items_center().justify_center().bg(p.primary.with_alpha(ALPHA_12).hsla()).child(icon("window", ICON_13_PX, p.primary)).into_any_element());
+        let trailing = div()
+            .id(("rule-del", i))
+            .size(px(DIM_30_PX))
+            .rounded_full()
+            .row()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .hover(|s| s.bg(p.urgent_coral.with_alpha(ALPHA_14).hsla()))
+            .child(icon("trash", ICON_14_PX, p.on_surface_variant))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                this.list_fields.retain(|k, _| !k.starts_with("wr-"));
+                update_config(cx, |c| {
+                    if i < c.compositor.window_rules.len() {
+                        c.compositor.window_rules.remove(i);
+                    }
+                });
+            }))
+            .into_any_element();
+        let rule = rule.clone();
+        let body = rule.clone();
+        let head = super::fold::FoldHead { icon: Some(icon_el), title, preview: rule_summary(&rule), badge: None, trailing: Some(trailing), closed: true };
+        let fold = self.fold_at(Self::rule_key(tab, i), head, p, cx, move |this, cx| this.rule_body(i, &body, tab, shown, p, cx));
+        // Every rule reports where it drew; the last one (the one just added
+        // is appended) is what `rule_anchor` scrolls to.
+        let cell = Self::comp_state(cx).rule_anchor.place();
+        div()
+            .relative()
+            .child(canvas(move |bounds, _, _| cell.set(Some(bounds)), |_, _, _, _| {}).absolute().top_0().left_0().size_full())
+            .child(fold)
+            .into_any_element()
+    }
+
+    /// The rule's editor: the matches that pick windows, then what happens to
+    /// them. Every option is a labelled line with its value on the right, so
+    /// the rule reads top to bottom instead of as a grid of tiles.
+    fn rule_body(&mut self, i: usize, rule: &WindowRule, tab: Target, _shown: &[Target], p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+        let line = super::grouped::hairline(p);
         let field = |this: &mut Self, key: &str, current: &str, placeholder: &'static str, title: bool, cx: &mut Context<Self>| {
             this.list_field(
                 format!("wr-{i}-{key}"),
@@ -753,28 +831,18 @@ impl StudioView {
         };
         let app_field = field(self, "app", rule.app_id.as_deref().unwrap_or_default(), t("App id, e.g. ^pavucontrol$"), false, cx);
         let title_field = field(self, "title", rule.title.as_deref().unwrap_or_default(), t("Title, e.g. Picture-in-Picture"), true, cx);
-        // Umbriel can match on more than the app and its title.
         let layout_field = rule_match_supported(tab, "layout").then(|| text_match(self, "layout", rule.layout.as_deref(), t("e.g. scrolling"), cx));
         let output_field = rule_match_supported(tab, "output").then(|| text_match(self, "output", rule.output.as_deref(), t("e.g. HDMI-A-1"), cx));
         // Every match is a regular expression, so all of them are checked.
         let problem = [rule.app_id.as_deref(), rule.title.as_deref(), rule.layout.as_deref(), rule.output.as_deref()].into_iter().flatten().find_map(regex_problem);
         let matches_nothing = rule.app_id.is_none() && rule.title.is_none() && rule.layout.is_none() && rule.output.is_none() && rule.is_scratchpad.is_none() && rule.is_dialog.is_none() && rule.is_maximized_to_edges.is_none();
-        // A plain `^id$` app id shows that app's icon.
-        let literal_id = rule.app_id.as_deref().and_then(|a| a.strip_prefix('^')).and_then(|a| a.strip_suffix('$')).map(|a| a.replace('\\', ""));
-        let icon_el = match literal_id.as_deref() {
-            Some(id) if !id.is_empty() => mandara_ui::plugins::workspaces::app_icon(id, RULE_APP_ICON_PX, p.on_surface, false, p),
-            _ => div().size(px(DIM_30_PX)).rounded(px(RADIUS_9_PX)).row().items_center().justify_center().bg(p.primary.with_alpha(ALPHA_12).hsla()).child(icon("window", ICON_15_PX, p.primary)).into_any_element(),
-        };
-        let fields = div()
+        let head = div()
             .row()
             .flex_wrap()
             .items_center()
             .gap(px(SPACE_10_PX))
-            .child(icon_el)
             .child(div().flex_1().min_w(px(DIM_180_PX)).child(app_field))
             .child(div().flex_1().min_w(px(DIM_180_PX)).child(title_field))
-            .when_some(layout_field, |el, f| el.child(div().flex_1().min_w(px(DIM_180_PX)).child(f)))
-            .when_some(output_field, |el, f| el.child(div().flex_1().min_w(px(DIM_180_PX)).child(f)))
             .child(
                 div()
                     .id(("rule-pick", i))
@@ -788,121 +856,110 @@ impl StudioView {
                     .hover(|s| s.bg(p.primary.with_alpha(ALPHA_22).hsla()))
                     .child(icon("crosshair", ICON_15_PX, p.primary))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_picker(Some(i), cx))),
-            )
-            .child(
-                div()
-                    .id(("rule-del", i))
-                    .size(px(DIM_34_PX))
-                    .rounded_full()
-                    .row()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .hover(|s| s.bg(p.urgent_coral.with_alpha(ALPHA_14).hsla()))
-                    .child(icon("trash", ICON_15_PX, p.on_surface_variant))
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        this.list_fields.retain(|k, _| !k.starts_with("wr-"));
-                        update_config(cx, |c| {
-                            if i < c.compositor.window_rules.len() {
-                                c.compositor.window_rules.remove(i);
-                            }
-                        });
-                    })),
             );
-        // Match selectors beyond the app and title, then the settings.
-        let mut match_chips = div().row().flex_wrap().gap(px(SPACE_8_PX));
-        for (name, support) in RULE_MATCHERS.iter().filter(|(name, _)| rule_match_supported(tab, name)).filter(|(name, _)| rule_flag(&mut rule.clone(), name).is_some()) {
-            let name: &'static str = name;
-            let (label, help) = option_label(name);
-            let dots = div().row().gap(px(SPACE_3_PX)).children(shown.iter().copied().map(|target| support_dot(target, support[target_index(target)], target == tab, p)));
-            let flag = rule_flag(&mut rule.clone(), name).and_then(|f| *f);
-            let (state, color) = match flag {
-                None => (t("Any"), p.on_surface_variant),
-                Some(true) => (t("Yes"), p.success_emerald),
-                Some(false) => (t("No"), p.urgent_coral),
-            };
-            match_chips = match_chips.child(
-                div()
-                    .id(SharedString::from(format!("rule-match-{i}-{name}")))
-                    .h(px(DIM_50_PX))
-                    .min_w(px(DIM_138_PX))
-                    .px(px(SPACE_12_PX))
-                    .rounded(px(RADIUS_12_PX))
-                    .row()
-                    .flex_col()
-                    .justify_center()
-                    .gap(px(SPACE_4_PX))
-                    .cursor_pointer()
-                    .bg(if flag.is_some() { color.with_alpha(ALPHA_12).hsla() } else { p.surface_container_high.hsla() })
-                    .border_1()
-                    .border_color(if flag.is_some() { color.with_alpha(ALPHA_45).hsla() } else { gpui::transparent_black() })
-                    .hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla()))
-                    .child(div().row().items_center().gap(px(SPACE_8_PX)).child(div().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(tr(label)))).child(div().text_size(px(TEXT_11_PX)).text_color(color.hsla()).child(state)))
-                    .child(dots)
-                    .tooltip(tip(tr(help), p))
-                    .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                        update_config(cx, |c| {
-                            if let Some(slot) = c.compositor.window_rules.get_mut(i).and_then(|r| rule_flag(r, name)) {
-                                *slot = match *slot {
-                                    None => Some(true),
-                                    Some(true) => Some(false),
-                                    Some(false) => None,
-                                };
-                            }
-                        });
-                    })),
-            );
+        // A line's label (and help) on the reading side, its value at the end.
+        let row = |first: &mut bool, label: &'static str, help: &'static str, control: AnyElement| -> AnyElement {
+            let mut rows = div().row().flex_col();
+            if !std::mem::take(first) {
+                rows = rows.child(div().px(px(SPACE_14_PX)).child(div().h(px(BORDER_1_PX)).w_full().bg(line)));
+            }
+            rows.child(
+                    div()
+                        .px(px(SPACE_14_PX))
+                        .py(px(SPACE_8_PX))
+                        .min_h(px(DIM_44_PX))
+                        .row()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(SPACE_16_PX))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .max_w(px(TEXT_MEASURE_PX))
+                                .row()
+                                .flex_col()
+                                .gap(px(SPACE_3_PX))
+                                .child(div().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(tr(label))))
+                                .when(!help.is_empty(), |el| el.child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(help))))),
+                        )
+                        .child(control),
+                )
+                .into_any_element()
+        };
+        // Three options on one track: "Any" leaves a window alone.
+        let tri = |id: String, value: Option<bool>, on: &'static str, off: &'static str, apply: Rc<dyn Fn(&mut ShellConfig, Option<bool>)>, cx: &mut Context<Self>| -> AnyElement {
+            let mut track = div().row().flex_none().gap(px(SPACE_3_PX)).p(px(SPACE_3_PX)).rounded(px(RADIUS_12_PX)).bg(p.surface_container_high.hsla());
+            for (n, (label, state)) in [(t("Any"), None), (on, Some(true)), (off, Some(false))].into_iter().enumerate() {
+                let active = value == state;
+                let apply = apply.clone();
+                track = track.child(
+                    div()
+                        .id(SharedString::from(format!("{id}-{n}")))
+                        .h(px(DIM_28_PX))
+                        .px(px(SPACE_12_PX))
+                        .rounded(px(RADIUS_9_PX))
+                        .row()
+                        .items_center()
+                        .cursor_pointer()
+                        .text_size(px(TEXT_12_PX))
+                        .when(active, |el| el.bg(p.primary.hsla()).text_color(p.on_primary.hsla()).font_weight(FontWeight::MEDIUM))
+                        .when(!active, |el| el.text_color(p.on_surface_variant.hsla()).hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla())))
+                        .child(label)
+                        .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                            let apply = apply.clone();
+                            update_config(cx, |c| apply(c, state));
+                        })),
+                );
+            }
+            track.into_any_element()
+        };
+        let section = |text: &'static str| -> AnyElement {
+            div().px(px(SPACE_14_PX)).pt(px(SPACE_12_PX)).pb(px(SPACE_4_PX)).text_size(px(TEXT_11_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(tr(text)).into_any_element()
+        };
+        // Matches: the app id and title above, then what else can pick a window.
+        let mut matches = div().row().flex_col().child(section(t("Match")));
+        let mut first = true;
+        if let Some(layout_field) = layout_field {
+            let (label, help) = option_label("layout");
+            matches = matches.child(row(&mut first, label, help, div().w(px(DIM_220_PX)).child(layout_field).into_any_element()));
         }
-        let mut options = div().row().flex_wrap().gap(px(SPACE_8_PX));
-        // Only what this desktop can do: the rest has no control to offer.
-        for (name, support) in RULE_OPTIONS.iter().filter(|(name, _)| rule_option_supported(tab, name)) {
+        if let Some(output_field) = output_field {
+            let (label, help) = option_label("output");
+            matches = matches.child(row(&mut first, label, help, div().w(px(DIM_220_PX)).child(output_field).into_any_element()));
+        }
+        for (name, _) in RULE_MATCHERS.iter().filter(|(name, _)| rule_match_supported(tab, name)).filter(|(name, _)| rule_flag(&mut rule.clone(), name).is_some()) {
             let name: &'static str = name;
-            let supported_here = true;
             let (label, help) = option_label(name);
-            let dots = div().row().gap(px(SPACE_3_PX)).children(shown.iter().copied().map(|target| support_dot(target, support[target_index(target)], target == tab, p)));
+            let value = rule_flag(&mut rule.clone(), name).and_then(|f| *f);
+            let apply = Rc::new(move |c: &mut ShellConfig, v: Option<bool>| {
+                if let Some(slot) = c.compositor.window_rules.get_mut(i).and_then(|r| rule_flag(r, name)) {
+                    *slot = v;
+                }
+            });
+            let control = tri(format!("rule-match-{i}-{name}"), value, t("Yes"), t("No"), apply, cx);
+            matches = matches.child(row(&mut first, label, help, control));
+        }
+        // Settings: what the rule does to the windows it matches.
+        let mut settings = div().row().flex_col().child(section(t("Settings")));
+        let mut first = true;
+        // Only what this desktop can do: the rest has no control to offer.
+        for (name, _) in RULE_OPTIONS.iter().filter(|(name, _)| rule_option_supported(tab, name)) {
+            let name: &'static str = name;
+            let (label, help) = option_label(name);
             let mut r = rule.clone();
-            let el = if let Some(flag) = rule_flag(&mut r, name).map(|f| *f) {
-                // Tri-state: unset → on → off → unset.
-                let (state, color) = match flag {
-                    None => (t("Unset"), p.on_surface_variant),
-                    Some(true) => (t("On"), p.success_emerald),
-                    Some(false) => (t("Off"), p.urgent_coral),
-                };
-                div()
-                    .id(SharedString::from(format!("rule-{i}-{name}")))
-                    .h(px(DIM_50_PX))
-                    .min_w(px(DIM_138_PX))
-                    .px(px(SPACE_12_PX))
-                    .rounded(px(RADIUS_12_PX))
-                    .row()
-                    .flex_col()
-                    .justify_center()
-                    .gap(px(SPACE_4_PX))
-                    .cursor_pointer()
-                    .bg(if flag.is_some() { color.with_alpha(ALPHA_12).hsla() } else { p.surface_container_high.hsla() })
-                    .border_1()
-                    .border_color(if flag.is_some() { color.with_alpha(ALPHA_45).hsla() } else { gpui::transparent_black() })
-                    .when(!supported_here, |el| el.opacity(ALPHA_45))
-                    .hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla()))
-                    .child(div().row().items_center().gap(px(SPACE_8_PX)).child(div().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(tr(label)))).child(div().text_size(px(TEXT_11_PX)).text_color(color.hsla()).child(state)))
-                    .child(dots)
-                    .tooltip(tip(tr(help), p))
-                    .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                        update_config(cx, |c| {
-                            if let Some(slot) = c.compositor.window_rules.get_mut(i).and_then(|r| rule_flag(r, name)) {
-                                *slot = match *slot {
-                                    None => Some(true),
-                                    Some(true) => Some(false),
-                                    Some(false) => None,
-                                };
-                            }
-                        });
-                    }))
-                    .into_any_element()
+            let control = if rule_flag(&mut r, name).is_some() {
+                let value = rule_flag(&mut rule.clone(), name).and_then(|f| *f);
+                let apply = Rc::new(move |c: &mut ShellConfig, v: Option<bool>| {
+                    if let Some(slot) = c.compositor.window_rules.get_mut(i).and_then(|r| rule_flag(r, name)) {
+                        *slot = v;
+                    }
+                });
+                tri(format!("rule-{i}-{name}"), value, t("On"), t("Off"), apply, cx)
             } else if let Some(count) = rule_count(&mut r, name) {
-                let (max, default) = if name == "corner_radius" { (48.0, 10.0) } else { (32.0, 2.0) };
                 let current: Option<u32> = *count;
-                let slider = opt_slider(
+                let (max, default) = if name == "corner_radius" { (48.0, 10.0) } else { (32.0, 2.0) };
+                opt_slider(
                     SharedString::from(format!("rule-{i}-{name}")),
                     current.map(|v| v as f32),
                     (0.0, max, 1.0),
@@ -915,22 +972,10 @@ impl StudioView {
                         }
                     }),
                     p,
-                );
-                div()
-                    .px(px(SPACE_12_PX))
-                    .py(px(SPACE_6_PX))
-                    .rounded(px(RADIUS_12_PX))
-                    .bg(p.surface_container_high.hsla())
-                    .row()
-                    .flex_col()
-                    .gap(px(SPACE_4_PX))
-                    .when(!supported_here, |el| el.opacity(ALPHA_45))
-                    .child(div().row().items_center().gap(px(SPACE_8_PX)).child(div().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(tr(label)))).child(dots))
-                    .child(slider)
-                    .into_any_element()
+                )
             } else {
                 let value = rule_opacity(&mut r, name).and_then(|v| *v);
-                let slider = opt_slider(
+                opt_slider(
                     SharedString::from(format!("rule-{i}-{name}")),
                     value,
                     (0.3, 1.0, 0.01),
@@ -943,35 +988,20 @@ impl StudioView {
                         }
                     }),
                     p,
-                );
-                div()
-                    .px(px(SPACE_12_PX))
-                    .py(px(SPACE_6_PX))
-                    .rounded(px(RADIUS_12_PX))
-                    .bg(p.surface_container_high.hsla())
-                    .row()
-                    .flex_col()
-                    .gap(px(SPACE_4_PX))
-                    .when(!supported_here, |el| el.opacity(ALPHA_45))
-                    .child(div().row().items_center().gap(px(SPACE_8_PX)).child(div().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(tr(label)))).child(dots))
-                    .child(slider)
-                    .into_any_element()
+                )
             };
-            options = options.child(el);
+            settings = settings.child(row(&mut first, label, help, control));
         }
         div()
-            .p(px(SPACE_12_PX))
             .rounded(px(RADIUS_16_PX))
             .bg(p.surface_container_low.hsla())
             .row()
             .flex_col()
-            .gap(px(SPACE_10_PX))
-            .child(fields)
-            // What the rule matches, then what it does.
-            .when(rule_match_supported(tab, "is_scratchpad"), |el| el.child(match_chips))
-            .when(matches_nothing, |el| el.child(badge(t("This rule matches nothing yet — set any match"), p.warning_amber)))
-            .when_some(problem, |el, why| el.child(badge(tf("This pattern {problem}", &[("problem", &tr(why))]), p.urgent_coral)))
-            .child(options)
+            .child(div().p(px(SPACE_14_PX)).child(head))
+            .child(matches)
+            .child(settings)
+            .when(matches_nothing, |el| el.child(div().px(px(SPACE_14_PX)).pb(px(SPACE_12_PX)).child(badge(t("This rule matches nothing yet — set any match"), p.warning_amber))))
+            .when_some(problem, |el, why| el.child(div().px(px(SPACE_14_PX)).pb(px(SPACE_12_PX)).child(badge(tf("This pattern {problem}", &[("problem", &tr(why))]), p.urgent_coral))))
             .into_any_element()
     }
 
@@ -1069,6 +1099,9 @@ impl StudioView {
         let app = exact_regex(&clean(app_id));
         let title = title.map(clean).filter(|t| !t.is_empty()).map(|t| exact_regex(&t));
         self.list_fields.retain(|k, _| !k.starts_with("wr-"));
+        // The rule that just took the window opens, so its match is visible.
+        let len = mandara_ui::state::config(cx).read(cx).get().compositor.window_rules.len();
+        let at = rule.unwrap_or(len);
         update_config(cx, move |c| match rule.and_then(|i| c.compositor.window_rules.get_mut(i)) {
             Some(r) => {
                 r.app_id = Some(app);
@@ -1078,6 +1111,8 @@ impl StudioView {
             }
             None => c.compositor.window_rules.push(WindowRule { app_id: Some(app), title, floating: Some(true), ..Default::default() }),
         });
+        let tab = Self::comp_state(cx).tab.unwrap_or(Target::Mango);
+        self.open_rule(tab, at, cx);
         Self::comp_state(cx).picker = None;
         cx.notify();
     }
@@ -1474,6 +1509,44 @@ fn support_dot(target: Target, supported: bool, current: bool, p: &MandaraPalett
     }
 }
 
+/// One rule in a line: what it does, then the matches beyond app and title
+/// (`super::fold::preview_of` shortens a long list). What happens comes first,
+/// because that is what you scan a page of rules for.
+pub(super) fn rule_summary(rule: &WindowRule) -> String {
+    let mut facts: Vec<String> = Vec::new();
+    for (name, on) in [("floating", rule.floating), ("global", rule.global), ("default_maximize", rule.default_maximize), ("no_blur", rule.no_blur), ("no_shadow", rule.no_shadow), ("confine_pointer", rule.confine_pointer)] {
+        if on == Some(true) {
+            facts.push(tr(option_label(name).0).to_string());
+        }
+    }
+    for (name, value) in [("focused_opacity", rule.focused_opacity), ("unfocused_opacity", rule.unfocused_opacity)] {
+        if let Some(v) = value {
+            facts.push(format!("{} {}", tr(option_label(name).0), percent(v)));
+        }
+    }
+    for (name, value) in [("border_width", rule.border_width), ("corner_radius", rule.corner_radius)] {
+        if let Some(v) = value {
+            facts.push(format!("{} {}", tr(option_label(name).0), rule_px(v as f32)));
+        }
+    }
+    let mut matches: Vec<String> = Vec::new();
+    for (name, value) in [("layout", rule.layout.as_deref()), ("output", rule.output.as_deref())] {
+        if let Some(v) = value {
+            matches.push(format!("{} {}", tr(option_label(name).0), v));
+        }
+    }
+    for (name, on) in [("is_scratchpad", rule.is_scratchpad), ("is_dialog", rule.is_dialog), ("is_maximized_to_edges", rule.is_maximized_to_edges)] {
+        if on == Some(true) {
+            matches.push(tr(option_label(name).0).to_string());
+        }
+    }
+    let all: Vec<String> = facts.into_iter().chain(matches).collect();
+    if all.is_empty() {
+        return t("Every window, no settings").to_string();
+    }
+    super::fold::preview_of(all.iter().map(String::as_str))
+}
+
 /// The label of a MangoWM layout name.
 fn layout_label(layout: &str) -> &'static str {
     MANGO_LAYOUTS.iter().find(|(n, _)| *n == layout).map(|(_, l)| *l).unwrap_or(tk("Custom"))
@@ -1482,6 +1555,17 @@ fn layout_label(layout: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A closed rule says what it does before what it matches.
+    #[test]
+    fn a_rule_summary_leads_with_its_settings() {
+        let rule = WindowRule { app_id: Some("^kitty$".into()), layout: Some("scrolling".into()), floating: Some(true), border_width: Some(3), ..Default::default() };
+        let summary = rule_summary(&rule);
+        assert!(summary.starts_with(&t("Floating")), "{summary}");
+        assert!(summary.contains("3 px"), "{summary}");
+        assert!(summary.contains("scrolling"), "{summary}");
+        assert_eq!(rule_summary(&WindowRule::default()), t("Every window, no settings"));
+    }
 
     #[test]
     fn exact_regex_escapes_metacharacters() {
