@@ -9,6 +9,7 @@ pub mod app;
 pub mod maintenance;
 pub mod perf;
 pub mod registry;
+pub mod startup;
 pub mod text_field;
 pub mod tokens;
 pub mod ui_state;

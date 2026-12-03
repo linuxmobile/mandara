@@ -21,10 +21,13 @@ use crate::fingerprint::{self, BuildConfig};
 use crate::loc::{self, Group};
 use crate::{Result, flag, opt, root, run, sha256_file, short_target, state};
 
-/// The binary crate that is built.
+/// The shell's binary crate that is built.
 const APP_PACKAGE: &str = "mandara-app";
-/// Binaries the release ships, all produced by [`APP_PACKAGE`].
-const SHIPPED_BINARIES: &[&str] = &["mandara"];
+/// Studio's binary crate: its own package, so editing Studio does not relink
+/// the shell (docs/architecture/binaries.md).
+const STUDIO_PACKAGE: &str = "mandara-studio";
+/// Binaries the release ships, one per built package.
+const SHIPPED_BINARIES: &[&str] = &["mandara", "mandara-studio"];
 /// Profile built when `--profile` is not given.
 const DEFAULT_PROFILE: &str = "release";
 /// Manifest format version; bump when fields change meaning.
@@ -267,7 +270,7 @@ pub fn build(args: &[String]) -> Result<()> {
 
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let mut cmd = Command::new(cargo);
-    cmd.args(["build", "--locked", "--profile", &profile, "-p", APP_PACKAGE]).env(manifest::FINGERPRINT_ENV, &fp.full);
+    cmd.args(["build", "--locked", "--profile", &profile, "-p", APP_PACKAGE, "-p", STUDIO_PACKAGE]).env(manifest::FINGERPRINT_ENV, &fp.full);
     if let Some(t) = &explicit_target {
         cmd.args(["--target", t]);
     }

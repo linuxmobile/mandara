@@ -28,10 +28,5 @@ fn main() -> Result<()> {
             arg => section = Some(arg.to_string()),
         }
     }
-    if demo {
-        // `mandara studio --demo`: seed the demo screens before the window opens.
-        mandara_studio::app::set_users_demo();
-        mandara_studio::app::set_time_demo();
-    }
-    mandara_shell::studio_entry(section)
+    mandara_studio::startup::run(section, demo)
 }

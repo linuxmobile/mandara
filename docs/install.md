@@ -63,6 +63,10 @@ tar xf mandara-x86_64-linux-gnu.tar.gz
 ./mandara-*/bin/mandara install
 ```
 
+The tarball carries two binaries: `bin/mandara`, the shell, and
+`bin/mandara-studio`, Studio as its own process — `mandara studio` execs it, so
+they must stay in the same folder (docs/architecture/binaries.md).
+
 Pick the tarball that fits (or grab it from the
 [Releases page](https://github.com/theHamdiz/mandara/releases/latest) in a
 browser): `mandara-x86_64-linux-gnu-x86-64-v3` (AVX2-era CPUs, fastest),

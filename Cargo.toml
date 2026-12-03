@@ -57,7 +57,6 @@ mandara-i18n = { path = "crates/mandara-i18n" }
 mandara-version = { path = "crates/mandara-version" }
 mandara-plugins = { path = "crates/mandara-plugins" }
 mandara-ui = { path = "crates/mandara-ui" }
-mandara-studio = { path = "crates/mandara-studio" }
 mandara-greeter = { path = "crates/mandara-greeter" }
 # Pure-Rust video pipeline (WebM / IVF, AV1 via rav1d): wallpapers and the greeter.
 mandara-media = { path = "crates/mandara-media" }

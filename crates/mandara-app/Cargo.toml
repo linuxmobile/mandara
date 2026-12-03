@@ -10,12 +10,6 @@ authors.workspace = true
 name = "mandara"
 path = "src/main.rs"
 
-[[bin]]
-# Studio as its own executable: editing it no longer relinks the shell
-# (docs/architecture/binaries.md).
-name = "mandara-studio"
-path = "src/bin/mandara-studio.rs"
-
 [lib]
 # The shell's bootstrap, shared with the Studio binary (docs/architecture/binaries.md).
 name = "mandara_shell"
@@ -31,7 +25,6 @@ mandara-version.workspace = true
 mandara-theme.workspace = true
 mandara-ui.workspace = true
 mandara-plugins.workspace = true
-mandara-studio.workspace = true
 mandara-greeter.workspace = true
 mandara-i18n.workspace = true
 mandara-install.workspace = true
@@ -84,6 +77,7 @@ recommends = "mesa-vulkan-drivers, xdg-desktop-portal, fonts-noto-core"
 suggests = "fonts-inter, fonts-noto-cjk, pipewire-pulse"
 assets = [
   ["target/release/mandara", "usr/bin/", "755"],
+  ["target/release/mandara-studio", "usr/bin/", "755"],
   ["../../packaging/org.mandara.studio.desktop", "usr/share/applications/", "644"],
   ["../../packaging/org.mandara.studio.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
   ["../../README.md", "usr/share/doc/mandara/README.md", "644"],
@@ -100,6 +94,7 @@ name = "mandara"
 summary = "Design-first Wayland desktop shell"
 assets = [
   { source = "target/release/mandara", dest = "/usr/bin/mandara", mode = "755" },
+  { source = "target/release/mandara-studio", dest = "/usr/bin/mandara-studio", mode = "755" },
   { source = "../../packaging/org.mandara.studio.desktop", dest = "/usr/share/applications/org.mandara.studio.desktop", mode = "644" },
   { source = "../../packaging/org.mandara.studio.svg", dest = "/usr/share/icons/hicolor/scalable/apps/org.mandara.studio.svg", mode = "644" },
   { source = "../../README.md", dest = "/usr/share/doc/mandara/README.md", mode = "644", doc = true },
