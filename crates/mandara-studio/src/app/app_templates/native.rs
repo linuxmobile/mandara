@@ -149,9 +149,13 @@ impl StudioView {
                 .id(SharedString::from(format!("app-theme-{path}")))
                 .cursor_pointer()
                 .flex_none()
+                .p(px(SPACE_3_PX))
+                .rounded_full()
                 .focusable()
                 .tab_index(0)
-                .focus(move |style| style.border_2().border_color(focus))
+                .border_2()
+                .border_color(gpui::transparent_black())
+                .focus_visible(move |style| style.border_color(focus))
                 .child(mandara_ui::plugins::network::switch(on, p))
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     this.apply(&setting, Value::from(!on), cx)
@@ -169,7 +173,9 @@ impl StudioView {
             .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla()))
             .focusable()
             .tab_index(0)
-            .focus(move |style| style.border_2().border_color(focus))
+            .border_2()
+            .border_color(gpui::transparent_black())
+            .focus_visible(move |style| style.border_color(focus))
             .child(icon(
                 if open {
                     "arrow-down"
@@ -226,9 +232,13 @@ impl StudioView {
                                 .id("app-theme-kvantum-apply")
                                 .cursor_pointer()
                                 .flex_none()
+                                .p(px(SPACE_3_PX))
+                                .rounded_full()
                                 .focusable()
                                 .tab_index(0)
-                                .focus(move |style| style.border_2().border_color(focus))
+                                .border_2()
+                                .border_color(gpui::transparent_black())
+                                .focus_visible(move |style| style.border_color(focus))
                                 .when(!on, |el| el.opacity(ALPHA_45))
                                 .child(mandara_ui::plugins::network::switch(applied, p))
                                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {

@@ -1561,7 +1561,7 @@ mod tests {
     fn a_rule_summary_leads_with_its_settings() {
         let rule = WindowRule { app_id: Some("^kitty$".into()), layout: Some("scrolling".into()), floating: Some(true), border_width: Some(3), ..Default::default() };
         let summary = rule_summary(&rule);
-        assert!(summary.starts_with(&t("Floating")), "{summary}");
+        assert!(summary.starts_with(t("Floating")), "{summary}");
         assert!(summary.contains("3 px"), "{summary}");
         assert!(summary.contains("scrolling"), "{summary}");
         assert_eq!(rule_summary(&WindowRule::default()), t("Every window, no settings"));
