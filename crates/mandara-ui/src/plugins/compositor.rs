@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::{App, AsyncApp};
-use mandara_config::compositor::{BorderColors, Target, include_installed, install_include};
+use mandara_config::compositor::{BorderColors, Target, UmbrielScheme, include_installed, install_include};
 use mandara_config::doctor::{self, CheckEnv, Report, fix as dfix, state as dstate};
 use mandara_i18n::{t, tf};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PluginRegistry};
@@ -21,12 +21,77 @@ pub const ID: &str = "compositor";
 
 /// Border colors derived from the active palette's target.
 pub fn border_colors(cx: &App) -> BorderColors {
-    let p = mandara_core::theme_entity(cx).read(cx).target().clone();
+    border_colors_for(mandara_core::theme_entity(cx).read(cx).target())
+}
+
+/// The drop-in's colors for palette `p`: the four border roles every
+/// compositor takes, and Umbriel's whole scheme.
+pub fn border_colors_for(p: &mandara_theme::MandaraPalette) -> BorderColors {
     BorderColors {
         active: p.primary.to_hex(),
         active_end: p.accent_gradient_end.to_hex(),
         inactive: p.surface_container_high.to_hex(),
         urgent: p.urgent_coral.to_hex(),
+        scheme: Some(Box::new(umbriel_scheme(p))),
+    }
+}
+
+/// Drag-target preview, faint enough to sit over the window below it.
+const INSERT_HINT_ALPHA: f32 = 0.5;
+/// The overview's dim over the desktop, and the cards' own backing.
+const OVERVIEW_TINT_ALPHA: f32 = 0.19;
+const OVERVIEW_WORKSPACE_ALPHA: f32 = 0.27;
+
+/// Palette `p` as Umbriel's `[colors]` tables: panels, borders, overview,
+/// tab bar and title bars, so a theme recolours the compositor and the
+/// shell together.
+pub fn umbriel_scheme(p: &mandara_theme::MandaraPalette) -> UmbrielScheme {
+    let hex = |c: mandara_theme::Color| c.to_hex();
+    let row = |keys: &[(&'static str, mandara_theme::Color)]| -> Vec<(&'static str, String)> { keys.iter().map(|(key, color)| (*key, hex(*color))).collect() };
+    UmbrielScheme {
+        colors: row(&[
+            ("background", p.surface_container),
+            ("text_primary", p.on_surface),
+            ("text_muted", p.on_surface_variant),
+            ("accent_primary", p.primary),
+            ("accent_secondary", p.secondary),
+            ("warning", p.warning_amber),
+            ("error", p.urgent_coral),
+            ("insert_hint", p.primary.with_alpha(INSERT_HINT_ALPHA)),
+            ("backdrop", p.surface_base),
+            ("shadow", p.specular_rim_shadow),
+        ]),
+        border: row(&[("focused", p.primary), ("unfocused", p.surface_container_high), ("outer", p.surface_dim)]),
+        overview: row(&[
+            ("background_tint", p.surface_base.with_alpha(OVERVIEW_TINT_ALPHA)),
+            ("workspace_background", p.surface_dim.with_alpha(OVERVIEW_WORKSPACE_ALPHA)),
+            ("badge", p.primary),
+        ]),
+        tab_bar: row(&[
+            ("background", p.surface_container_low),
+            ("text", p.on_surface_variant),
+            ("active", p.primary),
+            ("active_text", p.on_primary),
+            ("active_unfocused", p.surface_container_high),
+            ("active_unfocused_text", p.on_surface),
+            ("urgent", p.urgent_coral),
+            ("urgent_text", p.on_primary),
+        ]),
+        title_bar: row(&[
+            ("background", p.surface_container),
+            ("background_unfocused", p.surface_base),
+            ("text", p.on_surface),
+            ("text_unfocused", p.on_surface_variant),
+            ("close", p.urgent_coral),
+            ("close_glyph", p.on_primary),
+            ("close_glyph_hover", p.on_primary),
+            ("maximize", p.primary),
+            ("maximize_glyph", p.on_primary),
+            ("maximize_glyph_hover", p.on_primary),
+            ("minimize", p.success_emerald),
+            ("minimize_glyph", p.on_primary),
+            ("minimize_glyph_hover", p.on_primary),
+        ]),
     }
 }
 

@@ -275,6 +275,7 @@ A rounded field with an accent edge while you type
 A rounded surface around its children
 A rounded track with the fill over it
 A saying that changes every day, or your own
+A second ring outside the border; 0 hides it
 A second, stronger warning
 A sense of humour is a sense of proportion.
 A shortcut has too many arguments or an oversized value.
@@ -349,6 +350,7 @@ Aborted
 About
 About Jannah
 About the library
+Above 1 makes the colours behind a window richer
 Above fullscreen windows
 Above or below the results
 Absolute folder paths, separated by commas. The backup repository itself is excluded.
@@ -708,6 +710,7 @@ Append a line to a note
 Append the single include line to your compositor config (backup kept)
 Application launcher (Super+Space)
 Applications
+Applications can ask to blur part of their own surface
 Applications folder
 Applies in the launcher (and the dock). Empty fields keep the app's own name or icon.
 Applies instantly
@@ -809,6 +812,7 @@ As
 As a solid rock is not shaken by the wind, wise people falter not amidst blame and praise.
 As tall as its buttons, or as tall as the panel beside it with the buttons spread evenly over it
 Ask a window to close
+Ask applications to leave decorations to Umbriel; they read this when they connect
 Ask for KeePassXC at login
 Ask for a new one at next login
 Ask for your password, then run {command}
@@ -1024,9 +1028,17 @@ Bluetooth needs the shell
 Bluetooth off
 Bluetooth on
 Blur
+Blur behind panels
+Blur brightness
+Blur contrast
+Blur menus and tooltips
+Blur noise
 Blur passes
 Blur radius
+Blur saturation
 Blur size
+Blur stays under transparency
+Blur the windows behind panels
 Board size
 Bokeh
 Bold
@@ -2306,6 +2318,7 @@ Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · 
 Draw no drop shadow
 Draw the wallpaper
 Draw the wallpaper's foreground subject over the clock (with the Fill mode)
+Draw window decorations
 Drawing order
 Drawing vs filling
 Draws the cursor in software: fixes an invisible or flickering cursor on some GPUs (Hyprland, Umbriel)
@@ -3016,6 +3029,7 @@ Full name, e.g. Salma Adel
 Full snapshot id from backups list
 Full speed, more heat
 Full update: {size} (no patch from your version)
+Fullscreen covers the desktop
 Fullscreen only
 Fully charged
 Fully rounded pills and round icon buttons
@@ -3148,6 +3162,7 @@ Gradient group tabs
 Grain
 Grain colour
 Grain contrast
+Grain over the blur
 Grain size
 Grain strength
 Graphics
@@ -3320,6 +3335,7 @@ Home Manager
 Home cards and action tiles in the main menu wear faint geometric patterns
 Home folder
 Homepage
+Honour apps' own blur
 Honour your parents
 Hook ran — see recent runs
 Hook time limit
@@ -5360,6 +5376,7 @@ Of shell sounds only
 Off
 Off and out of your bar and sidebar. Restore one to bring it back where it was.
 Off by default. Only the list on screen refreshes, and only while the panel is open
+Off lets a translucent fullscreen window show, and blur, the desktop behind it
 Off lets another daemon (mako, swaync, dunst) take over; Mandara releases the name at once
 Off pauses recording; the history stays
 Off shows AM / PM
@@ -5492,6 +5509,7 @@ Only windows on the focused workspace or tags
 Only with the commands permission: up to {n} Mandara commands per call
 Opacity
 Opacity while another window has focus
+Opacity while dragging
 Opacity while focused
 Open
 Open About
@@ -5627,6 +5645,7 @@ Our Mutual Friend
 Our doubts are traitors, and make us lose the good we oft might win, by fearing to attempt.
 Out-of-focus lights at different depths
 Outer corners of the sidebar and the power dock
+Outer ring width
 Outline
 Outline colour
 Outline width
@@ -5699,6 +5718,8 @@ Panels
 Panels & plugins
 Panels wider or narrower than their natural width
 Panels you popped out of the bar come back where they were after a restart
+Panels, borders and title bars follow the theme
+Panels, the dock and notifications blur the live content, not the wallpaper
 Panic inside a command (debug builds; tests fault isolation)
 Paper
 Paper and ink for focused work: the productive bar at the bottom with tasks, notes and a focus timer.
@@ -7097,6 +7118,8 @@ Shadow colour
 Shadow depth
 Shadow down
 Shadow length rule
+Shadow offset down / up
+Shadow offset right / left
 Shadow opacity
 Shadow range
 Shadow size
@@ -7385,6 +7408,7 @@ Snooze {n} min
 Snow
 Snow is falling. Wrap up warm.
 Snug
+So a see-through bar or dock still shows the blur
 Soap bubbles drifting up while the desktop shows
 Soft
 Soft and round: a big thumb, circular check boxes, filled radio buttons
@@ -7723,7 +7747,7 @@ Switching input languages
 Switching speakers / headphones
 Switching to it
 Switching…
-Sync border colors
+Sync colors with the compositor
 Synced lyrics
 Synced lyrics, the current line lit
 Syntax error
@@ -8833,6 +8857,7 @@ Turn off
 Turn off for now
 Turn on
 Turn on Apply Mandara fonts to the desktop first
+Turn on Blur behind panels first
 Turn on Custom spring first
 Turn on Feeds
 Turn on Item capsules first
@@ -8919,6 +8944,7 @@ Ubuntu's classic sounds, with a drum-led login
 Ubuntu's default before Yaru
 Ultrawide
 Ultrawide (3440 × 1440)
+Umbriel
 Umbriel reads your config.toml after Mandara's file, so a value you set there wins. Each workspace keeps its own layout; the bar's layout pill switches it.
 Umm al-Qura
 Unavailable
@@ -9479,7 +9505,6 @@ Window animations
 Window app id, e.g. steam_app_*
 Window border
 Window border / focus ring thickness
-Window borders follow the theme
 Window buttons at start
 Window corners
 Window count
