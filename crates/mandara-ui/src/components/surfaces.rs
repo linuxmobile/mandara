@@ -158,7 +158,7 @@ pub trait CardSurface: Surface + ParentElement {
 
     /// [`Self::card_surface`] in `family` and `style`.
     fn card_surface_as(self, family: SurfaceCorners, style: CardStyle, r: f32, fill: Fill, rim: Vec<BoxShadow>, palette: &MandaraPalette) -> Self {
-        self.card_surface_with(family, style, r, fill, rim, palette, false, true)
+        self.card_surface_with(family, style, r, fill, rim, palette, false, true, None)
     }
 
     /// [`Self::card_surface`] for a card that clips its children to its
@@ -172,20 +172,36 @@ pub trait CardSurface: Surface + ParentElement {
 
     /// [`Self::clipped_card_surface`] in `family` and `style`.
     fn clipped_card_surface_as(self, family: SurfaceCorners, style: CardStyle, r: f32, fill: Fill, rim: Vec<BoxShadow>, palette: &MandaraPalette) -> Self {
-        crate::style::ClipRounded::clip_rounded(self.card_surface_with(family, style, r, fill, rim, palette, true, true))
+        crate::style::ClipRounded::clip_rounded(self.card_surface_with(family, style, r, fill, rim, palette, true, true, None))
+    }
+
+    /// [`Self::clipped_card_surface`] with an edge in `edge` (a colour and a
+    /// width) painted along the card's own shape. GPUI's border would trace
+    /// the rounded rectangle *inside* a cut or squircle card, and even on a
+    /// rounded one it insets the background, leaving a crescent of fill
+    /// outside its own ring.
+    fn clipped_card_surface_edge(self, r: f32, fill: Fill, edge: Option<(Color, f32)>, rim: Vec<BoxShadow>, palette: &MandaraPalette) -> Self {
+        crate::style::ClipRounded::clip_rounded(self.card_surface_with(crate::style::surface_corners(), crate::style::card_style(), r, fill, rim, palette, true, true, edge))
     }
 
     /// Clip the same card geometry without inheriting the current ink finish.
     /// Catalog previews add their own snapshot's texture and shadow afterward.
     fn clipped_card_geometry_as(self, family: SurfaceCorners, r: f32, fill: Fill, rim: Vec<BoxShadow>, palette: &MandaraPalette) -> Self {
-        crate::style::ClipRounded::clip_rounded(self.card_surface_with(family, CardStyle::Tonal, r, fill, rim, palette, true, false))
+        crate::style::ClipRounded::clip_rounded(self.card_surface_with(family, CardStyle::Tonal, r, fill, rim, palette, true, false, None))
     }
 
     /// The card surface; `clipped`: the card clips its children, and its
-    /// drawn shape escapes that clip ([`gpui::Window::with_outer_content_mask`]).
+    /// drawn shape escapes that clip ([`gpui::Window::with_outer_content_mask`]);
+    /// `edge`: an outline painted along the card's shape, over its fill.
     #[doc(hidden)]
-    fn card_surface_with(self, family: SurfaceCorners, style: CardStyle, r: f32, fill: Fill, rim: Vec<BoxShadow>, palette: &MandaraPalette, clipped: bool, ornament: bool) -> Self {
-        let Some(corner) = shaped(family, r) else {
+    fn card_surface_with(self, family: SurfaceCorners, style: CardStyle, r: f32, fill: Fill, rim: Vec<BoxShadow>, palette: &MandaraPalette, clipped: bool, ornament: bool, edge: Option<(Color, f32)>) -> Self {
+        let outline = edge.or_else(|| (style == CardStyle::Outlined).then(|| (palette.outline.with_alpha(OUTLINE_ALPHA), OUTLINE_PX)));
+        // An asymmetric card's four corners differ, and the shape painter
+        // draws one shape: its edge stays a plain border, which follows them.
+        let corner = (family != SurfaceCorners::Asymmetric)
+            .then(|| shaped(family, r).or_else(|| outline.is_some().then(|| Corner::Rounded(r.max(0.0)))))
+            .flatten();
+        let Some(corner) = corner else {
             let el = self.surface_corners_as(family, r);
             let el = match fill {
                 Fill(c, None) => el.bg(c.hsla()),
@@ -203,9 +219,12 @@ pub trait CardSurface: Surface + ParentElement {
                 Some(g) => el.relative().child(g),
                 None => el,
             };
-            return el.card_elevation_with(style, rim, palette, ornament);
+            let el = el.card_elevation_with(style, rim, palette, ornament);
+            return match edge {
+                Some((color, width)) => el.border(px(width)).border_color(color.hsla()),
+                None => el,
+            };
         };
-        let outline = (style == CardStyle::Outlined).then(|| (palette.outline.with_alpha(OUTLINE_ALPHA), OUTLINE_PX));
         let ink = super::cut::Ink { fill: Some(fill.0), fill_end: fill.1, outline };
         let el = self.surface_corners_as(family, r);
         let el = match style {
@@ -229,6 +248,7 @@ pub trait CardSurface: Surface + ParentElement {
         .children(ornament.then(|| super::grain::layer(super::grain::Slot::Cards, gpui::Corners::all(gpui::px(r)))).flatten())
     }
 }
+
 
 impl<E: Surface + ParentElement> CardSurface for E {}
 

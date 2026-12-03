@@ -16,6 +16,7 @@
 //! compositor files are never edited here.
 
 use mandara_ui::bidi::Bidi as _;
+use mandara_ui::components::surfaces::Fill;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -67,11 +68,18 @@ pub(super) fn card_radius() -> f32 {
 /// A settings card. Children (hover fills, bands, previews) are clipped to
 /// its rounded corners.
 pub(super) fn card(p: &MandaraPalette) -> Div {
+    card_edge(p, Fill(p.surface_container, None), None)
+}
+
+/// [`card`] in `fill` with an edge in `edge` painted along the card's own
+/// shape: a plain border would trace the rounded rectangle inside a cut or
+/// squircle card, and leave the fill poking out past it at the corners.
+pub(super) fn card_edge(p: &MandaraPalette, fill: Fill, edge: Option<(Color, f32)>) -> Div {
     // Shaped and lifted in the card designs of Themes → Components.
-    use mandara_ui::components::surfaces::{CardSurface as _, Fill};
+    use mandara_ui::components::surfaces::CardSurface as _;
     let radius = card_radius();
     let padding = mandara_ui::style::studio_card_metrics().map_or(SPACE_18_PX, |(_, padding)| padding);
-    div().clipped_card_surface(radius, Fill(p.surface_container, None), Vec::new(), p).p(px(padding)).row().flex_col().gap(px(SPACE_12_PX))
+    div().clipped_card_surface_edge(radius, fill, edge, Vec::new(), p).p(px(padding)).row().flex_col().gap(px(SPACE_12_PX))
 }
 
 /// A section's title over its card: the same calm header every grouped

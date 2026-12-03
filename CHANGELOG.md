@@ -79,6 +79,12 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   **Applying…** — and a template you installed before is switched on from
   its files here, without downloading it again. A long template name shortens
   with an ellipsis instead of breaking mid-word.
+- **A selected card's edge follows the card's own corners.** The accent ring
+  around an enabled template was a plain border over the rounded fill, so the
+  fill poked out past it in a pale crescent at every corner, and on a cut or
+  squircle card the ring traced a smaller rounded rectangle inside the shape.
+  Cards now paint their edge along the shape they draw, so the fill and its
+  ring share one outline.
 - **Umbriel accepts Mandara's file again.** Its `focus.follows_mouse` became
   an enum (`off`, `sloppy`, `always`) and Mandara still wrote a boolean, so
   Umbriel rejected the whole drop-in and the shell's writes rolled back. The

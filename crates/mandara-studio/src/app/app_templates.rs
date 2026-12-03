@@ -21,6 +21,7 @@ use mandara_i18n::{t, tf, tk, tr};
 use mandara_services::app_themes::{catalog::Entry, jobs, manifest::Manifest, paths::Locations};
 use mandara_theme::MandaraPalette;
 use mandara_ui::bidi::Bidi as _;
+use mandara_ui::components::surfaces::Fill;
 use mandara_ui::state::update_config;
 
 use super::StudioView;
@@ -543,7 +544,12 @@ impl StudioView {
                                     cx.notify();
                                 }))
                         };
-                        let mut card = super::compositor_page::card(p)
+                        let (fill, edge) = if on {
+                            (Fill(p.primary.with_alpha(ALPHA_8), None), Some((p.primary.with_alpha(ALPHA_35), BORDER_1_PX)))
+                        } else {
+                            (Fill(p.surface_container, None), None)
+                        };
+                        let mut card = super::compositor_page::card_edge(p, fill, edge)
                             .p(px(SPACE_12_PX))
                             .gap(px(SPACE_8_PX))
                             .child(
@@ -562,12 +568,6 @@ impl StudioView {
                                     )
                                     .child(switch),
                             );
-                        if on {
-                            card = card
-                                .bg(p.primary.with_alpha(ALPHA_8).hsla())
-                                .border_1()
-                                .border_color(p.primary.with_alpha(ALPHA_35).hsla());
-                        }
                         if !row.aliases.is_empty() {
                             card = card.child(
                                 div()

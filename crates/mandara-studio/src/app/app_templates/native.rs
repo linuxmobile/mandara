@@ -19,7 +19,7 @@ use mandara_i18n::{t, tk, tr};
 use mandara_theme::MandaraPalette;
 use mandara_ui::bidi::Bidi as _;
 use mandara_ui::icons::icon;
-use mandara_ui::style::ClipRounded as _;
+use mandara_ui::components::surfaces::{CardSurface as _, Fill};
 use serde_json::Value;
 
 use super::super::compositor_page as compositor;
@@ -249,13 +249,11 @@ impl StudioView {
             }
             d.into_any_element()
         });
+        let fill = if on { Fill(p.primary.with_alpha(ALPHA_8), None) } else { Fill(p.surface_container, None) };
+        let edge = (on || open).then(|| (p.primary.with_alpha(ALPHA_35), BORDER_1_PX));
         let tile = div()
-            .clip_rounded()
-            .rounded(px(compositor::card_radius()))
+            .clipped_card_surface_edge(compositor::card_radius(), fill, edge, Vec::new(), p)
             .p(px(SPACE_10_PX))
-            .bg(if on { p.primary.with_alpha(ALPHA_8).hsla() } else { p.surface_container.hsla() })
-            .border_1()
-            .border_color(if on || open { p.primary.with_alpha(ALPHA_35).hsla() } else { gpui::transparent_black() })
             .child(header)
             .into_any_element();
         Some((tile, detail))
