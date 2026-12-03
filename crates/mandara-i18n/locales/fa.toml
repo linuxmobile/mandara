@@ -8267,7 +8267,7 @@
 
 "This compositor has no wlr-screencopy, and KWin's ScreenShot2 could not be used" = "این کامپوزیتور wlr-screencopy ندارد و استفاده از ScreenShot2 در KWin ممکن نشد"
 
-"Tab: results · ↑↓: select · Enter: use" = "Tab: نتایج · ↑↓: انتخاب · Enter: استفاده"
+"Tab: results · ↑↓: select · Enter: paste" = "Tab: نتایج · ↑↓: انتخاب · Enter: چسباندن"
 
 "Mandara is installed." = "ماندارا نصب شد."
 

@@ -1738,7 +1738,6 @@ Copy the first matching account's code (cleared from the clipboard after the tim
 Copy the id under the app's name into Studio → Plugins → Reddit → Client id.
 Copy the wallpaper
 Copy to clipboard
-Copy translation
 Copy with meaning
 Copy {file} ({size}) to {dir}
 Copying MangoWM's system configuration would change its include paths. Create your user configuration manually before running setup.
@@ -7762,7 +7761,7 @@ TOP APPS TODAY
 Tab
 Tab name
 Tab shape
-Tab: results · ↑↓: select · Enter: use
+Tab: results · ↑↓: select · Enter: paste
 Tabbed
 Tablet
 Tabs

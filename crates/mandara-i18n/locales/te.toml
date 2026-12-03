@@ -8440,7 +8440,7 @@
 "Start it:        mandara            (or log in again if autostart is on)" = "ప్రారంభించండి:        mandara            (లేదా స్వయంచాలక ప్రారంభం ఆన్‌లో ఉంటే మళ్లీ లాగిన్ అవ్వండి)"
 "Start with your compositor" = "మీ కంపోజిటర్‌తో ప్రారంభించండి"
 "Sway reads Mandara's file where your config includes it. Mandara adds that line at the end, so its colours and gaps apply over the settings above it, but not over any you add below it. Mandara sets no rounded corners, opacity, blur, shadows or animations on Sway; the bar's layout pill cycles through the focused container's layouts." = "మీ కాన్ఫిగరేషన్‌లో చేర్చిన చోట Sway Mandara ఫైల్‌ను చదువుతుంది. Mandara ఆ పంక్తిని చివర జోడిస్తుంది కాబట్టి దాని రంగులు, అంతరాలు పై సెట్టింగ్‌లను భర్తీ చేస్తాయి, కానీ మీరు కింద జోడించే సెట్టింగ్‌లను కాదు. Mandara Sway లో గుండ్రని మూలలు, అపారదర్శకత, బ్లర్, నీడలు లేదా యానిమేషన్‌లను సెట్ చేయదు; పట్టీలోని లేఅవుట్ బటన్ ఫోకస్‌లో ఉన్న కంటైనర్ లేఅవుట్‌లను మారుస్తుంది."
-"Tab: results · ↑↓: select · Enter: use" = "Tab: ఫలితాలు · ↑↓: ఎంచుకోండి · Enter: వాడండి"
+"Tab: results · ↑↓: select · Enter: paste" = "Tab: ఫలితాలు · ↑↓: ఎంచుకోండి · Enter: అతికించండి"
 "Tabbed" = "ట్యాబ్‌ల రూపంలో"
 "Target language code" = "లక్ష్య భాష కోడ్"
 "Ten" = "పది"

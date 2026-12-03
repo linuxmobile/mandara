@@ -1097,6 +1097,12 @@ pub fn serve_all(sources: Vec<(Vec<u8>, Option<String>)>) -> Result<(), String> 
     rx.recv().map_err(|_| t("The clipboard thread failed").to_string())?
 }
 
+/// Puts `entry` on the clipboard and pastes it, for callers that have already
+/// given the keyboard back to the window they came from.
+pub fn paste(entry: &ClipEntry) -> Result<(), String> {
+    restore(entry, true).map(drop)
+}
+
 fn restore(entry: &ClipEntry, paste: bool) -> Result<String, String> {
     match &entry.content {
         ClipContent::Text { text } => serve(text.clone().into_bytes(), None)?,

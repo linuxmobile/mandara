@@ -89,25 +89,10 @@ fn translate_work(output: &Rc<RefCell<Data<Work, Translation>>>, work: &Work, cx
 }
 
 /// Close the panel and paste `text` into the window you came from.
-///
-/// The panel's surface is always mapped and holds the keyboard while open, so
-/// it never hands focus back on its own: the compositor is asked to focus
-/// `target` again, the same request the window list and the launcher use.
 fn paste_translation(text: String, target: Option<u64>, cx: &mut App) {
     shell(cx).update(cx, |s, cx| s.close_panel_now(cx));
-    cx.spawn(async move |cx| {
-        // A frame for the panel to go and its grab to drop first.
-        cx.background_executor().timer(PASTE_SETTLE).await;
-        if let Some(id) = target { cx.update(|cx| crate::windows::activate(id, cx)); }
-        // …and for the compositor to move the keyboard.
-        cx.background_executor().timer(PASTE_SETTLE).await;
-        let _ = mandara_services::runtime::unblock(move || mandara_services::clipboard::paste_text(text)).await;
-    })
-    .detach();
+    crate::plugins::hand_over(target, move || mandara_services::clipboard::paste_text(text), cx);
 }
-
-/// A frame or two: the panel closing, and the compositor moving the keyboard.
-const PASTE_SETTLE: Duration = Duration::from_millis(90);
 
 /// Respect provider source-to-target pairs and omit source-only languages.
 fn targets<'a>(languages: &'a [Language], source: Option<&str>) -> impl Iterator<Item = &'a Language> {
@@ -169,12 +154,6 @@ fn picker(state: &State, side: Side, languages: &[Language], p: &MandaraPalette)
         .child(pill_button("translation-picker-close", Some("close"), t("Back"), accent, p, move |_, cx| { close.borrow_mut().picker = None; notify(&close, cx); }).focusable().tab_index(0)).into_any_element()
 }
 
-/// The window the keyboard goes back to: the most recently focused one (this
-/// shell's panel surface is not a window, so it is not on the list).
-fn previous_window(cx: &App) -> Option<u64> {
-    crate::windows::windows(cx).and_then(|windows| windows.read(cx).list().first().map(|toplevel| toplevel.id))
-}
-
 /// Count Unicode characters against the provider's limit as one counter value.
 fn counter(text: &str) -> String {
     tf("{counter}", &[("counter", &format!("{} / {}", text.chars().count(), service::MAX_TEXT_CHARS))])
@@ -234,7 +213,7 @@ pub(super) fn render(state: &State, context: &PanelCx, p: &MandaraPalette, windo
         let text = value.text.clone();
         // Pasting hands the text over: the panel starts empty next time.
         state.input.update(cx, |field, cx| { field.set(""); cx.notify(); });
-        let target = previous_window(cx);
+        let target = crate::plugins::previous_window(cx);
         cx.defer(move |cx| paste_translation(text, target, cx));
     }
     let accent = readable(p.primary, p);
@@ -291,7 +270,7 @@ pub(super) fn render(state: &State, context: &PanelCx, p: &MandaraPalette, windo
             cx.stop_propagation();
             if let Some(value) = output.borrow().ready(&request) {
                 input.update(cx, |field, cx| { field.set(""); cx.notify(); });
-                let target = previous_window(cx);
+                let target = crate::plugins::previous_window(cx);
                 paste_translation(value.text.clone(), target, cx);
             } else {
                 // The idle timer would only ask for the same text again.

@@ -8513,7 +8513,7 @@
 
 "This compositor has no wlr-screencopy, and KWin's ScreenShot2 could not be used" = "Ce compositeur ne propose pas wlr-screencopy et ScreenShot2 de KWin n’a pas pu être utilisé"
 
-"Tab: results · ↑↓: select · Enter: use" = "Tab : résultats · ↑↓ : choisir · Entrée : utiliser"
+"Tab: results · ↑↓: select · Enter: paste" = "Tab : résultats · ↑↓ : choisir · Entrée : coller"
 
 "Mandara is installed." = "Mandara est installé."
 

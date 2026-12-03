@@ -8440,7 +8440,7 @@
 "Start it:        mandara            (or log in again if autostart is on)" = "Avvialo:         mandara            (oppure accedi di nuovo se l'avvio automatico è attivo)"
 "Start with your compositor" = "Avvia con il compositor"
 "Sway reads Mandara's file where your config includes it. Mandara adds that line at the end, so its colours and gaps apply over the settings above it, but not over any you add below it. Mandara sets no rounded corners, opacity, blur, shadows or animations on Sway; the bar's layout pill cycles through the focused container's layouts." = "Sway legge il file di Mandara dove la tua configurazione lo include. Mandara aggiunge quella riga alla fine, quindi i suoi colori e gli spazi si applicano sopra le impostazioni che la precedono, ma non sopra quelle che aggiungi dopo. Mandara non imposta angoli arrotondati, opacità, sfocatura, ombre o animazioni su Sway; la pillola del layout della barra scorre tra i layout del contenitore attivo."
-"Tab: results · ↑↓: select · Enter: use" = "Tab: risultati · ↑↓: seleziona · Invio: usa"
+"Tab: results · ↑↓: select · Enter: paste" = "Tab: risultati · ↑↓: seleziona · Invio: incolla"
 "Tabbed" = "A schede"
 "Target language code" = "Codice della lingua di destinazione"
 "Ten" = "Dieci"

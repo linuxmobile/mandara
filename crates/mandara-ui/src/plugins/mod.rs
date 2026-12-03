@@ -256,3 +256,33 @@ pub fn hub_bluetooth(cx: &App) -> Option<mandara_services::BluetoothService> {
 pub fn json(value: impl serde::Serialize) -> serde_json::Value {
     serde_json::to_value(value).unwrap_or(serde_json::Value::Null)
 }
+
+/// Time for a panel to close and the keyboard to move.
+const PASTE_SETTLE: std::time::Duration = std::time::Duration::from_millis(90);
+
+/// The window the keyboard goes back to: the most recently focused one (a
+/// panel's surface is not a window, so it is not on the list).
+pub fn previous_window(cx: &App) -> Option<u64> {
+    crate::windows::windows(cx).and_then(|windows| windows.read(cx).list().first().map(|toplevel| toplevel.id))
+}
+
+/// Pastes into the window a panel was opened over.
+///
+/// A panel's surface is always mapped and holds the keyboard while open, so it
+/// never gives focus back on its own: the compositor is asked to focus
+/// `target`, then `paste` runs the clipboard and the key press.
+pub fn hand_over(target: Option<u64>, paste: impl FnOnce() -> Result<(), String> + Send + 'static, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        // The panel goes and drops its grab.
+        cx.background_executor().timer(PASTE_SETTLE).await;
+        if let Some(id) = target {
+            cx.update(|cx| crate::windows::activate(id, cx));
+        }
+        // The compositor moves the keyboard.
+        cx.background_executor().timer(PASTE_SETTLE).await;
+        if let Err(error) = mandara_services::runtime::unblock(paste).await {
+            tracing::warn!("paste: {error}");
+        }
+    })
+    .detach();
+}
