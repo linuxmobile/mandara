@@ -525,7 +525,27 @@ pub fn apply(info: &UpdateInfo, exe: &Path, opts: ApplyOptions, progress: &dyn F
     let bin = extract_shell(&archive, &plan)?;
     progress(Progress::Step(t("Installing…").to_string()));
     install::replace(exe, &bin).map_err(|e| format!("{}: {e}", exe.display()))?;
+    // Studio is its own binary beside the shell, so a full update carries both
+    // (docs/architecture/binaries.md). A delta patches the shell only, which is
+    // why this happens here and not on that path.
+    install_studio(&archive, exe);
     Ok(ApplyReport { method: Method::Full, version: info.latest.clone(), downloaded, full_size, fallback, dry_run: false })
+}
+
+/// Puts Studio's binary from `archive` beside the shell, when the release has
+/// one. A missing or unreadable Studio is a warning, not a failed update: the
+/// shell is already replaced and must be able to start.
+fn install_studio(archive: &[u8], exe: &Path) {
+    let Some(studio) = exe.parent().map(|dir| dir.join(mandara_delta::STUDIO_BINARY.rsplit('/').next().unwrap_or("mandara-studio"))) else { return };
+    match mandara_delta::archive::extract_file(archive, mandara_delta::STUDIO_BINARY, MAX_BINARY_BYTES) {
+        Ok(Some(bytes)) if bytes.starts_with(install::ELF_MAGIC) => {
+            if let Err(error) = install::replace(&studio, &bytes) {
+                tracing::warn!("Studio was not updated: {}: {error}", studio.display());
+            }
+        }
+        Ok(_) => tracing::warn!("this release has no {}; Studio was not updated", mandara_delta::STUDIO_BINARY),
+        Err(error) => tracing::warn!("reading Studio from the archive: {error}"),
+    }
 }
 
 /// `4.2 MB`, `38 MB`, `512 KB` (decimal units, like download sizes).
