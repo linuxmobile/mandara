@@ -58,12 +58,15 @@ rustPlatform.buildRustPackage {
     zstd
   ];
 
-  # The `mandara` binary, plus `xtask` to compile the language packs into
-  # the output (it's removed afterwards); the workspace's tests run in CI
+  # The `mandara` binary and Studio's own binary (which `mandara studio` execs —
+  # docs/architecture/binaries.md), plus `xtask` to compile the language packs
+  # into the output (it's removed afterwards); the workspace's tests run in CI
   # (several need a headless Wayland sandbox).
   cargoBuildFlags = [
     "--package"
     "mandara-app"
+    "--package"
+    "mandara-studio"
     "--package"
     "xtask"
   ];
@@ -92,7 +95,7 @@ rustPlatform.buildRustPackage {
         libxkbcommon
         linux-pam
       ]
-    } $out/bin/mandara
+    } $out/bin/mandara $out/bin/mandara-studio
   '';
 
   postInstall = ''

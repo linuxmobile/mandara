@@ -205,6 +205,9 @@ enum Source {
 /// What gets installed.
 struct Stage {
     exe: PathBuf,
+    /// Studio's binary; `mandara studio` execs the sibling, so installing only
+    /// the shell would leave `mandara studio` failing.
+    studio: PathBuf,
     desktop: String,
     icon: Vec<u8>,
     /// The binary's version and the language packs that came with it
@@ -219,7 +222,7 @@ impl Stage {
     fn embedded(exe: PathBuf) -> Stage {
         let version = mandara_version::version().to_string();
         let packs = exe.parent().and_then(Path::parent).map(|top| top.join("share").join(packs::DIR).join(&version)).map(|dir| Lang::ALL.into_iter().filter_map(|l| std::fs::read(dir.join(packs::file_name(l))).ok().map(|b| (l, b))).collect()).unwrap_or_default();
-        Stage { exe, desktop: files::DESKTOP_ENTRY.to_string(), icon: files::ICON_SVG.to_vec(), packs: (version, packs) }
+        Stage { exe, studio: PathBuf::new(), desktop: files::DESKTOP_ENTRY.to_string(), icon: files::ICON_SVG.to_vec(), packs: (version, packs) }
     }
 }
 
@@ -952,10 +955,13 @@ impl<'a> Installer<'a> {
         let bin = release::extract(&archive, SHELL_BINARY)?.ok_or_else(|| format!("{file} has no {SHELL_BINARY}"))?;
         let exe = self.tmp()?.join(files::BINARY);
         write_executable(&exe, &bin)?;
+        let studio_bin = release::extract(&archive, mandara_delta::STUDIO_BINARY)?.ok_or_else(|| format!("{file} has no {} — this release is older than the Studio split; install a newer one", mandara_delta::STUDIO_BINARY))?;
+        let studio = self.tmp()?.join(files::STUDIO_BINARY);
+        write_executable(&studio, &studio_bin)?;
         let desktop = release::extract(&archive, &format!("share/{}/{}", files::APPLICATIONS_DIR, files::DESKTOP_FILE))?.map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_else(|| files::DESKTOP_ENTRY.to_string());
         let icon = release::extract(&archive, &format!("share/{}/{}", files::ICON_DIR, files::ICON_FILE))?.unwrap_or_else(|| files::ICON_SVG.to_vec());
         let packs = archive_packs(&archive, &version)?;
-        Ok(Some(Stage { exe, desktop, icon, packs: (version, packs) }))
+        Ok(Some(Stage { exe, studio, desktop, icon, packs: (version, packs) }))
     }
 
     /// A release build from source (`cargo xtask build`). `None` in a dry run.
@@ -1006,6 +1012,7 @@ impl<'a> Installer<'a> {
         // embedded (`mandara --version`); --no-readme leaves README alone.
         let built = self.run(Cmd::new(&["cargo", "run", "--locked", "--quiet", "-p", "xtask", "--", "build", "--no-readme"]).cwd(&src).env("PATH", path_env)).is_some_and(|o| o.success);
         let exe = src.join("target/release").join(files::BINARY);
+        let studio = src.join("target/release").join(files::STUDIO_BINARY);
         if !built || !exe.is_file() {
             return Err(format!("build failed — run: (cd {} && cargo xtask build --no-readme)", src.display()));
         }
@@ -1020,7 +1027,7 @@ impl<'a> Installer<'a> {
         let catalogs = src.join("crates/mandara-i18n/locales");
         let greeter_catalogs = src.join("crates/mandara-greeter/locales");
         let packs = Lang::ALL.into_iter().filter(|l| *l != Lang::En).map(|l| mandara_i18n::bundle::compile_files(l, &built_version, &catalogs, &greeter_catalogs).map(|bytes| (l, bytes))).collect::<Result<Vec<_>, _>>()?;
-        Ok(Some(Stage { exe, desktop, icon, packs: (built_version, packs) }))
+        Ok(Some(Stage { exe, studio, desktop, icon, packs: (built_version, packs) }))
     }
 
     /// The second word of `<tool> --version`.
@@ -1120,6 +1127,12 @@ impl<'a> Installer<'a> {
         }
         let bin = self.paths.binary();
         files::install_binary(&stage.exe, &bin).map_err(|e| err(&bin, e))?;
+        let studio = self.paths.studio_binary();
+        if stage.studio.is_file() {
+            files::install_binary(&stage.studio, &studio).map_err(|e| err(&studio, e))?;
+        } else {
+            self.say(Level::Warn, format!("{} was not staged; `mandara studio` will not start until it is installed beside the shell", studio.display()));
+        }
         let version = self.run(Cmd::new(&[bin.to_string_lossy().as_ref(), "--version"]).io(Io::Capture)).filter(|o| o.success).and_then(|o| o.stdout.lines().next().map(|l| l.split_once(' ').map_or(l, |(_, v)| v).to_string())).unwrap_or_else(|| "installed".into());
         self.say(Level::Ok, format!("{} ({version})", bin.display()));
         // Language packs: checked (version and language in the header)
@@ -1661,7 +1674,7 @@ impl<'a> Installer<'a> {
                 self.run(Cmd::new(&[exe.as_str(), "msg", "quit"]).io(Io::Quiet));
             }
         }
-        for f in [bin, self.paths.desktop_entry(), self.paths.icon()] {
+        for f in [bin, self.paths.studio_binary(), self.paths.desktop_entry(), self.paths.icon()] {
             if self.dry() {
                 if f.exists() {
                     self.say(Level::Detail, format!("would remove {}", f.display()));

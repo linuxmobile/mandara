@@ -14,6 +14,9 @@ pub const APPLICATIONS_DIR: &str = "applications";
 pub const ICON_DIR: &str = "icons/hicolor/scalable/apps";
 /// The binary's name, in the prefix's `bin/`.
 pub const BINARY: &str = "mandara";
+/// Studio's binary, installed beside the shell: `mandara studio` execs it
+/// (docs/architecture/binaries.md).
+pub const STUDIO_BINARY: &str = "mandara-studio";
 /// Mandara's plugin folders below the data folder.
 pub const PLUGIN_DIRS: &[&str] = &["mandara/plugins", "mandara/plugins-dev"];
 /// The compositor drop-ins Mandara generates (`~/.config/mandara/generated/`).
@@ -49,6 +52,11 @@ impl Paths {
 
     pub fn binary(&self) -> PathBuf {
         self.bin_dir.join(BINARY)
+    }
+
+    /// Studio's binary, beside the shell.
+    pub fn studio_binary(&self) -> PathBuf {
+        self.bin_dir.join(STUDIO_BINARY)
     }
 
     pub fn desktop_entry(&self) -> PathBuf {

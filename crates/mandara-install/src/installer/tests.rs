@@ -776,7 +776,10 @@ fn self_check_falls_back_to_a_local_tarball_and_sha256sums() {
     std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
     std::fs::write(&exe, b"\x7fELF release").unwrap();
     let name = format!("mandara-{version}-{target}.tar.gz");
-    let archive = tarball(&[(&format!("mandara-{version}-{target}/bin/mandara"), b"\x7fELF release")]);
+    let archive = tarball(&[
+        (&format!("mandara-{version}-{target}/bin/mandara"), b"\x7fELF release"),
+        (&format!("mandara-{version}-{target}/bin/mandara-studio"), b"\x7fELF studio"),
+    ]);
     std::fs::write(f.dir.path().join("dl").join(&name), &archive).unwrap();
     let sums = format!("{}  {name}\n", mandara_delta::sha256_hex(&archive));
     std::fs::write(f.dir.path().join("dl/SHA256SUMS"), &sums).unwrap();
@@ -847,7 +850,11 @@ fn fake_release_of(host: &mut FakeHost, version: &str, archive_bin: &[u8], good_
     let base = format!("https://github.com/theHamdiz/mandara/releases/download/v{version}");
     let top = format!("mandara-{version}-x86_64-linux-gnu-x86-64-v3");
     let name = format!("{top}.tar.gz");
-    let archive = tarball(&[(&format!("{top}/bin/mandara"), archive_bin), (&format!("{top}/share/applications/org.mandara.studio.desktop"), b"[Desktop Entry]\nExec=mandara studio --from-release\n")]);
+    let archive = tarball(&[
+        (&format!("{top}/bin/mandara"), archive_bin),
+        (&format!("{top}/bin/mandara-studio"), b"\x7fELF studio"),
+        (&format!("{top}/share/applications/org.mandara.studio.desktop"), b"[Desktop Entry]\nExec=mandara studio --from-release\n"),
+    ]);
     host.fetches.insert(release::latest_url(release::DEFAULT_REPO), format!(r#"{{"tag_name":"v{version}"}}"#).into_bytes());
     signed_sums(host, &base, &[(&name, if good_sum { &archive } else { b"something else" })]);
     host.fetches.insert(format!("{base}/{name}"), archive);

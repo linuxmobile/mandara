@@ -40,6 +40,9 @@ pub const PLUGIN_TARGET: &str = "wasm32-wasip2";
 pub const PLUGIN_BINARY: &str = "plugin.wasm";
 /// The binary a shell patch applies to, inside the release tarball.
 pub const SHELL_BINARY: &str = "bin/mandara";
+/// Studio's binary beside the shell in the archive (`mandara studio` execs it,
+/// so an install must place both — docs/architecture/binaries.md).
+pub const STUDIO_BINARY: &str = "bin/mandara-studio";
 /// Hex digits of a SHA-256.
 pub const SHA256_HEX_LEN: usize = 64;
 /// Suffix of a language pack (`.mlang`, see `mandara_i18n::pack`).
