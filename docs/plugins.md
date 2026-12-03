@@ -29,98 +29,98 @@ running can finish; disabling the plugin prevents a follow-up refresh.
 </tr>
 </table>
 
-The 88 first-party plugins (52 of them ship switched off, marked _opt-in_):
+The 88 first-party plugins (52 of them ship switched off, marked *opt-in*):
 
-| Plugin                        | What it does                                                                                                                                                                                                                                                                                                                                                                       |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Session**                   | Power and session menu                                                                                                                                                                                                                                                                                                                                                             |
-| **Launcher**                  | Application launcher (Super+Space)                                                                                                                                                                                                                                                                                                                                                 |
-| **Workspaces**                | Tags / workspaces with their apps                                                                                                                                                                                                                                                                                                                                                  |
-| **Taskbar**                   | Pinned and running apps in the bar, sharing pins with the dock; click to launch, focus or minimize, or middle-click for a new window. Its settings pick a tray of the dock's classic or liquid glass (with grain), the running mark, how the focused app stands out, app names, one button per app or per window, window counts and coral for apps asking for attention _(opt-in)_ |
-| **Active window**             | Focused window title                                                                                                                                                                                                                                                                                                                                                               |
-| **Clock**                     | Time, date and calendar                                                                                                                                                                                                                                                                                                                                                            |
-| **Keyboard layout**           | The active keyboard layout; click to switch                                                                                                                                                                                                                                                                                                                                        |
-| **Language**                  | Switch the interface language instantly                                                                                                                                                                                                                                                                                                                                            |
-| **Media**                     | MPRIS now playing and controls                                                                                                                                                                                                                                                                                                                                                     |
-| **Prayer times**              | Islamic daily prayer times and countdown _(opt-in)_                                                                                                                                                                                                                                                                                                                                |
-| **Jannah**                    | A gentle daily reminder of Jannah: verses of the Qur'an and hadith from Sahih al-Bukhari and Sahih Muslim, their meaning in your language, and one good step for today, in the bar, the sidebar or on the desktop _(opt-in)_                                                                                                                                                       |
-| **Qur'an**                    | Read the whole Qur'an with its meaning in your language and listen to it recited ayah by ayah, keep your place, your bookmarks and your khatm; the text downloads only once you turn it on _(opt-in)_                                                                                                                                                                              |
-| **Hadith**                    | A library of the hadith collections (Bukhari and Muslim, and the Sunan when you want them) with grades, a hadith of the day, search and bookmarks; collections download only once you turn it on _(opt-in)_                                                                                                                                                                        |
-| **Resources**                 | CPU, memory and disk usage                                                                                                                                                                                                                                                                                                                                                         |
-| **Mini stats**                | CPU, memory, network, temperature and battery as compact numbers in the bar _(opt-in)_                                                                                                                                                                                                                                                                                             |
-| **Process hunter**            | Find running processes by name or PID and end them                                                                                                                                                                                                                                                                                                                                 | _(opt-in)_ |
-| **Backups**                   | Encrypted backup snapshots, native Btrfs snapshots and reviewed storage cleanup ([guide](backups.md)) _(opt-in)_                                                                                                                                                                                                                                                                   |
-| **App permissions**           | Inspect Flatpak access and edit personal sandbox grants with backups and Undo ([guide](app-permissions.md)) _(opt-in)_                                                                                                                                                                                                                                                             |
-| **Drives**                    | Mounted filesystems and removable drives: mount, unlock and safely remove                                                                                                                                                                                                                                                                                                          | _(opt-in)_ |
-| **Containers**                | Docker and Podman containers: status, live usage, logs and controls                                                                                                                                                                                                                                                                                                                | _(opt-in)_ |
-| **Services**                  | systemd units: failed alerts, start, stop, enable and journal                                                                                                                                                                                                                                                                                                                      | _(opt-in)_ |
-| **Power**                     | Power profiles, battery health and charge history                                                                                                                                                                                                                                                                                                                                  |
-| **Updates**                   | Pending package updates from pacman, the AUR, APT, DNF, Zypper and Flatpak                                                                                                                                                                                                                                                                                                         | _(opt-in)_ |
-| **Network**                   | Wi-Fi and wired connectivity, with a switch per saved VPN                                                                                                                                                                                                                                                                                                                          |
-| **Bluetooth**                 | Bluetooth devices                                                                                                                                                                                                                                                                                                                                                                  |
-| **Audio**                     | Output/input selection, volume and microphone                                                                                                                                                                                                                                                                                                                                      |
-| **Quick settings**            | Toggles for the sidebar, and an optional brightness chip for the bar                                                                                                                                                                                                                                                                                                               |
-| **Screenshot**                | Region, window and screen capture, and screen recording (GPU Screen Recorder, wf-recorder or the built-in AV1 encoder) with pause, sound and recent recordings                                                                                                                                                                                                                     |
-| **Clipboard**                 | Clipboard history sorted by kind, with collections                                                                                                                                                                                                                                                                                                                                 |
-| **Main menu**                 | Right-click empty bar space                                                                                                                                                                                                                                                                                                                                                        |
-| **Notifications**             | Notification center with history and do-not-disturb                                                                                                                                                                                                                                                                                                                                |
-| **Privacy**                   | Shows when apps use your microphone, camera or screen                                                                                                                                                                                                                                                                                                                              | _(opt-in)_ |
-| **To-do**                     | Tasks grouped into lists, for the sidebar and bar                                                                                                                                                                                                                                                                                                                                  | _(opt-in)_ |
-| **Notes**                     | Markdown notes in topics, saved as .md files                                                                                                                                                                                                                                                                                                                                       | _(opt-in)_ |
-| **Pomodoro**                  | Focus timer with breaks and session tracking                                                                                                                                                                                                                                                                                                                                       | _(opt-in)_ |
-| **Sudoku**                    | The number puzzle at four levels, with notes, highlights, hints, undo and a timer, in the bar and on the desktop _(opt-in)_                                                                                                                                                                                                                                                        |
-| **2048**                      | Slide and merge tiles to 2048 on a 3 × 3 to 6 × 6 board, with smooth tiles, best scores and undo, in the bar and on the desktop _(opt-in)_                                                                                                                                                                                                                                         |
-| **Weather**                   | Animated current conditions, hourly and 5-day forecast                                                                                                                                                                                                                                                                                                                             |
-| **Wallpaper**                 | Wallpaper picker and desktop background                                                                                                                                                                                                                                                                                                                                            |
-| **Wallpaper depth**           | Draws the wallpaper's subject over the desktop clock and widgets: hand-tuned, or with a small depth model downloaded on demand _(core)_                                                                                                                                                                                                                                            |
-| **Wallhaven**                 | Search and download wallpapers from wallhaven.cc right in the wallpaper picker _(opt-in)_                                                                                                                                                                                                                                                                                          |
-| **Wallpaper generator**       | Procedural wallpapers and seamless AV1 video loops at any size up to 8K: twelve styles, every variable adjustable, on a schedule if you want _(opt-in)_                                                                                                                                                                                                                            |
-| **System tray**               | Status icons and menus of background apps                                                                                                                                                                                                                                                                                                                                          |
-| **World clock**               | Cities around the world with daylight and a meeting planner                                                                                                                                                                                                                                                                                                                        | _(opt-in)_ |
-| **Network speed**             | Live upload and download rates, public IP and a speed test                                                                                                                                                                                                                                                                                                                         | _(opt-in)_ |
-| **Color picker**              | Pick colors from the screen, with formats, tonal ramps and contrast                                                                                                                                                                                                                                                                                                                | _(opt-in)_ |
-| **Authenticator**             | Two-factor codes (TOTP / HOTP) stored in your keyring                                                                                                                                                                                                                                                                                                                              | _(opt-in)_ |
-| **Soundscapes**               | Ambient sea, rain, wind, café, fire and noise — synthesized live                                                                                                                                                                                                                                                                                                                   | _(opt-in)_ |
-| **Radio**                     | Internet radio: curated stations by genre, your own stations and favourites, with live now-playing _(opt-in)_                                                                                                                                                                                                                                                                      |
-| **Dock**                      | A macOS-style dock: pinned, running and recent apps, stacks and the Trash, with magnification and auto-hide _(opt-in)_                                                                                                                                                                                                                                                             |
-| **App installer**             | Install apps by dropping AppImages, Flatpaks, archives or packages on the dock or Studio                                                                                                                                                                                                                                                                                           | _(opt-in)_ |
-| **Screen time**               | How long you spend in each app, per day, with limits _(opt-in)_                                                                                                                                                                                                                                                                                                                    |
-| **Cursor themes**             | Install, preview and apply cursor themes, live, with size and hiding options _(opt-in)_                                                                                                                                                                                                                                                                                            |
-| **Icon themes**               | Install, preview and apply icon themes, live, from a curated gallery or your own files _(opt-in)_                                                                                                                                                                                                                                                                                  |
-| **Boot look**                 | Restyle the boot menu (GRUB, Limine, rEFInd) and the boot splash (Plymouth) with popular themes or your own SVG or picture: a plan first, your approval, backups, the tools' own checkers and one-step restore ([Boot look](boot-look.md)) _(opt-in)_                                                                                                                              |
-| **Sound themes**              | Install, preview and apply desktop sound themes for Mandara's own sounds and your apps _(opt-in)_                                                                                                                                                                                                                                                                                  |
-| **Shortcuts cheatsheet**      | Every keyboard shortcut, Mandara's and your compositor's, in one searchable sheet (`mandara msg keybinds toggle`) _(opt-in)_                                                                                                                                                                                                                                                       |
-| **Task progress**             | A bar ring that scripts, long builds and AI agents report progress to (`mandara msg progress set build 40%`) _(opt-in)_                                                                                                                                                                                                                                                            |
-| **Eye breaks**                | Gentle 20-20-20 reminders that count only active time and wait while a fullscreen app has focus _(opt-in)_                                                                                                                                                                                                                                                                         |
-| **Presentation mode**         | One switch for talks and screen sharing: do not disturb, keep awake and hidden desktop widgets, all put back afterwards _(opt-in)_                                                                                                                                                                                                                                                 |
-| **Translator**                | Translate text with DeepL or your own LibreTranslate server; text is sent only when you ask _(opt-in)_                                                                                                                                                                                                                                                                             |
-| **Phone Connect**             | Paired KDE Connect devices: battery, ring, ping and explicitly send clipboard text _(opt-in)_                                                                                                                                                                                                                                                                                      |
-| **Feeds**                     | A reader for RSS, Atom and JSON feeds: one timeline, folders, saved articles, search, a clean reader view, starter feeds and OPML, and a sidebar card with your newest unread articles _(opt-in)_                                                                                                                                                                                  |
-| **Stash**                     | Floating shelves you drop anything onto (files, folders, pictures, text, links, any data) and drag back out into any app; summoned by shaking the pointer, an edge catcher, the bar item, a keybind or `mandara msg stash new`; kept across restarts _(opt-in)_                                                                                                                    |
-| **Reddit**                    | Browse your communities, posts and comment threads in a panel (cards, compact or grid) and a sidebar card: limited mode on Reddit's public feeds out of the box, full mode with your own installed-app client id; NSFW hidden and spoilers covered by default _(opt-in)_                                                                                                           |
-| **Home Assistant**            | Your real home states and favourites, with controls for lights, switches, fans, scenes, scripts and buttons _(opt-in)_                                                                                                                                                                                                                                                             |
-| **Share to phone**            | Clipboard text, a screenshot or a file, served once on your network behind a QR code _(opt-in)_                                                                                                                                                                                                                                                                                    |
-| **Tailscale**                 | Your tailnet: this device, peers, direct or relayed paths, exit nodes, connect and disconnect _(opt-in)_                                                                                                                                                                                                                                                                           |
-| **Uptime monitor**            | Watches your sites and services (HTTP or TCP) and tells you when one goes down _(opt-in)_                                                                                                                                                                                                                                                                                          |
-| **Local AI**                  | Streaming chat with local servers and AnythingLLM workspaces, plus Ollama memory and model controls ([setup](local-ai.md)) _(opt-in)_                                                                                                                                                                                                                                              |
-| **Listening ports**           | Which apps listen on which ports, who can reach them, open in the browser or end them _(opt-in)_                                                                                                                                                                                                                                                                                   |
-| **Git repositories**          | Your local repositories: branch, uncommitted changes and unpushed commits, with a terminal a click away _(opt-in)_                                                                                                                                                                                                                                                                 |
-| **CI status**                 | GitHub Actions runs of your repositories, with a notification when a run finishes _(opt-in)_                                                                                                                                                                                                                                                                                       |
-| **Crash reports**             | Apps that crashed this week (systemd-coredump), with the report and a debugger a click away _(opt-in)_                                                                                                                                                                                                                                                                             |
-| **Desktop clocks**            | Hero clocks on the desktop: analog and cookie dials, stacked cards, dot matrix, digit boxes, a slanted HUD, your own text lines, orbits, day and year progress, and the depth clock                                                                                                                                                                                                |
-| **System monitor**            | Live readings on the desktop as a column with graphs, ring or wavy gauges, segmented meters, tall bars or thermal arcs                                                                                                                                                                                                                                                             |
-| **Desktop decorations**       | Text and shapes on the desktop: lines of type, vertical poems, discs, stripes, waves and frames                                                                                                                                                                                                                                                                                    |
-| **Desktop visualizers**       | Audio visualizers on the desktop (bars, a mirrored strip, a wave, a ring or an LED meter), even behind the wallpaper's subject                                                                                                                                                                                                                                                     |
-| **Now playing card**          | Album art, progress and synced lyrics on the desktop while music plays, plus a turning record, a pocket player, a shaped or halftone cover, a side pill and lyrics                                                                                                                                                                                                                 |
-| **Calendar card**             | This month on the desktop, with your events, plus a painted month, a week strip, what's coming up and a date tile                                                                                                                                                                                                                                                                  |
-| **Desktop weather**           | The weather and the days ahead on the desktop, a sentence about the sky, a disc and an hourly curve                                                                                                                                                                                                                                                                                |
-| **Desktop world clock**       | The time in other cities on the desktop                                                                                                                                                                                                                                                                                                                                            |
-| **Countdown**                 | Days until (or since) a date, on the desktop                                                                                                                                                                                                                                                                                                                                       |
-| **Desktop productivity**      | Your to-dos, a sticky note, the focus timer, a quote and notebook tabs on the desktop; tick tasks and run the timer right there                                                                                                                                                                                                                                                    |
-| **Desktop sky**               | The sun's arc from sunrise to sunset, tonight's moon and a globe lit where the sun is now                                                                                                                                                                                                                                                                                          |
-| **Desktop shortcuts and you** | A profile card, launch tiles for apps, folders and links, quick toggles, volume and brightness sliders and your theme's palette                                                                                                                                                                                                                                                    |
-| **Desktop fun**               | A little cat, soap bubbles, a photo frame and stickers on the desktop                                                                                                                                                                                                                                                                                                              |
-| **Desktop info**              | A machine card, screen time, the next prayer, a search field, an "at a glance" line, your GitHub year, exchange rates, AI usage and your Steam games (the online ones fetch only once you switch that on)                                                                                                                                                                          |
+| Plugin | What it does |
+|---|---|
+| **Session** | Power and session menu |
+| **Launcher** | Application launcher (Super+Space) |
+| **Workspaces** | Tags / workspaces with their apps |
+| **Taskbar** | Pinned and running apps in the bar, sharing pins with the dock; click to launch, focus or minimize, or middle-click for a new window. Its settings pick a tray of the dock's classic or liquid glass (with grain), the running mark, how the focused app stands out, app names, one button per app or per window, window counts and coral for apps asking for attention *(opt-in)* |
+| **Active window** | Focused window title |
+| **Clock** | Time, date and calendar |
+| **Keyboard layout** | The active keyboard layout; click to switch |
+| **Language** | Switch the interface language instantly |
+| **Media** | MPRIS now playing and controls |
+| **Prayer times** | Islamic daily prayer times and countdown *(opt-in)* |
+| **Jannah** | A gentle daily reminder of Jannah: verses of the Qur'an and hadith from Sahih al-Bukhari and Sahih Muslim, their meaning in your language, and one good step for today, in the bar, the sidebar or on the desktop *(opt-in)* |
+| **Qur'an** | Read the whole Qur'an with its meaning in your language and listen to it recited ayah by ayah, keep your place, your bookmarks and your khatm; the text downloads only once you turn it on *(opt-in)* |
+| **Hadith** | A library of the hadith collections (Bukhari and Muslim, and the Sunan when you want them) with grades, a hadith of the day, search and bookmarks; collections download only once you turn it on *(opt-in)* |
+| **Resources** | CPU, memory and disk usage |
+| **Mini stats** | CPU, memory, network, temperature and battery as compact numbers in the bar *(opt-in)* |
+| **Process hunter** | Find running processes by name or PID and end them | *(opt-in)*
+| **Backups** | Encrypted backup snapshots, native Btrfs snapshots and reviewed storage cleanup ([guide](backups.md)) *(opt-in)* |
+| **App permissions** | Inspect Flatpak access and edit personal sandbox grants with backups and Undo ([guide](app-permissions.md)) *(opt-in)* |
+| **Drives** | Mounted filesystems and removable drives: mount, unlock and safely remove | *(opt-in)*
+| **Containers** | Docker and Podman containers: status, live usage, logs and controls | *(opt-in)*
+| **Services** | systemd units: failed alerts, start, stop, enable and journal | *(opt-in)*
+| **Power** | Power profiles, battery health and charge history |
+| **Updates** | Pending package updates from pacman, the AUR, APT, DNF, Zypper and Flatpak | *(opt-in)*
+| **Network** | Wi-Fi and wired connectivity, with a switch per saved VPN |
+| **Bluetooth** | Bluetooth devices |
+| **Audio** | Output/input selection, volume and microphone |
+| **Quick settings** | Toggles for the sidebar, and an optional brightness chip for the bar |
+| **Screenshot** | Region, window and screen capture, and screen recording (GPU Screen Recorder, wf-recorder or the built-in AV1 encoder) with pause, sound and recent recordings |
+| **Clipboard** | Clipboard history sorted by kind, with collections |
+| **Main menu** | Right-click empty bar space |
+| **Notifications** | Notification center with history and do-not-disturb |
+| **Privacy** | Shows when apps use your microphone, camera or screen | *(opt-in)*
+| **To-do** | Tasks grouped into lists, for the sidebar and bar | *(opt-in)*
+| **Notes** | Markdown notes in topics, saved as .md files | *(opt-in)*
+| **Pomodoro** | Focus timer with breaks and session tracking | *(opt-in)*
+| **Sudoku** | The number puzzle at four levels, with notes, highlights, hints, undo and a timer, in the bar and on the desktop *(opt-in)* |
+| **2048** | Slide and merge tiles to 2048 on a 3 × 3 to 6 × 6 board, with smooth tiles, best scores and undo, in the bar and on the desktop *(opt-in)* |
+| **Weather** | Animated current conditions, hourly and 5-day forecast |
+| **Wallpaper** | Wallpaper picker and desktop background |
+| **Wallpaper depth** | Draws the wallpaper's subject over the desktop clock and widgets: hand-tuned, or with a small depth model downloaded on demand *(core)* |
+| **Wallhaven** | Search and download wallpapers from wallhaven.cc right in the wallpaper picker *(opt-in)* |
+| **Wallpaper generator** | Procedural wallpapers and seamless AV1 video loops at any size up to 8K: twelve styles, every variable adjustable, on a schedule if you want *(opt-in)* |
+| **System tray** | Status icons and menus of background apps |
+| **World clock** | Cities around the world with daylight and a meeting planner | *(opt-in)*
+| **Network speed** | Live upload and download rates, public IP and a speed test | *(opt-in)*
+| **Color picker** | Pick colors from the screen, with formats, tonal ramps and contrast | *(opt-in)*
+| **Authenticator** | Two-factor codes (TOTP / HOTP) stored in your keyring | *(opt-in)*
+| **Soundscapes** | Ambient sea, rain, wind, café, fire and noise — synthesized live | *(opt-in)*
+| **Radio** | Internet radio: curated stations by genre, your own stations and favourites, with live now-playing *(opt-in)* |
+| **Dock** | A macOS-style dock: pinned, running and recent apps, stacks and the Trash, with magnification and auto-hide *(opt-in)* |
+| **App installer** | Install apps by dropping AppImages, Flatpaks, archives or packages on the dock or Studio | *(opt-in)*
+| **Screen time** | How long you spend in each app, per day, with limits *(opt-in)* |
+| **Cursor themes** | Install, preview and apply cursor themes, live, with size and hiding options *(opt-in)* |
+| **Icon themes** | Install, preview and apply icon themes, live, from a curated gallery or your own files *(opt-in)* |
+| **Boot look** | Restyle the boot menu (GRUB, Limine, rEFInd) and the boot splash (Plymouth) with popular themes or your own SVG or picture: a plan first, your approval, backups, the tools' own checkers and one-step restore ([Boot look](boot-look.md)) *(opt-in)* |
+| **Sound themes** | Install, preview and apply desktop sound themes for Mandara's own sounds and your apps *(opt-in)* |
+| **Shortcuts cheatsheet** | Every keyboard shortcut, Mandara's and your compositor's, in one searchable sheet (`mandara msg keybinds toggle`) *(opt-in)* |
+| **Task progress** | A bar ring that scripts, long builds and AI agents report progress to (`mandara msg progress set build 40%`) *(opt-in)* |
+| **Eye breaks** | Gentle 20-20-20 reminders that count only active time and wait while a fullscreen app has focus *(opt-in)* |
+| **Presentation mode** | One switch for talks and screen sharing: do not disturb, keep awake and hidden desktop widgets, all put back afterwards *(opt-in)* |
+| **Translator** | Translate text with DeepL or your own LibreTranslate server; text is sent only when you ask *(opt-in)* |
+| **Phone Connect** | Paired KDE Connect devices: battery, ring, ping and explicitly send clipboard text *(opt-in)* |
+| **Feeds** | A reader for RSS, Atom and JSON feeds: one timeline, folders, saved articles, search, a clean reader view, starter feeds and OPML, and a sidebar card with your newest unread articles *(opt-in)* |
+| **Stash** | Floating shelves you drop anything onto (files, folders, pictures, text, links, any data) and drag back out into any app; summoned by shaking the pointer, an edge catcher, the bar item, a keybind or `mandara msg stash new`; kept across restarts *(opt-in)* |
+| **Reddit** | Browse your communities, posts and comment threads in a panel (cards, compact or grid) and a sidebar card: limited mode on Reddit's public feeds out of the box, full mode with your own installed-app client id; NSFW hidden and spoilers covered by default *(opt-in)* |
+| **Home Assistant** | Your real home states and favourites, with controls for lights, switches, fans, scenes, scripts and buttons *(opt-in)* |
+| **Share to phone** | Clipboard text, a screenshot or a file, served once on your network behind a QR code *(opt-in)* |
+| **Tailscale** | Your tailnet: this device, peers, direct or relayed paths, exit nodes, connect and disconnect *(opt-in)* |
+| **Uptime monitor** | Watches your sites and services (HTTP or TCP) and tells you when one goes down *(opt-in)* |
+| **Local AI** | Streaming chat with local servers and AnythingLLM workspaces, plus Ollama memory and model controls ([setup](local-ai.md)) *(opt-in)* |
+| **Listening ports** | Which apps listen on which ports, who can reach them, open in the browser or end them *(opt-in)* |
+| **Git repositories** | Your local repositories: branch, uncommitted changes and unpushed commits, with a terminal a click away *(opt-in)* |
+| **CI status** | GitHub Actions runs of your repositories, with a notification when a run finishes *(opt-in)* |
+| **Crash reports** | Apps that crashed this week (systemd-coredump), with the report and a debugger a click away *(opt-in)* |
+| **Desktop clocks** | Hero clocks on the desktop: analog and cookie dials, stacked cards, dot matrix, digit boxes, a slanted HUD, your own text lines, orbits, day and year progress, and the depth clock |
+| **System monitor** | Live readings on the desktop as a column with graphs, ring or wavy gauges, segmented meters, tall bars or thermal arcs |
+| **Desktop decorations** | Text and shapes on the desktop: lines of type, vertical poems, discs, stripes, waves and frames |
+| **Desktop visualizers** | Audio visualizers on the desktop (bars, a mirrored strip, a wave, a ring or an LED meter), even behind the wallpaper's subject |
+| **Now playing card** | Album art, progress and synced lyrics on the desktop while music plays, plus a turning record, a pocket player, a shaped or halftone cover, a side pill and lyrics |
+| **Calendar card** | This month on the desktop, with your events, plus a painted month, a week strip, what's coming up and a date tile |
+| **Desktop weather** | The weather and the days ahead on the desktop, a sentence about the sky, a disc and an hourly curve |
+| **Desktop world clock** | The time in other cities on the desktop |
+| **Countdown** | Days until (or since) a date, on the desktop |
+| **Desktop productivity** | Your to-dos, a sticky note, the focus timer, a quote and notebook tabs on the desktop; tick tasks and run the timer right there |
+| **Desktop sky** | The sun's arc from sunrise to sunset, tonight's moon and a globe lit where the sun is now |
+| **Desktop shortcuts and you** | A profile card, launch tiles for apps, folders and links, quick toggles, volume and brightness sliders and your theme's palette |
+| **Desktop fun** | A little cat, soap bubbles, a photo frame and stickers on the desktop |
+| **Desktop info** | A machine card, screen time, the next prayer, a search field, an "at a glance" line, your GitHub year, exchange rates, AI usage and your Steam games (the online ones fetch only once you switch that on) |
 
 See [Connected plugins](integrations.md) for setup, API keys and privacy.
 
@@ -133,8 +133,8 @@ widgets themselves are in [Your desktop](desktop.md#desktop-widgets).
 **Sidebar cards** come from Quick settings, Weather, Notifications, Media,
 Audio, Resources, To-do, Notes, Pomodoro, Prayer times, Jannah, the Qur'an,
 Hadith, Radio, Feeds, Reddit, Sudoku and 2048 (and any third-party plugin).
-Every one of them is in Studio → Bars → Sidebars → **Tabs** → _Add a widget_,
-under _Add to sidebar_ on its page in Studio → Plugins, and in
+Every one of them is in Studio → Bars → Sidebars → **Tabs** → *Add a widget*,
+under *Add to sidebar* on its page in Studio → Plugins, and in
 `mandara msg sidebar tab widget add <tab> <id>`. Placing a card switches its
 plugin on; switching a plugin off hides its card, which stays on its tab
 and comes back when you switch the plugin on again. Switching a plugin on
@@ -143,7 +143,7 @@ by itself doesn't add its card to a tab, so you choose where it goes.
 Every Mandara plugin can be **switched off**, which stops everything it
 runs (bar item, sidebar card, launcher entries and any background polling),
 or **removed**: taken out of the bar and sidebar and parked under
-_Studio → Plugins → Removed Mandara plugins_ until you restore it to where it
+*Studio → Plugins → Removed Mandara plugins* until you restore it to where it
 was (`mandara msg plugins disable|enable|remove|restore <id>`). The
 launcher, session menu, main menu and wallpaper depth are core and stay on
 (the depth effect itself has its own switch in Studio → Wallpaper).
@@ -169,17 +169,17 @@ was, and cursor themes stay on if you had picked a cursor.
 ## Live bar chips
 
 Some bar items can be a small live chip instead of a button that only
-opens a panel. Pick the look under _In the bar_ in the plugin's settings
+opens a panel. Pick the look under *In the bar* in the plugin's settings
 (Studio → Plugins → the plugin → Settings), or with
 `mandara msg bar display <plugin> <look>`. A click still opens the panel,
 and every plugin keeps its classic look until you pick another one.
 
-| Plugin        | Looks                                                                                                                                                                                                                                                                                | Chip options                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| Resources     | `rings` (the classic two rings with percentages), `icon`, `numbers` (CPU and RAM labels with their percentages), `sparkline` (a small live graph beside each percentage), `chart` (one inline area chart of the last 30 samples, CPU filled and memory as a line, with both figures) | _Readings_: CPU, memory or both; _Chip refresh every_: 0.5–10 s (1 s) |
-| Notifications | `icon` (the classic bell and badge), `latest` (the bell, the latest notification's app and summary, and the count: unread ones in the accent, otherwise how many are kept)                                                                                                           | _Text width_                                                          |
-| Network       | `icon` (classic), `name` (the network's name), `signal` (Wi-Fi signal bars and strength), `both` (name and strength)                                                                                                                                                                 | _Text width_                                                          |
-| Bluetooth     | `icon` (the classic icon and count), `name` (the connected device, or how many are connected), `battery` (its name and battery ring)                                                                                                                                                 | _Text width_                                                          |
+| Plugin | Looks | Chip options |
+|---|---|---|
+| Resources | `rings` (the classic two rings with percentages), `icon`, `numbers` (CPU and RAM labels with their percentages), `sparkline` (a small live graph beside each percentage), `chart` (one inline area chart of the last 30 samples, CPU filled and memory as a line, with both figures) | *Readings*: CPU, memory or both; *Chip refresh every*: 0.5–10 s (1 s) |
+| Notifications | `icon` (the classic bell and badge), `latest` (the bell, the latest notification's app and summary, and the count: unread ones in the accent, otherwise how many are kept) | *Text width* |
+| Network | `icon` (classic), `name` (the network's name), `signal` (Wi-Fi signal bars and strength), `both` (name and strength) | *Text width* |
+| Bluetooth | `icon` (the classic icon and count), `name` (the connected device, or how many are connected), `battery` (its name and battery ring) | *Text width* |
 
 Chips are content only: the bar's own capsules, tiles and shapes go under
 them, so they fit every bar style, in light and dark. Figures use tabular
@@ -192,7 +192,7 @@ chips redraw only when their service reports a change. The Resources
 chips reuse the shell's CPU and memory sampler: while a Numbers or
 Sparkline chip is drawn on a bar that shows, the sampler runs at the
 chip's own refresh; when the bar slides away or the chip goes, it falls
-back to the panel's _Refresh every_ within a few samples. The Icon look
+back to the panel's *Refresh every* within a few samples. The Icon look
 doesn't redraw on samples at all. Media, Audio and Power already show
 their track, volume and charge beside the icon (`bar_title`, `bar_level`,
 `bar_percent`).
@@ -225,15 +225,15 @@ icon setting anywhere.
   installed.
 - **Your own icon sets**: install from an archive or a folder you pick, or
   from an `https://` link. There is no known checksum for those, so a link
-  is marked _unverified_ and Studio asks before downloading it.
+  is marked *unverified* and Studio asks before downloading it.
 - **Applying** sets Mandara's own icons (launcher, dock, tray) and the
   desktop's: `gsettings` (`org.gnome.desktop.interface icon-theme`), GTK 3
   and 4 `settings.ini`, `kdeglobals` and qt5ct / qt6ct when you use them,
-  one key at a time. _Follow your desktop_ puts back exactly what was
+  one key at a time. *Follow your desktop* puts back exactly what was
   there, unless you changed it since.
 - **Removing** deletes only what Mandara installed (recorded in
   `~/.local/share/mandara/icon-themes.json`); themes from packages or your
-  own folders are listed under _Also installed_ and stay.
+  own folders are listed under *Also installed* and stay.
 
 `mandara msg icons list|install|apply|remove|import` scripts all of it.
 
@@ -253,22 +253,22 @@ controls, including when empty.
 - **Anything goes in.** Files and folders are kept by reference (the shelf
   holds where they are, not a copy). A picture dragged from a browser is
   saved into the stash; if a page offers only the picture's link, the shelf
-  keeps the link and its menu's _Fetch the picture_ downloads it on your
+  keeps the link and its menu's *Fetch the picture* downloads it on your
   click (HTTPS only, at most 32 MiB). Text keeps its formatting as HTML
   beside it, links keep their titles, and any other data is kept with its
-  type. Switch on _Copy dropped picture files_ to copy pictures dropped as
+  type. Switch on *Copy dropped picture files* to copy pictures dropped as
   files too.
 - **Everything comes back out.** Drag a tile (or a selection, or the count
   badge for the whole shelf) into any app: files go as files, pictures as
   pictures and files, text as text and HTML, links as links. A tile's menu
-  opens, shows in its folder, copies, previews (_Quick look_, also Space or
+  opens, shows in its folder, copies, previews (*Quick look*, also Space or
   holding the pointer still on a tile) and removes. Items stay on the shelf
-  after a drag unless you switch on _Move items out_ in its menu.
+  after a drag unless you switch on *Move items out* in its menu.
 - **Shelves stay until you close them.** Drag one by its top edge anywhere,
   to any display; it settles against an edge it lands near. Resize it from
   its corner, switch between a grid, a list and a fanned stack, minimize it
   to the bar item and/or the tray, and close it (closing one that holds
-  items asks first; _Empty & close_ deletes what it kept). Shelves and their
+  items asks first; *Empty & close* deletes what it kept). Shelves and their
   items come back after a restart, and a closed shelf can be reopened with
   `mandara msg stash restore` until the cache limit clears it.
 
@@ -276,10 +276,10 @@ controls, including when empty.
 over that app's own surfaces, and Mandara never reads your input devices,
 so:
 
-- **Shake** the pointer quickly from side to side (with or without
-  something dragged) over the desktop, the bar, the dock, a panel, the
-  sidebar or a shelf: a shelf opens under it. Shaking over another app's
-  window does nothing. Sensitivity (or off) is in the plugin's settings.
+- **Shake** the pointer quickly from side to side while dragging or holding a
+  mouse button over the desktop, the bar, the dock, a panel, the sidebar or a
+  shelf: a shelf opens under it. Bare pointer motion or shaking over another
+  app's window does nothing. Sensitivity (or off) is in the plugin's settings.
 - **Edge catchers** (off by default) are thin strips along the screen edges
   you choose: a drag that reaches one springs a shelf open there, and the
   drop lands in it (if the drag goes elsewhere, the empty shelf goes
@@ -290,9 +290,9 @@ so:
   something that wants an edge with a catcher asks which one keeps it.
   Catchers leave a gap at hot corners and between displays, and step aside
   for fullscreen windows.
-- **The bar item** (click: show or hide your shelves; right-click: a new
-  shelf; drop on it: into the newest shelf), the tray, a keybind (Studio →
-  Keyboard shortcuts → _New shelf_), and `mandara msg stash new`.
+- **The bar item** (click or right-click: show or hide the shelf; drop on it:
+  into the shelf), the tray, a keybind (Studio → Keyboard shortcuts → *New
+  shelf*), and `mandara msg stash new`.
 
 This works the same on every supported compositor, as it uses only layer
 surfaces and the standard drag and drop.
@@ -314,7 +314,7 @@ open shelves without asking.
 ## Games: Sudoku and 2048
 
 Two opt-in games (Studio → Plugins, `mandara msg plugins enable sudoku` /
-`2048`, or type _sudoku_, _2048_, _games_ or _puzzle_ in the launcher and
+`2048`, or type *sudoku*, *2048*, *games* or *puzzle* in the launcher and
 pick **Turn on**). Each has a bar item with a drop-down panel (put it
 in a bar group from its page in Studio → Plugins), a playable sidebar card
 (Studio → Bars → Sidebars, or `mandara msg sidebar tab widget add Overview
@@ -359,8 +359,8 @@ script.
 
 These four opt-in plugins share these things (the last two are for Jannah, the Qur'an and Hadith):
 
-- **Their own language.** Each has a _Language_ setting in Studio →
-  Plugins (`language`: _Follow Mandara_, or one of Mandara's twenty-one
+- **Their own language.** Each has a *Language* setting in Studio →
+  Plugins (`language`: *Follow Mandara*, or one of Mandara's twenty-one
   languages; `mandara msg <jannah|quran|hadith|prayer> language ar`). Its
   panel, bar item, sidebar card and desktop widgets, the meanings and
   prayer names it shows, and its reading direction (Arabic reads right to
@@ -368,27 +368,27 @@ These four opt-in plugins share these things (the last two are for Jannah, the Q
   missing in that language downloads the way it always does (the Qur'an's
   translation, a hadith collection's meaning); what was downloaded for
   another language stays.
-- **A peek.** _Previous_ / _Next_ under today's item shows another one
+- **A peek.** *Previous* / *Next* under today's item shows another one
   without marking anything: the coming days' Jannah steps (only today's
   step can be marked done), the Qur'an's ayah of the day and the ayahs
   after your place (your place and khatm don't move), Hadith's coming
-  hadith (nothing is marked read), and Prayer times' other days. _Back to
-  today_ returns; a peek is forgotten when the shell restarts. From the
+  hadith (nothing is marked read), and Prayer times' other days. *Back to
+  today* returns; a peek is forgotten when the shell restarts. From the
   command line: `jannah step peek`, `quran peek`, `hadith peek`,
   `prayer peek`.
 - **A fresh Jannah reminder every time you open it.** Each time the
   Jannah panel or the sidebar opens, it shows a verse or hadith picked at
-  random from the ones you chose (Studio → Plugins → Jannah → _Reminders
-  from_); a panel and a sidebar card open together show the same one.
-  _Next_ on the reminder shows another fresh one, and _Previous_ goes back
+  random from the ones you chose (Studio → Plugins → Jannah → *Reminders
+  from*); a panel and a sidebar card open together show the same one.
+  *Next* on the reminder shows another fresh one, and *Previous* goes back
   through the ones you saw (`jannah next`, `jannah prev`; `jannah peek`
   looks at another without changing it, `jannah peek -1` at the one
   before). The reminder shows its own number among the ones it is drawn
-  from, such as _#104 of 230_: the same verse or hadith always has the
+  from, such as *#104 of 230*: the same verse or hadith always has the
   same number (`jannah today` reports it as `number` and `of`). The
-  desktop widgets keep theirs for the day (or the hour, with _New
-  reminder_). Today's step stays one step a day.
-- **Nothing you just read comes straight back.** _Next_ never shows the
+  desktop widgets keep theirs for the day (or the hour, with *New
+  reminder*). Today's step stays one step a day.
+- **Nothing you just read comes straight back.** *Next* never shows the
   item you were on. A fresh Jannah reminder is never one of the last 16
   you saw (a third of the items for a very small choice; two items simply
   alternate, one stays), and Jannah remembers them in
@@ -401,11 +401,11 @@ These four opt-in plugins share these things (the last two are for Jannah, the Q
 - **Every word, one click away.** The sidebar cards, the Hadith panel's
   hadith of the day and Jannah's step evidence fold long text to a few
   lines, ending after a whole word (never inside one, never between a
-  letter and its vowel marks). _Read more_, or a click on the text,
-  unfolds the card in place, and _Show less_ folds it back; both work from
-  the keyboard (Tab, then Enter or Space). _Open in the reader_ opens the
+  letter and its vowel marks). *Read more*, or a click on the text,
+  unfolds the card in place, and *Show less* folds it back; both work from
+  the keyboard (Tab, then Enter or Space). *Open in the reader* opens the
   item itself, with a hadith's chain and grades. On the desktop, a widget
-  that had to shorten its item says _Read more_, and a click opens that
+  that had to shorten its item says *Read more*, and a click opens that
   item in its plugin's reader (`mandara msg desktop widgets press <widget>
   read:<jannah|quran|hadith>:<ref>` does the same).
 
@@ -422,7 +422,7 @@ The same action is available as `quran copy-image 2:255`,
 references export the entry using the plugin’s reading settings; the Qur’an
 command includes its meaning in Study mode. No screenshot or other desktop
 content is copied.
-**Qur'an recitation.** Studio → Plugins → Qur'an → _Reciter_ includes
+**Qur'an recitation.** Studio → Plugins → Qur'an → *Reciter* includes
 Yasser Al-Dossary, Abdulrashid Sufi and Abdul Basit Abdul Samad. All three
 recordings use Hafs from Asim, matching the reader's text. Yasser is the
 default; a saved Alafasy or Al-Ajamy choice falls back to Yasser without
@@ -438,14 +438,14 @@ the panel. A long surah takes more disk space and time to download than
 one ayah. Pause or stop cancels an unfinished download; completed files
 stay available offline. Chapters decode one packet at a time, and moving
 to the next ayah reuses the open chapter. Offline playback needs both the
-recording and its timing table. _Remove_ removes the text, meanings
+recording and its timing table. *Remove* removes the text, meanings
 and cached recitations as before.
 
 **The adhan.** Prayer times can play the call to prayer at each of the
-five prayers (Studio → Plugins → Prayer times → _Adhan at prayer times_,
+five prayers (Studio → Plugins → Prayer times → *Adhan at prayer times*,
 off by default). Nothing ships with Mandara: turning it on downloads the
 recording once into `~/.local/share/mandara/prayer/adhan/` (about 1.8 MB,
-with progress and _Try again_); turning it off keeps it, and _Remove_
+with progress and *Try again*); turning it off keeps it, and *Remove*
 (`mandara msg prayer adhan remove`) deletes it. It plays on its own stream
 at the system volume, once per prayer and only on time (a prayer missed
 while the computer slept is never played late), stays silent during do
@@ -471,7 +471,7 @@ what plays.
   stream, and each was checked to connect and play on the date in the
   source (`mandara-services/src/radio/station.rs`). Search them by name,
   shelf, country or language, tap the heart to keep favourites (reorder
-  them with _Reorder_), and add your own by address in the _Add_ tab:
+  them with *Reorder*), and add your own by address in the *Add* tab:
   Mandara listens for a moment first, so a station that wouldn't play is
   never saved.
 - **The panel.** A large now-playing card (the station's art, a live
@@ -487,7 +487,7 @@ what plays.
   in Studio → Bars → Sidebars → **Tabs** (or
   `mandara msg sidebar tab …`).
 - **The directory** (off until you switch it on) searches
-  [radio-browser.info](https://www.radio-browser.info) from the _Stations_
+  [radio-browser.info](https://www.radio-browser.info) from the *Stations*
   tab. Nothing is sent until you press its search button; results are kept
   for ten minutes, then forgotten.
 - **When it drops.** A stream that drops reconnects on its own, waiting a
@@ -510,15 +510,15 @@ directory. Your favourites and stations live in
 
 ## Sound themes
 
-_Opt-in_ (`sound-themes`). Studio → Themes → **Sounds**
+*Opt-in* (`sound-themes`). Studio → Themes → **Sounds**
 (`mandara studio themes/sounds`). Switched off, the tab still shows the
-plugin with what it touches and an _Enable_ button, and Mandara installs
+plugin with what it touches and an *Enable* button, and Mandara installs
 nothing and leaves the desktop's sound settings alone.
 
 - **Your sound theme**: the theme playing now, Mandara's shell-sound
   settings (on, volume, quiet in do not disturb, quiet while media plays,
-  _Apply to apps_) and every event with its switch, the file the theme
-  plays for it (or _Silent in this theme_) and a test button: notifications
+  *Apply to apps*) and every event with its switch, the file the theme
+  plays for it (or *Silent in this theme*) and a test button: notifications
   (normal, critical, low), volume and brightness ticks, screenshots, the
   charger and low battery, drives plugged in or removed, emptying the
   Trash, an install finishing, logging in and locking.
@@ -526,9 +526,9 @@ nothing and leaves the desktop's sound settings alone.
   elementary, COSMIC, Deepin and Materia, plus every theme already
   installed on the system or by you. Each card shows its origin, author and
   licence, three sounds to try with a level outline that plays along, and
-  one action: _Get_ (the pinned upstream release, checked against its
-  SHA-256) → _Apply_ → _Active_; _Remove_ deletes only what Mandara
-  installed. Search and the _All / Installed / To get_ chips narrow it.
+  one action: *Get* (the pinned upstream release, checked against its
+  SHA-256) → *Apply* → *Active*; *Remove* deletes only what Mandara
+  installed. Search and the *All / Installed / To get* chips narrow it.
 - **Your own**: install a folder or an archive (`.tar.gz`, `.tar.xz`,
   `.tar.bz2`, `.tar.zst`, `.zip`) through the desktop's file picker, or an
   `https://` link. Links aren't pinned, so Studio asks before installing
@@ -548,8 +548,8 @@ nothing and leaves the desktop's sound settings alone.
   `~/.config/gtk-3.0` and `gtk-4.0/settings.ini` when they exist, and in
   `~/.config/kdeglobals` `[Sounds] Theme=` (when it exists or Plasma runs),
   which KWin and Plasma's notifications play from. Mandara records the
-  values it replaces and puts them back when you pick _Your desktop's_,
-  switch _Apply to apps_ off or turn the plugin off. Other compositors play
+  values it replaces and puts them back when you pick *Your desktop's*,
+  switch *Apply to apps* off or turn the plugin off. Other compositors play
   no sounds of their own.
 - Themes install to `~/.local/share/sounds`; system themes are read from
   `/usr/local/share/sounds` (FreeBSD ports) and `/usr/share/sounds`.
@@ -558,7 +558,7 @@ nothing and leaves the desktop's sound settings alone.
 
 ## Wallpaper depth
 
-The depth clock's subject (the part of your wallpaper drawn _over_ the
+The depth clock's subject (the part of your wallpaper drawn *over* the
 clock and the widgets behind it) comes from the core **Wallpaper depth**
 plugin, in one of two modes (Studio → Wallpaper → Depth clock, or
 `[wallpaper.depth] mode`):
@@ -643,7 +643,7 @@ There are two ways to get a plugin to people.
    `icon.png` and `cover.png`.
 
 If the store policy permits it, your plugin is listed in **Studio → Plugins → Community**
-(and Discover's _Community picks_), ranked by stars, as soon as GitHub's search picks up the topic.
+(and Discover's *Community picks*), ranked by stars, as soon as GitHub's search picks up the topic.
 One click installs it, switches it on and loads it live; updating and
 removing are one click too. Forks and pre-release-only repositories count,
 and the archive may hold the plugin folder or just its files. Archives are
@@ -679,11 +679,11 @@ for the format and cache behavior.
 
 **2. A local folder.** Copy the plugin folder onto the machine:
 
-| Folder                                                    | For                                                    | Starts                  |
-| --------------------------------------------------------- | ------------------------------------------------------ | ----------------------- |
-| `~/.local/share/mandara/plugins-dev/<id>/`                | plugins you are writing                                | enabled                 |
-| `~/.local/share/mandara/plugins/<id>/`                    | plugins you install by hand (and marketplace installs) | off until you enable it |
-| `/usr/share/mandara/plugins/<id>/` (any `$XDG_DATA_DIRS`) | distribution packages                                  | off until you enable it |
+| Folder | For | Starts |
+|---|---|---|
+| `~/.local/share/mandara/plugins-dev/<id>/` | plugins you are writing | enabled |
+| `~/.local/share/mandara/plugins/<id>/` | plugins you install by hand (and marketplace installs) | off until you enable it |
+| `/usr/share/mandara/plugins/<id>/` (any `$XDG_DATA_DIRS`) | distribution packages | off until you enable it |
 
 It appears in Studio → Plugins within a second, no restart needed.
 Studio → Plugins → **Develop** shows these folders resolved on your system,
