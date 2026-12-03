@@ -36,13 +36,17 @@ pub enum Corner {
     Cut(f32),
     /// A superellipse quadrant reaching `r` along each edge.
     Squircle(f32),
+    /// A quarter circle of radius `r`: the edge of a plain rounded card,
+    /// drawn the same way the other shapes are so its outline and fill share
+    /// one geometry.
+    Rounded(f32),
 }
 
 impl Corner {
     /// How far the corner reaches along each edge.
     pub fn extent(self) -> f32 {
         match self {
-            Corner::Cut(c) | Corner::Squircle(c) => c.max(0.0),
+            Corner::Cut(c) | Corner::Squircle(c) | Corner::Rounded(c) => c.max(0.0),
         }
     }
 
@@ -52,6 +56,7 @@ impl Corner {
         match self {
             Corner::Cut(c) => Corner::Cut(c.clamp(0.0, max)),
             Corner::Squircle(r) => Corner::Squircle(r.clamp(0.0, max)),
+            Corner::Rounded(r) => Corner::Rounded(r.clamp(0.0, max)),
         }
     }
 
@@ -65,6 +70,12 @@ impl Corner {
                 r - r * (1.0 - dy.powf(SQUIRCLE_EXPONENT)).max(0.0).powf(1.0 / SQUIRCLE_EXPONENT)
             }
             Corner::Squircle(_) => 0.0,
+            // The quarter circle's own inset: the arc's chord at `d`.
+            Corner::Rounded(r) => {
+                let r = r.max(0.0);
+                let dy = (r - d).clamp(-r, r);
+                r - (r * r - dy * dy).max(0.0).sqrt()
+            }
         }
     }
 
@@ -74,7 +85,7 @@ impl Corner {
     pub fn inscribed_radius(self) -> f32 {
         match self {
             Corner::Cut(c) => c.max(0.0) * (1.0 + std::f32::consts::FRAC_1_SQRT_2),
-            Corner::Squircle(r) => r.max(0.0),
+            Corner::Squircle(r) | Corner::Rounded(r) => r.max(0.0),
         }
     }
 }
