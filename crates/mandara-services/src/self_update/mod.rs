@@ -139,6 +139,12 @@ pub struct UpdateInfo {
     pub full: Option<Download>,
     /// The patch from `current` (delta update), when published.
     pub patch: Option<PatchDownload>,
+    /// Studio's patch, and its new binary's hash and size: `mandara studio`
+    /// execs that binary, so an update moves both (see
+    /// `docs/architecture/binaries.md`).
+    pub studio_patch: Option<PatchDownload>,
+    pub studio_sha256: Option<String>,
+    pub studio_size: Option<u64>,
     /// The new binary's hash and size (from update.json).
     pub binary_sha256: Option<String>,
     pub binary_size: Option<u64>,
@@ -304,6 +310,11 @@ pub fn check_with(api: &str, current: &str, target: &str) -> Result<UpdateInfo, 
             info.full = asset_url(&release.assets, &entry.archive.file).map(|(url, _)| Download { file: entry.archive.file.clone(), url, size: entry.archive.size, sha256: Some(entry.archive.sha256.clone()) });
             info.binary_sha256 = Some(entry.binary.sha256.clone());
             info.binary_size = Some(entry.binary.size);
+            if let Some(studio) = &entry.studio {
+                info.studio_sha256 = Some(studio.binary.sha256.clone());
+                info.studio_size = Some(studio.binary.size);
+                info.studio_patch = manifest.as_ref().and_then(|m| m.studio_patch_for(target, current)).and_then(|p| asset_url(&release.assets, &p.file).map(|(url, _)| PatchDownload { from: p.from.clone(), from_sha256: p.from_sha256.clone(), download: Download { file: p.file.clone(), url, size: p.size, sha256: Some(p.sha256.clone()) } }));
+            }
             info.patch = manifest.as_ref().and_then(|m| m.patch_for(target, current)).and_then(|p| {
                 asset_url(&release.assets, &p.file).map(|(url, _)| PatchDownload { from: p.from.clone(), from_sha256: p.from_sha256.clone(), download: Download { file: p.file.clone(), url, size: p.size, sha256: Some(p.sha256.clone()) } })
             });
@@ -510,6 +521,7 @@ pub fn apply(info: &UpdateInfo, exe: &Path, opts: ApplyOptions, progress: &dyn F
             Ok((new, spent)) => {
                 progress(Progress::Step(t("Installing…").to_string()));
                 install::replace(exe, &new).map_err(|e| format!("{}: {e}", exe.display()))?;
+                apply_studio_patch(exe, info, progress);
                 return Ok(ApplyReport { method: Method::Delta, version: info.latest.clone(), downloaded: spent, full_size, fallback: None, dry_run: false });
             }
             Err((reason, spent)) => {
@@ -532,11 +544,48 @@ pub fn apply(info: &UpdateInfo, exe: &Path, opts: ApplyOptions, progress: &dyn F
     Ok(ApplyReport { method: Method::Full, version: info.latest.clone(), downloaded, full_size, fallback, dry_run: false })
 }
 
+/// Studio's path: beside the shell binary, whose name comes from the archive
+/// path `bin/mandara-studio` (docs/architecture/binaries.md).
+fn studio_beside(exe: &Path) -> Option<PathBuf> {
+    let name = mandara_delta::STUDIO_BINARY.rsplit('/').next()?;
+    Some(exe.parent()?.join(name))
+}
+
+/// Patches Studio up to this release, from its own installed binary. Best
+/// effort: the shell is already replaced, so a failure here is a warning.
+fn apply_studio_patch(exe: &Path, info: &UpdateInfo, progress: &dyn Fn(Progress)) {
+    let (Some(patch), Some(sha), Some(size)) = (info.studio_patch.as_ref(), info.studio_sha256.as_deref(), info.studio_size) else { return };
+    let Some(studio) = studio_beside(exe) else { return };
+    let Ok(old) = std::fs::read(&studio) else {
+        tracing::warn!("Studio was not updated: {} is missing; run a full update", studio.display());
+        return;
+    };
+    if !mandara_delta::sha256_hex(&old).eq_ignore_ascii_case(&patch.from_sha256) {
+        tracing::warn!("{} isn't the published {} build; Studio was not updated", studio.display(), patch.from);
+        return;
+    }
+    let bytes = match download(&patch.download, patch.download.size.max(1), progress) {
+        Ok(bytes) => bytes,
+        Err((error, _)) => {
+            tracing::warn!("downloading Studio's update: {error}");
+            return;
+        }
+    };
+    match mandara_delta::apply_verified(&old, &bytes, size, sha) {
+        Ok(new) => {
+            if let Err(error) = install::replace(&studio, &new) {
+                tracing::warn!("Studio was not updated: {}: {error}", studio.display());
+            }
+        }
+        Err(error) => tracing::warn!("Studio's patch did not apply: {error}"),
+    }
+}
+
 /// Puts Studio's binary from `archive` beside the shell, when the release has
 /// one. A missing or unreadable Studio is a warning, not a failed update: the
 /// shell is already replaced and must be able to start.
 fn install_studio(archive: &[u8], exe: &Path) {
-    let Some(studio) = exe.parent().map(|dir| dir.join(mandara_delta::STUDIO_BINARY.rsplit('/').next().unwrap_or("mandara-studio"))) else { return };
+    let Some(studio) = studio_beside(exe) else { return };
     match mandara_delta::archive::extract_file(archive, mandara_delta::STUDIO_BINARY, MAX_BINARY_BYTES) {
         Ok(Some(bytes)) if bytes.starts_with(install::ELF_MAGIC) => {
             if let Err(error) = install::replace(&studio, &bytes) {
@@ -592,6 +641,45 @@ mod tests {
         };
         assert!(t.ends_with(libc) || t.ends_with("-linux-gnu-x86-64-v3"), "{t}");
         assert!(t.starts_with(std::env::consts::ARCH));
+    }
+
+    #[test]
+    fn studio_is_patched_beside_the_shell() {
+        // The fetcher refuses to run in offline mode, which a test may inherit.
+        let _online = crate::offline::online_fixture();
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("mandara");
+        std::fs::write(&exe, b"\x7fELF shell").unwrap();
+        let studio = studio_beside(&exe).unwrap();
+        // `install::replace` insists on an ELF header, like a real binary.
+        let old = b"\x7fELF studio 0.1.0";
+        std::fs::write(&studio, old).unwrap();
+        let new = b"\x7fELF studio 0.2.0, a different build";
+        let patch = mandara_delta::create::diff_verified(old, new).unwrap();
+        // A one-shot local server: the updater's fetcher speaks HTTP only.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/studio.patch", listener.local_addr().unwrap());
+        std::thread::spawn({
+            let patch = patch.clone();
+            move || {
+                use std::io::{Read, Write};
+                if let Ok((mut stream, _)) = listener.accept() {
+                    let mut head = [0u8; 2048];
+                    let _ = stream.read(&mut head);
+                    let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", patch.len());
+                    let _ = stream.write_all(&patch);
+                }
+            }
+        });
+        let info = UpdateInfo {
+            studio_patch: Some(PatchDownload { from: "0.1.0".into(), from_sha256: mandara_delta::sha256_hex(old), download: Download { file: "studio.patch".into(), url, size: patch.len() as u64, sha256: Some(mandara_delta::sha256_hex(&patch)) } }),
+            studio_sha256: Some(mandara_delta::sha256_hex(new)),
+            studio_size: Some(new.len() as u64),
+            ..Default::default()
+        };
+        apply_studio_patch(&exe, &info, &|_| {});
+        assert_eq!(std::fs::read(&studio).unwrap(), new, "Studio should be the patched binary");
+        assert_eq!(std::fs::read(&exe).unwrap(), b"\x7fELF shell", "the shell is untouched");
     }
 
     #[test]

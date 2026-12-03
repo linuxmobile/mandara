@@ -49,21 +49,33 @@ pub fn target_entry(name: &str, version: &str, target: Option<&str>, archive: &A
         binary: Binary { path: binary_path.to_string(), sha256: sha256_hex(new_bin), size: new_bin.len() as u64 },
         patches: Vec::new(),
         meta: None,
+        studio: None,
     };
+    let (patches, assets) = patches_for(name, version, target, new_bin, previous)?;
+    entry.patches = patches;
+    Ok((entry, assets))
+}
+
+/// The patches from each `previous` binary to `new_bin`, named for the release.
+///
+/// Shared by the shell and by Studio, which is patched against its own earlier
+/// binary (docs/architecture/binaries.md).
+pub fn patches_for(name: &str, version: &str, target: Option<&str>, new_bin: &[u8], previous: &[(&str, &[u8])]) -> Result<(Vec<Patch>, Vec<Asset>), String> {
     let mut patches = Vec::new();
+    let mut assets = Vec::new();
     let current = version.trim_start_matches('v');
     for &(from, old_bin) in previous {
         let from = from.trim_start_matches('v');
         // The release itself (a rebuild, `v` or not) and repeats get none.
-        if from == current || entry.patches.iter().any(|p| p.from == from) {
+        if from == current || patches.iter().any(|p: &Patch| p.from == from) {
             continue;
         }
         let patch = diff_verified(old_bin, new_bin)?;
         let file = patch_name(name, from, version, target);
-        entry.patches.push(Patch { from: from.to_string(), from_sha256: sha256_hex(old_bin), file: file.clone(), sha256: sha256_hex(&patch), size: patch.len() as u64 });
-        patches.push((file, patch));
+        patches.push(Patch { from: from.to_string(), from_sha256: sha256_hex(old_bin), file: file.clone(), sha256: sha256_hex(&patch), size: patch.len() as u64 });
+        assets.push((file, patch));
     }
-    Ok((entry, patches))
+    Ok((patches, assets))
 }
 
 /// A plugin archive's files (paths relative to its plugin.toml) with the
