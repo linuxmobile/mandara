@@ -3577,8 +3577,8 @@
     "path": "/integrations/compositor_borders",
     "section": "Compositor",
     "group": "Integration",
-    "label": "Sync border colors",
-    "help": "Window borders follow the theme",
+    "label": "Sync colors with the compositor",
+    "help": "Panels, borders and title bars follow the theme",
     "kind": "bool",
     "minimum": null,
     "maximum": null,
@@ -6088,6 +6088,33 @@
     ]
   },
   {
+    "path": "/lock/clock_scale",
+    "section": "Lock Appearance",
+    "group": "Clock",
+    "label": "Clock size",
+    "help": "Scales the lock screen clock relative to its default size",
+    "kind": "number",
+    "minimum": 0.6000000238418579,
+    "maximum": 1.5,
+    "values": []
+  },
+  {
+    "path": "/lock/clock_color",
+    "section": "Lock Appearance",
+    "group": "Clock",
+    "label": "Clock color",
+    "help": "Theme text, accent tint, an OKLCH accent gradient or a muted tone",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "surface",
+      "accent",
+      "gradient",
+      "dim"
+    ]
+  },
+  {
     "path": "/lock/show_date",
     "section": "Lock Appearance",
     "group": "Clock",
@@ -6147,6 +6174,17 @@
     "values": []
   },
   {
+    "path": "/lock/vignette",
+    "section": "Lock Appearance",
+    "group": "Background",
+    "label": "Vignette",
+    "help": "Darkens the screen corners to draw focus toward the center",
+    "kind": "number",
+    "minimum": 0.0,
+    "maximum": 1.0,
+    "values": []
+  },
+  {
     "path": "/lock/blank_other_outputs",
     "section": "Lock Appearance",
     "group": "Background",
@@ -6162,14 +6200,64 @@
     "section": "Lock Appearance",
     "group": "Password",
     "label": "Password symbols",
-    "help": "Each character you type appears as a different small shape, or as a plain dot",
+    "help": "Each character pops in as a random shape then morphs into a dot, stays a shape, or uses plain dots",
     "kind": "value-enum",
     "minimum": null,
     "maximum": null,
     "values": [
+      "shapes-to-dots",
       "shapes",
       "dots"
     ]
+  },
+  {
+    "path": "/lock/password_shape_ms",
+    "section": "Lock Appearance",
+    "group": "Password",
+    "label": "Shape hold time",
+    "help": "How long each typed letter stays a shape before morphing into a dot",
+    "kind": "integer",
+    "minimum": 150.0,
+    "maximum": 1500.0,
+    "values": []
+  },
+  {
+    "path": "/lock/field_style",
+    "section": "Lock Appearance",
+    "group": "Password",
+    "label": "Field style",
+    "help": "Chromatic glass pill, opaque surface card, crisp outline or minimal underline",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "glass",
+      "solid",
+      "outlined",
+      "underline"
+    ]
+  },
+  {
+    "path": "/lock/field_width",
+    "section": "Lock Appearance",
+    "group": "Password",
+    "label": "Field width",
+    "help": "Width of the password input field",
+    "kind": "integer",
+    "minimum": 240.0,
+    "maximum": 520.0,
+    "values": []
+  },
+  {
+    "path": "/lock/prompt_text",
+    "section": "Lock Appearance",
+    "group": "Password",
+    "label": "Field placeholder",
+    "help": "Text shown inside the empty password field (empty uses the default prompt)",
+    "kind": "string",
+    "minimum": null,
+    "maximum": null,
+    "values": []
   },
   {
     "path": "/lock/show_avatar",
@@ -6178,6 +6266,33 @@
     "label": "Profile picture",
     "help": "Your avatar above the password field",
     "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/lock/avatar_shape",
+    "section": "Lock Appearance",
+    "group": "Show",
+    "label": "Avatar shape",
+    "help": "Silhouette of your profile picture and its accent rim",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "circle",
+      "squircle",
+      "rounded-square",
+      "scalloped"
+    ]
+  },
+  {
+    "path": "/lock/greeting",
+    "section": "Lock Appearance",
+    "group": "Show",
+    "label": "Greeting",
+    "help": "Heading above the password field; {user} inserts your name (empty uses your display name)",
+    "kind": "string",
     "minimum": null,
     "maximum": null,
     "values": []
@@ -8730,6 +8845,228 @@
     "values": []
   },
   {
+    "path": "/compositor/umbriel/outer_border_width",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Outer ring width",
+    "help": "A second ring outside the border; 0 hides it",
+    "kind": "integer",
+    "minimum": 0.0,
+    "maximum": 10.0,
+    "values": []
+  },
+  {
+    "path": "/compositor/umbriel/drag_opacity",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Opacity while dragging",
+    "help": "",
+    "kind": "number",
+    "minimum": 0.3,
+    "maximum": 1.0,
+    "values": []
+  },
+  {
+    "path": "/compositor/umbriel/opaque_fullscreen",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Fullscreen covers the desktop",
+    "help": "Off lets a translucent fullscreen window show, and blur, the desktop behind it",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      null,
+      true,
+      false
+    ]
+  },
+  {
+    "path": "/compositor/umbriel/prefer_no_csd",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Draw window decorations",
+    "help": "Ask applications to leave decorations to Umbriel; they read this when they connect",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      null,
+      true,
+      false
+    ]
+  },
+  {
+    "path": "/compositor/umbriel/blur_radius",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Blur radius",
+    "help": "",
+    "kind": "integer",
+    "minimum": 0.0,
+    "maximum": 100.0,
+    "values": []
+  },
+  {
+    "path": "/compositor/umbriel/blur_passes",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Blur passes",
+    "help": "",
+    "kind": "integer",
+    "minimum": 0.0,
+    "maximum": 8.0,
+    "values": []
+  },
+  {
+    "path": "/compositor/umbriel/blur_noise",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Blur noise",
+    "help": "Grain over the blur",
+    "kind": "number",
+    "minimum": 0.0,
+    "maximum": 1.0,
+    "values": []
+  },
+  {
+    "path": "/compositor/umbriel/blur_brightness",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Blur brightness",
+    "help": "",
+    "kind": "number",
+    "minimum": 0.0,
+    "maximum": 2.0,
+    "values": []
+  },
+  {
+    "path": "/compositor/umbriel/blur_contrast",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Blur contrast",
+    "help": "",
+    "kind": "number",
+    "minimum": 0.0,
+    "maximum": 2.0,
+    "values": []
+  },
+  {
+    "path": "/compositor/umbriel/blur_saturation",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Blur saturation",
+    "help": "Above 1 makes the colours behind a window richer",
+    "kind": "number",
+    "minimum": 0.0,
+    "maximum": 2.0,
+    "values": []
+  },
+  {
+    "path": "/compositor/umbriel/blur_optimized",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Optimized blur",
+    "help": "Faster blur on static backgrounds",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      null,
+      true,
+      false
+    ]
+  },
+  {
+    "path": "/compositor/umbriel/shadow_softness",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Shadow softness",
+    "help": "",
+    "kind": "integer",
+    "minimum": 0.0,
+    "maximum": 200.0,
+    "values": []
+  },
+  {
+    "path": "/compositor/umbriel/shadow_x",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Shadow offset right / left",
+    "help": "",
+    "kind": "integer",
+    "minimum": -200.0,
+    "maximum": 200.0,
+    "values": []
+  },
+  {
+    "path": "/compositor/umbriel/shadow_y",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Shadow offset down / up",
+    "help": "",
+    "kind": "integer",
+    "minimum": -200.0,
+    "maximum": 200.0,
+    "values": []
+  },
+  {
+    "path": "/compositor/umbriel/shell_blur",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Blur behind panels",
+    "help": "",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      null,
+      true,
+      false
+    ]
+  },
+  {
+    "path": "/compositor/umbriel/shell_blur_popups",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Blur menus and tooltips",
+    "help": "",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      null,
+      true,
+      false
+    ]
+  },
+  {
+    "path": "/compositor/umbriel/shell_blur_ignore_alpha",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Blur stays under transparency",
+    "help": "So a see-through bar or dock still shows the blur",
+    "kind": "number",
+    "minimum": 0.0,
+    "maximum": 1.0,
+    "values": []
+  },
+  {
+    "path": "/compositor/umbriel/shell_live_blur",
+    "section": "Compositor",
+    "group": "Umbriel",
+    "label": "Blur the windows behind panels",
+    "help": "Panels, the dock and notifications blur the live content, not the wallpaper",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      null,
+      true,
+      false
+    ]
+  },
+  {
     "path": "/launcher/agent/enabled",
     "section": "AI Shell Agent",
     "group": "General",
@@ -10629,6 +10966,20 @@
     "values": []
   },
   {
+    "path": "/plugins/settings/screenshot/escape",
+    "section": "Plugins",
+    "group": "Screenshot",
+    "label": "Escape key",
+    "help": "What pressing Esc during snipping does",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "close",
+      "toolbar"
+    ]
+  },
+  {
     "path": "/plugins/settings/screenshot/pipe_command",
     "section": "Plugins",
     "group": "Screenshot",
@@ -11954,7 +12305,7 @@
     "section": "Plugins",
     "group": "Translator",
     "label": "Provider",
-    "help": "Text is sent only when you press Translate",
+    "help": "Text goes to this provider once you stop typing",
     "kind": "value-enum",
     "minimum": null,
     "maximum": null,
@@ -11984,6 +12335,17 @@
     "kind": "bool",
     "minimum": null,
     "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/translator/auto_delay_ms",
+    "section": "Plugins",
+    "group": "Translator",
+    "label": "Translate after typing stops",
+    "help": "Text is sent once you stop typing for this long; Enter pastes the translation into the window you came from",
+    "kind": "integer",
+    "minimum": 150.0,
+    "maximum": 2000.0,
     "values": []
   },
   {

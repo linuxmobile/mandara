@@ -878,7 +878,10 @@ pub fn emit_umbriel(input: &InputConfig) -> String {
     }
     umbriel_table(&mut s, "cursor", &cursor);
     if let Some(v) = input.focus_follows_mouse {
-        umbriel_table(&mut s, "focus", &format!("follows_mouse = {v}\n"));
+        // An enum, not a flag: `sloppy` hands focus over as the pointer
+        // enters a window, and `always` also refocuses after layout and
+        // workspace changes (that one only from your own config.toml).
+        umbriel_table(&mut s, "focus", &format!("follows_mouse = {}\n", toml_str(if v { "sloppy" } else { "off" })));
     }
     if s.is_empty() { s } else { format!("\n# Input (Studio → Input)\n{}", s.trim_start_matches('\n')) }
 }

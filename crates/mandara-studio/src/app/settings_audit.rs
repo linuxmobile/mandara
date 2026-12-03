@@ -541,6 +541,9 @@ fn group_targets(group: &str) -> &'static [mandara_config::compositor::Target] {
         "MangoWM" => &[Target::Mango],
         "Niri" => &[Target::Niri],
         g if g == "Hyprland" || g == crate::registry::system_settings::HYPR_LAYOUT => &[Target::Hyprland],
+        // Umbriel's own appearance, blur and shadow options reach only its
+        // drop-in.
+        g if g == crate::registry::system_settings::UMBRIEL => &[Target::Umbriel],
         // KWin has no Mandara settings fragment; its only managed file is
         // an XDG autostart entry, tested in mandara_config::kwin.
         _ => &[Target::Mango, Target::Niri, Target::Hyprland, Target::Umbriel, Target::Sway, Target::River],
@@ -558,6 +561,11 @@ fn every_compositor_setting_reaches_its_drop_ins() {
     let mut checked = 0;
     for s in registry::settings().iter().filter(|s| s.section == Section::Compositor) {
         if s.path == "/compositor/manage" || s.path == "/compositor/doctor_notify" {
+            continue;
+        }
+        // These shape the shell's blur only while it is on: Studio locks
+        // them then, and the drop-in has nothing to write.
+        if matches!(s.path, "/compositor/umbriel/shell_blur_popups" | "/compositor/umbriel/shell_blur_ignore_alpha" | "/compositor/umbriel/shell_live_blur") {
             continue;
         }
         // Mandara dispatch choice for Overview (hot corner / command); the

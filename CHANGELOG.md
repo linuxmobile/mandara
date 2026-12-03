@@ -38,8 +38,32 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   `rounded-square`, `scalloped`), custom `lock.greeting` (supporting `{user}`),
   and custom `lock.prompt_text`.
 
+- **The Compositor page shows only the desktops you have.** It offers a tab
+  per compositor installed on the machine (plus the one running), and with a
+  single desktop the tab row goes away entirely, so Umbriel-only machines no
+  longer see MangoWM, Niri or any other compositor's settings. The window-rule
+  builder follows the same list: it lists the options the shown compositor can
+  carry out, and its support dots only mark compositors that are installed.
+- **Umbriel's own settings, and your theme's whole colour scheme.** A new
+  Umbriel group covers what the compositor documents and Mandara left out:
+  outer ring width, drag opacity, opaque fullscreen, window decorations, blur
+  radius / passes / noise / brightness / contrast / saturation and optimized
+  blur, shadow softness and offsets, and the blur behind Mandara's own bar,
+  panels, dock and notifications (popups too, with an alpha threshold so a
+  see-through bar or dock still shows it, and a live-blur switch that blurs
+  the windows behind panels rather than the cached wallpaper). *Sync colors
+  with the compositor* now writes the palette's `[colors]`,
+  `[colors.border]`, `[colors.overview]`, `[colors.tab_bar]` and
+  `[colors.title_bar]` tables, so the compositor's panels, borders, overview,
+  tabs and title bars follow the theme along with Mandara's.
+
 ### Fixed
 
+- **Umbriel accepts Mandara's file again.** Its `focus.follows_mouse` became
+  an enum (`off`, `sloppy`, `always`) and Mandara still wrote a boolean, so
+  Umbriel rejected the whole drop-in and the shell's writes rolled back. The
+  switch now writes `off` or `sloppy` (`always` stays yours to set in
+  `config.toml`).
 - **Panels opened from the launcher start typing at once.** The bar's surface
   only took the keyboard on a click, so a panel opened from the launcher or a
   command left it with the window behind — typing went to the terminal. A panel

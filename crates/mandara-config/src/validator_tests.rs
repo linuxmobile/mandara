@@ -19,7 +19,27 @@ fn installed(program: &str, version_flag: &str) -> bool {
 }
 
 fn borders() -> BorderColors {
-    BorderColors { active: "#c8793c".into(), active_end: "#e0a060".into(), inactive: "#2a2420".into(), urgent: "#ff4f4f".into() }
+    BorderColors { active: "#c8793c".into(), active_end: "#e0a060".into(), inactive: "#2a2420".into(), urgent: "#ff4f4f".into(), scheme: Some(Box::new(scheme())) }
+}
+
+/// Umbriel's colour tables as the shell writes them: every documented key.
+fn scheme() -> UmbrielScheme {
+    cx(&["background", "text_primary", "text_muted", "accent_primary", "accent_secondary", "warning", "error", "insert_hint", "backdrop", "shadow"]).into()
+}
+
+impl From<Vec<(&'static str, String)>> for UmbrielScheme {
+    fn from(colors: Vec<(&'static str, String)>) -> Self {
+        let border = cx(&["focused", "unfocused", "outer"]);
+        let overview = cx(&["background_tint", "workspace_background", "badge"]);
+        let tab_bar = cx(&["background", "text", "active", "active_text", "active_unfocused", "active_unfocused_text", "urgent", "urgent_text"]);
+        let title_bar = cx(&["background", "background_unfocused", "text", "text_unfocused", "close", "close_glyph", "close_glyph_hover", "maximize", "maximize_glyph", "maximize_glyph_hover", "minimize", "minimize_glyph", "minimize_glyph_hover"]);
+        UmbrielScheme { colors, border, overview, tab_bar, title_bar }
+    }
+}
+
+/// `keys` with a representative colour each.
+fn cx(keys: &[&'static str]) -> Vec<(&'static str, String)> {
+    keys.iter().map(|key| (*key, "#c8793cFF".to_string())).collect()
 }
 
 /// Representative configs: defaults, autostart, the Alt+Tab switcher and
@@ -47,6 +67,26 @@ fn configs() -> Vec<(&'static str, CompositorConfig, bool)> {
             inactive_opacity: Some(0.9),
             gaps_follow_bar: false,
             windows: crate::window_motion::WindowMotion::default(),
+        },
+        umbriel: UmbrielOptions {
+            outer_border_width: Some(1),
+            drag_opacity: Some(0.75),
+            opaque_fullscreen: Some(false),
+            prefer_no_csd: Some(true),
+            blur_optimized: Some(false),
+            blur_radius: Some(8),
+            blur_passes: Some(3),
+            blur_noise: Some(0.02),
+            blur_brightness: Some(0.9),
+            blur_contrast: Some(0.9),
+            blur_saturation: Some(1.1),
+            shadow_softness: Some(10),
+            shadow_x: Some(2),
+            shadow_y: Some(2),
+            shell_blur: Some(true),
+            shell_blur_popups: Some(true),
+            shell_blur_ignore_alpha: Some(0.5),
+            shell_live_blur: Some(true),
         },
         ..Default::default()
     };

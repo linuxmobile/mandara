@@ -695,6 +695,9 @@ pub fn locked(setting: &Setting, cfg: &ShellConfig) -> Option<&'static str> {
         "/lock/field_style" if cfg.lock.design == mandara_config::desktop::LockDesign::Meridian => Some(tk("Meridian draws a hairline underline instead of a box.")),
         "/lock/avatar_shape" if matches!(cfg.lock.design, mandara_config::desktop::LockDesign::Meridian | mandara_config::desktop::LockDesign::MaterialYou) => Some(tk("This design uses its own avatar silhouette.")),
         "/edges/launcher_bottom" if cfg.dock_enabled() => Some(tk("Click only while the dock is on")),
+        "/compositor/umbriel/shell_blur_popups" | "/compositor/umbriel/shell_blur_ignore_alpha" | "/compositor/umbriel/shell_live_blur" if cfg.compositor.umbriel.shell_blur != Some(true) => {
+            Some(tk("Turn on Blur behind panels first"))
+        }
         "/notifications/joined" => alert_settings::joined_locked(cfg),
         "/session_menu/position" if cfg.session_menu.style == mandara_config::power::SessionMenuStyle::Grid => Some(tk("The grid always opens in the middle")),
         "/session_menu/position" if cfg.session_menu.style == mandara_config::power::SessionMenuStyle::Cards => Some(tk("The cards always open in the middle of the screen")),
@@ -1216,7 +1219,7 @@ fn build() -> Vec<Setting> {
         // Compositor
         s(Compositor, tk("Integration"), "/compositor/manage", tk("Manage compositor drop-in"), tk("Write rules, binds and colors to ~/.config/mandara/generated"), Toggle),
         s(Compositor, tk("Integration"), "/compositor/autostart", tk("Start at login"), "", Toggle),
-        s(Compositor, tk("Integration"), "/integrations/compositor_borders", tk("Sync border colors"), tk("Window borders follow the theme"), Toggle),
+        s(Compositor, tk("Integration"), "/integrations/compositor_borders", tk("Sync colors with the compositor"), tk("Panels, borders and title bars follow the theme"), Toggle),
         s(Compositor, tk("Integration"), "/compositor/doctor_notify", tk("Tell me about config problems"), tk("When your compositor config or the compositor changed, the Config doctor checks it once at start-up and sends one notification about new problems"), Toggle),
         s(Compositor, tk("Window look"), "/compositor/look/gaps_inner", tk("Gaps between windows"), tk("Unset keeps your compositor's value"), optional(0.0, 48.0, 1.0, " px", 10.0)),
         s(Compositor, tk("Window look"), "/compositor/look/gaps_outer", tk("Gaps to screen edges"), tk("Unset keeps your compositor's value"), optional(0.0, 64.0, 1.0, " px", 10.0)),

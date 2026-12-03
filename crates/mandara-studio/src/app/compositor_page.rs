@@ -263,6 +263,20 @@ fn running() -> Option<Target> {
     mandara_compositor::detected().map(mandara_compositor::CompositorKind::target)
 }
 
+/// The compositors this page offers: the ones installed here, plus the
+/// running one and the one being shown (a compositor the user runs from
+/// somewhere else still gets its tab).
+fn installed_targets(tab: Target, live: Option<Target>) -> Vec<Target> {
+    let mut shown = Target::installed_targets();
+    for target in [Some(tab), live].into_iter().flatten() {
+        if !shown.contains(&target) {
+            shown.push(target);
+        }
+    }
+    shown.sort_by_key(|target| target_index(*target));
+    shown
+}
+
 pub(super) fn target_name(t: Target) -> &'static str {
     t.name()
 }
@@ -473,8 +487,11 @@ impl StudioView {
             }
         };
 
-        // Compositor tabs.
-        let tabs = div().row().flex_wrap().gap(px(SPACE_8_PX)).children(Target::ALL.map(|target| {
+        // Compositor tabs: only the compositors installed here, plus the
+        // running one and the one being shown, so there is nothing to pick
+        // between when the machine has a single desktop.
+        let shown = installed_targets(tab, live);
+        let tabs = div().row().flex_wrap().gap(px(SPACE_8_PX)).children(shown.iter().copied().map(|target| {
             let active = target == tab;
             let is_live = live == Some(target);
             div()
@@ -511,7 +528,7 @@ impl StudioView {
             .row()
             .flex_col()
             .gap(px(SPACE_10_PX))
-            .child(tabs)
+            .when(shown.len() > 1, |el| el.child(tabs))
             .child(div().min_w(px(0.0)).overflow_hidden().text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(status));
 
         let common = {
@@ -520,7 +537,7 @@ impl StudioView {
             list.extend(group("Effects"));
             self.rows(list, cfg, p, cx)
         };
-        let rules = self.window_rules(cfg, tab, p, cx);
+        let rules = self.window_rules(cfg, tab, &shown, p, cx);
         let specific = match tab {
             Target::KWin => div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("Manage KWin in Plasma System Settings. Its window shortcuts are also editable in Keyboard shortcuts → Compositor.")).into_any_element(),
             // Aqueous reads only its own files: what Mandara does with it.
@@ -559,14 +576,16 @@ impl StudioView {
                 list.extend(group(crate::registry::system_settings::HYPR_LAYOUT));
                 self.rows(list, cfg, p, cx)
             }
-            // No Umbriel-only settings: how its drop-in combines with the
-            // user's config, in one sentence.
-            Target::Umbriel => div()
-                .text_size(px(TEXT_12_PX))
-                .line_height(px(LEADING_17_PX))
-                .text_color(p.on_surface_variant.hsla())
-                .child(t("Umbriel reads your config.toml after Mandara's file, so a value you set there wins. Each workspace keeps its own layout; the bar's layout pill switches it."))
-                .into_any_element(),
+            Target::Umbriel => {
+                let rows = self.rows(group(registry::system_settings::UMBRIEL), cfg, p, cx);
+                div()
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_26_PX))
+                    .child(rows)
+                    .child(div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(t("Umbriel reads your config.toml after Mandara's file, so a value you set there wins. Each workspace keeps its own layout; the bar's layout pill switches it.")))
+                    .into_any_element()
+            }
             // No Sway-only settings either: what its drop-in can and can't do.
             Target::Sway => div()
                 .text_size(px(TEXT_12_PX))
@@ -631,7 +650,7 @@ impl StudioView {
 
     // ── Window rules ────────────────────────────────────────────────────────
 
-    fn window_rules(&mut self, cfg: &ShellConfig, tab: Target, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+    fn window_rules(&mut self, cfg: &ShellConfig, tab: Target, shown: &[Target], p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         if let Some(note) = tab.settings_elsewhere() {
             return card(p).child(heading(t("Window rules"), tr(note), p)).into_any_element();
         }
@@ -641,7 +660,7 @@ impl StudioView {
             list = list.child(div().p(px(SPACE_14_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("No window rules yet. Add one, or pick a running window to start from it."))));
         }
         for (i, rule) in rules.iter().enumerate() {
-            list = list.child(self.rule_card(i, rule, tab, p, cx));
+            list = list.child(self.rule_card(i, rule, tab, shown, p, cx));
         }
         let actions = div()
             .row()
@@ -653,9 +672,10 @@ impl StudioView {
                 update_config(cx, |c| c.compositor.window_rules.push(WindowRule { floating: Some(true), ..Default::default() }));
             })));
         let picker = self.picker(p, cx);
-        let legend = div().row().flex_wrap().items_center().gap(px(SPACE_12_PX)).text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Supported by:")).children(Target::ALL.map(|target| {
+        // One desktop: no legend to compare against.
+        let legend = (shown.len() > 1).then(|| div().row().flex_wrap().items_center().gap(px(SPACE_12_PX)).text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Supported by:")).children(shown.iter().copied().map(|target| {
             div().row().items_center().gap(px(SPACE_5_PX)).child(support_dot(target, true, target == tab, p)).child(target_name(target))
-        }));
+        })));
         div()
             .row()
             .flex_col()
@@ -668,7 +688,7 @@ impl StudioView {
                         t("Match windows by app id or title (regular expressions) and choose what happens to them. Options a compositor can't do are dimmed for it and left out of its file."),
                         p,
                     ))
-                    .child(legend)
+                    .when_some(legend, |el, legend| el.child(legend))
                     .child(list)
                     .child(actions)
                     .when_some(picker, |el, picker| el.child(picker)),
@@ -676,7 +696,7 @@ impl StudioView {
             .into_any_element()
     }
 
-    fn rule_card(&mut self, i: usize, rule: &WindowRule, tab: Target, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+    fn rule_card(&mut self, i: usize, rule: &WindowRule, tab: Target, shown: &[Target], p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let field = |this: &mut Self, key: &str, current: &str, placeholder: &'static str, title: bool, cx: &mut Context<Self>| {
             this.list_field(
                 format!("wr-{i}-{key}"),
@@ -745,11 +765,12 @@ impl StudioView {
                     })),
             );
         let mut options = div().row().flex_wrap().gap(px(SPACE_8_PX));
-        for (name, support) in RULE_OPTIONS {
+        // Only what this desktop can do: the rest has no control to offer.
+        for (name, support) in RULE_OPTIONS.iter().filter(|(name, _)| rule_option_supported(tab, name)) {
             let name: &'static str = name;
-            let supported_here = rule_option_supported(tab, name);
+            let supported_here = true;
             let (label, help) = option_label(name);
-            let dots = div().row().gap(px(SPACE_3_PX)).children(Target::ALL.map(|target| support_dot(target, support[target_index(target)], target == tab, p)));
+            let dots = div().row().gap(px(SPACE_3_PX)).children(shown.iter().copied().map(|target| support_dot(target, support[target_index(target)], target == tab, p)));
             let mut r = rule.clone();
             let el = if let Some(flag) = rule_flag(&mut r, name).map(|f| *f) {
                 // Tri-state: unset → on → off → unset.
@@ -1301,10 +1322,10 @@ impl StudioView {
 }
 
 /// `~/.config/mandara/generated/<file>` with `~` for display.
-/// The border colours the shell pushes for palette `p` (the same roles as
-/// `mandara_ui::plugins::compositor::border_colors`).
+/// The colours the shell pushes for palette `p` (the same ones it writes
+/// live, so the preview matches the file).
 pub(super) fn preview_borders(p: &MandaraPalette) -> BorderColors {
-    BorderColors { active: p.primary.to_hex(), active_end: p.accent_gradient_end.to_hex(), inactive: p.surface_container_high.to_hex(), urgent: p.urgent_coral.to_hex() }
+    mandara_ui::plugins::compositor::border_colors_for(p)
 }
 
 /// The drop-in the shell would write for `tab` (Studio's preview).

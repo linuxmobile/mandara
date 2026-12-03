@@ -154,6 +154,35 @@ impl Target {
         }
     }
 
+    /// The binary this compositor installs (`None` for the ones named
+    /// differently everywhere they ship).
+    pub const fn program(self) -> Option<&'static str> {
+        match self {
+            Target::Mango => Some("mango"),
+            Target::Niri => Some("niri"),
+            Target::Hyprland => Some("Hyprland"),
+            Target::Umbriel => Some("umbriel"),
+            Target::Sway => Some("sway"),
+            Target::River => Some("river"),
+            Target::KWin => Some("kwin_wayland"),
+            Target::Aqueous => Some("aqueous"),
+            Target::Labwc => Some("labwc"),
+            Target::Cosmic => Some("cosmic-comp"),
+        }
+    }
+
+    /// Whether this compositor is installed here: Studio offers only the
+    /// compositors on the machine. Probed once per process.
+    pub fn installed(self) -> bool {
+        static CACHE: [std::sync::OnceLock<bool>; Target::ALL.len()] = [const { std::sync::OnceLock::new() }; Target::ALL.len()];
+        *CACHE[self.index()].get_or_init(|| self.program().is_some_and(|program| std::env::var_os("PATH").is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join(program).is_file()))))
+    }
+
+    /// The compositors installed here, in [`Target::ALL`] order.
+    pub fn installed_targets() -> Vec<Target> {
+        Target::ALL.into_iter().filter(|target| target.installed()).collect()
+    }
+
     /// The compositor's name as people know it.
     pub const fn name(self) -> &'static str {
         match self {
@@ -681,6 +710,57 @@ pub struct HyprlandOptions {
     pub groupbar_height: Option<u32>,
 }
 
+/// Umbriel's own appearance, blur and shadow options (`[appearance]`,
+/// `[appearance.blur]`, `[appearance.shadow]` and the layer rules for
+/// Mandara's surfaces). `None` leaves the user's own `config.toml` alone.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UmbrielOptions {
+    /// `appearance.outer_border_width`, logical px.
+    pub outer_border_width: Option<u32>,
+    /// `appearance.drag_opacity`, `0.1..=1`.
+    pub drag_opacity: Option<f32>,
+    /// `appearance.opaque_fullscreen`: draw fullscreen windows over the
+    /// backdrop and ignore a rule's opacity.
+    pub opaque_fullscreen: Option<bool>,
+    /// `appearance.prefer_no_csd`: ask applications to leave decorations to
+    /// Umbriel (read when a window connects).
+    pub prefer_no_csd: Option<bool>,
+    /// `appearance.blur.optimized`: one cached wallpaper blur per output
+    /// instead of the live windows behind a surface.
+    pub blur_optimized: Option<bool>,
+    /// `appearance.blur.radius`, `0..=100`.
+    pub blur_radius: Option<u32>,
+    /// `appearance.blur.passes`, `0..=8`.
+    pub blur_passes: Option<u32>,
+    /// `appearance.blur.noise`, `0.0..=1.0`.
+    pub blur_noise: Option<f32>,
+    /// `appearance.blur.brightness`, `0.0..=2.0`.
+    pub blur_brightness: Option<f32>,
+    /// `appearance.blur.contrast`, `0.0..=2.0`.
+    pub blur_contrast: Option<f32>,
+    /// `appearance.blur.saturation`, `0.0..=2.0`.
+    pub blur_saturation: Option<f32>,
+    /// `appearance.shadow.softness`, `0..=200`.
+    pub shadow_softness: Option<u32>,
+    /// `appearance.shadow.offset_x`, `-200..=200`.
+    pub shadow_x: Option<i32>,
+    /// `appearance.shadow.offset_y`, `-200..=200`.
+    pub shadow_y: Option<i32>,
+    /// Blur behind Mandara's own layer surfaces (off unless set: Mandara
+    /// draws its own glass).
+    pub shell_blur: Option<bool>,
+    /// `blur_popups` of that rule: menus and tooltips over the panels blur
+    /// too.
+    pub shell_blur_popups: Option<bool>,
+    /// `blur_ignore_alpha` of that rule: blur is drawn even where the
+    /// surface is mostly transparent, so a translucent panel still shows it.
+    pub shell_blur_ignore_alpha: Option<f32>,
+    /// `blur_optimized = false` on the surfaces that open over windows
+    /// (panels, the dock, notifications), so they blur the live content.
+    pub shell_live_blur: Option<bool>,
+}
+
 /// Hyprland `master:orientation` values.
 pub const HYPR_MASTER_ORIENTATIONS: [&str; 5] = ["left", "right", "top", "bottom", "center"];
 /// Hyprland `dwindle:force_split` upper bound (2 = right / bottom).
@@ -953,6 +1033,8 @@ pub struct CompositorConfig {
     pub niri: NiriOptions,
     /// Hyprland-only decoration options.
     pub hyprland: HyprlandOptions,
+    /// Umbriel-only appearance, blur and shadow options.
+    pub umbriel: UmbrielOptions,
     /// Start Mandara with the compositor from the drop-in (skipped when
     /// your own config already starts it).
     pub autostart: bool,
@@ -991,6 +1073,7 @@ impl Default for CompositorConfig {
             mango_overview: MangoOverview::default(),
             niri: NiriOptions::default(),
             hyprland: HyprlandOptions::default(),
+            umbriel: UmbrielOptions::default(),
             autostart: false,
             outputs: Vec::new(),
             input: crate::input::InputConfig::default(),
@@ -1099,12 +1182,46 @@ impl CompositorLook {
 }
 
 /// Palette colors pushed to compositor borders (`#rrggbb` / `#rrggbbaa`).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct BorderColors {
     pub active: String,
     pub active_end: String,
     pub inactive: String,
     pub urgent: String,
+    /// Umbriel's whole colour scheme, from the same palette: the other
+    /// compositors take only the border roles above.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scheme: Option<Box<UmbrielScheme>>,
+}
+
+/// One `[colors.<table>]` as Umbriel writes it: `(key, "#RRGGBBAA")`.
+pub type ColorTable = Vec<(&'static str, String)>;
+
+/// The palette as Umbriel's colour tables (Studio → Compositor → Sync
+/// colors with the compositor). Every documented key is here, so a theme
+/// recolours the compositor's panels, borders, overview, tabs and title
+/// bars together.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct UmbrielScheme {
+    /// `[colors]`: panels and banners, text, accents and status colours.
+    pub colors: ColorTable,
+    /// `[colors.border]`: the inner focused / unfocused rings and the outer
+    /// one.
+    pub border: ColorTable,
+    /// `[colors.overview]`: the overview tint, workspace cards and badges.
+    pub overview: ColorTable,
+    /// `[colors.tab_bar]`: the tab group bar.
+    pub tab_bar: ColorTable,
+    /// `[colors.title_bar]`: title bars and their buttons.
+    pub title_bar: ColorTable,
+}
+
+impl UmbrielScheme {
+    /// The tables in the order they are written (`[colors]` before its
+    /// sub-tables).
+    fn tables(&self) -> [(&'static str, &ColorTable); 5] {
+        [("colors", &self.colors), ("colors.border", &self.border), ("colors.overview", &self.overview), ("colors.tab_bar", &self.tab_bar), ("colors.title_bar", &self.title_bar)]
+    }
 }
 
 /// Everything an emitter needs.
@@ -1226,6 +1343,10 @@ fn b(v: bool) -> u8 {
 /// rules turning off its own animation and shadow for them (the lock
 /// surface is handled separately because it keeps the compositor's blur).
 pub const SHELL_SURFACES: &[&str] = &["mandara-bar", "mandara-exclusion", "mandara-launcher", "mandara-switcher", "mandara-dock", "mandara-wallpaper", "mandara-osd", "mandara-notifications", "mandara-installer", "mandara-desktop", "mandara-desktop-menu", "mandara-desktop-edit"];
+
+/// Shell surfaces that open over windows, where a blur behind them shows
+/// the content there rather than the cached wallpaper blur.
+pub const SHELL_SURFACES_OVER_WINDOWS: &[&str] = &["mandara-launcher", "mandara-switcher", "mandara-dock", "mandara-osd", "mandara-notifications", "mandara-installer"];
 
 /// Shell surfaces whose rules were checked only by MangoWM's and Niri's
 /// own checkers so far (`mango_itself_accepts_the_drop_in`,
@@ -2009,28 +2130,75 @@ pub fn emit_umbriel(cfg: &ManagedConfig) -> Emitted {
         let d = outer as i64 - l.gaps_inner.unwrap_or(UMBRIEL_DEFAULT_GAP) as i64;
         let _ = writeln!(s, "\n[layout.struts]\nleft = {d}\nright = {d}\ntop = {d}\nbottom = {d}");
     }
+    let u = &c.umbriel;
     let mut appearance = String::new();
-    if let Some(w) = c.border_width {
-        let _ = writeln!(appearance, "border_width = {w}");
-    }
-    if let Some(r) = l.rounding {
-        let _ = writeln!(appearance, "corner_radius = {r}");
+    for (key, value) in [
+        ("border_width", c.border_width.map(|v| v.to_string())),
+        ("outer_border_width", u.outer_border_width.map(|v| v.to_string())),
+        ("corner_radius", l.rounding.map(|v| v.to_string())),
+        ("drag_opacity", u.drag_opacity.map(|v| format!("{v:.2}"))),
+        ("opaque_fullscreen", u.opaque_fullscreen.map(|v| v.to_string())),
+        ("prefer_no_csd", u.prefer_no_csd.map(|v| v.to_string())),
+    ] {
+        if let Some(value) = value {
+            let _ = writeln!(appearance, "{key} = {value}");
+        }
     }
     if !appearance.is_empty() {
         let _ = write!(s, "\n[appearance]\n{appearance}");
     }
-    if let Some(v) = l.blur {
-        let _ = writeln!(s, "\n[appearance.blur]\nenabled = {v}");
+    let mut blur = String::new();
+    for (key, value) in [
+        ("enabled", l.blur.map(|v| v.to_string())),
+        ("optimized", u.blur_optimized.map(|v| v.to_string())),
+        ("passes", u.blur_passes.map(|v| v.to_string())),
+        ("radius", u.blur_radius.map(|v| v.to_string())),
+        ("noise", u.blur_noise.map(|v| format!("{v:.2}"))),
+        ("brightness", u.blur_brightness.map(|v| format!("{v:.2}"))),
+        ("contrast", u.blur_contrast.map(|v| format!("{v:.2}"))),
+        ("saturation", u.blur_saturation.map(|v| format!("{v:.2}"))),
+    ] {
+        if let Some(value) = value {
+            let _ = writeln!(blur, "{key} = {value}");
+        }
     }
-    if let Some(v) = l.shadows {
-        let _ = writeln!(s, "\n[appearance.shadow]\nenabled = {v}");
+    if !blur.is_empty() {
+        let _ = write!(s, "\n[appearance.blur]\n{blur}");
+    }
+    let mut shadow = String::new();
+    for (key, value) in [
+        ("enabled", l.shadows.map(|v| v.to_string())),
+        ("softness", u.shadow_softness.map(|v| v.to_string())),
+        ("offset_x", u.shadow_x.map(|v| v.to_string())),
+        ("offset_y", u.shadow_y.map(|v| v.to_string())),
+    ] {
+        if let Some(value) = value {
+            let _ = writeln!(shadow, "{key} = {value}");
+        }
+    }
+    if !shadow.is_empty() {
+        let _ = write!(s, "\n[appearance.shadow]\n{shadow}");
     }
     if let Some(v) = l.animations {
         let _ = writeln!(s, "\n[animation]\nenabled = {v}");
     }
     if let Some(bc) = &cfg.borders {
-        // Umbriel borders take one colour each (no gradient, no urgent colour).
-        let _ = writeln!(s, "\n# Live border colors from the active Mandara palette\n[colors.border]\nfocused = {}\nunfocused = {}", toml_str(&umbriel_color(&bc.active)), toml_str(&umbriel_color(&bc.inactive)));
+        match &bc.scheme {
+            // The theme's whole scheme: panels, borders, overview, tabs and
+            // title bars together.
+            Some(scheme) => {
+                for (table, keys) in scheme.tables().into_iter().filter(|(_, keys)| !keys.is_empty()) {
+                    let _ = writeln!(s, "\n# Live colors from the active Mandara palette\n[{table}]");
+                    for (key, value) in keys {
+                        let _ = writeln!(s, "{key} = {}", toml_str(&umbriel_color(value)));
+                    }
+                }
+            }
+            // Umbriel borders take one colour each (no gradient, no urgent colour).
+            None => {
+                let _ = writeln!(s, "\n# Live border colors from the active Mandara palette\n[colors.border]\nfocused = {}\nunfocused = {}", toml_str(&umbriel_color(&bc.active)), toml_str(&umbriel_color(&bc.inactive)));
+            }
+        }
     }
     if c.disable_builtin_hot_corners {
         let _ = writeln!(s, "\n# Mandara's hot corners replace Umbriel's");
@@ -2053,7 +2221,22 @@ pub fn emit_umbriel(cfg: &ManagedConfig) -> Emitted {
     // Shell surfaces: Mandara draws its own glass (layer blur is off by
     // default; this states it). The lock surface keeps the compositor's blur.
     let namespaces: Vec<String> = SHELL_SURFACES.iter().map(|ns| toml_str(&format!("^{ns}$"))).collect();
-    let _ = writeln!(s, "\n# Shell surfaces (Mandara draws its own glass)\n[[layer_rule]]\nmatch.namespace = [{}]\nblur = false", namespaces.join(", "));
+    let mut shell = format!("blur = {}\n", u.shell_blur.unwrap_or(false));
+    if u.shell_blur == Some(true) {
+        if let Some(v) = u.shell_blur_popups {
+            let _ = writeln!(shell, "blur_popups = {v}");
+        }
+        if let Some(v) = u.shell_blur_ignore_alpha {
+            let _ = writeln!(shell, "blur_ignore_alpha = {v:.2}");
+        }
+    }
+    let _ = writeln!(s, "\n# Shell surfaces (Mandara draws its own glass)\n[[layer_rule]]\nmatch.namespace = [{}]\n{}", namespaces.join(", "), shell.trim_end());
+    if u.shell_blur == Some(true) && u.shell_live_blur == Some(true) {
+        // These open over windows, where the cached wallpaper blur would
+        // show the wallpaper instead of what is behind them.
+        let over: Vec<String> = SHELL_SURFACES_OVER_WINDOWS.iter().map(|ns| toml_str(&format!("^{ns}$"))).collect();
+        let _ = writeln!(s, "\n[[layer_rule]]\nmatch.namespace = [{}]\nblur = true\nblur_optimized = false", over.join(", "));
+    }
     let _ = writeln!(s, "\n[[layer_rule]]\nmatch.namespace = {}\nblur = true", toml_str("^mandara-lock$"));
     if l.blur == Some(true) {
         // `appearance.blur.enabled` is only the master switch: windows opt in.
@@ -3567,7 +3750,7 @@ mod look_tests {
     fn managed(config: &CompositorConfig) -> ManagedConfig<'_> {
         ManagedConfig {
             config,
-            borders: Some(BorderColors { active: "#c8793c".into(), active_end: "#e0a060".into(), inactive: "#2a2420".into(), urgent: "#ff4f4f".into() }),
+            borders: Some(BorderColors { active: "#c8793c".into(), active_end: "#e0a060".into(), inactive: "#2a2420".into(), urgent: "#ff4f4f".into(), scheme: None }),
             existing_chords: Default::default(),
             mandara_bin: "mandara".into(),
             version: None,
@@ -3980,7 +4163,7 @@ value = "hyprctl dispatch 'hl.dsp.focus({ workspace = 2 })'"
     fn managed<'a>(cfg: &'a CompositorConfig, existing: &[&str]) -> ManagedConfig<'a> {
         ManagedConfig {
             config: cfg,
-            borders: Some(BorderColors { active: "#5eead4".into(), active_end: "#93c5fd".into(), inactive: "#1f2937".into(), urgent: "#f87171".into() }),
+            borders: Some(BorderColors { active: "#5eead4".into(), active_end: "#93c5fd".into(), inactive: "#1f2937".into(), urgent: "#f87171".into(), scheme: None }),
             existing_chords: existing.iter().map(|s| s.to_string()).collect(),
             mandara_bin: "mandara".into(),
             version: None,
@@ -4536,6 +4719,94 @@ value = "hyprctl dispatch 'hl.dsp.focus({ workspace = 2 })'"
         }));
         // Umbriel binds Super, Ctrl, Alt and Shift only.
         assert!(out.skipped.iter().any(|n| n.contains("modifier this compositor can't bind")), "{:?}", out.skipped);
+    }
+
+    /// `keys` with a representative colour each, for a scheme fixture.
+    fn color_table(keys: &[&'static str]) -> ColorTable {
+        keys.iter().map(|key| (*key, "#7aa3ffff".to_string())).collect()
+    }
+
+    #[test]
+    fn umbriel_writes_its_own_appearance_blur_shadow_and_color_scheme() {
+        let cfg = CompositorConfig {
+            border_width: Some(2),
+            look: CompositorLook { gaps_inner: Some(8), rounding: Some(10), blur: Some(true), shadows: Some(true), ..Default::default() },
+            umbriel: UmbrielOptions {
+                outer_border_width: Some(1),
+                drag_opacity: Some(0.75),
+                opaque_fullscreen: Some(false),
+                prefer_no_csd: Some(true),
+                blur_radius: Some(7),
+                blur_passes: Some(3),
+                blur_noise: Some(0.03),
+                blur_brightness: Some(0.8),
+                blur_contrast: Some(0.7),
+                blur_saturation: Some(1.2),
+                blur_optimized: Some(false),
+                shadow_softness: Some(12),
+                shadow_x: Some(3),
+                shadow_y: Some(-3),
+                shell_blur: Some(true),
+                shell_blur_popups: Some(true),
+                shell_blur_ignore_alpha: Some(0.4),
+                shell_live_blur: Some(true),
+            },
+            ..Default::default()
+        };
+        let out = emit_umbriel(&managed(&cfg, &[]));
+        let doc: toml::Table = out.text.parse().unwrap_or_else(|e| panic!("{e}\n{}", out.text));
+        let a = &doc["appearance"];
+        assert_eq!((a["border_width"].as_integer(), a["outer_border_width"].as_integer(), a["corner_radius"].as_integer()), (Some(2), Some(1), Some(10)));
+        assert_eq!(a["drag_opacity"].as_float(), Some(0.75));
+        assert_eq!((a["opaque_fullscreen"].as_bool(), a["prefer_no_csd"].as_bool()), (Some(false), Some(true)));
+        let blur = &a["blur"];
+        let f = |v: &toml::Value| v.as_float().map(|v| v as f32);
+        assert_eq!((blur["enabled"].as_bool(), blur["optimized"].as_bool(), blur["radius"].as_integer(), blur["passes"].as_integer()), (Some(true), Some(false), Some(7), Some(3)));
+        assert_eq!((f(&blur["noise"]), f(&blur["brightness"]), f(&blur["contrast"]), f(&blur["saturation"])), (Some(0.03), Some(0.8), Some(0.7), Some(1.2)));
+        let shadow = &a["shadow"];
+        assert_eq!((shadow["enabled"].as_bool(), shadow["softness"].as_integer(), shadow["offset_x"].as_integer(), shadow["offset_y"].as_integer()), (Some(true), Some(12), Some(3), Some(-3)));
+        // Mandara's own surfaces take the blur, the panels over windows the
+        // live content, and the lock surface keeps the compositor's blur.
+        let rules = doc["layer_rule"].as_array().unwrap();
+        let names = |r: &toml::Value| match &r["match"]["namespace"] {
+            toml::Value::Array(list) => list.iter().filter_map(|n| n.as_str().map(str::to_string)).collect::<Vec<_>>(),
+            toml::Value::String(one) => vec![one.clone()],
+            _ => Vec::new(),
+        };
+        let shell = rules.iter().find(|r| names(r).iter().any(|n| n.contains("mandara-bar"))).unwrap();
+        assert_eq!((shell["blur"].as_bool(), shell["blur_popups"].as_bool()), (Some(true), Some(true)), "{}", out.text);
+        assert_eq!(f(&shell["blur_ignore_alpha"]), Some(0.4));
+        let over = rules.iter().find(|r| r.get("blur_optimized").is_some()).unwrap();
+        assert_eq!((over["blur"].as_bool(), over["blur_optimized"].as_bool()), (Some(true), Some(false)));
+        assert!(rules.iter().any(|r| r["match"]["namespace"].as_str() == Some("^mandara-lock$") && r["blur"].as_bool() == Some(true)));
+        // The palette recolours every table the compositor draws.
+        let scheme = Some(Box::new(UmbrielScheme {
+            colors: color_table(&["background", "text_primary", "text_muted", "accent_primary", "accent_secondary", "warning", "error", "insert_hint", "backdrop", "shadow"]),
+            border: color_table(&["focused", "unfocused", "outer"]),
+            overview: color_table(&["background_tint", "workspace_background", "badge"]),
+            tab_bar: color_table(&["background", "text", "active", "active_text", "active_unfocused", "active_unfocused_text", "urgent", "urgent_text"]),
+            title_bar: color_table(&["background", "background_unfocused", "text", "text_unfocused", "close", "close_glyph", "close_glyph_hover", "maximize", "maximize_glyph", "maximize_glyph_hover", "minimize", "minimize_glyph", "minimize_glyph_hover"]),
+        }));
+        let with_scheme = BorderColors {
+            active: "#7aa3ffff".into(),
+            active_end: "#f5c96bff".into(),
+            inactive: "#292933ff".into(),
+            urgent: "#ff6b6bff".into(),
+            scheme: scheme.clone(),
+        };
+        let out = emit_umbriel(&ManagedConfig { borders: Some(with_scheme.clone()), ..managed(&cfg, &[]) });
+        let doc: toml::Table = out.text.parse().unwrap_or_else(|e| panic!("{e}\n{}", out.text));
+        assert_eq!(doc["colors"]["background"].as_str(), Some("#7AA3FFFF"));
+        assert_eq!(doc["colors"]["border"]["focused"].as_str(), Some("#7AA3FFFF"));
+        assert_eq!(doc["colors"]["border"].as_table().unwrap().len(), 3);
+        assert_eq!(doc["colors"]["overview"].as_table().unwrap().len(), 3);
+        assert_eq!(doc["colors"]["tab_bar"].as_table().unwrap().len(), 8);
+        assert_eq!(doc["colors"]["title_bar"].as_table().unwrap().len(), 13);
+        // No scheme: the border roles alone, as before.
+        let out = emit_umbriel(&ManagedConfig { borders: Some(BorderColors { scheme: None, ..with_scheme }), ..managed(&cfg, &[]) });
+        let doc: toml::Table = out.text.parse().unwrap();
+        assert_eq!(doc["colors"]["border"]["focused"].as_str(), Some("#7AA3FFFF"));
+        assert!(doc["colors"].get("tab_bar").is_none(), "border roles only");
     }
 
     #[test]
