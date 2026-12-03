@@ -15,6 +15,11 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   `translator.auto_delay_ms` in Studio) sends the text, and **Enter** pastes
   the translation into the window you came from and closes the panel.
   **Shift+Enter** is a new line.
+- **The Clipboard panel opens on its search box, and Enter pastes.** Typing
+  filters at once, **↑/↓** select a row and **Enter** pastes it into the window
+  you came from before closing the panel (a click still copies, or pastes,
+  according to `clipboard.click_action`). The query clears after a paste, so
+  the next open shows the whole history.
 - **Audio visualizers follow Steam games and non-MPRIS audio.** Any unmuted
   audio stream playing on a live PipeWire / PulseAudio sink (including Steam
   games and apps that do not expose MPRIS) now activates the desktop audio

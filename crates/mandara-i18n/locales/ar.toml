@@ -8515,7 +8515,7 @@
 
 "This compositor has no wlr-screencopy, and KWin's ScreenShot2 could not be used" = "لا يوفّر مركّب النوافذ هذا wlr-screencopy، وتعذّر استخدام ScreenShot2 الخاص بـ KWin"
 
-"Tab: results · ↑↓: select · Enter: use" = "Tab: النتائج · ↑↓: تحديد · Enter: استخدام"
+"Tab: results · ↑↓: select · Enter: paste" = "Tab: النتائج · ↑↓: تحديد · Enter: لصق"
 
 "Mandara is installed." = "تم تثبيت مندرة."
 

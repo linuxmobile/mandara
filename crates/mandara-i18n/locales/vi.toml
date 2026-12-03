@@ -8440,7 +8440,7 @@
 "Start it:        mandara            (or log in again if autostart is on)" = "Khởi chạy:        mandara            (hoặc đăng nhập lại nếu đã bật tự khởi động)"
 "Start with your compositor" = "Khởi động cùng compositor"
 "Sway reads Mandara's file where your config includes it. Mandara adds that line at the end, so its colours and gaps apply over the settings above it, but not over any you add below it. Mandara sets no rounded corners, opacity, blur, shadows or animations on Sway; the bar's layout pill cycles through the focused container's layouts." = "Sway đọc tệp Mandara tại vị trí cấu hình của bạn đưa nó vào. Mandara thêm dòng đó ở cuối nên màu và khoảng cách của Mandara ghi đè thiết lập bên trên, nhưng không ghi đè những gì bạn thêm bên dưới. Mandara không đặt góc bo, độ mờ, nhòe, bóng hay hiệu ứng chuyển động trên Sway; nút bố cục trên thanh chuyển giữa các bố cục của vùng chứa đang được chọn."
-"Tab: results · ↑↓: select · Enter: use" = "Tab: kết quả · ↑↓: chọn · Enter: dùng"
+"Tab: results · ↑↓: select · Enter: paste" = "Tab: kết quả · ↑↓: chọn · Enter: dán"
 "Tabbed" = "Dạng thẻ"
 "Target language code" = "Mã ngôn ngữ đích"
 "Ten" = "Mười"

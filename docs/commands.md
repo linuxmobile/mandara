@@ -231,10 +231,11 @@ mandara msg clipboard collection add Palette <id> # collection remove <name|id> 
 mandara msg clipboard view color     # the panel's filter: all, pinned, a kind or a collection, plus optional search words
 ```
 
-In the clipboard panel, **Tab** moves from search to the filtered results.
-Use **↑/↓** to select and **Enter** to copy or paste according to the
-panel’s click action. Search editing and collection-name entry keep their
-own keyboard input.
+The clipboard panel focuses its search box as it opens, so typing filters at
+once. **↑/↓** select and **Enter** pastes the selected entry (else the first
+one shown) into the window you came from, then closes the panel: copying
+only, without pasting, is the panel’s click action. **Tab** moves from the
+search box to the results, and collection-name entry keeps its own input.
 
 ## Notifications, OSD, sound and media
 

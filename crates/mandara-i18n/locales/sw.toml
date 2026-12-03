@@ -8440,7 +8440,7 @@
 "Start it:        mandara            (or log in again if autostart is on)" = "Anzisha:        mandara            (au ingia tena ikiwa kuanza kiotomatiki kumewashwa)"
 "Start with your compositor" = "Anza pamoja na kikamilishaji chako"
 "Sway reads Mandara's file where your config includes it. Mandara adds that line at the end, so its colours and gaps apply over the settings above it, but not over any you add below it. Mandara sets no rounded corners, opacity, blur, shadows or animations on Sway; the bar's layout pill cycles through the focused container's layouts." = "Sway husoma faili la Mandara pale usanidi wako unapolijumuisha. Mandara huongeza mstari huo mwishoni, kwa hiyo rangi na nafasi zake huzidi mipangilio iliyo juu yake, lakini si ile utakayoongeza chini yake. Mandara haiweki pembe za duara, uwazi, ukungu, vivuli au uhuishaji katika Sway; kitufe cha mpangilio kwenye upau hubadilisha mipangilio ya kontena lililoangaziwa."
-"Tab: results · ↑↓: select · Enter: use" = "Tab: matokeo · ↑↓: chagua · Enter: tumia"
+"Tab: results · ↑↓: select · Enter: paste" = "Tab: matokeo · ↑↓: chagua · Enter: bandika"
 "Tabbed" = "Vichupo"
 "Target language code" = "Msimbo wa lugha lengwa"
 "Ten" = "Kumi"

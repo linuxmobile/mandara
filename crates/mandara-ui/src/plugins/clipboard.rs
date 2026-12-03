@@ -41,7 +41,7 @@ use mandara_services::clipboard::{ClipCollection, ClipContent, ClipEntry, Clipbo
 use mandara_theme::MandaraPalette;
 use serde_json::json;
 
-use self::rows::{PICKER_H, RowAction, RowActions, RowCx, RowText, THUMB_H_PX, THUMB_W_PX, Thumb, collection_tint, entry_row, kind_icon, kind_label, row_h};
+use self::rows::{PICKER_H, RowCx, RowText, THUMB_H_PX, THUMB_W_PX, Thumb, collection_tint, entry_row, kind_icon, kind_label, row_h};
 use super::panel_fx::{HEADER_H, SECTION_H_PX, ViewSet, WASH_SOFT, alpha, empty_state, header, pill_button, readable, wash};
 use super::domain_view;
 use crate::hub::Domains;
@@ -556,18 +556,25 @@ fn wheel_step(ui: &Shared, notches: f32, cx: &mut App) {
     update(ui, cx, |u| u.scroll_page(notches));
 }
 
-/// Runs what a left click on the selected row does: copy it (or paste it,
-/// where the panel is set to paste).
-fn activate(ui: &Shared, cx: &mut App) {
-    let Some(id) = ui.borrow().selected else { return };
-    let action = {
-        let look = Look::of(&crate::state::config(cx).read(cx).get().clipboard);
-        let state = hub(cx).read(cx);
-        state.clipboard.entries.iter().find(|e| e.id == id).map(|e| Actions::new(ui, e, look.click_pastes))
+/// Enter's row: the selection, else the first row shown.
+fn enter_row(selected: Option<u64>, order: &[u64]) -> Option<u64> {
+    selected.or_else(|| order.first().copied())
+}
+
+/// Enter: pastes the selected row, or the first one shown, into the window you
+/// came from.
+fn activate(ui: &Shared, search: &Entity<TextField>, cx: &mut App) {
+    let id = {
+        let u = ui.borrow();
+        enter_row(u.selected, &u.order)
     };
-    if let Some(action) = action {
-        action.run(RowAction::Restore(false), cx);
-    }
+    let Some(id) = id else { return };
+    let Some(entry) = hub(cx).read(cx).clipboard.entries.iter().find(|e| e.id == id).cloned() else { return };
+    // Handed over: the panel opens on the whole history next time.
+    search.update(cx, |field, cx| { field.set(""); cx.notify(); });
+    let target = crate::plugins::previous_window(cx);
+    shell(cx).update(cx, |s, cx| s.close_panel_now(cx));
+    crate::plugins::hand_over(target, move || mandara_services::clipboard::paste(&entry), cx);
 }
 
 thread_local! {
@@ -1061,8 +1068,6 @@ struct View {
     /// The panel's own focus, taken when it opens so the arrows work
     /// without a click first.
     focus: gpui::FocusHandle,
-    /// Whether the panel was open on the last frame (take focus once).
-    opened: Cell<bool>,
 }
 
 /// The list as laid out: what passes the filter and search, its pages and
@@ -1115,17 +1120,22 @@ fn layout<'a>(ui: &Shared, entries: &'a Arc<Vec<ClipEntry>>, collections: &[Clip
 }
 
 impl View {
+    /// Take the keyboard as the panel opens, and again on every open after it
+    /// (a closed panel draws no frame to reset a flag on).
+    fn focus_on_open(&self, window: &mut Window, cx: &mut App) {
+        let elsewhere = window.focused(cx).filter(|handle| handle.is_focused(window));
+        if elsewhere.is_none() && !self.search.read(cx).is_focused(window) {
+            self.search.update(cx, |field, cx| field.focus(window, cx));
+        }
+    }
+
     fn render(&self, palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
         let ui = &self.ui;
         ui.borrow().views.track(window);
-        // Take the keyboard as the panel opens, so Up / Down and Enter work
-        // without a click; clicking a field takes focus from here.
+        // Typing filters as the panel opens, so the search box takes the
+        // keyboard; Enter pastes and Tab reaches the results.
         if self.p.progress() > 0.0 {
-            if !self.opened.replace(true) {
-                self.focus.focus(window, cx);
-            }
-        } else {
-            self.opened.set(false);
+            self.focus_on_open(window, cx);
         }
         let look = Look::of(&crate::state::config(cx).read(cx).get().clipboard);
         let query = self.search.read(cx).value.clone();
@@ -1281,7 +1291,7 @@ impl View {
             col.into_any_element()
         };
         let mut controls = div().flex().flex_col().gap(px(CONTROL_GAP)).child(search).child(chips)
-            .child(div().h(px(SECTION_H_PX)).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(crate::bidi::paragraph(t("Tab: results · ↑↓: select · Enter: use"))));
+            .child(div().h(px(SECTION_H_PX)).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(crate::bidi::paragraph(t("Tab: results · ↑↓: select · Enter: paste"))));
         if let Some(row) = naming_row {
             controls = controls.child(row);
         }
@@ -1292,19 +1302,29 @@ impl View {
             .flex()
             .flex_col()
             .track_focus(&self.focus)
+            // Enter pastes before the search box takes it as its own.
+            .capture_key_down({
+                let (ui, search) = (ui.clone(), self.search.clone());
+                move |e: &KeyDownEvent, _: &mut Window, cx: &mut App| {
+                    if e.keystroke.key != "enter" || e.keystroke.modifiers.modified() || ui.borrow().naming.is_some() { return; }
+                    cx.stop_propagation();
+                    activate(&ui, &search, cx);
+                }
+            })
             .on_key_down({
                 let ui = ui.clone();
                 let focus = self.focus.clone();
                 let search = self.search.clone();
                 move |e: &KeyDownEvent, window, cx| {
-                    match keys::action(&e.keystroke.key, focus.is_focused(window), search.read(cx).is_focused(window), e.keystroke.modifiers == Default::default()) {
+                    let typing = search.read(cx).is_focused(window);
+                    match keys::action(&e.keystroke.key, focus.is_focused(window) || typing, typing, e.keystroke.modifiers == Default::default()) {
                         keys::Action::Results => {
                             cx.stop_propagation();
                             focus.focus(window, cx);
                             if ui.borrow().selected.is_none() { select_step(&ui, 1, cx); }
                         }
                         keys::Action::Move(delta) => { cx.stop_propagation(); select_step(&ui, delta, cx); }
-                        keys::Action::Activate => { cx.stop_propagation(); activate(&ui, cx); }
+                        keys::Action::Activate => { cx.stop_propagation(); activate(&ui, &search, cx); }
                         keys::Action::Ignore => {},
                     }
                 }
@@ -1422,7 +1442,7 @@ pub fn register(r: &mut PluginRegistry) {
             p.push((Rc::downgrade(&ui), search.clone()));
         });
         let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(INITIAL_H))));
-        let view = View { p: panel_cx.clone(), ui, search, name, size_cell: size_cell.clone(), focus: cx.focus_handle(), opened: Cell::new(false) };
+        let view = View { p: panel_cx.clone(), ui, search, name, size_cell: size_cell.clone(), focus: cx.focus_handle() };
         let panel = domain_view(Domains::CLIPBOARD, None, move |palette, window, cx| view.render(palette, window, cx), window, cx);
         PluginInstance { bar: Some(bar), panel: Some(PanelSpec { view: panel, size: size_cell }), ..PluginInstance::empty() }
     });
@@ -1681,6 +1701,13 @@ thread_local! {
 mod tests {
     use super::*;
     use mandara_services::clipboard::kind::classify_text;
+
+    #[test]
+    fn enter_pastes_the_selection_or_the_first_row_shown() {
+        assert_eq!(enter_row(Some(7), &[3, 7]), Some(7));
+        assert_eq!(enter_row(None, &[3, 7]), Some(3));
+        assert_eq!(enter_row(None, &[]), None);
+    }
 
     fn entry(id: u64, text: &str) -> ClipEntry {
         ClipEntry { id, content: ClipContent::Text { text: text.into() }, copied_at: 0, pinned: false, app_id: String::new(), class: classify_text(text), collections: Vec::new() }
