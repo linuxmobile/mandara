@@ -427,6 +427,13 @@ fn dist(args: &[String]) -> Result<()> {
     let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(file, flate2::Compression::best()));
     let r = root();
     add_file(&mut tar, &bin, &format!("{name}/bin/mandara"), MODE_EXECUTABLE)?;
+    // Studio is its own binary: `mandara studio` execs it
+    // (docs/architecture/binaries.md).
+    if let Some(studio) = bin.parent().map(|dir| dir.join("mandara-studio")).filter(|path| path.exists()) {
+        add_file(&mut tar, &studio, &format!("{name}/bin/mandara-studio"), MODE_EXECUTABLE)?;
+    } else {
+        return Err("mandara-studio not found beside mandara — build both: cargo xtask dist".into());
+    }
     add_file(&mut tar, &r.join("packaging/org.mandara.studio.desktop"), &format!("{name}/share/applications/org.mandara.studio.desktop"), MODE_FILE)?;
     add_file(&mut tar, &r.join("packaging/org.mandara.studio.svg"), &format!("{name}/share/icons/hicolor/scalable/apps/org.mandara.studio.svg"), MODE_FILE)?;
     add_file(&mut tar, &r.join("packaging/pam/mandara-lock"), &format!("{name}/share/pam.d/mandara-lock"), MODE_FILE)?;

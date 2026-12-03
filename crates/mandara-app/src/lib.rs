@@ -19,9 +19,9 @@
 
 mod alloc;
 mod changelog_cli;
-mod config_mirror;
-mod ipc;
-mod plugin_relay;
+pub mod config_mirror;
+pub mod ipc;
+pub mod plugin_relay;
 mod journal;
 mod logging;
 mod setup_cli;
@@ -206,14 +206,6 @@ pub fn main_entry() -> Result<()> {
     run().inspect_err(|error| tracing::error!("{error:#}"))
 }
 
-/// Studio's entry point, called by `src/bin/mandara-studio.rs`.
-///
-/// `section` is the settings page to open, as `mandara studio <section>` names
-/// it. A second start hands the section to the running Studio and exits.
-pub fn studio_entry(section: Option<String>) -> Result<()> {
-    run_studio(section).inspect_err(|error| tracing::error!("{error:#}"))
-}
-
 fn run() -> Result<()> {
     alloc::init();
     if mandara_services::app_themes::firefox::launched(std::env::args().skip(1)) {
@@ -374,7 +366,7 @@ const GPUI_WORKERS: usize = 4;
 /// the platform is created while this thread may only run on that many
 /// CPUs (GPUI reads the affinity mask to size the pool), then every thread
 /// gets the full mask back, so nothing is pinned.
-fn application() -> gpui::Application {
+pub fn application() -> gpui::Application {
     use std::mem::zeroed;
     // SAFETY: the CPU set is plain data; the libc calls get valid pointers and
     // its exact size, and only change scheduling affinity.
@@ -479,13 +471,13 @@ mod affinity {
 }
 
 /// Debounce of the config file watcher.
-const CONFIG_WATCH_DEBOUNCE: Duration = Duration::from_millis(150);
+pub const CONFIG_WATCH_DEBOUNCE: Duration = Duration::from_millis(150);
 /// How long after startup a "settings were reset" notice waits, so the
 /// notification service of the session is up to show it.
 const REPAIRED_NOTICE_DELAY: Duration = Duration::from_secs(5);
 
 /// Every shipped plugin and command.
-fn build_registry() -> PluginRegistry {
+pub fn build_registry() -> PluginRegistry {
     let mut registry = PluginRegistry::default();
     mandara_ui::plugins::register_builtin(&mut registry);
     registry
@@ -667,11 +659,7 @@ fn launch_studio(section: Option<String>, demo: bool) -> Result<()> {
         let error = cmd.exec();
         return Err(anyhow::Error::new(error)).with_context(|| format!("executing {}", bin.display()));
     }
-    if demo {
-        mandara_studio::app::set_users_demo();
-        mandara_studio::app::set_time_demo();
-    }
-    run_studio(section)
+    anyhow::bail!("mandara-studio is not installed beside mandara; install the Studio binary or rebuild it with `cargo build -p mandara-app --bins`")
 }
 
 /// The Studio binary that ships beside this one, when the build installs it.
@@ -708,191 +696,9 @@ fn spawn_studio(section: Option<String>) {
     }
 }
 
-fn studio_socket() -> std::path::PathBuf {
-    paths::ipc_socket().with_file_name("mandara-studio.sock")
-}
-
-/// Longest Studio section request.
-const STUDIO_REQUEST_BYTES: usize = 4096;
-/// A Studio client has this long, in total, to send its section.
-const STUDIO_REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
-/// A second Studio waits this long for the first to start listening.
-const STUDIO_STARTUP_WAIT: Duration = Duration::from_secs(5);
-
-/// Hands `section` to a Studio that is already listening; false if none is.
-fn send_to_running_studio(sock: &std::path::Path, section: &str) -> bool {
-    use std::io::Write as _;
-    let Ok(mut stream) = std::os::unix::net::UnixStream::connect(sock) else { return false };
-    let _ = stream.set_write_timeout(Some(STUDIO_REQUEST_TIMEOUT));
-    stream.write_all(format!("{section}\n").as_bytes()).is_ok()
-}
-
-fn run_studio(section: Option<String>) -> Result<()> {
-    use std::os::unix::fs::PermissionsExt as _;
-    use std::os::unix::net::UnixListener;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
-
-    if std::env::var_os("WAYLAND_DISPLAY").is_none() {
-        anyhow::bail!("Mandara Studio requires a Wayland session (WAYLAND_DISPLAY is not set)");
-    }
-    // Single instance: hand the section to a running Studio and exit.
-    let sock = studio_socket();
-    if send_to_running_studio(&sock, section.as_deref().unwrap_or_default()) {
-        return Ok(());
-    }
-    // Only the holder of this lock removes and binds the socket, so two
-    // Studios starting together cannot both bind it. It is held until exit.
-    let lock_path = sock.with_extension("lock");
-    let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&lock_path).with_context(|| format!("opening {}", lock_path.display()))?;
-    if lock.try_lock().is_err() {
-        // Another Studio is starting up: it takes the section once it listens.
-        let deadline = std::time::Instant::now() + STUDIO_STARTUP_WAIT;
-        while std::time::Instant::now() < deadline {
-            if send_to_running_studio(&sock, section.as_deref().unwrap_or_default()) {
-                return Ok(());
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        anyhow::bail!("another Mandara Studio is starting but is not answering ({})", sock.display());
-    }
-    let _ = std::fs::remove_file(&sock);
-    let listener = UnixListener::bind(&sock).with_context(|| format!("binding {}", sock.display()))?;
-    std::fs::set_permissions(&sock, std::fs::Permissions::from_mode(0o600)).with_context(|| format!("restricting {}", sock.display()))?;
-    let (show_tx, show_rx) = async_channel::unbounded::<String>();
-    std::thread::Builder::new().name("mandara-studio-ipc".into()).spawn(move || {
-        for stream in listener.incoming().flatten() {
-            // A client that never finishes its line loses its turn, it does
-            // not hold up the next `mandara studio <section>`.
-            let section = match ipc::read_line_bounded(&stream, STUDIO_REQUEST_BYTES, STUDIO_REQUEST_TIMEOUT) {
-                Ok(section) => section,
-                Err(err) => {
-                    tracing::debug!("studio ipc client: {err:#}");
-                    continue;
-                }
-            };
-            if show_tx.send_blocking(section.trim().to_string()).is_err() {
-                break;
-            }
-        }
-    })?;
-
-    let store = ConfigStore::open_default().context("opening config")?;
-    let watcher = store.watch(CONFIG_WATCH_DEBOUNCE).context("watching config")?;
-    let shell_sock = paths::ipc_socket();
-    // Whether the shell answers decides who saves the config. Asked off the
-    // startup path (a hung shell would otherwise hold the window back for the
-    // whole IPC timeout); until it answers Studio saves edits itself, which
-    // is harmless (the shell ignores a file identical to its own).
-    let shell_alive = Arc::new(AtomicBool::new(false));
-    {
-        let alive = shell_alive.clone();
-        let sock = shell_sock.clone();
-        std::thread::Builder::new().name("mandara-studio-ping".into()).spawn(move || {
-            alive.store(ipc::send(&sock, &["ping".to_string()]).is_ok_and(|r| r.ok), Ordering::Relaxed);
-        })?;
-    }
-
-    let mirror = config_mirror::Mirror::start(shell_sock.clone(), shell_alive.clone())?;
-
-    let studio_ui = mandara_studio::ui_state::load();
-    let registry = build_registry();
-
-    application().with_assets(MandaraAssets).run(move |cx: &mut App| {
-        mandara_core::set_build_info(cx, build_info());
-        let cfg = store.snapshot();
-        cx.set_global(Fonts::resolve(cfg.studio_typography(), cx));
-        cx.set_global(registry);
-        let (config, _shell) = mandara_ui::init_state(store, cx);
-        mandara_ui::icon_theme::set_theme_override(cfg.appearance.icon_theme.clone());
-        let mut typography = cfg.studio_typography().clone();
-        cx.observe(&config, move |config, cx| {
-            mandara_ui::icon_theme::set_theme_override(config.read(cx).get().appearance.icon_theme.clone());
-            let next = config.read(cx).get().studio_typography().clone();
-            if next != typography {
-                cx.set_global(Fonts::resolve(&next, cx));
-                typography = next;
-                cx.refresh_windows();
-            }
-        })
-        .detach();
-
-        // Every edit goes to the shell; when it's down, Studio saves itself.
-        cx.set_global(mandara_ui::state::ConfigMirror(std::rc::Rc::new(move |before, after| mirror.queue(before, after))));
-        let pid_sock = shell_sock.clone();
-        let pid_alive = shell_alive.clone();
-        cx.set_global(mandara_studio::ShellLink(Arc::new(move || {
-            let response = ipc::send(&pid_sock, &["info".to_string()]).ok().filter(|r| r.ok);
-            pid_alive.store(response.is_some(), Ordering::Relaxed);
-            response?.data?.get("pid")?.as_u64().map(|p| p as u32)
-        })));
-
-        let ipc_sock = shell_sock.clone();
-        cx.set_global(mandara_studio::ShellIpc(Arc::new(move |args| match ipc::send(&ipc_sock, &args) {
-            Ok(r) if r.ok => Ok(()),
-            Ok(r) => Err(r.error.unwrap_or_default()),
-            Err(e) => Err(format!("{e:#}")),
-        })));
-        let query_sock = shell_sock.clone();
-        plugin_relay::connect(shell_sock.clone(), cx);
-        cx.set_global(mandara_studio::ShellQuery(Arc::new(move |args| match ipc::send(&query_sock, &args) {
-            Ok(r) if r.ok => Ok(r.data.unwrap_or(serde_json::Value::Null)),
-            Ok(r) => Err(mandara_studio::QueryError::Failed(
-                        r.error.unwrap_or_default(),
-                    )),
-            Err(error) => {
-                        let unavailable =
-                            error.downcast_ref::<std::io::Error>().is_some_and(|error| {
-                                matches!(
-                                    error.kind(),
-                                    std::io::ErrorKind::NotFound
-                                        | std::io::ErrorKind::ConnectionRefused
-                                )
-                            });
-                        let message = format!("{error:#}");
-                        Err(if unavailable {
-                            mandara_studio::QueryError::Unavailable(message)
-                        } else {
-                            mandara_studio::QueryError::Failed(message)
-                        })
-                    }
-                },
-            )));
-
-        mandara_studio::run(section.as_deref(), studio_ui, cx);
-
-        let changes = watcher.receiver();
-        cx.spawn(async move |cx| {
-            let mut watcher = watcher;
-            while changes.recv().await.is_ok() {
-                    watcher = mandara_services::runtime::unblock(move || {
-                        if let Err(error) = watcher.refresh() {
-                            tracing::warn!("watching config links: {error:#}");
-                        }
-                        watcher
-                    })
-                    .await;
-                    let task = cx.update(mandara_ui::reload_config_from_disk);
-                    let _ = task.await;
-            }
-        })
-        .detach();
-        cx.spawn(async move |cx| {
-            while let Ok(section) = show_rx.recv().await {
-                cx.update(|cx| {
-                        mandara_studio::open_at((!section.is_empty()).then_some(section.as_str()), cx)
-                    });
-            }
-        })
-        .detach();
-    });
-    mandara_studio::ui_state::flush();
-    let _ = std::fs::remove_file(studio_socket());
-    Ok(())
-}
 
 /// This binary's identity for the UI (About, `info`).
-fn build_info() -> mandara_core::BuildInfo {
+pub fn build_info() -> mandara_core::BuildInfo {
     mandara_core::BuildInfo {
         version: mandara_version::version().to_string(),
         long: mandara_version::long_version(),

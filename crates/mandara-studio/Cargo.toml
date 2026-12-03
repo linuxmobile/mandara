@@ -24,6 +24,9 @@ serde_json.workspace = true
 tracing.workspace = true
 rustix.workspace = true
 mandara-compositor.workspace = true
+# The shell's bootstrap (window, config mirror, IPC client), so Studio can be its
+# own binary without the shell linking Studio (docs/architecture/binaries.md).
+mandara-app = { path = "../mandara-app" }
 # No default features: whether the shell carries local AI and text recognition
 # is decided once, by `mandara-app` (docs/architecture/features-audit.md).
 mandara-services = { workspace = true, default-features = false }
@@ -49,3 +52,7 @@ kdl.workspace = true
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "mandara-studio"
+path = "src/bin/mandara-studio.rs"

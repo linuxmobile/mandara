@@ -12,11 +12,12 @@ xtask = "run --quiet --package xtask --"
 # The signal to reach for after an edit: no codegen, so a crate that takes a
 # minute to build takes seconds to check (docs/performance/build-workflow.md).
 quick = "check --workspace --all-targets"
-dist = "build --release -p mandara-app"
-linkfast = "build --profile linkfast -p mandara-app"
-profiling = "build --profile profiling -p mandara-app"
-fast = "build --profile fast -p mandara-app"
-native = "build --profile release-native -p mandara-app --config build.rustflags=['-C','target-cpu=native']"
+# Both binaries: the shell and Studio (docs/architecture/binaries.md).
+dist = "build --release -p mandara-app -p mandara-studio"
+linkfast = "build --profile linkfast -p mandara-app -p mandara-studio"
+profiling = "build --profile profiling -p mandara-app -p mandara-studio"
+fast = "build --profile fast -p mandara-app -p mandara-studio"
+native = "build --profile release-native -p mandara-app -p mandara-studio --config build.rustflags=['-C','target-cpu=native']"
 
 # The pinned GPUI dependencies use GitHub Git transport. Use the same client
 # as checkout, including on fresh Nix runners without Cargo's Git cache.

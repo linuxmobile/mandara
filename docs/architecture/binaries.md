@@ -123,7 +123,7 @@ not compile, and the reason is structural: **the registry sits above both
 
 - `mandara_ui::plugins::window::{MAX_W_RANGE, MAX_W_PX}`, `AUR_HELPER_AUTO`, and
   `mandara_ui::plugins::wallpaper_depth::ID` — the registry's sliders and
-  choices carry *the owning plugin's* bounds and ids, so the settings table and
+  choices carry _the owning plugin's_ bounds and ids, so the settings table and
   the plugins cannot drift;
 - `mandara_services::sysupdate::aur::AurHelper` and
   `mandara_services::updates::installed_aur_helpers` — one control's choices are
@@ -148,7 +148,7 @@ Step 1 landed (`a214c3c2`): `crates/mandara-services/data/agent-settings.json`
 holds the 1,108 settings as data, built from the registry by a Studio test that
 asserts the committed text byte-for-byte, and the shell's worker passes
 `mandara_services::command_agent::catalog_file::settings_catalog` instead of
-`mandara_studio::agent_settings_catalog`. That removed the *data* dependency.
+`mandara_studio::agent_settings_catalog`. That removed the _data_ dependency.
 
 ### Step 2 is a bootstrap extraction, measured
 
@@ -157,15 +157,15 @@ separable as they stand: `crates/mandara-app/src/main.rs` is **one 955-line
 file** holding both entry points, and the Studio one needs the shell's own
 bootstrap:
 
-| Shared by both entry points | Lines |
-|---|---:|
-| `main.rs` itself (both `run` and `run_studio`, `application()`, `build_registry()`, `build_info()`) | 955 |
-| `ipc.rs` (the shell's command socket and `ipc::send`) | 568 |
-| `config_mirror.rs` (edits mirrored to the shell, saved locally when it is down) | 201 |
-| `plugin_relay.rs` (plugin events relayed to the shell) | 38 |
+| Shared by both entry points                                                                         | Lines |
+| --------------------------------------------------------------------------------------------------- | ----: |
+| `main.rs` itself (both `run` and `run_studio`, `application()`, `build_registry()`, `build_info()`) |   955 |
+| `ipc.rs` (the shell's command socket and `ipc::send`)                                               |   568 |
+| `config_mirror.rs` (edits mirrored to the shell, saved locally when it is down)                     |   201 |
+| `plugin_relay.rs` (plugin events relayed to the shell)                                              |    38 |
 
 So the workstream is: `mandara-app` becomes a **library** (`mandara_shell`) with
-the bootstrap and *without* Studio, plus two thin binaries — `mandara` (shell,
+the bootstrap and _without_ Studio, plus two thin binaries — `mandara` (shell,
 execs the sibling for Studio) and `mandara-studio` (depends on `mandara_shell` +
 `mandara_studio`). Only then does the shell stop linking Studio, and the
 measured 41 m 15 s per Studio edit becomes Studio's own link.
@@ -178,6 +178,30 @@ criterion.
 reconnect, shell-not-running, the single-instance socket and `mandara studio`
 launching from the bar all have to be watched, and a headless session cannot see
 a single one of them.
+
+### Done (2026-12-02): the split, measured
+
+The library extraction, the sibling binary and the exec dispatch landed, and the
+live session confirmed Studio: it runs as `mandara-studio` on Umbriel, 132.9 MiB
+resident, live preview and settings sync intact. What the split bought, measured:
+
+|                                    |                                                          before |                                                                                     after |
+| ---------------------------------- | --------------------------------------------------------------: | ----------------------------------------------------------------------------------------: |
+| Studio symbols in the shell binary |                                                 20,309 (linked) |                                                                                     **0** |
+| Shell dev binary                   |                                                         448 MiB |                                                                         **382 MiB** (−66) |
+| A Studio-only edit                 | recompiles Studio **and relinks the shell** (41 m 15 s release) | rebuilds `mandara-studio` only — `cargo check -p mandara-app` rebuilds **0** Studio units |
+| `mandara studio`                   |                                                      in-process |                                                     execs the sibling; `--demo` forwarded |
+| Release tarball                    |                                                   `bin/mandara` |                                                      `bin/mandara` + `bin/mandara-studio` |
+
+The packages that had to learn about it: `xtask` (`SHIPPED_BINARIES`, the dist
+build now builds both packages, the tarball carries both), `mandara-app`'s deb
+and rpm asset tables, and `packaging/arch/PKGBUILD.in`. The release aliases in
+`.cargo/config.toml` build `-p mandara-app -p mandara-studio`, so `cargo dist`
+and friends produce both or fail.
+
+The shell still carries the bootstrap (`mandara_shell`: config store, IPC client,
+config mirror, plugin relay, the GPUI application), which is what Studio links
+_up_ to — the dependency points one way now, and that is the whole win.
 
 ## The two numbers, now measured
 

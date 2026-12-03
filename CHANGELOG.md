@@ -6,6 +6,13 @@ About → What's new shows it too.
 
 ## Unreleased
 
+### Changed
+
+- Studio is its own binary: `mandara studio` starts `mandara-studio` beside it,
+  so a Studio-only edit rebuilds in about a minute instead of relinking the
+  shell for 41 minutes. Both binaries ship in the tarball and live in the same
+  folder.
+
 ### Fixed
 
 - Building the shell without its local AI and text recognition now works, which
