@@ -1043,6 +1043,15 @@ fn sweep_store_with_pending(dir: &Path, entries: &[ClipEntry], pending: &[PathBu
     }
 }
 
+/// Puts `text` on the clipboard and pastes it (Ctrl+V) into whichever window
+/// holds the keyboard: close this surface first, so focus goes back.
+pub fn paste_text(text: String) -> Result<(), String> {
+    serve(text.into_bytes(), None)?;
+    // Give the launcher/panel time to release keyboard focus.
+    std::thread::sleep(PASTE_DELAY);
+    keyboard::ctrl_v()
+}
+
 /// Takes ownership of the clipboard with `bytes`, serving it from a
 /// background thread until another client replaces the selection.
 pub fn serve(bytes: Vec<u8>, mime: Option<String>) -> Result<(), String> {

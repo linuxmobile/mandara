@@ -349,6 +349,8 @@ cargo xtask sandbox notify                        # three demo notifications
 cargo xtask sandbox matte studio.png --region 0 70 2560 1320 --margin 40
 cargo xtask sandbox shell restart                 # restart only the shell
 cargo run -p mandara-core --example dnd_probe -- give 150 300 200 120 'text/plain=text:hi'  # a drag source (or `take`: a drop target)
+cargo run -p mandara-services --example vkey_feed                      # a virtual keyboard that types: keys on stdin, one per line (`space`, `enter`)
+cargo run -p mandara-services --example vkey -- ctrl+shift+w            # one chord into the focused window
 cargo xtask sandbox down
 eval "$(cargo xtask sandbox env)"                 # the sandbox env for manual commands (fish: `cargo xtask sandbox env --fish | source`)
 ```

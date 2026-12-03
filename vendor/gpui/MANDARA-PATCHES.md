@@ -373,6 +373,20 @@ dragged in, give anything back out, and follow the pointer around the screen.
 The test window ignores data drags; the platform side is in
 `vendor/gpui_linux` (its patch 2), with tests.
 
+## 16. A layer surface takes the keyboard at runtime (`window.rs`, `platform.rs`)
+
+A layer surface's keyboard interactivity was set at creation and could not
+change. Mandara's shell surface is one layer surface hosting the bar, every
+panel and the sidebar, so it has to be `OnDemand` most of the time — and then
+a panel opened from the launcher receives no keys at all, because the
+compositor leaves the keyboard with the window behind it.
+
+`Window::set_keyboard_interactivity(KeyboardInteractivity)` passes through
+`PlatformWindow::set_keyboard_interactivity` to the platform (a no-op
+elsewhere, `on_demand` in the test window), which applies it to the mapped
+surface and commits at once. Implemented for Wayland in `vendor/gpui_linux`
+(its patch 10). The shell uses it to hold the keyboard while a panel is open.
+
 ## Packaging changes
 
 `Cargo.toml` spells out the workspace-inherited fields and dependencies with

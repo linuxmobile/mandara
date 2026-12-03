@@ -10,6 +10,11 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### New
 
+- **The Translator translates as you type, and Enter pastes it.** The Paste
+  and Translate buttons are gone: a pause in typing (600 ms by default,
+  `translator.auto_delay_ms` in Studio) sends the text, and **Enter** pastes
+  the translation into the window you came from and closes the panel.
+  **Shift+Enter** is a new line.
 - **Audio visualizers follow Steam games and non-MPRIS audio.** Any unmuted
   audio stream playing on a live PipeWire / PulseAudio sink (including Steam
   games and apps that do not expose MPRIS) now activates the desktop audio
@@ -30,6 +35,21 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **Panels opened from the launcher start typing at once.** The bar's surface
+  only took the keyboard on a click, so a panel opened from the launcher or a
+  command left it with the window behind — typing went to the terminal. A panel
+  now holds the keyboard while it is open (a pinned one keeps only the
+  on-demand focus a click gives it).
+- **Screenshots no longer close your panels.** A screenshot taken from a
+  keybind or a command closed whatever panel was open before capturing, so a
+  translator or clipboard panel could never be in the frame. Only the
+  screenshot tool's own panel still goes first, so its buttons are not in the
+  capture.
+- **The caret sits past the spaces you type.** In any text field, a space at
+  the end of the text sent the caret to the start of the line, and a run of
+  spaces left it at the end of the last word instead of after them: the shaper
+  trims trailing whitespace, so its width was lost. The hint of a focused empty
+  field also stays visible now.
 - **Zero panel close delay no longer freezes the shell.** Setting
   `panels.leave_delay_ms = 0` in Studio → Bars → Drop-down panels no longer
   spins the UI thread when the pointer leaves the sidebar or a panel; it yields

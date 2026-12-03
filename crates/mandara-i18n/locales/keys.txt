@@ -5720,7 +5720,6 @@ Password prompts float
 Password symbols
 Passwords don't match
 Passwords match
-Paste
 Paste (right-click copies)
 Paste after copying
 Paste an API key
@@ -7874,8 +7873,8 @@ Text field
 Text field design
 Text fields
 Text fields in Studio and the shell, and the search boxes in panels
-Text is sent only when you press Translate
-Text is sent only when you press Translate.
+Text goes to this provider once you stop typing
+Text is sent once you stop typing for this long; Enter pastes the translation into the window you came from
 Text lines
 Text recognition
 Text recognition failed: {error}
@@ -8772,9 +8771,10 @@ Tracking is paused
 Transition
 Transition length
 Transition origin
-Translate
+Translate after typing stops
 Translate text into a language with your configured provider
 Translate text with your chosen provider
+Translated as you type. Enter pastes it into the window you came from.
 Translating…
 Translation
 Translations of your labels

@@ -2673,6 +2673,15 @@ impl Window {
         self.platform_window.set_exclusive_edge(edge);
     }
 
+    /// Linux (wayland) only: take or give back the keyboard on a mapped layer
+    /// surface. `Exclusive` grabs it from the window that holds it.
+    pub fn set_keyboard_interactivity(
+        &self,
+        interactivity: crate::layer_shell::KeyboardInteractivity,
+    ) {
+        self.platform_window.set_keyboard_interactivity(interactivity);
+    }
+
     /// Start an interactive window resize operation if this window is resizable.
     pub fn start_window_resize(&self, edge: ResizeEdge) {
         if self.is_resizable {

@@ -203,6 +203,8 @@ struct Rows {
     starts: Vec<(usize, usize)>,
     /// Per row: where its text (before any ellipsis) ends.
     ends: Vec<usize>,
+    /// Per row: the advance of trailing whitespace shaping trims off the end.
+    end_pad: Vec<f32>,
     line_height: Pixels,
     align: TextAlign,
     size: Size<Pixels>,
@@ -372,9 +374,16 @@ impl Rows {
         if let Some(g) = prev.and_then(|p| at(p).map(|g| (p, g))) {
             return left + px(if rtl_at(g.0) { g.1.x0 } else { g.1.x1 });
         }
-        // An empty row: its start edge.
-        let w = self.lines.get(row).map_or(Pixels::ZERO, |l| l.width);
-        if self.inputs.rtl { left + w } else { left }
+        // The row ends in trimmed whitespace (a space at the end of the text):
+        // sit past the last visible glyph by its advance, not at the row start.
+        let pad = self.end_pad.get(row).copied().unwrap_or(0.0);
+        let (min, max) = glyphs.iter().fold((f32::MAX, f32::MIN), |(a, b), g| (a.min(g.x0), b.max(g.x1)));
+        if !pad.is_finite() || glyphs.is_empty() {
+            // An empty row: its start edge.
+            let w = self.lines.get(row).map_or(Pixels::ZERO, |l| l.width);
+            return if self.inputs.rtl { left + w } else { left };
+        }
+        left + px(if self.inputs.rtl { (min - pad).max(0.0) } else { max + pad })
     }
 
     /// The char boundary nearest to `pos` (rows painted in `bounds`).
@@ -546,6 +555,7 @@ fn layout_rows(inputs: &Rc<Inputs>, width: Option<Pixels>, line_height: Pixels, 
     let mut lines = Vec::with_capacity(ranges.len());
     let mut starts = Vec::with_capacity(ranges.len());
     let mut ends = Vec::with_capacity(ranges.len());
+    let mut end_pad = Vec::with_capacity(ranges.len());
     let mut widest = Pixels::ZERO;
     let last = ranges.len().saturating_sub(1);
     let mut clipped = clipped_last;
@@ -561,13 +571,34 @@ fn layout_rows(inputs: &Rc<Inputs>, width: Option<Pixels>, line_height: Pixels, 
         };
         starts.push((body.start, row_mark(&text[body.clone()], inputs.rtl).map_or(0, char::len_utf8)));
         ends.push(body.end);
+        // `break_rows` already trimmed the paragraph's trailing whitespace
+        // off the last row, so the pad comes from the text past its end.
+        let tail = if i == last { &text[body.end..] } else { "" };
+        end_pad.push(trimmed_pad(tail, &mut |probe| {
+            measure_str(&ts, probe, &inputs.runs, body.end, font_size)
+        }));
         let line = shape_row(&ts, inputs, body, suffix);
         widest = widest.max(line.width);
         lines.push(line);
     }
     let size = Size { width: widest.ceil(), height: line_height * lines.len().max(1) as f32 };
-    Rows { inputs: inputs.clone(), wrap_width, lines, starts, ends, line_height, align, size, clipped }
+    Rows { inputs: inputs.clone(), wrap_width, lines, starts, ends, end_pad, line_height, align, size, clipped }
 }
+
+/// The advance of the whitespace shaping trims off the end of `row`, measured
+/// between two sentinel letters so the whitespace is interior and keeps its
+/// width (a trailing run measures as nothing, trimmed like the row's).
+fn trimmed_pad(row: &str, measure: &mut impl FnMut(&str) -> f32) -> f32 {
+    let body = row.trim_end_matches(char::is_whitespace);
+    let ws = &row[body.len()..];
+    if ws.is_empty() {
+        return 0.0;
+    }
+    (measure(&format!("{SENTINEL}{ws}{SENTINEL}")) - measure(&SENTINEL.to_string().repeat(2))).max(0.0)
+}
+
+/// The letter a trailing space is measured between.
+const SENTINEL: char = 'x';
 
 /// Width of `s` styled like the text at byte `at`.
 fn measure_str(ts: &gpui::WindowTextSystem, s: &str, runs: &[TextRun], at: usize, font_size: Pixels) -> f32 {
@@ -781,6 +812,18 @@ mod tests {
 
     fn rows(text: &str, max: Option<f32>) -> Vec<&str> {
         break_rows(text, max, &mut chars(text)).into_iter().map(|r| &text[r]).collect()
+    }
+
+    #[test]
+    fn trailing_whitespace_keeps_its_advance_for_the_caret() {
+        // Shaping drops trailing whitespace, so the fake must too.
+        let mut fake = |s: &str| s.trim_end_matches(' ').chars().map(|c| if c == ' ' { 5.0 } else { 10.0 }).sum::<f32>();
+        // The caret after a trimmed trailing space sits past the last letter.
+        assert_eq!(trimmed_pad("hello ", &mut fake), 5.0);
+        assert_eq!(trimmed_pad("hi   ", &mut fake), 15.0);
+        assert_eq!(trimmed_pad("  ", &mut fake), 10.0);
+        assert_eq!(trimmed_pad("hello", &mut fake), 0.0);
+        assert_eq!(trimmed_pad("", &mut fake), 0.0);
     }
 
     #[test]

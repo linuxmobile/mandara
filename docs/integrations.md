@@ -25,11 +25,15 @@ reported without opening an unlock prompt just because a panel opened. Key
 changes finish one at a time, even if settings are closed and reopened.
 
 Choose source and target languages from your provider’s current list.
-**Detect automatically** leaves the source to the provider. Type or explicitly
-paste text, then press **Translate**. Typing never submits text, and
-copying a result needs an explicit click. Text and results stay in memory.
-A translation can contain up to 5,000 characters. Your selected provider
-receives the submitted text; its account limits and privacy policy apply.
+**Detect automatically** leaves the source to the provider. Type, and the text
+is sent once you stop typing for `translator.auto_delay_ms` (600 ms by
+default, set in Studio); a request already in flight is replaced by the newer
+text. **Enter** pastes the translation into the window you came from and
+closes the panel, so the text you were writing gets the translation where you
+need it; **Shift+Enter** is a new line. **Copy translation** copies without
+pasting. Text and results stay in memory. A translation can contain up to
+5,000 characters. Your selected provider receives the text as you type; its
+account limits and privacy policy apply.
 
 ## Phone Connect
 

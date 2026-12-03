@@ -156,6 +156,11 @@ pub struct ShellView {
     panel: SpringValue<Bounds<Pixels>>,
     panel_slot: Option<(usize, usize)>,
     panel_visible: bool,
+    /// A panel opened since the last frame: its first field takes the keyboard
+    /// from whatever held it.
+    focus_release: bool,
+    /// Whether this surface holds an exclusive keyboard grab for its panel.
+    keyboard_grabbed: bool,
     panel_entered: bool,
     /// A press landed inside the open panel: it now stays until a click
     /// outside, Esc or its bar button — never on pointer drift.
@@ -569,6 +574,8 @@ impl ShellView {
             panel: SpringValue::new(zero, PANEL_SPRING),
             panel_slot: None,
             panel_visible: false,
+            focus_release: false,
+            keyboard_grabbed: false,
             panel_entered: false,
             panel_committed: false,
             panel_shadow: Default::default(),
@@ -1093,6 +1100,7 @@ impl ShellView {
                 if !self.panel_visible || landed {
                     self.panel.snap_to(if landed { expanded } else { collapsed });
                     self.panel_visible = true;
+                    self.focus_release = true;
                     self.panel_hovered = false;
                     self.tab_hovered = false;
                     self.panel_entered = false;
@@ -1523,6 +1531,21 @@ impl Render for ShellView {
             self.sidebar.set_exit_target(0.0);
         }
         self.update_panel(&cfg, cx);
+        // The compositor only gives this surface the keyboard on demand, so a
+        // panel opened from the launcher or a command would get no keys. A
+        // pinned panel is exempt: it stays open while you work elsewhere.
+        let wants_keyboard = self.panel_visible && self.panel_slot.is_some() && !self.shell.read(cx).panel_pinned;
+        if wants_keyboard != self.keyboard_grabbed {
+            self.keyboard_grabbed = wants_keyboard;
+            window.set_keyboard_interactivity(if wants_keyboard {
+                gpui::layer_shell::KeyboardInteractivity::Exclusive
+            } else {
+                gpui::layer_shell::KeyboardInteractivity::OnDemand
+            });
+        }
+        if std::mem::take(&mut self.focus_release) {
+            window.blur(cx);
+        }
         // An attached launcher can grow out of its bar button: say where
         // that rests on this output (only while the launcher is open).
         if self.shell.read(cx).launcher_open {
