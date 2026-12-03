@@ -475,6 +475,24 @@ pub struct WindowRule {
     pub no_shadow: Option<bool>,
     pub confine_pointer: Option<bool>,
     pub force_tiled_state: Option<bool>,
+    /// Umbriel: `match.layout`, the layout the rule only applies under
+    /// (`scrolling`, `dwindle`, `master`, `stacking`).
+    pub layout: Option<String>,
+    /// Umbriel: `match.output`, a connector name (`HDMI-A-1`) or a monitor
+    /// descriptor as `umbriel outputs` prints it.
+    pub output: Option<String>,
+    /// Umbriel: `match.is_scratchpad`, windows of a named scratchpad.
+    pub is_scratchpad: Option<bool>,
+    /// Umbriel: `match.is_dialog`, modal dialogs.
+    pub is_dialog: Option<bool>,
+    /// Umbriel: `match.is_maximized_to_edges`, a window filling its area.
+    pub is_maximized_to_edges: Option<bool>,
+    /// Umbriel: `default_maximize`, new windows open maximized.
+    pub default_maximize: Option<bool>,
+    /// Umbriel: `border_width` for the windows the rule matches, px.
+    pub border_width: Option<u32>,
+    /// Umbriel: `corner_radius` for the windows the rule matches, px.
+    pub corner_radius: Option<u32>,
 }
 
 /// MangoWM per-tag defaults.
@@ -509,7 +527,26 @@ pub const RULE_OPTIONS: &[(&str, [bool; Target::ALL.len()])] = &[
     ("no_shadow", [true, true, true, true, false, false, false, false, false, false]),
     ("confine_pointer", [true, false, false, true, false, false, false, false, false, false]),
     ("force_tiled_state", [true, false, false, false, false, false, false, false, false, false]),
+    ("default_maximize", [false, false, false, true, false, false, false, false, false, false]),
+    ("border_width", [false, false, false, true, false, false, false, false, false, false]),
+    ("corner_radius", [false, false, false, true, false, false, false, false, false, false]),
 ];
+
+/// Window-rule match selectors beyond the app id and title, and the
+/// compositors whose drop-in honours them. Umbriel matches on the layout,
+/// the output, scratchpad windows, dialogs and windows maximized to edges.
+pub const RULE_MATCHERS: &[(&str, [bool; Target::ALL.len()])] = &[
+    ("layout", [false, false, false, true, false, false, false, false, false, false]),
+    ("output", [false, false, false, true, false, false, false, false, false, false]),
+    ("is_scratchpad", [false, false, false, true, false, false, false, false, false, false]),
+    ("is_dialog", [false, false, false, true, false, false, false, false, false, false]),
+    ("is_maximized_to_edges", [false, false, false, true, false, false, false, false, false, false]),
+];
+
+/// Whether `target`'s emitter writes window-rule matcher `matcher`.
+pub fn rule_match_supported(target: Target, matcher: &str) -> bool {
+    RULE_MATCHERS.iter().any(|(name, s)| *name == matcher && s[target.index()])
+}
 
 /// Whether `target`'s emitter writes window-rule option `option`.
 pub fn rule_option_supported(target: Target, option: &str) -> bool {
@@ -2248,31 +2285,40 @@ pub fn emit_umbriel(cfg: &ManagedConfig) -> Emitted {
         }
     }
     for r in &c.window_rules {
+        // Matchers: everything a rule can select on, so a rule that names no
+        // app or title still matches (a scratchpad, a dialog, a layout).
         let mut matchers = Vec::new();
-        if let Some(a) = &r.app_id {
-            matchers.push(("app_id", toml_str(a)));
-        }
-        if let Some(t) = &r.title {
-            matchers.push(("title", toml_str(t)));
+        for (key, value) in [
+            ("app_id", r.app_id.as_deref().map(toml_str)),
+            ("title", r.title.as_deref().map(toml_str)),
+            ("layout", r.layout.as_deref().map(toml_str)),
+            ("output", r.output.as_deref().map(toml_str)),
+            ("is_scratchpad", r.is_scratchpad.map(|v| v.to_string())),
+            ("is_dialog", r.is_dialog.map(|v| v.to_string())),
+            ("is_maximized_to_edges", r.is_maximized_to_edges.map(|v| v.to_string())),
+        ] {
+            if let Some(value) = value {
+                matchers.push((key, value));
+            }
         }
         if matchers.is_empty() {
             continue;
         }
         let mut settings = Vec::new();
-        if let Some(v) = r.floating {
-            settings.push(("default_floating", v.to_string()));
-        }
-        if let Some(v) = r.global {
-            settings.push(("default_pinned", v.to_string()));
-        }
-        if r.no_blur == Some(true) {
-            settings.push(("blur", "false".to_string()));
-        }
-        if r.no_shadow == Some(true) {
-            settings.push(("shadow", "false".to_string()));
-        }
-        if let Some(v) = r.confine_pointer {
-            settings.push(("confine_pointer", v.to_string()));
+        for (key, value) in [
+            ("default_floating", r.floating.map(|v| v.to_string())),
+            ("default_pinned", r.global.map(|v| v.to_string())),
+            ("default_maximize", r.default_maximize.map(|v| v.to_string())),
+            ("border_width", r.border_width.map(|v| v.to_string())),
+            ("corner_radius", r.corner_radius.map(|v| v.to_string())),
+            // Only "off" is a rule: "on" leaves the theme's blur alone.
+            ("blur", (r.no_blur == Some(true)).then(|| "false".to_string())),
+            ("shadow", (r.no_shadow == Some(true)).then(|| "false".to_string())),
+            ("confine_pointer", r.confine_pointer.map(|v| v.to_string())),
+        ] {
+            if let Some(value) = value {
+                settings.push((key, value));
+            }
         }
         umbriel_window_rule(&mut s, &matchers, &settings);
         // One opacity per rule: focused / unfocused match on `is_focused`.
@@ -3928,6 +3974,14 @@ mod look_tests {
             no_shadow: Some(true),
             confine_pointer: Some(false),
             force_tiled_state: Some(true),
+            layout: Some("scrolling".into()),
+            output: Some("HDMI-A-1".into()),
+            is_scratchpad: Some(true),
+            is_dialog: Some(false),
+            is_maximized_to_edges: Some(true),
+            default_maximize: Some(true),
+            border_width: Some(3),
+            corner_radius: Some(12),
         });
         c.tag_rules = vec![
             TagRule { id: 1, layout: Some("scroller".into()), scroller_default_proportion: Some(0.8), ..Default::default() },
@@ -4002,6 +4056,9 @@ mod look_tests {
                 "no_shadow" => r.no_shadow = Some(true),
                 "confine_pointer" => r.confine_pointer = Some(true),
                 "force_tiled_state" => r.force_tiled_state = Some(true),
+                "default_maximize" => r.default_maximize = Some(true),
+                "border_width" => r.border_width = Some(3),
+                "corner_radius" => r.corner_radius = Some(12),
                 other => panic!("untested option {other}"),
             }
             r
@@ -4042,6 +4099,9 @@ mod look_tests {
                 "no_shadow" => r.no_shadow = Some(true),
                 "confine_pointer" => r.confine_pointer = Some(true),
                 "force_tiled_state" => r.force_tiled_state = Some(true),
+                "default_maximize" => r.default_maximize = Some(true),
+                "border_width" => r.border_width = Some(3),
+                "corner_radius" => r.corner_radius = Some(12),
                 other => panic!("untested option {other}"),
             }
             assert_eq!(render(r) != plain, support[2], "Lua / {name}");
@@ -4436,6 +4496,7 @@ value = "hyprctl dispatch 'hl.dsp.focus({ workspace = 2 })'"
             no_shadow: Some(true),
             confine_pointer: Some(false),
             force_tiled_state: Some(true),
+            ..Default::default()
         });
         cfg.tag_rules.push(TagRule { id: 2, monitor: Some("DP-1".into()), layout: Some("scroller".into()), scroller_default_proportion: Some(0.6), master_factor: Some(0.55), master_count: Some(1) });
         cfg.outputs.push(crate::outputs::OutputConfig { name: "DP-1".into(), enabled: true, width: Some(2560), height: Some(1440), refresh_mhz: Some(144_000), scale: Some(1.25), x: Some(0), y: Some(0), ..Default::default() });

@@ -102,6 +102,14 @@ fn configs() -> Vec<(&'static str, CompositorConfig, bool)> {
         no_shadow: Some(true),
         confine_pointer: Some(false),
         force_tiled_state: Some(true),
+        layout: Some("scrolling".into()),
+        output: Some("HDMI-A-1".into()),
+        is_scratchpad: Some(true),
+        is_dialog: Some(false),
+        is_maximized_to_edges: Some(true),
+        default_maximize: Some(true),
+        border_width: Some(3),
+        corner_radius: Some(12),
     });
     full.window_rules.push(WindowRule { app_id: Some("^org\\.gnome\\.Calculator$".into()), floating: Some(true), ..Default::default() });
     full.niri = NiriOptions {
