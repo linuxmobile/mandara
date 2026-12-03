@@ -149,7 +149,7 @@ impl StudioView {
                         .min_w(px(0.0))
                         .track_focus(&group_focus)
                         .tab_index(0)
-                        .focus(|style| style.border_1().border_color(p.primary.hsla()))
+                        .focus_visible(|style| style.border_color(p.primary.hsla()))
                         .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
                             group_focus.focus(window, cx)
                         })

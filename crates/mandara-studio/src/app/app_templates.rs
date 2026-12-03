@@ -32,7 +32,9 @@ fn button(id: impl Into<SharedString>, icon: &'static str, label: impl Into<Shar
     super::compositor_page::button(id, icon, label, filled, p)
         .focusable()
         .tab_index(0)
-        .focus(move |style| style.border_2().border_color(focus))
+        .border_2()
+        .border_color(gpui::transparent_black())
+        .focus_visible(move |style| style.border_color(focus))
 }
 
 /// A setting rendered with Studio's shared switch, as in Settings: a label in
@@ -44,7 +46,10 @@ fn switch(id: impl Into<SharedString>, label: impl Into<SharedString>, on: bool,
         .cursor_pointer()
         .focusable()
         .tab_index(0)
-        .focus(move |style| style.border_2().border_color(focus))
+        .rounded(px(RADIUS_10_PX))
+        .border_2()
+        .border_color(gpui::transparent_black())
+        .focus_visible(move |style| style.border_color(focus))
         .items_center()
         .child(div().text_size(px(TEXT_12_PX)).child(Into::<SharedString>::into(label)))
         .child(mandara_ui::plugins::network::switch(on, p))
@@ -174,6 +179,9 @@ pub(super) struct Templates {
     sources: Option<Entity<TextField>>,
     job: Option<Job>,
     busy: bool,
+    /// The template being switched on: its switch reads on at once and the
+    /// card says what is happening, so a download never looks like a revert.
+    pending: Option<String>,
     error: Option<String>,
     review: Option<review::Pending>,
     review_focus: Option<FocusHandle>,
@@ -503,7 +511,8 @@ impl StudioView {
                     .map(|row| {
                         let entry = row.entry.clone();
                         let id = entry.qualified_id();
-                        let on = cfg.integrations.app_themes.enabled.contains(&id);
+                        let pending = self.app_templates.pending.as_deref() == Some(id.as_str());
+                        let on = pending || cfg.integrations.app_themes.enabled.contains(&id);
                         let focus = p.primary.hsla();
                         let switch = {
                             let id = id.clone();
@@ -512,9 +521,13 @@ impl StudioView {
                                 .id(SharedString::from(format!("app-template-switch-{id}")))
                                 .cursor_pointer()
                                 .flex_none()
+                                .p(px(SPACE_3_PX))
+                                .rounded_full()
                                 .focusable()
                                 .tab_index(0)
-                                .focus(move |style| style.border_2().border_color(focus))
+                                .border_2()
+                                .border_color(gpui::transparent_black())
+                                .focus_visible(move |style| style.border_color(focus))
                                 .child(mandara_ui::plugins::network::switch(on, p))
                                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                     if this.app_templates.busy {
@@ -542,6 +555,7 @@ impl StudioView {
                                         div()
                                             .flex_1()
                                             .min_w(px(0.0))
+                                            .truncate()
                                             .line_height(px(LEADING_16_PX))
                                             .text_size(px(TEXT_13_5_PX))
                                             .child(entry.name.clone()),
@@ -569,7 +583,15 @@ impl StudioView {
                                 .child(format!("{} · {}", entry.source, entry.category)),
                         );
                         let action_entry = entry.clone();
-                        let action = if on {
+                        let action = if pending {
+                            button(
+                                SharedString::from(format!("app-template-update-{id}")),
+                                "refresh",
+                                t("Applying…"),
+                                false,
+                                p,
+                            )
+                        } else if on {
                             button(
                                 SharedString::from(format!("app-template-update-{id}")),
                                 "refresh",
@@ -702,9 +724,11 @@ impl StudioView {
         let token = cancel.clone();
         self.app_templates.busy = true;
         self.app_templates.error = None;
+        self.app_templates.pending = Some(entry.qualified_id());
         let task = cx.spawn(async move |view, cx| {
             let result = jobs::install_review(source, entry, locations, token).await;
             let _ = view.update(cx, |this, cx| {
+                this.app_templates.pending = None;
                 match result {
                     Ok(review) if review.shared_palette => {
                         this.app_templates.review = Some(review::Pending::for_approval(review));

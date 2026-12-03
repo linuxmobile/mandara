@@ -265,6 +265,12 @@ fn safe_file(path: &str) -> bool {
             .components()
             .all(|part| matches!(part, std::path::Component::Normal(_)))
 }
+/// Files a package fetches: directories are made, not downloaded, and a
+/// screenshot is preview art, not part of what the template writes.
+fn payload(file: &File) -> bool {
+    file.kind != "dir" && !file.name.to_ascii_lowercase().contains("screenshot")
+}
+
 fn validate_files(files: &[File]) -> Result<()> {
     ensure!(files.len() <= MAX_FILES, "theme package has too many files");
     let names: std::collections::BTreeSet<_> =
@@ -346,12 +352,14 @@ pub fn install_with(
         files = files::list(source, &entry.folder, transport)?;
     }
     validate_files(&files)?;
+    // A template you reviewed or switched on before is already here: check
+    // its files against the catalog's hashes and never fetch them again.
+    if let Some(installed) = reuse(source, entry, &files, &directory)? {
+        return Ok(installed);
+    }
     let mut total = 0;
     let mut hash = Sha256::new();
-    for file in files
-        .iter()
-        .filter(|f| f.kind != "dir" && !f.name.to_ascii_lowercase().contains("screenshot"))
-    {
+    for file in files.iter().filter(|f| payload(f)) {
         let bytes = transport.get(
             &source
                 .files_url
@@ -449,6 +457,75 @@ pub fn install_with(
     Ok(installed)
 }
 
+/// The entry as it is already installed: every file of the candidate
+/// revision still matches the catalog's hashes and its manifest still parses,
+/// so enabling costs no download at all.
+fn reuse(
+    source: &CatalogSource,
+    entry: &Entry,
+    files: &[File],
+    directory: &Path,
+) -> Result<Option<Installed>> {
+    let Ok(candidates) = std::fs::read_dir(directory) else {
+        return Ok(None);
+    };
+    for candidate in candidates.flatten() {
+        let root = candidate.path();
+        let Some(revision) = root.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if revision.len() != 64
+            || !revision.bytes().all(|byte| byte.is_ascii_hexdigit())
+            || !root.is_dir()
+        {
+            continue;
+        }
+        let base = if source.kind == CatalogKind::Manifest {
+            root.join(&entry.folder)
+        } else {
+            root.clone()
+        };
+        // Only a pinned package can be trusted from disk: without a hash the
+        // download is what vouches for the file.
+        let pinned = |file: &File| !file.sha.is_empty() || !file.md5.is_empty();
+        let intact = files.iter().filter(|file| payload(file)).all(|file| {
+            pinned(file) && std::fs::read(base.join(&file.name)).is_ok_and(|bytes| verify(file, &bytes).is_ok())
+        });
+        if !intact {
+            continue;
+        }
+        let manifest = match &entry.manifest {
+            Some(manifest) => manifest.clone(),
+            None => match std::fs::read_to_string(base.join(MANIFEST_FILE)) {
+                Ok(text) => match Manifest::parse(&text) {
+                    Ok(mut manifest) => {
+                        super::compat::adapt(&entry.id, &mut manifest);
+                        manifest
+                    }
+                    Err(_) => continue,
+                },
+                Err(_) => continue,
+            },
+        };
+        if manifest.templates.is_empty() {
+            continue;
+        }
+        let installed = Installed {
+            lease: Some(lease(&root)?),
+            root,
+            manifest,
+            category: entry.category.clone(),
+        };
+        // The current revision, so pruning keeps it.
+        mandara_config::store::write_atomic(
+            &directory.join(INSTALLED_FILE),
+            &serde_json::to_vec(&installed)?,
+        )?;
+        return Ok(Some(installed));
+    }
+    Ok(None)
+}
+
 fn lock(directory: &Path) -> Result<std::fs::File> {
     std::fs::create_dir_all(directory)?;
     let file = std::fs::OpenOptions::new()
@@ -542,7 +619,7 @@ mod tests {
         fn get(&self, url: &str, _: u64) -> Result<Vec<u8>> {
             self.calls.set(self.calls.get() + 1);
             Ok(match url {
-                "https://example.invalid/index" => br#"[{"name":"editor","category":"editor","files":[{"name":"template.toml"},{"name":"theme.css"}]}]"#.to_vec(),
+                "https://example.invalid/index" => br#"[{"name":"editor","category":"editor","files":[{"name":"template.toml","sha":"1757460c6334278713e6c6234d08bb358f59cab3"},{"name":"theme.css","sha":"9383fd15414a93dc1e04f4ec7b1a77ca0d0a986b"}]}]"#.to_vec(),
                 "https://example.invalid/editor/template.toml" => {
                     b"[catalog.editor]\nname = 'Editor'\n[templates.editor]\ninput_path = 'theme.css'\noutput_path = '~/editor/theme.css'\n".to_vec()
                 }
@@ -618,6 +695,24 @@ mod tests {
         assert!(old.exists());
         prune(dir.path(), "demo:editor", &[]).unwrap();
         assert!(!old.exists() && current.root.exists());
+    }
+
+    #[test]
+    fn an_installed_template_is_enabled_again_without_fetching_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let fixture = Fixture {
+            calls: Cell::new(0),
+        };
+        let apps = list_with(&source(), dir.path(), false, &fixture).unwrap();
+        let first = install_with(&source(), &apps[0], dir.path(), &fixture).unwrap();
+        let fetched = fixture.calls.get();
+        let second = install_with(&source(), &apps[0], dir.path(), &fixture).unwrap();
+        assert_eq!(second.root, first.root);
+        assert_eq!(fixture.calls.get(), fetched, "a second enable fetches nothing");
+        // A changed file is fetched again rather than trusted.
+        std::fs::write(first.root.join("theme.css"), b"tampered").unwrap();
+        install_with(&source(), &apps[0], dir.path(), &fixture).unwrap();
+        assert!(fixture.calls.get() > fetched, "a tampered revision is refetched");
     }
 
     #[test]

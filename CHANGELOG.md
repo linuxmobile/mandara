@@ -71,6 +71,14 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **Switches and buttons answer a click instead of outlining it.** In
+  Templates, a focused switch drew a square ring around its pill, and every
+  button kept a box after a click: the ring now follows each control's own
+  rounding and shows only for keyboard focus. Switching a template on also
+  reads as in progress at once — its switch turns on and the button says
+  **Applying…** — and a template you installed before is switched on from
+  its files here, without downloading it again. A long template name shortens
+  with an ellipsis instead of breaking mid-word.
 - **Umbriel accepts Mandara's file again.** Its `focus.follows_mouse` became
   an enum (`off`, `sloppy`, `always`) and Mandara still wrote a boolean, so
   Umbriel rejected the whole drop-in and the shell's writes rolled back. The

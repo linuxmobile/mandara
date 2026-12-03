@@ -170,7 +170,9 @@ fn button(
     compositor_page::button(id, glyph, text, filled, p)
         .focusable()
         .tab_index(0)
-        .focus(move |style| style.border_2().border_color(focus))
+        .border_2()
+        .border_color(gpui::transparent_black())
+        .focus_visible(move |style| style.border_color(focus))
 }
 
 impl StudioView {

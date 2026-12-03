@@ -233,7 +233,9 @@ impl StudioView {
                                 p,
                             )
                             .tab_index(0)
-                            .focus(|s| s.border_2().border_color(p.primary.hsla()))
+                            .border_2()
+                            .border_color(gpui::transparent_black())
+                            .focus_visible(|s| s.border_color(p.primary.hsla()))
                             .on_click(move |_: &ClickEvent, _, cx| {
                                 if active && !customized {
                                     return;

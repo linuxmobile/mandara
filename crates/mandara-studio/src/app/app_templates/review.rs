@@ -155,7 +155,9 @@ impl StudioView {
             .hover(move |style| style.bg(palette.primary.with_alpha(ALPHA_12).hsla()))
             .focusable()
             .tab_index(0)
-            .focus(move |style| style.border_2().border_color(palette.primary.hsla()))
+            .border_2()
+            .border_color(gpui::transparent_black())
+            .focus_visible(move |style| style.border_color(palette.primary.hsla()))
             .child(icon("close", ICON_14_PX, palette.on_surface))
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.close_template_review(cx)));
         if let Some(handle) = review.focus.first() {
@@ -174,7 +176,7 @@ impl StudioView {
             .id("app-template-review-lines")
             .focusable()
             .tab_index(0)
-            .focus(move |style| style.bg(focused))
+            .focus_visible(move |style| style.bg(focused))
             .track_scroll(&review.scroll)
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 if let Some(review) = &this.app_templates.review
