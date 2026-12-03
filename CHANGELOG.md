@@ -6,6 +6,12 @@ About → What's new shows it too.
 
 ## Unreleased
 
+### Fixed
+
+- Updates move both binaries: `mandara install` and `mandara update apply` now
+  place and patch `mandara-studio` too, so `mandara studio` can no longer be left
+  at an older version than the shell it talks to.
+
 ### Changed
 
 - Studio is its own binary: `mandara studio` starts `mandara-studio` beside it,

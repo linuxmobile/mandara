@@ -195,13 +195,30 @@ resident, live preview and settings sync intact. What the split bought, measured
 
 The packages that had to learn about it: `xtask` (`SHIPPED_BINARIES`, the dist
 build now builds both packages, the tarball carries both), `mandara-app`'s deb
-and rpm asset tables, and `packaging/arch/PKGBUILD.in`. The release aliases in
+and rpm asset tables, `packaging/arch/PKGBUILD.in`, `mandara install` and
+`mandara uninstall`, the Nix package (it builds both and patches both binaries'
+rpath), and `mandara update apply`. The release aliases in
 `.cargo/config.toml` build `-p mandara-app -p mandara-studio`, so `cargo dist`
 and friends produce both or fail.
 
 The shell still carries the bootstrap (`mandara_shell`: config store, IPC client,
 config mirror, plugin relay, the GPUI application), which is what Studio links
 _up_ to — the dependency points one way now, and that is the whole win.
+
+### Updates carry both binaries
+
+A tarball installs both, and `mandara update apply` moves both:
+
+- The **full archive** path extracts `bin/mandara-studio` beside the shell.
+- The **delta** path patches the shell (unchanged) and then applies Studio's own
+  patch, produced from the earlier release's Studio binary against the installed
+  `mandara-studio`, whose hash `update.json`'s `targets.<t>.studio.binary`
+  publishes. Studio's patches are named `mandara-studio-<old>-to-<v>-…` so they
+  never collide with the shell's.
+
+If Studio's patch is absent (an older release, or a locally modified binary) the
+update goes ahead and only Studio is left behind, with a logged warning: the
+shell is already replaced, so failing the whole update would be worse.
 
 ## The two numbers, now measured
 

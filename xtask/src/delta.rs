@@ -15,7 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
-use mandara_delta::{Manifest, SCHEMA, SHELL_BINARY};
+use mandara_delta::{Manifest, SCHEMA, SHELL_BINARY, STUDIO_BINARY};
 
 use crate::{Result, opt, opts, root, short_target, state};
 
@@ -23,6 +23,9 @@ use crate::{Result, opt, opts, root, short_target, state};
 const SHELL_NAME: &str = "mandara";
 /// Largest binary read from a release tarball.
 const MAX_BINARY: u64 = 1 << 30;
+/// Name of Studio in asset names, so its patches never collide with the
+/// shell's for the same version pair.
+const STUDIO_NAME: &str = "mandara-studio";
 /// Suffix of a per-target manifest part.
 const PART_SUFFIX: &str = ".update-part.json";
 
@@ -65,9 +68,9 @@ pub fn apply_delta(args: &[String]) -> Result<()> {
     Ok(())
 }
 
-fn tarball_binary(path: &Path) -> Result<Vec<u8>> {
+fn tarball_binary(path: &Path, inside: &str) -> Result<Vec<u8>> {
     let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    mandara_delta::archive::extract_file(std::io::BufReader::new(file), SHELL_BINARY, MAX_BINARY).map_err(|e| format!("{}: {e}", path.display()))?.ok_or_else(|| format!("{}: no {SHELL_BINARY}", path.display()))
+    mandara_delta::archive::extract_file(std::io::BufReader::new(file), inside, MAX_BINARY).map_err(|e| format!("{}: {e}", path.display()))?.ok_or_else(|| format!("{}: no {inside}", path.display()))
 }
 
 pub fn update_part(args: &[String]) -> Result<()> {
@@ -78,7 +81,10 @@ pub fn update_part(args: &[String]) -> Result<()> {
     let archive_name = format!("{SHELL_NAME}-{version}-{key}.tar.gz");
     let archive_path = out.join(&archive_name);
     let archive = (archive_name.clone(), read(&archive_path).map_err(|e| format!("{e} — run `cargo xtask dist` first"))?);
-    let new_bin = tarball_binary(&archive_path)?;
+    let new_bin = tarball_binary(&archive_path, SHELL_BINARY)?;
+    // Studio is patched against its own earlier binary: `mandara studio` execs
+    // it, so leaving it behind would run two versions at once.
+    let new_studio = tarball_binary(&archive_path, STUDIO_BINARY)?;
     // Earlier releases' tarballs of the same target: each one's version is
     // in its name (`mandara-<old>-<key>.tar.gz`).
     let mut previous = Vec::new();
@@ -88,16 +94,34 @@ pub fn update_part(args: &[String]) -> Result<()> {
         if old_version == version {
             println!("{name} is {version} itself (a rebuild): no patch from it");
         } else {
-            previous.push((old_version, tarball_binary(&p)?));
+            previous.push((old_version, tarball_binary(&p, SHELL_BINARY)?));
         }
     }
     let previous: Vec<(&str, &[u8])> = previous.iter().map(|(v, b)| (v.as_str(), b.as_slice())).collect();
-    let (entry, patches) = mandara_delta::create::target_entry(SHELL_NAME, &version, Some(&key), &archive, SHELL_BINARY, &new_bin, &previous)?;
-    for (file, data) in &patches {
+    let (mut entry, patches) = mandara_delta::create::target_entry(SHELL_NAME, &version, Some(&key), &archive, SHELL_BINARY, &new_bin, &previous)?;
+    // The same for Studio: its own binary and its own patches from the earlier
+    // releases' Studio binaries.
+    let mut previous_studio = Vec::new();
+    for p in opts(args, "--previous").into_iter().map(PathBuf::from) {
+        let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        if let Some(old_version) = name.strip_prefix(&format!("{SHELL_NAME}-")).and_then(|n| n.strip_suffix(&format!("-{key}.tar.gz")))
+            && old_version != version
+            && let Ok(bytes) = tarball_binary(&p, STUDIO_BINARY)
+        {
+            previous_studio.push((old_version.to_string(), bytes));
+        }
+    }
+    let previous_studio: Vec<(&str, &[u8])> = previous_studio.iter().map(|(v, b)| (v.as_str(), b.as_slice())).collect();
+    let (studio_patches, studio_assets) = mandara_delta::create::patches_for(STUDIO_NAME, &version, Some(&key), &new_studio, &previous_studio)?;
+    entry.studio = Some(mandara_delta::StudioBinary {
+        binary: mandara_delta::Binary { path: STUDIO_BINARY.into(), sha256: mandara_delta::sha256_hex(&new_studio), size: new_studio.len() as u64 },
+        patches: studio_patches,
+    });
+    for (file, data) in patches.iter().chain(studio_assets.iter()) {
         write(&out.join(file), data)?;
         println!("{file}: {} bytes ({:.2}% of the {} byte tarball)", data.len(), percent(data.len(), archive.1.len()), archive.1.len());
     }
-    if patches.is_empty() {
+    if patches.is_empty() && studio_assets.is_empty() {
         println!("no earlier {key} release: full update only");
     }
     let mut part = Manifest { schema: SCHEMA, name: SHELL_NAME.into(), version: version.clone(), ..Default::default() };

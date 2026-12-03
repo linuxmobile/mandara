@@ -96,6 +96,20 @@ pub struct Target {
     /// downloaded alongside a patch so every other file is current too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<FileRef>,
+    /// Studio's own binary and its patches. `mandara studio` execs it, so an
+    /// update has to move both or the two are left at different versions
+    /// (docs/architecture/binaries.md). Absent in plugin manifests and in
+    /// releases from before the split.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub studio: Option<StudioBinary>,
+}
+
+/// Studio's binary in a release, patched separately from the shell.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StudioBinary {
+    pub binary: Binary,
+    #[serde(default)]
+    pub patches: Vec<Patch>,
 }
 
 /// A release asset.
@@ -141,6 +155,10 @@ impl Manifest {
             let mut h = vec![&t.archive.sha256, &t.binary.sha256];
             h.extend(t.patches.iter().flat_map(|p| [&p.sha256, &p.from_sha256]));
             h.extend(t.meta.iter().map(|f| &f.sha256));
+            if let Some(studio) = &t.studio {
+                h.push(&studio.binary.sha256);
+                h.extend(studio.patches.iter().flat_map(|p| [&p.sha256, &p.from_sha256]));
+            }
             h
         });
         let hashes = hashes.chain(m.locales.values().flat_map(|l| [&l.sha256, &l.pack_sha256]));
@@ -150,6 +168,13 @@ impl Manifest {
             }
         }
         Ok(m)
+    }
+
+    /// Studio's patch for `target` from `version`; `None` when the release
+    /// predates the split or publishes no patch from that version.
+    pub fn studio_patch_for(&self, target: &str, version: &str) -> Option<&Patch> {
+        let from = version.trim_start_matches('v');
+        self.targets.get(target)?.studio.as_ref()?.patches.iter().find(|p| p.from.trim_start_matches('v') == from)
     }
 
     /// The patch for `target` from `version` (a leading `v` is ignored).
@@ -247,6 +272,7 @@ mod tests {
         m.targets.insert(
             "x86_64-linux-gnu".into(),
             Target {
+                studio: None,
                 archive: FileRef { file: "mandara-0.2.0-x86_64-linux-gnu.tar.gz".into(), sha256: h.clone(), size: 10 },
                 binary: Binary { path: SHELL_BINARY.into(), sha256: h.clone(), size: 20 },
                 patches: vec![Patch { from: "0.1.9".into(), from_sha256: h.clone(), file: patch_name("mandara", "0.1.9", "0.2.0", Some("x86_64-linux-gnu")), sha256: h, size: 3 }],
