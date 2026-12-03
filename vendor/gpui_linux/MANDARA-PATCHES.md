@@ -204,6 +204,19 @@ stale last pointer coordinates inside the surface. Calling
 `focused_window.set_hovered(false)` before `focused_window.handle_input(input)`
 makes `Leave` symmetric with `Enter`.
 
+## 10. A mapped layer surface takes the keyboard (`wayland/window.rs`)
+
+A layer surface's keyboard interactivity was fixed when it was created, so
+Mandara's shell surface stayed `on_demand` for its whole life: a panel opened
+from the launcher or a command got no keystrokes at all, because the
+compositor kept the keyboard with the window behind it (a terminal).
+
+`PlatformWindow::set_keyboard_interactivity` (gpui patch 14) sets
+`zwlr_layer_surface_v1.set_keyboard_interactivity` on the mapped surface and
+commits at once, so the focus changes before the next frame builds. The shell
+takes `exclusive` while a panel is open and gives `on_demand` back as it
+closes (a pinned panel keeps only the on-demand focus a click gives it).
+
 ## Tests
 
 `linux::wayland::client::tests`: a data drag enters and drops without

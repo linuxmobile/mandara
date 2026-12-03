@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{AnyElement, App, AppContext as _, Entity, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, px};
+use gpui::{AnyElement, App, AppContext as _, Entity, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, div, px};
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf};
 use mandara_plugins::PanelCx;
@@ -14,6 +14,7 @@ use mandara_theme::MandaraPalette;
 use super::{Preferences, settings};
 use crate::bidi::Bidi as _;
 use crate::kit::{text, tokens};
+use crate::state::shell;
 use crate::plugins::integration::{self, Data};
 use crate::plugins::panel_fx::{glass_card, header, pill_button, readable};
 use crate::text_field::TextField;
@@ -24,6 +25,8 @@ const CATALOG_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 const VISIBLE_LANGUAGES: usize = 40;
 /// The input keeps room for several lines without pushing the result away.
 const INPUT_H: f32 = 140.0;
+/// The copy sits in the translated box's corner, and the text keeps clear of it.
+const COPY_PX: f32 = 20.0;
 
 #[derive(Clone, Copy)]
 enum Side { Source, Target }
@@ -39,6 +42,12 @@ struct Model {
     query: String,
     catalog: Rc<RefCell<Data<Preferences, Vec<Language>>>>,
     output: Rc<RefCell<Data<Work, Translation>>>,
+    /// The work the timer or the last request was for.
+    requested: Option<Work>,
+    /// Replaced on every keystroke: the text settles, then translates.
+    timer: Option<Task<()>>,
+    /// Enter arrived mid-flight: paste the translation when it lands.
+    paste_after: bool,
 }
 
 pub(super) struct State {
@@ -50,7 +59,7 @@ pub(super) struct State {
 impl State {
     /// Keep editor input and language search independent of network requests.
     pub fn new(cx: &mut App) -> Self {
-        let model = Rc::new(RefCell::new(Model { preferences: None, source: None, target: super::DEFAULT_TARGET.into(), picker: None, query: String::new(), catalog: Rc::default(), output: Rc::default() }));
+        let model = Rc::new(RefCell::new(Model { preferences: None, source: None, target: super::DEFAULT_TARGET.into(), picker: None, query: String::new(), catalog: Rc::default(), output: Rc::default(), requested: None, timer: None, paste_after: false }));
         let change = model.clone();
         let input = cx.new(|cx| TextField::new(String::new(), t("Text to translate"), true, Rc::new(move |_, _, cx| notify(&change, cx)), cx).multiline());
         let change = model.clone();
@@ -60,9 +69,45 @@ impl State {
         }), cx));
         Self { model, input, search }
     }
+
+    /// Take the keyboard as the panel opens: the launcher's closed search
+    /// field would otherwise keep it and the typing would go nowhere.
+    fn focus_on_open(&self, window: &mut Window, cx: &mut App) {
+        let elsewhere = window.focused(cx).filter(|handle| handle.is_focused(window));
+        if elsewhere.is_none() && !self.input.read(cx).is_focused(window) {
+            self.input.update(cx, |field, cx| field.focus(window, cx));
+        }
+    }
 }
 
 fn notify(model: &Rc<RefCell<Model>>, cx: &mut App) { model.borrow().output.borrow().views.notify(cx); }
+
+/// Translate `work` into the panel's output.
+fn translate_work(output: &Rc<RefCell<Data<Work, Translation>>>, work: &Work, cx: &mut App) {
+    let request = work.clone();
+    integration::load(output, request.clone(), true, Duration::ZERO, move |_| super::translate(&request.preferences, &request.text, request.source.as_deref(), &request.target), cx);
+}
+
+/// Close the panel and paste `text` into the window you came from.
+///
+/// The panel's surface is always mapped and holds the keyboard while open, so
+/// it never hands focus back on its own: the compositor is asked to focus
+/// `target` again, the same request the window list and the launcher use.
+fn paste_translation(text: String, target: Option<u64>, cx: &mut App) {
+    shell(cx).update(cx, |s, cx| s.close_panel_now(cx));
+    cx.spawn(async move |cx| {
+        // A frame for the panel to go and its grab to drop first.
+        cx.background_executor().timer(PASTE_SETTLE).await;
+        if let Some(id) = target { cx.update(|cx| crate::windows::activate(id, cx)); }
+        // …and for the compositor to move the keyboard.
+        cx.background_executor().timer(PASTE_SETTLE).await;
+        let _ = mandara_services::runtime::unblock(move || mandara_services::clipboard::paste_text(text)).await;
+    })
+    .detach();
+}
+
+/// A frame or two: the panel closing, and the compositor moving the keyboard.
+const PASTE_SETTLE: Duration = Duration::from_millis(90);
 
 /// Respect provider source-to-target pairs and omit source-only languages.
 fn targets<'a>(languages: &'a [Language], source: Option<&str>) -> impl Iterator<Item = &'a Language> {
@@ -124,6 +169,12 @@ fn picker(state: &State, side: Side, languages: &[Language], p: &MandaraPalette)
         .child(pill_button("translation-picker-close", Some("close"), t("Back"), accent, p, move |_, cx| { close.borrow_mut().picker = None; notify(&close, cx); }).focusable().tab_index(0)).into_any_element()
 }
 
+/// The window the keyboard goes back to: the most recently focused one (this
+/// shell's panel surface is not a window, so it is not on the list).
+fn previous_window(cx: &App) -> Option<u64> {
+    crate::windows::windows(cx).and_then(|windows| windows.read(cx).list().first().map(|toplevel| toplevel.id))
+}
+
 /// Count Unicode characters against the provider's limit as one counter value.
 fn counter(text: &str) -> String {
     tf("{counter}", &[("counter", &format!("{} / {}", text.chars().count(), service::MAX_TEXT_CHARS))])
@@ -131,13 +182,16 @@ fn counter(text: &str) -> String {
 
 /// Preserve typed input while service work runs and submit only from explicit controls.
 pub(super) fn render(state: &State, context: &PanelCx, p: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
+    state.focus_on_open(window, cx);
+    // Closing drops the request the idle timer was about to make.
+    if context.progress() <= 0.0 { state.model.borrow_mut().timer = None; }
     let preferences = settings(&crate::state::config(cx).read(cx).snapshot());
-    let (catalog, output) = {
+    let (catalog, output, picker_side) = {
         let mut model = state.model.borrow_mut();
         if model.preferences.as_ref() != Some(&preferences) {
-            model.source = None; model.target = preferences.target.clone(); model.picker = None; model.preferences = Some(preferences.clone());
+            model.source = None; model.target = preferences.target.clone(); model.picker = None; model.requested = None; model.preferences = Some(preferences.clone());
         }
-        (model.catalog.clone(), model.output.clone())
+        (model.catalog.clone(), model.output.clone(), model.picker)
     };
     catalog.borrow_mut().select(preferences.clone());
     catalog.borrow().views.track(window);
@@ -145,16 +199,50 @@ pub(super) fn render(state: &State, context: &PanelCx, p: &MandaraPalette, windo
     if context.progress() > 0.0 { load_languages(&state.model, preferences.clone(), false, cx); }
     let languages = catalog.borrow().value.clone().unwrap_or_default();
     if !languages.is_empty() { normalize(&mut state.model.borrow_mut(), &languages); }
-    let model = state.model.borrow();
-    let work = Work { preferences: preferences.clone(), text: state.input.read(cx).value.clone(), source: model.source.clone(), target: model.target.clone() };
-    output.borrow_mut().select(work.clone());
+    let (work, source, target) = {
+        let model = state.model.borrow();
+        (Work { preferences: preferences.clone(), text: state.input.read(cx).value.clone(), source: model.source.clone(), target: model.target.clone() }, model.source.clone(), model.target.clone())
+    };
+    // Typing translates: every change restarts the idle timer, which drops the
+    // request before it runs. The last translation stays up meanwhile.
+    let delay = preferences.delay;
+    {
+        let mut model = state.model.borrow_mut();
+        if model.requested.as_ref() != Some(&work) {
+            model.requested = Some(work.clone());
+            model.timer = None;
+            if work.text.trim().is_empty() {
+                output.borrow_mut().select(work.clone());
+            } else {
+                let weak = Rc::downgrade(&state.model);
+                let send = output.clone();
+                let request = work.clone();
+                model.timer = Some(cx.spawn(async move |cx| {
+                    cx.background_executor().timer(delay).await;
+                    if !send.borrow().busy() && weak.upgrade().is_some_and(|model| model.borrow().requested.as_ref() == Some(&request)) {
+                        cx.update(|cx| translate_work(&send, &request, cx));
+                    }
+                }));
+            }
+        }
+    }
+    // Enter pastes as soon as its translation lands.
+    if state.model.borrow().paste_after
+        && let Some(value) = output.borrow().ready(&work)
+    {
+        state.model.borrow_mut().paste_after = false;
+        let text = value.text.clone();
+        // Pasting hands the text over: the panel starts empty next time.
+        state.input.update(cx, |field, cx| { field.set(""); cx.notify(); });
+        let target = previous_window(cx);
+        cx.defer(move |cx| paste_translation(text, target, cx));
+    }
     let accent = readable(p.primary, p);
     let setup = pill_button("translator-settings", Some("sliders"), t("Settings"), accent, p, |_, cx| crate::state::open_studio_at(Some("plugins/translator/settings".into()), cx)).focusable().tab_index(0).into_any_element();
     let mut column = div().size_full().p(px(tokens::LG)).row().flex_col().gap(px(tokens::SM))
         .child(header("translate", accent, t("Translator"), t("Text translation"), p, Some(setup)));
-    if let Some(side) = model.picker { return column.child(picker(state, side, &languages, p)).into_any_element(); }
-    let choices = [(Side::Source, "translation-source", name(&languages, model.source.as_deref())), (Side::Target, "translation-target", name(&languages, Some(&model.target)))];
-    drop(model);
+    if let Some(side) = picker_side { return column.child(picker(state, side, &languages, p)).into_any_element(); }
+    let choices = [(Side::Source, "translation-source", name(&languages, source.as_deref())), (Side::Target, "translation-target", name(&languages, Some(&target)))];
     let mut selectors = div().row().gap(px(tokens::SM));
     for (side, id, label) in choices {
         let model = state.model.clone(); let search = state.search.clone();
@@ -171,25 +259,50 @@ pub(super) fn render(state: &State, context: &PanelCx, p: &MandaraPalette, windo
             .child(pill_button("translator-reload", Some("refresh"), t("Reload languages"), accent, p, move |_, cx| load_languages(&model, preferences.clone(), true, cx)).focusable().tab_index(0));
     }
     column = column.child(glass_card(p).id("translation-input").h(px(INPUT_H)).flex_none().p(px(tokens::SM)).overflow_y_scroll().child(state.input.clone()));
-    let input = state.input.clone();
-    let paste = pill_button("translation-paste", Some("clipboard"), t("Paste"), accent, p, move |_, cx| {
-        if let Some(value) = cx.read_from_clipboard().and_then(|item| item.text()) { input.update(cx, |field, cx| { field.set(&value); cx.notify(); }); }
-    }).focusable().tab_index(0);
-    let send = output.clone(); let request = work.clone();
-    let translate = pill_button("translation-submit", Some("translate"), if output.borrow().busy() { t("Translating…") } else { t("Translate") }, accent, p, move |_, cx| {
-        let request = request.clone();
-        integration::load(&send, request.clone(), true, Duration::ZERO, move |_| super::translate(&request.preferences, &request.text, request.source.as_deref(), &request.target), cx);
-    }).focusable().tab_index(0);
-    column = column.child(div().row().items_center().justify_between().child(paste).child(div().text_size(px(text::LABEL)).child(counter(&work.text))).child(translate));
-    let result = output.borrow();
-    if let Some(error) = &result.error { column = column.child(div().text_size(px(text::BODY_S)).text_color(readable(p.warning_amber, p).hsla()).child(crate::bidi::paragraph(error.clone()))); }
-    let mut translated = glass_card(p).id("translation-result").flex_1().min_h_0().overflow_y_scroll().p(px(tokens::MD)).text_size(px(text::BODY));
-    if let Some(value) = &result.value {
-        let text = value.text.clone();
-        translated = translated.child(crate::bidi::paragraph(text.clone()));
-        column = column.child(translated).child(pill_button("translation-copy", Some("copy"), t("Copy translation"), accent, p, move |_, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()))).focusable().tab_index(0));
+    let (error, value, busy) = {
+        let result = output.borrow();
+        (result.error.clone(), result.value.as_ref().map(|value| value.text.clone()), result.busy())
+    };
+    if let Some(error) = error { column = column.child(div().text_size(px(text::BODY_S)).text_color(readable(p.warning_amber, p).hsla()).child(crate::bidi::paragraph(error))); }
+    let rtl = crate::bidi::rtl();
+    let translated = glass_card(p).id("translation-result").flex_1().min_h_0().overflow_y_scroll().p(px(tokens::MD)).text_size(px(text::BODY));
+    if let Some(text) = value {
+        let copy = text.clone();
+        let body = div().child(crate::bidi::paragraph(text));
+        let body = if rtl { body.pl(px(COPY_PX)) } else { body.pr(px(COPY_PX)) };
+        // The copy floats in the box's own corner: no button row of its own.
+        let copy = crate::kit::icon_button("translation-copy", "copy", COPY_PX, accent, None, move |_, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone())));
+        let corner = div().absolute().top(px(tokens::XS)).child(copy);
+        let corner = if rtl { corner.left(px(tokens::XS)) } else { corner.right(px(tokens::XS)) };
+        column = column.child(translated.child(body).child(corner));
     } else { column = column.child(translated.child(t("Your translation appears here"))); }
-    column.child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(crate::bidi::paragraph(t("Text is sent only when you press Translate.")))).into_any_element()
+    // Where the work shows: what is going out, and how much of it.
+    let status = if busy { t("Translating…") } else { "" };
+    column = column.child(div().row().items_center().justify_between().child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(status)).child(div().text_size(px(text::LABEL)).child(counter(&work.text))));
+    column = column.child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(crate::bidi::paragraph(t("Translated as you type. Enter pastes it into the window you came from."))));
+    let enter = {
+        let model = state.model.clone();
+        let output = output.clone();
+        let input = state.input.clone();
+        let request = work.clone();
+        move |event: &KeyDownEvent, _: &mut Window, cx: &mut App| {
+            // Shift+Enter is a new line; plain Enter pastes.
+            if event.keystroke.key != "enter" || event.keystroke.modifiers.modified() || request.text.trim().is_empty() { return; }
+            cx.stop_propagation();
+            if let Some(value) = output.borrow().ready(&request) {
+                input.update(cx, |field, cx| { field.set(""); cx.notify(); });
+                let target = previous_window(cx);
+                paste_translation(value.text.clone(), target, cx);
+            } else {
+                // The idle timer would only ask for the same text again.
+                let mut model = model.borrow_mut();
+                model.paste_after = true;
+                model.timer = None;
+                translate_work(&output, &request, cx);
+            }
+        }
+    };
+    column.capture_key_down(enter).into_any_element()
 }
 
 #[cfg(test)]
@@ -213,7 +326,7 @@ mod tests {
         ];
         assert_eq!(targets(&languages, Some("EN")).map(|language| language.code.as_str()).collect::<Vec<_>>(), ["ar"]);
         assert_eq!(targets(&languages, None).count(), 2);
-        let mut model = Model { preferences: None, source: Some("en".into()), target: "EN".into(), picker: None, query: String::new(), catalog: Rc::default(), output: Rc::default() };
+        let mut model = Model { preferences: None, source: Some("en".into()), target: "EN".into(), picker: None, query: String::new(), catalog: Rc::default(), output: Rc::default(), requested: None, timer: None, paste_after: false };
         normalize(&mut model, &languages);
         assert_eq!(model.target, "ar");
         model.source = Some("missing".into());

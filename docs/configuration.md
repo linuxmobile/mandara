@@ -1429,6 +1429,7 @@ field and must not be placed in TOML.
 | `translator` | `server` | Empty; LibreTranslate only, including any proxy path |
 | `translator` | `use_api_key` | `false` for LibreTranslate; DeepL always needs a key |
 | `translator` | `target` | `EN`, resolved against the provider’s language list |
+| `translator` | `auto_delay_ms` | `600`; how long typing stops before the text is sent (150–2000) |
 | `feeds` | `feeds` | Empty; up to 64 `[[plugins.settings.feeds.feeds]]` tables with `url` and optional `title`, `folder` and `color` (`#rrggbb`) |
 | `feeds` | `subscriptions` | Older space-separated addresses; read while `feeds` is absent |
 | `feeds` | `refresh_seconds` | 300; 60–3,600; feeds older than this refresh when the panel opens |

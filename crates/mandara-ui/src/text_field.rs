@@ -814,41 +814,44 @@ impl Render for TextField {
                 i
             }
         };
-        let text_el = if empty && !focused {
+        // The hint stays under the caret: a focused empty field still says what
+        // it is for.
+        let layout = self.layout.clone();
+        let caret_d = display(caret);
+        let sel_d = selection
+            .filter(|_| focused)
+            .map(|r| display(r.start)..display(r.end));
+        let (caret_color, sel_color) = (
+            palette.primary.hsla(),
+            palette.primary.with_alpha(SELECTION_ALPHA).hsla(),
+        );
+        let body = if empty {
             crate::bidi::paragraph(mandara_i18n::tr(&self.placeholder))
         } else {
-            let layout = self.layout.clone();
-            let caret_d = display(caret);
-            let sel_d = selection
-                .filter(|_| focused)
-                .map(|r| display(r.start)..display(r.end));
-            let (caret_color, sel_color) = (
-                palette.primary.hsla(),
-                palette.primary.with_alpha(SELECTION_ALPHA).hsla(),
-            );
-            div()
-                .relative()
-                .child(crate::bidi::editable_paragraph(shown, &self.layout))
-                .child(
-                    canvas(
-                        |_, _, _| {},
-                        move |_, _, window, _| {
-                            if let Some(r) = sel_d.clone() {
-                                for b in layout.selection_rects(r) {
-                                    window.paint_quad(fill(b, sel_color));
-                                }
-                            }
-                            if focused && let Some(b) = layout.caret_bounds(caret_d, px(CARET_W_PX))
-                            {
-                                window.paint_quad(fill(b, caret_color));
-                            }
-                        },
-                    )
-                    .absolute()
-                    .inset_0(),
-                )
-                .into_any_element()
+            crate::bidi::editable_paragraph(shown, &self.layout)
         };
+        let text_el = div()
+            .relative()
+            .child(body)
+            .child(
+                canvas(
+                    |_, _, _| {},
+                    move |_, _, window, _| {
+                        if let Some(r) = sel_d.clone() {
+                            for b in layout.selection_rects(r) {
+                                window.paint_quad(fill(b, sel_color));
+                            }
+                        }
+                        if focused && let Some(b) = layout.caret_bounds(caret_d, px(CARET_W_PX))
+                        {
+                            window.paint_quad(fill(b, caret_color));
+                        }
+                    },
+                )
+                .absolute()
+                .inset_0(),
+            )
+            .into_any_element();
         // Arabic hugs the right edge, Latin (paths, commands) the left.
         let rtl = crate::bidi::text_is_rtl(if empty && !focused {
             &self.placeholder

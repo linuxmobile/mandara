@@ -41,6 +41,11 @@ impl<K, V> Default for Data<K, V> {
 impl<K: PartialEq, V> Data<K, V> {
     pub fn busy(&self) -> bool { self.pending.is_some() }
 
+    /// The current value, when it belongs to `key` (not a previous request).
+    pub fn ready(&self, key: &K) -> Option<Arc<V>> {
+        self.value.clone().filter(|_| self.key.as_ref() == Some(key))
+    }
+
     /// Clear the old server even when the new configuration is empty and
     /// will not issue a request.
     pub fn select(&mut self, key: K) {

@@ -1,5 +1,5 @@
-//! Explicit translation with a provider chosen in Studio. Text stays in
-//! memory and is sent only by a button press or an IPC command.
+//! Translation with a provider chosen in Studio. Text leaves only as you type
+//! it (once the typing settles) or through an IPC command.
 
 mod panel;
 
@@ -22,12 +22,18 @@ const PANEL_W: f32 = 480.0;
 const PANEL_H: f32 = 600.0;
 const BAR_ICON_PX: f32 = 16.0;
 pub const DEFAULT_TARGET: &str = "EN";
+/// Typing has to stop this long before the text is translated.
+pub const AUTO_DELAY_MS: u64 = 600;
+pub const AUTO_DELAY_MIN_MS: u64 = 150;
+pub const AUTO_DELAY_MAX_MS: u64 = 2000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Preferences {
     pub connection: service::Settings,
     pub use_api_key: bool,
     pub target: String,
+    /// How long typing has to stop before the text is translated.
+    pub delay: std::time::Duration,
 }
 
 /// Read provider, server and target choices without opening the keyring.
@@ -41,6 +47,7 @@ pub fn settings(cfg: &ShellConfig) -> Preferences {
         connection: service::Settings { provider, server: cfg.plugins.setting_str(ID, "server").unwrap_or("").trim().trim_end_matches('/').into() },
         use_api_key: provider != Provider::LibreTranslate || cfg.plugins.setting(ID, "use_api_key", false),
         target: cfg.plugins.setting_str(ID, "target").unwrap_or(DEFAULT_TARGET).trim().to_string(),
+        delay: std::time::Duration::from_millis(cfg.plugins.setting(ID, "auto_delay_ms", AUTO_DELAY_MS).clamp(AUTO_DELAY_MIN_MS, AUTO_DELAY_MAX_MS)),
     }
 }
 

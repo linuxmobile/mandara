@@ -77,9 +77,11 @@ fn set_option(cx: &mut App, key: &'static str, value: toml::Value) {
     });
 }
 
-/// [`start_delayed`] with the panel timer.
+/// [`start_delayed`] with the panel timer, from the panel's own buttons: its
+/// UI goes first, so it never sits in the capture.
 pub(crate) fn start(mode: &str, cx: &mut App) -> Result<Option<async_channel::Receiver<Result<String, String>>>, String> {
-    start_delayed(mode, None, cx)
+    let panel_was_open = shell(cx).update(cx, |s, cx| s.close_panel_now(cx));
+    start_delayed(mode, None, panel_was_open, cx)
 }
 
 /// `--delay [N]` / `--delay=N` in a command's words: `None` without the
@@ -110,11 +112,9 @@ fn parse_delay(words: &[String], countdown: u64) -> Result<Option<u64>, String> 
 /// Starts a capture: `region` opens the snipping overlay; `window` /
 /// `screen` capture immediately (natively, no external tools). `delay`
 /// overrides the panel timer; a delayed capture shows a countdown (Esc
-/// cancels) and nothing of it is in the frame.
-pub(crate) fn start_delayed(mode: &str, delay: Option<u64>, cx: &mut App) -> Result<Option<async_channel::Receiver<Result<String, String>>>, String> {
-    // The panel (this one, from its Region button) goes at once, not
-    // folding back over the screen being captured.
-    let panel_was_open = shell(cx).update(cx, |s, cx| s.close_panel_now(cx));
+/// cancels) and nothing of it is in the frame. `panel_was_open`: the panel
+/// just went and the bar needs a frame to repaint without it.
+pub(crate) fn start_delayed(mode: &str, delay: Option<u64>, panel_was_open: bool, cx: &mut App) -> Result<Option<async_channel::Receiver<Result<String, String>>>, String> {
     if !matches!(mode, "region" | "pick-window" | "window" | "screen" | "all") {
         return Err(format!("unknown mode {mode:?}"));
     }
@@ -126,7 +126,7 @@ pub(crate) fn start_delayed(mode: &str, delay: Option<u64>, cx: &mut App) -> Res
         let mode = mode.to_string();
         cx.spawn(async move |cx| {
             cx.background_executor().timer(PANEL_GONE).await;
-            let result = match cx.update(|cx| start_delayed(&mode, Some(0), cx)) {
+            let result = match cx.update(|cx| start_delayed(&mode, Some(0), false, cx)) {
                 Ok(Some(pending)) => pending.recv().await.unwrap_or_else(|_| Err("capture was cancelled".into())),
                 Ok(None) => Ok("snipping tool opened".into()),
                 Err(err) => Err(err),
@@ -384,7 +384,9 @@ pub fn register(r: &mut PluginRegistry) {
         CommandSpec::new_output("screenshot", mandara_i18n::tk("Capture: region/pick-window open the snipping tool; window/screen capture immediately; --delay [N] counts down first (Esc cancels)"), |a, cx| {
             let countdown = mandara_config::workflow::ScreenshotSettings::from_plugins(&config(cx).read(cx).get().plugins).countdown_secs();
             let delay = parse_delay(a.0.get(1..).unwrap_or_default(), countdown)?;
-            Ok(match start_delayed(a.str(0)?, delay, cx)? {
+            // A command or a keybind captures the screen as it is: open panels
+            // and cards stay in the frame.
+            Ok(match start_delayed(a.str(0)?, delay, false, cx)? {
                 Some(rx) => Output::Pending(rx),
                 None => Output::Value(serde_json::json!("snipping tool opened")),
             })
