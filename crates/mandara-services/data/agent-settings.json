@@ -8847,7 +8847,7 @@
   {
     "path": "/compositor/umbriel/outer_border_width",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Window look",
     "label": "Outer ring width",
     "help": "A second ring outside the border; 0 hides it",
     "kind": "integer",
@@ -8858,7 +8858,7 @@
   {
     "path": "/compositor/umbriel/drag_opacity",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Window look",
     "label": "Opacity while dragging",
     "help": "",
     "kind": "number",
@@ -8869,7 +8869,7 @@
   {
     "path": "/compositor/umbriel/opaque_fullscreen",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Window look",
     "label": "Fullscreen covers the desktop",
     "help": "Off lets a translucent fullscreen window show, and blur, the desktop behind it",
     "kind": "value-enum",
@@ -8884,7 +8884,7 @@
   {
     "path": "/compositor/umbriel/prefer_no_csd",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Window look",
     "label": "Draw window decorations",
     "help": "Ask applications to leave decorations to Umbriel; they read this when they connect",
     "kind": "value-enum",
@@ -8899,7 +8899,7 @@
   {
     "path": "/compositor/umbriel/blur_radius",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Effects",
     "label": "Blur radius",
     "help": "",
     "kind": "integer",
@@ -8910,7 +8910,7 @@
   {
     "path": "/compositor/umbriel/blur_passes",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Effects",
     "label": "Blur passes",
     "help": "",
     "kind": "integer",
@@ -8921,7 +8921,7 @@
   {
     "path": "/compositor/umbriel/blur_noise",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Effects",
     "label": "Blur noise",
     "help": "Grain over the blur",
     "kind": "number",
@@ -8932,7 +8932,7 @@
   {
     "path": "/compositor/umbriel/blur_brightness",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Effects",
     "label": "Blur brightness",
     "help": "",
     "kind": "number",
@@ -8943,7 +8943,7 @@
   {
     "path": "/compositor/umbriel/blur_contrast",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Effects",
     "label": "Blur contrast",
     "help": "",
     "kind": "number",
@@ -8954,7 +8954,7 @@
   {
     "path": "/compositor/umbriel/blur_saturation",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Effects",
     "label": "Blur saturation",
     "help": "Above 1 makes the colours behind a window richer",
     "kind": "number",
@@ -8965,7 +8965,7 @@
   {
     "path": "/compositor/umbriel/blur_optimized",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Effects",
     "label": "Optimized blur",
     "help": "Faster blur on static backgrounds",
     "kind": "value-enum",
@@ -8980,7 +8980,7 @@
   {
     "path": "/compositor/umbriel/shadow_softness",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Effects",
     "label": "Shadow softness",
     "help": "",
     "kind": "integer",
@@ -8991,7 +8991,7 @@
   {
     "path": "/compositor/umbriel/shadow_x",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Effects",
     "label": "Shadow offset right / left",
     "help": "",
     "kind": "integer",
@@ -9002,7 +9002,7 @@
   {
     "path": "/compositor/umbriel/shadow_y",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Effects",
     "label": "Shadow offset down / up",
     "help": "",
     "kind": "integer",
@@ -9013,7 +9013,7 @@
   {
     "path": "/compositor/umbriel/shell_blur",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Effects",
     "label": "Blur behind panels",
     "help": "",
     "kind": "value-enum",
@@ -9028,7 +9028,7 @@
   {
     "path": "/compositor/umbriel/shell_blur_popups",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Effects",
     "label": "Blur menus and tooltips",
     "help": "",
     "kind": "value-enum",
@@ -9043,7 +9043,7 @@
   {
     "path": "/compositor/umbriel/shell_blur_ignore_alpha",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Effects",
     "label": "Blur stays under transparency",
     "help": "So a see-through bar or dock still shows the blur",
     "kind": "number",
@@ -9054,7 +9054,7 @@
   {
     "path": "/compositor/umbriel/shell_live_blur",
     "section": "Compositor",
-    "group": "Umbriel",
+    "group": "Effects",
     "label": "Blur the windows behind panels",
     "help": "Panels, the dock and notifications blur the live content, not the wallpaper",
     "kind": "value-enum",

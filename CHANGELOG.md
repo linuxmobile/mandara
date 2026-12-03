@@ -57,6 +57,18 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   `[colors.title_bar]` tables, so the compositor's panels, borders, overview,
   tabs and title bars follow the theme along with Mandara's.
 
+- **The window-rule builder matches what your compositor matches.** Rules can
+  now select on the layout and the output (regular expressions), and on
+  Umbriel also on scratchpad windows, dialogs and windows maximized to edges,
+  and set a per-rule `default_maximize`, `border_width` and `corner_radius`.
+  Every match is checked as a regular expression, and a rule that matches
+  nothing says so.
+- **Umbriel's appearance, blur and shadow options live where they belong.**
+  They sit in the Window look and Effects cards with the rest of their kind
+  (outer ring width and drag opacity beside the gaps and border width, blur
+  and shadow detail beside the blur and shadow switches) instead of a card of
+  their own, and they only show under Umbriel's tab.
+
 ### Fixed
 
 - **Umbriel accepts Mandara's file again.** Its `focus.follows_mouse` became

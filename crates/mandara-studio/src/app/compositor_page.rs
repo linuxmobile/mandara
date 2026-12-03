@@ -26,7 +26,7 @@ use gpui::{
 use mandara_compositor::{ClientInfo, MonitorInfo};
 use mandara_config::ShellConfig;
 use mandara_config::compositor::{
-    BorderColors, CompositorConfig, ManagedConfig, OutputRule, RULE_OPTIONS, TagRule, Target, WindowRule, emit, include_installed, rule_option_supported,
+    BorderColors, CompositorConfig, ManagedConfig, OutputRule, RULE_MATCHERS, RULE_OPTIONS, TagRule, Target, WindowRule, emit, include_installed, rule_match_supported, rule_option_supported,
 };
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk, tr};
@@ -331,6 +331,14 @@ fn option_label(name: &str) -> (&'static str, &'static str) {
         "no_shadow" => (tk("No shadow"), tk("Draw no drop shadow")),
         "confine_pointer" => (tk("Confine pointer"), tk("Keep the pointer inside the window (games)")),
         "force_tiled_state" => (tk("Force tiled state"), tk("Tell the app it is tiled, even when floating")),
+        "default_maximize" => (tk("Open maximized"), ""),
+        "border_width" => (tk("Border width"), tk("Only while the rule matches")),
+        "corner_radius" => (tk("Corner radius"), tk("Only while the rule matches")),
+        "layout" => (tk("Layout"), ""),
+        "output" => (tk("Output"), ""),
+        "is_scratchpad" => (tk("Scratchpad windows"), ""),
+        "is_dialog" => (tk("Dialogs"), ""),
+        "is_maximized_to_edges" => (tk("Maximized to edges"), ""),
         _ => ("", ""),
     }
 }
@@ -344,9 +352,25 @@ fn rule_flag<'a>(r: &'a mut WindowRule, name: &str) -> Option<&'a mut Option<boo
         "no_shadow" => &mut r.no_shadow,
         "confine_pointer" => &mut r.confine_pointer,
         "force_tiled_state" => &mut r.force_tiled_state,
+        "default_maximize" => &mut r.default_maximize,
+        "is_scratchpad" => &mut r.is_scratchpad,
+        "is_dialog" => &mut r.is_dialog,
+        "is_maximized_to_edges" => &mut r.is_maximized_to_edges,
         _ => return None,
     })
 }
+
+/// The rule's own px values (`Some` = a size the rule sets).
+fn rule_count<'a>(r: &'a mut WindowRule, name: &str) -> Option<&'a mut Option<u32>> {
+    Some(match name {
+        "border_width" => &mut r.border_width,
+        "corner_radius" => &mut r.corner_radius,
+        _ => return None,
+    })
+}
+
+/// Formatting of a rule's px value.
+fn rule_px(v: f32) -> String { format!("{} px", v.round() as u32) }
 
 fn rule_opacity<'a>(r: &'a mut WindowRule, name: &str) -> Option<&'a mut Option<f32>> {
     Some(match name {
@@ -472,7 +496,11 @@ impl StudioView {
         let live = running();
         let tab = Self::comp_state(cx).tab.or(live).unwrap_or(Target::Mango);
         let all = registry::settings();
-        let group = |g: &str| -> Vec<&'static Setting> { all.iter().filter(|s| s.section == Section::Compositor && s.group == g).collect() };
+        // A group's rows for this tab: Umbriel's own detail sits in the shared
+        // Window look and Effects cards, and only Umbriel's tab shows it.
+        let group = |g: &str| -> Vec<&'static Setting> {
+            all.iter().filter(|s| s.section == Section::Compositor && s.group == g).filter(|s| !s.path.starts_with("/compositor/umbriel/") || tab == Target::Umbriel).collect()
+        };
 
         // Include-line status (cached: it reads the user's config files).
         let included = {
@@ -576,16 +604,12 @@ impl StudioView {
                 list.extend(group(crate::registry::system_settings::HYPR_LAYOUT));
                 self.rows(list, cfg, p, cx)
             }
-            Target::Umbriel => {
-                let rows = self.rows(group(registry::system_settings::UMBRIEL), cfg, p, cx);
-                div()
-                    .row()
-                    .flex_col()
-                    .gap(px(SPACE_26_PX))
-                    .child(rows)
-                    .child(div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(t("Umbriel reads your config.toml after Mandara's file, so a value you set there wins. Each workspace keeps its own layout; the bar's layout pill switches it.")))
-                    .into_any_element()
-            }
+            Target::Umbriel => div()
+                .text_size(px(TEXT_12_PX))
+                .line_height(px(LEADING_17_PX))
+                .text_color(p.on_surface_variant.hsla())
+                .child(t("Umbriel reads your config.toml after Mandara's file, so a value you set there wins. Each workspace keeps its own layout; the bar's layout pill switches it."))
+                .into_any_element(),
             // No Sway-only settings either: what its drop-in can and can't do.
             Target::Sway => div()
                 .text_size(px(TEXT_12_PX))
@@ -685,7 +709,7 @@ impl StudioView {
                 card(p)
                     .child(heading(
                         t("Visual window rule builder"),
-                        t("Match windows by app id or title (regular expressions) and choose what happens to them. Options a compositor can't do are dimmed for it and left out of its file."),
+                        t("Match windows by app id, title, layout or output (regular expressions), or by scratchpad, dialog and maximized state, then choose what happens to them. Options a compositor can't do are dimmed for it and left out of its file."),
                         p,
                     ))
                     .when_some(legend, |el, legend| el.child(legend))
@@ -712,10 +736,29 @@ impl StudioView {
                 cx,
             )
         };
+        let text_match = |this: &mut Self, key: &'static str, current: Option<&str>, placeholder: &'static str, cx: &mut Context<Self>| {
+            this.list_field(
+                format!("wr-{i}-{key}"),
+                current.unwrap_or_default(),
+                placeholder,
+                Rc::new(move |c: &mut ShellConfig, v: String| {
+                    if let Some(r) = c.compositor.window_rules.get_mut(i) {
+                        let v = v.trim().to_string();
+                        let slot = if key == "layout" { &mut r.layout } else { &mut r.output };
+                        *slot = (!v.is_empty()).then_some(v);
+                    }
+                }),
+                cx,
+            )
+        };
         let app_field = field(self, "app", rule.app_id.as_deref().unwrap_or_default(), t("App id, e.g. ^pavucontrol$"), false, cx);
         let title_field = field(self, "title", rule.title.as_deref().unwrap_or_default(), t("Title, e.g. Picture-in-Picture"), true, cx);
-        let problem = [rule.app_id.as_deref(), rule.title.as_deref()].into_iter().flatten().find_map(regex_problem);
-        let matches_nothing = rule.app_id.is_none() && rule.title.is_none();
+        // Umbriel can match on more than the app and its title.
+        let layout_field = rule_match_supported(tab, "layout").then(|| text_match(self, "layout", rule.layout.as_deref(), t("e.g. scrolling"), cx));
+        let output_field = rule_match_supported(tab, "output").then(|| text_match(self, "output", rule.output.as_deref(), t("e.g. HDMI-A-1"), cx));
+        // Every match is a regular expression, so all of them are checked.
+        let problem = [rule.app_id.as_deref(), rule.title.as_deref(), rule.layout.as_deref(), rule.output.as_deref()].into_iter().flatten().find_map(regex_problem);
+        let matches_nothing = rule.app_id.is_none() && rule.title.is_none() && rule.layout.is_none() && rule.output.is_none() && rule.is_scratchpad.is_none() && rule.is_dialog.is_none() && rule.is_maximized_to_edges.is_none();
         // A plain `^id$` app id shows that app's icon.
         let literal_id = rule.app_id.as_deref().and_then(|a| a.strip_prefix('^')).and_then(|a| a.strip_suffix('$')).map(|a| a.replace('\\', ""));
         let icon_el = match literal_id.as_deref() {
@@ -730,6 +773,8 @@ impl StudioView {
             .child(icon_el)
             .child(div().flex_1().min_w(px(DIM_180_PX)).child(app_field))
             .child(div().flex_1().min_w(px(DIM_180_PX)).child(title_field))
+            .when_some(layout_field, |el, f| el.child(div().flex_1().min_w(px(DIM_180_PX)).child(f)))
+            .when_some(output_field, |el, f| el.child(div().flex_1().min_w(px(DIM_180_PX)).child(f)))
             .child(
                 div()
                     .id(("rule-pick", i))
@@ -764,6 +809,50 @@ impl StudioView {
                         });
                     })),
             );
+        // Match selectors beyond the app and title, then the settings.
+        let mut match_chips = div().row().flex_wrap().gap(px(SPACE_8_PX));
+        for (name, support) in RULE_MATCHERS.iter().filter(|(name, _)| rule_match_supported(tab, name)).filter(|(name, _)| rule_flag(&mut rule.clone(), name).is_some()) {
+            let name: &'static str = name;
+            let (label, help) = option_label(name);
+            let dots = div().row().gap(px(SPACE_3_PX)).children(shown.iter().copied().map(|target| support_dot(target, support[target_index(target)], target == tab, p)));
+            let flag = rule_flag(&mut rule.clone(), name).and_then(|f| *f);
+            let (state, color) = match flag {
+                None => (t("Any"), p.on_surface_variant),
+                Some(true) => (t("Yes"), p.success_emerald),
+                Some(false) => (t("No"), p.urgent_coral),
+            };
+            match_chips = match_chips.child(
+                div()
+                    .id(SharedString::from(format!("rule-match-{i}-{name}")))
+                    .h(px(DIM_50_PX))
+                    .min_w(px(DIM_138_PX))
+                    .px(px(SPACE_12_PX))
+                    .rounded(px(RADIUS_12_PX))
+                    .row()
+                    .flex_col()
+                    .justify_center()
+                    .gap(px(SPACE_4_PX))
+                    .cursor_pointer()
+                    .bg(if flag.is_some() { color.with_alpha(ALPHA_12).hsla() } else { p.surface_container_high.hsla() })
+                    .border_1()
+                    .border_color(if flag.is_some() { color.with_alpha(ALPHA_45).hsla() } else { gpui::transparent_black() })
+                    .hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla()))
+                    .child(div().row().items_center().gap(px(SPACE_8_PX)).child(div().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(tr(label)))).child(div().text_size(px(TEXT_11_PX)).text_color(color.hsla()).child(state)))
+                    .child(dots)
+                    .tooltip(tip(tr(help), p))
+                    .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                        update_config(cx, |c| {
+                            if let Some(slot) = c.compositor.window_rules.get_mut(i).and_then(|r| rule_flag(r, name)) {
+                                *slot = match *slot {
+                                    None => Some(true),
+                                    Some(true) => Some(false),
+                                    Some(false) => None,
+                                };
+                            }
+                        });
+                    })),
+            );
+        }
         let mut options = div().row().flex_wrap().gap(px(SPACE_8_PX));
         // Only what this desktop can do: the rest has no control to offer.
         for (name, support) in RULE_OPTIONS.iter().filter(|(name, _)| rule_option_supported(tab, name)) {
@@ -810,6 +899,35 @@ impl StudioView {
                         });
                     }))
                     .into_any_element()
+            } else if let Some(count) = rule_count(&mut r, name) {
+                let (max, default) = if name == "corner_radius" { (48.0, 10.0) } else { (32.0, 2.0) };
+                let current: Option<u32> = *count;
+                let slider = opt_slider(
+                    SharedString::from(format!("rule-{i}-{name}")),
+                    current.map(|v| v as f32),
+                    (0.0, max, 1.0),
+                    default,
+                    rule_px,
+                    tk("Unset"),
+                    Rc::new(move |c: &mut ShellConfig, v: Option<f32>| {
+                        if let Some(slot) = c.compositor.window_rules.get_mut(i).and_then(|r| rule_count(r, name)) {
+                            *slot = v.map(|v| v.round() as u32);
+                        }
+                    }),
+                    p,
+                );
+                div()
+                    .px(px(SPACE_12_PX))
+                    .py(px(SPACE_6_PX))
+                    .rounded(px(RADIUS_12_PX))
+                    .bg(p.surface_container_high.hsla())
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_4_PX))
+                    .when(!supported_here, |el| el.opacity(ALPHA_45))
+                    .child(div().row().items_center().gap(px(SPACE_8_PX)).child(div().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(tr(label)))).child(dots))
+                    .child(slider)
+                    .into_any_element()
             } else {
                 let value = rule_opacity(&mut r, name).and_then(|v| *v);
                 let slider = opt_slider(
@@ -849,7 +967,9 @@ impl StudioView {
             .flex_col()
             .gap(px(SPACE_10_PX))
             .child(fields)
-            .when(matches_nothing, |el| el.child(badge(t("Matches nothing yet — set an app id or a title"), p.warning_amber)))
+            // What the rule matches, then what it does.
+            .when(rule_match_supported(tab, "is_scratchpad"), |el| el.child(match_chips))
+            .when(matches_nothing, |el| el.child(badge(t("This rule matches nothing yet — set any match"), p.warning_amber)))
             .when_some(problem, |el, why| el.child(badge(tf("This pattern {problem}", &[("problem", &tr(why))]), p.urgent_coral)))
             .child(options)
             .into_any_element()
@@ -1395,7 +1515,13 @@ mod tests {
         for (name, _) in RULE_OPTIONS {
             assert!(!option_label(name).0.is_empty(), "{name}");
             let mut r = WindowRule::default();
-            assert!(rule_flag(&mut r, name).is_some() || rule_opacity(&mut r, name).is_some(), "{name}");
+            assert!(rule_flag(&mut r, name).is_some() || rule_opacity(&mut r, name).is_some() || rule_count(&mut r, name).is_some(), "{name}");
+        }
+        // Every match selector is either a text match (layout, output) or a
+        // tri-state chip the card renders.
+        for (name, _) in RULE_MATCHERS {
+            assert!(!option_label(name).0.is_empty(), "{name}");
+            assert!(matches!(*name, "layout" | "output") || rule_flag(&mut WindowRule::default(), name).is_some(), "{name}");
         }
     }
 }

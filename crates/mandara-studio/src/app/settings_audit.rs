@@ -534,16 +534,18 @@ fn emitted(cfg: &ShellConfig) -> Vec<(mandara_config::compositor::Target, String
     out
 }
 
-/// Which drop-ins a compositor registry group must change.
-fn group_targets(group: &str) -> &'static [mandara_config::compositor::Target] {
+/// Which drop-ins a compositor setting must change: by name for a
+/// compositor's own rows, and by path for the ones that live in a shared
+/// group (Umbriel's detail in Window look and Effects).
+fn group_targets(s: &Setting) -> &'static [mandara_config::compositor::Target] {
     use mandara_config::compositor::Target;
-    match group {
+    if s.path.starts_with("/compositor/umbriel/") {
+        return &[Target::Umbriel];
+    }
+    match s.group {
         "MangoWM" => &[Target::Mango],
         "Niri" => &[Target::Niri],
         g if g == "Hyprland" || g == crate::registry::system_settings::HYPR_LAYOUT => &[Target::Hyprland],
-        // Umbriel's own appearance, blur and shadow options reach only its
-        // drop-in.
-        g if g == crate::registry::system_settings::UMBRIEL => &[Target::Umbriel],
         // KWin has no Mandara settings fragment; its only managed file is
         // an XDG autostart entry, tested in mandara_config::kwin.
         _ => &[Target::Mango, Target::Niri, Target::Hyprland, Target::Umbriel, Target::Sway, Target::River],
@@ -584,7 +586,7 @@ fn every_compositor_setting_reaches_its_drop_ins() {
                 assert_eq!(open, close, "{} = {value}: unbalanced braces in the {t:?} drop-in\n{text}", s.path);
             }
         }
-        for target in group_targets(s.group) {
+        for target in group_targets(s) {
             // Niri only has an "off" switch for animations: "on" keeps the
             // user's own block (documented in the emitter).
             if *target == mandara_config::compositor::Target::Niri && s.path == "/compositor/look/animations" && value == true {
@@ -615,7 +617,20 @@ fn every_compositor_setting_reaches_its_drop_ins() {
 fn rule_editors_reach_the_drop_ins() {
     use mandara_config::compositor::{OutputRule, TagRule, Target, WindowRule};
     let mut cfg = ShellConfig::default();
-    cfg.compositor.window_rules.push(WindowRule { app_id: Some("^audit$".into()), floating: Some(true), focused_opacity: Some(0.9), ..Default::default() });
+    cfg.compositor.window_rules.push(WindowRule {
+        app_id: Some("^audit$".into()),
+        floating: Some(true),
+        focused_opacity: Some(0.9),
+        layout: Some("scrolling".into()),
+        output: Some("HDMI-A-1".into()),
+        is_scratchpad: Some(true),
+        is_dialog: Some(false),
+        is_maximized_to_edges: Some(true),
+        default_maximize: Some(true),
+        border_width: Some(3),
+        corner_radius: Some(12),
+        ..Default::default()
+    });
     for (n, (layout, _)) in super::compositor_page::MANGO_LAYOUTS.iter().enumerate().take(9) {
         cfg.compositor.tag_rules.push(TagRule { id: n as u32 + 1, layout: Some((*layout).into()), master_factor: Some(0.6), ..Default::default() });
     }
@@ -627,6 +642,10 @@ fn rule_editors_reach_the_drop_ins() {
     assert!(mango.contains("window_rule=is_floating:1,focused_opacity:0.90,app_id:^audit$"), "{mango}");
     for (n, (layout, _)) in super::compositor_page::MANGO_LAYOUTS.iter().enumerate().take(9) {
         assert!(mango.contains(&format!("tag_rule=id:{},layout_name:{layout},master_factor:0.60", n + 1)), "{layout}\n{mango}");
+    }
+    let umbriel = text(Target::Umbriel);
+    for line in ["match.layout = \"scrolling\"", "match.output = \"HDMI-A-1\"", "match.is_scratchpad = true", "match.is_dialog = false", "match.is_maximized_to_edges = true", "default_maximize = true", "border_width = 3", "corner_radius = 12"] {
+        assert!(umbriel.contains(line), "{line} missing from the Umbriel rule:\n{umbriel}");
     }
     let niri = text(Target::Niri);
     assert!(niri.contains("app-id=\"^audit$\"") && niri.contains("proportion 0.75") && niri.contains("output \"AUDIT-1\""), "{niri}");
@@ -644,7 +663,7 @@ fn mango_accepts_every_studio_option() {
         return;
     }
     let mut cfg = ShellConfig::default();
-    for s in registry::settings().iter().filter(|s| s.section == Section::Compositor && group_targets(s.group).contains(&Target::Mango)) {
+    for s in registry::settings().iter().filter(|s| s.section == Section::Compositor && group_targets(s).contains(&Target::Mango)) {
         let Some(value) = changed_value(s, &registry::get(&cfg, s)) else { continue };
         if let Ok(next) = registry::set(&cfg, s, value) {
             cfg = next;
@@ -662,6 +681,7 @@ fn mango_accepts_every_studio_option() {
         no_shadow: Some(true),
         confine_pointer: Some(true),
         force_tiled_state: Some(true),
+        ..Default::default()
     });
     let dir = tempfile::tempdir().unwrap();
     for chunk in super::compositor_page::MANGO_LAYOUTS.chunks(9) {

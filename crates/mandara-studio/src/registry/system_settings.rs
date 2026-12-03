@@ -34,7 +34,10 @@ pub const BLUETOOTH: &str = tk("Bluetooth");
 pub const PREFERRED: &str = tk("Preferred apps");
 pub const AUTOSTART: &str = tk("Start at login");
 pub const HYPR_LAYOUT: &str = tk("Hyprland layout & groups");
-pub const UMBRIEL: &str = tk("Umbriel");
+/// The pages Umbriel's own options belong to: they carry what every
+/// compositor has, plus Umbriel's detail where it is documented.
+pub const WINDOW_LOOK: &str = tk("Window look");
+pub const EFFECTS: &str = tk("Effects");
 
 /// The cursor theme and size paths (the gallery and size chips write them).
 pub const CURSOR_THEME_PATH: &str = "/compositor/input/cursor/theme";
@@ -154,24 +157,24 @@ pub fn entries() -> Vec<Setting> {
         s(Compositor, HYPR_LAYOUT, "/compositor/hyprland/groupbar_height", tk("Group tab height"), "group:groupbar:height", optional(8.0, 40.0, 1.0, " px", 14.0)),
         // Umbriel extras: the rest of its [appearance] file, and the blur
         // behind Mandara's own surfaces.
-        s(Compositor, UMBRIEL, "/compositor/umbriel/outer_border_width", tk("Outer ring width"), tk("A second ring outside the border; 0 hides it"), optional(0.0, 10.0, 1.0, " px", 0.0)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/drag_opacity", tk("Opacity while dragging"), "", optional(0.3, 1.0, 0.01, "", 0.75)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/opaque_fullscreen", tk("Fullscreen covers the desktop"), tk("Off lets a translucent fullscreen window show, and blur, the desktop behind it"), Choice(TRI)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/prefer_no_csd", tk("Draw window decorations"), tk("Ask applications to leave decorations to Umbriel; they read this when they connect"), Choice(TRI)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/blur_radius", tk("Blur radius"), "", optional(0.0, 100.0, 1.0, " px", 5.0)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/blur_passes", tk("Blur passes"), "", optional(0.0, 8.0, 1.0, "", 2.0)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/blur_noise", tk("Blur noise"), tk("Grain over the blur"), optional(0.0, 1.0, 0.01, "", 0.02)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/blur_brightness", tk("Blur brightness"), "", optional(0.0, 2.0, 0.05, "×", 0.9)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/blur_contrast", tk("Blur contrast"), "", optional(0.0, 2.0, 0.05, "×", 0.9)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/blur_saturation", tk("Blur saturation"), tk("Above 1 makes the colours behind a window richer"), optional(0.0, 2.0, 0.05, "×", 1.1)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/blur_optimized", tk("Optimized blur"), tk("Faster blur on static backgrounds"), Choice(TRI)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/shadow_softness", tk("Shadow softness"), "", optional(0.0, 200.0, 1.0, " px", 10.0)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/shadow_x", tk("Shadow offset right / left"), "", optional(-200.0, 200.0, 1.0, " px", 2.0)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/shadow_y", tk("Shadow offset down / up"), "", optional(-200.0, 200.0, 1.0, " px", 2.0)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/shell_blur", tk("Blur behind panels"), "", Choice(TRI)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/shell_blur_popups", tk("Blur menus and tooltips"), "", Choice(TRI)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/shell_blur_ignore_alpha", tk("Blur stays under transparency"), tk("So a see-through bar or dock still shows the blur"), optional(0.0, 1.0, 0.05, "", 0.5)),
-        s(Compositor, UMBRIEL, "/compositor/umbriel/shell_live_blur", tk("Blur the windows behind panels"), tk("Panels, the dock and notifications blur the live content, not the wallpaper"), Choice(TRI)),
+        s(Compositor, WINDOW_LOOK, "/compositor/umbriel/outer_border_width", tk("Outer ring width"), tk("A second ring outside the border; 0 hides it"), optional(0.0, 10.0, 1.0, " px", 0.0)),
+        s(Compositor, WINDOW_LOOK, "/compositor/umbriel/drag_opacity", tk("Opacity while dragging"), "", optional(0.3, 1.0, 0.01, "", 0.75)),
+        s(Compositor, WINDOW_LOOK, "/compositor/umbriel/opaque_fullscreen", tk("Fullscreen covers the desktop"), tk("Off lets a translucent fullscreen window show, and blur, the desktop behind it"), Choice(TRI)),
+        s(Compositor, WINDOW_LOOK, "/compositor/umbriel/prefer_no_csd", tk("Draw window decorations"), tk("Ask applications to leave decorations to Umbriel; they read this when they connect"), Choice(TRI)),
+        s(Compositor, EFFECTS, "/compositor/umbriel/blur_radius", tk("Blur radius"), "", optional(0.0, 100.0, 1.0, " px", 5.0)),
+        s(Compositor, EFFECTS, "/compositor/umbriel/blur_passes", tk("Blur passes"), "", optional(0.0, 8.0, 1.0, "", 2.0)),
+        s(Compositor, EFFECTS, "/compositor/umbriel/blur_noise", tk("Blur noise"), tk("Grain over the blur"), optional(0.0, 1.0, 0.01, "", 0.02)),
+        s(Compositor, EFFECTS, "/compositor/umbriel/blur_brightness", tk("Blur brightness"), "", optional(0.0, 2.0, 0.05, "×", 0.9)),
+        s(Compositor, EFFECTS, "/compositor/umbriel/blur_contrast", tk("Blur contrast"), "", optional(0.0, 2.0, 0.05, "×", 0.9)),
+        s(Compositor, EFFECTS, "/compositor/umbriel/blur_saturation", tk("Blur saturation"), tk("Above 1 makes the colours behind a window richer"), optional(0.0, 2.0, 0.05, "×", 1.1)),
+        s(Compositor, EFFECTS, "/compositor/umbriel/blur_optimized", tk("Optimized blur"), tk("Faster blur on static backgrounds"), Choice(TRI)),
+        s(Compositor, EFFECTS, "/compositor/umbriel/shadow_softness", tk("Shadow softness"), "", optional(0.0, 200.0, 1.0, " px", 10.0)),
+        s(Compositor, EFFECTS, "/compositor/umbriel/shadow_x", tk("Shadow offset right / left"), "", optional(-200.0, 200.0, 1.0, " px", 2.0)),
+        s(Compositor, EFFECTS, "/compositor/umbriel/shadow_y", tk("Shadow offset down / up"), "", optional(-200.0, 200.0, 1.0, " px", 2.0)),
+        s(Compositor, EFFECTS, "/compositor/umbriel/shell_blur", tk("Blur behind panels"), "", Choice(TRI)),
+        s(Compositor, EFFECTS, "/compositor/umbriel/shell_blur_popups", tk("Blur menus and tooltips"), "", Choice(TRI)),
+        s(Compositor, EFFECTS, "/compositor/umbriel/shell_blur_ignore_alpha", tk("Blur stays under transparency"), tk("So a see-through bar or dock still shows the blur"), optional(0.0, 1.0, 0.05, "", 0.5)),
+        s(Compositor, EFFECTS, "/compositor/umbriel/shell_live_blur", tk("Blur the windows behind panels"), tk("Panels, the dock and notifications blur the live content, not the wallpaper"), Choice(TRI)),
     ]
 }
 

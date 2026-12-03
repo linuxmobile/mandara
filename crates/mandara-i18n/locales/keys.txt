@@ -669,6 +669,7 @@ Answered in {ms} ms
 Anti-banding dither
 Antoine de Saint-Exupéry
 Anton Chekhov
+Any
 Any grade
 Any picture, cut out with a white border
 Any screen edge; panels open toward the middle (sideways from a side bar)
@@ -710,7 +711,6 @@ Append a line to a note
 Append the single include line to your compositor config (backup kept)
 Application launcher (Super+Space)
 Applications
-Applications can ask to blur part of their own surface
 Applications folder
 Applies in the launcher (and the dock). Empty fields keep the app's own name or icon.
 Applies instantly
@@ -2138,6 +2138,7 @@ Dhu al-Qadah
 Dhuhr
 Diagonal band
 Dial
+Dialogs
 Diameter
 Diary, 1944
 Diary, 1953
@@ -3335,7 +3336,6 @@ Home Manager
 Home cards and action tiles in the main menu wear faint geometric patterns
 Home folder
 Homepage
-Honour apps' own blur
 Honour your parents
 Hook ran — see recent runs
 Hook time limit
@@ -4507,10 +4507,9 @@ Match colors
 Match colors to wallpaper
 Match display
 Match theme
-Match windows by app id or title (regular expressions) and choose what happens to them. Options a compositor can't do are dimmed for it and left out of its file.
+Match windows by app id, title, layout or output (regular expressions), or by scratchpad, dialog and maximized state, then choose what happens to them. Options a compositor can't do are dimmed for it and left out of its file.
 Match windows to apps
 Matches every notification
-Matches nothing yet — set an app id or a title
 Matching icons
 Material
 Material 3: outlined toggles, filled fields, tinted choices
@@ -4522,6 +4521,7 @@ Material You: a full tonal palette generated from the wallpaper, re-derived when
 Matsuo Bashō
 Maximize
 Maximize or restore a window
+Maximized to edges
 Maxims and Reflections
 Maximum generated tokens; the server owns its model and hardware limits
 Maximum height
@@ -4935,6 +4935,7 @@ NixOS
 NixOS system generations (and home-manager's), newest first
 NixOS {version}
 NixOS: how many of the newest generations a clean-up keeps (the running and booted ones always stay)
+No
 No API key saved for this server
 No AUR helper is installed (paru, yay, pikaur, Aura, trizen or Shelly)
 No Bluetooth adapter
@@ -5505,6 +5506,7 @@ Only the thin sliders use it now: the Pill and Segmented designs mark the value 
 Only this display's windows
 Only used when the system can't report camera use instantly
 Only what I changed
+Only while the rule matches
 Only windows on the focused workspace or tags
 Only with the commands permission: up to {n} Mandara commands per call
 Opacity
@@ -5542,6 +5544,7 @@ Open in editor
 Open in terminal
 Open in the reader
 Open link
+Open maximized
 Open notes as preview
 Open on hover
 Open or close the main menu
@@ -6858,6 +6861,7 @@ Score
 Score in the bar
 Score {score}
 Scores and comment counts need your own Reddit app (Studio → Plugins → Reddit)
+Scratchpad windows
 Screen
 Screen backlight
 Screen capture
@@ -8620,6 +8624,7 @@ This recorder can't write that format here
 This recording has no microphone
 This request is too large
 This restarts the computer; repeat as `session reboot-to {target} confirm`
+This rule matches nothing yet — set any match
 This server manages model loading and memory use.
 This server sends its stream in a way Mandara can't play yet
 This session
@@ -8944,7 +8949,6 @@ Ubuntu's classic sounds, with a drum-led login
 Ubuntu's default before Yaru
 Ultrawide
 Ultrawide (3440 × 1440)
-Umbriel
 Umbriel reads your config.toml after Mandara's file, so a value you set there wins. Each workspace keeps its own layout; the bar's layout pill switches it.
 Umm al-Qura
 Unavailable
@@ -9598,6 +9602,7 @@ Ye were not made to live like unto brutes, but for pursuit of virtue and of know
 Year
 Year in dots
 Yellow
+Yes
 Yes, remove it anyway
 Yesterday
 Yoshida Kenkō
@@ -9879,7 +9884,9 @@ e.g. 192.168.1.1 (- for none)
 e.g. 192.168.1.20/24 (- for none)
 e.g. 2560x1440@144, 1.5, 90, 1920,0, on
 e.g. 45, 90m, 2h, 1d
+e.g. HDMI-A-1
 e.g. Mandara hotspot
+e.g. scrolling
 eSuru++
 edited
 enabled
