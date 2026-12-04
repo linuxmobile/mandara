@@ -79,11 +79,17 @@ pub const DEFAULT_BAR_LEVEL: bool = true;
 /// A monitor read costs about 100 ms on its thread; a write is finishing,
 /// so don't read over it (the monitor would see two conversations at once).
 const AFTER_WRITE: Duration = Duration::from_millis(1500);
+/// The bar's own DDC/CI read for a machine with no backlight: a level that
+/// changes elsewhere (the keys) arrives through the shell's own state, so this
+/// is a fallback, not a poll.
+const FIRST_READ_EVERY: Duration = Duration::from_secs(30);
 /// A view that rendered within this window still counts as on screen.
 const SEEN: Duration = Duration::from_millis(1500);
 /// The backlight's level is re-read from sysfs at most this often, so a
 /// slider drag (a render per pointer event) doesn't read a file per frame.
 const LEVEL_CACHE: Duration = Duration::from_millis(200);
+/// How often a machine without a backlight looks for one again.
+const SCAN_EVERY: Duration = Duration::from_secs(10);
 /// Percent per whole, and the fraction one step of the scroll wheel moves.
 const PERCENT: f32 = 100.0;
 const SCROLL_STEP: f32 = 0.05;
@@ -129,6 +135,11 @@ struct Live {
     panel_seen: Option<Instant>,
     /// When a write last went out, so reads don't collide with it.
     wrote_at: Option<Instant>,
+    /// When the bar last asked for a level, and whether a read is in flight.
+    read_at: Option<Instant>,
+    /// When the backlight was last looked for (it may appear later).
+    scanned_at: Option<Instant>,
+    reading: bool,
     views: ViewSet,
 }
 
@@ -142,6 +153,9 @@ thread_local! {
         task: None,
         panel_seen: None,
         wrote_at: None,
+        read_at: None,
+        scanned_at: None,
+        reading: false,
         views: ViewSet::default(),
     }));
 }
@@ -151,14 +165,23 @@ fn live() -> Rc<RefCell<Live>> {
 }
 
 impl Live {
-    /// The backlight, re-read from sysfs when the cached level is stale.
-    /// A few microseconds per read, so a render can do it.
+    /// The backlight, found once and then re-read from sysfs when the cached
+    /// level is stale. A few microseconds per read, so a render can do it.
     fn backlight(&mut self) -> Option<Backlight> {
-        if self.builtin_at.is_none_or(|at| at.elapsed() > LEVEL_CACHE) {
-            if let Some(name) = self.builtin.as_ref().map(|b| b.name.clone()) {
-                self.builtin = backlight::read(&name);
+        if self.builtin_at.is_some_and(|at| at.elapsed() <= LEVEL_CACHE) {
+            return self.builtin.clone();
+        }
+        self.builtin_at = Some(Instant::now());
+        match self.builtin.as_ref().map(|b| b.name.clone()) {
+            // Known: the same device, re-read (and found again if it moved).
+            Some(name) => self.builtin = backlight::read(&name).or_else(backlight::primary),
+            // A machine with no backlight is asked again only now and then:
+            // docking, a `backlight` module loaded late, a kernel update.
+            None if self.scanned_at.is_none_or(|at| at.elapsed() > SCAN_EVERY) => {
+                self.scanned_at = Some(Instant::now());
+                self.builtin = backlight::primary();
             }
-            self.builtin_at = Some(Instant::now());
+            None => {}
         }
         self.builtin.clone()
     }
@@ -261,6 +284,7 @@ fn read_monitors(l: &Rc<RefCell<Live>>, cx: &mut App) {
             lb.access = access;
             lb.monitors = monitors;
             lb.loaded = true;
+            lb.reading = false;
             lb.views.clone()
         };
         if let Some(first) = live.borrow().monitors.first() {
@@ -342,12 +366,45 @@ fn level_icon(level: f32) -> &'static str {
     if level <= 0.34 { "sunset" } else { "sun" }
 }
 
+/// The level the bar shows: the shell's own (the keys and the OSD keep it),
+/// else the backlight read from sysfs, else what DDC/CI reports. A machine
+/// with only external monitors has no level until one is read, so the first
+/// read is started here — once, and again only every [`FIRST_READ_EVERY`].
+fn bar_level(cx: &mut App) -> Option<f32> {
+    let level = crate::osd::brightness_level(cx).or_else(|| backlight::primary().map(|b| b.level()));
+    if level.is_none() {
+        first_read(cx);
+    }
+    level
+}
+
+/// Reads the external monitors once for the bar (they can only be dimmed over
+/// DDC/CI, and nothing else reports their level while the panel is closed).
+fn first_read(cx: &mut App) {
+    let l = live();
+    let due = {
+        let mut lb = l.borrow_mut();
+        // An open panel's poll owns the bus.
+        if lb.task.is_some() || lb.reading || !ddc_enabled(cx) {
+            return;
+        }
+        let due = lb.read_at.is_none_or(|at| at.elapsed() > FIRST_READ_EVERY);
+        if due {
+            lb.read_at = Some(Instant::now());
+        }
+        due
+    };
+    if !due {
+        return;
+    }
+    l.borrow_mut().reading = true;
+    read_monitors(&l, cx);
+}
+
 fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
     live().borrow().views.track(window);
-    let level = crate::osd::brightness_level(cx);
+    let level = bar_level(cx);
     let show_level = crate::state::config(cx).read(cx).snapshot().plugins.setting(ID, "bar_level", DEFAULT_BAR_LEVEL);
-    let Some(level) = level else { return div().into_any_element() };
-    let icon_name = level_icon(level);
     div()
         .id("brightness-bar")
         .flex()
@@ -355,8 +412,8 @@ fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyE
         .items_center()
         .gap(px(BAR_GAP_PX))
         .font_features(tabular_nums())
-        .child(icon(icon_name, crate::style::bar_icon(BAR_ICON_PX), palette.on_surface))
-        .when(show_level, |el| el.child(div().text_color(palette.on_surface_variant.hsla()).child(percent_text(level))))
+        .child(icon(level.map_or("sun", level_icon), crate::style::bar_icon(BAR_ICON_PX), palette.on_surface))
+        .when(show_level && level.is_some(), |el| el.child(div().text_color(palette.on_surface_variant.hsla()).child(percent_text(level.unwrap_or(1.0)))))
         .on_scroll(|e: &ScrollEvent, _, cx| {
             let dy = match e.delta {
                 ScrollDelta::Lines(l) => l.y,
@@ -597,6 +654,9 @@ mod tests {
             task: None,
             panel_seen: None,
             wrote_at: None,
+            read_at: None,
+            scanned_at: None,
+            reading: false,
             views: ViewSet::default(),
         };
         let rows = live.displays();
@@ -615,13 +675,17 @@ mod tests {
     fn rows_follow_the_hardware_that_is_there() {
         let mut live = Live {
             builtin: None,
-            builtin_at: None,
+            // Scanned just now: this test is about a machine without one.
+            builtin_at: Some(Instant::now()),
+            scanned_at: Some(Instant::now()),
             monitors: vec![monitor("DP-1", 70, 100)],
             loaded: true,
             access: Access::Ready,
             task: None,
             panel_seen: None,
             wrote_at: None,
+            read_at: None,
+            reading: false,
             views: ViewSet::default(),
         };
         assert_eq!(live.displays().len(), 1);
@@ -642,11 +706,41 @@ mod tests {
             task: None,
             panel_seen: None,
             wrote_at: None,
+            read_at: None,
+            scanned_at: None,
+            reading: false,
             views: ViewSet::default(),
         };
         // The device doesn't exist here, so the re-read drops it rather than
-        // showing a stale level.
-        assert!(live.backlight().is_none());
+        // showing a stale level (a real backlight on this machine may be
+        // found instead).
+        assert!(live.backlight().is_none_or(|b| b.name != "missing-device"));
+    }
+
+    /// The machine's own panel is looked for on the first render, not only
+    /// re-read: an empty list made the panel show external monitors alone.
+    #[test]
+    fn the_backlight_is_looked_for_once() {
+        let mut live = Live {
+            builtin: None,
+            builtin_at: None,
+            monitors: Vec::new(),
+            loaded: false,
+            access: Access::Ready,
+            task: None,
+            panel_seen: None,
+            wrote_at: None,
+            read_at: None,
+            scanned_at: None,
+            reading: false,
+            views: ViewSet::default(),
+        };
+        let _ = live.backlight();
+        assert!(live.scanned_at.is_some(), "the first render looks for a backlight");
+        let first = live.scanned_at;
+        // And not again on every frame.
+        let _ = live.backlight();
+        assert_eq!(live.scanned_at, first);
     }
 
     #[test]
