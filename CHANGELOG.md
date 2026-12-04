@@ -199,6 +199,11 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   drawn in the slider's accent, and the stop dot sits in from the end. The thin
   sliders in Studio's settings share the same corners.
 
+- **The Looks gallery keeps its cards small.** A half-width window now shows
+  the same three looks per row as a full one instead of two oversized cards,
+  and a wider window adds columns of the same size rather than stretching
+  three cards across the page.
+
 - **Studio's window follows your compositor.** It asks for server-side
   decorations and takes the answer: where the compositor draws a title bar
   (KWin/Plasma, COSMIC, labwc and Umbriel) Studio draws no bar or buttons of

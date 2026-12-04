@@ -52,8 +52,9 @@ const SHOWN_ABOVE: &[&str] = &["/theme/mode", "/theme/source/variant"];
 /// The app-theme switches, drawn as tiles by `app_templates::native`.
 const APP_THEMES_GROUP: &str = "App themes";
 
-/// The looks grid and tile drawing.
-const LOOK_GRID: CardGrid = CardGrid { min_w: 280.0, max_w: 460.0, gap: SPACE_16_PX };
+/// The looks grid and tile drawing. Cards stay compact: a half-width window
+/// keeps the three columns a full one has instead of two oversized cards.
+const LOOK_GRID: CardGrid = CardGrid { min_w: 200.0, max_w: 340.0, gap: SPACE_16_PX };
 const THUMB_H_PX: f32 = 150.0;
 const THUMB_BAR_PX: f32 = 7.0;
 const THUMB_HAIRLINE_PX: f32 = 4.0;
@@ -802,6 +803,32 @@ impl StudioView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_looks_grid_keeps_three_compact_columns() {
+        use crate::app::grid::{fit, PageMetrics};
+        // A half-width window shows the three columns a full one has, so the
+        // gallery does not double the size of every card.
+        for window_w in [940.0, 1120.0] {
+            let page = PageMetrics::for_width(window_w);
+            let grid = fit(page.column_w, LOOK_GRID).balanced(LOOKS.len());
+            assert_eq!(grid.cols, 3, "{window_w} px: {page:?}");
+            assert!(grid.card_w <= LOOK_GRID.max_w, "{window_w} px: {grid:?}");
+            assert!(grid.card_w >= LOOK_GRID.min_w, "{window_w} px: too narrow ({grid:?})");
+        }
+        // Wider windows add columns of the same size instead of growing three
+        // cards across the whole page.
+        for window_w in [1280.0, 1600.0] {
+            let grid = fit(PageMetrics::for_width(window_w).column_w, LOOK_GRID).balanced(LOOKS.len());
+            assert!(grid.cols > 3, "{window_w} px: {grid:?}");
+            assert!(grid.card_w >= LOOK_GRID.min_w && grid.card_w <= LOOK_GRID.max_w, "{window_w} px: {grid:?}");
+        }
+        // A narrow window drops to two cards rather than slivers.
+        let narrow = PageMetrics::for_width(560.0);
+        let grid = fit(narrow.column_w, LOOK_GRID).balanced(LOOKS.len());
+        assert_eq!(grid.cols, 2, "{narrow:?}");
+        assert!(grid.card_w >= LOOK_GRID.min_w, "{grid:?}");
+    }
 
     #[test]
     fn every_look_blurb_is_marked_for_translation() {
