@@ -19,6 +19,7 @@
 mod launcher_looks;
 mod beacon_keyboard;
 mod launcher_agent;
+mod launcher_complete;
 mod launcher_hint;
 mod launcher_data;
 
@@ -2106,6 +2107,46 @@ impl LauncherView {
         self.refilter(cx);
     }
 
+    /// Tab: finishes the word under the caret in a command line — the next
+    /// word of the command's path, then each argument, from its choices and
+    /// the values the shell knows ([`launcher_complete`]). False when the
+    /// query is no command line, so Tab keeps its other jobs.
+    fn complete(&mut self, cx: &mut Context<Self>) -> bool {
+        let commands: Vec<launcher_complete::Completable> = cx
+            .global::<mandara_plugins::PluginRegistry>()
+            .commands
+            .all()
+            .iter()
+            .map(|c| launcher_complete::Completable { path: c.path, args: c.args.clone(), examples: c.examples.clone() })
+            .collect();
+        let selected = match self.results.get(self.selected) {
+            Some(Item::Entry(entry)) => match &entry.run {
+                Run::Command { words, .. } => Some(words.join(" ")),
+                _ => None,
+            },
+            _ => None,
+        };
+        let step = launcher_complete::step(&self.query, self.caret, &commands, selected.as_deref(), &|arg, command| launcher_complete::live(arg, command, cx));
+        let Some(step) = step else { return false };
+        self.replace_chars(step.start, step.end, &step.text);
+        self.refilter(cx);
+        cx.notify();
+        true
+    }
+
+    /// Replaces the chars `start..end` of the query with `text` and puts the
+    /// caret after it.
+    fn replace_chars(&mut self, start: usize, end: usize, text: &str) {
+        let chars: Vec<char> = self.query.chars().collect();
+        let start = start.min(chars.len());
+        let end = end.clamp(start, chars.len());
+        let mut out: String = chars[..start].iter().collect();
+        out.push_str(text);
+        out.extend(chars[end..].iter());
+        self.query = out;
+        self.caret = start + text.chars().count();
+    }
+
     /// Byte offset of the caret.
     fn caret_byte(&self) -> usize {
         self.query.char_indices().nth(self.caret).map(|(i, _)| i).unwrap_or(self.query.len())
@@ -2116,6 +2157,12 @@ impl LauncherView {
         let count = self.count();
         self.blink_from = Instant::now();
         let beacon = self.look.style == mandara_config::workflow::LauncherStyle::Beacon;
+        // Tab finishes a command line: the next word of its path, then each
+        // argument from the catalog and the values the shell knows. Where
+        // there is nothing to finish it keeps its other jobs below.
+        if k.key == "tab" && !k.modifiers.shift && !k.modifiers.control && !k.modifiers.alt && self.complete(cx) {
+            return;
+        }
         if beacon_keyboard::handle(self.look.style, &self.focus, k, window, cx) {
             return;
         }
