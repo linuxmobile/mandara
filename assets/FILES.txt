@@ -85,6 +85,9 @@ assets/plugins/boot-look/icon.svg
 assets/plugins/breaks/cover.png
 assets/plugins/breaks/icon.png
 assets/plugins/breaks/icon.svg
+assets/plugins/brightness/cover.png
+assets/plugins/brightness/icon.png
+assets/plugins/brightness/icon.svg
 assets/plugins/ci/cover.png
 assets/plugins/ci/icon.png
 assets/plugins/ci/icon.svg

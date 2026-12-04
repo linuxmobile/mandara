@@ -6,9 +6,20 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, Arabic font syncing, Stash reliability, and Clipboard memory usage and click-paste.
+Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, Arabic font syncing, Stash reliability, and Clipboard memory usage and click-paste.
 
 ### New
+
+- **A Brightness plugin for the bar, with one slider per display.** Its panel
+  lists this machine's own panel and every external monitor that answers
+  DDC/CI, each with its own slider and percentage: dim the laptop panel
+  without touching the desk monitor, or set each one exactly. The bar icon
+  shows the level (switch it off in its settings) and scrolls to dim
+  everything, and the brightness keys, the OSD and the panel always agree.
+  External monitors are read again only while the panel is open, so nothing
+  runs in the background; when DDC/CI can't be reached the panel says why
+  (the `i2c-dev` module, the `i2c` group). `mandara msg brightness displays`
+  and `brightness display <display> <percent>` script it.
 
 - **Tab finishes a command in the launcher, arguments included.** Type
   `display bri` and Tab gives you `display brightness `, then the connected

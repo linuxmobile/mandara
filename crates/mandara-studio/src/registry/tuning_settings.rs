@@ -10,7 +10,7 @@
 use mandara_config::desktop::defaults as desktop;
 use mandara_config::surfaces::ranges;
 use mandara_i18n::tk;
-use mandara_ui::plugins::{authenticator, bluetooth, clock, containers, drives, net_speed, network, notes, processes, resources, services, todo};
+use mandara_ui::plugins::{authenticator, bluetooth, brightness, clock, containers, drives, net_speed, network, notes, processes, resources, services, todo};
 use serde_json::Value;
 
 use super::surface_settings::PANELS;
@@ -23,6 +23,7 @@ const CONTAINERS: &str = tk("Containers");
 const SERVICES: &str = tk("Services");
 const DRIVES: &str = tk("Drives");
 const NET_SPEED: &str = tk("Network speed");
+const BRIGHTNESS: &str = tk("Brightness");
 const NETWORK: &str = tk("Network");
 const CLOCK: &str = tk("Clock");
 const TODO: &str = tk("To-do");
@@ -73,6 +74,9 @@ pub fn entries() -> Vec<Setting> {
         // Drives
         plugin(DRIVES, "/plugins/settings/drives/usage_every_s", REFRESH, tk("How often drive usage is read again while the panel is open"), ints(drives::USAGE_EVERY_S_RANGE, S_STEP, " s"), drives::DEFAULT_USAGE_EVERY_S),
         plugin(DRIVES, "/plugins/settings/drives/full_warn_percent", tk("Nearly full at"), tk("A volume this full turns its ring amber"), ints(drives::FULL_WARN_RANGE, PERCENT_STEP, " %"), drives::DEFAULT_FULL_WARN_PERCENT),
+        // Brightness
+        sd(Plugins, BRIGHTNESS, "/plugins/settings/brightness/bar_level", tk("Percentage in the bar"), tk("Show the brightness beside the bar icon"), Control::Toggle, Value::from(brightness::DEFAULT_BAR_LEVEL)),
+        plugin(BRIGHTNESS, "/plugins/settings/brightness/refresh_s", REFRESH, tk("How often an open brightness panel re-reads the external monitors"), ints(brightness::REFRESH_S_RANGE, S_STEP, " s"), brightness::DEFAULT_REFRESH_S),
         // Network speed / Network
         plugin(NET_SPEED, "/plugins/settings/net-speed/interval_s", REFRESH, tk("How often transfer rates are measured"), ints(net_speed::INTERVAL_S_RANGE, S_STEP, " s"), net_speed::DEFAULT_INTERVAL_S),
         plugin(NETWORK, "/plugins/settings/network/networks_shown", tk("Networks shown"), tk("Other Wi-Fi networks listed in the panel"), ints(network::NETWORKS_SHOWN_RANGE, COUNT_STEP, ""), network::DEFAULT_NETWORKS_SHOWN),

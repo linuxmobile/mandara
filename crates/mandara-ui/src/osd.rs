@@ -1086,6 +1086,12 @@ fn remember_backlight(level: f32) {
     BACKLIGHT_LEVEL.store(level.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
 }
 
+/// Records a backlight level written elsewhere (the brightness panel), so the
+/// brightness keys, the OSD and every slider read the level the hardware has.
+pub fn note_backlight(level: f32) {
+    remember_backlight(level);
+}
+
 /// The screen brightness (`0..=1`) for sliders: the laptop backlight, else
 /// the external monitors' DDC/CI level. `None` when neither can be changed.
 pub fn brightness_level(cx: &App) -> Option<f32> {

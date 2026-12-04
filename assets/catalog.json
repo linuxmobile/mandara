@@ -125,6 +125,13 @@
     "panel": null
   },
   {
+    "id": "brightness",
+    "name": "Brightness",
+    "palette": "twilight",
+    "motif": "sun",
+    "angle": -4
+  },
+  {
     "id": "screenshot",
     "name": "Screenshot",
     "palette": "corniche",

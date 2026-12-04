@@ -29,7 +29,7 @@ running can finish; disabling the plugin prevents a follow-up refresh.
 </tr>
 </table>
 
-The 88 first-party plugins (52 of them ship switched off, marked *opt-in*):
+The 89 first-party plugins (52 of them ship switched off, marked *opt-in*):
 
 | Plugin | What it does |
 |---|---|
@@ -60,6 +60,7 @@ The 88 first-party plugins (52 of them ship switched off, marked *opt-in*):
 | **Bluetooth** | Bluetooth devices |
 | **Audio** | Output/input selection, volume and microphone |
 | **Quick settings** | Toggles for the sidebar, and an optional brightness chip for the bar |
+| **Brightness** | One slider per display in the bar: this panel's backlight and every external monitor over DDC/CI, each with its own percentage; scroll the bar icon to dim everything, and the brightness keys, the OSD and this panel always agree |
 | **Screenshot** | Region, window and screen capture, and screen recording (GPU Screen Recorder, wf-recorder or the built-in AV1 encoder) with pause, sound and recent recordings |
 | **Clipboard** | Clipboard history sorted by kind, with collections |
 | **Main menu** | Right-click empty bar space |

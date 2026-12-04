@@ -56,6 +56,7 @@
 1 thing to look at
 1 update
 1 when left out: another at random; negative: that many back through what was shown
+1-100
 100% CPU
 100% GPU
 100% Rust
@@ -1140,6 +1141,7 @@ Built for {arch}, but this computer is {host}: it probably won't start.
 Built in
 Built the new generation
 Built-in
+Built-in display
 Built-in encoder
 Built-in encoder width
 Built-in ids can't be overridden: a plugin whose id matches a built-in plugin is skipped.
@@ -2543,6 +2545,7 @@ Every day is a new beginning
 Every display
 Every display gets its own wallpaper from the slideshow; off, they all change together
 Every display is off
+Every display that can dim, with its brightness in percent
 Every edit in Studio, newest first. Undo one, or go back to before it.
 Every entry's name beside its icon, or a narrow icon-only column
 Every fast you keep is remembered at a gate of its own.
@@ -2623,6 +2626,9 @@ External brightness
 External monitor brightness is off
 External monitor brightness is off (Studio → Displays)
 External monitors answering DDC/CI and their brightness (JSON text)
+External monitors need permission for /dev/i2c-* (Studio → Displays explains how)
+External monitors need permission for /dev/i2c-*: add yourself to the {group} group
+External monitors need the i2c-dev kernel module (sudo modprobe i2c-dev)
 External monitors over DDC/CI, and how the brightness keys move them
 Extra
 Extra app, folder and file icons that extend the Adwaita set
@@ -3438,6 +3444,7 @@ How meters and progress bars are drawn
 How much of it has passed
 How much of the screen edge the notch spans
 How often CPU, memory, temperatures and the busiest apps are sampled (the bar rings too)
+How often an open brightness panel re-reads the external monitors
 How often drive usage is read again while the panel is open
 How often every check runs in the background
 How often failed units are counted for the chip's badge
@@ -4285,6 +4292,7 @@ Look within. Within is the fountain of good, and it will ever bubble up, if thou
 Looking at /proc/net
 Looking at how this machine boots…
 Looking for Ollama…
+Looking for displays…
 Looking for generated wallpapers…
 Looking for installed apps…
 Looking for lyrics…
@@ -4942,6 +4950,7 @@ No
 No API key saved for this server
 No AUR helper is installed (paru, yay, pikaur, Aura, trizen or Shelly)
 No Bluetooth adapter
+No DDC/CI monitor answered
 No DDC/CI monitors answered
 No Docker or Podman socket found
 No Flatpak apps found
@@ -5019,6 +5028,7 @@ No date
 No desktop widget {id}
 No device matching "{query}"
 No devices yet
+No display can dim: this machine has no backlight and no monitor answers DDC/CI
 No display named {name}
 No download for this system in the release
 No downloads yet
@@ -5801,6 +5811,7 @@ Per-app output
 Per-app rules
 Per-app sound needs PulseAudio or PipeWire; FreeBSD's own sound system has one volume per device
 Per-tag layouts
+Percentage in the bar
 Perfect your wudu
 Performance
 Performance limited: {reason}
@@ -6867,6 +6878,8 @@ Scores and comment counts need your own Reddit app (Studio → Plugins → Reddi
 Scratchpad windows
 Screen
 Screen backlight
+Screen brightness
+Screen brightness for this panel and external monitors
 Screen capture
 Screen casts through the desktop portal (tools that capture directly can't be seen)
 Screen center
@@ -7078,6 +7091,7 @@ Set as wallpaper
 Set as wallpaper when it's done
 Set microphone volume in percent
 Set one app stream's volume in percent (0-150)
+Set one display's brightness in percent (built-in or a connector name)
 Set output volume in percent (0-150)
 Set per wallpaper while the automatic split is on
 Set shortcut
@@ -7259,6 +7273,7 @@ Show system accounts ({n})
 Show system partitions
 Show the bar on the left edge
 Show the bar on the right edge
+Show the brightness beside the bar icon
 Show the chain of narrators
 Show the confirmation card for AppImages, Flatpaks and portable apps too (native packages always ask)
 Show the date
@@ -9807,6 +9822,7 @@ bar style
 boot entry id (see `session boot-entries`) or firmware
 boot entry id, e.g. windows.conf
 built in
+built-in, a connector such as DP-1, or all
 by {author}
 by {author} · v{version}
 by {author} · {stars} stars
@@ -10012,6 +10028,7 @@ local template document
 local time, HH:MM
 logical px from the left
 logical px from the top
+logind didn't answer
 look id (see look list)
 look to switch to (leave out to show the current one)
 lookup failed
@@ -10233,6 +10250,7 @@ the feed's structure is broken
 the file doesn't match its checksum
 the file to share
 the installed copy isn't the published {version} build
+the monitor didn't answer
 the new name
 the patch couldn't be used ({reason})
 the plugin folder (plugin.toml and plugin.wasm)
@@ -10394,6 +10412,7 @@ your default
 {count} contributions in the last year · {days}-day streak
 {count} databases
 {count} days
+{count} displays
 {count} entries for other desktops (not started here)
 {count} files selected
 {count} h
