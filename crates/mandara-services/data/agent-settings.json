@@ -11543,6 +11543,28 @@
     "values": []
   },
   {
+    "path": "/plugins/settings/brightness/bar_level",
+    "section": "Plugins",
+    "group": "Brightness",
+    "label": "Percentage in the bar",
+    "help": "Show the brightness beside the bar icon",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/brightness/refresh_s",
+    "section": "Plugins",
+    "group": "Brightness",
+    "label": "Refresh every",
+    "help": "How often an open brightness panel re-reads the external monitors",
+    "kind": "integer",
+    "minimum": 2.0,
+    "maximum": 60.0,
+    "values": []
+  },
+  {
     "path": "/plugins/settings/net-speed/interval_s",
     "section": "Plugins",
     "group": "Network speed",

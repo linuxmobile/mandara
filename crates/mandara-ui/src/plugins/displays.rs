@@ -173,6 +173,14 @@ pub fn min_level(cx: &App) -> f32 {
     config(cx).read(cx).get().displays.brightness.floor_percent() as f32 / PERCENT
 }
 
+/// Records a monitor level written through the brightness panel, so the
+/// brightness keys, the OSD and quick settings read the same value.
+pub fn note_external_level(level: f32, cx: &mut App) {
+    cx.default_global::<DdcLevel>().0 = Some(level.clamp(0.0, 1.0));
+    cx.default_global::<DdcCapable>().0 = true;
+    cx.refresh_windows();
+}
+
 /// The last known external-monitor brightness (desktops without a backlight).
 pub fn ddc_level(cx: &App) -> Option<f32> {
     cx.try_global::<DdcLevel>().and_then(|l| l.0)

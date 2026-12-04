@@ -17,6 +17,7 @@ mod settings_cache;
 pub mod compositor;
 pub mod containers;
 pub mod boot_look;
+pub mod brightness;
 pub mod cursors;
 pub mod icon_themes;
 pub mod core_commands;
@@ -182,6 +183,7 @@ pub fn register_builtin(registry: &mut PluginRegistry) {
     cursors::register(registry);
     icon_themes::register(registry);
     boot_look::register(registry);
+    brightness::register(registry);
     sound_themes::register(registry);
     crate::bt_pairing::register(registry);
     audio::register(registry);
