@@ -97,7 +97,12 @@
   Selection follows the same item when the results refresh. Catalog snapshots
   are released after the last launcher closes. `launcher search` and
   `launcher run` wait only for the data they need and stop waiting after ten
-  seconds if a drive does not respond.
+  seconds if a drive does not respond. **Tab finishes a command line** as you
+  type it: `display bri` → `display brightness `, then each argument in turn —
+  the connected outputs, a percentage, an enum's choices, on / off, a theme
+  id, a plugin id, a language, or the values the command's own examples show —
+  and a command line starting with `/` completes even its first word. Where
+  there is nothing to finish, Tab still moves the selection down.
   It learns what you open (frecency, kept on this computer, with up to 1,024
   recent ranking entries), shows pinned
   and recent apps first, and lists desktop actions (_New Private Window_).

@@ -6,9 +6,16 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, Arabic font syncing, Stash reliability, and Clipboard memory usage and click-paste.
+Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, Arabic font syncing, Stash reliability, and Clipboard memory usage and click-paste.
 
 ### New
+
+- **Tab finishes a command in the launcher, arguments included.** Type
+  `display bri` and Tab gives you `display brightness `, then the connected
+  outputs, then a percentage — the shell's own values, an argument's choices,
+  on / off, theme and plugin ids, languages, or what the command's examples
+  show, for every command the catalog documents. Where there is nothing to
+  finish, Tab still moves the selection.
 
 - **A right-click on a bar item opens its settings, where you are.** In Studio
   → Bars, a click on a bar item or a pool cell still opens the move / remove
