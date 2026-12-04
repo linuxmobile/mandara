@@ -30,7 +30,7 @@ use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config as MatcherConfig, Matcher};
 
 use super::designer::{DragChip, Lane, bar_capable, place};
-use super::plugin_modal::ModalView;
+use super::plugin_modal::{ModalView, has_settings};
 use super::popover::{self, Anchor, Appear};
 use super::{PLUGIN_CATEGORIES, StudioView, grid, plugin_icon, plugin_tile};
 use crate::text_field::TextField;
@@ -309,7 +309,7 @@ impl StudioView {
         cx.notify();
     }
 
-    fn close_plugin_menu(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn close_plugin_menu(&mut self, cx: &mut Context<Self>) {
         self.designer.appear.close();
         cx.notify();
     }
@@ -561,6 +561,7 @@ impl StudioView {
             None => None,
         };
         let menu_name = name.clone();
+        let id_popup = id.clone();
         div()
             .id(("designer-pool-cell", index))
             .group("pool-cell")
@@ -582,6 +583,15 @@ impl StudioView {
             .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
                 let at = e.position();
                 this.open_plugin_menu(Menu { id: id.clone(), name: menu_name.clone(), from, kind: MenuFor::Pool, at: (f32::from(at.x), f32::from(at.y)) }, cx);
+            }))
+            // A right-click opens the plugin's settings over this page, so a
+            // plugin is changed where you are looking at it.
+            .on_aux_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
+                if !e.is_secondary() {
+                    return;
+                }
+                this.close_plugin_menu(cx);
+                this.popup_plugin_settings(&id_popup, window, cx);
             }))
             .on_drag(drag, |chip, _, _, cx| cx.new(|_| chip.clone()))
             .into_any_element()
@@ -611,6 +621,7 @@ impl StudioView {
             Nudge(isize),
             To(Lane),
             Remove,
+            Settings,
             Details,
         }
         let mut items: Vec<Option<(&'static str, String, Act, bool)>> = Vec::new();
@@ -634,6 +645,11 @@ impl StudioView {
         items.push(None);
         if placed {
             items.push(Some(("close", t("Remove from bar").to_string(), Act::Remove, true)));
+        }
+        // Settings only for a plugin that has them; Details always.
+        let has_settings = cx.global::<PluginRegistry>().manifest(&menu.id).is_some_and(has_settings);
+        if has_settings {
+            items.push(Some(("sliders", t("Settings").to_string(), Act::Settings, false)));
         }
         items.push(Some(("info", t("Details").to_string(), Act::Details, false)));
 
@@ -669,6 +685,11 @@ impl StudioView {
                                 }
                                 Act::To(to) => place(&id, from, to, None, cx),
                                 Act::Remove => place(&id, from, Lane::Tray, None, cx),
+                                Act::Settings => {
+                                    this.close_plugin_menu(cx);
+                                    this.popup_plugin_settings(&id, window, cx);
+                                    return;
+                                }
                                 Act::Details => {
                                     this.close_plugin_menu(cx);
                                     this.open_plugin(&id, ModalView::Detail, window, cx);

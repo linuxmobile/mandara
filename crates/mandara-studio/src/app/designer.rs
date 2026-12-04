@@ -464,7 +464,7 @@ impl StudioView {
         let name = manifest.map_or_else(|| id.to_string(), |m| m.display_name());
         let ic = plugin_icon(id);
         let drag = DragChip { id: id.to_string(), from: lane, label: name.clone().into(), icon: ic, bg: p.primary, fg: p.on_primary };
-        let (id_rm, id_drop, id_menu, name_menu) = (id.to_string(), id.to_string(), id.to_string(), name.clone());
+        let (id_rm, id_drop, id_menu, name_menu, id_popup) = (id.to_string(), id.to_string(), id.to_string(), name.clone(), id.to_string());
         let tile = match manifest {
             Some(m) => plugin_tile(m, ZONE_TILE_PX, enabled, scale, p),
             None => div().size(px(ZONE_TILE_PX)).flex_none().row().items_center().justify_center().child(icon(ic, ICON_13_PX, p.on_surface_variant)).into_any_element(),
@@ -518,6 +518,15 @@ impl StudioView {
                     this.open_plugin_menu(Menu { id: id_menu.clone(), name: name_menu.clone(), from: lane, kind: MenuFor::Zone { index, len }, at: (f32::from(at.x), f32::from(at.y)) }, cx);
                 }))
             })
+            // A right-click opens the plugin's settings over this page, so a
+            // plugin is changed where you are looking at it.
+            .on_aux_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
+                if !e.is_secondary() {
+                    return;
+                }
+                this.close_plugin_menu(cx);
+                this.popup_plugin_settings(&id_popup, window, cx);
+            }))
             .on_drag(drag, |chip, _, _, cx| cx.new(|_| chip.clone()))
             // Dropping on an item inserts before it.
             .drag_over::<DragChip>(move |s, _, _, _| s.border_color(gpui::rgb(0x6aa0ff)).border_2())

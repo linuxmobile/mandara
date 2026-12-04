@@ -607,8 +607,23 @@ pub(super) fn unsupported_chip(p: &MandaraPalette) -> gpui::Div {
 }
 
 impl StudioView {
-    /// Opens `id`'s detail or settings modal (Plugins page underneath).
+    /// Opens `id`'s detail or settings modal (Plugins page underneath). The
+    /// pills inside a modal that is already up switch its view in place.
     pub fn open_plugin(&mut self, id: &str, view: ModalView, window: &mut Window, cx: &mut Context<Self>) {
+        let navigate = !self.modal.open;
+        self.reveal_plugin(id, view, navigate, window, cx);
+    }
+
+    /// Opens `id`'s settings as a popup over the page on screen: the section
+    /// and its tabs stay, so a right-click on a bar item or a pool cell never
+    /// leaves Bars.
+    pub(super) fn popup_plugin_settings(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.reveal_plugin(id, ModalView::Settings, false, window, cx);
+    }
+
+    /// Opens a plugin's modal. `navigate`: the Plugins page underneath, for a
+    /// deep link from elsewhere.
+    fn reveal_plugin(&mut self, id: &str, view: ModalView, navigate: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(manifest) = cx.global::<PluginRegistry>().manifest(id).cloned() else {
             tracing::warn!("Studio: no plugin `{id}`");
             return;
@@ -621,10 +636,12 @@ impl StudioView {
         // A settings deep link to a plugin without settings shows its details.
         let view = if view == ModalView::Settings && plugin_settings(&manifest).is_empty() { ModalView::Detail } else { view };
         // From elsewhere (a deep link): the store front underneath.
-        if self.section != Section::Plugins {
-            self.plugins_tab = super::plugins_local::PluginsTab::default();
+        if navigate {
+            if self.section != Section::Plugins {
+                self.plugins_tab = super::plugins_local::PluginsTab::default();
+            }
+            self.section = Section::Plugins;
         }
-        self.section = Section::Plugins;
         let reopening = self.modal.open && self.modal.target.as_ref().is_some_and(|(open_id, _)| open_id == id);
         self.modal.target = Some((id.to_string(), view));
         if !reopening {

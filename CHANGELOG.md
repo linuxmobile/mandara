@@ -10,6 +10,11 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### New
 
+- **A right-click on a bar item opens its settings, where you are.** In Studio
+  → Bars, a click on a bar item or a pool cell still opens the move / remove
+  menu (now with _Settings_ beside _Details_), and a right-click opens that
+  plugin's settings as a popup over the page on screen, so a plugin is
+  changed without going to Plugins first.
 - **The Translator translates as you type, and Enter pastes it.** The Paste
   and Translate buttons are gone: a pause in typing (600 ms by default,
   `translator.auto_delay_ms` in Studio) sends the text, and **Enter** pastes

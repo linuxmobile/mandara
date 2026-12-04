@@ -324,9 +324,11 @@ and verifies models, and provides a dry-run test bench. See
   one under the other on a narrow one; while side bars are on, their top /
   middle / bottom groups flank the screen under them. Drag an item to
   reorder it or move it to another zone, × takes it off, and a click opens
-  a menu: _Move up_, _Move down_, _Move to …_, _Remove from bar_ and
-  _Details_. Under the zones, **All plugins** lists every plugin that can
-  sit on the bar in an aligned grid. Desktop-only widgets belong in the
+  a menu: _Move up_, _Move down_, _Move to …_, _Remove from bar_,
+  _Settings_ and _Details_. A right-click on an item (or on a cell of the
+  list) opens that plugin's settings as a popup over the page you are on,
+  so a bar item is changed without leaving Bars. Under the zones, **All
+  plugins** lists every plugin that can sit on the bar in an aligned grid. Desktop-only widgets belong in the
   **Desktop → Widgets** gallery. The bar items are grouped by category (a category list
   beside the grid on wide windows, chips above it on narrow ones; faith
   plugins have their own _Faith_ category), with a search field that
