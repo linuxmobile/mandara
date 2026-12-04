@@ -193,6 +193,18 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Changed
 
+- **The classic slider is Material Expressive's.** The filled track keeps a wide
+  cap at the end away from the handle and a soft edge facing it instead of
+  rounding both ends into a pill, the handle stands proud of the track and is
+  drawn in the slider's accent, and the stop dot sits in from the end. The thin
+  sliders in Studio's settings share the same corners.
+
+- **Studio's window follows your compositor.** It asks for server-side
+  decorations and takes the answer: where the compositor draws a title bar
+  (KWin/Plasma, COSMIC, labwc and Umbriel) Studio draws no bar or buttons of
+  its own, and where decorations are left to the application, its own title bar
+  comes back.
+
 - Studio is its own binary: `mandara studio` starts `mandara-studio` beside it,
   so a Studio-only edit rebuilds in about a minute instead of relinking the
   shell for 41 minutes. Both binaries ship in the tarball and live in the same

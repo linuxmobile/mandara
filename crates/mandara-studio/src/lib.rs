@@ -332,7 +332,9 @@ fn window_options(saved: Option<[f32; 2]>, override_size: Option<[f32; 2]>) -> W
         kind: WindowKind::Normal,
         app_id: Some(mandara_core::STUDIO_APP_ID.to_string()),
         window_min_size: Some(size(px(MIN_W_PX), px(MIN_H_PX))),
-        window_decorations: Some(gpui::WindowDecorations::Client),
+        // Ask the compositor to decorate the window; it answers with the
+        // mode it elected, and `client_controls` follows that answer.
+        window_decorations: Some(gpui::WindowDecorations::Server),
         window_background: gpui::WindowBackgroundAppearance::Transparent,
         // Full frame rate while unfocused too: the live previews (login
         // screen, springs) are often watched beside another window. Studio
@@ -342,10 +344,19 @@ fn window_options(saved: Option<[f32; 2]>, override_size: Option<[f32; 2]>) -> W
     }
 }
 
+/// Whether Studio draws its own title bar and window buttons.
+///
+/// The compositor's answer wins: when it decorates the window itself with a
+/// title bar ([`mandara_config::compositor::Target::decorates_windows`]),
+/// Studio draws no frame at all, so there is only one set of buttons. A
+/// tiling compositor's server decoration is a border, so Studio keeps its
+/// own controls, and so it does when the compositor leaves decorations to
+/// the client.
 pub(crate) fn client_controls(decorations: gpui::Decorations, compositor: Option<mandara_config::compositor::Target>) -> bool {
-    // Tiling compositors can negotiate server decorations for borders
-    // alone. KWin's server decoration also supplies window buttons.
-    !matches!((decorations, compositor), (gpui::Decorations::Server, Some(mandara_config::compositor::Target::KWin)))
+    match decorations {
+        gpui::Decorations::Client { .. } => true,
+        gpui::Decorations::Server => !compositor.is_some_and(mandara_config::compositor::Target::decorates_windows),
+    }
 }
 
 fn open_window(cx: &mut App) -> Option<WindowHandle<StudioView>> {
@@ -582,12 +593,24 @@ mod tests {
     }
 
     #[test]
-    fn studio_requests_its_own_titlebar_and_honors_server_decorations() {
-        assert_eq!(window_options(None, None).window_decorations, Some(gpui::WindowDecorations::Client));
-        use mandara_config::compositor::Target::{KWin, Mango};
-        assert!(client_controls(gpui::Decorations::Client { tiling: Default::default() }, Some(KWin)));
-        assert!(!client_controls(gpui::Decorations::Server, Some(KWin)));
-        assert!(client_controls(gpui::Decorations::Server, Some(Mango)));
+    fn studio_lets_the_compositor_decide_who_draws_the_window_frame() {
+        use mandara_config::compositor::Target::{Hyprland, KWin, Labwc, Mango, Niri, Umbriel};
+        // The compositor is asked to decorate the window, and it elects the
+        // mode; Studio never forces client-side decorations.
+        assert_eq!(window_options(None, None).window_decorations, Some(gpui::WindowDecorations::Server));
+        let client = gpui::Decorations::Client { tiling: Default::default() };
+        for compositor in mandara_config::compositor::Target::ALL {
+            assert!(client_controls(client, Some(compositor)), "{compositor:?}: it elected client-side decorations");
+        }
+        // A full server-side frame carries its own buttons.
+        for compositor in [KWin, Umbriel, Labwc] {
+            assert!(!client_controls(gpui::Decorations::Server, Some(compositor)), "{compositor:?}: its frame has buttons");
+        }
+        // A tiling compositor's server decoration is only a border.
+        for compositor in [Mango, Niri, Hyprland] {
+            assert!(client_controls(gpui::Decorations::Server, Some(compositor)), "{compositor:?}: borders alone need our buttons");
+        }
+        // An unknown compositor keeps our controls: better two than none.
         assert!(client_controls(gpui::Decorations::Server, None));
     }
 
