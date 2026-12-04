@@ -9,9 +9,11 @@
 //! quads, palette tokens, light and dark, mirrored in right-to-left
 //! languages):
 //!
-//! - an **active track** with rounded ends up to the value, a short gap, an
-//!   upright **handle**, another gap, then the **inactive track** in a tonal
-//!   surface colour ending in a small **stop dot**;
+//! - an **active track** up to the value, a short gap, an upright **handle**
+//!   in the accent, another gap, then the **inactive track** in a tonal
+//!   surface colour ending in a small **stop dot**; the track keeps Material
+//!   Expressive's wide cap at the end away from the handle and a soft edge
+//!   facing it, and the handle stands proud of it;
 //! - while pressed the handle springs narrower (with a little overshoot)
 //!   and, on sliders that show a value, a **value bubble** rises above it;
 //! - the thick size carries an icon inside the start of the track and a
@@ -89,9 +91,10 @@ impl Size {
     pub const fn dims(self) -> Dims {
         match self {
             Size::Standard => Dims { h: 24.0, track_h: 10.0, handle_h: 22.0, handle_w: 4.0, gap: 4.0, start_inset: 2.0, end_inset: 2.0, stop_dot: 4.0 },
-            // The handle's centre never comes closer to the start than one
-            // track height: the fill always holds the icon.
-            Size::Large => Dims { h: 40.0, track_h: 40.0, handle_h: 40.0, handle_w: 4.0, gap: 4.0, start_inset: 42.0, end_inset: 4.0, stop_dot: 6.0 },
+            // The track is shorter than the slider so the handle stands
+            // proud of it, and the handle's centre never comes closer to the
+            // start than one track height: the fill always holds the icon.
+            Size::Large => Dims { h: 40.0, track_h: 35.0, handle_h: 40.0, handle_w: 4.0, gap: 4.0, start_inset: 42.0, end_inset: 4.0, stop_dot: 5.0 },
         }
     }
 
@@ -112,6 +115,14 @@ const PRESS_SPRING: SpringConfig = SpringConfig::new(700.0, 22.0, 1.0);
 const PRESS_VISIBLE: f32 = 0.01;
 /// The stop dot hides once the handle comes this close to the end.
 const STOP_DOT_HIDE: f32 = 0.97;
+/// The classic look's corners, as shares of the track height: the cap facing
+/// away from the handle is a wide Material Expressive corner, the edge facing
+/// the handle only a soft one (18 px and 6 px on the site's 56 px track).
+const CAP_RADIUS: f32 = 0.32;
+const INNER_RADIUS: f32 = 0.11;
+/// The stop dot's inset from the track's end, as a share of its height (18 px
+/// on the site's 56 px track).
+const STOP_DOT_INSET: f32 = 0.32;
 /// The Continuous design's grip: its height as a share of the track, how
 /// far it sits back from the fill's end (its centre, from the handle's
 /// centre), and its ink's alpha over the fill.
@@ -467,7 +478,15 @@ pub fn slider<R: IntoWrite>(id: ElementId, value: f32, size: Size, look: Look, p
     // Clearance from the handle's centre to each track: none without gaps.
     let side = if gapped { d.handle_w / 2.0 + d.gap } else { 0.0 };
     let track_y = (d.h - d.track_h) / 2.0;
-    let track = || div().absolute().top(px(track_y)).h(px(d.track_h)).min_w(px(0.0)).rounded_full();
+    // Expressive corners: a wide cap at the end away from the handle, a soft
+    // edge where the handle meets the track. Thin sliders stay pill-shaped.
+    let (cap, inner) = if large { (d.track_h * CAP_RADIUS, d.track_h * INNER_RADIUS) } else { (d.track_h / 2.0, d.track_h / 2.0) };
+    let corners = move |el: Div, start: f32, end: f32| if rtl {
+        el.rounded_tr(px(start)).rounded_br(px(start)).rounded_tl(px(end)).rounded_bl(px(end))
+    } else {
+        el.rounded_tl(px(start)).rounded_bl(px(start)).rounded_tr(px(end)).rounded_br(px(end))
+    };
+    let track = || div().absolute().top(px(track_y)).h(px(d.track_h)).min_w(px(0.0));
 
     // Positions are laid out in the handle's travel: value 0 at its start,
     // 1 at its end (`Size::track`).
@@ -477,14 +496,20 @@ pub fn slider<R: IntoWrite>(id: ElementId, value: f32, size: Size, look: Look, p
     let rest = if painted {
         None
     } else if gapped {
-        (v < 1.0).then(|| margin_start(track().inset_start(gpui::relative(v)).inset_end(px(-d.end_inset)), side).bg(inactive.hsla()))
+        (v < 1.0).then(|| {
+            let el = track().inset_start(gpui::relative(v)).inset_end(px(-d.end_inset));
+            margin_start(corners(el, inner, cap), side).bg(inactive.hsla())
+        })
     } else {
-        Some(track().inset_start(px(-d.start_inset)).inset_end(px(-d.end_inset)).bg(inactive.hsla()))
+        Some(corners(track().inset_start(px(-d.start_inset)).inset_end(px(-d.end_inset)), cap, cap).bg(inactive.hsla()))
     };
     // The active track: from the start to short of the handle, or without
     // gaps on to the slider's end at value 1.
     let active_end = if gapped { side } else { -d.end_inset * v };
-    let active = (!painted).then(|| margin_end(fill(track().inset_start(px(-d.start_inset)).inset_end(gpui::relative(1.0 - v))), active_end));
+    let active = (!painted).then(|| {
+        let el = track().inset_start(px(-d.start_inset)).inset_end(gpui::relative(1.0 - v));
+        margin_end(fill(corners(el, cap, if gapped { inner } else { cap })), active_end)
+    });
     let knob = handle.then(|| {
         let w = handle_width(&d, press);
         if design == SliderDesign::Continuous {
@@ -492,12 +517,13 @@ pub fn slider<R: IntoWrite>(id: ElementId, value: f32, size: Size, look: Look, p
             let grip_h = d.track_h * GRIP_H;
             margin_start(div().absolute().top(px((d.h - grip_h) / 2.0)).h(px(grip_h)).w(px(w)).inset_start(gpui::relative(v)), -w / 2.0 - GRIP_BACK_PX).rounded_full().bg(on_fill.with_alpha(GRIP_ALPHA).hsla())
         } else {
-            margin_start(div().absolute().top(px((d.h - d.handle_h) / 2.0)).h(px(d.handle_h)).w(px(w)).inset_start(gpui::relative(v)), -w / 2.0).rounded_full().bg(to.hsla())
+            margin_start(div().absolute().top(px((d.h - d.handle_h) / 2.0)).h(px(d.handle_h)).w(px(w)).inset_start(gpui::relative(v)), -w / 2.0).rounded_full().bg(from.hsla())
         }
     });
     // The stop dot at the inactive track's end.
     let stop = (gapped && v < STOP_DOT_HIDE).then(|| {
-        div().absolute().top(px((d.h - d.stop_dot) / 2.0)).inset_end(px((d.track_h - d.stop_dot) / 2.0)).size(px(d.stop_dot)).rounded_full().bg(to.hsla())
+        let inset = if large { d.track_h * STOP_DOT_INSET } else { (d.track_h - d.stop_dot) / 2.0 };
+        div().absolute().top(px((d.h - d.stop_dot) / 2.0)).inset_end(px(inset)).size(px(d.stop_dot)).rounded_full().bg(from.hsla())
     });
     // The canvas-drawn parts: the pill and the steps under the icon, the
     // wave on the fill.
@@ -631,16 +657,31 @@ mod tests {
         assert!(large.start_inset - large.handle_w / 2.0 - large.gap >= ICON_INSET_PX + ICON_PX);
     }
 
-    /// The classic thick slider is v0.22.0's: the same metrics, the handle
-    /// between two gaps, a stop dot until the very end.
+    /// The classic thick slider's metrics: the handle between two gaps, a
+    /// stop dot until the very end, and a track shorter than the handle that
+    /// stands proud of it.
     #[test]
-    fn the_classic_design_keeps_the_v0_22_metrics() {
+    fn the_classic_design_keeps_its_metrics() {
         assert_eq!(SliderDesign::default(), SliderDesign::Classic);
-        assert_eq!(Size::Large.dims(), Dims { h: 40.0, track_h: 40.0, handle_h: 40.0, handle_w: 4.0, gap: 4.0, start_inset: 42.0, end_inset: 4.0, stop_dot: 6.0 });
+        assert_eq!(Size::Large.dims(), Dims { h: 40.0, track_h: 35.0, handle_h: 40.0, handle_w: 4.0, gap: 4.0, start_inset: 42.0, end_inset: 4.0, stop_dot: 5.0 });
         assert_eq!(Size::Standard.dims(), Dims { h: 24.0, track_h: 10.0, handle_h: 22.0, handle_w: 4.0, gap: 4.0, start_inset: 2.0, end_inset: 2.0, stop_dot: 4.0 });
         assert_eq!((PRESS_NARROW, STOP_DOT_HIDE), (0.5, 0.97));
         assert!(SliderDesign::Classic.uses_handle() && SliderDesign::Wavy.uses_handle() && SliderDesign::Continuous.uses_handle());
         assert!(!SliderDesign::Pill.uses_handle() && !SliderDesign::Segmented.uses_handle());
+        let d = Size::Large.dims();
+        assert!(d.handle_h > d.track_h, "the handle stands proud of the track");
+    }
+
+    /// Material Expressive's filled track: a wide cap at the end away from the
+    /// handle and a soft edge facing it, with the stop dot inside the track.
+    #[test]
+    fn the_expressive_corners_and_dot_fit_the_track() {
+        let d = Size::Large.dims();
+        let (cap, inner) = (d.track_h * CAP_RADIUS, d.track_h * INNER_RADIUS);
+        assert!(inner < cap, "the cap is the wide corner ({inner} vs {cap})");
+        assert!(cap <= d.track_h / 2.0, "the cap never exceeds a half-round");
+        assert!(d.track_h * STOP_DOT_INSET + d.stop_dot <= d.track_h, "the dot sits inside the track");
+        assert!(d.stop_dot < d.track_h, "the dot fits the track");
     }
 
     /// The Continuous design is one track: its grip sits inside the fill's
