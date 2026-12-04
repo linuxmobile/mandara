@@ -139,6 +139,8 @@ struct Live {
     read_at: Option<Instant>,
     /// When the backlight was last looked for (it may appear later).
     scanned_at: Option<Instant>,
+    /// The level last published to the shell, so an unchanged read is silent.
+    published: Option<f32>,
     reading: bool,
     views: ViewSet,
 }
@@ -155,6 +157,7 @@ thread_local! {
         wrote_at: None,
         read_at: None,
         scanned_at: None,
+        published: None,
         reading: false,
         views: ViewSet::default(),
     }));
@@ -188,8 +191,9 @@ impl Live {
 
     /// Drops what only an open panel shows.
     fn release(&mut self) {
+        // The monitors stay: reopening the panel paints the levels it last
+        // read instead of waiting for the first one.
         self.loaded = false;
-        self.monitors = Vec::new();
         self.task = None;
     }
 
@@ -248,11 +252,12 @@ fn poll(l: &Rc<RefCell<Live>>, cx: &mut App) {
         let live = l.clone();
         async move |cx| loop {
             let every = cx.update(|cx| refresh_every(cx));
-            let open = live.borrow().panel_seen.is_some_and(|at| at.elapsed() < SEEN);
+            // The window is longer than one tick: the panel renders on a
+            // notification, so a tick's own gap must not look like closing.
+            let open = live.borrow().panel_seen.is_some_and(|at| at.elapsed() <= every + SEEN);
             if !open {
-                let mut lb = live.borrow_mut();
-                lb.release();
-                lb.views.notify_async(cx);
+                // Nothing to repaint: a closed panel draws when it opens again.
+                live.borrow_mut().release();
                 return;
             }
             // A write in flight owns the bus this round.
@@ -279,19 +284,26 @@ fn read_monitors(l: &Rc<RefCell<Live>>, cx: &mut App) {
     let live = l.clone();
     cx.spawn(async move |cx| {
         let (access, monitors) = task.await;
-        let views = {
+        let (views, changed, level) = {
             let mut lb = live.borrow_mut();
+            let changed = lb.monitors != monitors || lb.access != access;
             lb.access = access;
             lb.monitors = monitors;
             lb.loaded = true;
             lb.reading = false;
-            lb.views.clone()
+            // The level the shell shows (the bar, the OSD, quick settings)
+            // only needs publishing when it actually moved.
+            let level = lb.monitors.first().map(|m| m.percent() as f32 / PERCENT);
+            let published = lb.published != level;
+            lb.published = level;
+            (lb.views.clone(), changed, published.then_some(level).flatten())
         };
-        if let Some(first) = live.borrow().monitors.first() {
-            let level = first.percent() as f32 / PERCENT;
+        if let Some(level) = level {
             cx.update(|cx| crate::plugins::displays::note_external_level(level, cx));
         }
-        views.notify_async(cx);
+        if changed {
+            views.notify_async(cx);
+        }
     })
     .detach();
 }
@@ -656,6 +668,7 @@ mod tests {
             wrote_at: None,
             read_at: None,
             scanned_at: None,
+            published: None,
             reading: false,
             views: ViewSet::default(),
         };
@@ -678,6 +691,7 @@ mod tests {
             // Scanned just now: this test is about a machine without one.
             builtin_at: Some(Instant::now()),
             scanned_at: Some(Instant::now()),
+            published: None,
             monitors: vec![monitor("DP-1", 70, 100)],
             loaded: true,
             access: Access::Ready,
@@ -708,6 +722,7 @@ mod tests {
             wrote_at: None,
             read_at: None,
             scanned_at: None,
+            published: None,
             reading: false,
             views: ViewSet::default(),
         };
@@ -732,6 +747,7 @@ mod tests {
             wrote_at: None,
             read_at: None,
             scanned_at: None,
+            published: None,
             reading: false,
             views: ViewSet::default(),
         };
