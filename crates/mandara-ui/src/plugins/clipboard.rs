@@ -569,9 +569,23 @@ fn activate(ui: &Shared, search: &Entity<TextField>, cx: &mut App) {
         enter_row(u.selected, &u.order)
     };
     let Some(id) = id else { return };
-    let Some(entry) = hub(cx).read(cx).clipboard.entries.iter().find(|e| e.id == id).cloned() else { return };
     // Handed over: the panel opens on the whole history next time.
     search.update(cx, |field, cx| { field.set(""); cx.notify(); });
+    restore_entry(id, true, cx);
+}
+
+/// Restores entry `id` into the window the panel was opened over: put on the
+/// clipboard, or put there and pasted. A paste is handed over exactly like
+/// Enter's: the panel closes and the compositor focuses that window, or the
+/// synthetic Ctrl+V lands on the panel's own surface, which keeps the
+/// keyboard while it is mapped.
+fn restore_entry(id: u64, paste: bool, cx: &mut App) {
+    let Some(entry) = hub(cx).read(cx).clipboard.entries.iter().find(|e| e.id == id).cloned() else { return };
+    if !paste {
+        shell(cx).update(cx, |s, cx| s.set_panel(None, cx));
+        send(cx, ClipboardCommand::Restore { id, paste: false });
+        return;
+    }
     let target = crate::plugins::previous_window(cx);
     shell(cx).update(cx, |s, cx| s.close_panel_now(cx));
     crate::plugins::hand_over(target, move || mandara_services::clipboard::paste(&entry), cx);

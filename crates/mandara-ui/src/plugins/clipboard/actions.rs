@@ -4,7 +4,7 @@ use gpui::App;
 use mandara_services::clipboard::{ClipEntry, ClipboardCommand};
 
 use super::rows::{RowAction, RowActions};
-use super::{Shared, edit_image, send, shell, update};
+use super::{Shared, edit_image, restore_entry, send, shell, update};
 
 #[derive(Copy, Clone)]
 struct Target {
@@ -70,11 +70,13 @@ impl RowActions for Actions {
             }
             RowAction::Pick => update(&self.ui, cx, |ui| ui.picker = self.target.picker(ui.picker)),
             action => {
-                if matches!(action, RowAction::Restore(_)) {
-                    shell(cx).update(cx, |shell, cx| shell.set_panel(None, cx));
-                }
-                if let Some(command) = self.target.command(action) {
-                    send(cx, command);
+                let Some(command) = self.target.command(action) else { return };
+                // A paste is handed over to the window you came from, exactly
+                // as Enter does it: the panel keeps the keyboard while mapped,
+                // so the clipboard and Ctrl+V run after focus goes back.
+                match command {
+                    ClipboardCommand::Restore { id, paste } => restore_entry(id, paste, cx),
+                    command => send(cx, command),
                 }
             }
         }

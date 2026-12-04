@@ -6,7 +6,7 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, Arabic font syncing, Stash reliability, and Clipboard memory usage.
+Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, Arabic font syncing, Stash reliability, and Clipboard memory usage and click-paste.
 
 ### New
 
@@ -71,6 +71,11 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **A click in the Clipboard pastes into the window you came from.** With
+  `clipboard.click_action` set to **Paste**, clicking a row put the entry on
+  the clipboard but the Ctrl+V landed on the panel's own surface, which keeps
+  the keyboard while it is mapped, so nothing appeared. Clicking now hands
+  the keyboard back to that window first, exactly as Enter already did.
 - **Switches and buttons answer a click instead of outlining it.** In
   Templates, a focused switch drew a square ring around its pill, and every
   button kept a box after a click: the ring now follows each control's own
