@@ -479,8 +479,9 @@ pub fn slider<R: IntoWrite>(id: ElementId, value: f32, size: Size, look: Look, p
     let side = if gapped { d.handle_w / 2.0 + d.gap } else { 0.0 };
     let track_y = (d.h - d.track_h) / 2.0;
     // Expressive corners: a wide cap at the end away from the handle, a soft
-    // edge where the handle meets the track. Thin sliders stay pill-shaped.
-    let (cap, inner) = if large { (d.track_h * CAP_RADIUS, d.track_h * INNER_RADIUS) } else { (d.track_h / 2.0, d.track_h / 2.0) };
+    // edge where the handle meets the track. Thin sliders share them, scaled
+    // to their own track.
+    let (cap, inner) = (d.track_h * CAP_RADIUS, d.track_h * INNER_RADIUS);
     let corners = move |el: Div, start: f32, end: f32| if rtl {
         el.rounded_tr(px(start)).rounded_br(px(start)).rounded_tl(px(end)).rounded_bl(px(end))
     } else {
@@ -522,7 +523,7 @@ pub fn slider<R: IntoWrite>(id: ElementId, value: f32, size: Size, look: Look, p
     });
     // The stop dot at the inactive track's end.
     let stop = (gapped && v < STOP_DOT_HIDE).then(|| {
-        let inset = if large { d.track_h * STOP_DOT_INSET } else { (d.track_h - d.stop_dot) / 2.0 };
+        let inset = d.track_h * STOP_DOT_INSET;
         div().absolute().top(px((d.h - d.stop_dot) / 2.0)).inset_end(px(inset)).size(px(d.stop_dot)).rounded_full().bg(from.hsla())
     });
     // The canvas-drawn parts: the pill and the steps under the icon, the
@@ -672,16 +673,18 @@ mod tests {
         assert!(d.handle_h > d.track_h, "the handle stands proud of the track");
     }
 
-    /// Material Expressive's filled track: a wide cap at the end away from the
-    /// handle and a soft edge facing it, with the stop dot inside the track.
+    /// Material Expressive's filled track, at both sizes: a wide cap at the
+    /// end away from the handle and a soft edge facing it, with the stop dot
+    /// inside the track.
     #[test]
     fn the_expressive_corners_and_dot_fit_the_track() {
-        let d = Size::Large.dims();
-        let (cap, inner) = (d.track_h * CAP_RADIUS, d.track_h * INNER_RADIUS);
-        assert!(inner < cap, "the cap is the wide corner ({inner} vs {cap})");
-        assert!(cap <= d.track_h / 2.0, "the cap never exceeds a half-round");
-        assert!(d.track_h * STOP_DOT_INSET + d.stop_dot <= d.track_h, "the dot sits inside the track");
-        assert!(d.stop_dot < d.track_h, "the dot fits the track");
+        for size in [Size::Standard, Size::Large] {
+            let d = size.dims();
+            let (cap, inner) = (d.track_h * CAP_RADIUS, d.track_h * INNER_RADIUS);
+            assert!(inner < cap, "{size:?}: the cap is the wide corner ({inner} vs {cap})");
+            assert!(cap <= d.track_h / 2.0, "{size:?}: the cap never exceeds a half-round");
+            assert!(d.track_h * STOP_DOT_INSET + d.stop_dot <= d.track_h, "{size:?}: the dot sits inside the track");
+        }
     }
 
     /// The Continuous design is one track: its grip sits inside the fill's
