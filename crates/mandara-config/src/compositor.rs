@@ -97,6 +97,15 @@ impl Target {
         }
     }
 
+    /// Whether this compositor's server-side decoration is a whole window
+    /// frame (a title bar with window buttons) rather than the plain border
+    /// a tiling compositor draws. Studio leaves its frame to those
+    /// compositors and keeps its own title bar on the rest (see
+    /// `mandara_studio::client_controls`).
+    pub const fn decorates_windows(self) -> bool {
+        matches!(self, Target::KWin | Target::Umbriel | Target::Cosmic | Target::Labwc)
+    }
+
     /// Compositors whose settings stay in their own tools, so Mandara
     /// writes no drop-in for them: KWin (Plasma System Settings),
     /// Aqueous (its hot-reloaded TOML files in `~/.config/aqueous`, which

@@ -8,8 +8,11 @@ Settings never live in bar dropdowns. Pages decode their pictures (plugin
 covers and icons, the login-screen preview, cursor previews) at the size they
 are drawn and hand them back, textures included, when you leave the page.
 
-Studio draws its own title bar. If KWin requires native window
-decorations, Studio uses those controls so there is only one set of buttons.
+Studio asks the compositor to decorate its window and follows its answer. Where
+the compositor draws a whole window frame of its own (KWin, COSMIC, labwc and
+Umbriel), Studio draws no title bar or buttons, so there is only one set; where
+a tiling compositor's decoration is only a border, and where the compositor
+leaves decorations to the application, Studio draws its own title bar.
 Its last logical window size is remembered in
 `$XDG_STATE_HOME/mandara/studio-ui.toml`, alongside its navigation choices.
 The compositor still controls window placement and tiling.
