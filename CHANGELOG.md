@@ -104,6 +104,17 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **A recording you started from the launcher shows itself, and can be
+  stopped there.** With no Screenshot chip in the bar nothing said a
+  recording was running, and stopping it meant going back to the launcher.
+  Studio → Plugins → Screenshot → _Recording indicator_ now offers a small
+  floating pill on the display being recorded (red dot, elapsed time, pause
+  and stop, inside the screen's frame and clear of the bar), the Screenshot
+  chip coming out in the bar until the recording ends, or nothing at all;
+  the pill is the default. The pill stays out of the way only when the
+  chip is already on that display's own bar (a side bar's column doesn't
+  count), and it opens on the display being recorded, whatever has the
+  focus.
 - **A panel on a monitor without a bar floats free instead of hanging from
   nothing.** Where the bar is left off a display (`[displays.surfaces.bar]`),
   its panels used to keep the attached shape: a square top pinned to the top

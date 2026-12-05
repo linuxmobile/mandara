@@ -444,6 +444,8 @@ mandara msg record pause-toggle           # pause | resume | pause-toggle (GPU S
 mandara msg record mic off                # mute the recorded microphone (on | off | toggle); unmuted again at the end
 mandara msg record stop                   # replies once the file is saved
 mandara msg --json record status          # recording, paused, countdown, elapsed, path, backend, settings in use
+# A running recording shows itself: a floating pill (time, pause, stop) or the
+# Screenshot chip in the bar, until you turn record_indicator off.
 mandara msg --json record backends        # installed recorders and what each supports
 mandara msg --json record recent          # the last recordings: path, length, size
 mandara msg ocr ~/Pictures/shot.png arabic

@@ -164,7 +164,11 @@ The rest of what's built in.
   the bar shows a red dot and the time (a pause sign while paused): click
   it to stop, right-click it for pause / resume and muting the microphone
   (GPU Screen Recorder and the built-in encoder can pause, wf-recorder
-  can't). The panel lists your last recordings with their length and size
+  can't). Start one from the launcher or a keybind with no Screenshot chip
+  in the bar and _Recording indicator_ still shows it: a small floating
+  pill on the display being recorded (time, pause and stop), or the chip
+  coming out in the bar until the recording ends. The panel lists your last
+  recordings with their length and size
   to play, show in the folder or move to the Trash. Every action is a
   command (`record toggle`, `record pause-toggle`, `record window`, …) you
   can bind to keys in Studio → Keyboard shortcuts.

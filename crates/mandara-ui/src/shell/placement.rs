@@ -16,6 +16,9 @@ pub(super) struct Placement {
     removed: Vec<String>,
     generation: u64,
     vertical: bool,
+    /// The Screenshot chip shows itself in the bar while a recording runs
+    /// (`record_indicator = "bar"`).
+    bar_chip: bool,
 }
 
 /// Disabled side bars instantiate no plugins, regardless of their saved lists.
@@ -33,7 +36,7 @@ fn side_groups(cfg: &ShellConfig) -> [&[String]; 6] {
 impl Placement {
     /// Captures effective placements, omitting plugins on disabled side bars.
     /// `generation` identifies the registry factories used to build the slots.
-    pub fn new(cfg: &ShellConfig, generation: u64) -> Self {
+    pub fn new(cfg: &ShellConfig, generation: u64, bar_chip: bool) -> Self {
         Self {
             zones: [
                 cfg.bar.left.clone(),
@@ -48,6 +51,7 @@ impl Placement {
             removed: cfg.plugins.removed.clone(),
             generation,
             vertical: cfg.bar.position.is_vertical(),
+            bar_chip,
         }
     }
 
@@ -55,8 +59,9 @@ impl Placement {
     /// Compares membership and sidebar cards in place; matching frames clone nothing.
     /// A match preserves view ownership, not geometry: callers still lay out
     /// the retained slots using the current dimensions and appearance.
-    pub fn matches(&self, cfg: &ShellConfig, generation: u64, tabs: &SidebarTabs) -> bool {
+    pub fn matches(&self, cfg: &ShellConfig, generation: u64, tabs: &SidebarTabs, bar_chip: bool) -> bool {
         self.generation == generation
+            && self.bar_chip == bar_chip
             && self.vertical == cfg.bar.position.is_vertical()
             && self.notifications_tab == cfg.sidebar.notifications_tab
             && self.zones[0] == cfg.bar.left
@@ -82,13 +87,24 @@ mod tests {
     const GENERATION: u64 = 1;
 
     fn matches(key: &Placement, cfg: &ShellConfig) -> bool {
-        key.matches(cfg, GENERATION, &SidebarTabs::new())
+        key.matches(cfg, GENERATION, &SidebarTabs::new(), false)
+    }
+
+    #[test]
+    fn a_recording_brings_the_screenshot_chip_out_and_takes_it_away() {
+        let cfg = ShellConfig::default();
+        let idle = Placement::new(&cfg, GENERATION, false);
+        assert!(matches(&idle, &cfg), "an unchanged setup reuses its slots");
+        assert!(!idle.matches(&cfg, GENERATION, &SidebarTabs::new(), true), "a recording rebuilds them");
+        let recording = Placement::new(&cfg, GENERATION, true);
+        assert!(recording.matches(&cfg, GENERATION, &SidebarTabs::new(), true), "and its own frames reuse them");
+        assert!(!recording.matches(&cfg, GENERATION, &SidebarTabs::new(), false), "stopping takes the chip away again");
     }
 
     #[test]
     fn appearance_and_geometry_edits_reuse_the_live_slots() {
         let cfg = ShellConfig::default();
-        let key = Placement::new(&cfg, GENERATION);
+        let key = Placement::new(&cfg, GENERATION, false);
         let edits: [fn(&mut ShellConfig); 6] = [
             |c| c.theme.mode = c.theme.mode.toggled(),
             |c| c.bar.height += 1.0,
@@ -122,8 +138,8 @@ mod tests {
     #[test]
     fn axis_and_factory_changes_rebuild_slots() {
         let cfg = ShellConfig::default();
-        let key = Placement::new(&cfg, GENERATION);
-        assert!(!key.matches(&cfg, GENERATION + 1, &SidebarTabs::new()));
+        let key = Placement::new(&cfg, GENERATION, false);
+        assert!(!key.matches(&cfg, GENERATION + 1, &SidebarTabs::new(), false));
         for position in [BarPosition::Left, BarPosition::Right] {
             let mut changed = cfg.clone();
             changed.bar.position = position;
@@ -135,7 +151,7 @@ mod tests {
     fn geometry_retargets_without_rebuilding_membership_on_either_output() {
         use crate::bar::layout::Metrics;
         let cfg = ShellConfig::default();
-        let slots = Placement::new(&cfg, GENERATION);
+        let slots = Placement::new(&cfg, GENERATION, false);
         let widths = [120.0, 300.0, 240.0];
         for surface in [(1920.0, 1080.0), (2560.0, 1440.0)] {
             let before = super::super::layout_key(widths, Metrics::of(&cfg, 1.0), surface);
@@ -168,7 +184,7 @@ mod tests {
     #[test]
     fn every_plugin_switch_including_unplaced_removals_rebuilds_slots() {
         let cfg = ShellConfig::default();
-        let key = Placement::new(&cfg, GENERATION);
+        let key = Placement::new(&cfg, GENERATION, false);
         let edits: [fn(&mut ShellConfig); 4] = [
             |c| c.plugins.disabled.push("notifications".into()),
             |c| c.plugins.enabled.push("notes".into()),
@@ -185,7 +201,7 @@ mod tests {
     #[test]
     fn all_bar_and_sidebar_lists_follow_their_live_configuration() {
         let cfg = ShellConfig::default();
-        let key = Placement::new(&cfg, GENERATION);
+        let key = Placement::new(&cfg, GENERATION, false);
         let edits: [fn(&mut ShellConfig); 5] = [
             |c| c.bar.left.push("notes".into()),
             |c| c.bar.center.push("notes".into()),
@@ -210,7 +226,7 @@ mod tests {
         other.id = "other".into();
         reordered.sidebar.tabs.push(other);
         assert!(!matches(&key, &reordered));
-        let ordered = Placement::new(&reordered, GENERATION);
+        let ordered = Placement::new(&reordered, GENERATION, false);
         reordered.sidebar.tabs.reverse();
         assert!(!matches(&ordered, &reordered));
     }
@@ -221,7 +237,7 @@ mod tests {
         cfg.side_bars.enabled = true;
         cfg.side_bars.left.enabled = true;
         cfg.side_bars.right.enabled = true;
-        let key = Placement::new(&cfg, GENERATION);
+        let key = Placement::new(&cfg, GENERATION, false);
         for index in 0..6 {
             let mut changed = cfg.clone();
             let side = if index < 3 {
@@ -239,13 +255,13 @@ mod tests {
         }
         cfg.side_bars.left.enabled = false;
         assert!(!matches(&key, &cfg));
-        let disabled = Placement::new(&cfg, GENERATION);
+        let disabled = Placement::new(&cfg, GENERATION, false);
         cfg.side_bars.left.top.push("notes".into());
         assert!(matches(&disabled, &cfg));
         cfg.side_bars.left.enabled = true;
         assert!(!matches(&disabled, &cfg));
         cfg.side_bars.enabled = false;
-        let disabled = Placement::new(&cfg, GENERATION);
+        let disabled = Placement::new(&cfg, GENERATION, false);
         cfg.side_bars.right.bottom.push("notes".into());
         assert!(matches(&disabled, &cfg));
     }

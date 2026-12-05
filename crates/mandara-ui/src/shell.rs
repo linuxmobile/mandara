@@ -21,6 +21,7 @@ use gpui::{
     Window, canvas, div, point, prelude::FluentBuilder as _, px, size,
 };
 use mandara_config::surfaces::{BarSeparator, SidebarHeader, TabPosition, ranges};
+use mandara_config::recorder::RecordIndicator;
 use mandara_config::{BarLayout, BarPosition, ConfigStore, ShellConfig};
 use mandara_core::{
     DrawerEnd, Edge, FlareCenter, FrameClock, InputMaskRegistry, SpringConfig, SpringValue, ToGpui, concave_flare, edge_drawer_ends, edge_drawer_snapped,
@@ -461,6 +462,17 @@ pub(crate) fn step_spring<T: mandara_core::spring::Springable>(spring: &mut Spri
     }
 }
 
+/// Whether this bar shows the Screenshot chip while a recording runs
+/// (`record_indicator = "bar"`): it only comes out where the plugin isn't
+/// already placed, on a display that shows a bar, for a recording that is
+/// running, starting or finishing.
+fn bar_rec_chip(cfg: &ShellConfig, monitor: &str, cx: &App) -> bool {
+    if crate::recorder::settings(cx).record_indicator != RecordIndicator::Bar || !crate::recorder::is_engaged(cx) {
+        return false;
+    }
+    cfg.bar_on_output(monitor)
+}
+
 impl ShellView {
     pub fn new(monitor: String, surface: (f32, f32), window: &mut Window, cx: &mut Context<Self>) -> Self {
         let config = config(cx);
@@ -516,6 +528,21 @@ impl ShellView {
         // *window* gains focus, dismiss. Clicking a Mandara surface makes the
         // compositor report "no client focused" — that transition must never
         // dismiss, or clicks inside panels would close them.
+        // A recording that starts or stops brings the Screenshot chip out
+        // of the bar (or takes it away) when `record_indicator = "bar"`:
+        // one repaint per change, nothing while idle.
+        if let Some(rec) = crate::recorder::recorder(cx) {
+            let mut engaged = crate::recorder::is_engaged(cx);
+            cx.observe(&rec, move |_: &mut Self, rec, cx| {
+                let r = rec.read(cx);
+                let now = r.active.is_some() || r.counting.is_some() || r.busy;
+                if now != engaged {
+                    engaged = now;
+                    cx.notify();
+                }
+            })
+            .detach();
+        }
         let hub = crate::hub::hub(cx);
         // The last *window* that had focus. "No client focused" (our own
         // surface took focus) is never stored, so focus returning to the
@@ -609,12 +636,16 @@ impl ShellView {
         // Fast path (every frame): compare in place, without cloning the
         // placement lists.
         let vertical = cfg.bar.position.is_vertical();
+        // `record_indicator = "bar"`: the Screenshot chip shows itself in
+        // the bar while a recording runs, so a recording started from the
+        // launcher can be seen and stopped there.
+        let rec_chip = bar_rec_chip(cfg, &self.monitor, cx);
         if let Some(placement) = &self.placement
-            && placement.matches(cfg, generation, &self.tabs)
+            && placement.matches(cfg, generation, &self.tabs, rec_chip)
         {
             return;
         }
-        let placement = Placement::new(cfg, generation);
+        let placement = Placement::new(cfg, generation, rec_chip);
         let registry_ids: Vec<(String, bool)> = {
             let registry = cx.global::<PluginRegistry>();
             registry.manifests().map(|m| (m.id.clone(), registry.is_enabled(&m.id, &cfg.plugins))).collect()
@@ -628,6 +659,15 @@ impl ShellView {
         }
         for (zi, ids) in placement.zones.iter().enumerate() {
             self.zones[zi] = ids.iter().filter(|id| enabled(id)).filter_map(|id| Self::slot_for(id, vertical, &mut pool, &base_cx, window, cx)).collect();
+        }
+        // The recording's chip, at the end of the bar's last zone.
+        if rec_chip
+            && enabled(crate::plugins::screenshot::ID)
+            && !self.zones.iter().any(|z| z.iter().any(|s| s.id == crate::plugins::screenshot::ID))
+            && let Some(slot) = Self::slot_for(crate::plugins::screenshot::ID, vertical, &mut pool, &base_cx, window, cx)
+        {
+            let zone = self.zones.len().saturating_sub(1);
+            self.zones[zone].push(slot);
         }
         // Side bar items always take their column form.
         for (k, ids) in placement.sides.iter().enumerate() {

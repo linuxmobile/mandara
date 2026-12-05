@@ -145,6 +145,21 @@ impl RecordAudio {
     }
 }
 
+/// How a running recording makes itself known while the Screenshot chip
+/// isn't in the bar.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RecordIndicator {
+    /// Nothing on screen: stop from the launcher or the shortcut.
+    Off,
+    /// A small floating pill on the recorded display (red dot, time, pause
+    /// and stop).
+    #[default]
+    Pill,
+    /// The Screenshot chip shows itself in the bar until the recording ends.
+    Bar,
+}
+
 /// The recorder's settings (`record_*` keys of
 /// `[plugins.settings.screenshot]`, Studio → Plugins → Screenshot).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -196,6 +211,9 @@ pub struct RecorderSettings {
     /// Open the folder in the file manager when a recording is saved.
     #[serde(rename = "record_open_folder")]
     pub open_folder: bool,
+    /// How a running recording shows itself when the Screenshot chip is
+    /// not in the bar.
+    pub record_indicator: RecordIndicator,
 }
 
 impl Default for RecorderSettings {
@@ -218,6 +236,7 @@ impl Default for RecorderSettings {
             directory: String::new(),
             filename: defaults::FILENAME.into(),
             open_folder: false,
+            record_indicator: RecordIndicator::default(),
         }
     }
 }

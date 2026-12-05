@@ -90,6 +90,7 @@ pub mod slider_model;
 mod swipe;
 pub mod todo_lists;
 pub mod recorder;
+pub mod recording_pill;
 pub(crate) mod resample;
 pub mod widgets;
 pub mod windows;
