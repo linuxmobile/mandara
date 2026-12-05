@@ -299,7 +299,10 @@ The rest of what's built in.
 - **System tray**: Mandara is the StatusNotifierWatcher (or a host of an
   existing one); app icons sit in the bar and their menus open as styled
   panels with submenus, check and radio items. Left-click activates,
-  middle-click is the secondary action, the wheel scrolls.
+  middle-click is the secondary action, the wheel scrolls. Turn off _App
+  icons in the bar_ in the plugin's settings and the bar keeps one arrow
+  instead (the tray box): clicking it opens the panel that lists every app,
+  and each menu opens from there.
 - **Brightness**: a slider in the sidebar's quick settings (also available as
   a sun-and-percentage chip if you add _Quick settings_ to your bar items).
   The laptop brightness keys work out of the box (`mandara msg brightness up|down`

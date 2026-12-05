@@ -10,6 +10,16 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### New
 
+- **The tray is one arrow that opens its box, like other desktops.** Studio →
+  Plugins → System tray → _App icons in the bar_ is off by default now: the
+  bar keeps a single chevron in place of the app icons, pointing the way the
+  panel drops out, and clicking it opens the tray panel with every app —
+  icons, titles, chevrons into each app's menu, and the coral dot when one
+  wants attention; a back row above an app leads to the list again without
+  closing the panel. Turn it back on to keep an icon per running app in the bar
+  (idle ones only with _Show idle items_); minimized Stash shelves keep their
+  cell either way.
+
 - **A Brightness plugin for the bar, with one slider per display.** Its panel
   lists this machine's own panel and every external monitor that answers
   DDC/CI, each with its own slider and percentage: dim the laptop panel
