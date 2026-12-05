@@ -104,6 +104,11 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **The ring menu's curves no longer look like pixel art.** Its glass disc,
+  item buttons, pearls and the highlight strip along the edge now fade out
+  over a few pixels instead of ending on a one-pixel staircase, and the
+  specular rim is softened with them, so the ring reads as a smooth circle
+  on a 1x display.
 - **A recording you started from the launcher shows itself, and can be
   stopped there.** With no Screenshot chip in the bar nothing said a
   recording was running, and stopping it meant going back to the launcher.

@@ -94,6 +94,15 @@ const ARC_PAD: f32 = 2.0;
 const BEAD_STEP: f32 = 0.3;
 const BEAD_STEP_PX: (f32, f32) = (0.35, 2.0);
 const MAX_BEADS: usize = 320;
+/// The coverage ramp a disc's curve gets outside its own edge: a quad is
+/// antialiased one pixel wide, so a large circle stair-steps on a 1x
+/// output. Nested copies fade out over this band (logical px) and its
+/// fades, outermost first.
+const FEATHER_PX: f32 = 1.25;
+const FEATHER_FADE: [f32; 3] = [0.16, 0.32, 0.55];
+/// Blend of the rim shadows inside the ring's glass: their hairlines follow
+/// the same curve, so they soften with it.
+const RIM_SOFTEN_PX: f32 = 1.0;
 /// The bright strip along the glass's edge under the arc: inset, width,
 /// and its glow.
 const STRIP_INSET: f32 = 3.5;
@@ -358,7 +367,13 @@ struct Shade {
 
 impl Shade {
     fn for_palette(palette: &MandaraPalette) -> Self {
-        Self { key: Self::key(palette), plate: elevation(palette, 1.0), pearl: elevation_scaled(palette, 1.0, PEARL_SHADOW), rim: rim(palette) }
+        let mut rim = rim(palette);
+        for shadow in &mut rim {
+            if shadow.blur_radius == px(0.0) {
+                shadow.blur_radius = px(RIM_SOFTEN_PX);
+            }
+        }
+        Self { key: Self::key(palette), plate: elevation(palette, 1.0), pearl: elevation_scaled(palette, 1.0, PEARL_SHADOW), rim }
     }
 
     fn key(palette: &MandaraPalette) -> (bool, Color, Color) {
@@ -402,6 +417,21 @@ impl Ink {
     }
 }
 
+/// Softens the edge of the shape `b` (radius `r`): [`FEATHER_FADE`] copies
+/// of it, ever wider and fainter, painted under it, so the curve ramps out
+/// instead of stopping on a staircase.
+fn feather(window: &mut Window, b: Bounds<Pixels>, r: f32, color: Color, a: f32) {
+    let alpha = color.alpha() * a;
+    if alpha <= 0.0 {
+        return;
+    }
+    for (i, fade) in FEATHER_FADE.iter().enumerate() {
+        let grow = FEATHER_PX * (FEATHER_FADE.len() - i) as f32;
+        let wide = Bounds { origin: b.origin - point(px(grow / 2.0), px(grow / 2.0)), size: size(b.size.width + px(grow), b.size.height + px(grow)) };
+        window.paint_quad(fill(wide, color.with_alpha(alpha * fade).hsla()).corner_radii(px(r + grow / 2.0)));
+    }
+}
+
 fn disc_bounds(c: (f32, f32), r: f32) -> Bounds<Pixels> {
     Bounds { origin: point(px(c.0 - r), px(c.1 - r)), size: size(px(2.0 * r), px(2.0 * r)) }
 }
@@ -431,6 +461,7 @@ fn glass_disc(window: &mut Window, c: (f32, f32), r: f32, base: Color, drop: &[B
     let (lift, sink) = SHEEN;
     let top = base.lighten(lift);
     let bottom = base.lighten(sink);
+    feather(window, b, r, base, a);
     let bg: Background = mandara_core::oklab_gradient(ANGLE_DOWN_DEG, top.with_alpha(top.alpha() * a), bottom.with_alpha(bottom.alpha() * a));
     window.paint_quad(fill(b, bg).corner_radii(px(r)));
     shadows(window, b, r, rim, a, true);
@@ -439,6 +470,13 @@ fn glass_disc(window: &mut Window, c: (f32, f32), r: f32, base: Color, drop: &[B
 /// A band of `thick` along a circle of `radius` on `c`, from `a0` over
 /// `span` radians, drawn as overlapping discs in `color`.
 fn band(window: &mut Window, c: (f32, f32), radius: f32, a0: f32, span: f32, thick: f32, color: Color) {
+    // Its two curved edges get the same ramp as a disc's.
+    beads(window, c, radius, a0, span, thick + 2.0 * FEATHER_PX, color.with_alpha(color.alpha() * FEATHER_FADE[1]));
+    beads(window, c, radius, a0, span, thick, color);
+}
+
+/// The beads themselves: a band `thick` wide along the circle.
+fn beads(window: &mut Window, c: (f32, f32), radius: f32, a0: f32, span: f32, thick: f32, color: Color) {
     let r = thick / 2.0;
     if r <= 0.0 {
         return;
@@ -480,7 +518,9 @@ fn paint(s: &Scene, ink: &Ink, shade: &Shade, origin: Point<Pixels>, window: &mu
         let r = ring.item / 2.0 * (0.6 + 0.4 * q.min(1.1)) * scale;
         let qa = a * (q * 1.8).clamp(0.0, 1.0);
         if qa > 0.0 {
-            window.paint_quad(fill(disc_bounds((p.0 + o.0, p.1 + o.1), r), ink.socket.with_alpha(ink.socket.alpha() * qa).hsla()).corner_radii(px(r)));
+            let sb = disc_bounds((p.0 + o.0, p.1 + o.1), r);
+            feather(window, sb, r, ink.socket, qa);
+            window.paint_quad(fill(sb, ink.socket.with_alpha(ink.socket.alpha() * qa).hsla()).corner_radii(px(r)));
         }
     }
     // 4 · the outer rings' pearls.
@@ -505,6 +545,7 @@ fn paint(s: &Scene, ink: &Ink, shade: &Shade, origin: Point<Pixels>, window: &mu
         let glow = BoxShadow { color: ink.glow.with_alpha(ink.glow.alpha() * on * a).hsla(), offset: point(px(0.0), px(0.0)), blur_radius: px(GLOW_BLUR), spread_radius: px(0.0), inset: false };
         let gb = disc_bounds(mid, r);
         window.paint_drop_shadows(gb, Corners::all(px(r)), std::slice::from_ref(&glow));
+        feather(window, gb, r, ink.arc, a.min(1.0));
         window.paint_quad(fill(gb, ink.arc.with_alpha(a.min(1.0)).hsla()).corner_radii(px(r)));
         if main > 0.01 {
             let span = span * (0.4 + 0.6 * on) * main;
