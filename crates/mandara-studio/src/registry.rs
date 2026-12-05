@@ -695,6 +695,7 @@ pub fn locked(setting: &Setting, cfg: &ShellConfig) -> Option<&'static str> {
         "/lock/field_style" if cfg.lock.design == mandara_config::desktop::LockDesign::Meridian => Some(tk("Meridian draws a hairline underline instead of a box.")),
         "/lock/avatar_shape" if matches!(cfg.lock.design, mandara_config::desktop::LockDesign::Meridian | mandara_config::desktop::LockDesign::MaterialYou) => Some(tk("This design uses its own avatar silhouette.")),
         "/edges/launcher_bottom" if cfg.dock_enabled() => Some(tk("Click only while the dock is on")),
+        "/plugins/settings/tray/show_passive" if !cfg.plugins.setting("tray", "show_icons", false) => Some(tk("Turn on App icons in the bar first: without icons the panel always lists every app")),
         "/compositor/umbriel/shell_blur_popups" | "/compositor/umbriel/shell_blur_ignore_alpha" | "/compositor/umbriel/shell_live_blur" if cfg.compositor.umbriel.shell_blur != Some(true) => {
             Some(tk("Turn on Blur behind panels first"))
         }
@@ -1004,6 +1005,7 @@ fn build() -> Vec<Setting> {
         ),
         // An action row (on a live path, as the other command rows are).
         sd(Plugins, tk("Prayer times"), "/plugins/settings/prayer-times/adhan", tk("Downloaded adhan"), tk("Delete the downloaded recording and turn the adhan off"), Command { button: tk("Remove"), args: &["prayer", "adhan", "remove"] }, Value::from(false)),
+        sd(Plugins, tk("System tray"), "/plugins/settings/tray/show_icons", tk("App icons in the bar"), tk("An icon per running app in the bar. Off leaves one arrow that opens the tray panel, where every app is listed and its menu opens"), Toggle, Value::from(false)),
         sd(Plugins, tk("System tray"), "/plugins/settings/tray/show_passive", tk("Show idle items"), tk("Keep passive (idle) tray icons in the bar; they're always listed in the tray panel"), Toggle, Value::from(false)),
         sd(Plugins, tk("Screenshot"), "/plugins/settings/screenshot/copy", tk("Copy to clipboard"), tk("Enter / Capture copies the image"), Toggle, Value::from(true)),
         sd(Plugins, tk("Screenshot"), "/plugins/settings/screenshot/save", tk("Save to disk"), tk("~/Pictures/Screenshots · off = clipboard only"), Toggle, Value::from(true)),

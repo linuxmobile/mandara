@@ -7,8 +7,9 @@
 //! (passive ones included).
 //!
 //! The watcher / host actor starts the first time the plugin is placed.
-//! `[plugins.settings.tray] show_passive = true` keeps passive items in the
-//! bar.
+//! `[plugins.settings.tray] show_icons = false` leaves one arrow in the bar
+//! (the tray box, as other desktops call it) whose panel lists every app;
+//! `show_passive = true` keeps passive items in the bar.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -226,6 +227,26 @@ fn show_passive(cx: &App) -> bool {
     config(cx).read(cx).get().plugins.setting(ID, "show_passive", false)
 }
 
+/// Whether each item draws its own icon in the bar (`false`: one arrow that
+/// opens the tray panel, where every app is listed).
+fn show_icons(cx: &App) -> bool {
+    config(cx).read(cx).get().plugins.setting(ID, "show_icons", false)
+}
+
+/// The chevron pointing the way the panel drops out of the bar.
+fn box_arrow(cx: &App) -> &'static str {
+    arrow_for(config(cx).read(cx).get().bar.position)
+}
+
+fn arrow_for(position: mandara_config::BarPosition) -> &'static str {
+    match position {
+        mandara_config::BarPosition::Top => "chevron-down",
+        mandara_config::BarPosition::Bottom => "chevron-up",
+        mandara_config::BarPosition::Left => crate::bidi::dir_icon("chevron-right"),
+        mandara_config::BarPosition::Right => crate::bidi::dir_icon("chevron-left"),
+    }
+}
+
 fn panel_open(cx: &App) -> bool {
     shell(cx).read(cx).panel.as_deref() == Some(ID)
 }
@@ -248,8 +269,11 @@ pub fn open_menu(key: &str, cx: &mut App) {
     shell(cx).update(cx, |s, cx| s.set_panel(Some(ID.into()), cx));
 }
 
-/// Shows the item overview in the panel.
+/// Shows the item overview in the panel, dropping the menu an item view had
+/// loaded (and its icons).
 pub fn open_overview(cx: &mut App) {
+    send(cx, TrayCommand::CloseMenu);
+    release_menu_images(cx);
     model(cx).update(cx, |m, cx| {
         m.selected = None;
         m.stack.clear();
@@ -515,6 +539,21 @@ fn scroll_steps(e: &ScrollEvent) -> (i32, bool) {
     ((-steps) as i32, horizontal)
 }
 
+/// The coral dot marking an item that needs attention, in a bar cell's
+/// corner.
+fn attention_dot(palette: &MandaraPalette) -> AnyElement {
+    div()
+        .absolute()
+        .top(px(ATTENTION_INSET_PX))
+        .right(px(ATTENTION_INSET_PX))
+        .size(px(ATTENTION_DOT_PX))
+        .rounded_full()
+        .bg(palette.urgent_coral.hsla())
+        .border_1()
+        .border_color(palette.surface_container.hsla())
+        .into_any_element()
+}
+
 fn bar_view(palette: &MandaraPalette, window: &mut gpui::Window, cx: &mut App) -> AnyElement {
     drop_evicted(window, cx);
     let m = model(cx);
@@ -542,15 +581,43 @@ fn bar_view(palette: &MandaraPalette, window: &mut gpui::Window, cx: &mut App) -
     let monochrome = config(cx).read(cx).get().appearance.bar_icons == mandara_config::IconStyle::Monochrome;
     // Shared state: no per-frame clone of the items (or their pixmaps).
     let state = m.read(cx).state.clone();
-    let mut items = state.items.iter().filter(|i| passive || i.status != ItemStatus::Passive).peekable();
     // Minimized Stash shelves (when they go to the tray).
     let shelves = crate::plugins::stash::tray_cells(palette, CELL, crate::style::bar_icon(ICON), cx);
+    let hover = palette.on_surface.with_alpha(CELL_HOVER_ALPHA);
+    let active_bg = palette.primary.with_alpha(CELL_OPEN_ALPHA);
+    // Icons off: one arrow (the tray box), whose panel lists every app.
+    if !show_icons(cx) {
+        if state.items.is_empty() && shelves.is_empty() {
+            return div().into_any_element();
+        }
+        let attention = state.items.iter().any(|i| i.status == ItemStatus::NeedsAttention);
+        // No background of its own: the bar draws the chip behind it.
+        return div()
+            .flex()
+            .when(crate::bar::vertical(cx), |el| el.flex_col())
+            .items_center()
+            .gap(px(BAR_GAP_PX))
+            .child(
+                div()
+                    .id("tray-box")
+                    .relative()
+                    .size(px(CELL))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .child(icon(box_arrow(cx), crate::style::bar_icon(ICON), palette.on_surface))
+                    .when(attention, |el| el.child(attention_dot(palette))),
+            )
+            .children(shelves)
+            .into_any_element();
+    }
+    let mut items = state.items.iter().filter(|i| passive || i.status != ItemStatus::Passive).peekable();
     if items.peek().is_none() && shelves.is_empty() {
         return div().into_any_element();
     }
     let selected = if panel_open(cx) && !m.read(cx).stale { m.read(cx).selected.clone() } else { None };
-    let hover = palette.on_surface.with_alpha(CELL_HOVER_ALPHA);
-    let active_bg = palette.primary.with_alpha(CELL_OPEN_ALPHA);
     div()
         .flex()
         // A side bar stacks the icons.
@@ -575,19 +642,7 @@ fn bar_view(palette: &MandaraPalette, window: &mut gpui::Window, cx: &mut App) -
                 .when(is_open, |el| el.bg(active_bg.hsla()))
                 .hover(move |s| s.bg(hover.hsla()))
                 .child(item_icon(item, crate::style::bar_icon(ICON), palette.on_surface, monochrome, palette))
-                .when(attention, |el| {
-                    el.child(
-                        div()
-                            .absolute()
-                            .top(px(ATTENTION_INSET_PX))
-                            .right(px(ATTENTION_INSET_PX))
-                            .size(px(ATTENTION_DOT_PX))
-                            .rounded_full()
-                            .bg(palette.urgent_coral.hsla())
-                            .border_1()
-                            .border_color(palette.surface_container.hsla()),
-                    )
-                })
+                .when(attention, |el| el.child(attention_dot(palette)))
                 .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, _, cx| {
                     cx.stop_propagation();
                     let item = model(cx).read(cx).state.items.iter().find(|i| *i.key == *k_left).cloned();
@@ -692,11 +747,13 @@ fn separator(palette: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
-fn back_row(label: String, palette: &MandaraPalette) -> AnyElement {
+/// A back row: the leading chevron and `label` name where it goes, as menu
+/// drill-downs do.
+fn back_row(id: &'static str, label: String, palette: &MandaraPalette, action: impl Fn(&mut App) + 'static) -> AnyElement {
     let hover = palette.on_surface.with_alpha(SOFT_HOVER_ALPHA);
     let accent = readable(palette.primary, palette);
     div()
-        .id("tray-back")
+        .id(id)
         .h(px(ROW_H))
         .flex_none()
         .px(px(BACK_PAD_X_PX))
@@ -708,13 +765,23 @@ fn back_row(label: String, palette: &MandaraPalette) -> AnyElement {
         .hover(move |s| s.bg(hover.hsla()))
         .child(gpui::svg().path("icons/chevron-right.svg").size(px(CHEVRON_PX)).flex_none().text_color(accent.hsla()).with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI))))
         .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(accent.hsla()).truncate().child(label))
-        .on_click(|_, _, cx| {
+        .on_click(move |_, _, cx| action(cx))
+        .into_any_element()
+}
+
+/// One menu level up, inside the item's menu card.
+fn parent_row(label: String, palette: &MandaraPalette) -> AnyElement {
+    back_row(
+        "tray-back",
+        label,
+        palette,
+        |cx| {
             model(cx).update(cx, |m, cx| {
                 m.stack.pop();
                 cx.notify();
-            })
-        })
-        .into_any_element()
+            });
+        },
+    )
 }
 
 /// The visible entries of a menu level with separators tidied (no leading,
@@ -883,14 +950,19 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
                 }
             }
             Some(item) => {
-                col = col.child(reveal(&p, 0, item_header(item, monochrome, palette)));
+                // Back to the list of apps, the way a menu leads back to its
+                // level.
+                h += ROW_H;
+                col = col
+                    .child(reveal(&p, 0, back_row("tray-back-list", t("System tray").to_string(), palette, open_overview)))
+                    .child(reveal(&p, 1, item_header(item, monochrome, palette)));
                 let menu = state.menu.as_ref().filter(|mm| mm.key == item.key);
                 if item.menu.is_none() {
                     h += EMPTY_H + ASK_BUTTON_H;
                     let key = item.key.clone();
                     col = col.child(div().h(px(GAP))).child(reveal(
                         &p,
-                        1,
+                        2,
                         div()
                             .flex()
                             .flex_col()
@@ -922,20 +994,20 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
                     let mut list = div().id("tray-menu-list").h(px(list_h)).overflow_y_scroll().flex().flex_col();
                     if back {
                         let parent = crumbs.iter().rev().nth(1).map_or_else(|| item.display_name(), |s| s.to_string());
-                        list = list.child(back_row(parent, palette)).child(separator(palette));
+                        list = list.child(parent_row(parent, palette)).child(separator(palette));
                     }
                     if rows.is_empty() {
                         list = list.child(div().h(px(ROW_H)).px(px(ROW_PAD_X_PX)).flex().items_center().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(t("Empty")));
                     } else {
                         list = list.children(rows);
                     }
-                    col = col.child(div().h(px(GAP))).child(reveal(&p, 1, glass_card(palette).rounded(px(shape.inner(PAD))).p(px(MENU_CARD_PAD)).child(list)));
+                    col = col.child(div().h(px(GAP))).child(reveal(&p, 2, glass_card(palette).rounded(px(shape.inner(PAD))).p(px(MENU_CARD_PAD)).child(list)));
                 } else {
                     // Same height as a one-row menu so the panel doesn't jump when it loads.
                     h += ROW_H + MENU_CARD_PAD * 2.0;
                     col = col.child(div().h(px(GAP))).child(reveal(
                         &p,
-                        1,
+                        2,
                         div()
                             .h(px(ROW_H + MENU_CARD_PAD * 2.0))
                             .flex()
@@ -1066,5 +1138,17 @@ mod tests {
     fn theme_path_lookup_is_graceful() {
         assert!(theme_path_icon("", "x").is_none());
         assert!(theme_path_icon("/nonexistent", "x").is_none());
+    }
+
+    /// The tray box's arrow points away from the bar edge the panel drops
+    /// from.
+    #[test]
+    fn box_arrow_points_to_the_panel() {
+        use mandara_config::BarPosition;
+        assert_eq!(arrow_for(BarPosition::Top), "chevron-down");
+        assert_eq!(arrow_for(BarPosition::Bottom), "chevron-up");
+        // Side bars mirror with the reading direction (English here).
+        assert_eq!(arrow_for(BarPosition::Left), "chevron-right");
+        assert_eq!(arrow_for(BarPosition::Right), "chevron-left");
     }
 }

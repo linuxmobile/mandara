@@ -629,6 +629,7 @@ An explicit device grant
 An explicit filesystem grant
 An explicit shared-resource grant
 An explicit socket grant
+An icon per running app in the bar. Off leaves one arrow that opens the tray panel, where every app is listed and its menu opens
 An image is already being prepared
 An include path is too long.
 An install finishing without a notification
@@ -688,6 +689,7 @@ App colours: Themes → Other apps
 App data
 App icon shape
 App icons
+App icons in the bar
 App icons, before the bar's own icon scale
 App id, e.g. ^pavucontrol$
 App ids left out of screen time
@@ -8879,6 +8881,7 @@ Turn it on to see nearby networks
 Turn off
 Turn off for now
 Turn on
+Turn on App icons in the bar first: without icons the panel always lists every app
 Turn on Apply Mandara fonts to the desktop first
 Turn on Blur behind panels first
 Turn on Custom spring first

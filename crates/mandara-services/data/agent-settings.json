@@ -1751,6 +1751,17 @@
     "values": []
   },
   {
+    "path": "/plugins/settings/tray/show_icons",
+    "section": "Plugins",
+    "group": "System tray",
+    "label": "App icons in the bar",
+    "help": "An icon per running app in the bar. Off leaves one arrow that opens the tray panel, where every app is listed and its menu opens",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
     "path": "/plugins/settings/tray/show_passive",
     "section": "Plugins",
     "group": "System tray",
