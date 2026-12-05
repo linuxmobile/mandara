@@ -6,6 +6,9 @@
 //! Event-driven only: it redraws when the notification list changes, and
 //! its text is re-made only when the latest notification's app or summary
 //! does.
+//!
+//! With `[plugins.settings.notifications] hide_when_empty` the item leaves
+//! the bar while there is nothing to show ([`hidden`]).
 
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -81,9 +84,18 @@ fn bell(st: &NotificationsState, unread: usize, size: f32, palette: &MandaraPale
     icon(if st.quiet() { "moon" } else { "bell" }, size, if unread > 0 { palette.primary } else { palette.on_surface })
 }
 
+/// Whether the item has nothing to say: no notification to count or name,
+/// and no quiet mode (the moon still tells you Do not disturb is on).
+fn hidden(st: &NotificationsState) -> bool {
+    st.items.is_empty() && !st.quiet()
+}
+
 pub(super) fn render(latest: &RefCell<Latest>, palette: &MandaraPalette, cx: &App) -> AnyElement {
     let hub = crate::hub::hub(cx);
     let st = &hub.read(cx).notifications;
+    if crate::state::config(cx).read(cx).snapshot().plugins.setting(super::ID, "hide_when_empty", false) && hidden(st) {
+        return div().into_any_element();
+    }
     let unread = st.unread();
     let size = crate::style::bar_icon(super::BAR_ICON_PX);
     let look = look_in(&crate::state::config(cx).read(cx).snapshot());
@@ -150,6 +162,18 @@ mod tests {
         c.plugins.settings.insert(crate::plugins::notifications::ID.into(), toml::from_str("bar_style = \"latest\"\nbar_width = 9999").unwrap());
         let l = look_in(&Arc::new(c));
         assert_eq!(l, BarLook { style: NotificationsBar::Latest, width: NOTIFICATIONS_BAR_WIDTH_RANGE.1 as f32 });
+    }
+
+    #[test]
+    fn an_empty_center_is_hidden_unless_it_is_quiet() {
+        let mut st = NotificationsState::default();
+        assert!(hidden(&st));
+        st.items = vec![note(1, "a", "", true)];
+        assert!(!hidden(&st), "something kept is something to show");
+        // Quiet mode still has the moon to show.
+        let mut quiet = NotificationsState { dnd: true, ..Default::default() };
+        quiet.items.clear();
+        assert!(!hidden(&quiet));
     }
 
     #[test]

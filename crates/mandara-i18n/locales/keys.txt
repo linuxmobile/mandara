@@ -3301,6 +3301,8 @@ Hide other desktops' entries
 Hide steps
 Hide system accounts ({n})
 Hide the chain of narrators
+Hide when charged
+Hide when empty
 Hide when idle
 Hide when paused
 Hide while typing
@@ -4032,6 +4034,8 @@ Leave empty to follow the desktop's icon theme
 Leave it
 Leave snipping and keep the toolbar
 Leave snipping and keep the toolbar · Esc
+Leave the bar while the battery is plugged in and not charging, full or held at its charge limit: nothing is moving, so only a battery worth watching shows
+Leave the bar while there is nothing to show; the moon of Do not disturb keeps its bell
 Leave the edge free
 Leave undone whatever you hesitate to do.
 Leave workspace overview
@@ -5253,6 +5257,7 @@ Not authorized — the authentication was cancelled or refused
 Not authorized: the request was cancelled or the password was wrong
 Not available
 Not available here
+Not charging
 Not checked yet
 Not connected
 Not downloaded yet: open the Hadith panel

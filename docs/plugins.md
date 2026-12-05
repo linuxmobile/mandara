@@ -182,6 +182,13 @@ and every plugin keeps its classic look until you pick another one.
 | Network | `icon` (classic), `name` (the network's name), `signal` (Wi-Fi signal bars and strength), `both` (name and strength) | *Text width* |
 | Bluetooth | `icon` (the classic icon and count), `name` (the connected device, or how many are connected), `battery` (its name and battery ring) | *Text width* |
 
+Two items that often have nothing to say can stand down instead of showing
+nothing useful: *Hide when empty* leaves the bell out of the bar while no
+notification is kept (the moon of Do not disturb keeps it), and *Hide when
+charged* leaves the battery out while it does nothing: plugged in and
+neither charging nor discharging (full, or held at a charge limit). Both
+are off until you turn them on, and they hide the item, never the panel.
+
 Chips are content only: the bar's own capsules, tiles and shapes go under
 them, so they fit every bar style, in light and dark. Figures use tabular
 numerals in fixed-width slots, so nothing shifts as values change; graphs

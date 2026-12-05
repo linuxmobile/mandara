@@ -2,7 +2,9 @@
 //! (`[plugins.settings.<id>] bar_style`): their classic icon, or a live
 //! chip ([`mandara_config::bar_display`]), with the chip's own options.
 //! Each sits in its plugin's settings; an option a look doesn't use is
-//! shown locked with the reason.
+//! shown locked with the reason. The two items that often have nothing to
+//! say — the notification bell and the battery — can also stand down while
+//! so (`hide_when_empty`, `hide_when_charged`).
 
 use mandara_config::ShellConfig;
 use mandara_config::bar_display::{
@@ -18,6 +20,7 @@ const RESOURCES: &str = tk("Resources");
 const NOTIFICATIONS: &str = tk("Notifications");
 const NETWORK: &str = tk("Network");
 const BLUETOOTH: &str = tk("Bluetooth");
+const POWER: &str = tk("Power");
 
 const IN_THE_BAR: &str = tk("In the bar");
 const TEXT_WIDTH: &str = tk("Text width");
@@ -49,6 +52,24 @@ pub fn entries() -> Vec<Setting> {
         sd(Plugins, RESOURCES, "/plugins/settings/resources/bar_refresh_ms", tk("Chip refresh every"), tk("How often the Numbers, Sparkline and Chart chips update while the bar shows them"), ints(bd::RESOURCES_BAR_REFRESH_MS_RANGE, MS_STEP, " ms"), Value::from(bd::RESOURCES_BAR_REFRESH_MS)),
         choice(NOTIFICATIONS, "/plugins/settings/notifications/bar_style", tk("The bell and its badge, or the latest notification's app and summary with the count (anyone looking at your screen can read it)"), NOTIFICATIONS_LOOKS, NotificationsBar::ALL[0].1),
         sd(Plugins, NOTIFICATIONS, "/plugins/settings/notifications/bar_width", TEXT_WIDTH, tk("Room for the latest notification before it trails off"), ints(bd::NOTIFICATIONS_BAR_WIDTH_RANGE, PX_STEP, " px"), Value::from(bd::NOTIFICATIONS_BAR_WIDTH)),
+        sd(
+            Plugins,
+            NOTIFICATIONS,
+            "/plugins/settings/notifications/hide_when_empty",
+            tk("Hide when empty"),
+            tk("Leave the bar while there is nothing to show; the moon of Do not disturb keeps its bell"),
+            Control::Toggle,
+            Value::from(false),
+        ),
+        sd(
+            Plugins,
+            POWER,
+            "/plugins/settings/power/hide_when_charged",
+            tk("Hide when charged"),
+            tk("Leave the bar while the battery is plugged in and not charging, full or held at its charge limit: nothing is moving, so only a battery worth watching shows"),
+            Control::Toggle,
+            Value::from(false),
+        ),
         choice(NETWORK, "/plugins/settings/network/bar_style", tk("The connection icon, or a chip with the network's name and / or its Wi-Fi signal"), NETWORK_LOOKS, NetworkBar::ALL[0].1),
         sd(Plugins, NETWORK, "/plugins/settings/network/bar_width", TEXT_WIDTH, tk("Room for the network's name before it trails off"), ints(bd::NETWORK_BAR_WIDTH_RANGE, PX_STEP, " px"), Value::from(bd::NETWORK_BAR_WIDTH)),
         choice(BLUETOOTH, "/plugins/settings/bluetooth/bar_style", tk("The Bluetooth icon with how many devices are connected, or the connected device's name (and its battery)"), BLUETOOTH_LOOKS, BluetoothBar::ALL[0].1),
@@ -96,7 +117,12 @@ mod tests {
         // The rings show readings, so they pick metrics but follow the
         // panel's refresh; every other chip option waits for a chip.
         for e in entries() {
-            let open = e.path.ends_with("/bar_style") || e.path.ends_with("/bar_metrics");
+            // The hiding toggles are about the item, not the look, so the
+            // classic icon obeys them too.
+            let open = e.path.ends_with("/bar_style")
+                || e.path.ends_with("/bar_metrics")
+                || e.path.ends_with("/hide_when_empty")
+                || e.path.ends_with("/hide_when_charged");
             assert_eq!(locked(e.path, &cfg).is_none(), open, "{}", e.path);
         }
         let set = |cfg: &mut ShellConfig, id: &str, look: &str| {

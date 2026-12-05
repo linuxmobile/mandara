@@ -135,6 +135,8 @@ const GAUGE_UNIT_PX: f32 = 18.0;
 /// The unit sits this far below the figure's cap height.
 const GAUGE_UNIT_DROP_PX: f32 = 6.0;
 const GAUGE_STATE_GAP_PX: f32 = 2.0;
+/// The state word inside the gauge stays inside the disc's inner diameter.
+const GAUGE_STATE_W: f32 = GAUGE_D - (GAUGE_STROKE + GAUGE_DISC_INSET_PX) * 2.0 - 16.0;
 /// Time-left line under the gauge.
 const TIME_GAP: f32 = 12.0;
 const TIME_H: f32 = 22.0;
@@ -478,6 +480,20 @@ fn duration_text(secs: i64) -> String {
         tf("{m} min", &[("m", &m)])
     } else {
         t("< 1 min").into()
+    }
+}
+
+/// The state in one word, for the gauge's ring: a sentence there wraps and
+/// crowds the figure ([`state_text`] is the long form, for prose).
+fn state_short(d: &PowerDevice) -> String {
+    match d.state {
+        ChargeState::Charging => t("Charging").into(),
+        ChargeState::Discharging => t("On battery").into(),
+        ChargeState::FullyCharged => t("Full").into(),
+        ChargeState::Empty => t("Empty").into(),
+        ChargeState::PendingCharge => t("Not charging").into(),
+        ChargeState::PendingDischarge => t("Waiting").into(),
+        ChargeState::Unknown => t("Unknown").into(),
     }
 }
 
@@ -831,8 +847,11 @@ fn battery_hero(d: &PowerDevice, named: bool, history: Option<&(Instant, Duratio
         .row()
         .items_center()
         .gap(px(tokens::XS))
-        .when(d.state.is_charging(), |el| el.child(icon("zap", SMALL_ICON_PX, colors.0)))
-        .child(div().text_size(px(text::BODY_S)).text_color(muted.hsla()).child(state_text(d)));
+        // The bolt only while charge is actually going in: `is_charging()`
+        // covers "plugged in, not charging" too, which would read as a lie
+        // beside that label.
+        .when(d.state == ChargeState::Charging, |el| el.child(icon("zap", SMALL_ICON_PX, colors.0)))
+        .child(div().max_w(px(GAUGE_STATE_W)).truncate().text_size(px(text::BODY_S)).text_color(muted.hsla()).child(state_short(d)));
     let inner = div()
         .flex()
         .flex_col()
@@ -1304,6 +1323,14 @@ fn toast(ok: bool, msg: SharedString, width: f32, palette: &MandaraPalette) -> A
 
 // ── Bar chip ─────────────────────────────────────────────────────────────
 
+/// Whether a battery is doing nothing: plugged in and neither charging nor
+/// discharging — full, or held at a charge limit. Nothing changes while so,
+/// and `[plugins.settings.power] hide_when_charged` takes the chip out of
+/// the bar.
+fn charged(b: &PowerDevice) -> bool {
+    matches!(b.state, ChargeState::FullyCharged | ChargeState::PendingCharge)
+}
+
 /// Critical-battery "breathing": one cycle per period, redrawn at a gentle
 /// frame rate (the battery is nearly empty — no 144 Hz animation then).
 const PULSE_PERIOD_S: f32 = 1.6;
@@ -1667,8 +1694,15 @@ pub fn register(r: &mut PluginRegistry) {
             None,
             move |palette, window, cx| {
                 let pulse = critical_pulse(window, cx).map(Pulse::Critical).or_else(|| charging_pulse(&bar_m, window, cx).map(Pulse::Charging));
-                // `[plugins.settings.power] bar_percent`: the charge beside the battery.
-                let show_percent = crate::state::config(cx).read(cx).get().plugins.setting(ID, "bar_percent", true);
+                // `[plugins.settings.power]`: the charge beside the battery, and
+                // whether a battery that needs nothing keeps its chip.
+                let (show_percent, hide_charged) = {
+                    let settings = &crate::state::config(cx).read(cx).get().plugins;
+                    (settings.setting(ID, "bar_percent", true), settings.setting(ID, "hide_when_charged", false))
+                };
+                if hide_charged && bar_m.borrow().state.batteries().next().is_some_and(charged) {
+                    return div().into_any_element();
+                }
                 chip_view(&bar_m, palette, window, pulse, low_percent(cx), show_percent)
             },
             window,
@@ -1763,6 +1797,29 @@ mod tests {
         assert_eq!(duration_text(0), "< 1 min");
         assert_eq!(duration_text(45 * 60), "45 min");
         assert_eq!(duration_text(2 * 3600 + 5 * 60), "2 h 05 min");
+    }
+
+    #[test]
+    fn the_ring_names_the_state_in_one_word() {
+        let state = |state| PowerDevice { state, ..Default::default() };
+        assert_eq!(state_short(&state(ChargeState::PendingCharge)), "Not charging");
+        assert_eq!(state_short(&state(ChargeState::FullyCharged)), "Full");
+        assert_eq!(state_short(&state(ChargeState::Discharging)), "On battery");
+        // Every word fits the ring's inner width at the gauge's text size.
+        for st in [ChargeState::Charging, ChargeState::Discharging, ChargeState::FullyCharged, ChargeState::Empty, ChargeState::PendingCharge, ChargeState::PendingDischarge, ChargeState::Unknown] {
+            let word = state_short(&state(st));
+            assert!(word.chars().count() <= 12, "{word:?} is longer than the ring holds");
+        }
+    }
+
+    #[test]
+    fn a_battery_doing_nothing_is_charged_but_one_at_work_is_not() {
+        let state = |state| PowerDevice { state, ..Default::default() };
+        assert!(charged(&state(ChargeState::FullyCharged)));
+        assert!(charged(&state(ChargeState::PendingCharge)), "plugged in, held at its charge limit: nothing moves");
+        assert!(!charged(&state(ChargeState::Charging)));
+        assert!(!charged(&state(ChargeState::Discharging)));
+        assert!(!charged(&state(ChargeState::Empty)));
     }
 
     #[test]

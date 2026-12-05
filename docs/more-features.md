@@ -222,7 +222,10 @@ The rest of what's built in.
   after a warning; plugging in cancels), peripheral warnings with
   per-device thresholds, a profile per power source plus power-saver at low
   battery, "fully charged" notices and a coral pulse on the chip while
-  critical.
+  critical. _Hide when charged_ (Studio → Power) takes the chip out of the
+  bar while the battery does nothing — plugged in and neither charging nor
+  discharging, so full or held at a charge limit — and leaves it there when
+  it charges or runs on battery.
 - **Idle & sleep** (Studio → Power & idle, opt-in): fade → lock → screens off
   → sleep with separate mains and battery timeouts, read from the
   compositor (`ext-idle-notify-v1`, so a fullscreen video's inhibitor

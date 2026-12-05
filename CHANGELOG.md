@@ -10,6 +10,12 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### New
 
+- **Two bar items can now stand down when they have nothing to say.** Studio
+  → Plugins gains *Hide when empty* for Notifications (no bell while nothing
+  is kept; the moon of Do not disturb keeps it) and *Hide when charged* for
+  Power (no battery while it is plugged in and idle — full or held at a
+  charge limit — so only a battery that is doing something shows). Both are
+  off by default.
 - **The tray is one arrow that opens its box, like other desktops.** Studio →
   Plugins → System tray → _App icons in the bar_ is off by default now: the
   bar keeps a single chevron in place of the app icons, pointing the way the

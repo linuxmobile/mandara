@@ -11886,6 +11886,28 @@
     "values": []
   },
   {
+    "path": "/plugins/settings/notifications/hide_when_empty",
+    "section": "Plugins",
+    "group": "Notifications",
+    "label": "Hide when empty",
+    "help": "Leave the bar while there is nothing to show; the moon of Do not disturb keeps its bell",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/power/hide_when_charged",
+    "section": "Plugins",
+    "group": "Power",
+    "label": "Hide when charged",
+    "help": "Leave the bar while the battery is plugged in and not charging, full or held at its charge limit: nothing is moving, so only a battery worth watching shows",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
     "path": "/plugins/settings/network/bar_style",
     "section": "Plugins",
     "group": "Network",
