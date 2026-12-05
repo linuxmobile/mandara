@@ -1394,6 +1394,7 @@ Children side by side, gap apart
 Children stacked, gap apart
 Chinua Achebe
 Chip design
+Chip in the bar
 Chip refresh every
 Chips and choices
 Chips for text, links, Markdown, code, CSS, colors, images and files above the list
@@ -2842,6 +2843,7 @@ Float the edge frame
 Floating
 Floating chromatic-glass islands
 Floating glass, a quiet sidebar and compact window controls.
+Floating pill
 Floating shelves you drag anything onto and back out of
 Floating side panels only
 Floating styles and the floating frame
@@ -6371,6 +6373,7 @@ Recorder
 Recording
 Recording failed
 Recording files
+Recording indicator
 Recording saved
 Recording sound
 Recording video
@@ -9414,6 +9417,7 @@ What one unit of your currency buys (fetched twice a day once you switch it on)
 What opens when you right-click the bar between and around its items
 What plays: station, title, format, buffer, volume
 What pressing Esc during snipping does
+What says a recording is running when the Screenshot chip isn't in the bar: a small pill with the time, pause and stop, the chip showing itself in the bar until the recording ends, or nothing
 What scripts can show
 What the Overview hot corner and compositor overview toggle open. Workspace modes need MangoWM 0.19+
 What the Sketch transition draws its lines in

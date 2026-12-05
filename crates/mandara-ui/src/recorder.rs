@@ -42,6 +42,9 @@ pub struct Countdown {
 pub struct Recorder {
     pub active: Option<Session>,
     pub counting: Option<Countdown>,
+    /// The output being recorded (or counted down to): where the floating
+    /// recording pill shows itself.
+    pub recording_output: Option<String>,
     /// Set while starting or finishing (the file being written).
     pub busy: bool,
     /// The input the recorder muted (`""` = the default input), confirmed by
@@ -110,7 +113,7 @@ impl Global for GlobalRecorder {}
 
 pub fn init(cx: &mut App) -> Entity<Recorder> {
     let clock = cx.new(|_| RecorderClock);
-    let entity = cx.new(|_| Recorder { active: None, counting: None, busy: false, muted_input: None, recent: None, loading_recent: false, generation: 0, ticker: None, clock });
+    let entity = cx.new(|_| Recorder { active: None, counting: None, recording_output: None, busy: false, muted_input: None, recent: None, loading_recent: false, generation: 0, ticker: None, clock });
     cx.set_global(GlobalRecorder(entity.clone()));
     entity
 }
@@ -245,6 +248,9 @@ pub fn record_area(output: String, region: Option<(i32, i32, i32, i32)>, cx: &mu
 /// Counts down `secs` (the snipping tool's countdown pill, Esc cancels),
 /// then launches.
 fn begin(rec: Entity<Recorder>, target: Target, secs: u64, lead_in: Duration, cx: &mut App) {
+    // The pill shows on the display being recorded, from the countdown on.
+    let output = target.output().to_string();
+    rec.update(cx, |r, _| r.recording_output = Some(output));
     if secs == 0 {
         launch(rec, target, lead_in, cx);
         return;
@@ -263,6 +269,7 @@ fn begin(rec: Entity<Recorder>, target: Target, secs: u64, lead_in: Duration, cx
             let ours = r.counting.is_some_and(|c| c.generation == generation);
             if ours {
                 r.counting = None;
+                r.recording_output = None;
                 cx.notify();
             }
             ours
@@ -279,6 +286,7 @@ fn begin(rec: Entity<Recorder>, target: Target, secs: u64, lead_in: Duration, cx
                 rec.update(cx, |r, cx| {
                     if r.counting.is_some_and(|c| c.generation == generation) {
                         r.counting = None;
+                        r.recording_output = None;
                         r.tick(cx);
                         cx.notify();
                     }
@@ -320,6 +328,7 @@ fn launch(rec: Entity<Recorder>, target: Target, delay: Duration, cx: &mut App) 
             Err(err) => {
                 rec.update(cx, |r, cx| {
                     r.busy = false;
+                    r.recording_output = None;
                     cx.notify();
                 });
                 notify(Err(err), cx);
@@ -338,6 +347,7 @@ fn watch_end(rec: Entity<Recorder>, ended: async_channel::Receiver<()>, path: Pa
             rec.update(cx, |r, cx| {
                 if r.active.as_ref().is_some_and(|s| s.path == path) {
                     let session = r.active.take();
+                    r.recording_output = None;
                     r.tick(cx);
                     cx.notify();
                     session
@@ -400,6 +410,7 @@ pub fn stop(cx: &mut App) -> Result<async_channel::Receiver<Result<String, Strin
     if rec.read(cx).counting.is_some() {
         rec.update(cx, |r, cx| {
             r.counting = None;
+            r.recording_output = None;
             r.tick(cx);
             cx.notify();
         });
@@ -410,6 +421,7 @@ pub fn stop(cx: &mut App) -> Result<async_channel::Receiver<Result<String, Strin
     let Some(session) = rec.update(cx, |r, cx| {
         let taken = r.active.take();
         r.busy = taken.is_some();
+        r.recording_output = None;
         r.tick(cx);
         cx.notify();
         taken

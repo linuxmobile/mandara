@@ -28,6 +28,7 @@ const QUALITIES: &[(&str, &str)] = &[("low", tk("Low")), ("medium", tk("Medium")
 const CONTAINERS: &[(&str, &str)] = &[("mp4", "MP4"), ("mkv", "MKV"), ("webm", "WebM")];
 const AUDIO: &[(&str, &str)] = &[("none", tk("None")), ("system", tk("System sound")), ("mic", tk("Microphone")), ("both", tk("Both"))];
 const COUNTDOWNS: &[(&str, &str)] = &[("0", tk("Off")), ("3", "3 s"), ("5", "5 s"), ("10", "10 s")];
+const INDICATORS: &[(&str, &str)] = &[("pill", tk("Floating pill")), ("bar", tk("Chip in the bar")), ("off", tk("Nothing"))];
 /// Slider step of the custom bitrate, kbit/s.
 const BITRATE_STEP_KBPS: f64 = 500.0;
 /// Slider step of the built-in encoder's width limit, px.
@@ -49,6 +50,7 @@ pub fn entries() -> Vec<Setting> {
         s(RECORDER, "record_source", tk("Default source"), tk("What the record shortcut and `record start` capture"), Choice(SOURCES), Value::from("screen")),
         s(RECORDER, "record_monitor", tk("Display"), tk("The screen recorded; Focused display follows the focused window"), Display, Value::from("")),
         s(RECORDER, "record_countdown", tk("Countdown"), tk("Seconds before recording starts (Esc cancels)"), Choice(COUNTDOWNS), Value::from(0)),
+        s(RECORDER, "record_indicator", tk("Recording indicator"), tk("What says a recording is running when the Screenshot chip isn't in the bar: a small pill with the time, pause and stop, the chip showing itself in the bar until the recording ends, or nothing"), Choice(INDICATORS), Value::from("pill")),
         s(RECORDER_VIDEO, "record_resolution", tk("Resolution"), tk("Larger screens are scaled down to fit; smaller ones keep their size"), Choice(RESOLUTIONS), Value::from("native")),
         s(RECORDER_VIDEO, "record_fps", tk("Frame rate"), tk("Frames per second"), Choice(FPS), Value::from(d.fps)),
         s(RECORDER_VIDEO, "record_codec", tk("Codec"), tk("H.264 plays everywhere; HEVC and AV1 are smaller at the same quality"), Choice(CODECS), Value::from("h264")),

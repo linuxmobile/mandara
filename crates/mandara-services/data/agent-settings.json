@@ -11239,6 +11239,21 @@
     ]
   },
   {
+    "path": "/plugins/settings/screenshot/record_indicator",
+    "section": "Plugins",
+    "group": "Screen recording",
+    "label": "Recording indicator",
+    "help": "What says a recording is running when the Screenshot chip isn't in the bar: a small pill with the time, pause and stop, the chip showing itself in the bar until the recording ends, or nothing",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "pill",
+      "bar",
+      "off"
+    ]
+  },
+  {
     "path": "/plugins/settings/screenshot/record_resolution",
     "section": "Plugins",
     "group": "Recording video",
