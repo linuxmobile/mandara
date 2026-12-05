@@ -104,6 +104,12 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **A panel on a monitor without a bar floats free instead of hanging from
+  nothing.** Where the bar is left off a display (`[displays.surfaces.bar]`),
+  its panels used to keep the attached shape: a square top pinned to the top
+  edge, as if the bar were there. They now float a frame gap inside the
+  screen's edges and are rounded on every side, the same radius as their
+  bottom corners, following _Roundness_ like the rest of the shell.
 - **A click in the Clipboard pastes into the window you came from.** With
   `clipboard.click_action` set to **Paste**, clicking a row put the entry on
   the clipboard but the Ctrl+V landed on the panel's own surface, which keeps

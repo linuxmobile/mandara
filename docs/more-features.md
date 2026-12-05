@@ -21,7 +21,9 @@ The rest of what's built in.
   can sit at the **top or bottom** of the screen; at the bottom, panels
   spring upward.
 - **Panels that morph** out of their pill, with clean concentric corners,
-  a 1px specular rim and anti-banding grain.
+  a 1px specular rim and anti-banding grain. On a display you leave the bar
+  off (`[displays.surfaces.bar]`) there is no pill to come out of, so they
+  float a frame gap inside the screen's edges, rounded on every side.
 - **Liquid tag pills**: every active tag or workspace gets its own indicator
   that stretches as it travels. Neighbouring tags viewed together on MangoWM
   (right-click, `toggleview`) melt into one shape with a soft waist (a
