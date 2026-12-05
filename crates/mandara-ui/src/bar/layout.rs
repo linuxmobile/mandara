@@ -614,6 +614,20 @@ pub fn dashboard_rect(m: &Metrics, origin_pill: Bounds<Pixels>, dashboard: Size<
     rect(x, top, w, away.min(max_h))
 }
 
+/// A panel on an output with no bar to hang from (`[displays.surfaces.bar]`
+/// leaves the monitor out): it floats `edge_gap` from the screen's edge and
+/// `side_gap` from its sides, the frame gaps the desktop already uses, so
+/// every corner is free and drawn round like the panel's own bottom.
+/// `p` is the attached rect, in the bar's top-oriented space.
+pub fn barless_panel(m: &Metrics, p: Bounds<Pixels>, surface: (f32, f32)) -> Bounds<Pixels> {
+    let inset = m.side_gap.max(0.0);
+    let top = m.edge_gap.max(0.0);
+    let w = f32::from(p.size.width).min((surface.0 - inset * 2.0).max(0.0));
+    let x = f32::from(p.origin.x).clamp(inset, (surface.0 - inset - w).max(inset));
+    let h = f32::from(p.size.height).min((surface.1 - top - inset).max(0.0));
+    rect(x, top, w, h)
+}
+
 /// How far a panel stays from the ends of the bar (`surface_width` long):
 /// clear of the screen flares beside an attached bar (and of a notch's or
 /// floating frame's corners), the floating gap otherwise.
@@ -1051,6 +1065,28 @@ mod tests {
         let r = g.pills[2];
         assert!((x_of(&r) + w_of(&r) - 1912.0).abs() < 0.01);
         assert!(g.separate_pills);
+    }
+
+    #[test]
+    fn a_panel_on_an_output_without_a_bar_floats_inside_the_frame_gaps() {
+        let c = edge();
+        let surface = (1920.0, 1080.0);
+        let chip = rect(20.0, 4.0, 60.0, 22.0);
+        let hanged = dashboard_rect(&c, chip, size(px(420.0), px(520.0)), surface.0, surface.1);
+        assert_eq!(y_of(&hanged), c.bar_far_edge(), "attached: flush under the bar");
+        let free = barless_panel(&c, hanged, surface);
+        assert_eq!(y_of(&free), c.edge_gap, "free: clear of the screen's top edge");
+        assert!(x_of(&free) >= c.side_gap, "free: clear of the screen's sides");
+        assert!(x_of(&free) + w_of(&free) <= surface.0 - c.side_gap, "and inside the far one");
+        assert_eq!((w_of(&free), h_of(&free)), (w_of(&hanged), h_of(&hanged)), "a panel that fits keeps its size");
+        // A panel wider than the screen's frame gaps is held inside them.
+        let wide = rect(0.0, 0.0, surface.0, 200.0);
+        let held = barless_panel(&c, wide, surface);
+        assert_eq!(w_of(&held), surface.0 - c.side_gap * 2.0);
+        assert_eq!(x_of(&held), c.side_gap);
+        // And one taller than the screen stops above its bottom gap.
+        let tall = barless_panel(&c, rect(0.0, 0.0, 100.0, surface.1), surface);
+        assert_eq!(h_of(&tall), surface.1 - c.edge_gap - c.side_gap);
     }
 
     #[test]

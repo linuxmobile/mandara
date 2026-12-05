@@ -956,6 +956,9 @@ impl ShellView {
         // Beside a side bar the screen frame takes the far edge.
         let free_h = away - layout::exclusive_zone(m) - m.screen_frame;
         let expanded = layout::dashboard_rect(m, chip, target, along, free_h);
+        // No bar on this output: nothing to hang from, so the panel floats
+        // inside the screen's frame and every corner is free (and round).
+        let expanded = if cfg.bar_on_output(&self.monitor) { expanded } else { layout::barless_panel(m, expanded, self.surface) };
         // Never under an open sidebar (#62): beside it, or over it when
         // there's no room. (A side bar's panels grow across the screen,
         // toward the sidebar: those are only drawn over it.)
@@ -2113,7 +2116,11 @@ impl Render for ShellView {
         // The bar the open panel came out of: the main bar or a side bar.
         let panel_side = self.panel_slot.and_then(|s| split(s.0)).map(|(s, _)| s);
         let pm = self.panel_slot.map_or(m, |s| self.slot_metrics(s));
-        let (p_attached, p_vertical, p_right, p_bottom) = (pm.attached(), pm.vertical, pm.position == BarPosition::Right, pm.position == BarPosition::Bottom);
+        // A panel hangs from its bar only where there is one: on an output
+        // left out of `[displays.surfaces.bar]` it floats free, round on
+        // every side (the same shape a floating bar's panel has).
+        let bar_here = cfg.bar_on_output(&self.monitor);
+        let (p_attached, p_vertical, p_right, p_bottom) = (pm.attached() && bar_here, pm.vertical, pm.position == BarPosition::Right, pm.position == BarPosition::Bottom);
         let p_pill_radius = panel_side.map_or(f32::from(pill_radius), |s| self.sides[s].pill_radius());
         // A separate side bar's panel takes that bar's own fill.
         let panel_bar_fill = match panel_side {
@@ -2164,11 +2171,11 @@ impl Render for ShellView {
                     place(b)
                         .overflow_hidden()
                         .opacity(panel_fade)
-                        .when(attached && vertical && !right_bar, |el| el.rounded_r(px(panel_radius)))
-                        .when(attached && vertical && right_bar, |el| el.rounded_l(px(panel_radius)))
-                        .when(attached && !vertical && !bottom, |el| el.rounded_b(px(panel_radius)))
-                        .when(attached && !vertical && bottom, |el| el.rounded_t(px(panel_radius)))
-                        .when(!attached, |el| el.rounded(px(panel_radius)))
+                        .when(attached && bar_here && vertical && !right_bar, |el| el.rounded_r(px(panel_radius)))
+                        .when(attached && bar_here && vertical && right_bar, |el| el.rounded_l(px(panel_radius)))
+                        .when(attached && bar_here && !vertical && !bottom, |el| el.rounded_b(px(panel_radius)))
+                        .when(attached && bar_here && !vertical && bottom, |el| el.rounded_t(px(panel_radius)))
+                        .when(!attached || !bar_here, |el| el.rounded(px(panel_radius)))
                         .child(gpui::StyledImage::object_fit(gpui::img(gpui::ImageSource::Render(frost)), gpui::ObjectFit::Cover).absolute().left(px(-x)).top(px(-(y + dy))).w(px(out_w)).h(px(out_h))),
                 );
             }
