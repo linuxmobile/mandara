@@ -528,18 +528,15 @@ impl StudioView {
                     .child(step("m+", "›", 0, TIME_STEP_MINUTES, cx))
                     .into_any_element()
             }
-            Control::Toggle if let Some(reason) = registry::locked(setting, cfg) => {
+            Control::Toggle if registry::locked(setting, cfg).is_some() => {
                 // The saved value, dimmed; one that is on can still be
-                // turned off.
+                // turned off. Why it is locked reads as a note under the
+                // setting's help, so the switch keeps its place.
                 let on = value.as_bool().unwrap_or(false);
                 let next = registry::locked_toggle_click(on);
                 let setting = setting.clone();
                 div()
                     .id(SharedString::from(format!("t{}", setting.path)))
-                    .row()
-                    .items_center()
-                    .gap(px(SPACE_8_PX))
-                    .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(reason))))
                     .child(div().opacity(LOCKED_OPACITY).child(mandara_ui::plugins::network::switch(on, p)))
                     .when_some(next, |el, next| {
                         el.cursor_pointer().on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -821,6 +818,10 @@ impl StudioView {
         let beside = (under - SPACE_24_PX - ROW_LABEL_MIN_PX).max(0.0);
             for s in list.iter() {
                 let locked = registry::locked(s, cfg);
+                // A locked toggle keeps its switch in place and says why in a
+                // note under its help, where a long sentence has the row's
+                // measure to wrap in.
+                let lock_note = locked.filter(|_| s.control == Control::Toggle);
                 let help = registry::note(s, cfg).unwrap_or(s.help);
                 // A choice too long for one line beside its label goes under
                 // it, where its grid gets the whole row (fewer, wider rows)
@@ -875,6 +876,9 @@ impl StudioView {
                                 .child(div().text_size(px(TEXT_13_5_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(tr(s.label))))
                                 .when(!help.is_empty(), |el| {
                                 el.child(div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(help))))
+                            })
+                                .when_some(lock_note, |el, note| {
+                                el.child(div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(note))))
                             }),
                         )
                         .child(control),
