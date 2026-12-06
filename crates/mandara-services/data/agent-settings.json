@@ -2696,6 +2696,44 @@
     "values": []
   },
   {
+    "path": "/plugins/settings/opencode-go/refresh_seconds",
+    "section": "Plugins",
+    "group": "OpenCode Go",
+    "label": "Refresh interval",
+    "help": "Seconds between checks of opencode.ai; a shorter interval means more requests against a rate-limited route",
+    "kind": "integer",
+    "minimum": 60.0,
+    "maximum": 86400.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/opencode-go/bar_limit",
+    "section": "Plugins",
+    "group": "OpenCode Go",
+    "label": "Shown in the bar",
+    "help": "Which limit the bar chip reports",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "5h",
+      "week",
+      "month",
+      "none"
+    ]
+  },
+  {
+    "path": "/plugins/settings/opencode-go/alert_poll",
+    "section": "Plugins",
+    "group": "OpenCode Go",
+    "label": "Check more often near a limit",
+    "help": "Shorten the interval to five minutes while a limit is close to spent",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
     "path": "/plugins/settings/crashes/notify",
     "section": "Plugins",
     "group": "Crash reports",

@@ -214,6 +214,9 @@ assets/plugins/notes/icon.svg
 assets/plugins/notifications/cover.png
 assets/plugins/notifications/icon.png
 assets/plugins/notifications/icon.svg
+assets/plugins/opencode-go/cover.png
+assets/plugins/opencode-go/icon.png
+assets/plugins/opencode-go/icon.svg
 assets/plugins/phone-connect/cover.png
 assets/plugins/phone-connect/icon.png
 assets/plugins/phone-connect/icon.svg

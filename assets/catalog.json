@@ -551,6 +551,14 @@
     "panel": null
   },
   {
+    "id": "opencode-go",
+    "name": "OpenCode Go",
+    "palette": "obsidian",
+    "motif": "circuit",
+    "angle": 3,
+    "panel": null
+  },
+  {
     "id": "crashes",
     "name": "Crash reports",
     "palette": "obsidian",

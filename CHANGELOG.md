@@ -10,6 +10,14 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### New
 
+- **A bar item for your OpenCode Go plan.** The new OpenCode Go plugin shows
+  how much of the 5-hour, weekly or monthly limit you have spent — one
+  percentage in the bar, amber at three quarters and coral when the plan is
+  spent — and its panel breaks all three meters down with reset countdowns
+  and the headroom each leaves per day. The key is saved in your desktop
+  keyring and only ever sent to opencode.ai; the plugin checks once every
+  half hour, sooner only while a limit is about to bite, and never while
+  nothing of it is on screen. Switched off by default.
 - **Two bar items can now stand down when they have nothing to say.** Studio
   → Plugins gains *Hide when empty* for Notifications (no bell while nothing
   is kept; the moon of Do not disturb keeps it) and *Hide when charged* for

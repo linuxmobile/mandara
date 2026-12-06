@@ -633,6 +633,8 @@ mandara msg phone send DEVICE_ID Hello from my desktop
 mandara msg home states
 mandara msg home action light.desk toggle
 mandara msg home action scene.evening activate
+mandara msg opencode-go status
+mandara msg opencode-go refresh
 ```
 
 The translation provider and home server keys are saved through Studio in

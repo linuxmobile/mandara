@@ -90,7 +90,9 @@
 45 minutes
 4K
 5 GHz (speed)
+5-hour window
 5K
+5h
 6 digits
 8K
 8–63 characters; default: the saved or a generated one
@@ -475,7 +477,9 @@ Add widgets
 Add your AI server's API key in Studio
 Add your GitHub user name to see your year
 Add your Home Assistant token in Studio
+Add your OpenCode Go key
 Add your Reddit app's client id in Studio to start reading
+Add your key in Studio
 Add your translation API key in Studio
 Add yourself to the {group} group (`sudo usermod -aG {group} $USER`), then log out and back in.
 Add {app} to your apps (~/.local/share/applications)
@@ -844,6 +848,7 @@ At a glance
 At least one administrator must remain
 At least one display must stay on
 At most {n} per call
+At the limit
 Atmospheric haze
 Attach a release asset
 Attached at the bar's edge, in the zone holding the bar's launcher button: grow out of the button
@@ -1357,6 +1362,7 @@ Check for failed units every
 Check for updates automatically
 Check integrity
 Check its address in Studio, or try again in a moment.
+Check more often near a limit
 Check now
 Check repository
 Check that GRUB's menu can be rebuilt
@@ -1844,8 +1850,10 @@ Couldn't preview what else gets removed: {error}
 Couldn't preview what gets installed: {error}
 Couldn't reach GitHub: {error}
 Couldn't reach lrclib.net
+Couldn't reach opencode.ai: {error}
 Couldn't reach the package servers
 Couldn't read Tailscale
+Couldn't read opencode.ai's answer: {error}
 Couldn't read the app inside this AppImage: {error}
 Couldn't read the clipboard: {error}
 Couldn't read the clock: {error}
@@ -3449,6 +3457,7 @@ How many windows are listed
 How meters and progress bars are drawn
 How much of it has passed
 How much of the screen edge the notch spans
+How much of your OpenCode Go plan is spent, with reset countdowns
 How often CPU, memory, temperatures and the busiest apps are sampled (the bar rings too)
 How often an open brightness panel re-reads the external monitors
 How often drive usage is read again while the panel is open
@@ -3529,6 +3538,7 @@ Icon
 Icon and count
 Icon colour
 Icon name or image path
+Icon only
 Icon shape
 Icon size
 Icon spacing
@@ -4689,6 +4699,7 @@ Montaza twilight
 Month
 Month and weekday names: auto follows the interface, or a locale such as en_GB, ar_EG, de_DE
 Month bar
+Monthly window
 Moon
 Moon calendar
 Moon phase
@@ -5614,6 +5625,8 @@ Open, close or toggle the session dock
 Open, close or toggle the wallpaper picker
 Open-source cursors in the style of macOS, with the spinning wait wheel
 OpenAI-compatible
+OpenCode Go
+OpenCode rejected the API key
 Opened {path}
 Opened {terminal}: {command}
 Opening an article marks it read; you can always mark it unread again
@@ -5998,6 +6011,7 @@ Polar Night and Snow Storm.
 Polar night
 Polaroid
 Polkit agent status; demo previews the authentication dialog; close cancels it
+Poll the OpenCode Go meters now
 Pomodoro
 Poor Richard's Almanack
 Pop
@@ -6069,6 +6083,7 @@ Presets style the dock and wallpaper
 Presets style windows too
 Press Check now to look for updates
 Press Enter to close
+Press Refresh to try again
 Press keys…
 Press play for your usual station
 Press play to listen
@@ -6307,6 +6322,7 @@ Reading the process table
 Reading the shell's memory…
 Reading what Mandara installed…
 Reading your home…
+Reading your plan…
 Reading your project folders
 Readings
 Reading…
@@ -6555,6 +6571,8 @@ Reset a page
 Reset preview
 Reset to defaults
 Reset today
+Resets in {span}
+Resets now
 Resident {rss} · proportional share {pss} (shared libraries split between the processes using them)
 Resize by dragging borders
 Resize diagonally
@@ -7017,6 +7035,7 @@ Seconds (empty: default)
 Seconds after login before the first update check
 Seconds as
 Seconds before recording starts (Esc cancels)
+Seconds between checks of opencode.ai; a shorter interval means more requests against a rate-limited route
 Seconds for one full breath of the task light
 Seconds in the bar clock
 Seconds must be a number
@@ -7221,6 +7240,7 @@ Shortcuts
 Shortcuts cheatsheet
 Shortcuts restored.
 Shortcuts saved.
+Shorten the interval to five minutes while a limit is close to spent
 Show
 Show / hide desktop widgets
 Show All Windows
@@ -7306,6 +7326,7 @@ Show video wallpapers as a still image: no decoding, no extra power
 Showing and hiding
 Showing the {shown} most-starred of {total} plugins. Search to narrow it down.
 Shown
+Shown in the bar
 Shown in widgets; Find looks its coordinates up (Open-Meteo)
 Shown on the weather card
 Shown while a player is active
@@ -7686,6 +7707,7 @@ Studio isn't running inside a Wayland session.
 Studio look id (see studio look list)
 Studio runs as its own process, so its usage is measured separately and never counted in the shell figures above.
 Studio shows them in your plugin's settings modal
+Studio → Plugins → OpenCode Go
 Study
 Style
 Styles
@@ -8003,6 +8025,7 @@ The Mediterranean horizon with waves and sun glitter
 The Narrow Road to the Interior
 The Nerd Fonts archive had no CaskaydiaCove Mono faces
 The OPML file
+The OpenCode Go meters, as last polled
 The Plymouth theme's folder and its .plymouth file have different names
 The Pomodoro timer; click to start or pause
 The Prophet
@@ -8284,6 +8307,8 @@ The meaning in your language under the Arabic; the Qur'an's is downloaded once f
 The meaning {edition} is incomplete
 The menu a right-click on empty desktop opens: a ring of icons around the pointer, or the classic list.
 The menu has its most custom items
+The meters couldn't be read
+The meters fill in as soon as opencode.ai answers
 The model returned no text
 The name is empty
 The name is too long
@@ -8627,6 +8652,7 @@ This item changed elsewhere. Your text is still here.
 This item has no menu
 This item was removed. Your text is still here.
 This key combination is bound more than once; {compositor} uses only one of the binds.
+This key's workspace has no OpenCode Go plan
 This keyboard has no backlight
 This layout fixes its text positions. Add a header to align it separately.
 This line includes a file that isn't there, so {compositor} can't load it.
@@ -9391,6 +9417,7 @@ Week strip
 Week {week}
 Weekend
 Weekly budget
+Weekly window
 Weeks
 Weight
 Weight of bar text; items keep their own emphasis
@@ -9489,6 +9516,7 @@ Which app has focus, per day; needs the Screen time plugin. Stays on this comput
 Which bootloader and splash this machine uses, where their files are, and the backups Boot look kept
 Which container engine the panel talks to
 Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)
+Which limit the bar chip reports
 Which lines are drawn first
 Which servers listen on which ports, who can reach them, and a quick way to end them
 Which units the panel shows when it opens
@@ -10135,6 +10163,10 @@ one sound source
 one source only
 only this rule (its position in [[hooks.rules]], from 0), even when off
 open, close or toggle
+opencode.ai answered {status}
+opencode.ai asked to wait {span} before checking again
+opencode.ai did not answer with JSON
+opencode.ai's answer carried no usage meters
 other packages or the system set still need it
 otpauth://totp/Issuer:name?secret=…
 otpauth://totp/…
@@ -10686,6 +10718,7 @@ your default
 {pct}% · {state}
 {pct}% · {state} · {profile}
 {percent} lit
+{percent}% a day
 {percent}% left
 {percent}% left — plug in now
 {percent}% left — plug in soon

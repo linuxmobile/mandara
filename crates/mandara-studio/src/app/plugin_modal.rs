@@ -1299,6 +1299,8 @@ impl StudioView {
             mandara_ui::plugins::translator::credential_key(cfg)
         } else if m.id == mandara_ui::plugins::local_ai::ID {
             mandara_ui::plugins::local_ai::credential_key(cfg)
+        } else if m.id == mandara_ui::plugins::opencode_go::ID {
+            Ok(Some(mandara_ui::plugins::opencode_go::credential_key()))
         } else { Ok(None) };
         if let Ok(Some(key)) = key && let Some(editor) = self.plugin_key_editor(key, self.modal.open, p, cx) {
             body = div().row().flex_col().gap(px(SPACE_22_PX)).child(body).child(editor).into_any_element();

@@ -29,7 +29,7 @@ running can finish; disabling the plugin prevents a follow-up refresh.
 </tr>
 </table>
 
-The 89 first-party plugins (52 of them ship switched off, marked *opt-in*):
+The 90 first-party plugins (53 of them ship switched off, marked *opt-in*):
 
 | Plugin | What it does |
 |---|---|
@@ -107,6 +107,7 @@ The 89 first-party plugins (52 of them ship switched off, marked *opt-in*):
 | **Listening ports** | Which apps listen on which ports, who can reach them, open in the browser or end them *(opt-in)* |
 | **Git repositories** | Your local repositories: branch, uncommitted changes and unpushed commits, with a terminal a click away *(opt-in)* |
 | **CI status** | GitHub Actions runs of your repositories, with a notification when a run finishes *(opt-in)* |
+| **OpenCode Go** | How much of your OpenCode Go plan is spent: the 5-hour, weekly and monthly meters with reset countdowns and the headroom left per day *(opt-in)* |
 | **Crash reports** | Apps that crashed this week (systemd-coredump), with the report and a debugger a click away *(opt-in)* |
 | **Desktop clocks** | Hero clocks on the desktop: analog and cookie dials, stacked cards, dot matrix, digit boxes, a slanted HUD, your own text lines, orbits, day and year progress, and the depth clock |
 | **System monitor** | Live readings on the desktop as a column with graphs, ring or wavy gauges, segmented meters, tall bars or thermal arcs |
@@ -160,7 +161,7 @@ the process hunter, the authenticator, soundscapes, the radio, world clock, netw
 speed, the color picker, Pomodoro, notes, to-do, privacy, the app
 installer, the shortcuts cheatsheet, task progress, eye breaks,
 presentation mode, share to phone, Tailscale, the uptime monitor, local
-AI, listening ports, Git repositories, CI status, crash reports, Reddit, Stash, Sudoku, 2048, Jannah, the Qur'an and Hadith.
+AI, listening ports, Git repositories, CI status, OpenCode Go usage, crash reports, Reddit, Stash, Sudoku, 2048, Jannah, the Qur'an and Hadith.
 Turn any of them on in Studio → Plugins or with
 `mandara msg plugins enable <id>`. **Upgrading from 0.1 changes nothing you
 had:** a config written before these defaults keeps every plugin it had on

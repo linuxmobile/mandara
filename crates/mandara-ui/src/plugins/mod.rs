@@ -78,6 +78,7 @@ pub mod system_admin;
 pub mod ports;
 pub mod git_repos;
 pub mod ci;
+pub mod opencode_go;
 pub mod crashes;
 pub mod tailscale;
 pub mod local_ai;
@@ -237,6 +238,7 @@ pub fn register_builtin(registry: &mut PluginRegistry) {
     ports::register(registry);
     git_repos::register(registry);
     ci::register(registry);
+    opencode_go::register(registry);
     crashes::register(registry);
     keybinds::register(registry);
     progress::register(registry);

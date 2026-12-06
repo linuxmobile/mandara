@@ -207,6 +207,7 @@ mod tests {
         "mini-stats",
         "net-speed",
         "notes",
+        "opencode-go",
         "phone-connect",
         "pomodoro",
         "ports",

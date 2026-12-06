@@ -21,12 +21,12 @@ async fn mutation(operation: impl std::future::Future<Output = Result<(), String
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Provider { DeepL, LibreTranslate, HomeAssistant, LocalAi }
+pub enum Provider { DeepL, LibreTranslate, HomeAssistant, LocalAi, OpencodeGo }
 
 impl Provider {
     /// The provider name shown beside a saved key.
     pub fn name(self) -> &'static str {
-        match self { Self::DeepL => "DeepL", Self::LibreTranslate => "LibreTranslate", Self::HomeAssistant => "Home Assistant", Self::LocalAi => "Local AI" }
+        match self { Self::DeepL => "DeepL", Self::LibreTranslate => "LibreTranslate", Self::HomeAssistant => "Home Assistant", Self::LocalAi => "Local AI", Self::OpencodeGo => "OpenCode Go" }
     }
 
     /// A stable keyring attribute; display names may change without moving keys.
@@ -36,6 +36,7 @@ impl Provider {
             Self::LibreTranslate => "libretranslate",
             Self::HomeAssistant => "home-assistant",
             Self::LocalAi => "local-ai",
+            Self::OpencodeGo => "opencode-go",
         }
     }
 }

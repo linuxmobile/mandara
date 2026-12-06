@@ -1,7 +1,7 @@
 # Connected plugins
 
-Translator, Phone Connect, Feeds, Reddit and Home Assistant are bundled with
-Mandara and start switched off. Turn them on in Studio → Plugins; open
+Translator, Phone Connect, Feeds, Reddit, Home Assistant and OpenCode Go are
+bundled with Mandara and start switched off. Turn them on in Studio → Plugins; open
 a plugin’s Settings to configure it. They load data when you open their
 panels. Closing a panel stops its refresh timer.
 
@@ -239,3 +239,33 @@ server’s displayed values and uses a separately scoped key.
 See [Commands](commands.md#connected-plugins) for the same explicit actions
 over IPC. Network requests respect Mandara’s offline mode, have bounded
 responses and timeouts, and never follow redirects with API keys.
+
+## OpenCode Go
+
+The OpenCode Go plugin reads one usage route, `GET
+https://opencode.ai/zen/go/v1/usage`, with a usage-scoped key (`oc_sk_…`)
+from your OpenCode console. Save it in the plugin's keyring field in
+Studio → Plugins → OpenCode Go. The key is scoped to that address in your
+desktop keyring, only ever sent to opencode.ai as a bearer token, and never
+logged.
+
+The answer is three percentages — a rolling five-hour window, the week and
+the billing month — each with the moment it resets. The bar chip reports the
+limit picked under **Shown in the bar** (5-hour, week, month, or the icon
+alone) and turns amber past three quarters and coral at the limit; the panel
+shows all three meters with reset countdowns and the headroom each leaves per
+day. A key whose workspace has no Go plan is reported as that, not as a
+failure, and a rejected or expired key says so.
+
+Updates cost one request per cycle however many bar items and monitors show
+the chip: they read one shared result. The cycle is
+`plugins.settings.opencode-go.refresh_seconds` (30 minutes by default, and
+the shortest allowed interval is one minute), shortened to five minutes only
+while a limit is about to be spent, and **Check more often near a limit**
+turns that off. Nothing is fetched while no chip or panel is on screen, a
+failed poll waits longer each time (up to six hours), and being throttled
+waits as long as opencode.ai asks. **Refresh** in the panel polls
+immediately.
+
+`mandara msg opencode-go status` returns the last answer as JSON;
+`mandara msg opencode-go refresh` polls now.

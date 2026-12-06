@@ -76,6 +76,7 @@ mod private_fs;
 pub mod notify_policy;
 pub mod ocr;
 pub mod offline;
+pub mod opencode_go;
 pub mod outputs;
 pub mod plugin_net;
 pub mod plugin_files;
