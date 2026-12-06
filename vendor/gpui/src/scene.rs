@@ -36,6 +36,32 @@ impl From<bool> for PaddedBool32 {
     }
 }
 
+/// Mandara patch 17: sorts `items` by `key` only when it is not already
+/// sorted. A stable sort of a sorted list is that list, so the result is
+/// identical; the check is linear and the sort (which allocates scratch for
+/// long lists) is usually skipped.
+fn sort_by_key_if_needed<T, K: Ord>(items: &mut [T], key: impl Fn(&T) -> K) {
+    if !items.is_sorted_by_key(&key) {
+        items.sort_by_key(key);
+    }
+}
+
+/// Mandara patch 17: the two smallest entries by `key`, in slice order on
+/// ties: exactly the first two entries of a stable sort by the same key.
+fn two_smallest<T, K: Ord>(items: &[T], key: impl Fn(&T) -> K) -> (Option<&T>, Option<&T>) {
+    let index = |skip: Option<usize>| {
+        items
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| Some(*i) != skip)
+            .min_by_key(|(_, item)| key(item))
+            .map(|(i, _)| i)
+    };
+    let first = index(None);
+    let second = index(first);
+    (first.map(|i| &items[i]), second.map(|i| &items[i]))
+}
+
 #[derive(Default)]
 #[expect(missing_docs)]
 pub struct Scene {
@@ -172,18 +198,18 @@ impl Scene {
     }
 
     pub fn finish(&mut self) {
-        self.shadows.sort_by_key(|shadow| shadow.order);
-        self.quads.sort_by_key(|quad| quad.order);
-        self.paths.sort_by_key(|path| path.order);
-        self.underlines.sort_by_key(|underline| underline.order);
-        self.monochrome_sprites
-            .sort_by_key(|sprite| (sprite.order, sprite.tile.texture_id.index));
-        self.subpixel_sprites
-            .sort_by_key(|sprite| (sprite.order, sprite.tile.texture_id.index));
-        self.polychrome_sprites
-            .sort_by_key(|sprite| (sprite.order, sprite.tile.texture_id.index));
-        self.surfaces.sort_by_key(|surface| surface.order);
-        self.transitions.sort_by_key(|transition| transition.order);
+        // Mandara patch 17: primitives are appended in paint order, so these
+        // lists are usually already sorted; a linear check then skips the
+        // sort's O(n log n) work and its scratch allocation every frame.
+        sort_by_key_if_needed(&mut self.shadows, |shadow| shadow.order);
+        sort_by_key_if_needed(&mut self.quads, |quad| quad.order);
+        sort_by_key_if_needed(&mut self.paths, |path| path.order);
+        sort_by_key_if_needed(&mut self.underlines, |underline| underline.order);
+        sort_by_key_if_needed(&mut self.monochrome_sprites, |sprite| (sprite.order, sprite.tile.texture_id.index));
+        sort_by_key_if_needed(&mut self.subpixel_sprites, |sprite| (sprite.order, sprite.tile.texture_id.index));
+        sort_by_key_if_needed(&mut self.polychrome_sprites, |sprite| (sprite.order, sprite.tile.texture_id.index));
+        sort_by_key_if_needed(&mut self.surfaces, |surface| surface.order);
+        sort_by_key_if_needed(&mut self.transitions, |transition| transition.order);
     }
 
     #[cfg_attr(
@@ -323,7 +349,7 @@ impl<'a> Iterator for BatchIterator<'a> {
     type Item = PrimitiveBatch;
 
     fn next(&mut self) -> Option<Self::Item> {
-        let mut orders_and_kinds = [
+        let orders_and_kinds = [
             (
                 self.shadows_iter.peek().map(|s| s.order),
                 PrimitiveKind::Shadow,
@@ -355,10 +381,11 @@ impl<'a> Iterator for BatchIterator<'a> {
                 PrimitiveKind::Transition,
             ),
         ];
-        orders_and_kinds.sort_by_key(|(order, kind)| (order.unwrap_or(u32::MAX), *kind));
-
-        let first = orders_and_kinds[0];
-        let second = orders_and_kinds[1];
+        // Mandara patch 17: only the two heads are needed, so find them with
+        // two linear scans instead of sorting all nine entries per batch.
+        let (first, second) = two_smallest(&orders_and_kinds, |entry| (entry.0.unwrap_or(u32::MAX), entry.1));
+        let first = *first.unwrap_or(&(None, PrimitiveKind::Shadow));
+        let second = *second.unwrap_or(&(None, PrimitiveKind::Shadow));
         let (batch_kind, max_order_and_kind) = if first.0.is_some() {
             (first.1, (second.0.unwrap_or(u32::MAX), second.1))
         } else {
@@ -1126,7 +1153,7 @@ mod tests {
             order: 0,
             pad: 0,
             bounds,
-            content_mask: ContentMask { bounds },
+            content_mask: ContentMask::rect(bounds),
             from: tile,
             to: tile,
             aux: tile,
@@ -1170,5 +1197,41 @@ mod tests {
         replayed.replay(0..scene.paint_operations.len(), &scene);
         assert_eq!(replayed.transitions.len(), 2);
         assert!(replayed.transitions[0].order < replayed.transitions[1].order);
+    }
+
+    /// Mandara patch 17: skipping an already sorted list is the same as
+    /// sorting it (a stable sort keeps ties in place).
+    #[test]
+    fn sorting_only_when_needed_keeps_the_stable_result() {
+        let mut items = [(1, 'b'), (1, 'a'), (2, 'c')];
+        sort_by_key_if_needed(&mut items, |entry| entry.0);
+        assert_eq!(
+            items,
+            [(1, 'b'), (1, 'a'), (2, 'c')],
+            "sorted by the first field: untouched, ties kept"
+        );
+        sort_by_key_if_needed(&mut items, |entry| entry.1);
+        let mut expected = [(1, 'b'), (1, 'a'), (2, 'c')];
+        expected.sort_by_key(|entry| entry.1);
+        assert_eq!(items, expected, "unsorted: sorted exactly like the stable sort");
+    }
+
+    /// Mandara patch 17: the two heads of the batch merge are the first two
+    /// entries of a stable sort, duplicates and `None` included.
+    #[test]
+    fn the_two_smallest_match_a_stable_sort() {
+        let entries = [
+            (Some(3), PrimitiveKind::Quad),
+            (Some(1), PrimitiveKind::Shadow),
+            (None, PrimitiveKind::Path),
+            (Some(1), PrimitiveKind::Underline),
+            (Some(0), PrimitiveKind::MonochromeSprite),
+            (None, PrimitiveKind::Surface),
+        ];
+        let mut sorted = entries;
+        sorted.sort_by_key(|(order, kind)| (order.unwrap_or(u32::MAX), *kind));
+        let (first, second) = two_smallest(&entries, |entry| (entry.0.unwrap_or(u32::MAX), entry.1));
+        assert_eq!(*first.unwrap(), sorted[0]);
+        assert_eq!(*second.unwrap(), sorted[1]);
     }
 }

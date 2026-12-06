@@ -31,5 +31,12 @@ approx.workspace = true
 # `examples/vram_probe.rs` opens real layer surfaces.
 gpui_platform.workspace = true
 
+# `cargo bench -p mandara-core`: the per-frame math, timed without a display.
+# Not run by `cargo test` (it is a benchmark, not an assertion).
+[[bench]]
+name = "hot_paths"
+harness = false
+test = false
+
 [lints]
 workspace = true

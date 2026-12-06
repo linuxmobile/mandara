@@ -10,7 +10,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use palette::convert::FromColorUnclamped;
-use palette::{FromColor, IsWithinBounds, Oklab, Oklch, Oklcha, Srgb, Srgba};
+use palette::{FromColor, IsWithinBounds, LinSrgb, Oklab, Oklch, Oklcha, Srgb, Srgba};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// Below this chroma a color is treated as achromatic: its hue is meaningless
@@ -176,22 +176,21 @@ impl Color {
 
     /// Returns `true` when the color is inside the sRGB gamut.
     pub fn in_srgb_gamut(&self) -> bool {
-        let rgb = Srgb::from_color_unclamped(Oklch::new(self.0.l, self.0.chroma, self.0.hue));
-        // Allow for float noise right at the boundary.
-        let eps = 1e-4;
-        rgb.red > -eps
-            && rgb.red < 1.0 + eps
-            && rgb.green > -eps
-            && rgb.green < 1.0 + eps
-            && rgb.blue > -eps
-            && rgb.blue < 1.0 + eps
+        in_srgb_gamut(self.linear_srgb())
+    }
+
+    /// The colour in linear sRGB, where the gamut test belongs: the transfer
+    /// function maps `[0, 1]` onto `[0, 1]`, so testing linear channels skips
+    /// the three `powf`s of encoding without changing which colours pass.
+    fn linear_srgb(self) -> LinSrgb<f32> {
+        LinSrgb::from_color_unclamped(Oklch::new(self.0.l, self.0.chroma, self.0.hue))
     }
 
     /// Maps the color into the sRGB gamut by reducing chroma at constant
     /// lightness and hue (CSS Color 4 algorithm, binary search with a
     /// just-noticeable-difference clip shortcut).
     pub fn gamut_mapped(self) -> Color {
-        if self.in_srgb_gamut() {
+        if in_srgb_gamut(self.linear_srgb()) {
             return self;
         }
         let (l, h, a) = (self.lightness(), self.hue(), self.alpha());
@@ -206,12 +205,14 @@ impl Color {
         while hi - lo > 1e-4 {
             let mid = (lo + hi) * 0.5;
             let candidate = Color::oklcha(l, mid, h, a);
-            if candidate.in_srgb_gamut() {
+            let linear = candidate.linear_srgb();
+            if in_srgb_gamut(linear) {
                 lo = mid;
             } else {
-                let clipped = candidate.clipped_srgb_oklch();
+                // One conversion serves both the gamut test and the clip.
+                let clipped = clipped_oklch(linear, a);
                 if delta_e_ok(candidate, clipped) < JND {
-                    return clipped.with_alpha(a);
+                    return clipped;
                 }
                 hi = mid;
             }
@@ -219,20 +220,15 @@ impl Color {
         Color::oklcha(l, lo, h, a)
     }
 
-    /// Naive per-channel clip into sRGB, expressed back in OKLCH.
-    fn clipped_srgb_oklch(self) -> Color {
-        let rgb = Srgb::from_color_unclamped(Oklch::new(self.0.l, self.0.chroma, self.0.hue));
-        let clipped = Srgb::new(
-            rgb.red.clamp(0.0, 1.0),
-            rgb.green.clamp(0.0, 1.0),
-            rgb.blue.clamp(0.0, 1.0),
-        );
-        let lch = Oklch::from_color(clipped);
-        Color::oklcha(lch.l, lch.chroma, lch.hue.into_positive_degrees(), self.alpha())
-    }
-
     /// Gamut-mapped sRGB with float channels in `0..=1`.
     pub fn to_srgba(self) -> Srgba<f32> {
+        // Convert once for the common in-gamut case: `gamut_mapped` would
+        // test the gamut with a conversion of its own and return `self`, and
+        // this then converts again.
+        let rgb = Srgb::from_color_unclamped(Oklch::new(self.0.l, self.0.chroma, self.0.hue));
+        if rgb.is_within_bounds() {
+            return Srgba::new(rgb.red, rgb.green, rgb.blue, self.alpha());
+        }
         let mapped = self.gamut_mapped();
         let rgb = Srgb::from_color_unclamped(Oklch::new(mapped.0.l, mapped.0.chroma, mapped.0.hue));
         let rgb = if rgb.is_within_bounds() {
@@ -345,6 +341,31 @@ impl Color {
     pub fn to_oklab(self) -> Oklab<f32> {
         Oklab::from_color(Oklch::new(self.0.l, self.0.chroma, self.0.hue))
     }
+}
+
+/// Whether linear sRGB channels are inside the displayable gamut, allowing
+/// for float noise right at the boundary.
+fn in_srgb_gamut(lin: LinSrgb<f32>) -> bool {
+    const EPS: f32 = 1e-4;
+    lin.red > -EPS
+        && lin.red < 1.0 + EPS
+        && lin.green > -EPS
+        && lin.green < 1.0 + EPS
+        && lin.blue > -EPS
+        && lin.blue < 1.0 + EPS
+}
+
+/// Naive per-channel clip into sRGB, expressed back in OKLCH, from the
+/// linear colour the caller already converted (clamping commutes with the
+/// monotone transfer function).
+fn clipped_oklch(lin: LinSrgb<f32>, alpha: f32) -> Color {
+    let clipped = LinSrgb::new(
+        lin.red.clamp(0.0, 1.0),
+        lin.green.clamp(0.0, 1.0),
+        lin.blue.clamp(0.0, 1.0),
+    );
+    let lch = Oklch::from_color(clipped);
+    Color::oklcha(lch.l, lch.chroma, lch.hue.into_positive_degrees(), alpha)
 }
 
 impl Default for Color {

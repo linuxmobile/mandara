@@ -236,6 +236,14 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   disk and shared with the Launcher instead of warmed eagerly by the bar, pipe
   reads are bounded by the configured MIME size limits, and freed allocations
   are returned promptly after trimming or closing.
+- **Less work in every frame.** The spring solver advances all of a value's
+  channels from one exact solution instead of re-solving the oscillator for
+  each, liquid bar indicators stop testing capsules that cannot affect the
+  shape, colour conversion no longer converts each token twice (and maps the
+  gamut in the space it is defined in), a scene sorts only the primitive lists
+  that are out of order, and icons reuse their asset paths instead of
+  rebuilding them for every element. The pixels are the same; there is less
+  CPU behind them.
 
 ### Changed
 

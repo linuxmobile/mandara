@@ -218,35 +218,45 @@ impl SpringConfig {
     /// Advances one component: given displacement `x0` from the target and
     /// velocity `v0`, returns `(x, v)` after `t` seconds.
     pub fn solve(&self, x0: f32, v0: f32, t: f32) -> (f32, f32) {
+        let m = self.propagator(t);
+        (m[0][0] * x0 + m[0][1] * v0, m[1][0] * x0 + m[1][1] * v0)
+    }
+
+    /// The exact state-transition matrix over `t` seconds for a fixed
+    /// target: `[x, v]ᵀ` after the step is `M · [x0, v0]ᵀ`.
+    ///
+    /// The coefficients depend only on the spring and the step, never on the
+    /// channel, so a [`SpringValue`] computes one matrix per frame and applies
+    /// it to every channel (instead of re-solving the oscillator per channel).
+    pub fn propagator(&self, t: f32) -> [[f32; 2]; 2] {
         let cfg = self.sanitized();
         let w0 = cfg.natural_frequency();
         let zeta = cfg.damping_ratio();
         if (zeta - 1.0).abs() < CRITICAL_TOLERANCE {
             // Critically damped: x = (A + B t) e^{-ω t}
-            let b = v0 + w0 * x0;
             let e = (-w0 * t).exp();
-            let x = (x0 + b * t) * e;
-            let v = (b - w0 * (x0 + b * t)) * e;
-            (x, v)
+            [[e * (1.0 + w0 * t), e * t], [-e * w0 * w0 * t, e * (1.0 - w0 * t)]]
         } else if zeta < 1.0 {
             // Underdamped: decaying sinusoid.
             let wd = w0 * (1.0 - zeta * zeta).sqrt();
-            let a = x0;
-            let b = (v0 + zeta * w0 * x0) / wd;
             let e = (-zeta * w0 * t).exp();
             let (s, c) = (wd * t).sin_cos();
-            let x = e * (a * c + b * s);
-            let v = e * ((b * wd - zeta * w0 * a) * c - (a * wd + zeta * w0 * b) * s);
-            (x, v)
+            let s_over_wd = s / wd;
+            [
+                [e * (c + zeta * w0 * s_over_wd), e * s_over_wd],
+                [-e * w0 * w0 * s_over_wd, e * (c - zeta * w0 * s_over_wd)],
+            ]
         } else {
             // Overdamped: sum of two decaying exponentials.
             let root = (zeta * zeta - 1.0).sqrt();
             let r1 = -w0 * (zeta - root);
             let r2 = -w0 * (zeta + root);
-            let c2 = (v0 - r1 * x0) / (r2 - r1);
-            let c1 = x0 - c2;
             let (e1, e2) = ((r1 * t).exp(), (r2 * t).exp());
-            (c1 * e1 + c2 * e2, c1 * r1 * e1 + c2 * r2 * e2)
+            let d = r2 - r1;
+            [
+                [(r2 * e1 - r1 * e2) / d, (e2 - e1) / d],
+                [r1 * r2 * (e1 - e2) / d, (r2 * e2 - r1 * e1) / d],
+            ]
         }
     }
 }
@@ -521,9 +531,13 @@ impl<T: Springable> SpringValue<T> {
         }
         let dt = (dt * time_scale() * surface_speed).clamp(0.0, MAX_STEP_S);
         let config = profile.tune(self.config);
+        // The coefficients depend only on the spring and the step: solve the
+        // oscillator once and apply its matrix to every channel.
+        let matrix = config.propagator(dt);
         for i in 0..T::CHANNELS {
             let x0 = self.position[i] - self.target[i];
-            let (mut x, mut v) = config.solve(x0, self.velocity[i], dt);
+            let v0 = self.velocity[i];
+            let (mut x, mut v) = (matrix[0][0] * x0 + matrix[0][1] * v0, matrix[1][0] * x0 + matrix[1][1] * v0);
             // An exit lands: reaching (or crossing) the target ends the
             // channel's motion there.
             if self.exit && x * x0 <= 0.0 {
@@ -869,5 +883,36 @@ mod tests {
         s.set_target(px(42.0));
         assert_eq!(s.value(), px(42.0));
         assert!(!s.step(1.0 / 144.0));
+    }
+
+    /// One propagator per step is exactly the per-channel solve: a
+    /// four-channel value matches four independent scalars advanced with the
+    /// same spring.
+    #[test]
+    fn one_matrix_steps_every_channel_like_its_own_spring() {
+        let config = SpringConfig::new(300.0, 23.0, 1.0);
+        let profile = MotionProfile::default();
+        let target = Bounds { origin: point(px(10.0), px(20.0)), size: size(px(30.0), px(40.0)) };
+        let mut four = SpringValue::new(Bounds::<Pixels>::default(), config);
+        four.set_target(target);
+        let mut each: Vec<SpringValue<f32>> = target
+            .to_channels()
+            .into_iter()
+            .take(4)
+            .map(|t| {
+                let mut s = SpringValue::new(0.0, config);
+                s.set_target(t);
+                s
+            })
+            .collect();
+        for _ in 0..10 {
+            four.step_in(1.0 / 144.0, &profile);
+            for s in &mut each {
+                s.step_in(1.0 / 144.0, &profile);
+            }
+        }
+        for (i, s) in each.iter().enumerate() {
+            assert!((four.position[i] - s.position[0]).abs() < 1e-4, "channel {i}: {} vs {}", four.position[i], s.position[0]);
+        }
     }
 }

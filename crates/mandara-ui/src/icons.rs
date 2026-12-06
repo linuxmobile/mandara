@@ -269,7 +269,25 @@ pub const ICON_NAMES: &[&str] = &[
 
 /// An icon element tinted with `color`.
 pub fn icon(name: &'static str, size: f32, color: Color) -> impl IntoElement {
-    svg().path(format!("icons/{name}.svg")).size(px(size)).flex_none().text_color(color.hsla())
+    svg().path(icon_path(name)).size(px(size)).flex_none().text_color(color.hsla())
+}
+
+thread_local! {
+    /// `icons/<name>.svg` asset paths, built once per icon instead of once
+    /// per element: the bar and panels draw dozens of icons every frame.
+    static ICON_PATHS: std::cell::RefCell<std::collections::HashMap<&'static str, SharedString>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+/// The asset path of a bundled icon, shared after its first use.
+fn icon_path(name: &'static str) -> SharedString {
+    ICON_PATHS.with(|paths| {
+        paths
+            .borrow_mut()
+            .entry(name)
+            .or_insert_with(|| format!("icons/{name}.svg").into())
+            .clone()
+    })
 }
 
 fn circle_points(center: (f32, f32), r: f32, from: f32, sweep: f32) -> impl Iterator<Item = (f32, f32)> {
@@ -440,6 +458,16 @@ pub fn any_icon_at(spec: &str, size: f32, decode_size: f32, tint: Color) -> gpui
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn icon_paths_are_built_once_and_shared() {
+        let before = ICON_PATHS.with(|paths| paths.borrow().len());
+        let a = icon_path("clock");
+        let b = icon_path("clock");
+        assert_eq!(a, b);
+        assert_eq!(a.as_str(), "icons/clock.svg");
+        assert_eq!(ICON_PATHS.with(|paths| paths.borrow().len()), before + 1, "the second call reuses the cached path");
+    }
 
     #[test]
     fn every_icon_is_valid_svg() {

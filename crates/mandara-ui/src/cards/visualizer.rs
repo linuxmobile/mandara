@@ -326,18 +326,22 @@ fn paint_framed(b: Bounds<Pixels>, levels: &[f32], peaks: &[f32], palette: &Mand
         let c: Color = if t >= HOT_FROM { end.mix(hot, (t - HOT_FROM) / (1.0 - HOT_FROM)) } else { start.mix(end, t / HOT_FROM) };
         c.with_alpha(opacity).hsla()
     };
+    // The ramp is the same for every bar: gamut-map each segment colour once
+    // per frame, not once per lit segment of every bar.
+    let seg_colors: Vec<Hsla> = (0..segments).map(seg_color).collect();
+    let peak_color = end.with_alpha(opacity).hsla();
     let unlit = palette.on_surface.with_alpha(BORDER_ALPHA * opacity * 0.5).hsla();
     for (i, v) in values.iter().enumerate() {
         let x = ix + i as f32 * slot + (slot - bw) / 2.0;
         let lit = (v * segments as f32).round() as usize;
-        for s in 0..segments {
+        for (s, &seg_color) in seg_colors.iter().enumerate() {
             let y = iy + ih - (s as f32 + 1.0) * (SEG_PX + SEG_GAP_PX) + SEG_GAP_PX;
-            window.paint_quad(fill(rect(x, y, bw, SEG_PX), if s < lit { seg_color(s) } else { unlit }).corner_radii(px(1.0)));
+            window.paint_quad(fill(rect(x, y, bw, SEG_PX), if s < lit { seg_color } else { unlit }).corner_radii(px(1.0)));
         }
         let peak = peaks[i];
         if peak > REST_EPS {
             let y = iy + ih - peak * ih;
-            window.paint_quad(fill(rect(x, y.max(iy), bw, PEAK_PX), end.with_alpha(opacity).hsla()));
+            window.paint_quad(fill(rect(x, y.max(iy), bw, PEAK_PX), peak_color));
         }
     }
 }

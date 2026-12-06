@@ -180,6 +180,10 @@ cached line layouts.
 
 ## Tests
 
+The transition test's `ContentMask { bounds }` literal is now
+`ContentMask::rect(bounds)`: patch 1 added `corner_radii`, and this one test
+literal was missed, so the library test suite did not compile without it.
+
 `elements::div::tests::hover_without_an_id_updates_its_cached_view` (patch 2,
 `TestAppContext`): a cached child view with one id-less `.hover(bg)` element
 re-renders once on enter and once on leave, not on motion within it, and the
@@ -386,6 +390,22 @@ compositor leaves the keyboard with the window behind it.
 elsewhere, `on_demand` in the test window), which applies it to the mapped
 surface and commits at once. Implemented for Wayland in `vendor/gpui_linux`
 (its patch 10). The shell uses it to hold the keyboard while a panel is open.
+
+## 17. Sorting only what needs it (`scene.rs`)
+
+`Scene::finish` stable-sorted nine primitive lists every frame, and
+`BatchIterator` sorted its nine head entries for every batch it emitted.
+Primitives are appended in paint order, so the lists are usually already
+sorted: the finish sorts now check `is_sorted_by_key` first (a linear pass)
+and skip the O(n log n) sort and its scratch allocation. The batch merge
+needs only its two smallest heads, so `two_smallest` finds them with two
+linear scans, keeping the first of equal entries exactly as the stable sort
+did.
+
+Nothing changes in the output: a stable sort of a sorted list is that list,
+and both helpers are tested against the stable sort they replace
+(`sorting_only_when_needed_keeps_the_stable_result`,
+`the_two_smallest_match_a_stable_sort`).
 
 ## Packaging changes
 

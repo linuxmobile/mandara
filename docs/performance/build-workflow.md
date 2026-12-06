@@ -146,6 +146,7 @@ and the project rule is that speed wins over memory until they are. It is:
 | See a change in the shell             | `cargo build -p mandara-app` then the sandbox (`cargo xtask sandbox up`) | `dev` profile: optimized dependencies, so the UI is honest         |
 | A faster runnable optimized binary    | `cargo fast`                                                             | Thin LTO, 8 CGUs; not for distribution                             |
 | Performance work                      | `cargo profiling` + `mandara msg diagnostics frames`                     | Symbols and line tables for `perf`/`samply`                        |
+| Time one hot function in isolation    | `cargo bench -p mandara-core`                                            | Release-mode micro-benchmarks of springs, liquid outlines and color conversion; no display needed |
 | The shipped binary                    | `cargo dist`                                                             | Fat LTO, one CGU; the only build whose numbers count               |
 | Probe one crate's compile cost        | `cargo check -p <crate> --timings` then `cargo xtask timings`            | The second prints the ranking this page is built from              |
 | New or changed translations           | `MANDARA_I18N_DUMP=1 cargo test -p mandara-i18n`                         | Refreshes `locales/keys.txt`                                       |

@@ -609,7 +609,9 @@ impl Render for ToastView {
             window.request_animation_frame();
             return div().size_full().child(self.mask.commit()).into_any_element();
         }
-        let heights = self.heights.borrow().clone();
+        // Borrowed for the frame: the map is only written from the measuring
+        // canvas, which runs after this render returns.
+        let heights = self.heights.borrow();
         let mut offset = 0.0;
         for item in &mut self.items {
             item.slot.set_instant(reduce);

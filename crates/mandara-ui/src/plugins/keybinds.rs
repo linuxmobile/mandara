@@ -294,7 +294,8 @@ struct Laid {
 
 fn grouped_indices(entries: &[Entry], query: &str) -> Vec<(Group, Vec<usize>)> {
     let mut idx: Vec<usize> = (0..entries.len()).filter(|i| entries[*i].matches(query)).collect();
-    idx.sort_by(|a, b| entries[*a].description.to_lowercase().cmp(&entries[*b].description.to_lowercase()).then_with(|| entries[*a].chord.cmp(&entries[*b].chord)));
+    // One key per entry instead of two lowercased strings per comparison.
+    idx.sort_by_cached_key(|&i| (entries[i].description.to_lowercase(), entries[i].chord.clone()));
     Group::ALL
         .into_iter()
         .filter_map(|g| {

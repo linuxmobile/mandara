@@ -73,7 +73,18 @@ pub fn smin(a: f32, b: f32, k: f32) -> f32 {
 pub fn field(caps: &[Capsule], k: f32, u: f32, v: f32) -> f32 {
     let mut caps = caps.iter();
     let Some(first) = caps.next() else { return f32::INFINITY };
-    caps.fold(first.sdf(u, v), |d, c| smin(d, c.sdf(u, v), k))
+    let mut d = first.sdf(u, v);
+    for c in caps {
+        // `caps` is sorted by start: once one begins more than `k` past the
+        // current field, every later capsule is at least that far from `d`
+        // too, and a smooth minimum that far apart is exactly the plain
+        // minimum: they cannot change it.
+        if u <= c.start() && c.start() - u >= d + k {
+            break;
+        }
+        d = smin(d, c.sdf(u, v), k);
+    }
+    d
 }
 
 /// Half the merged shape's thickness at `u`, at most `cap` (overlapping
@@ -377,5 +388,27 @@ mod tests {
         assert!(o.is_empty());
         o.trace(&caps, K, R, SPACING);
         assert_eq!(o.points.capacity(), cap);
+    }
+
+    /// The early-out skips only capsules a full `k` away from the running
+    /// field, where a smooth minimum is exactly the plain minimum.
+    #[test]
+    fn the_early_out_matches_a_full_fold() {
+        let caps = [
+            Capsule::from_span(-30.0, 10.0, R),
+            Capsule::from_span(0.0, 22.0, R),
+            Capsule::from_span(60.0, 90.0, R),
+            Capsule::from_span(200.0, 201.0, R),
+        ];
+        let naive = |u: f32, v: f32| {
+            caps.iter()
+                .fold(f32::INFINITY, |d, c| smin(d, c.sdf(u, v), K))
+        };
+        for i in -60..=260 {
+            for j in 0..=24 {
+                let (u, v) = (i as f32 * 1.25, j as f32 * 0.5);
+                assert_eq!(field(&caps, K, u, v), naive(u, v), "({u}, {v})");
+            }
+        }
     }
 }
