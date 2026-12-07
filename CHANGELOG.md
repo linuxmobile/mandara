@@ -118,6 +118,10 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **A notification no longer restarts the shell.** Showing a toast — the one a
+  finished screenshot posts, for example — could panic the shell and bring it
+  back a moment later; notifications now render without that stall, so taking
+  a screenshot keeps the session as it was.
 - **The ring menu's curves no longer look like pixel art.** Its glass disc,
   item buttons, pearls and the highlight strip along the edge now fade out
   over a few pixels instead of ending on a one-pixel staircase, and the

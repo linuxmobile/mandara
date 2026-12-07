@@ -609,8 +609,9 @@ impl Render for ToastView {
             window.request_animation_frame();
             return div().size_full().child(self.mask.commit()).into_any_element();
         }
-        // Borrowed for the frame: the map is only written from the measuring
-        // canvas, which runs after this render returns.
+        // Read once for the frame instead of per toast. The measuring canvas
+        // writes it after this render returns, so the guard is dropped before
+        // the cleanup at the end of the frame.
         let heights = self.heights.borrow();
         let mut offset = 0.0;
         for item in &mut self.items {
@@ -921,6 +922,9 @@ impl Render for ToastView {
                 .size_full(),
             );
         }
+        // A named `Ref` lives until the end of the scope, not its last use:
+        // release the read borrow before writing the map.
+        drop(heights);
         self.heights.borrow_mut().retain(|id, _| self.items.iter().any(|i| i.n.id == *id));
 
         // Wake once for the next expiry (re-armed only when it changes).
