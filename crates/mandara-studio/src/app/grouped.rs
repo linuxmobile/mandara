@@ -25,16 +25,17 @@ pub(super) fn radius() -> f32 {
     mandara_ui::style::studio_card_metrics().map_or(GROUP_RADIUS_PX, |(r, _)| r)
 }
 
-/// An inset group: `rows` on one surface, divided by hairlines that start
-/// after the rows' icon tiles (`inset`: they have one).
-pub(super) fn group(rows: Vec<AnyElement>, inset: bool, p: &MandaraPalette) -> Div {
-    let line = hairline(p);
-    let start = if inset { GROUP_ROW_PAD_X_PX + GROUP_TILE_PX + GROUP_ROW_GAP_PX } else { GROUP_ROW_PAD_X_PX };
-    let mut body = div().clipped_card_surface(radius(), Fill(p.surface_container, None), Vec::new(), p).row().flex_col();
-    for (i, row) in rows.into_iter().enumerate() {
-        if i > 0 {
-            body = body.child(div().w_full().pad_start(px(start)).child(div().h(px(BORDER_1_PX)).w_full().bg(line)));
-        }
+/// An inset group: `rows` on one tonal surface, no dividers between them
+/// (M3E separates with tone, not lines). `inset` is kept for callers that
+/// describe whether their rows lead with an icon tile; the spacing is the
+/// row's own now.
+pub(super) fn group(rows: Vec<AnyElement>, _inset: bool, p: &MandaraPalette) -> Div {
+    let mut body = div()
+        .clipped_card_surface(radius(), Fill(p.surface_container_low, None), Vec::new(), p)
+        .py(px(GROUP_PAD_Y_PX))
+        .row()
+        .flex_col();
+    for row in rows {
         body = body.child(row);
     }
     body
@@ -62,7 +63,7 @@ pub(super) fn header(title: impl Into<SharedString>, caption: Option<SharedStrin
                 .flex_col()
                 .cross_start()
                 .gap(px(SPACE_3_PX))
-                .child(div().text_size(px(TEXT_15_PX)).font_weight(FontWeight::SEMIBOLD).child(mandara_ui::bidi::paragraph(title.into())))
+                .child(div().text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).child(mandara_ui::bidi::paragraph(title.into())))
                 .when_some(caption, |el, c| el.child(div().max_w(px(TEXT_MEASURE_PX)).text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(c)))),
         )
         .children(trailing)
@@ -88,11 +89,12 @@ pub(super) fn status(label: impl Into<SharedString>, tone: Color, p: &MandaraPal
         .into_any_element()
 }
 
-/// A row's icon tile: a neutral rounded square (an accent one when the
-/// row is the current choice).
+/// A row's icon tile: a neutral squircle (an accent one when the row is
+/// the current choice). Tiles are containers, so they stay rectilinear
+/// while the glyph inside is round.
 pub(super) fn tile(glyph: &'static str, accent: bool, p: &MandaraPalette) -> AnyElement {
-    let (bg, fg) = if accent { (p.primary.with_alpha(ALPHA_15), p.primary) } else { (p.on_surface.with_alpha(ALPHA_6), p.on_surface_variant) };
-    div().size(px(GROUP_TILE_PX)).flex_none().rounded(px(GROUP_TILE_RADIUS_PX)).bg(bg.hsla()).row().items_center().justify_center().child(icon(glyph, ICON_15_PX, fg)).into_any_element()
+    let (bg, fg) = if accent { (p.primary_container, p.primary) } else { (p.surface_container_high, p.on_surface_variant) };
+    div().size(px(GROUP_TILE_PX)).flex_none().rounded(px(GROUP_TILE_RADIUS_PX)).bg(bg.hsla()).row().items_center().justify_center().child(icon(glyph, ICON_17_PX, fg)).into_any_element()
 }
 
 /// One row of a group.
@@ -147,7 +149,7 @@ impl Row {
         let caption = self.caption.map(|c| {
             div()
                 .w_full()
-                .text_size(px(TEXT_12_PX))
+                .text_size(px(TEXT_12_5_PX))
                 .line_height(px(LEADING_17_PX))
                 .text_color(p.on_surface_variant.hsla())
                 .when(!self.wrap, |el| el.truncate().text_start().child(c.clone()))
@@ -160,7 +162,7 @@ impl Row {
             .flex_col()
             .cross_start()
             .gap(px(SPACE_3_PX))
-            .child(div().w_full().text_size(px(TEXT_13_5_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(self.title)))
+            .child(div().w_full().text_size(px(TEXT_14_5_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(self.title)))
             .children(caption);
         let value = self.mono.map(|v| div().min_w(px(0.0)).max_w(px(GROUP_VALUE_MAX_W_PX)).truncate().font_family(mono).text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(v).into_any_element());
         let has_trailing = value.is_some() || !self.trailing.is_empty();

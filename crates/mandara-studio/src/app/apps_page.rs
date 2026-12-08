@@ -24,18 +24,24 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use gpui::{AnyElement, ClickEvent, Context, FontWeight, Global, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, anchored, deferred, div, point, prelude::FluentBuilder as _, px};
+use gpui::{
+    AnyElement, ClickEvent, Context, FocusHandle, FontWeight, Global, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, anchored, deferred, div, point,
+    prelude::FluentBuilder as _, px,
+};
 use mandara_config::ShellConfig;
 use mandara_config::apps::{self, APP_CATEGORIES, AppCategory, AutostartEntry, AutostartNew, AutostartOrigin, DesktopEntry};
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tr};
 use mandara_services::app_uninstall::{self as un, Choices, InstalledApp, Plan, Source, SystemRunner};
 use mandara_theme::{Color, MandaraPalette};
+use mandara_ui::components::chips::{Place, connected_corners};
+use mandara_ui::components::motion::{self, Feel};
+use mandara_ui::components::surfaces::Surface as _;
 use mandara_ui::icons::icon;
 
-use super::StudioView;
 use super::compositor_page::{badge, button, card, chip, group_title, heading, tip};
 use super::form::{self, note, switch};
+use super::{StudioView, expressive, grouped};
 use crate::registry::system_settings::{AUTOSTART, PREFERRED};
 use crate::registry::workflow_settings::LAUNCHING;
 use crate::registry::{self, Section, Setting};
@@ -45,8 +51,6 @@ use crate::tokens::*;
 const APP_ICON_PX: f32 = 28.0;
 /// App icon size on Installed cards.
 const CARD_ICON_PX: f32 = 40.0;
-/// Category cards.
-const CATEGORY_GRID: CardGrid = CardGrid { min_w: 240.0, max_w: 420.0, gap: SPACE_12_PX };
 /// Installed app cards.
 const INSTALLED_GRID: CardGrid = CardGrid { min_w: 280.0, max_w: 460.0, gap: SPACE_12_PX };
 /// Installed apps shown before "Show all".
@@ -59,10 +63,13 @@ const RELOAD: std::time::Duration = std::time::Duration::from_secs(5);
 const APPS_RELOAD: std::time::Duration = std::time::Duration::from_secs(60);
 /// Launch options that belong to the launcher, not to starting apps.
 const LAUNCHER_ONLY: &[&str] = &["/launcher/launch/auto_paste"];
-/// Segmented tab control (matches the Plugins page).
-const SEGMENT_H_PX: f32 = 34.0;
-const SEGMENT_PAD_PX: f32 = 4.0;
+/// Segmented tab control (matches the Plugins page): its side padding.
 const SEGMENT_PAD_X_PX: f32 = 16.0;
+/// The track's inset around the segments.
+const SEGMENT_PAD_PX: f32 = 4.0;
+/// The hairline between connected segments (M3E keeps them a hair apart so
+/// the group reads as one object with separately pressable parts).
+const SEGMENT_GAP_PX: f32 = 2.0;
 const COUNT_PILL_H_PX: f32 = 18.0;
 /// How long Studio follows the shell's install jobs.
 const INSTALL_WATCH_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
@@ -76,8 +83,6 @@ const DIALOG_SHADOW_Y_PX: f32 = 18.0;
 const DIALOG_SHADOW_BLUR_PX: f32 = 48.0;
 const CHECKBOX_PX: f32 = 18.0;
 const CHECK_ICON_PX: f32 = 12.0;
-/// The drop card's wash (CSS degrees).
-const GRADIENT_DEG: f32 = 120.0;
 
 /// The Applications page's tabs.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
@@ -180,6 +185,8 @@ struct AppsStudio {
     by_mandara: bool,
     /// The installer's registry with each app's size (read when shown).
     history: Option<History>,
+    /// Keyboard focus of the four tab segments (created once).
+    tab_focus: Vec<FocusHandle>,
 }
 impl Global for AppsStudio {}
 
@@ -265,13 +272,14 @@ fn icon_button(id: SharedString, glyph: &'static str, tooltip: &'static str, dan
     use mandara_ui::components::buttons::{Ink, designed};
     let hover = if danger { p.urgent_coral.with_alpha(ALPHA_14) } else { p.on_surface.with_alpha(ALPHA_8) };
     let id = gpui::ElementId::from(id);
-    let el = div().id(id.clone()).size(px(DIM_30_PX)).flex_none();
-    designed(el, id, DIM_30_PX, true, Ink { bg: None, hover, outline: None }, Some(p), |el| el.rounded_full().hover(move |s| s.bg(hover.hsla())))
+    let el = div().id(id.clone()).size(px(DIM_40_PX)).flex_none();
+    designed(el, id, DIM_40_PX, true, Ink { bg: None, hover, outline: None }, Some(p), |el| el.rounded_full().hover(move |s| s.bg(hover.hsla())))
         .row()
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .child(icon(glyph, ICON_14_PX, if danger { p.urgent_coral } else { p.on_surface_variant }))
+        .active(|s| s.rounded(px(SHAPE_MD_PX)))
+        .child(icon(glyph, ICON_16_PX, if danger { p.urgent_coral } else { p.on_surface_variant }))
         .tooltip(tip(tooltip, p))
 }
 
@@ -384,7 +392,7 @@ impl StudioView {
             Self::apps_load_installed(cx);
         }
         let note_el = st(cx).note.clone().map(|(text, error)| note(&text, error, p));
-        let bar = self.apps_tab_bar(tab, p, cx);
+        let bar = self.apps_header(tab, p, cx);
         let body = match tab {
             AppsTab::Installed => self.apps_installed(cfg, p, cx),
             AppsTab::Defaults => self.apps_defaults_tab(cfg, p, cx),
@@ -395,36 +403,81 @@ impl StudioView {
         div().row().flex_col().gap(px(SPACE_22_PX)).child(bar).children(note_el).child(body).children(modal).into_any_element()
     }
 
-    /// The segmented control at the top of the page.
+    /// The page's top-level navigation: the connected tab group beside the
+    /// page's one-line summary, so it reads as a header, not a filter row.
+    fn apps_header(&mut self, current: AppsTab, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .row()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap(px(SPACE_12_PX))
+            .child(self.apps_tab_bar(current, p, cx))
+            .child(
+                div()
+                    .max_w(px(TEXT_MEASURE_PX))
+                    .text_size(px(TEXT_12_5_PX))
+                    .line_height(px(LEADING_17_PX))
+                    .text_color(p.on_surface_variant.hsla())
+                    .child(mandara_ui::bidi::paragraph(t("Default apps, autostart and preferred apps"))),
+            )
+            .into_any_element()
+    }
+
+    /// The tab control: an M3E connected segmented group on a pill track.
+    /// The group is one object: round outer ends, small inner corners, a
+    /// hairline between; the current tab fills as a full pill, and the one
+    /// being pressed morphs on a fast spatial spring and springs back.
     fn apps_tab_bar(&mut self, current: AppsTab, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let (installed, startup) = {
             let s = st(cx);
             (s.installed.as_ref().map(|l| l.iter().filter(|a| !a.no_display).count()), s.autostart.as_ref().map(|l| l.iter().filter(|e| e.enabled).count()))
         };
-        let segments = AppsTab::ALL.into_iter().map(|tab| {
+        // One focus handle per segment, kept across renders so Tab and the
+        // focus ring stay on the segment the keyboard is on.
+        let handles = {
+            let missing = st(cx).tab_focus.len() != AppsTab::ALL.len();
+            if missing {
+                let handles: Vec<FocusHandle> = AppsTab::ALL.iter().map(|_| cx.focus_handle()).collect();
+                st(cx).tab_focus = handles;
+            }
+            st(cx).tab_focus.clone()
+        };
+        let rtl = mandara_ui::bidi::rtl();
+        let count = AppsTab::ALL.len();
+        let segments = AppsTab::ALL.into_iter().enumerate().map(|(i, tab)| {
             let active = tab == current;
-            let count = match tab {
+            let n = match tab {
                 AppsTab::Installed => installed,
                 AppsTab::Startup => startup,
                 _ => None,
             };
             let tint = if active { p.on_primary } else { p.on_surface_variant };
-            div()
-                .id(SharedString::from(format!("apps-tab-{}", tab.slug())))
-                .h(px(SEGMENT_H_PX))
+            let id: gpui::ElementId = SharedString::from(format!("apps-tab-{}", tab.slug())).into();
+            let held = motion::held(&id);
+            // The group's connected shape: outer ends round, inner corners
+            // small; the chosen segment rounds fully.
+            let base = connected_corners(Place::in_reading_order(i, count, rtl), active, M3_TOUCH_TARGET_PX);
+            let mut el = div()
+                .id(id.clone())
+                .h(px(M3_TOUCH_TARGET_PX))
                 .px(px(SEGMENT_PAD_X_PX))
-                .rounded_full()
+                .track_focus(&handles[i])
+                .tab_index(0)
+                .border_2()
+                .border_color(gpui::transparent_black())
+                .focus_visible(move |s| s.border_color(if active { p.on_primary.hsla() } else { p.primary.hsla() }))
                 .row()
                 .items_center()
                 .gap(px(SPACE_8_PX))
                 .cursor_pointer()
                 .text_size(px(TEXT_13_PX))
                 .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-                .when(active, |el| el.bg(p.primary.hsla()).text_color(p.on_primary.hsla()).shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow)))
+                .when(active, |el| el.bg(p.primary.hsla()).text_color(p.on_primary.hsla()))
                 .when(!active, |el| el.text_color(p.on_surface_variant.hsla()).hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla())))
                 .child(icon(tab.icon(), ICON_14_PX, tint))
                 .child(tab.label())
-                .when_some(count, |el, n| {
+                .when_some(n, |el, n| {
                     el.child(
                         div()
                             .min_w(px(COUNT_PILL_H_PX))
@@ -441,16 +494,71 @@ impl StudioView {
                     )
                 })
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.set_apps_tab(tab, cx)))
+                .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
+                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        this.set_apps_tab(tab, cx);
+                        cx.stop_propagation();
+                    }
+                }));
+            // Press morph: the held segment's corners spring to the pressed
+            // squircle and back on release (reduced motion snaps).
+            el = motion::track_press(el, id);
+            motion::spring(el, SharedString::from(format!("apps-tab-morph-{}", tab.slug())), if held { 1.0 } else { 0.0 }, Feel::FastSpatial, move |el, k| {
+                let pressed = SHAPE_MD_PX.min(M3_TOUCH_TARGET_PX / 2.0);
+                let at = |c: gpui::Pixels| {
+                    let rest = f32::from(c);
+                    px((rest + (pressed - rest) * k).clamp(0.0, M3_TOUCH_TARGET_PX / 2.0))
+                };
+                el.with_corners(gpui::Corners { top_left: at(base.top_left), top_right: at(base.top_right), bottom_right: at(base.bottom_right), bottom_left: at(base.bottom_left) })
+            })
         });
         div()
             .row()
-            .child(div().p(px(SEGMENT_PAD_PX)).rounded_full().row().flex_wrap().gap(px(SEGMENT_PAD_PX)).bg(p.surface_container.hsla()).shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow)).children(segments))
+            .child(
+                div()
+                    .p(px(SEGMENT_PAD_PX))
+                    .rounded_full()
+                    .row()
+                    .flex_wrap()
+                    .gap(px(SEGMENT_GAP_PX))
+                    .bg(p.surface_container_high.hsla())
+                    .children(segments),
+            )
             .into_any_element()
     }
 
     /// A tab's one-line introduction.
     fn apps_intro(text: &str, p: &MandaraPalette) -> AnyElement {
-        div().px(px(SPACE_10_PX)).text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(text.to_string())).into_any_element()
+        div()
+            .px(px(SPACE_4_PX))
+            .max_w(px(TEXT_MEASURE_PX))
+            .text_size(px(TEXT_12_5_PX))
+            .line_height(px(LEADING_17_PX))
+            .text_color(p.on_surface_variant.hsla())
+            .child(mandara_ui::bidi::paragraph(text.to_string()))
+            .into_any_element()
+    }
+
+    /// A quiet explanatory line with its glyph: no card, no action.
+    fn apps_hint(glyph: &'static str, text: impl Into<SharedString>, p: &MandaraPalette) -> AnyElement {
+        let text: SharedString = text.into();
+        div()
+            .row()
+            .items_start()
+            .gap(px(SPACE_8_PX))
+            .px(px(SPACE_4_PX))
+            .child(icon(glyph, ICON_14_PX, p.on_surface_variant))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .max_w(px(TEXT_MEASURE_PX))
+                    .text_size(px(TEXT_12_PX))
+                    .line_height(px(LEADING_17_PX))
+                    .text_color(p.on_surface_variant.hsla())
+                    .child(mandara_ui::bidi::paragraph(text)),
+            )
+            .into_any_element()
     }
 
     // ── Installed ────────────────────────────────────────────────────────
@@ -497,10 +605,13 @@ impl StudioView {
                 }))
         };
         let by_mandara = st(cx).by_mandara;
+        // The chosen chip's fill depends on the chip design: a tint (primary
+        // ink) or, in the Connected design, the primary fill (on-primary ink).
+        let connected = mandara_ui::style::chip_design() == mandara_ui::components::ChipDesign::Connected;
         let mut chips = vec![filter_chip("apps-src-all".into(), t("All").into(), visible.len(), filter.is_none() && !by_mandara, None, cx).into_any_element()];
         chips.push(
             chip("apps-by-mandara", t("Installed by Mandara"), by_mandara, p)
-                .child(icon("download", ICON_12_PX, if by_mandara { p.on_primary } else { p.primary }))
+                .child(icon("download", ICON_12_PX, if by_mandara && connected { p.on_primary } else { p.primary }))
                 .on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
                     let s = st(cx);
                     s.by_mandara = !s.by_mandara;
@@ -524,16 +635,33 @@ impl StudioView {
                 }))
                 .into_any_element(),
         );
-        let toolbar = card(p)
+        let stack = self.stack_rows;
+        let search_pill = div()
+            .h(px(M3_SEARCH_H_PX))
+            .px(px(M3_SEARCH_PAD_X_PX))
+            .rounded_full()
+            .bg(p.surface_container_high.hsla())
+            .row()
+            .items_center()
+            .gap(px(SPACE_10_PX))
+            .when(stack, |el| el.w_full())
+            .when(!stack, |el| el.flex_1().min_w(px(0.0)))
+            .child(icon("search", ICON_16_PX, p.on_surface_variant))
+            .child(div().flex_1().min_w(px(0.0)).child(search));
+        let toolbar = div()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(SPACE_14_PX))
+            .row()
+            .flex_col()
             .gap(px(SPACE_12_PX))
-            .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
             .child(
                 div()
                     .row()
                     .items_center()
-                    .gap(px(SPACE_12_PX))
-                    .child(icon("search", ICON_16_PX, p.on_surface_variant))
-                    .child(div().flex_1().min_w(px(0.0)).child(search))
+                    .gap(px(SPACE_10_PX))
+                    .when(stack, |el| el.flex_col().cross_start())
+                    .child(search_pill)
                     .child(
                         div()
                             .flex_none()
@@ -542,7 +670,7 @@ impl StudioView {
                             .font_features(mandara_ui::fonts::tabular_nums())
                             .child(if total == 1 { t("1 app").to_string() } else { tf("{count} apps", &[("count", &total)]) }),
                     )
-                    .child(button("apps-install", "download", t("Install app…"), true, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| Self::apps_pick_and_install(cx)))),
+                    .child(button("apps-install", "download", t("Install app…"), false, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| Self::apps_pick_and_install(cx)))),
             )
             .child(div().row().flex_wrap().gap(px(SPACE_6_PX)).children(chips));
 
@@ -575,29 +703,38 @@ impl StudioView {
             .child(toolbar)
             .child(body)
             .into_any_element();
-        mandara_ui::installer_overlay::drop_zone("apps-install-drop", content, RADIUS_12_PX, p, Rc::new(|paths, _, cx| Self::apps_install_paths(paths, cx))).into_any_element()
+        mandara_ui::installer_overlay::drop_zone("apps-install-drop", content, SHAPE_XL_PX, p, Rc::new(|paths, _, cx| Self::apps_install_paths(paths, cx))).into_any_element()
     }
 
-    /// The inviting drop target at the top of the Installed tab.
+    /// The inviting drop target at the top of the Installed tab: a tonal card
+    /// with the action it stands for.
     fn apps_drop_hero(&self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
-        card(p)
+        let stack = self.stack_rows;
+        div()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(SPACE_18_PX))
             .row()
             .items_center()
             .gap(px(SPACE_16_PX))
-            .py(px(SPACE_18_PX))
-            .bg(mandara_core::oklab_gradient(GRADIENT_DEG, p.primary.with_alpha(ALPHA_12), p.tertiary.with_alpha(ALPHA_5)))
-            .border_1()
-            .border_color(p.primary.with_alpha(ALPHA_25).hsla())
-            .child(div().size(px(DIM_56_PX)).flex_none().rounded_full().row().items_center().justify_center().bg(p.primary.with_alpha(ALPHA_15).hsla()).child(icon("download", ICON_26_PX, p.primary)))
+            .when(stack, |el| el.flex_col().cross_start())
+            .child(div().size(px(DIM_52_PX)).flex_none().rounded(px(SHAPE_LG_PX)).bg(p.primary_container.hsla()).row().items_center().justify_center().child(icon("download", ICON_26_PX, p.primary)))
             .child(
                 div()
                     .flex_1()
                     .min_w(px(0.0))
-                    .flex()
+                    .row()
                     .flex_col()
                     .gap(px(SPACE_4_PX))
                     .child(div().text_size(px(TEXT_15_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Drop an app here, or choose a file")))
-                    .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Mandara shows what it is and what will happen before anything is installed."))))
+                    .child(
+                        div()
+                            .max_w(px(TEXT_MEASURE_PX))
+                            .text_size(px(TEXT_12_5_PX))
+                            .line_height(px(LEADING_17_PX))
+                            .text_color(p.on_surface_variant.hsla())
+                            .child(mandara_ui::bidi::paragraph(t("Mandara shows what it is and what will happen before anything is installed."))),
+                    )
                     .child(div().text_size(px(TEXT_11_PX)).text_color(p.on_surface_variant.with_alpha(ALPHA_75).hsla()).child(SUPPORTED_FORMATS)),
             )
             .child(button("apps-install-hero", "folder", t("Choose a file…"), true, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| Self::apps_pick_and_install(cx))))
@@ -651,9 +788,9 @@ impl StudioView {
                     .row()
                     .items_center()
                     .gap(px(SPACE_12_PX))
-                    .px(px(SPACE_14_PX))
-                    .py(px(SPACE_10_PX))
-                    .rounded(px(RADIUS_12_PX))
+                    .px(px(GROUP_ROW_PAD_X_PX))
+                    .py(px(GROUP_ROW_PAD_Y_PX))
+                    .rounded(px(SHAPE_LG_PX))
                     .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_5).hsla()))
                     .child(app_icon_sized(app.as_ref().map(|a| a.app.icon.as_str()).unwrap_or("package"), CARD_ICON_PX, p))
                     .child(
@@ -679,7 +816,7 @@ impl StudioView {
                     .into_any_element()
             })
             .collect();
-        card(p).gap(px(SPACE_4_PX)).p(px(SPACE_8_PX)).children(rows).into_any_element()
+        div().rounded(px(SHAPE_XL_PX)).bg(p.surface_container_low.hsla()).py(px(GROUP_PAD_Y_PX)).row().flex_col().children(rows).into_any_element()
     }
 
     /// "Install app…": the portal's file picker, filtered to installable
@@ -739,15 +876,41 @@ impl StudioView {
         .detach();
     }
 
-    /// A centered empty / loading state.
+    /// A centered empty / loading state: an M3E seat, a title and one line
+    /// on what to do, on the same tonal surface as a group.
     fn apps_empty(&self, glyph: &'static str, title: impl Into<SharedString>, detail: impl Into<SharedString>, p: &MandaraPalette) -> AnyElement {
-        card(p)
-            .items_center()
+        let detail: SharedString = detail.into();
+        div()
+            .w_full()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
+            .px(px(SPACE_20_PX))
             .py(px(SPACE_30_PX))
-            .gap(px(SPACE_10_PX))
-            .child(div().size(px(DIM_48_PX)).rounded_full().row().items_center().justify_center().bg(p.primary.with_alpha(ALPHA_12).hsla()).child(icon(glyph, ICON_22_PX, p.primary)))
-            .child(div().text_size(px(TEXT_14_PX)).font_weight(FontWeight::SEMIBOLD).child(title.into()))
-            .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(detail.into()))
+            .row()
+            .flex_col()
+            .items_center()
+            .gap(px(SPACE_8_PX))
+            .child(
+                div()
+                    .size(px(DIM_56_PX))
+                    .flex_none()
+                    .rounded_full()
+                    .bg(p.primary_container.hsla())
+                    .row()
+                    .items_center()
+                    .justify_center()
+                    .child(icon(glyph, ICON_24_PX, p.primary)),
+            )
+            .child(div().text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).child(title.into()))
+            .child(
+                div()
+                    .max_w(px(TEXT_MEASURE_PX))
+                    .text_center()
+                    .text_size(px(TEXT_12_5_PX))
+                    .line_height(px(LEADING_17_PX))
+                    .text_color(p.on_surface_variant.hsla())
+                    .child(mandara_ui::bidi::paragraph(detail)),
+            )
             .into_any_element()
     }
 
@@ -823,10 +986,8 @@ impl StudioView {
             .id(key("card"))
             .flex_1()
             .min_w(px(0.0))
-            .rounded(px(RADIUS_18_PX))
-            .bg(p.surface_container.hsla())
-            .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
-            .hover(|s| s.bg(p.surface_container_high.hsla()))
+            .rounded(px(SHAPE_LG_PX))
+            .bg(p.surface_container_low.hsla())
             .p(px(SPACE_16_PX))
             .row()
             .flex_col()
@@ -848,24 +1009,38 @@ impl StudioView {
                             .gap(px(SPACE_3_PX))
                             .child(div().text_size(px(TEXT_14_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(name))
                             .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).truncate().child(if a.comment.is_empty() { renamed.map(|_| a.app.name.clone()).unwrap_or_default() } else { a.comment.clone() }))
-                            .child(div().text_size(px(TEXT_11_PX)).text_color(p.on_surface_variant.with_alpha(ALPHA_75).hsla()).font_family(mono).truncate().child(a.app.id.clone())),
+                            .child(
+                                div()
+                                    .text_size(px(TEXT_11_PX))
+                                    .text_color(p.on_surface_variant.with_alpha(ALPHA_75).hsla())
+                                    .font_family(mono)
+                                    .truncate()
+                                    .child(mandara_ui::bidi::ltr_isolate(&a.app.id)),
+                            ),
                     ),
             )
             .children(rename_row)
             .child(
                 div()
                     .row()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(SPACE_6_PX))
                     .child(badge(a.source.label(), color).font_weight(FontWeight::SEMIBOLD))
                     .when(hidden, |el| el.child(badge(t("Hidden"), p.on_surface_variant)))
                     .when(a.no_display, |el| el.child(badge(t("Helper"), p.on_surface_variant)))
                     .when_some(a.bytes, |el, b| el.child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(mandara_ui::widgets::system::format_bytes(b))))
-                    .child(div().flex_1())
-                    .when(!a.no_display, |el| el.child(open))
-                    .child(hide)
-                    .child(rename)
-                    .child(uninstall),
+                    .child(
+                        div()
+                            .row()
+                            .items_center()
+                            .gap(px(SPACE_4_PX))
+                            .push_end()
+                            .when(!a.no_display, |el| el.child(open))
+                            .child(hide)
+                            .child(rename)
+                            .child(uninstall),
+                    ),
             )
             .into_any_element()
     }
@@ -1123,7 +1298,7 @@ impl StudioView {
             .child(
                 div()
                     .id("uninstall-confirm")
-                    .h(px(DIM_34_PX))
+                    .h(px(DIM_40_PX))
                     .px(px(SPACE_16_PX))
                     .rounded_full()
                     .row()
@@ -1155,7 +1330,7 @@ impl StudioView {
                                 .id("uninstall-dialog")
                                 .w(px(w))
                                 .max_h(px(h))
-                                .rounded(px(RADIUS_26_PX))
+                                .rounded(px(SHAPE_XL_PX))
                                 .bg(p.surface_container_low.hsla())
                                 .shadow(vec![gpui::BoxShadow { color: gpui::black().opacity(ALPHA_35), offset: point(px(0.0), px(DIALOG_SHADOW_Y_PX)), blur_radius: px(DIALOG_SHADOW_BLUR_PX), spread_radius: px(0.0), inset: false }])
                                 .row()
@@ -1181,21 +1356,108 @@ impl StudioView {
     fn apps_defaults_tab(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let preferred: Vec<&'static Setting> = registry::in_section(Section::Applications).filter(|s| s.group == PREFERRED).collect();
         let rows = self.rows(preferred, cfg, p, cx);
-        let detected = {
-            let a = &cfg.apps;
-            let value = |v: Option<String>| v.unwrap_or_else(|| t("none found").into());
-            tf(
-                "In use: terminal {terminal} · file manager {files} · browser {browser}",
-                &[("terminal", &value(a.terminal_command())), ("files", &value(a.file_manager_command())), ("browser", &a.browser_command().unwrap_or_else(|| t("your default").into()))],
-            )
-        };
+        let hero = self.apps_defaults_hero(cfg, p);
         let defaults = self.apps_defaults(p, cx);
+        let set = st(cx).defaults.as_ref().map_or(0, |list| list.iter().filter(|(_, id)| id.is_some()).count());
+        let total = APP_CATEGORIES.len();
+        let tone = if set > 0 { (p.primary_container, p.primary) } else { (p.surface_container_high, p.on_surface_variant) };
+        let pill = if set > 0 { format!("{set}/{total}") } else { t("Not set").to_string() };
+        let header = grouped::header(
+            t("Opens files and links"),
+            Some(t("The app each kind of file or link opens in, for every app that asks the system (mimeapps.list).").into()),
+            vec![expressive::badge(pill, tone.0, tone.1)],
+            p,
+        );
         div()
             .row()
             .flex_col()
-            .gap(px(SPACE_22_PX))
-            .child(div().row().flex_col().gap(px(SPACE_10_PX)).child(group_title(t("Opens files and links"), p)).child(Self::apps_intro(t("The app each kind of file or link opens in, for every app that asks the system (mimeapps.list)."), p)).child(defaults))
-            .child(div().row().flex_col().gap(px(SPACE_8_PX)).child(rows).child(div().px(px(SPACE_10_PX)).text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(detected)))
+            .gap(px(GROUP_SECTION_GAP_PX))
+            .child(hero)
+            .child(grouped::section(header, defaults))
+            .child(rows)
+            .into_any_element()
+    }
+
+    /// The page's one expressive moment: what Mandara itself opens now,
+    /// read from the live config (an empty setting falls back to detection).
+    fn apps_defaults_hero(&self, cfg: &ShellConfig, p: &MandaraPalette) -> AnyElement {
+        let value = |v: Option<String>, fallback: &'static str| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| fallback.to_string());
+        let item = |glyph: &'static str, label: &'static str, value: String| {
+            div()
+                .flex_1()
+                .min_w(px(DIM_140_PX))
+                .row()
+                .items_center()
+                .gap(px(SPACE_10_PX))
+                .child(
+                    div()
+                        .size(px(DIM_40_PX))
+                        .flex_none()
+                        .rounded(px(SHAPE_SM_PX))
+                        .bg(p.primary.with_alpha(ALPHA_14).hsla())
+                        .row()
+                        .items_center()
+                        .justify_center()
+                        .child(icon(glyph, ICON_17_PX, p.primary)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .row()
+                        .flex_col()
+                        .gap(px(SPACE_3_PX))
+                        .child(div().text_size(px(M3_LABEL_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface_variant.hsla()).child(label))
+                        .child(
+                            div()
+                                .text_size(px(TEXT_14_PX))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(p.on_surface.hsla())
+                                .truncate()
+                                .child(mandara_ui::bidi::ltr_isolate(&value)),
+                        ),
+                )
+        };
+        let wash = mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.primary_container, p.primary_container.mix(p.tertiary, ALPHA_18));
+        div()
+            .relative()
+            .overflow_hidden()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.primary_container.hsla())
+            .child(div().absolute().inset_0().bg(wash))
+            .child(
+                div()
+                    .relative()
+                    .p(px(SPACE_20_PX))
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_14_PX))
+                    .child(
+                        div()
+                            .row()
+                            .items_center()
+                            .gap(px(SPACE_8_PX))
+                            .child(
+                                div()
+                                    .size(px(DIM_28_PX))
+                                    .flex_none()
+                                    .rounded(px(SHAPE_SM_PX))
+                                    .bg(p.primary.with_alpha(ALPHA_12).hsla())
+                                    .row()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon("check", ICON_14_PX, p.primary)),
+                            )
+                            .child(div().flex_1().min_w(px(0.0)).text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(t("In use"))),
+                    )
+                    .child(
+                        div().row().flex_wrap().gap(px(SPACE_12_PX)).children([
+                            item("terminal", t("Terminal"), value(cfg.apps.terminal_command(), t("none found"))),
+                            item("folder", t("File manager"), value(cfg.apps.file_manager_command(), t("none found"))),
+                            item("globe", t("Browser"), value(cfg.apps.browser_command(), t("your default"))),
+                        ]),
+                    ),
+            )
             .into_any_element()
     }
 
@@ -1213,9 +1475,15 @@ impl StudioView {
         div()
             .row()
             .flex_col()
-            .gap(px(SPACE_10_PX))
-            .child(runner_rows)
-            .child(div().px(px(SPACE_10_PX)).text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(runner_note))
+            .gap(px(GROUP_SECTION_GAP_PX))
+            .child(
+                div()
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_8_PX))
+                    .child(runner_rows)
+                    .when(!runner_note.is_empty(), |el| el.child(Self::apps_hint("info", runner_note, p))),
+            )
             .child(autostart)
             .into_any_element()
     }
@@ -1229,15 +1497,40 @@ impl StudioView {
         div()
             .row()
             .flex_col()
-            .gap(px(SPACE_22_PX))
-            .child(Self::apps_intro(t("How Mandara starts apps from the launcher, dock and bar: a prefix such as uwsm app --, a systemd scope per app, and the terminal for terminal apps."), p))
-            .child(rows)
+            .gap(px(GROUP_SECTION_GAP_PX))
             .child(
-                card(p)
-                    .gap(px(SPACE_8_PX))
+                div()
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_10_PX))
+                    .child(Self::apps_intro(
+                        t("How Mandara starts apps from the launcher, dock and bar: a prefix such as uwsm app --, a systemd scope per app, and the terminal for terminal apps."),
+                        p,
+                    ))
+                    .child(rows),
+            )
+            .child(
+                div()
+                    .rounded(px(SHAPE_XL_PX))
+                    .bg(p.surface_container_low.hsla())
+                    .p(px(SPACE_16_PX))
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_10_PX))
                     .child(heading(t("Example"), t("Firefox would start as:"), p))
-                    .child(div().px(px(SPACE_12_PX)).py(px(SPACE_10_PX)).rounded(px(RADIUS_12_PX)).bg(p.surface_container_high.hsla()).font_family(mono).text_size(px(TEXT_12_PX)).child(shell_line(&example)))
-                    .when(cfg.launcher.launch.systemd_scope, |el| el.child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("…in its own systemd scope (app-mandara-firefox-<pid>.scope)."))))),
+                    .child(
+                        div()
+                            .rounded(px(SHAPE_LG_PX))
+                            .bg(p.surface_container_high.hsla())
+                            .px(px(SPACE_12_PX))
+                            .py(px(SPACE_10_PX))
+                            .font_family(mono)
+                            .text_size(px(TEXT_12_PX))
+                            .child(shell_line(&example)),
+                    )
+                    .when(cfg.launcher.launch.systemd_scope, |el| {
+                        el.child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("…in its own systemd scope (app-mandara-firefox-<pid>.scope)."))))
+                    }),
             )
             .child(div().row().flex_col().gap(px(SPACE_10_PX)).child(group_title(t("Window icons"), p)).child(aliases))
             .into_any_element()
@@ -1249,37 +1542,51 @@ impl StudioView {
             (s.entries.clone().unwrap_or_default(), s.defaults.clone().unwrap_or_default(), s.picking)
         };
         let name_of = |id: &str| entries.iter().find(|e| e.id == id).map(|e| (e.name.clone(), e.icon.clone()));
-        let cards: Vec<AnyElement> = APP_CATEGORIES
-            .iter()
-            .map(|c| {
-                let current = defaults.iter().find(|(id, _)| id == c.id).and_then(|(_, d)| d.clone());
-                let shown = current.as_deref().and_then(name_of);
-                let open = picking == Some(c.id);
-                let id = c.id;
-                card(p)
-                    .flex_1()
-                    .gap(px(SPACE_10_PX))
+        let mut rows: Vec<AnyElement> = Vec::new();
+        for c in APP_CATEGORIES {
+            let current = defaults.iter().find(|(id, _)| id == c.id).and_then(|(_, d)| d.clone());
+            let shown = current.as_deref().and_then(name_of);
+            let open = picking == Some(c.id);
+            let id = c.id;
+            let set = current.is_some();
+            let name = shown.as_ref().map(|(name, _)| name.clone()).or_else(|| current.clone()).unwrap_or_else(|| t("Not set").to_string());
+            let seat = match &shown {
+                Some((_, icon_name)) if !icon_name.is_empty() => div()
+                    .size(px(GROUP_TILE_PX))
+                    .flex_none()
+                    .rounded(px(GROUP_TILE_RADIUS_PX))
+                    .bg(p.primary_container.hsla())
+                    .row()
+                    .items_center()
+                    .justify_center()
+                    .child(app_icon_sized(icon_name, APP_ICON_PX, p))
+                    .into_any_element(),
+                _ => grouped::tile(c.icon, set, p),
+            };
+            rows.push(
+                div()
+                    .w_full()
+                    .row()
+                    .flex_col()
+                    .when(open, |el| el.bg(p.primary.with_alpha(ALPHA_5).hsla()))
                     .child(
                         div()
+                            .min_h(px(M3_ROW_MIN_H_PX))
+                            .px(px(M3_ROW_PAD_X_PX))
+                            .py(px(M3_ROW_PAD_Y_PX))
                             .row()
                             .items_center()
-                            .gap(px(SPACE_12_PX))
-                            .child(match &shown {
-                                Some((_, icon_name)) => app_icon(icon_name, p),
-                                None => div().size(px(APP_ICON_PX)).flex_none().rounded_full().bg(p.primary.with_alpha(ALPHA_12).hsla()).row().items_center().justify_center().child(icon(c.icon, ICON_14_PX, p.primary)).into_any_element(),
-                            })
+                            .gap(px(GROUP_ROW_GAP_PX))
+                            .child(seat)
                             .child(
                                 div()
                                     .flex_1()
                                     .min_w(px(0.0))
                                     .row()
                                     .flex_col()
-                                    .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(c.label))))
-                                    .child(div().font_weight(FontWeight::MEDIUM).overflow_hidden().text_ellipsis().whitespace_nowrap().child(match (&shown, &current) {
-                                        (Some((name, _)), _) => name.clone(),
-                                        (None, Some(id)) => id.clone(),
-                                        (None, None) => t("Not set").into(),
-                                    })),
+                                    .gap(px(SPACE_3_PX))
+                                    .child(div().text_size(px(M3_LABEL_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(c.label))))
+                                    .child(div().text_size(px(TEXT_15_PX)).font_weight(FontWeight::MEDIUM).truncate().child(name)),
                             )
                             .child(chip(SharedString::from(format!("default-{id}")), if open { t("Close") } else { t("Change") }, open, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                                 let s = st(cx);
@@ -1288,68 +1595,98 @@ impl StudioView {
                             }))),
                     )
                     .when(open, |el| el.child(self.apps_candidates(c, current.as_deref(), &entries, p, cx)))
-                    .into_any_element()
-            })
-            .collect();
-        super::grid::fit(self.page.column_w, CATEGORY_GRID).render(cards)
+                    .into_any_element(),
+            );
+        }
+        grouped::group(rows, true, p).into_any_element()
     }
 
     fn apps_candidates(&mut self, category: &'static AppCategory, current: Option<&str>, entries: &[DesktopEntry], p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let list = apps::candidates(entries, category);
-        if list.is_empty() {
-            return div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("No installed app opens these.")).into_any_element();
-        }
-        div()
-            .row()
-            .flex_wrap()
-            .gap(px(SPACE_6_PX))
-            .children(list.into_iter().take(CANDIDATES_MAX).map(|e| {
-                let active = current == Some(e.id.as_str());
-                let id = e.id.clone();
-                let name = e.name.clone();
-                chip(SharedString::from(format!("default-{}-{}", category.id, e.id)), e.name.clone(), active, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                    let result = apps::set_default(category, &id).map_err(|e| format!("{e:#}"));
-                    let s = st(cx);
-                    s.note = Some(match result {
-                        Ok(()) => (tf("{app} now opens {kind}", &[("app", &name), ("kind", &tr(category.label).to_lowercase())]), false),
-                        Err(e) => (e, true),
-                    });
-                    s.defaults = None;
-                    s.picking = None;
-                    cx.notify();
+        let body = if list.is_empty() {
+            div()
+                .row()
+                .items_center()
+                .gap(px(SPACE_8_PX))
+                .child(icon("info", ICON_14_PX, p.on_surface_variant))
+                .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("No installed app opens these.")))
+                .into_any_element()
+        } else {
+            div()
+                .row()
+                .flex_wrap()
+                .gap(px(SPACE_6_PX))
+                .children(list.into_iter().take(CANDIDATES_MAX).map(|e| {
+                    let active = current == Some(e.id.as_str());
+                    let id = e.id.clone();
+                    let name = e.name.clone();
+                    chip(SharedString::from(format!("default-{}-{}", category.id, e.id)), e.name.clone(), active, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                        let result = apps::set_default(category, &id).map_err(|e| format!("{e:#}"));
+                        let s = st(cx);
+                        s.note = Some(match result {
+                            Ok(()) => (tf("{app} now opens {kind}", &[("app", &name), ("kind", &tr(category.label).to_lowercase())]), false),
+                            Err(e) => (e, true),
+                        });
+                        s.defaults = None;
+                        s.picking = None;
+                        cx.notify();
+                    }))
                 }))
-            }))
+                .into_any_element()
+        };
+        div()
+            .px(px(M3_ROW_PAD_X_PX))
+            .pb(px(SPACE_12_PX))
+            .child(div().rounded(px(SHAPE_LG_PX)).bg(p.surface_container.hsla()).p(px(SPACE_12_PX)).child(body))
             .into_any_element()
     }
 
     /// `apps.id_map`: windows whose app id doesn't name their desktop file.
     fn apps_aliases(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let list = cfg.apps.id_map.clone();
-        let mut col = card(p).child(heading(t("Match windows to apps"), t("For windows whose app id doesn't name their app (games, web apps): * matches anything, e.g. steam_app_* → steam."), p));
+        let stack = self.stack_rows;
+        let mut col = div()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(SPACE_16_PX))
+            .row()
+            .flex_col()
+            .gap(px(SPACE_10_PX))
+            .child(heading(
+                t("Match windows to apps"),
+                t("For windows whose app id doesn't name their app (games, web apps): * matches anything, e.g. steam_app_* → steam."),
+                p,
+            ));
         for (i, a) in list.iter().enumerate() {
             let pattern = self.list_field(format!("alias-{i}-pattern"), &a.pattern, t("Window app id, e.g. steam_app_*"), Rc::new(move |c, v| if let Some(a) = c.apps.id_map.get_mut(i) { a.pattern = v.trim().to_string() }), cx);
             let desktop = self.list_field(format!("alias-{i}-desktop"), &a.desktop, t("App (desktop id), e.g. steam"), Rc::new(move |c, v| if let Some(a) = c.apps.id_map.get_mut(i) { a.desktop = v.trim().to_string() }), cx);
             let found = apps::find_desktop(&format!("{}.desktop", a.desktop.trim().trim_end_matches(".desktop"))).is_some();
             col = col.child(
                 div()
+                    .rounded(px(SHAPE_LG_PX))
+                    .bg(p.surface_container.hsla())
+                    .p(px(SPACE_10_PX))
                     .row()
                     .items_center()
                     .gap(px(SPACE_8_PX))
-                    .child(div().flex_1().child(pattern))
-                    .child(icon("arrow", ICON_13_PX, p.on_surface_variant))
-                    .child(div().flex_1().child(desktop))
+                    .when(stack, |el| el.flex_col().cross_start())
+                    .child(div().flex_1().min_w(px(0.0)).child(pattern))
+                    .child(icon(mandara_ui::bidi::dir_icon("chevron-right"), ICON_13_PX, p.on_surface_variant))
+                    .child(div().flex_1().min_w(px(0.0)).child(desktop))
                     .child(badge(if found { t("Found") } else { t("No such app") }, if found { p.success_emerald } else { p.warning_amber }))
                     .child(
                         div()
                             .id(SharedString::from(format!("alias-{i}-rm")))
-                            .size(px(DIM_30_PX))
+                            .size(px(DIM_40_PX))
+                            .flex_none()
                             .rounded_full()
                             .row()
                             .items_center()
                             .justify_center()
                             .cursor_pointer()
                             .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla()))
-                            .child(icon("close", ICON_13_PX, p.on_surface_variant))
+                            .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                            .child(icon("close", ICON_16_PX, p.on_surface_variant))
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                 mandara_ui::state::update_config(cx, move |c| {
                                     if i < c.apps.id_map.len() {
@@ -1372,16 +1709,53 @@ impl StudioView {
             let s = st(cx);
             (s.autostart.clone().unwrap_or_default(), s.entries.clone().unwrap_or_default())
         };
-        let mut col = card(p).gap(px(SPACE_4_PX)).p(px(SPACE_8_PX));
-        if list.is_empty() {
-            col = col.child(div().p(px(SPACE_10_PX)).child(heading(t("Nothing starts at login"), t("Add apps or commands below."), p)));
-        }
         // Entries for other desktops (OnlyShowIn=KDE…) never start here:
         // folded away unless asked for.
         let desktops: Vec<String> = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().split(':').map(|d| d.to_ascii_lowercase()).collect();
         let here = |e: &AutostartEntry| e.only_show_in.is_empty() || e.only_show_in.iter().any(|d| desktops.contains(&d.to_ascii_lowercase()));
         let elsewhere = list.iter().filter(|e| !here(e)).count();
         let show_all = st(cx).other_desktops;
+        let enabled = list.iter().filter(|e| e.enabled).count();
+        let mono = mandara_ui::fonts::fonts(cx).mono.clone();
+        let mut rows: Vec<AnyElement> = Vec::new();
+        if list.is_empty() {
+            rows.push(
+                div()
+                    .px(px(GROUP_ROW_PAD_X_PX))
+                    .py(px(SPACE_24_PX))
+                    .row()
+                    .items_center()
+                    .gap(px(GROUP_ROW_GAP_PX))
+                    .child(
+                        div()
+                            .size(px(DIM_56_PX))
+                            .flex_none()
+                            .rounded_full()
+                            .bg(p.primary_container.hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("zap", ICON_24_PX, p.primary)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .row()
+                            .flex_col()
+                            .gap(px(SPACE_3_PX))
+                            .child(div().text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Nothing starts at login")))
+                            .child(
+                                div()
+                                    .text_size(px(TEXT_12_5_PX))
+                                    .line_height(px(LEADING_17_PX))
+                                    .text_color(p.on_surface_variant.hsla())
+                                    .child(mandara_ui::bidi::paragraph(t("Add apps or commands below."))),
+                            ),
+                    )
+                    .into_any_element(),
+            );
+        }
         for e in list.iter().filter(|e| show_all || here(e)) {
             let icon_name = if e.icon.is_empty() { entries.iter().find(|d| d.id == e.id).map(|d| d.icon.clone()).unwrap_or_default() } else { e.icon.clone() };
             let (id, id2, enabled) = (e.id.clone(), e.id.clone(), e.enabled);
@@ -1392,67 +1766,105 @@ impl StudioView {
             };
             let limited = (!e.only_show_in.is_empty()).then(|| badge(tf("Only in {desktops}", &[("desktops", &e.only_show_in.join(", "))]), p.warning_amber));
             let remove = e.mandara.then(|| {
-                div()
-                    .id(SharedString::from(format!("autostart-rm-{}", e.id)))
-                    .size(px(DIM_30_PX))
-                    .rounded_full()
-                    .row()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla()))
-                    .child(icon("trash", ICON_14_PX, p.on_surface_variant))
-                    .tooltip(tip(t("Remove this entry"), p))
-                    .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                        let r = apps::remove_autostart(&id2).map_err(|e| format!("{e:#}"));
-                        let s = st(cx);
-                        s.note = Some(match r {
-                            Ok(()) => (t("Removed from login").into(), false),
-                            Err(e) => (e, true),
-                        });
-                        s.autostart = None;
-                        cx.notify();
-                    }))
+                icon_button(SharedString::from(format!("autostart-rm-{}", e.id)), "trash", t("Remove this entry"), false, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                    let r = apps::remove_autostart(&id2).map_err(|e| format!("{e:#}"));
+                    let s = st(cx);
+                    s.note = Some(match r {
+                        Ok(()) => (t("Removed from login").into(), false),
+                        Err(e) => (e, true),
+                    });
+                    s.autostart = None;
+                    cx.notify();
+                }))
             });
-            col = col.child(
+            rows.push(
                 div()
-                    .px(px(SPACE_12_PX))
-                    .py(px(SPACE_10_PX))
-                    .rounded(px(RADIUS_14_PX))
+                    .w_full()
+                    .min_h(px(GROUP_ROW_MIN_H_PX))
+                    .px(px(GROUP_ROW_PAD_X_PX))
+                    .py(px(GROUP_ROW_PAD_Y_PX))
                     .row()
                     .items_center()
-                    .gap(px(SPACE_12_PX))
+                    .gap(px(GROUP_ROW_GAP_PX))
                     .when(!enabled, |el| el.opacity(ALPHA_60))
-                    .child(app_icon(&icon_name, p))
+                    .child(
+                        div()
+                            .size(px(DIM_40_PX))
+                            .flex_none()
+                            .rounded(px(SHAPE_SM_PX))
+                            .bg(p.surface_container_high.hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(app_icon(&icon_name, p)),
+                    )
                     .child(
                         div()
                             .flex_1()
                             .min_w(px(0.0))
                             .row()
                             .flex_col()
-                            .child(div().row().items_center().gap(px(SPACE_8_PX)).child(div().font_weight(FontWeight::MEDIUM).child(e.name.clone())).child(origin).children(limited))
-                            .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).font_family(mandara_ui::fonts::fonts(cx).mono.clone()).overflow_hidden().text_ellipsis().whitespace_nowrap().child(apps::exec_program(&e.exec))),
+                            .gap(px(SPACE_3_PX))
+                            .child(
+                                div()
+                                    .row()
+                                    .flex_wrap()
+                                    .items_center()
+                                    .gap(px(SPACE_8_PX))
+                                    .child(div().text_size(px(TEXT_14_5_PX)).font_weight(FontWeight::MEDIUM).child(e.name.clone()))
+                                    .child(origin)
+                                    .children(limited),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(TEXT_11_5_PX))
+                                    .text_color(p.on_surface_variant.hsla())
+                                    .font_family(mono.clone())
+                                    .truncate()
+                                    .child(mandara_ui::bidi::ltr_isolate(&apps::exec_program(&e.exec))),
+                            ),
                     )
                     .children(remove)
-                    .child(div().id(SharedString::from(format!("autostart-{}", e.id))).cursor_pointer().child(switch(enabled, p)).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                        let r = apps::set_autostart_enabled(&id, !enabled).map_err(|e| format!("{e:#}"));
-                        let s = st(cx);
-                        if let Err(e) = r {
-                            s.note = Some((e, true));
-                        }
-                        s.autostart = None;
-                        cx.notify();
-                    }))),
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("autostart-{}", e.id)))
+                            .size(px(M3_TOUCH_TARGET_PX))
+                            .flex_none()
+                            .rounded_full()
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla()))
+                            .active(|s| s.bg(p.on_surface.with_alpha(ALPHA_12).hsla()))
+                            .child(switch(enabled, p))
+                            .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                                let r = apps::set_autostart_enabled(&id, !enabled).map_err(|e| format!("{e:#}"));
+                                let s = st(cx);
+                                if let Err(e) = r {
+                                    s.note = Some((e, true));
+                                }
+                                s.autostart = None;
+                                cx.notify();
+                            })),
+                    )
+                    .into_any_element(),
             );
         }
         if elsewhere > 0 {
-            col = col.child(div().px(px(SPACE_10_PX)).py(px(SPACE_6_PX)).child(
-                chip("autostart-elsewhere", if show_all { SharedString::from(t("Hide other desktops' entries")) } else { SharedString::from(tf("{count} entries for other desktops (not started here)", &[("count", &elsewhere)])) }, show_all, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
-                    let s = st(cx);
-                    s.other_desktops = !s.other_desktops;
-                    cx.notify();
-                })),
-            ));
+            rows.push(
+                div()
+                    .px(px(GROUP_ROW_PAD_X_PX))
+                    .py(px(SPACE_6_PX))
+                    .child(
+                        chip("autostart-elsewhere", if show_all { SharedString::from(t("Hide other desktops' entries")) } else { SharedString::from(tf("{count} entries for other desktops (not started here)", &[("count", &elsewhere)])) }, show_all, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
+                            let s = st(cx);
+                            s.other_desktops = !s.other_desktops;
+                            cx.notify();
+                        })),
+                    )
+                    .into_any_element(),
+            );
         }
         // Add: an installed app (search) or a command.
         let search = form::input("autostart-search", t("Add an app: search by name"), false, cx);
@@ -1498,18 +1910,38 @@ impl StudioView {
             s.autostart = None;
             cx.notify();
         }));
-        col.child(
-            div()
-                .p(px(SPACE_10_PX))
-                .row()
-                .flex_col()
-                .gap(px(SPACE_8_PX))
-                .child(search)
-                .children(results)
-                .child(super::grid::pair(self.page.column_w, DIM_220_PX, SPACE_8_PX, div().flex_1().child(name), div().flex_1().child(command)))
-                .child(div().row().child(add)),
-        )
-        .into_any_element()
+        let tone = if enabled > 0 { (p.primary_container, p.primary) } else { (p.surface_container_high, p.on_surface_variant) };
+        div()
+            .row()
+            .flex_col()
+            .gap(px(SPACE_10_PX))
+            .child(grouped::header(t("Open at Login"), Some(t("Start an installed app (desktop id) or a command at login").into()), vec![expressive::badge(enabled.to_string(), tone.0, tone.1)], p))
+            .child(grouped::group(rows, false, p))
+            .child(
+                div()
+                    .rounded(px(SHAPE_XL_PX))
+                    .bg(p.surface_container_low.hsla())
+                    .p(px(SPACE_14_PX))
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_10_PX))
+                    .child(
+                        div()
+                            .h(px(M3_SEARCH_H_PX))
+                            .px(px(M3_SEARCH_PAD_X_PX))
+                            .rounded_full()
+                            .bg(p.surface_container_high.hsla())
+                            .row()
+                            .items_center()
+                            .gap(px(SPACE_10_PX))
+                            .child(icon("search", ICON_16_PX, p.on_surface_variant))
+                            .child(div().flex_1().min_w(px(0.0)).child(search)),
+                    )
+                    .children(results)
+                    .child(super::grid::pair(self.page.column_w, DIM_220_PX, SPACE_8_PX, div().flex_1().child(name), div().flex_1().child(command)))
+                    .child(div().row().child(add)),
+            )
+            .into_any_element()
     }
 }
 

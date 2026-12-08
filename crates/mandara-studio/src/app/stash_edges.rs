@@ -210,7 +210,7 @@ impl StudioView {
                         .cursor_pointer()
                         .child(div().flex_1().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).child(tr(edge.label())))
                         .child(div().px(px(SPACE_8_PX)).py(px(BADGE_PAD_Y_PX)).rounded_full().bg(color.with_alpha(ALPHA_14).hsla()).text_color(color.hsla()).text_size(px(TEXT_11_PX)).child(status))
-                        .child(div().when(busy && !on, |el| el.opacity(LOCKED_OPACITY)).child(mandara_ui::plugins::network::switch(on, p)))
+                        .child(div().when(busy && !on, |el| el.opacity(LOCKED_OPACITY)).child(crate::app::expressive::switch(on, p)))
                         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.set_stash_edge(edge, !on, cx))),
                 )
                 .when(expanded && !on, |el| el.child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Free this edge first; the catcher switches on once nothing else uses it.")))))

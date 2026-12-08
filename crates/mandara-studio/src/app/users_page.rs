@@ -1,8 +1,9 @@
 //! Studio → Users: the people who use this computer, through
 //! AccountsService (`mandara_services::accounts`).
 //!
-//! * Cards with large circular avatars (a gradient ring marks
-//!   administrators), name, username, role and last login.
+//! * A Hub layout: a "You" hero for the signed-in account, at-a-glance
+//!   counts, data-derived account care, then Everyone as M3 account cards
+//!   (a gradient ring marks administrators) with an add tile.
 //! * A detail sheet edits full name, e-mail, language, account type,
 //!   automatic login, locking, the password (strength meter + match check)
 //!   and the profile photo.
@@ -27,9 +28,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui::{
-    AnyElement, App, AppContext as _, ClickEvent, Context, ElementId, Entity, FontWeight, Global, InteractiveElement, IntoElement,
-    MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit, ParentElement, Pixels, Point, Render, SharedString, Size, Stateful,
-    StatefulInteractiveElement, Styled, StyledImage as _, Window, anchored, deferred, div, img, point, prelude::FluentBuilder as _, px,
+    AnyElement, App, AppContext as _, ClickEvent, Context, ElementId, Entity, FontWeight, Global,
+    InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit,
+    ParentElement, Pixels, Point, Render, SharedString, Size, Stateful, StatefulInteractiveElement,
+    Styled, StyledImage as _, Window, anchored, deferred, div, img, point,
+    prelude::FluentBuilder as _, px,
 };
 use mandara_core::{ToGpui, oklab_gradient};
 use mandara_i18n::{t, tf, tk};
@@ -37,7 +40,8 @@ use mandara_services::accounts::avatar::{self, Crop, PRESETS, Prepared};
 use mandara_services::accounts::mock::MockAccounts;
 use mandara_services::accounts::validate::{self, LANGUAGES};
 use mandara_services::accounts::{
-    self, AccountType, AccountsBackend, AccountsError, DbusAccounts, ErrorKind, NewPassword, NewUser, PasswordMode, UserAccount, UserChange,
+    self, AccountType, AccountsBackend, AccountsError, DbusAccounts, ErrorKind, NewPassword,
+    NewUser, PasswordMode, UserAccount, UserChange,
 };
 use mandara_theme::{Color, MandaraPalette};
 use mandara_ui::icons::icon;
@@ -46,6 +50,7 @@ use zeroize::Zeroizing;
 
 use super::StudioView;
 use super::compositor_page::{badge, button, card, chip, group_title, heading, tip};
+use super::{expressive, grouped};
 use crate::tokens::*;
 
 /// `mandara studio users --demo`: fictional accounts, nothing changes.
@@ -87,6 +92,17 @@ const SLIDER_W: f32 = 220.0;
 const MONOGRAM_SCALE: f32 = 0.36;
 /// Gradient angle of monogram avatars and admin rings (CSS degrees).
 const GRADIENT_ANGLE: f32 = 145.0;
+/// The "You" hero: its avatar and inner padding.
+const HERO_AVATAR: f32 = DIM_108_PX;
+const HERO_PAD_PX: f32 = SPACE_24_PX;
+/// An "At a glance" tile's least height.
+const STAT_TILE_MIN_H_PX: f32 = DIM_96_PX;
+/// The "Add someone" tile's least height (it shares rows with account cards).
+const ADD_TILE_MIN_H_PX: f32 = DIM_180_PX;
+/// Height of a pill action: the full touch target in the hero, compact in
+/// a grouped row.
+const HERO_ACTION_H_PX: f32 = M3_TOUCH_TARGET_PX;
+const CARE_ACTION_H_PX: f32 = DIM_40_PX;
 
 // ── Timing ──────────────────────────────────────────────────────────────────
 const NOTICE_TTL: Duration = Duration::from_secs(5);
@@ -98,7 +114,10 @@ const DAY: i64 = 24 * HOUR;
 const MONTH: i64 = 30 * DAY;
 
 fn now_secs() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or_default()
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or_default()
 }
 
 /// "Last login 2 h ago", "Never signed in"…
@@ -110,20 +129,27 @@ fn last_login(ts: i64) -> String {
     if ago < MINUTE {
         t("Signed in just now").to_string()
     } else if ago < HOUR {
-        tf("Signed in {n} min ago", &[("n", &(ago / MINUTE).to_string())])
+        tf(
+            "Signed in {n} min ago",
+            &[("n", &(ago / MINUTE).to_string())],
+        )
     } else if ago < DAY {
         tf("Signed in {n} h ago", &[("n", &(ago / HOUR).to_string())])
     } else if ago < MONTH {
         tf("Signed in {n} d ago", &[("n", &(ago / DAY).to_string())])
     } else {
-        let date = chrono::DateTime::from_timestamp(ts, 0).map(|d| d.format("%Y-%m-%d").to_string()).unwrap_or_default();
+        let date = chrono::DateTime::from_timestamp(ts, 0)
+            .map(|d| d.format("%Y-%m-%d").to_string())
+            .unwrap_or_default();
         tf("Last signed in on {date}", &[("date", &date)])
     }
 }
 
 fn error_text(e: &AccountsError) -> String {
     match e.kind {
-        ErrorKind::NotAuthorized => t("Not authorized: the request was cancelled or the password was wrong").to_string(),
+        ErrorKind::NotAuthorized => {
+            t("Not authorized: the request was cancelled or the password was wrong").to_string()
+        }
         ErrorKind::Unavailable => t("AccountsService isn't running (accounts-daemon)").to_string(),
         ErrorKind::NoSuchUser => t("That user no longer exists").to_string(),
         ErrorKind::Failed => e.message.clone(),
@@ -139,23 +165,31 @@ const DIALOG_SHADOW_BLUR_PX: f32 = 48.0;
 /// Multiplier of the user-name hash (the classic 31 polynomial hash).
 const NAME_HASH_MULTIPLIER: usize = 31;
 /// Crop the demo photo dialog opens with (screenshots).
-const DEMO_CROP: Crop = Crop { zoom: 1.6, center_x: 0.42, center_y: 0.5 };
+const DEMO_CROP: Crop = Crop {
+    zoom: 1.6,
+    center_x: 0.42,
+    center_y: 0.5,
+};
 /// A crop slider with nothing to move sits in the middle.
 const CENTERED: f32 = 0.5;
 /// Avatar in the delete-user dialog.
 const DELETE_AVATAR_PX: f32 = 52.0;
-/// Monogram size in a list row.
-const LIST_MONOGRAM_PX: f32 = 30.0;
 
 /// A stable preset for users without a photo, so their monogram keeps its
 /// colors everywhere.
 fn preset_for(name: &str) -> usize {
-    name.bytes().fold(0usize, |h, b| h.wrapping_mul(NAME_HASH_MULTIPLIER).wrapping_add(usize::from(b))) % PRESETS.len()
+    name.bytes().fold(0usize, |h, b| {
+        h.wrapping_mul(NAME_HASH_MULTIPLIER)
+            .wrapping_add(usize::from(b))
+    }) % PRESETS.len()
 }
 
 fn preset_colors(index: usize) -> (Color, Color) {
     let p = PRESETS[index % PRESETS.len()];
-    (Color::oklch(p.from.0, p.from.1, p.from.2).gamut_mapped(), Color::oklch(p.to.0, p.to.1, p.to.2).gamut_mapped())
+    (
+        Color::oklch(p.from.0, p.from.1, p.from.2).gamut_mapped(),
+        Color::oklch(p.to.0, p.to.1, p.to.2).gamut_mapped(),
+    )
 }
 
 fn set_border(el: &mut impl Styled, w: f32) {
@@ -165,6 +199,258 @@ fn set_border(el: &mut impl Styled, w: f32) {
     widths.right = Some(w);
     widths.bottom = Some(w);
     widths.left = Some(w);
+}
+
+// ── Hub layout ─────────────────────────────────────────────────────────────
+
+/// The order of the Everyone grid: the signed-in account first, then
+/// administrators, then everyone else by display name (uid breaks ties).
+fn everyone_order(users: &[UserAccount], me: u64) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..users.len()).collect();
+    order.sort_by(|&a, &b| {
+        let (ua, ub) = (&users[a], &users[b]);
+        let rank = |u: &UserAccount| (u.uid != me, !u.is_admin());
+        rank(ua)
+            .cmp(&rank(ub))
+            .then_with(|| {
+                ua.display_name()
+                    .to_lowercase()
+                    .cmp(&ub.display_name().to_lowercase())
+            })
+            .then_with(|| ua.uid.cmp(&ub.uid))
+    });
+    order
+}
+
+/// What "At a glance" counts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct AccountStats {
+    people: usize,
+    administrators: usize,
+    locked: usize,
+    system: usize,
+}
+
+fn account_stats(users: &[UserAccount], system: &[UserAccount]) -> AccountStats {
+    AccountStats {
+        people: users.len(),
+        administrators: users.iter().filter(|u| u.is_admin()).count(),
+        locked: users.iter().filter(|u| u.locked).count(),
+        system: system.len(),
+    }
+}
+
+/// What "Account care" reports; each list holds uids.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct CareSummary {
+    automatic_login: Vec<u64>,
+    no_password: Vec<u64>,
+    locked: Vec<u64>,
+    administrators: usize,
+}
+
+impl CareSummary {
+    /// Nothing that could get in the way of signing in.
+    fn is_all_clear(&self) -> bool {
+        self.automatic_login.is_empty() && self.no_password.is_empty() && self.locked.is_empty()
+    }
+}
+
+fn care_summary(users: &[UserAccount]) -> CareSummary {
+    let mut summary = CareSummary::default();
+    for u in users {
+        if u.automatic_login {
+            summary.automatic_login.push(u.uid);
+        }
+        if u.password_mode == PasswordMode::None {
+            summary.no_password.push(u.uid);
+        }
+        if u.locked {
+            summary.locked.push(u.uid);
+        }
+        if u.is_admin() {
+            summary.administrators += 1;
+        }
+    }
+    summary
+}
+
+/// A pill action: `filled` takes the primary role, otherwise a tonal
+/// surface with ink that reads on it. `height` is a touch-target token.
+fn pill(
+    id: impl Into<SharedString>,
+    glyph: &'static str,
+    label: impl Into<SharedString>,
+    filled: bool,
+    height: f32,
+    p: &MandaraPalette,
+) -> Stateful<gpui::Div> {
+    let (bg, fg) = if filled {
+        (p.primary, p.on_primary)
+    } else {
+        (p.surface_container_high, p.on_surface)
+    };
+    let label: SharedString = label.into();
+    div()
+        .id(id.into())
+        .h(px(height))
+        .px(px(SPACE_16_PX))
+        .rounded_full()
+        .row()
+        .flex_none()
+        .items_center()
+        .gap(px(SPACE_6_PX))
+        .cursor_pointer()
+        .bg(bg.hsla())
+        .text_color(fg.hsla())
+        .text_size(px(TEXT_12_5_PX))
+        .font_weight(FontWeight::MEDIUM)
+        .hover(|s| s.opacity(ALPHA_88))
+        .active(|s| s.rounded(px(SHAPE_MD_PX)))
+        .child(icon(glyph, ICON_14_PX, fg))
+        .child(label)
+}
+
+/// One "At a glance" tile: an icon seat, the big tabular number and a
+/// small label. At most one tile is `strong` (the accent tone).
+fn stat_tile(
+    id: &'static str,
+    glyph: &'static str,
+    value: usize,
+    label: impl Into<SharedString>,
+    strong: bool,
+    p: &MandaraPalette,
+) -> AnyElement {
+    let (seat_bg, seat_ink) = if strong {
+        (p.primary_container, p.primary)
+    } else {
+        (p.surface_container_high, p.on_surface_variant)
+    };
+    let label: SharedString = label.into();
+    div()
+        .id(SharedString::from(format!("users-stat-{id}")))
+        .flex_1()
+        .min_h(px(STAT_TILE_MIN_H_PX))
+        .p(px(SPACE_16_PX))
+        .rounded(px(SHAPE_XL_PX))
+        .bg(p.surface_container_low.hsla())
+        .row()
+        .flex_col()
+        .justify_between()
+        .gap(px(SPACE_8_PX))
+        .child(
+            div()
+                .row()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .size(px(DIM_36_PX))
+                        .flex_none()
+                        .rounded(px(SHAPE_SM_PX))
+                        .bg(seat_bg.hsla())
+                        .row()
+                        .items_center()
+                        .justify_center()
+                        .child(icon(glyph, ICON_17_PX, seat_ink)),
+                )
+                .child(
+                    div()
+                        .text_size(px(TEXT_26_PX))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .font_features(mandara_ui::fonts::tabular_nums())
+                        .text_color(p.on_surface.hsla())
+                        .child(value.to_string()),
+                ),
+        )
+        .child(
+            div()
+                .text_size(px(TEXT_12_PX))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(p.on_surface_variant.hsla())
+                .child(label),
+        )
+        .into_any_element()
+}
+
+/// A grouped care row: a tinted icon tile, a title and reason, and an
+/// optional action at the end (under the text on a narrow page).
+fn care_row(
+    glyph: &'static str,
+    tone: Color,
+    title: impl Into<SharedString>,
+    caption: impl Into<SharedString>,
+    action: Option<AnyElement>,
+    stack: bool,
+    p: &MandaraPalette,
+) -> AnyElement {
+    let text = div()
+        .flex_1()
+        .min_w(px(0.0))
+        .row()
+        .flex_col()
+        .cross_start()
+        .gap(px(SPACE_3_PX))
+        .child(
+            div()
+                .text_size(px(TEXT_13_5_PX))
+                .font_weight(FontWeight::MEDIUM)
+                .child(mandara_ui::bidi::paragraph(title.into())),
+        )
+        .child(
+            div()
+                .max_w(px(TEXT_MEASURE_PX))
+                .text_size(px(TEXT_12_PX))
+                .line_height(px(LEADING_17_PX))
+                .text_color(p.on_surface_variant.hsla())
+                .child(mandara_ui::bidi::paragraph(caption.into())),
+        );
+    let seat = div()
+        .size(px(GROUP_TILE_PX))
+        .flex_none()
+        .rounded(px(GROUP_TILE_RADIUS_PX))
+        .bg(tone.with_alpha(ALPHA_15).hsla())
+        .row()
+        .items_center()
+        .justify_center()
+        .child(icon(glyph, ICON_15_PX, tone));
+    let row = div()
+        .w_full()
+        .min_h(px(GROUP_ROW_MIN_H_PX))
+        .px(px(GROUP_ROW_PAD_X_PX))
+        .py(px(GROUP_ROW_PAD_Y_PX))
+        .row();
+    match (stack, action) {
+        (true, Some(action)) => row
+            .flex_col()
+            .cross_start()
+            .gap(px(SPACE_10_PX))
+            .child(seat_row(seat, text).w_full())
+            .child(action)
+            .into_any_element(),
+        (_, action) => {
+            let row = row
+                .items_center()
+                .gap(px(GROUP_ROW_GAP_PX))
+                .child(seat_row(seat, text));
+            match action {
+                Some(action) => row.child(action).into_any_element(),
+                None => row.into_any_element(),
+            }
+        }
+    }
+}
+
+/// The seat and the text of a care row, in reading order.
+fn seat_row(seat: impl IntoElement, text: impl IntoElement) -> gpui::Div {
+    div()
+        .flex_1()
+        .min_w(px(0.0))
+        .row()
+        .items_center()
+        .gap(px(GROUP_ROW_GAP_PX))
+        .child(seat)
+        .child(text)
 }
 
 // ── State ───────────────────────────────────────────────────────────────────
@@ -273,7 +559,14 @@ pub(super) fn element(cx: &mut Context<StudioView>) -> AnyElement {
 }
 
 /// A text field whose every keystroke / commit reaches the page.
-fn field(cx: &mut Context<UsersPage>, value: &str, placeholder: &'static str, live: bool, masked: bool, on: impl Fn(&mut UsersPage, String, &mut Context<UsersPage>) + 'static) -> Entity<TextField> {
+fn field(
+    cx: &mut Context<UsersPage>,
+    value: &str,
+    placeholder: &'static str,
+    live: bool,
+    masked: bool,
+    on: impl Fn(&mut UsersPage, String, &mut Context<UsersPage>) + 'static,
+) -> Entity<TextField> {
     let this = cx.entity().downgrade();
     let on = Rc::new(on);
     cx.new(|cx| {
@@ -308,7 +601,12 @@ impl UsersPage {
         if !demo && backend.is_some() {
             // One pending wake-up is enough for a burst of signals.
             let (tx, rx) = async_channel::bounded::<()>(1);
-            accounts::watch(move || matches!(tx.try_send(()), Ok(()) | Err(async_channel::TrySendError::Full(_))));
+            accounts::watch(move || {
+                matches!(
+                    tx.try_send(()),
+                    Ok(()) | Err(async_channel::TrySendError::Full(_))
+                )
+            });
             cx.spawn(async move |this, cx| {
                 while rx.recv().await.is_ok() {
                     let alive = this.update(cx, |page, cx| {
@@ -338,7 +636,11 @@ impl UsersPage {
             photo_override: HashMap::new(),
             stale: false,
             running: 0,
-            demo_dialog: if demo { std::env::var(DEMO_DIALOG_ENV).ok() } else { None },
+            demo_dialog: if demo {
+                std::env::var(DEMO_DIALOG_ENV).ok()
+            } else {
+                None
+            },
         };
         page.reload(cx);
         page
@@ -356,7 +658,10 @@ impl UsersPage {
     }
 
     fn current_uid(&self) -> u64 {
-        self.backend.as_ref().map(|b| b.current_uid()).unwrap_or_default()
+        self.backend
+            .as_ref()
+            .map(|b| b.current_uid())
+            .unwrap_or_default()
     }
 
     fn user(&self, uid: u64) -> Option<&UserAccount> {
@@ -364,9 +669,20 @@ impl UsersPage {
     }
 
     fn reload(&mut self, cx: &mut Context<Self>) {
-        let Some(backend) = self.backend.clone() else { return };
+        let Some(backend) = self.backend.clone() else {
+            return;
+        };
         cx.spawn(async move |this, cx| {
-            let (users, system, taken) = cx.background_executor().spawn(async move { (backend.list_users(), backend.system_accounts(), backend.taken_names()) }).await;
+            let (users, system, taken) = cx
+                .background_executor()
+                .spawn(async move {
+                    (
+                        backend.list_users(),
+                        backend.system_accounts(),
+                        backend.taken_names(),
+                    )
+                })
+                .await;
             let _ = this.update(cx, |page, cx| {
                 match users {
                     Ok(users) => {
@@ -398,7 +714,10 @@ impl UsersPage {
             "system" => self.show_system = true,
             "delete" => {
                 self.open_editor(uid, cx);
-                self.deleting = Some(DeleteDialog { uid, remove_files: false });
+                self.deleting = Some(DeleteDialog {
+                    uid,
+                    remove_files: false,
+                });
             }
             "add" => {
                 self.open_add(cx);
@@ -438,15 +757,27 @@ impl UsersPage {
 
     fn notify_result(&mut self, result: Result<String, String>, cx: &mut Context<Self>) {
         self.notice = Some(match result {
-            Ok(text) => Notice { ok: true, text, at: Instant::now() },
-            Err(text) => Notice { ok: false, text, at: Instant::now() },
+            Ok(text) => Notice {
+                ok: true,
+                text,
+                at: Instant::now(),
+            },
+            Err(text) => Notice {
+                ok: false,
+                text,
+                at: Instant::now(),
+            },
         });
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(NOTICE_TTL).await;
             let _ = this.update(cx, |page, cx| {
                 // A newer notice has its own timer.
-                if page.notice.as_ref().is_some_and(|n| n.at.elapsed() >= NOTICE_TTL) {
+                if page
+                    .notice
+                    .as_ref()
+                    .is_some_and(|n| n.at.elapsed() >= NOTICE_TTL)
+                {
                     page.notice = None;
                     cx.notify();
                 }
@@ -464,12 +795,17 @@ impl UsersPage {
         on_ok: impl FnOnce(&mut Self, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
-        let Some(backend) = self.backend.clone() else { return };
+        let Some(backend) = self.backend.clone() else {
+            return;
+        };
         self.busy = Some(waiting);
         self.running += 1;
         cx.notify();
         cx.spawn(async move |this, cx| {
-            let result = cx.background_executor().spawn(async move { job(backend.as_ref()) }).await;
+            let result = cx
+                .background_executor()
+                .spawn(async move { job(backend.as_ref()) })
+                .await;
             let _ = this.update(cx, |page, cx| {
                 // Overlapping jobs must not clear each other's flag.
                 page.running = page.running.saturating_sub(1);
@@ -495,44 +831,84 @@ impl UsersPage {
             change.apply_to(u);
         }
         let request = change.request(uid);
-        self.run(t("Waiting for authorization…").to_string(), t("Saved").to_string(), move |b| b.execute(&request).map(|_| ()), |_, _| {}, cx);
+        self.run(
+            t("Waiting for authorization…").to_string(),
+            t("Saved").to_string(),
+            move |b| b.execute(&request).map(|_| ()),
+            |_, _| {},
+            cx,
+        );
     }
 
     // ── Opening dialogs ─────────────────────────────────────────────────────
 
     fn open_editor(&mut self, uid: u64, cx: &mut Context<Self>) {
-        let Some(user) = self.user(uid).cloned() else { return };
-        let name = field(cx, &user.real_name, tk("Full name"), false, false, move |page, v, cx| {
-            if page.user(uid).is_some_and(|u| u.real_name != v.trim()) && !v.trim().is_empty() {
-                page.change(uid, UserChange::RealName(v), cx);
-            }
-        });
-        let email = field(cx, &user.email, tk("name@example.org"), false, false, move |page, v, cx| {
-            let valid = validate::valid_email(&v);
-            if let Some(ed) = page.editor.as_mut() {
-                ed.email_invalid = !valid;
-            }
-            if valid && page.user(uid).is_some_and(|u| u.email != v.trim()) {
-                page.change(uid, UserChange::Email(v), cx);
-            }
-        });
+        let Some(user) = self.user(uid).cloned() else {
+            return;
+        };
+        let name = field(
+            cx,
+            &user.real_name,
+            tk("Full name"),
+            false,
+            false,
+            move |page, v, cx| {
+                if page.user(uid).is_some_and(|u| u.real_name != v.trim()) && !v.trim().is_empty() {
+                    page.change(uid, UserChange::RealName(v), cx);
+                }
+            },
+        );
+        let email = field(
+            cx,
+            &user.email,
+            tk("name@example.org"),
+            false,
+            false,
+            move |page, v, cx| {
+                let valid = validate::valid_email(&v);
+                if let Some(ed) = page.editor.as_mut() {
+                    ed.email_invalid = !valid;
+                }
+                if valid && page.user(uid).is_some_and(|u| u.email != v.trim()) {
+                    page.change(uid, UserChange::Email(v), cx);
+                }
+            },
+        );
         let pw1 = field(cx, "", tk("New password"), true, true, |_, _, _| {});
         let pw2 = field(cx, "", tk("Repeat the password"), true, true, |_, _, _| {});
-        self.editor = Some(Editor { uid, name, email, pw1, pw2, email_invalid: false });
+        self.editor = Some(Editor {
+            uid,
+            name,
+            email,
+            pw1,
+            pw2,
+            email_invalid: false,
+        });
         cx.notify();
     }
 
     fn open_add(&mut self, cx: &mut Context<Self>) {
-        let full_name = field(cx, "", tk("Full name, e.g. Salma Adel"), true, false, |page, v, cx| {
-            let taken = page.taken.clone();
-            if let Some(form) = page.adding.as_mut()
-                && !form.custom_name
-            {
-                let suggestion = if v.trim().is_empty() { String::new() } else { validate::suggest_username(&v, &taken) };
-                form.suggested = suggestion.clone();
-                form.user_name.update(cx, |f, _| f.set(&suggestion));
-            }
-        });
+        let full_name = field(
+            cx,
+            "",
+            tk("Full name, e.g. Salma Adel"),
+            true,
+            false,
+            |page, v, cx| {
+                let taken = page.taken.clone();
+                if let Some(form) = page.adding.as_mut()
+                    && !form.custom_name
+                {
+                    let suggestion = if v.trim().is_empty() {
+                        String::new()
+                    } else {
+                        validate::suggest_username(&v, &taken)
+                    };
+                    form.suggested = suggestion.clone();
+                    form.user_name.update(cx, |f, _| f.set(&suggestion));
+                }
+            },
+        );
         let user_name = field(cx, "", tk("username"), true, false, |page, v, _| {
             if let Some(form) = page.adding.as_mut() {
                 form.custom_name = !v.is_empty() && v != form.suggested;
@@ -540,18 +916,40 @@ impl UsersPage {
         });
         let pw1 = field(cx, "", tk("Password"), true, true, |_, _, _| {});
         let pw2 = field(cx, "", tk("Repeat the password"), true, true, |_, _, _| {});
-        self.adding = Some(AddForm { full_name, user_name, pw1, pw2, suggested: String::new(), custom_name: false, account_type: AccountType::Standard, password_now: true, language: String::new() });
+        self.adding = Some(AddForm {
+            full_name,
+            user_name,
+            pw1,
+            pw2,
+            suggested: String::new(),
+            custom_name: false,
+            account_type: AccountType::Standard,
+            password_now: true,
+            language: String::new(),
+        });
         cx.notify();
     }
 
     fn open_avatar(&mut self, uid: u64, cx: &mut Context<Self>) {
         let Some(user) = self.user(uid) else { return };
         let initials = user.initials();
-        self.avatar = Some(AvatarEditor { uid, initials: initials.clone(), choice: AvatarChoice::Keep, crop: Crop::default(), picking: false, presets: Vec::new(), drag: None });
+        self.avatar = Some(AvatarEditor {
+            uid,
+            initials: initials.clone(),
+            choice: AvatarChoice::Keep,
+            crop: Crop::default(),
+            picking: false,
+            presets: Vec::new(),
+            drag: None,
+        });
         cx.spawn(async move |this, cx| {
             let files = cx
                 .background_executor()
-                .spawn(async move { (0..PRESETS.len()).filter_map(|i| avatar::preset_file(i, &initials, avatar::AVATAR_SIZE).ok()).collect::<Vec<_>>() })
+                .spawn(async move {
+                    (0..PRESETS.len())
+                        .filter_map(|i| avatar::preset_file(i, &initials, avatar::AVATAR_SIZE).ok())
+                        .collect::<Vec<_>>()
+                })
                 .await;
             let _ = this.update(cx, |page, cx| {
                 if let Some(ed) = page.avatar.as_mut().filter(|e| e.uid == uid) {
@@ -565,7 +963,9 @@ impl UsersPage {
     }
 
     fn pick_photo(&mut self, cx: &mut Context<Self>) {
-        let Some(ed) = self.avatar.as_mut() else { return };
+        let Some(ed) = self.avatar.as_mut() else {
+            return;
+        };
         ed.picking = true;
         cx.notify();
         let (title, filter) = (t("Choose a profile photo"), t("Images"));
@@ -580,7 +980,9 @@ impl UsersPage {
                 })
                 .await;
             let _ = this.update(cx, |page, cx| {
-                let Some(ed) = page.avatar.as_mut() else { return };
+                let Some(ed) = page.avatar.as_mut() else {
+                    return;
+                };
                 ed.picking = false;
                 match result {
                     Ok(Some(prep)) => {
@@ -588,7 +990,10 @@ impl UsersPage {
                         ed.crop = Crop::default();
                     }
                     Ok(None) => {}
-                    Err(e) => page.notify_result(Err(tf("Couldn't open the photo: {error}", &[("error", &e)])), cx),
+                    Err(e) => page.notify_result(
+                        Err(tf("Couldn't open the photo: {error}", &[("error", &e)])),
+                        cx,
+                    ),
                 }
                 cx.notify();
             });
@@ -611,8 +1016,12 @@ impl UsersPage {
             t("Profile photo updated").to_string(),
             move |b| {
                 let path = match &choice {
-                    AvatarChoice::Photo(prep) => avatar::write_avatar(&prep.path, crop).map_err(|e| AccountsError::new(ErrorKind::Failed, e))?,
-                    AvatarChoice::Preset(i) => avatar::preset_file(*i, &initials, avatar::AVATAR_SIZE).map_err(|e| AccountsError::new(ErrorKind::Failed, e))?,
+                    AvatarChoice::Photo(prep) => avatar::write_avatar(&prep.path, crop)
+                        .map_err(|e| AccountsError::new(ErrorKind::Failed, e))?,
+                    AvatarChoice::Preset(i) => {
+                        avatar::preset_file(*i, &initials, avatar::AVATAR_SIZE)
+                            .map_err(|e| AccountsError::new(ErrorKind::Failed, e))?
+                    }
                     AvatarChoice::Remove | AvatarChoice::Keep => PathBuf::new(),
                 };
                 b.execute(&UserChange::IconFile(path.clone()).request(uid))?;
@@ -621,19 +1030,26 @@ impl UsersPage {
             },
             move |page, _| {
                 let path = saved.take();
-                page.photo_override.insert(uid, (!path.as_os_str().is_empty()).then_some(path));
+                page.photo_override
+                    .insert(uid, (!path.as_os_str().is_empty()).then_some(path));
             },
             cx,
         );
     }
 
     fn create(&mut self, cx: &mut Context<Self>) {
-        let Some(form) = self.adding.as_ref() else { return };
+        let Some(form) = self.adding.as_ref() else {
+            return;
+        };
         let new = NewUser {
             user_name: form.user_name.read(cx).value.trim().to_string(),
             real_name: form.full_name.read(cx).value.trim().to_string(),
             account_type: form.account_type,
-            password: if form.password_now { NewPassword::Now(Zeroizing::new(form.pw1.read(cx).value.clone())) } else { NewPassword::AtFirstLogin },
+            password: if form.password_now {
+                NewPassword::Now(Zeroizing::new(form.pw1.read(cx).value.clone()))
+            } else {
+                NewPassword::AtFirstLogin
+            },
             language: form.language.clone(),
         };
         let name = new.real_name.clone();
@@ -650,13 +1066,21 @@ impl UsersPage {
     }
 
     fn delete(&mut self, cx: &mut Context<Self>) {
-        let Some(dialog) = self.deleting.take() else { return };
+        let Some(dialog) = self.deleting.take() else {
+            return;
+        };
         let (uid, remove) = (dialog.uid, dialog.remove_files);
-        let name = self.user(uid).map(|u| u.display_name().to_string()).unwrap_or_default();
+        let name = self
+            .user(uid)
+            .map(|u| u.display_name().to_string())
+            .unwrap_or_default();
         self.run(
             t("Waiting for authorization…").to_string(),
             tf("Deleted {name}", &[("name", &name)]),
-            move |b| b.execute(&accounts::Request::delete_user(uid, remove)).map(|_| ()),
+            move |b| {
+                b.execute(&accounts::Request::delete_user(uid, remove))
+                    .map(|_| ())
+            },
             move |page, cx| {
                 if page.editor.as_ref().is_some_and(|e| e.uid == uid) {
                     page.editor = None;
@@ -668,7 +1092,9 @@ impl UsersPage {
     }
 
     fn change_password(&mut self, cx: &mut Context<Self>) {
-        let Some(ed) = self.editor.as_ref() else { return };
+        let Some(ed) = self.editor.as_ref() else {
+            return;
+        };
         let uid = ed.uid;
         let password = Zeroizing::new(ed.pw1.read(cx).value.clone());
         ed.pw1.update(cx, |f, _| f.set(""));
@@ -693,7 +1119,12 @@ impl UsersPage {
 
     fn avatar_el(&self, user: &UserAccount, d: f32) -> AnyElement {
         match self.photo_of(user) {
-            Some(path) => img(path).size(px(d)).flex_none().rounded_full().object_fit(ObjectFit::Cover).into_any_element(),
+            Some(path) => img(path)
+                .size(px(d))
+                .flex_none()
+                .rounded_full()
+                .object_fit(ObjectFit::Cover)
+                .into_any_element(),
             None => monogram(&user.initials(), preset_for(&user.user_name), d),
         }
     }
@@ -719,17 +1150,32 @@ fn monogram(initials: &str, preset: usize, d: f32) -> AnyElement {
 /// The avatar inside a gradient ring (administrators) or an equally sized
 /// plain one, so cards line up.
 fn ringed(avatar: AnyElement, admin: bool, gap_bg: Color, p: &MandaraPalette) -> AnyElement {
-    let inner = div().p(px(RING_GAP)).rounded_full().bg(gap_bg.hsla()).child(avatar);
+    let inner = div()
+        .p(px(RING_GAP))
+        .rounded_full()
+        .bg(gap_bg.hsla())
+        .child(avatar);
     div()
         .p(px(RING_W))
         .rounded_full()
         .flex_none()
-        .when(admin, |el| el.bg(oklab_gradient(GRADIENT_ANGLE, p.accent_gradient_start, p.accent_gradient_end)))
+        .when(admin, |el| {
+            el.bg(oklab_gradient(
+                GRADIENT_ANGLE,
+                p.accent_gradient_start,
+                p.accent_gradient_end,
+            ))
+        })
         .child(inner)
         .into_any_element()
 }
 
-fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &MandaraPalette) -> Stateful<gpui::Div> {
+fn switch(
+    id: impl Into<ElementId>,
+    on: bool,
+    enabled: bool,
+    p: &MandaraPalette,
+) -> Stateful<gpui::Div> {
     let pad = (SWITCH_H - SWITCH_KNOB) / 2.0;
     div()
         .id(id.into())
@@ -738,22 +1184,39 @@ fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &MandaraPalette)
         .flex_none()
         .rounded_full()
         .relative()
-        .bg(if on { p.primary.hsla() } else { p.surface_container_high.hsla() })
+        .bg(if on {
+            p.primary.hsla()
+        } else {
+            p.surface_container_high.hsla()
+        })
         .when(enabled, |el| el.cursor_pointer())
         .when(!enabled, |el| el.opacity(ALPHA_45))
         .child(
             div()
                 .absolute()
                 .top(px(pad))
-                .inset_start(px(if on { SWITCH_W - SWITCH_KNOB - pad } else { pad }))
+                .inset_start(px(if on {
+                    SWITCH_W - SWITCH_KNOB - pad
+                } else {
+                    pad
+                }))
                 .size(px(SWITCH_KNOB))
                 .rounded_full()
-                .bg(if on { p.on_primary.hsla() } else { p.on_surface_variant.hsla() }),
+                .bg(if on {
+                    p.on_primary.hsla()
+                } else {
+                    p.on_surface_variant.hsla()
+                }),
         )
 }
 
 /// A label + help on the start side, a control on the end side.
-fn row(label: impl Into<SharedString>, help: impl Into<SharedString>, control: impl IntoElement, p: &MandaraPalette) -> gpui::Div {
+fn row(
+    label: impl Into<SharedString>,
+    help: impl Into<SharedString>,
+    control: impl IntoElement,
+    p: &MandaraPalette,
+) -> gpui::Div {
     div()
         .row()
         .items_center()
@@ -766,18 +1229,48 @@ fn row(label: impl Into<SharedString>, help: impl Into<SharedString>, control: i
                 .row()
                 .flex_col()
                 .gap(px(2.0))
-                .child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).child(label.into()))
-                .child(div().text_size(px(TEXT_11_5_PX)).line_height(px(LEADING_16_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(help))),
+                .child(
+                    div()
+                        .text_size(px(TEXT_13_PX))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(label.into()),
+                )
+                .child(
+                    div()
+                        .text_size(px(TEXT_11_5_PX))
+                        .line_height(px(LEADING_16_PX))
+                        .text_color(p.on_surface_variant.hsla())
+                        .child(mandara_ui::bidi::paragraph(help)),
+                ),
         )
         .child(control)
 }
 
-fn labeled(label: impl Into<SharedString>, control: impl IntoElement, p: &MandaraPalette) -> gpui::Div {
-    div().row().flex_col().gap(px(SPACE_6_PX)).child(div().text_size(px(TEXT_12_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface_variant.hsla()).child(label.into())).child(control)
+fn labeled(
+    label: impl Into<SharedString>,
+    control: impl IntoElement,
+    p: &MandaraPalette,
+) -> gpui::Div {
+    div()
+        .row()
+        .flex_col()
+        .gap(px(SPACE_6_PX))
+        .child(
+            div()
+                .text_size(px(TEXT_12_PX))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(p.on_surface_variant.hsla())
+                .child(label.into()),
+        )
+        .child(control)
 }
 
 fn hint(text: impl Into<SharedString>, color: Color) -> gpui::Div {
-    div().text_size(px(TEXT_11_5_PX)).line_height(px(LEADING_16_PX)).text_color(color.hsla()).child(mandara_ui::bidi::paragraph(text))
+    div()
+        .text_size(px(TEXT_11_5_PX))
+        .line_height(px(LEADING_16_PX))
+        .text_color(color.hsla())
+        .child(mandara_ui::bidi::paragraph(text))
 }
 
 /// Strength meter + match check for a new password.
@@ -790,7 +1283,15 @@ fn password_feedback(pw1: &str, pw2: &str, personal: &[&str], p: &MandaraPalette
         _ => p.success_emerald,
     };
     let segments = (0..validate::Strength::MAX).map(|i| {
-        div().flex_1().h(px(STRENGTH_SEGMENT_H)).rounded_full().bg(if i < filled { color.hsla() } else { p.surface_container_high.hsla() })
+        div()
+            .flex_1()
+            .h(px(STRENGTH_SEGMENT_H))
+            .rounded_full()
+            .bg(if i < filled {
+                color.hsla()
+            } else {
+                p.surface_container_high.hsla()
+            })
     });
     div()
         .row()
@@ -803,9 +1304,25 @@ fn password_feedback(pw1: &str, pw2: &str, personal: &[&str], p: &MandaraPalette
                 .flex_wrap()
                 .justify_between()
                 .gap(px(SPACE_8_PX))
-                .child(hint(if pw1.is_empty() { t("Use 8 or more characters; a few words make a strong password").to_string() } else { strength.label().to_string() }, if pw1.is_empty() { p.on_surface_variant } else { color }))
+                .child(hint(
+                    if pw1.is_empty() {
+                        t("Use 8 or more characters; a few words make a strong password")
+                            .to_string()
+                    } else {
+                        strength.label().to_string()
+                    },
+                    if pw1.is_empty() {
+                        p.on_surface_variant
+                    } else {
+                        color
+                    },
+                ))
                 .when(!pw2.is_empty(), |el| {
-                    el.child(if pw1 == pw2 { hint(t("Passwords match"), p.success_emerald) } else { hint(t("Passwords don't match"), p.urgent_coral) })
+                    el.child(if pw1 == pw2 {
+                        hint(t("Passwords match"), p.success_emerald)
+                    } else {
+                        hint(t("Passwords don't match"), p.urgent_coral)
+                    })
                 }),
         )
         .into_any_element()
@@ -822,9 +1339,21 @@ fn photo_preview(prep: &Prepared, crop: Crop, d: f32, mask: Color, accent: Color
     let (x, y, side) = avatar::crop_rect(prep.width, prep.height, crop);
     let k = d / side.max(1) as f32;
     let b = d * MASK_RATIO;
-    let mut mask_ring = div().absolute().left(px(-b)).top(px(-b)).size(px(d + 2.0 * b)).rounded_full().border_color(mask.hsla());
+    let mut mask_ring = div()
+        .absolute()
+        .left(px(-b))
+        .top(px(-b))
+        .size(px(d + 2.0 * b))
+        .rounded_full()
+        .border_color(mask.hsla());
     set_border(&mut mask_ring, b);
-    let mut ring = div().absolute().top_0().left_0().size(px(d + 2.0 * EDITOR_RING)).rounded_full().border_color(accent.hsla());
+    let mut ring = div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size(px(d + 2.0 * EDITOR_RING))
+        .rounded_full()
+        .border_color(accent.hsla());
     set_border(&mut ring, EDITOR_RING);
     div()
         .relative()
@@ -837,7 +1366,15 @@ fn photo_preview(prep: &Prepared, crop: Crop, d: f32, mask: Color, accent: Color
                 .top(px(EDITOR_RING))
                 .size(px(d))
                 .overflow_hidden()
-                .child(img(prep.path.clone()).absolute().left(px(-(x as f32) * k)).top(px(-(y as f32) * k)).w(px(prep.width as f32 * k)).h(px(prep.height as f32 * k)).object_fit(ObjectFit::Fill))
+                .child(
+                    img(prep.path.clone())
+                        .absolute()
+                        .left(px(-(x as f32) * k))
+                        .top(px(-(y as f32) * k))
+                        .w(px(prep.width as f32 * k))
+                        .h(px(prep.height as f32 * k))
+                        .object_fit(ObjectFit::Fill),
+                )
                 .child(mask_ring),
         )
         .child(ring)
@@ -851,7 +1388,15 @@ fn center_range(dim: u32, side: u32) -> (f32, f32) {
 }
 
 fn crop_side(prep: &Prepared, zoom: f32) -> u32 {
-    avatar::crop_rect(prep.width, prep.height, Crop { zoom, ..Crop::default() }).2
+    avatar::crop_rect(
+        prep.width,
+        prep.height,
+        Crop {
+            zoom,
+            ..Crop::default()
+        },
+    )
+    .2
 }
 
 /// Keeps the center where the crop can actually reach.
@@ -859,7 +1404,11 @@ fn clamp_crop(prep: &Prepared, crop: Crop) -> Crop {
     let side = crop_side(prep, crop.zoom);
     let (x0, x1) = center_range(prep.width, side);
     let (y0, y1) = center_range(prep.height, side);
-    Crop { zoom: crop.zoom.clamp(avatar::MIN_ZOOM, avatar::MAX_ZOOM), center_x: crop.center_x.clamp(x0, x1.max(x0)), center_y: crop.center_y.clamp(y0, y1.max(y0)) }
+    Crop {
+        zoom: crop.zoom.clamp(avatar::MIN_ZOOM, avatar::MAX_ZOOM),
+        center_x: crop.center_x.clamp(x0, x1.max(x0)),
+        center_y: crop.center_y.clamp(y0, y1.max(y0)),
+    }
 }
 
 /// A one-shot value handed from a background job to the UI thread.
@@ -878,7 +1427,10 @@ mod parking_lot_free {
         }
 
         pub fn take(&self) -> PathBuf {
-            self.0.lock().map(|mut g| std::mem::take(&mut *g)).unwrap_or_default()
+            self.0
+                .lock()
+                .map(|mut g| std::mem::take(&mut *g))
+                .unwrap_or_default()
         }
     }
 }
@@ -930,7 +1482,11 @@ impl UsersPage {
             );
         }
         self.notice.as_ref().map(|n| {
-            let color = if n.ok { p.success_emerald } else { p.urgent_coral };
+            let color = if n.ok {
+                p.success_emerald
+            } else {
+                p.urgent_coral
+            };
             div()
                 .px(px(SPACE_14_PX))
                 .py(px(SPACE_10_PX))
@@ -939,97 +1495,706 @@ impl UsersPage {
                 .items_center()
                 .gap(px(SPACE_10_PX))
                 .bg(color.with_alpha(ALPHA_14).hsla())
-                .child(icon(if n.ok { "check" } else { "alert" }, ICON_15_PX, color))
-                .child(div().flex_1().text_color(color.hsla()).child(n.text.clone()))
+                .child(icon(
+                    if n.ok { "check" } else { "alert" },
+                    ICON_15_PX,
+                    color,
+                ))
+                .child(
+                    div()
+                        .flex_1()
+                        .text_color(color.hsla())
+                        .child(n.text.clone()),
+                )
                 .into_any_element()
         })
     }
 
-    fn user_card(&self, user: &UserAccount, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+    /// The "You" hero: the signed-in account, its role and details, and the
+    /// two profile actions. A tonal surface (primary container washed toward
+    /// tertiary) with surface ink, so it passes contrast in both modes.
+    fn hero(&self, p: &MandaraPalette, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let uid = self.current_uid();
+        let user = self.user(uid)?;
+        let wash = mandara_core::oklab_gradient(
+            M3_HERO_GRADIENT_DEG,
+            p.primary_container,
+            p.primary_container.mix(p.tertiary, ALPHA_18),
+        );
+        let avatar = ringed(
+            self.avatar_el(user, HERO_AVATAR),
+            user.is_admin(),
+            p.primary_container,
+            p,
+        );
+        let role = if user.is_admin() {
+            expressive::badge(t("Administrator"), p.primary, p.on_primary)
+        } else {
+            expressive::badge(
+                t("Standard"),
+                p.surface_container_high,
+                p.on_surface_variant,
+            )
+        };
+        let actions = div()
+            .row()
+            .flex_wrap()
+            .gap(px(SPACE_10_PX))
+            .pt(px(SPACE_6_PX))
+            .child(
+                pill(
+                    "users-hero-edit",
+                    "pencil",
+                    t("Edit profile"),
+                    true,
+                    HERO_ACTION_H_PX,
+                    p,
+                )
+                .on_click(
+                    cx.listener(move |this, _: &ClickEvent, _, cx| this.open_editor(uid, cx)),
+                ),
+            )
+            .child(
+                pill(
+                    "users-hero-photo",
+                    "camera",
+                    t("Change profile photo"),
+                    false,
+                    HERO_ACTION_H_PX,
+                    p,
+                )
+                .on_click(
+                    cx.listener(move |this, _: &ClickEvent, _, cx| this.open_avatar(uid, cx)),
+                ),
+            );
+        Some(
+            div()
+                .relative()
+                .overflow_hidden()
+                .rounded(px(SHAPE_XL_PX))
+                .bg(p.primary_container.hsla())
+                .child(div().absolute().inset_0().bg(wash))
+                .child(
+                    div()
+                        .relative()
+                        .p(px(HERO_PAD_PX))
+                        .row()
+                        .flex_wrap()
+                        .items_center()
+                        .gap(px(SPACE_22_PX))
+                        .child(avatar)
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(DIM_200_PX))
+                                .row()
+                                .flex_col()
+                                .cross_start()
+                                .gap(px(SPACE_6_PX))
+                                .child(
+                                    div()
+                                        .text_size(px(M3_EYEBROW_PX))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(p.primary.hsla())
+                                        .child(t("You")),
+                                )
+                                .child(
+                                    div()
+                                        .row()
+                                        .flex_wrap()
+                                        .items_center()
+                                        .gap(px(SPACE_8_PX))
+                                        .child(
+                                            div()
+                                                .text_size(px(M3_HEADLINE_PX))
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .text_color(p.on_surface.hsla())
+                                                .child(user.display_name().to_string()),
+                                        )
+                                        .child(role),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(TEXT_13_PX))
+                                        .text_color(p.on_surface_variant.hsla())
+                                        .child(format!("@{}", user.user_name)),
+                                )
+                                .when(!user.email.is_empty(), |el| {
+                                    el.child(
+                                        div()
+                                            .text_size(px(TEXT_12_5_PX))
+                                            .text_color(p.on_surface_variant.hsla())
+                                            .child(user.email.clone()),
+                                    )
+                                })
+                                .child(
+                                    div()
+                                        .row()
+                                        .items_center()
+                                        .gap(px(SPACE_6_PX))
+                                        .text_size(px(TEXT_12_PX))
+                                        .text_color(p.on_surface_variant.hsla())
+                                        .font_features(mandara_ui::fonts::tabular_nums())
+                                        .child(icon("clock", ICON_13_PX, p.on_surface_variant))
+                                        .child(last_login(user.login_time)),
+                                )
+                                .child(actions),
+                        ),
+                )
+                .into_any_element(),
+        )
+    }
+
+    /// "At a glance": four counts, the first in the accent tone.
+    fn glance(&self, p: &MandaraPalette, column_w: f32) -> AnyElement {
+        let stats = account_stats(&self.users, &self.system);
+        let tiles = [
+            stat_tile("people", "user", stats.people, t("People"), true, p),
+            stat_tile(
+                "administrators",
+                "shield",
+                stats.administrators,
+                t("Administrators"),
+                false,
+                p,
+            ),
+            stat_tile("locked", "lock", stats.locked, t("Locked"), false, p),
+            stat_tile(
+                "system",
+                "monitor",
+                stats.system,
+                t("System accounts"),
+                false,
+                p,
+            ),
+        ];
+        div()
+            .row()
+            .flex_col()
+            .gap(px(GROUP_HEADER_GAP_PX))
+            .child(group_title(t("At a glance"), p))
+            .child(
+                super::grid::fit(column_w, STAT_TILE_GRID)
+                    .balanced(tiles.len())
+                    .render(tiles),
+            )
+            .into_any_element()
+    }
+
+    /// "Account care": only rows the loaded accounts actually justify.
+    fn care(&self, p: &MandaraPalette, stack: bool, cx: &mut Context<Self>) -> AnyElement {
+        let summary = care_summary(&self.users);
+        let mut rows: Vec<AnyElement> = Vec::new();
+        for uid in summary.automatic_login.clone() {
+            let Some(user) = self.user(uid) else { continue };
+            let name = user.display_name().to_string();
+            let action = pill(
+                SharedString::from(format!("users-care-auto-{uid}")),
+                "power",
+                t("Turn off"),
+                false,
+                CARE_ACTION_H_PX,
+                p,
+            )
+            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                this.change(uid, UserChange::AutomaticLogin(false), cx)
+            }))
+            .into_any_element();
+            rows.push(care_row(
+                "power",
+                p.warning_amber,
+                tf("Automatic sign-in is on for {name}", &[("name", &name)]),
+                t("Sign in without a password when the computer starts."),
+                Some(action),
+                stack,
+                p,
+            ));
+        }
+        for uid in summary.no_password.clone() {
+            let Some(user) = self.user(uid) else { continue };
+            let name = user.display_name().to_string();
+            let action = pill(
+                SharedString::from(format!("users-care-password-{uid}")),
+                "key",
+                t("Review"),
+                false,
+                CARE_ACTION_H_PX,
+                p,
+            )
+            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_editor(uid, cx)))
+            .into_any_element();
+            rows.push(care_row(
+                "key",
+                p.warning_amber,
+                tf("{name} has no password", &[("name", &name)]),
+                t("This account has no password."),
+                Some(action),
+                stack,
+                p,
+            ));
+        }
+        if !summary.locked.is_empty() {
+            rows.push(care_row(
+                "lock",
+                p.primary,
+                tf(
+                    "Locked accounts: {n}",
+                    &[("n", &summary.locked.len().to_string())],
+                ),
+                t("A locked account can't sign in until it's unlocked."),
+                None,
+                stack,
+                p,
+            ));
+        }
+        if summary.administrators > 0 {
+            rows.push(care_row(
+                "shield",
+                p.primary,
+                tf("Administrators: {n}", &[("n", &summary.administrators.to_string())]),
+                t("Administrators can install software, change system settings and manage other users."),
+                None,
+                stack,
+                p,
+            ));
+        }
+        if summary.is_all_clear() {
+            rows.push(care_row(
+                "check",
+                p.success_emerald,
+                t("Every account has a password, and none is locked"),
+                t("Nothing needs your attention right now."),
+                None,
+                stack,
+                p,
+            ));
+        }
+        grouped::section(
+            grouped::header(t("Account care"), None, Vec::new(), p),
+            grouped::group(rows, true, p),
+        )
+        .into_any_element()
+    }
+
+    /// "Everyone": the account cards, you first, then the add tile.
+    fn everyone(
+        &self,
+        p: &MandaraPalette,
+        metrics: super::grid::PageMetrics,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let body = if self.users.is_empty() {
+            self.empty_people(p, cx)
+        } else {
+            let order = everyone_order(&self.users, self.current_uid());
+            let mut cells: Vec<AnyElement> = Vec::with_capacity(order.len() + 1);
+            for i in order {
+                if let Some(user) = self.users.get(i) {
+                    cells.push(self.user_card(user, p, cx));
+                }
+            }
+            if self.backend.is_some() {
+                cells.push(self.add_tile(p, cx));
+            }
+            // A row of cards shares the page's whole width (a lone card keeps
+            // its comfortable cap): a two-item Everyone fills the row instead
+            // of leaving a hole at the end.
+            let n = cells.len();
+            let fit = if n <= 1 {
+                super::grid::fit(metrics.column_w, USER_GRID)
+            } else {
+                super::grid::fit(metrics.column_w, CardGrid { max_w: f32::MAX, ..USER_GRID }).balanced(n)
+            };
+            fit.render(cells)
+        };
+        grouped::section(grouped::header(t("Everyone"), None, Vec::new(), p), body)
+            .into_any_element()
+    }
+
+    /// The last cell of the Everyone grid: a dashed, pressable invitation.
+    fn add_tile(&self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .id("users-add-tile")
+            .flex_1()
+            .min_h(px(ADD_TILE_MIN_H_PX))
+            .p(px(SPACE_18_PX))
+            .rounded(px(SHAPE_XL_PX))
+            .border_1()
+            .border_dashed()
+            .border_color(p.outline.with_alpha(ALPHA_50).hsla())
+            .bg(p.surface_container_low.with_alpha(ALPHA_40).hsla())
+            .row()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(SPACE_8_PX))
+            .cursor_pointer()
+            .hover(|s| {
+                s.bg(p.primary.with_alpha(ALPHA_5).hsla())
+                    .border_color(p.primary.with_alpha(ALPHA_60).hsla())
+            })
+            .active(|s| s.rounded(px(SHAPE_LG_PX)))
+            .child(
+                div()
+                    .size(px(DIM_44_PX))
+                    .rounded_full()
+                    .bg(p.primary_container.hsla())
+                    .row()
+                    .items_center()
+                    .justify_center()
+                    .child(icon("plus", ICON_22_PX, p.primary)),
+            )
+            .child(
+                div()
+                    .text_size(px(TEXT_14_PX))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(p.on_surface.hsla())
+                    .child(t("Add someone")),
+            )
+            .child(
+                div()
+                    .text_center()
+                    .text_size(px(TEXT_11_5_PX))
+                    .text_color(p.on_surface_variant.hsla())
+                    .child(mandara_ui::bidi::paragraph(t(
+                        "Create another account on this computer.",
+                    ))),
+            )
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_add(cx)))
+            .into_any_element()
+    }
+
+    /// The Everyone empty state: an invitation to add the first person.
+    fn empty_people(&self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .w_full()
+            .p(px(SPACE_24_PX))
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
+            .row()
+            .flex_col()
+            .items_center()
+            .gap(px(SPACE_10_PX))
+            .child(
+                div()
+                    .size(px(DIM_56_PX))
+                    .rounded_full()
+                    .bg(p.primary_container.hsla())
+                    .row()
+                    .items_center()
+                    .justify_center()
+                    .child(icon("user-plus", ICON_24_PX, p.primary)),
+            )
+            .child(
+                div()
+                    .text_size(px(M3_TITLE_PX))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(p.on_surface.hsla())
+                    .child(t("No accounts yet")),
+            )
+            .child(
+                div()
+                    .max_w(px(TEXT_MEASURE_PX))
+                    .text_center()
+                    .text_size(px(TEXT_12_5_PX))
+                    .line_height(px(LEADING_17_PX))
+                    .text_color(p.on_surface_variant.hsla())
+                    .child(mandara_ui::bidi::paragraph(t(
+                        "Add the first person who will use this computer.",
+                    ))),
+            )
+            .when(self.backend.is_some(), |el| {
+                el.child(
+                    button("users-empty-add", "user-plus", t("Add user"), true, p)
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_add(cx))),
+                )
+            })
+            .into_any_element()
+    }
+
+    fn user_card(
+        &self,
+        user: &UserAccount,
+        p: &MandaraPalette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let uid = user.uid;
         let me = uid == self.current_uid();
-        let avatar = ringed(self.avatar_el(user, CARD_AVATAR), user.is_admin(), p.surface_container, p);
+        let avatar = ringed(
+            self.avatar_el(user, CARD_AVATAR),
+            user.is_admin(),
+            p.surface_container_low,
+            p,
+        );
         div()
             .id(("user-card", uid as usize))
             .flex_1()
             .p(px(SPACE_18_PX))
-            .rounded(px(RADIUS_22_PX))
-            .bg(p.surface_container.hsla())
-            .shadow(mandara_core::glass_rim(p.specular_rim_light.with_alpha(ALPHA_50), p.specular_rim_shadow.with_alpha(ALPHA_25)))
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
             .row()
             .flex_col()
-            .items_center()
+            .cross_start()
             .gap(px(SPACE_8_PX))
             .cursor_pointer()
             .hover(|s| s.bg(p.surface_container_high.hsla()))
+            .active(|s| s.rounded(px(SHAPE_LG_PX)))
             .when(user.locked, |el| el.opacity(ALPHA_70))
-            .child(avatar)
+            .child(
+                div()
+                    .w_full()
+                    .row()
+                    .items_start()
+                    .gap(px(SPACE_8_PX))
+                    .child(avatar)
+                    .child(div().flex_1())
+                    .child(icon(
+                        mandara_ui::bidi::dir_icon("chevron-right"),
+                        ICON_16_PX,
+                        p.on_surface_variant,
+                    )),
+            )
             .child(
                 div()
                     .pt(px(SPACE_4_PX))
                     .w_full()
-                    .text_center()
                     .text_size(px(TEXT_14_5_PX))
                     .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(p.on_surface.hsla())
                     .overflow_hidden()
                     .text_ellipsis()
                     .whitespace_nowrap()
                     .child(user.display_name().to_string()),
             )
-            .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(format!("@{}", user.user_name)))
+            .child(
+                div()
+                    .text_size(px(TEXT_12_PX))
+                    .text_color(p.on_surface_variant.hsla())
+                    .child(format!("@{}", user.user_name)),
+            )
             .child(
                 div()
                     .row()
                     .flex_wrap()
-                    .justify_center()
                     .gap(px(SPACE_6_PX))
-                    .child(if user.is_admin() { badge(t("Administrator"), p.primary) } else { badge(t("Standard"), p.on_surface_variant) })
-                    .when(me, |el| el.child(badge(t("You"), p.success_emerald)))
-                    .when(user.locked, |el| el.child(badge(t("Locked"), p.urgent_coral))),
+                    .child(if user.is_admin() {
+                        expressive::badge(t("Administrator"), p.primary_container, p.primary)
+                    } else {
+                        expressive::badge(
+                            t("Standard"),
+                            p.surface_container_high,
+                            p.on_surface_variant,
+                        )
+                    })
+                    .when(me, |el| {
+                        el.child(expressive::badge(
+                            t("You"),
+                            p.success_emerald.with_alpha(ALPHA_15),
+                            p.success_emerald,
+                        ))
+                    })
+                    .when(user.locked, |el| {
+                        el.child(expressive::badge(
+                            t("Locked"),
+                            p.urgent_coral.with_alpha(ALPHA_15),
+                            p.urgent_coral,
+                        ))
+                    }),
             )
-            .child(div().text_center().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(last_login(user.login_time)))
+            .child(
+                div()
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_4_PX))
+                    .text_size(px(TEXT_11_5_PX))
+                    .text_color(p.on_surface_variant.hsla())
+                    .font_features(mandara_ui::fonts::tabular_nums())
+                    .child(icon("clock", ICON_12_PX, p.on_surface_variant))
+                    .child(last_login(user.login_time)),
+            )
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_editor(uid, cx)))
             .into_any_element()
     }
 
-    fn system_list(&self, p: &MandaraPalette) -> AnyElement {
-        let mut col = card(p).gap(px(2.0)).p(px(SPACE_8_PX));
-        for u in &self.system {
-            col = col.child(
-                div()
-                    .px(px(SPACE_12_PX))
-                    .py(px(SPACE_8_PX))
-                    .rounded(px(RADIUS_12_PX))
-                    .row()
-                    .items_center()
-                    .gap(px(SPACE_12_PX))
-                    .child(monogram(&u.initials(), preset_for(&u.user_name), LIST_MONOGRAM_PX))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .row()
-                            .flex_col()
-                            .child(div().font_weight(FontWeight::MEDIUM).child(u.user_name.clone()))
-                            .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).overflow_hidden().text_ellipsis().whitespace_nowrap().child(if u.real_name.is_empty() { u.shell.clone() } else { format!("{} · {}", u.real_name, u.shell) })),
-                    )
-                    .child(div().text_size(px(TEXT_11_5_PX)).font_features(mandara_ui::fonts::tabular_nums()).text_color(p.on_surface_variant.hsla()).child(tf("uid {uid}", &[("uid", &u.uid.to_string())]))),
-            );
-        }
+    /// System accounts as a read-only grouped section.
+    fn system_list(
+        &self,
+        p: &MandaraPalette,
+        metrics: super::grid::PageMetrics,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let mono = mandara_ui::fonts::fonts(cx).mono.clone();
+        let rows: Vec<AnyElement> = self
+            .system
+            .iter()
+            .map(|u| {
+                grouped::row(Some("user"), u.user_name.clone())
+                    .caption(if u.real_name.is_empty() {
+                        u.shell.clone()
+                    } else {
+                        format!("{} · {}", u.real_name, u.shell)
+                    })
+                    .value(tf("uid {uid}", &[("uid", &u.uid.to_string())]))
+                    .render(metrics.stack_rows, mono.clone(), p)
+            })
+            .collect();
+        grouped::section(
+            grouped::header(
+                t("System accounts"),
+                Some(
+                    t("Service accounts belong to your distribution and are shown read-only.")
+                        .into(),
+                ),
+                Vec::new(),
+                p,
+            ),
+            grouped::group(rows, true, p),
+        )
+        .into_any_element()
+    }
+
+    /// The loading state: skeleton hero and account cards.
+    fn loading_state(&self, p: &MandaraPalette, column_w: f32) -> AnyElement {
+        let line = |w: f32, h: f32| {
+            div()
+                .h(px(h))
+                .w(px(w))
+                .rounded_full()
+                .bg(p.surface_container_high.hsla())
+        };
+        let card = || {
+            div()
+                .flex_1()
+                .p(px(SPACE_18_PX))
+                .rounded(px(SHAPE_XL_PX))
+                .bg(p.surface_container_low.hsla())
+                .row()
+                .flex_col()
+                .items_center()
+                .gap(px(SPACE_8_PX))
+                .child(
+                    div()
+                        .size(px(CARD_AVATAR))
+                        .rounded_full()
+                        .bg(p.surface_container_high.hsla()),
+                )
+                .child(line(DIM_120_PX, DIM_12_PX))
+                .child(line(DIM_88_PX, DIM_8_PX))
+        };
         div()
             .row()
             .flex_col()
-            .gap(px(SPACE_10_PX))
-            .child(group_title(t("System accounts"), p))
-            .child(hint(t("Service accounts belong to your distribution and are shown read-only."), p.on_surface_variant).px(px(SPACE_10_PX)))
-            .child(col)
+            .gap(px(SPACE_14_PX))
+            .child(
+                div()
+                    .p(px(HERO_PAD_PX))
+                    .rounded(px(SHAPE_XL_PX))
+                    .bg(p.primary_container.hsla())
+                    .row()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(SPACE_22_PX))
+                    .child(
+                        div()
+                            .size(px(HERO_AVATAR))
+                            .flex_none()
+                            .rounded_full()
+                            .bg(p.on_surface.with_alpha(ALPHA_8).hsla()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(DIM_200_PX))
+                            .row()
+                            .flex_col()
+                            .gap(px(SPACE_8_PX))
+                            .child(line(DIM_200_PX, DIM_18_PX))
+                            .child(line(DIM_140_PX, DIM_12_PX))
+                            .child(line(DIM_120_PX, DIM_10_PX)),
+                    ),
+            )
+            .child(
+                div()
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_8_PX))
+                    .text_color(p.on_surface_variant.hsla())
+                    .text_size(px(TEXT_12_PX))
+                    .child(icon("refresh", ICON_14_PX, p.on_surface_variant))
+                    .child(t("Reading accounts…")),
+            )
+            .child(
+                super::grid::fit(column_w, USER_GRID)
+                    .balanced(3)
+                    .render((0..3).map(|_| card())),
+            )
+            .into_any_element()
+    }
+
+    /// The failed state: what's wrong and a retry.
+    fn failed_state(&self, error: &str, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+        card(p)
+            .child(
+                div()
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_14_PX))
+                    .child(
+                        div()
+                            .size(px(DIM_48_PX))
+                            .flex_none()
+                            .rounded(px(SHAPE_LG_PX))
+                            .bg(p.urgent_coral.with_alpha(ALPHA_14).hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("alert", ICON_22_PX, p.urgent_coral)),
+                    )
+                    .child(heading(t("Accounts aren't available"), tf("Mandara manages users through AccountsService (accounts-daemon): {error}", &[("error", &error)]), p)),
+            )
+            .child(div().row().gap(px(SPACE_10_PX)).child(button("users-retry", "refresh", t("Retry"), true, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.reload(cx)))))
+            .into_any_element()
+    }
+
+    /// The demo banner: a tonal warning notice.
+    fn demo_notice(&self, p: &MandaraPalette) -> AnyElement {
+        div()
+            .px(px(SPACE_16_PX))
+            .py(px(SPACE_12_PX))
+            .rounded(px(SHAPE_LG_PX))
+            .row()
+            .items_center()
+            .gap(px(SPACE_12_PX))
+            .bg(p.warning_amber.with_alpha(ALPHA_12).hsla())
+            .child(icon("alert", ICON_17_PX, p.warning_amber))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .text_size(px(TEXT_12_5_PX))
+                    .line_height(px(LEADING_17_PX))
+                    .text_color(p.on_surface.hsla())
+                    .child(mandara_ui::bidi::paragraph(t(
+                        "Demo mode: fictional accounts. Nothing on this computer changes.",
+                    ))),
+            )
             .into_any_element()
     }
 
     // ── Modals ──────────────────────────────────────────────────────────────
 
     #[allow(clippy::too_many_arguments)]
-    fn modal(&self, id: &'static str, title: String, body: AnyElement, footer: AnyElement, viewport: Size<Pixels>, p: &MandaraPalette, cx: &mut Context<Self>, on_close: fn(&mut Self)) -> AnyElement {
+    fn modal(
+        &self,
+        id: &'static str,
+        title: String,
+        body: AnyElement,
+        footer: AnyElement,
+        viewport: Size<Pixels>,
+        p: &MandaraPalette,
+        cx: &mut Context<Self>,
+        on_close: fn(&mut Self),
+    ) -> AnyElement {
         let w = modal_width(viewport);
         let h = (f32::from(viewport.height) - 2.0 * MODAL_MARGIN).max(0.0);
         deferred(
@@ -1050,7 +2215,13 @@ impl UsersPage {
                             .max_h(px(h))
                             .rounded(px(RADIUS_26_PX))
                             .bg(p.surface_container_low.hsla())
-                            .shadow(vec![gpui::BoxShadow { color: gpui::black().opacity(ALPHA_35), offset: point(px(0.0), px(DIALOG_SHADOW_Y_PX)), blur_radius: px(DIALOG_SHADOW_BLUR_PX), spread_radius: px(0.0), inset: false }])
+                            .shadow(vec![gpui::BoxShadow {
+                                color: gpui::black().opacity(ALPHA_35),
+                                offset: point(px(0.0), px(DIALOG_SHADOW_Y_PX)),
+                                blur_radius: px(DIALOG_SHADOW_BLUR_PX),
+                                spread_radius: px(0.0),
+                                inset: false,
+                            }])
                             .row()
                             .flex_col()
                             .text_color(p.on_surface.hsla())
@@ -1062,7 +2233,13 @@ impl UsersPage {
                                     .px(px(SPACE_22_PX))
                                     .pt(px(SPACE_18_PX))
                                     .pb(px(SPACE_10_PX))
-                                    .child(div().flex_1().text_size(px(TEXT_17_PX)).font_weight(FontWeight::SEMIBOLD).child(title))
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .text_size(px(TEXT_17_PX))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .child(title),
+                                    )
                                     .child(
                                         div()
                                             .id(SharedString::from(format!("{id}-close")))
@@ -1072,20 +2249,46 @@ impl UsersPage {
                                             .items_center()
                                             .justify_center()
                                             .cursor_pointer()
-                                            .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla()))
+                                            .hover(|s| {
+                                                s.bg(p.on_surface.with_alpha(ALPHA_8).hsla())
+                                            })
                                             .child(icon("close", ICON_13_PX, p.on_surface_variant))
-                                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                                on_close(this);
-                                                cx.notify();
-                                            })),
+                                            .on_click(cx.listener(
+                                                move |this, _: &ClickEvent, _, cx| {
+                                                    on_close(this);
+                                                    cx.notify();
+                                                },
+                                            )),
                                     ),
                             )
                             .child({
-                                let (scroll, bar) = mandara_ui::scrollbar::keyed(format!("{id}-body"));
-                                let body = div().id(SharedString::from(format!("{id}-body"))).flex_1().min_h(px(0.0)).overflow_y_scroll().track_scroll(&scroll).px(px(SPACE_22_PX)).pb(px(SPACE_8_PX)).child(body);
-                                mandara_ui::scrollbar::with_scrollbar(body, &scroll, &bar, p).flex_1().min_h(px(0.0)).flex().flex_col()
+                                let (scroll, bar) =
+                                    mandara_ui::scrollbar::keyed(format!("{id}-body"));
+                                let body = div()
+                                    .id(SharedString::from(format!("{id}-body")))
+                                    .flex_1()
+                                    .min_h(px(0.0))
+                                    .overflow_y_scroll()
+                                    .track_scroll(&scroll)
+                                    .px(px(SPACE_22_PX))
+                                    .pb(px(SPACE_8_PX))
+                                    .child(body);
+                                mandara_ui::scrollbar::with_scrollbar(body, &scroll, &bar, p)
+                                    .flex_1()
+                                    .min_h(px(0.0))
+                                    .flex()
+                                    .flex_col()
                             })
-                            .child(div().row().flex_wrap().items_center().gap(px(SPACE_10_PX)).px(px(SPACE_22_PX)).py(px(SPACE_16_PX)).child(footer)),
+                            .child(
+                                div()
+                                    .row()
+                                    .flex_wrap()
+                                    .items_center()
+                                    .gap(px(SPACE_10_PX))
+                                    .px(px(SPACE_22_PX))
+                                    .py(px(SPACE_16_PX))
+                                    .child(footer),
+                            ),
                     ),
             ),
         )
@@ -1093,17 +2296,38 @@ impl UsersPage {
         .into_any_element()
     }
 
-    fn language_chips(&self, prefix: &'static str, current: &str, p: &MandaraPalette, cx: &mut Context<Self>, on_pick: fn(&mut Self, String, &mut Context<Self>)) -> AnyElement {
+    fn language_chips(
+        &self,
+        prefix: &'static str,
+        current: &str,
+        p: &MandaraPalette,
+        cx: &mut Context<Self>,
+        on_pick: fn(&mut Self, String, &mut Context<Self>),
+    ) -> AnyElement {
         let mut all: Vec<(String, String)> = vec![(String::new(), t("System default").to_string())];
-        all.extend(LANGUAGES.iter().map(|(l, n)| (l.to_string(), n.to_string())));
+        all.extend(
+            LANGUAGES
+                .iter()
+                .map(|(l, n)| (l.to_string(), n.to_string())),
+        );
         let current_code = current.split(['_', '.']).next().unwrap_or("").to_string();
         div()
             .row()
             .flex_wrap()
             .gap(px(SPACE_6_PX))
             .children(all.into_iter().enumerate().map(|(i, (locale, name))| {
-                let active = if locale.is_empty() { current.is_empty() } else { locale.split('_').next() == Some(current_code.as_str()) };
-                chip(SharedString::from(format!("{prefix}-lang-{i}")), name, active, p).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                let active = if locale.is_empty() {
+                    current.is_empty()
+                } else {
+                    locale.split('_').next() == Some(current_code.as_str())
+                };
+                chip(
+                    SharedString::from(format!("{prefix}-lang-{i}")),
+                    name,
+                    active,
+                    p,
+                )
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     on_pick(this, locale.clone(), cx);
                     cx.notify();
                 }))
@@ -1111,14 +2335,22 @@ impl UsersPage {
             .into_any_element()
     }
 
-    fn editor_modal(&self, viewport: Size<Pixels>, p: &MandaraPalette, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn editor_modal(
+        &self,
+        viewport: Size<Pixels>,
+        p: &MandaraPalette,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let ed = self.editor.as_ref()?;
         let user = self.user(ed.uid)?.clone();
         let uid = user.uid;
         let me = uid == self.current_uid();
         let demote = accounts::demote_guard(&user, &self.users);
         let delete = accounts::delete_guard(&user, self.current_uid(), &self.users);
-        let (pw1, pw2) = (Zeroizing::new(ed.pw1.read(cx).value.clone()), Zeroizing::new(ed.pw2.read(cx).value.clone()));
+        let (pw1, pw2) = (
+            Zeroizing::new(ed.pw1.read(cx).value.clone()),
+            Zeroizing::new(ed.pw2.read(cx).value.clone()),
+        );
         let personal = [user.user_name.as_str(), user.real_name.as_str()];
         let ready = password_ready(&pw1, &pw2, &personal);
 
@@ -1132,7 +2364,12 @@ impl UsersPage {
                     .id("users-edit-avatar")
                     .relative()
                     .cursor_pointer()
-                    .child(ringed(self.avatar_el(&user, DETAIL_AVATAR), user.is_admin(), p.surface_container_low, p))
+                    .child(ringed(
+                        self.avatar_el(&user, DETAIL_AVATAR),
+                        user.is_admin(),
+                        p.surface_container_low,
+                        p,
+                    ))
                     .child(
                         div()
                             .absolute()
@@ -1149,7 +2386,9 @@ impl UsersPage {
                             .child(icon("camera", ICON_15_PX, p.on_primary)),
                     )
                     .tooltip(tip(t("Change profile photo"), p))
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_avatar(uid, cx))),
+                    .on_click(
+                        cx.listener(move |this, _: &ClickEvent, _, cx| this.open_avatar(uid, cx)),
+                    ),
             )
             .child(
                 div()
@@ -1158,14 +2397,30 @@ impl UsersPage {
                     .row()
                     .flex_col()
                     .gap(px(SPACE_4_PX))
-                    .child(div().text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).overflow_hidden().text_ellipsis().whitespace_nowrap().child(user.display_name().to_string()))
-                    .child(div().text_color(p.on_surface_variant.hsla()).child(format!("@{} · {}", user.user_name, user.home_directory.display())))
+                    .child(
+                        div()
+                            .text_size(px(TEXT_20_PX))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .whitespace_nowrap()
+                            .child(user.display_name().to_string()),
+                    )
+                    .child(div().text_color(p.on_surface_variant.hsla()).child(format!(
+                        "@{} · {}",
+                        user.user_name,
+                        user.home_directory.display()
+                    )))
                     .child(
                         div()
                             .row()
                             .flex_wrap()
                             .gap(px(SPACE_6_PX))
-                            .child(if user.is_admin() { badge(t("Administrator"), p.primary) } else { badge(t("Standard"), p.on_surface_variant) })
+                            .child(if user.is_admin() {
+                                badge(t("Administrator"), p.primary)
+                            } else {
+                                badge(t("Standard"), p.on_surface_variant)
+                            })
                             .when(me, |el| el.child(badge(t("You"), p.success_emerald)))
                             .child(badge(last_login(user.login_time), p.on_surface_variant)),
                     ),
@@ -1178,7 +2433,12 @@ impl UsersPage {
             .child(group_title(t("Profile"), p).px(px(0.0)))
             .child(labeled(t("Full name"), ed.name.clone(), p))
             .child(labeled(t("E-mail"), ed.email.clone(), p))
-            .when(ed.email_invalid, |el| el.child(hint(t("That doesn't look like an e-mail address"), p.urgent_coral)))
+            .when(ed.email_invalid, |el| {
+                el.child(hint(
+                    t("That doesn't look like an e-mail address"),
+                    p.urgent_coral,
+                ))
+            })
             .child(labeled(
                 t("Language"),
                 self.language_chips("edit", &user.language, p, cx, |this, locale, cx| {
@@ -1189,16 +2449,25 @@ impl UsersPage {
                 p,
             ));
 
-        let kind_chip = |kind: AccountType, label: &'static str, enabled: bool, cx: &mut Context<Self>| {
-            let active = user.account_type == kind;
-            chip(SharedString::from(format!("edit-kind-{}", kind.code())), t(label), active, p)
-                .when(!enabled && !active, |el| el.opacity(ALPHA_45).tooltip(tip(accounts::Guard::LastAdmin.message(), p)))
+        let kind_chip =
+            |kind: AccountType, label: &'static str, enabled: bool, cx: &mut Context<Self>| {
+                let active = user.account_type == kind;
+                chip(
+                    SharedString::from(format!("edit-kind-{}", kind.code())),
+                    t(label),
+                    active,
+                    p,
+                )
+                .when(!enabled && !active, |el| {
+                    el.opacity(ALPHA_45)
+                        .tooltip(tip(accounts::Guard::LastAdmin.message(), p))
+                })
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     if enabled && !active {
                         this.change(uid, UserChange::AccountType(kind), cx);
                     }
                 }))
-        };
+            };
         let account = div()
             .row()
             .flex_col()
@@ -1245,26 +2514,60 @@ impl UsersPage {
             .pt(px(SPACE_10_PX))
             .child(group_title(t("Password"), p).px(px(0.0)))
             .child(hint(mode_text, p.on_surface_variant))
-            .child(div().row().flex_wrap().gap(px(SPACE_10_PX)).child(div().flex_1().min_w(px(DIM_200_PX)).child(ed.pw1.clone())).child(div().flex_1().min_w(px(DIM_200_PX)).child(ed.pw2.clone())))
+            .child(
+                div()
+                    .row()
+                    .flex_wrap()
+                    .gap(px(SPACE_10_PX))
+                    .child(div().flex_1().min_w(px(DIM_200_PX)).child(ed.pw1.clone()))
+                    .child(div().flex_1().min_w(px(DIM_200_PX)).child(ed.pw2.clone())),
+            )
             .child(password_feedback(&pw1, &pw2, &personal, p))
             .child(
                 div()
                     .row()
                     .flex_wrap()
                     .gap(px(SPACE_8_PX))
-                    .child(button("edit-pw-set", "key", t("Change password"), true, p).when(!ready, |el| el.opacity(ALPHA_45)).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        if ready {
-                            this.change_password(cx);
-                        }
-                    })))
+                    .child(
+                        button("edit-pw-set", "key", t("Change password"), true, p)
+                            .when(!ready, |el| el.opacity(ALPHA_45))
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                if ready {
+                                    this.change_password(cx);
+                                }
+                            })),
+                    )
                     .when(user.password_mode != PasswordMode::SetAtLogin, |el| {
-                        el.child(button("edit-pw-next", "refresh", t("Ask for a new one at next login"), false, p).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            this.change(uid, UserChange::PasswordMode(PasswordMode::SetAtLogin), cx);
-                        })))
+                        el.child(
+                            button(
+                                "edit-pw-next",
+                                "refresh",
+                                t("Ask for a new one at next login"),
+                                false,
+                                p,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _: &ClickEvent, _, cx| {
+                                    this.change(
+                                        uid,
+                                        UserChange::PasswordMode(PasswordMode::SetAtLogin),
+                                        cx,
+                                    );
+                                },
+                            )),
+                        )
                     }),
             );
 
-        let body = div().row().flex_col().gap(px(SPACE_12_PX)).child(top).child(profile).child(account).child(password).into_any_element();
+        let body = div()
+            .row()
+            .flex_col()
+            .gap(px(SPACE_12_PX))
+            .child(top)
+            .child(profile)
+            .child(account)
+            .child(password)
+            .into_any_element();
         let delete_btn = div()
             .id("edit-delete")
             .h(px(DIM_34_PX))
@@ -1279,12 +2582,19 @@ impl UsersPage {
             .text_color(p.urgent_coral.hsla())
             .child(icon("trash", ICON_14_PX, p.urgent_coral))
             .child(t("Delete user…"))
-            .when_some(delete.err(), |el, guard| el.opacity(ALPHA_45).tooltip(tip(guard.message(), p)))
+            .when_some(delete.err(), |el, guard| {
+                el.opacity(ALPHA_45).tooltip(tip(guard.message(), p))
+            })
             .when(delete.is_ok(), |el| {
-                el.cursor_pointer().hover(|s| s.opacity(ALPHA_85)).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    this.deleting = Some(DeleteDialog { uid, remove_files: false });
-                    cx.notify();
-                }))
+                el.cursor_pointer()
+                    .hover(|s| s.opacity(ALPHA_85))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.deleting = Some(DeleteDialog {
+                            uid,
+                            remove_files: false,
+                        });
+                        cx.notify();
+                    }))
             });
         let footer = div()
             .w_full()
@@ -1292,53 +2602,114 @@ impl UsersPage {
             .items_center()
             .child(delete_btn)
             .child(div().flex_1())
-            .child(button("edit-done", "check", t("Done"), true, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.editor = None;
-                cx.notify();
-            })))
+            .child(
+                button("edit-done", "check", t("Done"), true, p).on_click(cx.listener(
+                    |this, _: &ClickEvent, _, cx| {
+                        this.editor = None;
+                        cx.notify();
+                    },
+                )),
+            )
             .into_any_element();
-        Some(self.modal("users-editor", t("Edit user").to_string(), body, footer, viewport, p, cx, |this| this.editor = None))
+        Some(self.modal(
+            "users-editor",
+            t("Edit user").to_string(),
+            body,
+            footer,
+            viewport,
+            p,
+            cx,
+            |this| this.editor = None,
+        ))
     }
 
-    fn add_modal(&self, viewport: Size<Pixels>, p: &MandaraPalette, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn add_modal(
+        &self,
+        viewport: Size<Pixels>,
+        p: &MandaraPalette,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let form = self.adding.as_ref()?;
         let full = form.full_name.read(cx).value.clone();
         let name = form.user_name.read(cx).value.clone();
-        let (pw1, pw2) = (Zeroizing::new(form.pw1.read(cx).value.clone()), Zeroizing::new(form.pw2.read(cx).value.clone()));
+        let (pw1, pw2) = (
+            Zeroizing::new(form.pw1.read(cx).value.clone()),
+            Zeroizing::new(form.pw2.read(cx).value.clone()),
+        );
         let check = validate::validate_username(&name, &self.taken);
         let personal = [name.as_str(), full.as_str()];
-        let ready = !full.trim().is_empty() && check.is_ok() && (!form.password_now || password_ready(&pw1, &pw2, &personal)) && self.busy.is_none();
+        let ready = !full.trim().is_empty()
+            && check.is_ok()
+            && (!form.password_now || password_ready(&pw1, &pw2, &personal))
+            && self.busy.is_none();
         let name_hint = match check {
             Ok(()) => hint(t("Available"), p.success_emerald),
-            Err(validate::UsernameProblem::Empty) => hint(t("Letters, digits, - and _; used for the home folder"), p.on_surface_variant),
+            Err(validate::UsernameProblem::Empty) => hint(
+                t("Letters, digits, - and _; used for the home folder"),
+                p.on_surface_variant,
+            ),
             Err(problem) => hint(problem.message(), p.urgent_coral),
         };
-        let kind = |k: AccountType, label: &'static str, help: &'static str, cx: &mut Context<Self>| {
-            let active = form.account_type == k;
-            div()
-                .id(SharedString::from(format!("add-kind-{}", k.code())))
-                .flex_1()
-                .min_w(px(DIM_200_PX))
-                .p(px(SPACE_14_PX))
-                .rounded(px(RADIUS_16_PX))
-                .cursor_pointer()
-                .border_2()
-                .border_color(if active { p.primary.hsla() } else { p.surface_container_high.hsla() })
-                .bg(if active { p.primary.with_alpha(ALPHA_8).hsla() } else { p.surface_container.hsla() })
-                .row()
-                .flex_col()
-                .gap(px(SPACE_4_PX))
-                .child(div().row().items_center().gap(px(SPACE_8_PX)).child(icon(if k == AccountType::Administrator { "shield" } else { "user" }, ICON_16_PX, if active { p.primary } else { p.on_surface_variant })).child(div().font_weight(FontWeight::SEMIBOLD).child(t(label))))
-                .child(hint(t(help), p.on_surface_variant))
-                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    if let Some(f) = this.adding.as_mut() {
-                        f.account_type = k;
-                    }
-                    cx.notify();
-                }))
-        };
+        let kind =
+            |k: AccountType, label: &'static str, help: &'static str, cx: &mut Context<Self>| {
+                let active = form.account_type == k;
+                div()
+                    .id(SharedString::from(format!("add-kind-{}", k.code())))
+                    .flex_1()
+                    .min_w(px(DIM_200_PX))
+                    .p(px(SPACE_14_PX))
+                    .rounded(px(RADIUS_16_PX))
+                    .cursor_pointer()
+                    .border_2()
+                    .border_color(if active {
+                        p.primary.hsla()
+                    } else {
+                        p.surface_container_high.hsla()
+                    })
+                    .bg(if active {
+                        p.primary.with_alpha(ALPHA_8).hsla()
+                    } else {
+                        p.surface_container.hsla()
+                    })
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_4_PX))
+                    .child(
+                        div()
+                            .row()
+                            .items_center()
+                            .gap(px(SPACE_8_PX))
+                            .child(icon(
+                                if k == AccountType::Administrator {
+                                    "shield"
+                                } else {
+                                    "user"
+                                },
+                                ICON_16_PX,
+                                if active {
+                                    p.primary
+                                } else {
+                                    p.on_surface_variant
+                                },
+                            ))
+                            .child(div().font_weight(FontWeight::SEMIBOLD).child(t(label))),
+                    )
+                    .child(hint(t(help), p.on_surface_variant))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        if let Some(f) = this.adding.as_mut() {
+                            f.account_type = k;
+                        }
+                        cx.notify();
+                    }))
+            };
         let pw_mode = |now: bool, label: &'static str, cx: &mut Context<Self>| {
-            chip(SharedString::from(format!("add-pw-{now}")), t(label), form.password_now == now, p).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+            chip(
+                SharedString::from(format!("add-pw-{now}")),
+                t(label),
+                form.password_now == now,
+                p,
+            )
+            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 if let Some(f) = this.adding.as_mut() {
                     f.password_now = now;
                 }
@@ -1350,15 +2721,34 @@ impl UsersPage {
             .flex_col()
             .gap(px(SPACE_14_PX))
             .child(labeled(t("Full name"), form.full_name.clone(), p))
-            .child(labeled(t("Username"), div().row().flex_col().gap(px(SPACE_6_PX)).child(form.user_name.clone()).child(name_hint), p))
+            .child(labeled(
+                t("Username"),
+                div()
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_6_PX))
+                    .child(form.user_name.clone())
+                    .child(name_hint),
+                p,
+            ))
             .child(labeled(
                 t("Account type"),
                 div()
                     .row()
                     .flex_wrap()
                     .gap(px(SPACE_10_PX))
-                    .child(kind(AccountType::Standard, tk("Standard"), tk("Everyday use: their own files and settings."), cx))
-                    .child(kind(AccountType::Administrator, tk("Administrator"), tk("Can change system settings and manage users."), cx)),
+                    .child(kind(
+                        AccountType::Standard,
+                        tk("Standard"),
+                        tk("Everyday use: their own files and settings."),
+                        cx,
+                    ))
+                    .child(kind(
+                        AccountType::Administrator,
+                        tk("Administrator"),
+                        tk("Can change system settings and manage users."),
+                        cx,
+                    )),
                 p,
             ))
             .child(labeled(
@@ -1367,12 +2757,33 @@ impl UsersPage {
                     .row()
                     .flex_col()
                     .gap(px(SPACE_10_PX))
-                    .child(div().row().flex_wrap().gap(px(SPACE_6_PX)).child(pw_mode(true, tk("Set a password now"), cx)).child(pw_mode(false, tk("Let them choose at first login"), cx)))
+                    .child(
+                        div()
+                            .row()
+                            .flex_wrap()
+                            .gap(px(SPACE_6_PX))
+                            .child(pw_mode(true, tk("Set a password now"), cx))
+                            .child(pw_mode(false, tk("Let them choose at first login"), cx)),
+                    )
                     .when(form.password_now, |el| {
-                        el.child(div().row().flex_wrap().gap(px(SPACE_10_PX)).child(div().flex_1().min_w(px(DIM_200_PX)).child(form.pw1.clone())).child(div().flex_1().min_w(px(DIM_200_PX)).child(form.pw2.clone())))
-                            .child(password_feedback(&pw1, &pw2, &personal, p))
+                        el.child(
+                            div()
+                                .row()
+                                .flex_wrap()
+                                .gap(px(SPACE_10_PX))
+                                .child(div().flex_1().min_w(px(DIM_200_PX)).child(form.pw1.clone()))
+                                .child(
+                                    div().flex_1().min_w(px(DIM_200_PX)).child(form.pw2.clone()),
+                                ),
+                        )
+                        .child(password_feedback(&pw1, &pw2, &personal, p))
                     })
-                    .when(!form.password_now, |el| el.child(hint(t("They'll be asked to choose a password the first time they sign in."), p.on_surface_variant))),
+                    .when(!form.password_now, |el| {
+                        el.child(hint(
+                            t("They'll be asked to choose a password the first time they sign in."),
+                            p.on_surface_variant,
+                        ))
+                    }),
                 p,
             ))
             .child(labeled(
@@ -1391,20 +2802,42 @@ impl UsersPage {
             .items_center()
             .gap(px(SPACE_10_PX))
             .child(div().flex_1())
-            .child(button("add-cancel", "close", t("Cancel"), false, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.adding = None;
-                cx.notify();
-            })))
-            .child(button("add-create", "user-plus", t("Create user"), true, p).when(!ready, |el| el.opacity(ALPHA_45)).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                if ready {
-                    this.create(cx);
-                }
-            })))
+            .child(
+                button("add-cancel", "close", t("Cancel"), false, p).on_click(cx.listener(
+                    |this, _: &ClickEvent, _, cx| {
+                        this.adding = None;
+                        cx.notify();
+                    },
+                )),
+            )
+            .child(
+                button("add-create", "user-plus", t("Create user"), true, p)
+                    .when(!ready, |el| el.opacity(ALPHA_45))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        if ready {
+                            this.create(cx);
+                        }
+                    })),
+            )
             .into_any_element();
-        Some(self.modal("users-add", t("Add a user").to_string(), body, footer, viewport, p, cx, |this| this.adding = None))
+        Some(self.modal(
+            "users-add",
+            t("Add a user").to_string(),
+            body,
+            footer,
+            viewport,
+            p,
+            cx,
+            |this| this.adding = None,
+        ))
     }
 
-    fn delete_modal(&self, viewport: Size<Pixels>, p: &MandaraPalette, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn delete_modal(
+        &self,
+        viewport: Size<Pixels>,
+        p: &MandaraPalette,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let dialog = self.deleting.as_ref()?;
         let user = self.user(dialog.uid)?;
         let guard = accounts::delete_guard(user, self.current_uid(), &self.users);
@@ -1417,8 +2850,16 @@ impl UsersPage {
                 .rounded(px(RADIUS_16_PX))
                 .cursor_pointer()
                 .border_2()
-                .border_color(if active { accent.hsla() } else { p.surface_container_high.hsla() })
-                .bg(if active { accent.with_alpha(ALPHA_8).hsla() } else { p.surface_container.hsla() })
+                .border_color(if active {
+                    accent.hsla()
+                } else {
+                    p.surface_container_high.hsla()
+                })
+                .bg(if active {
+                    accent.with_alpha(ALPHA_8).hsla()
+                } else {
+                    p.surface_container.hsla()
+                })
                 .row()
                 .items_center()
                 .gap(px(SPACE_12_PX))
@@ -1431,10 +2872,24 @@ impl UsersPage {
                         .items_center()
                         .justify_center()
                         .border_2()
-                        .border_color(if active { accent.hsla() } else { p.outline.with_alpha(ALPHA_60).hsla() })
-                        .when(active, |el| el.child(div().size(px(DIM_8_PX)).rounded_full().bg(accent.hsla()))),
+                        .border_color(if active {
+                            accent.hsla()
+                        } else {
+                            p.outline.with_alpha(ALPHA_60).hsla()
+                        })
+                        .when(active, |el| {
+                            el.child(div().size(px(DIM_8_PX)).rounded_full().bg(accent.hsla()))
+                        }),
                 )
-                .child(div().flex_1().row().flex_col().gap(px(2.0)).child(div().font_weight(FontWeight::SEMIBOLD).child(title)).child(hint(help, p.on_surface_variant)))
+                .child(
+                    div()
+                        .flex_1()
+                        .row()
+                        .flex_col()
+                        .gap(px(2.0))
+                        .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+                        .child(hint(help, p.on_surface_variant)),
+                )
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     if let Some(d) = this.deleting.as_mut() {
                         d.remove_files = remove;
@@ -1447,10 +2902,38 @@ impl UsersPage {
             .row()
             .flex_col()
             .gap(px(SPACE_12_PX))
-            .child(div().row().items_center().gap(px(SPACE_14_PX)).child(self.avatar_el(user, DELETE_AVATAR_PX)).child(hint(tf("{name} won't be able to sign in any more. This can't be undone.", &[("name", &user.display_name())]), p.on_surface_variant).text_size(px(TEXT_13_PX))))
-            .child(option(false, t("Keep the home folder").to_string(), tf("Their files stay in {home}", &[("home", &home)]), cx))
-            .child(option(true, t("Delete files").to_string(), tf("Removes {home} and everything in it", &[("home", &home)]), cx))
-            .when_some(guard.err(), |el, g| el.child(hint(g.message(), p.urgent_coral)))
+            .child(
+                div()
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_14_PX))
+                    .child(self.avatar_el(user, DELETE_AVATAR_PX))
+                    .child(
+                        hint(
+                            tf(
+                                "{name} won't be able to sign in any more. This can't be undone.",
+                                &[("name", &user.display_name())],
+                            ),
+                            p.on_surface_variant,
+                        )
+                        .text_size(px(TEXT_13_PX)),
+                    ),
+            )
+            .child(option(
+                false,
+                t("Keep the home folder").to_string(),
+                tf("Their files stay in {home}", &[("home", &home)]),
+                cx,
+            ))
+            .child(option(
+                true,
+                t("Delete files").to_string(),
+                tf("Removes {home} and everything in it", &[("home", &home)]),
+                cx,
+            ))
+            .when_some(guard.err(), |el, g| {
+                el.child(hint(g.message(), p.urgent_coral))
+            })
             .into_any_element();
         let ok = guard.is_ok();
         let footer = div()
@@ -1459,10 +2942,14 @@ impl UsersPage {
             .items_center()
             .gap(px(SPACE_10_PX))
             .child(div().flex_1())
-            .child(button("delete-cancel", "close", t("Cancel"), false, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.deleting = None;
-                cx.notify();
-            })))
+            .child(
+                button("delete-cancel", "close", t("Cancel"), false, p).on_click(cx.listener(
+                    |this, _: &ClickEvent, _, cx| {
+                        this.deleting = None;
+                        cx.notify();
+                    },
+                )),
+            )
             .child(
                 div()
                     .id("delete-confirm")
@@ -1476,32 +2963,79 @@ impl UsersPage {
                     .font_weight(FontWeight::SEMIBOLD)
                     .bg(p.urgent_coral.hsla())
                     .text_color(gpui::white())
-                    .child(icon("trash", ICON_14_PX, Color::from_rgba8(u8::MAX, u8::MAX, u8::MAX, u8::MAX)))
+                    .child(icon(
+                        "trash",
+                        ICON_14_PX,
+                        Color::from_rgba8(u8::MAX, u8::MAX, u8::MAX, u8::MAX),
+                    ))
                     .child(t("Delete user"))
                     .when(!ok, |el| el.opacity(ALPHA_45))
-                    .when(ok, |el| el.cursor_pointer().hover(|s| s.opacity(ALPHA_88)).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.delete(cx)))),
+                    .when(ok, |el| {
+                        el.cursor_pointer()
+                            .hover(|s| s.opacity(ALPHA_88))
+                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.delete(cx)))
+                    }),
             )
             .into_any_element();
-        Some(self.modal("users-delete", tf("Delete {name}?", &[("name", &user.display_name())]), body, footer, viewport, p, cx, |this| this.deleting = None))
+        Some(self.modal(
+            "users-delete",
+            tf("Delete {name}?", &[("name", &user.display_name())]),
+            body,
+            footer,
+            viewport,
+            p,
+            cx,
+            |this| this.deleting = None,
+        ))
     }
 
-    fn avatar_modal(&self, viewport: Size<Pixels>, p: &MandaraPalette, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn avatar_modal(
+        &self,
+        viewport: Size<Pixels>,
+        p: &MandaraPalette,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let ed = self.avatar.as_ref()?;
         let user = self.user(ed.uid)?;
         let d = EDITOR_PREVIEW;
         let full = d + 2.0 * EDITOR_RING;
         let ring_only = |content: AnyElement| -> AnyElement {
-            let mut ring = div().absolute().top_0().left_0().size(px(full)).rounded_full().border_color(p.primary.hsla());
+            let mut ring = div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size(px(full))
+                .rounded_full()
+                .border_color(p.primary.hsla());
             set_border(&mut ring, EDITOR_RING);
-            div().relative().size(px(full)).flex_none().child(div().absolute().left(px(EDITOR_RING)).top(px(EDITOR_RING)).child(content)).child(ring).into_any_element()
+            div()
+                .relative()
+                .size(px(full))
+                .flex_none()
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(EDITOR_RING))
+                        .top(px(EDITOR_RING))
+                        .child(content),
+                )
+                .child(ring)
+                .into_any_element()
         };
         let preview: AnyElement = match &ed.choice {
-            AvatarChoice::Photo(prep) => photo_preview(prep, ed.crop, d, p.surface_container_low, p.primary),
+            AvatarChoice::Photo(prep) => {
+                photo_preview(prep, ed.crop, d, p.surface_container_low, p.primary)
+            }
             AvatarChoice::Preset(i) => ring_only(match ed.presets.get(*i) {
-                Some(path) => img(path.clone()).size(px(d)).rounded_full().into_any_element(),
+                Some(path) => img(path.clone())
+                    .size(px(d))
+                    .rounded_full()
+                    .into_any_element(),
                 None => monogram(&ed.initials, *i, d),
             }),
-            AvatarChoice::Remove => ring_only(monogram(&ed.initials, preset_for(&user.user_name), d)),
+            AvatarChoice::Remove => {
+                ring_only(monogram(&ed.initials, preset_for(&user.user_name), d))
+            }
             AvatarChoice::Keep => ring_only(self.avatar_el(user, d)),
         };
         let this = cx.entity().downgrade();
@@ -1512,30 +3046,40 @@ impl UsersPage {
                     .id("avatar-drag")
                     .cursor_grab()
                     .child(preview)
-                    .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| {
-                        if let Some(ed) = this.avatar.as_mut() {
-                            ed.drag = Some((e.position, ed.crop));
-                        }
-                        cx.stop_propagation();
-                    }))
-                    .on_mouse_up(MouseButton::Left, cx.listener(|this, _: &gpui::MouseUpEvent, _, _| {
-                        if let Some(ed) = this.avatar.as_mut() {
-                            ed.drag = None;
-                        }
-                    }))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, e: &MouseDownEvent, _, cx| {
+                            if let Some(ed) = this.avatar.as_mut() {
+                                ed.drag = Some((e.position, ed.crop));
+                            }
+                            cx.stop_propagation();
+                        }),
+                    )
+                    .on_mouse_up(
+                        MouseButton::Left,
+                        cx.listener(|this, _: &gpui::MouseUpEvent, _, _| {
+                            if let Some(ed) = this.avatar.as_mut() {
+                                ed.drag = None;
+                            }
+                        }),
+                    )
                     .on_mouse_move(move |e: &MouseMoveEvent, _, cx| {
                         if e.pressed_button != Some(MouseButton::Left) {
                             return;
                         }
                         let _ = this2.update(cx, |page, cx| {
-                            let Some(ed) = page.avatar.as_mut() else { return };
+                            let Some(ed) = page.avatar.as_mut() else {
+                                return;
+                            };
                             let Some((start, from)) = ed.drag else { return };
                             let side = crop_side(&prep2, from.zoom) as f32;
                             let k = d / side.max(1.0);
                             let delta = e.position - start;
                             let next = Crop {
-                                center_x: from.center_x - f32::from(delta.x) / k / prep2.width.max(1) as f32,
-                                center_y: from.center_y - f32::from(delta.y) / k / prep2.height.max(1) as f32,
+                                center_x: from.center_x
+                                    - f32::from(delta.x) / k / prep2.width.max(1) as f32,
+                                center_y: from.center_y
+                                    - f32::from(delta.y) / k / prep2.height.max(1) as f32,
                                 ..from
                             };
                             ed.crop = clamp_crop(&prep2, next);
@@ -1554,43 +3098,95 @@ impl UsersPage {
                 let side = crop_side(prep, crop.zoom);
                 let (x0, x1) = center_range(prep.width, side);
                 let (y0, y1) = center_range(prep.height, side);
-                let frac = |v: f32, lo: f32, hi: f32| if hi > lo { (v - lo) / (hi - lo) } else { CENTERED };
-                let slider = |id: &'static str, label: &'static str, value: f32, enabled: bool, set: fn(&Prepared, Crop, f32) -> Crop| {
+                let frac = |v: f32, lo: f32, hi: f32| {
+                    if hi > lo {
+                        (v - lo) / (hi - lo)
+                    } else {
+                        CENTERED
+                    }
+                };
+                let slider = |id: &'static str,
+                              label: &'static str,
+                              value: f32,
+                              enabled: bool,
+                              set: fn(&Prepared, Crop, f32) -> Crop| {
                     let (this, prep) = (this.clone(), prep.clone());
                     div()
                         .row()
                         .items_center()
                         .gap(px(SPACE_12_PX))
                         .when(!enabled, |el| el.opacity(ALPHA_40))
-                        .child(div().w(px(DIM_96_PX)).flex_none().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t(label)))
-                        .child(div().w(px(SLIDER_W)).child(mandara_ui::kit::slider(id, value, p, move |f, _, cx| {
-                            if !enabled {
-                                return;
-                            }
-                            let prep = prep.clone();
-                            let _ = this.update(cx, move |page, cx| {
-                                if let Some(ed) = page.avatar.as_mut() {
-                                    ed.crop = clamp_crop(&prep, set(&prep, ed.crop, f));
-                                    cx.notify();
+                        .child(
+                            div()
+                                .w(px(DIM_96_PX))
+                                .flex_none()
+                                .text_size(px(TEXT_12_PX))
+                                .text_color(p.on_surface_variant.hsla())
+                                .child(t(label)),
+                        )
+                        .child(div().w(px(SLIDER_W)).child(mandara_ui::kit::slider(
+                            id,
+                            value,
+                            p,
+                            move |f, _, cx| {
+                                if !enabled {
+                                    return;
                                 }
-                            });
-                        })))
+                                let prep = prep.clone();
+                                let _ = this.update(cx, move |page, cx| {
+                                    if let Some(ed) = page.avatar.as_mut() {
+                                        ed.crop = clamp_crop(&prep, set(&prep, ed.crop, f));
+                                        cx.notify();
+                                    }
+                                });
+                            },
+                        )))
                 };
                 Some(
                     div()
                         .row()
                         .flex_col()
                         .gap(px(SPACE_8_PX))
-                        .child(slider("avatar-zoom", tk("Zoom"), (crop.zoom - avatar::MIN_ZOOM) / (avatar::MAX_ZOOM - avatar::MIN_ZOOM), true, |_, c, f| Crop { zoom: avatar::MIN_ZOOM + f * (avatar::MAX_ZOOM - avatar::MIN_ZOOM), ..c }))
-                        .child(slider("avatar-x", tk("Horizontal"), frac(crop.center_x, x0, x1), x1 > x0, |prep, c, f| {
-                            let (lo, hi) = center_range(prep.width, crop_side(prep, c.zoom));
-                            Crop { center_x: lo + f * (hi - lo), ..c }
-                        }))
-                        .child(slider("avatar-y", tk("Vertical"), frac(crop.center_y, y0, y1), y1 > y0, |prep, c, f| {
-                            let (lo, hi) = center_range(prep.height, crop_side(prep, c.zoom));
-                            Crop { center_y: lo + f * (hi - lo), ..c }
-                        }))
-                        .child(hint(t("Drag the photo to position it."), p.on_surface_variant))
+                        .child(slider(
+                            "avatar-zoom",
+                            tk("Zoom"),
+                            (crop.zoom - avatar::MIN_ZOOM) / (avatar::MAX_ZOOM - avatar::MIN_ZOOM),
+                            true,
+                            |_, c, f| Crop {
+                                zoom: avatar::MIN_ZOOM + f * (avatar::MAX_ZOOM - avatar::MIN_ZOOM),
+                                ..c
+                            },
+                        ))
+                        .child(slider(
+                            "avatar-x",
+                            tk("Horizontal"),
+                            frac(crop.center_x, x0, x1),
+                            x1 > x0,
+                            |prep, c, f| {
+                                let (lo, hi) = center_range(prep.width, crop_side(prep, c.zoom));
+                                Crop {
+                                    center_x: lo + f * (hi - lo),
+                                    ..c
+                                }
+                            },
+                        ))
+                        .child(slider(
+                            "avatar-y",
+                            tk("Vertical"),
+                            frac(crop.center_y, y0, y1),
+                            y1 > y0,
+                            |prep, c, f| {
+                                let (lo, hi) = center_range(prep.height, crop_side(prep, c.zoom));
+                                Crop {
+                                    center_y: lo + f * (hi - lo),
+                                    ..c
+                                }
+                            },
+                        ))
+                        .child(hint(
+                            t("Drag the photo to position it."),
+                            p.on_surface_variant,
+                        ))
                         .into_any_element(),
                 )
             }
@@ -1600,30 +3196,41 @@ impl UsersPage {
         // Presets fill the dialog's rows: the circles grow with their cells.
         let body_w = modal_width(viewport) - 2.0 * SPACE_22_PX;
         let fit = super::grid::fit(body_w, AVATAR_PRESET_GRID).balanced(PRESETS.len());
-        let thumb = (fit.card_w - 2.0 * (SPACE_3_PX + BORDER_2_PX)).floor().max(PRESET_THUMB);
-        let thumbs: Vec<_> = (0..PRESETS.len()).map(|i| {
-            let active = ed.choice == AvatarChoice::Preset(i);
-            let content: AnyElement = match ed.presets.get(i) {
-                Some(path) => img(path.clone()).size(px(thumb)).rounded_full().into_any_element(),
-                None => monogram(&ed.initials, i, thumb),
-            };
-            div()
-                .id(("avatar-preset", i))
-                .p(px(SPACE_3_PX))
-                .rounded_full()
-                .cursor_pointer()
-                .border_2()
-                .border_color(if active { p.primary.hsla() } else { gpui::transparent_black() })
-                .hover(|s| s.opacity(ALPHA_85))
-                .child(content)
-                .tooltip(tip(mandara_i18n::tr(PRESETS[i].name), p))
-                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    if let Some(ed) = this.avatar.as_mut() {
-                        ed.choice = AvatarChoice::Preset(i);
-                    }
-                    cx.notify();
-                }))
-        }).collect();
+        let thumb = (fit.card_w - 2.0 * (SPACE_3_PX + BORDER_2_PX))
+            .floor()
+            .max(PRESET_THUMB);
+        let thumbs: Vec<_> = (0..PRESETS.len())
+            .map(|i| {
+                let active = ed.choice == AvatarChoice::Preset(i);
+                let content: AnyElement = match ed.presets.get(i) {
+                    Some(path) => img(path.clone())
+                        .size(px(thumb))
+                        .rounded_full()
+                        .into_any_element(),
+                    None => monogram(&ed.initials, i, thumb),
+                };
+                div()
+                    .id(("avatar-preset", i))
+                    .p(px(SPACE_3_PX))
+                    .rounded_full()
+                    .cursor_pointer()
+                    .border_2()
+                    .border_color(if active {
+                        p.primary.hsla()
+                    } else {
+                        gpui::transparent_black()
+                    })
+                    .hover(|s| s.opacity(ALPHA_85))
+                    .child(content)
+                    .tooltip(tip(mandara_i18n::tr(PRESETS[i].name), p))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        if let Some(ed) = this.avatar.as_mut() {
+                            ed.choice = AvatarChoice::Preset(i);
+                        }
+                        cx.notify();
+                    }))
+            })
+            .collect();
         let picking = ed.picking;
         let has_photo = self.photo_of(user).is_some();
         let body = div()
@@ -1677,17 +3284,34 @@ impl UsersPage {
             .items_center()
             .gap(px(SPACE_10_PX))
             .child(div().flex_1())
-            .child(button("avatar-cancel", "close", t("Cancel"), false, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.avatar = None;
-                cx.notify();
-            })))
-            .child(button("avatar-save", "check", t("Save photo"), true, p).when(!changed, |el| el.opacity(ALPHA_45)).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                if changed {
-                    this.save_avatar(cx);
-                }
-            })))
+            .child(
+                button("avatar-cancel", "close", t("Cancel"), false, p).on_click(cx.listener(
+                    |this, _: &ClickEvent, _, cx| {
+                        this.avatar = None;
+                        cx.notify();
+                    },
+                )),
+            )
+            .child(
+                button("avatar-save", "check", t("Save photo"), true, p)
+                    .when(!changed, |el| el.opacity(ALPHA_45))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        if changed {
+                            this.save_avatar(cx);
+                        }
+                    })),
+            )
             .into_any_element();
-        Some(self.modal("users-avatar", t("Profile photo").to_string(), body, footer, viewport, p, cx, |this| this.avatar = None))
+        Some(self.modal(
+            "users-avatar",
+            t("Profile photo").to_string(),
+            body,
+            footer,
+            viewport,
+            p,
+            cx,
+            |this| this.avatar = None,
+        ))
     }
 }
 
@@ -1701,44 +3325,47 @@ impl Render for UsersPage {
         self.reload_if_stale(cx);
         let p = mandara_core::frame_palette(window, cx);
         let viewport = window.viewport_size();
+        let metrics = super::grid::PageMetrics::of(window, cx);
         let mut page = div().row().flex_col().gap(px(SPACE_20_PX));
         if self.is_demo() {
-            page = page.child(
-                div()
-                    .px(px(SPACE_14_PX))
-                    .py(px(SPACE_10_PX))
-                    .rounded(px(RADIUS_14_PX))
-                    .row()
-                    .items_center()
-                    .gap(px(SPACE_10_PX))
-                    .bg(p.warning_amber.with_alpha(ALPHA_14).hsla())
-                    .child(icon("alert", ICON_15_PX, p.warning_amber))
-                    .child(div().flex_1().min_w(px(0.0)).text_color(p.warning_amber.hsla()).child(mandara_ui::bidi::paragraph(t("Demo mode: fictional accounts. Nothing on this computer changes.")))),
-            );
+            page = page.child(self.demo_notice(&p));
         }
         page = page.child(self.header(&p, cx));
         if let Some(status) = self.status(&p) {
             page = page.child(status);
         }
         match self.load.clone() {
-            Load::Loading => page = page.child(card(&p).child(div().text_color(p.on_surface_variant.hsla()).child(t("Reading accounts…")))),
-            Load::Failed(e) => {
-                page = page.child(card(&p).child(heading(t("Accounts aren't available"), tf("Mandara manages users through AccountsService (accounts-daemon): {error}", &[("error", &e)]), &p)));
-            }
+            Load::Loading => page = page.child(self.loading_state(&p, metrics.column_w)),
+            Load::Failed(e) => page = page.child(self.failed_state(&e, &p, cx)),
             Load::Ready => {
-                let users = self.users.clone();
-                let cards: Vec<AnyElement> = users.iter().map(|u| self.user_card(u, &p, cx)).collect();
-                page = page.child(super::grid::fit(super::grid::PageMetrics::of(window, cx).column_w, USER_GRID).balanced(cards.len()).render(cards));
+                if let Some(hero) = self.hero(&p, cx) {
+                    page = page.child(hero);
+                }
+                page = page.child(self.glance(&p, metrics.column_w));
+                if !self.users.is_empty() {
+                    page = page.child(self.care(&p, metrics.stack_rows, cx));
+                }
+                page = page.child(self.everyone(&p, metrics, cx));
             }
         }
         if self.show_system && !self.system.is_empty() {
-            page = page.child(self.system_list(&p));
+            page = page.child(self.system_list(&p, metrics, cx));
         }
         // One dialog at a time, the most specific on top.
         let modal = self
             .avatar_modal(viewport, &p, cx)
-            .or_else(|| self.deleting.is_some().then(|| self.delete_modal(viewport, &p, cx)).flatten())
-            .or_else(|| self.adding.is_some().then(|| self.add_modal(viewport, &p, cx)).flatten())
+            .or_else(|| {
+                self.deleting
+                    .is_some()
+                    .then(|| self.delete_modal(viewport, &p, cx))
+                    .flatten()
+            })
+            .or_else(|| {
+                self.adding
+                    .is_some()
+                    .then(|| self.add_modal(viewport, &p, cx))
+                    .flatten()
+            })
             .or_else(|| self.editor_modal(viewport, &p, cx));
         page.when_some(modal, |el, m| el.child(m))
     }
@@ -1761,8 +3388,19 @@ mod tests {
 
     #[test]
     fn crop_center_stays_reachable() {
-        let prep = Prepared { path: PathBuf::new(), width: 400, height: 200 };
-        let c = clamp_crop(&prep, Crop { zoom: 2.0, center_x: -1.0, center_y: 2.0 });
+        let prep = Prepared {
+            path: PathBuf::new(),
+            width: 400,
+            height: 200,
+        };
+        let c = clamp_crop(
+            &prep,
+            Crop {
+                zoom: 2.0,
+                center_x: -1.0,
+                center_y: 2.0,
+            },
+        );
         assert!((c.center_x - 0.125).abs() < 1e-4, "{c:?}");
         assert!((c.center_y - 0.75).abs() < 1e-4, "{c:?}");
         // At zoom 1 the vertical axis can't move.
@@ -1787,5 +3425,77 @@ mod tests {
         assert!(!password_ready("Corniche-1952!", "Corniche-1952", &[]));
         assert!(password_ready("Corniche-1952!", "Corniche-1952!", &[]));
         assert!(!password_ready("nour1234", "nour1234", &["nour"]));
+    }
+
+    fn account(uid: u64, name: &str, real: &str, admin: bool) -> UserAccount {
+        UserAccount {
+            uid,
+            user_name: name.into(),
+            real_name: real.into(),
+            account_type: if admin {
+                AccountType::Administrator
+            } else {
+                AccountType::Standard
+            },
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn everyone_grid_puts_you_then_admins_then_names() {
+        let users = vec![
+            account(1000, "mariam", "Mariam Fahmy", true),
+            account(1001, "youssef", "Youssef Mansour", false),
+            account(1002, "nour", "Nour El-Sayed", true),
+            account(1003, "lina", "Lina Haddad", false),
+            account(1004, "amina", "Amina Diallo", false),
+        ];
+        assert_eq!(everyone_order(&users, 1002), vec![2, 0, 4, 3, 1]);
+        // Without a signed-in account the same order holds, minus the first slot.
+        assert_eq!(everyone_order(&users, 99), vec![0, 2, 4, 3, 1]);
+        assert!(everyone_order(&[], 1000).is_empty());
+    }
+
+    #[test]
+    fn glance_counts_people_admins_locked_and_system() {
+        let mut users = vec![
+            account(1, "a", "A", true),
+            account(2, "b", "B", false),
+            account(3, "c", "C", false),
+        ];
+        users[1].locked = true;
+        let system = vec![
+            account(0, "root", "root", true),
+            account(81, "dbus", "System Message Bus", false),
+        ];
+        assert_eq!(
+            account_stats(&users, &system),
+            AccountStats {
+                people: 3,
+                administrators: 1,
+                locked: 1,
+                system: 2
+            }
+        );
+        assert_eq!(account_stats(&[], &[]), AccountStats::default());
+    }
+
+    #[test]
+    fn care_rows_follow_the_accounts() {
+        let mut a = account(1, "a", "A", true);
+        a.automatic_login = true;
+        a.password_mode = PasswordMode::None;
+        a.locked = true;
+        let b = account(2, "b", "B", true);
+        let c = account(3, "c", "C", false);
+        let summary = care_summary(&[a, b, c]);
+        assert_eq!(summary.automatic_login, vec![1]);
+        assert_eq!(summary.no_password, vec![1]);
+        assert_eq!(summary.locked, vec![1]);
+        assert_eq!(summary.administrators, 2);
+        assert!(!summary.is_all_clear());
+        let healthy = care_summary(&[account(4, "d", "D", false)]);
+        assert!(healthy.is_all_clear());
+        assert_eq!(healthy.administrators, 0);
     }
 }

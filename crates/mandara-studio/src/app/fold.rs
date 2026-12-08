@@ -12,7 +12,7 @@ use mandara_i18n::t;
 use mandara_theme::MandaraPalette;
 use mandara_ui::bidi::Bidi as _;
 use mandara_ui::icons::icon;
-use mandara_ui::components::surfaces::{CardSurface as _, Fill, Surface as _};
+use mandara_ui::components::surfaces::{CardSurface as _, Fill};
 
 use super::StudioView;
 use crate::tokens::*;
@@ -78,20 +78,48 @@ impl StudioView {
         let toggle_key = key.clone();
         let header = div()
             .id(SharedString::from(format!("fold-{key}")))
-            .min_h(px(DIM_52_PX))
-            .px(px(SPACE_18_PX))
-            .py(px(SPACE_12_PX))
+            .min_h(px(M3_ROW_MIN_H_PX))
+            .mx(px(M3_FOLD_BODY_INSET_PX))
+            .my(px(M3_FOLD_BODY_INSET_PX))
+            .px(px(SPACE_12_PX))
+            .py(px(SPACE_10_PX))
             .row()
             .items_center()
-            .gap(px(SPACE_14_PX))
+            .gap(px(SPACE_12_PX))
             .cursor_pointer()
-            .surface_corners(RADIUS_20_PX)
-            .hover(|el| el.bg(p.on_surface.with_alpha(ALPHA_3_5).hsla()))
-            .child(div().flex_none().size(px(DIM_28_PX)).rounded_full().bg(p.on_surface.with_alpha(ALPHA_6).hsla()).row().items_center().justify_center().child(icon(
-                if open { "arrow-down" } else { mandara_ui::bidi::dir_icon("chevron-right") },
-                ICON_14_PX,
-                p.on_surface_variant,
-            )))
+            // Concentric with the card: the inner radius is the outer one
+            // less the inset, so the two curves share a centre and no corner
+            // pokes out square.
+            .rounded(px(mandara_ui::style::concentric(SHAPE_XL_PX, M3_FOLD_BODY_INSET_PX)))
+            .hover(|el| el.bg(p.on_surface.with_alpha(ALPHA_6).hsla()))
+            .active(|el| el.rounded(px(SHAPE_MD_PX)))
+            // The indicator is a round pressable: a pill seat that turns from
+            // outline to tonal once the fold is open.
+            .child(
+                div()
+                    .flex_none()
+                    .size(px(DIM_32_PX))
+                    .rounded_full()
+                    .bg(if open { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+                    .row()
+                    .items_center()
+                    .justify_center()
+                    // The indicator is one chevron that turns a quarter (a
+                    // half in RTL) as the fold opens, not two glyphs.
+                    .child(
+                        gpui::svg()
+                            .path("icons/chevron-right.svg")
+                            .size(px(ICON_16_PX))
+                            .text_color(if open { p.primary.hsla() } else { p.on_surface_variant.hsla() })
+                            .with_transformation(gpui::Transformation::rotate(gpui::radians(if open {
+                                std::f32::consts::FRAC_PI_2
+                            } else if mandara_i18n::language().is_rtl() {
+                                std::f32::consts::PI
+                            } else {
+                                0.0
+                            }))),
+                    ),
+            )
             .when_some(head.icon, |el, icon| el.child(icon))
             .child(
                 div()
@@ -100,27 +128,11 @@ impl StudioView {
                     .row()
                     .flex_col()
                     .gap(px(SPACE_3_PX))
-                    .child(div().text_size(px(TEXT_14_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(mandara_ui::bidi::paragraph(head.title)))
-                    .when(!open && !head.preview.is_empty(), |el| el.child(div().truncate().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(head.preview))),
+                    .child(div().text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(mandara_ui::bidi::paragraph(head.title)))
+                    .when(!open && !head.preview.is_empty(), |el| el.child(div().truncate().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(head.preview))),
             )
             .children(head.trailing)
-            .children(head.badge.map(|b| {
-                div()
-                    .flex_none()
-                    .min_w(px(DIM_24_PX))
-                    .h(px(DIM_22_PX))
-                    .px(px(SPACE_8_PX))
-                    .rounded_full()
-                    .bg(p.surface_container_high.hsla())
-                    .row()
-                    .items_center()
-                    .justify_center()
-                    .text_size(px(TEXT_11_5_PX))
-                    .font_weight(FontWeight::MEDIUM)
-                    .font_features(mandara_ui::fonts::tabular_nums())
-                    .text_color(p.on_surface_variant.hsla())
-                    .child(b)
-            }))
+            .children(head.badge.map(|b| super::expressive::badge(b, p.primary_container, p.primary)))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 let now = !this.fold_open(&toggle_key);
                 this.ui.sections.insert(toggle_key.clone(), now);
@@ -130,11 +142,24 @@ impl StudioView {
         let content = open.then(|| body(self, cx));
         // Shaped and lifted in the card designs of Themes → Components.
         div()
-            .clipped_card_surface(RADIUS_20_PX, Fill(p.surface_container, None), Vec::new(), p)
+            // Not a *clipping* surface: every child is inset by the fold's
+            // margin, so nothing reaches the corners and the card needs no
+            // rounded content mask over them.
+            .card_surface(SHAPE_XL_PX, Fill(p.surface_container_low, None), Vec::new(), p)
             .row()
             .flex_col()
             .child(header)
-            .children(content.map(|c| div().border_t_1().border_color(super::grouped::hairline(p)).p(px(SPACE_6_PX)).child(c)))
+            // The open body is a tonal inset, one step up from the card, so
+            // the fold's contents read as a sheet laid inside it.
+            .children(content.map(|c| {
+                div()
+                    .mx(px(M3_FOLD_BODY_INSET_PX))
+                    .mb(px(M3_FOLD_BODY_INSET_PX))
+                    .rounded(px(mandara_ui::style::concentric(SHAPE_XL_PX, M3_FOLD_BODY_INSET_PX)))
+                    .bg(p.surface_container.hsla())
+                    .p(px(SPACE_6_PX))
+                    .child(c)
+            }))
             .into_any_element()
     }
 

@@ -142,12 +142,10 @@ A continued shortcut ends before its next line.
 A continuous wave has no gaps between bars.
 A control desk with end-side navigation, cyan highlights and squared controls.
 A count on apps with two or more windows
-A crisp offset shadow in ink instead of the soft one; 0 keeps the soft shadows
 A custom shortcut already uses this key. Edit that shortcut instead.
 A custom shortcut overrides this default. Edit the custom shortcut instead.
 A cut-corner chassis, bright edges and compact controls.
 A daily reminder of the final home
-A dark outline round the bar's items, panels, the launcher, the dock, notifications and cards; 0 keeps the hairline
 A day's events, ISO week and Hijri date as JSON
 A dense status line along the bottom: stat blocks, live meters and rates in monospace
 A design-first Wayland desktop shell, written entirely in Rust.
@@ -328,6 +326,8 @@ A view is a list of nodes; nodes[root] is the top one and children are indices. 
 A volume this full turns its ring amber
 A wallpaper is already being generated
 A warm header bar, soft surfaces and orange accents.
+A wave rises from the bottom and washes the new image in
+A wave spreads from the pointer or the centre
 A website or feed address
 A wide rail of flower buttons and tiles inside a screen frame
 A work desk along the bottom: focus timer in the middle, tasks, notes and system load in zones of their own
@@ -374,6 +374,7 @@ Access
 Access denied
 Accessibility
 Account
+Account care
 Account removed from the keyring
 Account type
 Accounts aren't available
@@ -457,9 +458,11 @@ Add owner/name repositories in Studio → Plugins → CI status
 Add rule
 Add skill
 Add slash command
+Add someone
 Add source folders in Settings to enable Back up now.
 Add the WebAssembly target
 Add the command {name} to {dir}
+Add the first person who will use this computer.
 Add the launcher
 Add the subscriptions of an OPML file (from another feed reader)
 Add the sunnah prayers
@@ -503,7 +506,9 @@ Adjusts mid-tones at night (1 = unchanged)
 Admin helper unavailable
 Administrator
 Administrator rights needed, but no authentication agent answered
+Administrators
 Administrators can install software, change system settings and manage other users.
+Administrators: {n}
 Advanced or scoped grant; inspect its native details below.
 Adwaita-style icons with many extra app icons; no longer maintained
 Aeneid, Book V
@@ -557,7 +562,6 @@ All processes
 All sound
 All sound muted
 All systems up
-All themes
 All time
 All topics
 All types
@@ -886,6 +890,7 @@ Automatic (DHCP)
 Automatic depth split
 Automatic login
 Automatic picks GPU Screen Recorder, then wf-recorder, then the built-in encoder (AV1, no sound)
+Automatic sign-in is on for {name}
 Automatically hide and show the Dock
 Automatically unlock this keyring whenever I'm logged in
 Autostart is enabled but its generated configuration is not connected. Run `mandara setup` to repair it.
@@ -1888,6 +1893,7 @@ Create
 Create a collection
 Create a note (Markdown); a leading #Topic files it there (made if missing)
 Create a read-only snapshot?
+Create another account on this computer.
 Create folder
 Create snapshot…
 Create support report
@@ -2211,7 +2217,7 @@ Display manager
 Display name
 Display settings…
 Displays
-Dissolve: the old image burns away along a glowing edge
+Dissolve
 Distance from the edge
 Distance from the middle to the items; it grows on its own when many items need room
 Distance from the screen edge (floating styles and the floating frame)
@@ -2411,6 +2417,7 @@ Edit button on images; {path} is the image, e.g. swappy -f {path}
 Edit desktop
 Edit individual values in your compositor's shortcuts. Save keeps a backup, checks the configuration and applies the change. Computed bindings stay read-only.
 Edit on desktop
+Edit profile
 Edit the desktop: move, resize, add and remove desktop widgets on the desktop itself (off / toggle leave)
 Edit this value in its source configuration to preserve its formatting.
 Edit user
@@ -2541,7 +2548,9 @@ Events
 Events come from Studio → Calendar.
 Events from your calendars in the clock panel. Add one with mandara msg calendar add <url or .ics> [name]
 Every
+Every account has a password, and none is locked
 Every app as a large icon in a card in the middle of the screen, with category chips
+Every app follows the settings above until you add one.
 Every app icon in the launcher sits on one shape, so they read as a set; Theme's own keeps each icon as drawn. The dock draws freestanding icons.
 Every app with a launcher entry, and where it came from. Uninstalling uses that app's own package manager and always shows what will happen first. Drop an AppImage, Flatpak, archive or package here to install it.
 Every bar item sits on a capsule of its own, in any bar style
@@ -2585,6 +2594,7 @@ Every {every} · last check {span} ago
 Every {time}
 Everyday info
 Everyday use: their own files and settings.
+Everyone
 Everything
 Everything comes in time to him who knows how to wait.
 Everything is up to date
@@ -3157,7 +3167,7 @@ Glass pills
 Glass pills and island: their corners. Edge frame: the hover chips, and the frame's ends when it floats
 Glass rim
 Glass tube clock
-Glitch: slices shear sideways with a colour split, then settle
+Glitch
 Global
 Gloss
 Glossy detailed icons based on Faenza, made for dark themes
@@ -3235,7 +3245,6 @@ Half past {hour}
 Halftone
 Halftone cover
 Halftone dots
-Halftone dots or pen hatching in the far corner of panels, the launcher and notifications
 Hamlet I.3
 Hamlet II.2
 Hanafi
@@ -3249,7 +3258,6 @@ Hands over numerals
 Hangs from the top edge with curved shoulders
 Hard
 Hard disk
-Hard shadow
 Hasan
 Hatred does not cease by hatred at any time: hatred ceases by love, this is an old rule.
 He who has begun has half done. Dare to be wise; begin!
@@ -3584,6 +3592,7 @@ If you shed tears when you miss the sun, you also miss the stars.
 If you shut your door to all errors truth will be shut out.
 If you sing of beauty though alone in the heart of the desert you will have an audience.
 If you venture in pursuit of glory, don't be satisfied with less than the stars.
+Ignore lists are matched locally and stay on this computer.
 Ignored players
 Illegal instruction
 Illness, loss and long nights are not wasted when met with patience.
@@ -3607,7 +3616,6 @@ Import a WireGuard (.conf) or OpenVPN (.ovpn) profile
 Import a local app-template document without enabling new entries
 Import a profile
 Import and export
-Imported templates can run app setup commands. Check their instructions before switching them on. Theme changes use installed files without downloading again.
 Imported {added} of {total} feeds
 Imported {name}
 Imported {name} — switch it on above
@@ -3626,7 +3634,6 @@ In the slideshow playlist: click to remove
 In the store
 In this folder
 In use
-In use: terminal {terminal} · file manager {files} · browser {browser}
 In your language, the hadith meanings are AI renderings of the meaning, not published translations.
 In {minutes} min
 In {n} days
@@ -3646,10 +3653,8 @@ Initial target language code; choose from the provider's language list in the pa
 Initialize a new encrypted backup repository
 Initialize repository
 Initializing repository…
-Ink
 Ink black
 Ink lines
-Ink outlines
 Inline chart
 Inner padding
 Input
@@ -4199,7 +4204,6 @@ Live wallpaper access is not available to this plugin.
 Live wallpaper request as JSON
 Live wallpapers need the running shell.
 Live window previews or app icons
-Live — what's playing now
 Living to Tell the Tale
 Lo-fi & chill
 Load
@@ -4263,6 +4267,7 @@ Lock the screen before sleeping
 Lock when the lid closes
 Lock, log out, sleep, hibernate, restart or shut down
 Locked
+Locked accounts: {n}
 Locked {device}
 Locked · {size}
 Locking
@@ -4457,6 +4462,7 @@ Mandara reads {compositor}'s checker from its documented output; tell us on GitH
 Mandara replaces this tool: retire the line in Maintenance to take the key over
 Mandara restores this arrangement when the shell starts.
 Mandara shows what it is and what will happen before anything is installed.
+Mandara shows when an app uses your microphone, camera or screen. It never hears or sees the content.
 Mandara starts the enabled entries at your next login.
 Mandara starts these at login
 Mandara updates
@@ -5001,6 +5007,7 @@ No app matches “{query}”
 No app opens {type} files — choose one in Studio → Applications → Defaults
 No apps are playing sound
 No apps here
+No apps ignored yet.
 No apps in the tray
 No apps match “{query}”
 No articles yet
@@ -5169,7 +5176,7 @@ No repositories yet
 No repository named {repo} in your project folders
 No result #{index} for {query} ({count} results)
 No results
-No rules yet: every app follows the settings above.
+No rules yet
 No saved connection "{name}"
 No saved networks
 No screen took the warmer colours. Run `mandara msg nightlight status` to see what Mandara found.
@@ -5332,6 +5339,7 @@ Nothing kept in the dock yet: add apps, or right-click a running app's icon → 
 Nothing learnt yet: open a few apps from the launcher
 Nothing matches
 Nothing matches “{query}”
+Nothing needs your attention right now.
 Nothing new
 Nothing on your list. Type a task and press Enter.
 Nothing playing
@@ -5370,7 +5378,6 @@ Notifications from your apps land here
 Notifications in their own tab after yours, instead of a card
 Notifications is a built-in tab after yours (switch it under Behaviour)
 Notifications kept
-Notifications pop up as comic speech bubbles, their tail toward the notification corner
 Notifications tab
 Notify
 Notify about crashes
@@ -5532,6 +5539,9 @@ Only sounds you cause (volume, screenshots) and battery alerts play
 Only split bars have gaps: glass pills, island, micro pill and notch
 Only stations you added can be removed
 Only tags and workspaces with windows (plus the one you are on)
+Only that an app has it open, never what it sees.
+Only that an app is sharing or recording it, never the picture.
+Only that an app is using it, never what it hears.
 Only the built-in encoder uses this; the others follow Resolution
 Only the first {count} checks run
 Only the main display shows the lock screen; others stay black (OLED friendly)
@@ -5821,10 +5831,10 @@ Peek at the coming days' steps
 Peek at the next ayahs
 Peek on workspace switch
 Pen
-Pen hatching
 Pending package updates from pacman, the AUR, APT, DNF, Zypper, XBPS, apk and Flatpak, installed with live progress; NixOS generations
 Pending updates by source (the last check; runs one if there is none)
 Pentagon
+People
 People around you
 People who use this computer
 People, sign-in, lock and privacy
@@ -6117,6 +6127,7 @@ Priority {priority}
 Priority: the higher one is joined when several are in range
 Prism dispersion
 Privacy
+Privacy at a glance
 Privacy indicators
 Private community
 Private: recorded only on this computer
@@ -6690,7 +6701,6 @@ Rings and numbers
 Rings, one icon, labelled numbers or a small live graph beside each number; a click opens the panel either way
 Ripple
 Ripple offset
-Ripple: a wave spreads from the pointer or the centre
 Rise from below
 Rising
 River has no such setting
@@ -6744,7 +6754,6 @@ Rule
 Rule under the header
 Ruled
 Ruled to-do list
-Rules
 Rumi
 Run
 Run Mandara's interface commands (open panels, control media and volume, post notifications)
@@ -6811,7 +6820,6 @@ Same as the bar
 Same as the desktop
 Same fontconfig aliases browsers use for page text on Linux
 Same time
-Sample levels — play something to see it live
 Samuel Johnson
 Sand and Foam
 Sand dunes lit by a low sun
@@ -7160,7 +7168,6 @@ Sha'ban
 Shade every cell holding the selected cell's digit
 Shade the cells the selected cell sees
 Shaded
-Shading texture
 Shadow
 Shadow across
 Shadow blur
@@ -7209,7 +7216,7 @@ Shared memory
 Shared resources
 Sharing as {name}
 Sharing stopped
-Shatter: the old image breaks into shards that fall away
+Shatter
 Shawwal
 Sheet
 Sheet colour
@@ -7400,8 +7407,8 @@ Size of the capture toolbar and its hints
 Size of the floating card in the middle of the screen
 Size of the tabs and buttons
 Size unavailable
+Sketch
 Sketch transition
-Sketch: the outline is drawn first, then the image fills in
 Skill
 Skills
 Skills are acquired only through the repetition of actions.
@@ -7425,6 +7432,7 @@ Sleep means
 Sleep timer
 Sleep timer in the bar
 Slices
+Slices shear sideways with a colour split, then settle
 Slices: slanted strips around a big preview (Omarchy-style). Carousel: floating cards
 Slide
 Slide and merge the tiles to reach 2048, in the bar and on the desktop
@@ -7525,7 +7533,6 @@ Speckle
 Spectrum bars
 Specular rim
 Speech, 1997
-Speech-bubble notifications
 Speed
 Speed and efficiency
 Speed rays
@@ -7901,7 +7908,7 @@ Tasks on lined paper with square boxes
 Tasks, notes, focus timers and sign-in codes
 Taut
 Teal Dark
-Tear: the old image rips along a jagged seam and peels away
+Tear
 Technical details
 Technology
 Telemetry
@@ -8315,6 +8322,9 @@ The name is too long
 The network name is empty
 The neutral baseline: short chimes and clicks every desktop falls back to
 The new generation starts at the next boot
+The new image fades in over the old one
+The new image grows out of the centre
+The new image sweeps in from the left
 The new release is plugin {new}, not {old}; reinstall it from the marketplace
 The new track when music changes
 The new version is the same size
@@ -8325,8 +8335,12 @@ The newest one saved
 The next prayer and the time to it (needs the Prayer times plugin)
 The next prayer and time remaining
 The number puzzle with notes, hints and undo, in the bar and on the desktop
+The old image breaks into shards that fall away
+The old image burns away along a glowing edge
+The old image rips along a jagged seam and peels away
 The old pond: a frog jumps in — the sound of the water.
 The oldest go first
+The outline is drawn first, then the image fills in
 The package manager asks for a restart
 The package manager is busy
 The package manager needs a decision from you (a conflict or broken dependency). Nothing was forced; read the log and finish it in a terminal.
@@ -8513,6 +8527,7 @@ The visualizer listens through PulseAudio or PipeWire; start one to use it
 The volume beside the speaker icon
 The volume, brightness and mixer sliders in the main menu, panels and the sidebar
 The wallpaper Mandara is drawing
+The wallpaper changes instantly
 The wallpaper's own colour
 The weather on the desktop: the temperature, the sky, the place and the days ahead
 The widths Mod+R cycles through (switch-preset-column-width)
@@ -8720,7 +8735,7 @@ Thumbnails and post pictures, decoded at the size they're shown; off loads text 
 Thunderstorm
 Thunderstorms around. Better stay in.
 Ticks
-Tide: a wave rises from the bottom and washes the new image in
+Tide
 Tile
 Tile dock
 Tile patterns
@@ -8918,11 +8933,13 @@ Turn on
 Turn on App icons in the bar first: without icons the panel always lists every app
 Turn on Apply Mandara fonts to the desktop first
 Turn on Blur behind panels first
+Turn on Camera first
 Turn on Custom spring first
 Turn on Feeds
 Turn on Item capsules first
 Turn on Magnification first
 Turn on Only at certain times first
+Turn on Privacy indicators first
 Turn on Refresh in the background first
 Turn on Rim light first
 Turn on Screen frame first
@@ -9425,6 +9442,7 @@ Weight of body text across the shell
 Well done is better than well said.
 Were the diver to think on the jaws of the shark, he would never lay hands on the precious pearl.
 Western (123)
+What Mandara can see
 What a middle click between and around the bar's items does
 What a new game deals; the game's New button can pick another
 What changed between two NixOS generations (packages and closure size)
@@ -10460,6 +10478,7 @@ your default
 {count} entries for other desktops (not started here)
 {count} files selected
 {count} h
+{count} ignored
 {count} images
 {count} in the last 7 days
 {count} in the last 7 days · {new} new
@@ -10626,6 +10645,7 @@ your default
 {m}m
 {name} and {count} more
 {name} doesn't answer DDC/CI (enable it in the monitor's menu)
+{name} has no password
 {name} is back up
 {name} is down
 {name} is idle — start something to see it here

@@ -26,6 +26,8 @@ use mandara_ui::bidi::Bidi as _;
 use mandara_ui::icons::icon;
 
 use super::StudioView;
+use super::compositor_page::button;
+use super::grouped;
 use crate::tokens::*;
 
 /// The privilege helper the change runs through.
@@ -191,37 +193,28 @@ impl KeyringsCard {
         ipc.fire(vec!["keepassxc".into(), "unlock".into()]);
     }
 
-    fn button(p: &MandaraPalette, id: &'static str, label: String, ic: &'static str, primary: bool) -> gpui::Stateful<gpui::Div> {
-        use mandara_ui::components::buttons::{Ink, designed};
-        // The classic primary fades on hover; the designs deepen its fill.
-        let ink = if primary { Ink { bg: Some(p.primary), hover: p.primary.mix(p.on_primary, ALPHA_8), outline: None } } else { Ink { bg: Some(p.surface_container_high), hover: p.surface_container, outline: None } };
-        let id = gpui::ElementId::from(id);
-        let el = div().id(id.clone()).h(px(DIM_32_PX)).px(px(SPACE_12_PX)).flex_none();
-        designed(el, id, DIM_32_PX, false, ink, Some(p), |el| {
-            el.rounded(px(RADIUS_11_PX))
-                .when(primary, |el| el.bg(p.primary.hsla()).hover(|s| s.opacity(ALPHA_90)))
-                .when(!primary, |el| el.bg(p.surface_container_high.hsla()).hover(|s| s.bg(p.surface_container.hsla())))
-        })
-            .row()
-            .items_center()
-            .gap(px(SPACE_7_PX))
-            .cursor_pointer()
-            .text_size(px(TEXT_12_5_PX))
-            .font_weight(FontWeight::MEDIUM)
-            .when(primary, |el| el.text_color(p.on_primary.hsla()))
-            .child(icon(ic, ICON_15_PX, if primary { p.on_primary } else { p.on_surface }))
-            .child(label)
-    }
-
+    /// One row of the keyrings group: a tonal icon seat, the name over its
+    /// worded state (the state never depends on the tile's colour alone) and
+    /// the row's pill action.
     fn entry(p: &MandaraPalette, ic: &'static str, name: String, sub: String, ok: bool, control: Option<AnyElement>) -> AnyElement {
         div()
-            .min_h(px(DIM_52_PX))
-            .px(px(SPACE_14_PX))
-            .py(px(SPACE_8_PX))
+            .min_h(px(M3_ROW_MIN_H_PX))
+            .px(px(M3_ROW_PAD_X_PX))
+            .py(px(M3_ROW_PAD_Y_PX))
             .row()
             .items_center()
-            .gap(px(SPACE_12_PX))
-            .child(div().size(px(DIM_32_PX)).flex_none().rounded(px(RADIUS_10_PX)).bg(p.surface_container_high.hsla()).row().items_center().justify_center().child(icon(ic, ICON_15_PX, if ok { p.success_emerald } else { p.primary })))
+            .gap(px(GROUP_ROW_GAP_PX))
+            .child(
+                div()
+                    .flex_none()
+                    .size(px(GROUP_TILE_PX))
+                    .rounded(px(SHAPE_SM_PX))
+                    .bg(if ok { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+                    .row()
+                    .items_center()
+                    .justify_center()
+                    .child(icon(ic, ICON_17_PX, if ok { p.primary } else { p.on_surface_variant })),
+            )
             .child(
                 div()
                     .flex_1()
@@ -229,8 +222,8 @@ impl KeyringsCard {
                     .row()
                     .flex_col()
                     .gap(px(SPACE_3_PX))
-                    .child(div().font_weight(FontWeight::MEDIUM).text_color(p.on_surface.hsla()).child(name))
-                    .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(sub)),
+                    .child(div().text_size(px(TEXT_14_5_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface.hsla()).child(name))
+                    .child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(sub))),
             )
             .children(control)
             .into_any_element()
@@ -238,7 +231,9 @@ impl KeyringsCard {
 
     fn confirm_card(&self, p: &MandaraPalette, c: &Confirm, cx: &mut Context<Self>) -> AnyElement {
         let mono = mandara_ui::fonts::fonts(cx).mono.clone();
-        let apply = Self::button(p, "kr-apply", t("Apply").to_string(), "check", true).when(!c.runnable, |el| el.opacity(ALPHA_40).cursor_default());
+        // The plan waiting for consent: a tonal primary surface, the plan
+        // itself in mono, and the two pills that decide it.
+        let apply = button("kr-apply", "check", t("Apply"), true, p).when(!c.runnable, |el| el.opacity(ALPHA_40).cursor_default());
         let apply = if c.runnable { apply.on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.apply(cx))) } else { apply };
         let title = match c.action {
             Action::Add => t("Unlock your keyrings when you log in?"),
@@ -248,12 +243,10 @@ impl KeyringsCard {
             .row()
             .flex_col()
             .gap(px(SPACE_10_PX))
-            .p(px(SPACE_14_PX))
-            .rounded(px(RADIUS_18_PX))
-            .border_1()
-            .border_color(p.primary.with_alpha(ALPHA_50).hsla())
-            .bg(p.surface_container.hsla())
-            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(title))
+            .p(px(SPACE_16_PX))
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.primary_container.hsla())
+            .child(div().text_size(px(TEXT_15_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(title))
             .child({
                 let (scroll, bar) = mandara_ui::scrollbar::keyed("kr-plan");
                 let plan = div()
@@ -262,7 +255,7 @@ impl KeyringsCard {
                     .overflow_y_scroll()
                     .track_scroll(&scroll)
                     .p(px(SPACE_10_PX))
-                    .rounded(px(RADIUS_12_PX))
+                    .rounded(px(SHAPE_LG_PX))
                     .bg(p.surface_container_high.hsla())
                     .font_family(mono)
                     .text_size(px(TEXT_11_5_PX))
@@ -270,13 +263,13 @@ impl KeyringsCard {
                     .child(SharedString::from(c.plan.clone()));
                 mandara_ui::scrollbar::with_scrollbar(plan, &scroll, &bar, p)
             })
-            .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(if c.runnable {
+            .child(div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface.hsla()).child(mandara_ui::bidi::paragraph(if c.runnable {
                 t("Mandara asks for your administrator password, backs up greetd's PAM file and changes only its own marked lines.")
             } else {
                 t("Fix the errors in the plan first.")
-            }))
+            })))
             .child(
-                div().row().gap(px(SPACE_6_PX)).child(apply).child(Self::button(p, "kr-cancel", t("Cancel").to_string(), "close", false).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                div().row().flex_wrap().gap(px(SPACE_6_PX)).child(apply).child(button("kr-cancel", "close", t("Cancel"), false, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     this.confirm = None;
                     cx.notify();
                 }))),
@@ -303,9 +296,9 @@ impl Render for KeyringsCard {
                 let control = if !plan.errors.is_empty() {
                     None
                 } else if plan.changes() && !plan.nothing_installed() {
-                    Some(Self::button(&p, "kr-setup", t("Set up").to_string(), "arrow", true).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.plan_change(Action::Add, cx))).into_any_element())
+                    Some(button("kr-setup", "arrow", t("Set up"), true, &p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.plan_change(Action::Add, cx))).into_any_element())
                 } else if plan.modules.iter().any(ModuleStatus::by_mandara) {
-                    Some(Self::button(&p, "kr-remove", t("Remove").to_string(), "undo", false).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.plan_change(Action::Remove, cx))).into_any_element())
+                    Some(button("kr-remove", "undo", t("Remove"), false, &p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.plan_change(Action::Remove, cx))).into_any_element())
                 } else {
                     None
                 };
@@ -330,27 +323,63 @@ impl Render for KeyringsCard {
                 },
                 _ => t("Not running").to_string(),
             };
-            let unlock = Self::button(&p, "kr-keepassxc", t("Unlock now").to_string(), "key", false).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.unlock_keepassxc(cx)));
+            let unlock = button("kr-keepassxc", "key", t("Unlock now"), false, &p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.unlock_keepassxc(cx)));
             rows.push(Self::entry(&p, "key", t("KeePassXC").to_string(), sub, self.keepass.as_ref().is_some_and(|s| s.any_locked() == Some(false)), Some(unlock.into_any_element())));
         }
-        let refresh = Self::button(&p, "kr-refresh", t("Refresh").to_string(), "refresh", false).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.detect(cx)));
+        let refresh = button("kr-refresh", "refresh", t("Refresh"), false, &p)
+            // Reading the PAM files and KeePassXC's status runs in the
+            // background; the pill dims while it does.
+            .when(self.detecting, |el| el.opacity(ALPHA_40).cursor_default())
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.detect(cx)));
         let confirm = self.confirm.clone().map(|c| self.confirm_card(&p, &c, cx));
+        // The card is its own eyebrow-headed section, like the registry folds
+        // above: a tonal group with the Refresh pill in the header.
         div()
             .row()
             .flex_col()
-            .gap(px(SPACE_6_PX))
+            .gap(px(GROUP_HEADER_GAP_PX))
             .child(
                 div()
-                    .px(px(SPACE_6_PX))
+                    .px(px(SPACE_4_PX))
                     .row()
                     .items_center()
                     .justify_between()
-                    .child(div().text_size(px(TEXT_12_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(t("Unlock at login")))
+                    .gap(px(SPACE_12_PX))
+                    .child(
+                        div()
+                            .row()
+                            .items_center()
+                            .gap(px(SPACE_10_PX))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .size(px(DIM_28_PX))
+                                    .rounded(px(SHAPE_SM_PX))
+                                    .bg(p.primary_container.hsla())
+                                    .row()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon("lock-open", ICON_15_PX, p.primary)),
+                            )
+                            .child(div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(t("Unlock at login"))),
+                    )
                     .child(refresh),
             )
             .children(confirm)
-            .child(div().row().flex_col().py(px(SPACE_4_PX)).rounded(px(RADIUS_18_PX)).bg(p.surface_container.hsla()).children(rows))
-            .when_some(self.message.clone(), |el, (ok, text)| el.child(div().px(px(SPACE_6_PX)).text_size(px(TEXT_12_PX)).text_color(if ok { p.on_surface_variant.hsla() } else { p.urgent_coral.hsla() }).child(text)))
+            .child(grouped::group(rows, false, &p))
+            .when_some(self.message.clone(), |el, (ok, text)| {
+                el.child(
+                    div()
+                        .px(px(SPACE_6_PX))
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_6_PX))
+                        .text_size(px(TEXT_12_PX))
+                        .text_color(if ok { p.on_surface_variant.hsla() } else { p.urgent_coral.hsla() })
+                        .child(icon(if ok { "check" } else { "alert" }, ICON_13_PX, if ok { p.success_emerald } else { p.urgent_coral }))
+                        .child(mandara_ui::bidi::paragraph(text)),
+                )
+            })
     }
 }
 

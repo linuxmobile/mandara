@@ -1,17 +1,22 @@
 //! Studio → Plugins: the plugin detail and settings modals.
 //!
-//! Clicking a plugin card opens its **product page** over Studio: a hero
-//! over the plugin's blurred cover with the icon, name, maker and the
-//! Get / On button; an info strip (category, version, access, where it
-//! fits); the cover art band with "more like this"; the description; what's
-//! new (an update); what it may access (built-ins: the system services they
-//! use; third-party: their manifest permissions); its settings; where it
-//! fits (add to the bar or sidebar); and managing it (homepage, folder,
-//! remove / restore, uninstall). The **settings modal** lists every setting that
-//! belongs to the plugin — its `[plugins.settings.<id>]` table, the shell
-//! sections it owns (weather → units, wallpaper → the whole wallpaper
-//! section, …) and, for third-party plugins, the `[[settings]]` its
-//! plugin.toml declares — with the same live controls as every other page.
+//! Clicking a plugin card opens its **product page** over Studio, the M3E
+//! detail pattern: a hero over the plugin's blurred cover (icon, name,
+//! maker and the Get / On / Update action), a tonal info strip (category,
+//! version, access, where it fits), the cover with "more like this" as a
+//! small shelf, then eyebrow-headed tonal sections for the description,
+//! what's new (an update), what it may access (built-ins: the system
+//! services they use; third-party: their manifest permissions), its
+//! settings, where it fits (add to the bar or sidebar) and managing it
+//! (homepage, folder, remove / restore, uninstall).
+//!
+//! The **settings modal** is the same detail page's settings face: the
+//! plugin's identity hero, then every setting that belongs to it — its
+//! `[plugins.settings.<id>]` table, the shell sections it owns (weather →
+//! units, wallpaper → the whole wallpaper section, …) and, for third-party
+//! plugins, the `[[settings]]` its plugin.toml declares — as grouped M3E
+//! rows with the same live controls (switches, sliders with their value,
+//! segmented choices, text fields) as every other page, no dividers.
 //!
 //! Both spring in over a dimmed scrim, close on Esc, a click outside or the
 //! close button, and keep keyboard focus inside while open.
@@ -35,7 +40,7 @@ use super::designer::{Lane, bar_capable, place};
 use mandara_ui::plugins::lifecycle::Action;
 use super::market_page::reload_plugins;
 use super::store_page as store;
-use super::{PLUGIN_CATEGORIES, StudioView, grid, plugin_icon, plugin_tile};
+use super::{PLUGIN_CATEGORIES, StudioView, expressive, grid, plugin_icon, plugin_tile};
 use crate::registry::{self, Control, Section, Setting};
 use crate::tokens::*;
 
@@ -124,7 +129,7 @@ const START_WIDTH: f32 = 0.94;
 const DETAIL_WIDTH: f32 = 820.0;
 const SETTINGS_WIDTH: f32 = 760.0;
 const EDGE_MARGIN: f32 = 16.0;
-const CARD_RADIUS: f32 = 30.0;
+const CARD_RADIUS: f32 = SHAPE_XL_PX;
 const CARD_PAD: f32 = 14.0;
 /// The close button's inset from the card padding.
 const CLOSE_INSET: f32 = 10.0;
@@ -159,13 +164,14 @@ const HERO_WASH_TOP_ALPHA: f32 = 0.1;
 /// Info strip cells, permission cards.
 const INFO_GRID: CardGrid = CardGrid { min_w: 140.0, max_w: 1000.0, gap: SPACE_8_PX };
 const PERMISSION_GRID: CardGrid = CardGrid { min_w: 300.0, max_w: 1000.0, gap: SPACE_8_PX };
-/// Art band: the cover's share beside "more like this", the width below
-/// which they stack, corner radius, and the related tiles.
-const PREVIEW_MAIN_SHARE: f32 = 0.66;
-const PREVIEW_STACK_BELOW_PX: f32 = 520.0;
+/// The cover preview: its corner radius, its tallest draw, and how many
+/// "more like this" tiles the shelf holds.
 const PREVIEW_RADIUS: f32 = 20.0;
+const PREVIEW_MAX_H: f32 = 300.0;
 const RELATED_MAX: usize = 2;
-const RELATED_STACKED_ASPECT: f32 = 0.32;
+/// A shelf tile's icon seat and its least width.
+const RELATED_TILE: f32 = 34.0;
+const RELATED_MIN_W: f32 = 220.0;
 /// Setting names previewed on the settings card.
 const SETTINGS_PREVIEW_MAX: usize = 4;
 const SETTINGS_TILE: f32 = 46.0;
@@ -545,9 +551,76 @@ fn chip(text: String, color: Color) -> gpui::Div {
         .child(text)
 }
 
-/// A product-page section: its title, then the caller's content.
-pub(super) fn section(title: &'static str, p: &MandaraPalette) -> gpui::Div {
-    div().row().flex_col().gap(px(SPACE_10_PX)).child(div().text_size(px(TEXT_15_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(title))
+/// A product-page section: an eyebrow header with its glyph seat, then the
+/// caller's grouped content (a tonal panel, a grid of tonal rows, a list).
+pub(super) fn section(glyph: &'static str, title: &'static str, p: &MandaraPalette) -> gpui::Div {
+    div()
+        .row()
+        .flex_col()
+        .gap(px(SPACE_10_PX))
+        .child(
+            div()
+                .px(px(SPACE_4_PX))
+                .row()
+                .items_center()
+                .gap(px(SPACE_8_PX))
+                .child(
+                    div()
+                        .flex_none()
+                        .size(px(DIM_28_PX))
+                        .rounded(px(SHAPE_SM_PX))
+                        .bg(p.primary_container.hsla())
+                        .row()
+                        .items_center()
+                        .justify_center()
+                        .child(icon(glyph, ICON_15_PX, p.primary)),
+                )
+                .child(
+                    div()
+                        .text_size(px(M3_EYEBROW_PX))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(p.primary.hsla())
+                        .child(mandara_ui::bidi::paragraph(title)),
+                ),
+        )
+}
+
+/// A tonal container inside a section: one step above the modal's surface,
+/// so grouped rows read as one calm block without a divider.
+fn panel(p: &MandaraPalette) -> gpui::Div {
+    div()
+        .w_full()
+        .min_w(px(0.0))
+        .rounded(px(SHAPE_LG_PX))
+        .bg(p.surface_container.hsla())
+        .p(px(SPACE_14_PX))
+        .row()
+        .flex_col()
+        .gap(px(SPACE_10_PX))
+}
+
+/// A quiet status line: a tonal glyph and a message that may wrap.
+fn note_row(glyph: &'static str, tone: Color, text: impl Into<SharedString>, p: &MandaraPalette) -> gpui::Div {
+    div()
+        .w_full()
+        .min_w(px(0.0))
+        .rounded(px(SHAPE_LG_PX))
+        .bg(tone.with_alpha(ALPHA_12).hsla())
+        .px(px(SPACE_14_PX))
+        .py(px(SPACE_10_PX))
+        .row()
+        .items_start()
+        .gap(px(SPACE_8_PX))
+        .child(icon(glyph, ICON_14_PX, tone))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .text_size(px(TEXT_12_5_PX))
+                .line_height(px(LEADING_17_PX))
+                .text_color(p.on_surface.hsla())
+                .child(mandara_ui::bidi::paragraph(text.into())),
+        )
 }
 
 /// A destructive action (remove, uninstall), filled once it asks to confirm.
@@ -740,8 +813,23 @@ impl StudioView {
             ModalView::Settings => self.plugin_settings_body(&m, full_w, cfg, p, cx),
             ModalView::Permissions => div()
                 .p(px(BODY_PAD)).row().flex_col().gap(px(SPACE_16_PX))
-                .child(div().text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Permissions")))
-                .child(div().text_size(px(TEXT_14_PX)).child(m.display_name()))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_12_PX))
+                        .child(plugin_tile(&m, SETTINGS_TILE, true, self.modal.scale, p))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .row()
+                                .flex_col()
+                                .gap(px(SPACE_3_PX))
+                                .child(div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(t("Permissions")))
+                                .child(div().text_size(px(TEXT_18_PX)).font_weight(FontWeight::SEMIBOLD).child(m.display_name())),
+                        ),
+                )
                 .children(self.plugin_grants(&m, cfg, p, cx))
                 .children(self.modal.message.as_ref().map(|(ok, message)| super::form::note(message, !ok, p)))
                 .child(action("plugin-permissions-done", "check", t("Done").into(), true, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.close_plugin(cx))))
@@ -831,10 +919,11 @@ impl StudioView {
         )
     }
 
-    /// The product page: a hero over the plugin's blurred cover with the
-    /// icon, name, maker and Get / On; an info strip; the cover art band
-    /// with "more like this"; the description; what's new; privacy and
-    /// system access; settings; where it fits; and managing it.
+    /// The product page (the M3E detail pattern): a hero over the plugin's
+    /// blurred cover with the icon, name, maker and Get / On / Update; a
+    /// tonal info strip; the cover with "more like this" as a shelf; then
+    /// eyebrow-headed tonal sections for the description, what's new,
+    /// privacy and system access, settings, where it fits and managing it.
     fn plugin_detail_body(&mut self, m: &PluginManifest, width: f32, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         store::covers_begin(cx.entity().downgrade());
         let enabled = cx.global::<PluginRegistry>().is_enabled(&m.id, &cfg.plugins);
@@ -847,7 +936,7 @@ impl StudioView {
         let essential = if builtin { mandara_plugins::lifecycle::essential_reason(&m.id) } else { None };
         let unsupported = if builtin { mandara_plugins::lifecycle::platform_reason(&m.id) } else { None };
         let removed = builtin && cfg.plugins.is_removed(&m.id);
-        let (origin_label, origin_color) = origin(m, p);
+        let (origin_label, _) = origin(m, p);
         let author = if m.author.is_empty() { t("Unknown author").to_string() } else { m.author.clone() };
         let byline = if m.version.is_empty() { tf("by {author}", &[("author", &author)]) } else { tf("by {author} · v{version}", &[("author", &author), ("version", &m.version)]) };
         let has_settings = has_settings(m);
@@ -871,10 +960,10 @@ impl StudioView {
             .row()
             .flex_wrap()
             .gap(px(SPACE_6_PX))
-            .child(chip(tr(origin_label), origin_color))
-            .child(chip(tr(category(m)), p.secondary))
-            .when(removed, |el| el.child(chip(t("Removed").to_string(), p.urgent_coral)))
-            .when(!enabled && !removed, |el| el.child(chip(t("Off").to_string(), p.on_surface_variant)));
+            .child(expressive::badge(tr(origin_label), p.primary_container, p.primary))
+            .child(expressive::badge(tr(category(m)), p.surface_container_high, p.on_surface_variant))
+            .when(removed, |el| el.child(expressive::badge(t("Removed"), p.urgent_coral.with_alpha(ALPHA_15), p.urgent_coral)))
+            .when(!enabled && !removed, |el| el.child(expressive::badge(t("Off"), p.surface_container_high, p.on_surface_variant)));
         let hero = div()
             .relative()
             .w(px(width))
@@ -943,12 +1032,12 @@ impl StudioView {
                 .min_w(px(0.0))
                 .px(px(SPACE_14_PX))
                 .py(px(SPACE_12_PX))
-                .rounded(px(RADIUS_16_PX))
+                .rounded(px(SHAPE_LG_PX))
                 .bg(p.surface_container.hsla())
                 .row()
                 .flex_col()
                 .gap(px(SPACE_4_PX))
-                .child(div().text_size(px(TEXT_10_5_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(label))
+                .child(div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(label))
                 .child(div().row().items_center().gap(px(SPACE_6_PX)).child(icon(glyph, ICON_14_PX, p.primary)).child(div().min_w(px(0.0)).text_size(px(TEXT_13_5_PX)).font_weight(FontWeight::SEMIBOLD).font_features(mandara_ui::fonts::tabular_nums()).truncate().child(value)))
                 .into_any_element()
         };
@@ -960,57 +1049,83 @@ impl StudioView {
         ];
         let info_strip = grid::fit(inner_w, INFO_GRID).balanced(cells.len()).render(cells);
 
-        // ── Art band: the cover, and more like this ─────────────────────
+        // ── Cover and the "more like this" shelf ────────────────────────
         let related: Vec<PluginManifest> = if builtin {
             let mine = category(m);
             cx.global::<PluginRegistry>().manifests().filter(|o| o.id != m.id && o.origin == PluginOrigin::Builtin && category(o) == mine && store::art_of(o).is_some()).take(RELATED_MAX).cloned().collect()
         } else {
             Vec::new()
         };
-        let side_by_side = !related.is_empty() && inner_w >= PREVIEW_STACK_BELOW_PX;
-        let main_w = if side_by_side { ((inner_w - SPACE_10_PX) * PREVIEW_MAIN_SHARE).floor() } else { inner_w };
-        let main_h = (main_w * STORE_COVER_ASPECT).floor();
+        let cover_h = (inner_w * STORE_COVER_ASPECT).floor().min(PREVIEW_MAX_H);
         let preview = div()
             .relative()
             .flex_none()
+            .w_full()
+            .min_w(px(0.0))
             .rounded(px(PREVIEW_RADIUS))
             .overflow_hidden()
-            .child(store::art_box(art, main_w, main_h, scale, store::Detail::Sharp, store::plugin_placeholder(m, main_w, main_h, p)))
+            .child(store::art_box(art, inner_w, cover_h, scale, store::Detail::Sharp, store::plugin_placeholder(m, inner_w, cover_h, p)))
             .child(store::rim_overlay(PREVIEW_RADIUS, p));
-        let mut band = div().row().gap(px(SPACE_10_PX)).when(!side_by_side, |el| el.flex_col()).child(preview);
+        let mut band = div().row().flex_col().gap(px(SPACE_12_PX)).child(preview);
         if !related.is_empty() {
-            let side_w = if side_by_side { inner_w - SPACE_10_PX - main_w } else { inner_w };
-            let tile_h = if side_by_side { ((main_h - SPACE_10_PX * (related.len() - 1) as f32) / related.len() as f32).floor() } else { (side_w * RELATED_STACKED_ASPECT).floor() };
-            let mut side = div().row().flex_col().gap(px(SPACE_10_PX));
+            // A small shelf, not a second cover: each related plugin is one
+            // tonal row with its symbol, name and category.
+            let mut shelf = div().row().flex_wrap().gap(px(SPACE_8_PX));
             for o in &related {
                 let id = o.id.clone();
-                side = side.child(
+                shelf = shelf.child(
                     div()
                         .id(SharedString::from(format!("plugin-modal-related-{}", o.id)))
-                        .relative()
-                        .rounded(px(PREVIEW_RADIUS))
-                        .overflow_hidden()
+                        .flex_1()
+                        .min_w(px(RELATED_MIN_W))
+                        .p(px(SPACE_10_PX))
+                        .rounded(px(SHAPE_LG_PX))
+                        .bg(p.surface_container.hsla())
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_10_PX))
                         .cursor_pointer()
-                        .child(store::art_box(store::art_of(o), side_w, tile_h, scale, store::Detail::Sharp, store::plugin_placeholder(o, side_w, tile_h, p)))
-                        .child(div().absolute().top_0().left_0().size_full().bg(mandara_core::oklab_gradient(GRADIENT_VERTICAL_DEG, p.surface_dim.with_alpha(0.0), p.surface_dim.with_alpha(ALPHA_85))))
+                        .hover(|s| s.bg(p.surface_container_high.hsla()))
                         .child(
                             div()
-                                .absolute()
-                                .left_0()
-                                .right_0()
-                                .bottom_0()
-                                .p(px(SPACE_12_PX))
+                                .flex_none()
+                                .size(px(RELATED_TILE))
+                                .rounded(px(SHAPE_SM_PX))
+                                .bg(p.primary.with_alpha(ALPHA_12).hsla())
+                                .row()
+                                .items_center()
+                                .justify_center()
+                                .child(icon(plugin_icon(&o.id), ICON_17_PX, p.primary)),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.0))
                                 .row()
                                 .flex_col()
-                                .child(div().text_size(px(TEXT_10_5_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(t("More like this")))
-                                .child(div().text_size(px(TEXT_13_5_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(o.display_name())),
+                                .gap(px(SPACE_3_PX))
+                                .child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(o.display_name()))
+                                .child(div().text_size(px(TEXT_11_PX)).text_color(p.on_surface_variant.hsla()).truncate().child(tr(category(o)))),
                         )
-                        .child(store::rim_overlay(PREVIEW_RADIUS, p))
-                        .hover(|s| s.opacity(ALPHA_90))
+                        .child(icon(mandara_ui::bidi::dir_icon("chevron-right"), ICON_14_PX, p.on_surface_variant))
                         .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.open_plugin(&id, ModalView::Detail, window, cx))),
                 );
             }
-            band = band.child(side);
+            band = band.child(
+                div()
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_8_PX))
+                    .child(
+                        div()
+                            .px(px(SPACE_4_PX))
+                            .text_size(px(M3_EYEBROW_PX))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(p.primary.hsla())
+                            .child(t("More like this")),
+                    )
+                    .child(shelf),
+            );
         }
 
         // ── Privacy & system access ─────────────────────────────────────
@@ -1024,12 +1139,12 @@ impl StudioView {
                     .h_full()
                     .px(px(SPACE_14_PX))
                     .py(px(SPACE_12_PX))
-                    .rounded(px(RADIUS_16_PX))
+                    .rounded(px(SHAPE_LG_PX))
                     .bg(p.surface_container.hsla())
                     .row()
                     .items_start()
                     .gap(px(SPACE_12_PX))
-                    .child(div().size(px(PERMISSION_TILE)).flex_none().rounded(px(RADIUS_11_PX)).row().items_center().justify_center().bg(tone.with_alpha(ALPHA_14).hsla()).child(icon(kind.icon(), ICON_16_PX, tone)))
+                    .child(div().size(px(PERMISSION_TILE)).flex_none().rounded(px(SHAPE_SM_PX)).row().items_center().justify_center().bg(tone.with_alpha(ALPHA_14).hsla()).child(icon(kind.icon(), ICON_16_PX, tone)))
                     .child(
                         div()
                             .flex_1()
@@ -1054,13 +1169,13 @@ impl StudioView {
             let mut card = div()
                 .px(px(SPACE_16_PX))
                 .py(px(SPACE_14_PX))
-                .rounded(px(RADIUS_18_PX))
+                .rounded(px(SHAPE_LG_PX))
                 .bg(p.surface_container.hsla())
                 .row()
                 .flex_wrap()
                 .items_center()
                 .gap(px(SPACE_12_PX))
-                .child(div().size(px(PERMISSION_TILE)).flex_none().rounded(px(RADIUS_11_PX)).row().items_center().justify_center().bg(p.primary.with_alpha(ALPHA_14).hsla()).child(icon("sliders", ICON_16_PX, p.primary)));
+                .child(div().size(px(PERMISSION_TILE)).flex_none().rounded(px(SHAPE_SM_PX)).row().items_center().justify_center().bg(p.primary_container.hsla()).child(icon("sliders", ICON_16_PX, p.primary)));
             if list.is_empty() {
                 card = card.child(div().flex_1().min_w(px(DIM_200_PX)).row().flex_col().gap(px(SPACE_3_PX)).child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).child(t("Nothing to set up"))).child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("This plugin works without settings."))));
             } else {
@@ -1167,21 +1282,19 @@ impl StudioView {
             }
         }
         let message = self.modal.message.clone().map(|(ok, text)| {
-            div()
-                .px(px(SPACE_14_PX))
-                .py(px(SPACE_10_PX))
-                .rounded(px(RADIUS_12_PX))
-                .text_size(px(TEXT_12_5_PX))
-                .bg(if ok { p.success_emerald.with_alpha(ALPHA_12).hsla() } else { p.urgent_coral.with_alpha(ALPHA_12).hsla() })
-                .text_color(if ok { p.success_emerald.hsla() } else { p.urgent_coral.hsla() })
-                .child(text)
+            note_row(
+                if ok { "check" } else { "alert" },
+                if ok { p.success_emerald } else { p.urgent_coral },
+                text,
+                p,
+            )
         });
         let whats_new = self.plugin_update_action(&m.id, p, cx).map(|update| {
-            section(t("What's new"), p).child(
+            section("download", t("What's new"), p).child(
                 div()
                     .px(px(SPACE_16_PX))
                     .py(px(SPACE_14_PX))
-                    .rounded(px(RADIUS_18_PX))
+                    .rounded(px(SHAPE_LG_PX))
                     .bg(p.warning_amber.with_alpha(ALPHA_10).hsla())
                     .row()
                     .flex_wrap()
@@ -1195,33 +1308,16 @@ impl StudioView {
         self.market_local_prime(cx);
         let flag_note = self.installed_flag(&m.id).map(|f| super::market_page::flag_note(&f, p));
         let essential_note = essential.map(|why| {
-            div()
-                .px(px(SPACE_14_PX))
-                .py(px(SPACE_10_PX))
-                .rounded(px(RADIUS_12_PX))
-                .row()
-                .items_start()
-                .gap(px(SPACE_8_PX))
-                .bg(p.primary.with_alpha(ALPHA_12).hsla())
-                .text_size(px(TEXT_12_5_PX))
-                .text_color(p.on_surface.hsla())
-                .child(icon("lock", ICON_14_PX, p.primary))
-                .child(div().flex_1().min_w(px(0.0)).child(mandara_ui::bidi::paragraph(tf("Part of Mandara's core, so it is always on. {reason}", &[("reason", &tr(why))]))))
+            note_row(
+                "lock",
+                p.primary,
+                tf("Part of Mandara's core, so it is always on. {reason}", &[("reason", &tr(why))]),
+                p,
+            )
         });
         // A plugin this system can't run says why in place of its switch.
         let unsupported_note = unsupported.map(|why| {
-            div()
-                .px(px(SPACE_14_PX))
-                .py(px(SPACE_10_PX))
-                .rounded(px(RADIUS_12_PX))
-                .row()
-                .items_start()
-                .gap(px(SPACE_8_PX))
-                .bg(p.on_surface.with_alpha(ALPHA_8).hsla())
-                .text_size(px(TEXT_12_5_PX))
-                .text_color(p.on_surface.hsla())
-                .child(icon("lock", ICON_14_PX, p.on_surface_variant))
-                .child(div().flex_1().min_w(px(0.0)).child(mandara_ui::bidi::paragraph(tr(why))))
+            note_row("lock", p.on_surface_variant, tr(why), p)
         });
 
         div()
@@ -1242,42 +1338,80 @@ impl StudioView {
                     .children(flag_note)
                     .children(message)
                     .child(band)
-                    .child(section(t("About"), p).child(div().text_size(px(TEXT_13_5_PX)).line_height(px(LEADING_21_PX)).text_color(p.on_surface.with_alpha(ALPHA_86).hsla()).when(rtl, |el| el.text_right()).child(mandara_ui::bidi::paragraph(m.display_description()))))
+                    .child(
+                        section("note", t("About"), p).child(
+                            panel(p).child(
+                                div()
+                                    .text_size(px(TEXT_13_5_PX))
+                                    .line_height(px(LEADING_21_PX))
+                                    .text_color(p.on_surface.with_alpha(ALPHA_86).hsla())
+                                    .child(mandara_ui::bidi::paragraph(m.display_description())),
+                            ),
+                        ),
+                    )
                     .children(whats_new)
-                    .child(section(if builtin { t("System access") } else { t("Permissions") }, p).child(permissions).children(grants))
-                    .child(section(t("Settings"), p).child(settings_card))
-                    .child(section(t("Fits in"), p).child(fits).child(placement))
-                    .child(section(t("Manage"), p).child(manage)),
+                    .child(section("key", if builtin { t("System access") } else { t("Permissions") }, p).child(permissions).children(grants))
+                    .child(section("sliders", t("Settings"), p).child(settings_card))
+                    .child(
+                        section("sidebar", t("Fits in"), p).child(
+                            panel(p)
+                                .child(fits)
+                                .child(placement),
+                        ),
+                    )
+                    .child(section("package", t("Manage"), p).child(panel(p).child(manage))),
             )
             .into_any_element()
     }
 
-    /// Keep credentials outside config-backed controls and omit inapplicable settings.
+    /// The settings modal: the plugin's identity hero, then every setting it
+    /// owns as grouped M3E rows (switches, sliders with their live value,
+    /// segmented choices, text fields; no dividers). Credentials stay outside
+    /// config-backed controls and inapplicable settings are omitted.
     fn plugin_settings_body(&mut self, m: &PluginManifest, width: f32, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let list = plugin_settings(m);
         let rtl = mandara_i18n::language().is_rtl();
         let fonts = mandara_ui::fonts::fonts(cx);
         let id = m.id.clone();
         let header = div()
-            .row()
-            .items_center()
-            .gap(px(SPACE_14_PX))
-            // Room for the close button.
-            .when(rtl, |el| el.pl(px(CLOSE_SIZE + CLOSE_CLEARANCE)))
-            .when(!rtl, |el| el.pr(px(CLOSE_SIZE + CLOSE_CLEARANCE)))
-            .child(plugin_tile(m, SETTINGS_TILE, true, self.modal.scale, p))
+            .relative()
+            .overflow_hidden()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.primary_container.hsla())
             .child(
                 div()
-                    .flex_1()
-                    .min_w(px(0.0))
-                    .row()
-                    .flex_col()
-                    .gap(px(2.0))
-                    .when(rtl, |el| el.items_end())
-                    .child(div().font_family(fonts.display.clone()).text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).child(tf("{plugin} settings", &[("plugin", &m.display_name())])))
-                    .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(tf("{n} settings · changes apply live", &[("n", &list.len())]))),
+                    .absolute()
+                    .inset_0()
+                    .bg(mandara_core::oklab_gradient(
+                        M3_HERO_GRADIENT_DEG,
+                        p.primary_container,
+                        p.primary_container.mix(p.tertiary, ALPHA_18),
+                    )),
             )
-            .child(action("plugin-modal-about", mandara_ui::bidi::dir_icon("chevron-right"), t("About").into(), false, p).on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.open_plugin(&id, ModalView::Detail, window, cx))));
+            .child(
+                div()
+                    .relative()
+                    .p(px(SPACE_18_PX))
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_14_PX))
+                    // Room for the close button.
+                    .when(rtl, |el| el.pl(px(CLOSE_SIZE + CLOSE_CLEARANCE)))
+                    .when(!rtl, |el| el.pr(px(CLOSE_SIZE + CLOSE_CLEARANCE)))
+                    .child(plugin_tile(m, SETTINGS_TILE, true, self.modal.scale, p))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .row()
+                            .flex_col()
+                            .gap(px(2.0))
+                            .when(rtl, |el| el.items_end())
+                            .child(div().font_family(fonts.display.clone()).text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(tf("{plugin} settings", &[("plugin", &m.display_name())])))
+                            .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(tf("{n} settings · changes apply live", &[("n", &list.len())]))),
+                    )
+                    .child(action("plugin-modal-about", mandara_ui::bidi::dir_icon("chevron-right"), t("About").into(), false, p).on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.open_plugin(&id, ModalView::Detail, window, cx)))),
+            );
         let mut body = if list.is_empty() {
             div()
                 .py(px(SPACE_30_PX))
@@ -1285,12 +1419,30 @@ impl StudioView {
                 .flex_col()
                 .items_center()
                 .gap(px(SPACE_8_PX))
-                .child(icon("sliders", ICON_26_PX, p.on_surface_variant.with_alpha(ALPHA_60)))
+                .child(
+                    div()
+                        .size(px(DIM_56_PX))
+                        .rounded(px(SHAPE_LG_PX))
+                        .bg(p.surface_container_high.hsla())
+                        .row()
+                        .items_center()
+                        .justify_center()
+                        .child(icon("sliders", ICON_26_PX, p.on_surface_variant)),
+                )
                 .child(div().font_weight(FontWeight::MEDIUM).child(t("Nothing to set up")))
                 .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("This plugin works without settings.")))
                 .into_any_element()
         } else {
-            self.rows_plain(&list, width - 2.0 * BODY_PAD, cfg, p, cx)
+            // The settings groups are tonal cards of their own: set them on
+            // the tone below them, so each group reads as one raised block
+            // (the surface ladder ascends in dark themes, descends in light).
+            let well = if p.is_dark { p.surface_base } else { p.surface_container_high };
+            div()
+                .rounded(px(SHAPE_XL_PX))
+                .bg(well.hsla())
+                .p(px(SPACE_6_PX))
+                .child(self.rows_plain(&list, width - 2.0 * BODY_PAD - 2.0 * SPACE_6_PX, cfg, p, cx))
+                .into_any_element()
         };
         let key = if m.id == mandara_ui::plugins::home_assistant::ID {
             let settings = mandara_ui::plugins::home_assistant::settings(cfg);
@@ -1303,11 +1455,11 @@ impl StudioView {
             Ok(Some(mandara_ui::plugins::opencode_go::credential_key()))
         } else { Ok(None) };
         if let Ok(Some(key)) = key && let Some(editor) = self.plugin_key_editor(key, self.modal.open, p, cx) {
-            body = div().row().flex_col().gap(px(SPACE_22_PX)).child(body).child(editor).into_any_element();
+            body = div().row().flex_col().gap(px(SPACE_22_PX)).child(body).child(section("key", t("API key"), p).child(panel(p).child(editor))).into_any_element();
         }
         // Feeds: the subscriptions come first, then how they are read.
         if m.id == mandara_ui::plugins::feeds::ID {
-            body = div().row().flex_col().gap(px(SPACE_22_PX)).child(self.feeds_editor(cfg, p, cx)).child(body).into_any_element();
+            body = div().row().flex_col().gap(px(SPACE_22_PX)).child(section("download", t("Feeds"), p).child(self.feeds_editor(cfg, p, cx))).child(body).into_any_element();
         }
         div()
             .p(px(BODY_PAD))
@@ -1315,7 +1467,7 @@ impl StudioView {
             .flex_col()
             .gap(px(SPACE_22_PX))
             .child(header)
-            .when_some(self.error.clone(), |el, e| el.child(div().px(px(SPACE_14_PX)).py(px(SPACE_10_PX)).rounded(px(RADIUS_12_PX)).bg(p.urgent_coral.with_alpha(ALPHA_15).hsla()).text_color(p.urgent_coral.hsla()).child(e)))
+            .when_some(self.error.clone(), |el, e| el.child(note_row("alert", p.urgent_coral, e, p)))
             .child(body)
             .into_any_element()
     }

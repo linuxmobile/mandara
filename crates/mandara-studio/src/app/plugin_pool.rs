@@ -1,10 +1,11 @@
 //! Studio → Bars → Bar → Layout designer: the plugin pool under the bar's zones.
 //!
 //! Every plugin that can sit on the bar, in equal cells on an aligned grid,
-//! grouped by category (a category rail on wide windows, chips on narrow
-//! ones) and filtered live by a search over the translated name, the
-//! English name and the id ([`rank`]: what holds the typed words first,
-//! a fuzzy match when nothing does, then category and description hits).
+//! grouped by category: the list opens as one compact index row per
+//! category, and a chip (or a row) shows that category's widgets. A search
+//! filters live over the translated name, the English name and the id
+//! ([`rank`]: what holds the typed words first, a fuzzy match when nothing
+//! does, then category and description hits).
 //! Plugins already on the bar carry the
 //! zone they sit in. Click a plugin for a small menu (add to or move
 //! between zones, take it off, details), or drag it onto a zone; dropping a
@@ -25,6 +26,7 @@ use mandara_i18n::{t, tf, tk, tr};
 use mandara_plugins::{PluginManifest, PluginOrigin, PluginRegistry};
 use mandara_theme::MandaraPalette;
 use mandara_ui::bidi::Bidi as _;
+use mandara_ui::components::surfaces::Surface as _;
 use mandara_ui::icons::icon;
 use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config as MatcherConfig, Matcher};
@@ -32,7 +34,7 @@ use nucleo_matcher::{Config as MatcherConfig, Matcher};
 use super::designer::{DragChip, Lane, bar_capable, place};
 use super::plugin_modal::{ModalView, has_settings};
 use super::popover::{self, Anchor, Appear};
-use super::{PLUGIN_CATEGORIES, StudioView, grid, plugin_icon, plugin_tile};
+use super::{PLUGIN_CATEGORIES, StudioView, expressive, grid, plugin_icon, plugin_tile};
 use crate::text_field::TextField;
 use crate::tokens::*;
 
@@ -236,25 +238,52 @@ pub struct Designer {
     matcher: Option<Matcher>,
     pub(crate) menu: Option<Menu>,
     appear: Appear,
+    /// The widget list's swap motion: fades and rises a newly picked
+    /// category in instead of snapping to it.
+    body: Appear,
 }
 
 // ── Layout ───────────────────────────────────────────────────────────────
 
 /// Equal cells of the pool grid.
-const POOL_GRID: CardGrid = CardGrid { min_w: 196.0, max_w: 300.0, gap: SPACE_8_PX };
+const POOL_GRID: CardGrid = CardGrid { min_w: 190.0, max_w: 320.0, gap: SPACE_6_PX };
 /// A pool cell's height and artwork.
-const POOL_CELL_H_PX: f32 = DIM_40_PX;
-const POOL_TILE_PX: f32 = DIM_24_PX;
+const POOL_CELL_H_PX: f32 = DIM_44_PX;
+const POOL_TILE_PX: f32 = DIM_26_PX;
 /// The pool card's padding.
-const POOL_PAD_PX: f32 = SPACE_14_PX;
-/// The category rail beside the grid, from this page width.
-const POOL_RAIL_FROM_PX: f32 = 860.0;
-const POOL_RAIL_W_PX: f32 = DIM_200_PX;
-const POOL_RAIL_ITEM_H_PX: f32 = DIM_32_PX;
-/// The search field beside the pool's title (wide pages).
-const POOL_SEARCH_W_PX: f32 = DIM_280_PX;
-/// Category chips (narrow pages).
-const CATEGORY_CHIP_H_PX: f32 = DIM_32_PX;
+const POOL_PAD_PX: f32 = SPACE_18_PX;
+/// A category row of the index (the pool with nothing picked) and a
+/// category chip.
+const POOL_CATEGORY_H_PX: f32 = DIM_52_PX;
+const CATEGORY_CHIP_H_PX: f32 = DIM_36_PX;
+
+/// Grouped shapes for one cell of the widget grid: the section's outer
+/// corners are large and the joins inside it small, so a category reads as
+/// one block of separately pressable widgets.
+fn cell_corners(row: usize, col: usize, row_len: usize, last_row: bool, rtl: bool) -> gpui::Corners<gpui::Pixels> {
+    let outer = px(SHAPE_LG_PX);
+    let inner = px(SHAPE_XS_PX);
+    let (first, last) = (col == 0, col + 1 == row_len);
+    // Reading order, mirrored: the first option sits at the right in RTL.
+    let (left, right) = if rtl { (last, first) } else { (first, last) };
+    let (top, bottom) = (row == 0, last_row);
+    gpui::Corners {
+        top_left: if left && top { outer } else { inner },
+        top_right: if right && top { outer } else { inner },
+        bottom_left: if left && bottom { outer } else { inner },
+        bottom_right: if right && bottom { outer } else { inner },
+    }
+}
+
+/// The same for a vertical stack (the category index): the first and last
+/// rows are rounded like a card, the rows between take small corners.
+fn stack_corners(row: usize, rows: usize) -> gpui::Corners<gpui::Pixels> {
+    let outer = px(SHAPE_LG_PX);
+    let inner = px(SHAPE_XS_PX);
+    let (top, bottom) = (if row == 0 { outer } else { inner }, if row + 1 == rows { outer } else { inner });
+    gpui::Corners { top_left: top, top_right: top, bottom_left: bottom, bottom_right: bottom }
+}
+
 /// The plugin menu.
 const MENU_W_PX: f32 = DIM_240_PX;
 const MENU_ITEM_H_PX: f32 = DIM_34_PX;
@@ -274,12 +303,20 @@ impl StudioView {
                 true,
                 Rc::new(move |value, _, cx| {
                     let _ = view.update(cx, |v, cx| {
+                        let was_empty = v.designer.query.trim().is_empty();
                         v.designer.query = value;
+                        // The index and the results are different lists:
+                        // swap them with the same motion as a category.
+                        if was_empty != v.designer.query.trim().is_empty() {
+                            v.replay_pool_motion();
+                        }
                         cx.notify();
                     });
                 }),
                 cx,
             )
+            // The search pill draws the field's surface and padding.
+            .bare()
         });
         self.designer.search = Some(field.clone());
         field
@@ -312,6 +349,23 @@ impl StudioView {
     pub(super) fn close_plugin_menu(&mut self, cx: &mut Context<Self>) {
         self.designer.appear.close();
         cx.notify();
+    }
+
+    /// Picks the pool's category (or `None` for the index) and springs the
+    /// new list in, rather than replacing it in one frame.
+    fn choose_pool_category(&mut self, cat: Option<&'static str>, cx: &mut Context<Self>) {
+        if self.designer.category == cat {
+            return;
+        }
+        self.designer.category = cat;
+        self.replay_pool_motion();
+        cx.notify();
+    }
+
+    /// Restarts the widget list's swap motion from the top.
+    fn replay_pool_motion(&mut self) {
+        self.designer.body = Appear::default();
+        self.designer.body.open();
     }
 
     /// The plugin pool (Studio → Bars → Bar → Layout designer).
@@ -353,115 +407,133 @@ impl StudioView {
             Cell { index: i, manifest: e.manifest.clone(), name: e.name.clone(), enabled: registry.is_enabled(&e.manifest.id, &cfg.plugins), lane: zone_of(cfg, &e.manifest.id) }
         };
         let column_w = self.page.column_w;
-        let rail = column_w >= POOL_RAIL_FROM_PX;
-        let grid_w = column_w - 2.0 * (POOL_PAD_PX + BORDER_1_PX) - if rail { POOL_RAIL_W_PX + POOL_PAD_PX } else { 0.0 };
-        let fit = grid::fit(grid_w, POOL_GRID);
-        // Grouped by category with headers while browsing everything; a
-        // flat, ranked list while searching or inside one category.
-        let sections: Vec<(Option<&'static str>, Vec<Cell>)> = if searching || category.is_some() {
-            vec![(None, shown.iter().map(|&i| cell_of(i)).collect())]
-        } else {
-            group(entries, &shown).into_iter().map(|(cat, list)| (Some(cat), list.into_iter().map(cell_of).collect())).collect()
+        let fit = grid::fit(column_w - 2.0 * POOL_PAD_PX, POOL_GRID);
+
+        // The list springs in when its category (or the search) changes: a
+        // quick fade with a short rise, on the standard motion scheme's
+        // spring, and instantly under reduce motion.
+        let appear = {
+            let body = &mut self.designer.body;
+            body.open();
+            body.frame(cfg.motion.reduce_motion, window).unwrap_or(1.0)
         };
-        let total: usize = sections.iter().map(|(_, l)| l.len()).sum();
-
-        let mut body = div().flex_1().min_w(px(0.0)).row().flex_col().gap(px(SPACE_14_PX));
-        if total == 0 {
+        let mut body = div()
+            .flex_1()
+            .min_w(px(0.0))
+            .row()
+            .flex_col()
+            .gap(px(SPACE_6_PX))
+            .opacity(appear)
+            // Shifts without moving the layout under it.
+            .relative()
+            .top(px((1.0 - appear) * SPACE_8_PX));
+        if listed.is_empty() {
             body = body.child(super::store_page::empty_state("search", t("No plugins match"), t("Try another word or another filter."), p));
-        }
-        for (cat, cells) in sections {
-            if cells.is_empty() {
-                continue;
-            }
-            let count = cells.len();
-            let items: Vec<AnyElement> = cells.into_iter().map(|c| self.pool_cell(c.index, &c.manifest, c.name, c.enabled, c.lane, vertical, scale, p, cx)).collect();
-            body = body.child(
-                div()
-                    .row()
-                    .flex_col()
-                    .gap(px(SPACE_8_PX))
-                    .when_some(cat, |el, cat| {
-                        el.child(
+        } else if searching || category.is_some() {
+            // Widgets: the ranked hits, or one category.
+            let cells: Vec<Cell> = shown.iter().map(|&i| cell_of(i)).collect();
+            let n = cells.len();
+            let fit = fit.balanced(n);
+            let cols = fit.cols.max(1);
+            let rtl = mandara_ui::bidi::rtl();
+            let items: Vec<AnyElement> = cells
+                .into_iter()
+                .enumerate()
+                .map(|(k, c)| {
+                    let (row, col) = (k / cols, k % cols);
+                    let row_len = (n - row * cols).min(cols);
+                    let corners = cell_corners(row, col, row_len, row * cols + row_len == n, rtl);
+                    self.pool_cell(c.index, &c.manifest, c.name, c.enabled, c.lane, corners, vertical, scale, p, cx)
+                })
+                .collect();
+            body = body.child(fit.render(items));
+        } else {
+            // Every category as one compact row: pick one to see its
+            // widgets, so the whole list is a few rows instead of dozens.
+            let rows = groups_all.len();
+            for (r, (cat, list)) in groups_all.iter().enumerate() {
+                let cat = *cat;
+                // A peek at what the category holds, so the index reads
+                // without opening every row.
+                let mut preview: Vec<&str> = list.iter().take(3).map(|&i| entries[i].name.as_str()).collect();
+                if list.len() > preview.len() {
+                    preview.push("…");
+                }
+                body = body.child(
+                    div()
+                        .h(px(POOL_CATEGORY_H_PX))
+                        .px(px(SPACE_16_PX))
+                        .with_corners(stack_corners(r, rows))
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_10_PX))
+                        .cursor_pointer()
+                        .bg(p.surface_container_high.hsla())
+                        .text_size(px(TEXT_14_PX))
+                        .font_weight(FontWeight::MEDIUM)
+                        .hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla()))
+                        .child(
                             div()
-                                .px(px(SPACE_4_PX))
+                                .flex_1()
+                                .min_w(px(0.0))
                                 .row()
-                                .items_center()
-                                .gap(px(SPACE_6_PX))
-                                .text_size(px(TEXT_11_5_PX))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(p.on_surface_variant.hsla())
-                                .child(tr(cat))
-                                .child(div().text_color(p.on_surface_variant.with_alpha(ALPHA_60).hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(count.to_string())),
+                                .flex_col()
+                                .gap(px(SPACE_3_PX))
+                                .child(div().truncate().child(tr(cat)))
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .text_size(px(TEXT_11_5_PX))
+                                        .font_weight(FontWeight::NORMAL)
+                                        .text_color(p.on_surface_variant.hsla())
+                                        .child(preview.join(" · ")),
+                                ),
                         )
-                    })
-                    .child(fit.render(items)),
-            );
+                        .child(expressive::badge(list.len().to_string(), p.primary_container, p.primary))
+                        .child(icon(mandara_ui::bidi::dir_icon("chevron-right"), ICON_14_PX, p.on_surface_variant))
+                        .id(("pool-category", r))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.choose_pool_category(Some(cat), cx);
+                        })),
+                );
+            }
         }
 
-        // Categories: a rail on wide pages, chips on narrow ones.
+        // Categories: filter chips over the index and the widget grids.
         let mut cats: Vec<(Option<&'static str>, String, usize)> = vec![(None, t("All").to_string(), listed.len())];
         cats.extend(groups_all.iter().map(|(c, l)| (Some(*c), tr(c), l.len())));
-        let picker = if rail {
-            let rows = cats.into_iter().enumerate().map(|(n, (cat, label, count))| {
+        let chips: Vec<AnyElement> = cats
+            .into_iter()
+            .enumerate()
+            .map(|(n, (cat, label, count))| {
                 let active = cat == category;
+                let fg = if active { p.primary } else { p.on_surface_variant };
                 div()
-                    .id(("designer-cat", n))
-                    .h(px(POOL_RAIL_ITEM_H_PX))
-                    .px(px(SPACE_10_PX))
-                    .rounded(px(RADIUS_10_PX))
+                    .id(("designer-cat-chip", n))
+                    .h(px(CATEGORY_CHIP_H_PX))
+                    .px(px(SPACE_14_PX))
+                    .rounded_full()
                     .row()
                     .items_center()
-                    .gap(px(SPACE_8_PX))
+                    .justify_center()
+                    .gap(px(SPACE_6_PX))
                     .cursor_pointer()
                     .text_size(px(TEXT_12_5_PX))
                     .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-                    .text_color(if active { p.primary.hsla() } else { p.on_surface.hsla() })
-                    .when(active, |el| el.bg(p.primary.with_alpha(ALPHA_12).hsla()))
-                    .when(!active, |el| el.hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_6).hsla())))
-                    .child(div().flex_1().min_w(px(0.0)).truncate().child(label))
-                    .child(div().flex_none().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.with_alpha(ALPHA_80).hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(count.to_string()))
+                    .bg(if active { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+                    .text_color(fg.hsla())
+                    .when(!active, |el| el.hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_10).hsla())))
+                    .child(div().min_w(px(0.0)).truncate().child(label))
+                    .child(div().flex_none().text_color(fg.with_alpha(ALPHA_70).hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(count.to_string()))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        this.designer.category = cat;
-                        cx.notify();
+                        if !grid::strip("designer-cats").dragged() {
+                            this.choose_pool_category(cat, cx);
+                        }
                     }))
                     .into_any_element()
-            });
-            div().w(px(POOL_RAIL_W_PX)).flex_none().row().flex_col().gap(px(SPACE_3_PX)).children(rows).into_any_element()
-        } else {
-            let chips: Vec<AnyElement> = cats
-                .into_iter()
-                .enumerate()
-                .map(|(n, (cat, label, count))| {
-                    let active = cat == category;
-                    let fg = if active { p.on_primary } else { p.on_surface };
-                    div()
-                        .id(("designer-cat-chip", n))
-                        .h(px(CATEGORY_CHIP_H_PX))
-                        .px(px(SPACE_12_PX))
-                        .rounded_full()
-                        .row()
-                        .items_center()
-                        .justify_center()
-                        .gap(px(SPACE_6_PX))
-                        .cursor_pointer()
-                        .text_size(px(TEXT_12_PX))
-                        .font_weight(FontWeight::MEDIUM)
-                        .bg(if active { p.primary.hsla() } else { p.surface_base.hsla() })
-                        .text_color(fg.hsla())
-                        .when(!active, |el| el.hover(|s| s.bg(p.surface_container_high.hsla())))
-                        .child(div().min_w(px(0.0)).truncate().child(label))
-                        .child(div().flex_none().text_color(fg.with_alpha(ALPHA_70).hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(count.to_string()))
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            if !grid::strip("designer-cats").dragged() {
-                                this.designer.category = cat;
-                                cx.notify();
-                            }
-                        }))
-                        .into_any_element()
-                })
-                .collect();
-            grid::chips(column_w - 2.0 * (POOL_PAD_PX + BORDER_1_PX), "designer-cats", CATEGORY_CHIP_H_PX, chips, p)
-        };
+            })
+            .collect();
+        let picker = grid::chips(column_w - 2.0 * POOL_PAD_PX, "designer-cats", CATEGORY_CHIP_H_PX, chips, p);
 
         // Title, hint and search.
         let clear = searching.then(|| {
@@ -483,19 +555,24 @@ impl StudioView {
                         f.focus(window, cx);
                     });
                     this.designer.query.clear();
+                    this.replay_pool_motion();
                     cx.notify();
                 }))
         });
+        // The M3 search bar: a full-width pill on the higher container tone,
+        // with the field bare inside it.
         let search_box = div()
-            .when(!self.stack_rows, |el| el.w(px(POOL_SEARCH_W_PX)).flex_none())
+            .h(px(M3_SEARCH_H_PX))
+            .px(px(SPACE_16_PX))
+            .rounded_full()
+            .bg(p.surface_container_high.hsla())
             .row()
             .items_center()
-            .gap(px(SPACE_6_PX))
+            .gap(px(SPACE_10_PX))
+            .child(icon("search", ICON_16_PX, p.on_surface_variant))
             .child(div().flex_1().min_w(px(0.0)).child(search))
             .children(clear);
-        let title = div()
-            .flex_1()
-            .min_w(px(0.0))
+        let head = div()
             .row()
             .flex_col()
             .gap(px(SPACE_3_PX))
@@ -504,25 +581,24 @@ impl StudioView {
                     .row()
                     .items_center()
                     .gap(px(SPACE_8_PX))
-                    .child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::SEMIBOLD).child(t("All plugins")))
-                    .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(listed.len().to_string())),
+                    .child(div().text_size(px(TEXT_15_PX)).font_weight(FontWeight::SEMIBOLD).child(t("All plugins")))
+                    .child(expressive::badge(listed.len().to_string(), p.primary_container, p.primary)),
             )
             .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Click a plugin to place it, or drag it onto the bar. Drop one here to take it off the bar."))));
-        let head = div().row().when(self.stack_rows, |el| el.flex_col()).when(!self.stack_rows, |el| el.items_center()).gap(px(SPACE_12_PX)).child(title).child(search_box);
 
-        let content = if rail { div().row().items_start().gap(px(POOL_PAD_PX)).child(picker).child(body) } else { div().row().flex_col().gap(px(SPACE_12_PX)).child(picker).child(body) };
         div()
             .id("designer-pool")
             .p(px(POOL_PAD_PX))
-            .rounded(px(RADIUS_20_PX))
-            .bg(p.surface_container.hsla())
-            .border_1()
-            .border_color(p.on_surface.with_alpha(ALPHA_6).hsla())
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
             .row()
             .flex_col()
             .gap(px(SPACE_14_PX))
             // Lit only for bar items (dropping a pool plugin back does nothing).
-            .drag_over::<DragChip>(|s, chip, _, _| if chip.from != Lane::Tray { s.bg(gpui::rgba(0x6aa0ff14)).border_color(gpui::rgba(0x6aa0ffaa)) } else { s })
+            .drag_over::<DragChip>({
+                let accent = p.primary;
+                move |s, chip, _, _| if chip.from != Lane::Tray { s.bg(accent.with_alpha(ALPHA_8).hsla()) } else { s }
+            })
             // A bar item dropped here comes off the bar.
             .on_drop(|chip: &DragChip, _, cx| {
                 if chip.from != Lane::Tray {
@@ -530,12 +606,15 @@ impl StudioView {
                 }
             })
             .child(head)
-            .child(content)
+            .child(search_box)
+            .child(picker)
+            .child(body)
             .into_any_element()
     }
 
     /// One plugin of the pool: artwork, name and where it sits (or "Off").
-    fn pool_cell(&self, index: usize, m: &PluginManifest, name: String, enabled: bool, lane: Option<Lane>, vertical: bool, scale: f32, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+    #[allow(clippy::too_many_arguments)]
+    fn pool_cell(&self, index: usize, m: &PluginManifest, name: String, enabled: bool, lane: Option<Lane>, corners: gpui::Corners<gpui::Pixels>, vertical: bool, scale: f32, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let id = m.id.clone();
         let from = lane.unwrap_or(Lane::Tray);
         let drag = DragChip::new(id.clone(), from, name.clone().into(), plugin_icon(&id), p.primary, p.on_primary);
@@ -545,39 +624,46 @@ impl StudioView {
                 div()
                     .flex_none()
                     .max_w(px(DIM_110_PX))
-                    .h(px(DIM_20_PX))
+                    .h(px(M3_BADGE_H_PX))
                     .px(px(SPACE_8_PX))
                     .rounded_full()
                     .row()
                     .items_center()
                     .bg(p.primary.with_alpha(ALPHA_16).hsla())
                     .text_color(p.primary.hsla())
-                    .text_size(px(TEXT_10_5_PX))
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(M3_LABEL_PX))
+                    .font_weight(FontWeight::MEDIUM)
                     .child(div().min_w(px(0.0)).truncate().child(tr(zone_title(l, vertical))))
                     .into_any_element(),
             ),
-            None if !enabled => Some(div().flex_none().px(px(SPACE_6_PX)).h(px(DIM_20_PX)).row().items_center().rounded(px(RADIUS_6_PX)).bg(p.on_surface.with_alpha(ALPHA_8).hsla()).text_size(px(TEXT_10_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Off")).into_any_element()),
+            None if !enabled => Some(expressive::badge(t("Off"), p.on_surface.with_alpha(ALPHA_8), p.on_surface_variant)),
             None => None,
         };
         let menu_name = name.clone();
         let id_popup = id.clone();
         div()
-            .id(("designer-pool-cell", index))
-            .group("pool-cell")
             .h(px(POOL_CELL_H_PX))
-            .px(px(SPACE_8_PX))
-            .rounded(px(RADIUS_12_PX))
+            .px(px(SPACE_10_PX))
+            .with_corners(corners)
             .row()
             .items_center()
             .gap(px(SPACE_8_PX))
             .cursor_pointer()
-            .bg(if placed { p.primary.with_alpha(ALPHA_8).hsla() } else { p.surface_base.hsla() })
-            .border_1()
-            .border_color(if placed { p.primary.with_alpha(ALPHA_25).hsla() } else { p.on_surface.with_alpha(ALPHA_6).hsla() })
-            .hover(|s| s.border_color(p.primary.with_alpha(ALPHA_60).hsla()))
+            .bg(if placed { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+            .hover(|s| s.bg(if placed { p.primary.with_alpha(ALPHA_22).hsla() } else { p.on_surface.with_alpha(ALPHA_10).hsla() }))
+            .id(("designer-pool-cell", index))
+            .group("pool-cell")
             .child(plugin_tile(m, POOL_TILE_PX, enabled, scale, p))
-            .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::MEDIUM).when(!enabled, |el| el.text_color(p.on_surface_variant.hsla())).child(name))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .truncate()
+                    .text_size(px(TEXT_12_5_PX))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(if placed { p.primary.hsla() } else if enabled { p.on_surface.hsla() } else { p.on_surface_variant.hsla() })
+                    .child(name),
+            )
             .children(badge)
             .when(!placed, |el| el.child(div().flex_none().invisible().group_hover("pool-cell", |s| s.visible()).child(icon("plus", ICON_13_PX, p.primary))))
             .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
@@ -883,6 +969,30 @@ mod tests {
         let one = group(&ix.entries, &[0]);
         assert_eq!(one.len(), 1);
         assert_eq!(one[0].0, "System");
+    }
+
+    #[test]
+    fn grouped_corners_round_only_the_block_edges() {
+        let outer = px(SHAPE_LG_PX);
+        let inner = px(SHAPE_XS_PX);
+        for (n, cols) in [(11, 6), (6, 6), (15, 3), (1, 1), (4, 1)] {
+            let mut out = 0;
+            for k in 0..n {
+                let (row, col) = (k / cols, k % cols);
+                let row_len = (n - row * cols).min(cols);
+                let c = cell_corners(row, col, row_len, row * cols + row_len == n, false);
+                out += [c.top_left, c.top_right, c.bottom_left, c.bottom_right].iter().filter(|x| **x == outer).count();
+            }
+            assert_eq!(out, 4, "{n} cells in {cols} columns: only the block's corners are large");
+        }
+        // Mirrored in RTL: the first option's outer corner is on its right.
+        let ltr = cell_corners(0, 0, 3, false, false);
+        let rtl = cell_corners(0, 0, 3, false, true);
+        assert_eq!((ltr.top_left, ltr.top_right), (rtl.top_right, rtl.top_left));
+        // A single column groups like a list.
+        assert_eq!((stack_corners(0, 3).top_left, stack_corners(0, 3).bottom_left), (outer, inner));
+        assert_eq!((stack_corners(1, 3).top_left, stack_corners(1, 3).bottom_left), (inner, inner));
+        assert_eq!((stack_corners(2, 3).top_left, stack_corners(2, 3).bottom_left), (inner, outer));
     }
 
     fn config() -> ShellConfig {

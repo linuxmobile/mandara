@@ -9,8 +9,11 @@ use mandara_ui::icons::icon;
 use crate::tokens::*;
 use std::rc::Rc;
 
-/// The active page tab has a two-pixel underline in every Studio page.
-const TAB_UNDERLINE_PX: f32 = 2.0;
+/// The active page tab's indicator: Material's three-pixel primary underline.
+const TAB_UNDERLINE_PX: f32 = 3.0;
+/// A page tab's height and side padding.
+const TAB_H_PX: f32 = DIM_40_PX;
+const TAB_PAD_X_PX: f32 = SPACE_12_PX;
 
 /// The page whose tab bar has this element id, when third-party plugins may
 /// add tabs to it ([`mandara_plugins::extension::STUDIO_TAB_PAGES`]).
@@ -204,7 +207,7 @@ pub(super) fn bar<V: 'static, T: PageTab>(
         let (pick, pick_key) = (pick.clone(), pick.clone());
         row = row.child(div()
             .id(SharedString::from(format!("{id}-{}", tab.slug())))
-            .relative().flex_none().h(px(DIM_36_PX)).px(px(SPACE_10_PX))
+            .relative().flex_none().h(px(TAB_H_PX)).px(px(TAB_PAD_X_PX))
             .row().items_center().gap(px(SPACE_6_PX)).cursor_pointer().track_focus(&focus[at]).tab_index(0)
             .text_size(px(TEXT_13_PX))
             .focus(|style| style.bg(p.surface_container_high.hsla()).text_color(p.on_surface.hsla()))
@@ -233,7 +236,7 @@ pub(super) fn bar<V: 'static, T: PageTab>(
         let (pick, pick_key) = (pick.clone(), pick.clone());
         row = row.child(div()
             .id(SharedString::from(format!("{id}-plugin-{plugin}-{}", tab.id)))
-            .relative().flex_none().h(px(DIM_36_PX)).px(px(SPACE_10_PX))
+            .relative().flex_none().h(px(TAB_H_PX)).px(px(TAB_PAD_X_PX))
             .row().items_center().gap(px(SPACE_6_PX)).cursor_pointer().track_focus(&focus[at]).tab_index(0)
             .text_size(px(TEXT_13_PX))
             .focus(|style| style.bg(p.surface_container_high.hsla()).text_color(p.on_surface.hsla()))

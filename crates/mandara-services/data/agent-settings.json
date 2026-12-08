@@ -5494,54 +5494,6 @@
     "values": []
   },
   {
-    "path": "/style/ink/outline",
-    "section": "Themes",
-    "group": "Ink",
-    "label": "Ink outlines",
-    "help": "A dark outline round the bar's items, panels, the launcher, the dock, notifications and cards; 0 keeps the hairline",
-    "kind": "number",
-    "minimum": 0.0,
-    "maximum": 6.0,
-    "values": []
-  },
-  {
-    "path": "/style/ink/shadow",
-    "section": "Themes",
-    "group": "Ink",
-    "label": "Hard shadow",
-    "help": "A crisp offset shadow in ink instead of the soft one; 0 keeps the soft shadows",
-    "kind": "number",
-    "minimum": 0.0,
-    "maximum": 10.0,
-    "values": []
-  },
-  {
-    "path": "/style/ink/bubbles",
-    "section": "Themes",
-    "group": "Ink",
-    "label": "Speech-bubble notifications",
-    "help": "Notifications pop up as comic speech bubbles, their tail toward the notification corner",
-    "kind": "bool",
-    "minimum": null,
-    "maximum": null,
-    "values": []
-  },
-  {
-    "path": "/style/ink/texture",
-    "section": "Themes",
-    "group": "Ink",
-    "label": "Shading texture",
-    "help": "Halftone dots or pen hatching in the far corner of panels, the launcher and notifications",
-    "kind": "value-enum",
-    "minimum": null,
-    "maximum": null,
-    "values": [
-      "none",
-      "halftone",
-      "hatch"
-    ]
-  },
-  {
     "path": "/style/backdrop_dim",
     "section": "Themes",
     "group": "Style",
@@ -13450,43 +13402,6 @@
     "minimum": null,
     "maximum": null,
     "values": []
-  },
-  {
-    "path": "/studio/style/ink/outline",
-    "section": "Themes",
-    "group": "Studio design",
-    "label": "Ink outlines",
-    "help": "Changes Studio only. Desktop Looks keep their own settings.",
-    "kind": "number",
-    "minimum": 0.0,
-    "maximum": 6.0,
-    "values": []
-  },
-  {
-    "path": "/studio/style/ink/shadow",
-    "section": "Themes",
-    "group": "Studio design",
-    "label": "Hard shadow",
-    "help": "Changes Studio only. Desktop Looks keep their own settings.",
-    "kind": "number",
-    "minimum": 0.0,
-    "maximum": 10.0,
-    "values": []
-  },
-  {
-    "path": "/studio/style/ink/texture",
-    "section": "Themes",
-    "group": "Studio design",
-    "label": "Shading texture",
-    "help": "Changes Studio only. Desktop Looks keep their own settings.",
-    "kind": "value-enum",
-    "minimum": null,
-    "maximum": null,
-    "values": [
-      "none",
-      "halftone",
-      "hatch"
-    ]
   },
   {
     "path": "/studio/style/slider_design",

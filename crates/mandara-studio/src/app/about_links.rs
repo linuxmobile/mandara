@@ -1,5 +1,6 @@
-//! The About header's project and community links. Their small spring
-//! gesture ends at rest, so keeping the page open costs no animation work.
+//! The About header's project and community links: two tonal pills, each
+//! with its glyph in a designed seat. Their small spring gesture ends at
+//! rest, so keeping the page open costs no animation work.
 
 use std::time::Instant;
 
@@ -20,6 +21,10 @@ const LINK_SPRING: SpringConfig = SpringConfig::new(360.0, 19.0, 1.0);
 /// The glyph tilts by eight degrees and lifts two pixels inside its button.
 const TILT_RAD: f32 = 8.0 * std::f32::consts::PI / 180.0;
 const LIFT_PX: f32 = 2.0;
+/// The glyph seat inside a link pill.
+const LINK_SEAT_PX: f32 = DIM_26_PX;
+/// The glyph itself, inside the seat.
+const LINK_GLYPH_PX: f32 = ICON_16_PX;
 
 pub(super) struct Links {
     hovered: [bool; 2],
@@ -63,16 +68,27 @@ impl StudioView {
                 let amount = if profile.reduce { 0.0 } else { self.about_links.values[index].value() };
                 let direction = if index == 0 { -1.0 } else { 1.0 };
                 link_element(glyph, label)
-                    .h(px(DIM_44_PX)).px(px(SPACE_14_PX)).rounded(px(RADIUS_14_PX))
+                    .h(px(M3_TOUCH_TARGET_PX)).px(px(SPACE_16_PX)).rounded_full()
                     .border_2().border_color(p.primary.with_alpha(0.0).hsla())
                     .row().items_center().gap(px(SPACE_8_PX))
                     .bg(p.surface_container_high.with_alpha(ALPHA_80).hsla()).text_color(p.on_surface.hsla())
-                    .text_size(px(TEXT_12_5_PX))
+                    .text_size(px(TEXT_12_5_PX)).font_weight(gpui::FontWeight::MEDIUM)
                     .hover(|style| style.bg(p.primary.with_alpha(ALPHA_14).hsla()))
                     .focus_visible(|style| style.bg(p.primary.with_alpha(ALPHA_20).hsla()).border_color(p.primary.hsla()))
-                    .child(div().relative().top(px(-LIFT_PX * amount)).child(gpui::svg().path(format!("icons/{glyph}.svg"))
-                        .size(px(ICON_22_PX)).text_color(p.primary.hsla())
-                        .with_transformation(gpui::Transformation::rotate(gpui::radians(direction * TILT_RAD * amount)))))
+                    .active(|style| style.rounded(px(SHAPE_MD_PX)))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(LINK_SEAT_PX))
+                            .rounded_full()
+                            .bg(p.primary.with_alpha(ALPHA_12).hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(div().relative().top(px(-LIFT_PX * amount)).child(gpui::svg().path(format!("icons/{glyph}.svg"))
+                                .size(px(LINK_GLYPH_PX)).text_color(p.primary.hsla())
+                                .with_transformation(gpui::Transformation::rotate(gpui::radians(direction * TILT_RAD * amount))))),
+                    )
                     .child(label)
                     .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                         this.about_links.hovered[index] = *hovered;
@@ -81,7 +97,7 @@ impl StudioView {
                     .on_click(move |_, _, _| open_link(url))
                     .into_any_element()
             });
-        div().row().flex_wrap().gap(px(SPACE_8_PX)).children(buttons).into_any_element()
+        div().flex_none().row().flex_wrap().gap(px(SPACE_8_PX)).children(buttons).into_any_element()
     }
 }
 

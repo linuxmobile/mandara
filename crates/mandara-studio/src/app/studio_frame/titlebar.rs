@@ -83,7 +83,6 @@ fn control_height(frame: &StudioFrame) -> f32 {
 pub(in crate::app) fn titlebar(
     frame: Option<&StudioFrame>,
     p: &MandaraPalette,
-    font: SharedString,
     capabilities: WindowControls,
 ) -> AnyElement {
     let f = frame.cloned().unwrap_or_default();
@@ -198,7 +197,7 @@ pub(in crate::app) fn titlebar(
         .flex_1()
         .min_w(px(0.0))
         .truncate()
-        .font_family(font)
+        .font_family(mandara_ui::fonts::UNBOUNDED)
         .text_size(px(TEXT_12_PX))
         .font_weight(FontWeight::MEDIUM)
         .text_color(p.on_surface_variant.hsla())

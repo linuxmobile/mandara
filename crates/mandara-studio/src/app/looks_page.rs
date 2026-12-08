@@ -78,7 +78,6 @@ const THUMB_DECOR_DENSITY: f32 = 2.0;
 /// Background: how much of the accent tints the mock's sky.
 const SKY_TINT: f32 = 0.35;
 const WAVE_SHAPE: [f32; 8] = [0.3, 0.55, 0.9, 0.7, 1.0, 0.6, 0.8, 0.4];
-const DIAGONAL_DEG: f32 = 135.0;
 /// A look card's palette dots.
 const LOOK_DOT_PX: f32 = DIM_10_PX;
 
@@ -305,9 +304,9 @@ fn thumbnail(look: &LookDef, lp: &MandaraPalette, cfg: &ShellConfig) -> AnyEleme
         .relative()
         .h(px(THUMB_H_PX))
         .w_full()
-        .rounded(px(RADIUS_14_PX))
+        .rounded(px(mandara_ui::style::concentric(SHAPE_XL_PX, SPACE_8_PX)))
         .overflow_hidden()
-        .bg(mandara_core::oklab_gradient(DIAGONAL_DEG, lp.surface_dim, lp.surface_dim.mix(lp.primary, SKY_TINT)));
+        .bg(lp.surface_dim.mix(lp.primary, SKY_TINT).hsla());
     // The bar.
     let pills = |el: gpui::Div| {
         el.children(THUMB_PILL_W_PX.iter().map(|w| {
@@ -436,7 +435,7 @@ pub enum ThemesTab {
 }
 
 impl ThemesTab {
-    pub const ALL: [ThemesTab; 7] = [ThemesTab::Colors, ThemesTab::Studio, ThemesTab::Components, ThemesTab::Cursors, ThemesTab::Icons, ThemesTab::Boot, ThemesTab::Sounds];
+    pub const ALL: [ThemesTab; 5] = [ThemesTab::Colors, ThemesTab::Cursors, ThemesTab::Icons, ThemesTab::Boot, ThemesTab::Sounds];
 
     /// Deep-link name (`mandara studio themes/components`).
     pub fn slug(self) -> &'static str {
@@ -455,11 +454,10 @@ impl ThemesTab {
     pub fn parse(s: &str) -> Option<Self> {
         let s = s.trim().to_ascii_lowercase();
         Self::ALL.into_iter().find(|t| t.slug() == s).or(match s.as_str() {
-            "colours" | "looks" | "style" | "themes" => Some(ThemesTab::Colors),
-            "component" | "designs" | "presets" | "controls" | "sliders" | "buttons" => {
-                    Some(ThemesTab::Components)
-                }
-                "cursor" | "cursor-themes" | "pointer" | "pointers" => Some(ThemesTab::Cursors),
+            // The component designs and Studio's own design are Material
+            // Expressive now: the old links land on Colors & style.
+            "colours" | "looks" | "style" | "themes" | "components" | "component" | "designs" | "presets" | "controls" | "sliders" | "buttons" | "studio" => Some(ThemesTab::Colors),
+            "cursor" | "cursor-themes" | "pointer" | "pointers" => Some(ThemesTab::Cursors),
             "icon" | "icon-themes" | "icon-theme" | "icon-sets" => Some(ThemesTab::Icons),
             "boot-look" | "boot-menu" | "bootloader" | "splash" | "plymouth" | "grub" | "limine" | "refind" => Some(ThemesTab::Boot),
             "sound" | "sound-themes" | "sound-theme" | "audio-theme" => Some(ThemesTab::Sounds),
@@ -643,16 +641,14 @@ impl StudioView {
                     .id(("look", i))
                     .flex_1()
                     .relative()
-                    .rounded(px(RADIUS_22_PX))
+                    .rounded(px(SHAPE_XL_PX))
                     .p(px(SPACE_8_PX))
                     .row()
                     .flex_col()
                     .gap(px(SPACE_10_PX))
                     .cursor_pointer()
-                    .bg(if on { p.primary.with_alpha(ALPHA_12).hsla() } else { p.surface_container.hsla() })
-                    .border_2()
-                    .border_color(if on { p.primary.hsla() } else { gpui::transparent_black() })
-                    .hover(|s| s.bg(p.primary.with_alpha(ALPHA_8).hsla()))
+                    .bg(if on { p.primary_container.hsla() } else { p.surface_container_low.hsla() })
+                    .hover(|s| s.bg(p.surface_container_high.hsla()))
                     .child(match &lp {
                         Some(lp) => thumbnail(look, lp, cfg),
                         None => placeholder(p),
@@ -704,16 +700,14 @@ impl StudioView {
                     .id(("look-yours", i))
                     .flex_1()
                     .relative()
-                    .rounded(px(RADIUS_22_PX))
+                    .rounded(px(SHAPE_XL_PX))
                     .p(px(SPACE_8_PX))
                     .row()
                     .flex_col()
                     .gap(px(SPACE_10_PX))
                     .cursor_pointer()
-                    .bg(if on { p.primary.with_alpha(ALPHA_12).hsla() } else { p.surface_container.hsla() })
-                    .border_2()
-                    .border_color(if on { p.primary.hsla() } else { gpui::transparent_black() })
-                    .hover(|s| s.bg(p.primary.with_alpha(ALPHA_8).hsla()))
+                    .bg(if on { p.primary_container.hsla() } else { p.surface_container_low.hsla() })
+                    .hover(|s| s.bg(p.surface_container_high.hsla()))
                     .child(match &lp {
                         Some(lp) => thumbnail(look, lp, cfg),
                         None => placeholder(p),

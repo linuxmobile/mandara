@@ -156,7 +156,7 @@ impl StudioView {
                 .border_2()
                 .border_color(gpui::transparent_black())
                 .focus_visible(move |style| style.border_color(focus))
-                .child(mandara_ui::plugins::network::switch(on, p))
+                .child(crate::app::expressive::switch(on, p))
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     this.apply(&setting, Value::from(!on), cx)
                 }))
@@ -240,7 +240,7 @@ impl StudioView {
                                 .border_color(gpui::transparent_black())
                                 .focus_visible(move |style| style.border_color(focus))
                                 .when(!on, |el| el.opacity(ALPHA_45))
-                                .child(mandara_ui::plugins::network::switch(applied, p))
+                                .child(crate::app::expressive::switch(applied, p))
                                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                     this.apply(&apply, Value::from(!applied), cx)
                                 })),
@@ -249,10 +249,9 @@ impl StudioView {
             }
             d.into_any_element()
         });
-        let fill = if on { Fill(p.primary.with_alpha(ALPHA_8), None) } else { Fill(p.surface_container, None) };
-        let edge = (on || open).then(|| (p.primary.with_alpha(ALPHA_35), BORDER_1_PX));
+        let fill = if on { Fill(p.primary_container, None) } else { Fill(p.surface_container_low, None) };
         let tile = div()
-            .clipped_card_surface_edge(compositor::card_radius(), fill, edge, Vec::new(), p)
+            .card_surface(SHAPE_LG_PX, fill, Vec::new(), p)
             .p(px(SPACE_10_PX))
             .child(header)
             .into_any_element();

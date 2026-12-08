@@ -33,9 +33,6 @@ pub(super) fn locked(path: &str) -> Option<&'static str> {
 const MIRRORS: &[(&str, &str)] = &[
     ("/style/radius_scale", "/studio/style/radius_scale"),
     ("/style/shadows", "/studio/style/shadows"),
-    ("/style/ink/outline", "/studio/style/ink/outline"),
-    ("/style/ink/shadow", "/studio/style/ink/shadow"),
-    ("/style/ink/texture", "/studio/style/ink/texture"),
     ("/style/slider_design", "/studio/style/slider_design"),
     ("/style/slider_handle", "/studio/style/slider_handle"),
     ("/style/button_design", "/studio/style/button_design"),

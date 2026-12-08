@@ -690,7 +690,7 @@ impl StudioView {
                     .child(
                         div()
                             .id(SharedString::from(format!("dw-on-{}", w.id)))
-                            .child(mandara_ui::plugins::network::switch(enabled, p))
+                            .child(crate::app::expressive::switch(enabled, p))
                             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                                 edit(cx, &tog, |w| w.enabled = !w.enabled);
                                 cx.stop_propagation();
@@ -2007,7 +2007,7 @@ fn toggle(id: &str, what: &str, on: bool, set: Set<bool>, p: &MandaraPalette, cx
     div()
         .id(SharedString::from(format!("dw-t-{what}-{id}")))
         .cursor_pointer()
-        .child(mandara_ui::plugins::network::switch(on, p))
+        .child(crate::app::expressive::switch(on, p))
         .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
             let set = set.clone();
             edit(cx, &id, move |w| set(w, !on));

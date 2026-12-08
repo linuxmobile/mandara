@@ -27,6 +27,11 @@ const INSET: f32 = 10.0;
 const COMPACT_SHARE: f32 = 0.6;
 /// The selected launcher is an illustration, not another interactive control.
 const PREVIEW_SHARE: (f32, f32) = (0.34, 0.32);
+/// The launcher miniature inside the preview: its search pill and the width
+/// of its two result rows (the top hit is the wider, brighter one).
+const MINI_SEARCH_H_PX: f32 = 6.0;
+const MINI_ROW_HIT_W: f32 = 0.55;
+const MINI_ROW_W: f32 = 0.4;
 
 fn map_height(width: f32) -> f32 { (width * MAP_ASPECT).max(TARGET * EDGE_TARGETS + INSET * 2.0 + BAR * 2.0 + SPACE_8_PX * 2.0) }
 
@@ -70,7 +75,16 @@ impl StudioView {
         let height = map_height(width);
         let current = cfg.launcher.look.position;
         let (bar_x, bar_w) = horizontal_span(cfg, width);
-        let mut map = div().relative().w(px(width)).h(px(height)).flex_none().rounded(px(RADIUS_14_PX)).clip_rounded().bg(p.surface_dim.hsla());
+        // A dim screen with the wallpaper's tint, so the launcher reads as a
+        // floating surface over content rather than a hole in the card.
+        let mut map = div()
+            .relative()
+            .w(px(width))
+            .h(px(height))
+            .flex_none()
+            .rounded(px(RADIUS_14_PX))
+            .clip_rounded()
+            .bg(mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.surface_dim, p.surface_dim.mix(p.primary, ALPHA_8)));
         if cfg.bar.position.is_vertical() {
             let x = if cfg.bar.position == BarPosition::Left { 0.0 } else { width - BAR };
             map = map.child(div().absolute().left(px(x)).top_0().w(px(BAR)).h_full().bg(p.primary.with_alpha(ALPHA_30).hsla()));
@@ -86,7 +100,33 @@ impl StudioView {
             _ => x + (TARGET - preview_w) / 2.0,
         }.clamp(INSET, width - INSET - preview_w);
         let preview_y = if current.edge() == Some(LauncherEdge::Bottom) { y + TARGET - preview_h } else { y };
-        map = map.child(div().absolute().left(px(preview_x)).top(px(preview_y)).w(px(preview_w)).h(px(preview_h)).rounded(px(RADIUS_9_PX)).bg(p.primary_container.hsla()).border_1().border_color(p.primary.with_alpha(ALPHA_30).hsla()));
+        // The launcher itself in miniature: search pill over two result rows.
+        let mini_rows = (0..2).map(|row| {
+            div()
+                .row()
+                .items_center()
+                .gap(px(SPACE_3_PX))
+                .child(div().size(px(DIM_6_PX)).flex_none().rounded(px(RADIUS_1_5_PX)).bg(p.primary.with_alpha(if row == 0 { ALPHA_60 } else { ALPHA_30 }).hsla()))
+                .child(div().h(px(DIM_5_PX)).w(gpui::relative(if row == 0 { MINI_ROW_HIT_W } else { MINI_ROW_W })).rounded_full().bg(p.on_surface_variant.with_alpha(ALPHA_30).hsla()))
+        });
+        map = map.child(
+            div()
+                .absolute()
+                .left(px(preview_x))
+                .top(px(preview_y))
+                .w(px(preview_w))
+                .h(px(preview_h))
+                .rounded(px(RADIUS_9_PX))
+                .bg(p.primary_container.hsla())
+                .border_1()
+                .border_color(p.primary.with_alpha(ALPHA_30).hsla())
+                .p(px(SPACE_3_PX))
+                .row()
+                .flex_col()
+                .gap(px(SPACE_3_PX))
+                .child(div().h(px(MINI_SEARCH_H_PX)).w_full().flex_none().rounded_full().bg(p.surface_dim.hsla()))
+                .children(mini_rows),
+        );
         for (index, position) in LauncherPosition::ALL.into_iter().enumerate() {
             let (x, y) = target(cfg, position, width);
             let selected = position == current;

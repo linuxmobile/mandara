@@ -86,8 +86,6 @@ const MOCK_DOCK_BOTTOM: f32 = 8.0;
 const MOCK_PANEL_CLEAR: f32 = MOCK_DOCK_H + MOCK_DOCK_BOTTOM + MOCK_INSET;
 /// How much of the accent tints the mock's sky when there is no wallpaper.
 const MOCK_SKY_TINT: f32 = 0.35;
-const DIAGONAL_DEG: f32 = 135.0;
-const HORIZONTAL_DEG: f32 = 90.0;
 /// Static digits on the mock clocks (a preview, not a live clock).
 const MOCK_TIME: &str = "12:45";
 
@@ -210,9 +208,9 @@ pub(super) fn shell_mock(tp: &MandaraPalette, wallpaper: Option<PathBuf>, w: f32
     let k = w / MOCK_REF_W_PX;
     let s = move |v: f32| px(v * k);
     let frame = mandara_ui::shell::frame_color(tp).hsla();
-    let accent = mandara_core::oklab_gradient(HORIZONTAL_DEG, tp.accent_gradient_start, tp.accent_gradient_end);
+    let accent = tp.primary.hsla();
     let line = |w: f32, alpha: f32| div().w(s(w)).h(s(MOCK_LINE_H)).rounded_full().bg(tp.on_surface.with_alpha(alpha).hsla());
-    let mut root = div().relative().w(px(w)).h(px(h)).flex_none().rounded(px(radius)).overflow_hidden().bg(mandara_core::oklab_gradient(DIAGONAL_DEG, tp.surface_dim, tp.surface_dim.mix(tp.primary, MOCK_SKY_TINT)));
+    let mut root = div().relative().w(px(w)).h(px(h)).flex_none().rounded(px(radius)).overflow_hidden().bg(tp.surface_dim.mix(tp.primary, MOCK_SKY_TINT).hsla());
     if let Some(wall) = wallpaper {
         root = root.child(img(wall).absolute().top_0().left_0().w(px(w)).h(px(h)).object_fit(gpui::ObjectFit::Cover));
     }
@@ -401,7 +399,7 @@ impl StudioView {
             .children(mode);
         div()
             .rounded(px(RADIUS_26_PX))
-            .bg(mandara_core::oklab_gradient(DIAGONAL_DEG, p.surface_container, p.surface_container.mix(p.primary_container, ALPHA_35)))
+            .bg(p.surface_container.hsla())
             .p(px(SPACE_16_PX))
             .row()
             .when(!split, |el| el.flex_col())
@@ -537,7 +535,7 @@ impl StudioView {
             ThemeSource::Wallpaper { variant, seed, .. } => (true, *variant, *seed),
             _ => (false, SchemeVariant::default(), 0),
         };
-        let toggle = div().id("wall-colors-toggle").cursor_pointer().child(mandara_ui::plugins::network::switch(on, p)).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| update_config(cx, |c| c.wallpaper.match_colors = !on))).into_any_element();
+        let toggle = div().id("wall-colors-toggle").cursor_pointer().child(crate::app::expressive::switch(on, p)).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| update_config(cx, |c| c.wallpaper.match_colors = !on))).into_any_element();
         let head = section_head(t("Colors from your wallpaper"), t("Material You: a full tonal palette generated from the wallpaper, re-derived whenever it changes"), vec![toggle], fonts.display.clone(), p);
         let Some(path) = cfg.wallpaper.path.clone() else {
             let empty = div()

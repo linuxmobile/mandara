@@ -5,6 +5,10 @@
 //! history stays one click away on GitHub and in `mandara changelog`.
 //! The update card shows an available release's notes (from GitHub) with
 //! the same [`release_notes`].
+//!
+//! M3E: a tonal release list. Each release is an eyebrow over its version in
+//! the display face, with the date and summary as the supporting line; the
+//! open one expands into readable, sectioned entries.
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, div, px};
@@ -49,14 +53,31 @@ pub(super) fn release_notes(r: &Release, p: &MandaraPalette) -> AnyElement {
                 .row()
                 .items_start()
                 .gap(px(SPACE_10_PX))
-                .child(div().flex_none().mt(px(SPACE_8_PX)).size(px(DIM_6_PX)).rounded_full().bg(tone.with_alpha(ALPHA_80).hsla()))
-                .child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_19_PX)).child(mandara_ui::bidi::paragraph(changelog::plain(item))))
+                .child(div().flex_none().mt(px(SPACE_7_PX)).size(px(DIM_6_PX)).rounded_full().bg(tone.with_alpha(ALPHA_80).hsla()))
+                .child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_19_PX)).text_color(p.on_surface.with_alpha(ALPHA_85).hsla()).child(mandara_ui::bidi::paragraph(changelog::plain(item))))
         });
         div()
             .row()
             .flex_col()
             .gap(px(SPACE_8_PX))
-            .child(div().row().items_center().gap(px(SPACE_6_PX)).child(icon(glyph, ICON_14_PX, tone)).child(div().text_size(px(TEXT_12_PX)).font_weight(FontWeight::SEMIBOLD).text_color(tone.hsla()).child(title)))
+            .child(
+                div()
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_8_PX))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(DIM_22_PX))
+                            .rounded(px(SHAPE_SM_PX))
+                            .bg(tone.with_alpha(ALPHA_12).hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon(glyph, ICON_13_PX, tone)),
+                    )
+                    .child(div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(tone.hsla()).child(title)),
+            )
             .children(items)
     });
     div().row().flex_col().gap(px(SPACE_14_PX)).children(summary).children(sections).into_any_element()
@@ -66,41 +87,103 @@ impl StudioView {
     /// What's new: a row per recent release, the open one expanded under
     /// its row, and the full history on GitHub.
     pub(super) fn whats_new_card(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
-        let mono = mandara_ui::fonts::fonts(cx).mono.clone();
+        let display = mandara_ui::fonts::fonts(cx).display.clone();
         let open = self.updates.whats_new.clone();
         let releases = self.updates.changelog.get_or_insert_with(|| changelog::recent(SHOWN));
         let mut rows = Vec::with_capacity(releases.len());
         for r in releases.iter() {
             let expanded = open.as_deref() == Some(r.version.as_str());
             let version = r.version.clone();
-            let label = if r.is_unreleased() { t("Not released yet").to_string() } else { format!("{} {}", t("Mandara"), mandara_ui::bidi::ltr_isolate(&r.version)) };
+            let released = !r.is_unreleased();
+            let label = if released { mandara_ui::bidi::ltr_isolate(&r.version) } else { t("Not released yet").to_string() };
             let caption = match (&r.date, expanded) {
                 (Some(d), true) => d.clone(),
                 (Some(d), false) => format!("{d} · {}", changelog::plain(&r.summary)),
                 (None, true) => String::new(),
                 (None, false) => changelog::plain(&r.summary),
             };
-            let chevron = icon(if expanded { "arrow-down" } else { mandara_ui::bidi::dir_icon("chevron-right") }, ICON_14_PX, p.on_surface_variant);
-            let head = grouped::row(Some("release-notes"), label).caption(caption).accent(expanded).trailing(chevron).render(false, mono.clone(), p);
+            let chevron = div()
+                .flex_none()
+                .size(px(DIM_28_PX))
+                .rounded_full()
+                .bg(if expanded { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+                .row()
+                .items_center()
+                .justify_center()
+                .child(icon(if expanded { "arrow-down" } else { mandara_ui::bidi::dir_icon("chevron-right") }, ICON_14_PX, if expanded { p.primary } else { p.on_surface_variant }));
+            let head = div()
+                .w_full()
+                .px(px(GROUP_ROW_PAD_X_PX))
+                .py(px(GROUP_ROW_PAD_Y_PX))
+                .row()
+                .items_center()
+                .gap(px(GROUP_ROW_GAP_PX))
+                .child(grouped::tile("release-notes", expanded, p))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .row()
+                        .flex_col()
+                        .cross_start()
+                        .gap(px(SPACE_3_PX))
+                        .child(div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(if expanded { p.primary } else { p.on_surface_variant }.hsla()).child(mandara_ui::bidi::paragraph(t("Mandara"))))
+                        .child(
+                            div()
+                                .max_w_full()
+                                .truncate()
+                                .font_family(display.clone())
+                                .text_size(px(TEXT_20_PX))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .font_features(mandara_ui::fonts::tabular_nums())
+                                .text_color(p.on_surface.hsla())
+                                .child(label),
+                        )
+                        .when(!caption.is_empty(), |el| el.child(div().w_full().truncate().text_start().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(SharedString::from(caption)))),
+                )
+                .child(chevron);
             rows.push(
                 div()
                     .id(SharedString::from(format!("whats-new-{}", r.version)))
                     .w_full()
                     .row()
                     .flex_col()
-                    .child(div().id(SharedString::from(format!("whats-new-head-{}", r.version))).cursor_pointer().hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_3).hsla())).child(head).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        this.updates.whats_new = if this.updates.whats_new.as_deref() == Some(version.as_str()) { None } else { Some(version.clone()) };
-                        cx.notify();
-                    })))
-                    .when(expanded, |el| el.child(div().pad_start(px(GROUP_ROW_PAD_X_PX + GROUP_TILE_PX + GROUP_ROW_GAP_PX)).pad_end(px(GROUP_ROW_PAD_X_PX)).pb(px(SPACE_16_PX)).child(release_notes(r, p))))
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("whats-new-head-{}", r.version)))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(p.primary.with_alpha(ALPHA_5).hsla()))
+                            .child(head)
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.updates.whats_new = if this.updates.whats_new.as_deref() == Some(version.as_str()) { None } else { Some(version.clone()) };
+                                cx.notify();
+                            })),
+                    )
+                    .when(expanded, |el| {
+                        el.child(
+                            div()
+                                .px(px(GROUP_ROW_PAD_X_PX))
+                                .pb(px(SPACE_16_PX))
+                                .child(
+                                    div()
+                                        .rounded(px(SHAPE_LG_PX))
+                                        .bg(p.surface_container_high.with_alpha(ALPHA_60).hsla())
+                                        .p(px(SPACE_16_PX))
+                                        .child(release_notes(r, p)),
+                                ),
+                        )
+                    })
                     .into_any_element(),
             );
+        }
+        if rows.is_empty() {
+            rows.push(grouped::empty(t("Nothing here yet"), t("The latest releases in plain words. Run mandara changelog to see every release in a terminal."), p));
         }
         let history = div()
             .id("about-history")
             .flex_none()
-            .h(px(DIM_30_PX))
-            .px(px(SPACE_10_PX))
+            .h(px(DIM_40_PX))
+            .px(px(SPACE_14_PX))
             .rounded_full()
             .row()
             .items_center()
@@ -110,6 +193,7 @@ impl StudioView {
             .font_weight(FontWeight::MEDIUM)
             .text_color(p.primary.hsla())
             .hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla()))
+            .active(|s| s.rounded(px(SHAPE_SM_PX)))
             .child(t("Full history"))
             .child(icon("external", ICON_13_PX, p.primary))
             .on_click(|_, _, _| super::open_link(super::RELEASES_URL));

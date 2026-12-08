@@ -35,24 +35,43 @@ pub(crate) const CHIP_DESIGN: &[(&str, &str)] = &[("classic", tk("Classic")), ("
 pub(crate) const PROGRESS_DESIGN: &[(&str, &str)] = &[("classic", tk("Classic")), ("material", tk("Material")), ("wavy", tk("Wavy")), ("segmented", tk("Segmented"))];
 pub(crate) const SURFACE_CORNERS: &[(&str, &str)] = &[("rounded", tk("Rounded")), ("asymmetric", tk("Asymmetric")), ("square", tk("Square")), ("squircle", tk("Squircle")), ("cut", tk("Cut"))];
 pub(crate) const CARD_STYLE: &[(&str, &str)] = &[("tonal", tk("Tonal")), ("raised", tk("Raised")), ("outlined", tk("Outlined"))];
-const INK_TEXTURE: &[(&str, &str)] = &[("none", tk("None")), ("halftone", tk("Halftone dots")), ("hatch", tk("Pen hatching"))];
 /// Themes' group of component designs (its own section on the page).
 pub(crate) const COMPONENTS: &str = tk("Components");
 const FILL: &[(&str, &str)] = &[("cover", tk("Fill")), ("contain", tk("Fit")), ("stretch", tk("Stretch")), ("center", tk("Center")), ("tile", tk("Tile"))];
-/// `WallpaperTransition::ALL`'s order, each with how it looks.
+/// `WallpaperTransition::ALL`'s order as short names: the chosen one's
+/// description is the setting's note, so the picker stays a chip cloud
+/// instead of eleven full-width sentences.
 pub(crate) const TRANSITION: &[(&str, &str)] = &[
     ("fade", tk("Fade")),
     ("wipe", tk("Wipe")),
     ("grow", tk("Grow")),
-    ("ripple", tk("Ripple: a wave spreads from the pointer or the centre")),
-    ("tide", tk("Tide: a wave rises from the bottom and washes the new image in")),
-    ("tear", tk("Tear: the old image rips along a jagged seam and peels away")),
-    ("glitch", tk("Glitch: slices shear sideways with a colour split, then settle")),
-    ("shatter", tk("Shatter: the old image breaks into shards that fall away")),
-    ("dissolve", tk("Dissolve: the old image burns away along a glowing edge")),
-    ("sketch", tk("Sketch: the outline is drawn first, then the image fills in")),
+    ("ripple", tk("Ripple")),
+    ("tide", tk("Tide")),
+    ("tear", tk("Tear")),
+    ("glitch", tk("Glitch")),
+    ("shatter", tk("Shatter")),
+    ("dissolve", tk("Dissolve")),
+    ("sketch", tk("Sketch")),
     ("none", tk("None")),
 ];
+
+/// What `t` does, shown under the transition picker.
+pub(super) fn transition_description(t: mandara_config::desktop::WallpaperTransition) -> &'static str {
+    use mandara_config::desktop::WallpaperTransition as T;
+    match t {
+        T::Fade => tk("The new image fades in over the old one"),
+        T::Wipe => tk("The new image sweeps in from the left"),
+        T::Grow => tk("The new image grows out of the centre"),
+        T::Ripple => tk("A wave spreads from the pointer or the centre"),
+        T::Tide => tk("A wave rises from the bottom and washes the new image in"),
+        T::Tear => tk("The old image rips along a jagged seam and peels away"),
+        T::Glitch => tk("Slices shear sideways with a colour split, then settle"),
+        T::Shatter => tk("The old image breaks into shards that fall away"),
+        T::Dissolve => tk("The old image burns away along a glowing edge"),
+        T::Sketch => tk("The outline is drawn first, then the image fills in"),
+        T::None => tk("The wallpaper changes instantly"),
+    }
+}
 /// The Sketch transition's group (Wallpaper → Fit & effects, and the
 /// Motion page's Wallpaper change card).
 pub(crate) const SKETCH_GROUP: &str = tk("Sketch transition");
@@ -207,10 +226,6 @@ pub(super) fn entries() -> Vec<Setting> {
         s(Themes, tk("Style"), "/style/radius_scale", tk("Corner roundness"), tk("Scales the radii of cards and tiles"), slider(0.0, 2.0, 0.05, "×")),
         s(Themes, tk("Style"), "/style/shadows", tk("Shadows"), tk("Soft elevation under panels and popups"), Toggle),
         s(Themes, tk("Style"), "/style/borders", tk("Panel edges"), tk("A hairline around floating panels"), Toggle),
-        s(Themes, tk("Ink"), "/style/ink/outline", tk("Ink outlines"), tk("A dark outline round the bar's items, panels, the launcher, the dock, notifications and cards; 0 keeps the hairline"), slider(0.0, 6.0, 0.5, " px")),
-        s(Themes, tk("Ink"), "/style/ink/shadow", tk("Hard shadow"), tk("A crisp offset shadow in ink instead of the soft one; 0 keeps the soft shadows"), slider(0.0, 10.0, 0.5, " px")),
-        s(Themes, tk("Ink"), "/style/ink/bubbles", tk("Speech-bubble notifications"), tk("Notifications pop up as comic speech bubbles, their tail toward the notification corner"), Toggle),
-        s(Themes, tk("Ink"), "/style/ink/texture", tk("Shading texture"), tk("Halftone dots or pen hatching in the far corner of panels, the launcher and notifications"), Choice(INK_TEXTURE)),
         s(Themes, tk("Style"), "/style/backdrop_dim", tk("Dim behind panels"), tk("Darkens the desktop while a panel or the sidebar is open"), slider(0.0, 0.6, 0.02, "")),
         s(Themes, COMPONENTS, "/style/slider_design", tk("Slider design"), tk("How the volume, brightness and mixer sliders look; thin sliders keep the classic look"), Choice(SLIDER_DESIGN)),
         s(Themes, COMPONENTS, "/style/slider_handle", tk("Slider handle"), tk("The upright line between a slider's fill and its track; None shows the fill alone"), Choice(SLIDER_HANDLE)),

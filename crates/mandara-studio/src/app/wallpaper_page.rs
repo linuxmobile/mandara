@@ -71,8 +71,6 @@ const HERO_MIN_RATIO: f32 = 0.3;
 const HERO_MAX_RATIO: f32 = 0.8;
 /// Shape assumed until the wallpaper's size is known (16:9).
 const DEFAULT_RATIO: f32 = 9.0 / 16.0;
-/// Direction of the card's wash, degrees.
-const WASH_DEG: f32 = 135.0;
 /// Palette swatches under the name.
 const SWATCH_PX: f32 = DIM_28_PX;
 /// An aspect ratio is named ("16:9") while both terms are this small;
@@ -410,7 +408,8 @@ impl StudioView {
     /// actions.
     fn wp_hero(&mut self, cfg: &ShellConfig, shown: Option<&PathBuf>, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let fonts = mandara_ui::fonts::fonts(cx);
-        let card = div().rounded(px(RADIUS_26_PX)).bg(mandara_core::oklab_gradient(WASH_DEG, p.surface_container, p.surface_container.mix(p.primary_container, ALPHA_35))).p(px(HERO_PAD_PX));
+        // A tonal Material card: no decorative wash, the picture is the colour.
+        let card = div().rounded(px(SHAPE_XL_PX)).bg(p.surface_container_low.hsla()).p(px(HERO_PAD_PX));
         let Some(path) = shown.cloned() else {
             return card
                 .row()
@@ -438,7 +437,7 @@ impl StudioView {
             .w(px(pic_w))
             .h(px(pic_h))
             .flex_none()
-            .rounded(px(RADIUS_18_PX))
+            .rounded(px(SHAPE_MD_PX))
             .clip_rounded()
             .bg(p.surface_dim.hsla())
             .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
@@ -562,8 +561,8 @@ impl StudioView {
             )
             .child(div().row().flex_col().gap(px(SPACE_6_PX)).child(div().text_size(px(TEXT_11_5_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(t("Colors"))).child(colors));
         let top = div().row().when(!split, |el| el.flex_col()).gap(px(HERO_GAP_PX)).child(picture).child(details);
-        // Quick actions along the bottom of the card.
-        let footer = div().pt(px(SPACE_14_PX)).border_t_1().border_color(p.outline.with_alpha(ALPHA_20).hsla()).child(actions);
+        // Quick actions along the bottom of the card: tones, not a divider.
+        let footer = div().rounded(px(SHAPE_LG_PX)).bg(p.surface_container.hsla()).p(px(SPACE_10_PX)).child(actions);
         card.row().flex_col().gap(px(SPACE_14_PX)).child(top).child(footer).into_any_element()
     }
 
@@ -572,8 +571,8 @@ impl StudioView {
         let Some(setting) = registry::by_path("/wallpaper/directory") else { return div().into_any_element() };
         let rows = self.group_card(&[setting], self.page.column_w - 2.0 * SPACE_6_PX, cfg, p, cx);
         div()
-            .rounded(px(RADIUS_20_PX))
-            .bg(p.surface_container.hsla())
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
             .p(px(SPACE_6_PX))
             .row()
             .flex_col()
@@ -687,7 +686,7 @@ impl StudioView {
                 None => t("Reading the folder…").to_string(),
             },
             vec![
-                div().w(px(SEARCH_W_PX)).h(px(DIM_34_PX)).px(px(SPACE_10_PX)).rounded_full().bg(p.surface_container.hsla()).row().items_center().gap(px(SPACE_6_PX)).child(icon("search", ICON_13_PX, p.on_surface_variant)).child(div().flex_1().min_w(px(0.0)).child(search)).into_any_element(),
+                div().w(px(SEARCH_W_PX)).h(px(DIM_34_PX)).px(px(SPACE_10_PX)).rounded_full().bg(p.surface_container_high.hsla()).row().items_center().gap(px(SPACE_6_PX)).child(icon("search", ICON_13_PX, p.on_surface_variant)).child(div().flex_1().min_w(px(0.0)).child(search)).into_any_element(),
                 div()
                     .id("wp-refresh")
                     .size(px(DIM_34_PX))
@@ -714,7 +713,7 @@ impl StudioView {
             div().h(px(DIM_120_PX)).row().items_center().justify_center().child(placeholder("image", p)).into_any_element()
         } else if n == 0 {
             let text = if query.is_empty() { tf("No wallpapers in {folder} yet: add images or AV1 videos (.webm, .mkv, .ivf), or pick another folder.", &[("folder", &super::apps_page::tilde(&dir))]) } else { tf("Nothing here matches “{query}”.", &[("query", &query)]) };
-            div().rounded(px(RADIUS_20_PX)).bg(p.surface_container.hsla()).p(px(SPACE_18_PX)).text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(text)).into_any_element()
+            div().rounded(px(SHAPE_XL_PX)).bg(p.surface_container_low.hsla()).p(px(SPACE_18_PX)).text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(text)).into_any_element()
         } else {
             let keys = filtered.clone();
             let cols = fit.cols;
@@ -784,18 +783,11 @@ impl StudioView {
             .relative()
             .w(px(w))
             .h(px(h))
-            .rounded(px(RADIUS_14_PX))
+            .rounded(px(SHAPE_LG_PX))
             .clip_rounded()
-            .bg(p.surface_container_high.hsla())
-            .border_2()
-            .border_color(if current {
-                p.primary.hsla()
-            } else if cursor {
-                p.primary.with_alpha(ALPHA_60).hsla()
-            } else {
-                gpui::transparent_black()
-            })
-            .group_hover(group.clone(), |s| s.border_color(p.primary.with_alpha(ALPHA_45).hsla()))
+            .bg(if current { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+            .when(cursor, |el| el.border_2().border_color(p.primary.hsla()))
+            .group_hover(group.clone(), |s| s.bg(p.primary.with_alpha(ALPHA_8).hsla()))
             .child(match thumb {
                 Some(t) => img(mandara_ui::icon_raster::source(&t, w)).size_full().object_fit(gpui::ObjectFit::Cover).into_any_element(),
                 None => placeholder(if failed { "alert" } else { "image" }, p),
@@ -956,7 +948,7 @@ impl StudioView {
         let fixed = [&variants.light, &variants.dark].iter().any(|v| v.as_ref().is_some_and(|p| !p.as_os_str().is_empty()));
         let warning = fixed.then(|| {
             div()
-                .rounded(px(RADIUS_16_PX))
+                .rounded(px(SHAPE_LG_PX))
                 .bg(p.warning_amber.with_alpha(ALPHA_12).hsla())
                 .px(px(SPACE_14_PX))
                 .py(px(SPACE_10_PX))
@@ -1020,7 +1012,7 @@ impl StudioView {
             .row()
             .items_center()
             .gap(px(SPACE_14_PX))
-            .child(div().size(px(DIM_44_PX)).flex_none().rounded(px(RADIUS_14_PX)).row().items_center().justify_center().bg(if on { p.primary.hsla() } else { p.surface_container_high.hsla() }).child(icon(if on { "play" } else { "pause" }, ICON_17_PX, if on { p.on_primary } else { p.on_surface_variant })))
+            .child(div().size(px(DIM_44_PX)).flex_none().rounded(px(SHAPE_MD_PX)).row().items_center().justify_center().bg(if on { p.primary.hsla() } else { p.surface_container_high.hsla() }).child(icon(if on { "play" } else { "pause" }, ICON_17_PX, if on { p.on_primary } else { p.on_surface_variant })))
             .child(
                 div()
                     .flex_1()
@@ -1092,7 +1084,7 @@ impl StudioView {
                 .flex_wrap()
                 .items_center()
                 .gap(px(SPACE_10_PX))
-                .child(div().w(px(INTERVAL_FIELD_W_PX)).h(px(DIM_34_PX)).px(px(SPACE_10_PX)).rounded(px(RADIUS_10_PX)).bg(p.surface_container_high.hsla()).row().items_center().child(div().flex_1().min_w(px(0.0)).child(field)))
+                .child(div().w(px(INTERVAL_FIELD_W_PX)).h(px(DIM_34_PX)).px(px(SPACE_10_PX)).rounded(px(SHAPE_SM_PX)).bg(p.surface_container_high.hsla()).row().items_center().child(div().flex_1().min_w(px(0.0)).child(field)))
                 .child(set)
                 .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(hint))
         });
@@ -1127,8 +1119,8 @@ impl StudioView {
         };
         let label = |text: &'static str| div().text_size(px(TEXT_11_5_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(t(text));
         div()
-            .rounded(px(RADIUS_26_PX))
-            .bg(mandara_core::oklab_gradient(WASH_DEG, p.surface_container, p.surface_container.mix(p.primary_container, ALPHA_35)))
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
             .p(px(SPACE_18_PX))
             .row()
             .flex_col()
@@ -1175,7 +1167,7 @@ impl StudioView {
                             .relative()
                             .w(px(w))
                             .h(px(h))
-                            .rounded(px(RADIUS_12_PX))
+                            .rounded(px(SHAPE_MD_PX))
                             .clip_rounded()
                             .bg(p.surface_container_high.hsla())
                             .child(match thumb {
@@ -1238,14 +1230,14 @@ impl StudioView {
     fn wp_online_tab(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let rows = self.rows(registry::in_section(Section::Wallpaper).filter(|s| s.group == ONLINE_GROUP), cfg, p, cx);
         let browse = div()
-            .rounded(px(RADIUS_20_PX))
-            .bg(p.surface_container.hsla())
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
             .p(px(SPACE_16_PX))
             .row()
             .flex_wrap()
             .items_center()
             .gap(px(SPACE_14_PX))
-            .child(icon("globe", ICON_22_PX, p.primary))
+            .child(div().size(px(DIM_40_PX)).flex_none().rounded(px(SHAPE_MD_PX)).row().items_center().justify_center().bg(p.primary_container.hsla()).child(icon("globe", ICON_22_PX, p.primary)))
             .child(
                 div()
                     .flex_1()

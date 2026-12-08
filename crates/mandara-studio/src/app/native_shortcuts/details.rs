@@ -1,16 +1,44 @@
 //! The selected binding's fields, independently scrollable beside the list.
 use super::*;
 
+/// The editor header's glyph seat.
+const DETAILS_SEAT_PX: f32 = DIM_36_PX;
+
 impl StudioView {
     pub(super) fn native_details(&self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         if let Some(draft) = &self.native_shortcuts.draft {
+            let mono = mandara_ui::fonts::fonts(cx).mono.clone();
             let mut header = div()
                 .w_full()
                 .min_w(px(0.0))
                 .row()
                 .flex_col()
-                .gap(px(SPACE_18_PX))
-                .child(div().text_size(px(TEXT_18_PX)).child(t("Shortcut")))
+                .gap(px(SPACE_10_PX))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_10_PX))
+                        .child(
+                            div()
+                                .flex_none()
+                                .size(px(DETAILS_SEAT_PX))
+                                .rounded(px(SHAPE_SM_PX))
+                                .bg(p.primary_container.hsla())
+                                .row()
+                                .items_center()
+                                .justify_center()
+                                .child(icon("keyboard", ICON_17_PX, p.primary)),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .text_size(px(TEXT_18_PX))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(t("Shortcut")),
+                        ),
+                )
                 .child(
                     div()
                         .text_size(px(TEXT_12_PX))
@@ -26,18 +54,46 @@ impl StudioView {
                             ],
                         )),
                 );
+            if let Some(chord) = draft
+                .binding
+                .fields
+                .iter()
+                .find(|field| field.label == "Shortcut")
+                .filter(|field| !field.value.trim().is_empty())
+            {
+                header = header.child(chord_caps(&chord.value, &mono, p));
+            }
             if draft.dirty(cx) {
                 header = header.child(
                     div()
-                        .text_size(px(TEXT_12_PX))
-                        .text_color(p.on_surface_variant.hsla())
-                        .child(t(
-                            "Save or cancel this edit before selecting another shortcut.",
-                        )),
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_6_PX))
+                        .child(icon("info", ICON_13_PX, p.warning_amber))
+                        .child(
+                            div()
+                                .text_size(px(TEXT_12_PX))
+                                .text_color(p.on_surface_variant.hsla())
+                                .child(t(
+                                    "Save or cancel this edit before selecting another shortcut.",
+                                )),
+                        ),
                 );
             }
             if let Some(reason) = draft.binding.read_only {
-                header = header.child(tr(reason));
+                header = header.child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_6_PX))
+                        .child(icon("lock", ICON_13_PX, p.on_surface_variant))
+                        .child(
+                            div()
+                                .text_size(px(TEXT_12_PX))
+                                .text_color(p.on_surface_variant.hsla())
+                                .child(tr(reason)),
+                        ),
+                );
             }
             let mut fields = div()
                 .id("native-field-scroll")
@@ -49,7 +105,7 @@ impl StudioView {
                 .track_scroll(&self.native_shortcuts.detail_scroll)
                 .row()
                 .flex_col()
-                .gap(px(SPACE_16_PX));
+                .gap(px(SPACE_10_PX));
             for (field, input) in draft.binding.fields.iter().zip(&draft.fields) {
                 let label = field.name.as_deref().map_or_else(
                     || tr(field.label),
@@ -58,12 +114,16 @@ impl StudioView {
                 let mut row = div()
                     .w_full()
                     .min_w(px(0.0))
+                    .p(px(SPACE_12_PX))
+                    .rounded(px(SHAPE_LG_PX))
+                    .bg(p.surface_container.hsla())
                     .row()
                     .flex_col()
                     .gap(px(SPACE_8_PX))
                     .child(
                         div()
                             .text_size(px(TEXT_12_PX))
+                            .font_weight(FontWeight::MEDIUM)
                             .text_color(p.on_surface_variant.hsla())
                             .child(label),
                     );
@@ -97,10 +157,11 @@ impl StudioView {
             let footer = div()
                 .row()
                 .flex_wrap()
-                .pt(px(SPACE_16_PX))
+                .items_center()
+                .pt(px(SPACE_14_PX))
                 .border_t_1()
-                .border_color(p.outline.with_alpha(ALPHA_20).hsla())
-                .gap(px(SPACE_10_PX))
+                .border_color(crate::app::grouped::hairline(p))
+                .gap(px(SPACE_8_PX))
                 .when(dirty && !self.native_shortcuts.busy, |el| {
                     el.child(
                         button("native-save", "check", t("Save"), true, p)
@@ -162,10 +223,23 @@ impl StudioView {
             .justify_center()
             .gap(px(SPACE_14_PX))
             .text_color(p.on_surface_variant.hsla())
-            .child(icon("keyboard", ICON_26_PX, p.primary))
             .child(
                 div()
-                    .whitespace_normal()
+                    .size(px(EMPTY_SEAT_PX))
+                    .flex_none()
+                    .rounded_full()
+                    .bg(p.primary_container.hsla())
+                    .row()
+                    .items_center()
+                    .justify_center()
+                    .child(icon("keyboard", ICON_24_PX, p.primary)),
+            )
+            .child(
+                div()
+                    .max_w(px(TEXT_MEASURE_PX))
+                    .text_center()
+                    .text_size(px(TEXT_13_5_PX))
+                    .font_weight(FontWeight::MEDIUM)
                     .child(t("Select a shortcut to edit its values.")),
             )
             .into_any_element()

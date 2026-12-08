@@ -2,6 +2,10 @@
 //! patches are the main update method (a few MB instead of the whole
 //! release); the full download is the automatic fallback. Logic in
 //! `mandara_services::self_update`; plugin updates in [`super::plugin_updates`].
+//!
+//! M3E: the status block is the card's expressive moment - a large state
+//! glyph, the version as its hero number and the state in plain words - over
+//! tonal surfaces, then the release notes and the action pills.
 
 use mandara_ui::bidi::Bidi as _;
 use std::sync::{Arc, Mutex};
@@ -367,12 +371,41 @@ impl StudioView {
         // How the new binary compares with the installed one (it can shrink).
         let change_line = available.as_ref().zip(u.binary_size).and_then(|(info, size)| info.size_change(size)).map(su::size_change_text);
 
-        let header = div()
+        // The version this state is about: the release when there is one,
+        // the installed build otherwise.
+        let hero_version = if running {
+            available.as_ref().map(|info| info.latest.clone()).unwrap_or_else(|| current.clone())
+        } else if installed {
+            u.outcome.as_ref().and_then(|r| r.as_ref().ok()).map(|r| r.version.clone()).unwrap_or_else(|| current.clone())
+        } else if failed {
+            current.clone()
+        } else if let Some(info) = &available {
+            info.latest.clone()
+        } else {
+            current.clone()
+        };
+        // The card's expressive moment: a tonal status block per state, a
+        // large state glyph and the version as its hero number.
+        let display = mandara_ui::fonts::fonts(cx).display.clone();
+        let status = div()
+            .rounded(px(SHAPE_LG_PX))
+            .bg(tone.with_alpha(ALPHA_10).hsla())
+            .p(px(SPACE_16_PX))
             .row()
             .flex_wrap()
-            .items_center()
+            .items_start()
             .gap(px(SPACE_16_PX))
-            .child(div().flex_none().size(px(DIM_48_PX)).rounded_full().bg(tone.with_alpha(ALPHA_15).hsla()).row().items_center().justify_center().child(fill::check_badge(&visual, p).unwrap_or_else(|| icon(glyph, ICON_22_PX, tone).into_any_element())))
+            .child(
+                div()
+                    .flex_none()
+                    .size(px(DIM_64_PX))
+                    .rounded(px(SHAPE_LG_PX))
+                    .bg(tone.with_alpha(ALPHA_15).hsla())
+                    .row()
+                    .items_center()
+                    .justify_center()
+                    .child(fill::check_badge(&visual, p).unwrap_or_else(|| icon(glyph, ICON_26_PX, tone).into_any_element())),
+            )
             .child(
                 div()
                     .flex_1()
@@ -380,8 +413,18 @@ impl StudioView {
                     .row()
                     .flex_col()
                     .gap(px(SPACE_4_PX))
-                    .child(div().text_size(px(TEXT_15_PX)).font_weight(FontWeight::SEMIBOLD).child(title))
-                    .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(subtitle))
+                    .child(div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(tone.hsla()).child(t("Updates")))
+                    .child(
+                        div()
+                            .font_family(display)
+                            .text_size(px(M3_DISPLAY_PX))
+                            .font_weight(FontWeight::BOLD)
+                            .font_features(mandara_ui::fonts::tabular_nums())
+                            .text_color(p.on_surface.hsla())
+                            .child(mandara_ui::bidi::ltr_isolate(&hero_version)),
+                    )
+                    .child(div().text_size(px(TEXT_15_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(title))
+                    .child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(subtitle)))
                     .children(size_line.map(|s| div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).text_color(p.primary.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(s)))
                     .children(change_line.map(|s| div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(s))),
             );
@@ -416,15 +459,34 @@ impl StudioView {
                 .gap(px(SPACE_10_PX))
                 .px(px(SPACE_16_PX))
                 .py(px(SPACE_14_PX))
-                .rounded(px(RADIUS_16_PX))
+                .rounded(px(SHAPE_LG_PX))
                 .bg(p.surface_container_high.with_alpha(ALPHA_60).hsla())
-                .child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::SEMIBOLD).child(tf("What's in {version}", &[("version", &r.version)])))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_6_PX))
+                        .child(icon("release-notes", ICON_14_PX, p.primary))
+                        .child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::SEMIBOLD).child(tf("What's in {version}", &[("version", &r.version)]))),
+                )
                 .child(super::whats_new::release_notes(&r, p))
         });
         // The card's own background is the progress bar; the bytes say how far.
         let progress = u.job.as_ref().and_then(|j| {
             let j = lock(j);
-            (j.total > 0 && !j.installed).then(|| div().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::MEDIUM).font_features(mandara_ui::fonts::tabular_nums()).child(format!("{} / {}", su::human_size(j.done), su::human_size(j.total))))
+            (j.total > 0 && !j.installed).then(|| {
+                div()
+                    .h(px(DIM_28_PX))
+                    .px(px(SPACE_12_PX))
+                    .flex_none()
+                    .rounded_full()
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_8_PX))
+                    .bg(p.primary.with_alpha(ALPHA_10).hsla())
+                    .child(icon("download", ICON_13_PX, p.primary))
+                    .child(div().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::MEDIUM).font_features(mandara_ui::fonts::tabular_nums()).text_color(p.on_surface.hsla()).child(mandara_ui::bidi::ltr_isolate(&format!("{} / {}", su::human_size(j.done), su::human_size(j.total)))))
+            })
         });
         let outcome = u.outcome.as_ref().map(|r| match r {
             Ok(report) => super::form::note(&describe(report), false, p),
@@ -446,10 +508,14 @@ impl StudioView {
         });
 
         let method = div()
-            .text_size(px(TEXT_12_PX))
-            .line_height(px(LEADING_19_PX))
-            .text_color(p.on_surface_variant.hsla())
-            .child(mandara_ui::bidi::paragraph(t("Updates install as small binary patches against the version you have, checked byte for byte. If a patch can't be used, Mandara falls back to the full download automatically. Mandara's own plugins are built in and update with the shell.")));
+            .row()
+            .items_start()
+            .gap(px(SPACE_10_PX))
+            .rounded(px(SHAPE_LG_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(SPACE_14_PX))
+            .child(icon("info", ICON_14_PX, p.on_surface_variant))
+            .child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_12_PX)).line_height(px(LEADING_19_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Updates install as small binary patches against the version you have, checked byte for byte. If a patch can't be used, Mandara falls back to the full download automatically. Mandara's own plugins are built in and update with the shell."))));
 
         let plugin_banner = self.plugin_updates_banner(p, cx);
         let settings = self.rows_plain(registry::in_section(Section::About), self.page.column_w - 2.0 * SPACE_20_PX, cfg, p, cx);
@@ -458,7 +524,7 @@ impl StudioView {
             .id("about-updates")
             .relative()
             .overflow_hidden()
-            .rounded(px(RADIUS_22_PX))
+            .rounded(px(SHAPE_XL_PX))
             .bg(p.surface_container.hsla())
             .when(available.is_some() && visual.tone == Tone::None, |el| el.child(div().absolute().inset_0().bg(mandara_core::oklab_gradient(WASH_ANGLE, p.primary.with_alpha(ALPHA_12), p.tertiary.with_alpha(ALPHA_5)))))
             .children(fill::layer(&visual, mandara_ui::bidi::rtl(), p))
@@ -469,7 +535,7 @@ impl StudioView {
                     .row()
                     .flex_col()
                     .gap(px(SPACE_14_PX))
-                    .child(header)
+                    .child(status)
                     .children(incoming)
                     .children(progress)
                     .children(outcome)

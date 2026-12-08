@@ -34,8 +34,6 @@ fn priming_query(tab: PluginsTab, query: &str) -> &str {
     if tab == PluginsTab::Marketplace { query } else { "" }
 }
 
-/// Angle of the hero card's gradient.
-const HERO_GRADIENT_DEG: f32 = 135.0;
 /// Typing pause before the marketplace is searched.
 const SEARCH_DEBOUNCE: Duration = Duration::from_millis(450);
 /// Community cards: corner radius, the initial-letter tile on the cover's
@@ -522,7 +520,7 @@ impl StudioView {
             .h_full()
             .rounded(px(LISTING_RADIUS_PX))
             .overflow_hidden()
-            .bg(p.surface_container.hsla())
+            .bg(p.surface_container_low.hsla())
             .row()
             .flex_col()
             .child(store::cover_placeholder("grid", tone, card_w, cover_h, p))
@@ -584,14 +582,18 @@ impl StudioView {
                 let id = dir.file_name()?.to_str()?.to_owned();
                 Some((dir.clone(), id))
             }), |d, (dir, id)| {
-                d.cursor_pointer().on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                    let matches_install = cx.global::<mandara_plugins::PluginRegistry>().manifest(&id).is_some_and(|m| {
-                        matches!(&m.origin, mandara_plugins::PluginOrigin::ThirdParty { path } if path == &dir)
-                    });
-                    if matches_install {
-                        this.open_plugin(&id, super::plugin_modal::ModalView::Detail, window, cx);
-                    }
-                }))
+                d.cursor_pointer()
+                    .hover(|s| s.bg(p.surface_container.hsla()))
+                    // M3E: a pressable card tightens its corners on press.
+                    .active(|s| s.rounded(px(SHAPE_LG_PX)))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        let matches_install = cx.global::<mandara_plugins::PluginRegistry>().manifest(&id).is_some_and(|m| {
+                            matches!(&m.origin, mandara_plugins::PluginOrigin::ThirdParty { path } if path == &dir)
+                        });
+                        if matches_install {
+                            this.open_plugin(&id, super::plugin_modal::ModalView::Detail, window, cx);
+                        }
+                    }))
             })
             .into_any_element()
     }
@@ -603,28 +605,35 @@ impl StudioView {
     pub(super) fn marketplace(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         self.market_prime(cx);
         self.market_local_prime(cx);
+        let wash = mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.primary_container, p.primary_container.mix(p.tertiary, ALPHA_18));
         let hero = div()
             .relative()
-            .rounded(px(RADIUS_20_PX))
-            .p(px(SPACE_20_PX))
-            .row()
-            .flex_wrap()
-            .items_center()
-            .gap(px(SPACE_16_PX))
-            .bg(mandara_core::oklab_gradient(HERO_GRADIENT_DEG, p.primary.with_alpha(ALPHA_20), p.tertiary.with_alpha(ALPHA_12)))
-            .child(div().flex_none().size(px(DIM_52_PX)).rounded(px(RADIUS_16_PX)).row().items_center().justify_center().bg(p.primary.with_alpha(ALPHA_18).hsla()).child(icon("globe", ICON_22_PX, p.primary)))
+            .overflow_hidden()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.primary_container.hsla())
+            .child(div().absolute().inset_0().bg(wash))
             .child(
                 div()
-                    .flex_1()
-                    .min_w(px(DIM_240_PX))
+                    .relative()
+                    .p(px(SPACE_20_PX))
                     .row()
-                    .flex_col()
-                    .gap(px(SPACE_4_PX))
-                    .child(div().text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Community plugins")))
-                    .child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_19_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Free and open: plugins are GitHub repositories tagged mandara-plugin. They run sandboxed — no files, network or system access unless they ask for commands.")))),
-            )
-            .child(store::pill("mk-publish", Some("terminal"), t("How to publish a plugin"), Tone::Glass, ButtonSize::Small, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show_plugins_tab(PluginsTab::Local, Some(LocalSection::QuickStart), cx))))
-            .child(store::rim_overlay(RADIUS_20_PX, p));
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(SPACE_16_PX))
+                    .child(div().flex_none().size(px(DIM_56_PX)).rounded(px(SHAPE_LG_PX)).row().items_center().justify_center().bg(p.primary.with_alpha(ALPHA_14).hsla()).child(icon("globe", ICON_24_PX, p.primary)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(DIM_240_PX))
+                            .row()
+                            .flex_col()
+                            .gap(px(SPACE_4_PX))
+                            .child(div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(t("Community")))
+                            .child(div().text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(t("Community plugins")))
+                            .child(div().max_w(px(TEXT_MEASURE_PX)).text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_19_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Free and open: plugins are GitHub repositories tagged mandara-plugin. They run sandboxed — no files, network or system access unless they ask for commands.")))),
+                    )
+                    .child(store::pill("mk-publish", Some("terminal"), t("How to publish a plugin"), Tone::Glass, ButtonSize::Small, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show_plugins_tab(PluginsTab::Local, Some(LocalSection::QuickStart), cx)))),
+            );
         let fit = super::grid::fit(self.page.column_w, STORE_CARD_GRID);
         let cfg = mandara_ui::state::config(cx).read(cx).snapshot();
         let query_terms = store::terms(&self.store.query);
@@ -678,22 +687,71 @@ impl StudioView {
             None => false,
         };
         let body: AnyElement = match &self.market.results {
-            None => div().py(px(SPACE_30_PX)).row().justify_center().text_color(p.on_surface_variant.hsla()).child(t("Searching GitHub…")).into_any_element(),
-            Some(Err(e)) => div().px(px(SPACE_14_PX)).py(px(SPACE_10_PX)).rounded(px(RADIUS_12_PX)).bg(p.urgent_coral.with_alpha(ALPHA_12).hsla()).text_color(p.urgent_coral.hsla()).child(e.clone()).into_any_element(),
+            None => div()
+                .row()
+                .flex_col()
+                .gap(px(GROUP_HEADER_GAP_PX))
+                .child(div().px(px(SPACE_6_PX)).text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(t("From GitHub")))
+                .child(
+                    div()
+                        .rounded(px(SHAPE_XL_PX))
+                        .bg(p.surface_container_low.hsla())
+                        .p(px(SPACE_20_PX))
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_12_PX))
+                        .child(div().flex_none().size(px(DIM_40_PX)).rounded(px(SHAPE_SM_PX)).bg(p.primary_container.hsla()).row().items_center().justify_center().child(icon("globe", ICON_17_PX, p.primary)))
+                        .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Searching GitHub…"))),
+                )
+                .into_any_element(),
+            Some(Err(e)) => {
+                let retry = store::pill("mk-retry", Some("refresh"), t("Try again"), Tone::Glass, ButtonSize::Small, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    let query = this.store.query.clone();
+                    this.market_follow_query(query, false, cx);
+                }));
+                div()
+                    .row()
+                    .flex_col()
+                    .gap(px(GROUP_HEADER_GAP_PX))
+                    .child(div().px(px(SPACE_6_PX)).text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(t("From GitHub")))
+                    .child(
+                        div()
+                            .rounded(px(SHAPE_XL_PX))
+                            .bg(p.surface_container_low.hsla())
+                            .p(px(SPACE_20_PX))
+                            .row()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(SPACE_12_PX))
+                            .child(div().flex_none().size(px(DIM_40_PX)).rounded(px(SHAPE_SM_PX)).bg(p.warning_amber.with_alpha(ALPHA_15).hsla()).row().items_center().justify_center().child(icon("wifi-off", ICON_17_PX, p.warning_amber)))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(DIM_180_PX))
+                                    .row()
+                                    .flex_col()
+                                    .gap(px(SPACE_3_PX))
+                                    .child(div().text_size(px(TEXT_14_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(t("Not reachable")))
+                                    .child(div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_16_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(e.clone()))),
+                            )
+                            .child(retry),
+                    )
+                    .into_any_element()
+            }
             Some(Ok(found)) => {
                 let items: Vec<_> = found.items.iter().filter(|l| !shown_repos.contains(&l.full_name)).cloned().collect();
                 if items.is_empty() {
                     if found.truncated() && !found.items.is_empty() {
                         let hint = t("The top GitHub results are already installed. Narrow the search to see others.");
                         if has_local {
-                            div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(hint)).into_any_element()
+                            store::quiet_hint("info", hint, p)
                         } else {
                             store::empty_state("globe", t("Installed results only"), hint, p)
                         }
                     } else if found.truncated() {
                         let hint = t("Narrow the search to see more community plugins.");
                         if has_local {
-                            div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(hint)).into_any_element()
+                            store::quiet_hint("info", hint, p)
                         } else {
                             store::empty_state("globe", t("No plugins found"), hint, p)
                         }
@@ -704,11 +762,7 @@ impl StudioView {
                             (t("No plugins found"), t("Be the first: publish yours by tagging the repository mandara-plugin (see PLUGINS.md)."))
                         };
                         if has_local && self.market.searched.is_empty() {
-                            div()
-                                .text_size(px(TEXT_12_5_PX))
-                                .text_color(p.on_surface_variant.hsla())
-                                .child(mandara_ui::bidi::paragraph(t("Nothing else on GitHub right now. Publish yours with the mandara-plugin topic to list it here.")))
-                                .into_any_element()
+                            store::quiet_hint("info", t("Nothing else on GitHub right now. Publish yours with the mandara-plugin topic to list it here."), p)
                         } else if has_local {
                             div().into_any_element()
                         } else {
@@ -718,11 +772,11 @@ impl StudioView {
                 } else {
                     let (truncated, total) = (found.truncated(), found.total);
                     let cards: Vec<AnyElement> = items.iter().map(|l| self.listing_card("market", l, fit.card_w, p, cx)).collect();
-                    let heading = has_local.then(|| div().text_size(px(TEXT_14_PX)).font_weight(FontWeight::SEMIBOLD).child(t("From GitHub")));
+                    let heading = store::eyebrow_count(t("From GitHub"), items.len(), p);
                     let more = truncated.then(|| {
-                        div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tf("Showing the {shown} most-starred of {total} plugins. Search to narrow it down.", &[("shown", &items.len()), ("total", &total)])))
+                        div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tf("Showing the {shown} most-starred of {total} plugins. Search to narrow it down.", &[("shown", &items.len()), ("total", &total)])))
                     });
-                    div().row().flex_col().gap(px(SPACE_12_PX)).children(heading).child(fit.render(cards)).children(more).into_any_element()
+                    div().row().flex_col().gap(px(GROUP_HEADER_GAP_PX)).child(heading).child(fit.render(cards)).children(more).into_any_element()
                 }
             }
         };

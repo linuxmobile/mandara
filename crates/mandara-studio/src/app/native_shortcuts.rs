@@ -4,13 +4,10 @@ mod rows;
 mod details;
 mod view;
 
-use super::{
-    StudioView, compositor_page,
-    page_tabs::{self, PageTab},
-};
+use super::{StudioView, compositor_page, page_tabs::PageTab};
 use crate::{ShellQuery, latest::Latest, text_field::TextField, tokens::*};
 use gpui::{
-    AnyElement, AppContext as _, Context, Entity, InteractiveElement, IntoElement,
+    AnyElement, AppContext as _, Context, Entity, FontWeight, InteractiveElement, IntoElement,
     ListSizingBehavior, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window,
     div, prelude::FluentBuilder as _, px, uniform_list,
 };
@@ -22,8 +19,15 @@ use mandara_config::{
 use mandara_core::ToGpui as _;
 use mandara_i18n::{t, tf, tr};
 use mandara_services::shortcuts::{self, Session, Undo};
-use mandara_theme::MandaraPalette;
-use mandara_ui::{bidi::Bidi as _, icons::icon};
+use mandara_theme::{Color, MandaraPalette};
+use mandara_ui::{
+    bidi::Bidi as _,
+    components::{
+        chips::{Place, connected_corners},
+        surfaces::Surface as _,
+    },
+    icons::icon,
+};
 use std::rc::Rc;
 
 /// Enough room for both a readable action column and the value editor.
@@ -31,9 +35,23 @@ const SPLIT_WIDTH: f32 = DIM_380_PX * 2.0;
 /// The detail pane stays readable without consuming the action column.
 const DETAILS_WIDTH: f32 = DIM_360_PX;
 /// A key chord and two text lines, with clear space above and below.
-const ROW_HEIGHT: f32 = DIM_76_PX;
+const ROW_HEIGHT: f32 = DIM_64_PX;
 /// Minimum page navigation step before the list's first layout.
 const PAGE_ROWS: usize = 4;
+/// The segmented tab group: each segment is a full touch target.
+const SEGMENT_H_PX: f32 = M3_TOUCH_TARGET_PX;
+/// The hero's leading icon seat.
+const HERO_SEAT_PX: f32 = DIM_48_PX;
+/// A key-cap pill: its height, least width and glyph inset.
+const KEYCAP_H_PX: f32 = DIM_26_PX;
+const KEYCAP_MIN_W_PX: f32 = DIM_26_PX;
+const KEYCAP_PAD_X_PX: f32 = SPACE_7_PX;
+/// The width of the key column at the start of a binding row.
+const CHORD_COL_W_PX: f32 = DIM_150_PX;
+/// The round seat of a row's trailing state glyph (conflict, read-only).
+const ROW_SEAT_PX: f32 = DIM_28_PX;
+/// Empty states: the glyph seat.
+const EMPTY_SEAT_PX: f32 = DIM_56_PX;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum WorkspaceLayout { Split, List, Editor }
@@ -119,6 +137,10 @@ pub(super) struct Editor {
     filtered: Rc<[usize]>,
     query: String,
     search: Option<Entity<TextField>>,
+    /// The Mandara tab's own search pill and the filter it drives. Both
+    /// tabs keep their filter across switches, like the query above.
+    pub(super) mandara_search: Option<Entity<TextField>>,
+    pub(super) mandara_query: String,
     draft: Option<Draft>,
     undo: Option<Undo>,
     busy: bool,
@@ -145,6 +167,7 @@ impl Editor {
         self.data = None;
         self.filtered = Rc::default();
         self.search = None;
+        self.mandara_search = None;
         self.loading = false;
         self.list_focus = None;
         self.scroll = Default::default();
@@ -175,12 +198,507 @@ fn button(
         .focus_visible(move |style| style.border_color(focus))
 }
 
+/// One key of a chord: a key-cap pill in the mono face, with a soft lower
+/// edge so it reads as a physical key (shape and tone, not a second colour).
+pub(super) fn keycap(
+    label: impl Into<SharedString>,
+    mono: &SharedString,
+    p: &MandaraPalette,
+) -> gpui::Div {
+    div()
+        .h(px(KEYCAP_H_PX))
+        .min_w(px(KEYCAP_MIN_W_PX))
+        .px(px(KEYCAP_PAD_X_PX))
+        .flex_none()
+        .rounded(px(SHAPE_SM_PX))
+        .bg(p.surface_container_high.hsla())
+        .border_b_1()
+        .border_color(p.outline.with_alpha(ALPHA_30).hsla())
+        .row()
+        .items_center()
+        .justify_center()
+        .font_family(mono.clone())
+        .text_size(px(TEXT_11_5_PX))
+        .text_color(p.on_surface.hsla())
+        .child(label.into())
+}
+
+/// The keys of one chord printed as `Mod+…+Key`; a final `++` is the `+`
+/// key itself, not an empty key.
+fn chord_keys(chord: &str) -> Vec<String> {
+    let (body, plus) = match chord.strip_suffix("++") {
+        Some(body) => (format!("{body}+"), true),
+        None => (chord.to_string(), false),
+    };
+    let mut keys: Vec<String> = body
+        .split('+')
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
+        .map(str::to_string)
+        .collect();
+    if plus {
+        keys.push("+".into());
+    }
+    keys
+}
+
+/// A chord as key-cap pills: alternatives (comma-separated) stay distinct and
+/// `+` joins keys. A chord in another syntax (Mango's `SUPER,F1`) stays one
+/// cap, so it is never misread as two alternatives. Keys are printed as they
+/// are, in every language.
+pub(super) fn chord_caps(chord: &str, mono: &SharedString, p: &MandaraPalette) -> gpui::Div {
+    let chord = chord.trim();
+    // A key chord is a sequence, never mirrored: the same keys in the same
+    // order in every language.
+    let mut caps = div()
+        .ltr_row()
+        .items_center()
+        .gap(px(SPACE_3_PX))
+        .max_w_full()
+        .overflow_hidden();
+    if chord.is_empty() {
+        return caps.child(
+            div()
+                .h(px(KEYCAP_H_PX))
+                .px(px(KEYCAP_PAD_X_PX))
+                .flex_none()
+                .rounded(px(SHAPE_SM_PX))
+                .border_1()
+                .border_color(p.outline.with_alpha(ALPHA_30).hsla())
+                .row()
+                .items_center()
+                .text_size(px(TEXT_11_5_PX))
+                .text_color(p.on_surface_variant.hsla())
+                .child(t("Set shortcut")),
+        );
+    }
+    let alternatives: Vec<&str> = if chord.contains('+') {
+        chord.split(',').collect()
+    } else {
+        vec![chord]
+    };
+    for (n, alternative) in alternatives.iter().enumerate() {
+        if n > 0 {
+            caps = caps.child(
+                div()
+                    .flex_none()
+                    .text_size(px(TEXT_11_PX))
+                    .text_color(p.on_surface_variant.hsla())
+                    .child(","),
+            );
+        }
+        let keys = chord_keys(alternative);
+        if keys.is_empty() {
+            // A chord that is only a separator (a lone `+`): one cap, never
+            // an empty group.
+            caps = caps.child(keycap(alternative.trim().to_string(), mono, p));
+        }
+        for (k, key) in keys.iter().enumerate() {
+            if k > 0 {
+                caps = caps.child(
+                    div()
+                        .flex_none()
+                        .text_size(px(TEXT_10_PX))
+                        .text_color(p.on_surface_variant.hsla())
+                        .child("+"),
+                );
+            }
+            caps = caps.child(keycap(key.clone(), mono, p));
+        }
+    }
+    caps
+}
+
+/// The M3 search bar both tabs lead with: the field sits bare in a pill.
+pub(super) fn search_pill(search: Entity<TextField>, p: &MandaraPalette) -> gpui::Div {
+    div()
+        .flex_1()
+        .min_w(px(DIM_200_PX))
+        .h(px(M3_SEARCH_H_PX))
+        .px(px(M3_SEARCH_PAD_X_PX))
+        .rounded_full()
+        .bg(p.surface_container_high.hsla())
+        .row()
+        .items_center()
+        .gap(px(SPACE_10_PX))
+        .child(icon("search", ICON_16_PX, p.on_surface_variant))
+        .child(div().flex_1().min_w(px(0.0)).child(search))
+}
+
+/// The line under the search bar both tabs share: where the bindings come
+/// from, and how many are shown.
+pub(super) fn source_caption(
+    glyph: &'static str,
+    label: impl Into<SharedString>,
+    mono: &SharedString,
+    count: usize,
+    p: &MandaraPalette,
+) -> AnyElement {
+    div()
+        .w_full()
+        .min_w(px(0.0))
+        .row()
+        .items_center()
+        .justify_between()
+        .gap(px(SPACE_14_PX))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .row()
+                .items_center()
+                .gap(px(SPACE_6_PX))
+                .child(icon(glyph, ICON_13_PX, p.on_surface_variant))
+                .child(
+                    div()
+                        .min_w(px(0.0))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .font_family(mono.clone())
+                        .text_size(px(TEXT_11_5_PX))
+                        .text_color(p.on_surface_variant.hsla())
+                        .child(label.into()),
+                ),
+        )
+        .child(super::expressive::badge(
+            tf("{count} shortcuts", &[("count", &count)]),
+            p.primary_container,
+            p.primary,
+        ))
+        .into_any_element()
+}
+
+/// The designed empty state both tabs use: a seated glyph, a title and one
+/// line on what to do next.
+pub(super) fn empty_state(
+    glyph: &'static str,
+    title: impl Into<SharedString>,
+    caption: impl Into<SharedString>,
+    p: &MandaraPalette,
+) -> gpui::Div {
+    div()
+        .w_full()
+        .py(px(SPACE_30_PX))
+        .rounded(px(SHAPE_XL_PX))
+        .bg(p.surface_container_low.hsla())
+        .row()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(SPACE_8_PX))
+        .child(
+            div()
+                .flex_none()
+                .size(px(EMPTY_SEAT_PX))
+                .rounded_full()
+                .bg(p.primary_container.hsla())
+                .row()
+                .items_center()
+                .justify_center()
+                .child(icon(glyph, ICON_24_PX, p.primary)),
+        )
+        .child(
+            div()
+                .max_w(px(TEXT_MEASURE_PX))
+                .text_center()
+                .text_size(px(M3_TITLE_PX))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title.into()),
+        )
+        .child(
+            div()
+                .max_w(px(TEXT_MEASURE_PX))
+                .text_center()
+                .text_size(px(TEXT_12_5_PX))
+                .line_height(px(LEADING_17_PX))
+                .text_color(p.on_surface_variant.hsla())
+                .child(mandara_ui::bidi::paragraph(caption.into())),
+        )
+}
+
+/// One binding row, the anatomy both tabs share: the chord as key-caps at
+/// the start, the action and a meta line, then trailing actions. The caller
+/// owns the gutter, press handling and the cell it sits in.
+pub(super) struct BindingRow {
+    id: gpui::ElementId,
+    chord: AnyElement,
+    title: AnyElement,
+    meta: Option<AnyElement>,
+    trailing: Vec<AnyElement>,
+    tone: Option<Color>,
+    selected: bool,
+}
+
+impl BindingRow {
+    pub(super) fn new(
+        id: impl Into<gpui::ElementId>,
+        chord: impl IntoElement,
+        title: impl IntoElement,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            chord: chord.into_any_element(),
+            title: title.into_any_element(),
+            meta: None,
+            trailing: Vec::new(),
+            tone: None,
+            selected: false,
+        }
+    }
+
+    /// A second line under the title (a location, a kind, badges).
+    pub(super) fn meta(mut self, meta: impl IntoElement) -> Self {
+        self.meta = Some(meta.into_any_element());
+        self
+    }
+
+    /// A control at the row's end.
+    pub(super) fn trailing(mut self, el: impl IntoElement) -> Self {
+        self.trailing.push(el.into_any_element());
+        self
+    }
+
+    /// A tinted row: a conflict, a warning.
+    pub(super) fn tone(mut self, tone: Color) -> Self {
+        self.tone = Some(tone);
+        self
+    }
+
+    /// The current row of the list gets the accent ring.
+    pub(super) fn selected(mut self, on: bool) -> Self {
+        self.selected = on;
+        self
+    }
+
+    pub(super) fn render(self, p: &MandaraPalette) -> gpui::Stateful<gpui::Div> {
+        let bg = self
+            .tone
+            .map_or(p.surface_container, |tone| tone.with_alpha(ALPHA_10));
+        div()
+            .id(self.id)
+            .w_full()
+            .min_h(px(M3_ROW_MIN_H_PX))
+            .px(px(SPACE_12_PX))
+            .py(px(SPACE_8_PX))
+            .rounded(px(SHAPE_LG_PX))
+            .border_2()
+            .border_color(if self.selected {
+                p.primary.hsla()
+            } else {
+                gpui::transparent_black()
+            })
+            .row()
+            .items_center()
+            .gap(px(SPACE_12_PX))
+            .bg(bg.hsla())
+            .hover(|style| style.bg(p.surface_container_high.hsla()))
+            .child(
+                div()
+                    .w(px(CHORD_COL_W_PX))
+                    .min_w(px(DIM_120_PX))
+                    .max_w(px(DIM_200_PX))
+                    .flex_shrink_0()
+                    .overflow_hidden()
+                    .child(self.chord),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_3_PX))
+                    .child(self.title)
+                    .children(self.meta),
+            )
+            .children(self.trailing)
+    }
+}
+
 impl StudioView {
     pub fn show_shortcuts_tab(&mut self, tab: ShortcutsTab, cx: &mut Context<Self>) {
         self.show(crate::registry::Section::Shortcuts, cx);
         self.shortcuts_tab = tab;
         self.native_shortcuts.release();
         cx.notify();
+    }
+
+    /// The page's one expressive moment: a tonal hero whose tab choice is a
+    /// connected segmented pill group (the chosen segment becomes a full
+    /// pill, its neighbours keep the inner corners of one object).
+    fn shortcut_hero(
+        &mut self,
+        p: &MandaraPalette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let focus = window
+            .use_keyed_state(
+                SharedString::from("shortcut-tabs-focus"),
+                cx,
+                |_, cx| cx.focus_handle(),
+            )
+            .read(cx)
+            .clone();
+        let rtl = mandara_ui::bidi::rtl();
+        let count = ShortcutsTab::ALL.len();
+        let mut group = div()
+            .w_full()
+            .max_w(px(DIM_380_PX))
+            .row()
+            .gap(px(SPACE_3_PX))
+            .p(px(SPACE_3_PX))
+            .rounded_full()
+            .bg(p.surface_container_low.hsla());
+        for (at, tab) in ShortcutsTab::ALL.into_iter().enumerate() {
+            let chosen = tab == self.shortcuts_tab;
+            let corners =
+                connected_corners(Place::in_reading_order(at, count, rtl), chosen, SEGMENT_H_PX);
+            group = group.child(
+                div()
+                    .id(SharedString::from(format!("shortcut-tab-{}", tab.slug())))
+                    .h(px(SEGMENT_H_PX))
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .row()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(SPACE_8_PX))
+                    .with_corners(corners)
+                    .cursor_pointer()
+                    .aria_selected(chosen)
+                    .aria_position_in_set(at + 1)
+                    .aria_size_of_set(count)
+                    .text_size(px(TEXT_12_5_PX))
+                    .when(chosen, |el| {
+                        el.bg(p.primary.hsla())
+                            .text_color(p.on_primary.hsla())
+                            .font_weight(FontWeight::MEDIUM)
+                    })
+                    .when(!chosen, |el| {
+                        el.text_color(p.on_surface_variant.hsla())
+                            .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla()))
+                    })
+                    .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                    .child(icon(
+                        tab.icon(),
+                        ICON_16_PX,
+                        if chosen { p.on_primary } else { p.on_surface_variant },
+                    ))
+                    .child(tab.label())
+                    .on_click(cx.listener(move |view, _: &gpui::ClickEvent, _, cx| {
+                        view.shortcuts_tab = tab;
+                        view.capturing = None;
+                        view.native_shortcuts.release();
+                        super::keybind_conflicts::release(cx);
+                        cx.notify();
+                    })),
+            );
+        }
+        let focus_ring = p.primary.hsla();
+        let strip = div()
+            .id("shortcut-tabs")
+            .track_focus(&focus)
+            .tab_index(0)
+            .aria_label(t("Keyboard Shortcuts"))
+            .rounded_full()
+            .border_2()
+            .border_color(gpui::transparent_black())
+            .focus_visible(move |style| style.border_color(focus_ring))
+            // ← → in reading order, Home and End: the same navigation the
+            // underlined page tabs offer.
+            .on_key_down(cx.listener(|view, event: &gpui::KeyDownEvent, _, cx| {
+                let modifiers = event.keystroke.modifiers;
+                if modifiers.control || modifiers.alt || modifiers.platform || modifiers.shift {
+                    return;
+                }
+                let count = ShortcutsTab::ALL.len();
+                let at = ShortcutsTab::ALL
+                    .iter()
+                    .position(|tab| *tab == view.shortcuts_tab)
+                    .unwrap_or_default();
+                let rtl = mandara_ui::bidi::rtl();
+                let next = match event.keystroke.key.as_str() {
+                    "left" => Some(if rtl { (at + 1) % count } else { (at + count - 1) % count }),
+                    "right" => Some(if rtl { (at + count - 1) % count } else { (at + 1) % count }),
+                    "up" => Some((at + count - 1) % count),
+                    "down" => Some((at + 1) % count),
+                    "home" => Some(0),
+                    "end" => Some(count - 1),
+                    _ => None,
+                };
+                let Some(next) = next else { return };
+                view.shortcuts_tab = ShortcutsTab::ALL[next];
+                view.capturing = None;
+                view.native_shortcuts.release();
+                super::keybind_conflicts::release(cx);
+                cx.notify();
+                cx.stop_propagation();
+            }))
+            .child(group);
+        let wash = mandara_core::oklab_gradient(
+            M3_HERO_GRADIENT_DEG,
+            p.primary_container,
+            p.primary_container.mix(p.tertiary, ALPHA_18),
+        );
+        div()
+            .relative()
+            .overflow_hidden()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.primary_container.hsla())
+            .child(div().absolute().inset_0().bg(wash))
+            .child(
+                div()
+                    .relative()
+                    .p(px(SPACE_20_PX))
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_14_PX))
+                    .child(
+                        div()
+                            .row()
+                            .items_center()
+                            .gap(px(SPACE_12_PX))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .size(px(HERO_SEAT_PX))
+                                    .rounded(px(SHAPE_LG_PX))
+                                    .bg(p.primary.with_alpha(ALPHA_14).hsla())
+                                    .row()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon("keyboard", ICON_24_PX, p.primary)),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.0))
+                                    .row()
+                                    .flex_col()
+                                    .gap(px(SPACE_3_PX))
+                                    .child(
+                                        div()
+                                            .text_size(px(M3_EYEBROW_PX))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(p.primary.hsla())
+                                            .child(t("Keyboard Shortcuts")),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(TEXT_12_5_PX))
+                                            .line_height(px(LEADING_17_PX))
+                                            .text_color(p.on_surface_variant.hsla())
+                                            .child(mandara_ui::bidi::paragraph(t(
+                                                "Key bindings for Mandara and your compositor",
+                                            ))),
+                                    ),
+                            ),
+                    )
+                    .child(strip),
+            )
+            .into_any_element()
     }
 
     pub(super) fn shortcuts_page(
@@ -190,25 +708,11 @@ impl StudioView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let tabs = page_tabs::bar(
-            "shortcut-tabs",
-            &ShortcutsTab::ALL,
-            self.shortcuts_tab,
-            p,
-            |view, tab, _, _, cx| {
-                view.shortcuts_tab = tab;
-                view.capturing = None;
-                view.native_shortcuts.release();
-                super::keybind_conflicts::release(cx);
-                cx.notify();
-            },
-            window,
-            cx,
-        );
+        let hero = self.shortcut_hero(p, window, cx);
         if !window.is_visible() {
             self.native_shortcuts.release();
             super::keybind_conflicts::release(cx);
-            return tabs;
+            return hero;
         }
         let body = match self.shortcuts_tab {
             ShortcutsTab::Mandara => self.shortcuts(cfg, p, cx),
@@ -218,9 +722,10 @@ impl StudioView {
             .row()
             .flex_col()
             .gap(px(SPACE_18_PX))
-            .w_full().min_h(px(0.0))
+            .w_full()
+            .min_h(px(0.0))
             .when(self.shortcuts_tab == ShortcutsTab::Compositor, |el| el.flex_1())
-            .child(tabs)
+            .child(hero)
             .child(body)
             .into_any_element()
     }

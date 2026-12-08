@@ -51,24 +51,78 @@ pub(super) fn navigation(section: Section, current: AuthTab) -> (Section, AuthTa
 
 /// The lock design setting, shown as the gallery instead of a list row.
 const LOCK_DESIGN_PATH: &str = "/lock/design";
+/// The hero miniature's widest size (it stays 16:9 below it).
+const LOCK_HERO_MAX_W_PX: f32 = 720.0;
 
 impl StudioView {
+    /// Every design applied to a login config, with its palette, made on
+    /// first show and shared by the hero and the gallery.
+    fn lock_design_thumbs(&mut self) -> Rc<[(mandara_greeter::config::GreeterConfig, MandaraPalette)]> {
+        use mandara_config::auth_design::LOOKS;
+        self.lock_designs
+            .get_or_insert_with(|| {
+                LOOKS
+                    .iter()
+                    .map(|(id, _, _)| {
+                        let mut probe = mandara_greeter::config::GreeterConfig::default();
+                        probe.apply_look(id);
+                        let pal = mandara_greeter::view::palette_for(&probe);
+                        (probe, pal)
+                    })
+                    .collect()
+            })
+            .clone()
+    }
+
+    /// The selected lock design as one hero: its large 16:9 miniature, its
+    /// name and summary, an "In use" badge and a preview action.
+    fn lock_design_hero(&mut self, cfg: &ShellConfig, p: &MandaraPalette) -> AnyElement {
+        use mandara_config::auth_design::{AuthDesign, LOOKS};
+        let current = cfg.lock.design;
+        let index = LOOKS.iter().position(|(id, _, _)| AuthDesign::parse(id) == Some(current)).unwrap_or(0);
+        let (_, name, summary) = LOOKS[index];
+        let column = self.page.column_w;
+        let designs = self.lock_design_thumbs();
+        let Some((probe, pal)) = designs.get(index) else {
+            return div().into_any_element();
+        };
+        let w = (column - 2.0 * SPACE_16_PX).clamp(1.0, LOCK_HERO_MAX_W_PX);
+        let h = (w * greeter_page::LOOK_THUMB_ASPECT).floor();
+        let preview = compositor_page::button("lock-hero-preview", "eye", t("Preview"), false, p).on_click(move |_: &ClickEvent, _, cx| {
+            if let Some(ipc) = cx.try_global::<perf::ShellIpc>().cloned() {
+                ipc.fire(vec!["lock".into(), "--demo".into()]);
+            }
+        });
+        div()
+            .w_full()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(SPACE_16_PX))
+            .row()
+            .flex_col()
+            .cross_start()
+            .gap(px(SPACE_12_PX))
+            .child(div().w_full().row().justify_center().child(greeter_page::look_thumb::thumb(probe, pal, w, h)))
+            .child(
+                div()
+                    .row()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(SPACE_8_PX))
+                    .child(div().text_size(px(M3_HEADLINE_PX)).font_weight(FontWeight::SEMIBOLD).child(tr(name)))
+                    .child(expressive::badge(t("In use"), p.primary_container, p.primary)),
+            )
+            .child(div().max_w(px(TEXT_MEASURE_PX)).text_size(px(M3_BODY_PX)).line_height(px(M3_BODY_LEADING_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(summary))))
+            .child(preview)
+            .into_any_element()
+    }
+
     /// The lock screen's designs as the Login looks show theirs: each one
     /// in miniature, the chosen one ringed. A click picks it for the lock
     /// screen only.
     fn lock_design_gallery(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         use mandara_config::auth_design::{AuthDesign, LOOKS};
-        let designs = self.lock_designs.get_or_insert_with(|| {
-            LOOKS
-                .iter()
-                .map(|(id, _, _)| {
-                    let mut probe = mandara_greeter::config::GreeterConfig::default();
-                    probe.apply_look(id);
-                    let pal = mandara_greeter::view::palette_for(&probe);
-                    (probe, pal)
-                })
-                .collect()
-        }).clone();
+        let designs = self.lock_design_thumbs();
         let (fit, thumb_w, thumb_h) = greeter_page::look_grid(self.page.column_w - 2.0 * SPACE_10_PX);
         let current = cfg.lock.design;
         let cards = LOOKS.iter().zip(designs.iter()).enumerate().map(|(i, ((id, name, summary), (probe, pal)))| {
@@ -110,6 +164,7 @@ impl StudioView {
         let body = match self.auth_tab {
             AuthTab::Login => greeter_page::element(cx),
             AuthTab::Lock => {
+                let hero = self.lock_design_hero(cfg, p);
                 let designs = self.lock_design_gallery(cfg, p, cx);
                 let rows = self.rows(registry::in_section(Section::LockScreen).filter(|s| s.path != LOCK_DESIGN_PATH), cfg, p, cx);
                 let widgets = if registry::running_compositor()
@@ -117,20 +172,30 @@ impl StudioView {
                 {
                     compositor_page::card(p).p(px(SPACE_16_PX)).child(compositor_page::heading(t("Widgets"), t("Plasma's secure locker controls this screen. Custom lock widgets are available with Mandara's native locker on supported compositors."), p)).into_any_element()
                 } else {
-                    auth_widgets::panel(
-                        "lock",
-                        &cfg.lock.widgets,
-                        Rc::new(|edit, cx| {
-                            update_config(cx, |cfg| edit.apply(&mut cfg.lock.widgets))
-                        }),
-                        p,
-                        cx,
+                    grouped::section(
+                        grouped::header(
+                            t("Widgets"),
+                            Some(SharedString::from(t("Public decorations only. Notes, messages, account data and widget actions stay out of sign-in screens."))),
+                            Vec::new(),
+                            p,
+                        ),
+                        auth_widgets::panel(
+                            "lock",
+                            &cfg.lock.widgets,
+                            Rc::new(|edit, cx| {
+                                update_config(cx, |cfg| edit.apply(&mut cfg.lock.widgets))
+                            }),
+                            p,
+                            cx,
+                        ),
                     )
+                    .into_any_element()
                 };
                 div()
                     .row()
                     .flex_col()
                     .gap(px(GROUP_SECTION_GAP_PX))
+                    .child(hero)
                     .child(designs)
                     .child(rows)
                     .child(widgets)

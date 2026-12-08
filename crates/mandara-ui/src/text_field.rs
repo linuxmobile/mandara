@@ -28,6 +28,9 @@ const SELECTION_ALPHA: f32 = 0.3;
 /// Side padding of a field drawn in a non-classic input design (the
 /// classic field's own).
 const DESIGNED_PAD_X_PX: f32 = 12.0;
+/// A field's least width on its own; a field embedded in a search pill
+/// passes 0, since the pill already bounds it.
+const FIELD_MIN_W_PX: f32 = 160.0;
 
 pub type OnCommit = Rc<dyn Fn(String, &mut Window, &mut App)>;
 
@@ -71,6 +74,8 @@ pub struct TextField {
     /// frame follows it).
     shown_focus: bool,
     max_bytes: Option<usize>,
+    /// The field's least width ([`Self::min_width`]).
+    min_w: f32,
 }
 
 impl TextField {
@@ -106,6 +111,7 @@ impl TextField {
             design: None,
             shown_focus: false,
             max_bytes: None,
+            min_w: FIELD_MIN_W_PX,
         }
     }
 
@@ -128,6 +134,12 @@ impl TextField {
     /// a toolbar or search bar that draws the shape around it.
     pub fn bare(mut self) -> Self {
         self.bare = true;
+        self
+    }
+
+    /// The field's least width (0 inside a pill that already bounds it).
+    pub fn min_width(mut self, width: f32) -> Self {
+        self.min_w = width;
         self
     }
 
@@ -874,7 +886,7 @@ impl Render for TextField {
         let el = div()
             .id("text-field")
             .track_focus(&self.focus)
-            .min_w(px(160.0))
+            .min_w(px(self.min_w))
             .when(!multiline, |el| el.h(px(32.0)).flex().items_center())
             .when(multiline, |el| {
                 el.min_h(px(96.0)).py(px(8.0)).line_height(px(19.0))

@@ -64,8 +64,8 @@ pub struct ChoiceStyle {
 }
 
 /// A setting row's choice (`Control::Choice`), in pages and the plugin
-/// details window.
-pub const SETTING_CHOICE: ChoiceStyle = ChoiceStyle { pad_x: SPACE_12_PX, text_px: TEXT_12_5_PX, pill_h: DIM_28_PX, gap: CHOICE_GAP_PX, inset: SPACE_3_PX };
+/// details window: M3 filter chips.
+pub const SETTING_CHOICE: ChoiceStyle = ChoiceStyle { pad_x: M3_CHIP_PAD_X_PX, text_px: TEXT_12_5_PX, pill_h: M3_CHIP_H_PX, gap: CHOICE_GAP_PX, inset: SPACE_3_PX };
 /// A desktop widget editor's choice (shapes, layouts, languages…).
 pub const WIDGET_CHOICE: ChoiceStyle = ChoiceStyle { pad_x: SPACE_10_PX, text_px: TEXT_12_PX, pill_h: DIM_28_PX, gap: SPACE_3_PX, inset: SPACE_3_PX };
 /// Login screen choices (session, language, styles).
@@ -230,7 +230,8 @@ pub fn segmented_as(design: ChipDesign, room: Room, style: &ChoiceStyle, items: 
     let edge = if design == ChipDesign::Material { MATERIAL_EDGE_PX } else { 0.0 };
     let track_radius = if matches!(shape, Shape::Line) && design == ChipDesign::Material { style.pill_h / 2.0 + edge } else { RADIUS_12_PX };
     let track = match design {
-        ChipDesign::Classic => div().p(px(style.inset)).rounded(px(RADIUS_12_PX)).bg(p.surface_container_high.hsla()),
+        // Expressive filter chips stand alone, each with its own outline.
+        ChipDesign::Classic => div().p(px(style.inset)),
         ChipDesign::Material => div().clip_rounded().rounded(px(track_radius)).border_1().border_color(mandara_ui::components::chips::outline(p).hsla()),
         ChipDesign::Connected => div(),
     };
@@ -239,13 +240,15 @@ pub fn segmented_as(design: ChipDesign, room: Room, style: &ChoiceStyle, items: 
         // A row that wraps only if a font changed under a cached width.
         Shape::Line => {
             let n = items.len();
-            track.row().flex_wrap().gap(px(gap)).children(items.into_iter().enumerate().map(|(i, item)| pill(item, None, Place::in_reading_order(i, n, rtl), &look))).into_any_element()
+            track.row().flex_wrap().gap(px(gap)).children(items.into_iter().enumerate().map(|(i, item)| pill(item, None, None, Place::in_reading_order(i, n, rtl), &look))).into_any_element()
         }
         Shape::Grid(fit) => {
             let n = items.len();
             let mut items: Vec<Option<ChoiceItem>> = items.into_iter().map(Some).collect();
             let rows = visual_rows(n, fit.cols, rtl);
             let row_count = rows.len();
+            // One option per row: a grouped stack (see `stacked_corners`).
+            let stacked = fit.cols == 1;
             track
                 .flex_none()
                 .w(px(fit.width + 2.0 * inset + 2.0 * edge))
@@ -261,7 +264,7 @@ pub fn segmented_as(design: ChipDesign, room: Room, style: &ChoiceStyle, items: 
                         .when(offset > 0.0, |el| el.ml(px(offset)))
                         // Material: a divider between rows.
                         .when(design == ChipDesign::Material && r + 1 < row_count, |el| el.border_b_1().border_color(mandara_ui::components::chips::outline(p).hsla()))
-                        .children(row.into_iter().filter_map(|i| items[i].take()).enumerate().map(|(j, i)| pill(i, Some(fit.card_w), Place::visual(j, len), &look)))
+                        .children(row.into_iter().filter_map(|i| items[i].take()).enumerate().map(|(j, i)| pill(i, Some(fit.card_w), stacked.then_some((r, row_count)), Place::visual(j, len), &look)))
                 }))
                 .into_any_element()
         }
@@ -289,18 +292,31 @@ struct Look<'a> {
     p: &'a MandaraPalette,
 }
 
+/// Corners of one row in a one-column stack: the group's first and last
+/// rows are rounded like a card and the rows between take small inner
+/// corners, so the stack reads as one object with separately pressable
+/// rows (Material's grouped shapes) instead of a pile of pills.
+fn stacked_corners(row: usize, rows: usize) -> gpui::Corners<gpui::Pixels> {
+    let outer = px(SHAPE_LG_PX);
+    let inner = px(SHAPE_XS_PX);
+    let (top, bottom) = (if row == 0 { outer } else { inner }, if row + 1 == rows { outer } else { inner });
+    gpui::Corners { top_left: top, top_right: top, bottom_left: bottom, bottom_right: bottom }
+}
+
 /// One pill: its natural width on a line, `cell` wide (label centred) in a
-/// grid, at `place` in its row. A disabled one is dimmed and ignores the
-/// pointer.
-fn pill(item: ChoiceItem, cell: Option<f32>, place: Place, look: &Look) -> AnyElement {
+/// grid, at `place` in its row. `stack` is its row in a one-column grid,
+/// where rows join into a group and the label reads from the start. A
+/// disabled one is dimmed and ignores the pointer.
+fn pill(item: ChoiceItem, cell: Option<f32>, stack: Option<(usize, usize)>, place: Place, look: &Look) -> AnyElement {
     let Look { design, style, p } = *look;
     let ChoiceItem { id, label, active, locked, on_click } = item;
     let pill = div().id(id).px(px(style.pad_x)).h(px(style.pill_h));
     let pill = match design {
         ChipDesign::Classic => pill
-            .rounded(px(RADIUS_9_PX))
-            .when(active, |el| el.bg(p.primary.hsla()).text_color(p.on_primary.hsla()).font_weight(FontWeight::MEDIUM))
-            .when(!active, |el| el.text_color(p.on_surface_variant.hsla())),
+            .rounded_full()
+            .border_1()
+            .when(active, |el| el.bg(p.primary_container.hsla()).border_color(p.primary_container.hsla()).text_color(p.primary.hsla()).font_weight(FontWeight::MEDIUM))
+            .when(!active, |el| el.border_color(p.outline.with_alpha(ALPHA_30).hsla()).text_color(p.on_surface_variant.hsla())),
         // Square options in the outlined group (it clips their corners), a
         // divider before the next one on screen.
         ChipDesign::Material => pill
@@ -315,12 +331,20 @@ fn pill(item: ChoiceItem, cell: Option<f32>, place: Place, look: &Look) -> AnyEl
     let pill = pill
         .row()
         .items_center()
-        .when_some(cell, |el, w| el.flex_none().w(px(w)).justify_center())
+        .when_some(stack, |el, (row, rows)| el.when(design != ChipDesign::Material, |el| el.with_corners(stacked_corners(row, rows))))
+        .when_some(cell, |el, w| el.flex_none().w(px(w)).when(stack.is_none(), |el| el.justify_center()))
         .text_size(px(style.text_px))
         .child(mandara_ui::bidi::paragraph(label));
     match locked {
         Some(_) => pill.opacity(super::LOCKED_OPACITY).into_any_element(),
-        None => pill.cursor_pointer().when(!active, |el| el.hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_6).hsla()))).on_click(on_click).into_any_element(),
+        None => pill
+            .cursor_pointer()
+            // Expressive shape morph: a pressed pill tightens its corners
+            // and springs back when released.
+            .active(|s| s.rounded(px(SHAPE_MD_PX)))
+            .when(!active, |el| el.hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_6).hsla())))
+            .on_click(on_click)
+            .into_any_element(),
     }
 }
 

@@ -65,12 +65,14 @@ mod compositor_page;
 mod compositor_presets;
 mod config_doctor;
 mod cursor_page;
+mod date_time_page;
 pub mod desktop_page;
 mod desktop_widgets_page;
 mod diagnostics_page;
 mod display_control;
 mod displays_page;
 mod dock_page;
+mod expressive;
 mod form;
 mod frame_meter;
 pub(crate) mod grid;
@@ -87,6 +89,7 @@ mod network_page;
 mod native_shortcuts;
 pub use native_shortcuts::ShortcutsTab;
 mod notifications_page;
+mod osd_page;
 mod page_visit;
 mod studio_frame;
 mod studio_looks;
@@ -271,6 +274,10 @@ impl StudioView {
                 }),
                 cx,
             )
+            // The search pill draws the field's frame, so the field itself
+            // draws only its text and may shrink to whatever the pill leaves.
+            .bare()
+            .min_width(0.0)
         });
         let this = cx.entity().downgrade();
         let icon_search = cx.new(|cx| {
@@ -537,7 +544,7 @@ impl StudioView {
                 let setting = setting.clone();
                 div()
                     .id(SharedString::from(format!("t{}", setting.path)))
-                    .child(div().opacity(LOCKED_OPACITY).child(mandara_ui::plugins::network::switch(on, p)))
+                    .child(div().opacity(LOCKED_OPACITY).child(expressive::switch(on, p)))
                     .when_some(next, |el, next| {
                         el.cursor_pointer().on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                 this.apply(&setting, Value::from(next), cx)
@@ -552,7 +559,7 @@ impl StudioView {
                 div()
                     .id(SharedString::from(format!("t{}", setting.path)))
                     .cursor_pointer()
-                    .child(mandara_ui::plugins::network::switch(on, p))
+                    .child(expressive::switch(on, p))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.apply(&setting, Value::from(!on), cx)
                     }))
@@ -583,7 +590,9 @@ impl StudioView {
                         div()
                             .w(px(DIM_76_PX))
                             .text_end()
-                            .text_size(px(TEXT_12_PX))
+                            .text_size(px(TEXT_14_PX))
+                            .font_weight(FontWeight::MEDIUM)
+                            .font_features(mandara_ui::fonts::tabular_nums())
                             .text_color(p.on_surface_variant.hsla())
                             .child(slider_text(v, step, unit)),
                     )
@@ -688,6 +697,7 @@ impl StudioView {
                 .h(px(DIM_32_PX))
                 .px(px(SPACE_16_PX))
                 .rounded_full()
+                .active(|s| s.rounded(px(SHAPE_MD_PX)))
                 .row()
                 .items_center()
                 .cursor_pointer()
@@ -809,9 +819,7 @@ impl StudioView {
     /// logical px wide.
     fn group_card(&mut self, list: &[&Setting], width: f32, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> gpui::Div {
         let mut card = div().row().flex_col();
-        let pad = if self.stack_rows { SPACE_14_PX } else { GROUP_ROW_PAD_X_PX };
-        let line = grouped::hairline(p);
-        let mut first = true;
+        let pad = if self.stack_rows { SPACE_14_PX } else { M3_ROW_PAD_X_PX };
         // The room a control gets: the row's inner width under its label,
         // or beside a label squeezed to its minimum.
         let under = (width - 2.0 * pad).max(0.0);
@@ -845,23 +853,17 @@ impl StudioView {
                     _ => self.control(s, room, cfg, p, cx),
                 };
                 let picker = (s.control == Control::Icon).then(|| self.icon_picker(s, cfg, p, cx));
-                // Rows are divided by inset hairlines, one calm list.
-                if !std::mem::take(&mut first) {
-                    card = card.child(div().w_full().px(px(pad)).child(div().h(px(BORDER_1_PX)).w_full().bg(line)));
-                }
                 card = card.child(
                     div()
-                        .min_h(px(ROW_MIN_H_PX))
+                        .min_h(px(M3_ROW_MIN_H_PX))
                         .px(px(pad))
-                        .py(px(SPACE_12_PX))
+                        .py(px(M3_ROW_PAD_Y_PX))
                         .row()
                         // Narrow: the control sits under its label.
                         .when(stack, |el| el.flex_col().cross_start().gap(px(SPACE_10_PX)))
                         // The control sits at the end; the label keeps a
                         // readable measure on wide windows.
-                        .when(!stack, |el| {
-                        el.items_center().justify_between().gap(px(SPACE_24_PX))
-                    })
+                        .when(!stack, |el| el.items_center().justify_between().gap(px(M3_ROW_GAP_PX)))
                         .child(
                             div()
                                 .flex_1()
@@ -873,12 +875,12 @@ impl StudioView {
                                 .row()
                                 .flex_col()
                                 .gap(px(SPACE_3_PX))
-                                .child(div().text_size(px(TEXT_13_5_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(tr(s.label))))
+                                .child(div().text_size(px(TEXT_15_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(tr(s.label))))
                                 .when(!help.is_empty(), |el| {
-                                el.child(div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(help))))
+                                el.child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(help))))
                             })
                                 .when_some(lock_note, |el, note| {
-                                el.child(div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(note))))
+                                el.child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(note))))
                             }),
                         )
                         .child(control),
@@ -897,8 +899,9 @@ impl StudioView {
     fn rows<'a>(&mut self, settings: impl IntoIterator<Item = &'a Setting>, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let groups = self.visible_groups(settings, cfg, cx);
         let two = self.page.column_w >= TWO_COLUMNS_FROM_PX && groups.len() > 1;
-        // A fold's settings card: its column, less the fold body's padding.
-        let card_w = (if two { (self.page.column_w - SPACE_12_PX) / 2.0 } else { self.page.column_w }) - 2.0 * SPACE_6_PX;
+        // A fold's settings card: its column, less the fold body's margin and
+        // padding.
+        let card_w = (if two { (self.page.column_w - SPACE_12_PX) / 2.0 } else { self.page.column_w }) - 2.0 * (M3_FOLD_BODY_INSET_PX + SPACE_6_PX);
         let sides = grid::two_columns(&groups.iter().map(|(_, l)| l.len()).collect::<Vec<_>>());
         let mut cols = [div().flex_1().min_w(px(0.0)).row().flex_col().gap(px(SPACE_12_PX)), div().flex_1().min_w(px(0.0)).row().flex_col().gap(px(SPACE_12_PX))];
         for (n, (title, list)) in groups.into_iter().enumerate() {
@@ -950,11 +953,11 @@ impl StudioView {
                         div()
                             .row()
                             .items_center()
-                            .child(div().flex_1().px(px(SPACE_4_PX)).text_size(px(TEXT_15_PX)).font_weight(FontWeight::SEMIBOLD).child(mandara_ui::bidi::paragraph(tr(title))))
+                            .child(div().flex_1().px(px(SPACE_4_PX)).text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).child(mandara_ui::bidi::paragraph(tr(title))))
                             .children(reset),
                     )
                     // The surface first (a squircle or cut one is drawn behind), then the rows.
-                    .child(mandara_ui::components::surfaces::CardSurface::card_surface(div(), RADIUS_20_PX, mandara_ui::components::surfaces::Fill(p.surface_container, None), Vec::new(), p).p(px(SPACE_6_PX)).child(card)),
+                    .child(mandara_ui::components::surfaces::CardSurface::card_surface(div(), SHAPE_XL_PX, mandara_ui::components::surfaces::Fill(p.surface_container_low, None), Vec::new(), p).p(px(SPACE_6_PX)).child(card)),
             );
         }
         col.into_any_element()
@@ -962,6 +965,10 @@ impl StudioView {
 
     /// Keyboard shortcuts: Mandara's compositor binds with chord capture,
     /// conflict detection, actions and quick-add suggestions.
+    ///
+    /// Shares its chrome and row anatomy with the compositor tab
+    /// (`native_shortcuts/`): one search pill, one source/count caption, the
+    /// same key-cap rows and empty states.
     fn shortcuts(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         use mandara_config::compositor::{BindAction, Keybind, Target, existing_chords};
         let target: Option<Target> = mandara_compositor::detected().map(mandara_compositor::CompositorKind::target);
@@ -972,13 +979,53 @@ impl StudioView {
         for b in binds {
             *counts.entry(b.chord()).or_default() += 1;
         }
-        let mut list = div().row().flex_col().gap(px(SPACE_8_PX));
+        let mono = mandara_ui::fonts::fonts(cx).mono.clone();
+        // The tab's own search pill: it filters this list only, and keeps its
+        // text across tab switches (the query field, not the field entity).
+        if self.native_shortcuts.mandara_search.is_none() {
+            let view = cx.entity().downgrade();
+            let query = self.native_shortcuts.mandara_query.clone();
+            self.native_shortcuts.mandara_search = Some(cx.new(|cx| {
+                TextField::new(
+                    query,
+                    t("Search shortcuts"),
+                    true,
+                    Rc::new(move |text, _, cx| {
+                        let _ = view.update(cx, |view, cx| {
+                            view.native_shortcuts.mandara_query = text;
+                            cx.notify();
+                        });
+                    }),
+                    cx,
+                )
+            }));
+        }
+        let search = self.native_shortcuts.mandara_search.as_ref().unwrap().clone();
+        let terms: Vec<String> = self
+            .native_shortcuts
+            .mandara_query
+            .split_whitespace()
+            .map(str::to_lowercase)
+            .collect();
+        let mut list = div().row().flex_col().gap(px(SPACE_3_PX));
+        let mut shown = 0usize;
         for (i, b) in binds.iter().enumerate() {
-            let capturing = self.capturing == Some(i);
             let (is_mandara, text) = match &b.action {
                 BindAction::Mandara(w) => (true, w.as_str()),
                 BindAction::Spawn(c) => (false, c.as_str()),
             };
+            let searchable = format!(
+                "{} {} {}",
+                text,
+                b.display(),
+                if is_mandara { t("Mandara") } else { t("Program") }
+            )
+            .to_lowercase();
+            if !terms.iter().all(|term| searchable.contains(term)) {
+                continue;
+            }
+            shown += 1;
+            let capturing = self.capturing == Some(i);
             let action = self.list_field(
                 format!("bind-{i}-action"),
                 text,
@@ -1004,108 +1051,126 @@ impl StudioView {
                 None
             };
             let used = (!b.key.is_empty() && conflict.is_none()).then(|| taken.get(&b.chord())).flatten().map(|u| keybind_conflicts::badge(i, u, p));
-            let chord_label = if capturing {
-                t("Press keys…").to_string()
-            } else if b.key.is_empty() {
-                t("Set shortcut").to_string()
-            } else {
-                b.display().replace('+', " + ")
-            };
-            list = list.child(
-                div()
-                    .p(px(SPACE_10_PX))
-                    .rounded(px(RADIUS_14_PX))
-                    .bg(p.surface_container_high.with_alpha(ALPHA_50).hsla())
-                    .row()
-                    .flex_wrap()
-                    .items_center()
-                    .gap(px(SPACE_10_PX))
-                    .child(
-                        div()
-                            .id(("chord", i))
-                            .min_w(px(DIM_170_PX))
-                            .h(px(DIM_34_PX))
-                            .px(px(SPACE_12_PX))
-                            .rounded(px(RADIUS_10_PX))
-                            .row()
-                            .items_center()
-                            .justify_center()
-                            .cursor_pointer()
-                            .font_family(mandara_ui::fonts::fonts(cx).mono.clone())
-                            .text_size(px(TEXT_12_5_PX))
-                            .border_2()
-                            .border_color(if capturing { p.primary.hsla() } else { gpui::transparent_black() })
-                            .bg(if capturing { p.primary.with_alpha(ALPHA_12).hsla() } else { p.surface_container.hsla() })
-                            .child(chord_label)
-                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                                this.capturing = Some(i);
-                                this.focus.focus(window, cx);
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        div()
-                            .id(("bind-kind", i))
-                            .row()
-                            .p(px(SPACE_3_PX))
-                            .rounded(px(RADIUS_10_PX))
-                            .bg(p.surface_container.hsla())
-                            .children([(tk("Mandara"), true), (tk("Program"), false)].map(|(label, mandara)| {
-                                let active = mandara == is_mandara;
-                                div()
-                                    .id(SharedString::from(format!("kind-{i}-{label}")))
-                                    .px(px(SPACE_10_PX))
-                                    .h(px(DIM_28_PX))
-                                    .rounded(px(RADIUS_8_PX))
-                                    .row()
-                                    .items_center()
-                                    .cursor_pointer()
-                                    .text_size(px(TEXT_12_PX))
-                                    .when(active, |el| {
-                                            el.bg(p.primary.hsla()).text_color(p.on_primary.hsla())
-                                        })
-                                    .child(mandara_ui::bidi::paragraph(tr(label)))
-                                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                        this.list_fields.remove(&format!("bind-{i}-action"));
-                                        update_config(cx, |c| {
-                                            if let Some(k) = c.compositor.keybinds.get_mut(i) {
-                                                let text = match &k.action {
-                                                    BindAction::Mandara(t) | BindAction::Spawn(t) => t.clone(),
-                                                };
-                                                k.action = if mandara { BindAction::Mandara(text) } else { BindAction::Spawn(text) };
-                                            }
-                                        });
-                                    }))
-                            })),
-                    )
-                    .child(div().flex_1().min_w(px(DIM_200_PX)).child(action))
-                    .when_some(conflict, |el, (label, color)| {
-                        el.child(div().px(px(SPACE_10_PX)).h(px(DIM_24_PX)).rounded_full().row().items_center().bg(color.with_alpha(ALPHA_16).hsla()).text_color(color.hsla()).text_size(px(TEXT_11_PX)).child(label))
-                    })
-                    .when_some(used, |el, badge| el.child(badge))
-                    .child(
-                        div()
-                            .id(("bind-del", i))
-                            .size(px(DIM_32_PX))
-                            .rounded_full()
-                            .row()
-                            .items_center()
-                            .justify_center()
-                            .cursor_pointer()
-                            .hover(|s| s.bg(p.urgent_coral.with_alpha(ALPHA_14).hsla()))
-                            .child(icon("trash", ICON_15_PX, p.on_surface_variant))
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                this.list_fields.clear();
-                                this.capturing = None;
-                                update_config(cx, |c| {
-                                    if i < c.compositor.keybinds.len() {
-                                        c.compositor.keybinds.remove(i);
-                                    }
-                                });
-                            })),
-                    ),
-            );
+            // The leading chord is the record control: click it, then press
+            // the keys (Esc cancels, in the page's key handler below).
+            let chord = div()
+                .id(("chord", i))
+                .cursor_pointer()
+                .min_h(px(DIM_40_PX))
+                .row()
+                .items_center()
+                .gap(px(SPACE_3_PX))
+                .child(if capturing {
+                    native_shortcuts::keycap(t("Press keys…"), &mono, p)
+                        .bg(p.primary.hsla())
+                        .text_color(p.on_primary.hsla())
+                        .border_color(p.primary.hsla())
+                } else {
+                    native_shortcuts::chord_caps(&b.display(), &mono, p)
+                })
+                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    this.capturing = Some(i);
+                    this.focus.focus(window, cx);
+                    cx.notify();
+                }));
+            let kind = div()
+                .id(("bind-kind", i))
+                .row()
+                .p(px(SPACE_3_PX))
+                .rounded_full()
+                .bg(p.surface_container_high.hsla())
+                .children([("Mandara", true), ("Program", false)].map(|(label, mandara)| {
+                    let active = mandara == is_mandara;
+                    div()
+                        .id(SharedString::from(format!("kind-{i}-{label}")))
+                        .px(px(SPACE_10_PX))
+                        .h(px(DIM_28_PX))
+                        .rounded_full()
+                        .row()
+                        .items_center()
+                        .cursor_pointer()
+                        .text_size(px(TEXT_12_PX))
+                        .when(active, |el| {
+                                el.bg(p.primary.hsla()).text_color(p.on_primary.hsla())
+                            })
+                        .child(mandara_ui::bidi::paragraph(tr(label)))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.list_fields.remove(&format!("bind-{i}-action"));
+                            update_config(cx, |c| {
+                                if let Some(k) = c.compositor.keybinds.get_mut(i) {
+                                    let text = match &k.action {
+                                        BindAction::Mandara(t) | BindAction::Spawn(t) => t.clone(),
+                                    };
+                                    k.action = if mandara { BindAction::Mandara(text) } else { BindAction::Spawn(text) };
+                                }
+                            });
+                        }))
+                }));
+            let mut binding_row = native_shortcuts::BindingRow::new(("bind-row", i), chord, action)
+                .meta(
+                    div()
+                        .row()
+                        .flex_wrap()
+                        .items_center()
+                        .gap(px(SPACE_6_PX))
+                        .child(kind)
+                        .when_some(conflict, |el, (label, color)| {
+                            el.child(div().px(px(SPACE_10_PX)).h(px(DIM_24_PX)).rounded_full().row().items_center().bg(color.with_alpha(ALPHA_16).hsla()).text_color(color.hsla()).text_size(px(TEXT_11_PX)).child(label))
+                        })
+                        .when_some(used, |el, badge| el.child(badge)),
+                )
+                .selected(capturing)
+                .trailing(
+                    div()
+                        .id(("bind-del", i))
+                        .size(px(DIM_40_PX))
+                        .flex_none()
+                        .rounded_full()
+                        .row()
+                        .items_center()
+                        .justify_center()
+                        .cursor_pointer()
+                        .hover(|s| s.bg(p.urgent_coral.with_alpha(ALPHA_14).hsla()))
+                        .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                        .child(icon("trash", ICON_16_PX, p.on_surface_variant))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.list_fields.clear();
+                            this.capturing = None;
+                            update_config(cx, |c| {
+                                if i < c.compositor.keybinds.len() {
+                                    c.compositor.keybinds.remove(i);
+                                }
+                            });
+                        })),
+                );
+            if capturing {
+                binding_row = binding_row.tone(p.primary);
+            }
+            list = list.child(div().w_full().p(px(SPACE_3_PX)).child(binding_row.render(p)));
         }
+        let empty = (shown == 0).then(|| {
+            if self.native_shortcuts.mandara_query.trim().is_empty() {
+                native_shortcuts::empty_state("keyboard", t("No shortcuts yet"), t("Add a shortcut"), p).into_any_element()
+            } else {
+                native_shortcuts::empty_state(
+                    "search",
+                    tf("No shortcut matches “{query}”", &[("query", &self.native_shortcuts.mandara_query)]),
+                    t("No shortcuts found"),
+                    p,
+                )
+                .into_any_element()
+            }
+        });
+        let list_card = div()
+            .w_full()
+            .min_w(px(0.0))
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(SPACE_6_PX))
+            .row()
+            .flex_col()
+            .child(list)
+            .children(empty);
         const QUICK: &[(&str, &str)] = &[
             (tk("Launcher"), "launcher toggle"),
             (tk("Wallpapers"), "wallpaper picker toggle"),
@@ -1157,7 +1222,7 @@ impl StudioView {
             .track_focus(&self.focus)
             .row()
             .flex_col()
-            .gap(px(SPACE_18_PX))
+            .gap(px(SPACE_14_PX))
             .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, _, cx| {
                 let Some(i) = this.capturing else { return };
                 let k = &e.keystroke;
@@ -1201,11 +1266,42 @@ impl StudioView {
                 });
                 cx.notify();
             }))
-            .child(div().text_color(p.on_surface_variant.hsla()).line_height(px(LEADING_19_PX)).child(tf(
-                "Mandara writes these to its own drop-in for {target_name} (never your config) and reloads it. Chords your own config already uses are skipped and marked “taken”. Click a shortcut, then press the keys; Esc cancels.",
-                &[("target_name", &target_name)],
-            )))
-            .child(list)
+            .child(
+                div()
+                    .w_full()
+                    .min_w(px(0.0))
+                    .row()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(SPACE_8_PX))
+                    .child(native_shortcuts::search_pill(search, p))
+                    .child(
+                        div()
+                            .id("mandara-help")
+                            .size(px(M3_TOUCH_TARGET_PX))
+                            .flex_none()
+                            .rounded_full()
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("info", ICON_17_PX, p.on_surface_variant))
+                            .tooltip(compositor_page::tip(
+                                tf(
+                                    "Mandara writes these to its own drop-in for {target_name} (never your config) and reloads it. Chords your own config already uses are skipped and marked “taken”. Click a shortcut, then press the keys; Esc cancels.",
+                                    &[("target_name", &target_name)],
+                                ),
+                                p,
+                            )),
+                    ),
+            )
+            .child(native_shortcuts::source_caption(
+                "keyboard",
+                t("Mandara's drop-in"),
+                &mono,
+                shown,
+                p,
+            ))
+            .child(list_card)
             .child(div().row().flex_col().gap(px(SPACE_8_PX)).child(div().text_size(px(TEXT_12_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(t("Add a shortcut"))).child(quick))
             .into_any_element()
     }
@@ -1462,8 +1558,8 @@ impl StudioView {
             .into_any_element()
     }
 
-    /// Language picker: every supported language as a card, in its own
-    /// script, plus "System".
+    /// Language picker: every supported language as a tonal tile, the sample
+    /// in its own script, plus "System".
     fn language_picker(&mut self, cfg: &ShellConfig, p: &MandaraPalette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         use mandara_config::Locale;
         use mandara_i18n::Lang;
@@ -1494,49 +1590,84 @@ impl StudioView {
             .detach();
         }
         let idle: (Visual, Option<String>) = (fill::IDLE, None);
+        // A failed pack's Retry: a compact tonal pill inside its tile.
+        let retry = |id: String, lang: Lang, p: &MandaraPalette| {
+            div()
+                .id(SharedString::from(id))
+                .h(px(DIM_28_PX))
+                .px(px(SPACE_10_PX))
+                .rounded_full()
+                .row()
+                .items_center()
+                .gap(px(SPACE_5_PX))
+                .cursor_pointer()
+                .bg(p.urgent_coral.with_alpha(ALPHA_14).hsla())
+                .text_size(px(TEXT_11_5_PX))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(p.urgent_coral.hsla())
+                .hover(|s| s.bg(p.urgent_coral.with_alpha(ALPHA_22).hsla()))
+                .active(|s| s.rounded(px(SHAPE_SM_PX)))
+                .child(icon("refresh", ICON_12_PX, p.urgent_coral))
+                .child(t("Retry"))
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    langpacks::retry(lang);
+                })
+        };
         let card = |id: String, sample: String, native: String, english: String, selected: bool, rtl: bool, locale: Locale, status: (Visual, Option<String>), cx: &mut Context<Self>| {
             let (visual, line) = status;
             let failed = visual.tone == Tone::Error;
             let lang = locale.lang();
-            let accent = match visual.tone {
-                Tone::Error => p.urgent_coral,
-                Tone::Success => p.success_emerald,
-                _ => p.primary,
-            };
+            // The chosen language is a filled tonal indicator; the others are
+            // quiet tiles one tone up from the page.
+            let normal = if selected { p.primary_container } else { p.surface_container };
+            let title = if selected { p.primary } else { p.on_surface };
             let corner = if let Some(badge) = fill::check_badge(&visual, p) {
                 Some(badge)
-            } else if failed {
+            } else if selected {
                 Some(
-                    compositor_page::button(SharedString::from(format!("lang-retry-{}", lang.code())), "refresh", t("Retry"), false, p)
-                        .on_click(move |_, _, cx| {
-                            cx.stop_propagation();
-                            langpacks::retry(lang);
-                        })
+                    div()
+                        .size(px(DIM_20_PX))
+                        .flex_none()
+                        .rounded_full()
+                        .bg(p.primary.hsla())
+                        .row()
+                        .items_center()
+                        .justify_center()
+                        .child(icon("check", ICON_12_PX, p.on_primary))
                         .into_any_element(),
                 )
-            } else if selected {
-                Some(div().size(px(DIM_20_PX)).rounded_full().bg(p.primary.hsla()).row().items_center().justify_center().child(icon("check", ICON_12_PX, p.on_primary)).into_any_element())
             } else {
                 None
             };
+            // The download's own state, worded: the bytes while it runs, the
+            // reason when it failed (language_downloads repeats it in full).
             let detail = match &line {
-                Some(text) => div().text_size(px(TEXT_11_5_PX)).font_features(mandara_ui::fonts::tabular_nums()).text_color(if failed { p.urgent_coral.hsla() } else { p.on_surface.hsla() }).truncate().child(text.clone()),
-                None => div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(english),
+                Some(text) => div()
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_5_PX))
+                    .text_size(px(TEXT_11_5_PX))
+                    .text_color(if failed { p.urgent_coral.hsla() } else { p.on_surface.hsla() })
+                    .child(icon(if failed { "alert" } else { "download" }, ICON_12_PX, if failed { p.urgent_coral } else { p.primary }))
+                    .child(div().flex_1().min_w(px(0.0)).truncate().font_features(mandara_ui::fonts::tabular_nums()).child(text.clone()))
+                    .into_any_element(),
+                None => div().truncate().text_size(px(TEXT_12_PX)).text_color(if selected { p.on_surface.hsla() } else { p.on_surface_variant.hsla() }).child(english).into_any_element(),
             };
             mandara_ui::style::ClipRounded::clip_rounded(div().id(SharedString::from(id)))
                 .relative()
                 .flex_1()
-                .min_w_0()
-                .rounded(px(RADIUS_16_PX))
+                .min_w(px(0.0))
+                .rounded(px(grouped::radius()))
                 .p(px(SPACE_14_PX))
                 .row()
                 .flex_col()
                 .gap(px(SPACE_6_PX))
                 .cursor_pointer()
-                .bg(fill::base(&visual, if selected { p.primary.with_alpha(ALPHA_14) } else { p.surface_container_high }, p.surface_container_high).hsla())
-                .border_2()
-                .border_color(if visual.tone != Tone::None && visual.tone != Tone::Progress { accent.hsla() } else if selected { p.primary.hsla() } else { gpui::transparent_black() })
-                .hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla()))
+                .bg(fill::base(&visual, normal, p.surface_container_high).hsla())
+                .hover(|s| s.bg(if selected { p.primary_container.mix(p.primary, ALPHA_8).hsla() } else { p.surface_container_high.hsla() }))
+                // A pressed tile tightens its corners, then springs back.
+                .active(|s| s.rounded(px(SHAPE_LG_PX)))
                 .children(fill::layer(&visual, ui_rtl, p))
                 .child(
                     div()
@@ -1544,11 +1675,30 @@ impl StudioView {
                         .items_center()
                         .justify_between()
                         .gap(px(SPACE_6_PX))
-                        .child(div().text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).when(rtl, |el| el.font_family(fonts.arabic.clone())).child(sample))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .truncate()
+                                .text_size(px(TEXT_20_PX))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(title.hsla())
+                                .when(rtl, |el| el.font_family(fonts.arabic.clone()))
+                                .child(sample),
+                        )
                         .children(corner),
                 )
-                .child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).when(rtl, |el| el.font_family(fonts.arabic.clone())).child(native))
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(px(TEXT_13_PX))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(if selected { p.on_surface.hsla() } else { p.on_surface_variant.hsla() })
+                        .when(rtl, |el| el.font_family(fonts.arabic.clone()))
+                        .child(native),
+                )
                 .child(detail)
+                .when(failed, |el| el.child(div().row().justify_end().child(retry(format!("lang-retry-{}", lang.code()), lang, p))))
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     if let Some(setting) = registry::by_path(LOCALE_PATH) {
                         this.apply(setting, serde_json::to_value(locale).unwrap_or(Value::Null), cx);
@@ -1576,7 +1726,25 @@ impl StudioView {
             .row()
             .flex_col()
             .gap(px(SPACE_10_PX))
-            .child(div().px(px(SPACE_6_PX)).text_size(px(TEXT_12_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(mandara_i18n::t("Language")))
+            .child(
+                div()
+                    .px(px(SPACE_4_PX))
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_10_PX))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(DIM_28_PX))
+                            .rounded(px(SHAPE_SM_PX))
+                            .bg(p.primary_container.hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("globe", ICON_15_PX, p.primary)),
+                    )
+                    .child(div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(t("Language"))),
+            )
             .child(grid)
             .children(language_downloads(p, cx))
             .into_any_element()
@@ -1598,106 +1766,241 @@ impl StudioView {
     fn performance(&self, p: &MandaraPalette, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         self.poll_performance(window, cx);
         let m = self.perf.read(cx);
-        let card = || {
-            div().rounded(px(RADIUS_18_PX)).bg(p.surface_container.hsla()).p(px(SPACE_20_PX)).row().flex_col().gap(px(SPACE_14_PX))
+        let mono = mandara_ui::fonts::fonts(cx).mono.clone();
+        // An eyebrow names a block in the accent; its content follows.
+        let eyebrow = |label: SharedString| {
+            div()
+                .px(px(SPACE_4_PX))
+                .text_size(px(M3_EYEBROW_PX))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(p.primary.hsla())
+                .child(mandara_ui::bidi::paragraph(label))
+        };
+        // A state pill: its glyph and word, so a state never rests on colour.
+        let state = |glyph: &'static str, label: SharedString, tone: mandara_theme::Color| {
+            div()
+                .h(px(DIM_28_PX))
+                .px(px(SPACE_10_PX))
+                .flex_none()
+                .rounded_full()
+                .row()
+                .items_center()
+                .gap(px(SPACE_6_PX))
+                .bg(tone.with_alpha(ALPHA_14).hsla())
+                .text_color(p.on_surface.hsla())
+                .text_size(px(TEXT_12_PX))
+                .font_weight(FontWeight::MEDIUM)
+                .child(icon(glyph, ICON_13_PX, tone))
+                .child(label)
         };
         let Some(now) = m.latest() else {
-            return card()
-                .child(div().font_weight(FontWeight::MEDIUM).child(t("The shell isn't running")))
-                .child(div().text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Start it with `mandara`; its CPU and memory appear here live."))))
+            return div()
+                .rounded(px(SHAPE_XL_PX))
+                .bg(p.surface_container_low.hsla())
+                .p(px(SPACE_20_PX))
+                .row()
+                .flex_col()
+                .gap(px(SPACE_12_PX))
+                .child(eyebrow(t("Resources").into()))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_16_PX))
+                        .child(
+                            div()
+                                .flex_none()
+                                .size(px(DIM_56_PX))
+                                .rounded(px(SHAPE_LG_PX))
+                                .bg(p.primary_container.hsla())
+                                .row()
+                                .items_center()
+                                .justify_center()
+                                .child(icon("gauge", ICON_24_PX, p.primary)),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .row()
+                                .flex_col()
+                                .gap(px(SPACE_3_PX))
+                                .child(div().text_size(px(M3_HEADLINE_PX)).font_weight(FontWeight::SEMIBOLD).child(t("The shell isn't running")))
+                                .child(
+                                    div()
+                                        .text_size(px(TEXT_12_5_PX))
+                                        .line_height(px(LEADING_17_PX))
+                                        .text_color(p.on_surface_variant.hsla())
+                                        .child(mandara_ui::bidi::paragraph(t("Start it with `mandara`; its CPU and memory appear here live."))),
+                                ),
+                        ),
+                )
                 .into_any_element();
         };
         let cpu_hist: Vec<f32> = m.shell.iter().map(|u| u.cpu).collect();
         let mem_hist: Vec<f32> = m.shell.iter().map(|u| u.rss_mib).collect();
         let vram_hist: Vec<f32> = m.shell.iter().map(|u| u.vram_mib.unwrap_or(0.0)).collect();
-        let tile = |label: &'static str, icon_name: &'static str, value: String, detail: String, hist: &[f32], floor: f32, color: mandara_theme::Color| {
+        // The sparkline as a designed micro-chart: a tonal track per sample,
+        // the real value as an accent bar over it (oldest faded into newest),
+        // on a baseline. A time series stays left to right in every language.
+        let spark = |hist: &[f32], floor: f32, color: mandara_theme::Color| {
             // Headroom keeps steady values mid-height instead of pinned flat at the top.
             let max = hist.iter().copied().fold(floor, f32::max) * SPARK_HEADROOM;
+            // Right-align the history so the newest bar is last.
+            let offset = perf::HISTORY.saturating_sub(hist.len());
+            div()
+                .relative()
+                .mt(px(SPACE_6_PX))
+                .h(px(DIM_64_PX))
+                .ltr_row()
+                .items_end()
+                .gap(px(SPACE_3_PX))
+                .children((0..perf::HISTORY).map(|i| {
+                    let filled = i >= offset;
+                    let v = if filled { hist[i - offset] } else { 0.0 };
+                    let h = if filled { (v / max).clamp(0.0, 1.0) * SPARK_RANGE_PX + SPARK_MIN_PX } else { SPARK_MIN_PX };
+                    div()
+                        .flex_1()
+                        .h_full()
+                        .row()
+                        .flex_col()
+                        .justify_end()
+                        .child(div().w_full().flex_1().rounded_t(px(RADIUS_3_PX)).bg(color.with_alpha(ALPHA_5).hsla()))
+                        .child(
+                            div()
+                                .w_full()
+                                .h(px(h))
+                                .rounded_t(px(RADIUS_3_PX))
+                                .bg(if filled { color.with_alpha(SPARK_OLDEST_ALPHA + (1.0 - SPARK_OLDEST_ALPHA) * (i as f32 / perf::HISTORY as f32)).hsla() } else { p.on_surface.with_alpha(ALPHA_6).hsla() }),
+                        )
+                }))
+                .child(div().absolute().left_0().right_0().bottom_0().h(px(1.0)).bg(p.on_surface.with_alpha(ALPHA_14).hsla()))
+        };
+        let tile = |label: &'static str, icon_name: &'static str, value: String, detail: String, hist: &[f32], floor: f32, color: mandara_theme::Color| {
             div()
                 .flex_1()
+                .h_full()
                 .min_w(px(0.0))
-                .rounded(px(RADIUS_14_PX))
-                .bg(p.surface_container_high.hsla())
+                .rounded(px(SHAPE_LG_PX))
+                .bg(p.surface_container_low.hsla())
                 .p(px(SPACE_16_PX))
                 .row()
                 .flex_col()
                 .gap(px(SPACE_6_PX))
-                .child(div().row().items_center().gap(px(SPACE_8_PX)).child(icon(icon_name, ICON_15_PX, color)).child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(label)))
-                .child(div().text_size(px(TEXT_26_PX)).font_weight(FontWeight::MEDIUM).font_family(mandara_ui::fonts::fonts(cx).mono.clone()).child(value))
-                .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(detail))
                 .child(
                     div()
-                        .mt(px(SPACE_6_PX))
-                        .h(px(DIM_56_PX))
-                        // A time series: oldest → newest left to right everywhere.
-                        .ltr_row()
-                        .items_end()
-                        .gap(px(SPACE_3_PX))
-                        .children((0..perf::HISTORY).map(|i| {
-                            // Right-align the history so the newest bar is last.
-                            let offset = perf::HISTORY - hist.len();
-                            let v = if i >= offset { hist[i - offset] } else { 0.0 };
-                            let h = if i >= offset { (v / max).clamp(0.0, 1.0) * SPARK_RANGE_PX + SPARK_MIN_PX } else { SPARK_MIN_PX };
-                            div()
-                                .flex_1()
-                                .h(px(h))
-                                .rounded(px(RADIUS_1_5_PX))
-                                .bg(if i >= offset { color.with_alpha(SPARK_OLDEST_ALPHA + (1.0 - SPARK_OLDEST_ALPHA) * (i as f32 / perf::HISTORY as f32)).hsla() } else { p.on_surface.with_alpha(ALPHA_6).hsla() })
-                        })),
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_8_PX))
+                        .child(div().flex_none().size(px(DIM_24_PX)).rounded_full().bg(color.with_alpha(ALPHA_12).hsla()).row().items_center().justify_center().child(icon(icon_name, ICON_13_PX, color)))
+                        .child(div().text_size(px(M3_LABEL_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface_variant.hsla()).child(label)),
                 )
+                .child(div().text_size(px(TEXT_26_PX)).font_weight(FontWeight::BOLD).font_features(mandara_ui::fonts::tabular_nums()).child(mandara_ui::bidi::ltr_isolate(&value)))
+                .child(div().text_size(px(TEXT_11_5_PX)).line_height(px(LEADING_16_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(detail)))
+                .child(spark(hist, floor, color))
         };
-        let shell = card()
+        let shell = div()
+            .relative()
+            .overflow_hidden()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.primary_container.hsla())
+            .child(div().absolute().inset_0().bg(mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.primary_container, p.primary_container.mix(p.tertiary, ALPHA_18))))
             .child(
                 div()
+                    .relative()
+                    .p(px(SPACE_20_PX))
                     .row()
-                    .items_center()
-                    .gap(px(SPACE_10_PX))
-                    .child(div().flex_1().font_weight(FontWeight::SEMIBOLD).child(t("Mandara Shell")))
-                    .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(tf("pid {pid} · {threads} threads", &[("pid", &m.shell_pid.unwrap_or(0)), ("threads", &now.threads)]))),
-            )
-            .child(
-                grid::fit(self.page.column_w - 2.0 * SPACE_20_PX, STAT_TILE_GRID).balanced(if now.vram_mib.is_some() { 3 } else { 2 }).render([tile(
-                        t("CPU"),
-                        "cpu",
-                        format!("{:.1}%", now.cpu),
-                        tf("of one core · avg {average}% · {cores} cores", &[("average", &format!("{:.1}", m.average_cpu())), ("cores", &m.cores)]),
-                        &cpu_hist,
-                        CPU_SPARK_FLOOR_PERCENT,
-                        p.primary,
-                    ),
-                    tile(t("Memory"), "memory", format!("{:.0} MB", now.rss_mib), tf("resident · peak {peak} MB", &[("peak", &format!("{:.0}", m.peak_rss()))]), &mem_hist, 1.0, p.tertiary)]
-                .into_iter()
-                .chain(now.vram_mib.map(|v| {
-                            tile(t("Video memory"), "monitor", format!("{v:.0} MB"), tf("on the GPU · peak {peak} MB", &[("peak", &format!("{:.0}", m.peak_vram()))]), &vram_hist, 1.0, p.secondary,
+                    .flex_col()
+                    .gap(px(SPACE_16_PX))
+                    .child(
+                        div()
+                            .row()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(SPACE_12_PX))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .size(px(DIM_48_PX))
+                                    .rounded(px(SHAPE_LG_PX))
+                                    .bg(p.primary.with_alpha(ALPHA_14).hsla())
+                                    .row()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon("gauge", ICON_22_PX, p.primary)),
                             )
-                        })),
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(DIM_200_PX))
+                                    .row()
+                                    .flex_col()
+                                    .cross_start()
+                                    .gap(px(SPACE_3_PX))
+                                    .child(eyebrow(t("Resources").into()))
+                                    .child(div().text_size(px(M3_HEADLINE_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Mandara Shell")))
+                                    .child(
+                                        div()
+                                            .font_family(mono.clone())
+                                            .text_size(px(TEXT_11_5_PX))
+                                            .text_color(p.on_surface_variant.hsla())
+                                            .child(mandara_ui::bidi::paragraph(tf("pid {pid} · {threads} threads", &[("pid", &m.shell_pid.unwrap_or(0)), ("threads", &now.threads)]))),
+                                    ),
+                            )
+                            .child(state("zap", t("Live").into(), p.success_emerald)),
+                    )
+                    .child(
+                        grid::fit(self.page.column_w - 2.0 * SPACE_20_PX, STAT_TILE_GRID).balanced(if now.vram_mib.is_some() { 3 } else { 2 }).render([tile(
+                                t("CPU"),
+                                "cpu",
+                                format!("{:.1}%", now.cpu),
+                                tf("of one core · avg {average}% · {cores} cores", &[("average", &format!("{:.1}", m.average_cpu())), ("cores", &m.cores)]),
+                                &cpu_hist,
+                                CPU_SPARK_FLOOR_PERCENT,
+                                p.primary,
+                            ),
+                            tile(t("Memory"), "memory", format!("{:.0} MB", now.rss_mib), tf("resident · peak {peak} MB", &[("peak", &format!("{:.0}", m.peak_rss()))]), &mem_hist, 1.0, p.tertiary)]
+                        .into_iter()
+                        .chain(now.vram_mib.map(|v| {
+                                    tile(t("Video memory"), "monitor", format!("{v:.0} MB"), tf("on the GPU · peak {peak} MB", &[("peak", &format!("{:.0}", m.peak_vram()))]), &vram_hist, 1.0, p.secondary,
+                                    )
+                                })),
+                            ),
                     ),
             );
-        let studio = card().child(
-            div()
-                .row()
-                .items_center()
-                .gap(px(SPACE_10_PX))
-                .child(icon("window", ICON_15_PX, p.on_surface_variant))
-                .child(div().flex_1().min_w(px(0.0)).child(t("Mandara Studio (this window)")))
-                .child(div().font_family(mandara_ui::fonts::fonts(cx).mono.clone()).child(format!("{:.1}% · {:.0} MB", m.studio.cpu, m.studio.rss_mib))),
-        )
-        .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Studio runs as its own process, so its usage is measured separately and never counted in the shell figures above."))));
+        let studio = div()
+            .row()
+            .flex_col()
+            .gap(px(SPACE_10_PX))
+            .child(eyebrow(t("Studio").into()))
+            .child(grouped::group(
+                vec![
+                    grouped::row(Some("window"), t("Mandara Studio (this window)"))
+                        .caption(t("Studio runs as its own process, so its usage is measured separately and never counted in the shell figures above."))
+                        .wrap()
+                        .value(mandara_ui::bidi::ltr_isolate(&format!("{:.1}% · {:.0} MB", m.studio.cpu, m.studio.rss_mib)))
+                        .render(self.stack_rows, mono.clone(), p),
+                ],
+                false,
+                p,
+            ));
         let action = |id: &'static str, icon_name: &'static str, label: &'static str, danger: bool, args: &'static [&'static str]| {
+            let (bg, fg) = if danger { (p.urgent_coral.with_alpha(ALPHA_14), p.urgent_coral) } else { (p.primary, p.on_primary) };
             div()
                 .id(id)
-                .h(px(DIM_36_PX))
-                .px(px(SPACE_14_PX))
+                .h(px(M3_TOUCH_TARGET_PX))
+                .px(px(SPACE_18_PX))
                 .rounded_full()
                 .row()
                 .items_center()
                 .gap(px(SPACE_8_PX))
                 .cursor_pointer()
-                .bg(if danger { p.urgent_coral.with_alpha(ALPHA_14).hsla() } else { p.surface_container_high.hsla() })
-                .text_color(if danger { p.urgent_coral.hsla() } else { p.on_surface.hsla() })
+                .bg(bg.hsla())
+                .text_color(fg.hsla())
                 .font_weight(FontWeight::MEDIUM)
-                .hover(|s| s.opacity(ALPHA_85))
-                .child(icon(icon_name, ICON_15_PX, if danger { p.urgent_coral } else { p.on_surface_variant }))
+                .hover(|s| s.opacity(ALPHA_88))
+                .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                .child(icon(icon_name, ICON_15_PX, fg))
                 .child(label)
                 .on_click(move |_, _, cx| {
                     if let Some(ipc) = cx.try_global::<crate::perf::ShellIpc>().cloned() {
@@ -1705,13 +2008,31 @@ impl StudioView {
                     }
                 })
         };
-        let controls = card()
-            .child(div().font_weight(FontWeight::SEMIBOLD).child(t("Shell process")))
-            .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(
-                t("Restart reloads everything from scratch. Quit stops Mandara completely (the supervisor exits too); start it again with `mandara`."),
-            ))
-            .child(div().row().gap(px(SPACE_10_PX)).child(action("shell-restart", "refresh", t("Restart shell"), false, &["restart"])).child(action("shell-quit", "power", t("Quit Mandara"), true, &["quit"])));
-        div().row().flex_col().gap(px(SPACE_14_PX)).child(shell).child(studio).child(controls).into_any_element()
+        let controls = div()
+            .row()
+            .flex_col()
+            .gap(px(SPACE_10_PX))
+            .child(eyebrow(t("Shell process").into()))
+            .child(
+                compositor_page::card(p)
+                    .gap(px(SPACE_12_PX))
+                    .child(
+                        div()
+                            .max_w(px(TEXT_MEASURE_PX))
+                            .text_size(px(TEXT_12_5_PX))
+                            .line_height(px(LEADING_17_PX))
+                            .text_color(p.on_surface_variant.hsla())
+                            .child(mandara_ui::bidi::paragraph(t("Restart reloads everything from scratch. Quit stops Mandara completely (the supervisor exits too); start it again with `mandara`."))),
+                    )
+                    .child(div().row().flex_wrap().gap(px(SPACE_10_PX)).child(action("shell-restart", "refresh", t("Restart shell"), false, &["restart"])).child(action("shell-quit", "power", t("Quit Mandara"), true, &["quit"]))),
+            );
+        div()
+            .row()
+            .flex_col()
+            .gap(px(GROUP_SECTION_GAP_PX))
+            .child(shell)
+            .child(grid::pair(self.page.column_w, PANEL_GRID.min_w, SPACE_14_PX, studio, controls))
+            .into_any_element()
     }
 }
 
@@ -1768,7 +2089,29 @@ impl Render for StudioView {
             // including pages built from bespoke editors.
             let pages = form::page_matches(&q, &p, cx);
             let body = if matches.is_empty() && pages.is_none() {
-                div().text_color(p.on_surface_variant.hsla()).child(tf("No settings match “{query}”", &[("query", &q)])).into_any_element()
+                // An M3 empty state, not a bare line: a quiet tonal card with
+                // the search glyph over the same message.
+                div()
+                    .row()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(SPACE_12_PX))
+                    .py(px(SPACE_30_PX))
+                    .rounded(px(SHAPE_XL_PX))
+                    .bg(p.surface_container_low.hsla())
+                    .child(
+                        div()
+                            .size(px(DIM_56_PX))
+                            .rounded_full()
+                            .bg(p.surface_container_high.hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("search", ICON_24_PX, p.on_surface_variant)),
+                    )
+                    .child(div().text_size(px(M3_TITLE_PX)).font_weight(FontWeight::MEDIUM).child(tf("No settings match “{query}”", &[("query", &q)])))
+                    .into_any_element()
             } else {
                 let rows = (!matches.is_empty()).then(|| self.rows(matches, &cfg, &p, cx));
                 div().row().flex_col().gap(px(SPACE_22_PX)).children(pages).children(rows).into_any_element()
@@ -1786,11 +2129,13 @@ impl Render for StudioView {
                 Section::Performance => {
                     let base = self.performance(&p, window, cx);
                     let diagnostics = self.diagnostics(&p, window, cx);
-                    div().row().flex_col().gap(px(SPACE_14_PX)).child(base).child(diagnostics).into_any_element()
+                    // One rhythm for the page: the live hero, then each diagnostic block.
+                    div().row().flex_col().gap(px(GROUP_SECTION_GAP_PX)).child(base).child(diagnostics).into_any_element()
                 }
                 Section::Compositor => self.compositor_page(&cfg, &p, cx),
                 Section::Audio => self.audio_page(&cfg, &p, cx),
                 Section::Notifications => self.notifications_page(&cfg, &p, cx),
+                Section::Osd => self.osd_page(&cfg, &p, cx),
                 Section::Privacy => self.privacy_page(&cfg, &p, cx),
                 Section::Network => self.network_page(&cfg, &p, cx),
                 Section::Input => self.input_page(&cfg, &p, cx),
@@ -1803,24 +2148,20 @@ impl Render for StudioView {
                 Section::Users => users_page::element(cx),
                 Section::Bars => self.bars_page(&cfg, &p, window, cx),
                 Section::General => {
+                    // Three coherent blocks: the language surface, the
+                    // registry's own settings folds, then what unlocks at
+                    // login (the Keyrings & passwords rows sit right above it).
                     let picker = self.language_picker(&cfg, &p, window, cx);
                     let rows = self.rows(registry::in_section(Section::General).filter(|s| s.path != LOCALE_PATH), &cfg, &p, cx);
-                    // Under the Keyrings & passwords rows: what unlocks at login.
                     let keyrings = keyrings_card::element(cx);
-                    div().row().flex_col().gap(px(SPACE_26_PX)).child(picker).child(rows).child(keyrings).into_any_element()
+                    div().row().flex_col().gap(px(GROUP_SECTION_GAP_PX)).child(picker).child(rows).child(keyrings).into_any_element()
                 }
                 Section::Shortcuts => self.shortcuts_page(&cfg, &p, window, cx),
                 // The ready-made looks first, then the sections in setup
                 // order (launcher_page.rs).
                 Section::Launcher => self.launcher_page(&cfg, &p, cx),
                 Section::Dock => self.dock_page(&cfg, &p, window, cx),
-                Section::DateTime => {
-                    // The system clock first: time zone, network time and
-                    // the mismatch warning (time_card.rs).
-                    let clock = time_card::element(cx);
-                    let rows = self.rows(registry::in_section(Section::DateTime), &cfg, &p, cx);
-                    div().row().flex_col().gap(px(GROUP_SECTION_GAP_PX)).child(clock).child(rows).into_any_element()
-                }
+                Section::DateTime => self.date_time_page(&cfg, &p, cx),
                 // Widgets, cards & visualizers, the context menu: three tabs
                 // (desktop_page.rs).
                 Section::Desktop => self.desktop_page(&cfg, &p, window, cx),
@@ -1829,14 +2170,13 @@ impl Render for StudioView {
                 // (wallpaper_page.rs).
                 Section::Wallpaper => self.wallpaper_page(&cfg, &p, window, cx),
                 Section::Typography => self.typography_page(&cfg, &p, cx),
-                section => self.rows(registry::in_section(section), &cfg, &p, cx),
             };
             (self.section.label(), body)
         };
 
         let subtitle = self.query.is_empty().then(|| SharedString::from(tr(self.section.subtitle())));
         let titlebar = client_controls
-            .then(|| studio_frame::titlebar(studio_frame.as_ref(), &p, fonts.studio.clone(), window.window_controls()));
+            .then(|| studio_frame::titlebar(studio_frame.as_ref(), &p, window.window_controls()));
         // `MANDARA_STUDIO_SCROLL=<px>` opens the page scrolled down, once
         // (screenshots of long pages without driving the pointer).
         static SCROLLED: std::sync::Once = std::sync::Once::new();
@@ -1865,6 +2205,8 @@ impl Render for StudioView {
             .when(shortcut_workspace, |el| el.overflow_hidden())
             .track_scroll(&self.content_scroll)
             .px(px(gutter))
+            // The page's identity starts below the window edge, not against it.
+            .pt(px(SPACE_24_PX))
             .pb(px(SPACE_30_PX))
             .child(
                 div()
@@ -1877,29 +2219,70 @@ impl Render for StudioView {
                     .flex_col()
                     .gap(px(SPACE_22_PX))
                     // With the icon rail, search moves into the page header.
-                    .when(rail, |el| el.child(self.search.clone()))
+                    .when(rail, |el| el.child(self.search_pill(&p, cx)))
                     .child(
                         div()
                             .row()
                             .flex_wrap()
                             .items_end()
                             .justify_between()
-                            .gap(px(SPACE_12_PX))
+                            .gap(px(SPACE_16_PX))
                             .child(
                                 div()
                                     .flex_1()
                                     .min_w(px(DIM_200_PX))
                                     .row()
-                                    .flex_col()
-                                    .cross_start()
-                                    .gap(px(SPACE_4_PX))
-                                    .child(div().font_family(fonts.display.clone()).text_size(px(if gutter < GUTTER_MEDIUM_PX { PAGE_TITLE_SMALL_PX } else { PAGE_TITLE_PX })).font_weight(FontWeight::SEMIBOLD).child(title))
-                                    .when_some(subtitle, |el, s| el.child(div().max_w(px(TEXT_MEASURE_PX)).text_size(px(PAGE_SUBTITLE_PX)).line_height(px(PAGE_SUBTITLE_LEADING_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(s)))),
+                                    .items_center()
+                                    .gap(px(SPACE_14_PX))
+                                    // The page's identity: its glyph seat, then
+                                    // the eyebrow, display title and subtitle.
+                                    .child(
+                                        div()
+                                            .flex_none()
+                                            .size(px(DIM_48_PX))
+                                            .rounded(px(SHAPE_LG_PX))
+                                            .bg(p.primary_container.hsla())
+                                            .row()
+                                            .items_center()
+                                            .justify_center()
+                                            .child(icon(self.section.icon(), ICON_24_PX, p.primary)),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w(px(0.0))
+                                            .row()
+                                            .flex_col()
+                                            .cross_start()
+                                            .gap(px(SPACE_3_PX))
+                                            .child(
+                                                div()
+                                                    .font_family(mandara_ui::fonts::UNBOUNDED)
+                                                    .text_size(px(if gutter < GUTTER_MEDIUM_PX { PAGE_TITLE_SMALL_PX } else { PAGE_TITLE_PX }))
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .child(title),
+                                            )
+                                            .when_some(subtitle, |el, s| el.child(div().max_w(px(TEXT_MEASURE_PX)).text_size(px(PAGE_SUBTITLE_PX)).line_height(px(PAGE_SUBTITLE_LEADING_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(s)))),
+                                    ),
                             )
                             .children(folds_toolbar),
                     )
                     .when_some(self.error.clone(), |el, e| {
-                        el.child(div().px(px(SPACE_14_PX)).py(px(SPACE_10_PX)).rounded(px(RADIUS_12_PX)).bg(p.urgent_coral.with_alpha(ALPHA_15).hsla()).text_color(p.urgent_coral.hsla()).child(e))
+                        // An M3 error container: tonal fill, its glyph, the
+                        // message on the row's measure.
+                        el.child(
+                            div()
+                                .row()
+                                .items_center()
+                                .gap(px(SPACE_8_PX))
+                                .px(px(SPACE_16_PX))
+                                .py(px(SPACE_12_PX))
+                                .rounded(px(SHAPE_LG_PX))
+                                .bg(p.urgent_coral.with_alpha(ALPHA_15).hsla())
+                                .text_color(p.urgent_coral.hsla())
+                                .child(icon("close", ICON_16_PX, p.urgent_coral))
+                                .child(div().flex_1().min_w(px(0.0)).child(e)),
+                        )
                     })
                     .child(body),
             );
@@ -1998,8 +2381,6 @@ const LOCKED_OPACITY: f32 = 0.45;
 const LOCKED_NOTE_MAX_W_PX: f32 = 260.0;
 /// Narrowest a setting's label column gets beside a wide control.
 const ROW_LABEL_MIN_PX: f32 = 160.0;
-/// A settings row's least height (a label over one line of help).
-const ROW_MIN_H_PX: f32 = 60.0;
 
 /// Most theme icons the icon picker lists for a search.
 const ICON_MATCHES_MAX: usize = 64;
@@ -2073,19 +2454,31 @@ fn language_downloads(p: &MandaraPalette, _cx: &mut Context<StudioView>) -> Opti
         .filter_map(|(lang, state)| {
             let line = langpacks::describe(lang, &state)?;
             let tone = p.urgent_coral;
+            // One tonal error surface per failed pack: its reason, wrapped,
+            // and the same Retry the tile offers.
             Some(
                 div()
                     .px(px(SPACE_14_PX))
                     .py(px(SPACE_10_PX))
-                    .rounded(px(RADIUS_12_PX))
-                    .bg(tone.with_alpha(ALPHA_12).hsla())
+                    .rounded(px(SHAPE_LG_PX))
+                    .bg(tone.with_alpha(ALPHA_8).hsla())
                     .row()
                     .items_center()
-                    .gap(px(SPACE_8_PX))
+                    .gap(px(SPACE_10_PX))
                     .text_size(px(TEXT_12_5_PX))
                     .text_color(tone.hsla())
-                    .child(icon("close", ICON_14_PX, tone))
-                    .child(div().flex_1().min_w_0().child(mandara_ui::bidi::paragraph(line)))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(DIM_28_PX))
+                            .rounded_full()
+                            .bg(tone.with_alpha(ALPHA_16).hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("alert", ICON_14_PX, tone)),
+                    )
+                    .child(div().flex_1().min_w(px(0.0)).child(mandara_ui::bidi::paragraph(line)))
                     .child(compositor_page::button(SharedString::from(format!("lang-retry-all-{}", lang.code())), "refresh", t("Retry"), false, p).on_click(move |_, _, _| langpacks::retry(lang)))
                     .into_any_element(),
             )

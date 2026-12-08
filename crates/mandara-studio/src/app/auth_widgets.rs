@@ -10,7 +10,7 @@ use mandara_i18n::{t, tk, tr};
 use mandara_plugins::PluginRegistry;
 use mandara_theme::MandaraPalette;
 use mandara_ui::bidi::Bidi as _;
-use super::compositor_page::{button, card, heading};
+use super::compositor_page::{button, heading};
 use crate::tokens::*;
 
 /// A new public widget starts away from the authentication card.
@@ -102,7 +102,7 @@ fn gallery(widget: &DesktopWidget) -> Option<DesktopWidget> {
 pub(super) fn panel(prefix: &'static str, cfg: &Widgets, dispatch: Dispatch, p: &MandaraPalette, cx: &mut App) -> AnyElement {
     let gallery_key = format!("auth-gallery-{prefix}");
     let gallery_open = cx.default_global::<Open>().0.contains(&gallery_key);
-    let mut body = card(p).p(px(SPACE_16_PX)).gap(px(SPACE_12_PX)).child(heading(t("Widgets"), t("Public decorations only. Notes, messages, account data and widget actions stay out of sign-in screens."), p));
+    let mut body = super::grouped::group(Vec::new(), false, p).p(px(SPACE_16_PX)).gap(px(SPACE_12_PX));
     for widget in &cfg.items {
         let id = widget.id.clone();
         let key = format!("auth-{prefix}-{id}");

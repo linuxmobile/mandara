@@ -102,8 +102,8 @@ const FEATURED: &[&str] = &["media", "wallpaper", "weather", "clipboard", "scree
 
 // ── Layout ───────────────────────────────────────────────────────────────
 
-/// The store's inset search field.
-const SEARCH_FIELD_H_PX: f32 = 40.0;
+/// The store's inset search field: one M3 search bar.
+const SEARCH_FIELD_H_PX: f32 = M3_SEARCH_H_PX;
 /// From this page width the tabs fit in one row; narrower, they scroll.
 const STORE_TABS_FIT_FROM_PX: f32 = 900.0;
 /// Hero: height per unit of the column width, within these bounds.
@@ -119,7 +119,7 @@ const HERO_TEXT_MIN_W_PX: f32 = 320.0;
 const HERO_FRAME_RADIUS_PX: f32 = 20.0;
 const HERO_FRAME_SHADOW_Y_PX: f32 = 14.0;
 const HERO_FRAME_SHADOW_BLUR_PX: f32 = 36.0;
-const HERO_TITLE_PX: f32 = 36.0;
+const HERO_TITLE_PX: f32 = M3_DISPLAY_PX;
 const HERO_PITCH_LINES: usize = 3;
 /// The scrim behind the hero text: the dim surface at this opacity on the
 /// text side, fading out across the art.
@@ -147,8 +147,6 @@ const CARD_TILE_PX: f32 = 36.0;
 const CARD_PITCH_LINES: usize = 2;
 /// Placeholder glyph on a cover without art, as a share of its height.
 const COVER_GLYPH: f32 = 0.32;
-/// Filter chips.
-const CHIP_H_PX: f32 = 32.0;
 /// Store buttons: compact (cards) and large (hero, product page).
 const BUTTON_SMALL_H_PX: f32 = 30.0;
 const BUTTON_LARGE_H_PX: f32 = 40.0;
@@ -156,9 +154,13 @@ const BUTTON_SMALL_MIN_W_PX: f32 = 64.0;
 const BUTTON_LARGE_MIN_W_PX: f32 = 104.0;
 /// Hover lift of a filled button (OKLCH lightness).
 const BUTTON_HOVER_LIGHTEN: f32 = 0.04;
-/// Segmented navigation.
-const SEGMENT_H_PX: f32 = 36.0;
+/// Segmented navigation: the track is one touch target tall and each
+/// segment fills it inside the track's padding.
 const SEGMENT_PAD_PX: f32 = 4.0;
+const SEGMENT_H_PX: f32 = M3_TOUCH_TARGET_PX - 2.0 * SEGMENT_PAD_PX;
+/// A library row's text column: the least width it keeps before the
+/// trailing controls wrap under it.
+const ROW_TEXT_MIN_W_PX: f32 = DIM_180_PX;
 /// Library summary tiles.
 const STAT_TILE_MIN_W_PX: f32 = 150.0;
 const STAT_VALUE_PX: f32 = 26.0;
@@ -626,6 +628,8 @@ pub(super) fn pill(id: impl Into<SharedString>, glyph: Option<&'static str>, lab
             .bg(bg.hsla())
             .when(tone != Tone::Tonal, |el| el.shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow)))
             .hover(move |s| s.bg(hover.hsla()))
+            // M3E: a pressed pill tightens its corners, then springs back.
+            .active(|s| s.rounded(px(SHAPE_MD_PX)))
     })
         .row()
         .items_center()
@@ -639,19 +643,20 @@ pub(super) fn pill(id: impl Into<SharedString>, glyph: Option<&'static str>, lab
         .child(div().min_w(px(0.0)).truncate().child(label.into()))
 }
 
-/// A small tinted label (origin, state).
+/// A small tinted label (origin, state): the M3 tonal badge.
 pub(super) fn badge(text: impl Into<SharedString>, color: Color) -> Div {
     div()
         .flex_none()
         .px(px(SPACE_8_PX))
-        .h(px(DIM_20_PX))
+        .h(px(M3_BADGE_H_PX))
         .rounded_full()
         .row()
         .items_center()
         .bg(color.with_alpha(ALPHA_14).hsla())
         .text_color(color.hsla())
-        .text_size(px(TEXT_10_5_PX))
-        .font_weight(FontWeight::SEMIBOLD)
+        .text_size(px(TEXT_11_PX))
+        .font_weight(FontWeight::MEDIUM)
+        .font_features(mandara_ui::fonts::tabular_nums())
         .child(text.into())
 }
 
@@ -672,6 +677,34 @@ pub(super) fn origin_badge(m: &PluginManifest, p: &MandaraPalette) -> (&'static 
     }
 }
 
+/// A group's eyebrow header: the title in the accent over a tonal count.
+/// The same line introduces a library category, a shelf and GitHub's results.
+pub(super) fn eyebrow_count(title: impl Into<SharedString>, count: usize, p: &MandaraPalette) -> AnyElement {
+    div()
+        .px(px(SPACE_6_PX))
+        .row()
+        .items_center()
+        .gap(px(SPACE_8_PX))
+        .child(div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(title.into()))
+        .child(
+            div()
+                .min_w(px(DIM_20_PX))
+                .h(px(DIM_20_PX))
+                .px(px(SPACE_6_PX))
+                .rounded_full()
+                .row()
+                .items_center()
+                .justify_center()
+                .bg(p.surface_container_high.hsla())
+                .text_size(px(TEXT_11_PX))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(p.on_surface_variant.hsla())
+                .font_features(mandara_ui::fonts::tabular_nums())
+                .child(count.to_string()),
+        )
+        .into_any_element()
+}
+
 /// A store section heading: title, one line and an optional "See all".
 pub(super) fn shelf_head(title: SharedString, line: SharedString, see_all: Option<Stateful<Div>>, p: &MandaraPalette) -> Div {
     div()
@@ -684,24 +717,25 @@ pub(super) fn shelf_head(title: SharedString, line: SharedString, see_all: Optio
                 .min_w(px(0.0))
                 .row()
                 .flex_col()
-                .gap(px(SPACE_3_PX))
-                .child(div().text_size(px(TEXT_18_PX)).font_weight(FontWeight::SEMIBOLD).child(title))
-                .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).truncate().child(line)),
+                .gap(px(SPACE_4_PX))
+                .child(div().text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).truncate().child(title))
+                .child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).truncate().child(line)),
         )
         .children(see_all)
 }
 
-/// "See all ›" beside a shelf title.
+/// "See all ›" beside a shelf title: a tonal pill, the shelf's one action.
 fn see_all(id: impl Into<SharedString>, count: Option<usize>, p: &MandaraPalette) -> Stateful<Div> {
     let label = match count {
         Some(n) => tf("See all {count}", &[("count", &n)]),
         None => t("See all").to_string(),
     };
     use mandara_ui::components::buttons::{Ink, designed};
-    let hover = p.primary.with_alpha(ALPHA_10);
+    let bg = p.primary_container;
+    let hover = bg.mix(p.primary, ALPHA_12);
     let id = gpui::ElementId::from(id.into());
-    let el = div().id(id.clone()).flex_none().h(px(DIM_28_PX)).px(px(SPACE_10_PX));
-    designed(el, id, DIM_28_PX, false, Ink { bg: None, hover, outline: None }, Some(p), |el| el.rounded_full().hover(move |s| s.bg(hover.hsla())))
+    let el = div().id(id.clone()).flex_none().h(px(DIM_32_PX)).px(px(SPACE_12_PX));
+    designed(el, id, DIM_32_PX, false, Ink { bg: Some(bg), hover, outline: None }, Some(p), |el| el.rounded_full().bg(bg.hsla()).hover(move |s| s.bg(hover.hsla())).active(|s| s.rounded(px(SHAPE_SM_PX))))
         .row()
         .items_center()
         .gap(px(SPACE_4_PX))
@@ -714,29 +748,30 @@ fn see_all(id: impl Into<SharedString>, count: Option<usize>, p: &MandaraPalette
         .child(icon(mandara_ui::bidi::dir_icon("chevron-right"), ICON_12_PX, p.primary))
 }
 
-/// A plugins-page section heading: icon, title, count and one line.
+/// A plugins-page section heading: a seated glyph, the title, a count and
+/// one line. The library's top-level voice above the category eyebrows.
 fn section_head(glyph: &'static str, title: impl Into<SharedString>, count: usize, line: impl Into<SharedString>, p: &MandaraPalette) -> AnyElement {
     div()
         .row()
         .items_center()
         .gap(px(SPACE_12_PX))
-        .child(div().flex_none().size(px(DIM_34_PX)).rounded(px(RADIUS_12_PX)).bg(p.primary.with_alpha(ALPHA_14).hsla()).row().items_center().justify_center().child(icon(glyph, ICON_16_PX, p.primary)))
+        .child(div().flex_none().size(px(DIM_40_PX)).rounded(px(SHAPE_LG_PX)).bg(p.primary_container.hsla()).row().items_center().justify_center().child(icon(glyph, ICON_17_PX, p.primary)))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .row()
                 .flex_col()
-                .gap(px(SPACE_3_PX))
+                .gap(px(SPACE_4_PX))
                 .child(
                     div()
                         .row()
                         .items_center()
                         .gap(px(SPACE_8_PX))
-                        .child(div().text_size(px(TEXT_17_PX)).font_weight(FontWeight::SEMIBOLD).child(title.into()))
-                        .child(div().px(px(SPACE_8_PX)).h(px(DIM_22_PX)).rounded_full().row().items_center().bg(p.surface_container_high.hsla()).text_size(px(TEXT_12_PX)).font_weight(FontWeight::MEDIUM).font_features(mandara_ui::fonts::tabular_nums()).child(count.to_string())),
+                        .child(div().text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(title.into()))
+                        .child(div().px(px(SPACE_8_PX)).h(px(M3_BADGE_H_PX)).rounded_full().row().items_center().bg(p.surface_container_high.hsla()).text_size(px(TEXT_11_PX)).font_weight(FontWeight::MEDIUM).font_features(mandara_ui::fonts::tabular_nums()).text_color(p.on_surface_variant.hsla()).child(count.to_string())),
                 )
-                .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(line.into())),
+                .child(div().max_w(px(TEXT_MEASURE_PX)).text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(line.into()))),
         )
         .into_any_element()
 }
@@ -955,12 +990,13 @@ impl StudioView {
                     PluginsTab::Local => (local, false),
                     _ => (None, false),
                 };
-                // A raised segment marks the tab; the accent stays for actions.
-                let fg = if active { p.on_surface } else { p.on_surface_variant };
+                // M3E navigation group: the open destination is a filled
+                // tonal indicator; the others sit quiet on the track.
+                let fg = if active { p.primary } else { p.on_surface_variant };
                 div()
                     .id(SharedString::from(format!("plugins-tab-{}", tab.slug())))
                     .h(px(SEGMENT_H_PX))
-                    .px(px(SPACE_12_PX))
+                    .px(px(SPACE_14_PX))
                     .rounded_full()
                     .row()
                     .items_center()
@@ -968,12 +1004,22 @@ impl StudioView {
                     .cursor_pointer()
                     .text_size(px(TEXT_13_PX))
                     .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-                    .when(active, |el| el.bg(p.surface_container_high.hsla()).text_color(p.on_surface.hsla()).shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow)))
+                    .when(active, |el| el.bg(p.primary_container.hsla()).text_color(p.primary.hsla()))
                     .when(!active, |el| el.text_color(p.on_surface_variant.hsla()).hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_6).hsla())))
-                    .child(icon(tab.icon(), ICON_14_PX, if active { p.primary } else { fg }))
+                    // A press tightens the pill before it springs back.
+                    .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                    .child(icon(tab.icon(), ICON_14_PX, fg))
                     .child(tab.label())
                     .when_some(count, |el, n| {
-                        let tint = if alert && !active { p.warning_amber } else { fg };
+                        // Tonal count badge: amber while updates wait, a step
+                        // of the indicator otherwise.
+                        let (bg, ink) = if alert {
+                            (p.warning_amber.with_alpha(ALPHA_18), p.warning_amber)
+                        } else if active {
+                            (p.primary.with_alpha(ALPHA_14), p.primary)
+                        } else {
+                            (p.on_surface.with_alpha(ALPHA_8), p.on_surface_variant)
+                        };
                         el.child(
                             div()
                                 .min_w(px(DIM_20_PX))
@@ -983,8 +1029,8 @@ impl StudioView {
                                 .row()
                                 .items_center()
                                 .justify_center()
-                                .bg(tint.with_alpha(ALPHA_18).hsla())
-                                .text_color(tint.hsla())
+                                .bg(bg.hsla())
+                                .text_color(ink.hsla())
                                 .text_size(px(TEXT_11_PX))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .font_features(mandara_ui::fonts::tabular_nums())
@@ -1002,13 +1048,12 @@ impl StudioView {
             .collect();
         // The tabs scroll sideways on a narrow page instead of wrapping.
         // One toolbar: the places, the search and (on Discover) the
-        // categories share a single surface, divided by hairlines.
-        // A segmented track: the tabs sit in one quiet groove and the open
-        // one is raised out of it.
+        // categories share a single surface. The places are one connected
+        // tonal track with the open one filled in.
         let nav = div()
             .p(px(SEGMENT_PAD_PX))
             .rounded_full()
-            .bg(p.on_surface.with_alpha(ALPHA_5).hsla())
+            .bg(p.surface_container_high.hsla())
             .row()
             .flex_none()
             .items_center()
@@ -1057,11 +1102,9 @@ impl StudioView {
             div()
                 .w_full()
                 .h(px(SEARCH_FIELD_H_PX))
-                .px(px(SPACE_14_PX))
+                .px(px(M3_SEARCH_PAD_X_PX))
                 .rounded_full()
-                .bg(p.surface_base.with_alpha(ALPHA_70).hsla())
-                .border_1()
-                .border_color(super::grouped::hairline(p))
+                .bg(p.surface_container_high.hsla())
                 .row()
                 .items_center()
                 .gap(px(SPACE_10_PX))
@@ -1077,41 +1120,32 @@ impl StudioView {
         super::grouped::group(rows, false, p).into_any_element()
     }
 
-    /// A row of filter chips; `chips` are (filter, label, count).
+    /// A row of filter chips; `chips` are (filter, label, count). The shared
+    /// M3 chip design, with the count kept as a quiet trailing figure.
     fn chip_row(&mut self, chips: Vec<(Filter, String, Option<usize>)>, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let current = self.store.filter;
         let row = chips.into_iter().enumerate().map(|(i, (filter, label, count))| {
             let active = filter == current;
-            // The chosen category in ink, the rest quiet: one row, no accent.
-            let fg = if active { p.surface_base } else { p.on_surface };
-            div()
-                .id(SharedString::from(format!("store-chip-{i}")))
-                .h(px(CHIP_H_PX))
-                .px(px(SPACE_14_PX))
-                .rounded_full()
-                .row()
-                .items_center()
-                .gap(px(SPACE_6_PX))
-                .cursor_pointer()
-                .text_size(px(TEXT_12_5_PX))
-                .font_weight(FontWeight::MEDIUM)
-                .justify_center()
-                .bg(if active { p.on_surface.hsla() } else { p.on_surface.with_alpha(ALPHA_6).hsla() })
-                .text_color(fg.hsla())
-                .when(!active, |el| el.hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_10).hsla())))
-                .child(div().min_w(px(0.0)).truncate().child(label))
-                .when_some(count, |el, n| el.child(div().flex_none().text_color(fg.with_alpha(ALPHA_70).hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(n.to_string())))
-                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    // The end of a drag along the strip isn't a click.
-                    if !grid::strip("store-chips").dragged() {
-                        this.store_set_filter(filter, cx)
-                    }
-                }))
-                .into_any_element()
+            let mut el = super::compositor_page::chip(SharedString::from(format!("store-chip-{i}")), label, active, p).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                // The end of a drag along the strip isn't a click.
+                if !grid::strip("store-chips").dragged() {
+                    this.store_set_filter(filter, cx)
+                }
+            }));
+            if let Some(n) = count {
+                el = el.child(
+                    div()
+                        .flex_none()
+                        .text_size(px(TEXT_11_PX))
+                        .font_features(mandara_ui::fonts::tabular_nums())
+                        .child(n.to_string()),
+                );
+            }
+            el.into_any_element()
         });
         let strip = grid::strip("store-chips");
-        let row = strip.row("store-chips").row().items_center().gap(px(SPACE_8_PX)).h(px(CHIP_H_PX)).children(row.map(|c| div().flex_none().child(c)));
-        strip.with_chevrons("store-chips", row, CHIP_H_PX, p)
+        let row = strip.row("store-chips").row().items_center().gap(px(SPACE_8_PX)).h(px(M3_CHIP_H_PX)).children(row.map(|c| div().flex_none().child(c)));
+        strip.with_chevrons("store-chips", row, M3_CHIP_H_PX, p)
     }
 
     // ── Get / On ─────────────────────────────────────────────────────────
@@ -1183,9 +1217,11 @@ impl StudioView {
             .h_full()
             .rounded(px(CARD_RADIUS_PX))
             .overflow_hidden()
-            .bg(p.surface_container.hsla())
+            .bg(p.surface_container_low.hsla())
             .cursor_pointer()
-            .hover(|s| s.bg(p.surface_container_high.hsla()))
+            .hover(|s| s.bg(p.surface_container.hsla()))
+            // M3E: a pressable card tightens its corners on press.
+            .active(|s| s.rounded(px(SHAPE_LG_PX)))
             .row()
             .flex_col()
             .child(cover)
@@ -1399,23 +1435,33 @@ impl StudioView {
                     .row()
                     .items_center()
                     .gap(px(SPACE_8_PX))
-                    .child(badge(t("Featured"), p.primary))
+                    .child(super::expressive::badge(t("Featured"), p.primary_container, p.primary))
                     .child(div().text_size(px(TEXT_12_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface_variant.hsla()).child(tr(plugin_modal::category(&m)))),
             )
-            .child(div().font_family(mandara_ui::fonts::fonts(cx).display.clone()).text_size(px(HERO_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).line_height(px(HERO_TITLE_PX * HERO_TITLE_LEADING)).child(m.display_name()))
+            .child(div().font_family(mandara_ui::fonts::fonts(cx).display.clone()).text_size(px(HERO_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).line_height(px(HERO_TITLE_PX * HERO_TITLE_LEADING)).line_clamp(2).child(m.display_name()))
             .child(div().text_size(px(TEXT_14_PX)).line_height(px(LEADING_21_PX)).text_color(p.on_surface.with_alpha(ALPHA_86).hsla()).line_clamp(HERO_PITCH_LINES).child(mandara_ui::bidi::paragraph(m.display_description())))
             .child(div().pt(px(SPACE_6_PX)).row().items_center().gap(px(SPACE_10_PX)).child(get).child(details));
-        // Page dots and arrows under the text.
+        // Page dots and arrows under the text, on one tonal control bar.
         let dots = (0..count).map(|i| {
             let active = i == index;
             div()
                 .id(SharedString::from(format!("store-hero-dot-{i}")))
-                .w(px(if active { DOT_ACTIVE_W_PX } else { DOT_PX }))
-                .h(px(DOT_PX))
+                .h(px(DIM_32_PX))
+                .min_w(px(DIM_20_PX))
                 .rounded_full()
+                .row()
+                .items_center()
+                .justify_center()
                 .cursor_pointer()
-                .bg(if active { p.on_surface.hsla() } else { p.on_surface.with_alpha(ALPHA_40).hsla() })
+                .hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla()))
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.hero_go(i, cx)))
+                .child(
+                    div()
+                        .w(px(if active { DOT_ACTIVE_W_PX } else { DOT_PX }))
+                        .h(px(DOT_PX))
+                        .rounded_full()
+                        .bg(if active { p.primary.hsla() } else { p.on_surface.with_alpha(ALPHA_30).hsla() }),
+                )
         });
         let arrow = |id: &'static str, glyph: &'static str| {
             div()
@@ -1426,25 +1472,34 @@ impl StudioView {
                 .items_center()
                 .justify_center()
                 .cursor_pointer()
-                .bg(p.surface_base.with_alpha(ALPHA_72).hsla())
-                .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
-                .hover(|s| s.bg(p.surface_container_high.hsla()))
+                .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla()))
+                .active(|s| s.rounded(px(SHAPE_SM_PX)))
                 .child(icon(glyph, ICON_14_PX, p.on_surface))
         };
+        let counter = div()
+            .px(px(SPACE_6_PX))
+            .flex_none()
+            .text_size(px(TEXT_11_PX))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(p.on_surface_variant.hsla())
+            .font_features(mandara_ui::fonts::tabular_nums())
+            .child(mandara_ui::bidi::ltr_isolate(&format!("{} / {}", index + 1, count)));
         let controls = div()
             .absolute()
             .bottom(px(SPACE_18_PX))
-            .inset_start(px(HERO_PAD_PX - SPACE_10_PX))
-            .px(px(SPACE_10_PX))
-            .py(px(SPACE_6_PX))
+            .inset_start(px(HERO_PAD_PX))
+            .px(px(SPACE_6_PX))
+            .py(px(SPACE_3_PX))
             .rounded_full()
-            .bg(p.surface_dim.with_alpha(ALPHA_55).hsla())
+            .bg(p.surface_base.with_alpha(ALPHA_80).hsla())
+            .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
             .row()
             .items_center()
-            .gap(px(SPACE_10_PX))
+            .gap(px(SPACE_6_PX))
             .child(arrow("store-hero-prev", mandara_ui::bidi::dir_icon("chevron-left")).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.hero_go((index + count - 1) % count, cx))))
             .child(div().row().items_center().gap(px(SPACE_6_PX)).children(dots))
-            .child(arrow("store-hero-next", mandara_ui::bidi::dir_icon("chevron-right")).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.hero_go((index + 1) % count, cx))));
+            .child(arrow("store-hero-next", mandara_ui::bidi::dir_icon("chevron-right")).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.hero_go((index + 1) % count, cx))))
+            .child(counter);
         div()
             .id("store-hero")
             .relative()
@@ -1584,38 +1639,43 @@ impl StudioView {
                 let _ = mandara_services::session::open_uri(&format!("file://{}", mandara_services::app_uninstall::percent_encode(&dir)));
             })
         };
+        let wash = mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.primary_container, p.primary_container.mix(p.tertiary, ALPHA_18));
         div()
             .relative()
-            .rounded(px(CARD_RADIUS_PX))
+            .rounded(px(SHAPE_XL_PX))
             .overflow_hidden()
-            .p(px(SPACE_24_PX))
-            .bg(mandara_core::oklab_gradient(GRADIENT_DIAGONAL_DEG, p.primary.with_alpha(ALPHA_20), p.tertiary.with_alpha(ALPHA_12)))
-            .row()
-            .flex_wrap()
-            .items_center()
-            .gap(px(SPACE_18_PX))
-            .child(div().flex_none().size(px(DIM_56_PX)).rounded(px(RADIUS_18_PX)).row().items_center().justify_center().bg(p.primary.with_alpha(ALPHA_20).hsla()).child(icon("terminal", ICON_24_PX, p.primary)))
+            .bg(p.primary_container.hsla())
+            .child(div().absolute().inset_0().bg(wash))
             .child(
                 div()
-                    .flex_1()
-                    .min_w(px(DIM_240_PX))
-                    .row()
-                    .flex_col()
-                    .gap(px(SPACE_4_PX))
-                    .child(div().text_size(px(TEXT_17_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Make it yours")))
-                    .child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_19_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Plugins are Rust compiled to WebAssembly. Drop one into a plugin folder and it shows up here within a second; publish it with one GitHub tag.")))),
-            )
-            .child(
-                div()
+                    .relative()
+                    .p(px(SPACE_24_PX))
                     .row()
                     .flex_wrap()
                     .items_center()
-                    .gap(px(SPACE_8_PX))
-                    .child(folder_btn("store-open-plugins", t("Installed folder"), mandara_config::paths::data_dir().join("plugins")))
-                    .child(folder_btn("store-open-plugins-dev", t("Development folder"), mandara_config::paths::data_dir().join("plugins-dev")))
-                    .child(pill("store-build", Some("terminal"), t("Build your own"), Tone::Primary, ButtonSize::Small, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show_plugins_tab(PluginsTab::Local, Some(LocalSection::QuickStart), cx)))),
+                    .gap(px(SPACE_18_PX))
+                    .child(div().flex_none().size(px(DIM_56_PX)).rounded(px(SHAPE_LG_PX)).row().items_center().justify_center().bg(p.primary.with_alpha(ALPHA_14).hsla()).child(icon("terminal", ICON_24_PX, p.primary)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(DIM_240_PX))
+                            .row()
+                            .flex_col()
+                            .gap(px(SPACE_4_PX))
+                            .child(div().text_size(px(TEXT_18_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(t("Make it yours")))
+                            .child(div().max_w(px(TEXT_MEASURE_PX)).text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_19_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Plugins are Rust compiled to WebAssembly. Drop one into a plugin folder and it shows up here within a second; publish it with one GitHub tag.")))),
+                    )
+                    .child(
+                        div()
+                            .row()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(SPACE_8_PX))
+                            .child(folder_btn("store-open-plugins", t("Installed folder"), mandara_config::paths::data_dir().join("plugins")))
+                            .child(folder_btn("store-open-plugins-dev", t("Development folder"), mandara_config::paths::data_dir().join("plugins-dev")))
+                            .child(pill("store-build", Some("terminal"), t("Build your own"), Tone::Primary, ButtonSize::Small, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show_plugins_tab(PluginsTab::Local, Some(LocalSection::QuickStart), cx)))),
+                    ),
             )
-            .child(rim_overlay(CARD_RADIUS_PX, p))
             .into_any_element()
     }
 
@@ -1623,7 +1683,7 @@ impl StudioView {
 
     fn library(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let manifests = listed(cfg, cx);
-        // Removed built-ins leave the grid for their own collapsed section.
+        // Removed built-ins leave the library for their own collapsed section.
         let (removed, kept): (Vec<_>, Vec<_>) = manifests.into_iter().partition(|(_, m)| m.origin == PluginOrigin::Builtin && cfg.plugins.is_removed(&m.id));
         let removed: Vec<PluginManifest> = removed.into_iter().map(|(_, m)| m).collect();
         let total = kept.len();
@@ -1631,22 +1691,36 @@ impl StudioView {
         let third_count = kept.iter().filter(|(_, m)| m.origin != PluginOrigin::Builtin).count();
         let updates = self.available_plugin_updates().count();
 
-        // Summary: on / off / updates, as tiles.
+        // Summary: one calm tile per fact, its tone the only accent.
         let stat = |id: &'static str, value: usize, label: &'static str, tone: Color, filter: Option<Filter>| {
+            let glyph = match filter {
+                Some(Filter::On) => "check",
+                Some(Filter::Off) => "circle",
+                Some(Filter::ThirdParty) => "package",
+                _ => "download",
+            };
             div()
                 .id(id)
                 .flex_1()
                 .min_w(px(STAT_TILE_MIN_W_PX))
                 .p(px(SPACE_16_PX))
-                .rounded(px(RADIUS_18_PX))
-                .bg(p.surface_container.hsla())
-                .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
+                .rounded(px(SHAPE_LG_PX))
+                .bg(p.surface_container_low.hsla())
                 .row()
                 .flex_col()
-                .gap(px(SPACE_4_PX))
+                .gap(px(SPACE_6_PX))
                 .cursor_pointer()
-                .hover(|s| s.bg(p.surface_container_high.hsla()))
-                .child(div().text_size(px(STAT_VALUE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(tone.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(value.to_string()))
+                .hover(|s| s.bg(p.surface_container.hsla()))
+                .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(SPACE_8_PX))
+                        .child(div().text_size(px(STAT_VALUE_PX)).font_weight(FontWeight::BOLD).text_color(tone.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(value.to_string()))
+                        .child(div().flex_none().size(px(DIM_32_PX)).rounded_full().bg(tone.with_alpha(ALPHA_12).hsla()).row().items_center().justify_center().child(icon(glyph, ICON_15_PX, tone))),
+                )
                 .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(label))
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| match filter {
                     Some(f) => this.store_set_filter(f, cx),
@@ -1658,9 +1732,9 @@ impl StudioView {
             .flex_wrap()
             .gap(px(SPACE_12_PX))
             .child(stat("store-stat-on", on, t("On"), p.primary, Some(Filter::On)))
-            .child(stat("store-stat-off", total - on, t("Off"), p.on_surface, Some(Filter::Off)))
+            .child(stat("store-stat-off", total - on, t("Off"), p.on_surface_variant, Some(Filter::Off)))
             .child(stat("store-stat-third", third_count, t("Third-party"), p.secondary, Some(Filter::ThirdParty)))
-            .child(stat("store-stat-updates", updates, t("Updates"), if updates > 0 { p.warning_amber } else { p.on_surface }, None));
+            .child(stat("store-stat-updates", updates, t("Updates"), if updates > 0 { p.warning_amber } else { p.on_surface_variant }, None));
 
         let chips = self.chip_row(
             vec![
@@ -1696,18 +1770,17 @@ impl StudioView {
                 None => groups.push((title, vec![(enabled, m)])),
             }
         }
-        let fit = grid::fit(self.page.column_w, PLUGIN_GRID);
         let third_title = tk("Third-party");
         let (third, first): (Vec<_>, Vec<_>) = groups.into_iter().filter(|(_, l)| !l.is_empty()).partition(|(title, _)| *title == third_title);
         let first_count: usize = first.iter().map(|(_, l)| l.len()).sum();
         let third: Vec<_> = third.into_iter().flat_map(|(_, l)| l).collect();
         let narrowed = filter != Filter::All || !terms.is_empty();
-        let mut page = div().row().flex_col().gap(px(SPACE_26_PX)).child(summary).children(self.plugin_updates_banner(p, cx)).child(chips);
+        let mut page = div().row().flex_col().gap(px(GROUP_SECTION_GAP_PX)).child(summary).children(self.plugin_updates_banner(p, cx)).child(chips);
 
         if first_count == 0 && third.is_empty() && narrowed {
             return page.child(empty_state("search", t("No plugins match"), t("Try another word or another filter."), p)).into_any_element();
         }
-        // First party: bundled with Mandara, in categories.
+        // First party: bundled with Mandara, one calm group per category.
         if first_count > 0 {
             page = page.child(section_head(
                 "grid",
@@ -1717,14 +1790,15 @@ impl StudioView {
                 p,
             ));
             for (title, list) in first {
-                let cards: Vec<AnyElement> = list.into_iter().map(|(enabled, m)| self.plugin_card(enabled, m, p, cx)).collect();
+                let count = list.len();
+                let rows: Vec<AnyElement> = list.into_iter().map(|(enabled, m)| self.plugin_card(enabled, m, p, cx)).collect();
                 page = page.child(
                     div()
                         .row()
                         .flex_col()
-                        .gap(px(SPACE_10_PX))
-                        .child(div().px(px(SPACE_6_PX)).text_size(px(TEXT_12_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(mandara_ui::bidi::paragraph(tr(title))))
-                        .child(fit.render(cards)),
+                        .gap(px(GROUP_HEADER_GAP_PX))
+                        .child(eyebrow_count(tr(title), count, p))
+                        .child(super::grouped::group(rows, false, p)),
                 );
             }
         }
@@ -1743,16 +1817,16 @@ impl StudioView {
             if third.is_empty() {
                 page = page.child(self.third_party_empty(p, cx));
             } else {
-                let cards: Vec<AnyElement> = third.into_iter().map(|(enabled, m)| self.plugin_card(enabled, m, p, cx)).collect();
-                page = page.child(fit.render(cards));
+                let rows: Vec<AnyElement> = third.into_iter().map(|(enabled, m)| self.plugin_card(enabled, m, p, cx)).collect();
+                page = page.child(super::grouped::group(rows, false, p));
             }
         }
         page.into_any_element()
     }
 
-    /// One plugin card in the library: tile, name, description, on / off
-    /// switch (or the chip of a [`Locked`] built-in), origin badge (Mandara
-    /// or third-party), version and settings.
+    /// One plugin row in the library: tile, name, pitch, maker and version,
+    /// then its on / off switch (or the chip of a [`Locked`] built-in), its
+    /// update and its settings.
     fn plugin_card(&mut self, enabled: bool, m: PluginManifest, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let id = m.id.clone();
         let has_settings = plugin_modal::has_settings(&m);
@@ -1768,36 +1842,67 @@ impl StudioView {
         let scale = self.modal.scale;
         div()
             .id(SharedString::from(format!("plugin-card-{id}")))
-            .relative()
-            .flex_1()
+            .w_full()
+            .min_w(px(0.0))
             .cursor_pointer()
-            .rounded(px(RADIUS_18_PX))
-            .bg(p.surface_container.hsla())
-            .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
-            .hover(|s| s.bg(p.surface_container_high.hsla()))
-            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.open_plugin(&detail_id, ModalView::Detail, window, cx)))
-            .p(px(SPACE_16_PX))
             .row()
-            .flex_col()
-            .justify_between()
+            .flex_wrap()
+            .items_center()
             .gap(px(SPACE_12_PX))
+            .px(px(SPACE_12_PX))
+            .py(px(SPACE_10_PX))
+            .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_5).hsla()))
             .when(!enabled, |el| el.opacity(ALPHA_78))
+            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.open_plugin(&detail_id, ModalView::Detail, window, cx)))
+            .child(plugin_tile(&m, PLUGIN_TILE_PX, enabled, scale, p))
             .child(
                 div()
+                    .flex_1()
+                    .min_w(px(ROW_TEXT_MIN_W_PX))
                     .row()
-                    .items_start()
-                    .gap(px(SPACE_12_PX))
-                    .child(plugin_tile(&m, PLUGIN_TILE_PX, enabled, scale, p))
+                    .flex_col()
+                    .gap(px(SPACE_3_PX))
                     .child(
                         div()
-                            .flex_1()
-                            .min_w(px(0.0))
                             .row()
-                            .flex_col()
-                            .gap(px(SPACE_3_PX))
-                            .child(div().text_size(px(TEXT_14_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(m.display_name()))
-                            .child(div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_16_PX)).text_color(if flag.is_some() { p.urgent_coral.hsla() } else { p.on_surface_variant.hsla() }).line_clamp(CARD_PITCH_LINES).child(flag.as_ref().map_or_else(|| m.display_description(), |f| f.short_warning()))),
+                            .items_center()
+                            .gap(px(SPACE_8_PX))
+                            .child(div().min_w(px(0.0)).text_size(px(TEXT_14_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(m.display_name()))
+                            .when(!m.version.is_empty(), |el| el.child(div().flex_none().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(format!("v{}", m.version)))),
                     )
+                    .child(div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_16_PX)).text_color(if flag.is_some() { p.urgent_coral.hsla() } else { p.on_surface_variant.hsla() }).line_clamp(1).child(flag.as_ref().map_or_else(|| m.display_description(), |f| f.short_warning())))
+                    .child(div().pt(px(SPACE_3_PX)).row().flex_wrap().items_center().gap(px(SPACE_6_PX)).child(badge(badge_text, badge_color)).when_some(flag.as_ref(), |el, f| el.child(badge(f.class.label(), p.urgent_coral)))),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .row()
+                    .flex_wrap()
+                    .items_center()
+                    .justify_end()
+                    .gap(px(SPACE_6_PX))
+                    .children(update)
+                    .when(has_settings, |el| {
+                        el.child(
+                            div()
+                                .id(SharedString::from(format!("plugin-settings-{id}")))
+                                .flex_none()
+                                .size(px(DIM_40_PX))
+                                .rounded_full()
+                                .row()
+                                .items_center()
+                                .justify_center()
+                                .cursor_pointer()
+                                .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla()))
+                                .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                                .tooltip(super::compositor_page::tip(t("Settings"), p))
+                                .child(icon("sliders", ICON_16_PX, p.on_surface_variant))
+                                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                                    cx.stop_propagation();
+                                    this.open_plugin(&settings_id, ModalView::Settings, window, cx);
+                                })),
+                        )
+                    })
                     .child(if let Some(locked) = locked {
                         // Core plugins and ones this system can't run have
                         // no switch.
@@ -1805,37 +1910,18 @@ impl StudioView {
                     } else {
                         div()
                             .id(SharedString::from(format!("plugin-{id}")))
+                            .h(px(DIM_40_PX))
                             .flex_none()
+                            .row()
+                            .items_center()
                             .cursor_pointer()
-                            .child(mandara_ui::plugins::network::switch(enabled, p))
+                            .child(crate::app::expressive::switch(enabled, p))
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                 cx.stop_propagation();
                                 let action = if enabled { Action::Disable } else { Action::Enable };
                                 this.plugin_lifecycle(&toggle_id, action, cx);
                             }))
                             .into_any_element()
-                    }),
-            )
-            .child(
-                div()
-                    .row()
-                    .flex_wrap()
-                    .items_center()
-                    .gap(px(SPACE_8_PX))
-                    .child(badge(badge_text, badge_color))
-                    .when_some(flag.as_ref(), |el, f| el.child(badge(f.class.label(), p.urgent_coral)))
-                    .when(!m.version.is_empty(), |el| el.child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(format!("v{}", m.version))))
-            )
-            .child(
-                div().w_full().row().flex_wrap().justify_end().items_center().gap(px(SPACE_8_PX))
-                    .children(update)
-                    .when(has_settings, |el| {
-                        el.child(
-                            pill(format!("plugin-settings-{id}"), Some("sliders"), t("Settings"), Tone::Glass, ButtonSize::Small, p).on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                                cx.stop_propagation();
-                                this.open_plugin(&settings_id, ModalView::Settings, window, cx);
-                            })),
-                        )
                     }),
             )
             .into_any_element()
@@ -1850,18 +1936,30 @@ impl StudioView {
             .id("plugins-removed-toggle")
             .row()
             .items_center()
-            .gap(px(SPACE_8_PX))
+            .gap(px(SPACE_10_PX))
             .px(px(SPACE_6_PX))
+            .py(px(SPACE_6_PX))
+            .rounded(px(SHAPE_LG_PX))
             .cursor_pointer()
-            .hover(|s| s.opacity(ALPHA_85))
-            .child(icon(if open { "arrow-down" } else { mandara_ui::bidi::dir_icon("chevron-right") }, ICON_14_PX, p.on_surface_variant))
-            .child(div().text_size(px(TEXT_12_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(tf("Removed Mandara plugins ({n})", &[("n", &removed.len())])))
+            .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_5).hsla()))
+            .child(
+                div()
+                    .flex_none()
+                    .size(px(DIM_32_PX))
+                    .rounded_full()
+                    .bg(p.surface_container_high.hsla())
+                    .row()
+                    .items_center()
+                    .justify_center()
+                    .child(icon(if open { "arrow-down" } else { mandara_ui::bidi::dir_icon("chevron-right") }, ICON_14_PX, p.on_surface_variant)),
+            )
+            .child(div().flex_none().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(tf("Removed Mandara plugins ({n})", &[("n", &removed.len())])))
             .child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).truncate().child(t("Off and out of your bar and sidebar. Restore one to bring it back where it was.")))
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.modal.removed_open = !this.modal.removed_open;
                 cx.notify();
             }));
-        let mut section = div().row().flex_col().gap(px(SPACE_10_PX)).child(head);
+        let mut section = div().row().flex_col().gap(px(GROUP_HEADER_GAP_PX)).child(head);
         if open {
             let rows: Vec<AnyElement> = removed
                 .iter()
@@ -1869,23 +1967,22 @@ impl StudioView {
                     let (restore_id, detail_id) = (m.id.clone(), m.id.clone());
                     div()
                         .id(SharedString::from(format!("plugin-removed-{}", m.id)))
-                        .flex_1()
+                        .w_full()
                         .min_w(px(0.0))
-                        .rounded(px(RADIUS_14_PX))
-                        .bg(p.surface_container.hsla())
                         .px(px(SPACE_12_PX))
                         .py(px(SPACE_10_PX))
                         .row()
+                        .flex_wrap()
                         .items_center()
                         .gap(px(SPACE_10_PX))
                         .cursor_pointer()
-                        .hover(|s| s.bg(p.surface_container_high.hsla()))
+                        .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_5).hsla()))
                         .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.open_plugin(&detail_id, ModalView::Detail, window, cx)))
                         .child(plugin_tile(m, REMOVED_TILE_PX, false, scale, p))
                         .child(
                             div()
                                 .flex_1()
-                                .min_w(px(0.0))
+                                .min_w(px(ROW_TEXT_MIN_W_PX))
                                 .row()
                                 .flex_col()
                                 .gap(px(SPACE_3_PX))
@@ -1899,7 +1996,7 @@ impl StudioView {
                         .into_any_element()
                 })
                 .collect();
-            section = section.child(grid::fit(self.page.column_w, REMOVED_GRID).render(rows));
+            section = section.child(super::grouped::group(rows, false, p));
         }
         section.into_any_element()
     }
@@ -1907,26 +2004,33 @@ impl StudioView {
     /// The third-party section before any is installed: where they come from.
     fn third_party_empty(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         div()
-            .p(px(SPACE_16_PX))
-            .rounded(px(RADIUS_18_PX))
-            .border_1()
-            .border_color(p.outline.with_alpha(ALPHA_50).hsla())
+            .p(px(SPACE_20_PX))
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
             .row()
             .flex_wrap()
             .items_center()
-            .gap(px(SPACE_12_PX))
+            .gap(px(SPACE_16_PX))
+            .child(div().flex_none().size(px(DIM_56_PX)).rounded(px(SHAPE_LG_PX)).bg(p.primary_container.hsla()).row().items_center().justify_center().child(icon("package", ICON_24_PX, p.primary)))
             .child(
                 div()
                     .flex_1()
                     .min_w(px(DIM_200_PX))
                     .row()
                     .flex_col()
-                    .gap(px(SPACE_3_PX))
-                    .child(div().text_size(px(TEXT_14_PX)).font_weight(FontWeight::SEMIBOLD).child(t("No third-party plugins yet")))
-                    .child(div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_16_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Install one from the marketplace with a click, or drop a plugin folder into your plugin folders. It shows up here within a second.")))),
+                    .gap(px(SPACE_4_PX))
+                    .child(div().text_size(px(TEXT_15_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(t("No third-party plugins yet")))
+                    .child(div().max_w(px(TEXT_MEASURE_PX)).text_size(px(TEXT_12_PX)).line_height(px(LEADING_16_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Install one from the marketplace with a click, or drop a plugin folder into your plugin folders. It shows up here within a second.")))),
             )
-            .child(pill("third-party-market", Some("globe"), t("Browse the marketplace"), Tone::Primary, ButtonSize::Small, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.store_tab(PluginsTab::Marketplace, cx))))
-            .child(pill("third-party-build", Some("terminal"), t("Build your own"), Tone::Glass, ButtonSize::Small, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show_plugins_tab(PluginsTab::Local, None, cx))))
+            .child(
+                div()
+                    .row()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(SPACE_8_PX))
+                    .child(pill("third-party-market", Some("globe"), t("Browse the marketplace"), Tone::Primary, ButtonSize::Small, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.store_tab(PluginsTab::Marketplace, cx))))
+                    .child(pill("third-party-build", Some("terminal"), t("Build your own"), Tone::Glass, ButtonSize::Small, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show_plugins_tab(PluginsTab::Local, None, cx)))),
+            )
             .into_any_element()
     }
 
@@ -1944,39 +2048,47 @@ impl StudioView {
             1 => t("1 plugin update").to_string(),
             n => tf("{count} plugin updates", &[("count", &n)]),
         };
+        let wash = mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.primary_container, p.primary_container.mix(p.tertiary, ALPHA_18));
         let header = div()
             .relative()
-            .p(px(SPACE_20_PX))
-            .rounded(px(CARD_RADIUS_PX))
-            .bg(mandara_core::oklab_gradient(GRADIENT_DIAGONAL_DEG, p.primary.with_alpha(ALPHA_16), p.tertiary.with_alpha(ALPHA_10)))
-            .row()
-            .flex_wrap()
-            .items_center()
-            .gap(px(SPACE_16_PX))
-            .child(div().flex_none().size(px(DIM_52_PX)).rounded(px(RADIUS_16_PX)).row().items_center().justify_center().bg(p.primary.with_alpha(ALPHA_18).hsla()).child(icon(if pending.is_empty() { "check" } else { "download" }, ICON_22_PX, p.primary)))
+            .overflow_hidden()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.primary_container.hsla())
+            .child(div().absolute().inset_0().bg(wash))
             .child(
                 div()
-                    .flex_1()
-                    .min_w(px(DIM_240_PX))
+                    .relative()
+                    .p(px(SPACE_20_PX))
                     .row()
-                    .flex_col()
-                    .gap(px(SPACE_4_PX))
-                    .child(div().text_size(px(TEXT_18_PX)).font_weight(FontWeight::SEMIBOLD).font_features(mandara_ui::fonts::tabular_nums()).child(title))
-                    .child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_19_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Marketplace plugins update with a small binary patch when there is one; their settings and on / off state are kept. Mandara's own plugins update with Mandara.")))),
-            )
-            .child(
-                div()
-                    .row()
+                    .flex_wrap()
                     .items_center()
-                    .gap(px(SPACE_8_PX))
-                    .child(pill("store-updates-check", Some("refresh"), if checking { t("Checking…") } else { t("Check now") }, Tone::Glass, ButtonSize::Small, p).when(!checking, |el| el.on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.updates_check(true, cx)))))
-                    .when(pending.len() > 1 && !busy, |el| el.child(pill("store-updates-all", Some("download"), t("Update all"), Tone::Primary, ButtonSize::Small, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.plugin_update_all(cx))))),
-            )
-            .child(rim_overlay(CARD_RADIUS_PX, p));
+                    .gap(px(SPACE_16_PX))
+                    .child(div().flex_none().size(px(DIM_56_PX)).rounded(px(SHAPE_LG_PX)).row().items_center().justify_center().bg(p.primary.with_alpha(ALPHA_14).hsla()).child(icon(if pending.is_empty() { "check" } else { "download" }, ICON_24_PX, p.primary)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(DIM_240_PX))
+                            .row()
+                            .flex_col()
+                            .gap(px(SPACE_4_PX))
+                            .child(div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(t("Updates")))
+                            .child(div().text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).font_features(mandara_ui::fonts::tabular_nums()).text_color(p.on_surface.hsla()).child(title))
+                            .child(div().max_w(px(TEXT_MEASURE_PX)).text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_19_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Marketplace plugins update with a small binary patch when there is one; their settings and on / off state are kept. Mandara's own plugins update with Mandara.")))),
+                    )
+                    .child(
+                        div()
+                            .row()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(SPACE_8_PX))
+                            .child(pill("store-updates-check", Some("refresh"), if checking { t("Checking…") } else { t("Check now") }, Tone::Glass, ButtonSize::Small, p).when(!checking, |el| el.on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.updates_check(true, cx)))))
+                            .when(pending.len() > 1 && !busy, |el| el.child(pill("store-updates-all", Some("download"), t("Update all"), Tone::Primary, ButtonSize::Small, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.plugin_update_all(cx))))),
+                    ),
+            );
         let message = self.updates.plugin_message.clone().map(|(ok, text)| super::form::note(&text, !ok, p));
         let manifests: Vec<PluginManifest> = cx.global::<PluginRegistry>().manifests().cloned().collect();
         let scale = self.modal.scale;
-        let mut list = div().row().flex_col().gap(px(SPACE_8_PX));
+        let mut rows: Vec<AnyElement> = Vec::new();
         for u in &pending {
             let m = manifests.iter().find(|m| m.id == u.id);
             let action = self.plugin_update_action(&u.id, p, cx);
@@ -1989,12 +2101,12 @@ impl StudioView {
                     let _ = mandara_services::session::open_uri(&url);
                 })
             });
-            list = list.child(
+            rows.push(
                 div()
-                    .p(px(SPACE_14_PX))
-                    .rounded(px(RADIUS_18_PX))
-                    .bg(p.surface_container.hsla())
-                    .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
+                    .w_full()
+                    .min_w(px(0.0))
+                    .px(px(SPACE_12_PX))
+                    .py(px(SPACE_12_PX))
                     .row()
                     .flex_wrap()
                     .items_center()
@@ -2006,52 +2118,97 @@ impl StudioView {
                     .child(
                         div()
                             .flex_1()
-                            .min_w(px(DIM_180_PX))
+                            .min_w(px(ROW_TEXT_MIN_W_PX))
                             .row()
                             .flex_col()
-                            .gap(px(SPACE_3_PX))
+                            .gap(px(SPACE_4_PX))
                             .child(div().text_size(px(TEXT_14_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(name))
-                            .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(mandara_ui::bidi::ltr_isolate(&format!("{} → {}", u.installed, u.latest)))),
+                            // A version change: the old tag quiet, the new one in the accent.
+                            .child(
+                                div()
+                                    .ltr_row()
+                                    .items_center()
+                                    .gap(px(SPACE_4_PX))
+                                    .child(version_pill(&u.installed, p.surface_container_high, p.on_surface_variant))
+                                    .child(icon("arrow-up", ICON_11_PX, p.on_surface_variant))
+                                    .child(version_pill(&u.latest, p.primary_container, p.primary)),
+                            ),
                     )
                     .children(notes)
                     .children(action)
-                    .children(warning),
+                    .children(warning)
+                    .into_any_element(),
             );
         }
         let body = if pending.is_empty() {
             div()
+                .rounded(px(SHAPE_XL_PX))
+                .bg(p.surface_container_low.hsla())
                 .p(px(SPACE_24_PX))
-                .rounded(px(CARD_RADIUS_PX))
-                .bg(p.surface_container.hsla())
                 .row()
                 .flex_col()
                 .items_center()
                 .gap(px(SPACE_8_PX))
-                .child(icon("check", ICON_26_PX, p.success_emerald))
-                .child(div().font_weight(FontWeight::MEDIUM).child(t("Your marketplace plugins are current")))
-                .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Mandara itself updates from About.")))
+                .child(div().flex_none().size(px(DIM_56_PX)).rounded_full().bg(p.success_emerald.with_alpha(ALPHA_14).hsla()).row().items_center().justify_center().child(icon("check", ICON_24_PX, p.success_emerald)))
+                .child(div().text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_center().child(t("Your marketplace plugins are current")))
+                .child(div().max_w(px(TEXT_MEASURE_PX)).text_center().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(t("Mandara itself updates from About.")))
                 .child(pill("store-updates-about", Some("arrow-up"), t("Open About"), Tone::Glass, ButtonSize::Small, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show(Section::About, cx))))
                 .into_any_element()
         } else {
-            list.into_any_element()
+            super::grouped::group(rows, false, p).into_any_element()
         };
         div().row().flex_col().gap(px(SPACE_16_PX)).child(header).children(message).child(body).into_any_element()
     }
 }
 
-/// A centered empty state: glyph, title and a hint.
+/// A version tag on a row: the quiet installed one and the accent latest.
+fn version_pill(text: &str, bg: Color, fg: Color) -> Div {
+    div()
+        .flex_none()
+        .px(px(SPACE_8_PX))
+        .h(px(M3_BADGE_H_PX))
+        .rounded_full()
+        .row()
+        .items_center()
+        .bg(bg.hsla())
+        .text_color(fg.hsla())
+        .text_size(px(TEXT_11_PX))
+        .font_weight(FontWeight::MEDIUM)
+        .font_features(mandara_ui::fonts::tabular_nums())
+        .child(text.to_owned())
+}
+
+/// A centered empty state: a tonal seat, the title and a hint.
 pub(super) fn empty_state(glyph: &'static str, title: &'static str, hint: &'static str, p: &MandaraPalette) -> AnyElement {
     div()
-        .rounded(px(CARD_RADIUS_PX))
-        .bg(p.surface_container.hsla())
+        .w_full()
+        .rounded(px(SHAPE_XL_PX))
+        .bg(p.surface_container_low.hsla())
         .p(px(SPACE_24_PX))
         .row()
         .flex_col()
         .items_center()
         .gap(px(SPACE_8_PX))
-        .child(icon(glyph, ICON_26_PX, p.on_surface_variant.with_alpha(ALPHA_60)))
-        .child(div().font_weight(FontWeight::MEDIUM).child(title))
-        .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(hint))
+        .child(div().flex_none().size(px(DIM_56_PX)).rounded_full().bg(p.primary_container.hsla()).row().items_center().justify_center().child(icon(glyph, ICON_24_PX, p.primary)))
+        .child(div().text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_center().child(title))
+        .child(div().max_w(px(TEXT_MEASURE_PX)).text_center().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(hint)))
+        .into_any_element()
+}
+
+/// A quiet tonal note under a shelf: the reason a list is shorter than
+/// expected, without the weight of a full empty state.
+pub(super) fn quiet_hint(glyph: &'static str, text: impl Into<SharedString>, p: &MandaraPalette) -> AnyElement {
+    div()
+        .w_full()
+        .rounded(px(SHAPE_LG_PX))
+        .bg(p.surface_container_low.hsla())
+        .px(px(SPACE_16_PX))
+        .py(px(SPACE_12_PX))
+        .row()
+        .items_center()
+        .gap(px(SPACE_10_PX))
+        .child(icon(glyph, ICON_15_PX, p.on_surface_variant))
+        .child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(text)))
         .into_any_element()
 }
 

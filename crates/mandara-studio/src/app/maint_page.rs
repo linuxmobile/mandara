@@ -1,5 +1,8 @@
 //! Studio → Maintenance page: health checks with repairs, downloads,
 //! storage, backups and factory reset (logic in [`crate::maintenance`]).
+//!
+//! M3E: one expressive moment (the tonal health hero), then calm grouped
+//! lists on tonal surfaces, pill actions and icon-and-word state chips.
 
 use mandara_ui::bidi::Bidi as _;
 use std::collections::HashMap;
@@ -12,9 +15,10 @@ use gpui::{AnyElement, App, ClickEvent, Context, FontWeight, InteractiveElement,
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tr};
 use mandara_services::models;
-use mandara_theme::MandaraPalette;
+use mandara_theme::{Color, MandaraPalette};
 use mandara_ui::icons::icon;
 
+use super::compositor_page::button;
 use super::{StudioView, grouped};
 use crate::maintenance::{self as m, CheckId, Health};
 use crate::tokens::*;
@@ -92,6 +96,54 @@ enum ButtonKind {
 
 fn human(bytes: u64) -> String {
     mandara_ui::widgets::system::format_bytes(bytes)
+}
+
+/// A state chip: a tinted pill carrying its glyph and word, so a state is
+/// never told by colour alone.
+fn state_chip(glyph: &'static str, label: impl Into<SharedString>, tone: Color) -> AnyElement {
+    div()
+        .h(px(M3_BADGE_H_PX))
+        .px(px(SPACE_8_PX))
+        .flex_none()
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(SPACE_5_PX))
+        .bg(tone.with_alpha(ALPHA_12).hsla())
+        .text_color(tone.hsla())
+        .text_size(px(M3_LABEL_PX))
+        .font_weight(FontWeight::MEDIUM)
+        .child(icon(glyph, ICON_12_PX, tone))
+        .child(label.into())
+        .into_any_element()
+}
+
+/// A section's eyebrow over its card, with the section's quiet caption.
+fn section_head(label: impl Into<SharedString>, caption: Option<SharedString>, p: &MandaraPalette) -> AnyElement {
+    div()
+        .px(px(SPACE_4_PX))
+        .row()
+        .flex_col()
+        .cross_start()
+        .gap(px(SPACE_3_PX))
+        .child(
+            div()
+                .text_size(px(M3_EYEBROW_PX))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(p.primary.hsla())
+                .child(mandara_ui::bidi::paragraph(label)),
+        )
+        .when_some(caption, |el, c| {
+            el.child(
+                div()
+                    .max_w(px(TEXT_MEASURE_PX))
+                    .text_size(px(TEXT_12_5_PX))
+                    .line_height(px(LEADING_17_PX))
+                    .text_color(p.on_surface_variant.hsla())
+                    .child(mandara_ui::bidi::paragraph(c)),
+            )
+        })
+        .into_any_element()
 }
 
 impl StudioView {
@@ -241,8 +293,9 @@ impl StudioView {
         let stack = self.stack_rows;
         let mono = mandara_ui::fonts::fonts(cx).mono.clone();
         let jobs = self.maint.jobs.clone();
-        // A pill button; shows progress while its job runs.
-        let button = |id: String, label: String, job: Option<&String>, kind: ButtonKind| {
+        // A pill action; while its job runs it fills with the job's progress
+        // and shows the percentage in place of the label.
+        let pill = |id: String, glyph: &'static str, label: String, job: Option<&String>, kind: ButtonKind| {
             let running = job.and_then(|k| jobs.get(k)).map(|a| a.load(Ordering::Relaxed));
             let (bg, fg) = match kind {
                 ButtonKind::Primary => (p.primary, p.on_primary),
@@ -252,43 +305,64 @@ impl StudioView {
             };
             let text = match running {
                 Some(u32::MAX) => t("Working…").to_string(),
-                Some(pm) => format!("{}%", pm / (PERMILLE / PERCENT) as u32),
+                Some(pm) => mandara_ui::bidi::ltr_isolate(&format!("{}%", pm / (PERMILLE / PERCENT) as u32)),
                 None => label,
             };
+            let progress = running.filter(|pm| *pm != u32::MAX).map(|pm| (pm as f32 / PERMILLE as f32).clamp(0.0, 1.0));
             div()
                 .id(SharedString::from(id))
+                .relative()
+                .overflow_hidden()
                 .h(px(DIM_30_PX))
                 .px(px(SPACE_12_PX))
                 .rounded_full()
                 .row()
                 .items_center()
+                .gap(px(SPACE_6_PX))
                 .flex_none()
                 .bg(bg.hsla())
                 .text_color(fg.hsla())
                 .text_size(px(TEXT_12_5_PX))
                 .font_weight(FontWeight::MEDIUM)
+                .font_features(mandara_ui::fonts::tabular_nums())
                 .when(running.is_none(), |el| el.cursor_pointer().hover(|s| s.opacity(ALPHA_85)))
                 .when(running.is_some(), |el| el.opacity(ALPHA_75))
-                .child(text)
+                .when_some(progress, |el, fraction| {
+                    el.child(div().absolute().top_0().bottom_0().inset_start(gpui::relative(0.0)).w(gpui::relative(fraction)).bg(fg.with_alpha(ALPHA_18).hsla()))
+                })
+                .child(div().relative().flex_none().row().items_center().gap(px(SPACE_6_PX)).child(icon(glyph, ICON_13_PX, fg)).child(text))
         };
         let health = |h: Option<&Health>| {
-            let (label, color) = match h {
-                Some(Health::Ok(_)) => (t("OK"), p.success_emerald),
-                Some(Health::Warn(_)) => (t("Attention"), p.warning_amber),
-                Some(Health::Broken(_)) => (t("Broken"), p.urgent_coral),
-                None => (t("Checking"), p.on_surface_variant),
+            let (label, glyph, tone) = match h {
+                Some(Health::Ok(_)) => (t("OK"), "check", p.success_emerald),
+                Some(Health::Warn(_)) => (t("Attention"), "alert", p.warning_amber),
+                Some(Health::Broken(_)) => (t("Broken"), "close", p.urgent_coral),
+                None => (t("Checking"), "refresh", p.on_surface_variant),
             };
-            grouped::status(label, color, p)
+            state_chip(glyph, label, tone)
         };
-        let presence = |installed: bool| if installed { grouped::status(t("Installed"), p.success_emerald, p) } else { grouped::status(t("Not installed"), p.on_surface.with_alpha(ALPHA_30), p) };
+        let presence = |installed: bool| {
+            if installed {
+                state_chip("check", t("Installed"), p.success_emerald)
+            } else {
+                state_chip("minus", t("Not installed"), p.on_surface_variant)
+            }
+        };
 
-        // ── Overview ──────────────────────────────────────────────────────
+        // ── Overview: the page's one expressive moment ────────────────────
         let missing_models = models::MODELS.iter().filter(|m| !m.on_demand && !m.installed()).count();
         let issues = self.maint.results.values().filter(|h| !h.is_ok()).count() + missing_models;
         let can_repair = self.maint.can_repair(mandara_compositor::detected().is_some(), missing_models > 0);
+        let checking = self.maint.checking;
         let all_good = !self.maint.results.is_empty() && issues == 0;
-        let tone = if all_good { p.success_emerald } else { p.warning_amber };
-        let summary = if self.maint.checking && self.maint.results.is_empty() {
+        let (tone, glyph) = if checking {
+            (p.primary, "refresh")
+        } else if all_good {
+            (p.success_emerald, "check")
+        } else {
+            (p.warning_amber, "alert")
+        };
+        let summary = if checking {
             t("Checking your installation…").to_string()
         } else if all_good {
             t("Everything looks healthy").to_string()
@@ -297,31 +371,85 @@ impl StudioView {
         } else {
             tf("{n} things to look at", &[("n", &issues)])
         };
-        let hero = grouped::group(
-            vec![div()
-                .w_full()
-                .p(px(if stack { SPACE_16_PX } else { SPACE_20_PX }))
-                .row()
-                .flex_wrap()
-                .items_center()
-                .gap(px(SPACE_16_PX))
-                .child(div().size(px(DIM_48_PX)).rounded(px(RADIUS_14_PX)).row().items_center().justify_center().flex_none().bg(tone.with_alpha(ALPHA_15).hsla()).child(icon(if all_good { "check" } else { "refresh" }, ICON_24_PX, tone)))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w(px(DIM_200_PX))
-                        .row()
-                        .flex_col()
-                        .gap(px(SPACE_3_PX))
-                        .child(div().text_size(px(TEXT_17_PX)).font_weight(FontWeight::SEMIBOLD).child(summary))
-                        .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Config, compositor integration, app themes, fonts, plugin folders and downloadable models.")))),
-                )
-                .child(button("maint-check".into(), if self.maint.checking { t("Checking…").into() } else { t("Run checks").into() }, None, ButtonKind::Tonal).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.maint_refresh(cx))))
-                .when(can_repair && !self.maint.results.is_empty(), |el| el.child(button("maint-repair".into(), t("Repair all").into(), None, ButtonKind::Primary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.maint_repair_all(cx)))))
-                .into_any_element()],
-            false,
-            p,
-        );
+        let hero = div()
+            .relative()
+            .overflow_hidden()
+            .rounded(px(grouped::radius()))
+            .bg(p.surface_container.hsla())
+            .child(div().absolute().inset_0().bg(mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, tone.with_alpha(ALPHA_14), tone.with_alpha(ALPHA_3))))
+            .child(
+                div()
+                    .relative()
+                    .p(px(SPACE_20_PX))
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_16_PX))
+                    .child(
+                        div()
+                            .row()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(SPACE_16_PX))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .size(px(DIM_56_PX))
+                                    .rounded(px(SHAPE_LG_PX))
+                                    .bg(tone.with_alpha(ALPHA_16).hsla())
+                                    .row()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon(glyph, ICON_26_PX, tone)),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(DIM_200_PX))
+                                    .row()
+                                    .flex_col()
+                                    .gap(px(SPACE_3_PX))
+                                    .child(
+                                        div()
+                                            .text_size(px(M3_EYEBROW_PX))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(tone.hsla())
+                                            .child(mandara_ui::bidi::paragraph(t("Health"))),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(M3_HEADLINE_PX))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .font_features(mandara_ui::fonts::tabular_nums())
+                                            .text_color(p.on_surface.hsla())
+                                            .child(mandara_ui::bidi::paragraph(summary)),
+                                    )
+                                    .child(
+                                        div()
+                                            .max_w(px(TEXT_MEASURE_PX))
+                                            .text_size(px(TEXT_12_5_PX))
+                                            .line_height(px(LEADING_17_PX))
+                                            .text_color(p.on_surface_variant.hsla())
+                                            .child(mandara_ui::bidi::paragraph(t("Config, compositor integration, app themes, fonts, plugin folders and downloadable models."))),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .row()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(SPACE_8_PX))
+                            .child(
+                                button("maint-check", "refresh", if checking { t("Checking…") } else { t("Run checks") }, false, p)
+                                    .when(checking, |el| el.opacity(ALPHA_75))
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.maint_refresh(cx))),
+                            )
+                            .when(can_repair && !self.maint.results.is_empty(), |el| {
+                                el.child(button("maint-repair", "check", t("Repair all"), true, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.maint_repair_all(cx))))
+                            }),
+                    ),
+            )
+            .into_any_element();
 
         let message = self.maint.message.clone().map(|(ok, msg)| super::form::note(&msg, !ok, p));
 
@@ -331,11 +459,16 @@ impl StudioView {
             let h = self.maint.results.get(&id).cloned();
             let key = format!("check:{id:?}");
             let fixable = h.as_ref().is_some_and(|h| !h.is_ok()) && !(matches!(id, CheckId::CompositorInclude | CheckId::CompositorDropIn | CheckId::CompositorConflicts) && mandara_compositor::detected().is_none());
-            let row = grouped::row(Some(id.icon()), tr(id.title())).caption(h.as_ref().map(|h| h.detail().to_string()).unwrap_or_default()).wrap().trailing(health(h.as_ref()));
-            let row = if fixable { row.trailing(button(format!("fix-{id:?}"), tr(id.fix_label()), Some(&key), ButtonKind::Tonal).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.maint_fix(id, cx)))) } else { row };
+            let mut row = grouped::row(Some(id.icon()), tr(id.title())).caption(h.as_ref().map(|h| h.detail().to_string()).unwrap_or_default()).wrap().trailing(health(h.as_ref()));
+            if fixable {
+                row = row.trailing(pill(format!("fix-{id:?}"), "refresh", tr(id.fix_label()), Some(&key), ButtonKind::Tonal).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.maint_fix(id, cx))));
+            }
             checks.push(row.render(stack, mono.clone(), p));
         }
-        let checks = grouped::section(grouped::header(t("Health checks"), Some(t("Each repair is safe: your compositor config only ever gets one include line, with a backup.").into()), Vec::new(), p), grouped::group(checks, true, p));
+        let checks = grouped::section(
+            section_head(t("Health checks"), Some(t("Each repair is safe: your compositor config only ever gets one include line, with a backup.").into()), p),
+            grouped::group(checks, true, p),
+        );
 
         // ── Downloads ─────────────────────────────────────────────────────
         let mut downloads = Vec::new();
@@ -344,9 +477,9 @@ impl StudioView {
             let key = format!("model:{}", model.id);
             let id = model.id;
             let action = if installed {
-                button(format!("rm-{id}"), t("Remove").into(), Some(&key), ButtonKind::Tonal).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.maint_model(id, false, cx)))
+                pill(format!("rm-{id}"), "trash", t("Remove").into(), Some(&key), ButtonKind::Tonal).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.maint_model(id, false, cx)))
             } else {
-                button(format!("dl-{id}"), t("Download").into(), Some(&key), ButtonKind::Primary).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.maint_model(id, true, cx)))
+                pill(format!("dl-{id}"), "download", t("Download").into(), Some(&key), ButtonKind::Primary).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.maint_model(id, true, cx)))
             };
             downloads.push(grouped::row(Some(model.icon), tr(model.title)).caption(format!("{} · {}", tr(model.purpose), human(model.download_size()))).trailing(presence(installed)).trailing(action).render(stack, mono.clone(), p));
         }
@@ -362,14 +495,14 @@ impl StudioView {
             t("Collections the Hadith plugin downloads from hadith-api (public domain)").to_string()
         };
         let action = if installed {
-            button("rm-hadith".into(), t("Remove").into(), Some(&key), ButtonKind::Tonal).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+            pill("rm-hadith".into(), "trash", t("Remove").into(), Some(&key), ButtonKind::Tonal).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.maint_job("hadith-library".into(), cx, |_| {
                     let freed = mandara_services::hadith::store::remove_all()?;
                     Ok((tf("Hadith library removed · {size} freed", &[("size", &human(freed))]), vec![vec!["hadith".into(), "status".into()]]))
                 });
             }))
         } else {
-            button("dl-hadith".into(), t("Download").into(), Some(&key), ButtonKind::Primary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+            pill("dl-hadith".into(), "download", t("Download").into(), Some(&key), ButtonKind::Primary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.maint_job("hadith-library".into(), cx, |_| Ok((t("Downloading in the Hadith panel").to_string(), vec![vec!["hadith".into(), "download".into()]])));
             }))
         };
@@ -381,31 +514,44 @@ impl StudioView {
             let key = "quran".to_string();
             let size = installed.unwrap_or(store::META_BYTES + store::TEXT_BYTES + store::MEANING_BYTES);
             let action = if installed.is_some() {
-                button("rm-quran".into(), t("Remove").into(), Some(&key), ButtonKind::Tonal).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.maint_quran(false, cx)))
+                pill("rm-quran".into(), "trash", t("Remove").into(), Some(&key), ButtonKind::Tonal).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.maint_quran(false, cx)))
             } else {
-                button("dl-quran".into(), t("Download").into(), Some(&key), ButtonKind::Primary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.maint_quran(true, cx)))
+                pill("dl-quran".into(), "download", t("Download").into(), Some(&key), ButtonKind::Primary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.maint_quran(true, cx)))
             };
             downloads.push(grouped::row(Some("book"), t("Qur'an")).caption(format!("{} · {}", t("The Tanzil text and its meaning, for the Qur'an plugin (api.alquran.cloud)"), human(size))).trailing(presence(installed.is_some())).trailing(action).render(stack, mono.clone(), p));
         }
-        let downloads = grouped::section(grouped::header(t("Downloads"), Some(t("Models for copying text from screenshots and for the wallpaper depth effect's model mode. From Hugging Face, all Apache-2.0; the depth model downloads only when you pick that mode.").into()), Vec::new(), p), grouped::group(downloads, true, p));
+        let downloads = grouped::section(
+            section_head(
+                t("Downloads"),
+                Some(t("Models for copying text from screenshots and for the wallpaper depth effect's model mode. From Hugging Face, all Apache-2.0; the depth model downloads only when you pick that mode.").into()),
+                p,
+            ),
+            grouped::group(downloads, true, p),
+        );
 
         // ── Storage, backups & reset ──────────────────────────────────────
         let armed = self.maint.reset_armed.is_some_and(|t| t.elapsed() < RESET_ARM_WINDOW);
-        let mut storage = vec![
-            grouped::row(Some("disk"), t("Caches"))
-                .caption(t("Thumbnails and Wallhaven previews; they rebuild on demand."))
-                .trailing(div().font_features(mandara_ui::fonts::tabular_nums()).text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(self.maint.cache_bytes.map(human).unwrap_or_else(|| "…".into())))
-                .trailing(button("maint-cache".into(), t("Clear").into(), Some(&"caches".to_string()), ButtonKind::Tonal).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                    this.maint_job("caches".into(), cx, |_| m::clear_caches().map(|freed| (tf("Freed {size}", &[("size", &human(freed))]), Vec::new())));
-                })))
-                .render(stack, mono.clone(), p),
+        let caches = grouped::group(
+            vec![
+                grouped::row(Some("disk"), t("Caches"))
+                    .caption(t("Thumbnails and Wallhaven previews; they rebuild on demand."))
+                    .trailing(div().font_features(mandara_ui::fonts::tabular_nums()).text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(self.maint.cache_bytes.map(human).unwrap_or_else(|| "…".into())))
+                    .trailing(pill("maint-cache".into(), "trash", t("Clear").into(), Some(&"caches".to_string()), ButtonKind::Tonal).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.maint_job("caches".into(), cx, |_| m::clear_caches().map(|freed| (tf("Freed {size}", &[("size", &human(freed))]), Vec::new())));
+                    })))
+                    .render(stack, mono.clone(), p),
+            ],
+            true,
+            p,
+        );
+        let mut backups = vec![
             grouped::row(Some("download"), t("Backups & factory reset"))
                 .caption(t("Backups copy ~/.config/mandara. Factory reset backs up first, then restores every default."))
                 .wrap()
-                .trailing(button("maint-backup".into(), t("Back up now").into(), Some(&"backup".to_string()), ButtonKind::Tonal).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                .trailing(pill("maint-backup".into(), "download", t("Back up now").into(), Some(&"backup".to_string()), ButtonKind::Tonal).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     this.maint_job("backup".into(), cx, |_| m::backup_now("manual").map(|p| (tf("Backed up to {folder}", &[("folder", &p.display())]), Vec::new())));
                 })))
-                .trailing(button("maint-reset".into(), if armed { t("Click again to reset").into() } else { t("Factory reset").into() }, Some(&"reset".to_string()), if armed { ButtonKind::DangerArmed } else { ButtonKind::Danger }).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                .trailing(pill("maint-reset".into(), if armed { "alert" } else { "refresh" }, if armed { t("Click again to reset").into() } else { t("Factory reset").into() }, Some(&"reset".to_string()), if armed { ButtonKind::DangerArmed } else { ButtonKind::Danger }).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     if this.maint.reset_armed.is_some_and(|t| t.elapsed() < RESET_ARM_WINDOW) {
                         this.maint.reset_armed = None;
                         this.maint_job("reset".into(), cx, |_| m::factory_reset().map(|(b, f)| (tf("Defaults restored — your old setup is in {folder}", &[("folder", &b.display())]), f)));
@@ -419,16 +565,20 @@ impl StudioView {
         for (i, b) in self.maint.backups.iter().take(BACKUPS_SHOWN).enumerate() {
             let name = b.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
             let path = b.clone();
-            storage.push(
+            backups.push(
                 grouped::row(Some("clock"), name)
-                    .trailing(button(format!("restore-{i}"), t("Restore").into(), Some(&format!("restore:{i}")), ButtonKind::Tonal).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    .trailing(pill(format!("restore-{i}"), "undo", t("Restore").into(), Some(&format!("restore:{i}")), ButtonKind::Tonal).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         let path = path.clone();
                         this.maint_job(format!("restore:{i}"), cx, move |_| m::restore(&path).map(|f| (t("Backup restored").to_string(), f)));
                     })))
                     .render(false, mono.clone(), p),
             );
         }
-        let storage = grouped::section(grouped::header(t("Storage & backups"), None, Vec::new(), p), grouped::group(storage, true, p));
+        let backups = grouped::group(backups, true, p);
+        let storage = grouped::section(
+            section_head(t("Storage & backups"), None, p),
+            div().row().flex_col().gap(px(SPACE_12_PX)).child(caches).child(backups),
+        );
 
         div().row().flex_col().gap(px(GROUP_SECTION_GAP_PX)).child(div().row().flex_col().gap(px(BENTO_GAP_PX)).child(hero).children(message)).child(checks).child(downloads).child(storage).into_any_element()
     }

@@ -1,19 +1,25 @@
 //! Studio → Compositor: the adaptive compositor control center.
 //!
-//! * The running compositor (MangoWM, Niri, Hyprland, Umbriel, Sway or River) is detected and its
-//!   tab opens first; the others stay editable (their drop-ins are written
-//!   whenever that compositor runs).
+//! * One tonal hero opens the page with the compositor Mandara runs under:
+//!   its name, version and drop-in state (the page's one expressive
+//!   moment), then the compositor tabs.
 //! * **Window rules**: a visual builder over `compositor.window_rules` with
 //!   tri-state option chips, per-compositor support dots, and "Pick running
-//!   window" (the shell's `compositor clients`, with app icons).
-//! * **Tag & Layout Studio** (MangoWM): a 3×3 tag grid with layout glyphs
-//!   editing `compositor.tag_rules`, plus SceneFX tuning.
-//! * **Columns & outputs** (Niri) and **Decoration** (Hyprland); Umbriel
+//!   window" (the shell's `compositor clients`, with app icons), grouped
+//!   into calm tonal cards.
+//! * **Tag & Layout Studio** (MangoWM): a 3×3 tag grid reading as one
+//!   expressive shape group, with layout glyphs editing
+//!   `compositor.tag_rules`, plus the SceneFX rows.
+//! * **Columns & outputs** (Niri) and **Decoration** (Hyprland); Umbriel,
 //!   Sway and River share the common rows and rules.
 //!
 //! Everything writes the config; the shell's compositor sync regenerates
 //! `~/.config/mandara/generated/<compositor>` and reloads — the user's own
 //! compositor files are never edited here.
+//!
+//! M3E: one tonal hero, then grouped tonal cards (no dividers), pill
+//! controls from the shared chips and buttons, and the shape ladder for
+//! every container.
 
 use mandara_ui::bidi::Bidi as _;
 use mandara_ui::components::surfaces::Fill;
@@ -27,7 +33,7 @@ use gpui::{
 use mandara_compositor::{ClientInfo, MonitorInfo};
 use mandara_config::ShellConfig;
 use mandara_config::compositor::{
-    BorderColors, CompositorConfig, ManagedConfig, OutputRule, RULE_MATCHERS, RULE_OPTIONS, TagRule, Target, WindowRule, emit, include_installed, rule_match_supported, rule_option_supported,
+    BorderColors, CompositorConfig, ManagedConfig, OutputRule, RULE_MATCHERS, RULE_OPTIONS, TagRule, Target, WindowRule, emit, include_installed, installed_version, rule_match_supported, rule_option_supported,
 };
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk, tr};
@@ -36,6 +42,7 @@ use mandara_ui::icons::icon;
 use mandara_ui::state::update_config;
 
 use super::StudioView;
+use super::expressive;
 use crate::registry::{self, Section, Setting};
 use crate::tokens::*;
 
@@ -62,7 +69,7 @@ pub(super) fn tip(text: impl Into<SharedString>, p: &MandaraPalette) -> impl Fn(
 
 /// Radius of a settings card, from the selected Look's card design.
 pub(super) fn card_radius() -> f32 {
-    mandara_ui::style::studio_card_metrics().map_or(RADIUS_20_PX, |(radius, _)| radius)
+    mandara_ui::style::studio_card_metrics().map_or(SHAPE_XL_PX, |(radius, _)| radius)
 }
 
 /// A settings card. Children (hover fills, bands, previews) are clipped to
@@ -78,14 +85,14 @@ pub(super) fn card_edge(p: &MandaraPalette, fill: Fill, edge: Option<(Color, f32
     // Shaped and lifted in the card designs of Themes → Components.
     use mandara_ui::components::surfaces::CardSurface as _;
     let radius = card_radius();
-    let padding = mandara_ui::style::studio_card_metrics().map_or(SPACE_18_PX, |(_, padding)| padding);
+    let padding = mandara_ui::style::studio_card_metrics().map_or(SPACE_20_PX, |(_, padding)| padding);
     div().clipped_card_surface_edge(radius, fill, edge, Vec::new(), p).p(px(padding)).row().flex_col().gap(px(SPACE_12_PX))
 }
 
 /// A section's title over its card: the same calm header every grouped
 /// page uses (no accent: the accent marks choices and actions).
 pub(super) fn group_title(text: impl Into<SharedString>, p: &MandaraPalette) -> Div {
-    div().px(px(SPACE_4_PX)).text_size(px(TEXT_15_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(text.into())
+    div().px(px(SPACE_4_PX)).text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(text.into())
 }
 
 pub(super) fn heading(title: impl Into<SharedString>, detail: impl Into<SharedString>, p: &MandaraPalette) -> Div {
@@ -111,22 +118,23 @@ pub(super) fn button(id: impl Into<SharedString>, icon_name: &'static str, label
 pub(super) fn button_as(design: mandara_ui::components::ButtonDesign, id: impl Into<SharedString>, icon_name: &'static str, label: impl Into<SharedString>, filled: bool, p: &MandaraPalette) -> Stateful<Div> {
     let (bg, fg) = if filled { (p.primary, p.on_primary) } else { (p.surface_container_high, p.on_surface) };
     let id: gpui::ElementId = id.into().into();
-    let el = div().id(id.clone()).h(px(DIM_34_PX)).px(px(SPACE_14_PX));
+    let el = div().id(id.clone()).h(px(DIM_40_PX)).px(px(SPACE_16_PX));
     let el = if design == mandara_ui::components::ButtonDesign::Classic {
         el.rounded_full().bg(bg.hsla()).hover(|s| s.opacity(ALPHA_88))
     } else {
         let ink = mandara_ui::components::buttons::Ink { bg: Some(bg), hover: bg.mix(fg, ALPHA_8), outline: None };
-        mandara_ui::components::buttons::dress(el, id, DIM_34_PX, false, ink, design, Some(p))
+        mandara_ui::components::buttons::dress(el, id, DIM_40_PX, false, ink, design, Some(p))
     };
     el.row()
         .flex_none()
         .items_center()
-        .gap(px(SPACE_7_PX))
+        .gap(px(SPACE_8_PX))
         .cursor_pointer()
+        .active(|s| s.rounded(px(SHAPE_MD_PX)))
         .text_color(fg.hsla())
-        .text_size(px(TEXT_12_5_PX))
+        .text_size(px(TEXT_13_PX))
         .font_weight(FontWeight::MEDIUM)
-        .child(icon(icon_name, ICON_14_PX, if filled { p.on_primary } else { p.primary }))
+        .child(icon(icon_name, ICON_15_PX, if filled { p.on_primary } else { p.primary }))
         .child(label.into())
 }
 
@@ -139,12 +147,25 @@ pub(super) fn chip(id: impl Into<SharedString>, label: impl Into<SharedString>, 
 /// tint when chosen), or an outlined pill (Connected).
 pub(super) fn chip_as(design: mandara_ui::components::ChipDesign, id: impl Into<SharedString>, label: impl Into<SharedString>, active: bool, p: &MandaraPalette) -> Stateful<Div> {
     use mandara_ui::components::{ChipDesign, chips};
-    let el = div().id(id.into()).h(px(DIM_30_PX)).px(px(SPACE_12_PX)).row().flex_none().items_center().gap(px(SPACE_6_PX)).cursor_pointer().text_size(px(TEXT_12_5_PX));
+    let el = div().id(id.into()).h(px(M3_CHIP_H_PX)).px(px(M3_CHIP_PAD_X_PX)).row().flex_none().items_center().gap(px(SPACE_6_PX)).cursor_pointer().text_size(px(TEXT_12_5_PX));
     if design == ChipDesign::Classic {
+        // The expressive filter chip: a tonal pill with no hairline, filled
+        // in the secondary container with its check when chosen, tightening
+        // its corners while pressed.
         return el
-            .rounded(px(RADIUS_10_PX))
-            .when(active, |el| el.bg(p.primary.hsla()).text_color(p.on_primary.hsla()).font_weight(FontWeight::MEDIUM))
-            .when(!active, |el| el.bg(p.surface_container_high.hsla()).text_color(p.on_surface_variant.hsla()).hover(|s| s.bg(p.primary.with_alpha(ALPHA_12).hsla())))
+            .rounded_full()
+            .when(active, |el| {
+                el.bg(p.primary_container.hsla())
+                    .text_color(p.primary.hsla())
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(icon("check", ICON_14_PX, p.primary))
+            })
+            .when(!active, |el| {
+                el.bg(p.surface_container_high.hsla())
+                    .text_color(p.on_surface_variant.hsla())
+                    .hover(|s| s.bg(p.primary.with_alpha(ALPHA_12).hsla()))
+            })
+            .active(|s| s.rounded(px(SHAPE_SM_PX)))
             .child(label.into());
     }
     let material = design == ChipDesign::Material;
@@ -216,6 +237,140 @@ pub(super) fn percent(v: f32) -> String {
     format!("{:.0}%", v * PERCENT)
 }
 
+// ── Page-local M3E pieces ───────────────────────────────────────────────────
+
+/// A section's eyebrow: the small label naming a block, in the accent.
+fn eyebrow(label: impl Into<SharedString>, p: &MandaraPalette) -> Div {
+    div()
+        .px(px(SPACE_4_PX))
+        .text_size(px(M3_EYEBROW_PX))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(p.primary.hsla())
+        .child(mandara_ui::bidi::paragraph(label))
+}
+
+/// A section header's glyph seat: a tonal squircle with the section's icon.
+fn section_seat(glyph: &'static str, p: &MandaraPalette) -> Div {
+    div()
+        .flex_none()
+        .size(px(SECTION_SEAT_PX))
+        .rounded(px(SHAPE_SM_PX))
+        .bg(p.primary_container.hsla())
+        .row()
+        .items_center()
+        .justify_center()
+        .child(icon(glyph, ICON_15_PX, p.primary))
+}
+
+/// A section's title with its seated glyph, and any state pills at the end.
+fn section_head(glyph: &'static str, title: impl Into<SharedString>, trailing: Vec<AnyElement>, p: &MandaraPalette) -> AnyElement {
+    div()
+        .px(px(SPACE_4_PX))
+        .row()
+        .items_center()
+        .gap(px(SPACE_8_PX))
+        .child(section_seat(glyph, p))
+        .child(div().flex_1().min_w(px(0.0)).text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(mandara_ui::bidi::paragraph(title)))
+        .children(trailing)
+        .into_any_element()
+}
+
+/// A calm tonal note about how Mandara works with a compositor: a seated
+/// glyph, then the sentence (which wraps).
+fn comp_note(glyph: &'static str, text: impl Into<SharedString>, p: &MandaraPalette) -> AnyElement {
+    div()
+        .rounded(px(SHAPE_LG_PX))
+        .bg(p.surface_container_low.hsla())
+        .p(px(SPACE_16_PX))
+        .row()
+        .items_start()
+        .gap(px(SPACE_12_PX))
+        .child(
+            div()
+                .flex_none()
+                .size(px(DIM_36_PX))
+                .rounded(px(SHAPE_SM_PX))
+                .bg(p.primary_container.hsla())
+                .row()
+                .items_center()
+                .justify_center()
+                .child(icon(glyph, ICON_17_PX, p.primary)),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .text_size(px(TEXT_12_5_PX))
+                .line_height(px(LEADING_17_PX))
+                .text_color(p.on_surface_variant.hsla())
+                .child(mandara_ui::bidi::paragraph(text)),
+        )
+        .into_any_element()
+}
+
+/// [`comp_note`] under the block's eyebrow.
+fn note_section(glyph: &'static str, text: impl Into<SharedString>, p: &MandaraPalette) -> AnyElement {
+    div()
+        .row()
+        .flex_col()
+        .gap(px(SPACE_10_PX))
+        .child(eyebrow(t("Integration"), p))
+        .child(comp_note(glyph, text, p))
+        .into_any_element()
+}
+
+/// A glyph for each compositor, so the hero reads at a glance.
+fn target_glyph(target: Target) -> &'static str {
+    match target {
+        Target::Mango => "grid",
+        Target::Niri => "layers",
+        Target::Hyprland => "sparkles",
+        Target::Umbriel => "window",
+        Target::Sway => "tiles",
+        Target::River => "waves",
+        Target::KWin => "monitor",
+        Target::Aqueous => "droplet",
+        Target::Labwc => "box",
+        Target::Cosmic => "globe",
+    }
+}
+
+/// One cell of a shape group: outer corners large, inner corners small, so
+/// the cells read as one object with separately pressable parts. The active
+/// cell morphs to the full outer shape on its own. Mirrors in RTL.
+fn shape_group_cell<E: Styled>(el: E, index: usize, cols: usize, rows: usize, active: bool) -> E {
+    let outer = SHAPE_XL_PX;
+    if active {
+        return el.rounded(px(outer));
+    }
+    let inner = SHAPE_SM_PX;
+    let (row, col) = (index / cols, index % cols);
+    let col = if mandara_ui::bidi::rtl() { cols.saturating_sub(1) - col } else { col };
+    let mut el = el.rounded(px(inner));
+    if row == 0 && col == 0 {
+        el = el.rounded_tl(px(outer));
+    }
+    if row == 0 && col == cols - 1 {
+        el = el.rounded_tr(px(outer));
+    }
+    if row == rows - 1 && col == 0 {
+        el = el.rounded_bl(px(outer));
+    }
+    if row == rows - 1 && col == cols - 1 {
+        el = el.rounded_br(px(outer));
+    }
+    el
+}
+
+/// How many of a rule's fields are set: the count on its summary row.
+fn rule_set_count(rule: &WindowRule) -> usize {
+    let flags = [rule.floating, rule.global, rule.overlay, rule.no_blur, rule.no_shadow, rule.confine_pointer, rule.force_tiled_state, rule.default_maximize, rule.is_scratchpad, rule.is_dialog, rule.is_maximized_to_edges];
+    flags.iter().filter(|f| f.is_some()).count()
+        + [rule.focused_opacity, rule.unfocused_opacity].iter().filter(|v| v.is_some()).count()
+        + [rule.border_width, rule.corner_radius].iter().filter(|v| v.is_some()).count()
+        + [rule.layout.as_ref(), rule.output.as_ref()].iter().filter(|v| v.is_some()).count()
+}
+
 // ── Page state ──────────────────────────────────────────────────────────────
 
 /// Clients for the window picker: `None` while loading.
@@ -268,6 +423,30 @@ const MONITORS_REFRESH: Duration = Duration::from_secs(10);
 const INCLUDE_REFRESH: Duration = Duration::from_secs(3);
 /// Column widths closer than this are the same preset.
 const SAME_WIDTH_EPSILON: f32 = 0.01;
+
+// ── Page shapes ────────────────────────────────────────────────────────────
+
+/// The hero's seated glyph and the seat around it.
+const HERO_SEAT_PX: f32 = DIM_56_PX;
+const HERO_GLYPH_PX: f32 = ICON_26_PX;
+/// A section header's glyph seat.
+const SECTION_SEAT_PX: f32 = DIM_28_PX;
+/// A support dot: the letter of a compositor, readable at a glance.
+const SUPPORT_DOT_PX: f32 = DIM_18_PX;
+/// The compact round control at the end of a rule's summary row.
+const ROW_CONTROL_PX: f32 = DIM_32_PX;
+/// A rule editor's identity card: its fields stack under this width.
+const RULE_FIELD_MIN_W_PX: f32 = DIM_180_PX;
+/// A tag cell's layout sketch inset (the cell's padding).
+const TAG_CELL_PAD_PX: f32 = SPACE_10_PX;
+/// The selected tag's number seat.
+const TAG_SEAT_PX: f32 = DIM_28_PX;
+/// A Niri output row's name column.
+const OUTPUT_NAME_W_PX: f32 = DIM_110_PX;
+/// A Niri output row's x / y fields.
+const OUTPUT_POS_W_PX: f32 = DIM_70_PX;
+/// The gap between the cells of one shape group (M3E groups sit close).
+const SHAPE_GROUP_GAP_PX: f32 = SPACE_4_PX;
 
 fn running() -> Option<Target> {
     mandara_compositor::detected().map(mandara_compositor::CompositorKind::target)
@@ -528,49 +707,43 @@ impl StudioView {
             }
         };
 
+        // What Mandara does with `target`'s file right now: the hero speaks
+        // for the running compositor, the line under the tabs for the shown one.
+        let status_for = |target: Target| -> String {
+            let file = target_file(target);
+            if let Some(note) = target.settings_elsewhere() {
+                tr(note).to_string()
+            } else if live == Some(target) {
+                if included[target_index(target)] {
+                    tf("Writing {file} and reloading {compositor} on every change.", &[("file", &file), ("compositor", &target_name(target))])
+                } else {
+                    tf("{file} is written, but your config doesn't include it yet — Maintenance → Compositor adds the one include line.", &[("file", &file)])
+                }
+            } else {
+                tf("Saved now; {file} is generated the next time Mandara runs under {compositor}.", &[("file", &file), ("compositor", &target_name(target))])
+            }
+        };
+        let status = status_for(tab);
+
+        // The hero is the page's one expressive moment: the compositor that is
+        // actually running, with its version and drop-in state.
+        let hero = self.comp_hero(tab, live, &status_for(live.unwrap_or(tab)), p);
         // Compositor tabs: only the compositors installed here, plus the
         // running one and the one being shown, so there is nothing to pick
         // between when the machine has a single desktop.
         let shown = installed_targets(tab, live);
-        let tabs = div().row().flex_wrap().gap(px(SPACE_8_PX)).children(shown.iter().copied().map(|target| {
-            let active = target == tab;
-            let is_live = live == Some(target);
+        let tabs = (shown.len() > 1).then(|| self.comp_tabs(tab, live, &shown, p, cx));
+        // Editing another compositor than the running one: say where its file
+        // goes (the hero already speaks for the running one).
+        let elsewhere = (live != Some(tab)).then(|| {
             div()
-                .id(SharedString::from(format!("comp-tab-{}", target_name(target))))
-                .h(px(DIM_40_PX))
-                .px(px(SPACE_16_PX))
-                .rounded(px(RADIUS_14_PX))
-                .row()
-                .items_center()
-                .gap(px(SPACE_8_PX))
-                .cursor_pointer()
-                .when(active, |el| el.bg(p.primary_container.hsla()).border_1().border_color(p.primary.with_alpha(ALPHA_50).hsla()))
-                .when(!active, |el| el.bg(p.surface_container.hsla()).hover(|s| s.bg(p.surface_container_high.hsla())))
-                .child(div().font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::NORMAL }).child(target_name(target)))
-                .when(is_live, |el| el.child(badge(t("Running"), p.success_emerald)))
-                .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                    Self::comp_state(cx).tab = Some(target);
-                    cx.notify();
-                }))
-        }));
-        let file = target_file(tab);
-        let status = if let Some(note) = tab.settings_elsewhere() {
-            tr(note).to_string()
-        } else if live == Some(tab) {
-            if included[target_index(tab)] {
-                tf("Writing {file} and reloading {compositor} on every change.", &[("file", &file), ("compositor", &target_name(tab))])
-            } else {
-                tf("{file} is written, but your config doesn't include it yet — Maintenance → Compositor adds the one include line.", &[("file", &file)])
-            }
-        } else {
-            tf("Saved now; {file} is generated the next time Mandara runs under {compositor}.", &[("file", &file), ("compositor", &target_name(tab))])
-        };
-        let header = div()
-            .row()
-            .flex_col()
-            .gap(px(SPACE_10_PX))
-            .when(shown.len() > 1, |el| el.child(tabs))
-            .child(div().min_w(px(0.0)).overflow_hidden().text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(status));
+                .px(px(SPACE_4_PX))
+                .max_w(px(TEXT_MEASURE_PX))
+                .text_size(px(TEXT_12_PX))
+                .line_height(px(LEADING_17_PX))
+                .text_color(p.on_surface_variant.hsla())
+                .child(mandara_ui::bidi::paragraph(status.clone()))
+        });
 
         let common = {
             let mut list = group("Integration");
@@ -580,69 +753,169 @@ impl StudioView {
         };
         let rules = self.window_rules(cfg, tab, &shown, p, cx);
         let specific = match tab {
-            Target::KWin => div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("Manage KWin in Plasma System Settings. Its window shortcuts are also editable in Keyboard shortcuts → Compositor.")).into_any_element(),
+            Target::KWin => note_section("info", t("Manage KWin in Plasma System Settings. Its window shortcuts are also editable in Keyboard shortcuts → Compositor."), p),
             // Aqueous reads only its own files: what Mandara does with it.
-            Target::Aqueous => div()
-                .text_size(px(TEXT_12_PX))
-                .line_height(px(LEADING_17_PX))
-                .text_color(p.on_surface_variant.hsla())
-                .child(t("Aqueous reloads its settings from ~/.config/aqueous. Mandara follows its workspaces, windows and outputs over its socket. Edit native bindings in Keyboard shortcuts → Compositor, with backups and Undo."))
-                .into_any_element(),
+            Target::Aqueous => note_section("droplet", t("Aqueous reloads its settings from ~/.config/aqueous. Mandara follows its workspaces, windows and outputs over its socket. Edit native bindings in Keyboard shortcuts → Compositor, with backups and Undo."), p),
             // These backends expose navigation through Wayland protocols.
-            Target::Labwc => div()
-                .text_size(px(TEXT_12_PX))
-                .line_height(px(LEADING_17_PX))
-                .text_color(p.on_surface_variant.hsla())
-                .child(t("labwc keeps its settings in ~/.config/labwc. Mandara follows its workspaces, windows and outputs over Wayland protocols. Edit native bindings in Keyboard shortcuts → Compositor. To start Mandara with labwc, add “mandara &” to ~/.config/labwc/autostart."))
-                .into_any_element(),
-            Target::Cosmic => div()
-                .text_size(px(TEXT_12_PX))
-                .line_height(px(LEADING_17_PX))
-                .text_color(p.on_surface_variant.hsla())
-                .child(t("Manage the desktop in COSMIC Settings, or edit its native bindings in Keyboard shortcuts → Compositor. Default bindings become personal overrides; packaged defaults stay intact. To start Mandara with COSMIC, add it in COSMIC Settings → Applications → Startup applications."))
-                .into_any_element(),
+            Target::Labwc => note_section("box", t("labwc keeps its settings in ~/.config/labwc. Mandara follows its workspaces, windows and outputs over Wayland protocols. Edit native bindings in Keyboard shortcuts → Compositor. To start Mandara with labwc, add “mandara &” to ~/.config/labwc/autostart."), p),
+            Target::Cosmic => note_section("globe", t("Manage the desktop in COSMIC Settings, or edit its native bindings in Keyboard shortcuts → Compositor. Default bindings become personal overrides; packaged defaults stay intact. To start Mandara with COSMIC, add it in COSMIC Settings → Applications → Startup applications."), p),
             Target::Mango => {
                 let head = super::fold::FoldHead { icon: None, title: t("Tag & layout studio").into(), preview: t("Pick a tag, then its layout, master share and scroller width. Tags without a rule keep MangoWM's default.").to_string(), badge: None, trailing: None, closed: true };
                 let tags = self.fold("Tag & layout studio", head, p, cx, |this, cx| this.tag_studio(cfg, p, cx));
                 let fx = self.rows(group("MangoWM"), cfg, p, cx);
-                div().row().flex_col().gap(px(SPACE_26_PX)).child(tags).child(fx).into_any_element()
+                div()
+                    .row()
+                    .flex_col()
+                    .gap(px(GROUP_SECTION_GAP_PX))
+                    .child(tags)
+                    .child(div().row().flex_col().gap(px(SPACE_10_PX)).child(eyebrow(t("Effects"), p)).child(fx))
+                    .into_any_element()
             }
             Target::Niri => {
                 let rows = self.rows(group("Niri"), cfg, p, cx);
                 let cols = self.niri_studio(cfg, p, cx);
-                div().row().flex_col().gap(px(SPACE_26_PX)).child(rows).child(cols).into_any_element()
+                div().row().flex_col().gap(px(GROUP_SECTION_GAP_PX)).child(rows).child(cols).into_any_element()
             }
             Target::Hyprland => {
                 let mut list = group("Hyprland");
                 list.extend(group(crate::registry::system_settings::HYPR_LAYOUT));
-                self.rows(list, cfg, p, cx)
+                let rows = self.rows(list, cfg, p, cx);
+                div().row().flex_col().gap(px(SPACE_10_PX)).child(eyebrow(t("Decoration"), p)).child(rows).into_any_element()
             }
-            Target::Umbriel => div()
-                .text_size(px(TEXT_12_PX))
-                .line_height(px(LEADING_17_PX))
-                .text_color(p.on_surface_variant.hsla())
-                .child(t("Umbriel reads your config.toml after Mandara's file, so a value you set there wins. Each workspace keeps its own layout; the bar's layout pill switches it."))
-                .into_any_element(),
+            Target::Umbriel => note_section("window", t("Umbriel reads your config.toml after Mandara's file, so a value you set there wins. Each workspace keeps its own layout; the bar's layout pill switches it."), p),
             // No Sway-only settings either: what its drop-in can and can't do.
-            Target::Sway => div()
-                .text_size(px(TEXT_12_PX))
-                .line_height(px(LEADING_17_PX))
-                .text_color(p.on_surface_variant.hsla())
-                .child(t("Sway reads Mandara's file where your config includes it. Mandara adds that line at the end, so its colours and gaps apply over the settings above it, but not over any you add below it. Mandara sets no rounded corners, opacity, blur, shadows or animations on Sway; the bar's layout pill cycles through the focused container's layouts."))
-                .into_any_element(),
+            Target::Sway => note_section("tiles", t("Sway reads Mandara's file where your config includes it. Mandara adds that line at the end, so its colours and gaps apply over the settings above it, but not over any you add below it. Mandara sets no rounded corners, opacity, blur, shadows or animations on Sway; the bar's layout pill cycles through the focused container's layouts."), p),
             // River reads no file: what Mandara sends it, and the one line.
-            Target::River => div()
-                .text_size(px(TEXT_12_PX))
-                .line_height(px(LEADING_17_PX))
-                .text_color(p.on_surface_variant.hsla())
-                .child(tf("River's config is your init program, which Mandara never edits: Mandara sends River its colours, rules, input settings and keys when the shell starts and on every change. To start Mandara with River, add this line to your init: {line}", &[("line", &tab.include_line())]))
-                .into_any_element(),
+            Target::River => note_section("waves", tf("River's config is your init program, which Mandara never edits: Mandara sends River its colours, rules, input settings and keys when the shell starts and on every change. To start Mandara with River, add this line to your init: {line}", &[("line", &tab.include_line())]), p),
         };
         let preview = (!tab.self_configured()).then(|| self.dropin_preview(cfg, tab, p, cx));
         let presets = (!tab.self_configured()).then(|| self.comp_presets(cfg, p, cx));
         // The compositor's own verdict on the config comes first.
         let doctor = self.config_doctor(cfg, tab, p, cx);
-        div().row().flex_col().gap(px(SPACE_26_PX)).child(header).child(doctor).children(presets).child(specific).child(rules).child(common).children(preview).into_any_element()
+        div()
+            .row()
+            .flex_col()
+            .gap(px(GROUP_SECTION_GAP_PX))
+            .child(hero)
+            .when_some(tabs, |el, tabs| el.child(tabs))
+            .when_some(elsewhere, |el, line| el.child(line))
+            .child(doctor)
+            .children(presets)
+            .child(specific)
+            .child(rules)
+            .child(common)
+            .children(preview)
+            .into_any_element()
+    }
+
+    /// The page's one expressive moment: the running compositor, its version
+    /// and drop-in state on a tonal hero card with a seated glyph.
+    fn comp_hero(&self, tab: Target, live: Option<Target>, status: &str, p: &MandaraPalette) -> AnyElement {
+        let target = live.unwrap_or(tab);
+        let version = installed_version(target).map(|(major, minor)| format!("{major}.{minor}"));
+        let title: SharedString = match live {
+            Some(live) => target_name(live).into(),
+            None => t("No supported compositor is running.").into(),
+        };
+        let mut pills = div()
+            .row()
+            .flex_wrap()
+            .items_center()
+            .gap(px(SPACE_6_PX))
+            .child(expressive::badge(
+                if live.is_some() { t("Running") } else { t("Not running") },
+                if live.is_some() { p.success_emerald.with_alpha(ALPHA_16) } else { p.on_surface.with_alpha(ALPHA_8) },
+                if live.is_some() { p.success_emerald } else { p.on_surface_variant },
+            ));
+        if let Some(version) = version {
+            pills = pills.child(expressive::badge(tf("Version {version}", &[("version", &version)]), p.primary.with_alpha(ALPHA_12), p.primary));
+        }
+        let wash = mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.primary_container, p.primary_container.mix(p.tertiary, ALPHA_18));
+        div()
+            .relative()
+            .overflow_hidden()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.primary_container.hsla())
+            .child(div().absolute().inset_0().bg(wash))
+            .child(
+                div()
+                    .relative()
+                    .p(px(SPACE_20_PX))
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_16_PX))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(HERO_SEAT_PX))
+                            .rounded(px(SHAPE_LG_PX))
+                            .bg(p.primary.with_alpha(ALPHA_14).hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon(target_glyph(target), HERO_GLYPH_PX, p.primary)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .row()
+                            .flex_col()
+                            .cross_start()
+                            .gap(px(SPACE_6_PX))
+                            .child(div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::MEDIUM).text_color(p.primary.hsla()).child(t("Compositor")))
+                            .child(div().max_w_full().truncate().text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(title))
+                            .child(pills)
+                            .child(
+                                div()
+                                    .max_w(px(TEXT_MEASURE_PX))
+                                    .text_size(px(TEXT_12_5_PX))
+                                    .line_height(px(LEADING_17_PX))
+                                    .text_color(p.on_surface_variant.hsla())
+                                    .child(mandara_ui::bidi::paragraph(status.to_string())),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// The compositor tabs as one M3E choice group: the shown compositor is a
+    /// tonal pill, the running one keeps its badge.
+    fn comp_tabs(&mut self, tab: Target, live: Option<Target>, shown: &[Target], p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .row()
+            .flex_col()
+            .gap(px(SPACE_10_PX))
+            .child(eyebrow(t("Start with your compositor"), p))
+            .child(
+                div()
+                    .row()
+                    .flex_wrap()
+                    .gap(px(SPACE_6_PX))
+                    .children(shown.iter().copied().map(|target| {
+                        let active = target == tab;
+                        let is_live = live == Some(target);
+                        div()
+                            .id(SharedString::from(format!("comp-tab-{}", target_name(target))))
+                            .h(px(DIM_40_PX))
+                            .px(px(SPACE_14_PX))
+                            .rounded_full()
+                            .row()
+                            .items_center()
+                            .gap(px(SPACE_6_PX))
+                            .cursor_pointer()
+                            .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                            .when(active, |el| el.bg(p.primary_container.hsla()).text_color(p.primary.hsla()).font_weight(FontWeight::SEMIBOLD))
+                            .when(!active, |el| el.bg(p.surface_container_low.hsla()).text_color(p.on_surface_variant.hsla()).hover(|s| s.bg(p.primary.with_alpha(ALPHA_8).hsla())))
+                            .child(div().child(target_name(target)))
+                            .when(is_live, |el| el.child(badge(t("Running"), p.success_emerald)))
+                            .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                                Self::comp_state(cx).tab = Some(target);
+                                cx.notify();
+                            }))
+                    })),
+            )
+            .into_any_element()
     }
 
     fn dropin_preview(&mut self, cfg: &ShellConfig, tab: Target, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
@@ -652,7 +925,23 @@ impl StudioView {
             st.preview = !st.preview;
             cx.notify();
         }));
-        let mut col = div().row().flex_col().gap(px(SPACE_10_PX)).child(div().row().items_center().gap(px(SPACE_10_PX)).child(toggle).child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(target_file(tab))));
+        let mono = mandara_ui::fonts::fonts(cx).mono.clone();
+        let mut panel = div()
+            .rounded(px(SHAPE_LG_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(SPACE_14_PX))
+            .row()
+            .flex_col()
+            .gap(px(SPACE_12_PX))
+            .child(
+                div()
+                    .row()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(SPACE_10_PX))
+                    .child(toggle)
+                    .child(div().font_family(mono.clone()).text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(target_file(tab))),
+            );
         if open {
             // Generated once per config change, not per frame.
             // What the shell writes: gaps that follow the bar and the
@@ -671,30 +960,70 @@ impl StudioView {
                     .max_h(px(DIM_320_PX))
                     .overflow_y_scroll()
                     .track_scroll(&scroll)
-                    .rounded(px(RADIUS_14_PX))
+                    .rounded(px(SHAPE_SM_PX))
                     .bg(p.surface_dim.hsla())
                     .p(px(SPACE_14_PX))
-                    .font_family(mandara_ui::fonts::fonts(cx).mono.clone())
+                    .font_family(mono)
                     .text_size(px(TEXT_11_5_PX))
                     .line_height(px(LEADING_16_PX))
                     .text_color(p.on_surface_variant.hsla())
                     // One text element: GPUI lays out each line itself.
                     .child(text);
-            col = col.child(mandara_ui::scrollbar::with_scrollbar(text_box, &scroll, &bar, p));
+            panel = panel.child(mandara_ui::scrollbar::with_scrollbar(text_box, &scroll, &bar, p));
         }
-        col.into_any_element()
+        div()
+            .row()
+            .flex_col()
+            .gap(px(SPACE_10_PX))
+            .child(eyebrow(t("Compositor drop-in"), p))
+            .child(panel)
+            .into_any_element()
     }
 
     // ── Window rules ────────────────────────────────────────────────────────
 
     fn window_rules(&mut self, cfg: &ShellConfig, tab: Target, shown: &[Target], p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         if let Some(note) = tab.settings_elsewhere() {
-            return card(p).child(heading(t("Window rules"), tr(note), p)).into_any_element();
+            return div()
+                .row()
+                .flex_col()
+                .gap(px(SPACE_10_PX))
+                .child(section_head("window", t("Window rules"), Vec::new(), p))
+                .child(card(p).child(heading(t("Window rules"), tr(note), p)))
+                .into_any_element();
         }
         let rules = cfg.compositor.window_rules.clone();
-        let mut list = div().row().flex_col().gap(px(SPACE_10_PX));
+        let mut list = div().row().flex_col().gap(px(SPACE_8_PX));
         if rules.is_empty() {
-            list = list.child(div().p(px(SPACE_14_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("No window rules yet. Add one, or pick a running window to start from it."))));
+            list = list.child(
+                div()
+                    .rounded(px(SHAPE_LG_PX))
+                    .bg(p.surface_container_low.hsla())
+                    .p(px(SPACE_14_PX))
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_12_PX))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(DIM_36_PX))
+                            .rounded(px(SHAPE_SM_PX))
+                            .bg(p.primary_container.hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("window", ICON_17_PX, p.primary)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .text_size(px(TEXT_12_5_PX))
+                            .line_height(px(LEADING_17_PX))
+                            .text_color(p.on_surface_variant.hsla())
+                            .child(mandara_ui::bidi::paragraph(t("No window rules yet. Add one, or pick a running window to start from it."))),
+                    ),
+            );
         }
         for (i, rule) in rules.iter().enumerate() {
             list = list.child(self.rule_fold(i, rule, tab, shown, p, cx));
@@ -712,16 +1041,34 @@ impl StudioView {
             })));
         let picker = self.picker(p, cx);
         // One desktop: no legend to compare against.
-        let legend = (shown.len() > 1).then(|| div().row().flex_wrap().items_center().gap(px(SPACE_12_PX)).text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Supported by:")).children(shown.iter().copied().map(|target| {
-            div().row().items_center().gap(px(SPACE_5_PX)).child(support_dot(target, true, target == tab, p)).child(target_name(target))
-        })));
+        let legend = (shown.len() > 1).then(|| {
+            div()
+                .rounded(px(SHAPE_LG_PX))
+                .bg(p.surface_container_low.hsla())
+                .px(px(SPACE_14_PX))
+                .py(px(SPACE_10_PX))
+                .row()
+                .flex_wrap()
+                .items_center()
+                .gap(px(SPACE_10_PX))
+                .child(div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(t("Supported by:")))
+                .children(shown.iter().copied().map(|target| {
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_5_PX))
+                        .child(support_dot(target, true, target == tab, p))
+                        .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(target_name(target)))
+                }))
+        });
         div()
             .row()
             .flex_col()
             .gap(px(SPACE_10_PX))
-            .child(group_title(t("Window rules"), p))
+            .child(section_head("window", t("Window rules"), Vec::new(), p))
             .child(
                 card(p)
+                    .gap(px(SPACE_14_PX))
                     .child(heading(
                         t("Visual window rule builder"),
                         t("Match windows by app id, title, layout or output (regular expressions), or by scratchpad, dialog and maximized state, then choose what happens to them. Options a compositor can't do are dimmed for it and left out of its file."),
@@ -771,12 +1118,14 @@ impl StudioView {
             .unwrap_or_else(|| div().size(px(RULE_APP_ICON_PX)).rounded(px(RADIUS_6_PX)).row().items_center().justify_center().bg(p.primary.with_alpha(ALPHA_12).hsla()).child(icon("window", ICON_13_PX, p.primary)).into_any_element());
         let trailing = div()
             .id(("rule-del", i))
-            .size(px(DIM_30_PX))
+            .size(px(ROW_CONTROL_PX))
+            .flex_none()
             .rounded_full()
             .row()
             .items_center()
             .justify_center()
             .cursor_pointer()
+            .active(|s| s.rounded(px(SHAPE_MD_PX)))
             .hover(|s| s.bg(p.urgent_coral.with_alpha(ALPHA_14).hsla()))
             .child(icon("trash", ICON_14_PX, p.on_surface_variant))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -790,7 +1139,8 @@ impl StudioView {
             .into_any_element();
         let rule = rule.clone();
         let body = rule.clone();
-        let head = super::fold::FoldHead { icon: Some(icon_el), title, preview: rule_summary(&rule), badge: None, trailing: Some(trailing), closed: true };
+        let count = rule_set_count(&rule);
+        let head = super::fold::FoldHead { icon: Some(icon_el), title, preview: rule_summary(&rule), badge: (count > 0).then(|| count.to_string()), trailing: Some(trailing), closed: true };
         let fold = self.fold_at(Self::rule_key(tab, i), head, p, cx, move |this, cx| this.rule_body(i, &body, tab, shown, p, cx));
         // Every rule reports where it drew; the last one (the one just added
         // is appended) is what `rule_anchor` scrolls to.
@@ -805,8 +1155,7 @@ impl StudioView {
     /// The rule's editor: the matches that pick windows, then what happens to
     /// them. Every option is a labelled line with its value on the right, so
     /// the rule reads top to bottom instead of as a grid of tiles.
-    fn rule_body(&mut self, i: usize, rule: &WindowRule, tab: Target, _shown: &[Target], p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
-        let line = super::grouped::hairline(p);
+    fn rule_body(&mut self, i: usize, rule: &WindowRule, tab: Target, shown: &[Target], p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let field = |this: &mut Self, key: &str, current: &str, placeholder: &'static str, title: bool, cx: &mut Context<Self>| {
             this.list_field(
                 format!("wr-{i}-{key}"),
@@ -849,12 +1198,13 @@ impl StudioView {
             .flex_wrap()
             .items_center()
             .gap(px(SPACE_10_PX))
-            .child(div().flex_1().min_w(px(DIM_180_PX)).child(app_field))
-            .child(div().flex_1().min_w(px(DIM_180_PX)).child(title_field))
+            .child(div().flex_1().min_w(px(RULE_FIELD_MIN_W_PX)).child(app_field))
+            .child(div().flex_1().min_w(px(RULE_FIELD_MIN_W_PX)).child(title_field))
             .child(
                 div()
                     .id(("rule-pick", i))
-                    .size(px(DIM_34_PX))
+                    .size(px(DIM_40_PX))
+                    .flex_none()
                     .rounded_full()
                     .row()
                     .items_center()
@@ -862,42 +1212,41 @@ impl StudioView {
                     .cursor_pointer()
                     .bg(p.primary.with_alpha(ALPHA_12).hsla())
                     .hover(|s| s.bg(p.primary.with_alpha(ALPHA_22).hsla()))
+                    .active(|s| s.rounded(px(SHAPE_MD_PX)))
                     .child(icon("crosshair", ICON_15_PX, p.primary))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_picker(Some(i), cx))),
             );
-        // A line's label (and help) on the reading side, its value at the end.
-        let row = |first: &mut bool, label: &'static str, help: &'static str, control: AnyElement| -> AnyElement {
-            let mut rows = div().row().flex_col();
-            if !std::mem::take(first) {
-                rows = rows.child(div().px(px(SPACE_14_PX)).child(div().h(px(BORDER_1_PX)).w_full().bg(line)));
-            }
-            rows.child(
+        // A row's label (and help) on the reading side, its value at the end.
+        // No dividers: the group's tone and spacing separate the rows.
+        let stack = self.page.stack_rows;
+        let row = |label: &'static str, help: &'static str, dots: Option<AnyElement>, control: AnyElement, dimmed: bool| -> Div {
+            div()
+                .px(px(SPACE_14_PX))
+                .py(px(SPACE_8_PX))
+                .min_h(px(M3_ROW_MIN_H_PX))
+                .row()
+                .items_center()
+                .justify_between()
+                .gap(px(SPACE_16_PX))
+                .when(stack, |el| el.flex_col().items_start().gap(px(SPACE_10_PX)))
+                .when(dimmed, |el| el.opacity(ALPHA_60))
+                .child(
                     div()
-                        .px(px(SPACE_14_PX))
-                        .py(px(SPACE_8_PX))
-                        .min_h(px(DIM_44_PX))
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .max_w(px(TEXT_MEASURE_PX))
                         .row()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(SPACE_16_PX))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w(px(0.0))
-                                .max_w(px(TEXT_MEASURE_PX))
-                                .row()
-                                .flex_col()
-                                .gap(px(SPACE_3_PX))
-                                .child(div().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(tr(label))))
-                                .when(!help.is_empty(), |el| el.child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(help))))),
-                        )
-                        .child(control),
+                        .flex_col()
+                        .gap(px(SPACE_3_PX))
+                        .child(div().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(tr(label))))
+                        .when(!help.is_empty(), |el| el.child(div().text_size(px(TEXT_11_5_PX)).line_height(px(LEADING_16_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(help)))))
+                        .when_some(dots, |el, dots| el.child(dots)),
                 )
-                .into_any_element()
+                .child(control)
         };
-        // Three options on one track: "Any" leaves a window alone.
+        // Three options on one track: "Any" inherits the window's own state.
         let tri = |id: String, value: Option<bool>, on: &'static str, off: &'static str, apply: Rc<dyn Fn(&mut ShellConfig, Option<bool>)>, cx: &mut Context<Self>| -> AnyElement {
-            let mut track = div().row().flex_none().gap(px(SPACE_3_PX)).p(px(SPACE_3_PX)).rounded(px(RADIUS_12_PX)).bg(p.surface_container_high.hsla());
+            let mut track = div().row().flex_none().gap(px(SPACE_3_PX)).p(px(SPACE_3_PX)).rounded_full().bg(p.surface_container_high.hsla());
             for (n, (label, state)) in [(t("Any"), None), (on, Some(true)), (off, Some(false))].into_iter().enumerate() {
                 let active = value == state;
                 let apply = apply.clone();
@@ -906,12 +1255,13 @@ impl StudioView {
                         .id(SharedString::from(format!("{id}-{n}")))
                         .h(px(DIM_28_PX))
                         .px(px(SPACE_12_PX))
-                        .rounded(px(RADIUS_9_PX))
+                        .rounded_full()
                         .row()
                         .items_center()
                         .cursor_pointer()
                         .text_size(px(TEXT_12_PX))
-                        .when(active, |el| el.bg(p.primary.hsla()).text_color(p.on_primary.hsla()).font_weight(FontWeight::MEDIUM))
+                        .active(|s| s.rounded(px(SHAPE_SM_PX)))
+                        .when(active, |el| el.bg(p.primary_container.hsla()).text_color(p.primary.hsla()).font_weight(FontWeight::MEDIUM))
                         .when(!active, |el| el.text_color(p.on_surface_variant.hsla()).hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla())))
                         .child(label)
                         .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
@@ -922,22 +1272,54 @@ impl StudioView {
             }
             track.into_any_element()
         };
-        let section = |text: &'static str| -> AnyElement {
-            div().px(px(SPACE_14_PX)).pt(px(SPACE_12_PX)).pb(px(SPACE_4_PX)).text_size(px(TEXT_11_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(tr(text)).into_any_element()
+        // A disabled option keeps its place and says why it has no control.
+        let unsupported = || -> AnyElement {
+            div()
+                .row()
+                .items_center()
+                .gap(px(SPACE_6_PX))
+                .child(icon("info", ICON_13_PX, p.on_surface_variant))
+                .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Not supported by this compositor")))
+                .into_any_element()
+        };
+        // The per-compositor support dots under an option's help: filled where
+        // it is supported, faint where it isn't (the legend is above the list).
+        let dots = |supported: &dyn Fn(Target) -> bool| -> Option<AnyElement> {
+            (shown.len() > 1).then(|| {
+                div()
+                    .row()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(SPACE_4_PX))
+                    .children(shown.iter().copied().map(|target| support_dot(target, supported(target), target == tab, p)))
+                    .into_any_element()
+            })
+        };
+        // A tonal editor group: an eyebrow naming it, then its rows.
+        let group = |title: &'static str, rows: Div| -> Div {
+            div()
+                .rounded(px(SHAPE_LG_PX))
+                .bg(p.surface_container_low.hsla())
+                .py(px(SPACE_6_PX))
+                .row()
+                .flex_col()
+                .child(div().px(px(SPACE_14_PX)).pt(px(SPACE_6_PX)).pb(px(SPACE_3_PX)).text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(tr(title)))
+                .child(rows)
         };
         // Matches: the app id and title above, then what else can pick a window.
-        let mut matches = div().row().flex_col().child(section(t("Match")));
-        let mut first = true;
-        if let Some(layout_field) = layout_field {
-            let (label, help) = option_label("layout");
-            matches = matches.child(row(&mut first, label, help, div().w(px(DIM_220_PX)).child(layout_field).into_any_element()));
+        let mut matches = div().row().flex_col();
+        for (name, field) in [("layout", layout_field), ("output", output_field)] {
+            let supported = rule_match_supported(tab, name);
+            let (label, help) = option_label(name);
+            let control = field.map(|f| div().w(px(DIM_220_PX)).child(f).into_any_element()).unwrap_or_else(unsupported);
+            matches = matches.child(row(label, help, dots(&|target| rule_match_supported(target, name)), control, !supported));
         }
-        if let Some(output_field) = output_field {
-            let (label, help) = option_label("output");
-            matches = matches.child(row(&mut first, label, help, div().w(px(DIM_220_PX)).child(output_field).into_any_element()));
-        }
-        for (name, _) in RULE_MATCHERS.iter().filter(|(name, _)| rule_match_supported(tab, name)).filter(|(name, _)| rule_flag(&mut rule.clone(), name).is_some()) {
+        for (name, _) in RULE_MATCHERS.iter() {
             let name: &'static str = name;
+            if rule_flag(&mut rule.clone(), name).is_none() {
+                continue; // layout and output are text matches, handled above
+            }
+            let supported = rule_match_supported(tab, name);
             let (label, help) = option_label(name);
             let value = rule_flag(&mut rule.clone(), name).and_then(|f| *f);
             let apply = Rc::new(move |c: &mut ShellConfig, v: Option<bool>| {
@@ -945,18 +1327,20 @@ impl StudioView {
                     *slot = v;
                 }
             });
-            let control = tri(format!("rule-match-{i}-{name}"), value, t("Yes"), t("No"), apply, cx);
-            matches = matches.child(row(&mut first, label, help, control));
+            let control = if supported { tri(format!("rule-match-{i}-{name}"), value, t("Yes"), t("No"), apply, cx) } else { unsupported() };
+            matches = matches.child(row(label, help, dots(&|target| rule_match_supported(target, name)), control, !supported));
         }
-        // Settings: what the rule does to the windows it matches.
-        let mut settings = div().row().flex_col().child(section(t("Settings")));
-        let mut first = true;
-        // Only what this desktop can do: the rest has no control to offer.
-        for (name, _) in RULE_OPTIONS.iter().filter(|(name, _)| rule_option_supported(tab, name)) {
+        // Settings: what the rule does to the windows it matches. Options a
+        // compositor can't do stay listed, disabled, with the reason.
+        let mut settings = div().row().flex_col();
+        for (name, _) in RULE_OPTIONS.iter() {
             let name: &'static str = name;
+            let supported = rule_option_supported(tab, name);
             let (label, help) = option_label(name);
             let mut r = rule.clone();
-            let control = if rule_flag(&mut r, name).is_some() {
+            let control = if !supported {
+                unsupported()
+            } else if rule_flag(&mut r, name).is_some() {
                 let value = rule_flag(&mut rule.clone(), name).and_then(|f| *f);
                 let apply = Rc::new(move |c: &mut ShellConfig, v: Option<bool>| {
                     if let Some(slot) = c.compositor.window_rules.get_mut(i).and_then(|r| rule_flag(r, name)) {
@@ -998,18 +1382,17 @@ impl StudioView {
                     p,
                 )
             };
-            settings = settings.child(row(&mut first, label, help, control));
+            settings = settings.child(row(label, help, dots(&|target| rule_option_supported(target, name)), control, !supported));
         }
         div()
-            .rounded(px(RADIUS_16_PX))
-            .bg(p.surface_container_low.hsla())
             .row()
             .flex_col()
-            .child(div().p(px(SPACE_14_PX)).child(head))
-            .child(matches)
-            .child(settings)
-            .when(matches_nothing, |el| el.child(div().px(px(SPACE_14_PX)).pb(px(SPACE_12_PX)).child(badge(t("This rule matches nothing yet — set any match"), p.warning_amber))))
-            .when_some(problem, |el, why| el.child(div().px(px(SPACE_14_PX)).pb(px(SPACE_12_PX)).child(badge(tf("This pattern {problem}", &[("problem", &tr(why))]), p.urgent_coral))))
+            .gap(px(SPACE_10_PX))
+            .child(div().rounded(px(SHAPE_LG_PX)).bg(p.surface_container_low.hsla()).p(px(SPACE_12_PX)).row().flex_col().gap(px(SPACE_10_PX)).child(head))
+            .child(group(t("Match"), matches))
+            .child(group(t("Settings"), settings))
+            .when(matches_nothing, |el| el.child(div().px(px(SPACE_4_PX)).child(badge(t("This rule matches nothing yet — set any match"), p.warning_amber))))
+            .when_some(problem, |el, why| el.child(div().px(px(SPACE_4_PX)).child(badge(tf("This pattern {problem}", &[("problem", &tr(why))]), p.urgent_coral))))
             .into_any_element()
     }
 
@@ -1017,12 +1400,14 @@ impl StudioView {
         let (rule, list) = Self::comp_state(cx).picker.clone()?;
         let close = div()
             .id("picker-close")
-            .size(px(DIM_30_PX))
+            .size(px(ROW_CONTROL_PX))
+            .flex_none()
             .rounded_full()
             .row()
             .items_center()
             .justify_center()
             .cursor_pointer()
+            .active(|s| s.rounded(px(SHAPE_MD_PX)))
             .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla()))
             .child(icon("close", ICON_13_PX, p.on_surface_variant))
             .on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
@@ -1030,13 +1415,33 @@ impl StudioView {
                 cx.notify();
             }));
         let body = match list {
-            None => div().p(px(SPACE_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("Asking the compositor for its windows…")).into_any_element(),
-            Some(Err(e)) => div().p(px(SPACE_12_PX)).text_color(p.urgent_coral.hsla()).child(tf("Couldn't list windows: {error}", &[("error", &e)])).into_any_element(),
+            None => div()
+                .row()
+                .items_center()
+                .gap(px(SPACE_8_PX))
+                .px(px(SPACE_10_PX))
+                .py(px(SPACE_12_PX))
+                .text_size(px(TEXT_12_PX))
+                .text_color(p.on_surface_variant.hsla())
+                .child(icon("refresh", ICON_14_PX, p.on_surface_variant))
+                .child(t("Asking the compositor for its windows…"))
+                .into_any_element(),
+            Some(Err(e)) => div()
+                .row()
+                .items_center()
+                .gap(px(SPACE_8_PX))
+                .px(px(SPACE_10_PX))
+                .py(px(SPACE_12_PX))
+                .text_size(px(TEXT_12_PX))
+                .text_color(p.urgent_coral.hsla())
+                .child(icon("alert", ICON_14_PX, p.urgent_coral))
+                .child(tf("Couldn't list windows: {error}", &[("error", &e)]))
+                .into_any_element(),
             Some(Ok(mut clients)) => {
                 // Studio itself last, then by app.
                 clients.sort_by_key(|c| (c.app_id == mandara_core::STUDIO_APP_ID, c.app_id.to_lowercase(), c.title.clone()));
                 let (scroll, bar) = mandara_ui::scrollbar::keyed("picker-list");
-                let mut col = div().id("picker-list").max_h(px(DIM_360_PX)).overflow_y_scroll().track_scroll(&scroll).row().flex_col().gap(px(SPACE_4_PX));
+                let mut col = div().id("picker-list").max_h(px(DIM_360_PX)).overflow_y_scroll().track_scroll(&scroll).row().flex_col().gap(px(SPACE_3_PX));
                 for (n, c) in clients.into_iter().enumerate() {
                     let name = mandara_ui::apps::name_for_app_id(&c.app_id).unwrap_or_else(|| c.app_id.clone());
                     let (app_id, title) = (c.app_id.clone(), c.title.clone());
@@ -1046,12 +1451,14 @@ impl StudioView {
                             .id(("picker-row", n))
                             .px(px(SPACE_10_PX))
                             .py(px(SPACE_8_PX))
-                            .rounded(px(RADIUS_12_PX))
+                            .rounded(px(SHAPE_MD_PX))
                             .row()
+                            .flex_wrap()
                             .items_center()
                             .gap(px(SPACE_12_PX))
                             .cursor_pointer()
                             .hover(|s| s.bg(p.primary.with_alpha(ALPHA_8).hsla()))
+                            .active(|s| s.rounded(px(SHAPE_SM_PX)))
                             .child(mandara_ui::plugins::workspaces::app_icon(&c.app_id, PICKER_APP_ICON_PX, p.on_surface, false, p))
                             .child(
                                 div()
@@ -1078,11 +1485,9 @@ impl StudioView {
         Some(
             div()
                 .mt(px(SPACE_4_PX))
+                .rounded(px(SHAPE_XL_PX))
+                .bg(p.surface_container_low.hsla())
                 .p(px(SPACE_14_PX))
-                .rounded(px(RADIUS_18_PX))
-                .bg(p.surface_container_high.hsla())
-                .border_1()
-                .border_color(p.primary.with_alpha(ALPHA_35).hsla())
                 .row()
                 .flex_col()
                 .gap(px(SPACE_10_PX))
@@ -1091,11 +1496,21 @@ impl StudioView {
                         .row()
                         .items_center()
                         .gap(px(SPACE_10_PX))
-                        .child(icon("crosshair", ICON_16_PX, p.primary))
-                        .child(div().flex_1().font_weight(FontWeight::SEMIBOLD).child(if rule.is_some() { t("Pick a window for this rule") } else { t("Pick a window to make a rule for") }))
+                        .child(
+                            div()
+                                .flex_none()
+                                .size(px(DIM_36_PX))
+                                .rounded(px(SHAPE_SM_PX))
+                                .bg(p.primary_container.hsla())
+                                .row()
+                                .items_center()
+                                .justify_center()
+                                .child(icon("crosshair", ICON_17_PX, p.primary)),
+                        )
+                        .child(div().flex_1().min_w(px(0.0)).font_weight(FontWeight::SEMIBOLD).child(if rule.is_some() { t("Pick a window for this rule") } else { t("Pick a window to make a rule for") }))
                         .child(close),
                 )
-                .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Click a window to match its app; “App + title” matches that exact title too."))))
+                .child(div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Click a window to match its app; “App + title” matches that exact title too."))))
                 .child(body)
                 .into_any_element(),
         )
@@ -1132,12 +1547,13 @@ impl StudioView {
         let rule_for = |c: &CompositorConfig, id: u32| c.tag_rules.iter().find(|r| r.id == id).cloned();
         // The board (3 × 3) beside its editor when both fit, else stacked.
         let avail = self.page.column_w - 2.0 * SECTION_CARD_PAD_PX;
-        let board_min = TAG_GRID_COLS as f32 * TAG_GRID.min_w + (TAG_GRID_COLS - 1) as f32 * TAG_GRID.gap;
+        let board_min = TAG_GRID_COLS as f32 * TAG_GRID.min_w + (TAG_GRID_COLS - 1) as f32 * SHAPE_GROUP_GAP_PX;
         let side_by_side = avail >= board_min + TAG_PANE_GAP_PX + TAG_EDITOR_MIN_W_PX;
         let board_avail = if side_by_side { avail - TAG_PANE_GAP_PX - TAG_EDITOR_MIN_W_PX } else { avail };
-        let board = super::grid::fit(board_avail, TAG_GRID).at_most(TAG_GRID_COLS);
+        let board = super::grid::fit(board_avail, CardGrid { gap: SHAPE_GROUP_GAP_PX, ..TAG_GRID }).at_most(TAG_GRID_COLS);
         let editor_w = if side_by_side { avail - TAG_PANE_GAP_PX - board.width } else { avail };
-        let glyph_w = (board.card_w - 2.0 * (SPACE_10_PX + BORDER_1_PX)).max(0.0);
+        let glyph_w = (board.card_w - 2.0 * TAG_CELL_PAD_PX).max(0.0);
+        let rows = TAGS.div_ceil(board.cols as u32) as usize;
         let mut tiles: Vec<AnyElement> = Vec::with_capacity(TAGS as usize);
         for id in 1..=TAGS {
             let rule = rule_for(&cfg.compositor, id);
@@ -1157,34 +1573,55 @@ impl StudioView {
                 }
             }
             tiles.push(
-                div()
-                    .id(("tag-tile", id as usize))
-                    .flex_1()
-                    .p(px(SPACE_10_PX))
-                    .rounded(px(RADIUS_16_PX))
-                    .row()
-                    .flex_col()
-                    .gap(px(SPACE_8_PX))
-                    .cursor_pointer()
-                    .bg(if active { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
-                    .border_1()
-                    .border_color(if active { p.primary.with_alpha(ALPHA_60).hsla() } else { gpui::transparent_black() })
-                    .hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla()))
-                    .child(
-                        div()
-                            .row()
-                            .items_center()
-                            .gap(px(SPACE_8_PX))
-                            .child(div().text_size(px(TEXT_18_PX)).font_weight(FontWeight::SEMIBOLD).font_features(mandara_ui::fonts::tabular_nums()).text_color(if active { p.primary.hsla() } else { p.on_surface.hsla() }).child(id.to_string()))
-                            .child(div().flex_1().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).overflow_hidden().whitespace_nowrap().text_ellipsis().child(label)),
-                    )
-                    .child(layout_glyph(layout.as_deref(), glyph_w, (glyph_w * TAG_GLYPH_ASPECT).floor(), p.primary, p))
-                    .child(div().h(px(DIM_14_PX)).truncate().text_size(px(TEXT_10_5_PX)).text_color(p.on_surface_variant.hsla()).child(facts.join(" · ")))
-                    .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                        Self::comp_state(cx).tag = id;
-                        cx.notify();
-                    }))
-                    .into_any_element(),
+                shape_group_cell(
+                    div()
+                        .id(("tag-tile", id as usize))
+                        .flex_1()
+                        .p(px(TAG_CELL_PAD_PX))
+                        .row()
+                        .flex_col()
+                        .gap(px(SPACE_8_PX))
+                        .cursor_pointer()
+                        .bg(if active { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+                        .when(!active, |el| el.hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla())))
+                        .child(
+                            div()
+                                .row()
+                                .items_center()
+                                .gap(px(SPACE_8_PX))
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .size(px(TAG_SEAT_PX))
+                                        .rounded_full()
+                                        .row()
+                                        .items_center()
+                                        .justify_center()
+                                        .when(active, |el| el.bg(p.primary.hsla()))
+                                        .child(
+                                            div()
+                                                .text_size(px(TEXT_18_PX))
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .font_features(mandara_ui::fonts::tabular_nums())
+                                                .text_color(if active { p.on_primary.hsla() } else { p.on_surface.hsla() })
+                                                .child(id.to_string()),
+                                        ),
+                                )
+                                .child(div().flex_1().text_size(px(TEXT_11_5_PX)).text_color(if active { p.primary.hsla() } else { p.on_surface_variant.hsla() }).overflow_hidden().whitespace_nowrap().text_ellipsis().child(label))
+                                .when(active, |el| el.child(icon("check", ICON_13_PX, p.primary))),
+                        )
+                        .child(layout_glyph(layout.as_deref(), glyph_w, (glyph_w * TAG_GLYPH_ASPECT).floor(), if active { p.primary } else { p.on_surface_variant.with_alpha(ALPHA_70) }, p))
+                        .child(div().h(px(DIM_14_PX)).truncate().text_size(px(TEXT_10_5_PX)).text_color(p.on_surface_variant.hsla()).child(facts.join(" · ")))
+                        .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                            Self::comp_state(cx).tag = id;
+                            cx.notify();
+                        })),
+                    (id as usize) - 1,
+                    board.cols,
+                    rows,
+                    active,
+                )
+                .into_any_element(),
             );
         }
         let grid = div().flex_none().w(px(board.width)).max_w_full().child(board.render(tiles));
@@ -1192,23 +1629,16 @@ impl StudioView {
         div()
             .row()
             .flex_col()
-            .gap(px(SPACE_10_PX))
+            .gap(px(SPACE_16_PX))
+            .child(heading(t("Per-tag layouts"), t("Pick a tag, then its layout, master share and scroller width. Tags without a rule keep MangoWM's default."), p))
             .child(
                 div()
-                    .p(px(SPACE_12_PX))
                     .row()
-                    .flex_col()
-                    .gap(px(SPACE_12_PX))
-                    .child(heading(t("Per-tag layouts"), t("Pick a tag, then its layout, master share and scroller width. Tags without a rule keep MangoWM's default."), p))
-                    .child(
-                        div()
-                            .row()
-                            .when(!side_by_side, |el| el.flex_col())
-                            .items_start()
-                            .gap(px(TAG_PANE_GAP_PX))
-                            .child(grid)
-                            .child(div().flex_1().min_w(px(0.0)).when(!side_by_side, |el| el.w_full()).child(editor)),
-                    ),
+                    .when(!side_by_side, |el| el.flex_col())
+                    .items_start()
+                    .gap(px(TAG_PANE_GAP_PX))
+                    .child(grid)
+                    .child(div().flex_1().min_w(px(0.0)).when(!side_by_side, |el| el.w_full()).child(editor)),
             )
             .into_any_element()
     }
@@ -1247,24 +1677,23 @@ impl StudioView {
                 div()
                     .id(("tag-layout", n))
                     .p(px(SPACE_6_PX))
-                    .rounded(px(RADIUS_12_PX))
+                    .rounded(px(SHAPE_MD_PX))
                     .row()
                     .flex_col()
                     .items_center()
                     .gap(px(SPACE_4_PX))
                     .flex_1()
                     .cursor_pointer()
-                    .bg(if active { p.primary.with_alpha(ALPHA_16).hsla() } else { p.surface_container_high.hsla() })
-                    .border_1()
-                    .border_color(if active { p.primary.hsla() } else { gpui::transparent_black() })
-                    .hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla()))
+                    .active(|s| s.rounded(px(SHAPE_SM_PX)))
+                    .bg(if active { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+                    .when(!active, |el| el.hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla())))
                     .child(layout_glyph(layout, LAYOUT_CHIP_GLYPH_W_PX, LAYOUT_CHIP_GLYPH_H_PX, if active { p.primary } else { p.on_surface_variant.with_alpha(ALPHA_70) }, p))
                     .child(div().text_size(px(TEXT_10_5_PX)).text_color(if active { p.primary.hsla() } else { p.on_surface_variant.hsla() }).text_center().child(mandara_ui::bidi::paragraph(tr(label))))
                     .on_click(move |_, _, cx| update_config(cx, &apply))
             }).collect();
         let layouts = super::grid::fit(width, LAYOUT_CHIP_GRID).balanced(chips.len()).render(chips);
         let row = |label: String, control: AnyElement| {
-            div().row().items_center().justify_between().gap(px(SPACE_12_PX)).min_h(px(DIM_36_PX)).child(div().text_size(px(TEXT_12_5_PX)).child(label)).child(control)
+            div().row().items_center().justify_between().gap(px(SPACE_12_PX)).min_h(px(DIM_40_PX)).child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface.hsla()).child(label)).child(control)
         };
         let mfact = {
             opt_slider(
@@ -1341,13 +1770,16 @@ impl StudioView {
             .row()
             .flex_col()
             .gap(px(SPACE_12_PX))
+            .rounded(px(SHAPE_LG_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(SPACE_14_PX))
             .child(div().row().items_center().justify_between().child(div().text_size(px(TEXT_15_PX)).font_weight(FontWeight::SEMIBOLD).child(tf("Tag {id}", &[("id", &id)]))).when_some(clear, |el, c| el.child(c)))
             .child(div().row().flex_wrap().items_center().justify_between().gap(px(SPACE_8_PX)).child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Layout"))).child(default_chip))
             .child(layouts)
             .child(row(t("Master share").into(), mfact))
             .child(row(t("Windows in master").into(), counter.into_any_element()))
             .child(row(t("Scroller column width").into(), proportion))
-            .child(div().row().flex_col().gap(px(SPACE_6_PX)).child(div().text_size(px(TEXT_12_5_PX)).child(t("Monitor"))).child(monitor))
+            .child(div().row().flex_col().gap(px(SPACE_6_PX)).child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Monitor"))).child(monitor))
             .into_any_element()
     }
 
@@ -1359,7 +1791,7 @@ impl StudioView {
         let mut chips = div().row().flex_wrap().items_center().gap(px(SPACE_6_PX));
         for (n, w) in presets.iter().enumerate() {
             chips = chips.child(
-                chip(SharedString::from(format!("niri-preset-{n}")), percent(*w), true, p).child(icon("close", ICON_10_PX, p.on_primary)).on_click(move |_, _, cx| {
+                chip(SharedString::from(format!("niri-preset-{n}")), percent(*w), true, p).child(icon("close", ICON_10_PX, p.primary)).on_click(move |_, _, cx| {
                     update_config(cx, |c| {
                         if n < c.compositor.niri.preset_column_widths.len() {
                             c.compositor.niri.preset_column_widths.remove(n);
@@ -1426,25 +1858,45 @@ impl StudioView {
             out_list = out_list.child(
                 div()
                     .p(px(SPACE_10_PX))
-                    .rounded(px(RADIUS_14_PX))
-                    .bg(p.surface_container_low.hsla())
+                    .rounded(px(SHAPE_MD_PX))
+                    .bg(p.surface_container_high.hsla())
                     .row()
                     .flex_wrap()
                     .items_center()
                     .gap(px(SPACE_12_PX))
-                    .child(icon("monitor", ICON_16_PX, p.primary))
-                    .child(div().w(px(DIM_110_PX)).font_weight(FontWeight::MEDIUM).child(o.name.clone()))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(DIM_36_PX))
+                            .rounded(px(SHAPE_SM_PX))
+                            .bg(p.primary_container.hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("monitor", ICON_17_PX, p.primary)),
+                    )
+                    .child(div().w(px(OUTPUT_NAME_W_PX)).font_weight(FontWeight::MEDIUM).child(o.name.clone()))
                     .child(scale)
-                    .child(div().row().items_center().gap(px(SPACE_6_PX)).child(t("Position")).child(div().w(px(DIM_70_PX)).child(x)).child(div().w(px(DIM_70_PX)).child(y)))
+                    .child(
+                        div()
+                            .row()
+                            .items_center()
+                            .gap(px(SPACE_6_PX))
+                            .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("Position")))
+                            .child(div().w(px(OUTPUT_POS_W_PX)).child(x))
+                            .child(div().w(px(OUTPUT_POS_W_PX)).child(y)),
+                    )
                     .child(
                         div()
                             .id(("niri-out-del", n))
-                            .size(px(DIM_30_PX))
+                            .size(px(ROW_CONTROL_PX))
+                            .flex_none()
                             .rounded_full()
                             .row()
                             .items_center()
                             .justify_center()
                             .cursor_pointer()
+                            .active(|s| s.rounded(px(SHAPE_MD_PX)))
                             .hover(|s| s.bg(p.urgent_coral.with_alpha(ALPHA_14).hsla()))
                             .child(icon("trash", ICON_14_PX, p.on_surface_variant))
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -1466,20 +1918,32 @@ impl StudioView {
                 update_config(cx, move |c| c.compositor.niri.outputs.push(o));
             })
         }));
+        let widths = div()
+            .rounded(px(SHAPE_LG_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(SPACE_14_PX))
+            .row()
+            .flex_col()
+            .gap(px(SPACE_10_PX))
+            .child(heading(t("Preset column widths"), t("The widths Mod+R cycles through (switch-preset-column-width)"), p))
+            .child(chips)
+            .when(!presets.is_empty(), |el| el.child(strip));
+        let outputs_card = div()
+            .rounded(px(SHAPE_LG_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(SPACE_14_PX))
+            .row()
+            .flex_col()
+            .gap(px(SPACE_10_PX))
+            .child(heading(t("Outputs"), t("Scale and position per monitor. Only what you add here is written; other outputs keep your config."), p))
+            .child(out_list)
+            .child(add);
         div()
             .row()
             .flex_col()
             .gap(px(SPACE_10_PX))
-            .child(group_title(t("Columns & outputs"), p))
-            .child(
-                card(p)
-                    .child(heading(t("Preset column widths"), t("The widths Mod+R cycles through (switch-preset-column-width)"), p))
-                    .child(chips)
-                    .when(!presets.is_empty(), |el| el.child(strip))
-                    .child(heading(t("Outputs"), t("Scale and position per monitor. Only what you add here is written; other outputs keep your config."), p))
-                    .child(out_list)
-                    .child(add),
-            )
+            .child(section_head("layers", t("Columns & outputs"), Vec::new(), p))
+            .child(card(p).gap(px(SPACE_10_PX)).child(widths).child(outputs_card))
             .into_any_element()
     }
 }
@@ -1505,15 +1969,23 @@ fn target_file(t: Target) -> String {
     }
 }
 
-/// A tiny initial (M / N / H): tinted when the compositor supports an
-/// option, faint when it doesn't; the selected tab's is filled.
+/// A tiny initial (M / N / H): filled when the compositor supports an
+/// option, faint when it doesn't; the selected tab's is strongest.
 fn support_dot(target: Target, supported: bool, current: bool, p: &MandaraPalette) -> Div {
-    let letter = &target_name(target)[..1];
-    let base = div().w(px(DIM_15_PX)).h(px(DIM_15_PX)).rounded(px(RADIUS_5_PX)).row().flex_none().items_center().justify_center().text_size(px(TEXT_9_5_PX)).font_weight(FontWeight::BOLD);
+    let letter = target_name(target).chars().next().map(|c| c.to_ascii_uppercase()).unwrap_or('?');
+    let base = div()
+        .size(px(SUPPORT_DOT_PX))
+        .rounded_full()
+        .row()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .text_size(px(TEXT_9_5_PX))
+        .font_weight(FontWeight::BOLD);
     match (supported, current) {
         (true, true) => base.bg(p.primary.hsla()).text_color(p.on_primary.hsla()).child(letter.to_string()),
         (true, false) => base.bg(p.primary.with_alpha(ALPHA_16).hsla()).text_color(p.primary.hsla()).child(letter.to_string()),
-        (false, _) => base.border_1().border_color(p.outline.with_alpha(ALPHA_30).hsla()).text_color(p.outline.with_alpha(ALPHA_50).hsla()).child(letter.to_string()),
+        (false, _) => base.bg(p.on_surface.with_alpha(ALPHA_6).hsla()).text_color(p.outline.with_alpha(ALPHA_50).hsla()).child(letter.to_string()),
     }
 }
 

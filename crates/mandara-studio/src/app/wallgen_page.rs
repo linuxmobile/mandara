@@ -76,8 +76,8 @@ const POLL_DEADLINE: Duration = Duration::from_secs(2 * 60 * 60);
 const SPLIT_MIN_W_PX: f32 = 2.0 * DIM_380_PX;
 const PREVIEW_SHARE: f32 = 0.56;
 const HERO_PAD_PX: f32 = SPACE_18_PX;
-const HERO_RADIUS_PX: f32 = RADIUS_26_PX;
-const PREVIEW_RADIUS_PX: f32 = RADIUS_18_PX;
+const HERO_RADIUS_PX: f32 = SHAPE_XL_PX;
+const PREVIEW_RADIUS_PX: f32 = SHAPE_MD_PX;
 /// The Generate button.
 const GENERATE_H_PX: f32 = DIM_44_PX;
 /// Progress bar height, and the smallest share it draws (reads "started").
@@ -347,8 +347,8 @@ impl StudioView {
         div()
             .id("wallgen-promo")
             .clip_rounded()
-            .rounded(px(RADIUS_20_PX))
-            .bg(p.surface_container.hsla())
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
             .p(px(SPACE_16_PX))
             .row()
             .flex_wrap()
@@ -776,14 +776,14 @@ impl StudioView {
                 let image = g.images.get(&logic::key(&v, THUMB_W, THUMB_H)).cloned();
                 div()
                     .id(SharedString::from(format!("wallgen-var-{i}")))
-                    .rounded(px(RADIUS_10_PX))
+                    .rounded(px(SHAPE_SM_PX))
                     .cursor_pointer()
                     .border_2()
                     .border_color(gpui::transparent_black())
                     .hover(|st| st.border_color(p.primary.with_alpha(ALPHA_60).hsla()))
                     .active(|st| st.opacity(ALPHA_75))
                     .tooltip(super::compositor_page::tip(t("Use this variation"), p))
-                    .child(picture(image, (var_w - 2.0 * BORDER_2_PX).max(0.0), (var_h - 2.0 * BORDER_2_PX).max(0.0), RADIUS_8_PX, false, p))
+                    .child(picture(image, (var_w - 2.0 * BORDER_2_PX).max(0.0), (var_h - 2.0 * BORDER_2_PX).max(0.0), SHAPE_XS_PX, false, p))
                     .on_click(move |_: &ClickEvent, _, cx| {
                         let v = v.clone();
                         edit(dark, cx, move |_, r| *r = v);
@@ -832,9 +832,7 @@ impl StudioView {
             .id("wallgen-hero")
             .clip_rounded()
             .rounded(px(HERO_RADIUS_PX))
-            .bg(p.surface_container.hsla())
-            .border_1()
-            .border_color(p.specular_rim_light.with_alpha(ALPHA_12).hsla())
+            .bg(p.surface_container_low.hsla())
             .p(px(HERO_PAD_PX))
             .child(body)
             .into_any_element()
@@ -904,12 +902,10 @@ impl StudioView {
                 .min_w_0()
                 .px(px(SPACE_10_PX))
                 .py(px(SPACE_8_PX))
-                .rounded(px(RADIUS_12_PX))
+                .rounded(px(SHAPE_MD_PX))
                 .cursor_pointer()
-                .border_1()
-                .border_color(if active { p.primary.hsla() } else { p.outline.with_alpha(ALPHA_18).hsla() })
-                .bg(if active { p.primary.with_alpha(ALPHA_12).hsla() } else { p.surface_container_high.hsla() })
-                .hover(|st| st.border_color(p.primary.with_alpha(ALPHA_55).hsla()))
+                .bg(if active { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+                .hover(|st| st.bg(p.primary.with_alpha(ALPHA_12).hsla()))
                 .active(|st| st.opacity(ALPHA_80))
                 .row()
                 .flex_col()
@@ -939,9 +935,6 @@ impl StudioView {
             .text_color(if running { p.on_surface_variant.hsla() } else { p.on_primary.hsla() })
             .text_size(px(TEXT_14_PX))
             .font_weight(FontWeight::SEMIBOLD)
-            .when(!running, |el| {
-                el.shadow(vec![gpui::BoxShadow { color: p.primary.with_alpha(ALPHA_30).hsla(), offset: gpui::point(px(0.0), px(SPACE_4_PX)), blur_radius: px(SPACE_14_PX), spread_radius: px(0.0), inset: false }])
-            })
             .hover(|st| st.opacity(ALPHA_90))
             .active(|st| st.opacity(ALPHA_75))
             .child(icon("brush", ICON_17_PX, if running { p.on_surface_variant } else { p.on_primary }))
@@ -969,7 +962,7 @@ impl StudioView {
             .flex_col()
             .gap(px(SPACE_8_PX))
             .p(px(SPACE_12_PX))
-            .rounded(px(RADIUS_16_PX))
+            .rounded(px(SHAPE_LG_PX))
             .bg(p.surface_container_high.with_alpha(ALPHA_60).hsla())
             .child(
                 div()
@@ -992,7 +985,6 @@ impl StudioView {
                     .items_center()
                     .gap(px(SPACE_6_PX))
                     .children(seconds_choice)
-                    .child(div().w(px(BORDER_1_PX)).h(px(DIM_18_PX)).mx(px(SPACE_4_PX)).bg(p.outline.with_alpha(ALPHA_25).hsla()))
                     .children(fps_choice),
             );
 
@@ -1124,10 +1116,8 @@ impl StudioView {
         let (set_path, show_path, remix_path) = (made.path.clone(), made.path.clone(), made.path.clone());
         div()
             .p(px(SPACE_12_PX))
-            .rounded(px(RADIUS_16_PX))
+            .rounded(px(SHAPE_LG_PX))
             .bg(p.success_emerald.with_alpha(ALPHA_10).hsla())
-            .border_1()
-            .border_color(p.success_emerald.with_alpha(ALPHA_25).hsla())
             .row()
             .flex_col()
             .gap(px(SPACE_10_PX))
@@ -1186,14 +1176,12 @@ impl StudioView {
                 div()
                     .id(SharedString::from(format!("wallgen-style-{}", style.id())))
                     .p(px(SPACE_6_PX))
-                    .rounded(px(RADIUS_18_PX))
+                    .rounded(px(SHAPE_LG_PX))
                     .cursor_pointer()
-                    .bg(if active { p.primary.with_alpha(ALPHA_10).hsla() } else { p.surface_container.hsla() })
-                    .border_2()
-                    .border_color(if active { p.primary.hsla() } else { gpui::transparent_black() })
-                    .hover(|st| st.border_color(p.primary.with_alpha(ALPHA_55).hsla()))
+                    .bg(if active { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+                    .hover(|st| st.bg(p.primary.with_alpha(ALPHA_8).hsla()))
                     .active(|st| st.opacity(ALPHA_80))
-                    .child(picture(image, thumb_w, thumb_h, RADIUS_12_PX, false, p))
+                    .child(picture(image, thumb_w, thumb_h, SHAPE_MD_PX, false, p))
                     .child(
                         div()
                             .px(px(SPACE_4_PX))
@@ -1247,17 +1235,15 @@ impl StudioView {
             div()
                 .id(id)
                 .p(px(SPACE_8_PX))
-                .rounded(px(RADIUS_14_PX))
+                .rounded(px(SHAPE_MD_PX))
                 .cursor_pointer()
-                .bg(if active { p.primary.with_alpha(ALPHA_10).hsla() } else { p.surface_container.hsla() })
-                .border_2()
-                .border_color(if active { p.primary.hsla() } else { gpui::transparent_black() })
-                .hover(|st| st.border_color(p.primary.with_alpha(ALPHA_55).hsla()))
+                .bg(if active { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+                .hover(|st| st.bg(p.primary.with_alpha(ALPHA_8).hsla()))
                 .active(|st| st.opacity(ALPHA_80))
                 .row()
                 .flex_col()
                 .gap(px(SPACE_6_PX))
-                .child(strip(&colors, STRIP_H_PX, RADIUS_8_PX))
+                .child(strip(&colors, STRIP_H_PX, SHAPE_XS_PX))
                 .child(div().row().items_center().gap(px(SPACE_4_PX)).child(div().flex_1().truncate().text_size(px(TEXT_12_PX)).font_weight(FontWeight::MEDIUM).child(name)).when(active, |el| el.child(icon("check", ICON_12_PX, p.primary))))
         };
         let mut tiles: Vec<AnyElement> = Vec::new();
@@ -1354,9 +1340,9 @@ impl StudioView {
                     .items_center()
                     .gap(px(SPACE_6_PX))
                     .p(px(SPACE_4_PX))
-                    .rounded(px(RADIUS_12_PX))
+                    .rounded(px(SHAPE_MD_PX))
                     .bg(p.surface_container.hsla())
-                    .child(div().size(px(STOP_SWATCH_PX)).rounded(px(RADIUS_8_PX)).bg(color.hsla()).border_1().border_color(p.outline.with_alpha(ALPHA_25).hsla()))
+                    .child(div().size(px(STOP_SWATCH_PX)).rounded(px(SHAPE_XS_PX)).bg(color.hsla()).border_1().border_color(p.outline.with_alpha(ALPHA_25).hsla()))
                     .child(div().w(px(STOP_FIELD_W_PX)).child(field))
                     .when(n > mandara_wallgen::MIN_STOPS, |el| {
                         el.child(icon_button(SharedString::from(format!("wallgen-stop-del-{i}")), "close", tk("Remove this color"), false, p).on_click(move |_: &ClickEvent, _, cx| {
@@ -1423,8 +1409,8 @@ impl StudioView {
                 });
                 div()
                     .clip_rounded()
-                    .rounded(px(RADIUS_20_PX))
-                    .bg(p.surface_container.hsla())
+                    .rounded(px(SHAPE_XL_PX))
+                    .bg(p.surface_container_low.hsla())
                     .px(px(SPACE_16_PX))
                     .py(px(SPACE_12_PX))
                     .row()
@@ -1506,7 +1492,7 @@ impl StudioView {
                             .relative()
                             .w(px(thumb_w))
                             .h(px(thumb_h))
-                            .rounded(px(RADIUS_14_PX))
+                            .rounded(px(SHAPE_MD_PX))
                             .clip_rounded()
                             .bg(p.surface_container_high.hsla())
                             .child(match thumb {
@@ -1597,8 +1583,8 @@ impl StudioView {
         let body = if count == 0 {
             div()
                 .py(px(SPACE_22_PX))
-                .rounded(px(RADIUS_20_PX))
-                .bg(p.surface_container.hsla())
+                .rounded(px(SHAPE_XL_PX))
+                .bg(p.surface_container_low.hsla())
                 .row()
                 .flex_col()
                 .items_center()
@@ -1639,7 +1625,7 @@ impl StudioView {
             .items_center()
             .gap(px(SPACE_12_PX))
             .cursor_pointer()
-            .child(div().size(px(DIM_40_PX)).flex_none().rounded(px(RADIUS_12_PX)).bg(if on { p.primary.with_alpha(ALPHA_16).hsla() } else { p.surface_container_high.hsla() }).row().items_center().justify_center().child(icon("clock", ICON_17_PX, if on { p.primary } else { p.on_surface_variant })))
+            .child(div().size(px(DIM_40_PX)).flex_none().rounded(px(SHAPE_MD_PX)).bg(if on { p.primary_container.hsla() } else { p.surface_container_high.hsla() }).row().items_center().justify_center().child(icon("clock", ICON_17_PX, if on { p.primary } else { p.on_surface_variant })))
             .child(
                 div()
                     .flex_1()
@@ -1712,7 +1698,7 @@ impl StudioView {
             .flex_col()
             .gap(px(SPACE_14_PX))
             .child(section_head(t("Schedule"), t("Opt-in: a fresh wallpaper every few hours. Missed runs never pile up; older files are cleaned up."), Vec::new(), fonts.display.clone(), p))
-            .child(div().id("wallgen-schedule").clip_rounded().rounded(px(RADIUS_20_PX)).bg(p.surface_container.hsla()).p(px(SPACE_16_PX)).row().flex_col().child(header).child(body))
+            .child(div().id("wallgen-schedule").clip_rounded().rounded(px(SHAPE_XL_PX)).bg(p.surface_container_low.hsla()).p(px(SPACE_16_PX)).row().flex_col().child(header).child(body))
             .into_any_element()
     }
 }

@@ -10,6 +10,53 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### New
 
+- **Studio's settings wear Material 3 Expressive.** Pages open with a tonal
+  glyph seat and a large Unbounded title, settings groups are soft tonal
+  cards without divider lines, and switches, filter chips, buttons, tabs and
+  the search field take their expressive shapes. Studio reads in **Google
+  Sans Flex** by default (both fonts ship with Mandara, so nothing has to be
+  installed). Your own font choices still win.
+- **The rest of Studio's settings join the Material 3 Expressive redesign.**
+  Displays, Audio & Media, Network & Bluetooth, Power & Idle, Input, Keyboard
+  Shortcuts, Date, Time & Location and Applications now lead with a tonal hero
+  built from real data, group their settings into calm tonal sections, and keep
+  their existing behaviour. Page titles now sit clear of the window edge
+  instead of against it, and Applications' tabs are a connected segmented
+  group.
+- **Extend gets the same Material 3 Expressive treatment.** The plugin store
+  (Discover's featured hero and shelves, Installed, Updates, Community and
+  the Develop handbook), the plugin product pages and settings modals, the
+  Compositor control center and the AI Shell Agent now open with tonal heroes
+  built from real data, group their content into calm tonal sections without
+  divider lines, and use connected segmented controls - with every existing
+  setting, action and shortcut kept.
+- **The Mandara pages complete the Material 3 Expressive redesign.**
+  General's language cards are a proper selection grid and its keyrings card a
+  grouped list; Profiles & Backups reads as a timeline with a designed
+  composer for saving and moving settings; Performance's live CPU, memory and
+  frame-time charts are drawn as expressive micro-charts; Maintenance leads
+  with a health hero and shows each check, download and backup as a status
+  row; and About is a full product page whose update card changes with the
+  real update state. Every existing setting, action and shortcut is kept.
+- **Users is a hub for the people on this computer.** The page leads with
+  your own account (avatar, role, e-mail, last sign-in and quick actions),
+  counts people, administrators, locked and system accounts at a glance,
+  and only raises account care when something is actually worth knowing
+  (automatic sign-in, an account without a password, locked accounts). Every
+  account is a card with you first, an **Add someone** tile ends the grid,
+  and loading, empty and unavailable states are designed instead of blank.
+- **Privacy explains itself.** A hero shows each device's indicator state
+  and how many apps it never reports, the indicator switches say why they
+  are locked instead of disappearing, each device gets its own ignore list
+  with removable entries, and a short explainer is honest about what
+  Mandara can see: that a device is in use, never its content.
+- **The login designer is easier to work in.** The live preview and its
+  actions share one tonal card, each tab shows a dot when that part differs
+  from the defaults, and a line above them counts the changes ("3 changes
+  from the defaults · Draft saved automatically") with a Reset all. Settings
+  that depend on another one stay on screen, dimmed with the reason they
+  can't apply yet, instead of vanishing. The Lock tab opens with a large
+  preview of the chosen design, its name and a Preview button.
 - **A bar item for your OpenCode Go plan.** The new OpenCode Go plugin shows
   how much of the 5-hour, weekly or monthly limit you have spent — one
   percentage in the bar, amber at three quarters and coral when the plan is
@@ -250,6 +297,39 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   CPU behind them.
 
 ### Changed
+
+- **Themes is down to what changes your look.** The Studio and Components
+  tabs are gone: Material Expressive is the only design. The Ink controls
+  are gone with them, look cards are tonal Material cards instead of
+  bordered ones, and the theme and look previews use flat tonal skies
+  instead of gradients. The page header no longer repeats the sidebar
+  group's name above the title.
+
+- **Wallpaper is Material through every tab.** The current-wallpaper card, the
+  slideshow card and the generator's hero are flat tonal cards instead of
+  gradient washes, with the same rounded corners as the rest of Studio, and
+  the desktop card's quick actions sit on a tonal strip instead of under a
+  divider. Folder tiles mark the wallpaper you have with a tonal fill (the
+  keyboard focus keeps the ring), the search field sits on the higher
+  container tone, and style and palette tiles fill with the primary container
+  when chosen instead of drawing a border. The wallpaper transition is a
+  compact cloud of effect chips, with the chosen effect's description under
+  it, instead of eleven full-width sentences.
+
+- **Bars opens on an index, not a wall of plugins.** The plugin pool under the
+  bar's zones now shows one compact row per category, with a peek at what each
+  holds and how many; picking a row or a filter chip lists that category's
+  widgets. The card is a Material tonal surface with an expressive search pill
+  and filter chips, and the widget cells, placed badges and category rows use
+  tonal fills and grouped corners instead of borders, so finding a widget is
+  a few rows of reading instead of a long scroll. The list springs in when
+  you switch categories.
+
+- **Studio's Home is simpler.** The theme widget no longer offers colour
+  swatches (Themes is one click away), Quick settings keeps only the switches
+  (night light, reduce motion, high contrast), and the Browse settings cards
+  use flat Material Expressive tonal icon seats instead of gradients. Undo,
+  the saved profiles and Profiles & Backups are now actions of one size.
 
 - **The classic slider is Material Expressive's.** The filled track keeps a wide
   cap at the end away from the handle and a soft edge facing it instead of

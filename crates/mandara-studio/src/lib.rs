@@ -457,9 +457,9 @@ mod tests {
     fn themes_deep_links_open_their_tab() {
         use super::app::looks_page::ThemesTab;
         use super::themes_tab_target;
-        assert_eq!(themes_tab_target("themes/components"), Some(ThemesTab::Components));
-        assert_eq!(themes_tab_target("Themes/presets"), Some(ThemesTab::Components));
-        assert_eq!(themes_tab_target("appearance/components"), Some(ThemesTab::Components), "a former page name still leads there");
+        assert_eq!(themes_tab_target("themes/components"), Some(ThemesTab::Colors), "component designs are Material Expressive now");
+        assert_eq!(themes_tab_target("Themes/presets"), Some(ThemesTab::Colors));
+        assert_eq!(themes_tab_target("appearance/components"), Some(ThemesTab::Colors), "a former page name still leads there");
         assert_eq!(themes_tab_target("themes/colors"), Some(ThemesTab::Colors));
         assert_eq!(themes_tab_target("themes/boot"), Some(ThemesTab::Boot));
         assert_eq!(themes_tab_target("themes/plymouth"), Some(ThemesTab::Boot));

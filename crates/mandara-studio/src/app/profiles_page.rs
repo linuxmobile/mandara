@@ -11,13 +11,17 @@
 //! * **Reset a page** — put one Studio page's settings back to defaults.
 //! * **Support report** — versions, compositor and a redacted config in one
 //!   text file for bug reports.
+//!
+//! M3E: an eyebrow in the accent over each section, tonal grouped lists (no
+//! dividers), pill controls, the newest change as the one accent, and the
+//! reset tiles as a tonal grid whose armed tile turns coral.
 
 use mandara_ui::bidi::Bidi as _;
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, App, ClickEvent, Context, FontWeight, Global, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder as _, px};
+use gpui::{AnyElement, App, ClickEvent, Context, Div, FontWeight, Global, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder as _, px};
 use mandara_config::ShellConfig;
 use mandara_config::profiles::{self, ExportOptions, Profile, ProfileScope};
 use mandara_core::ToGpui;
@@ -27,7 +31,7 @@ use mandara_ui::icons::icon;
 use mandara_ui::state::{config, update_config};
 
 use super::{StudioView, grouped};
-use super::compositor_page::{button, chip, heading, tip};
+use super::compositor_page::{button, card, chip, heading, tip};
 use super::form::{self, note};
 use crate::registry::{self, Section};
 use crate::tokens::*;
@@ -87,6 +91,88 @@ impl Global for ProfilesStudio {}
 
 fn st(cx: &mut App) -> &mut ProfilesStudio {
     cx.default_global::<ProfilesStudio>()
+}
+
+// ── M3E pieces of this page ─────────────────────────────────────────────
+
+/// A section's eyebrow: the M3 label-small naming a block, in the accent.
+fn eyebrow(label: impl Into<SharedString>, p: &MandaraPalette) -> Div {
+    div()
+        .text_size(px(M3_EYEBROW_PX))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(p.primary.hsla())
+        .child(mandara_ui::bidi::paragraph(label))
+}
+
+/// A section's help line, under its eyebrow.
+fn help(text: impl Into<SharedString>, p: &MandaraPalette) -> Div {
+    div()
+        .max_w(px(TEXT_MEASURE_PX))
+        .text_size(px(TEXT_12_5_PX))
+        .line_height(px(LEADING_17_PX))
+        .text_color(p.on_surface_variant.hsla())
+        .child(mandara_ui::bidi::paragraph(text))
+}
+
+/// One page section: its eyebrow (and help) over the content, with the
+/// page's section rhythm.
+fn section(label: &'static str, caption: Option<&'static str>, body: impl IntoElement, p: &MandaraPalette) -> Div {
+    div()
+        .w_full()
+        .min_w(px(0.0))
+        .row()
+        .flex_col()
+        .gap(px(GROUP_HEADER_GAP_PX))
+        .child(
+            div()
+                .px(px(SPACE_4_PX))
+                .row()
+                .flex_col()
+                .cross_start()
+                .gap(px(SPACE_3_PX))
+                .child(eyebrow(label, p))
+                .when_some(caption, |el, caption| el.child(help(caption, p))),
+        )
+        .child(body)
+}
+
+/// A designed empty state: a seated glyph, the title and one line on what
+/// will appear here.
+fn empty_surface(glyph: &'static str, title: impl Into<SharedString>, caption: impl Into<SharedString>, p: &MandaraPalette) -> AnyElement {
+    let (title, caption): (SharedString, SharedString) = (title.into(), caption.into());
+    div()
+        .w_full()
+        .min_w(px(0.0))
+        .rounded(px(grouped::radius()))
+        .bg(p.surface_container_low.hsla())
+        .px(px(SPACE_20_PX))
+        .py(px(SPACE_24_PX))
+        .row()
+        .flex_col()
+        .items_center()
+        .gap(px(SPACE_8_PX))
+        .child(
+            div()
+                .size(px(DIM_56_PX))
+                .flex_none()
+                .rounded(px(SHAPE_LG_PX))
+                .bg(p.primary_container.hsla())
+                .row()
+                .items_center()
+                .justify_center()
+                .child(icon(glyph, ICON_24_PX, p.primary)),
+        )
+        .child(div().text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_center().child(title))
+        .child(
+            div()
+                .max_w(px(TEXT_MEASURE_PX))
+                .text_center()
+                .text_size(px(TEXT_12_5_PX))
+                .line_height(px(LEADING_17_PX))
+                .text_color(p.on_surface_variant.hsla())
+                .child(mandara_ui::bidi::paragraph(caption)),
+        )
+        .into_any_element()
 }
 
 /// The labels of registry settings that differ between two configs (runs
@@ -258,49 +344,114 @@ impl StudioView {
         let saved = self.prof_profiles(p, cx);
         let transfer = self.prof_transfer(p, cx);
         let reset = self.prof_reset(cfg, p, cx);
-        let section = |title: &'static str, caption: Option<&'static str>, body: AnyElement| grouped::section(grouped::header(title, caption.map(SharedString::from), Vec::new(), p), body);
         div()
             .row()
             .flex_col()
             .gap(px(GROUP_SECTION_GAP_PX))
             .children(note_el)
-            .child(section(t("Recent changes"), Some(t("Every edit in Studio, newest first. Undo one, or go back to before it.")), history))
-            .child(section(t("Profiles"), Some(t("Saved setups you can switch between with one click.")), saved))
-            .child(section(t("Export, import & support"), None, transfer))
-            .child(section(t("Reset a page"), Some(t("Puts one page back to its defaults. Click twice to confirm; Undo is under Recent changes.")), reset))
+            .child(section(t("Recent changes"), Some(t("Every edit in Studio, newest first. Undo one, or go back to before it.")), history, p))
+            .child(section(t("Profiles"), Some(t("Saved setups you can switch between with one click.")), saved, p))
+            .child(section(t("Export, import & support"), None, transfer, p))
+            .child(section(t("Reset a page"), Some(t("Puts one page back to its defaults. Click twice to confirm; Undo is under Recent changes.")), reset, p))
             .into_any_element()
     }
 
+    /// Recent changes as one tonal timeline: the newest carries the accent,
+    /// each row a marker dot, its setting labels and how long ago, with the
+    /// Undo pill at the end.
     fn prof_history(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let all = st(cx).all_history;
         let rows: Vec<(usize, Instant, Vec<String>)> = cx.default_global::<History>().changes.iter().enumerate().map(|(i, c)| (i, c.at, c.labels.clone())).collect();
         if rows.is_empty() {
-            return grouped::group(vec![grouped::empty(t("No changes yet"), t("Edits you make in Studio appear here, newest first, with an Undo."), p)], false, p).into_any_element();
+            return empty_surface("undo", t("No changes yet"), t("Edits you make in Studio appear here, newest first, with an Undo."), p);
         }
         let total = rows.len();
-        let mono = mandara_ui::fonts::fonts(cx).mono.clone();
-        let mut list = Vec::new();
+        let mut list: Vec<AnyElement> = Vec::new();
         for (i, at, labels) in rows.into_iter().take(if all { usize::MAX } else { HISTORY_SHOWN }) {
-            let undo = chip(SharedString::from(format!("undo-{i}")), if i == 0 { t("Undo") } else { t("Back to before this") }, false, p)
-                .child(icon("undo", ICON_11_PX, p.on_surface_variant))
+            let newest = i == 0;
+            let undo = chip(SharedString::from(format!("undo-{i}")), if newest { t("Undo") } else { t("Back to before this") }, false, p)
+                .child(icon("undo", ICON_11_PX, if newest { p.primary } else { p.on_surface_variant }))
+                .when(newest, |el| el.bg(p.primary_container.hsla()).text_color(p.primary.hsla()))
                 .when(i > 0, |el| el.tooltip(tip(t("Also undoes the newer changes above"), p)))
                 .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                     undo_to(i, cx);
                     st(cx).note = Some((t("Undone").into(), false));
                     cx.notify();
                 }));
-            list.push(grouped::row(Some("refresh"), summary(&labels)).caption(ago(at)).accent(i == 0).trailing(undo).render(false, mono.clone(), p));
+            list.push(
+                div()
+                    .w_full()
+                    .min_h(px(GROUP_ROW_MIN_H_PX))
+                    .px(px(GROUP_ROW_PAD_X_PX))
+                    .py(px(GROUP_ROW_PAD_Y_PX))
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_12_PX))
+                    // The newest change is the one accent of the timeline.
+                    .when(newest, |el| el.bg(p.primary.with_alpha(ALPHA_6).hsla()))
+                    .child(
+                        div().flex_none().w(px(DIM_16_PX)).row().justify_center().child(
+                            div()
+                                .size(px(DIM_10_PX))
+                                .flex_none()
+                                .rounded_full()
+                                .when(newest, |el| el.bg(p.primary.hsla()))
+                                .when(!newest, |el| el.border_2().border_color(p.outline.with_alpha(ALPHA_60).hsla())),
+                        ),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .row()
+                            .flex_col()
+                            .cross_start()
+                            .gap(px(SPACE_3_PX))
+                            .child(div().w_full().text_size(px(TEXT_13_5_PX)).when(newest, |el| el.font_weight(FontWeight::MEDIUM)).child(mandara_ui::bidi::paragraph(summary(&labels))))
+                            .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(ago(at)))),
+                    )
+                    .child(undo)
+                    .into_any_element(),
+            );
         }
         if total > HISTORY_SHOWN {
-            list.push(div().px(px(GROUP_ROW_PAD_X_PX)).py(px(SPACE_10_PX)).child(chip("history-all", if all { SharedString::from(t("Fewer")) } else { SharedString::from(tf("All {count}", &[("count", &total)])) }, false, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
-                let s = st(cx);
-                s.all_history = !s.all_history;
-                cx.notify();
-            }))).into_any_element());
+            // A quiet text pill: the list's one disclosure, not another action.
+            list.push(
+                div()
+                    .px(px(GROUP_ROW_PAD_X_PX))
+                    .py(px(SPACE_8_PX))
+                    .child(
+                        div()
+                            .id("history-all")
+                            .h(px(M3_CHIP_H_PX))
+                            .px(px(M3_CHIP_PAD_X_PX))
+                            .rounded_full()
+                            .row()
+                            .items_center()
+                            .gap(px(SPACE_6_PX))
+                            .cursor_pointer()
+                            .text_size(px(TEXT_12_5_PX))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(p.primary.hsla())
+                            .hover(|s| s.bg(p.primary.with_alpha(ALPHA_8).hsla()))
+                            .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                            .child(icon(if all { "chevron-up" } else { "chevron-down" }, ICON_12_PX, p.primary))
+                            .child(if all { SharedString::from(t("Fewer")) } else { SharedString::from(tf("All {count}", &[("count", &total)])) })
+                            .on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
+                                let s = st(cx);
+                                s.all_history = !s.all_history;
+                                cx.notify();
+                            })),
+                    )
+                    .into_any_element(),
+            );
         }
         grouped::group(list, true, p).into_any_element()
     }
 
+    /// Saved profiles as tonal grouped rows (scope glyph, caption, Apply and
+    /// Delete pills), then the composer: the name field, the connected scope
+    /// selector and Save.
     fn prof_profiles(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let (list, scope) = {
             let s = st(cx);
@@ -309,9 +460,6 @@ impl StudioView {
         let stack = self.stack_rows;
         let mono = mandara_ui::fonts::fonts(cx).mono.clone();
         let mut rows: Vec<AnyElement> = Vec::new();
-        if list.is_empty() {
-            rows.push(grouped::empty(t("No profiles yet"), t("Save how things look now — say “Work” and “Night” — and switch with one click or `mandara msg profile apply Night`."), p));
-        }
         for prof in list {
             let del_key = format!("profile-del-{}", prof.name);
             let armed = Self::prof_armed(&del_key, cx);
@@ -319,46 +467,82 @@ impl StudioView {
             let scope_label = match prof.scope { ProfileScope::Bar => t("Bar"), ProfileScope::Look => t("Look"), ProfileScope::Full => t("Everything") };
             let caption = if prof.description.is_empty() { format!("{scope_label} · {}", tf("Saved {when}", &[("when", &prof.saved)])) } else { format!("{scope_label} · {}", prof.description) };
             let glyph = match prof.scope { ProfileScope::Bar => "monitor", ProfileScope::Look => "sun", ProfileScope::Full => "package" };
-            rows.push(
-                grouped::row(Some(glyph), prof.name.clone())
-                    .caption(caption)
-                    .trailing(button(SharedString::from(format!("profile-apply-{}", prof.name)), "check", t("Apply"), false, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                        let Some(profile) = profiles::find(&n1) else { return };
-                        let cfg = config(cx).read(cx).snapshot();
-                        match profiles::apply(&cfg, &profile) {
-                            Ok(next) => {
-                                update_config(cx, move |c| *c = next);
-                                st(cx).note = Some((tf("Switched to {name} — Undo is under Recent changes", &[("name", &profile.name)]), false));
-                            }
-                            Err(e) => st(cx).note = Some((format!("{e:#}"), true)),
-                        }
-                        cx.notify();
-                    })))
-                    .trailing(chip(SharedString::from(del_key.clone()), if armed { t("Delete?") } else { t("Delete") }, false, p).when(armed, |el| el.bg(p.urgent_coral.with_alpha(ALPHA_16).hsla()).text_color(p.urgent_coral.hsla())).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                        if Self::prof_arm(&del_key, cx) {
-                            let r = profiles::delete(&n2);
-                            let s = st(cx);
-                            s.profiles = None;
-                            if let Err(e) = r {
-                                s.note = Some((format!("{e:#}"), true));
-                            }
-                        }
-                        cx.notify();
-                    })))
-                    .render(stack, mono.clone(), p),
-            );
-        }
-        let name = form::input("profile-name", t("Profile name, e.g. Night"), false, cx);
-        let scope_chip = |id: &'static str, label: &'static str, value: ProfileScope, cx: &mut Context<Self>| {
-            chip(id, label, scope == value, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                st(cx).scope = value;
+            let apply = button(SharedString::from(format!("profile-apply-{}", prof.name)), "check", t("Apply"), false, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                let Some(profile) = profiles::find(&n1) else { return };
+                let cfg = config(cx).read(cx).snapshot();
+                match profiles::apply(&cfg, &profile) {
+                    Ok(next) => {
+                        update_config(cx, move |c| *c = next);
+                        st(cx).note = Some((tf("Switched to {name} — Undo is under Recent changes", &[("name", &profile.name)]), false));
+                    }
+                    Err(e) => st(cx).note = Some((format!("{e:#}"), true)),
+                }
                 cx.notify();
-            }))
+            }));
+            // The second click deletes: the pill states it and turns coral.
+            let delete = chip(SharedString::from(del_key.clone()), if armed { t("Delete?") } else { t("Delete") }, false, p)
+                .child(icon(if armed { "alert" } else { "trash" }, ICON_11_PX, if armed { p.urgent_coral } else { p.on_surface_variant }))
+                .when(armed, |el| el.bg(p.urgent_coral.with_alpha(ALPHA_16).hsla()).text_color(p.urgent_coral.hsla()))
+                .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                    if Self::prof_arm(&del_key, cx) {
+                        let r = profiles::delete(&n2);
+                        let s = st(cx);
+                        s.profiles = None;
+                        if let Err(e) = r {
+                            s.note = Some((format!("{e:#}"), true));
+                        }
+                    }
+                    cx.notify();
+                }));
+            rows.push(grouped::row(Some(glyph), prof.name.clone()).caption(caption).trailing(apply).trailing(delete).render(stack, mono.clone(), p));
+        }
+        let saved: AnyElement = if rows.is_empty() {
+            empty_surface("bookmark", t("No profiles yet"), t("Save how things look now — say “Work” and “Night” — and switch with one click or `mandara msg profile apply Night`."), p)
+        } else {
+            grouped::group(rows, true, p).into_any_element()
         };
-        let look = scope_chip("profile-scope-look", t("Look only"), ProfileScope::Look, cx).tooltip(tip(t("Theme, bar, motion, typography, wallpaper, sidebar and window look"), p));
-        let full = scope_chip("profile-scope-full", t("Everything"), ProfileScope::Full, cx);
-        let bar = scope_chip("profile-scope-bar", t("Bar"), ProfileScope::Bar, cx);
-        let save = button("profile-save", "plus", t("Save profile"), false, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
+        let name = form::input("profile-name", t("Profile name, e.g. Night"), false, cx);
+        let scope_group = {
+            use mandara_ui::components::chips::{Place, connected_corners};
+            use mandara_ui::components::surfaces::Surface as _;
+            let options: [(&'static str, &'static str, ProfileScope); 3] = [
+                ("profile-scope-look", t("Look only"), ProfileScope::Look),
+                ("profile-scope-full", t("Everything"), ProfileScope::Full),
+                ("profile-scope-bar", t("Bar"), ProfileScope::Bar),
+            ];
+            let count = options.len();
+            let rtl = mandara_ui::bidi::rtl();
+            let mut group = div().row().items_center().gap(px(SPACE_3_PX));
+            for (n, (id, label, value)) in options.into_iter().enumerate() {
+                let chosen = scope == value;
+                let corners = connected_corners(Place::in_reading_order(n, count, rtl), chosen, M3_CHIP_H_PX);
+                group = group.child(
+                    div()
+                        .id(id)
+                        .h(px(M3_CHIP_H_PX))
+                        .px(px(M3_CHIP_PAD_X_PX))
+                        .flex_none()
+                        .row()
+                        .items_center()
+                        .with_corners(corners)
+                        .cursor_pointer()
+                        .text_size(px(TEXT_12_5_PX))
+                        // The chosen scope is a filled indicator; its
+                        // neighbours keep the inner corners of one track.
+                        .when(chosen, |el| el.bg(p.primary.hsla()).text_color(p.on_primary.hsla()).font_weight(FontWeight::MEDIUM))
+                        .when(!chosen, |el| el.bg(p.surface_container_high.hsla()).text_color(p.on_surface_variant.hsla()).hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla())))
+                        .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                        .when(value == ProfileScope::Look, |el| el.tooltip(tip(t("Theme, bar, motion, typography, wallpaper, sidebar and window look"), p)))
+                        .child(label)
+                        .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                            st(cx).scope = value;
+                            cx.notify();
+                        })),
+                );
+            }
+            group
+        };
+        let save = button("profile-save", "plus", t("Save profile"), true, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
             let name = form::value("profile-name", cx);
             if name.is_empty() {
                 st(cx).note = Some((t("Name the profile first").into(), true));
@@ -377,10 +561,21 @@ impl StudioView {
             });
             cx.notify();
         }));
-        rows.push(div().w_full().px(px(GROUP_ROW_PAD_X_PX)).py(px(SPACE_12_PX)).row().flex_wrap().items_center().gap(px(SPACE_8_PX)).child(div().flex_1().min_w(px(DIM_200_PX)).child(name)).child(bar).child(look).child(full).child(save).into_any_element());
-        grouped::group(rows, true, p).into_any_element()
+        let composer = card(p).child(name).child(
+            div()
+                .row()
+                .flex_wrap()
+                .items_center()
+                .gap(px(SPACE_10_PX))
+                .child(scope_group)
+                .child(div().flex_1())
+                .child(save),
+        );
+        div().row().flex_col().gap(px(SPACE_10_PX)).child(saved).child(composer).into_any_element()
     }
 
+    /// Export and import as two designed composer blocks (heading, option
+    /// chips, a path plus its action) and the support report as a grouped row.
     fn prof_transfer(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let (changes_only, redact, sensitive) = {
             let s = st(cx);
@@ -419,49 +614,53 @@ impl StudioView {
         let import_path = form::input("import-path", t("Exported file to import"), false, cx);
         let import_key = "import-confirm".to_string();
         let armed = Self::prof_armed(&import_key, cx);
-        let import = button("import", "arrow-up", if armed { t("Replace my settings?") } else { t("Import") }, false, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-            let raw = form::value("import-path", cx);
-            if raw.is_empty() {
-                st(cx).note = Some((t("Choose a file to import").into(), true));
-                return cx.notify();
-            }
-            if !Self::prof_arm(&import_key, cx) {
-                return cx.notify();
-            }
-            let path = mandara_config::paths::expand_tilde(&raw);
-            // Reading the file and copying the config folder are disk work:
-            // off the UI thread, which only applies the result.
-            let current = config(cx).read(cx).snapshot();
-            cx.spawn(async move |this, cx| {
-                let result = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let text = mandara_config::store::read_to_string_capped(&path, profiles::IMPORT_MAX_BYTES).map_err(|e| format!("{}: {e}", path.display()))?;
-                        let next = profiles::import_text(&text, &current).map_err(|e| format!("{e:#}"))?;
-                        let backup = crate::maintenance::backup_now("before-import")?;
-                        Ok::<_, String>((next, backup))
-                    })
-                    .await;
-                this.update(cx, |_, cx| {
-                    match result {
-                        Ok((next, backup)) => {
-                            // Permissions can have changed while this ran: keep the live ones.
-                            update_config(cx, move |c| {
-                                let mut next = next;
-                                profiles::keep_plugin_authority(&mut next, c);
-                                *c = next;
-                            });
-                            form::clear("import-path", cx);
-                            st(cx).note = Some((tf("Imported — the previous settings are in {folder}", &[("folder", &backup.display())]), false));
+        let import = chip("import", if armed { t("Replace my settings?") } else { t("Import") }, false, p)
+            .h(px(DIM_40_PX))
+            .child(icon(if armed { "alert" } else { "arrow-up" }, ICON_15_PX, if armed { p.urgent_coral } else { p.primary }))
+            .when(armed, |el| el.bg(p.urgent_coral.with_alpha(ALPHA_16).hsla()).text_color(p.urgent_coral.hsla()))
+            .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                let raw = form::value("import-path", cx);
+                if raw.is_empty() {
+                    st(cx).note = Some((t("Choose a file to import").into(), true));
+                    return cx.notify();
+                }
+                if !Self::prof_arm(&import_key, cx) {
+                    return cx.notify();
+                }
+                let path = mandara_config::paths::expand_tilde(&raw);
+                // Reading the file and copying the config folder are disk work:
+                // off the UI thread, which only applies the result.
+                let current = config(cx).read(cx).snapshot();
+                cx.spawn(async move |this, cx| {
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let text = mandara_config::store::read_to_string_capped(&path, profiles::IMPORT_MAX_BYTES).map_err(|e| format!("{}: {e}", path.display()))?;
+                            let next = profiles::import_text(&text, &current).map_err(|e| format!("{e:#}"))?;
+                            let backup = crate::maintenance::backup_now("before-import")?;
+                            Ok::<_, String>((next, backup))
+                        })
+                        .await;
+                    this.update(cx, |_, cx| {
+                        match result {
+                            Ok((next, backup)) => {
+                                // Permissions can have changed while this ran: keep the live ones.
+                                update_config(cx, move |c| {
+                                    let mut next = next;
+                                    profiles::keep_plugin_authority(&mut next, c);
+                                    *c = next;
+                                });
+                                form::clear("import-path", cx);
+                                st(cx).note = Some((tf("Imported — the previous settings are in {folder}", &[("folder", &backup.display())]), false));
+                            }
+                            Err(e) => st(cx).note = Some((e, true)),
                         }
-                        Err(e) => st(cx).note = Some((e, true)),
-                    }
-                    cx.notify();
+                        cx.notify();
+                    })
+                    .ok();
                 })
-                .ok();
-            })
-            .detach();
-        }));
+                .detach();
+            }));
         let version = mandara_core::build_info(cx).long.clone();
         let report = button("support-report", "note", t("Create support report"), false, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
             let path = mandara_config::paths::expand_tilde(&format!("~/mandara-support-{}.txt", stamp()));
@@ -488,37 +687,62 @@ impl StudioView {
             })
             .detach();
         }));
+        // The redaction warning is a status row, not a bare line: it only
+        // exists once an export left personal values in the file.
         let warning = (!sensitive.is_empty() && !redact).then(|| {
             div()
-                .text_size(px(TEXT_12_PX))
-                .text_color(p.warning_amber.hsla())
-                .child(mandara_ui::bidi::paragraph(tf("That file includes personal values ({keys}); turn on “Redact personal values” before sharing it.", &[("keys", &sensitive.join(", "))])))
-        });
-        let block = |el: gpui::Div| el.w_full().px(px(GROUP_ROW_PAD_X_PX)).py(px(SPACE_14_PX)).row().flex_col().gap(px(SPACE_10_PX)).into_any_element();
-        let export_block = block(
-            div()
-                .child(heading(t("Export"), t("A single TOML file you can keep, share or import on another machine. Existing files are never overwritten."), p))
+                .w_full()
+                .min_w(px(0.0))
+                .rounded(px(SHAPE_LG_PX))
+                .bg(p.warning_amber.with_alpha(ALPHA_12).hsla())
+                .px(px(SPACE_12_PX))
+                .py(px(SPACE_10_PX))
+                .row()
+                .items_start()
+                .gap(px(SPACE_8_PX))
+                .child(icon("alert", ICON_14_PX, p.warning_amber))
                 .child(
                     div()
-                        .row()
-                        .flex_wrap()
-                        .gap(px(SPACE_6_PX))
-                        .child(toggle("export-changes", t("Only what I changed"), changes_only, |s| s.changes_only = !s.changes_only, cx))
-                        .child(toggle("export-redact", t("Redact personal values"), redact, |s| s.redact = !s.redact, cx)),
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .text_size(px(TEXT_12_PX))
+                        .line_height(px(LEADING_17_PX))
+                        .text_color(p.on_surface.hsla())
+                        .child(mandara_ui::bidi::paragraph(tf("That file includes personal values ({keys}); turn on “Redact personal values” before sharing it.", &[("keys", &sensitive.join(", "))]))),
                 )
-                .child(div().row().items_center().gap(px(SPACE_8_PX)).child(div().flex_1().child(path)).child(export))
-                .children(warning),
-        );
-        let import_block = block(
-            div()
-                .child(heading(t("Import"), t("Loads an exported file; your current settings are backed up first (Maintenance → Backups)."), p))
-                .child(div().row().items_center().gap(px(SPACE_8_PX)).child(div().flex_1().child(import_path)).child(import)),
-        );
+        });
+        let export_block = card(p)
+            .flex_1()
+            .gap(px(SPACE_14_PX))
+            .child(heading(t("Export"), t("A single TOML file you can keep, share or import on another machine. Existing files are never overwritten."), p))
+            .child(
+                div()
+                    .row()
+                    .flex_wrap()
+                    .gap(px(SPACE_6_PX))
+                    .child(toggle("export-changes", t("Only what I changed"), changes_only, |s| s.changes_only = !s.changes_only, cx))
+                    .child(toggle("export-redact", t("Redact personal values"), redact, |s| s.redact = !s.redact, cx)),
+            )
+            .child(div().row().items_center().gap(px(SPACE_8_PX)).child(div().flex_1().min_w(px(0.0)).child(path)).child(export))
+            .children(warning);
+        let import_block = card(p)
+            .flex_1()
+            .gap(px(SPACE_14_PX))
+            .child(heading(t("Import"), t("Loads an exported file; your current settings are backed up first (Maintenance → Backups)."), p))
+            .child(div().row().items_center().gap(px(SPACE_8_PX)).child(div().flex_1().min_w(px(0.0)).child(import_path)).child(import));
         let mono = mandara_ui::fonts::fonts(cx).mono.clone();
         let report_row = grouped::row(Some("note"), t("Support report")).caption(t("Versions, compositor and your changed settings with personal values removed.")).wrap().trailing(report).render(self.stack_rows, mono, p);
-        grouped::group(vec![export_block, import_block, report_row], false, p).into_any_element()
+        div()
+            .row()
+            .flex_col()
+            .gap(px(SPACE_12_PX))
+            .child(super::grid::pair(self.page.column_w, PANEL_GRID.min_w, PANEL_GRID.gap, export_block, import_block))
+            .child(grouped::group(vec![report_row], false, p))
+            .into_any_element()
     }
 
+    /// The per-page reset tiles: a tonal grid, each tile with its page glyph,
+    /// name and changed count; the armed tile turns coral.
     fn prof_reset(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let sections: Vec<Section> = Section::ALL.into_iter().filter(|s| registry::in_section(*s).next().is_some()).collect();
         let changed_by = changed_per_section(cfg);
@@ -528,27 +752,58 @@ impl StudioView {
                 let changed = changed_by.get(&section).copied().unwrap_or(0);
                 let key = format!("reset-{}", section.title());
                 let armed = Self::prof_armed(&key, cx);
+                let ink = if armed {
+                    p.urgent_coral
+                } else if changed == 0 {
+                    p.on_surface_variant
+                } else {
+                    p.primary
+                };
                 div()
                     .id(SharedString::from(key.clone()))
                     .flex_1()
-                    .px(px(SPACE_12_PX))
-                    .py(px(SPACE_10_PX))
-                    .rounded(px(RADIUS_14_PX))
+                    .p(px(SPACE_12_PX))
+                    .rounded(px(SHAPE_LG_PX))
                     .row()
                     .items_center()
                     .gap(px(SPACE_10_PX))
                     .cursor_pointer()
-                    .bg(if armed { p.urgent_coral.with_alpha(ALPHA_14).hsla() } else { p.surface_container.hsla() })
+                    .bg(if armed { p.urgent_coral.with_alpha(ALPHA_14).hsla() } else { p.surface_container_low.hsla() })
                     .when(changed == 0, |el| el.opacity(ALPHA_50))
                     .hover(|s| s.opacity(ALPHA_88))
-                    .child(icon(section.icon(), ICON_15_PX, if armed { p.urgent_coral } else { p.on_surface_variant }))
-                    .child(div().flex_1().min_w(px(0.0)).row().flex_col().child(div().font_weight(FontWeight::MEDIUM).overflow_hidden().text_ellipsis().whitespace_nowrap().child(section.label())).child(div().text_size(px(TEXT_11_5_PX)).text_color(if armed { p.urgent_coral.hsla() } else { p.on_surface_variant.hsla() }).child(if armed {
-                        t("Click again to reset").to_string()
-                    } else if changed == 0 {
-                        t("All defaults").to_string()
-                    } else {
-                        tf("{count} changed", &[("count", &changed)])
-                    })))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(DIM_36_PX))
+                            .rounded(px(SHAPE_SM_PX))
+                            .bg(if armed {
+                                p.urgent_coral.with_alpha(ALPHA_14).hsla()
+                            } else if changed == 0 {
+                                p.surface_container_high.hsla()
+                            } else {
+                                p.primary_container.hsla()
+                            })
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon(section.icon(), ICON_17_PX, ink)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .row()
+                            .flex_col()
+                            .cross_start()
+                            .child(div().font_weight(FontWeight::MEDIUM).text_size(px(TEXT_13_5_PX)).overflow_hidden().text_ellipsis().whitespace_nowrap().child(section.label()))
+                            .child(div().text_size(px(TEXT_11_5_PX)).text_color(if armed { p.urgent_coral.hsla() } else { p.on_surface_variant.hsla() }).child(if armed {
+                                t("Click again to reset").to_string()
+                            } else if changed == 0 {
+                                t("All defaults").to_string()
+                            } else {
+                                tf("{count} changed", &[("count", &changed)])
+                            })),
+                    )
                     .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                         if changed == 0 {
                             return;

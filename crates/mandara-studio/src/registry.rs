@@ -732,6 +732,9 @@ pub(crate) fn set_client_controls(client: bool) { studio_settings::set_client_co
 /// draws no handle (it still shapes the thin sliders, so it stays editable).
 pub fn note(setting: &Setting, cfg: &ShellConfig) -> Option<&'static str> {
     match setting.path {
+        // The transition picker shows short names; the note says what the
+        // chosen effect does (and the picker is locked during a random run).
+        "/wallpaper/transition" if !cfg.wallpaper.random_transition => Some(desktop_settings::transition_description(cfg.wallpaper.transition)),
         "/style/slider_handle" if !cfg.style.slider_design.uses_handle() => Some(tk("Only the thin sliders use it now: the Pill and Segmented designs mark the value without a handle")),
         "/style/card_style" if !cfg.style.shadows && cfg.style.card_style == mandara_config::desktop::CardStyle::Raised => Some(tk("Raised cards cast no shadow while Shadows is off under Fine-tune")),
         _ => None,
@@ -1485,6 +1488,25 @@ mod tests {
         assert!(locked(hold, &cfg).is_none());
         cfg.lock.password_symbols = PasswordSymbols::Dots;
         assert!(locked(hold, &cfg).is_some());
+    }
+
+    #[test]
+    fn the_transition_picker_lists_every_effect_once_and_describes_it() {
+        use mandara_config::desktop::WallpaperTransition;
+        let transition = by_path("/wallpaper/transition").unwrap();
+        let Control::Choice(options) = &transition.control else { panic!("the transition is a choice") };
+        assert_eq!(options.len(), WallpaperTransition::ALL.len(), "every effect is offered");
+        let mut descriptions = std::collections::BTreeSet::new();
+        let mut cfg = ShellConfig::default();
+        for t in WallpaperTransition::ALL {
+            cfg.wallpaper.transition = t;
+            let note = note(transition, &cfg).unwrap_or_else(|| panic!("{t:?}: a description"));
+            assert!(!note.is_empty());
+            descriptions.insert(note);
+        }
+        assert_eq!(descriptions.len(), WallpaperTransition::ALL.len(), "each effect says something different");
+        cfg.wallpaper.random_transition = true;
+        assert!(note(transition, &cfg).is_none(), "the picker is locked during a random run, so it keeps its help");
     }
 
     #[test]

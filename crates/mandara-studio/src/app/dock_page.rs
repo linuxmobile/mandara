@@ -1,9 +1,12 @@
-//! Studio → Dock: turn the dock on, a live preview, then the settings in
-//! five groups — Layout, Behaviour, Apps (the apps kept in the dock with
-//! the searchable "Add app…" picker and the launcher button, drag to
-//! reorder, remove), Stacks &
-//! Trash (the folders on the right side) and Appearance — each with its
-//! own reset.
+//! Studio → Dock: the dock's on/off hero, a live preview, then the
+//! settings in five groups — Layout, Behaviour, Apps (the apps kept in the
+//! dock with the searchable "Add app…" picker and the launcher button,
+//! drag to reorder, remove), Stacks & Trash (the folders on the right side)
+//! and Appearance — each with its own reset.
+//!
+//! The page follows Studio's Material 3 Expressive language: tonal cards
+//! from the shape ladder, connected pill choice groups, and pressables that
+//! are pills with a comfortable touch target.
 
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -21,9 +24,11 @@ use mandara_ui::bidi::Bidi as _;
 use mandara_ui::icons::icon;
 use mandara_ui::plugins::dock::picker::{rank_apps, selection_changes};
 use mandara_ui::state::update_config;
+use mandara_ui::style::ClipRounded as _;
 
 use super::StudioView;
-use super::compositor_page::{button, card, chip, group_title, heading};
+use super::compositor_page::{button, card, group_title, heading};
+use super::expressive;
 use crate::registry::workflow_settings::{DOCK_APPLICATIONS, DOCK_APPS, DOCK_BEHAVIOUR, DOCK_LAYOUT, DOCK_LOOK, DOCK_STACKS, STACK_DISPLAYS, STACK_SORTS, STACK_VIEWS};
 use crate::registry::{self, Section};
 use crate::text_field::TextField;
@@ -51,17 +56,15 @@ const GLOW_BLUR_PX: f32 = 5.0;
 const PREVIEW_PLATE_PX: f32 = 4.0;
 /// The preview's separator and right-side folder.
 const PREVIEW_SEPARATOR_PX: f32 = 1.0;
-/// Pinned-app rows.
+/// Pinned-app rows: the app glyph in its seat and the drag-handle glyph.
 const PIN_ICON_PX: f32 = 28.0;
-const PIN_ROW_H_PX: f32 = 46.0;
-const HANDLE_ICON_PX: f32 = 14.0;
+const HANDLE_ICON_PX: f32 = 16.0;
 /// Picker modal.
 const PICKER_W_PX: f32 = 680.0;
 const PICKER_H_PX: f32 = 560.0;
 const PICK_TILE_W_PX: f32 = 116.0;
 const PICK_TILE_H_PX: f32 = 104.0;
 const PICK_ICON_PX: f32 = 44.0;
-const PICK_CHECK_PX: f32 = 18.0;
 const PICK_NAME_CHARS: usize = 16;
 const PICK_MAX: usize = 150;
 const SCRIM_ALPHA: f32 = 0.45;
@@ -102,9 +105,9 @@ impl Render for PinGhost {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let p = &self.1;
         div()
-            .h(px(PIN_ROW_H_PX))
+            .h(px(M3_ROW_MIN_H_PX))
             .px(px(SPACE_12_PX))
-            .rounded(px(RADIUS_12_PX))
+            .rounded(px(SHAPE_MD_PX))
             .bg(p.surface_container_high.hsla())
             .text_color(p.on_surface.hsla())
             .row()
@@ -115,28 +118,65 @@ impl Render for PinGhost {
     }
 }
 
-/// An on/off card for a built-in plugin.
+/// An eyebrow: the small label above a title, in the accent's ink.
+fn eyebrow(text: impl Into<SharedString>, p: &MandaraPalette) -> gpui::Div {
+    div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(mandara_ui::bidi::paragraph(text.into()))
+}
+
+/// The dock's state as an M3 badge: `On` in the accent, `Off` quiet.
+fn state_badge(on: bool, p: &MandaraPalette) -> AnyElement {
+    if on {
+        expressive::badge(t("On"), p.primary, p.on_primary)
+    } else {
+        expressive::badge(t("Off"), p.surface_container_high, p.on_surface_variant)
+    }
+}
+
+/// An on/off card for a built-in plugin: the page's hero, stating the state
+/// and carrying the M3 switch.
 pub(super) fn plugin_switch(id: &'static str, title: &'static str, detail: &'static str, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<StudioView>) -> AnyElement {
     let enabled = cx.try_global::<PluginRegistry>().is_some_and(|r| r.is_enabled(id, &cfg.plugins));
-    card(p)
+    div()
+        .rounded(px(SHAPE_XL_PX))
+        .bg(if enabled { p.primary_container.hsla() } else { p.surface_container_low.hsla() })
+        .p(px(SPACE_20_PX))
+        .row()
+        .items_center()
+        .gap(px(SPACE_16_PX))
         .child(
             div()
+                .flex_1()
+                .min_w(px(0.0))
                 .row()
-                .items_center()
-                .gap(px(SPACE_14_PX))
-                .child(div().flex_1().min_w(px(0.0)).child(heading(title, detail, p)))
+                .flex_col()
+                .gap(px(SPACE_6_PX))
+                .child(div().row().flex_wrap().items_center().gap(px(SPACE_10_PX)).child(div().text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).child(title)).child(state_badge(enabled, p)))
                 .child(
                     div()
-                        .id(SharedString::from(format!("plugin-switch-{id}")))
-                        .flex_none()
-                        .cursor_pointer()
-                        .child(mandara_ui::plugins::network::switch(enabled, p))
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            this.plugin_lifecycle(id, if enabled { mandara_ui::plugins::lifecycle::Action::Disable } else { mandara_ui::plugins::lifecycle::Action::Enable }, cx);
-                            // A just-enabled dock shows itself for a moment
-                            // in the shell, whatever its hiding mode.
-                        })),
+                        .text_size(px(TEXT_12_5_PX))
+                        .line_height(px(LEADING_17_PX))
+                        .text_color(p.on_surface_variant.hsla())
+                        .child(mandara_ui::bidi::paragraph(detail)),
                 ),
+        )
+        .child(
+            div()
+                .id(SharedString::from(format!("plugin-switch-{id}")))
+                .size(px(M3_TOUCH_TARGET_PX))
+                .flex_none()
+                .rounded_full()
+                .row()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla()))
+                .active(|s| s.bg(p.on_surface.with_alpha(ALPHA_12).hsla()))
+                .child(expressive::switch(enabled, p))
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.plugin_lifecycle(id, if enabled { mandara_ui::plugins::lifecycle::Action::Disable } else { mandara_ui::plugins::lifecycle::Action::Enable }, cx);
+                    // A just-enabled dock shows itself for a moment
+                    // in the shell, whatever its hiding mode.
+                })),
         )
         .into_any_element()
 }
@@ -315,12 +355,35 @@ impl StudioView {
         let enabled = cfg.dock_enabled();
         let hidden_note = (enabled && cfg.dock.auto_hide != DockAutoHide::Never).then(|| {
             let why = if cfg.dock.auto_hide == DockAutoHide::Smart { t("The dock hides while a window covers it. Touch the screen edge to bring it back.") } else { t("The dock hides until you touch the screen edge.") };
-            let row = super::grouped::row(Some("eye-off"), why)
-                .wrap()
-                .trailing(button("dock-show-now", "eye", t("Show it now"), false, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| ipc(cx, &["dock", "show"]))))
-                .trailing(button("dock-never-hide", "check", t("Keep it visible"), true, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| update_config(cx, |c| c.dock.auto_hide = DockAutoHide::Never))))
-                .render(self.stack_rows, mandara_ui::fonts::fonts(cx).mono.clone(), p);
-            super::grouped::group(vec![row], true, p).into_any_element()
+            let stack = self.stack_rows;
+            div()
+                .rounded(px(SHAPE_LG_PX))
+                .bg(p.surface_container_low.hsla())
+                .p(px(SPACE_14_PX))
+                .row()
+                .items_center()
+                .gap(px(SPACE_12_PX))
+                .when(stack, |el| el.flex_col().cross_start())
+                .child(div().size(px(DIM_40_PX)).flex_none().rounded_full().bg(p.primary_container.hsla()).row().items_center().justify_center().child(icon("eye-off", ICON_17_PX, p.primary)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .text_size(px(TEXT_12_5_PX))
+                        .line_height(px(LEADING_17_PX))
+                        .text_color(p.on_surface_variant.hsla())
+                        .child(mandara_ui::bidi::paragraph(why)),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .row()
+                        .flex_wrap()
+                        .items_center()
+                        .gap(px(SPACE_8_PX))
+                        .child(button("dock-show-now", "eye", t("Show it now"), false, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| ipc(cx, &["dock", "show"]))))
+                        .child(button("dock-never-hide", "check", t("Keep it visible"), false, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| update_config(cx, |c| c.dock.auto_hide = DockAutoHide::Never)))),
+                )
         });
         let group = |name: &'static str| registry::in_section(Section::Dock).filter(move |s| s.group == name);
         let layout = self.rows(group(DOCK_LAYOUT), cfg, p, cx);
@@ -332,15 +395,21 @@ impl StudioView {
         let displays = self.displays_link(mandara_config::outputs::SurfaceKind::Dock, cfg, p, cx);
         let pinned = self.pinned_card(cfg, p, cx);
         let stacks = self.stacks_card(cfg, p, cx);
+        let preview_card = div()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(SPACE_16_PX))
+            .row()
+            .flex_col()
+            .gap(px(SPACE_12_PX))
+            .child(div().row().items_center().gap(px(SPACE_8_PX)).child(eyebrow(t("Preview"), p)).child(state_badge(enabled, p)))
+            .child(preview(&cfg.dock, &cfg.appearance.launcher_icon, p, window, cx));
         div()
             .row()
             .flex_col()
             .gap(px(GROUP_SECTION_GAP_PX))
-            .child(div().row().flex_col().gap(px(BENTO_GAP_PX)).child(toggle).children(hidden_note))
-            .child(super::grouped::section(
-                super::grouped::header(t("Preview"), None, Vec::new(), p),
-                super::grouped::group(vec![div().p(px(SPACE_16_PX)).child(preview(&cfg.dock, &cfg.appearance.launcher_icon, p, window, cx)).into_any_element()], false, p),
-            ))
+            .child(div().row().flex_col().gap(px(SPACE_10_PX)).child(toggle).children(hidden_note))
+            .child(preview_card)
             .child(displays)
             .child(layout)
             .child(behaviour)
@@ -353,10 +422,12 @@ impl StudioView {
             .into_any_element()
     }
 
-    /// Apps kept in the dock: icon, name, drag handle, remove; "Add app…".
+    /// Apps kept in the dock as an M3E grouped list: icon seat, name and
+    /// mono id, a drag handle and a round remove target; "Add app…".
     fn pinned_card(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let apps = mandara_ui::apps::discover();
-        let mut list = div().row().flex_col().gap(px(SPACE_4_PX));
+        let mono = mandara_ui::fonts::fonts(cx).mono.clone();
+        let mut list = div().rounded(px(SHAPE_LG_PX)).bg(p.surface_container_low.hsla()).p(px(SPACE_4_PX)).clip_rounded().row().flex_col();
         for (i, id) in cfg.dock.pinned.iter().enumerate() {
             let launcher = id == LAUNCHER_PIN;
             let entry = apps.iter().find(|a| a.id.eq_ignore_ascii_case(id));
@@ -370,20 +441,22 @@ impl StudioView {
             } else {
                 tf("{id} · not installed", &[("id", id)])
             };
+            let mono_detail = !launcher;
             let drag = PinDrag { index: i, id: icon_id.clone(), name: name.clone(), launcher_icon: launcher_icon.clone() };
             let palette = p.clone();
             let remove_id = id.clone();
             list = list.child(
                 div()
                     .id(SharedString::from(format!("dock-pin-{id}")))
-                    .h(px(PIN_ROW_H_PX))
-                    .px(px(SPACE_12_PX))
-                    .rounded(px(RADIUS_12_PX))
+                    .min_h(px(M3_ROW_MIN_H_PX))
+                    .px(px(SPACE_10_PX))
+                    .py(px(SPACE_6_PX))
+                    .rounded(px(SHAPE_SM_PX))
                     .row()
                     .items_center()
                     .gap(px(SPACE_12_PX))
-                    .bg(p.surface_container_high.with_alpha(ALPHA_50).hsla())
                     .cursor_grab()
+                    .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_6).hsla()))
                     .on_drag(drag, move |d: &PinDrag, _, _, cx| {
                         let (d, palette) = (d.clone(), palette.clone());
                         cx.new(|_| PinGhost(d, palette))
@@ -398,28 +471,49 @@ impl StudioView {
                             c.dock.move_pin(from, i);
                         });
                     }))
-                    .child(icon("tiles", HANDLE_ICON_PX, p.on_surface_variant))
-                    .child(pin_icon(&icon_id, launcher_icon.as_deref(), PIN_ICON_PX, p))
+                    .child(
+                        div()
+                            .size(px(DIM_40_PX))
+                            .flex_none()
+                            .rounded(px(SHAPE_SM_PX))
+                            .bg(p.surface_container_high.hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(pin_icon(&icon_id, launcher_icon.as_deref(), PIN_ICON_PX, p)),
+                    )
                     .child(
                         div()
                             .flex_1()
                             .min_w(px(0.0))
                             .row()
                             .flex_col()
-                            .child(div().truncate().text_size(px(TEXT_13_PX)).child(name))
-                            .child(div().truncate().text_size(px(TEXT_11_PX)).text_color(p.on_surface_variant.hsla()).child(detail)),
+                            .gap(px(SPACE_3_PX))
+                            .child(div().truncate().text_size(px(TEXT_15_PX)).font_weight(FontWeight::MEDIUM).child(name))
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(TEXT_12_PX))
+                                    .when(mono_detail, |el| el.font_family(mono.clone()))
+                                    .text_color(p.on_surface_variant.hsla())
+                                    .child(detail),
+                            ),
                     )
+                    // The handle is an affordance: the whole row drags.
+                    .child(div().size(px(DIM_40_PX)).flex_none().row().items_center().justify_center().child(icon("tiles", HANDLE_ICON_PX, p.on_surface_variant.with_alpha(ALPHA_50))))
                     .child(
                         div()
                             .id(SharedString::from(format!("dock-unpin-{id}")))
-                            .size(px(DIM_30_PX))
+                            .size(px(DIM_40_PX))
+                            .flex_none()
                             .rounded_full()
                             .row()
                             .items_center()
                             .justify_center()
                             .cursor_pointer()
                             .hover(|s| s.bg(p.urgent_coral.with_alpha(ALPHA_15).hsla()))
-                            .child(icon("close", ICON_14_PX, p.on_surface_variant))
+                            .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                            .child(icon("close", ICON_16_PX, p.on_surface_variant))
                             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                                 let id = remove_id.clone();
                                 update_config(cx, move |c| {
@@ -429,51 +523,91 @@ impl StudioView {
                     ),
             );
         }
-        if cfg.dock.pinned.is_empty() {
-            list = list.child(div().p(px(SPACE_10_PX)).text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Nothing kept in the dock yet: add apps, or right-click a running app's icon → Options → Keep in Dock."))));
+        let add = button("dock-add-app", "plus", t("Add app…"), true, p).on_click(cx.listener(|_, _: &ClickEvent, window, cx| open_picker(window, cx)));
+        let mut head = div()
+            .row()
+            .flex_wrap()
+            .items_center()
+            .gap(px(SPACE_12_PX))
+            .child(div().flex_1().min_w(px(DIM_200_PX)).child(heading(t("Kept in the Dock"), t("Drag to reorder. Running apps you keep from the dock's right-click menu show up here too."), p)));
+        // The launcher button goes first; drag it anywhere.
+        if !cfg.dock.launcher_pinned() {
+            head = head.child(button("dock-add-launcher", "search", t("Add the launcher"), false, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
+                update_config(cx, |c| {
+                    c.dock.pin_at(LAUNCHER_PIN, 0);
+                });
+            })));
         }
-        card(p)
-            .child(
+        if cfg.dock.pinned.is_empty() {
+            // The empty state carries the one filled action: nothing else
+            // competes with it, and the list stays a single tonal surface.
+            list = list.child(
                 div()
                     .row()
+                    .flex_col()
                     .items_center()
-                    .gap(px(SPACE_12_PX))
-                    .child(div().flex_1().min_w(px(0.0)).child(heading(t("Kept in the Dock"), t("Drag to reorder. Running apps you keep from the dock's right-click menu show up here too."), p)))
-                    // The launcher button goes first; drag it anywhere.
-                    .when(!cfg.dock.launcher_pinned(), |el| {
-                        el.child(button("dock-add-launcher", "search", t("Add the launcher"), false, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
-                            update_config(cx, |c| {
-                                c.dock.pin_at(LAUNCHER_PIN, 0);
-                            });
-                        })))
-                    })
-                    .child(button("dock-add-app", "plus", t("Add app…"), true, p).on_click(cx.listener(|_, _: &ClickEvent, window, cx| open_picker(window, cx)))),
-            )
-            .child(list)
-            .into_any_element()
+                    .gap(px(SPACE_10_PX))
+                    .px(px(SPACE_16_PX))
+                    .py(px(SPACE_20_PX))
+                    .child(div().size(px(DIM_56_PX)).flex_none().rounded_full().bg(p.primary_container.hsla()).row().items_center().justify_center().child(icon("plus", ICON_24_PX, p.primary)))
+                    .child(
+                        div()
+                            .max_w(px(TEXT_MEASURE_PX))
+                            .text_center()
+                            .text_size(px(TEXT_12_5_PX))
+                            .line_height(px(LEADING_17_PX))
+                            .text_color(p.on_surface_variant.hsla())
+                            .child(mandara_ui::bidi::paragraph(t("Nothing kept in the dock yet: add apps, or right-click a running app's icon → Options → Keep in Dock."))),
+                    )
+                    .child(add),
+            );
+        } else {
+            head = head.child(add);
+        }
+        card(p).child(head).child(list).into_any_element()
     }
 
-    /// Stacks: each folder with its layout, order and icon; add a folder.
+    /// Stacks: each folder as a tonal card with connected pill choice
+    /// groups for its layout, order and icon; add a folder.
     fn stacks_card(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+        let stack = self.stack_rows;
         let mut list = div().row().flex_col().gap(px(SPACE_10_PX));
         for (i, st) in cfg.dock.stacks.iter().enumerate() {
             let choices = |key: &'static str, opts: &'static [(&'static str, &'static str)], current: String, cx: &mut Context<Self>| {
-                let mut row = div().row().flex_wrap().gap(px(SPACE_6_PX));
+                let mut row = div().row().rounded_full().bg(p.surface_container_high.hsla()).p(px(SPACE_3_PX)).gap(px(SPACE_3_PX));
                 for (value, label) in opts {
                     let v = value.to_string();
-                    row = row.child(chip(SharedString::from(format!("stack-{i}-{key}-{value}")), tr(label), current == *value, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                        let v = v.clone();
-                        update_config(cx, move |c| {
-                            if let Some(s) = c.dock.stacks.get_mut(i) {
-                                let quoted = serde_json::Value::String(v.clone());
-                                match key {
-                                    "view" => s.view = serde_json::from_value::<StackView>(quoted).unwrap_or_default(),
-                                    "sort" => s.sort = serde_json::from_value::<StackSort>(quoted).unwrap_or_default(),
-                                    _ => s.display = serde_json::from_value::<StackDisplay>(quoted).unwrap_or_default(),
-                                }
-                            }
-                        });
-                    })));
+                    let active = current == *value;
+                    row = row.child(
+                        div()
+                            .id(SharedString::from(format!("stack-{i}-{key}-{value}")))
+                            .h(px(M3_CHIP_H_PX))
+                            .px(px(M3_CHIP_PAD_X_PX))
+                            .rounded_full()
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .text_size(px(TEXT_12_5_PX))
+                            .font_weight(FontWeight::MEDIUM)
+                            .when(active, |el| el.bg(p.primary_container.hsla()).text_color(p.primary.hsla()))
+                            .when(!active, |el| el.text_color(p.on_surface_variant.hsla()).hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_6).hsla())))
+                            .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                            .child(tr(label))
+                            .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                                let v = v.clone();
+                                update_config(cx, move |c| {
+                                    if let Some(s) = c.dock.stacks.get_mut(i) {
+                                        let quoted = serde_json::Value::String(v.clone());
+                                        match key {
+                                            "view" => s.view = serde_json::from_value::<StackView>(quoted).unwrap_or_default(),
+                                            "sort" => s.sort = serde_json::from_value::<StackSort>(quoted).unwrap_or_default(),
+                                            _ => s.display = serde_json::from_value::<StackDisplay>(quoted).unwrap_or_default(),
+                                        }
+                                    }
+                                });
+                            })),
+                    );
                 }
                 row
             };
@@ -481,22 +615,40 @@ impl StudioView {
             let view = choices("view", STACK_VIEWS, enum_str(serde_json::to_value(st.view).unwrap_or_default()), cx);
             let sort = choices("sort", STACK_SORTS, enum_str(serde_json::to_value(st.sort).unwrap_or_default()), cx);
             let display = choices("display", STACK_DISPLAYS, enum_str(serde_json::to_value(st.display).unwrap_or_default()), cx);
-            let label = |s: &'static str| div().w(px(DIM_90_PX)).flex_none().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(s)));
+            // The label sits beside its pills on a wide page and above them
+            // when the page stacks, so a long choice list never squeezes it.
+            let line = |label: &'static str, control: gpui::Div| {
+                div()
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_10_PX))
+                    .when(stack, |el| el.flex_col().cross_start().gap(px(SPACE_6_PX)))
+                    .child(
+                        div()
+                            .flex_none()
+                            .when(!stack, |el| el.w(px(DIM_90_PX)))
+                            .text_size(px(M3_LABEL_PX))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(p.on_surface_variant.hsla())
+                            .child(mandara_ui::bidi::paragraph(tr(label))),
+                    )
+                    .child(control)
+            };
             list = list.child(
                 div()
-                    .p(px(SPACE_12_PX))
-                    .rounded(px(RADIUS_14_PX))
-                    .bg(p.surface_container_high.with_alpha(ALPHA_50).hsla())
+                    .rounded(px(SHAPE_LG_PX))
+                    .bg(p.surface_container_low.hsla())
+                    .p(px(SPACE_16_PX))
                     .row()
                     .flex_col()
-                    .gap(px(SPACE_8_PX))
+                    .gap(px(SPACE_12_PX))
                     .child(
                         div()
                             .row()
                             .items_center()
-                            .gap(px(SPACE_10_PX))
-                            .child(icon("folder", ICON_16_PX, p.primary))
-                            .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).child(st.path.clone()))
+                            .gap(px(SPACE_12_PX))
+                            .child(div().size(px(DIM_40_PX)).flex_none().rounded_full().bg(p.primary_container.hsla()).row().items_center().justify_center().child(icon("folder", ICON_17_PX, p.primary)))
+                            .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(TEXT_15_PX)).font_weight(FontWeight::MEDIUM).child(st.path.clone()))
                             .child(button(SharedString::from(format!("stack-remove-{i}")), "close", t("Remove"), false, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                                 update_config(cx, move |c| {
                                     if i < c.dock.stacks.len() {
@@ -505,9 +657,9 @@ impl StudioView {
                                 });
                             }))),
                     )
-                    .child(div().row().items_center().gap(px(SPACE_10_PX)).child(label(mandara_i18n::tk("View as"))).child(view))
-                    .child(div().row().items_center().gap(px(SPACE_10_PX)).child(label(mandara_i18n::tk("Sort by"))).child(sort))
-                    .child(div().row().items_center().gap(px(SPACE_10_PX)).child(label(mandara_i18n::tk("Display as"))).child(display)),
+                    .child(line(mandara_i18n::tk("View as"), view))
+                    .child(line(mandara_i18n::tk("Sort by"), sort))
+                    .child(line(mandara_i18n::tk("Display as"), display)),
             );
         }
         let add = self.add_field(
@@ -529,7 +681,8 @@ impl StudioView {
             .into_any_element()
     }
 
-    /// The "Add app…" modal layer, while open.
+    /// The "Add app…" sheet, while open: a shape-xl surface with a search
+    /// pill, selectable app tiles and a tonal footer.
     pub(super) fn dock_picker_layer(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> Option<AnyElement> {
         let st = cx.try_global::<DockPicker>()?;
         if !st.open {
@@ -554,29 +707,30 @@ impl StudioView {
                     .relative()
                     .w(px(PICK_TILE_W_PX))
                     .h(px(PICK_TILE_H_PX))
-                    .rounded(px(RADIUS_14_PX))
+                    .rounded(px(SHAPE_LG_PX))
                     .row()
                     .flex_col()
                     .items_center()
                     .justify_center()
                     .gap(px(SPACE_6_PX))
                     .cursor_pointer()
-                    .when(checked, |el| el.bg(p.primary.with_alpha(ALPHA_16).hsla()))
-                    .hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla()))
+                    .when(checked, |el| el.bg(p.primary_container.hsla()))
+                    .when(!checked, |el| el.hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_6).hsla())))
+                    .active(|s| s.rounded(px(SHAPE_MD_PX)))
                     .child(mandara_ui::plugins::workspaces::app_icon(a.wm_class.as_deref().unwrap_or(&a.id), PICK_ICON_PX, p.on_surface, false, p))
                     .child(div().w_full().px(px(SPACE_6_PX)).text_center().truncate().text_size(px(TEXT_11_5_PX)).child(mandara_ui::kit::ellipsize(&a.name, PICK_NAME_CHARS)))
                     .child(
                         div()
                             .absolute()
-                            .top(px(SPACE_6_PX))
-                            .right(px(SPACE_6_PX))
-                            .size(px(PICK_CHECK_PX))
+                            .top(px(SPACE_8_PX))
+                            .inset_end(px(SPACE_8_PX))
+                            .size(px(DIM_24_PX))
                             .rounded_full()
                             .row()
                             .items_center()
                             .justify_center()
-                            .when(checked, |el| el.bg(p.primary.hsla()).child(icon("check", ICON_12_PX, p.on_primary)))
-                            .when(!checked, |el| el.border_1().border_color(p.on_surface.with_alpha(ALPHA_25).hsla())),
+                            .when(checked, |el| el.bg(p.primary.hsla()).child(icon("check", ICON_14_PX, p.on_primary)))
+                            .when(!checked, |el| el.border_1().border_color(p.outline.with_alpha(ALPHA_30).hsla())),
                     )
                     .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                         let st = picker(cx);
@@ -589,6 +743,17 @@ impl StudioView {
         }
         let empty = results.is_empty();
         let apply_label = if changes == 0 { t("Done").to_string() } else { tf("Apply {n} changes", &[("n", &changes)]) };
+        // The M3 search pill: the field sits bare inside it.
+        let search_pill = div()
+            .h(px(M3_SEARCH_H_PX))
+            .px(px(M3_SEARCH_PAD_X_PX))
+            .rounded_full()
+            .bg(p.surface_container_high.hsla())
+            .row()
+            .items_center()
+            .gap(px(SPACE_10_PX))
+            .child(icon("search", ICON_16_PX, p.on_surface_variant))
+            .child(div().flex_1().min_w(px(0.0)).child(search));
         Some(
             div()
                 .absolute()
@@ -603,19 +768,26 @@ impl StudioView {
                         .occlude()
                         .w(px(PICKER_W_PX))
                         .h(px(PICKER_H_PX))
-                        .rounded(px(RADIUS_22_PX))
+                        .rounded(px(SHAPE_XL_PX))
                         .bg(p.surface_container.hsla())
-                        .p(px(SPACE_18_PX))
+                        .p(px(SPACE_20_PX))
                         .row()
                         .flex_col()
-                        .gap(px(SPACE_12_PX))
+                        .gap(px(SPACE_16_PX))
                         .on_key_down(cx.listener(|_, e: &gpui::KeyDownEvent, _, cx| match e.keystroke.key.as_str() {
                             "escape" => close_picker(false, cx),
                             "enter" => close_picker(true, cx),
                             _ => {}
                         }))
-                        .child(heading(t("Add apps to the Dock"), t("Search your installed apps; checked apps stay in the dock."), p))
-                        .child(div().child(search))
+                        .child(
+                            div()
+                                .row()
+                                .flex_col()
+                                .gap(px(SPACE_3_PX))
+                                .child(div().text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Add apps to the Dock")))
+                                .child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Search your installed apps; checked apps stay in the dock.")))),
+                        )
+                        .child(search_pill)
                         .child({
                             let (scroll, bar) = mandara_ui::scrollbar::keyed("dock-picker-scroll");
                             let list = div()
@@ -625,7 +797,18 @@ impl StudioView {
                                 .overflow_y_scroll()
                                 .track_scroll(&scroll)
                                 .child(grid)
-                                .when(empty, |el| el.child(div().p(px(SPACE_10_PX)).text_color(p.on_surface_variant.hsla()).child(tf("No apps match “{query}”", &[("query", &query)]))));
+                                .when(empty, |el| {
+                                    el.child(
+                                        div()
+                                            .row()
+                                            .flex_col()
+                                            .items_center()
+                                            .gap(px(SPACE_8_PX))
+                                            .py(px(SPACE_30_PX))
+                                            .child(div().size(px(DIM_48_PX)).rounded_full().bg(p.surface_container_high.hsla()).row().items_center().justify_center().child(icon("search", ICON_22_PX, p.on_surface_variant)))
+                                            .child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).child(tf("No apps match “{query}”", &[("query", &query)]))),
+                                    )
+                                });
                             mandara_ui::scrollbar::with_scrollbar(list, &scroll, &bar, p).flex_1().min_h(px(0.0)).flex().flex_col()
                         })
                         .child(
@@ -634,7 +817,23 @@ impl StudioView {
                                 .items_center()
                                 .justify_end()
                                 .gap(px(SPACE_8_PX))
-                                .child(button("dock-picker-cancel", "close", t("Cancel"), false, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| close_picker(false, cx))))
+                                .child(
+                                    div()
+                                        .id("dock-picker-cancel")
+                                        .h(px(DIM_40_PX))
+                                        .px(px(SPACE_16_PX))
+                                        .rounded_full()
+                                        .row()
+                                        .items_center()
+                                        .cursor_pointer()
+                                        .text_size(px(TEXT_13_PX))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(p.primary.hsla())
+                                        .hover(|s| s.bg(p.primary.with_alpha(ALPHA_8).hsla()))
+                                        .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                                        .child(t("Cancel"))
+                                        .on_click(cx.listener(|_, _: &ClickEvent, _, cx| close_picker(false, cx))),
+                                )
                                 .child(button("dock-picker-apply", "check", apply_label, true, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| close_picker(true, cx)))),
                         ),
                 )

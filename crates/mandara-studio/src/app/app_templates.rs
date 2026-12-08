@@ -4,7 +4,7 @@ mod native;
 mod review;
 mod layout;
 
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::{
     Arc,
@@ -21,11 +21,10 @@ use mandara_i18n::{t, tf, tk, tr};
 use mandara_services::app_themes::{catalog::Entry, jobs, manifest::Manifest, paths::Locations};
 use mandara_theme::MandaraPalette;
 use mandara_ui::bidi::Bidi as _;
-use mandara_ui::components::surfaces::Fill;
+use mandara_ui::icons::icon;
 use mandara_ui::state::update_config;
 
 use super::StudioView;
-use super::choice;
 use crate::{text_field::TextField, tokens::*};
 
 fn button(id: impl Into<SharedString>, icon: &'static str, label: impl Into<SharedString>, filled: bool, p: &MandaraPalette) -> gpui::Stateful<gpui::Div> {
@@ -53,7 +52,7 @@ fn switch(id: impl Into<SharedString>, label: impl Into<SharedString>, on: bool,
         .focus_visible(move |style| style.border_color(focus))
         .items_center()
         .child(div().text_size(px(TEXT_12_PX)).child(Into::<SharedString>::into(label)))
-        .child(mandara_ui::plugins::network::switch(on, p))
+        .child(crate::app::expressive::switch(on, p))
 }
 
 struct Job {
@@ -70,14 +69,13 @@ impl Drop for Job {
 struct Row {
     entry: Entry,
     search: String,
-    aliases: SharedString,
 }
 
 impl Row {
     fn new(entry: Entry) -> Self {
-        let aliases = entry.aliases.join(" · ");
+        let aliases = entry.aliases.join(" ");
         let search = format!("{} {} {} {} {aliases}", entry.name, entry.id, entry.source, entry.category).to_lowercase();
-        Self { entry, search, aliases: aliases.into() }
+        Self { entry, search }
     }
 }
 
@@ -124,8 +122,8 @@ fn has_local_template(cfg: &ShellConfig, entry: &Entry) -> bool {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 enum TemplatesPanel {
     #[default]
-    Catalog,
     Native,
+    Catalog,
     Own,
     Sources,
 }
@@ -309,47 +307,38 @@ impl StudioView {
         )
     }
 
-    /// Clickable category filters keep a large catalog to one short list.
+    /// Category filters keep a large catalog to one short list: Material
+    /// filter chips that wrap, each only as wide as its name.
     fn template_category_bar(&self, rows: &[Row], p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
-        let mut categories: BTreeMap<String, usize> = BTreeMap::new();
+        let mut categories: BTreeSet<String> = BTreeSet::new();
         for row in rows {
-            *categories.entry(category_key(&row.entry)).or_default() += 1;
+            categories.insert(category_key(&row.entry));
         }
         let view = cx.entity().downgrade();
-        let mut items = Vec::with_capacity(categories.len() + 1);
-        items.push(choice::ChoiceItem::new(
-            SharedString::from("app-template-category-all"),
-            t("All"),
-            self.app_templates.category.is_none(),
-            {
-                let view = view.clone();
-                move |_, _, cx| {
-                    let _ = view.update(cx, |this, cx| {
-                        this.app_templates.category = None;
-                        cx.notify();
-                    });
-                }
-            },
-        ));
-        for category in categories.keys() {
-            let id = SharedString::from(format!("app-template-category-{category}"));
-            let label = category_label(category);
+        let all = super::compositor_page::chip("app-template-category-all", t("All"), self.app_templates.category.is_none(), p).on_click({
+            let view = view.clone();
+            move |_, _, cx| {
+                let _ = view.update(cx, |this, cx| {
+                    this.app_templates.category = None;
+                    cx.notify();
+                });
+            }
+        });
+        let mut bar = div().row().flex_wrap().items_center().gap(px(SPACE_6_PX)).child(all);
+        for category in categories {
             let active = self.app_templates.category.as_deref() == Some(category.as_str());
+            let id = SharedString::from(format!("app-template-category-{category}"));
+            let label = category_label(&category);
             let selected = category.clone();
             let view = view.clone();
-            items.push(choice::ChoiceItem::new(id, label, active, move |_, _, cx| {
+            bar = bar.child(super::compositor_page::chip(id, label, active, p).on_click(move |_, _, cx| {
                 let _ = view.update(cx, |this, cx| {
                     this.app_templates.category = Some(selected.clone());
                     cx.notify();
                 });
             }));
         }
-        choice::segmented(
-            choice::Room::beside(self.page.column_w),
-            &choice::WIDGET_CHOICE,
-            items,
-            p,
-        )
+        bar.into_any_element()
     }
 
     pub(super) fn app_templates(
@@ -381,13 +370,7 @@ impl StudioView {
                 )
                 .child(div().flex_1())
                 .child(
-                    button(
-                        "app-templates-apply",
-                        "check",
-                        t("Apply app themes now"),
-                        false,
-                        p,
-                    )
+                    super::compositor_page::chip("app-templates-apply", t("Apply app themes now"), false, p)
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         if this.app_templates.busy {
                             return;
@@ -476,23 +459,39 @@ impl StudioView {
                                 .child(self.app_templates.search.as_ref().unwrap().clone()),
                         )
                         .child(
-                            button("app-templates-refresh", "refresh", t("Refresh"), false, p)
+                            div()
+                                .id("app-templates-refresh")
+                                .size(px(DIM_40_PX))
+                                .flex_none()
+                                .rounded_full()
+                                .row()
+                                .items_center()
+                                .justify_center()
+                                .cursor_pointer()
+                                .bg(p.surface_container_high.hsla())
+                                .hover(|s| s.bg(p.primary.with_alpha(ALPHA_12).hsla()))
+                                .child(icon("refresh", ICON_17_PX, p.primary))
                                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                                     this.load_app_templates(true, cx)
                                 })),
                         ),
                 );
-                let rows: Vec<Row> = self
+                let mut rows: Vec<Row> = self
                     .app_templates
                     .rows
                     .iter()
                     .filter(|row| !has_local_template(cfg, &row.entry))
                     .cloned()
                     .collect();
+                // The catalog arrives in its own order: show it by category,
+                // then by name, so the list reads like the filter bar.
+                rows.sort_by(|a, b| {
+                    category_key(&a.entry)
+                        .to_lowercase()
+                        .cmp(&category_key(&b.entry).to_lowercase())
+                        .then_with(|| a.entry.name.to_lowercase().cmp(&b.entry.name.to_lowercase()))
+                });
                 content = content.child(self.template_category_bar(&rows, p, cx));
-                content = content.child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t(
-                    "Imported templates can run app setup commands. Check their instructions before switching them on. Theme changes use installed files without downloading again.",
-                )));
                 if self.app_templates.busy {
                     content = content.child(div().text_size(px(TEXT_12_PX)).child(t("Loading…")));
                 }
@@ -529,7 +528,7 @@ impl StudioView {
                                 .border_2()
                                 .border_color(gpui::transparent_black())
                                 .focus_visible(move |style| style.border_color(focus))
-                                .child(mandara_ui::plugins::network::switch(on, p))
+                                .child(crate::app::expressive::switch(on, p))
                                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                     if this.app_templates.busy {
                                         return;
@@ -544,14 +543,13 @@ impl StudioView {
                                     cx.notify();
                                 }))
                         };
-                        let (fill, edge) = if on {
-                            (Fill(p.primary.with_alpha(ALPHA_8), None), Some((p.primary.with_alpha(ALPHA_35), BORDER_1_PX)))
-                        } else {
-                            (Fill(p.surface_container, None), None)
-                        };
-                        let mut card = super::compositor_page::card_edge(p, fill, edge)
-                            .p(px(SPACE_12_PX))
+                        let mut card = div()
+                            .rounded(px(SHAPE_XL_PX))
+                            .p(px(SPACE_14_PX))
+                            .row()
+                            .flex_col()
                             .gap(px(SPACE_8_PX))
+                            .bg(if on { p.primary_container.hsla() } else { p.surface_container_low.hsla() })
                             .child(
                                 div()
                                     .row()
@@ -568,14 +566,6 @@ impl StudioView {
                                     )
                                     .child(switch),
                             );
-                        if !row.aliases.is_empty() {
-                            card = card.child(
-                                div()
-                                    .text_size(px(TEXT_11_5_PX))
-                                    .text_color(p.on_surface_variant.hsla())
-                                    .child(row.aliases.clone()),
-                            );
-                        }
                         card = card.child(
                             div()
                                 .text_size(px(TEXT_11_5_PX))
@@ -584,29 +574,11 @@ impl StudioView {
                         );
                         let action_entry = entry.clone();
                         let action = if pending {
-                            button(
-                                SharedString::from(format!("app-template-update-{id}")),
-                                "refresh",
-                                t("Applying…"),
-                                false,
-                                p,
-                            )
+                            super::compositor_page::chip(SharedString::from(format!("app-template-update-{id}")), t("Applying…"), false, p)
                         } else if on {
-                            button(
-                                SharedString::from(format!("app-template-update-{id}")),
-                                "refresh",
-                                t("Update template"),
-                                false,
-                                p,
-                            )
+                            super::compositor_page::chip(SharedString::from(format!("app-template-update-{id}")), t("Update template"), false, p)
                         } else {
-                            button(
-                                SharedString::from(format!("app-template-review-{id}")),
-                                "plus",
-                                t("Review"),
-                                false,
-                                p,
-                            )
+                            super::compositor_page::chip(SharedString::from(format!("app-template-review-{id}")), t("Review"), true, p)
                         };
                         card.child(action.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                             if this.app_templates.busy {
@@ -989,9 +961,8 @@ mod tests {
         assert!(matches(&row, &["editor".into(), "community".into()]));
         assert!(!matches(&row, &["terminal".into()]));
         assert!(matches(&row, &["helium".into()]));
-        assert_eq!(row.aliases.as_ref(), "Helium");
         assert_eq!(row.entry.qualified_id(), "community:editor");
-        assert_eq!(Templates::default().panel, TemplatesPanel::Catalog);
+        assert_eq!(Templates::default().panel, TemplatesPanel::Native);
         assert!(
             Manifest::parse_user("[templates]")
                 .unwrap()

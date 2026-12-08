@@ -35,14 +35,11 @@ use mandara_ui::icons::icon;
 use mandara_ui::state::update_config;
 
 use super::compositor_page::{badge, button, card};
-use super::themes_page::{apply_theme, section_head, shell_mock};
+use super::themes_page::{section_head, shell_mock};
 use super::{StudioView, grid};
-use crate::registry::{self, Control, NavGroup, Section, Setting};
+use crate::registry::{self, NavGroup, Section, Setting};
 use crate::tokens::*;
 
-/// The active section's label is lifted off its container (darker in light mode).
-const NAV_ACTIVE_LIGHTEN_DARK: f32 = 0.1;
-const NAV_ACTIVE_LIGHTEN_LIGHT: f32 = -0.05;
 /// The chevron points down when a group is open (a quarter turn).
 const CHEVRON_OPEN_RAD: f32 = std::f32::consts::FRAC_PI_2;
 /// …and towards the reading direction's end when collapsed (RTL: a half turn).
@@ -50,11 +47,9 @@ const CHEVRON_RTL_RAD: f32 = std::f32::consts::PI;
 /// Leading accent bar on the active row while the sidebar has focus.
 const FOCUS_BAR_W_PX: f32 = 3.0;
 const FOCUS_BAR_H_PX: f32 = 14.0;
-/// Angle of the Home hero's fallback gradient (no wallpaper) and of the
-/// group chips' and theme swatches' fills.
-const HERO_GRADIENT_DEG: f32 = 135.0;
-/// The hero's accent wash runs from the reading start (opaque, under the
-/// text) to the end (the wallpaper showing through).
+/// Angle of the Home hero's accent wash over the wallpaper: from the
+/// reading start (opaque, under the text) to the end (the wallpaper
+/// showing through).
 const HERO_WASH_DEG: f32 = 90.0;
 const HERO_WASH_RTL_DEG: f32 = 270.0;
 const HERO_MIN_H_PX: f32 = 230.0;
@@ -76,10 +71,8 @@ const SPARK_H_PX: f32 = 56.0;
 const SPARK_MIN_FRAC: f32 = 0.06;
 const SPARK_GAP_PX: f32 = 2.0;
 const CPU_SPARK_FLOOR_PERCENT: f32 = 5.0;
-/// Theme widget: the mock's height per unit of width, and how many theme
-/// swatches it offers.
+/// Theme widget: the mock's height per unit of width.
 const LOOK_MOCK_ASPECT: f32 = 0.5;
-const HOME_THEME_SWATCHES: usize = 8;
 /// Quick settings tiles.
 const QUICK_TILE_GRID: CardGrid = CardGrid { min_w: 170.0, max_w: 400.0, gap: SPACE_8_PX };
 const QUICK_TILE_MIN_H_PX: f32 = 60.0;
@@ -93,8 +86,10 @@ const HOME_PROFILES_SHOWN: usize = 3;
 /// since the Arabic UI font has no semibold cut (synthesized bold smears
 /// small Arabic text).
 const NAV_STRONG: FontWeight = FontWeight::MEDIUM;
-/// The settings Home offers directly (config paths in the registry).
-pub(super) const QUICK_SETTINGS: &[&str] = &["/theme/mode", "/bar/layout", "/night_light/enabled", "/motion/reduce_motion", "/theme/adjustments/high_contrast"];
+/// The settings Home offers directly (config paths in the registry):
+/// switches only, drawn as Material Expressive tiles. Everything that
+/// changes a style or a layout lives in its own page.
+pub(super) const QUICK_SETTINGS: &[&str] = &["/night_light/enabled", "/motion/reduce_motion", "/theme/adjustments/high_contrast"];
 
 /// Matching settings and pages per section for a search query.
 fn search_hits(query: &str) -> HashMap<Section, usize> {
@@ -211,9 +206,51 @@ impl StudioView {
         true
     }
 
+    /// The search field in an M3 search pill: the leading glyph, the field
+    /// and a clear button while it holds a query. The pill draws the frame;
+    /// the field is bare.
+    pub(super) fn search_pill(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+        use mandara_ui::components::inputs;
+        let focused = inputs::embed(&self.search, cx);
+        let field = self.search.clone();
+        let clear = (!self.query.is_empty()).then(|| {
+            div()
+                .id("studio-search-clear")
+                .size(px(DIM_28_PX))
+                .flex_none()
+                .rounded_full()
+                .row()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla()))
+                .child(icon("close", ICON_14_PX, p.on_surface_variant))
+                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    field.update(cx, |f, cx| {
+                        f.set("");
+                        f.focus(window, cx);
+                    });
+                    this.query.clear();
+                    cx.notify();
+                }))
+        });
+        inputs::search_frame(div(), M3_SEARCH_H_PX / 2.0, focused, p)
+            .rounded_full()
+            .h(px(M3_SEARCH_H_PX))
+            .px(px(M3_SEARCH_PAD_X_PX))
+            .row()
+            .items_center()
+            .gap(px(SPACE_10_PX))
+            .child(icon("search", ICON_17_PX, if focused { p.primary } else { p.on_surface_variant }))
+            .child(div().flex_1().min_w(px(0.0)).child(self.search.clone()))
+            .children(clear)
+            .into_any_element()
+    }
+
     fn nav_item(&self, section: Section, rail: bool, frame: Option<&mandara_config::studio::StudioFrame>, hits: Option<&HashMap<Section, usize>>, focused: bool, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let item_h = frame.map_or(NAV_ITEM_H_PX, |f| f.nav_height);
-        let item_radius = frame.map_or(RADIUS_9_PX, |f| f.nav_radius);
+        // The active destination is a full pill (the frame may square it).
+        let item_radius = frame.map_or(item_h / 2.0, |f| f.nav_radius);
         let active = section == self.section && self.query.is_empty();
         let rtl = mandara_i18n::language().is_rtl();
         let count = hits.map(|h| h.get(&section).copied().unwrap_or(0));
@@ -223,13 +260,14 @@ impl StudioView {
             .h(px(item_h))
             .flex_none()
             .when(rail, |el| el.w(px(DIM_44_PX)).justify_center())
-            .when(!rail, |el| el.px(px(SPACE_10_PX)))
+            .when(!rail, |el| el.px(px(SPACE_12_PX)))
             .rounded(px(item_radius))
+            .active(|el| el.rounded(px(SHAPE_MD_PX)))
             .row()
             .items_center()
             .gap(px(SPACE_10_PX))
             .cursor_pointer()
-            .when(active, |el| el.bg(p.primary_container.hsla()).text_color(p.primary.lighten(if p.is_dark { NAV_ACTIVE_LIGHTEN_DARK } else { NAV_ACTIVE_LIGHTEN_LIGHT }).hsla()))
+            .when(active, |el| el.bg(p.primary_container.hsla()).text_color(p.primary.hsla()))
             .when(!active, |el| el.hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_6).hsla())))
             .when(count == Some(0), |el| el.opacity(NAV_NO_MATCH_ALPHA))
             // Keyboard focus: a short accent bar at the row's leading edge.
@@ -276,12 +314,12 @@ impl StudioView {
             .mt(px(NAV_GROUP_GAP_PX))
             .h(px(NAV_HEADER_H_PX))
             .flex_none()
-            .px(px(SPACE_10_PX))
-            .rounded(px(RADIUS_8_PX))
+            .px(px(SPACE_12_PX))
+            .rounded_full()
             .row()
             .items_center()
             .gap(px(SPACE_6_PX))
-            .text_size(px(TEXT_11_5_PX))
+            .text_size(px(M3_LABEL_PX))
             .font_weight(NAV_STRONG)
             .text_color(p.on_surface_variant.hsla())
             .when(!searching, |el| el.cursor_pointer().hover(|s| s.text_color(p.on_surface.hsla())))
@@ -316,7 +354,7 @@ impl StudioView {
             .child(div().h(px(SPACE_4_PX)).flex_none())
             // The rail moves the search into the page header; keep the
             // child count stable for scroll-into-view.
-            .child(div().flex_none().when(!rail, |el| el.pb(px(SPACE_10_PX)).child(self.search.clone())))
+            .child(div().flex_none().when(!rail, |el| el.pb(px(SPACE_10_PX)).child(self.search_pill(p, cx))))
             .child(self.nav_item(Section::Home, rail, frame, hits.as_ref(), focused, p, cx));
         for group in NavGroup::ALL {
             let open = searching || rail || !self.ui.is_collapsed(group);
@@ -342,7 +380,6 @@ impl StudioView {
         // Sample the shell only while Home is on screen and the window can
         // be seen.
         self.poll_performance(window, cx);
-        let fonts = mandara_ui::fonts::fonts(cx);
         let column = self.page.column_w;
         let split = column >= BENTO_SPLIT_MIN_W_PX;
         let wide_w = if split { ((column - BENTO_GAP_PX) * BENTO_WIDE_SHARE).floor() } else { column };
@@ -359,7 +396,7 @@ impl StudioView {
             .row()
             .flex_col()
             .gap(px(SPACE_14_PX))
-            .child(section_head(t("Browse settings"), t("Every page of Studio, by group"), Vec::new(), fonts.display.clone(), p))
+            .child(section_head(t("Browse settings"), t("Every page of Studio, by group"), Vec::new(), SharedString::from(mandara_ui::fonts::UNBOUNDED), p))
             .child(fit.render(cards));
         div().row().flex_col().gap(px(PAGE_SECTION_GAP_PX)).child(div().row().flex_col().gap(px(BENTO_GAP_PX)).child(hero).child(bento)).child(browse).into_any_element()
     }
@@ -367,7 +404,6 @@ impl StudioView {
     /// The greeting: the wallpaper under an accent wash, the date, the
     /// theme and compositor, and the most used shortcuts.
     fn home_hero(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
-        let fonts = mandara_ui::fonts::fonts(cx);
         let rtl = mandara_i18n::language().is_rtl();
         let thumb = cfg.wallpaper.path.clone().and_then(|path| self.wallpaper_assets(&path, cx).0);
         let now = chrono::Local::now();
@@ -387,8 +423,8 @@ impl StudioView {
             .relative()
             .overflow_hidden()
             .min_h(px(HERO_MIN_H_PX))
-            .rounded(px(RADIUS_26_PX))
-            .bg(mandara_core::oklab_gradient(HERO_GRADIENT_DEG, p.primary_container, p.tertiary.with_alpha(ALPHA_35)))
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.primary_container.hsla())
             // Sized explicitly: an image only covers a box whose size it
             // doesn't have to infer.
             .when_some(thumb, |el, thumb| el.child(img(thumb).absolute().top_0().left_0().w(px(self.page.column_w)).h_full().object_fit(gpui::ObjectFit::Cover)))
@@ -402,7 +438,7 @@ impl StudioView {
                     .cross_start()
                     .gap(px(SPACE_6_PX))
                     .child(div().text_size(px(TEXT_13_PX)).font_weight(NAV_STRONG).text_color(p.primary.hsla()).child(mandara_ui::widgets::clock::long_date(&now)))
-                    .child(div().font_family(fonts.display.clone()).text_size(px(HERO_GREETING_PX)).font_weight(FontWeight::SEMIBOLD).child(greeting))
+                    .child(div().font_family(mandara_ui::fonts::UNBOUNDED).text_size(px(HERO_GREETING_PX)).font_weight(FontWeight::MEDIUM).child(greeting))
                     .child(div().text_size(px(TEXT_13_PX)).text_color(p.on_surface_variant.hsla()).child(format!("{theme} · {}", tf("{mode} theme · {compositor}", &[("mode", &mode), ("compositor", &compositor)]))))
                     .child(
                         div()
@@ -523,11 +559,10 @@ impl StudioView {
         let dark = cfg.theme.mode.is_dark();
         let theme = mandara_core::theme_entity(cx).read(cx).target().name.clone();
         let thumb = cfg.wallpaper.path.clone().and_then(|path| self.wallpaper_assets(&path, cx).0);
-        let active = match &cfg.theme.source {
-            mandara_theme::ThemeSource::Preset { preset } => Some(preset.clone()),
-            _ => None,
+        let source = match &cfg.theme.source {
+            mandara_theme::ThemeSource::Preset { .. } => t("Designed theme"),
+            _ => t("From your wallpaper"),
         };
-        let source = if active.is_some() { t("Designed theme") } else { t("From your wallpaper") };
         let flip = div()
             .id("home-mode")
             .cursor_pointer()
@@ -543,35 +578,6 @@ impl StudioView {
         let head = widget_head("droplet", t("Theme"), vec![flip.into_any_element()], p);
         let mock_w = inner_w.max(0.0);
         let mock = shell_mock(p, thumb, mock_w, (mock_w * LOOK_MOCK_ASPECT).floor(), RADIUS_14_PX, true);
-        let gallery = self.theme_gallery(dark);
-        let swatches = gallery.themes_iter().take(HOME_THEME_SWATCHES).enumerate().map(|(i, (def, tp))| {
-            let on = active.as_deref() == Some(def.id.as_str());
-            let id = def.id.clone();
-            div()
-                .id(("home-theme", i))
-                .size(px(DIM_28_PX))
-                .flex_none()
-                .rounded_full()
-                .cursor_pointer()
-                .border_2()
-                .border_color(if on { p.on_surface.hsla() } else { tp.surface_base.hsla() })
-                .bg(mandara_core::oklab_gradient(HERO_GRADIENT_DEG, tp.primary, tp.tertiary))
-                .hover(|s| s.border_color(p.on_surface.with_alpha(ALPHA_50).hsla()))
-                .on_click(move |_: &ClickEvent, _, cx| apply_theme(id.clone(), cx))
-        });
-        let all = div()
-            .id("home-all-themes")
-            .cursor_pointer()
-            .h(px(DIM_28_PX))
-            .px(px(SPACE_10_PX))
-            .rounded_full()
-            .row()
-            .items_center()
-            .text_size(px(TEXT_12_PX))
-            .text_color(p.primary.hsla())
-            .hover(|s| s.bg(p.primary.with_alpha(ALPHA_12).hsla()))
-            .child(t("All themes"))
-            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show(Section::Themes, cx)));
         widget(p)
             .child(head)
             .child(mock)
@@ -584,36 +590,18 @@ impl StudioView {
                     .child(div().font_family(fonts.display.clone()).text_size(px(TEXT_17_PX)).font_weight(FontWeight::SEMIBOLD).child(SharedString::from(theme)))
                     .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(format!("{} · {source}", if dark { t("Dark") } else { t("Light") }))),
             )
-            .child(div().row().flex_wrap().items_center().gap(px(SPACE_6_PX)).children(swatches).child(all))
             .into_any_element()
     }
 
-    /// Quick settings: choices as rows, switches as Control Center tiles
-    /// (the whole tile flips it).
+    /// Quick settings: the switches Home offers, as Material Expressive
+    /// tiles (the whole tile flips it). Choices and style pickers stay on
+    /// their own pages.
     fn home_quick(&mut self, cfg: &ShellConfig, inner_w: f32, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let head = widget_head("sliders", t("Quick settings"), Vec::new(), p);
         let settings: Vec<Setting> = QUICK_SETTINGS.iter().filter_map(|path| registry::by_path(path)).cloned().collect();
-        let mut choices = div().row().flex_col().gap(px(SPACE_10_PX));
-        let mut tiles = Vec::new();
-        for s in &settings {
-            if s.control == Control::Toggle {
-                tiles.push(self.quick_tile(s, cfg, p, cx));
-                continue;
-            }
-            let control = self.control(s, super::choice::Room::beside(inner_w), cfg, p, cx);
-            choices = choices.child(
-                div()
-                    .row()
-                    .flex_wrap()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(SPACE_10_PX))
-                    .child(div().row().items_center().gap(px(SPACE_8_PX)).child(icon(quick_icon(s.path), ICON_15_PX, p.on_surface_variant)).child(div().text_size(px(TEXT_13_PX)).font_weight(NAV_STRONG).child(tr(s.label))))
-                    .child(control),
-            );
-        }
+        let tiles: Vec<AnyElement> = settings.iter().map(|s| self.quick_tile(s, cfg, p, cx)).collect();
         let fit = grid::fit(inner_w, QUICK_TILE_GRID).balanced(tiles.len());
-        widget(p).child(head).child(choices).child(fit.render(tiles)).into_any_element()
+        widget(p).child(head).child(fit.render(tiles)).into_any_element()
     }
 
     fn quick_tile(&mut self, s: &Setting, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
@@ -631,7 +619,7 @@ impl StudioView {
             .flex_1()
             .min_h(px(QUICK_TILE_MIN_H_PX))
             .p(px(SPACE_12_PX))
-            .rounded(px(RADIUS_18_PX))
+            .rounded(px(SHAPE_LG_PX))
             .bg(bg.hsla())
             .row()
             .items_center()
@@ -658,7 +646,7 @@ impl StudioView {
     fn home_recent(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let (changes, total) = super::profiles_page::recent_changes(HOME_RECENT_SHOWN, cx);
         let names = super::profiles_page::profile_names(cx);
-        let undo = (total > 0).then(|| button("home-undo", "undo", t("Undo"), false, p).on_click(|_, _, cx| super::profiles_page::undo_last(cx)).into_any_element());
+        let undo = (total > 0).then(|| home_pill("home-undo", "undo", t("Undo"), p).on_click(|_, _, cx| super::profiles_page::undo_last(cx)).into_any_element());
         let head = widget_head("clock", t("Recent changes"), undo.into_iter().collect(), p);
         let list = if changes.is_empty() {
             div()
@@ -685,23 +673,9 @@ impl StudioView {
                 .into_any_element()
         };
         let profiles = names.iter().take(HOME_PROFILES_SHOWN).enumerate().map(|(i, name)| {
-            div()
-                .id(("home-profile", i))
-                .cursor_pointer()
-                .h(px(DIM_28_PX))
-                .px(px(SPACE_10_PX))
-                .rounded_full()
-                .row()
-                .items_center()
-                .gap(px(SPACE_6_PX))
-                .bg(p.surface_container_high.hsla())
-                .hover(|s| s.bg(p.primary.with_alpha(ALPHA_12).hsla()))
-                .text_size(px(TEXT_12_PX))
-                .child(icon("user", ICON_12_PX, p.primary))
-                .child(name.clone())
-                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show(Section::Profiles, cx)))
+            home_pill(("home-profile", i), "user", name.clone(), p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show(Section::Profiles, cx)))
         });
-        let shortcut = button("home-profiles", Section::Profiles.icon(), Section::Profiles.label(), false, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show(Section::Profiles, cx)));
+        let shortcut = home_pill("home-profiles", Section::Profiles.icon(), Section::Profiles.label(), p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show(Section::Profiles, cx)));
         widget(p)
             .child(head)
             .child(div().flex_1().child(list))
@@ -752,8 +726,8 @@ impl StudioView {
                         div()
                             .size(px(HOME_CHIP_PX))
                             .flex_none()
-                            .rounded(px(RADIUS_14_PX))
-                            .bg(mandara_core::oklab_gradient(HERO_GRADIENT_DEG, p.primary_container, p.tertiary.with_alpha(ALPHA_35)))
+                            .rounded(px(SHAPE_LG_PX))
+                            .bg(p.primary_container.hsla())
                             .row()
                             .items_center()
                             .justify_center()
@@ -779,7 +753,27 @@ impl StudioView {
 
 /// A Home widget card.
 fn widget(p: &MandaraPalette) -> gpui::Div {
-    div().flex_1().clip_rounded().rounded(px(RADIUS_26_PX)).bg(p.surface_container.hsla()).p(px(WIDGET_PAD_PX)).row().flex_col().gap(px(SPACE_14_PX))
+    div().flex_1().clip_rounded().rounded(px(SHAPE_XL_PX)).bg(p.surface_container.hsla()).p(px(WIDGET_PAD_PX)).row().flex_col().gap(px(SPACE_14_PX))
+}
+
+/// A compact action pill on a Home widget (Undo, a saved profile, a page
+/// shortcut): one height and one fill, so a row never mixes sizes.
+fn home_pill(id: impl Into<gpui::ElementId>, glyph: &'static str, label: impl Into<SharedString>, p: &MandaraPalette) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(id)
+        .h(px(M3_CHIP_H_PX))
+        .px(px(M3_CHIP_PAD_X_PX))
+        .rounded_full()
+        .row()
+        .flex_none()
+        .items_center()
+        .gap(px(SPACE_6_PX))
+        .cursor_pointer()
+        .bg(p.surface_container_high.hsla())
+        .hover(|s| s.bg(p.primary.with_alpha(ALPHA_12).hsla()))
+        .text_size(px(TEXT_12_PX))
+        .child(icon(glyph, ICON_13_PX, p.primary))
+        .child(label.into())
 }
 
 /// A widget's title row: an icon chip, the title and controls at the end.
@@ -806,8 +800,6 @@ fn bento_row(split: bool, items: [(AnyElement, f32); 2]) -> AnyElement {
 /// The icon of a quick setting.
 fn quick_icon(path: &str) -> &'static str {
     match path {
-        "/theme/mode" => "moon",
-        "/bar/layout" => "window",
         "/night_light/enabled" => "sunset",
         "/motion/reduce_motion" => "waves",
         "/theme/adjustments/high_contrast" => "eye",

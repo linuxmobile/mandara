@@ -21,7 +21,7 @@ use mandara_ui::state::update_config;
 
 use super::StudioView;
 use super::launcher_data::USAGE_ROWS;
-use super::compositor_page::{badge, button, card, heading, tip};
+use super::compositor_page::{badge, button, tip};
 use super::themes_page::section_head;
 use crate::registry::{self, Section};
 use crate::registry::workflow_settings::{APPS, BEACON, GENERAL, GRID, LAUNCHING, LOOK, PROVIDERS, RANKING, RESULTS};
@@ -48,7 +48,9 @@ pub(super) const LAUNCHER_POSITION_PATH: &str = "/launcher/look/position";
 /// Launcher looks: the card grid. `max_w ≥ 1.5 × min_w + gap`, so a row of
 /// two or more cards always fills the column exactly.
 const LOOK_GRID: CardGrid = CardGrid { min_w: 200.0, max_w: 620.0, gap: SPACE_14_PX };
-/// A look card's padding, inside its 2 px ring.
+/// A look card's padding. The active card has no ring any more: the 2 px the
+/// ring took is padding now, so every slot keeps its size (and the
+/// one-height test keeps its sum).
 const LOOK_PAD_PX: f32 = SPACE_8_PX;
 /// Lines of a look's description. It is clamped, and every slot of the card
 /// has a fixed height, so all cards are exactly as tall whatever the
@@ -198,6 +200,8 @@ impl StudioView {
         let in_groups = |groups: &'static [&'static str]| registry::in_section(Section::Launcher).filter(move |s| groups.contains(&s.group) && s.path != LAUNCHER_POSITION_PATH);
 
         let looks = self.launcher_looks(cfg, p, cx);
+        // The placement diagram is the page's hero: one card, its screen
+        // diagram beside the position choices (no mat around it).
         let placement_card = self.launcher_placement(cfg, p, cx);
         let placement_rows = self.rows(in_groups(PLACEMENT_GROUPS), cfg, p, cx);
         let placement = page_section(
@@ -209,7 +213,7 @@ impl StudioView {
         let button_rows = self.group_card(&button_list, self.page.column_w - 2.0 * SPACE_6_PX, cfg, p, cx);
         let launcher_button = page_section(
             section_head(t("Launcher button"), t("The icon on the bar's launcher button"), vec![], display.clone(), p),
-            [div().rounded(px(RADIUS_20_PX)).bg(p.surface_container.hsla()).p(px(SPACE_6_PX)).child(button_rows).into_any_element()],
+            [div().rounded(px(SHAPE_XL_PX)).bg(p.surface_container_low.hsla()).p(px(SPACE_6_PX)).child(button_rows).into_any_element()],
         );
 
         let results_rows = self.rows(in_groups(RESULTS_GROUPS), cfg, p, cx);
@@ -240,18 +244,22 @@ impl StudioView {
         let active = LauncherLookPreset::active(&cfg.launcher.look).map(|l| l.id);
         let fit = super::grid::fit(self.page.column_w, LOOK_GRID).balanced(LAUNCHER_LOOKS.len());
         let mini_w = (fit.card_w - 2.0 * (LOOK_PAD_PX + BORDER_2_PX)).max(0.0);
-        let tag = |text: String| {
+        // A look's tags (its layout and where it opens): small tonal pills,
+        // tinted with the card's own tone when it is the active one.
+        let tag = |text: String, on: bool| {
+            let (bg, fg) = if on { (p.primary.with_alpha(ALPHA_12), p.primary) } else { (p.on_surface.with_alpha(ALPHA_8), p.on_surface_variant) };
             div()
                 .min_w(px(0.0))
-                .h(px(LOOK_TAG_H_PX))
+                .h(px(M3_BADGE_H_PX))
                 .px(px(SPACE_8_PX))
                 .rounded_full()
-                .bg(p.on_surface.with_alpha(ALPHA_6).hsla())
+                .bg(bg.hsla())
                 .row()
                 .items_center()
                 .overflow_hidden()
-                .text_size(px(TEXT_11_PX))
-                .text_color(p.on_surface_variant.hsla())
+                .text_size(px(M3_LABEL_PX))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(fg.hsla())
                 .child(div().min_w(px(0.0)).truncate().child(text))
         };
         let cards: Vec<AnyElement> = LAUNCHER_LOOKS
@@ -259,24 +267,20 @@ impl StudioView {
             .map(|preset| {
                 let on = active == Some(preset.id);
                 let preset = *preset;
+                // The active look says so with a check seat, not a ring.
                 let preview = div().relative().flex_none().child(look_mini(&preset, mini_w, p)).when(on, |el| {
                     el.child(
                         div()
                             .absolute()
                             .top(px(SPACE_8_PX))
                             .inset_end(px(SPACE_8_PX))
-                            .px(px(SPACE_8_PX))
-                            .h(px(DIM_20_PX))
+                            .size(px(DIM_22_PX))
                             .rounded_full()
                             .row()
                             .items_center()
-                            .gap(px(SPACE_4_PX))
+                            .justify_center()
                             .bg(p.primary.hsla())
-                            .text_color(p.on_primary.hsla())
-                            .text_size(px(TEXT_10_5_PX))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(icon("check", ICON_11_PX, p.on_primary))
-                            .child(t("Active")),
+                            .child(icon("check", ICON_12_PX, p.on_primary)),
                     )
                 });
                 let text = div()
@@ -292,42 +296,41 @@ impl StudioView {
                             .h(px(LOOK_TITLE_H_PX))
                             .row()
                             .items_center()
-                            .child(div().min_w(px(0.0)).truncate().font_family(fonts.display.clone()).text_size(px(TEXT_15_PX)).font_weight(FontWeight::SEMIBOLD).text_color(if on { p.primary.hsla() } else { p.on_surface.hsla() }).child(tr(preset.name))),
+                            .child(div().min_w(px(0.0)).truncate().font_family(fonts.display.clone()).text_size(px(M3_TITLE_PX)).font_weight(FontWeight::MEDIUM).text_color(if on { p.primary.hsla() } else { p.on_surface.hsla() }).child(tr(preset.name))),
                     )
-                    .child(div().h(px(LOOK_BLURB_H_PX)).overflow_hidden().text_size(px(TEXT_11_5_PX)).line_height(px(LEADING_16_PX)).text_color(p.on_surface_variant.hsla()).line_clamp(LOOK_BLURB_LINES).child(mandara_ui::bidi::paragraph(tr(preset.blurb))))
-                    .child(div().h(px(LOOK_TAG_H_PX)).row().items_center().gap(px(SPACE_6_PX)).overflow_hidden().child(tag(layout_label(preset.layout))).child(tag(super::launcher_placement::label(preset.position).to_string())));
+                    .child(div().h(px(LOOK_BLURB_H_PX)).overflow_hidden().text_size(px(TEXT_12_PX)).line_height(px(LEADING_16_PX)).text_color(p.on_surface_variant.hsla()).line_clamp(LOOK_BLURB_LINES).child(mandara_ui::bidi::paragraph(tr(preset.blurb))))
+                    .child(div().h(px(LOOK_TAG_H_PX)).row().items_center().gap(px(SPACE_6_PX)).overflow_hidden().child(tag(layout_label(preset.layout), on)).child(tag(super::launcher_placement::label(preset.position).to_string(), on)));
                 div()
                     .id(SharedString::from(format!("launcher-look-{}", preset.id)))
                     .flex_none()
                     .w_full()
                     .h(px(LOOK_CARD_H_PX))
-                    .p(px(LOOK_PAD_PX))
+                    .p(px(LOOK_PAD_PX + BORDER_2_PX))
                     .clip_rounded()
-                    .rounded(px(RADIUS_22_PX))
+                    .rounded(px(SHAPE_XL_PX))
                     .row()
                     .flex_col()
                     .cursor_pointer()
-                    .bg(p.surface_container.hsla())
-                    .border_2()
-                    .border_color(if on { p.primary.hsla() } else { p.outline.with_alpha(ALPHA_12).hsla() })
-                    .when(!on, |el| el.hover(|s| s.border_color(p.primary.with_alpha(ALPHA_55).hsla())))
+                    .bg(if on { p.primary_container.hsla() } else { p.surface_container_low.hsla() })
+                    .when(!on, |el| el.hover(|s| s.bg(p.surface_container_high.hsla())))
                     .child(preview)
                     .child(text)
                     .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| update_config(cx, move |c| preset.apply(&mut c.launcher.look))))
                     .into_any_element()
             })
             .collect();
+        // A mixed setup: a tonal note, not a look card.
         let custom = active.is_none().then(|| {
             div()
                 .row()
                 .items_center()
-                .gap(px(SPACE_10_PX))
+                .gap(px(SPACE_12_PX))
                 .px(px(SPACE_14_PX))
                 .py(px(SPACE_10_PX))
-                .rounded(px(RADIUS_16_PX))
-                .bg(p.surface_container.hsla())
-                .child(icon("sliders", ICON_14_PX, p.primary))
-                .child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Customized: your own mix of the settings below. Pick a look to start over from it."))))
+                .rounded(px(SHAPE_LG_PX))
+                .bg(p.surface_container_high.hsla())
+                .child(div().size(px(DIM_32_PX)).flex_none().rounded_full().bg(p.primary_container.hsla()).row().items_center().justify_center().child(icon("sliders", ICON_16_PX, p.primary)))
+                .child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Customized: your own mix of the settings below. Pick a look to start over from it."))))
         });
         let preview = button("launcher-look-preview", "eye", t("Preview"), false, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| shell_ipc(cx, &["launcher", "open"])));
         div()
@@ -365,10 +368,42 @@ impl StudioView {
 
     /// Your names and icons for apps (`[launcher.overrides]`).
     fn launcher_names(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
-        let Some(data) = self.launcher_data.snapshot().cloned() else {
-            return card(p).child(heading(t("Your names & icons"), t("Applies in the launcher (and the dock). Empty fields keep the app's own name or icon."), p)).child(t("Loading…")).into_any_element();
+        // The group's header, shared by the loading state and the list.
+        let header = |count: usize, p: &MandaraPalette| {
+            div()
+                .row()
+                .items_center()
+                .gap(px(SPACE_12_PX))
+                .child(div().size(px(DIM_40_PX)).flex_none().rounded(px(SHAPE_SM_PX)).bg(p.primary_container.hsla()).row().items_center().justify_center().child(icon("grid", ICON_22_PX, p.primary)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .row()
+                        .flex_col()
+                        .gap(px(SPACE_3_PX))
+                        .child(div().text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Your names & icons")))
+                        .child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Applies in the launcher (and the dock). Empty fields keep the app's own name or icon.")))),
+                )
+                .when(count > 0, |el| el.child(badge(count.to_string(), p.primary)))
         };
-        let mut rows = div().row().flex_col().gap(px(SPACE_8_PX));
+        // The grouped list: one tonal container whose rows separate by tone.
+        let surface = |p: &MandaraPalette| div().rounded(px(SHAPE_XL_PX)).bg(p.surface_container_low.hsla()).p(px(SPACE_14_PX)).row().flex_col().gap(px(SPACE_12_PX));
+        let Some(data) = self.launcher_data.snapshot().cloned() else {
+            return surface(p)
+                .child(header(cfg.launcher.overrides.len(), p))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_10_PX))
+                        .child(div().size(px(DIM_32_PX)).flex_none().rounded(px(SHAPE_SM_PX)).bg(p.surface_container_high.hsla()).row().items_center().justify_center().child(icon("grid", ICON_16_PX, p.on_surface_variant)))
+                        .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Loading…"))),
+                )
+                .into_any_element();
+        };
+        let mono = mandara_ui::fonts::fonts(cx).mono.clone();
+        let mut rows = div().row().flex_col();
         for (id, o) in &cfg.launcher.overrides {
             let (id_name, id_icon, id_del) = (id.clone(), id.clone(), id.clone());
             let name = self.list_field(format!("ovr-{id}-name"), &o.name, t("Name"), Rc::new(move |c, v| if let Some(o) = c.launcher.overrides.get_mut(&id_name) { o.name = v.trim().to_string() }), cx);
@@ -378,12 +413,13 @@ impl StudioView {
             let original = app.map(|app| app.name.clone()).unwrap_or_else(|| t("not installed").into());
             rows = rows.child(
                 div()
-                    .p(px(SPACE_10_PX))
-                    .rounded(px(RADIUS_14_PX))
-                    .bg(p.surface_container_high.with_alpha(ALPHA_50).hsla())
+                    .w_full()
+                    .px(px(SPACE_12_PX))
+                    .py(px(SPACE_8_PX))
+                    .rounded(px(SHAPE_LG_PX))
                     .row()
-                    .when(self.stack_rows, |el| el.flex_col())
-                    .items_center()
+                    .when(self.stack_rows, |el| el.flex_col().items_start())
+                    .when(!self.stack_rows, |el| el.items_center())
                     .gap(px(SPACE_10_PX))
                     .child(
                         div()
@@ -392,7 +428,7 @@ impl StudioView {
                             .row()
                             .items_center()
                             .gap(px(SPACE_10_PX))
-                            .child(div().flex_none().size(px(DIM_36_PX)).rounded(px(RADIUS_12_PX)).bg(p.surface_container_high.hsla()).row().items_center().justify_center().child(mandara_ui::icons::any_icon(if shown_icon.is_empty() { "grid" } else { shown_icon }, ICON_22_PX, p.on_surface_variant)))
+                            .child(div().flex_none().size(px(DIM_40_PX)).rounded(px(SHAPE_SM_PX)).bg(p.surface_container_high.hsla()).row().items_center().justify_center().child(mandara_ui::icons::any_icon(if shown_icon.is_empty() { "grid" } else { shown_icon }, ICON_22_PX, p.on_surface_variant)))
                             .child(
                                 div()
                                     .flex_1()
@@ -400,8 +436,8 @@ impl StudioView {
                                     .row()
                                     .flex_col()
                                     .gap(px(SPACE_3_PX))
-                                    .child(div().truncate().font_weight(FontWeight::MEDIUM).child(original))
-                                    .child(div().truncate().text_size(px(TEXT_11_PX)).text_color(p.on_surface_variant.hsla()).child(id.clone())),
+                                    .child(div().truncate().text_size(px(TEXT_15_PX)).font_weight(FontWeight::MEDIUM).child(original))
+                                    .child(div().truncate().font_family(mono.clone()).text_size(px(TEXT_11_PX)).text_color(p.on_surface_variant.hsla()).child(id.clone())),
                             ),
                     )
                     .child(div().flex_1().min_w(px(DIM_120_PX)).child(name))
@@ -409,7 +445,7 @@ impl StudioView {
                     .child(
                         div()
                             .id(SharedString::from(format!("ovr-del-{id}")))
-                            .size(px(DIM_32_PX))
+                            .size(px(DIM_40_PX))
                             .flex_none()
                             .rounded_full()
                             .row()
@@ -418,7 +454,7 @@ impl StudioView {
                             .cursor_pointer()
                             .hover(|s| s.bg(p.urgent_coral.with_alpha(ALPHA_14).hsla()))
                             .tooltip(tip(t("Delete"), p))
-                            .child(icon("trash", ICON_15_PX, p.on_surface_variant))
+                            .child(icon("trash", ICON_16_PX, p.on_surface_variant))
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                 this.list_fields.retain(|k, _| !k.starts_with("ovr-"));
                                 let id = id_del.clone();
@@ -445,8 +481,20 @@ impl StudioView {
             }),
             cx,
         );
-        rows = rows.child(div().row().items_center().gap(px(SPACE_10_PX)).child(icon("plus", ICON_14_PX, p.primary)).child(div().flex_1().min_w(px(0.0)).child(add)));
-        card(p).child(heading(t("Your names & icons"), t("Applies in the launcher (and the dock). Empty fields keep the app's own name or icon."), p)).child(rows).into_any_element()
+        // The add field in a pill row, with its plus seat.
+        rows = rows.child(
+            div()
+                .h(px(M3_TOUCH_TARGET_PX))
+                .px(px(SPACE_6_PX))
+                .rounded_full()
+                .bg(p.surface_container_high.hsla())
+                .row()
+                .items_center()
+                .gap(px(SPACE_8_PX))
+                .child(div().size(px(DIM_32_PX)).flex_none().rounded_full().bg(p.primary_container.hsla()).row().items_center().justify_center().child(icon("plus", ICON_16_PX, p.primary)))
+                .child(div().flex_1().min_w(px(0.0)).child(add)),
+        );
+        surface(p).child(header(cfg.launcher.overrides.len(), p)).child(rows).into_any_element()
     }
 
     /// What the ranking has learnt: the most-used results by frecency.
@@ -457,15 +505,39 @@ impl StudioView {
         let accent = p.primary;
         let usage_rows = usage.iter().enumerate().map(|(n, row)| {
             let frac = (row.score / max) as f32;
+            let top = n == 0;
+            // The app's own icon in the seat (a command or a vanished app
+            // keeps a neutral glyph).
+            let glyph = data.and_then(|data| data.resolve(&row.label)).and_then(|app| app.icon.as_deref()).unwrap_or("grid");
             div()
                 .row()
                 .items_center()
                 .gap(px(SPACE_10_PX))
-                .child(div().w(px(DIM_20_PX)).flex_none().text_size(px(TEXT_11_PX)).font_features(mandara_ui::fonts::tabular_nums()).text_color(p.on_surface_variant.with_alpha(ALPHA_70).hsla()).child(format!("{}", n + 1)))
-                .child(div().w(px(DIM_200_PX)).flex_none().truncate().text_size(px(TEXT_12_5_PX)).child(row.label.clone()))
+                .child(
+                    div()
+                        .size(px(DIM_32_PX))
+                        .flex_none()
+                        .rounded(px(SHAPE_SM_PX))
+                        .bg(if top { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+                        .row()
+                        .items_center()
+                        .justify_center()
+                        .child(mandara_ui::icons::any_icon(glyph, ICON_16_PX, if top { p.primary } else { p.on_surface_variant })),
+                )
+                .child(
+                    div()
+                        .w(px(DIM_150_PX))
+                        .flex_none()
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_6_PX))
+                        .child(div().w(px(DIM_16_PX)).flex_none().text_end().text_size(px(TEXT_11_PX)).font_features(mandara_ui::fonts::tabular_nums()).text_color(p.on_surface_variant.with_alpha(ALPHA_70).hsla()).child(format!("{}", n + 1)))
+                        .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(TEXT_12_5_PX)).child(row.label.clone())),
+                )
                 .child(
                     div()
                         .flex_1()
+                        .min_w(px(0.0))
                         .h(px(USAGE_BAR_PX))
                         .rounded_full()
                         .bg(p.on_surface.with_alpha(ALPHA_8).hsla())
@@ -473,21 +545,45 @@ impl StudioView {
                 )
                 .child(div().w(px(DIM_44_PX)).flex_none().text_end().text_size(px(TEXT_11_PX)).font_features(mandara_ui::fonts::tabular_nums()).text_color(p.on_surface_variant.hsla()).child(row.display.clone()))
         });
+        // A designed state instead of a bare line: a seat, then the reason.
+        let state_row = |glyph: &'static str, text: &'static str| {
+            div()
+                .row()
+                .items_center()
+                .gap(px(SPACE_10_PX))
+                .child(div().size(px(DIM_32_PX)).flex_none().rounded(px(SHAPE_SM_PX)).bg(p.surface_container_high.hsla()).row().items_center().justify_center().child(icon(glyph, ICON_16_PX, p.on_surface_variant)))
+                .child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(text))
+        };
         let learnt = if data.is_none() {
-            div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("Loading…")).into_any_element()
+            state_row("clock", t("Loading…")).into_any_element()
         } else if usage.is_empty() {
-            div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(if cfg.launcher.usage.track { t("Nothing learnt yet: open a few apps from the launcher") } else { t("Usage tracking is off") }).into_any_element()
+            state_row("clock", if cfg.launcher.usage.track { t("Nothing learnt yet: open a few apps from the launcher") } else { t("Usage tracking is off") }).into_any_element()
         } else {
             div().row().flex_col().gap(px(SPACE_8_PX)).children(usage_rows).into_any_element()
         };
-        card(p)
+        div()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(SPACE_16_PX))
+            .row()
+            .flex_col()
+            .gap(px(SPACE_12_PX))
             .child(
                 div()
                     .row()
                     .items_center()
                     .gap(px(SPACE_12_PX))
-                    .child(div().flex_none().size(px(DIM_36_PX)).rounded(px(RADIUS_12_PX)).bg(p.primary.with_alpha(ALPHA_14).hsla()).row().items_center().justify_center().child(icon("clock", ICON_16_PX, p.primary)))
-                    .child(div().flex_1().min_w(px(0.0)).child(heading(t("What the launcher has learnt"), t("Launches count more when recent; the weight halves every few days (Ranking above)."), p)))
+                    .child(div().flex_none().size(px(DIM_40_PX)).rounded(px(SHAPE_SM_PX)).bg(p.primary_container.hsla()).row().items_center().justify_center().child(icon("clock", ICON_22_PX, p.primary)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .row()
+                            .flex_col()
+                            .gap(px(SPACE_3_PX))
+                            .child(div().text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).child(t("What the launcher has learnt")))
+                            .child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Launches count more when recent; the weight halves every few days (Ranking above).")))),
+                    )
                     .child(badge(tf("Top {n} by frecency", &[("n", &USAGE_ROWS)]), p.primary)),
             )
             .child(learnt)

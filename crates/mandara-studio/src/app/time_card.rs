@@ -1,14 +1,20 @@
-//! Date, time & location → Clock: the system time zone and network time,
-//! through systemd-timedated ([`mandara_services::timedate`]; changes ask
-//! for your password through polkit). When the clock's time zone doesn't
-//! match the shared location's, a warning offers the fix in one click: a
-//! wrong time zone shifts the bar, the lock screen and prayer times alike.
+//! Date, time & location → Clock: the clock itself, the system time zone
+//! and network time, through systemd-timedated
+//! ([`mandara_services::timedate`]; changes ask for your password through
+//! polkit). When the clock's time zone doesn't match the shared location's,
+//! a warning offers the fix in one click: a wrong time zone shifts the bar,
+//! the lock screen and prayer times alike.
+//!
+//! The card is the page's hero: the time and date in the system's own zone,
+//! redrawn at the next tick while it is on screen (never while hidden), then
+//! the zone and network-time controls on a tonal sheet inside it.
 //!
 //! The location's time zone comes from the shell
 //! ([`mandara_ui::timezone::location_timezone`]); Studio on its own looks
 //! it up once from the coordinates (Open-Meteo, only with weather on).
 
 use gpui::{AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, Global, InteractiveElement, IntoElement, ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px};
+use mandara_config::ShellConfig;
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf};
 use mandara_services::timedate::{self, TimeStatus};
@@ -57,6 +63,73 @@ pub(super) fn matching<'a>(zones: &'a [String], query: &str) -> Vec<&'a str> {
     hits.sort_by_key(|z| !city(z).starts_with(&q));
     hits.truncate(MATCHES_SHOWN);
     hits
+}
+
+// ── The hero clock ─────────────────────────────────────────────────────
+
+/// The hero clock's size: the M3 numeral-large role, the page's one
+/// expressive moment (larger than any Studio type token).
+const HERO_TIME_PX: f32 = 56.0;
+/// Milliseconds in a second and in a minute, for the redraw deadline.
+const MS_PER_SECOND: u64 = 1000;
+const MS_PER_MINUTE: u64 = 60_000;
+/// Added to a redraw delay so it lands just past the tick, not on it.
+const TICK_MARGIN: std::time::Duration = std::time::Duration::from_millis(20);
+
+/// How soon the hero clock must redraw: just past the next second when the
+/// time shows seconds, else just past the next minute.
+fn until_next_tick(seconds: bool) -> std::time::Duration {
+    use chrono::Timelike as _;
+    let now = chrono::Local::now();
+    let into_second = u64::from(now.timestamp_subsec_millis()).min(MS_PER_SECOND - 1);
+    let (period, into) = if seconds { (MS_PER_SECOND, into_second) } else { (MS_PER_MINUTE, u64::from(now.second()) * MS_PER_SECOND + into_second) };
+    std::time::Duration::from_millis(period.saturating_sub(into)) + TICK_MARGIN
+}
+
+/// Whether the hero's time pattern shows seconds (it redraws every second
+/// then), mirroring the bar clock.
+fn ticking_seconds(cfg: &ShellConfig) -> bool {
+    use mandara_ui::widgets::clock;
+    let pattern = cfg.datetime.bar_time_pattern(cfg.general.clock_24h, cfg.bar.show_seconds);
+    let fallback = cfg.datetime.automatic_time(cfg.general.clock_24h, cfg.bar.show_seconds);
+    clock::shows_seconds(&pattern) || (!clock::valid_pattern(&pattern) && clock::shows_seconds(&fallback))
+}
+
+/// The hero clock's face: the time and date in `zone` (the system clock's
+/// own) with the bar's formats, or the machine's clock while the zone is
+/// unknown. Eastern Arabic numerals follow the clock panel's setting.
+fn face(cfg: &ShellConfig, zone: Option<&str>) -> (String, String) {
+    use mandara_ui::widgets::clock;
+    let pattern = cfg.datetime.bar_time_pattern(cfg.general.clock_24h, cfg.bar.show_seconds);
+    let fallback = cfg.datetime.automatic_time(cfg.general.clock_24h, cfg.bar.show_seconds);
+    let date_pattern = cfg.datetime.bar_date_format.trim().to_string();
+    let date_fallback = t("%a %-d %b");
+    let (time, date) = match zone.and_then(|z| z.parse::<chrono_tz::Tz>().ok()) {
+        Some(tz) => {
+            let now = chrono::Utc::now().with_timezone(&tz);
+            let date = if date_pattern.is_empty() { clock::short_date(&now) } else { clock::format_with(&now, &date_pattern, date_fallback) };
+            (clock::format_with(&now, &pattern, &fallback), date)
+        }
+        None => {
+            let now = chrono::Local::now();
+            let date = if date_pattern.is_empty() { clock::short_date(&now) } else { clock::format_with(&now, &date_pattern, date_fallback) };
+            (clock::format_with(&now, &pattern, &fallback), date)
+        }
+    };
+    if cfg.datetime.eastern_numerals { (clock::arabic_numerals(&time), date) } else { (time, date) }
+}
+
+/// The hero eyebrow's seat: a glyph in the accent on its tonal tile.
+fn seat(glyph: &'static str, p: &MandaraPalette) -> gpui::Div {
+    div()
+        .size(px(DIM_28_PX))
+        .flex_none()
+        .rounded(px(SHAPE_SM_PX))
+        .bg(p.primary.with_alpha(ALPHA_12).hsla())
+        .row()
+        .items_center()
+        .justify_center()
+        .child(icon(glyph, ICON_15_PX, p.primary))
 }
 
 pub(super) struct TimeCard {
@@ -227,25 +300,34 @@ impl TimeCard {
         field
     }
 
+    /// A hero action: a pill at the full touch-target height, keyboard
+    /// reachable like every other control.
     fn button(p: &MandaraPalette, id: impl Into<SharedString>, label: String, ic: &'static str, primary: bool) -> gpui::Stateful<gpui::Div> {
         use mandara_ui::components::buttons::{Ink, designed};
         // The classic primary fades on hover; the designs deepen its fill.
         let ink = if primary { Ink { bg: Some(p.primary), hover: p.primary.mix(p.on_primary, ALPHA_8), outline: None } } else { Ink { bg: Some(p.surface_container_high), hover: p.surface_container, outline: None } };
         let id = gpui::ElementId::Name(id.into());
-        let el = div().id(id.clone()).h(px(DIM_32_PX)).px(px(SPACE_12_PX)).flex_none();
-        designed(el, id, DIM_32_PX, false, ink, Some(p), |el| {
-            el.rounded(px(RADIUS_11_PX))
+        let el = div().id(id.clone()).h(px(M3_TOUCH_TARGET_PX)).px(px(SPACE_16_PX)).flex_none();
+        designed(el, id, M3_TOUCH_TARGET_PX, false, ink, Some(p), |el| {
+            el.rounded_full()
                 .when(primary, |el| el.bg(p.primary.hsla()).hover(|s| s.opacity(ALPHA_90)))
                 .when(!primary, |el| el.bg(p.surface_container_high.hsla()).hover(|s| s.bg(p.surface_container.hsla())))
         })
             .row()
             .items_center()
-            .gap(px(SPACE_7_PX))
+            .justify_center()
+            .gap(px(SPACE_8_PX))
             .cursor_pointer()
-            .text_size(px(TEXT_12_5_PX))
+            .focusable()
+            .tab_index(0)
+            .border_2()
+            .border_color(p.primary.with_alpha(0.0).hsla())
+            .focus_visible(|s| s.border_color(p.primary.hsla()))
+            .text_size(px(TEXT_13_PX))
             .font_weight(FontWeight::MEDIUM)
             .when(primary, |el| el.text_color(p.on_primary.hsla()))
-            .child(icon(ic, ICON_15_PX, if primary { p.on_primary } else { p.on_surface }))
+            .when(!primary, |el| el.text_color(p.on_surface.hsla()))
+            .child(icon(ic, ICON_16_PX, if primary { p.on_primary } else { p.primary }))
             .child(label)
     }
 
@@ -256,18 +338,19 @@ impl TimeCard {
             .px(px(GROUP_ROW_PAD_X_PX))
             .py(px(GROUP_ROW_PAD_Y_PX))
             .row()
+            .flex_wrap()
             .items_center()
             .gap(px(GROUP_ROW_GAP_PX))
             .child(super::grouped::tile(ic, ok, p))
             .child(
                 div()
                     .flex_1()
-                    .min_w(px(0.0))
+                    .min_w(px(DIM_170_PX))
                     .row()
                     .flex_col()
                     .gap(px(SPACE_3_PX))
-                    .child(div().font_weight(FontWeight::MEDIUM).text_color(p.on_surface.hsla()).child(name))
-                    .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(sub)),
+                    .child(div().text_size(px(TEXT_14_5_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface.hsla()).child(mandara_ui::bidi::paragraph(name)))
+                    .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(sub))),
             )
             .children(control)
             .into_any_element()
@@ -313,8 +396,16 @@ impl TimeCard {
 impl Render for TimeCard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = mandara_core::frame_palette(window, cx);
-        let place = mandara_ui::state::config(cx).read(cx).get().location.name.clone();
+        let cfg = mandara_ui::state::config(cx).read(cx).snapshot();
+        let place = cfg.location.name.clone();
         let location_zone = self.location_zone(cx);
+        // The clock's own zone: the system's, or the demo's.
+        let zone = self.status.as_ref().and_then(|s| s.as_ref().ok()).map(|s| s.timezone.clone());
+        let (time, date) = face(&cfg, zone.as_deref());
+        // Redraw at the next tick, and only while this card is drawn: once
+        // the page is left, the pending timer expires without scheduling
+        // another (panel_fx::redraw_in).
+        mandara_ui::plugins::panel_fx::redraw_in(until_next_tick(ticking_seconds(&cfg)), window, cx);
         let mut rows: Vec<AnyElement> = Vec::new();
         let mut banner = None;
         match self.status.clone() {
@@ -338,19 +429,25 @@ impl Render for TimeCard {
                         let pick = zone.clone();
                         div()
                             .id(("time-zone-pick", i))
+                            .min_h(px(M3_TOUCH_TARGET_PX))
                             .px(px(SPACE_12_PX))
-                            .py(px(SPACE_8_PX))
-                            .rounded(px(RADIUS_10_PX))
+                            .rounded(px(SHAPE_SM_PX))
                             .row()
+                            .items_center()
                             .justify_between()
                             .gap(px(SPACE_12_PX))
                             .cursor_pointer()
+                            .focusable()
+                            .tab_index(0)
+                            .role(gpui::Role::Button)
+                            .aria_label(zone.clone())
                             .hover(|s| s.bg(p.surface_container_high.hsla()))
+                            .focus_visible(|s| s.bg(p.surface_container_high.hsla()))
                             .child(div().text_size(px(TEXT_13_PX)).child(zone.clone()))
                             .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(offset))
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.set_zone(pick.clone(), cx)))
                     });
-                    rows.push(div().px(px(SPACE_14_PX)).pb(px(SPACE_8_PX)).row().flex_col().gap(px(SPACE_4_PX)).child(field).children(list).into_any_element());
+                    rows.push(div().px(px(SPACE_12_PX)).pb(px(SPACE_10_PX)).row().flex_col().gap(px(SPACE_4_PX)).child(field).children(list).into_any_element());
                 }
                 let (sub, ok) = match (s.can_ntp, s.ntp, s.synced) {
                     (false, _, _) => (t("No network time service is installed (for example systemd-timesyncd)"), false),
@@ -359,19 +456,99 @@ impl Render for TimeCard {
                     (true, false, _) => (t("Off: the clock keeps its own time"), false),
                 };
                 let ntp = s.ntp;
-                let toggle = s.can_ntp.then(|| div().id("time-ntp").cursor_pointer().child(super::form::switch(ntp, &p)).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.set_ntp(!ntp, cx))).into_any_element());
+                let toggle = s.can_ntp.then(|| {
+                    div()
+                        .id("time-ntp")
+                        .h(px(M3_TOUCH_TARGET_PX))
+                        .flex_none()
+                        .row()
+                        .items_center()
+                        .cursor_pointer()
+                        .focusable()
+                        .tab_index(0)
+                        .role(gpui::Role::Switch)
+                        .aria_label(t("Set time automatically"))
+                        .aria_toggled(if ntp { gpui::Toggled::True } else { gpui::Toggled::False })
+                        .child(super::form::switch(ntp, &p))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.set_ntp(!ntp, cx)))
+                        .into_any_element()
+                });
                 rows.push(Self::entry(&p, "clock", t("Set time automatically").to_string(), sub.to_string(), ok, toggle));
             }
         }
         let refresh = Self::button(&p, "time-refresh", t("Refresh").to_string(), "refresh", false).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.refresh(cx)));
+        // The warning, the zone row and its picker share one sheet.
+        let sheet: Vec<AnyElement> = banner.into_iter().chain(rows).collect();
         div()
-            .row()
-            .flex_col()
-            .gap(px(GROUP_HEADER_GAP_PX))
-            .child(super::grouped::header(t("System clock"), None, vec![refresh.into_any_element()], &p))
-            .children(banner)
-            .child(super::grouped::group(rows, true, &p))
-            .when_some(self.message.clone(), |el, (ok, text)| el.child(div().px(px(SPACE_6_PX)).text_size(px(TEXT_12_PX)).text_color(if ok { p.on_surface_variant.hsla() } else { p.urgent_coral.hsla() }).child(text)))
+            .relative()
+            .overflow_hidden()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.primary_container.hsla())
+            // A soft wash: one expressive surface, not a flat fill.
+            .child(div().absolute().inset_0().bg(mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.primary_container, p.primary_container.mix(p.tertiary, ALPHA_18))))
+            .child(
+                div()
+                    .relative()
+                    .p(px(SPACE_20_PX))
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_16_PX))
+                    // What the card is, and the one action on it.
+                    .child(
+                        div()
+                            .row()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(SPACE_10_PX))
+                            .child(seat("clock", &p))
+                            .child(div().flex_1().min_w(px(DIM_120_PX)).text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(t("System clock")))
+                            .child(refresh),
+                    )
+                    // The clock itself: the page's one big number.
+                    .child(
+                        div()
+                            .row()
+                            .flex_col()
+                            .gap(px(SPACE_3_PX))
+                            .child(
+                                div()
+                                    .text_size(px(HERO_TIME_PX))
+                                    .line_height(px(HERO_TIME_PX))
+                                    .font_weight(FontWeight::BOLD)
+                                    .font_features(mandara_ui::fonts::tabular_nums())
+                                    .text_color(p.on_surface.hsla())
+                                    .child(mandara_ui::bidi::ltr_isolate(&time)),
+                            )
+                            .child(
+                                div()
+                                    .max_w(px(TEXT_MEASURE_PX))
+                                    .text_size(px(TEXT_14_PX))
+                                    .line_height(px(LEADING_19_PX))
+                                    .text_color(p.on_surface_variant.hsla())
+                                    .child(mandara_ui::bidi::paragraph(date)),
+                            ),
+                    )
+                    // The controls on their own tonal sheet inside the hero.
+                    .child(super::grouped::group(sheet, true, &p))
+                    .when_some(self.message.clone(), |el, (ok, text)| {
+                        let tone = if ok { p.on_surface_variant } else { p.urgent_coral };
+                        el.child(
+                            div()
+                                .mx(px(SPACE_6_PX))
+                                .px(px(SPACE_14_PX))
+                                .py(px(SPACE_10_PX))
+                                .rounded(px(RADIUS_12_PX))
+                                .bg(tone.with_alpha(ALPHA_12).hsla())
+                                .text_color(tone.hsla())
+                                .text_size(px(TEXT_12_5_PX))
+                                .row()
+                                .items_center()
+                                .gap(px(SPACE_8_PX))
+                                .when(!ok, |el| el.child(icon("alert", ICON_14_PX, tone)))
+                                .child(div().flex_1().min_w(px(0.0)).child(mandara_ui::bidi::paragraph(text))),
+                        )
+                    }),
+            )
     }
 }
 

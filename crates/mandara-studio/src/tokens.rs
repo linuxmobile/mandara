@@ -351,9 +351,9 @@ pub const NAV_W_PX: f32 = 240.0;
 /// Sidebar density (compact, so every group fits expanded at 1440 px):
 /// a section row, the gap between rows, a group header and the space
 /// above it.
-pub const NAV_ITEM_H_PX: f32 = 30.0;
-pub const NAV_ITEM_GAP_PX: f32 = 1.0;
-pub const NAV_HEADER_H_PX: f32 = 24.0;
+pub const NAV_ITEM_H_PX: f32 = 34.0;
+pub const NAV_ITEM_GAP_PX: f32 = 2.0;
+pub const NAV_HEADER_H_PX: f32 = 26.0;
 pub const NAV_GROUP_GAP_PX: f32 = 10.0;
 /// Section icons in the sidebar, and the group header chevron.
 pub const NAV_ICON_PX: f32 = 15.0;
@@ -467,19 +467,23 @@ pub const MIXER_NAME_SHARE: f32 = 0.3;
 pub const MIXER_NAME_MAX_W_PX: f32 = 200.0;
 
 // ── Grouped lists (`app::grouped`) ────────────────────────────────────
-/// An inset group's corner radius (unless a Studio card design sets one).
-pub const GROUP_RADIUS_PX: f32 = 16.0;
+/// An inset group's corner radius (unless a Studio card design sets one):
+/// the expressive card shape.
+pub const GROUP_RADIUS_PX: f32 = 28.0;
 /// A grouped row: its least height…
-pub const GROUP_ROW_MIN_H_PX: f32 = 52.0;
+pub const GROUP_ROW_MIN_H_PX: f32 = 56.0;
 /// …side padding…
 pub const GROUP_ROW_PAD_X_PX: f32 = 16.0;
 /// …top and bottom padding…
-pub const GROUP_ROW_PAD_Y_PX: f32 = 11.0;
+pub const GROUP_ROW_PAD_Y_PX: f32 = 12.0;
 /// …and the gap between its icon tile and text.
-pub const GROUP_ROW_GAP_PX: f32 = 12.0;
-/// A grouped row's icon tile and its corner radius.
-pub const GROUP_TILE_PX: f32 = 30.0;
-pub const GROUP_TILE_RADIUS_PX: f32 = 8.0;
+pub const GROUP_ROW_GAP_PX: f32 = 14.0;
+/// A grouped row's icon tile and its corner radius (a soft squircle, not a
+/// circle: the tile is a container, its glyph the only round thing).
+pub const GROUP_TILE_PX: f32 = 36.0;
+pub const GROUP_TILE_RADIUS_PX: f32 = 12.0;
+/// Vertical padding inside a group, above its first and below its last row.
+pub const GROUP_PAD_Y_PX: f32 = 6.0;
 /// The widest trailing value (a path, a build) before it ends in an ellipsis.
 pub const GROUP_VALUE_MAX_W_PX: f32 = 420.0;
 /// The gap between a group's header and its surface.
@@ -493,8 +497,71 @@ pub const GROUP_HAIRLINE_LIGHT_ALPHA: f32 = 0.09;
 
 // ── Page headers ──────────────────────────────────────────────────────
 /// A page's large title (smaller with the narrow gutter).
-pub const PAGE_TITLE_PX: f32 = 30.0;
-pub const PAGE_TITLE_SMALL_PX: f32 = 24.0;
+pub const PAGE_TITLE_PX: f32 = 36.0;
+pub const PAGE_TITLE_SMALL_PX: f32 = 28.0;
 /// The line under the title.
 pub const PAGE_SUBTITLE_PX: f32 = 14.0;
 pub const PAGE_SUBTITLE_LEADING_PX: f32 = 20.0;
+
+// ── Material 3 Expressive ─────────────────────────────────────────────
+// Material 3's expressive shape, type and control scales, in the steps
+// Studio's settings surfaces use. Pressable things are pills, containers
+// are rounded rectangles from the shape ladder, and controls keep a
+// comfortable touch target.
+
+/// The shape ladder's small end (inner corners of grouped things).
+pub const SHAPE_XS_PX: f32 = 4.0;
+/// A row's icon seat, the inner corners of a grouped control.
+pub const SHAPE_SM_PX: f32 = 8.0;
+/// A pressed pill's tightened corners.
+pub const SHAPE_MD_PX: f32 = 12.0;
+/// Inset content inside a card (the fold body, a tonal panel).
+pub const SHAPE_LG_PX: f32 = 16.0;
+/// Cards, folds and grouped surfaces.
+pub const SHAPE_XL_PX: f32 = 28.0;
+
+/// The M3 display role: a page's title, a hero number.
+pub const M3_DISPLAY_PX: f32 = 36.0;
+/// The M3 headline role: a dialog or section heading.
+pub const M3_HEADLINE_PX: f32 = 24.0;
+/// The M3 title role: a row's headline, a card's title.
+pub const M3_TITLE_PX: f32 = 16.0;
+/// The M3 body role: help text, captions.
+pub const M3_BODY_PX: f32 = 14.0;
+/// The M3 label role: badges, chips, nav groups.
+pub const M3_LABEL_PX: f32 = 12.0;
+/// The M3 label-small role: the eyebrow above a title.
+pub const M3_EYEBROW_PX: f32 = 11.0;
+/// Leading of multi-line M3 body text.
+pub const M3_BODY_LEADING_PX: f32 = 20.0;
+
+/// The least size of a pressable target.
+pub const M3_TOUCH_TARGET_PX: f32 = 48.0;
+/// The least height of a settings row.
+pub const M3_ROW_MIN_H_PX: f32 = 56.0;
+/// A row's side and top/bottom padding.
+pub const M3_ROW_PAD_X_PX: f32 = 16.0;
+pub const M3_ROW_PAD_Y_PX: f32 = 12.0;
+/// The gap between a row's leading text and its control.
+pub const M3_ROW_GAP_PX: f32 = 24.0;
+/// The switch: its track, inset, thumb and the check drawn in the thumb
+/// when on.
+pub const M3_SWITCH_W_PX: f32 = 52.0;
+pub const M3_SWITCH_H_PX: f32 = 32.0;
+pub const M3_SWITCH_INSET_PX: f32 = 4.0;
+pub const M3_SWITCH_THUMB_PX: f32 = 24.0;
+pub const M3_SWITCH_ICON_PX: f32 = 16.0;
+/// The search pill.
+pub const M3_SEARCH_H_PX: f32 = 48.0;
+pub const M3_SEARCH_PAD_X_PX: f32 = 16.0;
+/// A filter chip (choice options, quick pills).
+pub const M3_CHIP_H_PX: f32 = 32.0;
+pub const M3_CHIP_PAD_X_PX: f32 = 12.0;
+/// A count badge in a fold or a section header.
+pub const M3_BADGE_H_PX: f32 = 20.0;
+/// The inset of a fold's body and its gap from the header.
+pub const M3_FOLD_BODY_INSET_PX: f32 = 8.0;
+/// A navigation row's indicator (the pill behind the active item).
+pub const M3_NAV_INDICATOR_H_PX: f32 = 32.0;
+/// A tonal hero's gradient angle (top-leading to bottom-trailing).
+pub const M3_HERO_GRADIENT_DEG: f32 = 115.0;

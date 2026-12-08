@@ -39,40 +39,119 @@ impl StudioView {
         let layout = workspace_layout(self.page.column_w, self.native_shortcuts.draft.is_some());
         let split = layout == WorkspaceLayout::Split;
         let state = &self.native_shortcuts;
-        let mut content = div().w_full().flex_1().min_h(px(0.0)).min_w(px(0.0)).row().flex_col().gap(px(SPACE_14_PX))
-            .child(div().w_full().min_w(px(0.0)).row().flex_wrap().items_center().gap(px(SPACE_10_PX))
-                .child(div().flex_1().min_w(px(DIM_200_PX)).child(state.search.as_ref().unwrap().clone()))
-                .child(div().id("native-help").p(px(SPACE_10_PX)).tooltip(compositor_page::tip(t("Edit individual values in your compositor's shortcuts. Save keeps a backup, checks the configuration and applies the change. Computed bindings stay read-only."), p)).child(icon("info", ICON_17_PX, p.on_surface_variant)))
-                .child(button("native-refresh", "refresh", t("Refresh"), false, p).on_click(cx.listener(|view, _, _, cx| { if !view.native_shortcuts.busy { view.native_shortcuts.requests.refresh(); let cfg = mandara_ui::state::config(cx).read(cx).snapshot(); view.native_scan(&cfg, cx); cx.notify(); } })))
-                .when(state.undo.is_some(), |el| {
-                    let enabled = state.available_undo().is_some();
-                    let reason = if state.draft.is_some() { t("Save or cancel this edit before using Undo.") } else { t("Saving shortcuts…") };
-                    el.child(button("native-undo", "undo", t("Undo"), false, p)
-                        .tab_stop(enabled)
-                        .when(!enabled, |button| button.opacity(ALPHA_40).aria_description(reason))
-                        .tooltip(compositor_page::tip(if enabled { t("Undo") } else { reason }, p))
-                        .on_click(cx.listener(|view, _, _, cx| view.native_save(true, cx))))
-                }));
+        let mono = mandara_ui::fonts::fonts(cx).mono.clone();
+        let search_bar = search_pill(state.search.as_ref().unwrap().clone(), p);
+        let round_action = |id: &'static str, glyph: &'static str| -> gpui::Stateful<gpui::Div> {
+            div()
+                .id(id)
+                .size(px(M3_TOUCH_TARGET_PX))
+                .flex_none()
+                .rounded_full()
+                .row()
+                .items_center()
+                .justify_center()
+                .child(icon(glyph, ICON_17_PX, p.on_surface_variant))
+        };
+        let mut content = div()
+            .w_full()
+            .flex_1()
+            .min_h(px(0.0))
+            .min_w(px(0.0))
+            .row()
+            .flex_col()
+            .gap(px(SPACE_14_PX))
+            .child(
+                div()
+                    .w_full()
+                    .min_w(px(0.0))
+                    .row()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(SPACE_8_PX))
+                    .child(search_bar)
+                    .child(
+                        round_action("native-help", "info")
+                            .tooltip(compositor_page::tip(
+                                t("Edit individual values in your compositor's shortcuts. Save keeps a backup, checks the configuration and applies the change. Computed bindings stay read-only."),
+                                p,
+                            )),
+                    )
+                    .child(
+                        round_action("native-refresh", "refresh")
+                            .cursor_pointer()
+                            .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla()))
+                            .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                            .tooltip(compositor_page::tip(t("Refresh"), p))
+                            .on_click(cx.listener(|view, _, _, cx| {
+                                if !view.native_shortcuts.busy {
+                                    view.native_shortcuts.requests.refresh();
+                                    let cfg = mandara_ui::state::config(cx).read(cx).snapshot();
+                                    view.native_scan(&cfg, cx);
+                                    cx.notify();
+                                }
+                            })),
+                    )
+                    .when(state.undo.is_some(), |el| {
+                        let enabled = state.available_undo().is_some();
+                        let reason = if state.draft.is_some() {
+                            t("Save or cancel this edit before using Undo.")
+                        } else {
+                            t("Saving shortcuts…")
+                        };
+                        el.child(
+                            button("native-undo", "undo", t("Undo"), false, p)
+                                .tab_stop(enabled)
+                                .when(!enabled, |button| {
+                                    button.opacity(ALPHA_40).aria_description(reason)
+                                })
+                                .tooltip(compositor_page::tip(
+                                    if enabled { t("Undo") } else { reason },
+                                    p,
+                                ))
+                                .on_click(cx.listener(|view, _, _, cx| view.native_save(true, cx))),
+                        )
+                    }),
+            );
         if let Some((success, message)) = &state.message {
+            let tone = if *success {
+                p.success_emerald
+            } else {
+                p.urgent_coral
+            };
             content = content.child(
                 div()
-                    .p(px(SPACE_12_PX))
-                    .rounded(px(RADIUS_12_PX))
-                    .bg(if *success {
-                        p.success_emerald
-                    } else {
-                        p.urgent_coral
-                    }
-                    .with_alpha(ALPHA_10)
-                    .hsla())
-                    .child(message.clone()),
+                    .w_full()
+                    .px(px(SPACE_14_PX))
+                    .py(px(SPACE_10_PX))
+                    .rounded(px(SHAPE_LG_PX))
+                    .bg(tone.with_alpha(ALPHA_12).hsla())
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_8_PX))
+                    .child(icon(
+                        if *success { "check" } else { "alert" },
+                        ICON_15_PX,
+                        tone,
+                    ))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .text_size(px(TEXT_12_5_PX))
+                            .text_color(p.on_surface.hsla())
+                            .child(message.clone()),
+                    ),
             );
         }
         if state.busy {
-            content = content.child(t("Saving shortcuts…"));
+            content = content.child(status_pill("refresh", t("Saving shortcuts…"), p));
         }
         if state.loading {
-            content = content.child(t("Reading compositor shortcuts…"));
+            content = content.child(status_pill(
+                "refresh",
+                t("Reading compositor shortcuts…"),
+                p,
+            ));
         }
         let mut workspace = div()
             .w_full()
@@ -80,52 +159,39 @@ impl StudioView {
             .min_h(px(0.0))
             .min_w(px(0.0))
             .row()
-            .gap(px(SPACE_18_PX))
+            .gap(px(SPACE_14_PX))
             .when(!split, |el| el.flex_col());
         if let Some(data) = state.data.clone() {
             for (file, error) in &data.session.scan.errors {
                 content = content.child(
                     div()
+                        .w_full()
+                        .px(px(SPACE_12_PX))
+                        .py(px(SPACE_8_PX))
+                        .rounded(px(SHAPE_LG_PX))
+                        .bg(p.urgent_coral.with_alpha(ALPHA_10).hsla())
+                        .text_size(px(TEXT_12_PX))
                         .text_color(p.urgent_coral.hsla())
                         .child(format!("{}: {error}", file.display())),
                 );
             }
             let filtered = state.filtered.clone();
             let count = filtered.len();
-            if count == 0 && !state.loading {
-                content = content.child(t("No shortcuts found in your compositor config."));
+            content = content.child(source_caption(
+                "folder",
+                data.source_label.clone(),
+                &mono,
+                count,
+                p,
+            ));
+            if count == 0 && !state.loading && layout != WorkspaceLayout::Editor {
+                workspace = workspace.child(shortcuts_empty(&state.query, p));
             }
-            content = content.child(
-                div()
-                    .w_full()
-                    .min_w(px(0.0))
-                    .row()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(SPACE_14_PX))
-                    .text_size(px(TEXT_12_PX))
-                    .text_color(p.on_surface_variant.hsla())
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(data.source_label.clone()),
-                    )
-                    .child(
-                        div()
-                            .flex_shrink_0()
-                            .child(tf("{count} shortcuts", &[("count", &count)])),
-                    ),
-            );
             if count > 0 && layout != WorkspaceLayout::Editor {
                 let palette = p.clone();
                 let view = cx.entity().downgrade();
                 let locked =
                     state.draft.as_ref().is_some_and(|draft| draft.dirty(cx)) || state.busy;
-                let mono = mandara_ui::fonts::fonts(cx).mono.clone();
                 let cursor = state.cursor;
                 let selected = state.draft.is_some()
                     || state
@@ -140,11 +206,11 @@ impl StudioView {
                         .flex_1()
                         .min_h(px(0.0))
                         .overflow_hidden()
-                        .p(px(SPACE_12_PX))
-                        .rounded(px(RADIUS_14_PX))
-                        .border_1()
-                        .border_color(p.outline.hsla())
-                        .bg(p.surface_container.hsla())
+                        .p(px(SPACE_6_PX))
+                        .rounded(px(SHAPE_XL_PX))
+                        .border_2()
+                        .border_color(gpui::transparent_black())
+                        .bg(p.surface_container_low.hsla())
                         .w_full()
                         .min_w(px(0.0))
                         .track_focus(&group_focus)
@@ -198,116 +264,103 @@ impl StudioView {
                                         let view = view.clone();
                                         let drawn = data.clone();
                                         let p = &palette;
-                                        div()
-                                            .id(("native-row", index))
-                                            .w_full()
-                                            .h(px(ROW_HEIGHT))
-                                            .p(px(SPACE_14_PX))
-                                            .rounded(px(RADIUS_10_PX))
-                                            .border_b_1()
-                                            .border_color(p.outline.with_alpha(ALPHA_20).hsla())
-                                            .row()
-                                            .items_center()
-                                            .gap(px(SPACE_16_PX))
-                                            .cursor_pointer()
-                                            .bg(if row.clashes {
-                                                p.warning_amber.with_alpha(ALPHA_10)
-                                            } else {
-                                                p.surface_container
-                                            }
-                                            .hsla())
-                                            .hover(|style| {
-                                                style.bg(p.surface_container_high.hsla())
-                                            })
-                                            .when(selected && at == cursor, |el| {
-                                                el.border_1().border_color(p.primary.hsla())
-                                            })
-                                            .child(
-                                                div()
-                                                    .min_w(px(DIM_120_PX))
-                                                    .w(px(DIM_150_PX))
-                                                    .flex_shrink_0()
-                                                    .max_w(px(DIM_200_PX))
-                                                    .overflow_hidden()
-                                                    .whitespace_nowrap()
-                                                    .text_ellipsis()
-                                                    .px(px(SPACE_10_PX))
-                                                    .py(px(SPACE_6_PX))
-                                                    .rounded(px(RADIUS_6_PX))
-                                                    .bg(p.surface_container_high.hsla())
-                                                    .font_family(mono.clone())
-                                                    .text_size(px(TEXT_12_PX))
-                                                    .child(row.chord.clone()),
-                                            )
-                                            .child(
-                                                div()
-                                                    .flex_1()
-                                                    .min_w(px(0.0))
-                                                    .row()
-                                                    .flex_col()
-                                                    .child(
-                                                        div()
-                                                            .overflow_hidden()
-                                                            .whitespace_nowrap()
-                                                            .text_ellipsis()
-                                                            .child(row.action.clone()),
-                                                    )
-                                                    .child(
-                                                        div()
-                                                            .text_size(px(TEXT_11_PX))
-                                                            .text_color(p.on_surface_variant.hsla())
-                                                            .overflow_hidden()
-                                                            .whitespace_nowrap()
-                                                            .text_ellipsis()
-                                                            .child(row.location.clone()),
-                                                    ),
-                                            )
-                                            .when(row.clashes, |el| {
-                                                el.child(
+                                        let current = selected && at == cursor;
+                                        let mut binding_row = BindingRow::new(
+                                            ("native-row", index),
+                                            chord_caps(&row.chord, &mono, p),
+                                            div()
+                                                .overflow_hidden()
+                                                .whitespace_nowrap()
+                                                .text_ellipsis()
+                                                .text_size(px(TEXT_13_5_PX))
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .child(row.action.clone()),
+                                        )
+                                        .meta(
+                                            div()
+                                                .font_family(mono.clone())
+                                                .text_size(px(TEXT_11_PX))
+                                                .text_color(p.on_surface_variant.hsla())
+                                                .overflow_hidden()
+                                                .whitespace_nowrap()
+                                                .text_ellipsis()
+                                                .child(row.location.clone()),
+                                        )
+                                        .selected(current);
+                                        if row.clashes {
+                                            binding_row =
+                                                binding_row.tone(p.warning_amber).trailing(
                                                     div()
                                                         .id(("native-clash", index))
+                                                        .size(px(ROW_SEAT_PX))
+                                                        .flex_none()
+                                                        .rounded_full()
+                                                        .bg(p
+                                                            .warning_amber
+                                                            .with_alpha(ALPHA_14)
+                                                            .hsla())
+                                                        .row()
+                                                        .items_center()
+                                                        .justify_center()
                                                         .tooltip(compositor_page::tip(
                                                             t("Also used by Mandara"),
                                                             p,
                                                         ))
                                                         .child(icon(
-                                                            "warning",
+                                                            "alert",
                                                             ICON_15_PX,
                                                             p.warning_amber,
                                                         )),
-                                                )
-                                            })
-                                            .when(binding.read_only.is_some(), |el| {
-                                                el.child(
-                                                    div()
-                                                        .id(("native-readonly", index))
-                                                        .tooltip(compositor_page::tip(
-                                                            tr(binding.read_only.unwrap()),
-                                                            p,
-                                                        ))
-                                                        .child(icon(
-                                                            "lock",
-                                                            ICON_14_PX,
-                                                            p.on_surface_variant,
-                                                        )),
-                                                )
-                                            })
-                                            .on_click(move |_, window, cx| {
-                                                if !locked {
-                                                    let _ = view.update(cx, |view, cx| {
-                                                        if view
-                                                            .native_shortcuts
-                                                            .data
-                                                            .as_ref()
-                                                            .is_some_and(|current| {
-                                                                Rc::ptr_eq(current, &drawn)
-                                                            })
-                                                        {
-                                                            view.native_select(index, window, cx)
-                                                        }
-                                                    });
-                                                }
-                                            })
+                                                );
+                                        }
+                                        if let Some(reason) = binding.read_only {
+                                            binding_row = binding_row.trailing(
+                                                div()
+                                                    .id(("native-readonly", index))
+                                                    .size(px(ROW_SEAT_PX))
+                                                    .flex_none()
+                                                    .rounded_full()
+                                                    .bg(p.surface_container_high.hsla())
+                                                    .row()
+                                                    .items_center()
+                                                    .justify_center()
+                                                    .tooltip(compositor_page::tip(
+                                                        tr(reason),
+                                                        p,
+                                                    ))
+                                                    .child(icon(
+                                                        "lock",
+                                                        ICON_14_PX,
+                                                        p.on_surface_variant,
+                                                    )),
+                                            );
+                                        }
+                                        div()
+                                            .w_full()
+                                            .h(px(ROW_HEIGHT))
+                                            .row()
+                                            .items_center()
+                                            .p(px(SPACE_3_PX))
+                                            .child(binding_row.render(p).cursor_pointer().on_click(
+                                                move |_, window, cx| {
+                                                    if !locked {
+                                                        let _ = view.update(cx, |view, cx| {
+                                                            if view
+                                                                .native_shortcuts
+                                                                .data
+                                                                .as_ref()
+                                                                .is_some_and(|current| {
+                                                                    Rc::ptr_eq(current, &drawn)
+                                                                })
+                                                            {
+                                                                view.native_select(
+                                                                    index, window, cx,
+                                                                )
+                                                            }
+                                                        });
+                                                    }
+                                                },
+                                            ))
                                     })
                                     .collect::<Vec<_>>()
                             })
@@ -331,9 +384,9 @@ impl StudioView {
             .overflow_hidden()
             .row()
             .flex_col()
-            .p(px(SPACE_24_PX))
-            .rounded(px(RADIUS_14_PX))
-            .bg(p.surface_container.hsla())
+            .p(px(SPACE_20_PX))
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
             .when(split, |el| el.w(px(DETAILS_WIDTH)).h_full().flex_shrink_0())
             .when(!split, |el| el.flex_1().h_full().w_full())
             .child(details);
@@ -342,4 +395,48 @@ impl StudioView {
         }
         content.child(workspace).into_any_element()
     }
+}
+
+/// A quiet status line: a glyph seat and what is in flight.
+fn status_pill(
+    glyph: &'static str,
+    text: impl Into<SharedString>,
+    p: &MandaraPalette,
+) -> AnyElement {
+    div()
+        .w_full()
+        .px(px(SPACE_14_PX))
+        .py(px(SPACE_10_PX))
+        .rounded(px(SHAPE_LG_PX))
+        .bg(p.surface_container_low.hsla())
+        .row()
+        .items_center()
+        .gap(px(SPACE_8_PX))
+        .text_size(px(TEXT_12_5_PX))
+        .text_color(p.on_surface_variant.hsla())
+        .child(icon(glyph, ICON_15_PX, p.primary))
+        .child(text.into())
+        .into_any_element()
+}
+
+/// The list's empty state: no results for a search, or nothing to list yet.
+fn shortcuts_empty(query: &str, p: &MandaraPalette) -> AnyElement {
+    let (title, caption, glyph) = if query.trim().is_empty() {
+        (
+            t("No shortcuts found in your compositor config.").to_string(),
+            t("Press Refresh to try again").to_string(),
+            "keyboard",
+        )
+    } else {
+        (
+            tf("No shortcut matches “{query}”", &[("query", &query)]),
+            t("No shortcuts found").to_string(),
+            "search",
+        )
+    };
+    empty_state(glyph, title, caption, p)
+        .flex_1()
+        .min_w(px(0.0))
+        .min_h(px(0.0))
+        .into_any_element()
 }

@@ -43,8 +43,8 @@ use mandara_theme::MandaraPalette;
 use mandara_ui::icons::icon;
 use mandara_ui::text_field::TextField;
 
-use super::StudioView;
-use super::choice::{ChoiceItem, GREETER_CHOICE, placed};
+use super::choice::{ChoiceItem, ChoiceStyle, GREETER_CHOICE, placed};
+use super::{StudioView, expressive, grouped};
 use crate::tokens::*;
 
 pub(super) mod look_thumb;
@@ -82,7 +82,7 @@ pub(super) fn look_grid(avail: f32) -> (super::grid::GridFit, f32, f32) {
 const LOOK_GRID: CardGrid = CardGrid { min_w: 200.0, max_w: 640.0, gap: SPACE_10_PX };
 const LOOK_COLUMNS: usize = 3;
 /// Each card's preview, 16:9 like the screen.
-const LOOK_THUMB_ASPECT: f32 = 9.0 / 16.0;
+pub(super) const LOOK_THUMB_ASPECT: f32 = 9.0 / 16.0;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum Group {
@@ -129,6 +129,116 @@ impl Group {
             Group::Motion => "refresh",
         }
     }
+
+    /// Whether the draft differs from [`GreeterConfig::default`] in this
+    /// group (the dot on its tab). Looks has no config struct of its own: it
+    /// is marked while a named look other than the default one is in use.
+    /// The login manager reflects a system state, not a look, so it never is.
+    fn modified(self, cfg: &GreeterConfig) -> bool {
+        let d = GreeterConfig::default();
+        match self {
+            Group::Looks => cfg.current_look().is_some_and(|id| Some(id) != d.current_look()),
+            Group::Manager => false,
+            Group::Layout => cfg.layout != d.layout || cfg.widgets != d.widgets,
+            Group::Background => cfg.background != d.background,
+            Group::Clock => cfg.clock != d.clock || cfg.date != d.date,
+            Group::User => cfg.user != d.user || cfg.password != d.password || cfg.card != d.card,
+            Group::Session => cfg.session != d.session || cfg.power != d.power || cfg.logo != d.logo || cfg.theme.switcher != d.theme.switcher || cfg.language != d.language,
+            Group::Theme => cfg.theme != d.theme || cfg.font != d.font,
+            Group::Motion => cfg.motion != d.motion || cfg.accessibility != d.accessibility,
+        }
+    }
+}
+
+/// How many groups differ from the defaults (the summary above the tabs).
+fn changed_groups(cfg: &GreeterConfig) -> usize {
+    Group::ALL.into_iter().filter(|g| *g != Group::Manager && g.modified(cfg)).count()
+}
+
+/// Why a dependent row can't apply right now, shown under its label with
+/// the row's control dimmed and inert.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum LockNote {
+    ShapeHold,
+    CardDetails,
+    VideoBackground,
+    StillsBackground,
+    MediaBackground,
+    TintStrength,
+    OrbIntensity,
+    LogoHidden,
+    SwitcherHidden,
+    EntranceOff,
+    ShakeOff,
+    NameHidden,
+}
+
+impl LockNote {
+    fn text(self) -> String {
+        match self {
+            Self::ShapeHold => tl("Only applies when hiding typing as shapes that turn into dots."),
+            Self::CardDetails => tl("Turn the sign-in card on to set what's on it."),
+            Self::VideoBackground => tl("Only videos use this: pick Videos or Auto as the backdrop."),
+            Self::StillsBackground => tl("Only stills use this: pick Stills or Auto as the backdrop."),
+            Self::MediaBackground => tl("Only videos and stills use this: pick them or Auto as the backdrop."),
+            Self::TintStrength => tl("Set a tint colour to set its strength."),
+            Self::OrbIntensity => tl("Turn the drifting light orbs on to set their intensity."),
+            Self::LogoHidden => tl("Show the logo to set what it looks like."),
+            Self::SwitcherHidden => tl("Let people switch colour schemes to choose which ones."),
+            Self::EntranceOff => tl("Turn the staggered entrance on to tune it."),
+            Self::ShakeOff => tl("Turn the shake on to tune it."),
+            Self::NameHidden => tl("Show the name to set its size."),
+        }
+    }
+}
+
+/// The locks of dependent rows: each is `Some` only while its parent is off.
+fn password_shape_note(mask: PasswordMask) -> Option<LockNote> {
+    (mask != PasswordMask::ShapesToDots).then_some(LockNote::ShapeHold)
+}
+
+fn card_note(enabled: bool) -> Option<LockNote> {
+    (!enabled).then_some(LockNote::CardDetails)
+}
+
+fn video_note(mode: BackgroundMode) -> Option<LockNote> {
+    (!matches!(mode, BackgroundMode::Auto | BackgroundMode::Video)).then_some(LockNote::VideoBackground)
+}
+
+fn stills_note(mode: BackgroundMode) -> Option<LockNote> {
+    (!matches!(mode, BackgroundMode::Auto | BackgroundMode::Stills)).then_some(LockNote::StillsBackground)
+}
+
+fn media_note(mode: BackgroundMode) -> Option<LockNote> {
+    (!matches!(mode, BackgroundMode::Auto | BackgroundMode::Video | BackgroundMode::Stills)).then_some(LockNote::MediaBackground)
+}
+
+fn tint_note(tint: &str) -> Option<LockNote> {
+    tint.trim().is_empty().then_some(LockNote::TintStrength)
+}
+
+fn orb_note(orbs: bool) -> Option<LockNote> {
+    (!orbs).then_some(LockNote::OrbIntensity)
+}
+
+fn logo_note(visible: bool) -> Option<LockNote> {
+    (!visible).then_some(LockNote::LogoHidden)
+}
+
+fn switcher_note(visible: bool) -> Option<LockNote> {
+    (!visible).then_some(LockNote::SwitcherHidden)
+}
+
+fn entrance_note(on: bool) -> Option<LockNote> {
+    (!on).then_some(LockNote::EntranceOff)
+}
+
+fn shake_note(on: bool) -> Option<LockNote> {
+    (!on).then_some(LockNote::ShakeOff)
+}
+
+fn name_note(shown: bool) -> Option<LockNote> {
+    (!shown).then_some(LockNote::NameHidden)
 }
 
 /// Translated element name.
@@ -158,6 +268,15 @@ struct SliderDrag {
     max: f32,
     step: f32,
     set: SetF,
+}
+
+/// A pill button's emphasis: the main action, a secondary one, or a quiet
+/// text action.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum PillTone {
+    Filled,
+    Tonal,
+    Text,
 }
 
 pub struct GreeterPage {
@@ -233,21 +352,18 @@ const PREVIEW_ASPECT_H: f32 = 9.0;
 /// …at most this share of the window's height…
 const PREVIEW_MAX_SHARE: f32 = 0.4;
 /// The column beside the preview (apply, full screen, try-it chips) on
-/// pages at least this wide; narrower pages stack it under the preview.
+/// pages at least this wide; narrower pages keep the preview full width on
+/// top, so it never looks squeezed by the aspect ratio.
 const SIDE_W_PX: f32 = 236.0;
-const SIDE_BY_SIDE_MIN_W_PX: f32 = 720.0;
-/// The selected tab's underline.
-const TAB_UNDERLINE_PX: f32 = 2.0;
+const SIDE_BY_SIDE_MIN_W_PX: f32 = 900.0;
+/// The group tabs: M3 segments at least this wide, balanced into equal rows.
+const GREETER_TAB_GRID: CardGrid = CardGrid { min_w: 132.0, max_w: 320.0, gap: SPACE_3_PX };
 /// …and never narrower than this.
 const PREVIEW_MIN_W_PX: f32 = 320.0;
 /// Preview width before the first layout measured the page.
 const PREVIEW_INITIAL_W_PX: f32 = 880.0;
 /// Page width assumed before the first layout.
 const PAGE_INITIAL_W_PX: f32 = 900.0;
-/// Window height taken by Studio's title bar and page header.
-const PAGE_CHROME_H_PX: f32 = 130.0;
-/// Shortest the editor column gets.
-const PAGE_MIN_H_PX: f32 = 420.0;
 /// How long typing in a text field must pause before the draft is written:
 /// a file write per keystroke would stall the page and wear the disk, and a
 /// short pause is when the person has finished the word.
@@ -263,6 +379,10 @@ const ONE_DECIMAL_STEP: f32 = 0.1;
 /// Theme swatches: gradient angle and the accent's lightness.
 const SWATCH_GRADIENT_DEG: f32 = 135.0;
 const SWATCH_ACCENT_LIGHTNESS: f32 = 0.45;
+/// The page's choice control: M3 filter chips, 32 px tall.
+const PAGE_CHOICE: ChoiceStyle = ChoiceStyle { pad_x: M3_CHIP_PAD_X_PX, text_px: TEXT_12_5_PX, pill_h: M3_CHIP_H_PX, ..GREETER_CHOICE };
+/// A slider's readout pill keeps a steady width so the track never shifts.
+const VALUE_PILL_W_PX: f32 = DIM_64_PX;
 
 /// Drops the page — and its live preview with any video decoder and frame
 /// queue — when Studio navigates away; the draft is already on disk, so a
@@ -388,6 +508,13 @@ impl GreeterPage {
         cx.notify();
     }
 
+    /// Puts every setting back to its default (the hero's and the summary's
+    /// reset action).
+    fn reset_all(&mut self, cx: &mut Context<Self>) {
+        self.selected = None;
+        self.edit(cx, |c| *c = GreeterConfig::default());
+    }
+
     fn apply_system(&mut self, cx: &mut Context<Self>) {
         if self.applying {
             return;
@@ -432,79 +559,128 @@ impl GreeterPage {
     // ── Controls ─────────────────────────────────────────────────────────
 
     fn row(p: &MandaraPalette, label: String, control: AnyElement) -> AnyElement {
+        Self::labeled_row(p, label, None, control)
+    }
+
+    /// One settings row on an M3 row: the label (and an optional note under
+    /// it) at the reading start, its control at the end.
+    fn labeled_row(p: &MandaraPalette, label: String, note: Option<String>, control: AnyElement) -> AnyElement {
         div()
-            .min_h(px(DIM_40_PX))
-            .px(px(SPACE_14_PX))
-            .py(px(SPACE_6_PX))
+            .min_h(px(M3_ROW_MIN_H_PX))
+            .px(px(GROUP_ROW_PAD_X_PX))
+            .py(px(GROUP_ROW_PAD_Y_PX))
             .row()
+            .flex_wrap()
             .items_center()
             .justify_between()
             .gap(px(SPACE_16_PX))
-            .child(div().flex_1().min_w(px(0.0)).text_color(p.on_surface.hsla()).child(label))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(DIM_150_PX))
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_3_PX))
+                    .child(div().text_size(px(TEXT_14_5_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface.hsla()).child(label))
+                    .children(note.map(|n| div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(n)))),
+            )
             .child(control)
             .into_any_element()
     }
 
+    /// A row that can't apply right now: its control stays in place, dimmed
+    /// and inert, and one sentence under the label says why.
+    fn locked_row(p: &MandaraPalette, label: String, reason: String, control: AnyElement) -> AnyElement {
+        Self::labeled_row(p, label, Some(reason), div().flex_none().opacity(super::LOCKED_OPACITY).child(control).into_any_element())
+    }
+
     fn card(p: &MandaraPalette, title: String, rows: Vec<AnyElement>) -> AnyElement {
-        div()
-            .row()
-            .flex_col()
-            .gap(px(SPACE_6_PX))
-            .child(div().px(px(SPACE_6_PX)).text_size(px(TEXT_12_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(title))
-            .child(div().row().flex_col().py(px(SPACE_4_PX)).clip_rounded().rounded(px(RADIUS_18_PX)).bg(p.surface_container.hsla()).children(rows))
-            .into_any_element()
+        Self::card_with(p, title, None, rows)
+    }
+
+    /// A titled group of rows on one tonal surface (an M3 grouped section,
+    /// with an optional caption under its title).
+    fn card_with(p: &MandaraPalette, title: String, caption: Option<String>, rows: Vec<AnyElement>) -> AnyElement {
+        grouped::section(
+            grouped::header(title, caption.map(SharedString::from), Vec::new(), p),
+            div().rounded(px(SHAPE_XL_PX)).clip_rounded().bg(p.surface_container_low.hsla()).py(px(GROUP_PAD_Y_PX)).row().flex_col().children(rows),
+        )
+        .into_any_element()
     }
 
     fn toggle(&self, p: &MandaraPalette, id: &'static str, label: String, on: bool, set: fn(&mut GreeterConfig, bool), cx: &mut Context<Self>) -> AnyElement {
-        let knob = div().size(px(DIM_18_PX)).rounded_full().bg(if on { p.on_primary.hsla() } else { p.on_surface_variant.hsla() });
-        let switch = div()
+        self.toggle_with(p, id, label, on, set, None, cx)
+    }
+
+    fn toggle_with(&self, p: &MandaraPalette, id: &'static str, label: String, on: bool, set: fn(&mut GreeterConfig, bool), note: Option<LockNote>, cx: &mut Context<Self>) -> AnyElement {
+        let target = div()
             .id(id)
-            .w(px(DIM_40_PX))
-            .h(px(DIM_24_PX))
-            .p(px(SPACE_3_PX))
-            .rounded_full()
+            .h(px(M3_TOUCH_TARGET_PX))
+            .min_w(px(M3_TOUCH_TARGET_PX))
             .row()
-            .when(on, |el| el.justify_end())
-            .bg(if on { p.primary.hsla() } else { p.surface_container_high.hsla() })
-            .cursor_pointer()
-            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.edit(cx, |c| set(c, !on))))
-            .child(knob);
-        Self::row(p, label, switch.into_any_element())
+            .items_center()
+            .justify_center()
+            .when(note.is_none(), |el| el.cursor_pointer().on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.edit(cx, |c| set(c, !on)))))
+            .child(expressive::switch(on, p));
+        match note {
+            Some(note) => Self::locked_row(p, label, note.text(), target.into_any_element()),
+            None => Self::row(p, label, target.into_any_element()),
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
     fn slider(&self, p: &MandaraPalette, id: &'static str, label: String, value: f32, min: f32, max: f32, step: f32, unit: &str, set: SetF, cx: &mut Context<Self>) -> AnyElement {
+        self.slider_with(p, id, label, value, min, max, step, unit, set, None, cx)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn slider_with(&self, p: &MandaraPalette, id: &'static str, label: String, value: f32, min: f32, max: f32, step: f32, unit: &str, set: SetF, note: Option<LockNote>, cx: &mut Context<Self>) -> AnyElement {
         let frac = ((value - min) / (max - min)).clamp(0.0, 1.0);
         let tracks = self.tracks.clone();
+        let line_top = (M3_TOUCH_TARGET_PX - DIM_5_PX) / 2.0;
+        let knob_top = (M3_TOUCH_TARGET_PX - DIM_18_PX) / 2.0;
         let track = div()
             .id(id)
             .relative()
             .w(px(TRACK_W_PX))
-            .h(px(DIM_22_PX))
+            .h(px(M3_TOUCH_TARGET_PX))
             .row()
             .items_center()
-            .cursor_pointer()
+            .when(note.is_none(), |el| el.cursor_pointer())
             .child(div().w_full().h(px(DIM_5_PX)).rounded_full().bg(p.surface_container_high.hsla()))
-            .child(div().absolute().inset_start(px(0.0)).top(px(DIM_8_5_PX)).w(px(TRACK_W_PX * frac)).h(px(DIM_5_PX)).rounded_full().bg(p.primary.hsla()))
-            .child(div().absolute().top(px(2.0)).inset_start(px(TRACK_W_PX * frac - DIM_18_PX / 2.0)).size(px(DIM_18_PX)).rounded_full().bg(p.on_surface.hsla()).shadow_sm())
-            .child(canvas(move |b, _, _| { tracks.borrow_mut().insert(id, b); }, |_, _, _, _| {}).absolute().top_0().left_0().size_full())
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                    let drag = SliderDrag { id, min, max, step, set };
-                    this.slider = Some(drag);
-                    this.slide_to(drag, f32::from(e.position.x), cx);
-                }),
-            );
+            .child(div().absolute().inset_start(px(0.0)).top(px(line_top)).w(px(TRACK_W_PX * frac)).h(px(DIM_5_PX)).rounded_full().bg(p.primary.hsla()))
+            .child(div().absolute().top(px(knob_top)).inset_start(px(TRACK_W_PX * frac - DIM_18_PX / 2.0)).size(px(DIM_18_PX)).rounded_full().bg(p.on_surface.hsla()).shadow_sm())
+            .when(note.is_none(), |el| {
+                el.child(canvas(move |b, _, _| { tracks.borrow_mut().insert(id, b); }, |_, _, _, _| {}).absolute().top_0().left_0().size_full())
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                            let drag = SliderDrag { id, min, max, step, set };
+                            this.slider = Some(drag);
+                            this.slide_to(drag, f32::from(e.position.x), cx);
+                        }),
+                    )
+            });
         let shown = if step >= 1.0 { format!("{value:.0}{unit}") } else if step >= ONE_DECIMAL_STEP { format!("{value:.1}{unit}") } else { format!("{value:.2}{unit}") };
-        let control = div()
+        let readout = div()
+            .w(px(VALUE_PILL_W_PX))
+            .h(px(M3_BADGE_H_PX))
+            .flex_none()
+            .rounded_full()
             .row()
             .items_center()
-            .gap(px(SPACE_10_PX))
-            .child(track)
-            .child(div().w(px(DIM_56_PX)).text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(shown))
-            .into_any_element();
-        Self::row(p, label, control)
+            .justify_center()
+            .bg(p.primary_container.hsla())
+            .text_color(p.primary.hsla())
+            .text_size(px(TEXT_12_PX))
+            .font_weight(FontWeight::MEDIUM)
+            .font_features(mandara_ui::fonts::tabular_nums())
+            .child(shown);
+        let control = div().row().items_center().gap(px(SPACE_10_PX)).child(track).child(readout).into_any_element();
+        match note {
+            Some(note) => Self::locked_row(p, label, note.text(), control),
+            None => Self::row(p, label, control),
+        }
     }
 
     fn slide_to(&mut self, d: SliderDrag, x: f32, cx: &mut Context<Self>) {
@@ -518,31 +694,39 @@ impl GreeterPage {
     }
 
     fn choice<T: Copy + PartialEq + 'static>(&self, p: &MandaraPalette, id: &'static str, label: String, value: T, options: Vec<(String, T)>, set: fn(&mut GreeterConfig, T), cx: &mut Context<Self>) -> AnyElement {
+        self.choice_with(p, id, label, value, options, set, None, cx)
+    }
+
+    /// A choice whose options are dimmed and inert while `note` is set (the
+    /// note is drawn once under the track).
+    #[allow(clippy::too_many_arguments)]
+    fn choice_with<T: Copy + PartialEq + 'static>(&self, p: &MandaraPalette, id: &'static str, label: String, value: T, options: Vec<(String, T)>, set: fn(&mut GreeterConfig, T), note: Option<LockNote>, cx: &mut Context<Self>) -> AnyElement {
+        let reason = note.map(|n| SharedString::from(n.text()));
         let items = options
             .into_iter()
             .enumerate()
-            .map(|(i, (name, v))| ChoiceItem::new((id, i), name, v == value, cx.listener(move |this, _: &ClickEvent, _, cx| this.edit(cx, |c| set(c, v)))))
+            .map(|(i, (name, v))| ChoiceItem::new((id, i), name, v == value, cx.listener(move |this, _: &ClickEvent, _, cx| this.edit(cx, |c| set(c, v)))).locked(reason.clone()))
             .collect();
         self.choice_row(p, label, items)
     }
 
     /// A labelled choice: beside its label when it fits on one line in the
-    /// room there (the page's width less the card's padding and some room
+    /// room there (the page's width less the group's padding and some room
     /// for the label, at most [`CHOICE_MAX_W_PX`]), else a balanced grid
     /// under the label across the whole row.
     fn choice_row(&self, p: &MandaraPalette, label: String, items: Vec<ChoiceItem>) -> AnyElement {
-        let under = (self.width.get() - 2.0 * SPACE_14_PX).max(0.0);
+        let under = (self.width.get() - 2.0 * GROUP_ROW_PAD_X_PX).max(0.0);
         let beside = (under - SPACE_16_PX - CHOICE_LABEL_ROOM_PX).clamp(0.0, CHOICE_MAX_W_PX);
-        match placed(items, beside, under, &GREETER_CHOICE, p) {
+        match placed(items, beside, under, &PAGE_CHOICE, p) {
             (control, false) => Self::row(p, label, control),
             (control, true) => div()
-                .px(px(SPACE_14_PX))
-                .py(px(SPACE_6_PX))
+                .px(px(GROUP_ROW_PAD_X_PX))
+                .py(px(GROUP_ROW_PAD_Y_PX))
                 .row()
                 .flex_col()
                 .cross_start()
                 .gap(px(SPACE_8_PX))
-                .child(div().text_color(p.on_surface.hsla()).child(label))
+                .child(div().text_size(px(TEXT_14_5_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface.hsla()).child(label))
                 .child(control)
                 .into_any_element(),
         }
@@ -567,6 +751,26 @@ impl GreeterPage {
     }
 
     fn text(&mut self, p: &MandaraPalette, id: &'static str, label: String, value: String, placeholder: String, set: fn(&mut GreeterConfig, String), cx: &mut Context<Self>) -> AnyElement {
+        self.text_with(p, id, label, value, placeholder, set, None, cx)
+    }
+
+    /// A text row; locked, it shows its value in a dimmed, inert field.
+    #[allow(clippy::too_many_arguments)]
+    fn text_with(&mut self, p: &MandaraPalette, id: &'static str, label: String, value: String, placeholder: String, set: fn(&mut GreeterConfig, String), note: Option<LockNote>, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(note) = note {
+            let field = div()
+                .w(px(DIM_260_PX))
+                .h(px(DIM_40_PX))
+                .px(px(SPACE_12_PX))
+                .row()
+                .items_center()
+                .rounded(px(SHAPE_MD_PX))
+                .bg(p.surface_container_high.hsla())
+                .text_size(px(TEXT_13_PX))
+                .text_color(p.on_surface_variant.hsla())
+                .child(if value.is_empty() { placeholder } else { value });
+            return Self::locked_row(p, label, note.text(), field.into_any_element());
+        }
         let field = match self.fields.get(id) {
             Some(f) => f.clone(),
             None => {
@@ -591,24 +795,40 @@ impl GreeterPage {
     }
 
     fn button(p: &MandaraPalette, id: &'static str, label: String, ic: &'static str, primary: bool) -> gpui::Stateful<gpui::Div> {
-        use mandara_ui::components::buttons::{Ink, designed};
-        // The classic primary fades on hover; the designs deepen its fill.
-        let ink = if primary { Ink { bg: Some(p.primary), hover: p.primary.mix(p.on_primary, ALPHA_8), outline: None } } else { Ink { bg: Some(p.surface_container_high), hover: p.surface_container, outline: None } };
-        let id = gpui::ElementId::from(id);
-        let el = div().id(id.clone()).h(px(DIM_32_PX)).px(px(SPACE_12_PX));
-        designed(el, id, DIM_32_PX, false, ink, Some(p), |el| {
-            el.rounded(px(RADIUS_11_PX))
-                .when(primary, |el| el.bg(p.primary.hsla()).hover(|s| s.opacity(ALPHA_90)))
-                .when(!primary, |el| el.bg(p.surface_container_high.hsla()).hover(|s| s.bg(p.surface_container.hsla())))
-        })
+        Self::pill(p, id, label, ic, if primary { PillTone::Filled } else { PillTone::Tonal })
+    }
+
+    /// An M3 pill button: filled (the main action), tonal (a secondary one)
+    /// or text (a quiet one), tightening its corners while pressed.
+    fn pill(p: &MandaraPalette, id: &'static str, label: String, ic: &'static str, tone: PillTone) -> gpui::Stateful<gpui::Div> {
+        let (bg, fg) = match tone {
+            PillTone::Filled => (Some(p.primary), p.on_primary),
+            PillTone::Tonal => (Some(p.surface_container_high), p.on_surface),
+            PillTone::Text => (None, p.primary),
+        };
+        let hover = match tone {
+            PillTone::Filled => p.primary.mix(p.on_primary, ALPHA_8),
+            PillTone::Tonal => p.surface_container_high.mix(p.on_surface, ALPHA_8),
+            PillTone::Text => p.primary.with_alpha(ALPHA_8),
+        };
+        div()
+            .id(id)
+            .h(px(DIM_40_PX))
+            .px(px(SPACE_16_PX))
+            .flex_none()
+            .rounded_full()
             .row()
             .items_center()
-            .gap(px(SPACE_7_PX))
+            .justify_center()
+            .gap(px(SPACE_8_PX))
             .cursor_pointer()
-            .text_size(px(TEXT_12_5_PX))
+            .active(|s| s.rounded(px(SHAPE_MD_PX)))
+            .text_size(px(TEXT_13_PX))
             .font_weight(FontWeight::MEDIUM)
-            .when(primary, |el| el.text_color(p.on_primary.hsla()))
-            .child(icon(ic, ICON_15_PX, if primary { p.on_primary } else { p.on_surface }))
+            .text_color(fg.hsla())
+            .when_some(bg, |el, bg| el.bg(bg.hsla()))
+            .hover(move |s| s.bg(hover.hsla()))
+            .child(icon(ic, ICON_15_PX, fg))
             .child(label)
     }
 
@@ -756,9 +976,15 @@ impl GreeterPage {
             )],
         ));
         let page = cx.entity().downgrade();
-        out.push(super::auth_widgets::panel("login", &self.draft.widgets, Rc::new(move |edit, cx| {
-            let _ = page.update(cx, |page, cx| page.edit(cx, |cfg| edit.apply(&mut cfg.widgets)));
-        }), p, cx));
+        out.push(
+            grouped::section(
+                grouped::header(tl("Widgets"), Some(SharedString::from(tl("Public decorations only. Notes, messages, account data and widget actions stay out of sign-in screens."))), Vec::new(), p),
+                super::auth_widgets::panel("login", &self.draft.widgets, Rc::new(move |edit, cx| {
+                    let _ = page.update(cx, |page, cx| page.edit(cx, |cfg| edit.apply(&mut cfg.widgets)));
+                }), p, cx),
+            )
+            .into_any_element(),
+        );
         out
     }
 
@@ -771,61 +997,45 @@ impl GreeterPage {
             (tl("Aurora"), BackgroundMode::Aurora),
             (tl("Solid"), BackgroundMode::Solid),
         ];
-        // Only what the chosen backdrop uses (Auto plays videos, else
-        // stills, so it shows both).
-        let videos = matches!(b.mode, BackgroundMode::Auto | BackgroundMode::Video);
-        let stills = matches!(b.mode, BackgroundMode::Auto | BackgroundMode::Stills);
+        // Only what the chosen backdrop uses is editable (Auto plays videos,
+        // else stills, so it shows both); what it doesn't use stays in place,
+        // locked with the reason.
+        let video_lock = video_note(b.mode);
+        let still_lock = stills_note(b.mode);
+        let media_lock = media_note(b.mode);
         let mut source = vec![
             self.toggle(p, "bg-user-wallpaper", tl("Each person's own wallpaper"), b.user_wallpaper, |c, v| c.background.user_wallpaper = v, cx),
             self.choice(p, "bg-mode", tl("Backdrop"), b.mode, modes, |c, v| c.background.mode = v, cx),
+            self.choice_with(p, "bg-video", tl("Video decoding"), b.video, vec![(tl("Auto"), VideoMode::Auto), (tl("Lite"), VideoMode::Lite), (tl("Off"), VideoMode::Off)], |c, v| c.background.video = v, video_lock, cx),
+            self.text_with(p, "bg-video-dirs", tl("Video folders"), join(&b.video_dirs), tl("Separate folders with ;"), |c, v| c.background.video_dirs = split_paths(&v), video_lock, cx),
+            self.text_with(p, "bg-image-dirs", tl("Image folders"), join(&b.image_dirs), tl("Separate folders with ;"), |c, v| c.background.image_dirs = split_paths(&v), still_lock, cx),
+            self.text_with(p, "bg-playlist", tl("Playlist order"), b.playlist.join("; "), tl("File names in order (optional)"), |c, v| c.background.playlist = v.split(';').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(), media_lock, cx),
+            self.toggle_with(p, "bg-shuffle", tl("Shuffle"), b.shuffle, |c, v| c.background.shuffle = v, media_lock, cx),
         ];
-        if videos {
-            source.push(self.choice(p, "bg-video", tl("Video decoding"), b.video, vec![(tl("Auto"), VideoMode::Auto), (tl("Lite"), VideoMode::Lite), (tl("Off"), VideoMode::Off)], |c, v| c.background.video = v, cx));
-            source.push(self.text(p, "bg-video-dirs", tl("Video folders"), join(&b.video_dirs), tl("Separate folders with ;"), |c, v| c.background.video_dirs = split_paths(&v), cx));
-        }
-        if stills {
-            source.push(self.text(p, "bg-image-dirs", tl("Image folders"), join(&b.image_dirs), tl("Separate folders with ;"), |c, v| c.background.image_dirs = split_paths(&v), cx));
-        }
-        if videos || stills {
-            source.push(self.text(p, "bg-playlist", tl("Playlist order"), b.playlist.join("; "), tl("File names in order (optional)"), |c, v| c.background.playlist = v.split(';').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(), cx));
-            source.push(self.toggle(p, "bg-shuffle", tl("Shuffle"), b.shuffle, |c, v| c.background.shuffle = v, cx));
-        }
         if b.mode == BackgroundMode::Solid {
             source.push(self.text(p, "bg-solid", tl("Solid color"), b.solid.clone(), tl("#rrggbb (theme surface when empty)"), |c, v| c.background.solid = v, cx));
         }
-        let mut timing = Vec::new();
-        if videos {
-            timing.push(self.slider(p, "bg-clip", tl("Seconds per clip"), b.clip_seconds as f32, 5.0, 300.0, 1.0, " s", |c, v| c.background.clip_seconds = v as u32, cx));
-            timing.push(self.slider(p, "bg-xfade", tl("Clip crossfade"), b.crossfade_ms as f32, 0.0, 5000.0, 50.0, " ms", |c, v| c.background.crossfade_ms = v as u32, cx));
-            timing.push(self.slider(p, "bg-rate", tl("Playback speed"), b.playback_rate, 0.25, 2.0, 0.05, "×", |c, v| c.background.playback_rate = v, cx));
-        }
-        if stills {
-            timing.push(self.slider(p, "bg-still", tl("Seconds per image"), b.still_seconds as f32, 4.0, 120.0, 1.0, " s", |c, v| c.background.still_seconds = v as u32, cx));
-            timing.push(self.slider(p, "bg-still-fade", tl("Image crossfade"), b.still_fade_ms as f32, 0.0, 6000.0, 50.0, " ms", |c, v| c.background.still_fade_ms = v as u32, cx));
-            timing.push(self.slider(p, "bg-kb", tl("Ken Burns zoom"), b.ken_burns, 0.0, 0.4, 0.01, "", |c, v| c.background.ken_burns = v, cx));
-        }
-        let mut look = vec![
+        let timing = vec![
+            self.slider_with(p, "bg-clip", tl("Seconds per clip"), b.clip_seconds as f32, 5.0, 300.0, 1.0, " s", |c, v| c.background.clip_seconds = v as u32, video_lock, cx),
+            self.slider_with(p, "bg-xfade", tl("Clip crossfade"), b.crossfade_ms as f32, 0.0, 5000.0, 50.0, " ms", |c, v| c.background.crossfade_ms = v as u32, video_lock, cx),
+            self.slider_with(p, "bg-rate", tl("Playback speed"), b.playback_rate, 0.25, 2.0, 0.05, "×", |c, v| c.background.playback_rate = v, video_lock, cx),
+            self.slider_with(p, "bg-still", tl("Seconds per image"), b.still_seconds as f32, 4.0, 120.0, 1.0, " s", |c, v| c.background.still_seconds = v as u32, still_lock, cx),
+            self.slider_with(p, "bg-still-fade", tl("Image crossfade"), b.still_fade_ms as f32, 0.0, 6000.0, 50.0, " ms", |c, v| c.background.still_fade_ms = v as u32, still_lock, cx),
+            self.slider_with(p, "bg-kb", tl("Ken Burns zoom"), b.ken_burns, 0.0, 0.4, 0.01, "", |c, v| c.background.ken_burns = v, still_lock, cx),
+        ];
+        let look = vec![
             self.slider(p, "bg-dim", tl("Dim"), b.dim, 0.0, 0.9, 0.01, "", |c, v| c.background.dim = v, cx),
             self.slider(p, "bg-vignette", tl("Vignette"), b.vignette, 0.0, 1.0, 0.01, "", |c, v| c.background.vignette = v, cx),
             self.slider(p, "bg-blur", tl("Blur"), b.blur, 0.0, 1.0, 0.01, "", |c, v| c.background.blur = v, cx),
             self.slider(p, "bg-grain", tl("Grain"), b.grain, 0.0, 1.0, 0.01, "", |c, v| c.background.grain = v, cx),
             self.text(p, "bg-tint", tl("Tint color"), b.tint.clone(), "#rrggbb".into(), |c, v| c.background.tint = v, cx),
+            self.slider_with(p, "bg-tint-k", tl("Tint strength"), b.tint_strength, 0.0, 1.0, 0.01, "", |c, v| c.background.tint_strength = v, tint_note(&b.tint), cx),
+            self.toggle(p, "bg-orbs", tl("Drifting light orbs"), b.orbs, |c, v| c.background.orbs = v, cx),
+            self.slider_with(p, "bg-orb-k", tl("Orb intensity"), b.orb_intensity, 0.0, 1.0, 0.01, "", |c, v| c.background.orb_intensity = v, orb_note(b.orbs), cx),
+            self.slider(p, "bg-parallax", tl("Pointer parallax"), b.parallax, 0.0, 60.0, 1.0, " px", |c, v| c.background.parallax = v, cx),
+            self.choice(p, "bg-overlay", tl("Overlay"), b.overlay, vec![(tl("None"), Overlay::None), (tl("HUD frame"), Overlay::Hud), (tl("Prism light"), Overlay::Prism), (tl("Horizon"), Overlay::Horizon)], |c, v| c.background.overlay = v, cx),
         ];
-        if !b.tint.trim().is_empty() {
-            look.push(self.slider(p, "bg-tint-k", tl("Tint strength"), b.tint_strength, 0.0, 1.0, 0.01, "", |c, v| c.background.tint_strength = v, cx));
-        }
-        look.push(self.toggle(p, "bg-orbs", tl("Drifting light orbs"), b.orbs, |c, v| c.background.orbs = v, cx));
-        if b.orbs {
-            look.push(self.slider(p, "bg-orb-k", tl("Orb intensity"), b.orb_intensity, 0.0, 1.0, 0.01, "", |c, v| c.background.orb_intensity = v, cx));
-        }
-        look.push(self.slider(p, "bg-parallax", tl("Pointer parallax"), b.parallax, 0.0, 60.0, 1.0, " px", |c, v| c.background.parallax = v, cx));
-        look.push(self.choice(p, "bg-overlay", tl("Overlay"), b.overlay, vec![(tl("None"), Overlay::None), (tl("HUD frame"), Overlay::Hud), (tl("Prism light"), Overlay::Prism), (tl("Horizon"), Overlay::Horizon)], |c, v| c.background.overlay = v, cx));
-        let mut cards = vec![Self::card(p, tl("Source"), source)];
-        if !timing.is_empty() {
-            cards.push(Self::card(p, tl("Timing"), timing));
-        }
-        cards.push(Self::card(p, tl("Look"), look));
-        cards
+        vec![Self::card(p, tl("Source"), source), Self::card(p, tl("Timing"), timing), Self::card(p, tl("Look"), look)]
     }
 
     fn clock_group(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -858,45 +1068,40 @@ impl GreeterPage {
     fn user_group(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let u = self.draft.user.clone();
         let pw = self.draft.password.clone();
-        let mut user = vec![
+        let user = vec![
             self.choice(p, "usr-list", tl("Users"), u.list, vec![(tl("Everyone"), UserList::All), (tl("Last user"), UserList::LastUser), (tl("Type a name"), UserList::Manual)], |c, v| c.user.list = v, cx),
             self.choice(p, "usr-shape", tl("Avatar shape"), u.avatar_shape, vec![(tl("Circle"), AvatarShape::Circle), (tl("Squircle"), AvatarShape::Squircle), (tl("Rounded"), AvatarShape::Rounded), (tl("No frame"), AvatarShape::Bare), (tl("Scalloped"), AvatarShape::Cookie)], |c, v| c.user.avatar_shape = v, cx),
             self.choice(p, "usr-src", tl("Avatar"), u.avatar_source, vec![(tl("Picture"), AvatarSource::Auto), (tl("Initials"), AvatarSource::Monogram), (tl("Icon"), AvatarSource::Icon)], |c, v| c.user.avatar_source = v, cx),
             self.slider(p, "usr-size", tl("Avatar size"), u.avatar_size, 48.0, 240.0, 1.0, " px", |c, v| c.user.avatar_size = v, cx),
             self.toggle(p, "usr-ring", tl("Breathing glow ring"), u.glow_ring, |c, v| c.user.glow_ring = v, cx),
             self.toggle(p, "usr-name", tl("Show name"), u.show_name, |c, v| c.user.show_name = v, cx),
+            self.slider_with(p, "usr-name-size", tl("Name size"), u.name_size, 10.0, 48.0, 1.0, " px", |c, v| c.user.name_size = v, name_note(u.show_name), cx),
             self.choice(p, "usr-switcher", tl("Other users as"), u.switcher, vec![(tl("Faces"), UserSwitcher::Faces), (tl("Chips"), UserSwitcher::Chips)], |c, v| c.user.switcher = v, cx),
-        ];
-        if u.show_name {
-            user.push(self.slider(p, "usr-name-size", tl("Name size"), u.name_size, 10.0, 48.0, 1.0, " px", |c, v| c.user.name_size = v, cx));
-        }
-        user.extend([
             self.text(p, "usr-hidden", tl("Hidden users"), u.hidden.join(", "), tl("Login names, comma-separated"), |c, v| c.user.hidden = v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(), cx),
-        ]);
+        ];
         let card = self.draft.card.clone();
-        let mut card_rows = vec![self.toggle(p, "card-on", tl("Put the sign-in on a card"), card.enabled, |c, v| c.card.enabled = v, cx)];
-        if card.enabled {
-            card_rows.push(self.choice(p, "card-style", tl("Card style"), card.style, vec![(tl("Plain"), CardStyle::Plain), (tl("Wireframe"), CardStyle::Hud), (tl("Double bezel"), CardStyle::Bezel), (tl("On a line"), CardStyle::Horizon)], |c, v| c.card.style = v, cx));
-            card_rows.extend([
-                self.slider(p, "card-w", tl("Card width"), card.width, 280.0, 720.0, 2.0, " px", |c, v| c.card.width = v, cx),
-                self.slider(p, "card-pad", tl("Padding"), card.padding, 8.0, 48.0, 1.0, " px", |c, v| c.card.padding = v, cx),
-                self.slider(p, "card-r", tl("Corner radius"), card.radius, 0.0, 48.0, 1.0, " px", |c, v| c.card.radius = v, cx),
-                self.text(p, "card-fill", tl("Fill color"), card.fill.clone(), tl("#rrggbb (theme surface when empty)"), |c, v| c.card.fill = v, cx),
-                self.slider(p, "card-op", tl("Fill opacity"), card.opacity, 0.0, 1.0, 0.01, "", |c, v| c.card.opacity = v, cx),
-                self.slider(p, "card-bd", tl("Border"), card.border, 0.0, 4.0, 0.5, " px", |c, v| c.card.border = v, cx),
-                self.text(p, "card-bdc", tl("Border color"), card.border_color.clone(), tl("#rrggbb (theme outline when empty)"), |c, v| c.card.border_color = v, cx),
-                self.toggle(p, "card-back", tl("Back button to the user switcher"), card.back_button, |c, v| c.card.back_button = v, cx),
-                self.toggle(p, "card-sess", tl("Session picker inside the card"), card.session_inside, |c, v| c.card.session_inside = v, cx),
-            ]);
-        }
+        let card_lock = card_note(card.enabled);
+        let card_rows = vec![
+            self.toggle(p, "card-on", tl("Put the sign-in on a card"), card.enabled, |c, v| c.card.enabled = v, cx),
+            self.choice_with(p, "card-style", tl("Card style"), card.style, vec![(tl("Plain"), CardStyle::Plain), (tl("Wireframe"), CardStyle::Hud), (tl("Double bezel"), CardStyle::Bezel), (tl("On a line"), CardStyle::Horizon)], |c, v| c.card.style = v, card_lock, cx),
+            self.slider_with(p, "card-w", tl("Card width"), card.width, 280.0, 720.0, 2.0, " px", |c, v| c.card.width = v, card_lock, cx),
+            self.slider_with(p, "card-pad", tl("Padding"), card.padding, 8.0, 48.0, 1.0, " px", |c, v| c.card.padding = v, card_lock, cx),
+            self.slider_with(p, "card-r", tl("Corner radius"), card.radius, 0.0, 48.0, 1.0, " px", |c, v| c.card.radius = v, card_lock, cx),
+            self.text_with(p, "card-fill", tl("Fill color"), card.fill.clone(), tl("#rrggbb (theme surface when empty)"), |c, v| c.card.fill = v, card_lock, cx),
+            self.slider_with(p, "card-op", tl("Fill opacity"), card.opacity, 0.0, 1.0, 0.01, "", |c, v| c.card.opacity = v, card_lock, cx),
+            self.slider_with(p, "card-bd", tl("Border"), card.border, 0.0, 4.0, 0.5, " px", |c, v| c.card.border = v, card_lock, cx),
+            self.text_with(p, "card-bdc", tl("Border color"), card.border_color.clone(), tl("#rrggbb (theme outline when empty)"), |c, v| c.card.border_color = v, card_lock, cx),
+            self.toggle_with(p, "card-back", tl("Back button to the user switcher"), card.back_button, |c, v| c.card.back_button = v, card_lock, cx),
+            self.toggle_with(p, "card-sess", tl("Session picker inside the card"), card.session_inside, |c, v| c.card.session_inside = v, card_lock, cx),
+        ];
         let mut password = vec![
             self.choice(p, "pw-style", tl("Style"), pw.style, vec![(tl("Glass"), FieldStyle::Glass), (tl("Solid"), FieldStyle::Solid), (tl("Inset"), FieldStyle::Inset), (tl("Outline"), FieldStyle::Outline), (tl("Underline"), FieldStyle::Underline), (tl("Filled"), FieldStyle::Filled), (tl("Terminal"), FieldStyle::Terminal), (tl("Recessed"), FieldStyle::Recessed)], |c, v| c.password.style = v, cx),
             self.choice(p, "pw-submit", tl("Sign-in button"), pw.submit, vec![(tl("In the field"), SubmitButton::Inside), (tl("Beside it"), SubmitButton::Beside), (tl("None (Enter)"), SubmitButton::Hidden), (tl("A pill below"), SubmitButton::Pill)], |c, v| c.password.submit = v, cx),
             self.choice(p, "pw-mask", tl("Hide typing as"), pw.mask, vec![(tl("Shapes → Dots"), PasswordMask::ShapesToDots), (tl("Shapes"), PasswordMask::Shapes), (tl("Dots"), PasswordMask::Dots)], |c, v| c.password.mask = v, cx),
         ];
-        if pw.mask == PasswordMask::ShapesToDots {
+        {
             let (lo, hi) = mandara_config::desktop::defaults::LOCK_SHAPE_HOLD_RANGE;
-            password.push(self.slider(p, "pw-shape-ms", tl("Shape hold time"), pw.shape_hold_ms as f32, lo as f32, hi as f32, crate::registry::desktop_settings::LOCK_SHAPE_HOLD_STEP_MS as f32, " ms", |c, v| c.password.shape_hold_ms = v.round() as u32, cx));
+            password.push(self.slider_with(p, "pw-shape-ms", tl("Shape hold time"), pw.shape_hold_ms as f32, lo as f32, hi as f32, crate::registry::desktop_settings::LOCK_SHAPE_HOLD_STEP_MS as f32, " ms", |c, v| c.password.shape_hold_ms = v.round() as u32, password_shape_note(pw.mask), cx));
         }
         password.extend([
             self.toggle(p, "pw-accent", tl("Accent border while focused"), pw.accent_border, |c, v| c.password.accent_border = v, cx),
@@ -949,21 +1154,20 @@ impl GreeterPage {
         ];
         let logo = self.draft.logo.clone();
         let logo_on = self.draft.placement(Element::Logo).visible;
-        let mut logo_rows = vec![self.toggle(p, "logo-on", tl("Show a logo"), logo_on, |c, v| c.placement_mut(Element::Logo).visible = v, cx)];
-        if logo_on {
-            logo_rows.extend([
-                self.text(p, "logo-path", tl("Image"), logo.path.clone(), tl("Path to a PNG / SVG (Mandara's emblem when empty)"), |c, v| c.logo.path = v, cx),
-                self.slider(p, "logo-size", tl("Size"), logo.size, 16.0, 200.0, 1.0, " px", |c, v| c.logo.size = v, cx),
-                self.slider(p, "logo-op", tl("Opacity"), logo.opacity, 0.1, 1.0, 0.01, "", |c, v| c.logo.opacity = v, cx),
-                self.toggle(p, "logo-accent", tl("Emblem in the accent colour"), logo.accent, |c, v| c.logo.accent = v, cx),
-            ]);
-        }
+        let logo_lock = logo_note(logo_on);
+        let logo_rows = vec![
+            self.toggle(p, "logo-on", tl("Show a logo"), logo_on, |c, v| c.placement_mut(Element::Logo).visible = v, cx),
+            self.text_with(p, "logo-path", tl("Image"), logo.path.clone(), tl("Path to a PNG / SVG (Mandara's emblem when empty)"), |c, v| c.logo.path = v, logo_lock, cx),
+            self.slider_with(p, "logo-size", tl("Size"), logo.size, 16.0, 200.0, 1.0, " px", |c, v| c.logo.size = v, logo_lock, cx),
+            self.slider_with(p, "logo-op", tl("Opacity"), logo.opacity, 0.1, 1.0, 0.01, "", |c, v| c.logo.opacity = v, logo_lock, cx),
+            self.toggle_with(p, "logo-accent", tl("Emblem in the accent colour"), logo.accent, |c, v| c.logo.accent = v, logo_lock, cx),
+        ];
         let switcher = self.draft.theme.switcher.join(", ");
         let schemes_on = self.draft.placement(Element::Themes).visible;
-        let mut schemes = vec![self.toggle(p, "th-switch-on", tl("Let people switch colour schemes"), schemes_on, |c, v| c.placement_mut(Element::Themes).visible = v, cx)];
-        if schemes_on {
-            schemes.push(self.text(p, "th-switcher", tl("Schemes offered"), switcher, tl("Theme ids, comma-separated (a few of Mandara's when empty)"), |c, v| c.theme.switcher = v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(), cx));
-        }
+        let schemes = vec![
+            self.toggle(p, "th-switch-on", tl("Let people switch colour schemes"), schemes_on, |c, v| c.placement_mut(Element::Themes).visible = v, cx),
+            self.text_with(p, "th-switcher", tl("Schemes offered"), switcher, tl("Theme ids, comma-separated (a few of Mandara's when empty)"), |c, v| c.theme.switcher = v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(), switcher_note(schemes_on), cx),
+        ];
         let mut langs = vec![(tl("Auto"), "auto")];
         langs.extend(mandara_i18n::Lang::ALL.iter().map(|l| (l.native_name().to_string(), l.code())));
         let lang = self.draft.language.clone();
@@ -1070,35 +1274,31 @@ impl GreeterPage {
 
     fn motion_group(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let m = self.draft.motion.clone();
-        let mut entrance = vec![self.toggle(p, "mo-enter", tl("Staggered entrance"), m.entrance, |c, v| c.motion.entrance = v, cx)];
-        if m.entrance {
-            entrance.extend([
-                self.slider(p, "mo-stagger", tl("Stagger"), m.stagger_ms as f32, 0.0, 300.0, 5.0, " ms", |c, v| c.motion.stagger_ms = v as u32, cx),
-                self.slider(p, "mo-enter-k", tl("Entrance stiffness"), m.entrance_spring.stiffness, 20.0, 600.0, 5.0, "", |c, v| c.motion.entrance_spring.stiffness = v, cx),
-                self.slider(p, "mo-enter-d", tl("Entrance damping"), m.entrance_spring.damping, 4.0, 60.0, 0.5, "", |c, v| c.motion.entrance_spring.damping = v, cx),
-                self.slider(p, "mo-pop-k", tl("Avatar pop stiffness"), m.pop_spring.stiffness, 40.0, 900.0, 5.0, "", |c, v| c.motion.pop_spring.stiffness = v, cx),
-                self.slider(p, "mo-pop-d", tl("Avatar pop damping"), m.pop_spring.damping, 4.0, 60.0, 0.5, "", |c, v| c.motion.pop_spring.damping = v, cx),
-            ]);
-        }
+        let entrance_lock = entrance_note(m.entrance);
+        let shake_lock = shake_note(m.shake);
+        let entrance = vec![
+            self.toggle(p, "mo-enter", tl("Staggered entrance"), m.entrance, |c, v| c.motion.entrance = v, cx),
+            self.slider_with(p, "mo-stagger", tl("Stagger"), m.stagger_ms as f32, 0.0, 300.0, 5.0, " ms", |c, v| c.motion.stagger_ms = v as u32, entrance_lock, cx),
+            self.slider_with(p, "mo-enter-k", tl("Entrance stiffness"), m.entrance_spring.stiffness, 20.0, 600.0, 5.0, "", |c, v| c.motion.entrance_spring.stiffness = v, entrance_lock, cx),
+            self.slider_with(p, "mo-enter-d", tl("Entrance damping"), m.entrance_spring.damping, 4.0, 60.0, 0.5, "", |c, v| c.motion.entrance_spring.damping = v, entrance_lock, cx),
+            self.slider_with(p, "mo-pop-k", tl("Avatar pop stiffness"), m.pop_spring.stiffness, 40.0, 900.0, 5.0, "", |c, v| c.motion.pop_spring.stiffness = v, entrance_lock, cx),
+            self.slider_with(p, "mo-pop-d", tl("Avatar pop damping"), m.pop_spring.damping, 4.0, 60.0, 0.5, "", |c, v| c.motion.pop_spring.damping = v, entrance_lock, cx),
+        ];
         let idle = vec![
             self.toggle(p, "mo-start-idle", tl("Start on the idle clock"), m.start_idle, |c, v| c.motion.start_idle = v, cx),
             self.slider(p, "mo-idle", tl("Back to idle after"), m.idle_seconds as f32, 0.0, 300.0, 5.0, " s", |c, v| c.motion.idle_seconds = v as u32, cx),
             self.slider(p, "mo-idle-k", tl("Wake stiffness"), m.idle_spring.stiffness, 20.0, 600.0, 5.0, "", |c, v| c.motion.idle_spring.stiffness = v, cx),
             self.slider(p, "mo-idle-d", tl("Wake damping"), m.idle_spring.damping, 4.0, 60.0, 0.5, "", |c, v| c.motion.idle_spring.damping = v, cx),
         ];
-        let mut feedback = vec![self.toggle(p, "mo-shake", tl("Shake on a wrong password"), m.shake, |c, v| c.motion.shake = v, cx)];
-        if m.shake {
-            feedback.extend([
-                self.slider(p, "mo-shake-k", tl("Shake strength"), m.shake_strength, 0.2, 2.5, 0.05, "×", |c, v| c.motion.shake_strength = v, cx),
-                self.slider(p, "mo-shake-s", tl("Shake stiffness"), m.shake_spring.stiffness, 200.0, 2500.0, 10.0, "", |c, v| c.motion.shake_spring.stiffness = v, cx),
-                self.slider(p, "mo-shake-d", tl("Shake damping"), m.shake_spring.damping, 4.0, 60.0, 0.5, "", |c, v| c.motion.shake_spring.damping = v, cx),
-            ]);
-        }
-        feedback.extend([
+        let feedback = vec![
+            self.toggle(p, "mo-shake", tl("Shake on a wrong password"), m.shake, |c, v| c.motion.shake = v, cx),
+            self.slider_with(p, "mo-shake-k", tl("Shake strength"), m.shake_strength, 0.2, 2.5, 0.05, "×", |c, v| c.motion.shake_strength = v, shake_lock, cx),
+            self.slider_with(p, "mo-shake-s", tl("Shake stiffness"), m.shake_spring.stiffness, 200.0, 2500.0, 10.0, "", |c, v| c.motion.shake_spring.stiffness = v, shake_lock, cx),
+            self.slider_with(p, "mo-shake-d", tl("Shake damping"), m.shake_spring.damping, 4.0, 60.0, 0.5, "", |c, v| c.motion.shake_spring.damping = v, shake_lock, cx),
             self.slider(p, "mo-succ-k", tl("Success stiffness"), m.success_spring.stiffness, 10.0, 300.0, 1.0, "", |c, v| c.motion.success_spring.stiffness = v, cx),
             self.slider(p, "mo-succ-d", tl("Success damping"), m.success_spring.damping, 4.0, 60.0, 0.5, "", |c, v| c.motion.success_spring.damping = v, cx),
             self.slider(p, "mo-zoom", tl("Success zoom"), m.success_zoom, 0.0, 0.4, 0.01, "", |c, v| c.motion.success_zoom = v, cx),
-        ]);
+        ];
         vec![Self::card(p, tl("Entrance"), entrance), Self::card(p, tl("Idle & wake"), idle), Self::card(p, tl("Feedback"), feedback)]
     }
 
@@ -1168,11 +1368,11 @@ impl Render for GreeterPage {
         // The page column's width, known from the window this frame (the
         // canvas below confirms it after layout).
         self.width.set(super::grid::PageMetrics::of(window, cx).column_w);
-        // Preview size: the page's width (less the column beside it), 16:9,
-        // at most 40 % of the window's height.
+        // Preview size: the page's width (less the hero's padding and the
+        // column beside it), 16:9, at most 40 % of the window's height.
         let vh = f32::from(window.viewport_size().height);
         let side_by_side = self.width.get() >= SIDE_BY_SIDE_MIN_W_PX;
-        let avail = (self.width.get() - if side_by_side { SIDE_W_PX + SPACE_16_PX } else { 0.0 }).max(PREVIEW_MIN_W_PX);
+        let avail = (self.width.get() - 2.0 * SPACE_16_PX - if side_by_side { SIDE_W_PX + SPACE_16_PX } else { 0.0 }).max(PREVIEW_MIN_W_PX);
         let pw = avail.min((vh * PREVIEW_MAX_SHARE) * PREVIEW_ASPECT_W / PREVIEW_ASPECT_H).floor();
         let ph = (pw * PREVIEW_ASPECT_H / PREVIEW_ASPECT_W).floor();
         self.preview.update(cx, |v, cx| v.set_preview_size(pw, ph, cx));
@@ -1184,17 +1384,17 @@ impl Render for GreeterPage {
         let chip = |id: &'static str, label: String, ic: &'static str, on: bool| {
             div()
                 .id(id)
-                .h(px(DIM_28_PX))
-                .px(px(SPACE_10_PX))
+                .h(px(M3_CHIP_H_PX))
+                .px(px(M3_CHIP_PAD_X_PX))
                 .row()
                 .items_center()
                 .gap(px(SPACE_6_PX))
                 .rounded_full()
                 .cursor_pointer()
                 .text_size(px(TEXT_12_PX))
-                .when(on, |el| el.bg(p.primary.with_alpha(ALPHA_16).hsla()).text_color(p.primary.hsla()))
-                .when(!on, |el| el.bg(p.surface_container.hsla()).hover(|s| s.bg(p.surface_container_high.hsla())))
-                .child(icon(ic, ICON_13_PX, if on { p.primary } else { p.on_surface_variant }))
+                .when(on, |el| el.bg(p.primary_container.hsla()).text_color(p.primary.hsla()))
+                .when(!on, |el| el.bg(p.surface_container_high.hsla()).text_color(p.on_surface_variant.hsla()).hover(|s| s.bg(p.primary.with_alpha(ALPHA_8).hsla())))
+                .child(icon(ic, ICON_14_PX, if on { p.primary } else { p.on_surface_variant }))
                 .child(label)
         };
         let sim = |id: &'static str, label: String, ic: &'static str, what: Simulate, cx: &mut Context<Self>| {
@@ -1205,6 +1405,9 @@ impl Render for GreeterPage {
             .row()
             .flex_wrap()
             .gap(px(SPACE_6_PX))
+            .p(px(SPACE_6_PX))
+            .rounded(px(SHAPE_LG_PX))
+            .bg(p.surface_container.hsla())
             .child(sim("sim-enter", tl("Entrance"), "refresh", Simulate::Entrance, cx))
             .child(sim("sim-type", tl("Typing"), "keyboard", Simulate::Typing, cx))
             .child(sim("sim-error", tl("Wrong password"), "close", Simulate::Error, cx))
@@ -1215,26 +1418,12 @@ impl Render for GreeterPage {
                 this.preview.update(cx, |v, cx| v.set_preview_idle(idle, cx));
                 cx.notify();
             })));
-        let apply = Self::button(&p, "apply", if self.applying { tl("Applying…") } else { tl("Apply to login screen") }, "lock", true).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.apply_system(cx)));
-        let full = Self::button(&p, "full", tl("Preview full screen"), "maximize", false).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+        let apply = Self::pill(&p, "apply", if self.applying { tl("Applying…") } else { tl("Apply to login screen") }, "lock", PillTone::Filled).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.apply_system(cx)));
+        let full = Self::pill(&p, "full", tl("Preview full screen"), "maximize", PillTone::Tonal).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
             this.preview_full_screen();
             cx.notify();
         }));
-        let reset = div()
-            .id("reset")
-            .row()
-            .items_center()
-            .gap(px(SPACE_6_PX))
-            .cursor_pointer()
-            .text_size(px(TEXT_12_PX))
-            .text_color(p.on_surface_variant.hsla())
-            .hover(|s| s.text_color(p.on_surface.hsla()))
-            .child(icon("undo", ICON_13_PX, p.on_surface_variant))
-            .child(tl("Reset to defaults"))
-            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.selected = None;
-                this.edit(cx, |c| *c = GreeterConfig::default());
-            }));
+        let reset = Self::pill(&p, "reset", tl("Reset to defaults"), "undo", PillTone::Text).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.reset_all(cx)));
         let message = self.message.clone().map(|(ok, msg)| {
             div()
                 .px(px(SPACE_10_PX))
@@ -1244,31 +1433,31 @@ impl Render for GreeterPage {
                 .bg(if ok { p.success_emerald.with_alpha(ALPHA_16).hsla() } else { p.urgent_coral.with_alpha(ALPHA_16).hsla() })
                 .child(SharedString::from(msg))
         });
-        let caption = |text: String| div().text_size(px(TEXT_11_5_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(text);
+        let caption = |text: String| div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(text);
         let preview = div()
             .flex_none()
-            .rounded(px(RADIUS_16_PX))
+            .rounded(px(SHAPE_LG_PX))
             .overflow_hidden()
             .border_1()
             .border_color(p.outline.with_alpha(ALPHA_35).hsla())
             .shadow_lg()
             .child(self.preview.clone().cached(StyleRefinement::default().w(px(pw)).h(px(ph))));
-        let top = if side_by_side {
+        let inner = if side_by_side {
             // Preview, and beside it what you do with it.
             let side = div()
                 .w(px(SIDE_W_PX))
-                .h(px(ph))
+                .min_h(px(ph))
                 .flex_none()
                 .row()
                 .flex_col()
                 .gap(px(SPACE_8_PX))
-                .child(apply.w_full().justify_center())
-                .child(full.w_full().justify_center())
+                .child(apply.w_full())
+                .child(full.w_full())
                 .children(message)
                 .child(div().pt(px(SPACE_8_PX)).child(caption(tl("Try it"))))
                 .child(try_it)
                 .child(div().flex_1())
-                .child(reset);
+                .child(reset.w_full());
             div().row().gap(px(SPACE_16_PX)).child(preview).child(side).into_any_element()
         } else {
             div()
@@ -1281,12 +1470,12 @@ impl Render for GreeterPage {
                 .child(try_it)
                 .into_any_element()
         };
+        // One tonal hero: the live preview and what you do with it.
+        let top = div().w_full().rounded(px(SHAPE_XL_PX)).bg(p.surface_container_low.hsla()).p(px(SPACE_16_PX)).child(inner).into_any_element();
         let width = self.width.clone();
-        let height = (vh - PAGE_CHROME_H_PX).max(PAGE_MIN_H_PX);
         div()
             .relative()
             .w_full()
-            .h(px(height))
             .row()
             .flex_col()
             .gap(px(SPACE_12_PX))
@@ -1309,7 +1498,7 @@ impl Render for GreeterPage {
             }))
             .child(canvas(move |b, _, _| width.set(f32::from(b.size.width)), |_, _, _, _| {}).absolute().top_0().left_0().w_full().h(px(1.0)))
             .child(top)
-            .child(self.controls.clone().cached(StyleRefinement::default().w_full().flex_1().min_h(px(0.0))))
+            .child(self.controls.clone())
     }
 }
 
@@ -1319,33 +1508,75 @@ impl GreeterPage {
     fn controls(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = mandara_core::frame_palette(window, cx);
         let groups = Group::ALL;
-        // One slim row of tabs, underlined (it scrolls sideways when narrow).
-        let mut tabs = div().id("greeter-tabs").row().overflow_x_scroll().border_b_1().border_color(p.outline.with_alpha(ALPHA_35).hsla());
-        for g in groups {
-            let on = g == self.group;
-            tabs = tabs.child(
+        // Above the tabs: how far the draft is from the defaults, that every
+        // edit is already saved, and one action to put it all back.
+        let changed = changed_groups(&self.draft);
+        let summary = div()
+            .row()
+            .items_center()
+            .gap(px(SPACE_6_PX))
+            .px(px(SPACE_4_PX))
+            .child(
                 div()
-                    .id(("group", g as usize))
-                    .relative()
-                    .flex_none()
-                    .h(px(DIM_36_PX))
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .text_size(px(TEXT_12_PX))
+                    .text_color(p.on_surface_variant.hsla())
+                    .child(if changed == 1 {
+                        tl("1 change from the defaults · Draft saved automatically")
+                    } else {
+                        tlf("{count} changes from the defaults · Draft saved automatically", &[("count", &changed)])
+                    }),
+            )
+            .child(
+                div()
+                    .id("reset-all")
+                    .h(px(M3_TOUCH_TARGET_PX))
                     .px(px(SPACE_10_PX))
+                    .rounded_full()
                     .row()
                     .items_center()
+                    .cursor_pointer()
+                    .text_size(px(TEXT_12_PX))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(p.primary.hsla())
+                    .hover(|s| s.bg(p.primary.with_alpha(ALPHA_8).hsla()))
+                    .child(tl("Reset all"))
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.reset_all(cx))),
+            );
+        // Group tabs: one M3 Expressive segment per group, balanced into
+        // equal rows so none is ever cut off and no sideways scroll fights
+        // the page's own. A dot marks a group that differs from the defaults.
+        let mut segments: Vec<AnyElement> = Vec::new();
+        for g in groups {
+            let on = g == self.group;
+            let modified = g.modified(&self.draft);
+            segments.push(
+                div()
+                    .id(("group", g as usize))
+                    .h(px(DIM_36_PX))
+                    .px(px(SPACE_10_PX))
+                    .rounded_full()
+                    .row()
+                    .items_center()
+                    .justify_center()
                     .gap(px(SPACE_6_PX))
                     .cursor_pointer()
-                    .text_size(px(TEXT_13_PX))
-                    .when(on, |el| el.text_color(p.on_surface.hsla()).font_weight(FontWeight::SEMIBOLD))
-                    .when(!on, |el| el.text_color(p.on_surface_variant.hsla()).hover(|s| s.text_color(p.on_surface.hsla())))
+                    .text_size(px(TEXT_12_5_PX))
+                    .when(on, |el| el.bg(p.primary_container.hsla()).text_color(p.primary.hsla()).font_weight(FontWeight::SEMIBOLD))
+                    .when(!on, |el| el.text_color(p.on_surface_variant.hsla()).hover(|s| s.bg(p.surface_container_high.hsla()).text_color(p.on_surface.hsla())))
+                    .active(|s| s.rounded(px(SHAPE_MD_PX)))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.group = g;
                         cx.notify();
                     }))
                     .child(icon(g.icon(), ICON_14_PX, if on { p.primary } else { p.on_surface_variant }))
                     .child(g.label())
-                    .when(on, |el| el.child(div().absolute().bottom_0().left(px(SPACE_8_PX)).right(px(SPACE_8_PX)).h(px(TAB_UNDERLINE_PX)).rounded_full().bg(p.primary.hsla()))),
+                    .when(modified, |el| el.child(div().size(px(DIM_6_PX)).flex_none().rounded_full().bg(p.primary.hsla())))
+                    .into_any_element(),
             );
         }
+        let tabs = super::grid::fit(self.width.get(), GREETER_TAB_GRID).balanced(segments.len()).render(segments);
         let body = match self.group {
             Group::Looks => self.looks_group(&p, cx),
             Group::Manager => self.manager_group(&p, cx),
@@ -1363,16 +1594,117 @@ impl GreeterPage {
         };
 
         div()
-            .size_full()
+            .w_full()
             .row()
             .flex_col()
             .gap(px(SPACE_12_PX))
+            .child(summary)
             .child(tabs)
-            .child({
-                let (scroll, bar) = mandara_ui::scrollbar::keyed("greeter-controls");
-                let controls = div().id("greeter-controls").flex_1().min_h(px(0.0)).overflow_y_scroll().track_scroll(&scroll).child(div().row().flex_col().gap(px(SPACE_16_PX)).pb(px(SPACE_24_PX)).children(body));
-                mandara_ui::scrollbar::with_scrollbar(controls, &scroll, &bar, &p).flex_1().min_h(px(0.0)).flex().flex_col()
-            })
+            .child(div().row().flex_col().gap(px(GROUP_SECTION_GAP_PX)).pb(px(SPACE_24_PX)).children(body))
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_group_is_marked_only_when_its_config_differs() {
+        let d = GreeterConfig::default();
+        assert!(!Group::Looks.modified(&d), "the default screen is the Mandara look");
+        assert!(!Group::Manager.modified(&d), "the login manager is a system state");
+        for g in Group::ALL {
+            if g != Group::Manager {
+                assert!(!g.modified(&d), "{g:?} is at its defaults");
+            }
+        }
+        let mut c = d.clone();
+        c.apply_look("midnight-card");
+        assert!(Group::Looks.modified(&c));
+        let mut c = d.clone();
+        c.background.dim += 0.1;
+        assert!(!Group::Looks.modified(&c), "a hand-edited screen matches no look");
+        let mut c = d.clone();
+        c.background.orbs = !d.background.orbs;
+        assert!(Group::Background.modified(&c));
+        let mut c = d.clone();
+        c.clock.size += 1.0;
+        assert!(Group::Clock.modified(&c));
+        let mut c = d.clone();
+        c.user.name_size += 1.0;
+        assert!(Group::User.modified(&c));
+        let mut c = d.clone();
+        c.motion.shake = !d.motion.shake;
+        assert!(Group::Motion.modified(&c));
+        let mut c = d.clone();
+        c.accessibility.large_text = !d.accessibility.large_text;
+        assert!(Group::Motion.modified(&c), "accessibility lives on the Motion tab");
+    }
+
+    #[test]
+    fn changed_groups_counts_each_group_once() {
+        let d = GreeterConfig::default();
+        let base = changed_groups(&d);
+        let mut c = d.clone();
+        c.background.dim += 0.1;
+        c.background.blur += 0.1;
+        assert_eq!(changed_groups(&c), base + 1, "two edits in one group are one change");
+        c.clock.size += 1.0;
+        c.date.size += 1.0;
+        assert_eq!(changed_groups(&c), base + 2);
+        assert_eq!(changed_groups(&d), base);
+    }
+
+    #[test]
+    fn dependent_rows_lock_only_while_their_parent_is_off() {
+        assert_eq!(password_shape_note(PasswordMask::Dots), Some(LockNote::ShapeHold));
+        assert_eq!(password_shape_note(PasswordMask::Shapes), Some(LockNote::ShapeHold));
+        assert_eq!(password_shape_note(PasswordMask::ShapesToDots), None);
+        assert_eq!(card_note(false), Some(LockNote::CardDetails));
+        assert_eq!(card_note(true), None);
+        assert_eq!(video_note(BackgroundMode::Aurora), Some(LockNote::VideoBackground));
+        assert_eq!(video_note(BackgroundMode::Auto), None);
+        assert_eq!(video_note(BackgroundMode::Video), None);
+        assert_eq!(stills_note(BackgroundMode::Solid), Some(LockNote::StillsBackground));
+        assert_eq!(stills_note(BackgroundMode::Auto), None);
+        assert_eq!(stills_note(BackgroundMode::Stills), None);
+        assert_eq!(media_note(BackgroundMode::Aurora), Some(LockNote::MediaBackground));
+        assert_eq!(media_note(BackgroundMode::Video), None);
+        assert_eq!(media_note(BackgroundMode::Stills), None);
+        assert_eq!(tint_note("  "), Some(LockNote::TintStrength));
+        assert_eq!(tint_note("#ff8800"), None);
+        assert_eq!(orb_note(false), Some(LockNote::OrbIntensity));
+        assert_eq!(orb_note(true), None);
+        assert_eq!(logo_note(false), Some(LockNote::LogoHidden));
+        assert_eq!(logo_note(true), None);
+        assert_eq!(switcher_note(false), Some(LockNote::SwitcherHidden));
+        assert_eq!(switcher_note(true), None);
+        assert_eq!(entrance_note(false), Some(LockNote::EntranceOff));
+        assert_eq!(entrance_note(true), None);
+        assert_eq!(shake_note(false), Some(LockNote::ShakeOff));
+        assert_eq!(shake_note(true), None);
+        assert_eq!(name_note(false), Some(LockNote::NameHidden));
+        assert_eq!(name_note(true), None);
+    }
+
+    #[test]
+    fn every_lock_note_has_a_sentence() {
+        for note in [
+            LockNote::ShapeHold,
+            LockNote::CardDetails,
+            LockNote::VideoBackground,
+            LockNote::StillsBackground,
+            LockNote::MediaBackground,
+            LockNote::TintStrength,
+            LockNote::OrbIntensity,
+            LockNote::LogoHidden,
+            LockNote::SwitcherHidden,
+            LockNote::EntranceOff,
+            LockNote::ShakeOff,
+            LockNote::NameHidden,
+        ] {
+            assert!(!note.text().trim().is_empty(), "{note:?}");
+        }
     }
 }

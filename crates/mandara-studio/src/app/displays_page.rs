@@ -26,7 +26,7 @@ use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk, tr};
 use mandara_services::gamma::GammaSupport;
 use mandara_services::{ddc, outputs};
-use mandara_theme::MandaraPalette;
+use mandara_theme::{Color, MandaraPalette};
 use mandara_ui::icons::icon;
 use mandara_ui::state::update_config;
 
@@ -34,7 +34,6 @@ use super::StudioView;
 use super::ddc_writes::{DdcWrites, WRITE_DEADLINE};
 use super::compositor_page::{badge, button, card, chip, heading, tip};
 use super::launcher_page::page_section;
-use super::themes_page::section_head;
 use crate::registry::{self, Section};
 use crate::tokens::*;
 use mandara_ui::style::ClipRounded as _;
@@ -78,17 +77,21 @@ const SOFT_BRIGHTNESS_GROUP: &str = tk("Software dimming");
 const PROFILE_GROUPS: &[&str] = &[ARRANGEMENT_GROUP];
 const BRIGHTNESS_GROUPS: &[&str] = &[BRIGHTNESS_GROUP, SOFT_BRIGHTNESS_GROUP];
 
+/// The arrangement hero's inner padding (the canvas is the column less it).
+const HERO_PAD_PX: f32 = SPACE_16_PX;
+/// A display rectangle on the arrangement canvas.
+const MONITOR_RECT_RADIUS_PX: f32 = SHAPE_MD_PX;
 /// Display picker under the canvas: equal cards, one per connected display.
 const MONITOR_GRID: CardGrid = CardGrid { min_w: 190.0, max_w: 300.0, gap: SPACE_10_PX };
 /// Every display card's height (one line of name, one of mode).
 const MONITOR_CARD_H_PX: f32 = DIM_60_PX;
 /// Profile cards: equal width and height whatever their names.
 const PROFILE_GRID: CardGrid = CardGrid { min_w: 220.0, max_w: 360.0, gap: SPACE_12_PX };
-const PROFILE_PAD_PX: f32 = SPACE_14_PX;
+const PROFILE_PAD_PX: f32 = SPACE_16_PX;
 const PROFILE_GAP_PX: f32 = SPACE_10_PX;
-/// A profile card: its padding and ring, the title row, one line of
-/// displays and the action row, each a fixed height.
-const PROFILE_CARD_H_PX: f32 = 2.0 * (PROFILE_PAD_PX + BORDER_2_PX) + DIM_36_PX + PROFILE_GAP_PX + LEADING_16_PX + PROFILE_GAP_PX + DIM_34_PX;
+/// A profile card: its padding, the title row, one line of displays and
+/// the action row, each a fixed height.
+const PROFILE_CARD_H_PX: f32 = 2.0 * PROFILE_PAD_PX + DIM_36_PX + PROFILE_GAP_PX + LEADING_16_PX + PROFILE_GAP_PX + DIM_40_PX;
 /// The label column of the selected display's rows.
 const OUTPUT_LABEL_W_PX: f32 = DIM_140_PX;
 
@@ -300,13 +303,23 @@ impl StudioView {
                     .flex_wrap()
                     .items_center()
                     .gap(px(SPACE_14_PX))
-                    .child(icon("monitor", ICON_17_PX, p.primary))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(DIM_36_PX))
+                            .rounded(px(SHAPE_SM_PX))
+                            .bg(p.primary_container.hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("monitor", ICON_17_PX, p.primary)),
+                    )
                     .child(div().flex_1().min_w(px(DIM_150_PX)).row().flex_col().when(rtl, |el| el.items_end()).child(heading(
                         tf("Shows on: {displays}", &[("displays", &assignment_summary(cfg, kind))]),
                         tf("Pick the displays for the {surface} under Displays → Shell on each display", &[("surface", &tr(surface_label(kind)).to_lowercase())]),
                         p,
                     )))
-                    .child(button(SharedString::from(format!("displays-link-{}", kind.id())), "monitor", t("Choose displays"), false, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show(Section::Displays, cx)))),
+                    .child(button(SharedString::from(format!("displays-link-{}", kind.id())), "monitor", t("Choose displays"), false, p).tab_index(0).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show(Section::Displays, cx)))),
             )
             .into_any_element()
     }
@@ -345,6 +358,108 @@ fn shell_output_names(heads: &Result<Vec<outputs::Head>, String>, fallback: &[ma
         Ok(heads) => heads.iter().filter(|h| h.enabled).map(|h| h.name.clone()).collect(),
         Err(_) => fallback.iter().map(|o| o.name.clone()).collect(),
     }
+}
+
+/// A page area's heading in the M3E voice: a glyph seat, the title in the
+/// display face, a line of detail and controls at the end (the page's own
+/// version of `section_head`, seated like the shell's other expressive pages).
+fn area_head(glyph: &'static str, title: impl Into<SharedString>, detail: impl Into<SharedString>, trailing: Vec<AnyElement>, display: SharedString, p: &MandaraPalette) -> AnyElement {
+    div()
+        .row()
+        .flex_wrap()
+        .items_end()
+        .gap(px(SPACE_12_PX))
+        .px(px(SPACE_4_PX))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(DIM_240_PX))
+                .row()
+                .items_center()
+                .gap(px(SPACE_12_PX))
+                .child(
+                    div()
+                        .flex_none()
+                        .size(px(DIM_40_PX))
+                        .rounded(px(SHAPE_SM_PX))
+                        .bg(p.primary_container.hsla())
+                        .row()
+                        .items_center()
+                        .justify_center()
+                        .child(icon(glyph, ICON_22_PX, p.primary)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .row()
+                        .flex_col()
+                        .cross_start()
+                        .gap(px(SPACE_3_PX))
+                        .child(div().font_family(display).text_size(px(TEXT_18_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(title)))
+                        .child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(detail))),
+                ),
+        )
+        .children(trailing)
+        .into_any_element()
+}
+
+/// A designed state (loading, unavailable, empty) as a tonal card: a glyph
+/// seat, a title and, when there is one, a line of help that wraps.
+fn state(glyph: &'static str, tone: Color, title: SharedString, detail: Option<SharedString>, p: &MandaraPalette) -> AnyElement {
+    div()
+        .w_full()
+        .rounded(px(SHAPE_XL_PX))
+        .bg(p.surface_container_low.hsla())
+        .p(px(SPACE_20_PX))
+        .row()
+        .items_center()
+        .gap(px(SPACE_14_PX))
+        .child(
+            div()
+                .flex_none()
+                .size(px(DIM_44_PX))
+                .rounded(px(SHAPE_LG_PX))
+                .bg(tone.with_alpha(ALPHA_14).hsla())
+                .row()
+                .items_center()
+                .justify_center()
+                .child(icon(glyph, ICON_22_PX, tone)),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .row()
+                .flex_col()
+                .gap(px(SPACE_3_PX))
+                .child(div().text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).child(title))
+                .when_some(detail, |el, d| {
+                    el.child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(d)))
+                }),
+        )
+        .into_any_element()
+}
+
+/// A small pill of canvas chrome (the drag hint, a marker legend).
+fn chrome_pill(glyph: &'static str, label: SharedString, accent: bool, p: &MandaraPalette) -> AnyElement {
+    let (bg, fg) = if accent { (p.primary_container, p.primary) } else { (p.surface_container_high, p.on_surface_variant) };
+    div()
+        .h(px(DIM_28_PX))
+        .px(px(SPACE_10_PX))
+        .min_w(px(0.0))
+        .max_w_full()
+        .rounded_full()
+        .bg(bg.hsla())
+        .row()
+        .items_center()
+        .gap(px(SPACE_6_PX))
+        .text_size(px(TEXT_11_5_PX))
+        .when(accent, |el| el.font_weight(FontWeight::MEDIUM))
+        .text_color(fg.hsla())
+        .child(icon(glyph, ICON_13_PX, fg))
+        .child(div().min_w(px(0.0)).truncate().child(label))
+        .into_any_element()
 }
 
 impl StudioView {
@@ -519,7 +634,7 @@ impl StudioView {
         // parts of the shell, profiles, brightness and the night light.
         let arrangement = self.arrangement(cfg, p, &display, cx);
         let screens = page_section(
-            section_head(t("Shell on each display"), t("Pick the displays each part of the shell appears on. Main display follows the one marked as main above."), vec![], display.clone(), p),
+            area_head("window", t("Shell on each display"), t("Pick the displays each part of the shell appears on. Main display follows the one marked as main above."), vec![], display.clone(), p),
             [self.surface_screens(cfg, p, cx)],
         );
         let profiles = self.profiles_section(cfg, p, &display, cx);
@@ -542,15 +657,18 @@ impl StudioView {
 
     fn arrangement(&mut self, cfg: &ShellConfig, p: &MandaraPalette, display: &SharedString, cx: &mut Context<Self>) -> AnyElement {
         let head = || {
-            section_head(t("Arrangement"), t("Edges snap together. Changes apply only when you press Apply, and come back on their own unless you keep them."), vec![], display.clone(), p)
+            area_head("monitor", t("Arrangement"), t("Edges snap together. Changes apply only when you press Apply, and come back on their own unless you keep them."), vec![], display.clone(), p)
         };
         let heads = match st(cx).heads.clone() {
             None => {
-                return page_section(head(), [card(p).child(div().text_color(p.on_surface_variant.hsla()).child(t("Reading displays…"))).into_any_element()]);
+                return page_section(
+                    head(),
+                    [state("monitor", p.primary, t("Reading displays…").into(), Some(t("Connected displays with modes, position, scale and rotation (wlr-output-management)").into()), p)],
+                );
             }
             Some(Err(e)) => {
                 let detail = if running_target() == Some(Target::KWin) { t("Change resolution, scale and display arrangement in Plasma System Settings. Shell placement below still applies.").to_string() } else { e };
-                return page_section(head(), [card(p).child(heading(t("Display configuration isn't available"), detail, p)).into_any_element()]);
+                return page_section(head(), [state("alert", p.warning_amber, t("Display configuration isn't available").into(), Some(detail.into()), p)]);
             }
             Some(Ok(h)) => h,
         };
@@ -561,7 +679,7 @@ impl StudioView {
         let (busy, message, revert_at) = (s.busy, s.message.clone(), s.revert_at);
 
         // Canvas.
-        let canvas_w = (self.page.column_w - 2.0 * SPACE_18_PX).max(DIM_200_PX);
+        let canvas_w = (self.page.column_w - 2.0 * HERO_PAD_PX).max(DIM_200_PX);
         let rects: Vec<(f32, f32, f32, f32)> = draft.iter().map(logical_rect).collect();
         let shown: Vec<(f32, f32, f32, f32)> = draft.iter().zip(&rects).filter(|(c, _)| c.enabled).map(|(_, r)| *r).collect();
         let (scale, ox, oy) = fit_canvas(&shown, canvas_w, CANVAS_H_PX, CANVAS_PAD_PX);
@@ -569,11 +687,13 @@ impl StudioView {
         let mut canvas = div()
             .id("display-canvas")
             .relative()
-            .w(px(canvas_w))
+            .w_full()
             .h(px(CANVAS_H_PX))
-            .rounded(px(RADIUS_16_PX))
-            .bg(p.surface_dim.hsla())
-            .overflow_hidden()
+            .rounded(px(SHAPE_LG_PX))
+            .clip_rounded()
+            .border_1()
+            .border_color(p.outline.with_alpha(ALPHA_14).hsla())
+            .bg(mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.surface_dim, p.surface_dim.mix(p.primary, ALPHA_5)))
             .on_mouse_move(cx.listener(move |_, e: &MouseMoveEvent, _, cx| {
                 let s = st(cx);
                 let Some((i, start, (x0, y0))) = s.drag else { return;
@@ -600,10 +720,28 @@ impl StudioView {
                 }),
             );
         if shown.is_empty() {
-            canvas = canvas.child(div().size_full().row().items_center().justify_center().text_color(p.on_surface_variant.hsla()).child(t("Every display is off")));
-        } else {
-            // What the canvas is for, in its corner (under the displays).
-            canvas = canvas.child(div().absolute().top(px(SPACE_10_PX)).inset_start(px(SPACE_14_PX)).row().items_center().gap(px(SPACE_6_PX)).text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.with_alpha(ALPHA_70).hsla()).child(icon("pointer", ICON_12_PX, p.on_surface_variant.with_alpha(ALPHA_70))).child(t("Drag displays to arrange them")));
+            canvas = canvas.child(
+                div()
+                    .size_full()
+                    .row()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(SPACE_6_PX))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(DIM_48_PX))
+                            .rounded_full()
+                            .bg(p.surface_container_high.hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("monitor", ICON_22_PX, p.on_surface_variant)),
+                    )
+                    .child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).child(t("Every display is off")))
+                    .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("At least one display must stay on"))),
+            );
         }
         for (i, (c, r)) in draft.iter().zip(&rects).enumerate().filter(|(_, (c, _))| c.enabled) {
             let (x, y, w, h) = ((r.0 - ox) * scale, (r.1 - oy) * scale, r.2 * scale, r.3 * scale);
@@ -623,21 +761,39 @@ impl StudioView {
                     .child(
                         div()
                             .size_full()
-                            .rounded(px(RADIUS_10_PX))
-                            .bg(if active { p.primary.with_alpha(ALPHA_22).hsla() } else { p.surface_container_high.hsla() })
+                            .clip_rounded()
+                            .rounded(px(MONITOR_RECT_RADIUS_PX))
+                            .bg(if active { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
                             .border_2()
-                            .border_color(if active { p.primary.hsla() } else { p.outline.with_alpha(ALPHA_30).hsla() })
+                            .border_color(if active { p.primary.hsla() } else { p.outline.with_alpha(ALPHA_25).hsla() })
                             .cursor_grab()
+                            .when(!active, |el| el.hover(|s| s.bg(p.primary.with_alpha(ALPHA_16).hsla())))
                             .row()
                             .flex_col()
                             .items_center()
                             .justify_center()
                             .gap(px(SPACE_3_PX))
-                            .overflow_hidden()
-                            .child(div().row().items_center().gap(px(SPACE_5_PX)).when(is_primary, |el| {
-                                        el.child(icon("pin", ICON_11_PX, p.primary))
-                                    }).child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::SEMIBOLD).child(c.name.clone())))
-                            .child(div().text_size(px(TEXT_11_PX)).font_features(mandara_ui::fonts::tabular_nums()).text_color(p.on_surface_variant.hsla()).child(mode)),
+                            .child(
+                                div()
+                                    .row()
+                                    .items_center()
+                                    .gap(px(SPACE_5_PX))
+                                    .when(is_primary, |el| el.child(icon("pin", ICON_11_PX, p.primary)))
+                                    .child(
+                                        div()
+                                            .text_size(px(TEXT_13_PX))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(if active { p.primary.hsla() } else { p.on_surface.hsla() })
+                                            .child(c.name.clone()),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(TEXT_11_PX))
+                                    .font_features(mandara_ui::fonts::tabular_nums())
+                                    .text_color(if active { p.primary.with_alpha(ALPHA_78).hsla() } else { p.on_surface_variant.hsla() })
+                                    .child(mode),
+                            ),
                     )
                     .on_mouse_down(
                         MouseButton::Left,
@@ -660,12 +816,22 @@ impl StudioView {
                 .flex_wrap()
                 .items_center()
                 .gap(px(SPACE_10_PX))
-                .p(px(SPACE_12_PX))
-                .rounded(px(RADIUS_14_PX))
-                .bg(p.warning_amber.with_alpha(ALPHA_14).hsla())
-                .child(icon("timer", ICON_16_PX, p.warning_amber))
+                .p(px(SPACE_10_PX))
+                .rounded(px(SHAPE_LG_PX))
+                .bg(p.warning_amber.with_alpha(ALPHA_12).hsla())
+                .child(
+                    div()
+                        .flex_none()
+                        .size(px(DIM_32_PX))
+                        .rounded_full()
+                        .bg(p.warning_amber.with_alpha(ALPHA_16).hsla())
+                        .row()
+                        .items_center()
+                        .justify_center()
+                        .child(icon("timer", ICON_16_PX, p.warning_amber)),
+                )
                 .child(div().flex_1().min_w(px(DIM_200_PX)).font_weight(FontWeight::MEDIUM).font_features(mandara_ui::fonts::tabular_nums()).child(mandara_ui::bidi::paragraph(tf("Keep these display settings? Reverting in {seconds} s", &[("seconds", &left)]))))
-                .child(button("display-keep", "check", t("Keep"), true, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
+                .child(button("display-keep", "check", t("Keep"), true, p).tab_index(0).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
                             if st(cx).busy {
                                 return;
                             }
@@ -694,7 +860,7 @@ impl StudioView {
                         .detach();
                             cx.notify();
                 })))
-                .child(button("display-revert", "undo", t("Revert"), false, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
+                .child(button("display-revert", "undo", t("Revert"), false, p).tab_index(0).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
                     if st(cx).busy { return; }
                     st(cx).begin_change();
                     st(cx).revert_at = None;
@@ -720,9 +886,13 @@ impl StudioView {
                 .row()
                 .flex_wrap()
                 .items_center()
-                .gap(px(SPACE_10_PX))
+                .gap(px(SPACE_8_PX))
+                .p(px(SPACE_8_PX))
+                .rounded(px(SHAPE_LG_PX))
+                .bg(p.surface_container.hsla())
                 .child(
                     button("display-apply", "check", if busy { t("Applying…") } else { t("Apply") }, dirty && !busy, p)
+                        .tab_index(0)
                         .when(!dirty || busy, |el| el.opacity(ALPHA_50))
                         .tooltip(tip(tf("Applies now; reverts after {seconds} s unless you keep it", &[("seconds", &secs)]), p))
                         .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
@@ -753,7 +923,7 @@ impl StudioView {
                             .detach();
                         })),
                 )
-                .child(button("display-reset", "refresh", t("Reset"), false, p).when(!dirty, |el| el.opacity(ALPHA_50)).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
+                .child(button("display-reset", "refresh", t("Reset"), false, p).tab_index(0).when(!dirty, |el| el.opacity(ALPHA_50)).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
                     let s = st(cx);
                     if let Some(Ok(h)) = &s.heads {
                         s.draft = h.iter().map(outputs::Head::to_config).collect();
@@ -784,18 +954,28 @@ impl StudioView {
                         .w_full()
                         .h(px(MONITOR_CARD_H_PX))
                         .px(px(SPACE_12_PX))
-                        .rounded(px(RADIUS_16_PX))
+                        .rounded(px(SHAPE_LG_PX))
                         .row()
                         .items_center()
                         .gap(px(SPACE_10_PX))
+                        .tab_index(0)
                         .cursor_pointer()
-                        .bg(if on { p.primary.with_alpha(ALPHA_12).hsla() } else { p.surface_container_high.with_alpha(ALPHA_60).hsla() })
-                        .border_2()
-                        .border_color(if on { p.primary.hsla() } else { gpui::transparent_black() })
+                        .active(|el| el.rounded(px(SHAPE_MD_PX)))
+                        .bg(if on { p.primary_container.hsla() } else { p.surface_container_high.with_alpha(ALPHA_60).hsla() })
                         .when(!on, |el| {
-                            el.hover(|s| s.bg(p.primary.with_alpha(ALPHA_8).hsla()))
+                            el.hover(|s| s.bg(p.surface_container_high.hsla()))
                         })
-                        .child(div().flex_none().size(px(DIM_32_PX)).rounded(px(RADIUS_10_PX)).bg(if on { p.primary.with_alpha(ALPHA_16).hsla() } else { p.surface_container.hsla() }).row().items_center().justify_center().child(icon("monitor", ICON_15_PX, if c.enabled { p.primary } else { p.on_surface_variant })))
+                        .child(
+                            div()
+                                .flex_none()
+                                .size(px(DIM_32_PX))
+                                .rounded(px(SHAPE_SM_PX))
+                                .bg(if on { p.primary.with_alpha(ALPHA_14).hsla() } else { p.surface_container.hsla() })
+                                .row()
+                                .items_center()
+                                .justify_center()
+                                .child(icon("monitor", ICON_15_PX, if c.enabled { p.primary } else { p.on_surface_variant })),
+                        )
                         .child(
                             div()
                                 .flex_1()
@@ -804,10 +984,20 @@ impl StudioView {
                                 .flex_col()
                                 .gap(px(SPACE_3_PX))
                                 .child(div().truncate().text_size(px(TEXT_13_PX)).font_weight(FontWeight::SEMIBOLD).child(c.name.clone()))
-                                .child(div().truncate().text_size(px(TEXT_11_PX)).font_features(mandara_ui::fonts::tabular_nums()).text_color(p.on_surface_variant.hsla()).child(detail)),
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .text_size(px(TEXT_11_PX))
+                                        .font_features(mandara_ui::fonts::tabular_nums())
+                                        .text_color(if on { p.primary.with_alpha(ALPHA_78).hsla() } else { p.on_surface_variant.hsla() })
+                                        .child(detail),
+                                ),
                         )
                         .when(is_primary, |el| {
                             el.child(icon("pin", ICON_13_PX, p.primary))
+                        })
+                        .when(on, |el| {
+                            el.child(div().flex_none().size(px(DIM_20_PX)).rounded_full().bg(p.primary.hsla()).row().items_center().justify_center().child(icon("check", ICON_12_PX, p.on_primary)))
                         })
                         .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                             st(cx).selected = i;
@@ -816,11 +1006,44 @@ impl StudioView {
                         .into_any_element()
                 })
                 .collect();
-            fit.render(cards)
+            div()
+                .row()
+                .flex_col()
+                .gap(px(SPACE_8_PX))
+                .child(div().px(px(SPACE_4_PX)).text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(t("Displays")))
+                .child(fit.render(cards))
+                .into_any_element()
         });
 
+        // The page's one expressive moment: the arrangement as a tonal hero,
+        // the canvas framed with its chrome (the drag hint, the main-display
+        // marker) and the Apply / Keep / Revert bar right under it.
+        let chrome = (!shown.is_empty()).then(|| {
+            div()
+                .row()
+                .flex_wrap()
+                .items_center()
+                .gap(px(SPACE_8_PX))
+                .child(chrome_pill("pointer", t("Drag displays to arrange them").into(), false, p))
+                .when(primary.as_deref().is_some_and(|name| draft.iter().any(|c| c.enabled && c.name.as_str() == name)), |el| {
+                    el.child(chrome_pill("pin", t("Main display").into(), true, p))
+                })
+                .into_any_element()
+        });
+        let hero = div()
+            .w_full()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(HERO_PAD_PX))
+            .row()
+            .flex_col()
+            .gap(px(SPACE_12_PX))
+            .when_some(chrome, |el, chrome| el.child(chrome))
+            .child(canvas)
+            .when_some(picker, |el, picker| el.child(picker))
+            .child(actions);
         let selected_card = draft.get(selected).zip(heads.iter().find(|h| draft.get(selected).is_some_and(|c| c.name == h.name))).map(|(c, h)| self.output_card(selected, c, h, cfg, p, cx));
-        page_section(head(), [card(p).gap(px(SPACE_14_PX)).child(canvas).children(picker).child(actions).into_any_element()].into_iter().chain(selected_card))
+        page_section(head(), [hero.into_any_element()].into_iter().chain(selected_card))
     }
 
     /// Edits draft entry `i` with `f`.
@@ -836,17 +1059,19 @@ impl StudioView {
     }
 
     /// The selected display: a header, then one aligned row per setting
-    /// (label column, then its chips), divided by hairlines.
+    /// (label column, then its chips) in one tonal group, separated by
+    /// space instead of hairlines.
     fn output_card(&mut self, i: usize, c: &OutputConfig, h: &outputs::Head, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let stack = self.stack_rows;
         let row = |label: &'static str, body: AnyElement| {
             div()
+                .w_full()
+                .rounded(px(SHAPE_SM_PX))
+                .px(px(SPACE_12_PX))
+                .py(px(SPACE_10_PX))
                 .row()
                 .when(stack, |el| el.flex_col().cross_start().gap(px(SPACE_8_PX)))
                 .when(!stack, |el| el.items_center().gap(px(SPACE_18_PX)))
-                .py(px(SPACE_12_PX))
-                .border_t_1()
-                .border_color(p.on_surface.with_alpha(ALPHA_6).hsla())
                 .child(div().flex_none().when(!stack, |el| el.w(px(OUTPUT_LABEL_W_PX))).text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).child(mandara_ui::bidi::paragraph(tr(label))))
                 .child(div().flex_1().min_w(px(0.0)).child(body))
         };
@@ -919,29 +1144,52 @@ impl StudioView {
         let mm = (h.physical_mm.0 > 0).then(|| {
             tf("{width} × {height} mm", &[("width", &h.physical_mm.0), ("height", &h.physical_mm.1)])
         });
-        card(p)
-            .gap_0()
+        div()
+            .w_full()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(SPACE_16_PX))
+            .row()
+            .flex_col()
+            .gap(px(SPACE_12_PX))
             .child(
                 div()
                     .row()
                     .flex_wrap()
                     .items_center()
                     .gap(px(SPACE_12_PX))
-                    .pb(px(SPACE_14_PX))
-                    .child(div().flex_none().size(px(DIM_44_PX)).rounded(px(RADIUS_14_PX)).bg(p.primary.with_alpha(ALPHA_14).hsla()).row().items_center().justify_center().child(icon("monitor", ICON_17_PX, p.primary)))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(DIM_44_PX))
+                            .rounded(px(SHAPE_LG_PX))
+                            .bg(p.primary_container.hsla())
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("monitor", ICON_22_PX, p.primary)),
+                    )
                     .child(div().flex_1().min_w(px(DIM_180_PX)).child(heading(c.name.clone(), [Some(title), mm].into_iter().flatten().collect::<Vec<_>>().join(" · "), p)))
                     .child(primary),
             )
-            .child(row(tk("Power"), power.into_any_element()))
-            .when(c.enabled, |el| {
-                el.child(row(tk("Resolution"), res.into_any_element()))
-                    .child(row(tk("Refresh rate"), rates.into_any_element()))
-                    .child(row(tk("Scale"), scale_row.into_any_element()))
-                    .child(row(tk("Rotation"), rot.into_any_element()))
-                    .when_some(vrr, |el, v| {
-                        el.child(row(tk("Adaptive sync"), v.into_any_element()))
-                    })
-            })
+            .child(
+                div()
+                    .rounded(px(SHAPE_LG_PX))
+                    .bg(p.surface_container.hsla())
+                    .p(px(SPACE_6_PX))
+                    .row()
+                    .flex_col()
+                    .child(row(tk("Power"), power.into_any_element()))
+                    .when(c.enabled, |el| {
+                        el.child(row(tk("Resolution"), res.into_any_element()))
+                            .child(row(tk("Refresh rate"), rates.into_any_element()))
+                            .child(row(tk("Scale"), scale_row.into_any_element()))
+                            .child(row(tk("Rotation"), rot.into_any_element()))
+                            .when_some(vrr, |el, v| {
+                                el.child(row(tk("Adaptive sync"), v.into_any_element()))
+                            })
+                    }),
+            )
             .into_any_element()
     }
 
@@ -951,7 +1199,7 @@ impl StudioView {
         let rows = self.display_rows(PROFILE_GROUPS, cfg, p, cx);
         let detail = t("Save the current arrangement; when the same monitors connect again the shell switches to it on its own.");
         let Some(Ok(heads)) = st(cx).heads.clone() else {
-            return page_section(section_head(t("Profiles"), detail, vec![], display.clone(), p), [rows]);
+            return page_section(area_head("bookmark", t("Profiles"), detail, vec![], display.clone(), p), [rows]);
         };
         let connected = outputs::identities(&heads);
         let mut cards: Vec<AnyElement> = Vec::with_capacity(cfg.displays.profiles.len());
@@ -975,10 +1223,8 @@ impl StudioView {
                     .h(px(PROFILE_CARD_H_PX))
                     .p(px(PROFILE_PAD_PX))
                     .clip_rounded()
-                    .rounded(px(RADIUS_20_PX))
-                    .bg(p.surface_container.hsla())
-                    .border_2()
-                    .border_color(if matches { p.primary.with_alpha(ALPHA_55).hsla() } else { p.outline.with_alpha(ALPHA_12).hsla() })
+                    .rounded(px(SHAPE_XL_PX))
+                    .bg(if matches { p.primary_container.hsla() } else { p.surface_container_low.hsla() })
                     .row()
                     .flex_col()
                     .gap(px(PROFILE_GAP_PX))
@@ -989,7 +1235,17 @@ impl StudioView {
                             .row()
                             .items_center()
                             .gap(px(SPACE_10_PX))
-                            .child(div().flex_none().size(px(DIM_36_PX)).rounded(px(RADIUS_12_PX)).bg(if matches { p.primary.with_alpha(ALPHA_16).hsla() } else { p.surface_container_high.hsla() }).row().items_center().justify_center().child(icon("monitor", ICON_16_PX, if matches { p.primary } else { p.on_surface_variant })))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .size(px(DIM_36_PX))
+                                    .rounded(px(SHAPE_SM_PX))
+                                    .bg(if matches { p.primary.with_alpha(ALPHA_14).hsla() } else { p.surface_container_high.hsla() })
+                                    .row()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon("monitor", ICON_16_PX, if matches { p.primary } else { p.on_surface_variant })),
+                            )
                             .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(TEXT_14_PX)).font_weight(FontWeight::SEMIBOLD).child(prof.name.clone()))
                             .when(matches, |el| {
                                 el.child(badge(t("Connected"), p.success_emerald))
@@ -999,11 +1255,11 @@ impl StudioView {
                     .child(
                         div()
                             .flex_none()
-                            .h(px(DIM_34_PX))
+                            .h(px(DIM_40_PX))
                             .row()
                             .items_center()
                             .gap(px(SPACE_8_PX))
-                            .child(button(SharedString::from(format!("profile-apply-{n}")), "check", t("Apply"), false, p).tooltip(tip(t("Apply this profile"), p)).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                            .child(button(SharedString::from(format!("profile-apply-{n}")), "check", t("Apply"), false, p).tab_index(0).tooltip(tip(t("Apply this profile"), p)).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                                 if st(cx).busy { return; }
                                 let profile = apply_p.clone();
                                 let secs = mandara_ui::state::config(cx).read(cx).get().displays.revert_secs();
@@ -1037,15 +1293,17 @@ impl StudioView {
                                 div()
                                     .id(("profile-del", n))
                                     .flex_none()
-                                    .size(px(DIM_34_PX))
+                                    .size(px(DIM_40_PX))
                                     .rounded_full()
                                     .row()
                                     .items_center()
                                     .justify_center()
+                                    .tab_index(0)
                                     .cursor_pointer()
                                     .hover(|s| s.bg(p.urgent_coral.with_alpha(ALPHA_14).hsla()))
+                                    .active(|s| s.rounded(px(SHAPE_MD_PX)))
                                     .tooltip(tip(t("Delete"), p))
-                                    .child(icon("trash", ICON_14_PX, p.on_surface_variant))
+                                    .child(icon("trash", ICON_16_PX, p.on_surface_variant))
                                     .on_click(move |_, _, cx| {
                                         let name = del_name.clone();
                                         update_config(cx, move |c| {
@@ -1058,7 +1316,26 @@ impl StudioView {
             );
         }
         let list = if cards.is_empty() {
-            card(p).child(div().row().items_center().gap(px(SPACE_10_PX)).child(icon("bookmark", ICON_15_PX, p.on_surface_variant)).child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("No profiles yet")))).into_any_element()
+            div()
+                .rounded(px(SHAPE_XL_PX))
+                .bg(p.surface_container_low.hsla())
+                .p(px(SPACE_20_PX))
+                .row()
+                .items_center()
+                .gap(px(SPACE_14_PX))
+                .child(
+                    div()
+                        .flex_none()
+                        .size(px(DIM_44_PX))
+                        .rounded(px(SHAPE_LG_PX))
+                        .bg(p.primary_container.hsla())
+                        .row()
+                        .items_center()
+                        .justify_center()
+                        .child(icon("bookmark", ICON_22_PX, p.primary)),
+                )
+                .child(div().flex_1().min_w(px(0.0)).child(heading(t("No profiles yet"), t("Saved display profiles and which one matches the connected monitors"), p)))
+                .into_any_element()
         } else {
             let n = cards.len();
             super::grid::fit(self.page.column_w, PROFILE_GRID).balanced(n).render(cards)
@@ -1068,7 +1345,7 @@ impl StudioView {
                 if h.model.is_empty() { h.name.clone() } else { h.model.clone()
                 }
             }).collect::<Vec<_>>().join(" + ");
-        let save = button("profile-save", "plus", t("Save as profile"), false, p).on_click(move |_, _, cx| {
+        let save = button("profile-save", "plus", t("Save as profile"), false, p).tab_index(0).on_click(move |_, _, cx| {
             let profile = DisplayProfile::new(default_name.clone(), snapshot.clone());
             update_config(cx, move |c| {
                 c.displays.profiles.retain(|p| p.name != profile.name);
@@ -1082,9 +1359,10 @@ impl StudioView {
         let current: Vec<OutputConfig> = heads.iter().map(outputs::Head::to_config).collect();
         // The shell also restores saved arrangements on compositors without a drop-in.
         let keep = if persisted {
-            button("display-unpersist", "close", t("Stop saving"), false, p).on_click(|_, _, cx| update_config(cx, |c| c.compositor.outputs.clear())).into_any_element()
+            button("display-unpersist", "close", t("Stop saving"), false, p).tab_index(0).on_click(|_, _, cx| update_config(cx, |c| c.compositor.outputs.clear())).into_any_element()
         } else {
             button("display-persist", "download", t("Keep after restart"), true, p)
+                .tab_index(0)
                 .on_click(move |_, _, cx| {
                     let list = current.clone();
                     update_config(cx, move |c| {
@@ -1100,7 +1378,17 @@ impl StudioView {
                     .flex_wrap()
                     .items_center()
                     .gap(px(SPACE_14_PX))
-                    .child(div().flex_none().size(px(DIM_36_PX)).rounded(px(RADIUS_12_PX)).bg(if persisted { p.success_emerald.with_alpha(ALPHA_16).hsla() } else { p.surface_container_high.hsla() }).row().items_center().justify_center().child(icon("download", ICON_16_PX, if persisted { p.success_emerald } else { p.on_surface_variant })))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(DIM_36_PX))
+                            .rounded(px(SHAPE_SM_PX))
+                            .bg(if persisted { p.success_emerald.with_alpha(ALPHA_16).hsla() } else { p.surface_container_high.hsla() })
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("download", ICON_16_PX, if persisted { p.success_emerald } else { p.on_surface_variant })),
+                    )
                     .child(div().flex_1().min_w(px(DIM_240_PX)).child(heading(
                         t("Keep after restart"),
                         mandara_i18n::tr(persistence_help(cfg)),
@@ -1116,13 +1404,13 @@ impl StudioView {
                         .gap(px(SPACE_8_PX))
                         .px(px(SPACE_12_PX))
                         .py(px(SPACE_8_PX))
-                        .rounded(px(RADIUS_12_PX))
+                        .rounded(px(SHAPE_LG_PX))
                         .bg(p.warning_amber.with_alpha(ALPHA_10).hsla())
                         .child(icon("alert", ICON_14_PX, p.warning_amber))
                         .child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tf("Your own config also sets {outputs}; your line may win over the drop-in", &[("outputs", &overlap.join(", "))])))),
                 )
             });
-        page_section(section_head(t("Profiles"), detail, vec![save.into_any_element()], display.clone(), p), [list, keep_card.into_any_element(), rows])
+        page_section(area_head("bookmark", t("Profiles"), detail, vec![save.into_any_element()], display.clone(), p), [list, keep_card.into_any_element(), rows])
     }
 
     // ── Which displays show what ────────────────────────────────────────────
@@ -1130,17 +1418,17 @@ impl StudioView {
     fn surface_screens(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let names = st(cx).output_names.clone();
         let stack = self.stack_rows;
-        let mut body = card(p).gap_0().py(px(SPACE_6_PX));
-        for (k, kind) in SurfaceKind::ALL.into_iter().enumerate() {
+        let mut body = div().rounded(px(SHAPE_XL_PX)).bg(p.surface_container_low.hsla()).p(px(SPACE_6_PX)).row().flex_col();
+        for kind in SurfaceKind::ALL {
             let set = cfg.displays.surfaces.get(kind).clone();
             let mut chips = div().row().flex_wrap().gap(px(SPACE_6_PX));
             chips = chips
-                .child(chip(SharedString::from(format!("show-{}-all", kind.id())), t("All"), set.show_on == ScreenChoice::All, p).on_click(move |_, _, cx| {
+                .child(chip(SharedString::from(format!("show-{}-all", kind.id())), t("All"), set.show_on == ScreenChoice::All, p).tab_index(0).on_click(move |_, _, cx| {
                         update_config(cx, move |c| {
                             c.displays.surfaces.get_mut(kind).show_on = ScreenChoice::All
                         })
                     }))
-                .child(chip(SharedString::from(format!("show-{}-main", kind.id())), t("Main display"), set.show_on == ScreenChoice::Primary, p).on_click(move |_, _, cx| {
+                .child(chip(SharedString::from(format!("show-{}-main", kind.id())), t("Main display"), set.show_on == ScreenChoice::Primary, p).tab_index(0).on_click(move |_, _, cx| {
                         update_config(cx, move |c| {
                             c.displays.surfaces.get_mut(kind).show_on = ScreenChoice::Primary
                         })
@@ -1148,7 +1436,7 @@ impl StudioView {
             for (n, name) in names.iter().enumerate() {
                 let on = set.show_on == ScreenChoice::Selected && set.outputs.iter().any(|o| o == name);
                 let name = name.clone();
-                chips = chips.child(chip(SharedString::from(format!("show-{}-{n}", kind.id())), name.clone(), on, p).on_click(move |_, _, cx| {
+                chips = chips.child(chip(SharedString::from(format!("show-{}-{n}", kind.id())), name.clone(), on, p).tab_index(0).on_click(move |_, _, cx| {
                     let name = name.clone();
                     update_config(cx, move |c| {
                         let s = c.displays.surfaces.get_mut(kind);
@@ -1166,13 +1454,12 @@ impl StudioView {
             }
             body = body.child(
                 div()
+                    .rounded(px(SHAPE_LG_PX))
+                    .px(px(SPACE_12_PX))
+                    .py(px(SPACE_12_PX))
                     .row()
                     .when(stack, |el| el.flex_col().cross_start().gap(px(SPACE_10_PX)))
                     .when(!stack, |el| el.items_center().gap(px(SPACE_18_PX)))
-                    .py(px(SPACE_12_PX))
-                    .when(k > 0, |el| {
-                        el.border_t_1().border_color(p.on_surface.with_alpha(ALPHA_6).hsla())
-                    })
                     .child(
                         div()
                             .flex_none()
@@ -1180,7 +1467,17 @@ impl StudioView {
                             .row()
                             .items_center()
                             .gap(px(SPACE_10_PX))
-                            .child(div().flex_none().size(px(DIM_32_PX)).rounded(px(RADIUS_10_PX)).bg(p.primary.with_alpha(ALPHA_12).hsla()).row().items_center().justify_center().child(icon(surface_icon(kind), ICON_14_PX, p.primary)))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .size(px(DIM_36_PX))
+                                    .rounded(px(SHAPE_SM_PX))
+                                    .bg(p.primary_container.hsla())
+                                    .row()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon(surface_icon(kind), ICON_17_PX, p.primary)),
+                            )
                             .child(
                                 div()
                                     .flex_1()
@@ -1188,7 +1485,7 @@ impl StudioView {
                                     .row()
                                     .flex_col()
                                     .gap(px(SPACE_3_PX))
-                                    .child(div().truncate().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).child(tr(surface_label(kind))))
+                                    .child(div().truncate().text_size(px(TEXT_14_PX)).font_weight(FontWeight::MEDIUM).child(tr(surface_label(kind))))
                                     .child(div().truncate().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(assignment_summary(cfg, kind))),
                             ),
                     )
@@ -1206,20 +1503,34 @@ impl StudioView {
         let shown = s.ddc_shown.clone();
         let min = cfg.displays.brightness.floor_percent();
         let body = match s.ddc.clone() {
-            _ if !cfg.displays.brightness.ddc => card(p).child(heading(t("External monitor brightness is off"), t("Turn on “Control external monitors” below."), p)),
-            None => card(p).child(div().text_color(p.on_surface_variant.hsla()).child(t("Looking for monitors…"))),
-            Some((ddc::Access::NoModule, _)) => card(p).child(heading(
-                t("The i2c-dev kernel module isn't loaded"),
-                t("Load it now with `sudo modprobe i2c-dev`, and at every boot with `echo i2c-dev | sudo tee /etc/modules-load.d/i2c-dev.conf`."),
+            _ if !cfg.displays.brightness.ddc => state("sun", p.on_surface_variant, t("External monitor brightness is off").into(), Some(t("Turn on “Control external monitors” below.").into()), p),
+            None => state("sun", p.primary, t("Looking for monitors…").into(), None, p),
+            Some((ddc::Access::NoModule, _)) => state(
+                "alert",
+                p.warning_amber,
+                t("The i2c-dev kernel module isn't loaded").into(),
+                Some(t("Load it now with `sudo modprobe i2c-dev`, and at every boot with `echo i2c-dev | sudo tee /etc/modules-load.d/i2c-dev.conf`.").into()),
                 p,
-            )),
+            ),
             Some((ddc::Access::NoPermission { group }, _)) => {
                 let g = group.unwrap_or_else(|| "i2c".into());
-                card(p).child(heading(t("No permission to talk to your monitors"), tf("Add yourself to the {group} group (`sudo usermod -aG {group} $USER`), then log out and back in.", &[("group", &g)]), p))
+                state(
+                    "alert",
+                    p.warning_amber,
+                    t("No permission to talk to your monitors").into(),
+                    Some(tf("Add yourself to the {group} group (`sudo usermod -aG {group} $USER`), then log out and back in.", &[("group", &g)]).into()),
+                    p,
+                )
             }
-            Some((ddc::Access::Ready, list)) if list.is_empty() => card(p).child(heading(t("No external monitor answers DDC/CI"), t("Laptop panels use the brightness keys. For external monitors, turn on DDC/CI in the monitor's own menu."), p)),
+            Some((ddc::Access::Ready, list)) if list.is_empty() => state(
+                "monitor",
+                p.on_surface_variant,
+                t("No external monitor answers DDC/CI").into(),
+                Some(t("Laptop panels use the brightness keys. For external monitors, turn on DDC/CI in the monitor's own menu.").into()),
+                p,
+            ),
             Some((ddc::Access::Ready, list)) => {
-                let mut c = card(p).gap(px(SPACE_14_PX));
+                let mut c = div().row().flex_col().gap(px(SPACE_8_PX));
                 for m in list {
                     let percent = shown.get(&m.connector).copied().unwrap_or_else(|| m.percent());
                     let (connector, wants) = (m.connector.clone(), wants.clone());
@@ -1239,21 +1550,64 @@ impl StudioView {
                     });
                     c = c.child(
                         div()
+                            .min_h(px(M3_ROW_MIN_H_PX))
+                            .rounded(px(SHAPE_LG_PX))
+                            .bg(p.surface_container_low.hsla())
+                            .px(px(SPACE_16_PX))
+                            .py(px(SPACE_10_PX))
                             .row()
                             .items_center()
                             .gap(px(SPACE_12_PX))
-                            .child(icon("sun", ICON_16_PX, p.primary))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .size(px(DIM_36_PX))
+                                    .rounded(px(SHAPE_SM_PX))
+                                    .bg(p.primary_container.hsla())
+                                    .row()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon("sun", ICON_17_PX, p.primary)),
+                            )
                             .child(div().w(px(DIM_110_PX)).font_weight(FontWeight::MEDIUM).child(m.connector.clone()))
                             .child(div().flex_1().min_w(px(0.0)).child(slider))
-                            .child(div().w(px(DIM_44_PX)).text_end().text_size(px(TEXT_12_PX)).font_features(mandara_ui::fonts::tabular_nums()).text_color(p.on_surface_variant.hsla()).child(format!("{percent}%"))),
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .h(px(DIM_24_PX))
+                                    .min_w(px(DIM_44_PX))
+                                    .px(px(SPACE_8_PX))
+                                    .rounded_full()
+                                    .bg(p.surface_container_high.hsla())
+                                    .row()
+                                    .items_center()
+                                    .justify_center()
+                                    .text_size(px(TEXT_12_PX))
+                                    .font_features(mandara_ui::fonts::tabular_nums())
+                                    .text_color(p.on_surface_variant.hsla())
+                                    .child(format!("{percent}%")),
+                            ),
                     );
                 }
-                c
+                c.into_any_element()
             }
         };
         let rows = self.display_rows(BRIGHTNESS_GROUPS, cfg, p, cx);
-        let soft_note = card(p).child(div().text_color(p.on_surface_variant.hsla()).child(t("Below the hardware floor, dimming is software-based")));
-        page_section(section_head(t("Monitor brightness"), t("External monitors over DDC/CI, and how the brightness keys move them"), vec![], display.clone(), p), [body.into_any_element(), soft_note.into_any_element(), rows])
+        let soft_note = div()
+            .rounded(px(SHAPE_LG_PX))
+            .bg(p.surface_container_high.with_alpha(ALPHA_60).hsla())
+            .px(px(SPACE_14_PX))
+            .py(px(SPACE_10_PX))
+            .row()
+            .items_center()
+            .gap(px(SPACE_8_PX))
+            .child(icon("info", ICON_14_PX, p.on_surface_variant))
+            .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("Below the hardware floor, dimming is software-based")))
+            .into_any_element();
+        page_section(
+            area_head("sun", t("Monitor brightness"), t("External monitors over DDC/CI, and how the brightness keys move them"), vec![], display.clone(), p),
+            [body, soft_note, rows],
+        )
     }
 
     // ── Night light ─────────────────────────────────────────────────────────
@@ -1292,7 +1646,7 @@ impl StudioView {
                     .gap(px(SPACE_12_PX))
                     .child(div().size(px(DIM_40_PX)).rounded_full().row().items_center().justify_center().bg(if active { p.warning_amber.with_alpha(ALPHA_20).hsla() } else { p.surface_container_high.hsla() }).child(icon("sunset", ICON_17_PX, if active { p.warning_amber } else { p.on_surface_variant })))
                     .child(div().flex_1().min_w(px(DIM_200_PX)).child(heading(status_text, detail, p)))
-                    .child(button("night-toggle", "sunset", if active { t("Turn off for now") } else { t("Warm now") }, false, p).tooltip(tip(t("Until the schedule next changes"), p)).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
+                    .child(button("night-toggle", "sunset", if active { t("Turn off for now") } else { t("Warm now") }, false, p).tab_index(0).tooltip(tip(t("Until the schedule next changes"), p)).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
                         if let Some(task) = crate::perf::query(&["nightlight", "toggle"], cx) {
                             cx.spawn(async move |this, cx| {
                                 let v = task.await.ok();
@@ -1304,7 +1658,7 @@ impl StudioView {
                             .detach();
                         }
                     })))
-                    .child(button("night-preview", "play", t("Preview"), false, p).tooltip(tip(tf("Shows {kelvin} K for a few seconds", &[("kelvin", &night_k)]), p)).on_click({
+                    .child(button("night-preview", "play", t("Preview"), false, p).tab_index(0).tooltip(tip(tf("Shows {kelvin} K for a few seconds", &[("kelvin", &night_k)]), p)).on_click({
                         let k = night_k.clone();
                         cx.listener(move |_, _: &ClickEvent, _, cx| {
                             if let Some(task) = crate::perf::query(&["nightlight", "preview", &k, PREVIEW_SECONDS], cx) {
@@ -1314,19 +1668,32 @@ impl StudioView {
                     })),
             )
             .when(!busy.is_empty(), |el| {
-                el.child(div().row().items_center().gap(px(SPACE_8_PX)).child(icon("alert", ICON_14_PX, p.warning_amber)).child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(tf(
-                    "{outputs} refused the warmer colours: another night-light app may hold them (wlsunset, gammastep, hyprsunset…), or the compositor or display driver doesn't allow it.",
-                    &[("outputs", &busy.join(", "))],
-                ))))
+                el.child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_8_PX))
+                        .px(px(SPACE_12_PX))
+                        .py(px(SPACE_8_PX))
+                        .rounded(px(SHAPE_LG_PX))
+                        .bg(p.warning_amber.with_alpha(ALPHA_10).hsla())
+                        .child(icon("alert", ICON_14_PX, p.warning_amber))
+                        .child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tf(
+                            "{outputs} refused the warmer colours: another night-light app may hold them (wlsunset, gammastep, hyprsunset…), or the compositor or display driver doesn't allow it.",
+                            &[("outputs", &busy.join(", "))],
+                        )))),
+                )
             });
         let body = match support {
-            GammaSupport::Unsupported => card(p).child(heading(
-                t("This compositor can't change screen colours"),
-                t("Night light uses wlr-gamma-control, which MangoWM, Hyprland and Sway offer. Niri doesn't implement it yet; there, use its own settings or a tool built for it."),
+            GammaSupport::Unsupported => state(
+                "sunset",
+                p.warning_amber,
+                t("This compositor can't change screen colours").into(),
+                Some(t("Night light uses wlr-gamma-control, which MangoWM, Hyprland and Sway offer. Niri doesn't implement it yet; there, use its own settings or a tool built for it.").into()),
                 p,
-            )),
-            GammaSupport::NoDisplay => card(p).child(heading(t("No Wayland display"), t("Studio isn't running inside a Wayland session."), p)),
-            _ => header,
+            ),
+            GammaSupport::NoDisplay => state("monitor", p.on_surface_variant, t("No Wayland display").into(), Some(t("Studio isn't running inside a Wayland session.").into()), p),
+            _ => header.into_any_element(),
         };
         // Rows: only the ones that apply to the chosen schedule.
         let rows = self.rows(
@@ -1345,26 +1712,35 @@ impl StudioView {
         let mut excl = div().row().flex_wrap().gap(px(SPACE_6_PX));
         for (k, app) in n.excluded_apps.iter().enumerate() {
             let app_c = app.clone();
-            excl = excl.child(chip(SharedString::from(format!("nl-ex-{k}")), app.clone(), true, p).child(icon("close", ICON_11_PX, p.on_primary)).on_click(move |_, _, cx| {
+            excl = excl.child(chip(SharedString::from(format!("nl-ex-{k}")), app.clone(), true, p).tab_index(0).child(icon("close", ICON_11_PX, p.primary)).on_click(move |_, _, cx| {
                 let a = app_c.clone();
                 update_config(cx, move |c| c.night_light.excluded_apps.retain(|x| *x != a));
             }));
         }
         for (k, app) in clients.iter().filter(|a| !n.excludes(a)).enumerate() {
             let a = app.clone();
-            excl = excl.child(chip(SharedString::from(format!("nl-add-{k}")), format!("+ {app}"), false, p).on_click(move |_, _, cx| {
+            excl = excl.child(chip(SharedString::from(format!("nl-add-{k}")), format!("+ {app}"), false, p).tab_index(0).on_click(move |_, _, cx| {
                 let a = a.clone();
                 update_config(cx, move |c| c.night_light.excluded_apps.push(a));
             }));
         }
         if n.excluded_apps.is_empty() && clients.is_empty() {
-            excl = excl.child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("Open the app you want to exclude, then come back here")));
+            excl = excl.child(
+                div()
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_8_PX))
+                    .child(icon("info", ICON_14_PX, p.on_surface_variant))
+                    .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("Open the app you want to exclude, then come back here"))),
+            );
         }
-        let exclusions = card(p).child(heading(t("Pause for these apps"), t("While one of them is focused, colours stay true (photo and video editing)."), p)).child(excl);
+        let exclusions = card(p)
+            .child(heading(t("Pause for these apps"), t("While one of them is focused, colours stay true (photo and video editing)."), p))
+            .child(div().rounded(px(SHAPE_LG_PX)).bg(p.surface_container_low.hsla()).p(px(SPACE_10_PX)).child(excl));
         let supported = support != GammaSupport::Unsupported;
         page_section(
-            section_head(t("Night light"), t("Warmer colours in the evening, on a schedule"), vec![], display.clone(), p),
-            [body.into_any_element()].into_iter().chain(supported.then_some(rows)).chain(supported.then(|| exclusions.into_any_element())),
+            area_head("sunset", t("Night light"), t("Warmer colours in the evening, on a schedule"), vec![], display.clone(), p),
+            [body].into_iter().chain(supported.then_some(rows)).chain(supported.then(|| exclusions.into_any_element())),
         )
     }
 }

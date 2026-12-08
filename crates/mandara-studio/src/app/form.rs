@@ -111,9 +111,9 @@ pub(super) fn shell(args: Vec<String>, cx: &mut Context<StudioView>, done: impl 
     .detach();
 }
 
-/// A pill switch (matches the shell's panel switches).
+/// The expressive switch (Material 3's track and check thumb).
 pub(super) fn switch(on: bool, p: &MandaraPalette) -> AnyElement {
-    mandara_ui::plugins::network::switch(on, p).into_any_element()
+    crate::app::expressive::switch(on, p).into_any_element()
 }
 
 /// A one-line result note (green when fine, coral on errors).

@@ -14,6 +14,10 @@
 //! 6. *Validate*: every folder entry with its discovery verdict, the
 //!    running shell's load state (with the actual error) and a test load.
 //!
+//! M3E: one tonal hero, eyebrow section headers over grouped tonal cards,
+//! styled code / contract blocks, and validator status rows whose verdict is
+//! an icon and a word (pass / warn / fail), never colour alone.
+//!
 //! Live: a folder watcher hot-reloads Studio's plugin registry, and the
 //! page rescans whenever the registry's generation moves.
 
@@ -39,57 +43,65 @@ use mandara_theme::{Color, MandaraPalette};
 use mandara_ui::icons::icon;
 
 use super::StudioView;
+use crate::tokens::*;
 
 // ── Design tokens ────────────────────────────────────────────────────────
+// The page's own steps, on top of the Studio tokens: the M3E shape ladder
+// and type roles come from `crate::tokens`, these are the sizes this
+// handbook alone needs.
 
-const PAGE_GAP_PX: f32 = 18.0;
-const CARD_RADIUS_PX: f32 = 22.0;
-const CARD_PAD_PX: f32 = 20.0;
-const CARD_GAP_PX: f32 = 16.0;
-const INNER_RADIUS_PX: f32 = 16.0;
-const INNER_PAD_PX: f32 = 14.0;
-const TILE_PX: f32 = 38.0;
-const TILE_RADIUS_PX: f32 = 12.0;
-const TILE_ICON_PX: f32 = 18.0;
-const TITLE_TEXT_PX: f32 = 16.0;
-const BODY_TEXT_PX: f32 = 12.5;
-const SMALL_TEXT_PX: f32 = 11.5;
-const LABEL_TEXT_PX: f32 = 11.0;
-const LINE_HEIGHT_PX: f32 = 18.0;
-const CHIP_H_PX: f32 = 22.0;
-const CHIP_PAD_X_PX: f32 = 8.0;
-const BUTTON_H_PX: f32 = 30.0;
-const BUTTON_PAD_X_PX: f32 = 12.0;
-const BUTTON_ICON_PX: f32 = 13.0;
+const PAGE_GAP_PX: f32 = SPACE_18_PX;
+/// A handbook card: the expressive container shape.
+const CARD_RADIUS_PX: f32 = SHAPE_XL_PX;
+const CARD_PAD_PX: f32 = SPACE_20_PX;
+const CARD_GAP_PX: f32 = SPACE_16_PX;
+/// A group inside a card (code, folders, facts).
+const INNER_RADIUS_PX: f32 = SHAPE_LG_PX;
+const INNER_PAD_PX: f32 = SPACE_14_PX;
+/// A section header's glyph seat and the seat of a status icon.
+const SECTION_SEAT_PX: f32 = DIM_40_PX;
+const STATUS_SEAT_PX: f32 = DIM_36_PX;
+/// The M3E eyebrow: the small label above a title.
+const EYEBROW_TEXT_PX: f32 = TEXT_10_5_PX;
+const TILE_PX: f32 = DIM_38_PX;
+const TILE_RADIUS_PX: f32 = SHAPE_MD_PX;
+const TILE_ICON_PX: f32 = ICON_17_PX;
+const TITLE_TEXT_PX: f32 = M3_TITLE_PX;
+const BODY_TEXT_PX: f32 = TEXT_12_5_PX;
+const SMALL_TEXT_PX: f32 = TEXT_11_5_PX;
+const LABEL_TEXT_PX: f32 = TEXT_11_PX;
+const LINE_HEIGHT_PX: f32 = LEADING_17_PX;
+const CHIP_H_PX: f32 = DIM_22_PX;
+const CHIP_PAD_X_PX: f32 = SPACE_8_PX;
+const BUTTON_H_PX: f32 = DIM_30_PX;
+const BUTTON_PAD_X_PX: f32 = SPACE_12_PX;
+const BUTTON_ICON_PX: f32 = ICON_13_PX;
 /// The code blocks' Copy button.
-const COPY_H_PX: f32 = 26.0;
-const SMALL_ICON_PX: f32 = 14.0;
-const TINT_ALPHA: f32 = 0.14;
-const SOFT_ALPHA: f32 = 0.08;
-const HOVER_OPACITY: f32 = 0.85;
+const COPY_H_PX: f32 = DIM_26_PX;
+const SMALL_ICON_PX: f32 = ICON_14_PX;
+const TINT_ALPHA: f32 = ALPHA_14;
+const SOFT_ALPHA: f32 = ALPHA_8;
+const HOVER_OPACITY: f32 = ALPHA_85;
 /// Code blocks.
-const CODE_RADIUS_PX: f32 = 14.0;
-const CODE_PAD_PX: f32 = 14.0;
-const CODE_TEXT_PX: f32 = 12.0;
-const CODE_LINE_PX: f32 = 19.0;
-const GUTTER_W_PX: f32 = 30.0;
-/// Hero gradient stops (OKLab, primary → tertiary).
-const HERO_ANGLE_DEG: f32 = 135.0;
-const HERO_FROM_ALPHA: f32 = 0.22;
-const HERO_TO_ALPHA: f32 = 0.12;
-const HERO_RADIUS_PX: f32 = 24.0;
-const HERO_PAD_PX: f32 = 22.0;
-const HERO_TITLE_PX: f32 = 20.0;
+const CODE_RADIUS_PX: f32 = SHAPE_LG_PX;
+const CODE_PAD_PX: f32 = SPACE_14_PX;
+const CODE_TEXT_PX: f32 = TEXT_12_PX;
+const CODE_LINE_PX: f32 = LEADING_19_PX;
+const GUTTER_W_PX: f32 = DIM_30_PX;
+/// The hero: the expressive card shape and its room.
+const HERO_RADIUS_PX: f32 = SHAPE_XL_PX;
+const HERO_PAD_PX: f32 = SPACE_20_PX;
+const HERO_TITLE_PX: f32 = TEXT_20_PX;
 /// Smallest architecture diagram node (they share the row).
-const NODE_MIN_W_PX: f32 = 96.0;
+const NODE_MIN_W_PX: f32 = DIM_96_PX;
 /// Node width when the diagram stacks vertically (narrow windows).
-const NODE_STACKED_W_PX: f32 = 240.0;
-const NODE_ICON_PX: f32 = 30.0;
+const NODE_STACKED_W_PX: f32 = DIM_240_PX;
+const NODE_ICON_PX: f32 = DIM_30_PX;
 /// Room kept above a section scrolled into view.
-const SCROLL_MARGIN_PX: f32 = 12.0;
+const SCROLL_MARGIN_PX: f32 = SPACE_12_PX;
 /// Precedence number badges, and the compact row of a missing system folder.
-const BADGE_PX: f32 = 28.0;
-const COMPACT_PAD_Y_PX: f32 = 10.0;
+const BADGE_PX: f32 = DIM_28_PX;
+const COMPACT_PAD_Y_PX: f32 = SPACE_10_PX;
 /// How long a copy button says "Copied".
 const COPIED_FEEDBACK: Duration = Duration::from_millis(1600);
 /// Frames to wait for section anchors before scrolling to a deep link.
@@ -572,7 +584,18 @@ impl StudioView {
         };
         let message = self.local.message.clone().map(|(ok, m)| {
             let c = if ok { p.success_emerald } else { p.urgent_coral };
-            div().px(px(INNER_PAD_PX)).py(px(10.0)).rounded(px(12.0)).text_size(px(BODY_TEXT_PX)).bg(c.with_alpha(TINT_ALPHA - 0.02).hsla()).text_color(c.hsla()).child(m)
+            div()
+                .row()
+                .items_center()
+                .gap(px(SPACE_8_PX))
+                .px(px(INNER_PAD_PX))
+                .py(px(10.0))
+                .rounded(px(12.0))
+                .text_size(px(BODY_TEXT_PX))
+                .bg(c.with_alpha(TINT_ALPHA - 0.02).hsla())
+                .text_color(p.on_surface.hsla())
+                .child(icon(if ok { "check" } else { "alert" }, SMALL_ICON_PX, c))
+                .child(m)
         });
         div()
             .row()
@@ -593,18 +616,17 @@ impl StudioView {
         let chips = LocalSection::ALL.into_iter().enumerate().map(|(i, s)| {
             div()
                 .id(SharedString::from(format!("local-jump-{}", s.slug())))
-                .h(px(BUTTON_H_PX))
-                .px(px(BUTTON_PAD_X_PX))
+                .h(px(M3_CHIP_H_PX))
+                .px(px(M3_CHIP_PAD_X_PX))
                 .rounded_full()
                 .row()
                 .items_center()
                 .gap(px(7.0))
                 .cursor_pointer()
-                .bg(p.surface_base.with_alpha(0.55).hsla())
-                .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
+                .bg(p.surface_container_low.hsla())
                 .text_size(px(BODY_TEXT_PX))
                 .font_weight(FontWeight::MEDIUM)
-                .hover(|st| st.bg(p.surface_base.with_alpha(0.85).hsla()))
+                .hover(|st| st.bg(p.primary.with_alpha(ALPHA_16).hsla()))
                 .child(div().text_color(p.primary.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(format!("{}", i + 1)))
                 .child(s.title())
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -612,32 +634,44 @@ impl StudioView {
                     cx.notify();
                 }))
         });
+        let wash = mandara_core::oklab_gradient(
+            M3_HERO_GRADIENT_DEG,
+            p.primary_container,
+            p.primary_container.mix(p.tertiary, ALPHA_18),
+        );
         div()
+            .relative()
+            .overflow_hidden()
             .rounded(px(HERO_RADIUS_PX))
-            .p(px(HERO_PAD_PX))
-            .row()
-            .flex_col()
-            .gap(px(12.0))
-            .bg(mandara_core::oklab_gradient(HERO_ANGLE_DEG, p.primary.with_alpha(HERO_FROM_ALPHA), p.tertiary.with_alpha(HERO_TO_ALPHA)))
-            .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
+            .bg(p.primary_container.hsla())
+            .child(div().absolute().inset_0().bg(wash))
             .child(
                 div()
+                    .relative()
+                    .p(px(HERO_PAD_PX))
                     .row()
-                    .items_center()
+                    .flex_col()
                     .gap(px(12.0))
-                    .child(tile("terminal", p.primary, p))
                     .child(
                         div()
-                            .flex_1()
-                            .min_w(px(0.0))
                             .row()
-                            .flex_col()
-                            .gap(px(2.0))
-                            .child(div().text_size(px(HERO_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Build your own plugins")))
-                            .child(div().text_size(px(BODY_TEXT_PX)).line_height(px(LINE_HEIGHT_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Mandara plugins are Rust crates compiled to sandboxed WebAssembly components. Everything below is read from this system and this build of Mandara.")))),
-                    ),
+                            .items_center()
+                            .gap(px(12.0))
+                            .child(tile("terminal", p.primary, p))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.0))
+                                    .row()
+                                    .flex_col()
+                                    .gap(px(2.0))
+                                    .child(eyebrow(t("Develop"), p))
+                                    .child(div().text_size(px(HERO_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(t("Build your own plugins")))
+                                    .child(div().max_w(px(TEXT_MEASURE_PX)).text_size(px(BODY_TEXT_PX)).line_height(px(LINE_HEIGHT_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Mandara plugins are Rust crates compiled to sandboxed WebAssembly components. Everything below is read from this system and this build of Mandara.")))),
+                            ),
+                    )
+                    .child(div().row().flex_wrap().gap(px(8.0)).children(chips)),
             )
-            .child(div().row().flex_wrap().gap(px(8.0)).children(chips))
     }
 
     // ── 1. Folders ───────────────────────────────────────────────────────
@@ -698,7 +732,7 @@ impl StudioView {
                         .gap(px(10.0))
                         .child(badge)
                         .child(div().text_size(px(BODY_TEXT_PX + 0.5)).font_weight(FontWeight::SEMIBOLD).child(origin))
-                        .child(div().flex_1().min_w(px(220.0)).font_family(mono.clone()).text_size(px(CODE_TEXT_PX)).text_color(p.on_surface_variant.hsla()).child(path))
+                        .child(div().flex_1().min_w(px(220.0)).font_family(mono.clone()).text_size(px(CODE_TEXT_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::ltr_isolate(&path)))
                         .child(state)
                         .child(actions),
                 );
@@ -728,7 +762,14 @@ impl StudioView {
                                     .when(shadowed > 0, |el| el.child(chip_with_icon("minus", tf("{n} shadowed", &[("n", &shadowed)]), p.on_surface_variant).font_features(mandara_ui::fonts::tabular_nums())))
                                     .children(semantics.into_iter().map(|(s, c)| chip(s, c))),
                             )
-                            .child(div().font_family(mono.clone()).text_size(px(CODE_TEXT_PX + 0.5)).text_color(p.on_surface.hsla()).child(path))
+                            .child(
+                                div()
+                                    .row()
+                                    .items_center()
+                                    .gap(px(SPACE_6_PX))
+                                    .child(icon("folder", SMALL_ICON_PX, p.primary))
+                                    .child(div().flex_1().min_w(px(0.0)).font_family(mono.clone()).text_size(px(CODE_TEXT_PX + 0.5)).text_color(p.on_surface.hsla()).child(mandara_ui::bidi::ltr_isolate(&path))),
+                            )
                             .child(div().text_size(px(BODY_TEXT_PX)).line_height(px(LINE_HEIGHT_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(about)))
                             .child(actions),
                     ),
@@ -739,9 +780,9 @@ impl StudioView {
         };
         card(p)
             .child(section_header(LocalSection::Folders, t("Mandara looks for plugins in these folders, in this order. Each plugin is a sub-folder."), p))
-            .children(rows)
+            .child(div().row().flex_col().gap(px(SPACE_8_PX)).children(rows))
             .child(
-                div()
+                inner(p)
                     .row()
                     .flex_col()
                     .gap(px(8.0))
@@ -777,7 +818,7 @@ impl StudioView {
                                 .items_center()
                                 .gap(px(8.0))
                                 .child(div().font_family(mono.clone()).text_size(px(CODE_TEXT_PX + 0.5)).font_weight(FontWeight::MEDIUM).child(if e.depth > 0 { format!("{}  ·  {}", e.path, t("es.toml, fr.toml, …")) } else { e.path.to_string() }))
-                                .child(if e.required { chip(t("Required"), p.primary) } else { chip(t("Optional"), p.on_surface_variant) }),
+                                .child(if e.required { chip_with_icon("check", t("Required"), p.primary) } else { chip(t("Optional"), p.on_surface_variant) }),
                         )
                         .child(div().text_size(px(SMALL_TEXT_PX + 0.5)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(tr(e.note)))),
                 )
@@ -800,7 +841,26 @@ impl StudioView {
             .gap(px(8.0))
             .child(div().text_size(px(BODY_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Setting types")))
             .children(kinds.into_iter().map(|(k, d)| {
-                div().row().items_center().gap(px(10.0)).child(div().w(px(64.0)).flex_none().font_family(mono.clone()).text_size(px(CODE_TEXT_PX)).text_color(p.primary.hsla()).child(k)).child(div().flex_1().min_w(px(0.0)).text_size(px(SMALL_TEXT_PX + 0.5)).text_color(p.on_surface_variant.hsla()).child(d))
+                div()
+                    .row()
+                    .items_center()
+                    .gap(px(10.0))
+                    .child(
+                        div()
+                            .w(px(64.0))
+                            .flex_none()
+                            .row()
+                            .justify_center()
+                            .px(px(SPACE_6_PX))
+                            .py(px(SPACE_3_PX))
+                            .rounded(px(SHAPE_XS_PX))
+                            .bg(p.primary.with_alpha(ALPHA_12).hsla())
+                            .font_family(mono.clone())
+                            .text_size(px(CODE_TEXT_PX))
+                            .text_color(p.primary.hsla())
+                            .child(k),
+                    )
+                    .child(div().flex_1().min_w(px(0.0)).text_size(px(SMALL_TEXT_PX + 0.5)).text_color(p.on_surface_variant.hsla()).child(d))
             }))
             .child(div().text_size(px(SMALL_TEXT_PX)).line_height(px(16.0)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Invalid declarations are skipped with a warning; see Validate below."))));
         let left = div().row().flex_col().gap(px(12.0)).when(!self.stack_rows, |el| el.w(px(320.0)).flex_none()).child(tree).child(kinds);
@@ -827,8 +887,7 @@ impl StudioView {
                 .flex_col()
                 .items_center()
                 .gap(px(6.0))
-                .bg(color.with_alpha(SOFT_ALPHA + 0.02).hsla())
-                .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
+                .bg(p.surface_container_high.hsla())
                 .child(div().size(px(NODE_ICON_PX)).rounded(px(10.0)).row().items_center().justify_center().bg(color.with_alpha(TINT_ALPHA + 0.04).hsla()).child(icon(glyph, SMALL_ICON_PX + 1.0, color)))
                 .child(div().text_size(px(BODY_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).text_center().child(title))
                 .child(div().font_family(mono.clone()).text_size(px(LABEL_TEXT_PX)).text_center().text_color(p.on_surface_variant.hsla()).child(detail))
@@ -891,7 +950,7 @@ impl StudioView {
                                 .row()
                                 .flex_col()
                                 .items_center()
-                                .child(div().size(px(20.0)).rounded_full().row().items_center().justify_center().bg(p.primary.with_alpha(TINT_ALPHA).hsla()).text_color(p.primary.hsla()).text_size(px(LABEL_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).font_features(mandara_ui::fonts::tabular_nums()).child(format!("{}", i + 1)))
+                                .child(div().size(px(20.0)).rounded_full().row().items_center().justify_center().bg(p.primary_container.hsla()).text_color(p.primary.hsla()).text_size(px(LABEL_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).font_features(mandara_ui::fonts::tabular_nums()).child(format!("{}", i + 1)))
                                 .when(i + 1 < n, |el| el.child(div().w(px(2.0)).h(px(12.0)).mt(px(2.0)).rounded_full().bg(p.primary.with_alpha(0.25).hsla()))),
                         )
                         .child(div().flex_1().min_w(px(0.0)).pt(px(1.0)).text_size(px(BODY_TEXT_PX)).line_height(px(LINE_HEIGHT_PX)).font_features(mandara_ui::fonts::tabular_nums()).child(s))
@@ -936,13 +995,15 @@ impl StudioView {
                 .flex_col()
                 .gap(px(2.0))
                 .child(div().row().flex_wrap().items_baseline().gap(px(8.0)).pb(px(8.0)).child(div().text_size(px(BODY_TEXT_PX + 0.5)).font_weight(FontWeight::SEMIBOLD).child(title)).child(div().text_size(px(SMALL_TEXT_PX)).text_color(p.on_surface_variant.hsla()).child(subtitle)))
-                .children(rows.into_iter().enumerate().map(|(i, (name, sig, desc, badges))| {
+                .children(rows.into_iter().map(|(name, sig, desc, badges)| {
                     div()
+                        .px(px(SPACE_8_PX))
                         .py(px(8.0))
+                        .rounded(px(SHAPE_MD_PX))
+                        .bg(p.surface_container_low.hsla())
                         .row()
                         .when(stack, |el| el.flex_col().gap(px(4.0)))
                         .when(!stack, |el| el.gap(px(14.0)))
-                        .when(i > 0, |el| el.border_t_1().border_color(p.on_surface.with_alpha(0.06).hsla()))
                         .child(
                             div()
                                 .when(!stack, |el| el.w(px(300.0)).flex_none())
@@ -1007,9 +1068,19 @@ impl StudioView {
             .items_center()
             .gap(px(10.0))
             .cursor_pointer()
-            .bg(p.surface_container_high.hsla())
-            .hover(|s| s.opacity(HOVER_OPACITY))
-            .child(icon(if open { "arrow-down" } else { mandara_ui::bidi::dir_icon("chevron-right") }, SMALL_ICON_PX, p.on_surface_variant))
+            .bg(p.surface_container.hsla())
+            .hover(|s| s.bg(p.primary.with_alpha(ALPHA_8).hsla()))
+            .child(
+                div()
+                    .flex_none()
+                    .size(px(DIM_24_PX))
+                    .rounded(px(SHAPE_XS_PX))
+                    .bg(p.primary_container.hsla())
+                    .row()
+                    .items_center()
+                    .justify_center()
+                    .child(icon(if open { "arrow-down" } else { mandara_ui::bidi::dir_icon("chevron-right") }, SMALL_ICON_PX, p.primary)),
+            )
             .child(div().text_size(px(BODY_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Full WIT")))
             .child(div().font_family(mono.clone()).text_size(px(LABEL_TEXT_PX + 0.5)).text_color(p.on_surface_variant.hsla()).child(format!("{} · {}", c.package, authoring::WIT_REPO_PATH)))
             .child(div().flex_1())
@@ -1039,8 +1110,23 @@ impl StudioView {
                 let block = self.code_block(&format!("step-{i}"), "", &step.commands, CodeLang::Shell, false, p, mono, cx);
                 div()
                     .row()
+                    .items_start()
                     .gap(px(12.0))
-                    .child(div().flex_none().size(px(26.0)).rounded_full().row().items_center().justify_center().bg(p.primary.hsla()).text_color(p.on_primary.hsla()).text_size(px(BODY_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).font_features(mandara_ui::fonts::tabular_nums()).child(format!("{}", i + 1)))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(26.0))
+                            .rounded(px(SHAPE_SM_PX))
+                            .row()
+                            .items_center()
+                            .justify_center()
+                            .bg(p.primary_container.hsla())
+                            .text_color(p.primary.hsla())
+                            .text_size(px(BODY_TEXT_PX))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .font_features(mandara_ui::fonts::tabular_nums())
+                            .child(format!("{}", i + 1)),
+                    )
                     .child(div().flex_1().min_w(px(0.0)).row().flex_col().gap(px(8.0)).child(div().pt(px(3.0)).text_size(px(BODY_TEXT_PX + 0.5)).font_weight(FontWeight::SEMIBOLD).child(mandara_ui::bidi::paragraph(tr(step.title)))).child(block))
                     .into_any_element()
             })
@@ -1069,11 +1155,11 @@ impl StudioView {
                 .min_w(px(200.0))
                 .p(px(12.0))
                 .rounded(px(12.0))
-                .bg(p.surface_base.with_alpha(0.5).hsla())
+                .bg(p.surface_container_high.hsla())
                 .row()
                 .flex_col()
                 .gap(px(6.0))
-                .child(div().row().items_center().gap(px(8.0)).child(div().text_color(p.primary.hsla()).font_weight(FontWeight::SEMIBOLD).font_features(mandara_ui::fonts::tabular_nums()).child(format!("{n}"))).child(div().text_size(px(BODY_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).child(title)))
+                .child(div().row().items_center().gap(px(8.0)).child(div().flex_none().size(px(SPACE_20_PX)).rounded_full().bg(p.primary_container.hsla()).row().items_center().justify_center().text_color(p.primary.hsla()).font_weight(FontWeight::SEMIBOLD).font_features(mandara_ui::fonts::tabular_nums()).child(format!("{n}"))).child(div().text_size(px(BODY_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).child(title)))
                 .when_some(code, |el, c| el.child(div().row().child(div().px(px(8.0)).py(px(3.0)).rounded(px(8.0)).bg(p.primary.with_alpha(TINT_ALPHA).hsla()).text_color(p.primary.hsla()).font_family(mono.clone()).text_size(px(CODE_TEXT_PX)).child(c))))
                 .child(div().text_size(px(SMALL_TEXT_PX + 0.5)).line_height(px(16.0)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(note))
         };
@@ -1191,6 +1277,9 @@ impl StudioView {
             .flex_wrap()
             .items_center()
             .gap(px(8.0))
+            .p(px(SPACE_10_PX))
+            .rounded(px(SHAPE_LG_PX))
+            .bg(p.surface_container.hsla())
             .child(chip(if total == 1 { t("1 plugin folder checked").to_string() } else { tf("{n} plugin folders checked", &[("n", &total)]) }, p.primary).font_features(mandara_ui::fonts::tabular_nums()))
             .child(if attention > 0 { chip_with_icon("alert", tf("{n} need attention", &[("n", &attention)]), p.urgent_coral) } else { chip_with_icon("check", t("All good"), p.success_emerald) })
             .child(match &self.local.runtime {
@@ -1211,7 +1300,16 @@ impl StudioView {
                 .items_center()
                 .gap(px(8.0))
                 .py(px(22.0))
-                .child(icon("package", 26.0, p.on_surface_variant.with_alpha(0.6)))
+                .child(
+                    div()
+                        .size(px(DIM_56_PX))
+                        .rounded(px(SHAPE_LG_PX))
+                        .bg(p.primary_container.hsla())
+                        .row()
+                        .items_center()
+                        .justify_center()
+                        .child(icon("package", 26.0, p.primary)),
+                )
                 .child(div().font_weight(FontWeight::MEDIUM).child(t("No plugins in your local folders yet")))
                 .child(div().text_size(px(BODY_TEXT_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Follow Quick start above: your plugin shows up here, and in Installed, as soon as you copy it in."))))
                 .into_any_element()]
@@ -1234,16 +1332,27 @@ impl StudioView {
                                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.local_test(plugin.clone(), &cfg, &palette, cx))),
                         );
                     }
-                    let tile_el = match &r.icon_path {
-                        Some(path) => gpui::img(gpui::ImageSource::from(path.clone())).size(px(TILE_PX)).rounded(px(TILE_RADIUS_PX)).into_any_element(),
-                        None => tile("box", color, p).into_any_element(),
-                    };
+                    let lead = div()
+                        .flex_none()
+                        .size(px(STATUS_SEAT_PX))
+                        .rounded(px(SHAPE_MD_PX))
+                        .bg(color.with_alpha(TINT_ALPHA).hsla())
+                        .row()
+                        .items_center()
+                        .justify_center()
+                        .child(match &r.icon_path {
+                            Some(path) => gpui::img(gpui::ImageSource::from(path.clone())).size(px(DIM_24_PX)).rounded(px(SHAPE_SM_PX)).into_any_element(),
+                            None => icon(glyph, ICON_17_PX, color).into_any_element(),
+                        });
                     let test_el = test.and_then(|t| match t {
                         TestState::Running => None,
                         TestState::Done(Ok(rep)) => {
                             let mark = |ok: bool| if ok { "✓" } else { "—" };
                             Some(
                                 div()
+                                    .row()
+                                    .items_center()
+                                    .gap(px(SPACE_6_PX))
                                     .px(px(12.0))
                                     .py(px(8.0))
                                     .rounded(px(10.0))
@@ -1251,6 +1360,7 @@ impl StudioView {
                                     .text_color(p.success_emerald.hsla())
                                     .text_size(px(BODY_TEXT_PX))
                                     .font_features(mandara_ui::fonts::tabular_nums())
+                                    .child(icon("check", SMALL_ICON_PX, p.success_emerald))
                                     .child(mandara_ui::bidi::paragraph(tf("Loaded and initialized in {ms} ms · bar {bar} · panel {panel} · sidebar {sidebar}", &[("ms", &rep.elapsed.as_millis()), ("bar", &mark(rep.bar)), ("panel", &mark(rep.panel)), ("sidebar", &mark(rep.sidebar))]))),
                             )
                         }
@@ -1258,8 +1368,9 @@ impl StudioView {
                     });
                     inner(p)
                         .row()
+                        .items_start()
                         .gap(px(12.0))
-                        .child(tile_el)
+                        .child(lead)
                         .child(
                             div()
                                 .flex_1()
@@ -1285,7 +1396,7 @@ impl StudioView {
         card(p)
             .child(section_header(LocalSection::Validate, t("Every folder Mandara found, with what it made of it: start here when a plugin doesn't show up."), p))
             .child(summary)
-            .children(body)
+            .child(div().row().flex_col().gap(px(SPACE_8_PX)).children(body))
     }
 
     /// A monospace code block with a copy button.
@@ -1337,10 +1448,26 @@ impl StudioView {
                 div()
                     .px(px(CODE_PAD_PX))
                     .pt(px(10.0))
+                    .pb(px(SPACE_6_PX))
                     .row()
                     .items_center()
                     .gap(px(8.0))
-                    .child(div().text_size(px(LABEL_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(lang.label()))
+                    .child(
+                        div()
+                            .flex_none()
+                            .row()
+                            .items_center()
+                            .gap(px(SPACE_4_PX))
+                            .px(px(SPACE_6_PX))
+                            .py(px(SPACE_3_PX))
+                            .rounded(px(SHAPE_XS_PX))
+                            .bg(p.primary.with_alpha(ALPHA_12).hsla())
+                            .text_color(p.primary.hsla())
+                            .text_size(px(LABEL_TEXT_PX))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(icon(match lang { CodeLang::Toml => "note", CodeLang::Wit => "key", CodeLang::Shell => "terminal" }, ICON_11_PX, p.primary))
+                            .child(lang.label()),
+                    )
                     .when(!label.is_empty(), |el| el.child(div().font_family(mono.clone()).text_size(px(LABEL_TEXT_PX)).text_color(p.on_surface_variant.with_alpha(0.8).hsla()).child(label.to_string())))
                     .child(div().flex_1())
                     .child(copy),
@@ -1507,7 +1634,8 @@ fn tone(name: &str) -> Option<wasm::Tone> {
     })
 }
 
-/// A glass section card: tonal surface with the specular rim.
+/// A handbook card: the expressive tonal container. No drop shadow and no
+/// divider: M3E separates with tone.
 fn card(p: &MandaraPalette) -> Div {
     div()
         .clip_rounded()
@@ -1516,25 +1644,45 @@ fn card(p: &MandaraPalette) -> Div {
         .row()
         .flex_col()
         .gap(px(CARD_GAP_PX))
-        .bg(p.surface_container.hsla())
-        .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
+        .bg(p.surface_container_low.hsla())
 }
 
-/// A recessed block inside a card.
+/// A group inside a card: one tone step up, so its rows read as one block.
 fn inner(p: &MandaraPalette) -> Div {
-    div().rounded(px(INNER_RADIUS_PX)).p(px(INNER_PAD_PX)).bg(p.surface_container_low.hsla())
+    div().rounded(px(INNER_RADIUS_PX)).p(px(INNER_PAD_PX)).bg(p.surface_container.hsla())
 }
 
 fn tile(glyph: &'static str, color: Color, _p: &MandaraPalette) -> Div {
     div().flex_none().size(px(TILE_PX)).rounded(px(TILE_RADIUS_PX)).row().items_center().justify_center().bg(color.with_alpha(TINT_ALPHA).hsla()).child(icon(glyph, TILE_ICON_PX, color))
 }
 
+/// The M3E eyebrow: a small accent label above a title.
+fn eyebrow(text: impl Into<SharedString>, p: &MandaraPalette) -> Div {
+    div()
+        .text_size(px(EYEBROW_TEXT_PX))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(p.primary.hsla())
+        .font_features(mandara_ui::fonts::tabular_nums())
+        .child(mandara_ui::bidi::paragraph(text.into()))
+}
+
 fn section_header(section: LocalSection, subtitle: &'static str, p: &MandaraPalette) -> Div {
+    let index = LocalSection::ALL.iter().position(|s| *s == section).map_or(0, |i| i + 1);
     div()
         .row()
         .items_start()
         .gap(px(12.0))
-        .child(tile(section.icon(), p.primary, p))
+        .child(
+            div()
+                .flex_none()
+                .size(px(SECTION_SEAT_PX))
+                .rounded(px(SHAPE_MD_PX))
+                .bg(p.primary_container.hsla())
+                .row()
+                .items_center()
+                .justify_center()
+                .child(icon(section.icon(), ICON_17_PX, p.primary)),
+        )
         .child(
             div()
                 .flex_1()
@@ -1542,8 +1690,9 @@ fn section_header(section: LocalSection, subtitle: &'static str, p: &MandaraPale
                 .row()
                 .flex_col()
                 .gap(px(2.0))
+                .child(eyebrow(format!("{:02}", index), p))
                 .child(div().text_size(px(TITLE_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).child(section.title()))
-                .child(div().text_size(px(BODY_TEXT_PX)).line_height(px(LINE_HEIGHT_PX)).text_color(p.on_surface_variant.hsla()).child(subtitle)),
+                .child(div().text_size(px(BODY_TEXT_PX)).line_height(px(LINE_HEIGHT_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(subtitle))),
         )
 }
 
@@ -1588,6 +1737,9 @@ fn button(id: String, glyph: &'static str, label: &'static str, primary: bool, p
 
 fn error_box(text: &str, p: &MandaraPalette, mono: &SharedString) -> Div {
     div()
+        .row()
+        .items_start()
+        .gap(px(SPACE_8_PX))
         .px(px(12.0))
         .py(px(8.0))
         .rounded(px(10.0))
@@ -1596,7 +1748,8 @@ fn error_box(text: &str, p: &MandaraPalette, mono: &SharedString) -> Div {
         .font_family(mono.clone())
         .text_size(px(SMALL_TEXT_PX))
         .line_height(px(16.0))
-        .child(text.to_string())
+        .child(icon("alert", SMALL_ICON_PX, p.urgent_coral))
+        .child(div().flex_1().min_w(px(0.0)).child(text.to_string()))
 }
 
 #[cfg(test)]
