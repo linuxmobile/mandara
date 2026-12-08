@@ -1,9 +1,39 @@
 //! Font resolution with graceful fallbacks, plus shared font features.
 
-use std::sync::Arc;
+use std::borrow::Cow;
+use std::sync::{Arc, Once};
 
 use gpui::{App, FontFeatures, Global, SharedString};
 use mandara_config::TypographyConfig;
+
+/// The bundled interface face: Google Sans Flex (variable, SIL Open Font
+/// License). Studio reads in it by default; anything else that asks for it
+/// by name gets it too, on every machine, whether or not it is installed.
+pub const GOOGLE_SANS_FLEX: &str = "Google Sans Flex";
+/// The bundled display face: Unbounded (variable, SIL Open Font License).
+/// Studio sets page titles and hero moments in it.
+pub const UNBOUNDED: &str = "Unbounded";
+
+/// The font files embedded in the binary (see `assets/fonts`, which also
+/// ships their licenses).
+const BUNDLED_FONTS: &[&[u8]] = &[
+    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/google-sans-flex.ttf")),
+    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/unbounded.ttf")),
+];
+
+/// Registers the bundled faces with the text system, once per process.
+/// Every entry point that resolves fonts gets them, so a family name in the
+/// config (`studio_font = "Google Sans Flex"`) resolves even when the user
+/// never installed it.
+pub fn register_bundled_fonts(cx: &App) {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        let fonts: Vec<Cow<'static, [u8]>> = BUNDLED_FONTS.iter().map(|bytes| Cow::Borrowed(*bytes)).collect();
+        if let Err(err) = cx.text_system().add_fonts(fonts) {
+            tracing::warn!("could not register the bundled fonts: {err}");
+        }
+    });
+}
 
 /// Resolved font families (configured family if installed, else a fallback).
 #[derive(Clone, Debug)]
@@ -213,6 +243,7 @@ impl Fonts {
     /// fallback chain, so Arabic in any font (Inter, JetBrains Mono, …) and
     /// at any weight renders in an Arabic face.
     pub fn resolve(cfg: &TypographyConfig, cx: &App) -> Self {
+        register_bundled_fonts(cx);
         let installed = cx.text_system().all_font_names();
         gpui_wgpu::set_default_font_fallbacks(language_chain(mandara_i18n::language(), &cfg.arabic_font, &installed));
         const UI_FALLBACKS: [&str; 5] = ["Inter", "Inter Display", "Cantarell", "Noto Sans", "DejaVu Sans"];
@@ -552,6 +583,23 @@ mod tests {
         assert!(!emoji_only("Full moon 🌕"), "mixed text keeps the normal fallback");
         assert!(!emoji_only("42"), "digits are text, not keycaps");
         assert!(!emoji_only(""));
+    }
+
+    /// The faces embedded in the binary are real, load, and answer to the
+    /// family names Studio asks for.
+    #[test]
+    fn bundled_faces_load_under_their_family_names() {
+        let system = CosmicTextSystem::new("IBM Plex Sans");
+        system.add_fonts(BUNDLED_FONTS.iter().map(|bytes| std::borrow::Cow::Borrowed(*bytes)).collect()).expect("the bundled fonts load");
+        let installed = system.all_font_names();
+        for family in [GOOGLE_SANS_FLEX, UNBOUNDED] {
+            assert!(installed.iter().any(|f| f == family), "{family} is registered: {installed:?}");
+            let id = system.font_id(&gpui::font(family)).expect("the family resolves");
+            let text = "Mandara";
+            let layout = system.layout_line(text, px(SAMPLE_PX), &[FontRun { len: text.len(), font_id: id }]);
+            let glyphs: Vec<_> = layout.runs.iter().flat_map(|r| r.glyphs.iter()).collect();
+            assert!(!glyphs.is_empty() && glyphs.iter().all(|g| g.id.0 != 0), "{family} shapes its own text: {glyphs:?}");
+        }
     }
 
     /// Emoji-only text asked for in the colour emoji family is shaped with

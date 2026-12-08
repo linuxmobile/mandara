@@ -5,7 +5,18 @@ use std::time::Duration;
 
 use anyhow::{Context as _, Result};
 use gpui::App;
-use mandara_config::paths;
+use mandara_config::{ShellConfig, TypographyConfig, paths};
+
+/// Studio's typography: what the person chose (a Studio Look or the shared
+/// type settings), or the bundled expressive face when nothing is chosen.
+/// Only the live view is defaulted; the config is never rewritten.
+fn studio_typography(cfg: &ShellConfig) -> TypographyConfig {
+    let mut typography = cfg.studio_typography().clone();
+    if typography.studio_font.trim().is_empty() {
+        typography.studio_font = mandara_ui::fonts::GOOGLE_SANS_FLEX.to_string();
+    }
+    typography
+}
 
 /// The socket a second `mandara studio` hands its section to.
 fn studio_socket() -> PathBuf {
@@ -114,14 +125,14 @@ pub fn run(section: Option<String>, demo: bool) -> Result<()> {
     mandara_shell::application().with_assets(mandara_ui::MandaraAssets).run(move |cx: &mut App| {
         mandara_core::set_build_info(cx, mandara_shell::build_info());
         let cfg = store.snapshot();
-        cx.set_global(mandara_ui::Fonts::resolve(cfg.studio_typography(), cx));
+        cx.set_global(mandara_ui::Fonts::resolve(&studio_typography(&cfg), cx));
         cx.set_global(registry);
         let (config, _shell) = mandara_ui::init_state(store, cx);
         mandara_ui::icon_theme::set_theme_override(cfg.appearance.icon_theme.clone());
-        let mut typography = cfg.studio_typography().clone();
+        let mut typography = studio_typography(&cfg);
         cx.observe(&config, move |config, cx| {
             mandara_ui::icon_theme::set_theme_override(config.read(cx).get().appearance.icon_theme.clone());
-            let next = config.read(cx).get().studio_typography().clone();
+            let next = studio_typography(config.read(cx).get());
             if next != typography {
                 cx.set_global(mandara_ui::Fonts::resolve(&next, cx));
                 typography = next;
