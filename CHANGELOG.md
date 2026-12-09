@@ -6,7 +6,7 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, Arabic font syncing, Stash reliability, Clipboard memory usage and click-paste, and VPN switches crashing the shell.
+Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, Arabic font syncing, Stash reliability, Clipboard memory usage and click-paste, VPN switches crashing the shell, and dock clicks bouncing between two windows.
 
 ### New
 
@@ -325,6 +325,9 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   to corner diagonal, so they loomed far bigger on the desktop than in
   Studio's gallery. They now sit in the same card shape as the other
   clocks, at the size the face itself was drawn at.
+- **Dock clicks now cycle through every window of an app.** Clicking a focused
+  app with three or more open windows used to bounce between the two most
+  recently used ones; it now visits all of them in stable order.
 - **VPN switches no longer crash the shell.** Flipping a VPN's switch in the
   Network panel restarted Mandara before the VPN was touched, so it never
   connected. The switch now connects or disconnects the VPN and shows
