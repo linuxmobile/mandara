@@ -14,13 +14,13 @@
 //! buttons straight on the bar or on a tray of the dock's glass (classic or
 //! liquid, with grain), the running mark, how the focused app stands out,
 //! names beside the icons, one button per app or per window, window counts
-//! and coral for apps asking for attention. Without the table it looks as
-//! it always did.
+//! and coral for apps asking for attention. Without the table every setting
+//! keeps its default.
 
 use std::cell::RefCell;
 use std::sync::{Arc, Weak};
 
-use gpui::{FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement, SharedString, StatefulInteractiveElement as _, Styled, div, prelude::FluentBuilder as _, px};
+use gpui::{AnyElement, FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement, SharedString, StatefulInteractiveElement as _, Styled, div, prelude::FluentBuilder as _, px};
 use mandara_config::ShellConfig;
 use mandara_config::taskbar::{FocusStyle, TaskbarIndicator, TaskbarLabels, TaskbarMaterial, TaskbarSettings};
 use mandara_core::ToGpui;
@@ -28,10 +28,12 @@ use mandara_plugins::{PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::toplevels::{Toplevel, ToplevelCommand};
 use mandara_theme::{Color, MandaraPalette};
 
+use super::panel_fx::{WASH_SOFT, wash};
 use super::view::domain_view_observing;
 use crate::apps::App as DesktopApp;
-use crate::bidi::Bidi as _;
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::hub::{Domains, hub};
+use crate::icons::icon;
 use crate::kit::text;
 
 pub const ID: &str = mandara_config::bar_styles::TASKBAR;
@@ -53,21 +55,26 @@ const MAX_DOTS: usize = 3;
 /// A labelled button: the gap between icon and name, and the room after it.
 const LABEL_GAP_PX: f32 = 6.0;
 const LABEL_END_PX: f32 = 9.0;
-/// The window count: its size, inset from the button's corner and text.
+/// The window count: its size, inset from the button's corner, text, the
+/// gap between an alert glyph and the count, and the alert glyph itself.
 const COUNT_PX: f32 = 12.0;
 const COUNT_INSET_PX: f32 = 1.0;
 const COUNT_TEXT_PX: f32 = 8.5;
 const COUNT_PAD_PX: f32 = 3.0;
+const COUNT_GAP_PX: f32 = 3.0;
+const COUNT_GLYPH_PX: f32 = 8.0;
+/// A minimized app's button is calmer: its opacity and its running mark.
+const MINIMIZED_OPACITY: f32 = 0.7;
+const MINIMIZED_MARK_ALPHA: f32 = 0.55;
 /// The glass tray's padding round the buttons (taken from the buttons'
 /// own padding, so the bar's height never changes).
 const TRAY_PAD_PX: f32 = 2.0;
 /// Most buttons shown (the rest are left out, like a full taskbar).
 const MAX_SLOTS: usize = 24;
-/// State layers: hover, pressed, the focused tint and accent wash, and an
-/// urgent app's coral wash.
+/// State layers: hover, pressed, the accent wash, and an urgent app's coral
+/// wash (the focused app's seat is the palette's strong tone).
 const HOVER_ALPHA: f32 = 0.10;
 const PRESS_ALPHA: f32 = 0.16;
-const FOCUSED_ALPHA: f32 = 0.16;
 const ACCENT_ALPHA: f32 = 0.18;
 const URGENT_ALPHA: f32 = 0.16;
 /// The Raised focus: a glass key `(alpha dark, alpha light)` on a tight
@@ -202,6 +209,93 @@ fn radius(shape: mandara_config::surfaces::BarItemShape, side: f32) -> f32 {
     }
 }
 
+/// Whether every window a button stands for is minimized: the app runs but
+/// nothing of it is on screen, so its button is drawn calmer.
+fn all_minimized(slot: &Slot, windows: &[Toplevel]) -> bool {
+    !slot.windows.is_empty() && slot.windows.iter().all(|id| windows.iter().any(|w| w.id == *id && w.minimized))
+}
+
+/// The inks of a button's content and of its running mark.
+struct Inks {
+    /// The app icon (symbolic icons only; full-colour icons keep their own).
+    icon: Color,
+    /// The app's name or window title.
+    label: Color,
+    /// The running / focus mark under the icon.
+    mark: Color,
+}
+
+/// A button's inks: coral for an app asking for attention, the accent mark
+/// and content ink on the focused seat, calm for a minimized one, and the
+/// quiet on_surface / on_surface_variant pair otherwise.
+fn content_inks(slot: &Slot, urgent: bool, minimized: bool, palette: &MandaraPalette) -> Inks {
+    if urgent {
+        let coral = crate::plugins::panel_fx::readable(palette.urgent_coral, palette);
+        return Inks { icon: coral, label: coral, mark: coral };
+    }
+    if slot.focused {
+        return Inks { icon: palette.on_surface, label: palette.on_surface, mark: palette.primary };
+    }
+    if minimized {
+        let calm = palette.on_surface_variant;
+        return Inks { icon: calm, label: calm, mark: calm.with_alpha(MINIMIZED_MARK_ALPHA) };
+    }
+    Inks { icon: palette.on_surface, label: palette.on_surface_variant, mark: palette.on_surface_variant }
+}
+
+/// The seat behind a button: the focused app in the one strong tone (or the
+/// chosen focus style), an app asking for attention in coral, a running app
+/// on a soft neutral wash, an idle pin on nothing.
+fn seat(settings: &TaskbarSettings, slot: &Slot, urgent: bool, palette: &MandaraPalette, accent: Color, raised: Color) -> Option<Color> {
+    if urgent {
+        return Some(palette.urgent_coral.with_alpha(URGENT_ALPHA));
+    }
+    if slot.focused {
+        return match settings.focus_style {
+            FocusStyle::Tint => Some(palette.primary_container),
+            FocusStyle::Raised => Some(raised),
+            FocusStyle::Accent => Some(accent.with_alpha(ACCENT_ALPHA)),
+            FocusStyle::None => None,
+        };
+    }
+    slot.running.then(|| wash(WASH_SOFT, palette))
+}
+
+/// A state layer over a seat (hover, press): a soft neutral wash when the
+/// seat is empty, else the seat mixed toward the content ink.
+fn state_layer(base: Option<Color>, palette: &MandaraPalette, alpha: f32) -> Color {
+    base.map_or_else(|| palette.on_surface.with_alpha(alpha), |c| c.mix(palette.on_surface, alpha))
+}
+
+/// The chip a button carries: the alert glyph of an app asking for attention,
+/// then its window count in tabular numerals. A tonal chip, so urgency never
+/// reads from colour alone.
+fn status_chip(count: Option<usize>, urgent: bool, palette: &MandaraPalette) -> Option<AnyElement> {
+    if count.is_none() && !urgent {
+        return None;
+    }
+    Some(
+        div()
+            .h(px(COUNT_PX))
+            .min_w(px(COUNT_PX))
+            .px(px(COUNT_PAD_PX))
+            .flex_none()
+            .rounded_full()
+            .bg(palette.surface_container_high.hsla())
+            .row()
+            .items_center()
+            .justify_center()
+            .gap(px(COUNT_GAP_PX))
+            .font_features(crate::fonts::tabular_nums())
+            .text_size(px(COUNT_TEXT_PX))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(palette.on_surface_variant.hsla())
+            .when(urgent, |el| el.child(icon("alert", COUNT_GLYPH_PX, crate::plugins::panel_fx::readable(palette.urgent_coral, palette))))
+            .when_some(count, |el, n| el.child(ltr_isolate(&n.to_string())))
+            .into_any_element(),
+    )
+}
+
 fn launch(key: &str, cx: &mut gpui::App) {
     let catalog = crate::apps::changes::init(cx);
     let apps = catalog.read(cx).apps.clone();
@@ -235,18 +329,11 @@ impl Settings {
 }
 
 /// The running mark of a button `side` px tall whose icon centre sits
-/// `centre` px from its start.
-fn indicator(s: &TaskbarSettings, slot: &Slot, urgent: bool, centre: f32, palette: &MandaraPalette) -> Option<gpui::AnyElement> {
+/// `centre` px from its start, in the button's mark ink.
+fn indicator(s: &TaskbarSettings, slot: &Slot, tint: Color, urgent: bool, centre: f32) -> Option<AnyElement> {
     if !slot.running || s.indicator == TaskbarIndicator::None {
         return None;
     }
-    let tint = if urgent {
-        palette.urgent_coral
-    } else if slot.focused {
-        palette.primary
-    } else {
-        palette.on_surface_variant
-    };
     let mark = |w: f32, h: f32| div().flex_none().w(px(w)).h(px(h)).rounded_full().bg(tint.hsla());
     let row = match s.indicator {
         TaskbarIndicator::Line => mark(if slot.focused { MARK_W_FOCUSED_PX } else { MARK_W_PX }, MARK_H_PX).into_any_element(),
@@ -277,16 +364,16 @@ pub fn register(r: &mut PluginRegistry) {
             move |cx| Some(cx.observe(&follow, |_, _, cx| cx.notify())),
             move |palette, window, cx| {
                 let cx_ref: &gpui::App = cx;
-                let list = windows.read(cx_ref).list();
+                let list = windows.read(cx_ref).list().to_vec();
                 let apps = catalog.read(cx_ref).apps.clone();
                 let cfg = crate::state::config(cx_ref).read(cx_ref).snapshot();
                 let s = settings.of(&cfg);
                 let hub = hub(cx_ref).read(cx_ref);
                 let clients: Vec<(String, bool)> = if list.is_empty() { hub.clients.iter().map(|c| (c.app_id.clone(), c.focused)).collect() } else { Vec::new() };
                 let urgent_ids = if s.urgent { super::dock::model::urgent_apps(&hub.clients, &hub.navigation) } else { Vec::new() };
-                let mut slots = slots(&cfg.dock.pinned, list, &clients, &apps);
+                let mut slots = slots(&cfg.dock.pinned, &list, &clients, &apps);
                 if !s.group_windows {
-                    slots = ungroup(slots, list);
+                    slots = ungroup(slots, &list);
                 }
                 let monochrome = cfg.appearance.bar_icons == mandara_config::IconStyle::Monochrome;
                 let icon = crate::style::bar_icon(s.icon_size);
@@ -304,6 +391,7 @@ pub fn register(r: &mut PluginRegistry) {
                 raised_shadow.push(gpui::BoxShadow { color: crate::plugins::panel_fx::shadow_ink(palette).with_alpha(RAISED_SHADOW.0).hsla(), offset: gpui::point(px(0.0), px(RAISED_SHADOW.1)), blur_radius: px(RAISED_SHADOW.2), spread_radius: px(0.0), inset: false });
                 let buttons = slots.into_iter().enumerate().map(|(i, slot)| {
                     let urgent = !slot.focused && urgent_ids.iter().any(|u| crate::windows::same_app(&slot.key, u) || crate::windows::same_app(&slot.icon, u));
+                    let minimized = all_minimized(&slot, &list);
                     let label: Option<SharedString> = labelled(&slot, s.labels).then(|| {
                         slot.title.clone().or_else(|| apps.iter().find(|a| a.id.eq_ignore_ascii_case(&slot.key)).or_else(|| crate::windows::desktop_entry_for(&slot.key, &apps)).map(|a| a.name.clone())).unwrap_or_else(|| slot.key.clone()).into()
                     });
@@ -311,14 +399,15 @@ pub fn register(r: &mut PluginRegistry) {
                     let labelled = label.is_some();
                     let (key, middle_key) = (slot.key.clone(), slot.key.clone());
                     let windows_click = windows.clone();
-                    let mark = indicator(&s, &slot, urgent, if labelled { pad + icon / 2.0 } else { side / 2.0 }, palette);
-                    let focus_fill = match s.focus_style {
-                        _ if !slot.focused => None,
-                        FocusStyle::Tint => Some(palette.on_surface.with_alpha(FOCUSED_ALPHA)),
-                        FocusStyle::Raised => Some(raised_fill),
-                        FocusStyle::Accent => Some(accent.with_alpha(ACCENT_ALPHA)),
-                        FocusStyle::None => None,
-                    };
+                    let inks = content_inks(&slot, urgent, minimized, palette);
+                    let mark = indicator(&s, &slot, inks.mark, urgent, if labelled { pad + icon / 2.0 } else { side / 2.0 });
+                    let fill = seat(&s, &slot, urgent, palette, accent, raised_fill);
+                    let hover = state_layer(fill, palette, HOVER_ALPHA);
+                    let pressed = state_layer(fill, palette, PRESS_ALPHA);
+                    let chip = status_chip(count, urgent, palette);
+                    let idle = if slot.running || !slot.pinned { 1.0 } else { cfg.dock.inactive_opacity.clamp(0.4, 1.0) };
+                    // A window you focused stays full even when it was minimized.
+                    let opacity = if minimized && !slot.focused { idle * MINIMIZED_OPACITY } else { idle };
                     div()
                         .id(("taskbar-slot", i))
                         .relative()
@@ -328,38 +417,35 @@ pub fn register(r: &mut PluginRegistry) {
                         .row()
                         .items_center()
                         .rounded(px(radius))
+                        .cursor_pointer()
                         .when(label.is_none(), |el| el.w(px(side)).justify_center())
                         .when(label.is_some(), |el| el.max_w(px(side + s.label_width)).pad_start(px(pad)).pad_end(px(LABEL_END_PX)).gap(px(LABEL_GAP_PX)))
-                        .when_some(focus_fill, |el, c| el.bg(c.hsla()))
+                        .when_some(fill, |el, c| el.bg(c.hsla()))
                         .when(slot.focused && s.focus_style == FocusStyle::Raised, |el| el.shadow(raised_shadow.clone()))
-                        .when(urgent, |el| el.bg(palette.urgent_coral.with_alpha(URGENT_ALPHA).hsla()))
-                        .hover(|st| st.bg(palette.on_surface.with_alpha(HOVER_ALPHA).hsla()))
-                        .active(|st| st.bg(palette.on_surface.with_alpha(PRESS_ALPHA).hsla()))
-                        .opacity(if slot.running || !slot.pinned { 1.0 } else { cfg.dock.inactive_opacity.clamp(0.4, 1.0) })
-                        .child(div().flex_none().child(super::workspaces::app_icon(&slot.icon, icon, palette.on_surface, monochrome, palette)))
+                        .hover(move |st| st.bg(hover.hsla()))
+                        .active(move |st| st.bg(pressed.hsla()))
+                        .opacity(opacity)
+                        .child(div().flex_none().child(super::workspaces::app_icon(&slot.icon, icon, inks.icon, monochrome, palette)))
                         .when_some(label, |el, l| {
-                            el.child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(if slot.focused { FontWeight::MEDIUM } else { FontWeight::NORMAL }).text_color(if slot.focused { palette.on_surface.hsla() } else { palette.on_surface_variant.hsla() }).child(l))
+                            el.child(
+                                div()
+                                    .min_w(px(0.0))
+                                    .truncate()
+                                    .text_start()
+                                    .text_size(px(text::BODY_S))
+                                    .font_weight(if slot.focused { FontWeight::MEDIUM } else { FontWeight::NORMAL })
+                                    .text_color(inks.label.hsla())
+                                    .child(l),
+                            )
                         })
                         .children(mark)
-                        .when_some(count, |el, n| {
+                        .when_some(chip, |el, chip| {
                             // Beside a name it follows the name; on an icon it sits in the corner.
-                            let badge = if labelled { div().flex_none() } else { div().absolute().top(px(COUNT_INSET_PX)).inset_end(px(COUNT_INSET_PX)) };
-                            el.child(
-                                badge
-                                    .min_w(px(COUNT_PX))
-                                    .h(px(COUNT_PX))
-                                    .px(px(COUNT_PAD_PX))
-                                    .rounded_full()
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .bg(accent.hsla())
-                                    .text_color(palette.on_primary.hsla())
-                                    .text_size(px(COUNT_TEXT_PX))
-                                    .font_weight(FontWeight::BOLD)
-                                    .font_features(crate::fonts::tabular_nums())
-                                    .child(SharedString::from(n.to_string())),
-                            )
+                            if labelled {
+                                el.child(chip)
+                            } else {
+                                el.child(div().absolute().top(px(COUNT_INSET_PX)).inset_end(px(COUNT_INSET_PX)).child(chip))
+                            }
                         })
                         .on_click(move |_, _, cx| {
                             cx.stop_propagation();
@@ -482,5 +568,20 @@ mod tests {
         let s = slots(&["firefox".to_string()], &windows, &[], &[]);
         let shown = |l: TaskbarLabels| s.iter().filter(|x| labelled(x, l)).count();
         assert_eq!((shown(TaskbarLabels::None), shown(TaskbarLabels::Focused), shown(TaskbarLabels::Running)), (0, 1, 2));
+    }
+
+    /// A button is calm only when every window it stands for is minimized;
+    /// one window on screen, or no window list at all, keeps it full.
+    #[test]
+    fn minimized_windows_calm_their_button() {
+        let mut a = win(1, "foot", true);
+        a.minimized = true;
+        let mut b = win(2, "foot", false);
+        b.minimized = true;
+        let s = slots(&[], &[a.clone(), b.clone()], &[], &[]);
+        assert!(all_minimized(&s[0], &[a.clone(), b.clone()]));
+        let mixed = [a, win(2, "foot", false)];
+        assert!(!all_minimized(&s[0], &mixed), "one window on screen keeps the button full");
+        assert!(!all_minimized(&s[0], &[]), "no window list: nothing says minimized");
     }
 }

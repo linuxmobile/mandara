@@ -32,24 +32,59 @@ use super::drop_zone;
 use super::model::{Item, ItemKind};
 use super::thumbs::{Key, Thumb};
 use super::{EDGE_INSET, Origin, entity, entity_ref, store};
-use crate::bidi::Bidi as _;
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::icons::icon;
 use crate::kit::{text, tokens};
+use crate::plugins::panel_fx::readable;
 
 /// Transparent room around the card for its shadow, logical px.
 pub const PAD: f32 = 26.0;
-const HEADER_H: f32 = 40.0;
+const HEADER_H: f32 = 52.0;
+/// The header's glyph seat, its glyph and the gap between the header's parts.
+const HEADER_SEAT: f32 = 36.0;
+const SEAT_GLYPH: f32 = 0.52;
+const HEADER_GAP: f32 = tokens::XS;
+/// A header action pill.
+const ACTION_PX: f32 = 24.0;
 const BODY_PAD: f32 = 10.0;
 /// Grid tiles.
 const TILE_W: f32 = 84.0;
 const TILE_H: f32 = 104.0;
 const THUMB: f32 = 68.0;
 const TILE_GAP: f32 = 6.0;
-const LIST_ROW_H: f32 = 44.0;
-const LIST_ICON: f32 = 30.0;
-const CARD_RADIUS: f32 = 20.0;
-const THUMB_RADIUS: f32 = 12.0;
+const TILE_RADIUS: f32 = 16.0;
+const LIST_ROW_H: f32 = 56.0;
+const LIST_ICON: f32 = 34.0;
+const ROW_RADIUS: f32 = 14.0;
+const CARD_RADIUS: f32 = 24.0;
+const THUMB_RADIUS: f32 = 14.0;
 const GRIP: f32 = 18.0;
+/// The hero card above the shelf: height, padding, gap, corners and its
+/// action pills. Its preview is a grid tile's ([`THUMB`]), so the two share
+/// one decoded picture.
+const HERO_H: f32 = HERO_PAD * 2.0 + THUMB;
+const HERO_PAD: f32 = 14.0;
+const HERO_GAP: f32 = 12.0;
+const HERO_RADIUS: f32 = 18.0;
+const HERO_ACTION: f32 = 28.0;
+/// The slim drop hint under the shelf, and the alpha of its quiet ink.
+const DROP_HINT_H: f32 = 28.0;
+const DROP_HINT_ALPHA: f32 = 0.7;
+/// The least room the shelf itself keeps under the hero.
+const MIN_LIST_H: f32 = 56.0;
+/// A row's action pills and the gap between them.
+const ROW_ACTION: f32 = 24.0;
+const ROW_ACTION_GAP: f32 = 2.0;
+/// The grouped card the list rows sit in.
+const GROUP_ALPHA: f32 = 0.55;
+/// A pill's glyph as a share of its side.
+const PILL_GLYPH: f32 = 0.5;
+/// The hero's text excerpt: two short lines, clipped.
+const EXCERPT_H: f32 = 32.0;
+const EXCERPT_LEADING: f32 = 1.3;
+/// Tight leading keeps the hero's three text lines inside its preview height.
+const HERO_TITLE_LEADING: f32 = 1.25;
+const HERO_META_LEADING: f32 = 1.1;
 /// Icon fractions of a tile's picture box: file-type icons and SVG pictures.
 const ICON_FRAC: f32 = 0.62;
 const VECTOR_FRAC: f32 = 0.76;
@@ -83,11 +118,8 @@ const SHADOW_Y: f32 = 8.0;
 const SHADOW_BLUR: f32 = 22.0;
 const SHADOW_SPREAD: f32 = -4.0;
 /// Count badge.
-const BADGE_H: f32 = 18.0;
-const BADGE_PAD_X: f32 = 5.0;
-/// The header's grip line.
-const HANDLE_W: f32 = 22.0;
-const HANDLE_H: f32 = 4.0;
+const BADGE_H: f32 = 20.0;
+const BADGE_PAD_X: f32 = 6.0;
 /// The stack's badge above the bottom edge.
 const STACK_BADGE_INSET: f32 = 8.0;
 /// A link tile: gap, favicon corners, host label size and its inset.
@@ -112,14 +144,15 @@ const GRIP_DOT: f32 = 3.0;
 const GRIP_DOT_HALF: f32 = 2.0;
 /// Menus: width, padding, corners, row height and corners, edge inset.
 const MENU_W: f32 = 196.0;
-const MENU_PAD: f32 = 4.0;
-const MENU_RADIUS: f32 = 12.0;
-const MENU_ROW_H: f32 = 30.0;
-const MENU_ROW_RADIUS: f32 = 8.0;
+const MENU_PAD: f32 = 6.0;
+const MENU_RADIUS: f32 = 16.0;
+const MENU_ROW_H: f32 = 36.0;
+const MENU_ROW_RADIUS: f32 = 10.0;
 const MENU_EDGE: f32 = 8.0;
-/// The close dialog: button height and the panel's corners.
-const DIALOG_BUTTON_H: f32 = 32.0;
-const DIALOG_RADIUS: f32 = 16.0;
+/// The close dialog: button height, the panel's corners and its body leading.
+const DIALOG_BUTTON_H: f32 = 36.0;
+const DIALOG_RADIUS: f32 = 24.0;
+const DIALOG_LEADING: f32 = 1.4;
 /// Zero, for the layout's origins.
 const ZERO: f32 = 0.0;
 
@@ -236,6 +269,8 @@ enum Look {
 struct TileData {
     id: u64,
     index: usize,
+    /// Seconds since the epoch it was stashed.
+    added: u64,
     title: SharedString,
     subtitle: SharedString,
     look: Look,
@@ -585,8 +620,8 @@ fn badge(n: usize, p: &MandaraPalette) -> impl IntoElement {
         .flex()
         .items_center()
         .justify_center()
-        .bg(p.primary.hsla())
-        .text_color(p.on_primary.hsla())
+        .bg(p.primary_container.hsla())
+        .text_color(p.primary.hsla())
         .text_size(px(text::CAPTION))
         .font_weight(FontWeight::SEMIBOLD)
         .font_features(crate::fonts::tabular_nums())
@@ -598,7 +633,7 @@ fn small_button(id: (&'static str, u64), glyph: &'static str, p: &MandaraPalette
     // menu button toggles its own.
     div()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(crate::kit::icon_button(gpui::ElementId::from((id.0, id.1 as usize)), glyph, 26.0, p.on_surface_variant, None, on_click))
+        .child(crate::kit::icon_button(gpui::ElementId::from((id.0, id.1 as usize)), glyph, ACTION_PX, p.on_surface_variant, Some(p.surface_container_high), on_click))
 }
 
 /// The subtitle under a tile's name.
@@ -630,6 +665,121 @@ pub fn human_bytes(b: u64) -> String {
         u += 1;
     }
     if u == 0 { format!("{b} B") } else { format!("{v:.1} {}", UNITS[u]) }
+}
+
+/// "just now", "5 min ago", "3 h ago", "2 d ago": existing age strings.
+fn relative_time(added: u64) -> String {
+    const MINUTE: u64 = 60;
+    const HOUR: u64 = 60 * MINUTE;
+    const DAY: u64 = 24 * HOUR;
+    if added == 0 {
+        return String::new();
+    }
+    let secs = super::now_secs().saturating_sub(added);
+    if secs < MINUTE {
+        t("just now").to_string()
+    } else if secs < HOUR {
+        tf("{minutes} min ago", &[("minutes", &(secs / MINUTE))])
+    } else if secs < DAY {
+        tf("{hours} h ago", &[("hours", &(secs / HOUR))])
+    } else {
+        tf("{days} d ago", &[("days", &(secs / DAY))])
+    }
+}
+
+/// An item's supporting line: kind / size, then its age (kept LTR and
+/// tabular so a number never reorders or jitters).
+fn meta_line(t: &TileData) -> SharedString {
+    let time = relative_time(t.added);
+    if time.is_empty() { t.subtitle.clone() } else { format!("{} · {}", t.subtitle, ltr_isolate(&time)).into() }
+}
+
+/// A glyph on its tonal seat (the header's mark).
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> gpui::Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(tokens::MD)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH, ink))
+}
+
+/// A round action pill: its glyph, a tonal fill and the press kept to itself
+/// (a row's own click must not also fire).
+fn pill_action(id: impl Into<gpui::ElementId>, glyph: &'static str, side: f32, ink: Color, bg: Color, on_click: impl Fn(&mut App) + 'static) -> impl IntoElement {
+    let hover = bg.mix(ink, crate::kit::alpha::HOVER_FILLED);
+    div()
+        .id(id)
+        .size(px(side))
+        .flex_none()
+        .rounded_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(bg.hsla())
+        .cursor_pointer()
+        .hover(move |s| s.bg(hover.hsla()))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            on_click(cx);
+        })
+        .child(icon(glyph, side * PILL_GLYPH, ink))
+}
+
+/// The hero card: the newest item's preview, name and kind · size · age, with
+/// the one filled action (open) and a tonal copy beside it. A text item shows
+/// an excerpt instead of a tiny page.
+fn hero_card(shelf: u64, p: &MandaraPalette, scale: f32, cx: &mut App) -> Option<AnyElement> {
+    let newest = entity(cx).read(cx).state.shelf(shelf)?.items.iter().enumerate().max_by_key(|(_, i)| i.added)?.0;
+    let edge = (THUMB * scale).round() as u32;
+    let data = ShelfWindow::tiles(shelf, newest..newest + 1, edge, cx).pop()?;
+    let (id, title) = (data.id, data.title.clone());
+    let meta = meta_line(&data);
+    let look = data.look;
+    let excerpt = match &look {
+        Look::Text(text) => Some(text.clone()),
+        _ => None,
+    };
+    Some(
+        div()
+            .id(("stash-hero", id as usize))
+            .mx(px(BODY_PAD))
+            .mt(px(BODY_PAD / 2.0))
+            .mb(px(BODY_PAD / 2.0))
+            .h(px(HERO_H))
+            .flex_none()
+            .p(px(HERO_PAD))
+            .rounded(px(crate::style::radius(HERO_RADIUS)))
+            .bg(p.surface_container.hsla())
+            .row()
+            .items_center()
+            .gap(px(HERO_GAP))
+            .when(excerpt.is_none(), |el| el.child(div().size(px(THUMB)).flex_none().rounded(px(crate::style::radius(THUMB_RADIUS))).overflow_hidden().bg(p.surface_container_high.hsla()).child(look_el(&look, THUMB, p))))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .flex()
+                    .flex_col()
+                    .gap(px(tokens::XS))
+                    .child(div().truncate().line_height(gpui::relative(HERO_TITLE_LEADING)).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(title))
+                    .child(div().truncate().line_height(gpui::relative(HERO_META_LEADING)).font_features(crate::fonts::tabular_nums()).text_size(px(text::CAPTION)).text_color(p.on_surface_variant.hsla()).child(meta))
+                    .when_some(excerpt, |el, ex| {
+                        el.child(div().h(px(EXCERPT_H)).overflow_hidden().text_size(px(text::BODY_S)).line_height(gpui::relative(EXCERPT_LEADING)).text_color(p.on_surface_variant.hsla()).child(crate::bidi::paragraph(ex)))
+                    }),
+            )
+            .child(pill_action(("stash-hero-open", id as usize), "external", HERO_ACTION, p.on_primary, p.primary, move |cx| {
+                if let Some(it) = items_of(shelf, &[id], cx).into_iter().next() {
+                    super::open_item(&it, shelf, cx);
+                }
+            }))
+            .child(pill_action(("stash-hero-copy", id as usize), "copy", HERO_ACTION, p.on_surface, p.surface_container_high, move |cx| super::copy(shelf, &[id], cx)))
+            .into_any_element(),
+    )
 }
 
 impl Render for ShelfWindow {
@@ -692,12 +842,27 @@ impl Render for ShelfWindow {
         let frameless = drop_zone::frameless(origin, count);
         let glow = p.primary;
         let body_h = h - if frameless { ZERO } else { HEADER_H };
+        // One hero above the shelf: the newest item, when there are several
+        // and the card is tall enough to keep a row below it. The stack view
+        // is itself a hero (its top card the newest).
+        let room_for_hero = body_h >= HERO_H + BODY_PAD + DROP_HINT_H + MIN_LIST_H;
+        let hero = (count > 1 && view != ShelfView::Stack && room_for_hero).then(|| hero_card(id, &p, scale, cx)).flatten();
+        let hero_h = if hero.is_some() { HERO_H + BODY_PAD } else { ZERO };
+        // A quiet drop affordance under the shelf (the empty state has its own).
+        let hint = !frameless && count > 0;
+        let content_h = (body_h - hero_h - if hint { DROP_HINT_H } else { ZERO }).max(ZERO);
         let body = match (count, view) {
             (0, _) => drop_zone::empty(&p, busy > 0, frameless, drag_over, fill, CARD_RADIUS, self.drop_layout.get_or_init(Default::default)).into_any_element(),
-            (_, ShelfView::Grid) => self.grid(w, body_h, scale, &p, cx),
-            (_, ShelfView::List) => self.list(w, body_h, scale, &p, cx),
-            (_, ShelfView::Stack) => self.stack(count, w, body_h, scale, &p, cx),
+            (_, ShelfView::Grid) => self.grid(w, content_h, scale, &p, hero_h, cx),
+            (_, ShelfView::List) => self.list(w, content_h, scale, &p, cx),
+            (_, ShelfView::Stack) => self.stack(count, w, content_h, scale, &p, cx),
         };
+        let body = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .when_some(hero, |el, hero| el.child(hero))
+            .child(div().flex_1().min_h(px(0.0)).relative().child(body));
         let this = cx.entity().downgrade();
         let this_up = this.clone();
         let this_drop = this.clone();
@@ -750,7 +915,7 @@ impl Render for ShelfWindow {
                 shadows.extend(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow));
                 el.bg(fill).shadow(shadows)
             })
-            .when(drag_over && !frameless, |el| el.border_2().border_color(glow.with_alpha(0.9).hsla()))
+            .when(drag_over && !frameless, |el| el.bg(glow.with_alpha(crate::kit::alpha::SELECTED).hsla()))
             .overflow_hidden()
             .flex()
             .flex_col()
@@ -777,6 +942,7 @@ impl Render for ShelfWindow {
             }))
             .when(!frameless, |el| el.child(mandara_core::grain_overlay()).child(self.header(count, view, busy, selected_n, move_out, &p, cx)))
             .child(div().flex_1().min_h(px(0.0)).relative().child(body))
+            .when(hint, |el| el.child(drop_hint(&p)))
             .when_some(note, |el, n| el.child(note_bar(id, n, &p)))
             .when_some(over, |el, bytes| el.child(over_bar(bytes, &p)))
             .when(!frameless, |el| el.child(grip(&p, cx)))
@@ -786,8 +952,8 @@ impl Render for ShelfWindow {
             .when_some(poof.filter(|_| !reduce), |el, (at, centres)| el.child(poof_el(now.duration_since(at), &centres, (w, h), &p)))
             // Drops land here (files by reference, other data read off the
             // UI thread), and flip the glow while a drag is over the card.
-            .drag_over::<ExternalPaths>(move |s, _, _, _| if frameless { s } else { s.border_2().border_color(glow.hsla()) })
-            .drag_over::<ExternalData>(move |s, _, _, _| if frameless { s } else { s.border_2().border_color(glow.hsla()) })
+            .drag_over::<ExternalPaths>(move |s, _, _, _| if frameless { s } else { s.bg(glow.with_alpha(crate::kit::alpha::SELECTED).hsla()) })
+            .drag_over::<ExternalData>(move |s, _, _, _| if frameless { s } else { s.bg(glow.with_alpha(crate::kit::alpha::SELECTED).hsla()) })
             .on_drag_move::<ExternalPaths>(cx.listener(|this, ev: &gpui::DragMoveEvent<ExternalPaths>, _, cx| this.drag_moved(ev.bounds.contains(&ev.event.position), cx)))
             .on_drag_move::<ExternalData>(cx.listener(|this, ev: &gpui::DragMoveEvent<ExternalData>, _, cx| this.drag_moved(ev.bounds.contains(&ev.event.position), cx)))
             .on_drop(move |paths: &ExternalPaths, window, cx| {
@@ -892,7 +1058,9 @@ impl ShelfWindow {
         } else {
             t("Shelf").into()
         };
+        let supporting: SharedString = tf("{count} items", &[("count", &count)]).into();
         let all_title: SharedString = tf("{count} items", &[("count", &count)]).into();
+        let handle_hover = p.on_surface.with_alpha(crate::kit::alpha::HOVER);
         let handle = div()
             .id("stash-handle")
             .flex_1()
@@ -900,10 +1068,20 @@ impl ShelfWindow {
             .h_full()
             .row()
             .items_center()
-            .gap(px(tokens::SM))
+            .gap(px(HEADER_GAP))
+            .rounded(px(crate::style::radius(tokens::SM)))
+            .hover(move |s| s.bg(handle_hover.hsla()))
             .cursor(gpui::CursorStyle::OpenHand)
-            .child(div().w(px(HANDLE_W)).h(px(HANDLE_H)).rounded_full().bg(p.on_surface_variant.with_alpha(0.35).hsla()))
-            .child(div().truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(title))
+            .child(seat("stash", HEADER_SEAT, p.primary_container, readable(p.primary, p)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .flex()
+                    .flex_col()
+                    .child(div().truncate().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(title))
+                    .child(div().truncate().text_size(px(text::CAPTION)).text_color(p.on_surface_variant.hsla()).child(supporting)),
+            )
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, e: &MouseDownEvent, _, cx| {
@@ -933,7 +1111,7 @@ impl ShelfWindow {
             .gap(px(tokens::XS))
             .child(handle)
             .child(count_badge)
-            .when(move_out, |el| el.child(icon("arrow-up", 12.0, p.tertiary)))
+            .when(move_out, |el| el.child(icon("arrow-up", ACTION_PX * PILL_GLYPH, p.tertiary)))
             .child(small_button(("stash-view", id), view_glyph, p, move |_, cx| super::set_view(id, next_view, cx)))
             .child(small_button(("stash-more", id), "chevron-down", p, move |_, cx| ui(id, cx, |u| {
                 u.shelf_menu = !u.shelf_menu;
@@ -986,6 +1164,7 @@ impl ShelfWindow {
                 out.push(TileData {
                     id: item.id,
                     index,
+                    added: item.added,
                     title: item.title().into(),
                     subtitle: subtitle(item),
                     look,
@@ -1000,7 +1179,7 @@ impl ShelfWindow {
         tiles
     }
 
-    fn grid(&self, w: f32, body_h: f32, scale: f32, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+    fn grid(&self, w: f32, body_h: f32, scale: f32, p: &MandaraPalette, hero_h: f32, cx: &mut Context<Self>) -> AnyElement {
         let id = self.id;
         let cols = (((w - 2.0 * BODY_PAD + TILE_GAP) / (TILE_W + TILE_GAP)).floor() as usize).max(1);
         let count = entity(cx).read(cx).state.shelf(id).map_or(0, |s| s.items.len());
@@ -1023,7 +1202,7 @@ impl ShelfWindow {
                         .children(tiles.into_iter().map(|t| {
                             let col = t.index % cols;
                             // Where the tile sits in the window, to fly in from the drop.
-                            let centre = (PAD + BODY_PAD + col as f32 * (TILE_W + spacing) + TILE_W / 2.0, HEADER_H + PAD + row as f32 * (TILE_H + TILE_GAP) + scroll_y + TILE_H / 2.0);
+                            let centre = (PAD + BODY_PAD + col as f32 * (TILE_W + spacing) + TILE_W / 2.0, HEADER_H + PAD + hero_h + row as f32 * (TILE_H + TILE_GAP) + scroll_y + TILE_H / 2.0);
                             tile(id, t, centre, &p, this.clone(), window)
                         }))
                         .into_any_element()
@@ -1043,14 +1222,22 @@ impl ShelfWindow {
         let edge = (LIST_ICON * scale).round() as u32;
         let p = p.clone();
         let this = cx.entity().downgrade();
-        uniform_list("stash-list", count, move |range, window, cx| {
-            ShelfWindow::tiles(id, range, edge, cx).into_iter().map(|t| list_row(id, t, &p, this.clone(), window)).collect::<Vec<_>>()
-        })
-        .track_scroll(&self.scroll)
-        .px(px(BODY_PAD / 2.0))
-        .h(px(body_h))
-        .w_full()
-        .into_any_element()
+        div()
+            .mx(px(BODY_PAD))
+            .h(px(body_h))
+            .rounded(px(crate::style::radius(ROW_RADIUS + tokens::XS)))
+            .bg(p.surface_container.with_alpha(GROUP_ALPHA).hsla())
+            .overflow_hidden()
+            .child(
+                uniform_list("stash-list", count, move |range, window, cx| {
+                    ShelfWindow::tiles(id, range, edge, cx).into_iter().map(|t| list_row(id, t, &p, this.clone(), window)).collect::<Vec<_>>()
+                })
+                .track_scroll(&self.scroll)
+                .px(px(BODY_PAD / 2.0))
+                .h_full()
+                .w_full(),
+            )
+            .into_any_element()
     }
 
     /// A fanned pile of the newest few; a click spreads it into the grid.
@@ -1060,6 +1247,7 @@ impl ShelfWindow {
         let card = (w * 0.5).clamp(110.0, 170.0);
         let edge = (card * scale).round() as u32;
         let tiles = ShelfWindow::tiles(id, count - shown..count, edge, cx);
+        let newest_title = tiles.last().map(|t| t.title.clone()).unwrap_or_default();
         let all: Rc<[u64]> = entity(cx).read(cx).state.shelf(id).map(|s| s.items.iter().map(|i| i.id).collect()).unwrap_or_else(|| Rc::from(Vec::new()));
         let title: SharedString = tf("{count} items", &[("count", &count)]).into();
         let (cx0, cy0) = ((w - card) / 2.0, (body_h - card) / 2.0 - 10.0);
@@ -1082,12 +1270,13 @@ impl ShelfWindow {
                     .top(px(cy0 - off + landing * 50.0))
                     .size(px(card))
                     .opacity(fade * (1.0 - landing).clamp(0.0, 1.0).max(0.15))
-                    .rounded(px(crate::style::radius(16.0)))
+                    .rounded(px(crate::style::radius(HERO_RADIUS)))
                     .overflow_hidden()
                     .bg(p.surface_container_high.hsla())
                     .shadow(soft_shadow(p, 0.22))
                     .child(look_el(&t.look, card, p))
             }))
+            .child(div().absolute().bottom(px(STACK_BADGE_INSET + BADGE_H)).left_0().right_0().px(px(tokens::MD)).flex().justify_center().child(div().truncate().text_size(px(text::CAPTION)).text_color(p.on_surface_variant.hsla()).child(newest_title)))
             .child(div().absolute().bottom(px(STACK_BADGE_INSET)).left_0().right_0().flex().justify_center().child(badge(count, p)))
             .into_any_element()
     }
@@ -1160,7 +1349,7 @@ fn tile(shelf: u64, t: TileData, centre: (f32, f32), p: &MandaraPalette, this: g
     };
     let lift = gpui::black().opacity(0.28);
     let ring = p.primary;
-    let hover_bg = p.on_surface.with_alpha(0.06);
+    let hover_bg = p.surface_container_high;
     let title = t.title.clone();
     let this_hover = this.clone();
     div()
@@ -1172,12 +1361,12 @@ fn tile(shelf: u64, t: TileData, centre: (f32, f32), p: &MandaraPalette, this: g
         .w(px(TILE_W))
         .h(px(TILE_H))
         .p(px(TILE_PAD))
-        .rounded(px(crate::style::radius(14.0)))
+        .rounded(px(crate::style::radius(TILE_RADIUS)))
         .flex()
         .flex_col()
         .items_center()
         .gap(px(TILE_INNER_GAP))
-        .when(t.selected, |el| el.bg(ring.with_alpha(0.16).hsla()))
+        .when(t.selected, |el| el.bg(ring.with_alpha(crate::kit::alpha::SELECTED).hsla()))
         .hover(move |s| s.bg(hover_bg.hsla()).top(px(dy - 2.0)))
         .child(
             div()
@@ -1185,13 +1374,13 @@ fn tile(shelf: u64, t: TileData, centre: (f32, f32), p: &MandaraPalette, this: g
                 .flex_none()
                 .rounded(px(crate::style::radius(THUMB_RADIUS)))
                 .overflow_hidden()
-                .bg(p.surface_container.hsla())
+                .bg(p.surface_container_high.hsla())
                 .shadow(vec![BoxShadow { color: lift, offset: point(px(ZERO), px(THUMB_SHADOW_Y)), blur_radius: px(THUMB_SHADOW_BLUR), spread_radius: px(THUMB_SHADOW_SPREAD), inset: false }])
                 .when(t.selected, |el| el.border_2().border_color(ring.hsla()))
                 .when(t.missing, |el| el.opacity(0.4))
                 .child(look_el(&t.look, THUMB, p)),
         )
-        .child(div().w_full().truncate().text_center().text_size(px(text::CAPTION)).text_color(p.on_surface.hsla()).child(t.title))
+        .child(div().w_full().truncate().text_center().text_size(px(text::LABEL)).text_color(p.on_surface.hsla()).child(t.title))
         .on_hover(move |hovered, _, cx| {
             let _ = this_hover.update(cx, |v, cx| v.hover_tile(id, *hovered, cx));
         })
@@ -1216,36 +1405,72 @@ fn drag_value(shelf: u64, id: u64, title: SharedString) -> DragItems {
     DragItems { shelf, ids: Rc::from(vec![id]), title }
 }
 
-/// One list row.
+/// The leading mark of a list row: a picture or file icon on its tonal seat,
+/// and a text page's note glyph instead of 7 px text.
+fn row_seat(look: &Look, p: &MandaraPalette) -> AnyElement {
+    let inner = match look {
+        Look::Text(_) => div().size_full().flex().items_center().justify_center().child(icon("note", LIST_ICON * PILL_GLYPH, p.on_surface_variant)).into_any_element(),
+        other => look_el(other, LIST_ICON, p),
+    };
+    div().size(px(LIST_ICON)).flex_none().rounded(px(crate::style::radius(LIST_ICON_RADIUS))).overflow_hidden().bg(p.surface_container_high.hsla()).child(inner).into_any_element()
+}
+
+/// One list row: kind seat, name, kind · size · age and the quick actions
+/// (open, copy, reveal, remove) as pills.
 fn list_row(shelf: u64, t: TileData, p: &MandaraPalette, this: gpui::WeakEntity<ShelfWindow>, _window: &mut Window) -> AnyElement {
     let id = t.id;
     let alpha = t.landing.map_or(1.0, |(d, _)| (1.0 - d.abs()).clamp(0.2, 1.0));
     let dx = t.landing.map_or(0.0, |(d, _)| d * 30.0);
-    let hover_bg = p.on_surface.with_alpha(0.06);
+    let hover_bg = p.on_surface.with_alpha(crate::kit::alpha::HOVER);
     let ring = p.primary;
     let title = t.title.clone();
+    let is_link = matches!(&t.look, Look::Link { .. });
+    let meta = meta_line(&t);
+    let seat_el = row_seat(&t.look, p);
     div()
         .id(("stash-row", id as usize))
-        .h(px(LIST_ROW_H))
+        .h(px(LIST_ROW_H - ROW_ACTION_GAP))
+        .mb(px(ROW_ACTION_GAP))
         .relative()
         .left(px(dx))
         .opacity(alpha)
         .px(px(tokens::SM))
-        .rounded(px(crate::style::radius(10.0)))
+        .rounded(px(crate::style::radius(ROW_RADIUS)))
         .row()
         .items_center()
         .gap(px(tokens::SM))
-        .when(t.selected, |el| el.bg(ring.with_alpha(0.16).hsla()))
+        .when(t.selected, |el| el.bg(ring.with_alpha(crate::kit::alpha::SELECTED).hsla()))
         .hover(move |s| s.bg(hover_bg.hsla()))
-        .child(div().size(px(LIST_ICON)).flex_none().rounded(px(LIST_ICON_RADIUS)).overflow_hidden().bg(p.surface_container.hsla()).child(look_el(&t.look, LIST_ICON, p)))
+        .child(seat_el)
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .child(div().truncate().text_size(px(text::BODY_S)).text_color(p.on_surface.hsla()).child(t.title))
-                .child(div().truncate().text_size(px(text::CAPTION)).text_color(p.on_surface_variant.hsla()).child(t.subtitle)),
+                .child(div().truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface.hsla()).child(title.clone()))
+                .child(div().truncate().font_features(crate::fonts::tabular_nums()).text_size(px(text::CAPTION)).text_color(p.on_surface_variant.hsla()).child(meta)),
+        )
+        .child(
+            div()
+                .row()
+                .items_center()
+                .gap(px(ROW_ACTION_GAP))
+                .flex_none()
+                .child(pill_action(("stash-row-open", id as usize), "external", ROW_ACTION, p.on_surface, p.surface_container_high, move |cx| {
+                    if let Some(it) = items_of(shelf, &[id], cx).into_iter().next() {
+                        super::open_item(&it, shelf, cx);
+                    }
+                }))
+                .child(pill_action(("stash-row-copy", id as usize), "copy", ROW_ACTION, p.on_surface, p.surface_container_high, move |cx| super::copy(shelf, &[id], cx)))
+                .when(!is_link, |el| {
+                    el.child(pill_action(("stash-row-reveal", id as usize), "folder", ROW_ACTION, p.on_surface, p.surface_container_high, move |cx| {
+                        if let Some(it) = items_of(shelf, &[id], cx).into_iter().next() {
+                            super::reveal(&it, shelf, cx);
+                        }
+                    }))
+                })
+                .child(pill_action(("stash-row-remove", id as usize), "trash", ROW_ACTION, p.urgent_coral, p.urgent_coral.with_alpha(crate::kit::alpha::SELECTED), move |cx| super::remove_items(shelf, &[id], cx))),
         )
         .on_hover(move |hovered, _, cx| {
             let _ = this.update(cx, |v, cx| v.hover_tile(id, *hovered, cx));
@@ -1307,6 +1532,23 @@ fn click_tile(shelf: u64, id: u64, e: &ClickEvent, cx: &mut App) {
     });
 }
 
+/// The quiet drop affordance under a shelf that already holds something:
+/// the card is the target, this says so.
+fn drop_hint(p: &MandaraPalette) -> impl IntoElement {
+    let ink = p.on_surface_variant.with_alpha(DROP_HINT_ALPHA);
+    div()
+        .h(px(DROP_HINT_H))
+        .flex_none()
+        .row()
+        .items_center()
+        .justify_center()
+        .gap(px(tokens::XS))
+        .text_size(px(text::CAPTION))
+        .text_color(ink.hsla())
+        .child(icon("download", text::LABEL, ink))
+        .child(t("Drop anything here"))
+}
+
 fn note_bar(shelf: u64, note: String, p: &MandaraPalette) -> impl IntoElement {
     div()
         .id("stash-note")
@@ -1316,11 +1558,15 @@ fn note_bar(shelf: u64, note: String, p: &MandaraPalette) -> impl IntoElement {
         .bottom(px(BANNER_INSET))
         .p(px(tokens::SM))
         .rounded(px(BANNER_RADIUS))
-        .bg(p.urgent_coral.with_alpha(0.92).hsla())
-        .text_color(p.urgent_coral.best_on(p.on_primary, p.on_surface).hsla())
+        .bg(p.urgent_coral.with_alpha(crate::kit::alpha::SELECTED).hsla())
+        .text_color(p.on_surface.hsla())
         .text_size(px(text::LABEL))
         .cursor_pointer()
-        .child(note)
+        .row()
+        .items_center()
+        .gap(px(tokens::SM))
+        .child(icon("alert", text::TITLE, p.urgent_coral))
+        .child(div().flex_1().min_w(px(ZERO)).child(note))
         .on_click(move |_, _, cx| ui(shelf, cx, |u| u.note = None))
 }
 
@@ -1333,11 +1579,15 @@ fn over_bar(bytes: u64, p: &MandaraPalette) -> impl IntoElement {
         .top(px(HEADER_H))
         .p(px(tokens::SM))
         .rounded(px(BANNER_RADIUS))
-        .bg(p.warning_amber.with_alpha(0.92).hsla())
-        .text_color(p.warning_amber.best_on(p.on_primary, p.on_surface).hsla())
+        .bg(p.warning_amber.with_alpha(crate::kit::alpha::SELECTED).hsla())
+        .text_color(p.on_surface.hsla())
         .text_size(px(text::LABEL))
         .cursor_pointer()
-        .child(tf("Open shelves hold {size}, over Stash's cache limit. Remove items or raise the limit.", &[("size", &human_bytes(bytes))]))
+        .row()
+        .items_center()
+        .gap(px(tokens::SM))
+        .child(icon("alert", text::TITLE, p.warning_amber))
+        .child(div().flex_1().min_w(px(ZERO)).child(tf("Open shelves hold {size}, over Stash's cache limit. Remove items or raise the limit.", &[("size", &human_bytes(bytes))])))
         .on_click(|_, _, cx| crate::state::open_studio_at(Some(format!("plugins/{}/settings", super::ID)), cx))
 }
 
@@ -1372,10 +1622,24 @@ fn menu_box(p: &MandaraPalette) -> gpui::Div {
         .shadow(soft_shadow(p, 0.35))
         .flex()
         .flex_col()
+        .gap(px(ROW_ACTION_GAP))
 }
 
 fn menu_row(id: (&'static str, usize), glyph: &'static str, label: SharedString, p: &MandaraPalette, on_click: impl Fn(&mut App) + 'static) -> AnyElement {
-    let hover = p.on_surface.with_alpha(0.08);
+    menu_row_ink(id, glyph, label, p.on_surface_variant, p.on_surface, p, on_click)
+}
+
+/// A menu row with its own glyph and label inks (a destructive row is coral).
+fn menu_row_ink(
+    id: (&'static str, usize),
+    glyph: &'static str,
+    label: SharedString,
+    glyph_ink: Color,
+    label_ink: Color,
+    p: &MandaraPalette,
+    on_click: impl Fn(&mut App) + 'static,
+) -> AnyElement {
+    let hover = p.on_surface.with_alpha(crate::kit::alpha::HOVER);
     div()
         .id(id)
         .min_h(px(MENU_ROW_H))
@@ -1388,8 +1652,8 @@ fn menu_row(id: (&'static str, usize), glyph: &'static str, label: SharedString,
         .cursor_pointer()
         .hover(move |s| s.bg(hover.hsla()))
         .text_size(px(text::BODY_S))
-        .text_color(p.on_surface.hsla())
-        .child(icon(glyph, 14.0, p.on_surface_variant))
+        .text_color(label_ink.hsla())
+        .child(icon(glyph, text::TITLE, glyph_ink))
         .child(div().flex_1().min_w(px(ZERO)).child(crate::bidi::paragraph(label)))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(move |_, _, cx| on_click(cx))
@@ -1398,7 +1662,7 @@ fn menu_row(id: (&'static str, usize), glyph: &'static str, label: SharedString,
 
 fn item_menu(shelf: u64, item: &Item, at: Point<Pixels>, w: f32, h: f32, p: &MandaraPalette) -> impl IntoElement {
     let id = item.id;
-    let (x, y) = (f32::from(at.x).min(w - 200.0).max(4.0), f32::from(at.y).min(h - 230.0).max(HEADER_H));
+    let (x, y) = (f32::from(at.x).min(w - MENU_W - MENU_EDGE).max(MENU_EDGE), f32::from(at.y).min(h - (MENU_ROW_H * 7.0 + MENU_PAD * 2.0)).max(HEADER_H));
     let selection = move |cx: &App| entity_ref(cx).and_then(|e| e.read(cx).ui.get(&shelf).map(|u| u.selected.clone())).filter(|s| !s.is_empty()).unwrap_or_else(|| vec![id]);
     let is_link = matches!(item.kind, ItemKind::Url { .. });
     let picture_link = matches!(&item.kind, ItemKind::Url { url, .. } if super::model::looks_like_image(url) && super::model::fetchable(url));
@@ -1442,7 +1706,7 @@ fn item_menu(shelf: u64, item: &Item, at: Point<Pixels>, w: f32, h: f32, p: &Man
                 super::fetch_icon(shelf, id, cx);
             }))
         })
-        .child(menu_row(("stash-m-remove", n), "trash", t("Remove from shelf").into(), p, move |cx| {
+        .child(menu_row_ink(("stash-m-remove", n), "trash", t("Remove from shelf").into(), p.urgent_coral, p.urgent_coral, p, move |cx| {
             let ids = selection(cx);
             super::remove_items(shelf, &ids, cx);
         }))
@@ -1451,7 +1715,7 @@ fn item_menu(shelf: u64, item: &Item, at: Point<Pixels>, w: f32, h: f32, p: &Man
 fn shelf_menu_el(shelf: u64, move_out: bool, count: usize, p: &MandaraPalette) -> impl IntoElement {
     let n = shelf as usize;
     menu_box(p)
-        .right(px(MENU_EDGE))
+        .inset_end(px(MENU_EDGE))
         .top(px(HEADER_H - MENU_PAD))
         .child(menu_row(("stash-s-move", n), if move_out { "check" } else { "arrow-up" }, t("Move items out (don't keep them)").into(), p, move |cx| {
             super::change(cx, |s, _| {
@@ -1474,7 +1738,7 @@ fn shelf_menu_el(shelf: u64, move_out: bool, count: usize, p: &MandaraPalette) -
                 super::copy(shelf, &all, cx);
                 ui(shelf, cx, |u| u.shelf_menu = false);
             }))
-            .child(menu_row(("stash-s-clear", n), "eraser", t("Empty the shelf").into(), p, move |cx| {
+            .child(menu_row_ink(("stash-s-clear", n), "eraser", t("Empty the shelf").into(), p.urgent_coral, p.urgent_coral, p, move |cx| {
                 ui(shelf, cx, |u| u.shelf_menu = false);
                 let centres = vec![(160.0, 160.0)];
                 super::clear(shelf, centres, cx);
@@ -1487,9 +1751,7 @@ fn shelf_menu_el(shelf: u64, move_out: bool, count: usize, p: &MandaraPalette) -
 }
 
 fn confirm_close(shelf: u64, count: usize, p: &MandaraPalette) -> impl IntoElement {
-    let button = |id: &'static str, label: SharedString, strong: bool, on_click: Box<dyn Fn(&mut App)>| {
-        let bg = if strong { p.primary } else { p.surface_container_high.lighten(0.03) };
-        let fg = if strong { p.on_primary } else { p.on_surface };
+    let button = |id: &'static str, label: SharedString, ink: Color, bg: Color, on_click: Box<dyn Fn(&mut App)>| {
         div()
             .id((id, shelf as usize))
             .h(px(DIALOG_BUTTON_H))
@@ -1500,7 +1762,7 @@ fn confirm_close(shelf: u64, count: usize, p: &MandaraPalette) -> impl IntoEleme
             .justify_center()
             .cursor_pointer()
             .bg(bg.hsla())
-            .text_color(fg.hsla())
+            .text_color(ink.hsla())
             .text_size(px(text::BODY_S))
             .font_weight(FontWeight::MEDIUM)
             .hover(|s| s.opacity(0.9))
@@ -1526,16 +1788,24 @@ fn confirm_close(shelf: u64, count: usize, p: &MandaraPalette) -> impl IntoEleme
                 .flex()
                 .flex_col()
                 .gap(px(tokens::MD))
-                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(t("Close this shelf?")))
-                .child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(tf("It holds {count} items. Closed shelves can be brought back with Restore until the cache limit clears them.", &[("count", &count)])))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::SM))
+                        .child(seat("stash", HEADER_SEAT, p.primary_container, readable(p.primary, p)))
+                        .child(div().flex_1().min_w(px(0.0)).text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(t("Close this shelf?"))),
+                )
+                .child(div().text_size(px(text::BODY_S)).line_height(gpui::relative(DIALOG_LEADING)).text_color(p.on_surface_variant.hsla()).child(tf("It holds {count} items. Closed shelves can be brought back with Restore until the cache limit clears them.", &[("count", &count)])))
                 .child(
                     div()
                         .row()
                         .flex_wrap()
+                        .justify_end()
                         .gap(px(tokens::SM))
-                        .child(button("stash-c-keep", t("Keep it").into(), false, Box::new(move |cx| ui(shelf, cx, |u| u.confirm_close = false))))
-                        .child(button("stash-c-empty", t("Empty & close").into(), false, Box::new(move |cx| super::close(shelf, true, cx))))
-                        .child(button("stash-c-close", t("Close").into(), true, Box::new(move |cx| super::close(shelf, false, cx)))),
+                        .child(button("stash-c-keep", t("Keep it").into(), p.on_surface, p.on_surface.with_alpha(crate::kit::alpha::PRESSED), Box::new(move |cx| ui(shelf, cx, |u| u.confirm_close = false))))
+                        .child(button("stash-c-empty", t("Empty & close").into(), p.urgent_coral, p.urgent_coral.with_alpha(crate::kit::alpha::SELECTED), Box::new(move |cx| super::close(shelf, true, cx))))
+                        .child(button("stash-c-close", t("Close").into(), p.on_primary, p.primary, Box::new(move |cx| super::close(shelf, false, cx)))),
                 ),
         )
 }

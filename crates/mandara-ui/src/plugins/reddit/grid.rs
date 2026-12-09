@@ -9,17 +9,20 @@ use mandara_services::reddit::{Kind, Post};
 use mandara_theme::MandaraPalette;
 
 use super::model::{self, Model, Shared};
-use super::panel::{badge, changed, count, covered, footer, hidden, picture, stat};
+use super::panel::{badge, changed, count, covered, footer, hidden, picture, stat, tonal_card};
 use super::{Gate, Layout, Settings};
 use crate::bidi::Bidi as _;
 use crate::icons::icon;
 use crate::kit::{alpha, text, tokens};
-use crate::plugins::panel_fx::{WASH_SOFT, glass_card, wash};
+use crate::plugins::panel_fx::{WASH_SOFT, wash};
 
 /// A tile's picture is this tall relative to its width.
 const TILE_ASPECT: f32 = 0.75;
-const TILE_RADIUS_PX: f32 = 14.0;
+/// The tile's radius: the M3E outer card.
+const TILE_RADIUS_PX: f32 = tokens::XL;
 const TILE_KIND_ICON_PX: f32 = 22.0;
+/// The meta line's glyphs and the padding around a tile's text.
+const TILE_PAD: f32 = tokens::SM;
 
 /// The icon of a layout on the panel's switch.
 pub(super) fn layout_icon(layout: Layout) -> &'static str {
@@ -71,24 +74,24 @@ fn tile_element(m: &mut Model, post: &Post, settings: &Settings, revealed: bool,
             .child(icon(match post.kind { Kind::Video => "play", Kind::Link => "external", Kind::Text => "note", Kind::Image | Kind::Gallery => "image" }, TILE_KIND_ICON_PX, p.on_surface_variant))
             .into_any_element(),
     };
-    let mut marks = div().absolute().top(px(tokens::SM)).left(px(tokens::SM)).row().gap(px(tokens::XS));
-    if post.nsfw { marks = marks.child(badge(None, t("NSFW"), p.urgent_coral, p)); }
-    if post.spoiler { marks = marks.child(badge(None, t("Spoiler"), p.warning_amber, p)); }
+    let mut marks = div().absolute().top(px(tokens::SM)).inset_start(px(tokens::SM)).row().gap(px(tokens::XS));
+    if post.nsfw { marks = marks.child(badge(Some("eye-off"), t("NSFW"), p.urgent_coral, p)); }
+    if post.spoiler { marks = marks.child(badge(Some("alert"), t("Spoiler"), p.warning_amber, p)); }
     if post.kind == Kind::Gallery { marks = marks.child(badge(Some("image"), post.media.len().to_string(), p.secondary, p)); }
-    let mut meta = div().row().items_center().gap(px(tokens::SM)).text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).min_w_0()
-        .child(div().truncate().min_w_0().child(format!("r/{}", post.subreddit)));
+    let mut meta = div().row().items_center().gap(px(tokens::SM)).text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).min_w(px(0.0))
+        .child(div().truncate().min_w(px(0.0)).child(format!("r/{}", post.subreddit)));
     if !post.limited {
         meta = meta.child(stat("arrow-up", count(post.score), p)).child(stat("message", count(post.comments as i64), p));
     }
     let id = post.id.clone();
     let hover = p.primary.with_alpha(alpha::HOVER).hsla();
     let focus = p.primary.with_alpha(alpha::SELECTED).hsla();
-    glass_card(p).id(SharedString::from(format!("reddit-tile-{index}"))).focusable().tab_index(0).cursor_pointer()
-        .w(px(width)).flex_none().flex().flex_col().gap(px(tokens::XS)).pb(px(tokens::SM))
+    tonal_card(p.surface_container_low, TILE_RADIUS_PX, p).id(SharedString::from(format!("reddit-tile-{index}"))).focusable().tab_index(0).cursor_pointer()
+        .w(px(width)).flex_none().flex().flex_col().gap(px(tokens::XS)).pb(px(TILE_PAD))
         .hover(move |s| s.bg(hover)).focus_visible(move |s| s.bg(focus))
         .child(div().relative().child(shown).child(marks))
-        .child(div().px(px(tokens::SM)).text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).line_clamp(2).child(crate::bidi::paragraph(post.title.to_string())))
-        .child(div().px(px(tokens::SM)).child(meta))
+        .child(div().px(px(TILE_PAD)).text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).line_clamp(2).child(crate::bidi::paragraph(post.title.to_string())))
+        .child(div().px(px(TILE_PAD)).child(meta))
         .on_click(move |_, _, cx| {
             let shared = model::model();
             let want = shared.borrow().want;

@@ -16,18 +16,17 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div,
-    prelude::FluentBuilder as _, px, size,
+    Animation, AnimationExt as _, AnyElement, App, Div, FontWeight, InteractiveElement, IntoElement,
+    ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div, prelude::FluentBuilder as _, px, size,
 };
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{
     ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest,
     PluginRegistry, Zone,
 };
 use mandara_services::local_ai::{self as ai, Installed, Loaded, Snapshot};
-use mandara_theme::MandaraPalette;
+use mandara_theme::{Color, MandaraPalette};
 use serde_json::{Value, json};
 
 mod chat;
@@ -117,9 +116,9 @@ fn api_key(settings: &Settings) -> Result<Option<Secret>, String> {
 use super::extras::{Flash, caption, toast};
 use super::model_view as fn_view;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, EXPIRY_MARGIN, HEADER_H, PILL_H_PX, SECTION_H_PX, SMALL_ICON_PX, ViewSet,
-    WASH_FAINT, WASH_TRACK, alpha, dot_ring, duration_short, empty_state, glass_card, header,
-    partner, pill_button, readable, redraw_in, section, wash,
+    EXPIRY_MARGIN, PILL_H_PX, SECTION_H_PX, SMALL_ICON_PX, ViewSet, alpha, dot_ring,
+    duration_short, empty_state, partner, percent_text, pill_button, readable, redraw_in, rim,
+    section,
 };
 use crate::bidi::Bidi as _;
 use crate::fonts::tabular_nums;
@@ -129,50 +128,78 @@ use crate::kit::{reveal, text, tokens};
 pub const ID: &str = "local-ai";
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards instead of lines, generous radii,
+// grouped rows with small inner gaps, and one strong tone in the header's
+// glyph seat. Nothing here is louder than the models it describes.
 
 const PANEL_W: f32 = 420.0;
-const PAD: f32 = 14.0;
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
 const GAP: f32 = tokens::MD;
-const EMPTY_H: f32 = 170.0;
+const EMPTY_H: f32 = 150.0;
 const SECTION_GAP_PX: f32 = tokens::XS + 2.0;
-/// Loaded-model cards: height, padding, ring.
-const CARD_H: f32 = 84.0;
+
+/// The header: its height, glyph seat and the gap to the titles.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT_PX: f32 = 40.0;
+const HEADER_GAP_PX: f32 = tokens::MD;
+
+/// Card radii: the outer container and a nested row.
+const CARD_RADIUS_PX: f32 = 20.0;
+const ROW_RADIUS_PX: f32 = 14.0;
+/// A glyph's share of its seat's side, and a seat inside a card.
+const SEAT_GLYPH_SHARE: f32 = 0.48;
+const ROW_SEAT_PX: f32 = 32.0;
+
+/// Loaded-model cards: height, gap, padding, name size and line gap.
+const CARD_H: f32 = 96.0;
 const CARD_GAP_PX: f32 = 8.0;
-const CARD_PAD_PX: f32 = 12.0;
-const CARD_FILL: (f32, f32) = (0.16, 0.05);
-const RING_D_PX: f32 = 58.0;
+const CARD_PAD_PX: f32 = tokens::MD;
+const NAME_PX: f32 = text::BODY;
+const LINE_GAP_PX: f32 = 2.0;
+/// A model card's lines sit tighter than GPUI's golden-ratio default, so
+/// four lines (name, meta, memory, expiry) fit beside the ring.
+const MODEL_LINE_HEIGHT: f32 = 1.2;
+
+/// The GPU ring: diameter, dots, dot size, readout and the unlit track.
+const RING_D_PX: f32 = 64.0;
 const RING_DOTS: usize = 28;
 const RING_DOT_PX: f32 = 3.5;
-const RING_TEXT_PX: f32 = 12.0;
+const RING_TEXT_PX: f32 = 14.0;
 /// The unlit (CPU) part of the ring: `(dark, light)` alpha.
 const RING_TRACK: (f32, f32) = (0.35, 0.3);
-const NAME_PX: f32 = 14.0;
-const LINE_GAP_PX: f32 = 2.0;
-/// The "nothing loaded" line.
-const IDLE_H: f32 = 40.0;
-const IDLE_RADIUS_PX: f32 = 12.0;
-/// Installed rows.
-const ROW_H: f32 = 50.0;
+
+/// The "nothing loaded" row: height and its seat.
+const IDLE_H: f32 = 52.0;
+const IDLE_SEAT_PX: f32 = 32.0;
+
+/// Installed rows: row height, inner gap, side padding, the grouped card's
+/// padding and the rows visible before the list scrolls.
+const ROW_H: f32 = 52.0;
 const ROW_GAP_PX: f32 = 4.0;
-const ROW_PAD_X_PX: f32 = 12.0;
-const ROW_RADIUS_PX: f32 = 12.0;
-const VISIBLE_ROWS: f32 = 5.5;
-const TAG_H_PX: f32 = 18.0;
-const TAG_PAD_X_PX: f32 = 6.0;
-const TAG_TEXT_PX: f32 = 10.0;
-const SIZE_W_PX: f32 = 64.0;
-/// Spinner turn and the busy pill's padding.
+const ROW_PAD_X_PX: f32 = tokens::SM;
+const GROUP_PAD_PX: f32 = tokens::SM;
+/// A half row peeks below the last full one, so the list reads as scrollable.
+const VISIBLE_ROWS: f32 = 4.5;
+const SIZE_W_PX: f32 = 56.0;
+
+/// Spinner turn and the padding of busy / status pills.
 const SPIN: Duration = Duration::from_millis(900);
-const BUSY_PAD_X_PX: f32 = 12.0;
+const BUSY_PAD_X_PX: f32 = tokens::MD;
+
+/// A note card's wrapped body: leading, line height, a conservative line of
+/// characters across scripts, and the lines it may reserve.
+const NOTE_LEADING: f32 = 1.5;
+const NOTE_LINE_H: f32 = 18.0;
+const NOTE_CHARS_PER_LINE: f32 = 34.0;
+const NOTE_MAX_LINES: usize = 8;
+
 /// Bar chip.
 const CHIP_ICON_PX: f32 = 15.0;
 const CHIP_GAP_PX: f32 = 5.0;
 const CHIP_IDLE_ALPHA: f32 = 0.6;
 const SIZE_EPSILON_PX: f32 = 0.5;
-/// Gradient partners fade to this share of the accent's alpha.
-const PARTNER_FADE: f32 = 0.3;
-/// Gap between an installed row's name and its tags.
-const ROW_LINE_GAP_PX: f32 = 3.0;
 /// Bytes per GiB.
 const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 /// Fraction → percent.
@@ -289,7 +316,9 @@ fn labels(data: &Result<Snapshot, String>) -> Labels {
         },
         Err(_) => Labels {
             chip: None,
-            subtitle: t("Not reachable").into(),
+            // The status pill names the failure; the note card below gives
+            // the reason, so the supporting line stays the server's name.
+            subtitle: t("Ollama").into(),
         },
     }
 }
@@ -448,7 +477,7 @@ fn act(action: Action, cx: &mut App) -> async_channel::Receiver<Result<String, S
 
 // ── Pieces ───────────────────────────────────────────────────────────────
 
-fn spinner(id: &'static str, tint: mandara_theme::Color) -> AnyElement {
+pub(super) fn spinner(id: &'static str, tint: mandara_theme::Color) -> AnyElement {
     gpui::svg()
         .path("icons/refresh.svg")
         .size(px(SMALL_ICON_PX))
@@ -470,30 +499,139 @@ fn busy_pill(id: &'static str, label: &'static str, palette: &MandaraPalette) ->
         .px(px(BUSY_PAD_X_PX))
         .flex_none()
         .rounded_full()
-        .bg(wash(WASH_FAINT, palette).hsla())
+        .bg(palette.surface_container_high.hsla())
         .row()
         .items_center()
         .gap(px(SECTION_GAP_PX))
         .text_size(px(text::LABEL))
+        .font_weight(FontWeight::MEDIUM)
         .text_color(palette.on_surface_variant.hsla())
         .child(spinner(id, accent))
         .child(label)
         .into_any_element()
 }
 
-fn tag(label: &str, palette: &MandaraPalette) -> AnyElement {
+/// A tonal card in the current card designs: a flat palette fill, no sheen.
+fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
+    use crate::components::surfaces::{CardSurface as _, Fill};
+    div().clipped_card_surface(
+        crate::style::radius(CARD_RADIUS_PX),
+        Fill(fill, None),
+        rim(palette),
+        palette,
+    )
+}
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
     div()
-        .h(px(TAG_H_PX))
-        .px(px(TAG_PAD_X_PX))
+        .size(px(side))
         .flex_none()
-        .rounded_full()
-        .bg(wash(WASH_TRACK, palette).hsla())
+        .rounded(px(crate::style::radius(tokens::MD)))
+        .bg(fill.hsla())
         .flex()
         .items_center()
-        .text_size(px(TAG_TEXT_PX))
-        .font_weight(FontWeight::MEDIUM)
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A small tonal pill naming a state: icon and word, never colour alone.
+fn status_pill(
+    glyph: &'static str,
+    label: impl Into<SharedString>,
+    ink: Color,
+    palette: &MandaraPalette,
+) -> Div {
+    let label: SharedString = label.into();
+    div()
+        .h(px(PILL_H_PX))
+        .px(px(BUSY_PAD_X_PX))
+        .flex_none()
+        .rounded_full()
+        .bg(palette.surface_container_high.hsla())
+        .row()
+        .items_center()
+        .gap(px(tokens::XS))
+        .child(icon(glyph, SMALL_ICON_PX, ink))
+        .child(
+            div()
+                .text_size(px(text::LABEL))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(ink.hsla())
+                .child(label),
+        )
+}
+
+/// A model's metadata (parameter size, quantization, family) as one
+/// supporting line, in reading order but with its Latin names kept LTR.
+fn meta_line(parts: &[&str], palette: &MandaraPalette) -> Div {
+    let line = parts
+        .iter()
+        .filter(|s| !s.is_empty())
+        .copied()
+        .collect::<Vec<_>>()
+        .join(" · ");
+    if line.is_empty() {
+        return div();
+    }
+    div()
+        .truncate()
+        .text_size(px(text::BODY_S))
+        .line_height(gpui::relative(MODEL_LINE_HEIGHT))
         .text_color(palette.on_surface_variant.hsla())
-        .child(label.to_string())
+        .child(crate::bidi::ltr_isolate(&line))
+}
+
+/// Lines a note's body reserves at [`NOTE_CHARS_PER_LINE`].
+fn note_lines(body: &str) -> usize {
+    ((body.chars().count() as f32 / NOTE_CHARS_PER_LINE).ceil() as usize).clamp(1, NOTE_MAX_LINES)
+}
+
+/// The height of a [`note_card`] for `body`: padding, title row, the gap and
+/// the wrapped lines, so the sized panel never cuts the reason off.
+fn note_h(body: &str) -> f32 {
+    CARD_PAD_PX * 2.0 + ROW_H + CARD_GAP_PX + note_lines(body) as f32 * NOTE_LINE_H
+}
+
+/// A designed state card (looking, unreachable): a glyph seat, a short title
+/// and the reason in full, wrapped.
+fn note_card(
+    glyph: &'static str,
+    ink: Color,
+    title: impl Into<SharedString>,
+    body: impl Into<SharedString>,
+    palette: &MandaraPalette,
+) -> AnyElement {
+    let (title, body): (SharedString, SharedString) = (title.into(), body.into());
+    tonal_card(palette.surface_container_low, palette)
+        .p(px(CARD_PAD_PX))
+        .flex()
+        .flex_col()
+        .gap(px(CARD_GAP_PX))
+        .child(
+            div()
+                .h(px(ROW_H))
+                .row()
+                .items_center()
+                .gap(px(tokens::MD))
+                .child(seat(glyph, ROW_SEAT_PX, palette.surface_container_high, ink))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .text_size(px(text::BODY))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.on_surface.hsla())
+                        .child(title),
+                ),
+        )
+        .child(
+            div()
+                .text_size(px(text::BODY_S))
+                .line_height(gpui::relative(NOTE_LEADING))
+                .text_color(palette.on_surface_variant.hsla())
+                .child(crate::bidi::paragraph(body)),
+        )
         .into_any_element()
 }
 
@@ -515,7 +653,6 @@ fn loaded_card(i: usize, m: &Loaded, unloading: bool, palette: &MandaraPalette) 
     let accent = readable(palette.primary, palette);
     let cpu = readable(palette.tertiary, palette);
     let share = m.gpu_share();
-    let pct = format!("{}%", (share * PERCENT).round() as i64);
     let ring = dot_ring(
         share,
         RING_D_PX,
@@ -528,7 +665,7 @@ fn loaded_card(i: usize, m: &Loaded, unloading: bool, palette: &MandaraPalette) 
             .text_size(px(RING_TEXT_PX))
             .font_weight(FontWeight::SEMIBOLD)
             .font_features(tabular_nums())
-            .child(pct)
+            .child(percent_text(share))
             .into_any_element(),
     );
     let name = m.name.clone();
@@ -545,18 +682,9 @@ fn loaded_card(i: usize, m: &Loaded, unloading: bool, palette: &MandaraPalette) 
         )
         .into_any_element()
     };
-    let detail: Vec<&str> = [m.parameter_size.as_str(), m.quantization.as_str()]
-        .into_iter()
-        .filter(|s| !s.is_empty())
-        .collect();
-    glass_card(palette)
+    tonal_card(palette.surface_container_low, palette)
         .h(px(CARD_H))
         .p(px(CARD_PAD_PX))
-        .bg(oklab_gradient(
-            ANGLE_DIAGONAL_DEG,
-            accent.with_alpha(alpha(CARD_FILL, palette)),
-            partner(accent).with_alpha(alpha(CARD_FILL, palette) * PARTNER_FADE),
-        ))
         .row()
         .items_center()
         .gap(px(tokens::MD))
@@ -570,31 +698,34 @@ fn loaded_card(i: usize, m: &Loaded, unloading: bool, palette: &MandaraPalette) 
                 .gap(px(LINE_GAP_PX))
                 .child(
                     div()
-                        .row()
-                        .items_center()
-                        .gap(px(SECTION_GAP_PX))
-                        .child(
-                            div()
-                                .min_w(px(0.0))
-                                .truncate()
-                                .text_size(px(NAME_PX))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(m.name.clone()),
-                        )
-                        .children(detail.into_iter().map(|d| tag(d, palette))),
+                        .truncate()
+                        .text_size(px(NAME_PX))
+                        .line_height(gpui::relative(MODEL_LINE_HEIGHT))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
+                        .child(m.name.clone()),
                 )
+                .child(meta_line(
+                    &[m.parameter_size.as_str(), m.quantization.as_str()],
+                    palette,
+                ))
                 .child(
                     div()
                         .text_size(px(text::BODY_S))
+                        .line_height(gpui::relative(MODEL_LINE_HEIGHT))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(accent.hsla())
                         .font_features(tabular_nums())
-                        .child(tf(
+                        .child(crate::bidi::ltr_isolate(&tf(
                             "{split} · {memory}",
                             &[("split", &split_label(share)), ("memory", &gib(m.size))],
-                        )),
+                        ))),
                 )
-                .child(caption(countdown(m.expires_at), palette).font_features(tabular_nums())),
+                .child(
+                    caption(countdown(m.expires_at), palette)
+                        .line_height(gpui::relative(MODEL_LINE_HEIGHT))
+                        .font_features(tabular_nums()),
+                ),
         )
         .child(action)
         .into_any_element()
@@ -612,21 +743,13 @@ fn installed_row(
     let action = if loading {
         busy_pill("ai-loading", t("Loading…"), palette)
     } else if loaded {
-        div()
-            .h(px(PILL_H_PX))
-            .px(px(BUSY_PAD_X_PX))
-            .flex()
-            .items_center()
-            .gap(px(tokens::XS))
-            .text_size(px(text::LABEL))
-            .text_color(readable(palette.success_emerald, palette).hsla())
-            .child(icon(
-                "check",
-                SMALL_ICON_PX,
-                readable(palette.success_emerald, palette),
-            ))
-            .child(t("Loaded"))
-            .into_any_element()
+        status_pill(
+            "check",
+            t("Loaded"),
+            readable(palette.success_emerald, palette),
+            palette,
+        )
+        .into_any_element()
     } else {
         pill_button(
             ("ai-load", i),
@@ -638,43 +761,44 @@ fn installed_row(
         )
         .into_any_element()
     };
-    let tags: Vec<&str> = [
-        m.parameter_size.as_str(),
-        m.quantization.as_str(),
-        m.family.as_str(),
-    ]
-    .into_iter()
-    .filter(|s| !s.is_empty())
-    .collect();
     div()
         .h(px(ROW_H))
         .flex_none()
         .px(px(ROW_PAD_X_PX))
         .rounded(px(crate::style::radius(ROW_RADIUS_PX)))
-        .bg(wash(WASH_FAINT, palette).hsla())
+        .bg(palette.surface_container.hsla())
         .row()
         .items_center()
-        .gap(px(tokens::MD))
+        .gap(px(tokens::SM))
+        .child(seat(
+            "box",
+            ROW_SEAT_PX,
+            palette.surface_container_high,
+            accent,
+        ))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .gap(px(ROW_LINE_GAP_PX))
+                .gap(px(LINE_GAP_PX))
                 .child(
                     div()
                         .truncate()
                         .text_size(px(text::BODY))
                         .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
                         .child(m.name.clone()),
                 )
-                .child(
-                    div()
-                        .row()
-                        .gap(px(tokens::XS))
-                        .children(tags.into_iter().map(|t| tag(t, palette))),
-                ),
+                .child(meta_line(
+                    &[
+                        m.parameter_size.as_str(),
+                        m.quantization.as_str(),
+                        m.family.as_str(),
+                    ],
+                    palette,
+                )),
         )
         .child(
             div()
@@ -684,13 +808,82 @@ fn installed_row(
                 .font_features(tabular_nums())
                 .text_size(px(text::LABEL))
                 .text_color(palette.on_surface_variant.hsla())
-                .child(gib(m.size)),
+                .child(crate::bidi::ltr_isolate(&gib(m.size))),
         )
         .child(action)
         .into_any_element()
 }
 
+/// The "nothing loaded" row: a quiet tonal line, not an empty hole.
+fn idle_line(palette: &MandaraPalette) -> AnyElement {
+    tonal_card(palette.surface_container_low, palette)
+        .h(px(IDLE_H))
+        .px(px(CARD_PAD_PX))
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(seat(
+            "moon",
+            IDLE_SEAT_PX,
+            palette.surface_container_high,
+            palette.on_surface_variant,
+        ))
+        .child(caption(
+            t("No model in memory: Load one below to warm it up"),
+            palette,
+        ))
+        .into_any_element()
+}
+
 // ── Views ────────────────────────────────────────────────────────────────
+
+/// The panel's header: the glyph seat in the one strong tone, the title and
+/// the server line, then the status and the way back to the chat.
+fn panel_header(
+    subtitle: SharedString,
+    status: AnyElement,
+    trailing: AnyElement,
+    palette: &MandaraPalette,
+) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP_PX))
+        .child(seat(
+            "sparkles",
+            HEADER_SEAT_PX,
+            palette.primary_container,
+            readable(palette.primary, palette),
+        ))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .text_size(px(text::TITLE))
+                        .line_height(gpui::relative(MODEL_LINE_HEIGHT))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .whitespace_nowrap()
+                        .truncate()
+                        .text_color(palette.on_surface.hsla())
+                        .child(t("Local AI")),
+                )
+                .child(
+                    div()
+                        .text_size(px(text::BODY_S))
+                        .line_height(gpui::relative(MODEL_LINE_HEIGHT))
+                        .text_color(palette.on_surface_variant.hsla())
+                        .truncate()
+                        .child(subtitle),
+                ),
+        )
+        .child(status)
+        .child(trailing)
+}
 
 fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
     if cached_settings(&crate::state::config(cx).read(cx).snapshot()).provider != Provider::Ollama {
@@ -781,34 +974,42 @@ impl View {
         };
         let flash = flash.current(window, cx);
         let accent = readable(palette.primary, palette);
+        let (status_glyph, status_word, status_ink) = match data.as_deref() {
+            None => ("refresh", t("Loading…"), palette.on_surface_variant),
+            Some(Err(_)) => (
+                "alert",
+                t("Not reachable"),
+                readable(palette.warning_amber, palette),
+            ),
+            Some(Ok(_)) => (
+                "check",
+                t("Ready"),
+                readable(palette.success_emerald, palette),
+            ),
+        };
         let mut h = PAD * 2.0 + HEADER_H;
         let mut blocks: Vec<AnyElement> = Vec::new();
         match data.as_deref() {
             None => {
-                h += GAP + EMPTY_H;
-                blocks.push(
-                    empty_state(
-                        "sparkles",
-                        t("Looking for Ollama…"),
-                        url(cx),
-                        EMPTY_H,
-                        palette,
-                    )
-                    .into_any_element(),
-                );
+                let address = url(cx);
+                h += GAP + note_h(address.as_ref());
+                blocks.push(note_card(
+                    "refresh",
+                    accent,
+                    t("Looking for Ollama…"),
+                    address,
+                    palette,
+                ));
             }
             Some(Err(error)) => {
-                h += GAP + EMPTY_H;
-                blocks.push(
-                    empty_state(
-                        "sparkles",
-                        t("Ollama isn't reachable"),
+                h += GAP + note_h(error);
+                blocks.push(note_card(
+                    "alert",
+                    readable(palette.warning_amber, palette),
+                    t("Ollama isn't reachable"),
                     error.clone(),
-                        EMPTY_H,
-                        palette,
-                    )
-                    .into_any_element(),
-                );
+                    palette,
+                ));
             }
             Some(Ok(s)) => {
                 let loaded_h = if s.loaded.is_empty() {
@@ -817,38 +1018,32 @@ impl View {
                     s.loaded.len() as f32 * (CARD_H + CARD_GAP_PX) - CARD_GAP_PX
                 };
                 h += GAP + SECTION_H_PX + SECTION_GAP_PX + loaded_h;
-                let loaded: AnyElement =
-                    if s.loaded.is_empty() {
-                        div()
-                            .h(px(IDLE_H))
-                            .px(px(ROW_PAD_X_PX))
-                            .rounded(px(crate::style::radius(IDLE_RADIUS_PX)))
-                            .bg(wash(WASH_FAINT, palette).hsla())
-                            .row()
-                            .items_center()
-                            .gap(px(tokens::SM))
-                            .child(icon("moon", SMALL_ICON_PX, palette.on_surface_variant))
-                            .child(caption(
-                                t("No model in memory: Load one below to warm it up"),
-                                palette,
-                            ))
-                            .into_any_element()
-                    } else {
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(CARD_GAP_PX))
-                            .children(s.loaded.iter().enumerate().map(|(i, l)| {
-                                loaded_card(i, l, unloading.contains(&l.name), palette)
-                            }))
-                            .into_any_element()
-                    };
+                let vram = (!s.loaded.is_empty()).then(|| {
+                    div()
+                        .text_size(px(text::LABEL))
+                        .font_features(tabular_nums())
+                        .text_color(accent.hsla())
+                        .child(gib(s.vram()))
+                        .into_any_element()
+                });
+                let loaded: AnyElement = if s.loaded.is_empty() {
+                    idle_line(palette)
+                } else {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(CARD_GAP_PX))
+                        .children(s.loaded.iter().enumerate().map(|(i, l)| {
+                            loaded_card(i, l, unloading.contains(&l.name), palette)
+                        }))
+                        .into_any_element()
+                };
                 blocks.push(
                     div()
                         .flex()
                         .flex_col()
                         .gap(px(SECTION_GAP_PX))
-                        .child(section(t("Loaded now"), palette, None))
+                        .child(section(t("Loaded now"), palette, vram))
                         .child(loaded)
                         .into_any_element(),
                 );
@@ -868,7 +1063,11 @@ impl View {
                     let list_h = (s.installed.len() as f32).min(VISIBLE_ROWS)
                         * (ROW_H + ROW_GAP_PX)
                         - ROW_GAP_PX;
-                    h += GAP + SECTION_H_PX + SECTION_GAP_PX + list_h;
+                    h += GAP
+                        + SECTION_H_PX
+                        + SECTION_GAP_PX
+                        + GROUP_PAD_PX * 2.0
+                        + list_h;
                     let rows: Vec<AnyElement> = s
                         .installed
                         .iter()
@@ -890,16 +1089,18 @@ impl View {
                             .gap(px(SECTION_GAP_PX))
                             .child(section(t("Installed"), palette, None))
                             .child(
-                                div().h(px(list_h)).child(
-                                    div()
-                                        .id("ai-installed")
-                                        .size_full()
-                                        .overflow_y_scroll()
-                                        .flex()
-                                        .flex_col()
-                                        .gap(px(ROW_GAP_PX))
-                                        .children(rows),
-                                ),
+                                tonal_card(palette.surface_container_low, palette)
+                                    .p(px(GROUP_PAD_PX))
+                                    .child(div().h(px(list_h)).child(
+                                        div()
+                                            .id("ai-installed")
+                                            .size_full()
+                                            .overflow_y_scroll()
+                                            .flex()
+                                            .flex_col()
+                                            .gap(px(ROW_GAP_PX))
+                                            .children(rows),
+                                    )),
                             )
                             .into_any_element(),
                     );
@@ -908,11 +1109,12 @@ impl View {
         }
         self.set_height(h);
         let subtitle = subtitle.unwrap_or_else(|| t("Ollama").into());
+        let status = status_pill(status_glyph, status_word, status_ink, palette).into_any_element();
         let back = pill_button(
             "ai-chat-tab",
-            Some("chevron-left"),
+            Some(crate::bidi::dir_icon("chevron-left")),
             t("Chat"),
-            accent,
+            palette.on_surface_variant,
             palette,
             |_, cx| chat::open_chat(cx),
         )
@@ -920,14 +1122,7 @@ impl View {
         let mut col = div().flex().flex_col().gap(px(GAP)).child(reveal(
             &self.p,
             0,
-            header(
-                "sparkles",
-                accent,
-                t("Local AI"),
-                subtitle,
-                palette,
-                Some(back),
-            ),
+            panel_header(subtitle, status, back, palette),
         ));
         for (i, b) in blocks.into_iter().enumerate() {
             col = col.child(reveal(&self.p, i + 1, b));

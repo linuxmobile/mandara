@@ -2,14 +2,17 @@
 //! launcher button; and `session …` / `launcher …` commands (including
 //! `launcher looks` / `launcher look <id>`, the ready-made launcher looks).
 
-use gpui::{IntoElement, ParentElement, Styled, div};
+use gpui::{AnyElement, App, IntoElement, ParentElement, Styled, Window, div, px};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_config::workflow::{LAUNCHER_LOOKS, LauncherLookPreset, LauncherPosition};
 use mandara_services::SessionAction;
+use mandara_theme::{Color, MandaraPalette};
+use mandara_core::ToGpui as _;
 use serde_json::json;
 
 use super::fn_view;
-use crate::icons::icon;
+use super::panel_fx::{TINT_FILL, alpha, readable};
+use crate::icons::{any_icon, icon};
 use crate::state::shell;
 
 pub const ID: &str = "session";
@@ -20,10 +23,13 @@ const POWER_ICON_PX: f32 = 15.0;
 const LAUNCHER_ICON_PX: f32 = 16.0;
 /// Colour artwork needs a larger canvas than a stroke glyph to stay legible.
 const LAUNCHER_ART_PX: f32 = 24.0;
+/// An open bar item's tonal seat, as a multiple of its glyph: the glyph plus
+/// a ring of air, capped to the bar's room so it never overflows.
+const SEAT_SCALE: f32 = 1.55;
 
 pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, mandara_i18n::tk("Session"), mandara_i18n::tk("Power and session menu"),Some(Zone::Right)), |window, cx, _| {
-        let bar = fn_view(None, |palette, _, _| div().flex().items_center().child(icon("power", crate::style::bar_icon(POWER_ICON_PX), palette.urgent_coral)).into_any_element(), window, cx);
+        let bar = fn_view(None, session_bar, window, cx);
         PluginInstance {
             bar: Some(bar),
             on_click: Some(std::rc::Rc::new(|_, cx| {
@@ -38,17 +44,7 @@ pub fn register(r: &mut PluginRegistry) {
         }
     });
     r.register(PluginManifest::builtin(LAUNCHER_ID, mandara_i18n::tk("Launcher"), mandara_i18n::tk("Application launcher (Super+Space)"),Some(Zone::Left)), |window, cx, _| {
-        let bar = fn_view(
-            None,
-            |palette, _, cx| {
-                let store = crate::state::config(cx).read(cx);
-                let cfg = store.get();
-                let spec = &cfg.appearance.launcher_icon;
-                div().flex().items_center().child(crate::icons::any_icon(spec, launcher_icon_size(cfg, crate::style::bar_icon(1.0)), palette.primary)).into_any_element()
-            },
-            window,
-            cx,
-        );
+        let bar = fn_view(None, launcher_bar, window, cx);
         PluginInstance {
             bar: Some(bar),
             on_click: Some(std::rc::Rc::new(|_, cx| {
@@ -184,14 +180,76 @@ pub fn register(r: &mut PluginRegistry) {
     );
 }
 
+// ── Bar ──────────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: the bar's own chip carries hover and the capsule, so
+// an item adds only what a bare glyph cannot say: while its surface is open,
+// the glyph sits on a tonal seat. The seat is a shape as well as a tone (the
+// state never reads by colour alone) and is capped to the bar's room, so it
+// fits compact and vertical bars.
+
+/// The bar's content room across its thickness: what a glyph, and the seat
+/// behind it while open, may fill without overflowing the bar.
+fn bar_room(cfg: &mandara_config::ShellConfig) -> f32 {
+    let metrics = crate::bar::layout::Metrics::of(cfg, 1.0);
+    (metrics.height - 2.0 * metrics.chip_inset()).max(1.0)
+}
+
+/// The side of an open item's seat: the glyph plus a ring of air, never past
+/// the bar's room and never smaller than the glyph itself.
+fn seat_side(glyph: f32, room: f32) -> f32 {
+    (glyph * SEAT_SCALE).min(room).max(glyph)
+}
+
+/// A glyph on its tonal pill: the open state of a bar item.
+fn seated(glyph: AnyElement, side: f32, fill: Color) -> AnyElement {
+    div()
+        .size(px(side))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(fill.hsla())
+        .child(glyph)
+        .into_any_element()
+}
+
+/// The bar's power affordance: the power glyph, seated in a coral tone while
+/// the session dock is open.
+fn session_bar(palette: &MandaraPalette, _: &mut Window, cx: &mut App) -> AnyElement {
+    let open = shell(cx).read(cx).session_open;
+    let glyph = crate::style::bar_icon(POWER_ICON_PX);
+    let ink = if open { readable(palette.urgent_coral, palette) } else { palette.urgent_coral };
+    let power = icon("power", glyph, ink).into_any_element();
+    if !open {
+        return power;
+    }
+    let room = bar_room(crate::state::config(cx).read(cx).get());
+    seated(power, seat_side(glyph, room), palette.urgent_coral.with_alpha(alpha(TINT_FILL, palette)))
+}
+
+/// The bar's launcher affordance: the configured icon or brand art, seated in
+/// the primary container tone while the launcher is open.
+fn launcher_bar(palette: &MandaraPalette, _: &mut Window, cx: &mut App) -> AnyElement {
+    let open = shell(cx).read(cx).launcher_open;
+    let store = crate::state::config(cx).read(cx);
+    let cfg = store.get();
+    let glyph = launcher_icon_size(cfg, crate::style::bar_icon(1.0));
+    let ink = if open { readable(palette.primary, palette) } else { palette.primary };
+    let art = any_icon(&cfg.appearance.launcher_icon, glyph, ink);
+    if !open {
+        return art;
+    }
+    seated(art, seat_side(glyph, bar_room(cfg)), palette.primary_container)
+}
+
 /// Fits coloured launcher art inside the active bar, including compact and
 /// vertical layouts, while preserving the user's icon scale.
 fn launcher_icon_size(cfg: &mandara_config::ShellConfig, scale: f32) -> f32 {
     let coloured = cfg.appearance.launcher_icon.trim() == crate::icons::BRAND_SPEC || crate::launcher_art::find(cfg.appearance.launcher_icon.trim()).is_some();
     let base = if coloured { LAUNCHER_ART_PX } else { LAUNCHER_ICON_PX };
-    let metrics = crate::bar::layout::Metrics::of(cfg, 1.0);
-    let available = (metrics.height - 2.0 * metrics.chip_inset()).max(1.0);
-    (base * scale).min(available)
+    (base * scale).min(bar_room(cfg))
 }
 
 /// Ids of the launcher looks, in order.
@@ -272,6 +330,15 @@ mod tests {
         let reply: serde_json::Value = serde_json::from_str(&rx.recv_blocking().unwrap().unwrap()).unwrap();
         assert_eq!(reply["action"], SessionAction::Lock.id());
         assert_eq!(reply["via"], SessionAction::Lock.describe());
+    }
+
+    /// The open item's seat grows past the glyph for air, but a short bar
+    /// caps it (and it never shrinks below the glyph).
+    #[test]
+    fn the_open_seat_fits_the_bar() {
+        assert!(seat_side(15.0, 100.0) > 15.0);
+        assert_eq!(seat_side(15.0, 20.0), 20.0);
+        assert_eq!(seat_side(15.0, 10.0), 15.0);
     }
 
     #[test]

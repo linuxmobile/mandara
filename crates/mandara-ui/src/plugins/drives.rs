@@ -1,11 +1,13 @@
 //! Drives: storage and removable media through UDisks2. The bar chip shows
 //! how many removable drives are plugged in and pulses (with an optional
-//! notification) when a new one appears. The panel lists removable drives
-//! and this computer's disks with SDF usage rings, filesystem, encryption
-//! and mount details; volumes mount, unmount, open in the file manager,
-//! and LUKS containers unlock through an inline passphrase sheet. "Safely
-//! remove" unmounts and locks everything on a drive, then ejects or powers
-//! it off. Privileged steps prompt through polkit (the shell's own agent).
+//! notification) when a new one appears. The panel opens with a storage hero
+//! (the busiest volume's usage meter, or total capacity) over tonal drive
+//! cards: each drive's volumes show their filesystem, encryption, mount
+//! details and a usage meter; volumes mount, unmount, open in the file
+//! manager, and LUKS containers unlock through an inline passphrase sheet.
+//! "Safely remove" unmounts and locks everything on a drive, then ejects or
+//! powers it off. Privileged steps prompt through polkit (the shell's own
+//! agent).
 //!
 //! One UDisks2 actor is shared by every bar instance and stops when the
 //! last chip / panel goes away; usage figures refresh only while the panel
@@ -30,9 +32,11 @@ use serde_json::json;
 
 use super::fn_view;
 use super::panel_fx::{
-    ANGLE_DOWN_DEG, ANGLE_RIGHT_DEG, EXPIRY_MARGIN, HEADER_H, PILL_H_PX, PanelShape, SECTION_H_PX, SMALL_ICON_PX, ViewSet, alpha, dot_ring, empty_state,
-    glass_card, glow, header, icon_chip, partner, percent_text, readable, redraw_in, section,
+    ANGLE_DOWN_DEG, EXPIRY_MARGIN, HEADER_H, PILL_H_PX, SECTION_H_PX, SMALL_ICON_PX, TINT_FILL, TINT_HOVER, ViewSet, alpha, empty_state, glow, meter, partner, percent_text,
+    readable, redraw_in, rim, section,
 };
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
 use crate::icons::icon;
 use crate::kit::{icon_button, reveal, text, tokens};
@@ -41,20 +45,46 @@ use crate::widgets::system::format_bytes;
 pub const ID: &str = "drives";
 
 const PANEL_W: f32 = 470.0;
-const PAD: f32 = 14.0;
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
+/// Outer cards (drives, the hero, the unlock sheet): the Material
+/// Expressive large radius. Nested rows are smaller and concentric.
+const CARD_RADIUS: f32 = tokens::XL;
 const GAP: f32 = tokens::MD;
 const SECTION_H: f32 = SECTION_H_PX;
-const SECTION_GAP: f32 = 6.0;
-const CARD_PAD: f32 = 10.0;
-const CARD_GAP: f32 = 10.0;
-const DRIVE_HEAD_H: f32 = 40.0;
-const VOL_H: f32 = 56.0;
+const SECTION_GAP: f32 = tokens::SM;
+/// A drive card's padding.
+const CARD_PAD: f32 = tokens::MD;
+const DRIVE_HEAD_H: f32 = 48.0;
+const DRIVE_SEAT: f32 = 40.0;
+/// A volume row's height and the gap between the rows of one drive.
+const VOL_H: f32 = 64.0;
 const VOL_GAP: f32 = 2.0;
-const TILE: f32 = 36.0;
-const RING_D: f32 = 40.0;
-const RING_DOTS: usize = 26;
-const RING_DOT: f32 = 2.6;
-/// Usage above this percent turns the ring amber → coral
+const VOL_SEAT: f32 = 36.0;
+const VOL_PAD_X: f32 = tokens::XS;
+
+// The hero: the storage situation at a glance.
+const HERO_PAD: f32 = tokens::LG;
+const HERO_ROW_H: f32 = 48.0;
+const HERO_GAP: f32 = tokens::SM;
+const HERO_FOOT_H: f32 = 16.0;
+const HERO_SEAT: f32 = 40.0;
+const METER_H: f32 = 6.0;
+const METER_H_HERO: f32 = 8.0;
+/// Width of a row's percentage readout: three digits and a percent sign, so
+/// every meter's label ends on the same column.
+const READOUT_W_PX: f32 = 38.0;
+/// Share of its seat a glyph takes.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+/// Scale a usage fraction to an integer before comparing two volumes.
+const FRACTION_SCALE: u64 = 1_000_000;
+/// Tight leading for figures and meter labels (no descenders to clear).
+const FIGURE_LEADING: f32 = 1.0;
+/// Leading of a row's title and of its detail line.
+const TITLE_LEADING: f32 = 1.25;
+const DETAIL_LEADING: f32 = 1.2;
+
+/// Usage above this percent turns the meter amber → coral
 /// (`full_warn_percent`).
 pub const DEFAULT_FULL_WARN_PERCENT: i64 = 90;
 pub const FULL_WARN_RANGE: (i64, i64) = (50, 99);
@@ -64,8 +94,8 @@ const EMPTY_H: f32 = 190.0;
 const SMALL_EMPTY_H: f32 = 132.0;
 /// Visible list height before it scrolls.
 const LIST_MAX_H: f32 = 560.0;
-const UNLOCK_H: f32 = 182.0;
-const FIELD_H: f32 = 38.0;
+const UNLOCK_H: f32 = 156.0;
+const FIELD_H: f32 = 40.0;
 const BUTTON_H: f32 = 32.0;
 /// Bullets drawn at most for a long passphrase.
 const MAX_BULLETS: usize = 24;
@@ -80,7 +110,7 @@ fn usage_every(cx: &App) -> Duration {
     Duration::from_secs(s.clamp(USAGE_EVERY_S_RANGE.0, USAGE_EVERY_S_RANGE.1) as u64)
 }
 
-/// Fill fraction where the ring turns amber (`full_warn_percent`).
+/// Fill fraction where the meter turns amber (`full_warn_percent`).
 fn full_warn(cx: &App) -> f32 {
     let pct: i64 = crate::state::config(cx).read(cx).snapshot().plugins.setting(ID, "full_warn_percent", DEFAULT_FULL_WARN_PERCENT);
     pct.clamp(FULL_WARN_RANGE.0, FULL_WARN_RANGE.1) as f32 / PERCENT
@@ -108,39 +138,27 @@ const DARK_INK: (f32, f32) = (0.2, 0.02);
 const LIGHT_INK_L: f32 = 0.99;
 
 // Badges.
-const BADGE_H_PX: f32 = 16.0;
-const BADGE_PAD_X_PX: f32 = 6.0;
+const BADGE_H_PX: f32 = 18.0;
+const BADGE_PAD_X_PX: f32 = 7.0;
 const BADGE_GAP_PX: f32 = 3.0;
-const BADGE_TEXT_PX: f32 = 10.0;
-const BADGE_ICON_PX: f32 = 9.0;
+const BADGE_TEXT_PX: f32 = text::LABEL;
+const BADGE_ICON_PX: f32 = 10.0;
 /// Badge fill alpha `(dark, light)`.
 const BADGE_FILL: (f32, f32) = (0.14, 0.1);
 
 // Action pills.
-const ACTION_PAD_X_PX: f32 = 11.0;
+const ACTION_PAD_X_PX: f32 = 12.0;
 const ACTION_GAP_PX: f32 = 5.0;
 /// Action label: half a step above the label size.
 const ACTION_TEXT_PX: f32 = text::LABEL + 0.5;
-/// Soft / hover fill alphas of a secondary action `(dark, light)`.
-const ACTION_SOFT: (f32, f32) = (0.16, 0.11);
-const ACTION_HOVER: (f32, f32) = (0.26, 0.18);
-/// Glow under a primary action: (alpha, blur, dy).
-const ACTION_GLOW: (f32, f32, f32) = (0.3, 8.0, 1.0);
-/// "Working…" pill fill alpha.
-const WORKING_FILL_ALPHA: f32 = 0.06;
 
 // Volume rows.
-const RING_TRACK: (f32, f32) = (0.12, 0.1);
-const RING_GLYPH_PX: f32 = 14.0;
-const RING_TEXT_PX: f32 = 10.0;
-const RING_IDLE_GLYPH_ALPHA: f32 = 0.7;
 const ROW_BUTTON_PX: f32 = 28.0;
 /// Fill behind a row's icon buttons `(dark, light)`.
 const ROW_BUTTON_FILL: (f32, f32) = (0.12, 0.08);
 /// Row hover wash `(dark, light)`.
 const ROW_HOVER: (f32, f32) = (0.05, 0.04);
-const ROW_PAD_X_PX: f32 = 6.0;
-const ROW_GAP_PX: f32 = 10.0;
+const ROW_GAP_PX: f32 = tokens::SM;
 const ROW_LINE_GAP_PX: f32 = 2.0;
 const ROW_TITLE_GAP_PX: f32 = 6.0;
 const ROW_DETAIL_ALPHA: f32 = 0.85;
@@ -154,13 +172,11 @@ const HEAD_GAP_PX: f32 = 6.0;
 // Unlock sheet.
 const CANCEL_PAD_X_PX: f32 = 16.0;
 const UNLOCK_PAD_X_PX: f32 = 18.0;
-const BUTTON_FILL_ALPHA: f32 = 0.06;
-const CANCEL_HOVER_OPACITY: f32 = 0.85;
 const BUSY_OPACITY: f32 = 0.6;
-/// Glow under the unlock button: (alpha, blur, dy).
-const UNLOCK_GLOW: (f32, f32, f32) = (0.3, 10.0, 2.0);
 const UNLOCK_ICON_PX: f32 = 13.0;
 const SHEET_PAD_PX: f32 = 14.0;
+const UNLOCK_SEAT: f32 = 40.0;
+const UNLOCK_HEAD_H: f32 = 40.0;
 
 // Toast.
 const TOAST_PAD_L_PX: f32 = 6.0;
@@ -176,6 +192,8 @@ const TOAST_SIDE_PADS: f32 = 4.0;
 
 // Panel.
 const REFRESH_BUTTON_PX: f32 = 30.0;
+/// The header's glyph seat.
+const HEADER_SEAT: f32 = 38.0;
 /// Height of the fade over a clipped list's bottom edge.
 const LIST_FADE_PX: f32 = 22.0;
 /// Size changes smaller than this don't resize the panel.
@@ -469,7 +487,7 @@ impl Render for PassField {
             .h(px(FIELD_H))
             .px(px(FIELD_PAD_X_PX))
             .rounded_full()
-            .flex()
+            .row()
             .items_center()
             .gap(px(tokens::SM))
             .bg(palette.surface_container_high.hsla())
@@ -529,57 +547,130 @@ fn ink_on(bg: Color) -> Color {
     if bg.lightness() > INK_SWITCH_L { Color::oklch(DARK_INK.0, DARK_INK.1, bg.hue()) } else { Color::oklch(LIGHT_INK_L, 0.0, 0.0) }
 }
 
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`
+/// at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> gpui::Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(tokens::MD)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card: a flat palette fill in the current card design, clipped to
+/// its radius.
+fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> gpui::Div {
+    div().clipped_card_surface(radius, Fill(fill, None), rim(palette), palette)
+}
+
+/// The panel's header: the glyph seat in the panel's one strong tone, the
+/// title and supporting line, and the refresh action at the end.
+fn panel_header(subtitle: String, refresh: AnyElement, palette: &MandaraPalette) -> gpui::Div {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(seat("disk", HEADER_SEAT, palette.primary_container, readable(palette.primary, palette)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .line_height(gpui::relative(TITLE_LEADING))
+                        .text_size(px(text::TITLE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .whitespace_nowrap()
+                        .truncate()
+                        .text_color(palette.on_surface.hsla())
+                        .child(t("Drives")),
+                )
+                .child(
+                    div()
+                        .line_height(gpui::relative(DETAIL_LEADING))
+                        .text_size(px(text::BODY_S))
+                        .text_color(palette.on_surface_variant.hsla())
+                        .truncate()
+                        .child(subtitle),
+                ),
+        )
+        .child(refresh)
+}
+
+/// A small status tag: icon and word in a tinted pill, never colour alone.
 fn badge(label: impl Into<SharedString>, tint: Color, icon_name: Option<&'static str>, palette: &MandaraPalette) -> AnyElement {
     div()
         .flex_none()
         .h(px(BADGE_H_PX))
         .px(px(BADGE_PAD_X_PX))
         .rounded_full()
-        .flex()
+        .row()
         .items_center()
         .gap(px(BADGE_GAP_PX))
         .bg(tint.with_alpha(alpha(BADGE_FILL, palette)).hsla())
+        .font_features(tabular_nums())
         .text_size(px(BADGE_TEXT_PX))
-        .font_weight(FontWeight::SEMIBOLD)
+        .font_weight(FontWeight::MEDIUM)
         .text_color(tint.hsla())
         .when_some(icon_name, |el, i| el.child(icon(i, BADGE_ICON_PX, tint)))
         .child(label.into())
         .into_any_element()
 }
 
-/// A compact action pill. `primary` fills it with the accent gradient.
+/// How an action pill is filled.
+enum Tone {
+    /// The one filled action of a row: primary fill, on-primary ink.
+    Filled,
+    /// A tonal pill: surface-container-high fill, on-surface ink.
+    Tonal,
+    /// A destructive pill: coral tint, coral ink.
+    Danger,
+}
+
+/// A compact action pill in `tone`.
 fn action(
     id: ElementId,
     icon_name: &'static str,
     label: &'static str,
-    tint: Color,
-    primary: bool,
+    tone: Tone,
     palette: &MandaraPalette,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
-    let soft = tint.with_alpha(alpha(ACTION_SOFT, palette));
-    let hover = tint.with_alpha(alpha(ACTION_HOVER, palette));
-    let ink = ink_on(tint);
-    let (glow_alpha, glow_blur, glow_dy) = ACTION_GLOW;
+    let (bg, ink, hover) = match tone {
+        Tone::Filled => (palette.primary, ink_on(palette.primary), palette.primary.mix(palette.on_primary, crate::kit::alpha::HOVER_FILLED)),
+        Tone::Tonal => (
+            palette.surface_container_high,
+            palette.on_surface,
+            palette.surface_container_high.mix(palette.on_surface, crate::kit::alpha::HOVER_FILLED),
+        ),
+        Tone::Danger => {
+            let coral = readable(palette.urgent_coral, palette);
+            (coral.with_alpha(alpha(TINT_FILL, palette)), coral, coral.with_alpha(alpha(TINT_HOVER, palette)))
+        }
+    };
     div()
         .id(id)
         .h(px(PILL_H_PX))
         .px(px(ACTION_PAD_X_PX))
         .flex_none()
         .rounded_full()
-        .flex()
+        .row()
         .items_center()
         .gap(px(ACTION_GAP_PX))
         .cursor_pointer()
+        .bg(bg.hsla())
+        .hover(move |s| s.bg(hover.hsla()))
         .text_size(px(ACTION_TEXT_PX))
         .font_weight(FontWeight::SEMIBOLD)
-        .when(primary, |el| {
-            el.bg(oklab_gradient(ANGLE_RIGHT_DEG, tint, partner(tint).with_lightness(tint.lightness())))
-                .text_color(ink.hsla())
-                .shadow(vec![glow(tint.with_alpha(glow_alpha), glow_blur, 0.0, glow_dy)])
-        })
-        .when(!primary, |el| el.bg(soft.hsla()).text_color(tint.hsla()).hover(move |s| s.bg(hover.hsla())))
-        .child(icon(icon_name, SMALL_ICON_PX, if primary { ink } else { tint }))
+        .text_color(ink.hsla())
+        .child(icon(icon_name, SMALL_ICON_PX, ink))
         .child(label)
         .on_click(move |_, window, cx| {
             cx.stop_propagation();
@@ -594,10 +685,10 @@ fn working(palette: &MandaraPalette) -> AnyElement {
         .px(px(ACTION_PAD_X_PX))
         .flex_none()
         .rounded_full()
-        .flex()
+        .row()
         .items_center()
         .gap(px(ACTION_GAP_PX))
-        .bg(palette.on_surface.with_alpha(WORKING_FILL_ALPHA).hsla())
+        .bg(palette.surface_container_high.hsla())
         .text_size(px(ACTION_TEXT_PX))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(palette.on_surface_variant.hsla())
@@ -632,24 +723,34 @@ fn volume_name(v: &Volume) -> String {
     }
 }
 
-/// SDF dot ring with the usage percent (or a state glyph) inside.
-fn usage_ring(v: &Volume, warn: f32, palette: &MandaraPalette) -> AnyElement {
-    let track = palette.on_surface.with_alpha(alpha(RING_TRACK, palette));
-    let usage = v.effective().usage;
-    let frac = usage.map(|(u, total)| if total > 0 { u as f32 / total as f32 } else { 0.0 }).unwrap_or(0.0);
-    let (from, to) = if frac >= warn {
+/// The usage meter of a volume: its filled share, amber → coral when nearly
+/// full, with the percentage at the reading end.
+fn usage_meter(frac: f32, warn: f32, palette: &MandaraPalette) -> AnyElement {
+    let nearly_full = frac >= warn;
+    let (from, to) = if nearly_full {
         (readable(palette.warning_amber, palette), readable(palette.urgent_coral, palette))
     } else {
         (readable(palette.primary, palette), readable(partner(palette.primary), palette))
     };
-    let inner: AnyElement = if v.locked() {
-        icon("lock", RING_GLYPH_PX, readable(palette.tertiary, palette)).into_any_element()
-    } else if usage.is_some() {
-        div().font_features(tabular_nums()).text_size(px(RING_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).child(percent_text(frac)).into_any_element()
-    } else {
-        icon("disk", RING_GLYPH_PX, palette.on_surface_variant.with_alpha(RING_IDLE_GLYPH_ALPHA)).into_any_element()
-    };
-    dot_ring(frac, RING_D, RING_DOTS, RING_DOT, from, to, track, inner).into_any_element()
+    div()
+        .w_full()
+        .row()
+        .items_center()
+        .gap(px(tokens::SM))
+        .child(div().flex_1().min_w(px(0.0)).child(meter(frac, METER_H, from, to, palette)))
+        .child(
+            div()
+                .w(px(READOUT_W_PX))
+                .flex_none()
+                .text_end()
+                .font_features(tabular_nums())
+                .line_height(gpui::relative(FIGURE_LEADING))
+                .text_size(px(text::LABEL))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(if nearly_full { readable(palette.urgent_coral, palette).hsla() } else { palette.on_surface_variant.hsla() })
+                .child(ltr_isolate(&percent_text(frac))),
+        )
+        .into_any_element()
 }
 
 fn volume_row(v: &Volume, m: &Shared, palette: &MandaraPalette, radius: f32, warn: f32) -> AnyElement {
@@ -666,8 +767,9 @@ fn volume_row(v: &Volume, m: &Shared, palette: &MandaraPalette, radius: f32, war
         tf("Locked · {size}", &[("size", &format_bytes(v.size))])
     } else if let Some(mount) = &primary_mount {
         let more = if mounts.len() > 1 { format!(" +{}", mounts.len() - 1) } else { String::new() };
+        let mount = ltr_isolate(mount);
         match inner.usage {
-            Some((used, total)) => tf("{mount}{more} · {used} of {total}", &[("mount", mount), ("more", &more), ("used", &format_bytes(used)), ("total", &format_bytes(total))]),
+            Some((used, total)) => tf("{mount}{more} · {used} of {total}", &[("mount", &mount), ("more", &more), ("used", &format_bytes(used)), ("total", &format_bytes(total))]),
             None => format!("{mount}{more}"),
         }
     } else {
@@ -681,7 +783,7 @@ fn volume_row(v: &Volume, m: &Shared, palette: &MandaraPalette, radius: f32, war
         actions.push(working(palette));
     } else if v.locked() {
         let (m2, dev, name) = (m.clone(), v.object_path.clone(), volume_name(v));
-        actions.push(action(path_id("drv-unlock", &v.object_path), "lock-open", t("Unlock"), tertiary, true, palette, move |_, cx| {
+        actions.push(action(path_id("drv-unlock", &v.object_path), "lock-open", t("Unlock"), Tone::Filled, palette, move |_, cx| {
             let views = {
                 let mut mb = m2.borrow_mut();
                 mb.unlock = Some(UnlockSheet { device: dev.clone(), name: name.clone(), error: None, busy: false });
@@ -692,25 +794,32 @@ fn volume_row(v: &Volume, m: &Shared, palette: &MandaraPalette, radius: f32, war
     } else {
         if let Some(mount) = primary_mount.clone() {
             actions.push(
-                icon_button(path_id("drv-open", &v.object_path), "folder", ROW_BUTTON_PX, accent, Some(accent.with_alpha(button_fill)), move |_, _| {
-                    let uri = mandara_services::drives::file_uri(&mount);
-                    std::thread::spawn(move || {
-                        if let Err(e) = mandara_services::session::open_uri(&uri) {
-                            tracing::warn!("drives: {e}");
-                        }
-                    });
-                })
+                icon_button(
+                    path_id("drv-open", &v.object_path),
+                    "folder",
+                    ROW_BUTTON_PX,
+                    palette.on_surface_variant,
+                    Some(palette.surface_container_high),
+                    move |_, _| {
+                        let uri = mandara_services::drives::file_uri(&mount);
+                        std::thread::spawn(move || {
+                            if let Err(e) = mandara_services::session::open_uri(&uri) {
+                                tracing::warn!("drives: {e}");
+                            }
+                        });
+                    },
+                )
                 .into_any_element(),
             );
             if !mounts.iter().any(|m| PROTECTED_MOUNTS.contains(&m.as_str())) {
                 let (m2, dev) = (m.clone(), v.object_path.clone());
-                actions.push(action(path_id("drv-umount", &v.object_path), "eject", t("Unmount"), accent, false, palette, move |_, cx| {
+                actions.push(action(path_id("drv-umount", &v.object_path), "eject", t("Unmount"), Tone::Tonal, palette, move |_, cx| {
                     act(&m2, dev.clone(), DrivesCommand::Unmount(dev.clone()), cx)
                 }));
             }
         } else if inner.has_filesystem {
             let (m2, dev) = (m.clone(), v.object_path.clone());
-            actions.push(action(path_id("drv-mount", &v.object_path), "plus", t("Mount"), accent, true, palette, move |_, cx| {
+            actions.push(action(path_id("drv-mount", &v.object_path), "plus", t("Mount"), Tone::Filled, palette, move |_, cx| {
                 act(&m2, dev.clone(), DrivesCommand::Mount(dev.clone()), cx)
             }));
         }
@@ -725,17 +834,20 @@ fn volume_row(v: &Volume, m: &Shared, palette: &MandaraPalette, radius: f32, war
         }
     }
     let hover = palette.on_surface.with_alpha(alpha(ROW_HOVER, palette));
+    let seat_glyph = if v.locked() { "lock" } else if v.encrypted { "lock-open" } else { "disk" };
+    let seat_tint = if v.encrypted { tertiary } else { accent };
+    let frac = inner.usage.map(|(u, total)| if total > 0 { u as f32 / total as f32 } else { 0.0 });
     div()
         .id(path_id("drv-vol", &v.object_path))
         .h(px(VOL_H))
         .flex_none()
-        .px(px(ROW_PAD_X_PX))
+        .px(px(VOL_PAD_X))
         .rounded(px(radius))
-        .flex()
+        .row()
         .items_center()
         .gap(px(ROW_GAP_PX))
         .hover(move |s| s.bg(hover.hsla()))
-        .child(usage_ring(v, warn, palette))
+        .child(seat(seat_glyph, VOL_SEAT, palette.surface_container_high, seat_tint))
         .child(
             div()
                 .flex_1()
@@ -745,25 +857,36 @@ fn volume_row(v: &Volume, m: &Shared, palette: &MandaraPalette, radius: f32, war
                 .gap(px(ROW_LINE_GAP_PX))
                 .child(
                     div()
-                        .flex()
+                        .row()
                         .items_center()
                         .gap(px(ROW_TITLE_GAP_PX))
                         .min_w(px(0.0))
-                        .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).child(volume_name(v)))
+                        .child(
+                            div()
+                                .min_w(px(0.0))
+                                .truncate()
+                                .line_height(gpui::relative(TITLE_LEADING))
+                                .text_size(px(text::BODY))
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(volume_name(v)),
+                        )
                         .when(!fs.is_empty() && fs != "crypto_LUKS", |el| el.child(badge(SharedString::from(fs.to_string()), accent, None, palette)))
-                        .when(v.encrypted, |el| el.child(badge(t("Encrypted"), tertiary, Some("lock"), palette)))
-                        .when(inner.read_only, |el| el.child(badge(t("Read-only"), palette.on_surface_variant, None, palette))),
+                        .when(v.locked(), |el| el.child(badge(t("Locked"), tertiary, Some("lock"), palette)))
+                        .when(v.encrypted && !v.locked(), |el| el.child(badge(t("Encrypted"), tertiary, Some("lock"), palette)))
+                        .when(inner.read_only, |el| el.child(badge(t("Read-only"), palette.on_surface_variant, Some("info"), palette))),
                 )
                 .child(
                     div()
                         .font_features(tabular_nums())
+                        .line_height(gpui::relative(DETAIL_LEADING))
                         .text_size(px(text::LABEL))
                         .text_color(palette.on_surface_variant.with_alpha(ROW_DETAIL_ALPHA).hsla())
                         .truncate()
-                        .child(format!("{} · {detail}", v.device_name())),
-                ),
+                        .child(format!("{} · {detail}", ltr_isolate(v.device_name()))),
+                )
+                .when_some(frac, |el, f| el.child(usage_meter(f, warn, palette))),
         )
-        .child(div().flex_none().flex().items_center().gap(px(ROW_TITLE_GAP_PX)).children(actions))
+        .child(div().flex_none().row().items_center().gap(px(ROW_TITLE_GAP_PX)).children(actions))
         .into_any_element()
 }
 
@@ -786,13 +909,11 @@ fn drive_card(d: &Drive, m: &Shared, palette: &MandaraPalette, radius: f32, show
         } else {
             let eject = d.media_removable && d.ejectable;
             let (m2, path) = (m.clone(), d.object_path.clone());
-            let coral = readable(palette.urgent_coral, palette);
             action(
                 path_id("drv-remove", &d.object_path),
                 if eject { "eject" } else { "power" },
                 if eject { t("Eject") } else { t("Safely remove") },
-                coral,
-                false,
+                Tone::Danger,
                 palette,
                 move |_, cx| act(&m2, path.clone(), DrivesCommand::SafelyRemove(path.clone()), cx),
             )
@@ -800,10 +921,10 @@ fn drive_card(d: &Drive, m: &Shared, palette: &MandaraPalette, radius: f32, show
     });
     let head = div()
         .h(px(DRIVE_HEAD_H))
-        .flex()
+        .row()
         .items_center()
         .gap(px(ROW_GAP_PX))
-        .child(icon_chip(if removable { "usb" } else { "disk" }, accent, TILE))
+        .child(seat(if removable { "usb" } else { "disk" }, DRIVE_SEAT, palette.surface_container_high, accent))
         .child(
             div()
                 .flex_1()
@@ -832,8 +953,7 @@ fn drive_card(d: &Drive, m: &Shared, palette: &MandaraPalette, radius: f32, show
     };
     let n = rows.len() as f32;
     let height = CARD_PAD * 2.0 + DRIVE_HEAD_H + HEAD_GAP_PX + n * VOL_H + (n - 1.0).max(0.0) * VOL_GAP;
-    let card = glass_card(palette)
-        .rounded(px(radius))
+    let card = tonal_card(palette.surface_container_low, radius, palette)
         .flex_none()
         .h(px(height))
         .p(px(CARD_PAD))
@@ -846,25 +966,132 @@ fn drive_card(d: &Drive, m: &Shared, palette: &MandaraPalette, radius: f32, show
     (card, height)
 }
 
+/// The panel's hero: the storage situation. The busiest volume's usage set
+/// large over a real meter, or the total capacity when nothing reports
+/// usage yet. Returns the card and its height.
+fn storage_hero(drives: &[Drive], show_system: bool, palette: &MandaraPalette, radius: f32, warn: f32) -> (AnyElement, f32) {
+    let volumes: Vec<&Volume> = drives.iter().flat_map(|d| d.volumes.iter()).filter(|v| show_system || !v.system).collect();
+    let mounted = volumes.iter().filter(|v| v.mounted()).count();
+    let capacity: u64 = drives.iter().map(|d| d.size).sum();
+    // The fullest filesystem that reports usage, so the meter is one real
+    // statvfs figure and never a sum of overlapping mounts.
+    let busiest = volumes
+        .iter()
+        .filter_map(|v| {
+            let (used, total) = v.effective().usage?;
+            (total > 0).then_some((*v, used, total))
+        })
+        .max_by_key(|(_, used, total)| (*used).saturating_mul(FRACTION_SCALE) / (*total).max(1));
+    let counts = SharedString::from(tf("{drives} drives · {mounted} mounted", &[("drives", &drives.len()), ("mounted", &mounted)]));
+    let (big, sub, ink) = match busiest {
+        Some((v, used, total)) => (percent_text(used as f32 / total as f32), SharedString::from(volume_name(v)), readable(palette.primary, palette)),
+        None => {
+            let big = if capacity > 0 { SharedString::from(format_bytes(capacity)) } else { SharedString::from(drives.len().to_string()) };
+            (big, counts, palette.on_surface)
+        }
+    };
+    let meter_el: Option<AnyElement> = busiest.map(|(_, used, total)| {
+        let frac = used as f32 / total as f32;
+        let (from, to) = if frac >= warn {
+            (readable(palette.warning_amber, palette), readable(palette.urgent_coral, palette))
+        } else {
+            (readable(palette.primary, palette), readable(partner(palette.primary), palette))
+        };
+        meter(frac, METER_H_HERO, from, to, palette).into_any_element()
+    });
+    let foot: Option<AnyElement> = busiest.and_then(|(v, used, total)| {
+        let mount = v.primary_mount()?;
+        Some(
+            div()
+                .h(px(HERO_FOOT_H))
+                .flex()
+                .items_center()
+                .font_features(tabular_nums())
+                .line_height(gpui::relative(FIGURE_LEADING))
+                .text_size(px(text::LABEL))
+                .text_color(palette.on_surface_variant.hsla())
+                .truncate()
+                .child(tf("{mount}{more} · {used} of {total}", &[
+                    ("mount", &ltr_isolate(mount)),
+                    ("more", &String::new()),
+                    ("used", &format_bytes(used)),
+                    ("total", &format_bytes(total)),
+                ]))
+                .into_any_element(),
+        )
+    });
+    let mut height = HERO_PAD * 2.0 + HERO_ROW_H;
+    if meter_el.is_some() {
+        height += HERO_GAP + METER_H_HERO;
+    }
+    if foot.is_some() {
+        height += HERO_GAP + HERO_FOOT_H;
+    }
+    let card = tonal_card(palette.surface_container_low, radius, palette)
+        .flex_none()
+        .h(px(height))
+        .p(px(HERO_PAD))
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .h(px(HERO_ROW_H))
+                .row()
+                .items_center()
+                .gap(px(tokens::MD))
+                .child(seat("disk", HERO_SEAT, palette.surface_container_high, readable(palette.primary, palette)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .gap(px(ROW_LINE_GAP_PX))
+                        .child(
+                            div()
+                                .font_features(tabular_nums())
+                                .line_height(gpui::relative(FIGURE_LEADING))
+                                .text_size(px(text::HEADLINE))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(ink.hsla())
+                                .child(ltr_isolate(&big)),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(text::BODY_S))
+                                .line_height(gpui::relative(DETAIL_LEADING))
+                                .text_color(palette.on_surface_variant.hsla())
+                                .truncate()
+                                .child(sub),
+                        ),
+                ),
+        )
+        .when_some(meter_el, |el, m| el.child(div().h(px(HERO_GAP))).child(m))
+        .when_some(foot, |el, f| el.child(div().h(px(HERO_GAP))).child(f))
+        .into_any_element();
+    (card, height)
+}
+
 fn unlock_card(sheet: &UnlockSheet, field: &Entity<PassField>, m: &Shared, palette: &MandaraPalette, radius: f32) -> AnyElement {
     let tertiary = readable(palette.tertiary, palette);
     let accent = readable(palette.primary, palette);
     let coral = readable(palette.urgent_coral, palette);
     let (m_cancel, f_cancel) = (m.clone(), field.clone());
     let (m_ok, f_ok) = (m.clone(), field.clone());
+    let cancel_hover = palette.surface_container_high.mix(palette.on_surface, crate::kit::alpha::HOVER_FILLED);
     let cancel = div()
         .id("drv-unlock-cancel")
         .h(px(BUTTON_H))
         .px(px(CANCEL_PAD_X_PX))
         .rounded_full()
-        .flex()
+        .row()
         .items_center()
         .cursor_pointer()
-        .bg(palette.on_surface.with_alpha(BUTTON_FILL_ALPHA).hsla())
-        .hover(|s| s.opacity(CANCEL_HOVER_OPACITY))
+        .bg(palette.surface_container_high.hsla())
+        .hover(move |s| s.bg(cancel_hover.hsla()))
         .text_size(px(text::BODY_S))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(palette.on_surface_variant.hsla())
+        .text_color(palette.on_surface.hsla())
         .child(t("Cancel"))
         .on_click(move |_, _, cx| {
             f_cancel.update(cx, |f, _| f.clear());
@@ -876,18 +1103,18 @@ fn unlock_card(sheet: &UnlockSheet, field: &Entity<PassField>, m: &Shared, palet
             views.notify(cx);
         });
     let ink = ink_on(accent);
-    let (glow_alpha, glow_blur, glow_dy) = UNLOCK_GLOW;
+    let unlock_hover = palette.primary.mix(palette.on_primary, crate::kit::alpha::HOVER_FILLED);
     let unlock = div()
         .id("drv-unlock-go")
         .h(px(BUTTON_H))
         .px(px(UNLOCK_PAD_X_PX))
         .rounded_full()
-        .flex()
+        .row()
         .items_center()
         .gap(px(ROW_TITLE_GAP_PX))
         .cursor_pointer()
-        .bg(oklab_gradient(ANGLE_RIGHT_DEG, accent, partner(accent).with_lightness(accent.lightness())))
-        .shadow(vec![glow(accent.with_alpha(glow_alpha), glow_blur, 0.0, glow_dy)])
+        .bg(palette.primary.hsla())
+        .hover(move |s| s.bg(unlock_hover.hsla()))
         .text_size(px(text::BODY_S))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(ink.hsla())
@@ -898,19 +1125,19 @@ fn unlock_card(sheet: &UnlockSheet, field: &Entity<PassField>, m: &Shared, palet
             let secret = f_ok.update(cx, |f, _| std::mem::take(&mut f.value));
             submit_unlock(&m_ok, secret, cx);
         });
-    glass_card(palette)
-        .rounded(px(radius))
+    tonal_card(palette.surface_container_low, radius, palette)
         .h(px(UNLOCK_H))
         .p(px(SHEET_PAD_PX))
         .flex()
         .flex_col()
-        .gap(px(ROW_GAP_PX))
+        .gap(px(tokens::SM))
         .child(
             div()
-                .flex()
+                .h(px(UNLOCK_HEAD_H))
+                .row()
                 .items_center()
                 .gap(px(tokens::MD))
-                .child(icon_chip("lock", tertiary, TILE))
+                .child(seat("lock", UNLOCK_SEAT, palette.surface_container_high, tertiary))
                 .child(
                     div()
                         .flex_1()
@@ -918,13 +1145,16 @@ fn unlock_card(sheet: &UnlockSheet, field: &Entity<PassField>, m: &Shared, palet
                         .flex()
                         .flex_col()
                         .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).truncate().child(tf("Unlock {name}", &[("name", &sheet.name)])))
-                        .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(t("This volume is encrypted. Enter its passphrase to open it."))),
+                        .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(t(
+                            "This volume is encrypted. Enter its passphrase to open it.",
+                        ))),
                 ),
         )
         .child(field.clone())
         .child(
             div()
-                .flex()
+                .h(px(BUTTON_H))
+                .row()
                 .items_center()
                 .gap(px(tokens::SM))
                 .child(
@@ -1021,8 +1251,7 @@ impl View {
         }
         let show_system = show_system(cx);
         let warn = full_warn(cx);
-        let shape = PanelShape::of(cx);
-        let card_r = shape.inner(PAD);
+        let card_r = CARD_RADIUS;
 
         // Transient status.
         let status = {
@@ -1052,7 +1281,6 @@ impl View {
         // Read the state in place (no per-frame clone of every drive).
         let mb = m.borrow();
         let (state, received) = (&mb.state, mb.received);
-        let accent = readable(palette.primary, palette);
         let mounted = state.drives.iter().flat_map(|d| d.volumes.iter()).filter(|v| v.mounted() && (show_system || !v.system)).count();
         let subtitle = if !received {
             t("Reading drives…").to_string()
@@ -1063,7 +1291,7 @@ impl View {
         };
         let refresh = {
             let m = m.clone();
-            icon_button("drv-refresh", "refresh", REFRESH_BUTTON_PX, palette.on_surface_variant, None, move |_, cx| {
+            icon_button("drv-refresh", "refresh", REFRESH_BUTTON_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |_, cx| {
                 let views = {
                     let mut mb = m.borrow_mut();
                     mb.usage_at = Some(Instant::now());
@@ -1074,7 +1302,7 @@ impl View {
             })
             .into_any_element()
         };
-        let head = header("disk", accent, t("Drives"), subtitle, palette, Some(refresh));
+        let head = panel_header(subtitle, refresh, palette);
 
         // ── Body ─────────────────────────────────────────────────────────
         let mut blocks: Vec<AnyElement> = Vec::new();
@@ -1086,10 +1314,16 @@ impl View {
             blocks.push(empty_state("alert", t("Storage service unavailable"), t("UDisks2 isn't running — install or start udisks2"), EMPTY_H, palette).into_any_element());
             list_h = EMPTY_H;
         } else {
-            let removable = state.drives.iter().filter(|d| d.is_removable());
-            let internal = state.drives.iter().filter(|d| !d.is_removable());
-            let (n_removable, n_internal) = (removable.clone().count(), internal.clone().count());
-            let count = |n: usize| div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(n.to_string()).into_any_element();
+            // The hero: the storage situation, before the detailed cards.
+            if !state.drives.is_empty() {
+                let (hero, h) = storage_hero(&state.drives, show_system, palette, card_r, warn);
+                blocks.push(hero);
+                list_h += h + SECTION_GAP;
+            }
+            let removable: Vec<&Drive> = state.drives.iter().filter(|d| d.is_removable()).collect();
+            let internal: Vec<&Drive> = state.drives.iter().filter(|d| !d.is_removable()).collect();
+            let (n_removable, n_internal) = (removable.len(), internal.len());
+            let count = |n: usize| badge(SharedString::from(n.to_string()), palette.on_surface_variant, None, palette);
             blocks.push(section(t("Removable"), palette, (n_removable > 0).then(|| count(n_removable))).into_any_element());
             list_h += SECTION_H + SECTION_GAP;
             if n_removable == 0 {
@@ -1103,9 +1337,8 @@ impl View {
                 }
             }
             if n_internal > 0 {
-                blocks.push(div().h(px(CARD_GAP - SECTION_GAP)).into_any_element());
                 blocks.push(section(t("This computer"), palette, Some(count(n_internal))).into_any_element());
-                list_h += CARD_GAP - SECTION_GAP + SECTION_H + SECTION_GAP;
+                list_h += SECTION_H + SECTION_GAP;
                 for d in internal {
                     let (card, h) = drive_card(d, m, palette, card_r, show_system, warn);
                     blocks.push(card);
@@ -1163,8 +1396,10 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &mut Window, cx: &mut App)
     let accent = readable(palette.primary, palette);
     let k = pulse.unwrap_or(0.0);
     let tint = if pulse.is_some() { palette.on_surface.mix(accent, PULSE_TINT_BASE + (1.0 - PULSE_TINT_BASE) * k) } else { palette.on_surface };
+    // A plugged-in drive gives the glyph its tonal seat; a pulse tints it.
+    let seat_ink = if count > 0 && pulse.is_none() { readable(palette.primary, palette) } else { tint };
     div()
-        .flex()
+        .row()
         .items_center()
         .gap(px(CHIP_GAP_PX))
         .child(
@@ -1174,10 +1409,11 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &mut Window, cx: &mut App)
                 .flex()
                 .items_center()
                 .justify_center()
+                .when(count > 0 && pulse.is_none(), |el| el.bg(palette.primary_container.hsla()))
                 .when(pulse.is_some(), |el| {
                     el.bg(accent.with_alpha(PULSE_FILL_ALPHA * k).hsla()).shadow(vec![glow(accent.with_alpha(PULSE_GLOW_ALPHA * k), PULSE_GLOW_BLUR_PX * k, PULSE_GLOW_SPREAD_PX * k, 0.0)])
                 })
-                .child(icon(if count > 0 { "usb" } else { "disk" }, crate::style::bar_icon(CHIP_GLYPH_PX), tint)),
+                .child(icon(if count > 0 { "usb" } else { "disk" }, crate::style::bar_icon(CHIP_GLYPH_PX), seat_ink)),
         )
         .when(count > 0, |el| el.child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(tint.hsla()).child(count.to_string())))
         .into_any_element()

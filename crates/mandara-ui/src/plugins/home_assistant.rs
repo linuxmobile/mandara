@@ -1,38 +1,90 @@
-//! A native home favourites panel. Names, values and availability come
-//! from the configured server; actions always wait for its response.
+//! A native home dashboard. Names, values and availability come from the
+//! configured server; actions always wait for its response. The panel leads
+//! with a summary of the home, groups favourites by domain and gives every
+//! state (not configured, connecting, an error, empty, unavailable) a
+//! designed face.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui::{AnyElement, App, FontWeight, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Window, div, px, size};
+use gpui::{
+    AnyElement, App, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled,
+    Window, div, prelude::FluentBuilder as _, px, size,
+};
 use mandara_config::ShellConfig;
 use mandara_core::ToGpui;
-use mandara_i18n::{t, tk};
+use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::credentials::{Access, Key, Keyring, Provider, Secret, Store as _};
 use mandara_services::home_assistant::{self as ha, Backend as _, Entity};
-use mandara_theme::MandaraPalette;
+use mandara_theme::{Color, MandaraPalette};
 
 use super::model_view as fn_view;
 use super::settings_cache::{ConfigSettings, SettingsCache};
 use super::integration::{self, Data};
-use super::panel_fx::{EXPIRY_MARGIN, glass_card, header, pill_button, readable, redraw_in};
-use crate::bidi::Bidi as _;
+use super::panel_fx::{EXPIRY_MARGIN, chip, empty_state, pill_button, readable, redraw_in, rim, section, switch};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
+use crate::fonts::tabular_nums;
 use crate::icons::icon;
-use crate::kit::{text, tokens};
+use crate::kit::{alpha, text, tokens};
 
 pub const ID: &str = "home-assistant";
-/// A small control grid leaves room for entity names and sensor units.
+/// The panel's own size: roomy enough for two entity rows of text beside
+/// their controls, and tall enough for the summary plus a few groups before
+/// the list scrolls.
 const PANEL_W: f32 = 440.0;
-const PANEL_H: f32 = 480.0;
+const PANEL_H: f32 = 520.0;
 const BAR_ICON_PX: f32 = 16.0;
-const ENTITY_ICON_PX: f32 = 24.0;
-const TILE_MIN_W: f32 = 180.0;
 pub const DEFAULT_REFRESH_SECS: i64 = 30;
 pub const MIN_REFRESH_SECS: i64 = 5;
 pub const MAX_REFRESH_SECS: i64 = 300;
+
+// ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, grouped rows
+// without dividers, one strong tone (the header's glyph seat), and a hero
+// card for the home summary.
+
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
+const GAP: f32 = tokens::MD;
+/// Outer cards (the hero and each group): the M3E large radius, the group
+/// card's inner padding and the near-flush gap that makes its rows read as
+/// one object.
+const CARD_RADIUS: f32 = 20.0;
+const GROUP_PAD: f32 = tokens::SM;
+const ROW_GAP: f32 = 2.0;
+/// An entity row: its height, side padding, corner radius, the glyph seat
+/// and the gap between its parts.
+const ROW_H: f32 = 52.0;
+const ROW_PAD: f32 = tokens::SM;
+const ROW_RADIUS: f32 = 16.0;
+const SEAT_PX: f32 = 36.0;
+const SEAT_RADIUS: f32 = tokens::MD;
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+const ROW_GAP_PX: f32 = tokens::SM + tokens::XS;
+const STATE_ICON_PX: f32 = 12.0;
+/// The header: its height, glyph seat and the gap to the titles.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::MD;
+const TITLE_GAP: f32 = 2.0;
+/// The hero card: padding, glyph seat, gap and the big count.
+const HERO_PAD: f32 = tokens::LG;
+const HERO_SEAT: f32 = 44.0;
+const HERO_NUM_PX: f32 = 36.0;
+/// The empty / status card's rings.
+const EMPTY_H: f32 = 280.0;
+/// The wash that turns an on toggle row into a tonal tile, and the amber
+/// wash behind an error's alert glyph.
+const TOGGLE_ON_ALPHA: f32 = 0.45;
+const WARNING_SEAT_ALPHA: f32 = 0.16;
+/// A note line's leading (wrapped errors stay readable and the panel can
+/// reserve their height).
+const NOTE_LEADING: f32 = 1.4;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
@@ -134,6 +186,327 @@ fn state_label(entity: &Entity) -> String {
     }
 }
 
+// ── Panel ────────────────────────────────────────────────────────────────
+
+/// One entity's group in the dashboard, in the order the favourite first
+/// appeared.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Group {
+    Light,
+    Switch,
+    Fan,
+    Sensor,
+    Button,
+    Other,
+}
+
+impl Group {
+    fn of(entity: &Entity) -> Self {
+        match entity.domain() {
+            "light" => Self::Light,
+            "switch" | "input_boolean" => Self::Switch,
+            "fan" => Self::Fan,
+            "sensor" => Self::Sensor,
+            "button" | "input_button" => Self::Button,
+            _ => Self::Other,
+        }
+    }
+
+    /// The group's section label, from the shell's existing strings.
+    fn label(self) -> &'static str {
+        match self {
+            Self::Light => t("Light"),
+            Self::Switch => t("Switch"),
+            Self::Fan => t("Fan"),
+            Self::Sensor => t("Sensor"),
+            Self::Button => t("Button"),
+            Self::Other => t("Other"),
+        }
+    }
+}
+
+/// The favourites in display order, grouped by domain with the first
+/// appearance of a domain deciding where its group sits.
+fn grouped(entities: &[Entity]) -> Vec<(Group, Vec<&Entity>)> {
+    let mut groups: Vec<(Group, Vec<&Entity>)> = Vec::new();
+    for entity in entities.iter().take(ha::MAX_FAVOURITES) {
+        let group = Group::of(entity);
+        match groups.iter_mut().find(|(g, _)| *g == group) {
+            Some((_, rows)) => rows.push(entity),
+            None => groups.push((group, vec![entity])),
+        }
+    }
+    groups
+}
+
+/// The glyph for an entity's domain.
+fn domain_glyph(domain: &str) -> &'static str {
+    match domain {
+        "light" => "lightbulb",
+        "switch" | "input_boolean" => "plug",
+        "fan" => "wind",
+        "sensor" => "gauge",
+        "scene" => "sparkles",
+        "script" => "terminal",
+        "button" | "input_button" => "play",
+        "climate" => "thermometer",
+        "cover" => "window",
+        "lock" => "lock",
+        "media_player" => "music",
+        "camera" => "camera",
+        _ => "power",
+    }
+}
+
+/// The glyph beside an entity's state word: the state itself, not only its colour.
+fn state_glyph(entity: &Entity) -> &'static str {
+    match entity.state.as_str() {
+        "unavailable" => "alert",
+        "unknown" => "info",
+        "on" => "check",
+        "off" => "circle",
+        _ if matches!(entity.domain(), "scene" | "script" | "button" | "input_button") => "play",
+        _ => domain_glyph(entity.domain()),
+    }
+}
+
+/// A state with its value: numbers and units stay left to right in RTL text,
+/// while translated words ("On", "Unavailable") follow the sentence.
+fn state_text(entity: &Entity) -> String {
+    let label = state_label(entity);
+    if entity.unit.is_some() || label.chars().next().is_some_and(|c| c.is_ascii_digit()) { ltr_isolate(&label) } else { label }
+}
+
+/// The panel's header: a glyph seat in the one strong tone, the title and
+/// the supporting line, with the settings action at the end.
+fn panel_header(p: &MandaraPalette, trailing: Option<AnyElement>) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("home", HEADER_SEAT, p.primary_container, p.primary))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(TITLE_GAP))
+                .text_start()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(p.on_surface.hsla()).child(t("Home Assistant")))
+                .child(div().text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).truncate().child(t("A little closer to home"))),
+        )
+        .when_some(trailing, |el, t| el.child(t))
+}
+
+/// The hero: the home summary, a count of what is on with the whole list
+/// as its supporting line.
+fn hero(entities: &[Entity], p: &MandaraPalette) -> Div {
+    let on = entities.iter().filter(|e| e.state == "on").count();
+    let total = entities.len();
+    tonal_card(p.surface_container_low, p)
+        .p(px(HERO_PAD))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("home", HERO_SEAT, p.surface_container_high, readable(p.primary, p)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(TITLE_GAP))
+                .text_start()
+                .child(
+                    div()
+                        .font_features(tabular_nums())
+                        .text_size(px(HERO_NUM_PX))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(p.on_surface.hsla())
+                        .truncate()
+                        .child(tf("{count} on", &[("count", &on)])),
+                )
+                .child(div().text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).truncate().child(tf("{count} items", &[("count", &total)]))),
+        )
+}
+
+/// A glyph on its tonal seat.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(SEAT_RADIUS)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card: the shared card designs over a flat palette fill.
+fn tonal_card(fill: Color, p: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(CARD_RADIUS), Fill(fill, None), rim(p), p)
+}
+
+/// One entity: its domain seat, name and self-naming state, with the
+/// control the entity supports at the end. An on toggle reads as a tonal
+/// tile; an unavailable entity keeps its text legible but loses its accent.
+fn entity_row(entity: &Entity, settings: &Arc<Settings>, busy: bool, p: &MandaraPalette, accent: Color) -> AnyElement {
+    let available = entity.available();
+    let on = entity.state == "on" && available;
+    let ink = if on { accent } else { p.on_surface_variant };
+    let name_ink = if available { p.on_surface } else { p.on_surface_variant };
+    let seat_fill = if on { p.primary_container } else { p.surface_container_high };
+    div()
+        .h(px(ROW_H))
+        .px(px(ROW_PAD))
+        .rounded(px(crate::style::radius(ROW_RADIUS)))
+        .row()
+        .items_center()
+        .gap(px(ROW_GAP_PX))
+        .when(on && entity.action() == Some(ha::Action::Toggle), |el| el.bg(p.primary_container.with_alpha(TOGGLE_ON_ALPHA).hsla()))
+        .child(seat(domain_glyph(entity.domain()), SEAT_PX, seat_fill, ink))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(TITLE_GAP))
+                .text_start()
+                .child(
+                    div()
+                        .text_size(px(text::BODY))
+                        .font_weight(FontWeight::MEDIUM)
+                        .line_clamp(1)
+                        .text_color(name_ink.hsla())
+                        .child(crate::bidi::paragraph(entity.name.clone())),
+                )
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::XS))
+                        .font_features(tabular_nums())
+                        .text_size(px(text::BODY_S))
+                        .text_color(p.on_surface_variant.hsla())
+                        .child(icon(state_glyph(entity), STATE_ICON_PX, ink))
+                        .child(div().truncate().child(state_text(entity))),
+                ),
+        )
+        .child(entity_control(entity, settings, busy, p, accent))
+        .into_any_element()
+}
+
+/// The trailing control: a switch for toggles, a Run pill for scenes,
+/// scripts and buttons, nothing for read-only entities, and the pending
+/// word while an action is in flight. The element id is the entity's.
+fn entity_control(entity: &Entity, settings: &Arc<Settings>, busy: bool, p: &MandaraPalette, accent: Color) -> AnyElement {
+    let Some(action) = entity.action() else { return div().into_any_element(); };
+    let id = SharedString::from(format!("home-{}", entity.id));
+    if busy {
+        return div().id(id).flex_none().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(t("Working…")).into_any_element();
+    }
+    let settings = settings.clone();
+    let target = entity.id.clone();
+    if action == ha::Action::Activate {
+        return pill_button(id, Some("play"), t("Run"), accent, p, move |_, cx| {
+            drop(act(settings.clone(), target.clone(), action, cx));
+        })
+        .focusable()
+        .tab_index(0)
+        .into_any_element();
+    }
+    let hover = p.on_surface.with_alpha(alpha::HOVER);
+    div()
+        .id(id)
+        .flex_none()
+        .p(px(tokens::XS))
+        .rounded_full()
+        .cursor_pointer()
+        .aria_label(entity.name.clone())
+        .hover(move |s| s.bg(hover.hsla()))
+        .child(switch(entity.state == "on", p))
+        .on_click(move |_, _, cx| {
+            drop(act(settings.clone(), target.clone(), action, cx));
+        })
+        .focusable()
+        .tab_index(0)
+        .into_any_element()
+}
+
+/// The error state: an alert seat and the reason in full, wrapped.
+fn error_card(error: &str, p: &MandaraPalette) -> AnyElement {
+    tonal_card(p.surface_container_low, p)
+        .p(px(tokens::MD))
+        .row()
+        .items_start()
+        .gap(px(ROW_GAP_PX))
+        .child(seat("alert", SEAT_PX, p.warning_amber.with_alpha(WARNING_SEAT_ALPHA), readable(p.warning_amber, p)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_size(px(text::BODY_S))
+                .line_height(gpui::relative(NOTE_LEADING))
+                .text_color(p.on_surface.hsla())
+                .child(crate::bidi::paragraph(error.to_string())),
+        )
+        .into_any_element()
+}
+
+/// Not configured, connecting or nothing to show: the same designed ring
+/// state, with the sentence that fits.
+fn status_state(settings: &Settings, model: &Data<Arc<Settings>, Vec<Entity>>, p: &MandaraPalette) -> AnyElement {
+    let (glyph, title, hint) = if settings.server.is_empty() {
+        ("home", t("Connect your home in Studio"), t("Your Home Assistant address, including a reverse proxy path if needed"))
+    } else if model.busy() {
+        ("refresh", t("Reading your home…"), t("Connecting…"))
+    } else {
+        ("home", t("No entities to show"), t("Choose up to 24 Home Assistant entities"))
+    };
+    tonal_card(p.surface_container_low, p)
+        .flex_1()
+        .flex()
+        .items_center()
+        .justify_center()
+        .p(px(tokens::MD))
+        .child(empty_state(glyph, title, hint, EMPTY_H, p))
+        .into_any_element()
+}
+
+/// The connection's state as an icon and a word, never colour alone.
+fn status_chip(failed: bool, busy: bool, has_value: bool, p: &MandaraPalette) -> Option<Div> {
+    if failed {
+        Some(chip("alert", t("Unavailable"), readable(p.warning_amber, p), p))
+    } else if !busy && has_value {
+        Some(chip("check", t("Connected"), readable(p.success_emerald, p), p))
+    } else {
+        None
+    }
+}
+
+/// The panel's footer: the connection chip and the refresh action.
+fn footer(settings: &Arc<Settings>, status: Option<Div>, p: &MandaraPalette, accent: Color) -> Div {
+    let refresh_settings = settings.clone();
+    div()
+        .row()
+        .items_center()
+        .gap(px(tokens::SM))
+        .when_some(status, |el, status| el.child(status))
+        .child(div().flex_1())
+        .child(
+            pill_button("home-refresh", Some("refresh"), t("Refresh"), accent, p, move |_, cx| {
+                let cfg = crate::state::config(cx).read(cx).snapshot();
+                refresh(refresh_settings.clone(), true, &cfg, cx);
+            })
+            .focusable()
+            .tab_index(0),
+        )
+}
+
 /// Show the selected server’s state and offer only supported, available actions.
 fn panel(context: &PanelCx, p: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
     let cfg = crate::state::config(cx).read(cx).snapshot();
@@ -151,40 +524,46 @@ fn panel(context: &PanelCx, p: &MandaraPalette, window: &mut Window, cx: &mut Ap
     let accent = readable(p.primary, p);
     let setup = pill_button("home-settings", Some("sliders"), t("Settings"), accent, p,
         |_, cx| crate::state::open_studio_at(Some("plugins/home-assistant/settings".into()), cx)).focusable().tab_index(0).into_any_element();
-    let mut column = div().size_full().p(px(tokens::LG)).row().flex_col().gap(px(tokens::MD))
-        .child(header("home", accent, t("Home Assistant"), t("A little closer to home"), p, Some(setup)));
+    let mut column = div().size_full().p(px(PAD)).row().flex_col().gap(px(GAP)).child(panel_header(p, Some(setup)));
     let error = model.error.clone().or_else(|| actions.error_for(&settings).map(str::to_owned));
-    if let Some(error) = error {
-        column = column.child(glass_card(p).p(px(tokens::SM)).text_size(px(text::BODY_S)).text_color(readable(p.warning_amber, p).hsla()).child(crate::bidi::paragraph(error)));
+    if let Some(error) = &error {
+        column = column.child(error_card(error, p));
     }
-    let mut content = div().id("home-entities").flex_1().min_h_0().overflow_y_scroll().row().flex_wrap().items_start().content_start().gap(px(tokens::SM));
+    let busy = actions.busy();
+    let status = status_chip(error.is_some(), busy, model.value.is_some(), p);
     match model.value.as_deref() {
-        Some(entities) if !entities.is_empty() => for entity in entities.iter().take(ha::MAX_FAVOURITES) {
-            let glyph = match entity.domain() { "light" => "sun", "sensor" => "gauge", "fan" => "wind", "scene" => "tiles", "script" => "terminal", _ => "power" };
-            let state = state_label(entity);
-            let tone = if entity.state == "on" { accent } else { p.on_surface_variant };
-            let mut card = glass_card(p).min_w(px(TILE_MIN_W)).flex_1().p(px(tokens::MD)).row().flex_col().gap(px(tokens::SM))
-                .child(div().row().items_center().gap(px(tokens::SM)).child(div().flex_none().child(icon(glyph, ENTITY_ICON_PX, tone)))
-                    .child(div().flex_1().min_w_0().text_right().truncate().text_size(px(text::BODY)).font_features(crate::fonts::tabular_nums()).child(state)))
-                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).line_clamp(2).child(crate::bidi::paragraph(entity.name.clone())));
-            if let Some(action) = entity.action() {
-                let settings = settings.clone();
-                let id = entity.id.clone();
-                if actions.busy() { card = card.child(div().text_size(px(text::LABEL)).child(t("Working…"))); }
-                else { card = card.child(pill_button(gpui::SharedString::from(format!("home-{}", entity.id)), None,
-                    if action == ha::Action::Activate { t("Run") } else if entity.state == "on" { t("Turn off") } else { t("Turn on") }, accent, p,
-                    move |_, cx| { drop(act(settings.clone(), id.clone(), action, cx)); }).focusable().tab_index(0)); }
-            }
-            content = content.child(card);
-        },
-        _ => { content = content.child(div().size_full().row().flex_col().items_center().justify_center().gap(px(tokens::SM))
-            .child(icon("home", ENTITY_ICON_PX, p.on_surface_variant)).child(if settings.server.is_empty() { t("Connect your home in Studio") } else if model.busy() { t("Reading your home…") } else { t("No entities to show") })); }
+        Some(entities) if !entities.is_empty() => {
+            column = column.child(hero(entities, p)).child(
+                div()
+                    .id("home-entities")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .flex()
+                    .flex_col()
+                    .gap(px(GAP))
+                    .children(grouped(entities).into_iter().map(|(group, rows)| {
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(tokens::XS))
+                            .child(section(group.label(), p, None))
+                            .child(
+                                tonal_card(p.surface_container_low, p)
+                                    .p(px(GROUP_PAD))
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(ROW_GAP))
+                                    .children(rows.into_iter().map(|entity| entity_row(entity, &settings, busy, p, accent))),
+                            )
+                    })),
+            );
+        }
+        // An error already says what went wrong; leave the rest of the panel quiet.
+        _ if error.is_some() => column = column.child(div().flex_1()),
+        _ => column = column.child(status_state(&settings, &model, p)),
     }
-    let refresh_settings = settings.clone();
-    column.child(content).child(pill_button("home-refresh", Some("refresh"), t("Refresh"), accent, p, move |_, cx| {
-        let cfg = crate::state::config(cx).read(cx).snapshot();
-        refresh(refresh_settings.clone(), true, &cfg, cx);
-    }).focusable().tab_index(0)).into_any_element()
+    column.child(footer(&settings, status, p, accent)).into_any_element()
 }
 
 /// Register lazy views and explicit commands without contacting a home server.

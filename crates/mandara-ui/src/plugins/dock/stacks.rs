@@ -36,12 +36,13 @@ use gpui::{AnyElement, App, AppContext as _, Context, FocusHandle, FontWeight, G
 use mandara_config::workflow::{DockPosition, DockStack, StackSort, StackView};
 use mandara_core::{SpringConfig, ToGpui};
 use mandara_i18n::{t, tf};
-use mandara_theme::{Color, MandaraPalette};
+use mandara_theme::MandaraPalette;
 
 use super::sheet::{self, MenuRow, PREVIEW_MAX_BYTES, Sheet, Thumbs};
+use crate::bidi::Bidi as _;
 use crate::icons::icon;
 use crate::kit::text;
-use crate::plugins::panel_fx::{WASH_SOFT, readable, rim, wash};
+use crate::plugins::panel_fx::{readable, rim};
 use crate::state::config;
 
 /// Nanoseconds per second (file times are compared to the nanosecond).
@@ -50,14 +51,20 @@ const NANOS: i64 = 1_000_000_000;
 const PARTIAL_SUFFIXES: &[&str] = &[".part", ".crdownload", ".download", ".partial"];
 /// Grid and list panel geometry (logical px).
 const POP_PAD: f32 = 16.0;
-const POP_RADIUS: f32 = 22.0;
+const POP_RADIUS: f32 = 24.0;
 const POP_GAP: f32 = 12.0;
-const POP_HEADER_H: f32 = 44.0;
-const BUTTON_H: f32 = 28.0;
-const BUTTON_PAD: f32 = 12.0;
-const FILTER_H: f32 = 22.0;
-const FILTER_PAD: f32 = 9.0;
+const POP_HEADER_H: f32 = 56.0;
+const BUTTON_H: f32 = 32.0;
+const BUTTON_PAD: f32 = 14.0;
+const FILTER_H: f32 = 24.0;
+const FILTER_PAD: f32 = 10.0;
 const FILTER_GAP: f32 = 6.0;
+/// The header's glyph seat, and the tonal fill of a resting file tile.
+const HEADER_SEAT: f32 = 40.0;
+const TILE_ALPHA: f32 = 0.5;
+/// A list row's icon seat and radius.
+const ROW_SEAT: f32 = 32.0;
+const ROW_SEAT_RADIUS: f32 = 9.0;
 const GRID_TILE_W: f32 = 104.0;
 const GRID_TILE_H: f32 = 112.0;
 const GRID_TILE_PAD: f32 = 10.0;
@@ -69,15 +76,14 @@ const GRID_NAME_LINES: usize = 2;
 const GRID_COLUMNS: usize = 5;
 /// Rows a grid shows before it scrolls.
 const GRID_MAX_ROWS: usize = 4;
-const LIST_ROW_H: f32 = 38.0;
-const LIST_W: f32 = 360.0;
+const LIST_ROW_H: f32 = 48.0;
+const LIST_W: f32 = 380.0;
 const LIST_ICON: f32 = 24.0;
 const LIST_MAX_ROWS: usize = 12;
 const ROW_RADIUS: f32 = 12.0;
 const ROW_PAD: f32 = 10.0;
 const ROW_GAP: f32 = 10.0;
 const HOVER_ALPHA: f32 = 0.07;
-const SELECTED_ALPHA: f32 = 0.16;
 const SCROLLBAR_W: f32 = 4.0;
 const SCROLLBAR_INSET: f32 = 5.0;
 const SCROLLBAR_MIN: f32 = 24.0;
@@ -628,8 +634,7 @@ impl StackPopover {
         let step = FAN_ICON + FAN_ROW_GAP;
         let radius = step * FAN_ARC_ROWS;
         let accent = readable(palette.primary, palette);
-        let on_accent = accent.best_on(Color::hex("#ffffff"), Color::hex("#101010"));
-        let pill = sheet::glass(palette, &config(cx).read(cx).get().dock);
+        let pill = palette.surface_container_high;
         let mut out = Vec::with_capacity(n + 1);
         let mut moving = false;
         for k in 0..=n {
@@ -653,7 +658,7 @@ impl StackPopover {
                 (crate::kit::ellipsize(&self.files[k].name, FAN_NAME_CHARS).into(), self.selected == Some(k))
             };
             let tile: AnyElement = if is_folder_row {
-                div().size(px(s)).rounded_full().bg(pill.hsla()).shadow(sheet::panel_shadow(palette, 1.0)).flex().items_center().justify_center().child(icon(crate::bidi::dir_icon("external"), s * FAN_GLYPH_FRAC, accent)).into_any_element()
+                div().size(px(s)).rounded_full().bg(palette.primary_container.hsla()).shadow(sheet::panel_shadow(palette, 1.0)).flex().items_center().justify_center().child(icon(crate::bidi::dir_icon("external"), s * FAN_GLYPH_FRAC, accent)).into_any_element()
             } else {
                 self.file_icon(k, s, FAN_ICON, scale, palette, cx)
             };
@@ -670,8 +675,8 @@ impl StackPopover {
                 .text_size(px(text::BODY_S))
                 .font_weight(FontWeight::MEDIUM)
                 .truncate()
-                .when(hot, |el| el.bg(accent.hsla()).text_color(on_accent.hsla()))
-                .when(!hot, |el| el.bg(pill.hsla()).shadow(rim(palette)))
+                .when(hot, |el| el.bg(palette.primary_container.hsla()).text_color(accent.hsla()))
+                .when(!hot, |el| el.bg(pill.hsla()).text_color(palette.on_surface.hsla()).shadow(rim(palette)))
                 .child(label);
             let w = s + FAN_LABEL_GAP + label_w;
             let x = if labels_left { c.0 + s / 2.0 - w } else { c.0 - s / 2.0 };
@@ -713,11 +718,13 @@ impl StackPopover {
         out
     }
 
-    fn file_tile(&mut self, i: usize, palette: &MandaraPalette, scale: f32, hover: gpui::Hsla, cx: &mut Context<Self>) -> AnyElement {
+    fn file_tile(&mut self, i: usize, palette: &MandaraPalette, scale: f32, cx: &mut Context<Self>) -> AnyElement {
         let selected = self.selected == Some(i);
         let accent = readable(palette.primary, palette);
         let name = self.files[i].name.clone();
         let icon_el = self.file_icon(i, GRID_ICON, GRID_ICON, scale, palette, cx);
+        // A state layer over whatever tone the tile has.
+        let hover = if selected { palette.primary_container.mix(palette.on_surface, HOVER_ALPHA) } else { palette.on_surface.with_alpha(HOVER_ALPHA) };
         div()
             .id(("stack-file", i))
             .w(px(GRID_TILE_W))
@@ -729,8 +736,10 @@ impl StackPopover {
             .gap(px(GRID_NAME_GAP))
             .rounded(px(crate::style::radius(ROW_RADIUS)))
             .cursor_pointer()
-            .when(selected, |el| el.bg(accent.with_alpha(SELECTED_ALPHA).hsla()))
-            .hover(|s| s.bg(hover))
+            // Tonal cards: the selected file wears the one strong tone.
+            .when(selected, |el| el.bg(palette.primary_container.hsla()))
+            .when(!selected, |el| el.bg(palette.surface_container_high.with_alpha(TILE_ALPHA).hsla()))
+            .hover(move |s| s.bg(hover.hsla()))
             .child(icon_el)
             .when(self.names, |el| {
                 el.child(div().w_full().px(px(GRID_NAME_PAD)).text_center().line_clamp(GRID_NAME_LINES).text_ellipsis().text_size(px(text::LABEL)).line_height(px(GRID_NAME_LINE_H)).when(selected, |el| el.text_color(accent.hsla())).child(name))
@@ -806,7 +815,7 @@ impl Render for StackPopover {
                 StackView::Grid => {
                     body = body.flex_row().flex_wrap().w(px(w - POP_PAD * 2.0));
                     for &i in &shown {
-                        body = body.child(self.file_tile(i, &palette, scale, hover, cx));
+                        body = body.child(self.file_tile(i, &palette, scale, cx));
                     }
                 }
                 _ => {
@@ -814,21 +823,33 @@ impl Render for StackPopover {
                     for &i in &shown {
                         let selected = self.selected == Some(i);
                         let icon_el = self.file_icon(i, LIST_ICON, LIST_ICON, scale, &palette, cx);
+                        let row_hover = if selected { palette.primary_container.mix(palette.on_surface, HOVER_ALPHA).hsla() } else { hover };
                         let e = &self.files[i];
                         body = body.child(
                             div()
                                 .id(("stack-row", i))
                                 .h(px(LIST_ROW_H))
                                 .px(px(ROW_PAD))
-                                .flex()
+                                .row()
                                 .items_center()
                                 .gap(px(ROW_GAP))
                                 .rounded(px(crate::style::radius(ROW_RADIUS)))
                                 .cursor_pointer()
-                                .when(selected, |el| el.bg(accent.with_alpha(SELECTED_ALPHA).hsla()))
-                                .hover(|s| s.bg(hover))
-                                .child(icon_el)
-                                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).child(e.name.clone()))
+                                // Tonal rows: the selected file wears the strong tone.
+                                .when(selected, |el| el.bg(palette.primary_container.hsla()))
+                                .hover(move |s| s.bg(row_hover))
+                                .child(
+                                    div()
+                                        .size(px(ROW_SEAT))
+                                        .flex_none()
+                                        .rounded(px(crate::style::radius(ROW_SEAT_RADIUS)))
+                                        .bg(palette.surface_container_high.hsla())
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .child(icon_el),
+                                )
+                                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).when(selected, |el| el.text_color(accent.hsla())).child(e.name.clone()))
                                 .on_click(cx.listener(move |this, _, _, cx| this.open_file(i, cx)))
                                 .on_mouse_down(MouseButton::Right, cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
                                     cx.stop_propagation();
@@ -856,12 +877,38 @@ impl Render for StackPopover {
             let title = stack_name(&self.stack);
             let header = div()
                 .h(px(POP_HEADER_H))
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(ROW_GAP))
-                .child(icon("folder", text::TITLE, accent))
+                // The folder on its one strong seat.
+                .child(
+                    div()
+                        .size(px(HEADER_SEAT))
+                        .flex_none()
+                        .rounded(px(crate::style::radius(ROW_SEAT_RADIUS)))
+                        .bg(palette.primary_container.hsla())
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(icon("folder", text::TITLE, accent)),
+                )
                 .child(div().flex_1().min_w(px(0.0)).truncate().font_weight(FontWeight::SEMIBOLD).text_size(px(text::TITLE)).child(title))
-                .when(!self.filter.is_empty(), |el| el.child(div().px(px(FILTER_PAD)).h(px(FILTER_H)).rounded_full().flex().items_center().gap(px(FILTER_GAP)).bg(accent.with_alpha(SELECTED_ALPHA).hsla()).text_size(px(text::LABEL)).child(icon("search", text::LABEL, accent)).child(self.filter.clone())))
+                .when(!self.filter.is_empty(), |el| {
+                    el.child(
+                        div()
+                            .px(px(FILTER_PAD))
+                            .h(px(FILTER_H))
+                            .rounded_full()
+                            .flex()
+                            .items_center()
+                            .gap(px(FILTER_GAP))
+                            .bg(palette.primary_container.hsla())
+                            .text_color(accent.hsla())
+                            .text_size(px(text::LABEL))
+                            .child(icon("search", text::LABEL, accent))
+                            .child(self.filter.clone()),
+                    )
+                })
                 .child(
                     div()
                         .id("stack-open-folder")
@@ -872,12 +919,12 @@ impl Render for StackPopover {
                         .items_center()
                         .gap(px(FILTER_GAP))
                         .cursor_pointer()
-                        .bg(wash(WASH_SOFT, &palette).hsla())
+                        .bg(palette.surface_container_high.hsla())
                         .hover(|s| s.bg(hover))
-                        .text_color(accent.hsla())
+                        .text_color(palette.on_surface.hsla())
                         .text_size(px(text::BODY_S))
                         .font_weight(FontWeight::MEDIUM)
-                        .child(icon(crate::bidi::dir_icon("external"), text::BODY_S, accent))
+                        .child(icon(crate::bidi::dir_icon("external"), text::BODY_S, palette.on_surface_variant))
                         .child(t("Open in Files"))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             open_path(&dir, cx);

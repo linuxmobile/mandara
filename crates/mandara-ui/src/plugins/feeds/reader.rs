@@ -13,17 +13,17 @@ use super::super::extras::caption;
 use super::super::panel_fx::{WASH_SOFT, pill_button, readable, wash};
 use super::images::{Fit, Shared};
 use super::{Pictures, library::FeedRow};
-use crate::bidi::Bidi as _;
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::icons::icon;
 use crate::kit::{text, tokens};
 use crate::markdown;
 
 /// The reading column: text width, title size and spacing.
-const TITLE_PX: f32 = 22.0;
-const TITLE_LINE: f32 = 1.3;
+const TITLE_PX: f32 = 28.0;
+const TITLE_LINE: f32 = 1.25;
 const META_GAP_PX: f32 = 6.0;
 const PART_GAP_PX: f32 = 14.0;
-const IMAGE_RADIUS_PX: f32 = 12.0;
+const IMAGE_RADIUS_PX: f32 = 16.0;
 /// Article pictures are at most this tall (logical px).
 const IMAGE_MAX_H_PX: f32 = 420.0;
 const HERO_H_PX: f32 = 220.0;
@@ -31,6 +31,8 @@ const PLACEHOLDER_H_PX: f32 = 34.0;
 const PLACEHOLDER_ICON_PX: f32 = 13.0;
 /// Line height of a summary shown instead of the article.
 const SUMMARY_LINE: f32 = 1.6;
+/// The gap between the header block (source, title) and the content.
+const HEADER_GAP_PX: f32 = 6.0;
 
 /// One piece of a reader document.
 pub enum Part {
@@ -110,10 +112,13 @@ pub fn body(b: Body<'_>, images: &Shared, mono: SharedString, palette: &MandaraP
     let mut column = div().w_full().flex().flex_col().gap(px(PART_GAP_PX));
     let mut meta = div().row().items_center().gap(px(META_GAP_PX)).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla())
         .child(div().text_color(b.accent.hsla()).font_weight(FontWeight::SEMIBOLD).child(b.row.name().to_owned()))
-        .child("·").child(div().font_features(crate::fonts::tabular_nums()).child(b.when));
+        .child("·").child(div().font_features(crate::fonts::tabular_nums()).child(ltr_isolate(&b.when)));
     if let Some(author) = &b.entry.author { meta = meta.child("·").child(div().truncate().child(author.clone())); }
-    column = column.child(meta)
-        .child(div().text_size(px(TITLE_PX)).line_height(gpui::relative(TITLE_LINE)).font_weight(FontWeight::BOLD).child(crate::bidi::paragraph(b.entry.title.clone())));
+    column = column.child(
+        div().flex().flex_col().gap(px(HEADER_GAP_PX))
+            .child(meta)
+            .child(div().text_size(px(TITLE_PX)).line_height(gpui::relative(TITLE_LINE)).font_weight(FontWeight::BOLD).text_color(palette.on_surface.hsla()).child(crate::bidi::paragraph(b.entry.title.clone()))),
+    );
     let has_images = b.doc.is_some_and(|doc| doc.images > 0);
     // The feed's own thumbnail heads the article when the content has no pictures of its own.
     if b.pictures != Pictures::Off && (!has_images || b.pictures == Pictures::Thumbnails) && let Some(src) = &b.entry.image {

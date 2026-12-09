@@ -17,9 +17,10 @@ use super::images::{Key, Request, Slot};
 use super::model::{self, Model, Page, Shared};
 use super::{Gate, Layout, Settings, current};
 use crate::bidi::Bidi as _;
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::icons::icon;
 use crate::kit::{alpha, icon_button, text, tokens};
-use crate::plugins::panel_fx::{CHIP_H_PX, EXPIRY_MARGIN, WASH_SOFT, empty_state, glass_card, header, pill_button, readable, redraw_in, section, wash};
+use crate::plugins::panel_fx::{CHIP_H_PX, EXPIRY_MARGIN, WASH_SOFT, alpha as tone_alpha, empty_state, pill_button, readable, redraw_in, rim, section, wash};
 use crate::text_field::TextField;
 
 /// A card's thumbnail, a compact row's, and the reader's picture width.
@@ -50,6 +51,52 @@ const SECS_PER_DAY: i64 = 86_400;
 const DAYS_PER_YEAR: i64 = 365;
 /// Where to create the installed app; the plugin never registers one.
 pub(super) const APPS_PAGE: &str = "https://www.reddit.com/prefs/apps";
+
+// ── The M3E vocabulary of this plugin ────────────────────────────────────
+//
+// Tonal containers instead of glass, one strong tone (the header's glyph
+// seat), nested tones for depth, and pill-shaped controls. Every value is a
+// shared token or a named constant here.
+
+/// Outer cards (the hero, the list, Discover groups).
+const CARD_RADIUS: f32 = tokens::XL;
+/// Blocks nested inside a card (rows, seats, comment cards).
+const INNER_RADIUS: f32 = tokens::LG;
+/// The header: its glyph seat and height.
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_H: f32 = 44.0;
+/// A row's leading seat and the share of it its glyph fills.
+pub(super) const ROW_SEAT: f32 = 36.0;
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+/// A community monogram's text size and seat radius share.
+const MONOGRAM_PX: f32 = text::BODY;
+const SEAT_RADIUS_SHARE: f32 = 0.34;
+/// Connected pill segments: height, inner inset, padding, gap and label size.
+const SEG_H: f32 = 36.0;
+const SEG_INSET: f32 = 3.0;
+const SEG_PAD_X: f32 = 12.0;
+const SEG_GAP: f32 = 4.0;
+const SEG_TEXT_PX: f32 = text::LABEL + 0.5;
+/// The selected segment's tint `(dark, light)`, and a segment's hover wash.
+const SEG_ACTIVE: (f32, f32) = (0.20, 0.14);
+const SEG_HOVER: f32 = 0.06;
+/// The search and add fields: a 40 px pill.
+const SEARCH_H: f32 = 40.0;
+const SEARCH_PAD_START: f32 = tokens::MD;
+const SEARCH_PAD_END: f32 = tokens::XS;
+const SEARCH_ICON_PX: f32 = 16.0;
+/// Padding inside a post row, and the gap between its parts.
+const ROW_PAD: f32 = tokens::MD;
+const ROW_GAP: f32 = tokens::MD;
+/// The hero card: its padding, gap, seat and supporting-line size.
+const HERO_PAD: f32 = tokens::LG;
+const HERO_GAP: f32 = tokens::MD;
+const HERO_SEAT: f32 = 40.0;
+/// A badge pill's height step below a chip.
+const BADGE_H_STEP: f32 = tokens::SM;
+/// The list card's inner padding: rows keep their own, so they sit 2–8 px
+/// apart inside one grouped container.
+const LIST_PAD: f32 = tokens::XS;
 
 pub(super) struct Fields {
     pub search: Entity<TextField>,
@@ -137,18 +184,76 @@ pub(super) fn covered(post: &Post, settings: &Settings, revealed: bool) -> bool 
 /// Is this post left out of lists entirely?
 pub(super) fn hidden(post: &Post, settings: &Settings) -> bool { post.nsfw && settings.nsfw == Gate::Hide }
 
-/// A small tinted badge (NSFW, Spoiler, flair, OP).
-pub(super) fn badge(icon_name: Option<&'static str>, label: impl Into<SharedString>, tint: Color, _palette: &MandaraPalette) -> gpui::Div {
-    div().h(px(CHIP_H_PX - tokens::SM)).px(px(BADGE_PAD_X_PX)).rounded_full().flex_none().row().items_center().gap(px(tokens::XS))
-        .bg(tint.with_alpha(alpha::SELECTED).hsla()).text_color(tint.hsla()).text_size(px(text::CAPTION)).font_weight(FontWeight::SEMIBOLD)
-        .when_some(icon_name, |el, name| el.child(icon(name, BADGE_ICON_PX, tint)))
+// ── Tonal building blocks ───────────────────────────────────────────────
+
+/// A tonal card: a flat palette fill with the shared corner family and rim,
+/// without the chromatic-glass sheen.
+pub(super) fn tonal_card(fill: Color, radius: f32, p: &MandaraPalette) -> gpui::Div {
+    div().clipped_card_surface(crate::style::radius(radius), Fill(fill, None), rim(p), p)
+}
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
+/// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
+pub(super) fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> gpui::Div {
+    div().size(px(side)).flex_none().rounded(px(crate::style::radius(side * SEAT_RADIUS_SHARE))).bg(fill.hsla())
+        .flex().items_center().justify_center().child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A community's monogram seat: the first letter of its name on a tonal tile.
+pub(super) fn community_seat(name: &str, side: f32, p: &MandaraPalette) -> gpui::Div {
+    let letter = name.chars().find(|c| c.is_alphanumeric()).map(|c| c.to_uppercase().to_string()).unwrap_or_default();
+    div().size(px(side)).flex_none().rounded(px(crate::style::radius(side * SEAT_RADIUS_SHARE))).bg(p.surface_container_high.hsla())
+        .flex().items_center().justify_center().text_size(px(MONOGRAM_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(letter)
+}
+
+/// The panel header: a glyph seat in the one strong tone, the title and its
+/// supporting line, and trailing actions.
+pub(super) fn header(icon_name: &'static str, title: impl Into<SharedString>, subtitle: impl Into<SharedString>, p: &MandaraPalette, trailing: Option<AnyElement>) -> gpui::Div {
+    div().h(px(HEADER_H)).flex_none().row().items_center().gap(px(tokens::MD))
+        .child(seat(icon_name, HEADER_SEAT, p.primary_container, readable(p.primary, p)))
+        .child(
+            div().flex_1().min_w(px(0.0)).flex().flex_col()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(p.on_surface.hsla()).child(title.into()))
+                .child(div().text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).truncate().child(subtitle.into())),
+        )
+        .when_some(trailing, |el, trailing| el.child(trailing))
+}
+
+/// The tonal track of a connected segment group (its fill is set where the
+/// group is built).
+fn segment_group() -> gpui::Div {
+    div().h(px(SEG_H)).flex_none().p(px(SEG_INSET)).rounded_full().row().items_center().gap(px(SEG_GAP))
+}
+
+/// One pill segment: selected segments take the accent tint, the others a
+/// hover wash. The id and click are the caller's.
+fn segment(id: SharedString, label: SharedString, active: bool, p: &MandaraPalette, on_click: impl Fn(&mut Window, &mut App) + 'static) -> gpui::Stateful<gpui::Div> {
+    let ink = if active { readable(p.primary, p) } else { p.on_surface_variant };
+    let hover = p.on_surface.with_alpha(SEG_HOVER).hsla();
+    div().id(id).focusable().tab_index(0).h(px(SEG_H - SEG_INSET * 2.0)).px(px(SEG_PAD_X)).rounded_full().flex_none().row().items_center().gap(px(tokens::XS))
+        .cursor_pointer().text_size(px(SEG_TEXT_PX)).font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM }).text_color(ink.hsla())
+        .when(active, |el| el.bg(ink.with_alpha(tone_alpha(SEG_ACTIVE, p)).hsla()))
+        .when(!active, |el| el.hover(move |s| s.bg(hover)))
+        .child(label)
+        .on_click(move |_, window, cx| on_click(window, cx))
+}
+
+/// A small tinted badge (NSFW, Spoiler, flair, OP): icon and word on the
+/// tint's wash, the ink pushed to a readable lightness.
+pub(super) fn badge(icon_name: Option<&'static str>, label: impl Into<SharedString>, tint: Color, palette: &MandaraPalette) -> gpui::Div {
+    let ink = readable(tint, palette);
+    div().h(px(CHIP_H_PX - BADGE_H_STEP)).px(px(BADGE_PAD_X_PX)).rounded_full().flex_none().row().items_center().gap(px(tokens::XS))
+        .bg(tint.with_alpha(alpha::SELECTED).hsla()).text_color(ink.hsla()).text_size(px(text::CAPTION)).font_weight(FontWeight::SEMIBOLD)
+        .when_some(icon_name, |el, name| el.child(icon(name, BADGE_ICON_PX, ink)))
         .child(label.into())
 }
 
-/// A muted icon and number (score, comments).
+/// A muted icon and number (score, comments), in tabular numerals and kept
+/// left to right inside a right-to-left line.
 pub(super) fn stat(icon_name: &'static str, value: impl Into<SharedString>, p: &MandaraPalette) -> gpui::Div {
+    let value: SharedString = value.into();
     div().row().items_center().gap(px(tokens::XS)).flex_none().font_features(crate::fonts::tabular_nums()).text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla())
-        .child(icon(icon_name, BADGE_ICON_PX, p.on_surface_variant)).child(value.into())
+        .child(icon(icon_name, BADGE_ICON_PX, p.on_surface_variant)).child(crate::bidi::ltr_isolate(value.as_ref()))
 }
 
 /// The picture for `url` at `width × height` logical pixels, or a quiet
@@ -211,8 +316,8 @@ pub(super) fn render(context: &PanelCx, fields: &Fields, p: &MandaraPalette, win
     let page = shared.borrow().page;
     let body = match page {
         Page::Post => super::reader::render(&shared, &settings, p, scale, window, cx),
-        Page::Discover => discover(&shared, &settings, fields, p),
-        Page::Posts => posts(&shared, &settings, fields, p, scale),
+        Page::Discover => discover(&shared, &settings, fields, p, cx),
+        Page::Posts => posts(&shared, &settings, fields, p, scale, cx),
     };
     if visible { model::pump(&shared, cx); }
     let flash = shared.borrow().flash.clone().current(window, cx);
@@ -230,21 +335,17 @@ pub(super) fn render(context: &PanelCx, fields: &Fields, p: &MandaraPalette, win
         .into_any_element()
 }
 
-/// The list page: header, communities, sorts, search and posts.
-fn posts(shared: &Shared, settings: &Rc<Settings>, fields: &Fields, p: &MandaraPalette, scale: f32) -> AnyElement {
+/// The list page: header, communities, the community hero, search and posts.
+fn posts(shared: &Shared, settings: &Rc<Settings>, fields: &Fields, p: &MandaraPalette, scale: f32, cx: &mut App) -> AnyElement {
     let (query, searching, count, loading) = {
         let m = shared.borrow();
         (m.feed.query.clone(), m.searching, m.feed.len(), m.feed.loading)
     };
-    let accent = readable(p.primary, p);
-    let title: SharedString = query.as_ref().map_or_else(|| t("Reddit").into(), |q| q.subreddit.to_string().into());
     let subtitle: SharedString = match &query {
         Some(q) if q.search.is_some() => tf("Results for “{words}”", &[("words", &q.search.as_deref().unwrap_or_default())]).into(),
-        Some(q) if count > 0 => tf("{sort} · {count} posts", &[("sort", &tr(sort_label(q.sort))), ("count", &count)]).into(),
-        Some(q) => tr(sort_label(q.sort)).into(),
-        None => t("Your communities").into(),
+        _ => t("Your communities").into(),
     };
-    let trailing = div().row().items_center().gap(px(tokens::XS))
+    let trailing = div().h(px(BUTTON_PX + tokens::XS * 2.0)).px(px(tokens::XS)).rounded_full().bg(p.surface_container_high.hsla()).row().items_center()
         .child(icon_action("reddit-search", "search", p, |window, cx| {
             let shared = model::model();
             let searching = { let mut m = shared.borrow_mut(); m.searching = !m.searching; m.searching };
@@ -262,34 +363,51 @@ fn posts(shared: &Shared, settings: &Rc<Settings>, fields: &Fields, p: &MandaraP
         .child(icon_action("reddit-discover", "globe", p, |_, cx| update(cx, |m| m.page = Page::Discover)))
         .child(icon_action("reddit-settings", "sliders", p, |_, cx| crate::state::open_studio_at(Some(format!("plugins/{}/settings", super::ID)), cx)));
     let mut column = div().flex_1().min_h_0().flex().flex_col().gap(px(tokens::MD))
-        .child(header("messages", accent, title, subtitle, p, Some(trailing.into_any_element())));
+        .child(header("messages", t("Reddit"), subtitle, p, Some(trailing.into_any_element())));
     let (limited, setup_open) = { let m = shared.borrow(); (settings.client_id.is_empty() || m.feed.limited, m.setup_open) };
     if limited {
         column = column.child(banner(settings.client_id.is_empty(), setup_open, p));
-        if setup_open { return column.child(setup(p)).into_any_element(); }
+        if setup_open { return column.child(div().id("reddit-setup").flex_1().min_h_0().overflow_y_scroll().child(setup(p))).into_any_element(); }
     }
     column = column.child(communities(settings, query.as_ref(), p));
-    if let Some(q) = &query { column = column.child(sorts(q, p)); }
-    if searching { column = column.child(div().h(px(crate::plugins::panel_fx::PILL_H_PX + tokens::SM)).child(fields.search.clone())); }
+    if let Some(card) = hero(query.as_ref(), count, p) { column = column.child(card); }
+    if searching { column = column.child(search_pill(&fields.search, p, cx)); }
     let content = {
         let mut m = shared.borrow_mut();
         if m.feed.len() == 0 {
             match (&m.feed.error, loading) {
                 (_, true) => div().flex().flex_col().gap(px(tokens::SM)).children(waiting(&m, p)).child(skeleton(p)).into_any_element(),
                 (Some(error), false) => problem(error, p, |_, cx| { let shared = model::model(); let want = shared.borrow().want; if let Some(want) = want { shared.borrow_mut().refresh(want); } changed(&shared, cx); }),
-                (None, false) if query.is_none() => empty_state("messages", t("Add a community to start"), t("Open Discover to pick some"), STATE_H_PX, p).into_any_element(),
-                (None, false) => empty_state("messages", t("No posts here yet"), t("Try another sort or community"), STATE_H_PX, p).into_any_element(),
+                (None, false) if query.is_none() => state_card(empty_state("messages", t("Add a community to start"), t("Open Discover to pick some"), STATE_H_PX, p), p),
+                (None, false) => state_card(empty_state("messages", t("No posts here yet"), t("Try another sort or community"), STATE_H_PX, p), p),
             }
+        } else if settings.layout == Layout::Grid {
+            let width = super::panel_width(Layout::Grid) - tokens::LG * 2.0;
+            super::grid::grid_list(&mut m, shared, settings, p, scale, width)
         } else {
-            if settings.layout == Layout::Grid {
-                let width = super::panel_width(Layout::Grid) - tokens::LG * 2.0;
-                super::grid::grid_list(&mut m, shared, settings, p, scale, width)
-            } else {
-                post_list(&mut m, shared, settings, p, scale)
-            }
+            post_list(&mut m, shared, settings, p, scale)
         }
     };
     column.child(content).into_any_element()
+}
+
+/// The community hero: its identity large, the count in tabular numerals and
+/// the sort (and range) as connected pill segments.
+fn hero(query: Option<&Query>, count: usize, p: &MandaraPalette) -> Option<AnyElement> {
+    let q = query?;
+    let summary = if count > 0 {
+        tf("{sort} · {count} posts", &[("sort", &tr(sort_label(q.sort))), ("count", &count)])
+    } else {
+        tr(sort_label(q.sort)).to_string()
+    };
+    Some(tonal_card(p.surface_container, CARD_RADIUS, p).flex_none().p(px(HERO_PAD)).flex().flex_col().gap(px(HERO_GAP))
+        .child(div().row().items_center().gap(px(tokens::MD))
+            .child(community_seat(q.subreddit.as_str(), HERO_SEAT, p))
+            .child(div().flex_1().min_w(px(0.0)).flex().flex_col().gap(px(tokens::XS))
+                .child(div().text_size(px(text::HEADLINE)).font_weight(FontWeight::SEMIBOLD).truncate().text_color(p.on_surface.hsla()).child(q.subreddit.to_string()))
+                .child(div().font_features(crate::fonts::tabular_nums()).text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).truncate().child(summary))))
+        .child(sorts(q, p))
+        .into_any_element())
 }
 
 /// The one-time setup: why an app is needed and where to make it.
@@ -298,9 +416,9 @@ fn setup(p: &MandaraPalette) -> AnyElement {
     let step = |n: usize, line: &'static str| div().row().gap(px(tokens::SM)).items_start()
         .child(div().size(px(CHIP_H_PX - tokens::XS)).flex_none().rounded_full().bg(accent.with_alpha(alpha::SELECTED).hsla()).flex().items_center().justify_center()
             .text_size(px(text::CAPTION)).font_weight(FontWeight::SEMIBOLD).text_color(accent.hsla()).child(n.to_string()))
-        .child(div().flex_1().min_w_0().text_size(px(text::BODY_S)).child(crate::bidi::paragraph(tr(line))));
-    glass_card(p).p(px(tokens::LG)).flex().flex_col().gap(px(tokens::MD))
-        .child(div().row().items_center().gap(px(tokens::SM)).child(icon("key", metrics_tile(), accent))
+        .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY_S)).child(crate::bidi::paragraph(tr(line))));
+    tonal_card(p.surface_container_low, CARD_RADIUS, p).p(px(tokens::LG)).flex().flex_col().gap(px(tokens::MD))
+        .child(div().row().items_center().gap(px(tokens::SM)).child(seat("key", ROW_SEAT, p.surface_container_high, accent))
             .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(t("Connect your own Reddit app"))))
         .child(div().text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).child(crate::bidi::paragraph(t("For scores, comment counts, reply threads and more requests, connect a free app you create. It stays on this computer and reads public posts only."))))
         .child(step(1, tk("Open Reddit's app page and choose “create another app”.")))
@@ -311,8 +429,6 @@ fn setup(p: &MandaraPalette) -> AnyElement {
             .child(pill_button("reddit-studio", Some("sliders"), t("Open settings"), p.on_surface_variant, p, |_, cx| crate::state::open_studio_at(Some(format!("plugins/{}/settings", super::ID)), cx)).focusable().tab_index(0)))
         .into_any_element()
 }
-
-fn metrics_tile() -> f32 { crate::kit::metrics::TILE_ICON }
 
 /// Open a web address off the UI thread.
 pub(super) fn open_link(url: String) {
@@ -344,9 +460,8 @@ fn communities(settings: &Settings, query: Option<&Query>, p: &MandaraPalette) -
     row.into_any_element()
 }
 
-/// Hot, new, top (with its range) and rising.
+/// Hot, new, top (with its range) and rising, as connected pill segments.
 fn sorts(query: &Query, p: &MandaraPalette) -> AnyElement {
-    let accent = readable(p.primary, p);
     let choose = |query: Query| move |_: &mut Window, cx: &mut App| {
         let shared = model::model();
         let want = shared.borrow().want;
@@ -354,19 +469,19 @@ fn sorts(query: &Query, p: &MandaraPalette) -> AnyElement {
         changed(&shared, cx);
     };
     let mut column = div().flex().flex_col().gap(px(tokens::XS)).flex_none();
-    let mut sorts = div().row().gap(px(tokens::XS)).flex_wrap();
+    let mut sorts = segment_group().bg(p.surface_container_high.hsla());
     for sort in Sort::ALL {
         let mut next = query.clone();
         next.sort = sort;
-        sorts = sorts.child(pill_button(SharedString::from(format!("reddit-sort-{}", sort.as_str())), None, tr(sort_label(sort)), if sort == query.sort { accent } else { p.on_surface_variant }, p, choose(next)).focusable().tab_index(0));
+        sorts = sorts.child(segment(SharedString::from(format!("reddit-sort-{}", sort.as_str())), tr(sort_label(sort)).into(), sort == query.sort, p, choose(next)));
     }
     column = column.child(sorts);
     if query.sort == Sort::Top || query.search.is_some() {
-        let mut spans = div().row().gap(px(tokens::XS)).flex_wrap();
+        let mut spans = segment_group().id("reddit-spans").bg(p.surface_container_high.hsla()).overflow_x_scroll();
         for span in Span::ALL {
             let mut next = query.clone();
             next.span = span;
-            spans = spans.child(pill_button(SharedString::from(format!("reddit-span-{}", span.as_str())), None, tr(span_label(span)), if span == query.span { accent } else { p.on_surface_variant }, p, choose(next)).focusable().tab_index(0));
+            spans = spans.child(segment(SharedString::from(format!("reddit-span-{}", span.as_str())), tr(span_label(span)).into(), span == query.span, p, choose(next)));
         }
         column = column.child(spans);
     }
@@ -381,9 +496,9 @@ fn banner(no_app: bool, open: bool, p: &MandaraPalette) -> AnyElement {
     } else {
         t("Reddit didn't accept your app just now, so Mandara is reading its public feeds: one request a minute, without scores or reply threads.")
     };
-    glass_card(p).flex_none().p(px(tokens::MD)).row().items_center().gap(px(tokens::MD))
-        .child(icon("info", crate::kit::metrics::TILE_ICON, amber))
-        .child(div().flex_1().min_w_0().flex().flex_col().gap(px(tokens::XS))
+    tonal_card(p.surface_container_low, CARD_RADIUS, p).flex_none().p(px(tokens::MD)).row().items_center().gap(px(tokens::MD))
+        .child(seat("info", ROW_SEAT, p.surface_container_high, amber))
+        .child(div().flex_1().min_w(px(0.0)).flex().flex_col().gap(px(tokens::XS))
             .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(amber.hsla()).child(t("Limited mode")))
             .child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(crate::bidi::paragraph(line))))
         .child(pill_button("reddit-full-mode", Some(if open { "chevron-up" } else { "key" }), if open { t("Hide steps") } else { t("Set up full mode") }, readable(p.primary, p), p,
@@ -400,17 +515,23 @@ fn waiting(m: &Model, p: &MandaraPalette) -> Option<AnyElement> {
         .into_any_element())
 }
 
-/// Placeholder cards with the shape of real ones.
+/// Placeholder rows with the shape of real ones, in the list's card.
 fn skeleton(p: &MandaraPalette) -> AnyElement {
     let fill = wash(WASH_SOFT, p).hsla();
-    div().flex().flex_col().gap(px(tokens::SM)).children((0..SKELETON_CARDS).map(|_| {
-        glass_card(p).p(px(tokens::MD)).row().gap(px(tokens::MD))
+    tonal_card(p.surface_container_low, CARD_RADIUS, p).p(px(LIST_PAD)).flex().flex_col().gap(px(tokens::XS)).children((0..SKELETON_CARDS).map(|_| {
+        div().p(px(tokens::SM)).rounded(px(crate::style::radius(INNER_RADIUS))).row().items_start().gap(px(ROW_GAP))
+            .child(div().size(px(ROW_SEAT)).flex_none().rounded(px(crate::style::radius(tokens::MD))).bg(fill))
             .child(div().flex_1().flex().flex_col().gap(px(tokens::SM))
                 .child(div().h(px(SKELETON_LINE_PX)).w(gpui::relative(SKELETON_TITLE_W[1] / 2.0)).rounded_full().bg(fill))
                 .child(div().h(px(SKELETON_LINE_PX)).w(gpui::relative(SKELETON_TITLE_W[0])).rounded_full().bg(fill))
                 .child(div().h(px(SKELETON_LINE_PX)).w(gpui::relative(SKELETON_TITLE_W[1])).rounded_full().bg(fill)))
             .child(div().size(px(THUMB_PX)).flex_none().rounded(px(crate::style::radius(THUMB_RADIUS_PX))).bg(fill))
     })).into_any_element()
+}
+
+/// One designed state (empty, error) inside the list's card.
+fn state_card(content: impl IntoElement, p: &MandaraPalette) -> AnyElement {
+    tonal_card(p.surface_container_low, CARD_RADIUS, p).p(px(tokens::MD)).child(content).into_any_element()
 }
 
 /// An error as its own state, with what to do about it.
@@ -424,13 +545,15 @@ pub(super) fn problem(error: &Error, p: &MandaraPalette, retry: impl Fn(&mut Win
         Error::Offline(_) => ("wifi-off", t("You're offline").into()),
         Error::Failed(_) => ("alert", t("Couldn't load this").into()),
     };
-    div().flex().flex_col().items_center().gap(px(tokens::SM))
-        .child(empty_state(icon_name, title, error.to_string(), STATE_H_PX, p))
-        .when(!matches!(error, Error::Missing { .. }), |el| el.child(pill_button("reddit-retry", Some("refresh"), t("Try again"), readable(p.primary, p), p, retry).focusable().tab_index(0)))
-        .into_any_element()
+    state_card(
+        div().flex().flex_col().items_center().gap(px(tokens::SM))
+            .child(empty_state(icon_name, title, error.to_string(), STATE_H_PX, p))
+            .when(!matches!(error, Error::Missing { .. }), |el| el.child(pill_button("reddit-retry", Some("refresh"), t("Try again"), readable(p.primary, p), p, retry).focusable().tab_index(0))),
+        p,
+    )
 }
 
-/// The posts, virtualised: only rows on screen are built.
+/// The posts, virtualised: only rows on screen are built, in one grouped card.
 fn post_list(m: &mut Model, shared: &Shared, settings: &Rc<Settings>, p: &MandaraPalette, scale: f32) -> AnyElement {
     let state = m.feed.list.clone();
     let shared = shared.clone();
@@ -438,7 +561,7 @@ fn post_list(m: &mut Model, shared: &Shared, settings: &Rc<Settings>, p: &Mandar
     let palette = p.clone();
     let now = chrono::Utc::now().timestamp();
     let lang = mandara_i18n::language();
-    list(state, move |index, _, cx| {
+    let rows = list(state, move |index, _, cx| {
         let row = mandara_i18n::with_language(Some(lang), || {
             let mut m = shared.borrow_mut();
             if index >= m.feed.len() { return footer(&m, &palette); }
@@ -451,7 +574,8 @@ fn post_list(m: &mut Model, shared: &Shared, settings: &Rc<Settings>, p: &Mandar
         });
         model::pump_soon(&shared, cx);
         row
-    }).w_full().flex_1().into_any_element()
+    }).w_full().flex_1().min_h_0();
+    tonal_card(p.surface_container_low, CARD_RADIUS, p).flex_1().min_h_0().flex().flex_col().p(px(LIST_PAD)).child(rows).into_any_element()
 }
 
 /// The end of the list: more, loading, an error or the end.
@@ -483,20 +607,22 @@ fn more(cx: &mut App) {
     changed(&shared, cx);
 }
 
-/// One post in the list, as a card or a compact row.
+/// One post in the list: a calm row with its community seat, title,
+/// supporting line, compact stats and, when it has one, its thumbnail.
 fn card(m: &mut Model, post: &Post, settings: &Settings, revealed: bool, p: &MandaraPalette, scale: f32, now: i64, index: usize) -> AnyElement {
     let compact = settings.layout == Layout::Compact;
     let covered = covered(post, settings, revealed);
     let front = m.feed.query.as_ref().is_some_and(|q| FRONT_PAGES.iter().any(|name| q.subreddit.same(name)));
     let thumb_px = if compact { COMPACT_THUMB_PX } else { THUMB_PX };
     let thumb = post.thumb.as_ref().filter(|_| settings.images).map(|thumb| picture(m, &thumb.url, thumb_px, thumb_px, covered, scale, THUMB_RADIUS_PX, p));
-    let mut meta = div().row().items_center().gap(px(tokens::XS)).text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).min_w_0();
+    let mut meta = div().row().items_center().gap(px(tokens::XS)).text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).min_w(px(0.0));
     if front { meta = meta.child(div().font_weight(FontWeight::SEMIBOLD).flex_none().child(format!("r/{}", post.subreddit))).child("·"); }
-    meta = meta.child(div().truncate().child(format!("u/{}", post.author))).child("·").child(div().flex_none().child(age(post.created, now)));
+    meta = meta.child(div().truncate().child(format!("u/{}", post.author))).child("·")
+        .child(div().flex_none().font_features(crate::fonts::tabular_nums()).child(crate::bidi::ltr_isolate(&age(post.created, now))));
     let mut badges = div().row().items_center().gap(px(tokens::SM)).flex_wrap()
         .when(!post.limited, |el| el.child(stat("arrow-up", count(post.score), p)).child(stat("message", count(post.comments as i64), p)));
-    if post.nsfw { badges = badges.child(badge(None, t("NSFW"), p.urgent_coral, p)); }
-    if post.spoiler { badges = badges.child(badge(None, t("Spoiler"), p.warning_amber, p)); }
+    if post.nsfw { badges = badges.child(badge(Some("eye-off"), t("NSFW"), p.urgent_coral, p)); }
+    if post.spoiler { badges = badges.child(badge(Some("alert"), t("Spoiler"), p.warning_amber, p)); }
     if post.stickied { badges = badges.child(badge(Some("pin"), t("Pinned"), p.success_emerald, p)); }
     if let Some(flair) = &post.flair && !compact { badges = badges.child(badge(None, flair.to_string(), p.tertiary, p)); }
     match post.kind {
@@ -517,45 +643,54 @@ fn card(m: &mut Model, post: &Post, settings: &Settings, revealed: bool, p: &Man
     let focus = p.primary.with_alpha(alpha::SELECTED).hsla();
     let row = if compact {
         div().id(SharedString::from(format!("reddit-post-{index}"))).focusable().tab_index(0).cursor_pointer()
-            .px(px(tokens::SM)).py(px(tokens::SM)).rounded(px(crate::style::radius(tokens::MD))).row().items_center().gap(px(tokens::MD))
+            .p(px(tokens::SM)).rounded(px(crate::style::radius(INNER_RADIUS))).row().items_start().gap(px(tokens::MD))
             .hover(move |s| s.bg(hover)).focus_visible(move |s| s.bg(focus))
             .when_some(thumb, |el, thumb| el.child(thumb))
-            .child(div().flex_1().min_w_0().flex().flex_col().gap(px(tokens::XS)).child(title).child(div().row().items_center().gap(px(tokens::SM)).child(badges).child(meta)))
+            .child(div().flex_1().min_w(px(0.0)).flex().flex_col().gap(px(tokens::XS)).child(title).child(meta).child(badges))
             .on_click(open)
     } else {
-        glass_card(p).id(SharedString::from(format!("reddit-post-{index}"))).focusable().tab_index(0).cursor_pointer()
-            .p(px(tokens::MD)).row().items_start().gap(px(tokens::MD))
+        div().id(SharedString::from(format!("reddit-post-{index}"))).focusable().tab_index(0).cursor_pointer()
+            .p(px(ROW_PAD)).rounded(px(crate::style::radius(INNER_RADIUS))).row().items_start().gap(px(ROW_GAP))
             .hover(move |s| s.bg(hover)).focus_visible(move |s| s.bg(focus))
-            .child(div().flex_1().min_w_0().flex().flex_col().gap(px(tokens::XS)).child(meta).child(title).child(badges))
+            .child(community_seat(&post.subreddit, ROW_SEAT, p))
+            .child(div().flex_1().min_w(px(0.0)).flex().flex_col().gap(px(tokens::XS)).child(title).child(meta).child(badges))
             .when_some(thumb, |el, thumb| el.child(thumb))
             .on_click(open)
     };
-    div().w_full().pb(px(if compact { tokens::XS } else { tokens::SM })).child(row).into_any_element()
+    div().w_full().pb(px(tokens::XS)).child(row).into_any_element()
 }
 
 /// Your communities (reorder, remove) and a starter list by topic.
-fn discover(shared: &Shared, settings: &Rc<Settings>, fields: &Fields, p: &MandaraPalette) -> AnyElement {
+fn discover(shared: &Shared, settings: &Rc<Settings>, fields: &Fields, p: &MandaraPalette, cx: &mut App) -> AnyElement {
     let accent = readable(p.primary, p);
     let back = icon_action("reddit-discover-back", crate::bidi::dir_icon("chevron-left"), p, |_, cx| update(cx, |m| m.page = Page::Posts));
     let subtitle = tf("{count} in your list", &[("count", &settings.subscriptions.len())]);
+    let title_card = tonal_card(p.surface_container, CARD_RADIUS, p).flex_1().min_w(px(0.0)).p(px(HERO_PAD)).row().items_center().gap(px(tokens::MD))
+        .child(seat("globe", HERO_SEAT, p.primary_container, accent))
+        .child(div().flex_1().min_w(px(0.0)).flex().flex_col()
+            .child(div().text_size(px(text::HEADLINE)).font_weight(FontWeight::SEMIBOLD).truncate().text_color(p.on_surface.hsla()).child(t("Communities")))
+            .child(div().text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).font_features(crate::fonts::tabular_nums()).truncate().child(subtitle)));
     let mut column = div().id("reddit-discover").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().gap(px(tokens::MD))
-        .child(div().row().items_center().gap(px(tokens::SM)).child(back).child(div().flex_1().min_w_0().child(header("globe", accent, t("Communities"), subtitle, p, None))))
-        .child(div().h(px(crate::plugins::panel_fx::PILL_H_PX + tokens::SM)).flex_none().child(fields.add.clone()));
+        .child(div().row().items_center().gap(px(tokens::SM)).child(back).child(title_card))
+        .child(add_pill(&fields.add, p, cx));
     let _ = shared;
     if !settings.subscriptions.is_empty() {
         column = column.child(section(tk("Your communities"), p, None));
+        let mut group = tonal_card(p.surface_container_low, CARD_RADIUS, p).p(px(LIST_PAD)).flex().flex_col().gap(px(tokens::XS));
         let last = settings.subscriptions.len() - 1;
         for (index, sub) in settings.subscriptions.iter().enumerate() {
             let (open, up, down, remove) = (sub.clone(), sub.clone(), sub.clone(), sub.clone());
-            column = column.child(div().id(SharedString::from(format!("reddit-mine-{index}"))).flex_none().h(px(crate::kit::metrics::ROW_H)).px(px(tokens::SM))
-                .rounded(px(crate::style::radius(tokens::MD))).row().items_center().gap(px(tokens::XS))
+            group = group.child(div().id(SharedString::from(format!("reddit-mine-{index}"))).flex_none().h(px(crate::kit::metrics::ROW_H)).px(px(tokens::SM))
+                .rounded(px(crate::style::radius(INNER_RADIUS))).row().items_center().gap(px(tokens::XS))
                 .hover(|s| s.bg(p.on_surface.with_alpha(alpha::HOVER).hsla()))
-                .child(div().id(SharedString::from(format!("reddit-mine-open-{index}"))).flex_1().min_w_0().cursor_pointer().focusable().tab_index(0)
+                .child(community_seat(sub.as_str(), ROW_SEAT - tokens::SM, p))
+                .child(div().id(SharedString::from(format!("reddit-mine-open-{index}"))).flex_1().min_w(px(0.0)).cursor_pointer().focusable().tab_index(0)
                     .text_size(px(text::BODY)).truncate().child(sub.to_string()).on_click(move |_, _, cx| { let _ = super::open(open.as_str(), cx); }))
                 .when(index > 0, |el| el.child(icon_button(SharedString::from(format!("reddit-up-{index}")), "chevron-up", BUTTON_PX, p.on_surface_variant, None, move |_, cx| super::move_subscription(up.as_str(), -1, cx))))
                 .when(index < last, |el| el.child(icon_button(SharedString::from(format!("reddit-down-{index}")), "chevron-down", BUTTON_PX, p.on_surface_variant, None, move |_, cx| super::move_subscription(down.as_str(), 1, cx))))
                 .child(icon_button(SharedString::from(format!("reddit-remove-{index}")), "trash", BUTTON_PX, p.on_surface_variant, None, move |_, cx| super::unsubscribe(remove.as_str(), cx))));
         }
+        column = column.child(group);
     }
     for (group, category) in super::starter::CATEGORIES.iter().enumerate() {
         column = column.child(div().row().items_center().gap(px(tokens::SM)).flex_none().child(icon(category.icon, BADGE_ICON_PX + tokens::XS, accent)).child(section(category.name, p, None)));
@@ -572,3 +707,20 @@ fn discover(shared: &Shared, settings: &Rc<Settings>, fields: &Fields, p: &Manda
     column.into_any_element()
 }
 
+/// A text field in the M3E search pill: the field's own design inside a
+/// round frame with its leading glyph.
+fn field_pill(field: &Entity<TextField>, icon_name: &'static str, p: &MandaraPalette, cx: &mut App) -> AnyElement {
+    let focused = crate::components::inputs::embed(field, cx);
+    let frame = crate::components::inputs::search_frame(div(), SEARCH_H / 2.0, focused, p);
+    // The pill is the M3E shape whatever the user's corner scale; the other
+    // input designs keep their own.
+    let frame = if crate::style::input_design() == crate::components::InputDesign::Classic { frame.rounded_full() } else { frame };
+    frame.h(px(SEARCH_H)).flex_none().pad_start(px(SEARCH_PAD_START)).pad_end(px(SEARCH_PAD_END)).row().items_center().gap(px(tokens::SM))
+        .child(icon(icon_name, SEARCH_ICON_PX, p.on_surface_variant))
+        .child(div().flex_1().min_w(px(0.0)).child(field.clone()))
+        .into_any_element()
+}
+
+fn search_pill(field: &Entity<TextField>, p: &MandaraPalette, cx: &mut App) -> AnyElement { field_pill(field, "search", p, cx) }
+
+fn add_pill(field: &Entity<TextField>, p: &MandaraPalette, cx: &mut App) -> AnyElement { field_pill(field, "plus", p, cx) }

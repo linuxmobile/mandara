@@ -1,10 +1,12 @@
 //! Prayer times plugin: next prayer + countdown in the bar; a dashboard
-//! panel with a live countdown hero (dotted progress ring between the
-//! previous and next prayer), a bilingual timeline of the day with a "now"
-//! rail, Hijri + Gregorian dates, daylight length and Qibla bearing.
-//! Location and method come from `[plugins.settings.prayer-times]`
-//! (defaults: El-Mandara, Egyptian method). Opt-in: shipped but disabled
-//! until enabled in Studio → Plugins.
+//! panel whose hero is the next prayer (its name, time and live countdown
+//! around a dotted progress ring between the previous and next prayer),
+//! the bilingual timeline of the day as a seated list (the next prayer in
+//! the one strong tone), Hijri + Gregorian dates, daylight length, the
+//! last third and Qibla bearing. Location and method come from
+//! `[plugins.settings.prayer-times]` (defaults: El-Mandara, Egyptian
+//! method). Opt-in: shipped but disabled until enabled in Studio →
+//! Plugins.
 //!
 //! The three days of astronomical times around today are computed once per
 //! day and settings change, and every label is formatted once per minute
@@ -18,9 +20,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use chrono::{Datelike, Local, NaiveDate, NaiveDateTime, NaiveTime, Offset as _, TimeDelta, Timelike};
-use gpui::{AnyElement, App, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::FluentBuilder as _, px, size};
+use gpui::{AnyElement, App, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::FluentBuilder as _, px, size};
 use mandara_config::ShellConfig;
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{Lang, t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::prayer::{self, AsrSchool, Location, Method, Prayer, PrayerTimes};
@@ -29,11 +31,12 @@ use serde_json::json;
 
 use super::{adhan, fn_view, plugin_lang};
 use super::settings_cache::{ConfigSettings, SettingsCache};
-use crate::bidi::Bidi as _;
+use crate::bidi::{Bidi as _, ltr_isolate};
 use super::panel_fx::{
-    Cached, HEADER_CHIP_PX, HEADER_H, PanelShape, SMALL_ICON_PX, arabic_digits, dot_ring, glass_card, glow, icon_chip, partner,
-    percent_text, readable, redraw_in, rim,
+    Cached, HEADER_H, arabic_digits, dot_ring, meter, partner, percent_text, readable, redraw_in, rim,
 };
+use crate::components::surfaces::{CardSurface as _, Fill};
+use crate::components::tonal::Tonal;
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::{card, reveal, text, tokens};
@@ -45,6 +48,11 @@ mod day_events;
 use day_events::surrounding_prayers;
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, grouped rows
+// without dividers, seats for glyphs, one strong tone, and one hero. The
+// panel's block heights are pinned (see `panel_height_is_unchanged`), so
+// the language lives in the tones, seats and type inside them.
 
 const PANEL_W: f32 = 372.0;
 const PAD: f32 = 14.0;
@@ -69,66 +77,95 @@ const PANEL_H: f32 = PAD * 2.0 + HEADER_H + GAP + HEADER_EXTRA_GAP + HERO_H + GA
 /// under the stats while it has something to say.
 const ADHAN_ROW_H: f32 = super::panel_fx::PILL_H_PX;
 
-/// Header: Arabic date size and gap.
-const HIJRI_AR_PX: f32 = 14.0;
-const HIJRI_GAP_PX: f32 = 5.0;
-/// Hero: gradient angle, background tones (dark / light: lightness, chroma
-/// share, chroma cap for primary and tertiary), padding / gap, the ring
-/// (diameter, dots, dot size), its track alpha and the text sizes.
-const HERO_ANGLE_DEG: f32 = 125.0;
-const HERO_DARK: [(f32, f32, f32); 2] = [(0.30, 0.55, 0.075), (0.22, 0.5, 0.06)];
-const HERO_LIGHT: [(f32, f32, f32); 2] = [(0.93, 0.35, 0.045), (0.96, 0.3, 0.035)];
-const HERO_PAD_PX: f32 = 14.0;
-const HERO_GAP_PX: f32 = tokens::LG;
-const RING_D_PX: f32 = 108.0;
-const RING_DOTS: usize = 52;
-const RING_DOT_PX: f32 = 4.0;
+/// Header: its glyph seat, gaps, and the Hijri date pill (height, padding,
+/// Arabic date size, gap between its parts and gap above the Latin line).
+const HEADER_SEAT_PX: f32 = 36.0;
+const HEADER_GAP_PX: f32 = tokens::MD;
+const HEADER_TITLE_GAP_PX: f32 = 1.0;
+const HIJRI_PILL_H_PX: f32 = 18.0;
+const HIJRI_PILL_PAD_PX: f32 = 8.0;
+const HIJRI_AR_PX: f32 = 12.0;
+const HIJRI_GAP_PX: f32 = 4.0;
+const HIJRI_STACK_GAP_PX: f32 = 2.0;
+/// The header's two type lines share one tight leading, so the 38 px header
+/// holds both without leaning into the gap below.
+const HEADER_LEADING: f32 = 1.2;
+
+/// The panel's cards: Material 3 Expressive's outer container radius.
+const CARD_RADIUS_PX: f32 = 20.0;
+/// A glyph seat: its corner as a share of its side, and its glyph as one.
+const SEAT_RADIUS_SHARE: f32 = 0.33;
+const SEAT_GLYPH_SHARE: f32 = 0.52;
+
+/// Hero: padding / gap, the ring (diameter, dots, dot size), its track
+/// alpha and the type sizes.
+const HERO_PAD_PX: f32 = 12.0;
+const HERO_GAP_PX: f32 = tokens::MD;
+const RING_D_PX: f32 = 104.0;
+const RING_DOTS: usize = 48;
+const RING_DOT_PX: f32 = 3.5;
 const RING_TRACK_ALPHA: (f32, f32) = (0.16, 0.12);
-const HERO_NAME_AR_PX: f32 = 19.0;
+const HERO_NAME_AR_PX: f32 = 17.0;
 const HERO_KICKER_PX: f32 = 10.5;
-const HERO_NAME_PX: f32 = 21.0;
-const HERO_CLOCK_PX: f32 = 28.0;
+const HERO_NAME_PX: f32 = 24.0;
+const HERO_TIME_PILL_H_PX: f32 = 22.0;
+const HERO_TIME_PILL_PAD_PX: f32 = 8.0;
+const HERO_CLOCK_PX: f32 = 30.0;
 const HERO_CLOCK_LINE_PX: f32 = 32.0;
-const HERO_LINE_GAP_PX: f32 = 1.0;
-/// Timeline: rail width, node sizes (next / other / marker / inner dot),
-/// glow, the name pill (inset, padding, radius, alphas), icon size, the
-/// "in …" badge and the time column width (24 h / 12 h).
-const RAIL_W_PX: f32 = 2.0;
-const RAIL_COL_PX: f32 = 14.0;
-const NODE_NEXT_PX: f32 = 12.0;
-const NODE_PX: f32 = 8.0;
-const NODE_MARKER_PX: f32 = 6.0;
-const NODE_INNER_PX: f32 = 5.0;
-const NODE_GLOW: (f32, f32) = (0.5, 8.0);
-const NODE_FUTURE_ALPHA: f32 = 0.22;
-const RAIL_OFF_ALPHA: (f32, f32) = (0.12, 0.10);
-const ROW_GAP_PX: f32 = tokens::SM;
-const ROW_PILL_INSET_PX: f32 = tokens::XS;
-const ROW_PILL_PAD_PX: f32 = 10.0;
-const ROW_PILL_RADIUS_PX: f32 = tokens::MD;
-const ROW_PILL_ALPHA: (f32, f32) = (0.14, 0.11);
-const ROW_INNER_GAP_PX: f32 = 9.0;
-const ROW_ICON_PX: f32 = 15.0;
-const ROW_ICON_ALPHA: (f32, f32) = (0.6, 0.9);
-const ROW_NAME_DIM_ALPHA: f32 = 0.78;
-const BADGE_H_PX: f32 = 18.0;
-const BADGE_PAD_PX: f32 = 7.0;
-const BADGE_ALPHA: f32 = 0.18;
+/// The name's line box and the leading of the kicker and the supporting
+/// line, so the hero's column fits its pinned height.
+const HERO_NAME_LINE_PX: f32 = 30.0;
+const HERO_SMALL_LEADING: f32 = 1.3;
+const HERO_LINE_GAP_PX: f32 = 2.0;
+
+/// Timeline: the row's inset from its card, its radius, inner padding and
+/// gap, the seat's side, the Arabic name size, the "in …" badge and the
+/// time column's width (24 h / 12 h).
+const ROW_INSET_PX: f32 = tokens::XS;
+const ROW_RADIUS_PX: f32 = tokens::MD;
+const ROW_PAD_X_PX: f32 = tokens::SM;
+const ROW_GAP_PX: f32 = tokens::SM + 2.0;
+const ROW_SEAT_PX: f32 = 30.0;
+const ROW_AR_PX: f32 = 13.0;
+const BADGE_H_PX: f32 = 20.0;
+const BADGE_PAD_PX: f32 = 8.0;
 const BADGE_TEXT_PX: f32 = 10.5;
-const ROW_AR_PX: f32 = 13.5;
-const ROW_AR_ALPHA: (f32, f32) = (0.6, 0.85);
-const ROW_TIME_PAST_ALPHA: f32 = 0.7;
 const TIME_W_24H_PX: f32 = 44.0;
 const TIME_W_12H_PX: f32 = 66.0;
-/// Stats: inner padding / gaps and the gap between cards.
-const STAT_PAD_PX: f32 = 11.0;
-const STAT_LINE_GAP_PX: f32 = 2.0;
-const STAT_ICON_GAP_PX: f32 = 5.0;
+/// Passed rows (and the sunrise marker) keep this share of their ink: dim
+/// enough to read as past, above the contrast small text needs.
+const PAST_INK_ALPHA: f32 = 0.72;
+const PAST_SEAT_ALPHA: f32 = 0.6;
+/// The sunrise marker's seat is half-there: it is not a prayer.
+const MARKER_SEAT_ALPHA: f32 = 0.5;
+/// The current row's seat and badge over `primary_container`.
+const NEXT_SEAT_ALPHA: f32 = 0.16;
+const NEXT_BADGE_ALPHA: f32 = 0.16;
+/// The Arabic name of a passed row keeps this share of the variant ink.
+const PAST_AR_ALPHA: f32 = 0.7;
+
+/// The sidebar card's compact list: seat, gap, padding, Arabic name size,
+/// the header's seat, the countdown pill and the progress line.
+const SIDEBAR_SEAT_PX: f32 = 26.0;
+const SIDEBAR_GAP_PX: f32 = tokens::SM;
+const SIDEBAR_PAD_X_PX: f32 = tokens::XS;
+const SIDEBAR_AR_PX: f32 = 12.0;
+const SIDEBAR_HEADER_SEAT_PX: f32 = 30.0;
+const SIDEBAR_PILL_H_PX: f32 = 22.0;
+const SIDEBAR_PILL_PAD_PX: f32 = 8.0;
+/// The progress line between the card's header and its list: the share of
+/// the day between prayers already passed.
+const SIDEBAR_METER_H_PX: f32 = 4.0;
+
+/// Stats: a tile's padding, line gap, seat side and the gap between tiles.
+const STAT_PAD_PX: f32 = 10.0;
+const STAT_LINE_GAP_PX: f32 = 1.0;
+const STAT_SEAT_PX: f32 = 26.0;
 const STATS_GAP_PX: f32 = tokens::SM;
-/// Bar chip / sidebar glyph sizes and the chip's gap.
+
+/// Bar chip: its glyph and the gap to its text.
 const BAR_ICON_PX: f32 = 14.0;
 const BAR_GAP_PX: f32 = 6.0;
-const SIDEBAR_ICON_PX: f32 = 15.0;
 
 // ── Time & calendar ──────────────────────────────────────────────────────
 
@@ -509,6 +546,8 @@ struct Texts {
     hijri_ar: (SharedString, &'static str, SharedString),
     hijri_line: SharedString,
     at_line: SharedString,
+    /// The next prayer's own time, for the hero's time pill.
+    next_time: SharedString,
     times: [SharedString; TIMELINE_ROWS],
     in_span: SharedString,
     bar_soon: bool,
@@ -553,6 +592,7 @@ fn build_texts(day: &Day, s: &Settings, key: TextKey) -> Texts {
         hijri_ar: (arabic_digits(&y.to_string()).into(), arabic_month, arabic_digits(&d.to_string()).into()),
         hijri_line: format!("{d} {} · {}", t(latin_month), day.now.format(t("%a %-d %b"))).into(),
         at_line: tf("at {time} · after {prayer} {since}", &[("time", &fmt_time(at.time(), s.h24)), ("prayer", &pname(day.prev.0)), ("since", &fmt_time(day.prev.1.time(), s.h24))]).into(),
+        next_time: fmt_time(at.time(), s.h24).into(),
         times: day.today().times.map(|(_, time)| SharedString::from(fmt_time(time, s.h24))),
         in_span: tf("in {span}", &[("span", &span)]).into(),
         bar_soon: soon,
@@ -565,41 +605,66 @@ fn build_texts(day: &Day, s: &Settings, key: TextKey) -> Texts {
 
 // ── Views ────────────────────────────────────────────────────────────────
 
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
+/// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(side * SEAT_RADIUS_SHARE)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card in `fill`, rounded `radius` (already scaled), carrying the
+/// theme's specular rim.
+fn tonal_card(fill: Color, palette: &MandaraPalette, radius: f32) -> Div {
+    div().clipped_card_surface(radius, Fill(fill, None), rim(palette), palette)
+}
+
 fn header(txt: &Texts, palette: &MandaraPalette, arabic: SharedString) -> impl IntoElement {
-    let accent = readable(palette.primary, palette);
     let (year, month, day) = txt.hijri_ar.clone();
     div()
         .h(px(HEADER_H))
-        .flex()
+        .row()
         .items_center()
-        .gap(px(tokens::MD))
-        .child(icon_chip("crescent", accent, HEADER_CHIP_PX))
+        .gap(px(HEADER_GAP_PX))
+        .child(seat("crescent", HEADER_SEAT_PX, palette.primary_container, palette.primary))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().child(t("Prayer times")))
-                .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(txt.subtitle.clone())),
+                .gap(px(HEADER_TITLE_GAP_PX))
+                .child(div().text_size(px(text::TITLE)).line_height(gpui::relative(HEADER_LEADING)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).whitespace_nowrap().child(t("Prayer times")))
+                .child(div().text_size(px(text::BODY_S)).line_height(gpui::relative(HEADER_LEADING)).text_color(palette.on_surface_variant.hsla()).truncate().child(txt.subtitle.clone())),
         )
         .child(
             div()
                 .flex()
                 .flex_col()
-                .items_end()
+                .cross_end()
                 .flex_none()
+                .gap(px(HIJRI_STACK_GAP_PX))
                 .child(
                     // Laid out right-to-left by hand (day · month · year) so
                     // mixed Arabic words and digits never depend on bidi.
                     div()
+                        .h(px(HIJRI_PILL_H_PX))
+                        .px(px(HIJRI_PILL_PAD_PX))
+                        .rounded_full()
+                        .bg(palette.surface_container_high.hsla())
                         .flex()
                         .items_center()
                         .gap(px(HIJRI_GAP_PX))
                         .font_family(arabic)
                         .text_size(px(HIJRI_AR_PX))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(accent.hsla())
+                        .text_color(palette.primary.hsla())
                         .child(year)
                         .child(month)
                         .child(day),
@@ -607,6 +672,7 @@ fn header(txt: &Texts, palette: &MandaraPalette, arabic: SharedString) -> impl I
                 .child(
                     div()
                         .text_size(px(text::LABEL))
+                        .line_height(gpui::relative(HEADER_LEADING))
                         .font_features(tabular_nums())
                         .text_color(palette.on_surface_variant.hsla())
                         .whitespace_nowrap()
@@ -615,16 +681,11 @@ fn header(txt: &Texts, palette: &MandaraPalette, arabic: SharedString) -> impl I
         )
 }
 
-/// Hero backdrop tone from a theme colour: `(lightness, chroma share, cap)`.
-fn hero_tone(c: Color, (l, share, cap): (f32, f32, f32)) -> Color {
-    c.with_lightness(l).with_chroma((c.chroma() * share).min(cap))
-}
-
+/// The hero: the next prayer around the ring of the day's progress, its
+/// name, time and live countdown beside it.
 fn hero(day: &Day, txt: &Texts, clock: SharedString, palette: &MandaraPalette, arabic: SharedString, display: SharedString, radius: f32) -> impl IntoElement {
     let accent = readable(palette.primary, palette);
     let accent2 = readable(partner(palette.primary), palette);
-    let tones = if palette.is_dark { HERO_DARK } else { HERO_LIGHT };
-    let (bg_a, bg_b) = (hero_tone(palette.primary, tones[0]), hero_tone(palette.tertiary, tones[1]));
     let next = day.next.0;
     let frac = day.elapsed();
     let track = palette.on_surface.with_alpha(super::panel_fx::alpha(RING_TRACK_ALPHA, palette));
@@ -633,141 +694,143 @@ fn hero(day: &Day, txt: &Texts, clock: SharedString, palette: &MandaraPalette, a
         .flex_col()
         .items_center()
         .child(div().font_family(arabic).text_size(px(HERO_NAME_AR_PX)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(next.name_ar()))
-        .child(div().text_size(px(text::LABEL)).font_features(tabular_nums()).text_color(palette.on_surface_variant.hsla()).child(percent_text(frac)))
+        .child(div().text_size(px(text::LABEL)).font_features(tabular_nums()).text_color(accent.hsla()).child(ltr_isolate(&percent_text(frac))))
         .into_any_element();
-    div()
-        .relative()
+    tonal_card(palette.surface_container_low, palette, radius)
         .h(px(HERO_H))
-        .rounded(px(radius))
-        .overflow_hidden()
-        .bg(oklab_gradient(HERO_ANGLE_DEG, bg_a, bg_b))
-        .shadow(rim(palette))
+        .px(px(HERO_PAD_PX))
+        .row()
+        .items_center()
+        .gap(px(HERO_GAP_PX))
+        .child(dot_ring(frac, RING_D_PX, RING_DOTS, RING_DOT_PX, accent, accent2, track, inner))
         .child(
             div()
-                .absolute()
-                .top_0()
-                .left_0()
-                .size_full()
-                .px(px(HERO_PAD_PX))
+                .flex_1()
+                .min_w(px(0.0))
                 .flex()
-                .items_center()
-                .gap(px(HERO_GAP_PX))
-                .child(dot_ring(frac, RING_D_PX, RING_DOTS, RING_DOT_PX, accent, accent2, track, inner))
+                .flex_col()
+                .gap(px(HERO_LINE_GAP_PX))
+                .child(div().text_size(px(HERO_KICKER_PX)).line_height(gpui::relative(HERO_SMALL_LEADING)).font_weight(FontWeight::BOLD).text_color(accent.hsla()).child(t("NEXT PRAYER")))
                 .child(
                     div()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .flex()
-                        .flex_col()
-                        .gap(px(HERO_LINE_GAP_PX))
-                        .child(div().text_size(px(HERO_KICKER_PX)).font_weight(FontWeight::BOLD).text_color(accent.hsla()).child(t("NEXT PRAYER")))
-                        .child(div().text_size(px(HERO_NAME_PX)).font_weight(FontWeight::SEMIBOLD).child(pname(next)))
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::SM))
+                        .child(div().text_size(px(HERO_NAME_PX)).line_height(px(HERO_NAME_LINE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).whitespace_nowrap().truncate().child(pname(next)))
                         .child(
                             div()
-                                .font_family(display)
+                                .h(px(HERO_TIME_PILL_H_PX))
+                                .px(px(HERO_TIME_PILL_PAD_PX))
+                                .rounded_full()
+                                .bg(palette.surface_container_high.hsla())
+                                .flex_none()
+                                .flex()
+                                .items_center()
+                                .text_size(px(text::BODY))
+                                .font_weight(FontWeight::SEMIBOLD)
                                 .font_features(tabular_nums())
-                                .text_size(px(HERO_CLOCK_PX))
-                                .line_height(px(HERO_CLOCK_LINE_PX))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(palette.on_surface.hsla())
-                                .child(clock),
-                        )
-                        .child(div().text_size(px(text::BODY_S)).font_features(tabular_nums()).text_color(palette.on_surface_variant.hsla()).child(txt.at_line.clone())),
-                ),
+                                .text_color(palette.on_surface_variant.hsla())
+                                .child(ltr_isolate(&txt.next_time)),
+                        ),
+                )
+                .child(
+                    div()
+                        .font_family(display)
+                        .font_features(tabular_nums())
+                        .text_size(px(HERO_CLOCK_PX))
+                        .line_height(px(HERO_CLOCK_LINE_PX))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
+                        .child(ltr_isolate(&clock)),
+                )
+                .child(div().text_size(px(text::BODY_S)).line_height(gpui::relative(HERO_SMALL_LEADING)).font_features(tabular_nums()).text_color(palette.on_surface_variant.hsla()).truncate().child(txt.at_line.clone())),
         )
 }
 
-/// One half of the timeline rail, filled `fill` (0..1) from the top.
-fn rail_half(fill: f32, visible: bool, on: Color, off: Color) -> impl IntoElement {
-    div().flex_1().w(px(RAIL_W_PX)).when(visible, |el| {
-        el.rounded_full().bg(off.hsla()).child(div().w_full().h(gpui::relative(fill.clamp(0.0, 1.0))).rounded_full().bg(on.hsla()))
-    })
+/// One surface's list measurements: row height, seat side, inner gap,
+/// horizontal padding, the Arabic name's size and whether it shows it.
+#[derive(Copy, Clone)]
+struct ListLook {
+    row_h: f32,
+    seat: f32,
+    gap: f32,
+    pad_x: f32,
+    arabic_px: f32,
+    show_arabic: bool,
 }
 
-fn timeline(day: &Day, times_txt: &[SharedString], in_span: SharedString, live: bool, h24: bool, palette: &MandaraPalette, arabic: SharedString, row_h: f32, show_arabic: bool) -> impl IntoElement {
-    let pick = |(dark, light): (f32, f32)| super::panel_fx::alpha((dark, light), palette);
-    let accent = readable(palette.primary, palette);
-    let accent2 = readable(partner(palette.primary), palette);
-    let off = palette.on_surface.with_alpha(pick(RAIL_OFF_ALPHA));
+/// The panel's roomy list and the sidebar card's compact one.
+const PANEL_LIST: ListLook = ListLook { row_h: ROW_H, seat: ROW_SEAT_PX, gap: ROW_GAP_PX, pad_x: ROW_PAD_X_PX, arabic_px: ROW_AR_PX, show_arabic: true };
+const SIDEBAR_LIST: ListLook = ListLook { row_h: SIDEBAR_ROW_H, seat: SIDEBAR_SEAT_PX, gap: SIDEBAR_GAP_PX, pad_x: SIDEBAR_PAD_X_PX, arabic_px: SIDEBAR_AR_PX, show_arabic: true };
+
+/// The day's prayers as one seated list: every prayer keeps its glyph, its
+/// name (and Arabic name) and its tabular time; passed ones are muted, the
+/// sunrise marker stays quiet, and the next prayer is the one strong tone.
+fn timeline(day: &Day, times_txt: &[SharedString], in_span: SharedString, live: bool, h24: bool, palette: &MandaraPalette, arabic: SharedString, look: ListLook) -> impl IntoElement {
     let date = day.now.date();
     let times = &day.today().times;
     let at: [NaiveDateTime; TIMELINE_ROWS] = std::array::from_fn(|i| date.and_time(times[i].1));
-    // How far `now` has travelled between row i and row i + 1.
-    let seg = |i: usize| -> f32 {
-        match (at.get(i), at.get(i + 1)) {
-            (Some(a), Some(b)) if live => ((day.now - *a).num_seconds() as f32 / (*b - *a).num_seconds().max(1) as f32).clamp(0.0, 1.0),
-            _ => 0.0,
-        }
-    };
     let next_today = (live && day.next.1.date() == date).then_some(day.next.0);
-    let n = times.len();
-    let frame = crate::shell::frame_color(palette);
     let time_w = if h24 { TIME_W_24H_PX } else { TIME_W_12H_PX };
+    // The current row is the one strong tone: Material's container pair keeps
+    // its own text readable in every theme.
+    let tonal = Tonal::of(palette);
+    let on_next = tonal.on_primary_container;
     div().flex().flex_col().children(times.iter().enumerate().map(move |(i, (p, _))| {
         let p = *p;
         let past = live && at[i] <= day.now;
         let is_next = next_today == Some(p);
         let marker = !p.is_prayer();
-        let line_color = accent.mix(accent2, i as f32 / n as f32);
-        // The rail meets the node halfway down each row.
-        let top_fill = if i == 0 { 0.0 } else { (seg(i - 1) * 2.0 - 1.0).clamp(0.0, 1.0) };
-        let bottom_fill = (seg(i) * 2.0).clamp(0.0, 1.0);
-        let node_px = if marker { NODE_MARKER_PX } else { NODE_PX };
-        let node = if is_next {
-            div()
-                .size(px(NODE_NEXT_PX))
-                .rounded_full()
-                .bg(accent.hsla())
-                .shadow(vec![glow(accent.with_alpha(NODE_GLOW.0), NODE_GLOW.1, 1.0, 0.0)])
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(div().size(px(NODE_INNER_PX)).rounded_full().bg(frame.hsla()))
-        } else if past {
-            div().size(px(node_px)).rounded_full().bg(line_color.hsla())
-        } else {
-            div().size(px(node_px)).rounded_full().bg(palette.on_surface.with_alpha(NODE_FUTURE_ALPHA).hsla())
-        };
-        let name_color = if is_next {
-            accent
+        let name_ink = if is_next {
+            on_next
         } else if past || marker {
-            palette.on_surface_variant.with_alpha(ROW_NAME_DIM_ALPHA)
+            palette.on_surface_variant.with_alpha(PAST_INK_ALPHA)
         } else {
             palette.on_surface
         };
-        let dim = |(past_a, future_a): (f32, f32)| if past { past_a } else { future_a };
+        let ar_ink = if is_next {
+            on_next
+        } else if past || marker {
+            palette.on_surface_variant.with_alpha(PAST_AR_ALPHA)
+        } else {
+            palette.on_surface_variant
+        };
+        let seat_fill = if is_next {
+            on_next.with_alpha(NEXT_SEAT_ALPHA)
+        } else if marker {
+            palette.surface_container_high.with_alpha(MARKER_SEAT_ALPHA)
+        } else {
+            palette.surface_container_high
+        };
+        let seat_ink = if is_next {
+            on_next
+        } else if past || marker {
+            palette.on_surface_variant.with_alpha(PAST_SEAT_ALPHA)
+        } else {
+            palette.on_surface_variant
+        };
+        let time = times_txt.get(i).map_or("", |s| &s[..]);
         div()
-            .h(px(row_h))
+            .h(px(look.row_h))
+            .px(px(ROW_INSET_PX))
             .flex()
             .items_center()
-            .gap(px(ROW_GAP_PX))
-            .child(
-                div()
-                    .w(px(RAIL_COL_PX))
-                    .h_full()
-                    .flex_none()
-                    .relative()
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .child(rail_half(top_fill, i > 0, line_color, off))
-                    .child(div().h(px(0.0)).relative().flex().items_center().justify_center().child(node))
-                    .child(rail_half(bottom_fill, i + 1 < n, line_color, off)),
-            )
             .child(
                 div()
                     .flex_1()
                     .min_w(px(0.0))
-                    .h(px(row_h - ROW_PILL_INSET_PX))
-                    .px(px(ROW_PILL_PAD_PX))
-                    .rounded(px(crate::style::radius(ROW_PILL_RADIUS_PX)))
-                    .when(is_next, |el| el.bg(accent.with_alpha(pick(ROW_PILL_ALPHA)).hsla()))
-                    .flex()
+                    .h(px(look.row_h - ROW_INSET_PX))
+                    .px(px(look.pad_x))
+                    .rounded(px(crate::style::radius(ROW_RADIUS_PX)))
+                    .when(is_next, |el| el.bg(tonal.primary_container.hsla()))
+                    .row()
                     .items_center()
-                    .gap(px(ROW_INNER_GAP_PX))
-                    .child(icon(prayer_icon(p), ROW_ICON_PX, if is_next { accent } else { palette.on_surface_variant.with_alpha(dim(ROW_ICON_ALPHA)) }))
+                    .gap(px(look.gap))
+                    .child(seat(prayer_icon(p), look.seat, seat_fill, seat_ink))
                     .child(
                         div()
+                            .min_w(px(0.0))
+                            .truncate()
                             .text_size(px(if marker { text::BODY_S } else { text::BODY }))
                             .font_weight(if is_next {
                                 FontWeight::SEMIBOLD
@@ -776,7 +839,7 @@ fn timeline(day: &Day, times_txt: &[SharedString], in_span: SharedString, live: 
                             } else {
                                 FontWeight::MEDIUM
                             })
-                            .text_color(name_color.hsla())
+                            .text_color(name_ink.hsla())
                             .child(pname(p)),
                     )
                     .when(is_next, |el| {
@@ -785,67 +848,70 @@ fn timeline(day: &Day, times_txt: &[SharedString], in_span: SharedString, live: 
                                 .h(px(BADGE_H_PX))
                                 .px(px(BADGE_PAD_PX))
                                 .rounded_full()
-                                .bg(accent.with_alpha(BADGE_ALPHA).hsla())
+                                .bg(on_next.with_alpha(NEXT_BADGE_ALPHA).hsla())
+                                .flex_none()
                                 .flex()
                                 .items_center()
                                 .text_size(px(BADGE_TEXT_PX))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .font_features(tabular_nums())
-                                .text_color(accent.hsla())
+                                .text_color(on_next.hsla())
                                 .child(in_span.clone()),
                         )
                     })
                     .child(div().flex_1())
-                    .when(show_arabic, |el| {
+                    .when(look.show_arabic, |el| {
                         el.child(
                             div()
+                                .flex_none()
                                 .font_family(arabic.clone())
-                                .text_size(px(ROW_AR_PX))
-                                .text_color(if is_next { accent.hsla() } else { palette.on_surface_variant.with_alpha(dim(ROW_AR_ALPHA)).hsla() })
+                                .text_size(px(look.arabic_px))
+                                .text_color(ar_ink.hsla())
                                 .child(p.name_ar()),
                         )
                     })
                     .child(
                         div()
                             .w(px(time_w))
-                            .flex()
-                            .justify_end()
+                            .flex_none()
+                            .text_end()
                             .font_features(tabular_nums())
-                            .text_size(px(text::BODY))
+                            .text_size(px(text::BODY_S))
                             .font_weight(if is_next { FontWeight::SEMIBOLD } else { FontWeight::NORMAL })
-                            .text_color(if past && !is_next { palette.on_surface_variant.with_alpha(ROW_TIME_PAST_ALPHA).hsla() } else { palette.on_surface.hsla() })
-                            .child(times_txt.get(i).cloned().unwrap_or_default()),
+                            .text_color(name_ink.hsla())
+                            .child(ltr_isolate(time)),
                     ),
             )
     }))
 }
 
 fn stat(icon_name: &'static str, label: &'static str, value: SharedString, tint: Color, palette: &MandaraPalette, radius: f32) -> impl IntoElement {
-    glass_card(palette)
+    let ink = readable(tint, palette);
+    tonal_card(palette.surface_container_low, palette, radius)
         .flex_1()
         .min_w(px(0.0))
         .h(px(STATS_H))
-        .rounded(px(radius))
         .px(px(STAT_PAD_PX))
         .flex()
-        .flex_col()
-        .justify_center()
-        .gap(px(STAT_LINE_GAP_PX))
+        .items_center()
+        .gap(px(tokens::SM))
+        .child(seat(icon_name, STAT_SEAT_PX, palette.surface_container_high, ink))
         .child(
             div()
+                .flex_1()
+                .min_w(px(0.0))
                 .flex()
-                .items_center()
-                .gap(px(STAT_ICON_GAP_PX))
-                .child(icon(icon_name, SMALL_ICON_PX, tint))
-                .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(label)),
+                .flex_col()
+                .gap(px(STAT_LINE_GAP_PX))
+                .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(label))
+                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).font_features(tabular_nums()).text_color(palette.on_surface.hsla()).truncate().child(value)),
         )
-        .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).font_features(tabular_nums()).truncate().child(value))
 }
 
 fn stats(txt: &Texts, palette: &MandaraPalette, r: f32) -> impl IntoElement {
     let [daylight, third, qibla] = txt.stats.clone();
     div()
-        .flex()
+        .row()
         .gap(px(STATS_GAP_PX))
         .child(stat("sun", t("Daylight"), daylight, palette.warning_amber, palette, r))
         .child(stat("moon", t("Last third"), third, readable(palette.tertiary, palette), palette, r))
@@ -902,8 +968,8 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
         let remaining = day.remaining();
         let clock = clock.borrow_mut().get(remaining.num_seconds(), |_| fmt_clock(remaining));
         let f = fonts(cx);
-        // Cards concentric with the panel's rounded corners.
-        let r = PanelShape::of(cx).inner(PAD);
+        // Expressive containers: 20 px outer cards, nested seats at 12.
+        let r = crate::style::radius(CARD_RADIUS_PX);
         if p.progress() > 0.0 {
             // Tick the countdown on the next whole second.
             redraw_in(until_next_second(), window, cx);
@@ -923,10 +989,14 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
             .child(reveal(
                 &p,
                 2,
-                match &shown {
-                    Some((other, times)) => timeline(other, times, SharedString::default(), false, s.h24, palette, f.arabic.clone(), ROW_H, true),
-                    None => timeline(&day, &txt.times, txt.in_span.clone(), true, s.h24, palette, f.arabic.clone(), ROW_H, true),
-                },
+                // One tonal card holds the day's rows, grouped without dividers.
+                tonal_card(palette.surface_container_low, palette, r)
+                    .flex()
+                    .flex_col()
+                    .child(match &shown {
+                        Some((other, times)) => timeline(other, times, SharedString::default(), false, s.h24, palette, f.arabic.clone(), PANEL_LIST).into_any_element(),
+                        None => timeline(&day, &txt.times, txt.in_span.clone(), true, s.h24, palette, f.arabic.clone(), PANEL_LIST).into_any_element(),
+                    }),
             ))
             .child(div().h(px(GAP)))
             .child(reveal(&p, 3, stats(&txt, palette, r)))
@@ -948,7 +1018,7 @@ pub fn register(r: &mut PluginRegistry) {
                 let txt = texts(&day, &s);
                 let accent = if txt.bar_soon { readable(palette.primary, palette) } else { palette.tertiary };
                 div()
-                    .flex()
+                    .row()
                     .items_center()
                     .gap(px(BAR_GAP_PX))
                     .font_features(tabular_nums())
@@ -977,14 +1047,31 @@ pub fn register(r: &mut PluginRegistry) {
                     .gap(px(tokens::SM))
                     .child(
                         div()
-                            .flex()
+                            .row()
                             .items_center()
                             .gap(px(tokens::SM))
-                            .child(icon("crescent", SIDEBAR_ICON_PX, accent))
-                            .child(div().flex_1().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).child(t("Prayer times")))
-                            .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).font_features(tabular_nums()).text_color(accent.hsla()).child(txt.sidebar.clone())),
+                            .child(seat("crescent", SIDEBAR_HEADER_SEAT_PX, palette.primary_container, palette.primary))
+                            .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).truncate().child(t("Prayer times")))
+                            .child(
+                                div()
+                                    .h(px(SIDEBAR_PILL_H_PX))
+                                    .px(px(SIDEBAR_PILL_PAD_PX))
+                                    .rounded_full()
+                                    .bg(palette.surface_container_high.hsla())
+                                    .flex_none()
+                                    .flex()
+                                    .items_center()
+                                    .text_size(px(text::LABEL))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .font_features(tabular_nums())
+                                    .text_color(accent.hsla())
+                                    .child(txt.sidebar.clone()),
+                            ),
                     )
-                    .child(timeline(&day, &txt.times, txt.in_span.clone(), true, s.h24, palette, fonts(cx).arabic, SIDEBAR_ROW_H, true))
+                    // What the old rail showed, as one quiet line: how far
+                    // the day has moved from the previous prayer to the next.
+                    .child(meter(day.elapsed(), SIDEBAR_METER_H_PX, accent, readable(partner(palette.primary), palette), palette))
+                    .child(timeline(&day, &txt.times, txt.in_span.clone(), true, s.h24, palette, fonts(cx).arabic, SIDEBAR_LIST))
                     .into_any_element()
             }),
             window,

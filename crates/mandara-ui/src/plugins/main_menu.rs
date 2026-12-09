@@ -1,14 +1,15 @@
 //! The main menu (right-click empty bar space, or `mandara msg menu`): a
 //! small control center. A rail on the start side holds the menu's own
-//! pages (Home, Apps, Look) and, under a rule (and a "Panels" caption in
+//! pages (Home, Apps, Look) and, under a gap (and a "Panels" caption in
 //! the full rail), shortcuts that open another panel in the menu's place.
 //! The header holds Studio, the power menu and close; the rail repeats
 //! none of them.
 //!
 //! * Home: you (picture, name, user@host, uptime, version) over your
 //!   wallpaper, on a scrim that keeps them readable on any picture; what's
-//!   playing with its controls, or the time and weather; the quick toggles
-//!   (the sidebar's quick settings) and the output volume.
+//!   playing with its controls (or a named empty state), and the time and
+//!   weather; the quick toggles (the sidebar's quick settings) and the
+//!   output volume.
 //! * Apps: launcher, wallpapers, sidebar, Studio, screenshot, clipboard
 //!   history, desktop edit mode, reload the config.
 //! * Look: light / dark, next theme, the themes themselves, wallpapers.
@@ -34,11 +35,11 @@ use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui};
 use mandara_i18n::{t, tf, tk, tr};
 use mandara_plugins::{CommandSpec, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry};
 use mandara_services::MediaCommand;
-use mandara_theme::{MandaraPalette, ThemeSource, catalog};
+use mandara_theme::{Color, MandaraPalette, ThemeSource, catalog};
 use serde_json::json;
 
 use super::fn_view_observing;
-use crate::bidi::Bidi as _;
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::{card, icon_button, reveal, text, tokens};
@@ -53,7 +54,7 @@ const WIDTH: f32 = 760.0;
 /// labels took, so the cards keep their size either way.
 const WIDTH_COMPACT: f32 = 640.0;
 /// Before the first measurement (the menu is as tall as its page).
-const HEIGHT: f32 = 468.0;
+const HEIGHT: f32 = 520.0;
 /// Size changes smaller than this don't resize the panel.
 const SIZE_EPSILON: f32 = 0.5;
 const PAD: f32 = 12.0;
@@ -64,16 +65,16 @@ const PAD: f32 = 12.0;
 /// width. Compact hides the names and takes the old icon-only width back.
 const RAIL_W: f32 = 168.0;
 const RAIL_COMPACT_W: f32 = 48.0;
-const RAIL_BUTTON: f32 = 32.0;
-const RAIL_ICON: f32 = 17.0;
+const RAIL_BUTTON: f32 = 40.0;
+const RAIL_ICON: f32 = 18.0;
 /// The compact rail keeps the original icon size and the open page's
 /// light tint.
 const RAIL_COMPACT_ICON: f32 = 16.0;
 const RAIL_ON_TINT: f32 = 0.18;
 const RAIL_GAP: f32 = 3.0;
-/// The hairline between the rail's groups (as wide as the icons).
-const RAIL_RULE_ALPHA: f32 = 0.3;
-const RAIL_COMPACT_RULE_W: f32 = 20.0;
+/// The gap between the rail's groups (its pages, then the panels): a tone
+/// change with the caption, never a divider line.
+const RAIL_GROUP_GAP: f32 = tokens::MD;
 /// The full rail's "Panels" caption over the shortcuts: its inset matches
 /// the rows' text.
 const RAIL_CAPTION_PAD: f32 = 2.0;
@@ -94,6 +95,10 @@ const RAIL_LATTICE_PX: f32 = 96.0;
 const RAIL_ORNAMENT: Ornament = Ornament::motif(Motif::Mashrabiya, 0.0);
 /// CSS angle of a gradient running from the top down.
 const DOWN_DEG: f32 = 180.0;
+/// CSS angle of the profile's shade, from the reading start: mirrored in
+/// right-to-left layouts.
+const SHADE_ANGLE_LTR: f32 = 90.0;
+const SHADE_ANGLE_RTL: f32 = 270.0;
 
 /// Rail shortcuts: a panel of its own each (icon, plugin id, name).
 const SHORTCUTS: [(&str, &str, &str); 7] = [
@@ -105,21 +110,43 @@ const SHORTCUTS: [(&str, &str, &str); 7] = [
     ("calendar", "clock", tk("Calendar")),
     ("bell", "notifications", tk("Notifications")),
 ];
-/// Header buttons.
-const HEADER_H: f32 = 36.0;
-const HEADER_BUTTON: f32 = 30.0;
+/// Header: its height, the glyph seat and the trailing buttons, and the
+/// page title set a step above body text.
+const HEADER_H: f32 = 48.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_BUTTON: f32 = 40.0;
+const PAGE_TITLE: f32 = 20.0;
+/// A glyph seat's corner radius and glyph as shares of its side: a rounded
+/// square, the M3E shape for glyph containers.
+const SEAT_RADIUS_SHARE: f32 = 0.3;
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+/// A section header's glyph seat, and a value / shortcut pill.
+const SECTION_SEAT: f32 = 28.0;
+const PILL_H: f32 = 22.0;
 /// Home: the profile card, the avatar, the quick toggles' column.
-const PROFILE_H: f32 = 132.0;
+const PROFILE_H: f32 = 144.0;
 const AVATAR: f32 = 76.0;
+/// The avatar's initials and its fallback glyph, as shares of its side.
+const AVATAR_INITIALS_SHARE: f32 = 0.36;
+const AVATAR_GLYPH_SHARE: f32 = 0.4;
+/// The profile's hero name and its uptime / version pills.
+const NAME_TEXT: f32 = 20.0;
+/// The pills' fill: the scrim's own ink, so it only ever darkens the ground
+/// under their white text (and their contrast can only improve on the
+/// scrim the profile's contrast test covers).
+const PROFILE_PILL_H: f32 = 22.0;
+const PROFILE_PILL_FILL: f32 = 0.45;
+const PROFILE_PILL_ICON: f32 = 12.0;
 const TOGGLES_W: f32 = 268.0;
 /// Media card art and transport buttons.
-const ART: f32 = 76.0;
+const ART: f32 = 64.0;
 const TRANSPORT: f32 = 30.0;
 /// Clock card text.
 const CLOCK_TEXT: f32 = 40.0;
-/// Action tiles (Apps, Look, Session), three to a row, and the theme
-/// swatches.
-const TILE_ICON: f32 = 22.0;
+/// Action tiles (Apps, Look, Session), three to a row, their glyph seats,
+/// and the theme swatches.
+const TILE_SEAT: f32 = 40.0;
+const TILE_SEAT_COMPACT: f32 = 32.0;
 const TILES_PER_ROW: usize = 3;
 /// The Look page: its one row of tiles, then the themes, three to a row.
 const LOOK_TILES_H: f32 = 84.0;
@@ -308,6 +335,78 @@ fn apply_theme(id: String, cx: &mut App) {
     });
 }
 
+// ── Material 3 Expressive pieces ────────────────────────────────────────
+
+/// The ink over the profile picture: white at `alpha`, for its text and
+/// glyphs (the scrim under them keeps it readable on any picture).
+fn picture_ink(alpha: f32) -> Color {
+    Color::oklch(1.0, 0.0, 0.0).with_alpha(alpha)
+}
+
+/// A glyph on its rounded tonal seat: the lead of a header, a section or a
+/// row. The seat is a rounded square, its glyph half its side.
+fn seat(glyph: &'static str, side: f32, fill: Color, ink: Color) -> gpui::Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(side * SEAT_RADIUS_SHARE)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(glyph, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A quiet pill: a value, a shortcut or a state word on a tonal fill.
+fn pill(label: impl Into<gpui::SharedString>, fill: Color, ink: Color) -> gpui::Div {
+    div()
+        .h(px(PILL_H))
+        .px(px(tokens::SM))
+        .flex_none()
+        .rounded_full()
+        .bg(fill.hsla())
+        .row()
+        .items_center()
+        .gap(px(tokens::XS))
+        .text_size(px(text::LABEL))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(ink.hsla())
+        .child(label.into())
+}
+
+/// A section header: a small glyph seat, the title and an optional trailing
+/// value. Groups are told apart by these headers and their tone, never a
+/// divider.
+fn section_head(glyph: &'static str, title: impl Into<gpui::SharedString>, palette: &MandaraPalette, trailing: Option<gpui::AnyElement>) -> gpui::Div {
+    div()
+        .row()
+        .items_center()
+        .gap(px(tokens::SM))
+        .child(seat(glyph, SECTION_SEAT, palette.surface_container_high, palette.primary))
+        .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(title.into()))
+        .when_some(trailing, |el, t| el.child(t))
+}
+
+/// A pill on the profile picture: a glyph and label in white ink over the
+/// scrim's own darker fill, with tabular numerals for the values it carries.
+fn profile_pill(glyph: &'static str, label: impl Into<gpui::SharedString>, palette: &MandaraPalette) -> gpui::Div {
+    div()
+        .h(px(PROFILE_PILL_H))
+        .px(px(tokens::SM))
+        .flex_none()
+        .rounded_full()
+        .bg(profile_scrim(palette).with_alpha(PROFILE_PILL_FILL).hsla())
+        .row()
+        .items_center()
+        .gap(px(tokens::XS))
+        .font_features(tabular_nums())
+        .text_size(px(text::LABEL))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(picture_ink(SOFT_TEXT).hsla())
+        .child(icon(glyph, PROFILE_PILL_ICON, picture_ink(SOFT_TEXT)))
+        .child(label.into())
+}
+
 // ── You ─────────────────────────────────────────────────────────────────
 
 /// How long [`me`] reuses what it read from the system.
@@ -373,34 +472,59 @@ fn profile(palette: &MandaraPalette, tc: &TileCx, cx: &App) -> gpui::AnyElement 
     let me = me();
     let cfg = config(cx).read(cx).snapshot();
     let wall = mandara_config::desktop::effective_wallpaper(cfg.wallpaper.path.as_ref(), &cfg.wallpaper.variants, None, cfg.theme.mode.is_dark()).and_then(|p| crate::wallpaper::still_ready(&p));
+    // No user data (a bare container, a locked passwd): the card still names
+    // who the menu belongs to, in the shell's own words.
+    let name = if me.name.is_empty() { t("User").to_string() } else { me.name.clone() };
+    let initials = mandara_services::accounts::initials(&name);
+    let face: gpui::AnyElement = if initials.is_empty() {
+        icon("user", AVATAR * AVATAR_GLYPH_SHARE, palette.on_primary).into_any_element()
+    } else {
+        div().child(initials).into_any_element()
+    };
     let avatar = match &me.picture {
         Some(p) => img(p.clone()).size(px(AVATAR)).rounded_full().object_fit(ObjectFit::Cover).into_any_element(),
         None => div()
             .size(px(AVATAR))
+            .flex_none()
             .rounded_full()
             .bg(palette.primary.hsla())
             .flex()
             .items_center()
             .justify_center()
-            .text_size(px(AVATAR * 0.36))
+            .text_size(px(AVATAR * AVATAR_INITIALS_SHARE))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(palette.on_primary.hsla())
-            .child(mandara_services::accounts::initials(&me.name))
+            .child(face)
             .into_any_element(),
     };
-    let white = gpui::white();
+    let identity = match (me.login.is_empty(), me.host.is_empty()) {
+        (false, _) => format!("{}@{}", me.login, me.host),
+        (true, false) => me.host.clone(),
+        (true, true) => t("Menu").to_string(),
+    };
+    let up = uptime().map(|up| {
+        let up = ltr_isolate(&up);
+        tf("Up {time}", &[("time", &up)])
+    });
     let scrim = profile_scrim(palette);
     let lines = div()
+        .flex_1()
         .flex()
         .flex_col()
         .gap(px(LINE_GAP))
         .min_w(px(0.0))
-        .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(white).truncate().child(me.name))
-        .child(div().text_size(px(text::BODY_S)).text_color(white.opacity(SOFT_TEXT)).truncate().child(format!("{}@{}", me.login, me.host)))
-        .when_some(uptime(), |el, up| {
-            el.child(div().text_size(px(text::BODY_S)).text_color(white.opacity(SOFT_TEXT)).child(tf("Up {time}", &[("time", &up)])))
-        })
-        .child(div().text_size(px(text::LABEL)).text_color(white.opacity(SOFT_TEXT)).child(format!("Mandara {}", mandara_services::self_update::running_version())));
+        .child(div().text_size(px(NAME_TEXT)).font_weight(FontWeight::SEMIBOLD).text_color(picture_ink(1.0).hsla()).truncate().child(crate::bidi::paragraph(name)))
+        .child(div().text_size(px(text::BODY_S)).text_color(picture_ink(SOFT_TEXT).hsla()).truncate().child(ltr_isolate(&identity)))
+        .child(
+            div()
+                .row()
+                .flex_wrap()
+                .gap(px(tokens::XS))
+                .pt(px(tokens::XS))
+                .when_some(up, |el, up| el.child(profile_pill("timer", up, palette)))
+                .child(profile_pill("sparkles", ltr_isolate(&format!("Mandara {}", mandara_services::self_update::running_version())), palette)),
+        );
+    let shade = if crate::bidi::rtl() { SHADE_ANGLE_RTL } else { SHADE_ANGLE_LTR };
     card_decoration::plain(div().id("menu-home-profile"), palette, tc)
         .relative()
         .h(px(PROFILE_H))
@@ -409,9 +533,9 @@ fn profile(palette: &MandaraPalette, tc: &TileCx, cx: &App) -> gpui::AnyElement 
         .when_some(wall, |el, w| {
             el.child(img(ImageSource::from(w)).absolute().top_0().left_0().size_full().object_fit(ObjectFit::Cover))
         })
-        .child(div().absolute().top_0().left_0().size_full().bg(mandara_core::oklab_gradient(90.0, mandara_theme::Color::oklcha(0.12, 0.0, 0.0, SHADE.0), mandara_theme::Color::oklcha(0.12, 0.0, 0.0, SHADE.1))))
+        .child(div().absolute().inset_0().bg(mandara_core::oklab_gradient(shade, mandara_theme::Color::oklcha(0.12, 0.0, 0.0, SHADE.0), mandara_theme::Color::oklcha(0.12, 0.0, 0.0, SHADE.1))))
         .child(
-            div().absolute().top_0().left_0().size_full().px(px(tokens::LG)).flex().items_center().child(
+            div().absolute().inset_0().px(px(tokens::LG)).flex().items_center().child(
                 // You, on the scrim: a soft dark shadow of you and your text,
                 // running in from the card's start edge (and off its top and
                 // bottom, which clip it) and fading out just past the text,
@@ -420,7 +544,7 @@ fn profile(palette: &MandaraPalette, tc: &TileCx, cx: &App) -> gpui::AnyElement 
                 div()
                     .relative()
                     .min_w(px(0.0))
-                    .flex()
+                    .row()
                     .items_center()
                     .gap(px(tokens::LG))
                     .child(
@@ -428,8 +552,8 @@ fn profile(palette: &MandaraPalette, tc: &TileCx, cx: &App) -> gpui::AnyElement 
                             .absolute()
                             .top(px(-PROFILE_H))
                             .bottom(px(-PROFILE_H))
-                            .left(px(-PROFILE_H))
-                            .right_0()
+                            .inset_start(px(-PROFILE_H))
+                            .inset_end(px(0.0))
                             .shadow(vec![gpui::BoxShadow {
                                 color: scrim.hsla(),
                                 offset: gpui::point(px(0.0), px(0.0)),
@@ -445,49 +569,63 @@ fn profile(palette: &MandaraPalette, tc: &TileCx, cx: &App) -> gpui::AnyElement 
         .into_any_element()
 }
 
-/// What's playing, or nothing.
-fn media(palette: &MandaraPalette, tc: &TileCx, cx: &App) -> Option<gpui::AnyElement> {
+/// What's playing with its controls, or a calm named empty state: the card
+/// keeps its place either way, so the dashboard never collapses silently.
+fn media(palette: &MandaraPalette, tc: &TileCx, cx: &App) -> gpui::AnyElement {
     let hub = crate::hub::hub(cx).read(cx);
-    let m = hub.media.as_ref().filter(|m| !m.title.is_empty())?;
+    let card = || home_card("menu-home-media", Ornament::motif(Motif::Rings, 24.0), palette, tc);
+    let Some(m) = hub.media.as_ref().filter(|m| !m.title.is_empty()) else {
+        return card()
+            .flex_1()
+            .row()
+            .items_center()
+            .gap(px(tokens::MD))
+            .child(seat("music", SECTION_SEAT, palette.surface_container_high, palette.on_surface_variant))
+            .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(t("Nothing playing")))
+            .into_any_element();
+    };
     let playing = m.status == mandara_services::PlaybackStatus::Playing;
     let art = match &m.art_path {
         Some(p) => img(p.clone()).size(px(ART)).rounded(px(tokens::MD)).object_fit(ObjectFit::Cover).into_any_element(),
-        None => div().size(px(ART)).rounded(px(tokens::MD)).bg(palette.surface_container_high.hsla()).flex().items_center().justify_center().child(icon("music", ART * 0.4, palette.on_surface_variant)).into_any_element(),
+        None => div().size(px(ART)).flex_none().rounded(px(tokens::MD)).bg(palette.surface_container_high.hsla()).flex().items_center().justify_center().child(icon("music", ART * 0.4, palette.on_surface_variant)).into_any_element(),
     };
-    let transport = |id: &'static str, glyph: &'static str, command: MediaCommand| {
-        icon_button(id, glyph, TRANSPORT, palette.on_surface, None, move |_, cx| super::media::send(cx, command.clone()))
+    // One accented action (play / pause), the rest tonal: the header's power
+    // button stays the panel's only filled primary.
+    let transport = |id: &'static str, glyph: &'static str, command: MediaCommand, filled: bool| {
+        let (ink, bg) = if filled { (palette.primary, palette.primary_container) } else { (palette.on_surface_variant, palette.surface_container_high) };
+        icon_button(id, glyph, TRANSPORT, ink, Some(bg), move |_, cx| super::media::send(cx, command.clone()))
     };
-    Some(
-        home_card("menu-home-media", Ornament::motif(Motif::Rings, 24.0), palette, tc)
-            .flex_1()
-            .flex()
-            .gap(px(tokens::MD))
-            .items_center()
-            .child(art)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(0.0))
-                    .flex()
-                    .flex_col()
-                    .gap(px(LINE_GAP))
-                    .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).truncate().child(m.title.clone()))
-                    .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(m.artist.clone()))
-                    .child(
-                        div()
-                            .flex()
-                            .gap(px(tokens::XS))
-                            .pt(px(tokens::XS))
-                            .child(transport("menu-prev", "previous", MediaCommand::Previous))
-                            .child(transport("menu-play", if playing { "pause" } else { "play" }, MediaCommand::PlayPause))
-                            .child(transport("menu-next", "next", MediaCommand::Next)),
-                    ),
-            )
-            .into_any_element(),
-    )
+    card()
+        .flex_1()
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(art)
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(LINE_GAP))
+                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).truncate().child(m.title.clone()))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(m.artist.clone()))
+                .child(
+                    div()
+                        // Transport stays left to right in every language.
+                        .ltr_row()
+                        .gap(px(tokens::XS))
+                        .pt(px(tokens::XS))
+                        .child(transport("menu-prev", "previous", MediaCommand::Previous, false))
+                        .child(transport("menu-play", if playing { "pause" } else { "play" }, MediaCommand::PlayPause, true))
+                        .child(transport("menu-next", "next", MediaCommand::Next, false)),
+                ),
+        )
+        .into_any_element()
 }
 
-/// The time, the date and the weather.
+/// The time, the date and the weather: the time is the card's hero, set in
+/// the display face with tabular numerals.
 fn clock(palette: &MandaraPalette, tc: &TileCx, cx: &App) -> gpui::AnyElement {
     let cfg = config(cx).read(cx).snapshot();
     let now = chrono::Local::now();
@@ -498,18 +636,29 @@ fn clock(palette: &MandaraPalette, tc: &TileCx, cx: &App) -> gpui::AnyElement {
         });
     home_card("menu-home-clock", Ornament::motif(Motif::Shamsa, 0.0), palette, tc)
         .flex_1()
-        .flex()
+        .row()
         .items_center()
         .gap(px(tokens::LG))
-        .child(div().font_family(fonts(cx).display).font_features(tabular_nums()).text_size(px(CLOCK_TEXT)).font_weight(FontWeight::SEMIBOLD).text_color(palette.primary.hsla()).child(time))
+        .child(div().flex_none().font_family(fonts(cx).display).font_features(tabular_nums()).text_size(px(CLOCK_TEXT)).font_weight(FontWeight::SEMIBOLD).text_color(palette.primary.hsla()).child(ltr_isolate(&time)))
         .child(
             div()
+                .flex_1()
+                .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .min_w(px(0.0))
-                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).child(date))
+                .gap(px(LINE_GAP))
+                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).truncate().child(crate::bidi::paragraph(date)))
                 .when_some(weather, |el, w| {
-                el.child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(w))
+                el.child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::XS))
+                        .text_size(px(text::BODY_S))
+                        .text_color(palette.on_surface_variant.hsla())
+                        .child(icon("cloud-sun", PROFILE_PILL_ICON, palette.on_surface_variant))
+                        .child(div().min_w(px(0.0)).truncate().child(w)),
+                )
             }),
         )
         .into_any_element()
@@ -532,19 +681,39 @@ fn home(palette: &MandaraPalette, p: &PanelCx, tc: &TileCx, window: &mut Window,
         glow.follow(palette);
         if glow.step() { window.request_animation_frame(); }
     }
-    // The cards on the left share the toggles' height.
-    let left = div().flex_1().min_w(px(0.0)).flex().flex_col().gap(px(tokens::SM)).children(media(palette, tc, cx).map(|m| div().flex_1().flex().flex_col().child(m))).child(div().flex_1().flex().flex_col().child(clock(palette, tc, cx)));
-    let toggles = div().w(px(TOGGLES_W)).flex_none().child(super::quick_settings::tiles_with(palette, cx, |tile, key, active| {
-        card_decoration::toggle(tile, key, home_toggle_ornament(key), palette, &TileCx { compact: true, ..*tc }, active)
-    }));
-    let volume = home_card("menu-home-volume", Ornament::motif(Motif::Waves, -24.0), palette, &TileCx { compact: true, ..*tc }).child(super::audio::volume_row(palette, cx));
+    // The cards on the left share the toggles' height; the media card keeps
+    // its place in both states.
+    let left = div()
+        .flex_1()
+        .min_w(px(0.0))
+        .flex()
+        .flex_col()
+        .gap(px(tokens::SM))
+        .child(div().flex_1().flex().flex_col().child(media(palette, tc, cx)))
+        .child(div().flex_1().flex().flex_col().child(clock(palette, tc, cx)));
+    let toggles = div()
+        .w(px(TOGGLES_W))
+        .flex_none()
+        .flex()
+        .flex_col()
+        .gap(px(tokens::XS))
+        .child(section_head("grid", t("Quick settings"), palette, None))
+        .child(super::quick_settings::tiles_with(palette, cx, |tile, key, active| {
+            card_decoration::toggle(tile, key, home_toggle_ornament(key), palette, &TileCx { compact: true, ..*tc }, active)
+        }));
+    let volume = home_card("menu-home-volume", Ornament::motif(Motif::Waves, -24.0), palette, &TileCx { compact: true, ..*tc })
+        .flex()
+        .flex_col()
+        .gap(px(tokens::XS))
+        .child(section_head("volume-high", t("Sound"), palette, None))
+        .child(super::audio::volume_row(palette, cx));
     div()
         .flex_1()
         .flex()
         .flex_col()
         .gap(px(tokens::SM))
         .child(reveal(p, 1, profile(palette, tc, cx)))
-        .child(fill(p, 2, div().flex_1().flex().gap(px(tokens::SM)).child(left).child(toggles)))
+        .child(fill(p, 2, div().flex_1().row().gap(px(tokens::SM)).child(left).child(toggles)))
         .child(reveal(p, 3, volume))
         .into_any_element()
 }
@@ -722,7 +891,7 @@ fn tiles(actions: &[Action], palette: &MandaraPalette, p: &PanelCx, tc: &TileCx,
     }
     let mut grid = div().flex_1().flex().flex_col().gap(px(tokens::SM));
     for (r, chunk) in actions.chunks(TILES_PER_ROW).enumerate() {
-        let mut row = div().flex_1().min_h(px(0.0)).flex().gap(px(tokens::SM));
+        let mut row = div().flex_1().min_h(px(0.0)).row().gap(px(tokens::SM));
         for (c, a) in chunk.iter().enumerate() {
             let run = a.run;
             let tile = div()
@@ -736,22 +905,33 @@ fn tiles(actions: &[Action], palette: &MandaraPalette, p: &PanelCx, tc: &TileCx,
                 .flex()
                 .flex_col()
                 .justify_between();
-            let (tile, glyph) = card_decoration::decorate(tile, a.label, a.ornament.shown(tc.calligraphy), palette, tc, false);
-            row = row.child(
-                // The icon leads the label: at the start, right in RTL.
-                tile.child(div().flex().when(crate::bidi::rtl(), |el| el.justify_end()).child(icon(a.icon, TILE_ICON, glyph)))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(LINE_GAP))
-                            .child(div().truncate().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).child(crate::bidi::paragraph(tr(a.label))))
-                            .when(!a.hint.is_empty(), |el| {
-                            el.child(div().truncate().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(crate::bidi::paragraph(tr(a.hint))))
-                        }),
-                    )
-                    .on_click(move |_, _, cx| run(cx)),
-            );
+            let (tile, _) = card_decoration::decorate(tile, a.label, a.ornament.shown(tc.calligraphy), palette, tc, false);
+            let labels = div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(LINE_GAP))
+                .child(div().truncate().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(crate::bidi::paragraph(tr(a.label))))
+                .when(!a.hint.is_empty(), |el| {
+                    el.child(div().row().child(pill(ltr_isolate(&tr(a.hint)), palette.surface_container_high, palette.on_surface_variant)))
+                });
+            let glyph = seat(a.icon, if tc.compact { TILE_SEAT_COMPACT } else { TILE_SEAT }, palette.surface_container_high, palette.on_surface_variant);
+            let body = if tc.compact {
+                // The Look page's short row: seat and text side by side.
+                div().flex_1().min_h(px(0.0)).row().items_center().gap(px(tokens::SM)).child(glyph).child(labels)
+            } else {
+                // Full tiles lead with the seat; the text sits at the foot.
+                div()
+                    .flex_1()
+                    .min_h(px(0.0))
+                    .flex()
+                    .flex_col()
+                    .justify_between()
+                    .child(div().flex().when(crate::bidi::rtl(), |el| el.justify_end()).child(glyph))
+                    .child(labels)
+            };
+            row = row.child(tile.child(body).on_click(move |_, _, cx| run(cx)));
         }
         grid = grid.child(row);
     }
@@ -767,6 +947,9 @@ fn look(palette: &MandaraPalette, p: &PanelCx, tc: &TileCx, cache: &Rc<RefCell<t
     let dark = config(cx).read(cx).get().theme.mode.is_dark();
     let themes = theme_card::Catalog::choices(cache, dark, cx);
     let fits = themes.len().div_ceil(THEMES_PER_ROW) <= THEME_ROWS_FIT;
+    // The current theme's own name, when it comes from the catalog: the
+    // themes card's trailing value.
+    let current_name = catalog::builtin().iter().find(|d| d.id.as_str() == current.as_str()).map(|d| tr(&d.name));
     let mut grid = theme_card::grid(fits);
     for (r, chunk) in themes.chunks(THEMES_PER_ROW).enumerate() {
         let mut row = theme_card::row(fits);
@@ -787,7 +970,12 @@ fn look(palette: &MandaraPalette, p: &PanelCx, tc: &TileCx, cache: &Rc<RefCell<t
         .flex()
         .flex_col()
         .gap(px(tokens::SM))
-        .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(t("Themes")))
+        .child(section_head(
+            "palette",
+            t("Themes"),
+            palette,
+            current_name.map(|n| pill(n, palette.surface_container_high, palette.on_surface_variant).into_any_element()),
+        ))
         .child(if fits { list.into_any_element() } else { theme_card::scroll_viewport(list, &scroll, &bar, palette).into_any_element() });
     div()
         .flex_1()
@@ -804,51 +992,26 @@ fn render(page: &Rc<Cell<Page>>, glow: &Rc<RefCell<Glow>>, themes: &Rc<RefCell<t
     let now = page.get();
     let compact = config(cx).read(cx).get().panels.menu_rail == MenuRail::Compact;
     let width = if compact { WIDTH_COMPACT } else { WIDTH };
-    // A rail row: the entry's icon and name (or just the icon in compact).
+    // A rail row: the entry's glyph and name (or just the glyph in compact).
+    // The open page wears the rail's one tonal indicator; the rest are quiet
+    // rows that only tint under the pointer.
     let rail_button = |id: (&'static str, usize), glyph: &'static str, label: &'static str, on: bool| {
         let row = div()
             .id(id)
             .h(px(RAIL_BUTTON))
-            .rounded(px(crate::style::radius(tokens::MD)))
+            .rounded_full()
             .row()
             .items_center()
             .cursor_pointer()
             .text_size(px(text::BODY_S))
-            .font_weight(FontWeight::MEDIUM)
+            .font_weight(if on { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
             .when(compact, |el| el.w(px(RAIL_BUTTON)).justify_center())
-            .when(!compact, |el| {
-                    el.w_full().px(px(tokens::SM)).gap(px(tokens::SM))
-                })
-            // Full fills the open page like the sidebar's tabs; compact keeps
-            // the rail's original light tint.
-            .when(on && !compact, |el| {
-                    el.bg(palette.primary.hsla()).text_color(palette.on_primary.hsla()).font_weight(FontWeight::SEMIBOLD)
-                })
-            .when(on && compact, |el| {
-                    el.bg(palette.primary.with_alpha(RAIL_ON_TINT).hsla())
-                })
-            .when(!on, |el| el.text_color(palette.on_surface_variant.hsla()))
-            .when(!on || compact, |el| {
-                    el.hover(|s| s.bg(palette.surface_container_high.hsla()))
-                })
-            .child(icon(
-                glyph,
-                if compact { RAIL_COMPACT_ICON } else { RAIL_ICON },
-                match (on, compact) {
-                    (true, false) => palette.on_primary,
-                    (true, true) => palette.primary,
-                    (false, _) => palette.on_surface_variant,
-                },
-            ));
+            .when(!compact, |el| el.w_full().px(px(tokens::SM)).gap(px(tokens::SM)))
+            .when(on && !compact, |el| el.bg(palette.primary_container.hsla()).text_color(palette.primary.hsla()))
+            .when(on && compact, |el| el.bg(palette.primary.with_alpha(RAIL_ON_TINT).hsla()).text_color(palette.primary.hsla()))
+            .when(!on, |el| el.text_color(palette.on_surface_variant.hsla()).hover(|s| s.bg(palette.surface_container_high.hsla())))
+            .child(icon(glyph, if compact { RAIL_COMPACT_ICON } else { RAIL_ICON }, if on { palette.primary } else { palette.on_surface_variant }));
         if compact { row } else { row.child(div().flex_1().min_w(px(0.0)).truncate().text_start().child(crate::bidi::paragraph(tr(label)))) }
-    };
-    let rule = || {
-        div()
-            .h(px(1.0))
-            .my(px(RAIL_GAP))
-            .when(compact, |el| el.w(px(RAIL_COMPACT_RULE_W)))
-            .when(!compact, |el| el.mx(px(tokens::SM)))
-            .bg(palette.outline.with_alpha(RAIL_RULE_ALPHA).hsla())
     };
     let panels = &config(cx).read(cx).get().panels;
     let patterns = panels.menu_patterns;
@@ -856,8 +1019,8 @@ fn render(page: &Rc<Cell<Page>>, glow: &Rc<RefCell<Glow>>, themes: &Rc<RefCell<t
     // Hugging: as tall as its buttons (it shrinks with fewer entries),
     // centred in the menu's height. Stretched: as tall as the panel, every
     // button in a slot of one equal height ([`RailPlan::pitch`]), so they
-    // spread evenly from top to foot with the divider halfway between the
-    // groups.
+    // spread evenly from top to foot with the group gap halfway between the
+    // pages and the panels.
     let slot = |button: gpui::Stateful<gpui::Div>| -> gpui::AnyElement {
         if plan.stretch {
             div().flex_1().min_h(px(RAIL_BUTTON)).flex().flex_col().justify_center().when(compact, |el| el.items_center()).child(button).into_any_element()
@@ -875,7 +1038,7 @@ fn render(page: &Rc<Cell<Page>>, glow: &Rc<RefCell<Glow>>, themes: &Rc<RefCell<t
         .gap(px(RAIL_GAP))
         .p(px(tokens::XS))
         .rounded(px(crate::style::card_radius()))
-        .bg(palette.surface_container.hsla())
+        .bg(palette.surface_container_low.hsla())
         .when(compact, |el| el.items_center());
     if plan.lattice > 0.0 {
         // Under the buttons (drawn first, out of the flow).
@@ -892,16 +1055,17 @@ fn render(page: &Rc<Cell<Page>>, glow: &Rc<RefCell<Glow>>, themes: &Rc<RefCell<t
             window.refresh();
         })));
     }
-    // Shortcuts: each opens its own panel in the menu's place. A rule (and
-    // in the full rail a caption) sets them apart from the pages above.
-    // Studio and the power menu are the header's buttons, never repeated here.
-    rail = rail.child(rule()).when(!compact, |el| {
+    // Shortcuts: each opens its own panel in the menu's place. The group gap
+    // and, in the full rail, a caption set them apart from the pages above:
+    // a change of tone, not a divider. Studio and the power menu are the
+    // header's buttons, never repeated here.
+    rail = rail.child(div().h(px(RAIL_GROUP_GAP))).when(!compact, |el| {
         el.child(
             div()
                 .px(px(tokens::SM + RAIL_CAPTION_PAD))
                 .text_size(px(text::LABEL))
                 .font_weight(FontWeight::MEDIUM)
-                .text_color(palette.on_surface_variant.with_alpha(crate::kit::alpha::SECONDARY_TEXT).hsla())
+                .text_color(palette.on_surface_variant.hsla())
                 .truncate()
                 .text_start()
                 .child(crate::bidi::paragraph(t("Panels"))),
@@ -912,13 +1076,30 @@ fn render(page: &Rc<Cell<Page>>, glow: &Rc<RefCell<Glow>>, themes: &Rc<RefCell<t
                 shell(cx).update(cx, |s, cx| s.set_panel(Some(id.into()), cx))
             })));
     }
+    // The menu's identity under the page title: who and what machine this
+    // menu belongs to (the shell's words when there is no user data).
+    let me = me();
+    let identity = match (me.login.is_empty(), me.host.is_empty()) {
+        (false, _) => format!("{}@{}", me.login, me.host),
+        (true, false) => me.host.clone(),
+        (true, true) => t("Menu").to_string(),
+    };
     let header = div()
         .h(px(HEADER_H))
-        .flex()
+        .row()
         .items_center()
-        .gap(px(tokens::XS))
-        .child(div().flex_1().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).child(crate::bidi::paragraph(tr(now.title()))))
-        .child(icon_button("menu-studio", "sliders", HEADER_BUTTON, palette.on_surface_variant, None, |_, cx| {
+        .gap(px(tokens::MD))
+        .child(seat(now.icon(), HEADER_SEAT, palette.primary_container, palette.primary))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(div().text_size(px(PAGE_TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).whitespace_nowrap().truncate().child(crate::bidi::paragraph(tr(now.title()))))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).whitespace_nowrap().truncate().child(ltr_isolate(&identity))),
+        )
+        .child(icon_button("menu-studio", "sliders", HEADER_BUTTON, palette.on_surface_variant, Some(palette.surface_container_high), |_, cx| {
             close(cx);
             crate::state::open_studio(cx);
         }))
@@ -968,7 +1149,7 @@ fn render(page: &Rc<Cell<Page>>, glow: &Rc<RefCell<Glow>>, themes: &Rc<RefCell<t
         .child(
             div()
                 .relative()
-                .flex()
+                .row()
                 .gap(px(PAD))
                 .when(!home_page, |el| el.h(px(inner)))
                 .child(probe)
@@ -988,8 +1169,8 @@ struct RailPlan {
     height: f32,
     /// Where its buttons start, from the rail's top.
     group_top: f32,
-    /// The height beyond its buttons, rule and gaps: centred around the
-    /// hugging rail, shared out evenly between the stretched rail's
+    /// The height beyond its buttons, group gap and caption: centred around
+    /// the hugging rail, shared out evenly between the stretched rail's
     /// buttons.
     spare: f32,
     /// The slot each button sits centred in: its own height while hugging,
@@ -1000,14 +1181,13 @@ struct RailPlan {
     lattice: f32,
 }
 
-/// The rail's buttons, rules and caption, top to bottom, with their gaps
-/// and padding: what a hugging rail is tall.
+/// The rail's buttons, group spacer, caption, gaps and padding, top to
+/// bottom: what a hugging rail is tall.
 fn rail_content_height(compact: bool) -> f32 {
-    let buttons = RAIL_BUTTONS as f32;
-    let rule = 1.0 + RAIL_GAP * 2.0;
     let caption = if compact { 0.0 } else { RAIL_CAPTION_H };
-    let children = buttons + 1.0 + if compact { 0.0 } else { 1.0 };
-    buttons * RAIL_BUTTON + rule + caption + RAIL_GAP * (children - 1.0) + tokens::XS * 2.0
+    // Ten buttons, the group spacer and (in the full rail) the caption.
+    let children = RAIL_BUTTONS as f32 + 1.0 + if compact { 0.0 } else { 1.0 };
+    RAIL_BUTTONS as f32 * RAIL_BUTTON + RAIL_GROUP_GAP + caption + RAIL_GAP * (children - 1.0) + tokens::XS * 2.0
 }
 
 /// How many buttons the rail holds (the pages and the panel shortcuts).

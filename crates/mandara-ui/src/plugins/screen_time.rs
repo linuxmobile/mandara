@@ -9,28 +9,30 @@
 //! `~/.local/state/mandara/screen-time.json`; `track = false` stops
 //! recording, `screentime reset` forgets.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use chrono::{Datelike, Local, NaiveDate};
-use gpui::{AnyElement, App, AppContext as _, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::FluentBuilder as _, px, size};
+use gpui::{AnyElement, App, AppContext as _, Div, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::FluentBuilder as _, px, size};
 use mandara_config::workflow::ScreenTimeConfig;
 use mandara_core::{ToGpui, oklab_gradient};
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::toplevels::ToplevelCommand;
-use mandara_theme::MandaraPalette;
+use mandara_theme::{Color, MandaraPalette};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::fn_view;
-use super::panel_fx::{ANGLE_DOWN_DEG, HEADER_H, empty_state, header, meter, partner, readable, section, wash, WASH_FAINT};
+use super::panel_fx::{ANGLE_DOWN_DEG, SECTION_H_PX, SMALL_ICON_PX, WASH_FAINT, empty_state, meter, partner, readable, rim, section, wash};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
 use crate::icons::icon;
-use crate::kit::{reveal, text};
+use crate::kit::{reveal, text, tokens};
 use crate::state::{config, update_config};
 
 pub const ID: &str = "screen-time";
@@ -50,24 +52,76 @@ const MS_PER_MIN: u32 = 60_000;
 const WEEK: usize = 7;
 /// Apps listed in the panel.
 const TOP_APPS: usize = 6;
-/// Panel geometry.
-const PANEL_W: f32 = 400.0;
-const PAD: f32 = 14.0;
-const GAP: f32 = 12.0;
-const HERO_H: f32 = 64.0;
-const CHART_H: f32 = 118.0;
-const BAR_W: f32 = 26.0;
-const BAR_RADIUS: f32 = 8.0;
+
+// ── Layout (Material 3 Expressive) ───────────────────────────────────────
+//
+// Tonal cards with generous radii, one strong tone (the header's glyph
+// seat), grouped rows without dividers, and one hero: today's total.
+
+/// Panel width, its inner padding and the gap between its blocks.
+const PANEL_W: f32 = 360.0;
+const PAD: f32 = tokens::LG;
+const GAP: f32 = tokens::MD;
+/// Outer cards: their corner radius.
+const CARD_RADIUS: f32 = 20.0;
+/// Padding inside the hero + chart card and inside the app list card.
+const HERO_PAD: f32 = 12.0;
+const APPS_PAD: f32 = 10.0;
+/// Radius of a nested block (an icon seat, the chart well) inside a card.
+const INNER_RADIUS: f32 = tokens::MD + 2.0;
+/// A seat's glyph as a share of the seat's side.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+
+/// The header: its height, the glyph seat and the gap to the titles.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = 14.0;
+
+/// The hero: the duration set large, the fixed block it shares with the
+/// busiest app row, and that row's icon.
+const HERO_TEXT: f32 = 34.0;
+const HERO_LINE: f32 = 38.0;
+const HERO_APP_H: f32 = 20.0;
+const HERO_APP_ICON: f32 = 18.0;
+/// The number, 14 px of air and the busiest app row.
+const HERO_BLOCK_H: f32 = HERO_LINE + 14.0 + HERO_APP_H;
+/// The daily-limit block (its 6 px margin above, meter, gap and label).
+const LIMIT_METER_H: f32 = 5.0;
+const LIMIT_GAP: f32 = 4.0;
+const LIMIT_LABEL_H: f32 = 14.0;
+const LIMIT_H: f32 = 6.0 + LIMIT_METER_H + LIMIT_GAP + LIMIT_LABEL_H;
+
+/// The weekly chart: the plot (value, bars and weekday rows) and the gap
+/// between them, the bar width and radius, and the well's inset.
+const CHART_H: f32 = 96.0;
+const DAY_VALUE_H: f32 = 14.0;
 const DAY_LABEL_H: f32 = 16.0;
-const APP_ROW_H: f32 = 40.0;
-const APP_ICON_PX: f32 = 24.0;
-const METER_H: f32 = 5.0;
+const COLUMN_GAP: f32 = 4.0;
+const CHART_TRACK_H: f32 = CHART_H - DAY_VALUE_H - DAY_LABEL_H - COLUMN_GAP * 2.0;
+const BAR_W: f32 = 20.0;
+const BAR_RADIUS: f32 = 6.0;
+/// The chart well: the plot plus an 8 px inset.
+const CHART_INSET: f32 = 8.0;
+const CHART_WELL_H: f32 = CHART_H + CHART_INSET * 2.0;
+/// Gap between a card's blocks and its section label.
+const CARD_GAP: f32 = tokens::SM;
+/// Shortest bar drawn for a day with any time, logical px.
+const MIN_BAR_PX: f32 = 3.0;
+
+/// An app row: its height, icon seat and glyph, meter, the gap between rows
+/// and the card's inner rhythm.
+const APP_ROW_H: f32 = 44.0;
+const APP_SEAT: f32 = 32.0;
+const APP_ICON: f32 = 22.0;
+const APP_METER_H: f32 = 4.0;
+const APP_ROW_GAP: f32 = 2.0;
+const APPS_GAP: f32 = 6.0;
+
+/// The panel's shortest body (the empty state) and its footer.
 const EMPTY_H: f32 = 150.0;
 const FOOTER_H: f32 = 22.0;
 /// Bar chip glyph.
 const BAR_ICON_PX: f32 = 15.0;
-/// Shortest bar drawn for a day with any time, logical px.
-const MIN_BAR_PX: f32 = 3.0;
 
 /// Seconds of focus per app, per day (`YYYY-MM-DD`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -367,30 +421,200 @@ fn weekday_short(d: NaiveDate) -> &'static str {
     }
 }
 
+/// A tonal card: the shared card designs (corners, elevation, grain) over a
+/// flat palette fill, without [`super::panel_fx::glass_card`]'s sheen.
+fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(CARD_RADIUS), Fill(fill, None), rim(palette), palette)
+}
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`
+/// at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div().size(px(side)).flex_none().rounded(px(crate::style::radius(INNER_RADIUS))).bg(fill.hsla()).flex().items_center().justify_center().child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// The header: the glyph seat in the one strong tone, the title, the
+/// supporting line and the tracking action.
+fn panel_header(subtitle: SharedString, toggle: gpui::Stateful<Div>, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("timer", HEADER_SEAT, palette.primary_container, readable(palette.primary, palette)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("Screen time")))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+        )
+        .child(toggle)
+}
+
+/// Today's total set large over the busiest app (or why there is nothing)
+/// and, when one is set, the daily-limit meter.
+fn hero_block(total: u64, top: Option<(&str, u64)>, limit: u32, tracking: bool, accent: Color, palette: &MandaraPalette) -> Div {
+    let app = div().h(px(HERO_APP_H)).row().items_center().gap(px(tokens::SM));
+    let app = match top {
+        Some((id, secs)) => app
+            .child(super::workspaces::app_icon(id, HERO_APP_ICON, palette.on_surface_variant, false, palette))
+            .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(super::window::app_name(id)))
+            .child(div().flex_none().font_features(tabular_nums()).text_size(px(text::LABEL)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(ltr_isolate(&hm(secs)))),
+        None => app.child(icon("timer", HERO_APP_ICON, palette.on_surface_variant)).child(
+            div()
+                .text_size(px(text::BODY_S))
+                .text_color(palette.on_surface_variant.hsla())
+                .child(if tracking { t("Nothing yet today") } else { t("Tracking is paused") }),
+        ),
+    };
+    let mut block = div().flex().flex_col().child(
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(14.0))
+            .child(div().font_features(tabular_nums()).line_height(gpui::relative(1.1)).text_size(px(HERO_TEXT)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(ltr_isolate(&hm(total))))
+            .child(app),
+    );
+    if limit > 0 {
+        let cap = u64::from(limit) * SECS_PER_MIN;
+        block = block.child(
+            div()
+                .mt(px(6.0))
+                .flex()
+                .flex_col()
+                .gap(px(LIMIT_GAP))
+                .child(meter(total as f32 / cap as f32, LIMIT_METER_H, accent, partner(accent), palette))
+                .child(
+                    div()
+                        .h(px(LIMIT_LABEL_H))
+                        .line_height(gpui::relative(1.2))
+                        .text_size(px(text::LABEL))
+                        .text_color(palette.on_surface_variant.hsla())
+                        .child(tf("of {limit} daily limit", &[("limit", &hm(cap))])),
+                ),
+        );
+    }
+    block
+}
+
+/// One weekday's label: today's is heavier and in the accent (with the value
+/// above its bar), so the day reads as today without relying on colour.
+fn day_label(d: NaiveDate, is_today: bool, accent: Color, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(DAY_LABEL_H))
+        .flex()
+        .items_center()
+        .justify_center()
+        .line_height(gpui::relative(1.0))
+        .text_size(px(text::LABEL))
+        .font_weight(if is_today { FontWeight::SEMIBOLD } else { FontWeight::NORMAL })
+        .text_color(if is_today { accent.hsla() } else { palette.on_surface_variant.hsla() })
+        .child(mandara_i18n::tr(weekday_short(d)))
+}
+
+/// The seven-day chart: one honest column per day, scaled to the busiest day
+/// (never under an hour), today in the accent with its value above the bar.
 fn week_chart(days: &[(NaiveDate, u64)], today: NaiveDate, palette: &MandaraPalette) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let max = days.iter().map(|(_, s)| *s).max().unwrap_or(0).max(SECS_PER_HOUR);
     let bars = days.iter().map(|(d, secs)| {
         let frac = *secs as f32 / max as f32;
-        let h = if *secs == 0 { 0.0 } else { (frac * (CHART_H - DAY_LABEL_H - 18.0)).max(MIN_BAR_PX) };
+        let h = if *secs == 0 { 0.0 } else { (frac * CHART_TRACK_H).max(MIN_BAR_PX) };
         let is_today = *d == today;
-        let (from, to) = if is_today { (partner(accent), accent) } else { (accent.with_alpha(0.45), accent.with_alpha(0.3)) };
+        let (from, to) = if is_today { (partner(accent), accent) } else { (accent.with_alpha(0.4), accent.with_alpha(0.65)) };
         div()
             .flex_1()
             .h_full()
             .flex()
             .flex_col()
             .items_center()
-            .justify_end()
             .gap(px(4.0))
-            .child(div().text_size(px(text::LABEL - 1.0)).font_features(tabular_nums()).text_color(palette.on_surface_variant.hsla()).when(*secs == 0 || !is_today, |el| el.opacity(if is_today { 1.0 } else { 0.0 })).child(hm(*secs)))
-            .child(div().w(px(BAR_W)).h(px(h)).rounded(px(crate::style::radius(BAR_RADIUS))).bg(oklab_gradient(ANGLE_DOWN_DEG, from, to)))
-            .child(div().h(px(DAY_LABEL_H)).text_size(px(text::LABEL)).when(is_today, |el| el.font_weight(FontWeight::SEMIBOLD).text_color(accent.hsla())).when(!is_today, |el| el.text_color(palette.on_surface_variant.hsla())).child(mandara_i18n::tr(weekday_short(*d))))
+            .child(
+                div()
+                    .h(px(DAY_VALUE_H))
+                    .line_height(gpui::relative(1.0))
+                    .font_features(tabular_nums())
+                    .text_size(px(text::LABEL))
+                    .text_color(palette.on_surface_variant.hsla())
+                    .when(is_today, |el| el.child(ltr_isolate(&hm(*secs)))),
+            )
+            .child(
+                div()
+                    .w(px(BAR_W))
+                    .flex_1()
+                    .rounded(px(crate::style::radius(BAR_RADIUS)))
+                    .bg(wash(WASH_FAINT, palette).hsla())
+                    .flex()
+                    .flex_col()
+                    .justify_end()
+                    .child(div().w_full().h(px(h)).rounded(px(crate::style::radius(BAR_RADIUS))).bg(oklab_gradient(ANGLE_DOWN_DEG, from, to))),
+            )
+            .child(day_label(*d, is_today, accent, palette))
     });
-    div().h(px(CHART_H)).p(px(8.0)).rounded(px(crate::style::radius(14.0))).bg(wash(WASH_FAINT, palette).hsla()).flex().items_end().children(bars).into_any_element()
+    div().h(px(CHART_H)).flex().items_end().children(bars).into_any_element()
 }
 
-fn panel_view(p: mandara_plugins::PanelCx, size_cell: Rc<std::cell::Cell<gpui::Size<gpui::Pixels>>>) -> impl Fn(&MandaraPalette, &mut Window, &mut App) -> AnyElement {
+/// The chart inside its inset well.
+fn chart_well(days: &[(NaiveDate, u64)], today: NaiveDate, palette: &MandaraPalette) -> AnyElement {
+    div().p(px(8.0)).rounded(px(crate::style::radius(INNER_RADIUS))).bg(palette.surface_container.hsla()).child(week_chart(days, today, palette)).into_any_element()
+}
+
+/// One app's row: its icon seat, name and duration over a proportional
+/// meter.
+fn app_row(app: &str, secs: u64, max: u64, accent: Color, palette: &MandaraPalette) -> AnyElement {
+    div()
+        .h(px(APP_ROW_H))
+        .row()
+        .items_center()
+        .gap(px(10.0))
+        .child(
+            div()
+                .size(px(APP_SEAT))
+                .flex_none()
+                .rounded(px(crate::style::radius(INNER_RADIUS)))
+                .bg(palette.surface_container_high.hsla())
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(super::workspaces::app_icon(app, APP_ICON, palette.on_surface_variant, false, palette)),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .justify_between()
+                        .child(div().truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface.hsla()).child(super::window::app_name(app)))
+                        .child(div().flex_none().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(ltr_isolate(&hm(secs)))),
+                )
+                .child(meter(secs as f32 / max as f32, APP_METER_H, accent.with_alpha(0.9), partner(accent), palette)),
+        )
+        .into_any_element()
+}
+
+/// The top apps today, grouped in one tonal card.
+fn apps_card(top: &[(String, u64)], accent: Color, palette: &MandaraPalette) -> AnyElement {
+    let max = top.first().map(|(_, s)| *s).unwrap_or(1).max(1);
+    tonal_card(palette.surface_container_low, palette)
+        .p(px(APPS_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(APPS_GAP))
+        .child(section(t("TOP APPS TODAY"), palette, None))
+        .child(div().flex().flex_col().gap(px(APP_ROW_GAP)).children(top.iter().map(|(app, secs)| app_row(app, *secs, max, accent, palette))))
+        .into_any_element()
+}
+
+fn panel_view(p: mandara_plugins::PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl Fn(&MandaraPalette, &mut Window, &mut App) -> AnyElement {
     move |palette, _, cx| {
         let cfg = config(cx).read(cx).snapshot();
         let store = snapshot(cx);
@@ -404,70 +628,62 @@ fn panel_view(p: mandara_plugins::PanelCx, size_cell: Rc<std::cell::Cell<gpui::S
             update_config(cx, |c| c.screen_time.track = !tracking);
         });
         let limit = cfg.screen_time.daily_limit_min;
-        let hero = div()
-            .h(px(HERO_H))
-            .flex()
-            .items_center()
-            .gap(px(14.0))
-            .child(div().font_features(tabular_nums()).text_size(px(text::HEADLINE + 4.0)).font_weight(FontWeight::SEMIBOLD).child(hm(total)))
-            .child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.0))
-                    .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(if limit > 0 { tf("of {limit} daily limit", &[("limit", &hm(u64::from(limit) * SECS_PER_MIN))]) } else { t("screen time today").to_string() }))
-                    .when(limit > 0, |el| el.child(meter(total as f32 / (u64::from(limit) * SECS_PER_MIN) as f32, METER_H, accent, partner(accent), palette))),
-            );
-        let max = top.first().map(|(_, s)| *s).unwrap_or(1).max(1);
-        let rows = top.iter().map(|(app, secs)| {
-            div()
-                .h(px(APP_ROW_H))
-                .flex()
-                .items_center()
-                .gap(px(10.0))
-                .child(super::workspaces::app_icon(app, APP_ICON_PX, palette.on_surface, false, palette))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .flex()
-                        .flex_col()
-                        .gap(px(4.0))
-                        .child(div().flex().justify_between().child(div().truncate().text_size(px(text::BODY_S)).child(super::window::app_name(app))).child(div().flex_none().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(hm(*secs))))
-                        .child(meter(*secs as f32 / max as f32, METER_H, accent.with_alpha(0.9), partner(accent), palette)),
-                )
-        });
         let days = store.last_days(today, WEEK);
-        let body = if total == 0 && days.iter().all(|(_, s)| *s == 0) {
-            div().child(empty_state("timer", if tracking { t("Nothing yet today") } else { t("Tracking is paused") }, t("Time spent in each app shows up here"), EMPTY_H, palette)).into_any_element()
+        let empty = total == 0 && days.iter().all(|(_, s)| *s == 0);
+        let busiest = top.first().map(|(app, secs)| (app.as_str(), *secs));
+        let hero_h = HERO_PAD * 2.0 + HERO_BLOCK_H + if limit > 0 { LIMIT_H } else { 0.0 };
+        let chart_h = hero_h + CARD_GAP + SECTION_H_PX + CARD_GAP + CHART_WELL_H;
+        let apps_h = APPS_PAD * 2.0 + SECTION_H_PX + APPS_GAP + top.len() as f32 * APP_ROW_H + top.len().saturating_sub(1) as f32 * APP_ROW_GAP;
+        let body_h = if empty {
+            EMPTY_H
+        } else if top.is_empty() {
+            chart_h
+        } else {
+            chart_h + GAP + apps_h
+        };
+        size_cell.set(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + body_h + GAP + FOOTER_H)));
+        let body = if empty {
+            tonal_card(palette.surface_container_low, palette)
+                .child(empty_state("timer", if tracking { t("Nothing yet today") } else { t("Tracking is paused") }, t("Time spent in each app shows up here"), EMPTY_H, palette))
+                .into_any_element()
         } else {
             div()
                 .flex()
                 .flex_col()
                 .gap(px(GAP))
-                .child(hero)
-                .child(section(t("LAST 7 DAYS"), palette, None))
-                .child(week_chart(&days, today, palette))
-                .when(!top.is_empty(), |el| el.child(section(t("TOP APPS TODAY"), palette, None)).child(div().flex().flex_col().children(rows)))
+                .child(
+                    tonal_card(palette.surface_container_low, palette)
+                        .p(px(HERO_PAD))
+                        .flex()
+                        .flex_col()
+                        .gap(px(CARD_GAP))
+                        .child(hero_block(total, busiest, limit, tracking, accent, palette))
+                        .child(section(t("LAST 7 DAYS"), palette, None))
+                        .child(chart_well(&days, today, palette)),
+                )
+                .when(!top.is_empty(), |el| el.child(apps_card(&top, accent, palette)))
                 .into_any_element()
         };
-        let content_h = if total == 0 && days.iter().all(|(_, s)| *s == 0) {
-            EMPTY_H
-        } else {
-            HERO_H + GAP + super::panel_fx::SECTION_H_PX + GAP + CHART_H + if top.is_empty() { 0.0 } else { GAP + super::panel_fx::SECTION_H_PX + GAP + top.len() as f32 * APP_ROW_H }
-        };
-        size_cell.set(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + content_h + GAP + FOOTER_H)));
         div()
             .size_full()
             .p(px(PAD))
             .flex()
             .flex_col()
-            .child(reveal(&p, 0, header("timer", accent, t("Screen time"), subtitle, palette, Some(toggle.into_any_element()))))
+            .child(reveal(&p, 0, panel_header(subtitle, toggle, palette)))
             .child(div().h(px(GAP)))
             .child(reveal(&p, 1, body))
             .child(div().h(px(GAP)))
-            .child(div().h(px(FOOTER_H)).flex().items_center().gap(px(6.0)).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(icon("shield", 12.0, palette.on_surface_variant)).child(t("Private: recorded only on this computer")))
+            .child(
+                div()
+                    .h(px(FOOTER_H))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .text_size(px(text::LABEL))
+                    .text_color(palette.on_surface_variant.hsla())
+                    .child(icon("shield", SMALL_ICON_PX, palette.on_surface_variant))
+                    .child(t("Private: recorded only on this computer")),
+            )
             .into_any_element()
     }
 }
@@ -493,7 +709,7 @@ pub fn register(r: &mut PluginRegistry) {
         if let Some(t) = tracker(cx) {
             super::follow(&bar, &t, cx);
         }
-        let size_cell = Rc::new(std::cell::Cell::new(size(px(PANEL_W), px(EMPTY_H + HEADER_H + PAD * 2.0))));
+        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + EMPTY_H + GAP + FOOTER_H))));
         let panel = fn_view(Some(Duration::from_secs(SECS_PER_MIN)), panel_view(panel_cx.clone(), size_cell.clone()), window, cx);
         PluginInstance { bar: Some(bar), panel: Some(PanelSpec { view: panel, size: size_cell }), ..PluginInstance::empty() }
     });

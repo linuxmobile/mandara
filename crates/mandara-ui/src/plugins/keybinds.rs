@@ -6,13 +6,14 @@
 //! [`mandara_config::conflicts::user_binds`]).
 //!
 //! Binds are grouped (Mandara, windows, workspaces / tags, apps, media &
-//! system, other; see [`mandara_services::keybinds`]) and laid out in three
-//! newspaper columns, each chord drawn as rounded keycaps. The sheet opens
-//! like the launcher: a centred overlay over a dimmed screen on the focused
-//! output, with the keyboard (so a bound key can open it and type at once).
-//! The config files are read on a background thread each time it opens,
-//! never while it stays open or closed. Typing filters live; Esc or a click
-//! outside closes it.
+//! system, other; see [`mandara_services::keybinds`]) and laid out in
+//! newspaper columns: each group is a tonal card of rows, and each chord is
+//! drawn as individual pill keycaps in the mono face, always left to right.
+//! The sheet opens like the launcher: a centred overlay over a dimmed screen
+//! on the focused output, with the keyboard (so a bound key can open it and
+//! type at once). The config files are read on a background thread each time
+//! it opens, never while it stays open or closed. Typing filters live; Esc or
+//! a click outside closes it.
 //!
 //! No settings. Commands: `keybinds list` (JSON: chord, keys, action,
 //! description, group, source file), `keybinds show`, `keybinds hide`,
@@ -24,8 +25,8 @@ use std::time::{Duration, Instant};
 
 use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer};
 use gpui::{
-    AnyElement, App, AppContext as _, BoxShadow, Context, Entity, FontWeight, Global, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement,
-    Render, SharedString, StatefulInteractiveElement as _, Styled, Window, WindowHandle, div, point, prelude::FluentBuilder as _, px,
+    AnyElement, App, AppContext as _, Context, Div, Entity, FontWeight, Global, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement,
+    Render, SharedString, StatefulInteractiveElement as _, Styled, Window, WindowHandle, div, prelude::FluentBuilder as _, px,
 };
 use mandara_compositor::CompositorKind;
 use mandara_config::ShellConfig;
@@ -37,26 +38,35 @@ use mandara_services::keybinds::{self as kb, Entry, Group};
 use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
-use super::extras::{CONTROL_H, caption, search_box};
+use super::extras::{CONTROL_H, search_box};
 use super::fn_view;
-use super::panel_fx::{CARD_RADIUS_PX, HEADER_H, chip, elevation, empty_state, header, readable, rim};
+use super::panel_fx::{chip, elevation, empty_state, readable, rim};
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
-use crate::kit::text;
+use crate::kit::{text, tokens};
 use crate::state::config;
+use crate::style::ClipRounded as _;
 use crate::text_field::TextField;
 
 pub const ID: &str = "keybinds";
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: one hero (the search pill and the two summary
+// figures), section labels in the accent, and each group as a tonal card of
+// rows 2 px apart, with every chord drawn as pill keycaps.
 
 /// The sheet card: width, padding, gap, the share of the screen it may
 /// take and its fade / rise on opening.
 const SHEET_W: f32 = 920.0;
 const SCREEN_MARGIN_PX: f32 = 32.0;
 const SCREEN_SHARE_H: f32 = 0.72;
-const PAD: f32 = 20.0;
-const GAP: f32 = 14.0;
+const PAD: f32 = tokens::XL;
+const GAP: f32 = tokens::MD;
+/// The sheet's own corner, above the shared card radius: an overlay, not a
+/// card inside a panel.
+const SHEET_RADIUS_PX: f32 = 24.0;
 const FADE_IN: Duration = Duration::from_millis(180);
 const RISE_PX: f32 = 12.0;
 /// The dimmed screen behind the sheet.
@@ -65,28 +75,55 @@ const SCRIM_BASE_HEX: &str = "#000000";
 /// Tallest the columns grow; longer sheets scroll.
 const MAX_SHEET_H: f32 = 560.0;
 const EMPTY_H: f32 = 200.0;
-/// Newspaper columns and the gap between them.
-const COLUMNS: usize = 3;
-const COLUMN_GAP_PX: f32 = 20.0;
-/// A group header, a bind row, the space above a group.
+/// Newspaper columns and the gap between them (wide enough for a two-line
+/// row beside a full chord).
+const COLUMNS: usize = 2;
+const COLUMN_GAP_PX: f32 = tokens::XL;
+
+/// Header: its height, the glyph seat (the one strong tone), the gap to the
+/// titles and between title and subtitle.
+const HEADER_H: f32 = 48.0;
+const HEADER_SEAT_PX: f32 = 40.0;
+const HEADER_SEAT_RADIUS_PX: f32 = tokens::MD;
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+const HEADER_GAP_PX: f32 = tokens::MD;
+const HEADER_TITLE_GAP_PX: f32 = 2.0;
+
+/// The hero: the search pill and the summary figures on one tonal row.
+const HERO_RADIUS_PX: f32 = 20.0;
+const HERO_PAD_PX: f32 = tokens::MD;
+const HERO_GAP_PX: f32 = tokens::MD;
+/// The hero's content height (the figures: a headline number over a label).
+const HERO_ROW_H: f32 = 40.0;
+const HERO_H: f32 = HERO_PAD_PX * 2.0 + HERO_ROW_H;
+const STAT_NUM_PX: f32 = text::HEADLINE;
+const STAT_LABEL_PX: f32 = text::LABEL;
+
+/// A section label, the space above it, and its glyph.
 const GROUP_H: f32 = 26.0;
-const ROW_H: f32 = 28.0;
-const GROUP_GAP: f32 = 10.0;
-const GROUP_ICON_PX: f32 = 13.0;
+const GROUP_GAP: f32 = 14.0;
+const GROUP_ICON_PX: f32 = 14.0;
+/// The group's card: corner, inner padding and the gap between rows.
+const GROUP_CARD_RADIUS_PX: f32 = 16.0;
+const GROUP_CARD_PAD_PX: f32 = tokens::XS;
+const GROUP_CARD_GAP_PX: f32 = 2.0;
+
+/// A bind row: height, side padding, corner, the gap between its text and
+/// keycaps, and between its two lines.
+const ROW_H: f32 = 48.0;
+const ROW_PAD_X_PX: f32 = 10.0;
+const ROW_RADIUS_PX: f32 = tokens::MD;
 const ROW_GAP_PX: f32 = 10.0;
-const ROW_PAD_X_PX: f32 = 6.0;
-const ROW_RADIUS_PX: f32 = 8.0;
-const ROW_HOVER_ALPHA: f32 = 0.05;
-/// Keycaps: height, padding, radius, gap, text size and the soft key edge
-/// `(alpha, offset, blur)`, lighter on light themes.
-const KEY_H_PX: f32 = 20.0;
-const KEY_PAD_X_PX: f32 = 6.0;
-const KEY_MIN_W_PX: f32 = 20.0;
-const KEY_RADIUS_PX: f32 = 6.0;
-const KEY_GAP_PX: f32 = 3.0;
-const KEY_TEXT_PX: f32 = 10.5;
-const KEY_EDGE: (f32, f32, f32) = (0.22, 1.5, 1.5);
-const KEY_EDGE_LIGHT: f32 = 0.6;
+const ROW_TITLE_GAP_PX: f32 = 1.0;
+
+/// Keycaps: pill height, side padding, least width, the gap between caps
+/// and the mono glyph size.
+const KEY_H_PX: f32 = 22.0;
+const KEY_PAD_X_PX: f32 = tokens::SM;
+const KEY_MIN_W_PX: f32 = 24.0;
+const KEY_GAP_PX: f32 = tokens::XS;
+const KEY_TEXT_PX: f32 = text::LABEL;
+
 /// Bar chip glyph.
 const BAR_ICON_PX: f32 = 15.0;
 
@@ -214,15 +251,126 @@ fn column_height(col: &[Slot]) -> f32 {
     col.iter().enumerate().map(|(i, c)| c.height(i == 0)).sum()
 }
 
+/// One section of a column: its label and the rows of its card.
+struct Block {
+    group: Group,
+    count: usize,
+    continued: bool,
+    rows: Vec<usize>,
+}
+
+/// A column's slots as blocks: each section head with the rows under it (a
+/// group cut by the column break starts a new card).
+fn column_blocks(col: &[Slot]) -> Vec<Block> {
+    let mut out: Vec<Block> = Vec::new();
+    for slot in col {
+        match *slot {
+            Slot::Head { group, count, continued } => out.push(Block { group, count, continued, rows: Vec::new() }),
+            Slot::Bind(ix) => {
+                if let Some(last) = out.last_mut() {
+                    last.rows.push(ix);
+                }
+            }
+        }
+    }
+    out
+}
+
 // ── Views ────────────────────────────────────────────────────────────────
 
-/// Rounded keycaps for one chord.
-fn keycaps(keys: &[String], palette: &MandaraPalette) -> AnyElement {
-    let (edge_alpha, edge_dy, edge_blur) = KEY_EDGE;
-    let edge = BoxShadow { color: palette.on_surface.with_alpha(edge_alpha * if palette.is_dark { 1.0 } else { KEY_EDGE_LIGHT }).hsla(), offset: point(px(0.0), px(edge_dy)), blur_radius: px(edge_blur), spread_radius: px(0.0), inset: false };
+/// A glyph on its tonal seat.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
     div()
-        .flex()
+        .size(px(side))
         .flex_none()
+        .rounded(px(crate::style::radius(HEADER_SEAT_RADIUS_PX)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// The sheet's header: glyph seat in the one strong tone, title and
+/// supporting line, then a trailing status pill.
+fn sheet_header(subtitle: String, trailing: Option<AnyElement>, palette: &MandaraPalette) -> Div {
+    let accent = readable(palette.primary, palette);
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP_PX))
+        .child(seat("keyboard", HEADER_SEAT_PX, palette.primary_container, accent))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(HEADER_TITLE_GAP_PX))
+                .text_start()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).whitespace_nowrap().truncate().child(t("Shortcuts")))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).whitespace_nowrap().truncate().child(subtitle)),
+        )
+        .when_some(trailing, |el, status| el.child(status))
+}
+
+/// The search box clipped to a pill (the shared box keeps its own input
+/// design inside).
+fn search_pill(field: &Entity<TextField>, query: &str, palette: &MandaraPalette, cx: &mut App) -> AnyElement {
+    div()
+        .flex_1()
+        .min_w(px(0.0))
+        .h(px(CONTROL_H))
+        .flex()
+        .rounded_full()
+        .clip_rounded()
+        .child(search_box("keybinds-clear", field, query, palette, cx))
+        .into_any_element()
+}
+
+/// One hero figure: the count large in tabular numerals over its label.
+fn stat(value: usize, label: &'static str, palette: &MandaraPalette) -> Div {
+    let accent = readable(palette.primary, palette);
+    div()
+        .flex_none()
+        .flex()
+        .flex_col()
+        .items_center()
+        .child(
+            div()
+                .font_features(tabular_nums())
+                .line_height(gpui::relative(1.0))
+                .text_size(px(STAT_NUM_PX))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(accent.hsla())
+                .child(ltr_isolate(&value.to_string())),
+        )
+        .child(div().line_height(gpui::relative(1.0)).text_size(px(STAT_LABEL_PX)).text_color(palette.on_surface_variant.hsla()).child(label))
+}
+
+/// The hero: the search pill and, once loaded, the summary (how many
+/// shortcuts, how many groups) on one tonal row.
+fn hero(field: &Entity<TextField>, query: &str, summary: Option<(usize, usize)>, palette: &MandaraPalette, cx: &mut App) -> AnyElement {
+    div()
+        .h(px(HERO_H))
+        .p(px(HERO_PAD_PX))
+        .rounded(px(crate::style::radius(HERO_RADIUS_PX)))
+        .bg(palette.surface_container.hsla())
+        .row()
+        .items_center()
+        .gap(px(HERO_GAP_PX))
+        .child(search_pill(field, query, palette, cx))
+        .when_some(summary, |el, (shortcuts, groups)| el.child(stat(shortcuts, t("Shortcuts"), palette)).child(stat(groups, t("Categories"), palette)))
+        .into_any_element()
+}
+
+/// One chord as individual keycaps: pill-shaped, tonal, in the mono face,
+/// always left to right (never mirrored with the interface).
+fn keycaps(keys: &[String], mono: &SharedString, palette: &MandaraPalette) -> AnyElement {
+    div()
+        .flex_none()
+        .ltr_row()
         .items_center()
         .gap(px(KEY_GAP_PX))
         .children(keys.iter().map(|k| {
@@ -230,47 +378,72 @@ fn keycaps(keys: &[String], palette: &MandaraPalette) -> AnyElement {
                 .h(px(KEY_H_PX))
                 .min_w(px(KEY_MIN_W_PX))
                 .px(px(KEY_PAD_X_PX))
-                .rounded(px(crate::style::radius(KEY_RADIUS_PX)))
+                .rounded_full()
                 .bg(palette.surface_container_high.hsla())
-                .shadow(vec![edge.clone()])
                 .flex()
                 .items_center()
                 .justify_center()
+                .font_family(mono.clone())
                 .text_size(px(KEY_TEXT_PX))
                 .font_weight(FontWeight::SEMIBOLD)
-                .font_features(tabular_nums())
+                .text_color(palette.on_surface.hsla())
                 .whitespace_nowrap()
                 .child(SharedString::from(k.clone()))
         }))
         .into_any_element()
 }
 
+/// A section label in the accent, its glyph and its bind count.
 fn group_head(group: Group, count: usize, continued: bool, top: bool, tags: bool, palette: &MandaraPalette) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let label = if continued { tf("{group} (continued)", &[("group", &group.label(tags))]) } else { group.label(tags).to_string() };
     div()
         .h(px(GROUP_H))
         .when(!top, |el| el.mt(px(GROUP_GAP)))
-        .flex()
+        .row()
         .items_center()
-        .gap(px(ROW_GAP_PX / 2.0))
+        .gap(px(tokens::XS))
         .child(icon(group.icon(), GROUP_ICON_PX, accent))
-        .child(div().flex_1().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(label))
-        .child(caption(count.to_string(), palette).font_features(tabular_nums()))
+        .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(accent.hsla()).child(label))
+        .child(div().flex_none().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(count.to_string()))
         .into_any_element()
 }
 
-fn bind_row(e: &Entry, palette: &MandaraPalette) -> AnyElement {
+/// One bind: what it does over what it runs, with its chord as keycaps.
+fn bind_row(e: &Entry, mono: &SharedString, palette: &MandaraPalette) -> AnyElement {
+    let support = (!e.action.is_empty() && e.action != e.description).then_some(e.action.as_str());
     div()
         .h(px(ROW_H))
         .px(px(ROW_PAD_X_PX))
         .rounded(px(crate::style::radius(ROW_RADIUS_PX)))
-        .hover(|s| s.bg(palette.on_surface.with_alpha(ROW_HOVER_ALPHA).hsla()))
-        .flex()
+        .hover(|s| s.bg(palette.on_surface.with_alpha(crate::kit::alpha::HOVER).hsla()))
+        .row()
         .items_center()
         .gap(px(ROW_GAP_PX))
-        .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).child(SharedString::from(e.description.clone())))
-        .child(keycaps(&e.keys, palette))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(ROW_TITLE_GAP_PX))
+                .child(div().truncate().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(SharedString::from(e.description.clone())))
+                .when_some(support, |el, s| el.child(div().truncate().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(SharedString::from(s)))),
+        )
+        .child(keycaps(&e.keys, mono, palette))
+        .into_any_element()
+}
+
+/// A group's rows in one tonal card, 2 px apart, without dividers.
+fn group_card(rows: &[usize], entries: &[Entry], mono: &SharedString, palette: &MandaraPalette) -> AnyElement {
+    div()
+        .p(px(GROUP_CARD_PAD_PX))
+        .rounded(px(crate::style::radius(GROUP_CARD_RADIUS_PX)))
+        .bg(palette.surface_container.hsla())
+        .flex()
+        .flex_col()
+        .gap(px(GROUP_CARD_GAP_PX))
+        .children(rows.iter().map(|i| bind_row(&entries[*i], mono, palette)))
         .into_any_element()
 }
 
@@ -281,6 +454,8 @@ struct Sheet {
     /// Height of the unfiltered columns (kept while typing, so the card
     /// doesn't jump).
     height: f32,
+    /// How many groups the sheet has (the hero's summary).
+    groups: usize,
 }
 
 /// The filtered column layout for one query over one loaded sheet.
@@ -341,9 +516,11 @@ impl SheetView {
         let this = cx.entity().downgrade();
         let kind = compositor(cx);
         load(cx, move |entries, cx| {
-            let height = sheet_height(&columns(&grouped_indices(&entries, ""), COLUMNS));
+            let groups = grouped_indices(&entries, "");
+            let height = sheet_height(&columns(&groups, COLUMNS));
+            let group_count = groups.len();
             let _ = this.update(cx, |v, cx| {
-                v.sheet = Some(Sheet { entries: entries.into(), compositor: kind, height });
+                v.sheet = Some(Sheet { entries: entries.into(), compositor: kind, height, groups: group_count });
                 cx.notify();
             });
         });
@@ -378,7 +555,7 @@ impl Render for SheetView {
         let eased = p * p * (3.0 - 2.0 * p);
         let query = self.field.read(cx).value.trim().to_string();
         let Laid { entries, cols, shown, .. } = self.laid(&query);
-        let (kind, height) = self.sheet.as_ref().map_or((compositor(cx), EMPTY_H), |s| (s.compositor, s.height));
+        let (kind, height, groups) = self.sheet.as_ref().map_or((compositor(cx), EMPTY_H, 0), |s| (s.compositor, s.height, s.groups));
         let tags = matches!(kind, Some(CompositorKind::MangoWM | CompositorKind::River));
         let accent = readable(palette.primary, &palette);
         let subtitle = match kind {
@@ -386,10 +563,11 @@ impl Render for SheetView {
             None => tf("{n} shortcuts", &[("n", &entries.len())]),
         };
         let trailing = (!query.is_empty()).then(|| chip("search", tf("{n} found", &[("n", &shown)]), accent, &palette).into_any_element());
-        let room = self.output.1 * SCREEN_SHARE_H - (PAD * 2.0 + HEADER_H + GAP + CONTROL_H + GAP);
+        let room = self.output.1 * SCREEN_SHARE_H - (PAD * 2.0 + HEADER_H + GAP + HERO_H + GAP);
         let sheet_h = height.clamp(EMPTY_H, MAX_SHEET_H.min(room.max(EMPTY_H)));
+        let mono = fonts(cx).mono.clone();
         let body: AnyElement = if self.sheet.is_none() {
-            div().h(px(sheet_h)).into_any_element()
+            empty_state("keyboard", t("Loading…"), t("Reading compositor shortcuts…"), sheet_h, &palette).into_any_element()
         } else if entries.is_empty() {
             empty_state("keyboard", t("No shortcuts found"), t("Mandara's shortcuts and your compositor's appear here"), sheet_h, &palette).into_any_element()
         } else if shown == 0 {
@@ -399,13 +577,16 @@ impl Render for SheetView {
                 .id("keybinds-sheet")
                 .h(px(sheet_h))
                 .overflow_y_scroll()
-                .flex()
+                .row()
                 .items_start()
                 .gap(px(COLUMN_GAP_PX))
                 .children(cols.iter().map(|col| {
-                    div().flex_1().min_w(px(0.0)).flex().flex_col().children(col.iter().enumerate().map(|(i, slot)| match slot {
-                        Slot::Head { group, count, continued } => group_head(*group, *count, *continued, i == 0, tags, &palette),
-                        Slot::Bind(ix) => bind_row(&entries[*ix], &palette),
+                    div().flex_1().min_w(px(0.0)).flex().flex_col().children(column_blocks(col).into_iter().enumerate().map(|(i, block)| {
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(group_head(block.group, block.count, block.continued, i == 0, tags, &palette))
+                            .when(!block.rows.is_empty(), |el| el.child(group_card(&block.rows, &entries, &mono, &palette)))
                     }))
                 }))
                 // Fewer columns than the layout holds keep their width.
@@ -417,7 +598,7 @@ impl Render for SheetView {
             .w(px(SHEET_W.min(self.output.0 - SCREEN_MARGIN_PX * 2.0)))
             .p(px(PAD))
             .mt(px(RISE_PX * (1.0 - eased)))
-            .rounded(px(crate::style::radius(CARD_RADIUS_PX)))
+            .rounded(px(crate::style::radius(SHEET_RADIUS_PX)))
             .bg(palette.surface_container_low.hsla())
             .shadow([rim(&palette), elevation(&palette, eased)].concat())
             .flex()
@@ -425,8 +606,8 @@ impl Render for SheetView {
             .gap(px(GAP))
             // Presses on the card stay on it (outside closes the sheet).
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(header("keyboard", accent, t("Shortcuts"), subtitle, &palette, trailing))
-            .child(div().flex().child(search_box("keybinds-clear", &self.field, &query, &palette, cx)))
+            .child(sheet_header(subtitle, trailing, &palette))
+            .child(hero(&self.field, &query, self.sheet.as_ref().map(|_| (entries.len(), groups)), &palette, cx))
             .child(body);
         let scrim = palette.surface_dim.mix(Color::hex(SCRIM_BASE_HEX), SCRIM_ALPHA).with_alpha(SCRIM_ALPHA * eased);
         div()

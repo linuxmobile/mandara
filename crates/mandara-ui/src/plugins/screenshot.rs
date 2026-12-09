@@ -5,13 +5,21 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::{App, FontWeight, IntoElement, ParentElement, Styled, div, px, size};
+use gpui::{
+    AnyElement, App, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement, StatefulInteractiveElement as _, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px, size,
+};
 use mandara_core::ToGpui;
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
+use mandara_theme::{Color, MandaraPalette};
 
 use super::fn_view_observing;
-use crate::bidi::Bidi as _;
-use crate::kit::{metrics, reveal, text, toggle_tile, tokens};
+use super::panel_fx::{CHIP_H_PX, SMALL_ICON_PX, WASH_FAINT, WASH_SOFT, readable, rim, switch, wash};
+use crate::bidi::{Bidi as _, dir_icon, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
+use crate::fonts::tabular_nums;
+use crate::icons::icon;
+use crate::kit::{alpha, metrics, reveal, text, tokens};
 use crate::recorder::Source;
 use crate::state::{config, shell, update_config};
 
@@ -27,9 +35,42 @@ const MAX_DELAY_S: u64 = 60;
 /// a capture no longer shows it.
 const PANEL_GONE: std::time::Duration = std::time::Duration::from_millis(120);
 const PANEL_W_PX: f32 = 400.0;
-/// The screenshot part of the panel: padding, the title line and three rows
-/// of tiles with their gaps (the recording section adds its own height).
-const PANEL_BASE_H_PX: f32 = tokens::LG * 2.0 + record::SECTION_H_PX + (metrics::TILE_H + tokens::MD) * 2.0 + tokens::MD + metrics::TILE_H + tokens::SM;
+
+// ── Panel layout (Material 3 Expressive) ─────────────────────────────────
+//
+// Tonal cards with generous radii and no dividers: the header's glyph seat in
+// the one strong tone, the four capture modes as one card (the region capture
+// filled as the primary action) and the options as calm rows. Every control
+// keeps its element id and click handler.
+
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
+const GAP: f32 = tokens::MD;
+/// The header: its height, glyph seat and the gap to the titles.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::MD;
+/// Outer cards: their Material Expressive radius, padding, the gap between
+/// their rows, and the radius of a block nested inside one.
+const CARD_RADIUS: f32 = 20.0;
+const CARD_PAD: f32 = tokens::MD;
+const GROUP_GAP: f32 = tokens::SM;
+const INNER_RADIUS: f32 = 14.0;
+/// A seat's glyph as a share of the seat's side.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+/// A capture-mode card: its height, glyph seat and the seat's glyph.
+const MODE_H: f32 = 56.0;
+const MODE_SEAT: f32 = 34.0;
+/// An option row: its height, glyph seat, and the padding of their card.
+const OPTION_H: f32 = 48.0;
+const OPTION_SEAT: f32 = 34.0;
+const OPTIONS_PAD: f32 = tokens::XS;
+/// The capture card and the options card.
+const HERO_H: f32 = CARD_PAD * 2.0 + MODE_H * 2.0 + GROUP_GAP;
+const OPTIONS_H: f32 = OPTIONS_PAD * 2.0 + OPTION_H * 3.0 + metrics::NUDGE * 2.0;
+/// The screenshot part of the panel: padding, then each block with the gap
+/// after it (the recording section adds its own height).
+const PANEL_BASE_H_PX: f32 = PAD * 2.0 + (HEADER_H + GAP) + (HERO_H + GAP) + (OPTIONS_H + GAP);
 
 /// The next timer step after `delay` (off after the longest).
 fn next_delay(delay: u64) -> u64 {
@@ -199,6 +240,214 @@ fn capture(mode: &str, cx: &mut App) -> Option<async_channel::Receiver<Result<St
     }
 }
 
+// ── Panel pieces ─────────────────────────────────────────────────────────
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`
+/// at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(INNER_RADIUS)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card: the shared card designs (corners, elevation, grain) over a
+/// flat palette fill, without [`super::panel_fx::glass_card`]'s sheen.
+fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(CARD_RADIUS), Fill(fill, None), rim(palette), palette)
+}
+
+/// The panel's header: a glyph seat in the strong tone, the title and where
+/// captures are saved.
+fn panel_header(dir: &str, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("camera", HEADER_SEAT, palette.primary_container, readable(palette.primary, palette)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .text_start()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(mandara_i18n::t("Screenshot")))
+                .child(
+                    div()
+                        .text_size(px(text::BODY_S))
+                        .text_color(palette.on_surface_variant.hsla())
+                        .whitespace_nowrap()
+                        .truncate()
+                        .child(ltr_isolate(dir)),
+                ),
+        )
+}
+
+/// One capture mode: a tonal card with a glyph seat, its name and what it
+/// captures. The region capture takes the panel's one filled tone, so the
+/// main action is the moment; the others stay quiet tonal chips.
+fn mode_card(id: &'static str, icon_name: &'static str, label: &'static str, detail: Option<&'static str>, primary: bool, palette: &MandaraPalette, on_click: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
+    let (fill, ink) = if primary { (palette.primary, palette.on_primary) } else { (palette.surface_container_high, palette.on_surface) };
+    let hover = fill.mix(ink, alpha::HOVER_FILLED);
+    let (seat_fill, seat_ink) = if primary { (ink.with_alpha(alpha::SELECTED), ink) } else { (wash(WASH_SOFT, palette), palette.on_surface_variant) };
+    // The main action sets its name one step larger than the quiet modes.
+    let (label_px, detail_px) = if primary { (text::BODY, text::BODY_S) } else { (text::BODY_S, text::CAPTION) };
+    let mut column = div()
+        .flex_1()
+        .min_w(px(0.0))
+        .flex()
+        .flex_col()
+        .child(div().text_size(px(label_px)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).truncate().child(label));
+    if let Some(detail) = detail {
+        let detail_ink = if primary { ink.with_alpha(alpha::SECONDARY_TEXT) } else { palette.on_surface_variant };
+        column = column.child(div().text_size(px(detail_px)).text_color(detail_ink.hsla()).truncate().child(detail));
+    }
+    div()
+        .id(id)
+        .flex_1()
+        .min_w(px(0.0))
+        .h(px(MODE_H))
+        .px(px(tokens::MD))
+        .rounded(px(crate::style::radius(INNER_RADIUS)))
+        .bg(fill.hsla())
+        .hover(move |s| s.bg(hover.hsla()))
+        .cursor_pointer()
+        .row()
+        .items_center()
+        .gap(px(tokens::SM + metrics::NUDGE))
+        .child(seat(icon_name, MODE_SEAT, seat_fill, seat_ink))
+        .child(column)
+        .on_click(move |_, window, cx| on_click(window, cx))
+}
+
+/// The capture modes, grouped in one card: region and window above, screen
+/// and all displays below.
+fn capture_group(palette: &MandaraPalette) -> Div {
+    tonal_card(palette.surface_container_low, palette)
+        .p(px(CARD_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(GROUP_GAP))
+        .child(
+            div()
+                .row()
+                .gap(px(GROUP_GAP))
+                .child(mode_card("shot-region", "crop", mandara_i18n::t("Region"), Some(mandara_i18n::t("Select area")), true, palette, |_, cx| {
+                    let _ = start("region", cx);
+                }))
+                .child(mode_card("shot-window", "window", mandara_i18n::t("Window"), Some(mandara_i18n::t("Pick a window")), false, palette, |_, cx| {
+                    let _ = start("pick-window", cx);
+                })),
+        )
+        .child(
+            div()
+                .row()
+                .gap(px(GROUP_GAP))
+                .child(mode_card("shot-screen", "monitor", mandara_i18n::t("Screen"), Some(mandara_i18n::t("Whole output")), false, palette, |_, cx| {
+                    let _ = start("screen", cx);
+                }))
+                .child(mode_card("shot-all", "layers", mandara_i18n::t("All displays"), None, false, palette, |_, cx| {
+                    let _ = start("all", cx);
+                })),
+        )
+}
+
+/// A small tonal pill showing a control's current value in tabular numerals
+/// (the countdown never makes the pill jump).
+fn value_pill(icon_name: &'static str, value: &str, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(CHIP_H_PX))
+        .px(px(tokens::SM + metrics::NUDGE))
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(tokens::XS))
+        .bg(palette.surface_container_high.hsla())
+        .font_features(tabular_nums())
+        .child(icon(icon_name, SMALL_ICON_PX, palette.on_surface_variant))
+        .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(value.to_string()))
+}
+
+/// One option: a tonal seat, its name and current value, and the control at
+/// the end. The whole row is the button.
+fn option_row(id: &'static str, icon_name: &'static str, title: &'static str, detail: Option<String>, trailing: AnyElement, palette: &MandaraPalette, on_click: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
+    let hover = wash(WASH_FAINT, palette);
+    div()
+        .id(id)
+        .h(px(OPTION_H))
+        .px(px(tokens::MD))
+        .rounded(px(crate::style::radius(INNER_RADIUS)))
+        .hover(move |s| s.bg(hover.hsla()))
+        .cursor_pointer()
+        .row()
+        .items_center()
+        .gap(px(tokens::SM + metrics::NUDGE))
+        .child(seat(icon_name, OPTION_SEAT, palette.surface_container_high, palette.on_surface_variant))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).truncate().child(title))
+                .when_some(detail, |el, d| el.child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(d))),
+        )
+        .child(trailing)
+        .on_click(move |_, window, cx| on_click(window, cx))
+}
+
+/// The capture options: copy, save and the timer, as calm rows on one card.
+fn options_group(o: Options, dir: &str, palette: &MandaraPalette) -> Div {
+    let timer = if o.delay == 0 { mandara_i18n::t("No timer").to_string() } else { mandara_i18n::tf("{seconds}s timer", &[("seconds", &o.delay)]) };
+    let save_detail = if o.save { dir.to_string() } else { mandara_i18n::t("Clipboard only").to_string() };
+    let timer_trailing = div()
+        .row()
+        .items_center()
+        .gap(px(tokens::XS))
+        .child(value_pill("timer", &timer, palette))
+        .child(icon(dir_icon("chevron-right"), SMALL_ICON_PX, palette.on_surface_variant))
+        .into_any_element();
+    tonal_card(palette.surface_container_low, palette)
+        .p(px(OPTIONS_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(metrics::NUDGE))
+        .child(option_row(
+            "shot-copy",
+            "clipboard",
+            mandara_i18n::t("Auto-copy"),
+            Some((if o.copy { mandara_i18n::t("On") } else { mandara_i18n::t("Off") }).to_string()),
+            switch(o.copy, palette).into_any_element(),
+            palette,
+            move |_, cx| set_option(cx, "copy", toml::Value::Boolean(!o.copy)),
+        ))
+        .child(option_row(
+            "shot-save",
+            "disk",
+            mandara_i18n::t("Save to disk"),
+            Some(save_detail),
+            switch(o.save, palette).into_any_element(),
+            palette,
+            move |_, cx| set_option(cx, "save", toml::Value::Boolean(!o.save)),
+        ))
+        .child(option_row(
+            "shot-delay",
+            "timer",
+            mandara_i18n::t("Delay"),
+            None,
+            timer_trailing,
+            palette,
+            move |_, cx| set_option(cx, "delay", toml::Value::Integer(i64::try_from(next_delay(o.delay)).unwrap_or(0))),
+        ))
+}
+
 pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, mandara_i18n::tk("Screenshot"), mandara_i18n::tk("Region, window and screen capture, and screen recording"),Some(Zone::Right)), |window, cx, panel_cx| {
         // The recorder's clock wakes only this chip and the panel.
@@ -215,49 +464,17 @@ pub fn register(r: &mut PluginRegistry) {
             watch_clock,
             move |palette, _, cx| {
                 let o = options(cx);
-                let modes = div()
-                    .flex().flex_col()
-                    .gap(px(tokens::SM))
-                    .child(div().row().gap(px(tokens::SM))
-                        .child(toggle_tile("shot-region", "crop", mandara_i18n::t("Region"), Some(mandara_i18n::t("Select area").into()), true, palette, |_, cx| {
-                            let _ = start("region", cx);
-                        }))
-                        .child(toggle_tile("shot-window", "window", mandara_i18n::t("Window"), Some(mandara_i18n::t("Pick a window").into()), false, palette, |_, cx| {
-                            let _ = start("pick-window", cx);
-                        })))
-                    .child(div().row().gap(px(tokens::SM))
-                        .child(toggle_tile("shot-screen", "monitor", mandara_i18n::t("Screen"), Some(mandara_i18n::t("Whole output").into()), false, palette, |_, cx| {
-                            let _ = start("screen", cx);
-                        }))
-                        .child(toggle_tile("shot-all", "monitor", mandara_i18n::t("All displays"), None, false, palette, |_, cx| {
-                            let _ = start("all", cx);
-                        })));
-                let opts = div()
-                    .row()
-                    .gap(px(tokens::SM))
-                    .child(toggle_tile("shot-copy", "clipboard", mandara_i18n::t("Auto-copy"), Some(if o.copy { mandara_i18n::t("On").into() } else { mandara_i18n::t("Off").into() }), o.copy, palette, move |_, cx| set_option(cx, "copy", toml::Value::Boolean(!o.copy))))
-                    .child(toggle_tile("shot-save", "disk", mandara_i18n::t("Save to disk"), Some(if o.save { dir_label(cx).to_string() } else { mandara_i18n::t("Clipboard only").into() }), o.save, palette, move |_, cx| set_option(cx, "save", toml::Value::Boolean(!o.save))))
-                    .child(toggle_tile(
-                        "shot-delay",
-                        "timer",
-                        if o.delay == 0 { mandara_i18n::t("No timer").to_string() } else { mandara_i18n::tf("{seconds}s timer", &[("seconds", &o.delay)]) },
-                        None,
-                        o.delay > 0,
-                        palette,
-                        move |_, cx| set_option(cx, "delay", toml::Value::Integer(i64::try_from(next_delay(o.delay)).unwrap_or(0))),
-                    ));
+                let dir = dir_label(cx).to_string();
                 let mut height = PANEL_BASE_H_PX;
                 let mut col = div()
                     .size_full()
-                    .p(px(tokens::LG))
+                    .p(px(PAD))
                     .flex()
                     .flex_col()
-                    .gap(px(tokens::MD))
-                    .child(reveal(&p, 0, div().h(px(record::SECTION_H_PX)).row().items_center().justify_between().child(div().font_weight(FontWeight::MEDIUM).child(mandara_i18n::t("Screenshot"))).child(
-                        div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(dir_label(cx)),
-                    )))
-                    .child(reveal(&p, 1, modes))
-                    .child(reveal(&p, 2, opts));
+                    .gap(px(GAP))
+                    .child(reveal(&p, 0, panel_header(&dir, palette)))
+                    .child(reveal(&p, 1, capture_group(palette)))
+                    .child(reveal(&p, 2, options_group(o, &dir, palette)));
                 let (blocks, h) = record::section(&p, 3, palette, cx);
                 height += h;
                 col = col.children(blocks);
@@ -266,7 +483,7 @@ pub fn register(r: &mut PluginRegistry) {
                     col = col.child(recent);
                 }
                 // Every block counted the gap after it; the last has none.
-                cell.set(size(px(PANEL_W_PX), px(height - tokens::MD)));
+                cell.set(size(px(PANEL_W_PX), px(height - GAP)));
                 col.into_any_element()
             },
             window,

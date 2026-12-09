@@ -3,6 +3,11 @@
 use gpui::SharedString;
 use super::InstalledApp;
 
+/// Up to two initials of an app's name, for its monogram seat.
+pub(super) fn initials(name: &str) -> String {
+    name.split_whitespace().take(2).filter_map(|part| part.chars().next()).flat_map(char::to_uppercase).collect()
+}
+
 pub(super) struct Row {
     pub app: InstalledApp,
     pub id: SharedString,
@@ -15,8 +20,9 @@ impl Row {
     pub fn new(app: InstalledApp) -> Self {
         let id = format!("permission-app-{}-{}", app.id, app.installation).into();
         let name = app.name.clone().into();
-        let subtitle = format!("{} · {}", app.id, app.installation).into();
-        let initials: String = app.name.split_whitespace().take(2).filter_map(|part| part.chars().next()).flat_map(char::to_uppercase).collect();
+        // The installation is shown as its own pill in the row.
+        let subtitle = app.id.clone().into();
+        let initials = initials(&app.name);
         let search = format!("{} {} {}", app.name, app.id, app.installation).to_lowercase();
         Self { app, id, name, subtitle, initials: initials.into(), search }
     }

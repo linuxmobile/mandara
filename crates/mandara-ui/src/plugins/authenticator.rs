@@ -1,9 +1,11 @@
 //! Authenticator plugin: TOTP / HOTP two-factor codes. Accounts live in the
-//! Secret Service keyring (never in plaintext on disk); the panel lists them
-//! with monograms, grouped codes and circular countdown rings, searches,
-//! copies a code with a click (flagged as a secret and wiped from the
-//! clipboard after a timeout) and adds accounts from a pasted `otpauth://`
-//! link or a QR code scanned from a screen region.
+//! Secret Service keyring (never in plaintext on disk); the panel leads with
+//! the first account's code as its hero (very large grouped digits, service,
+//! account and a real countdown), then lists the rest with monograms,
+//! grouped codes and circular countdown rings. It searches, copies a code
+//! with a click (flagged as a secret and wiped from the clipboard after a
+//! timeout) and adds accounts from a pasted `otpauth://` link or a QR code
+//! scanned from a screen region.
 //!
 //! The keyring is opened only when the panel opens or a command needs it.
 //! Settings (`[plugins.settings.authenticator]`): `clear_seconds`.
@@ -13,50 +15,136 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use gpui::{AnyElement, App, AppContext as _, Entity, FontWeight, SharedString, InteractiveElement, IntoElement, ParentElement, Pixels, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px, size};
+use gpui::{
+    AnyElement, App, AppContext as _, Div, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels, SharedString, Stateful, StatefulInteractiveElement, Styled,
+    Window, div, prelude::FluentBuilder as _, px, size,
+};
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::authenticator::{self as otp, Account, AuthCommand, AuthService, AuthState, AuthStatus, OtpKind};
-use mandara_theme::MandaraPalette;
+use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
 use super::extras::{CONTROL_H, Flash, caption, monogram, name_color, search_box, toast};
 use super::fn_view;
-use super::panel_fx::{Cached, HEADER_H, PanelShape, ViewSet, WASH_SOFT, chip, empty_state, glass_card, header, pill_button, readable, redraw_in};
+use super::panel_fx::{Cached, PanelShape, ViewSet, chip, empty_state, meter, pill_button, readable, redraw_in, rim};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::{icon, ring};
-use crate::kit::{icon_button, reveal, text};
+use crate::kit::{alpha, icon_button, reveal, text, tokens};
 use crate::text_field::TextField;
 
 pub const ID: &str = "authenticator";
 
-/// Panel height changes smaller than this don't resize the surface.
-const RESIZE_EPSILON_PX: f32 = 0.5;
+// ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, no dividers, one
+// hero (the first account's code) and one strong tone (the header's glyph
+// seat). Everything a person could want to change is a setting; what stays
+// fixed is a named constant.
 
 const PANEL_W: f32 = 404.0;
+/// The panel's inner padding and the gap between its blocks.
 const PAD: f32 = 14.0;
 const GAP: f32 = 12.0;
-const ROW_H: f32 = 62.0;
-const ROW_GAP: f32 = 4.0;
-const ADD_H: f32 = 112.0;
-const EMPTY_H: f32 = 200.0;
-const FOOTER_H: f32 = 18.0;
-/// Rows visible before the list scrolls (`visible_rows`).
-pub const DEFAULT_VISIBLE_ROWS: i64 = 6;
-pub const VISIBLE_ROWS_RANGE: (i64, i64) = (2, 16);
+/// Gap between the hero and the grouped list under it.
+const BLOCK_GAP: f32 = 8.0;
 
-/// Rows visible before the list scrolls (`visible_rows`).
-fn visible_rows(cx: &App) -> usize {
-    crate::state::config(cx).read(cx).snapshot().plugins.setting(ID, "visible_rows", DEFAULT_VISIBLE_ROWS).clamp(VISIBLE_ROWS_RANGE.0, VISIBLE_ROWS_RANGE.1) as usize
-}
-/// Show the search box from this many accounts.
-const SEARCH_FROM: usize = 4;
-const RING_D: f32 = 28.0;
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = 12.0;
+/// The glyph's share of its seat.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+/// Radius of a seat nested in a card.
+const SEAT_RADIUS: f32 = tokens::MD;
+
+/// Padding and inner rhythm of a card.
+const CARD_PAD: f32 = tokens::LG;
+const INNER_GAP: f32 = tokens::SM;
+
+// ── Hero ────────────────────────────────────────────────────────────────
+
+/// The hero card's top row (monogram, names, delete).
+const HERO_TOP_H: f32 = 40.0;
+/// The code: very large, in the monospace face, with its line box.
+const HERO_CODE_PX: f32 = 36.0;
+const HERO_CODE_LINE_PX: f32 = 44.0;
+const HERO_TITLE_LINE_PX: f32 = 18.0;
+/// The gap around the code line.
+const HERO_GAP: f32 = tokens::SM;
+/// The countdown bar and the row that holds it, the seconds and the copy pill.
+const HERO_BAR_H: f32 = 8.0;
+const HERO_FOOT_H: f32 = 32.0;
+/// The hero's whole height: padding, top row, code line, foot.
+const HERO_H: f32 = CARD_PAD * 2.0 + HERO_TOP_H + HERO_GAP * 2.0 + HERO_CODE_LINE_PX + HERO_FOOT_H;
+
+// ── List rows ────────────────────────────────────────────────────────────
+
+const ROW_H: f32 = 56.0;
+const ROW_GAP: f32 = 4.0;
+const ROW_PAD_X: f32 = 10.0;
+/// Rows are this much tighter than the card's concentric radius.
+const ROW_RADIUS_INSET: f32 = 4.0;
+const ROW_GAP_X: f32 = 8.0;
+const ROW_HOVER_ALPHA: f32 = 0.05;
+/// Line boxes of a row's three lines, so they fit its height.
+const ROW_TITLE_LINE_PX: f32 = 17.0;
+const ROW_SUB_LINE_PX: f32 = 14.0;
+const ROW_CODE_LINE_PX: f32 = 20.0;
+const ROW_CODE_PX: f32 = 17.0;
+const MONOGRAM_PX: f32 = 36.0;
+const TITLE_GAP_PX: f32 = 6.0;
+const CHECK_ICON_PX: f32 = 12.0;
+/// Inner padding of the grouped list card.
+const LIST_PAD_PX: f32 = 4.0;
+
+/// The countdown ring and the counter pill.
+const RING_D: f32 = 26.0;
+const RING_STROKE_PX: f32 = 2.5;
+const RING_TRACK_ALPHA: f32 = 0.12;
+const RING_TEXT_PX: f32 = 9.5;
+const COUNTER_TEXT_PX: f32 = 9.5;
+
 /// Countdown turns coral in the last seconds.
 const URGENT_SECONDS: f64 = 6.0;
-/// Countdown ring repaint cadence.
+/// Countdown repaint cadence.
 const TICK: Duration = Duration::from_millis(250);
+/// Ticks land just after the boundary they wait for.
+const TICK_MARGIN: Duration = Duration::from_millis(5);
+
+// ── Controls ─────────────────────────────────────────────────────────────
+
+const ACTION_H: f32 = 32.0;
+const ACTION_PAD_X: f32 = 14.0;
+const ACTION_GAP: f32 = 6.0;
+const ACTION_GLYPH_PX: f32 = 14.0;
+/// A compact copy seat in a row.
+const COPY_SEAT_PX: f32 = 24.0;
+const COPY_GLYPH_PX: f32 = 12.0;
+const COPIED_FILL_ALPHA: f32 = 0.16;
+const DELETE_PX: f32 = 24.0;
+const ARMED_FILL_ALPHA: f32 = 0.14;
+
+// ── Add-account card ─────────────────────────────────────────────────────
+
+const ADD_PAD: f32 = tokens::LG;
+const ADD_GAP: f32 = tokens::MD;
+const ADD_TITLE_H: f32 = 18.0;
+const ADD_ICON_PX: f32 = 14.0;
+const ADD_BUTTONS_GAP: f32 = tokens::SM;
+/// The card's height: its padding, title row, field and action row.
+const ADD_H: f32 = ADD_PAD * 2.0 + ADD_TITLE_H + ADD_GAP * 2.0 + CONTROL_H + ACTION_H;
+
+// ── Behaviour ────────────────────────────────────────────────────────────
+
+/// Panel height changes smaller than this don't resize the surface.
+const RESIZE_EPSILON_PX: f32 = 0.5;
+const EMPTY_H: f32 = 200.0;
+const FOOTER_H: f32 = 18.0;
+/// Room under a status empty state for its action button.
+const STATUS_ACTION_H: f32 = 40.0;
 /// A delete needs a second click within this window.
 const ARM_FOR: Duration = Duration::from_secs(3);
 /// A copied row shows its check this long.
@@ -64,42 +152,13 @@ const COPIED_FOR: Duration = Duration::from_millis(1600);
 const MAX_CLEAR_SECONDS: i64 = 600;
 /// Wait for the panel to slide away before freezing the screen for a scan.
 const PANEL_CLEAR_DELAY: Duration = Duration::from_millis(280);
-/// Ticks land just after the boundary they wait for.
-const TICK_MARGIN: Duration = Duration::from_millis(5);
-/// Room under a status empty state for its action button.
-const STATUS_ACTION_H: f32 = 40.0;
-/// Inner padding of the account list card (its height adds twice this).
-const LIST_PAD_PX: f32 = 4.0;
 /// Codes cached per account and time step (cleared when exceeded).
 const CODE_CACHE_CAP: usize = 64;
-
-// Countdown ring.
-const RING_STROKE_PX: f32 = 2.5;
-const RING_TRACK_ALPHA: f32 = 0.1;
-const RING_TEXT_PX: f32 = 10.0;
-const COUNTER_TEXT_PX: f32 = 9.5;
-
-// Account rows.
-const ROW_PAD_X_PX: f32 = 10.0;
-/// Rows are this much tighter than the panel's concentric radius.
-const ROW_RADIUS_INSET_PX: f32 = 4.0;
-const ROW_GAP_X_PX: f32 = 11.0;
-const ROW_HOVER_ALPHA: f32 = 0.04;
-const MONOGRAM_PX: f32 = 36.0;
-const TITLE_GAP_PX: f32 = 6.0;
-const CHECK_ICON_PX: f32 = 12.0;
-const CODE_TOP_PX: f32 = 1.0;
-const CODE_TEXT_PX: f32 = 20.0;
-const CODE_LINE_PX: f32 = 24.0;
-const DELETE_PX: f32 = 24.0;
-const ARMED_FILL_ALPHA: f32 = 0.14;
-
-// "Add an account" card.
-const ADD_PAD_PX: f32 = 12.0;
-const ADD_GAP_PX: f32 = 10.0;
-const ADD_TITLE_GAP_PX: f32 = 6.0;
-const ADD_ICON_PX: f32 = 13.0;
-const ADD_BUTTONS_GAP_PX: f32 = 8.0;
+/// Show the search box from this many accounts.
+const SEARCH_FROM: usize = 4;
+/// Rows visible before the list scrolls (`visible_rows`).
+pub const DEFAULT_VISIBLE_ROWS: i64 = 6;
+pub const VISIBLE_ROWS_RANGE: (i64, i64) = (2, 16);
 
 const BAR_ICON_PX: f32 = 15.0;
 
@@ -130,6 +189,11 @@ fn model() -> Rc<RefCell<Model>> {
 
 fn views() -> ViewSet {
     VIEWS.with(ViewSet::clone)
+}
+
+/// Rows visible before the list scrolls (`visible_rows`).
+fn visible_rows(cx: &App) -> usize {
+    crate::state::config(cx).read(cx).snapshot().plugins.setting(ID, "visible_rows", DEFAULT_VISIBLE_ROWS).clamp(VISIBLE_ROWS_RANGE.0, VISIBLE_ROWS_RANGE.1) as usize
 }
 
 /// The step a code is valid for: the TOTP window or the HOTP counter.
@@ -260,6 +324,55 @@ fn scan(flash: Flash, cx: &mut App) {
 
 // ── Views ────────────────────────────────────────────────────────────────
 
+/// A tonal card: the shared surface designs over a flat palette fill. The
+/// radius is already final (panel-concentric or row-concentric), so it is
+/// not scaled again.
+fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(radius, Fill(fill, None), rim(palette), palette)
+}
+
+/// A glyph on its rounded seat.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(SEAT_RADIUS)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// The panel header: the one strong tone on its glyph seat, the title, the
+/// supporting line and a trailing pill.
+fn panel_header(subtitle: SharedString, trailing: AnyElement, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("shield", HEADER_SEAT, palette.primary_container, readable(palette.primary, palette)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .text_size(px(text::TITLE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .whitespace_nowrap()
+                        .truncate()
+                        .text_color(palette.on_surface.hsla())
+                        .child(t("Authenticator")),
+                )
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+        )
+        .child(trailing)
+}
+
 fn status_view(status: &AuthStatus, flash: &Flash, palette: &MandaraPalette) -> Option<AnyElement> {
     let accent = readable(palette.primary, palette);
     let retry = |label: &'static str| {
@@ -284,11 +397,31 @@ fn status_view(status: &AuthStatus, flash: &Flash, palette: &MandaraPalette) -> 
     )
 }
 
+/// What is left of a TOTP code's step.
+#[derive(Clone, Copy)]
+struct Remaining {
+    /// Share of the period still left (`0..=1`).
+    fraction: f32,
+    seconds: u64,
+    /// In the last seconds before the code rolls.
+    urgent: bool,
+}
+
+/// The remaining time of `a`, or `None` for HOTP (which counts uses, not
+/// time): the countdown is only ever drawn from real data.
+fn remaining(a: &Account, now_ms: u64) -> Option<Remaining> {
+    let OtpKind::Totp { period } = a.kind else { return None };
+    let left = otp::seconds_left(now_ms, period.max(1));
+    Some(Remaining { fraction: (left / period.max(1) as f64).clamp(0.0, 1.0) as f32, seconds: left.ceil() as u64, urgent: left <= URGENT_SECONDS })
+}
+
+/// The countdown ring of a row: the arc is the share of the step left, the
+/// number the whole seconds; a HOTP account shows its counter instead.
 fn countdown(account: &Account, now_ms: u64, palette: &MandaraPalette) -> AnyElement {
     match account.kind {
         OtpKind::Totp { period } => {
             let left = otp::seconds_left(now_ms, period);
-            let frac = (left / period as f64) as f32;
+            let frac = (left / period.max(1) as f64) as f32;
             let urgent = left <= URGENT_SECONDS;
             let tint = readable(if urgent { palette.urgent_coral } else { palette.primary }, palette);
             div()
@@ -318,7 +451,7 @@ fn countdown(account: &Account, now_ms: u64, palette: &MandaraPalette) -> AnyEle
             .size(px(RING_D))
             .flex_none()
             .rounded_full()
-            .bg(palette.on_surface.with_alpha(WASH_SOFT.0).hsla())
+            .bg(palette.on_surface.with_alpha(ROW_HOVER_ALPHA).hsla())
             .flex()
             .items_center()
             .justify_center()
@@ -326,7 +459,7 @@ fn countdown(account: &Account, now_ms: u64, palette: &MandaraPalette) -> AnyEle
             .text_size(px(COUNTER_TEXT_PX))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(palette.on_surface_variant.hsla())
-            .child(format!("#{counter}"))
+            .child(ltr_isolate(&format!("#{counter}")))
             .into_any_element(),
     }
 }
@@ -346,25 +479,221 @@ fn seconds_text(secs: u64) -> SharedString {
     }
 }
 
+/// A chip with the clock and the seconds left; coral in the last seconds.
+fn seconds_chip(secs: u64, urgent: bool, palette: &MandaraPalette) -> Div {
+    let ink = readable(if urgent { palette.urgent_coral } else { palette.on_surface_variant }, palette);
+    let fill = if urgent { palette.urgent_coral.with_alpha(COPIED_FILL_ALPHA) } else { palette.surface_container_high };
+    div()
+        .h(px(ACTION_H))
+        .px(px(ACTION_PAD_X))
+        .flex_none()
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(ACTION_GAP))
+        .bg(fill.hsla())
+        .font_features(tabular_nums())
+        .text_size(px(text::LABEL))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(ink.hsla())
+        .child(icon(if urgent { "hourglass" } else { "clock" }, COPY_GLYPH_PX, ink))
+        .child(tf("{count} s", &[("count", &ltr_isolate(&secs.to_string()))]))
+}
+
+/// The HOTP counter as a pill (`#3`), where a TOTP account has its bar.
+fn counter_chip(counter: u64, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(ACTION_H))
+        .px(px(ACTION_PAD_X))
+        .flex_none()
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(ACTION_GAP))
+        .bg(palette.surface_container_high.hsla())
+        .font_features(tabular_nums())
+        .text_size(px(text::LABEL))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(palette.on_surface_variant.hsla())
+        .child(icon("key", COPY_GLYPH_PX, palette.on_surface_variant))
+        .child(ltr_isolate(&format!("#{counter}")))
+}
+
+/// The delete control: a bin that only shows on the row's hover and asks
+/// for a second click (coral, filled) before removing the account.
+fn delete_control(id: String, armed: bool, flash: &Flash, palette: &MandaraPalette) -> Div {
+    let coral = readable(palette.urgent_coral, palette);
+    let flash = flash.clone();
+    div()
+        .w(px(DELETE_PX))
+        .flex_none()
+        .when(!armed, |el| el.invisible().group_hover("auth-row", |s| s.visible()))
+        .child(icon_button(
+            "auth-del",
+            "trash",
+            DELETE_PX,
+            if armed { coral } else { palette.on_surface_variant },
+            armed.then(|| coral.with_alpha(ARMED_FILL_ALPHA)),
+            move |_, cx| {
+                cx.stop_propagation();
+                let m = model();
+                let confirm = m.borrow().armed.as_ref().is_some_and(|(i, at)| *i == id && at.elapsed() < ARM_FOR);
+                if confirm {
+                    m.borrow_mut().armed = None;
+                    send(AuthCommand::Remove(id.clone()), Some(flash.clone()), cx);
+                    flash.show(true, t("Account removed from the keyring"));
+                } else {
+                    m.borrow_mut().armed = Some((id.clone(), Instant::now()));
+                    flash.show(false, t("Click the bin again to remove this account"));
+                }
+                views().notify(cx);
+            },
+        ))
+}
+
+/// The copy control: a pill with the clipboard glyph (and its word when
+/// `labeled`) that becomes an emerald check while the code is copied. It
+/// copies the same code the row's click does, without also firing the row.
+fn copy_control(index: usize, a: &Account, copied: bool, flash: &Flash, palette: &MandaraPalette, labeled: bool) -> AnyElement {
+    let account = a.clone();
+    let flash = flash.clone();
+    let emerald = readable(palette.success_emerald, palette);
+    let ink = if copied { emerald } else { palette.on_surface_variant };
+    let bg = if copied { emerald.with_alpha(COPIED_FILL_ALPHA) } else { palette.surface_container_high };
+    let hover = bg.mix(ink, alpha::HOVER_FILLED);
+    div()
+        .id(("auth-copy", index))
+        .h(px(if labeled { ACTION_H } else { COPY_SEAT_PX }))
+        .when(labeled, |el| el.px(px(ACTION_PAD_X)))
+        .flex_none()
+        .rounded_full()
+        .row()
+        .items_center()
+        .justify_center()
+        .gap(px(ACTION_GAP))
+        .cursor_pointer()
+        .bg(bg.hsla())
+        .hover(move |s| s.bg(hover.hsla()))
+        .text_size(px(text::LABEL))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(ink.hsla())
+        .child(icon(if copied { "check" } else { "copy" }, if labeled { ACTION_GLYPH_PX } else { COPY_GLYPH_PX }, ink))
+        .when(labeled, |el| el.child(if copied { t("Copied") } else { t("Copy") }))
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            copy_code(&account, &flash, cx);
+        })
+        .into_any_element()
+}
+
+/// The hero: the first account's code, set very large, with its service,
+/// account, countdown and copy action. It is the same row (same id, same
+/// click to copy, same armed delete) drawn for one.
+#[allow(clippy::too_many_arguments)]
+fn hero_row(index: usize, a: &Account, code: SharedString, now: Duration, copied: bool, armed: bool, flash: &Flash, mono: SharedString, palette: &MandaraPalette, radius: f32) -> AnyElement {
+    let tint = name_color(if a.issuer.is_empty() { &a.label } else { &a.issuer }, palette);
+    let (title, sub) = if a.issuer.is_empty() { (a.label.clone(), String::new()) } else { (a.issuer.clone(), a.label.clone()) };
+    let emerald = readable(palette.success_emerald, palette);
+    let ink = if copied { emerald } else { palette.on_surface };
+    let left = remaining(a, u64::try_from(now.as_millis()).unwrap_or(u64::MAX));
+    let account = a.clone();
+    let flash_copy = flash.clone();
+    tonal_card(palette.surface_container_low, radius, palette)
+        .id(("auth-row", index))
+        .group("auth-row")
+        .p(px(CARD_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(HERO_GAP))
+        .cursor_pointer()
+        .child(
+            div()
+                .h(px(HERO_TOP_H))
+                .row()
+                .items_center()
+                .gap(px(ROW_GAP_X))
+                .child(monogram(&a.initials(), tint, MONOGRAM_PX))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .text_size(px(text::BODY))
+                                .line_height(px(HERO_TITLE_LINE_PX))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .truncate()
+                                .text_color(palette.on_surface.hsla())
+                                .child(title),
+                        )
+                        .when(!sub.is_empty(), |el| {
+                            el.child(div().text_size(px(text::CAPTION)).line_height(px(ROW_SUB_LINE_PX)).text_color(palette.on_surface_variant.hsla()).truncate().child(sub))
+                        }),
+                )
+                .child(delete_control(a.id.clone(), armed, flash, palette)),
+        )
+        .child(
+            div()
+                .row()
+                .items_center()
+                .gap(px(INNER_GAP))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .text_start()
+                        .font_family(mono)
+                        .font_features(tabular_nums())
+                        .text_size(px(HERO_CODE_PX))
+                        .line_height(px(HERO_CODE_LINE_PX))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(ink.hsla())
+                        .child(ltr_isolate(&code)),
+                ),
+        )
+        .child(
+            div()
+                .h(px(HERO_FOOT_H))
+                .row()
+                .items_center()
+                .gap(px(INNER_GAP))
+                .child(match left {
+                    Some(r) => {
+                        let tint = readable(if r.urgent { palette.urgent_coral } else { palette.primary }, palette);
+                        div().flex_1().min_w(px(0.0)).child(meter(r.fraction, HERO_BAR_H, tint, tint, palette)).into_any_element()
+                    }
+                    None => match a.kind {
+                        OtpKind::Hotp { counter } => counter_chip(counter, palette).into_any_element(),
+                        OtpKind::Totp { .. } => div().into_any_element(),
+                    },
+                })
+                .when_some(left, |el, r| el.child(seconds_chip(r.seconds, r.urgent, palette)))
+                .child(copy_control(index, a, copied, flash, palette, true)),
+        )
+        .on_click(move |_, _, cx| copy_code(&account, &flash_copy, cx))
+        .into_any_element()
+}
+
+/// One account in the grouped list: monogram, service and account, grouped
+/// tabular code, honest countdown and copy/delete controls.
 #[allow(clippy::too_many_arguments)]
 fn account_row(index: usize, a: &Account, code: SharedString, now: Duration, copied: bool, armed: bool, flash: &Flash, mono: SharedString, palette: &MandaraPalette, radius: f32) -> AnyElement {
     let tint = name_color(if a.issuer.is_empty() { &a.label } else { &a.issuer }, palette);
     let (title, sub) = if a.issuer.is_empty() { (a.label.clone(), String::new()) } else { (a.issuer.clone(), a.label.clone()) };
     let emerald = readable(palette.success_emerald, palette);
-    let coral = readable(palette.urgent_coral, palette);
     let account = a.clone();
-    let id = a.id.clone();
     let flash_copy = flash.clone();
-    let flash_del = flash.clone();
     div()
         .id(("auth-row", index))
         .group("auth-row")
         .h(px(ROW_H))
-        .px(px(ROW_PAD_X_PX))
-        .rounded(px(crate::style::concentric(radius, ROW_RADIUS_INSET_PX)))
-        .flex()
+        .px(px(ROW_PAD_X))
+        .rounded(px(crate::style::concentric(radius, ROW_RADIUS_INSET)))
+        .row()
         .items_center()
-        .gap(px(ROW_GAP_X_PX))
+        .gap(px(ROW_GAP_X))
         .cursor_pointer()
         .hover(|s| s.bg(palette.on_surface.with_alpha(ROW_HOVER_ALPHA).hsla()))
         .child(monogram(&a.initials(), tint, MONOGRAM_PX))
@@ -376,86 +705,161 @@ fn account_row(index: usize, a: &Account, code: SharedString, now: Duration, cop
                 .flex_col()
                 .child(
                     div()
-                        .flex()
+                        .row()
                         .items_center()
                         .gap(px(TITLE_GAP_PX))
-                        .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).truncate().child(title))
+                        .child(
+                            div()
+                                .text_size(px(text::BODY))
+                                .line_height(px(ROW_TITLE_LINE_PX))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .truncate()
+                                .text_color(palette.on_surface.hsla())
+                                .child(title),
+                        )
                         .when(copied, |el| el.child(icon("check", CHECK_ICON_PX, emerald))),
                 )
-                .when(!sub.is_empty(), |el| el.child(caption(sub, palette).truncate()))
-                .child(div().mt(px(CODE_TOP_PX)).font_family(mono).font_features(tabular_nums()).text_size(px(CODE_TEXT_PX)).line_height(px(CODE_LINE_PX)).font_weight(FontWeight::MEDIUM).text_color(if copied { emerald.hsla() } else { palette.on_surface.hsla() }).child(code)),
-        )
-        .child(
-            div().w(px(DELETE_PX)).flex_none().when(!armed, |el| el.invisible().group_hover("auth-row", |s| s.visible())).child(icon_button(
-                // Element ids are scoped by the row's id.
-                "auth-del",
-                "trash",
-                DELETE_PX,
-                if armed { coral } else { palette.on_surface_variant },
-                armed.then(|| coral.with_alpha(ARMED_FILL_ALPHA)),
-                move |_, cx| {
-                    cx.stop_propagation();
-                    let m = model();
-                    let confirm = m.borrow().armed.as_ref().is_some_and(|(i, at)| *i == id && at.elapsed() < ARM_FOR);
-                    if confirm {
-                        m.borrow_mut().armed = None;
-                        send(AuthCommand::Remove(id.clone()), Some(flash_del.clone()), cx);
-                        flash_del.show(true, t("Account removed from the keyring"));
-                    } else {
-                        m.borrow_mut().armed = Some((id.clone(), Instant::now()));
-                        flash_del.show(false, t("Click the bin again to remove this account"));
-                    }
-                    views().notify(cx);
-                },
-            )),
+                .when(!sub.is_empty(), |el| {
+                    el.child(div().text_size(px(text::CAPTION)).line_height(px(ROW_SUB_LINE_PX)).text_color(palette.on_surface_variant.hsla()).truncate().child(sub))
+                })
+                .child(
+                    div()
+                        .font_family(mono)
+                        .font_features(tabular_nums())
+                        .text_size(px(ROW_CODE_PX))
+                        .line_height(px(ROW_CODE_LINE_PX))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(if copied { emerald.hsla() } else { palette.on_surface.hsla() })
+                        .child(ltr_isolate(&code)),
+                ),
         )
         .child(countdown(a, u64::try_from(now.as_millis()).unwrap_or(u64::MAX), palette))
+        .child(copy_control(index, a, copied, flash, palette, false))
+        .child(delete_control(a.id.clone(), armed, flash, palette))
         .on_click(move |_, _, cx| copy_code(&account, &flash_copy, cx))
         .into_any_element()
 }
 
+/// How a pill action reads: the one filled primary action, or a tonal one.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pill {
+    Filled,
+    Tonal,
+}
+
+/// A pill action with a glyph and a word at the panel's own height (the
+/// shared `pill_button` is a step smaller).
+fn action_pill(id: impl Into<gpui::ElementId>, glyph: &'static str, label: SharedString, kind: Pill, palette: &MandaraPalette, on_click: impl Fn(&mut Window, &mut App) + 'static) -> Stateful<Div> {
+    let (bg, ink) = match kind {
+        Pill::Filled => (palette.primary, palette.on_primary),
+        Pill::Tonal => (palette.surface_container_high, palette.on_surface),
+    };
+    let hover = bg.mix(ink, alpha::HOVER_FILLED);
+    div()
+        .id(id)
+        .h(px(ACTION_H))
+        .px(px(ACTION_PAD_X))
+        .rounded_full()
+        .row()
+        .items_center()
+        .justify_center()
+        .gap(px(ACTION_GAP))
+        .cursor_pointer()
+        .bg(bg.hsla())
+        .hover(move |s| s.bg(hover.hsla()))
+        .text_size(px(text::LABEL))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(ink.hsla())
+        .child(icon(glyph, ACTION_GLYPH_PX, ink))
+        .child(label)
+        .on_click(move |_, window, cx| on_click(window, cx))
+}
+
+/// The add-account card: a labelled field row and the two actions, the
+/// filled Add link and the tonal QR scan.
 fn add_card(uri: &Entity<TextField>, flash: &Flash, palette: &MandaraPalette, radius: f32) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let field = uri.clone();
     let flash_add = flash.clone();
     let flash_scan = flash.clone();
-    glass_card(palette)
-        .rounded(px(radius))
-        .h(px(ADD_H))
-        .p(px(ADD_PAD_PX))
+    tonal_card(palette.surface_container_low, radius, palette)
+        .p(px(ADD_PAD))
         .flex()
         .flex_col()
-        .gap(px(ADD_GAP_PX))
-        .child(div().flex().items_center().gap(px(ADD_TITLE_GAP_PX)).child(icon("plus", ADD_ICON_PX, accent)).child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).child(t("Add an account"))).child(div().flex_1()).child(caption(t("Ctrl+V pastes"), palette)))
+        .gap(px(ADD_GAP))
+        .child(
+            div()
+                .h(px(ADD_TITLE_H))
+                .row()
+                .items_center()
+                .gap(px(INNER_GAP))
+                .child(icon("plus", ADD_ICON_PX, accent))
+                .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(t("Add an account")))
+                .child(div().flex_1())
+                .child(caption(t("Ctrl+V pastes"), palette)),
+        )
         .child(div().h(px(CONTROL_H)).child(uri.clone()))
         .child(
             div()
-                .flex()
-                .gap(px(ADD_BUTTONS_GAP_PX))
-                .child(pill_button("auth-add", Some("check"), t("Add link"), accent, palette, move |_, cx| {
-                    let text = field.read(cx).value.clone();
-                    match otp::parse_uri(&text) {
-                        Ok(account) => {
-                            let title = account.title();
-                            send(AuthCommand::Add(account), Some(flash_add.clone()), cx);
-                            field.update(cx, |f, _| f.set(""));
-                            model().borrow_mut().adding = false;
-                            flash_add.show(true, tf("Added {account}", &[("account", &title)]));
+                .row()
+                .items_center()
+                .gap(px(ADD_BUTTONS_GAP))
+                .child(
+                    action_pill("auth-add", "check", t("Add link").into(), Pill::Filled, palette, move |_, cx| {
+                        let text = field.read(cx).value.clone();
+                        match otp::parse_uri(&text) {
+                            Ok(account) => {
+                                let title = account.title();
+                                send(AuthCommand::Add(account), Some(flash_add.clone()), cx);
+                                field.update(cx, |f, _| f.set(""));
+                                model().borrow_mut().adding = false;
+                                flash_add.show(true, tf("Added {account}", &[("account", &title)]));
+                            }
+                            Err(e) => flash_add.show(false, e),
                         }
-                        Err(e) => flash_add.show(false, e),
-                    }
-                    views().notify(cx);
-                }))
-                .child(pill_button("auth-scan", Some("crop"), t("Scan QR from screen"), readable(palette.tertiary, palette), palette, move |_, cx| scan(flash_scan.clone(), cx))),
+                        views().notify(cx);
+                    })
+                    .flex_1(),
+                )
+                .child(action_pill("auth-scan", "crop", t("Scan QR from screen").into(), Pill::Tonal, palette, move |_, cx| scan(flash_scan.clone(), cx))),
         )
         .into_any_element()
+}
+
+/// The grouped list card: one tonal surface, a scrollable stack of rows and
+/// no dividers. The scroll area is at most `visible` rows tall (the hero
+/// holds one of the panel's row slots), so the card matches the height the
+/// panel reserved for it.
+fn list_card(rows: Vec<AnyElement>, visible: usize, palette: &MandaraPalette, radius: f32) -> AnyElement {
+    let n = rows.len().min(visible.max(1));
+    tonal_card(palette.surface_container_low, radius, palette)
+        .p(px(LIST_PAD_PX))
+        .child(div().id("auth-list").h(px(rows_inner_h(n))).overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP)).children(rows))
+        .into_any_element()
+}
+
+/// Height of a list card's rows for `n` accounts.
+fn rows_inner_h(n: usize) -> f32 {
+    n as f32 * (ROW_H + ROW_GAP)
+}
+
+/// Height of a grouped list card holding `n` rows.
+fn list_h(n: usize) -> f32 {
+    LIST_PAD_PX * 2.0 + rows_inner_h(n)
+}
+
+/// Height of the body for `rows` accounts: the hero, then the grouped list
+/// of the rest (only as many as fit before it scrolls).
+fn body_h(rows: usize, visible: usize) -> f32 {
+    let shown = rows.min(visible.max(1));
+    if shown > 1 { HERO_H + BLOCK_GAP + list_h(shown - 1) } else { HERO_H }
 }
 
 fn panel_height(rows: usize, visible: usize, adding: bool, search: bool, status: bool) -> f32 {
     let head = PAD * 2.0 + HEADER_H;
     let add = if adding { GAP + ADD_H } else { 0.0 };
     let search_h = if search { GAP + CONTROL_H } else { 0.0 };
-    let body = if status || rows == 0 { EMPTY_H } else { rows.min(visible) as f32 * (ROW_H + ROW_GAP) + LIST_PAD_PX * 2.0 };
+    let body = if status || rows == 0 { EMPTY_H } else { body_h(rows, visible) };
     head + add + search_h + GAP + body + GAP + FOOTER_H
 }
 
@@ -481,9 +885,9 @@ fn fields(m: &Rc<RefCell<Model>>, cx: &mut App) -> (Entity<TextField>, Entity<Te
 impl View {
     fn render(&self, palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
         views().track(window);
-        let visible = self.p.progress() > 0.0;
+        let on_screen = self.p.progress() > 0.0;
         let m = model();
-        if visible {
+        if on_screen {
             service(cx);
             if m.borrow().state.status == AuthStatus::Idle && !m.borrow().busy {
                 m.borrow_mut().busy = true;
@@ -544,7 +948,7 @@ impl View {
             })
             .into_any_element()
         };
-        let head = header("shield", accent, t("Authenticator"), subtitle, palette, Some(trailing));
+        let head = panel_header(subtitle, trailing, palette);
         let p = &self.p;
         let mut col = div().relative().size_full().p(px(PAD)).flex().flex_col().child(reveal(p, 0, head));
         if adding && !state.demo {
@@ -563,15 +967,25 @@ impl View {
             let now = unix_now();
             let copied = copied.as_ref().map(|(id, _)| id.as_str());
             let armed = armed.as_ref().map(|(id, _)| id.as_str());
-            let rows: Vec<AnyElement> = accounts
-                .iter()
+            let mut list = accounts.iter();
+            let hero = list.next().map(|(i, a)| {
+                let code = cached_code(codes, a, now.as_secs());
+                hero_row(*i, a, code, now, copied == Some(a.id.as_str()), armed == Some(a.id.as_str()), &self.flash, f.mono.clone(), palette, radius)
+            });
+            let rows: Vec<AnyElement> = list
                 .map(|(i, a)| {
                     let code = cached_code(codes, a, now.as_secs());
                     account_row(*i, a, code, now, copied == Some(a.id.as_str()), armed == Some(a.id.as_str()), &self.flash, f.mono.clone(), palette, radius)
                 })
                 .collect();
-            let list_h = accounts.len().min(visible) as f32 * (ROW_H + ROW_GAP);
-            glass_card(palette).rounded(px(radius)).p(px(LIST_PAD_PX)).child(div().id("auth-list").h(px(list_h)).overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP)).children(rows)).into_any_element()
+            let mut stack = div().flex().flex_col().gap(px(BLOCK_GAP));
+            if let Some(hero) = hero {
+                stack = stack.child(hero);
+            }
+            if !rows.is_empty() {
+                stack = stack.child(list_card(rows, visible.saturating_sub(1), palette, radius));
+            }
+            stack.into_any_element()
         };
         let clear = clear_after(cx);
         let footer = caption(

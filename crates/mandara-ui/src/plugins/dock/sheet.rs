@@ -33,18 +33,20 @@ const CLOSE_DEADLINE: Duration = Duration::from_millis(900);
 /// Glass: least opacity of a popover panel (a fully clear dock glass
 /// still gets a readable panel).
 const GLASS_MIN_ALPHA: f32 = 0.86;
-/// Item menu geometry.
-const MENU_W: f32 = 236.0;
-const MENU_ROW_H: f32 = 30.0;
-const MENU_PAD: f32 = 6.0;
-const MENU_SEP_H: f32 = 7.0;
-const MENU_RADIUS: f32 = 12.0;
-const MENU_ROW_RADIUS: f32 = 8.0;
-const MENU_ROW_PAD: f32 = 9.0;
-const MENU_GAP: f32 = 9.0;
-const MENU_GLYPH: f32 = 14.0;
+/// Item menu geometry: M3E rows, a leading seat and a trailing state pill.
+const MENU_W: f32 = 248.0;
+const MENU_ROW_H: f32 = 48.0;
+const MENU_PAD: f32 = 8.0;
+const MENU_SEP_H: f32 = 8.0;
+const MENU_RADIUS: f32 = 16.0;
+const MENU_ROW_RADIUS: f32 = 10.0;
+const MENU_ROW_PAD: f32 = 6.0;
+const MENU_GAP: f32 = 12.0;
+const MENU_GLYPH: f32 = 16.0;
+const MENU_SEAT: f32 = 30.0;
+const MENU_SEAT_RADIUS: f32 = 9.0;
+const MENU_PILL: f32 = 22.0;
 const MENU_EDGE: f32 = 8.0;
-const DIVIDER_ALPHA: f32 = 0.08;
 const HOVER_ALPHA: f32 = 0.08;
 /// An item menu sits a step lighter than the panel it opens over.
 const MENU_LIFT: f32 = 0.7;
@@ -227,13 +229,16 @@ pub fn item_menu<V: 'static>(rows: Vec<MenuRow>, at: (f32, f32), screen: (f32, f
     let h = menu_height(&rows);
     let x = at.0.clamp(MENU_EDGE, (screen.0 - MENU_W - MENU_EDGE).max(MENU_EDGE));
     let y = if at.1 + h + MENU_EDGE > screen.1 { (at.1 - h).max(MENU_EDGE) } else { at.1 };
+    use crate::bidi::Bidi as _;
     let accent = readable(palette.primary, palette);
     let mut list = div().flex().flex_col();
     for (i, r) in rows.into_iter().enumerate() {
         if r.sep {
-            list = list.child(div().h(px(MENU_SEP_H)).flex().items_center().child(div().w_full().h(px(1.0)).bg(palette.on_surface.with_alpha(DIVIDER_ALPHA).hsla())));
+            // Grouped by space, not a divider line.
+            list = list.child(div().h(px(MENU_SEP_H)));
         }
         let tint = if r.danger { palette.urgent_coral } else { palette.on_surface_variant };
+        let seat = if r.danger { palette.urgent_coral.with_alpha(0.14).hsla() } else { palette.surface_container_high.hsla() };
         let on = on.clone();
         list = list.child(
             div()
@@ -241,14 +246,36 @@ pub fn item_menu<V: 'static>(rows: Vec<MenuRow>, at: (f32, f32), screen: (f32, f
                 .h(px(MENU_ROW_H))
                 .px(px(MENU_ROW_PAD))
                 .rounded(px(crate::style::radius(MENU_ROW_RADIUS)))
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(MENU_GAP))
                 .cursor_pointer()
                 .hover(|s| s.bg(palette.on_surface.with_alpha(HOVER_ALPHA).hsla()))
-                .child(icon(r.glyph, MENU_GLYPH, tint))
-                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).when(r.danger, |el| el.text_color(palette.urgent_coral.hsla())).child(r.label.clone()))
-                .when_some(r.check, |el, on| el.child(div().size(px(MENU_GLYPH)).when(on, |el| el.child(icon("check", MENU_GLYPH, accent)))))
+                .child(
+                    div()
+                        .size(px(MENU_SEAT))
+                        .flex_none()
+                        .rounded(px(crate::style::radius(MENU_SEAT_RADIUS)))
+                        .bg(seat)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(icon(r.glyph, MENU_GLYPH, tint)),
+                )
+                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).when(r.danger, |el| el.text_color(palette.urgent_coral.hsla())).child(r.label.clone()))
+                .when_some(r.check, |el, on| {
+                    el.child(
+                        div()
+                            .size(px(MENU_PILL))
+                            .flex_none()
+                            .rounded_full()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .when(on, |el| el.bg(palette.primary_container.hsla()).child(icon("check", MENU_GLYPH, accent)))
+                            .when(!on, |el| el.bg(palette.on_surface.with_alpha(HOVER_ALPHA).hsla())),
+                    )
+                })
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, window, cx| on(this, i, window, cx))),
         );

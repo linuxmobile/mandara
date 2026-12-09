@@ -46,6 +46,22 @@ impl TaskState {
         }
     }
 
+    /// The glyph that names this state; always drawn beside its word, so the
+    /// state never reads by colour alone.
+    // The allocation harness compiles this module on its own, without the
+    // panel that draws the glyph.
+    #[allow(dead_code)]
+    pub fn icon(self, now: i64) -> &'static str {
+        match self {
+            Self::Running { stalls_at } if now >= stalls_at => "hourglass",
+            Self::Running { .. } => "play",
+            Self::Waiting => "pause",
+            Self::AwaitingPr => "git-branch",
+            Self::Done => "check",
+            Self::Failed => "alert",
+        }
+    }
+
     /// A deadline inside the current second must not wait for the text-cache tick.
     pub fn label(self, now: i64) -> &'static str {
         match self {

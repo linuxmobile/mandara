@@ -1,6 +1,10 @@
 //! The sidebar card: the first few posts of one community. It asks for
 //! them only while it is shown, at most every few minutes, through the same
 //! worker (and limited mode's one-a-minute queue) as the panel.
+//!
+//! M3E: the community's monogram seat heads the card, the posts sit in one
+//! nested tonal group, and every state is a short line (never a zero-height
+//! card).
 
 use std::time::{Duration, Instant};
 
@@ -11,17 +15,24 @@ use mandara_services::reddit::{Listing, Query, Subreddit};
 use mandara_theme::MandaraPalette;
 
 use super::model::{self, Card};
-use super::panel::{age, count, hidden, stat};
+use super::panel::{age, community_seat, count, hidden, stat, tonal_card};
 use super::{Settings, current};
 use crate::bidi::Bidi as _;
 use crate::kit::{alpha, text, tokens};
-use crate::plugins::panel_fx::{EXPIRY_MARGIN, glass_card, icon_chip, pill_button, readable, redraw_in};
+use crate::plugins::panel_fx::{EXPIRY_MARGIN, pill_button, readable, redraw_in};
 
 /// Posts the card shows.
 pub(super) const CARD_POSTS: usize = 5;
 /// The card refreshes no more often than this while shown.
 const CARD_REFRESH: Duration = Duration::from_secs(600);
-const CHIP_PX: f32 = 28.0;
+/// The header's seat and the card's padding.
+const CHIP_PX: f32 = 36.0;
+const CARD_PAD: f32 = tokens::MD;
+/// The nested group of posts: its padding and the gap between rows.
+const GROUP_PAD: f32 = tokens::XS;
+const ROW_GAP: f32 = tokens::XS;
+const ROW_PAD: f32 = tokens::SM;
+const ROW_RADIUS: f32 = tokens::MD;
 
 /// The community the card shows: its own setting, else your first one.
 pub(super) fn community(settings: &Settings) -> Option<Subreddit> {
@@ -43,29 +54,29 @@ pub(super) fn render(p: &MandaraPalette, window: &mut Window, cx: &mut App) -> A
     let next = shared.borrow_mut().want_card(query, want, CARD_REFRESH, Instant::now());
     if let Some(next) = next { redraw_in(next + EXPIRY_MARGIN, window, cx); }
     model::pump(&shared, cx);
-    let accent = readable(p.primary, p);
     let m = shared.borrow();
     let Card { page, loading, error, .. } = &m.card;
     let limited = page.as_ref().is_some_and(|page| page.limited);
     let open_sub = sub.clone();
-    let mut column = glass_card(p).p(px(tokens::MD)).flex().flex_col().gap(px(tokens::SM))
+    let mut column = tonal_card(p.surface_container_low, tokens::XL, p).p(px(CARD_PAD)).flex().flex_col().gap(px(tokens::SM))
         .child(div().id("reddit-card-head").cursor_pointer().row().items_center().gap(px(tokens::SM))
-            .child(icon_chip("messages", accent, CHIP_PX))
-            .child(div().flex_1().min_w_0().flex().flex_col()
+            .child(community_seat(sub.as_str(), CHIP_PX, p))
+            .child(div().flex_1().min_w(px(0.0)).flex().flex_col()
                 .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).truncate().child(sub.to_string()))
                 .child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(if limited { t("Limited mode").to_string() } else { tr_sort(settings.sort) })))
             .on_click(move |_, _, cx| { let _ = super::open(open_sub.as_str(), cx); }));
     let now = chrono::Utc::now().timestamp();
     match page {
         Some(page) => {
+            let mut group = div().rounded(px(crate::style::radius(tokens::MD + tokens::XS))).bg(p.surface_container.hsla()).p(px(GROUP_PAD)).flex().flex_col().gap(px(ROW_GAP));
             for (index, post) in shown(page, &settings).enumerate() {
                 // The click finds its post in the shared page; nothing is copied per frame.
                 let (page_ref, id) = (page.clone(), post.id.clone());
                 let mut meta = div().row().items_center().gap(px(tokens::SM)).text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla());
                 if !post.limited { meta = meta.child(stat("arrow-up", count(post.score), p)).child(stat("message", count(post.comments as i64), p)); }
-                meta = meta.child(age(post.created, now));
-                column = column.child(div().id(SharedString::from(format!("reddit-card-{index}"))).focusable().tab_index(0).cursor_pointer()
-                    .rounded(px(crate::style::radius(tokens::SM))).px(px(tokens::XS)).py(px(tokens::XS))
+                meta = meta.child(div().font_features(crate::fonts::tabular_nums()).child(crate::bidi::ltr_isolate(&age(post.created, now))));
+                group = group.child(div().id(SharedString::from(format!("reddit-card-{index}"))).focusable().tab_index(0).cursor_pointer()
+                    .rounded(px(crate::style::radius(ROW_RADIUS))).p(px(ROW_PAD))
                     .hover(|s| s.bg(p.primary.with_alpha(alpha::HOVER).hsla()))
                     .flex().flex_col().gap(px(tokens::XS))
                     .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).line_clamp(2).child(crate::bidi::paragraph(post.title.to_string())))
@@ -77,28 +88,35 @@ pub(super) fn render(p: &MandaraPalette, window: &mut Window, cx: &mut App) -> A
                         if let Err(error) = super::reveal(&shared, cx) { tracing::info!("reddit: {error}"); }
                     }));
             }
+            column = column.child(group);
         }
         None => {
-            let line = match (error, loading) {
-                (Some(error), _) => error.to_string(),
-                (None, _) if m.waiting_until.is_some() => t("Waiting for Reddit's one-a-minute limit…").into(),
-                _ => t("Fetching posts…").into(),
+            let (icon_name, line): (&'static str, SharedString) = match (error, loading) {
+                (Some(error), _) => ("alert", error.to_string().into()),
+                (None, _) if m.waiting_until.is_some() => ("timer", t("Waiting for Reddit's one-a-minute limit…").into()),
+                _ => ("refresh", t("Fetching posts…").into()),
             };
-            column = column.child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(line));
+            column = column.child(div().row().items_center().gap(px(tokens::SM)).text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla())
+                .child(state_icon(icon_name, p)).child(line));
         }
     }
     column.when(limited, |el| el.child(div().text_size(px(text::CAPTION)).text_color(p.on_surface_variant.hsla())
         .child(t("Scores and comment counts need your own Reddit app (Studio → Plugins → Reddit)")))).into_any_element()
 }
 
+/// A small state glyph in the muted ink.
+fn state_icon(name: &'static str, p: &MandaraPalette) -> AnyElement {
+    crate::icons::icon(name, crate::kit::metrics::TILE_ICON, p.on_surface_variant).into_any_element()
+}
+
 /// The card without a community to follow: a way to pick one, never an
 /// empty, zero-height card.
 fn no_community(p: &MandaraPalette) -> AnyElement {
     let accent = readable(p.primary, p);
-    glass_card(p).p(px(tokens::MD)).flex().flex_col().gap(px(tokens::SM))
+    tonal_card(p.surface_container_low, tokens::XL, p).p(px(CARD_PAD)).flex().flex_col().gap(px(tokens::SM))
         .child(div().row().items_center().gap(px(tokens::SM))
-            .child(icon_chip("messages", accent, CHIP_PX))
-            .child(div().flex_1().min_w_0().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).truncate().child(t("Reddit"))))
+            .child(super::panel::seat("messages", CHIP_PX, p.primary_container, accent))
+            .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).truncate().child(t("Reddit"))))
         .child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(t("Follow a community to see its top posts here")))
         // A tab stop: Tab reaches it, and Enter or Space clicks it once
         // (GPUI turns the key's release on a focused element into a click).

@@ -9,6 +9,11 @@
 //! their distance fields, and one Oklab gradient runs across them all.
 //! Left-click views, right-click toggles into a composite view (MangoWM
 //! `toggleview`), middle-click toggles the focused window onto the tag.
+//!
+//! States are named, not only coloured: an urgent tag gets a coral tonal and
+//! an alert glyph, a tag with windows keeps its app icons (or its full ink
+//! when icons are off), and a bar with no compositor shows a quiet
+//! placeholder instead of a hole.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -19,7 +24,7 @@ use std::time::Instant;
 
 use gpui::{
     AnyElement, Background, Bounds, ColorSpace, InteractiveElement, IntoElement, MouseButton, ObjectFit, ParentElement, Pixels, Point, SharedString,
-    StatefulInteractiveElement, Styled, StyledImage as _, Window, div, fill, img, linear_color_stop, linear_gradient, point, px, size,
+    StatefulInteractiveElement, Styled, StyledImage as _, Window, div, fill, img, linear_color_stop, linear_gradient, point, prelude::FluentBuilder as _, px, size,
 };
 use mandara_compositor::{ClientInfo, NavigationModel};
 use mandara_core::liquid::{self, Axis, Capsule, Outline};
@@ -31,7 +36,8 @@ use smallvec::SmallVec;
 
 use super::domain_view;
 use crate::hub::Domains;
-use super::panel_fx::{SMALL_ICON_PX, TINT_FILL, TINT_HOVER, WASH_TRACK, alpha};
+use super::panel_fx::{SMALL_ICON_PX, TINT_FILL, WASH_TRACK, alpha, readable};
+use crate::bidi::Bidi as _;
 use crate::fonts::tabular_nums;
 use crate::hub::hub;
 use crate::icons::icon;
@@ -46,7 +52,7 @@ const ICON_GAP: f32 = 3.0;
 const MAX_ICONS: usize = 3;
 const GAP: f32 = 2.0;
 /// Extra width of the `+N` overflow label.
-const OVERFLOW_W_PX: f32 = 16.0;
+const OVERFLOW_W_PX: f32 = 20.0;
 /// Pills with apps tuck the number closer to the icons…
 const NUMBER_TUCK_PX: f32 = 4.0;
 /// …and pad both ends.
@@ -55,9 +61,25 @@ const APPS_PAD_PX: f32 = 8.0;
 const NUMBER_PAD_PX: f32 = 2.0;
 /// Empty tags dim their number to this alpha.
 const EMPTY_ALPHA: f32 = 0.55;
-/// The `+N` overflow label.
+/// The `+N` overflow label: its text, height, inner padding, tonal fill and
+/// ink alpha.
 const OVERFLOW_TEXT_PX: f32 = 9.5;
+const OVERFLOW_H_PX: f32 = 12.0;
+const OVERFLOW_PAD_X_PX: f32 = 2.0;
+const OVERFLOW_FILL: f32 = 0.16;
 const OVERFLOW_ALPHA: f32 = 0.8;
+/// Urgency is named with a glyph beside the number, never colour alone: its
+/// size, the gap after it and the width it adds to a pill.
+const URGENT_GLYPH_PX: f32 = 9.0;
+const URGENT_GLYPH_GAP_PX: f32 = 1.0;
+const URGENT_GLYPH_W: f32 = URGENT_GLYPH_PX + URGENT_GLYPH_GAP_PX;
+/// Tonal fill behind an urgent pill and its hover: `(dark, light)`.
+const URGENT_TINT: (f32, f32) = (0.18, 0.14);
+const URGENT_HOVER: (f32, f32) = (0.28, 0.22);
+/// A stacked (vertical) urgent pill: the number's leading under the glyph.
+const STACK_LABEL_LEADING: f32 = 1.0;
+/// A quiet placeholder pill (no compositor): its tonal fill alpha.
+const QUIET_FILL: f32 = 0.35;
 /// Highest tag / workspace number accepted from the CLI.
 const MAX_TAG: i64 = 32;
 
@@ -75,6 +97,11 @@ const POP_MAX: f32 = 1.2;
 const POP_REST: f32 = 1.0 / 255.0;
 const KEYMODE_PAD_X_PX: f32 = 8.0;
 const KEYMODE_TEXT_PX: f32 = 10.0;
+/// The keymode chip's keyboard glyph and the gap before its word.
+const KEYMODE_ICON_PX: f32 = 10.0;
+const KEYMODE_GAP_PX: f32 = 4.0;
+/// The layout pill's hover wash over its tonal fill.
+const LAYOUT_HOVER: (f32, f32) = (0.10, 0.08);
 /// Gap between the tag strip, layout pill and keymode badge.
 const STRIP_GAP_PX: f32 = 6.0;
 
@@ -434,12 +461,14 @@ struct Pill<'a> {
 
 impl Pill<'_> {
     fn width(&self) -> f32 {
+        // Urgency adds a glyph beside the number.
+        let urgent = if self.urgent { URGENT_GLYPH_W } else { 0.0 };
         if self.apps.is_empty() {
-            NUMBER_W
+            NUMBER_W + urgent
         } else {
             let n = self.apps.len() as f32;
             let extra = if self.extra > 0 { OVERFLOW_W_PX } else { 0.0 };
-            NUMBER_W - NUMBER_TUCK_PX + n * crate::style::bar_icon(ICON) + (n - 1.0) * ICON_GAP + extra + APPS_PAD_PX
+            NUMBER_W - NUMBER_TUCK_PX + urgent + n * crate::style::bar_icon(ICON) + (n - 1.0) * ICON_GAP + extra + APPS_PAD_PX
         }
     }
 }
@@ -722,9 +751,38 @@ fn layout_label(code: &str) -> (&'static str, &'static str) {
         .map_or(("grid", mandara_i18n::tk("Layout")), |&(_, glyph, name)| (glyph, name))
 }
 
-/// A tag's `+N` label for apps past the icons shown.
+/// A tag's `+N` label for apps past the icons shown: a tiny tonal chip so it
+/// reads as a count, not a stray glyph.
 fn overflow(extra: usize, fg: Color) -> AnyElement {
-    div().text_size(px(OVERFLOW_TEXT_PX)).text_color(fg.with_alpha(OVERFLOW_ALPHA).hsla()).child(format!("+{extra}")).into_any_element()
+    div()
+        .h(px(OVERFLOW_H_PX))
+        .px(px(OVERFLOW_PAD_X_PX))
+        .rounded_full()
+        .bg(fg.with_alpha(OVERFLOW_FILL).hsla())
+        .flex()
+        .items_center()
+        .font_features(tabular_nums())
+        .text_size(px(OVERFLOW_TEXT_PX))
+        .text_color(fg.with_alpha(OVERFLOW_ALPHA).hsla())
+        .child(format!("+{extra}"))
+        .into_any_element()
+}
+
+/// A quiet placeholder for a bar with no compositor: one dim glyph the size
+/// of an empty pill, so the item's absence has a designed shape instead of a
+/// hole.
+fn quiet_strip(palette: &MandaraPalette) -> AnyElement {
+    div()
+        .h(px(PILL_H))
+        .w(px(NUMBER_W))
+        .flex_none()
+        .rounded_full()
+        .bg(palette.surface_container_high.with_alpha(QUIET_FILL).hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon("layers", ICON, palette.on_surface_variant.with_alpha(EMPTY_ALPHA)))
+        .into_any_element()
 }
 
 /// A tag's clicks: left views it, right toggles it into the composite
@@ -757,6 +815,56 @@ const EMPTY_MIX: f32 = 0.08;
 const BUSY_MIX: f32 = 0.5;
 /// A button under the pointer.
 const SHAPED_HOVER_OPACITY: f32 = 0.85;
+/// The corner badge of a square tag button (its extra apps, or urgency):
+/// its height, smallest width, inner padding, text size and inset.
+const BADGE_H_PX: f32 = 11.0;
+const BADGE_MIN_W_PX: f32 = 11.0;
+const BADGE_PAD_X_PX: f32 = 2.0;
+const BADGE_TEXT_PX: f32 = 7.5;
+const BADGE_INSET_PX: f32 = 2.0;
+/// The glyph inside a square button's status badge.
+const BADGE_GLYPH_PX: f32 = 8.0;
+
+/// A count badge for a square tag button's end corner: how many apps it has
+/// (`ink` is the button's ink, `fill` its tile tone, `under` the bar's surface).
+fn count_badge(n: usize, ink: Color, fill: Color, under: Color) -> AnyElement {
+    div()
+        .absolute()
+        .bottom(px(BADGE_INSET_PX))
+        .inset_end(px(BADGE_INSET_PX))
+        .h(px(BADGE_H_PX))
+        .min_w(px(BADGE_MIN_W_PX))
+        .px(px(BADGE_PAD_X_PX))
+        .rounded_full()
+        .bg(ink.hsla())
+        .text_color(ink.best_on(fill, under).hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .font_features(tabular_nums())
+        .text_size(px(BADGE_TEXT_PX))
+        .font_weight(gpui::FontWeight::BOLD)
+        .child(n.to_string())
+        .into_any_element()
+}
+
+/// A status badge for a square tag button's start corner: `glyph` in the
+/// button's ink, so urgency (or windows with app icons off) is named, not
+/// only coloured.
+fn status_badge(glyph: &'static str, ink: Color, fill: Color) -> AnyElement {
+    div()
+        .absolute()
+        .top(px(BADGE_INSET_PX))
+        .inset_end(px(BADGE_INSET_PX))
+        .size(px(BADGE_H_PX))
+        .rounded_full()
+        .bg(ink.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(glyph, BADGE_GLYPH_PX, fill))
+        .into_any_element()
+}
 
 /// What a shaped tag button shows: one app icon in a square button (the
 /// first app on it, while app icons are on), else its label; a wide
@@ -803,13 +911,15 @@ fn shaped_strip(list: &[Pill], b: crate::bar::items::TagButtons, monitor: &Share
         } else {
             (empty, palette.on_surface_variant)
         };
+        // Every distinct app on it (a square button draws the first as its icon).
+        let app_count = p.apps.len() + p.extra;
         let button = div()
             .id(("tag", i))
             .relative()
             .flex_none()
             .w(placed.bounds.size.width)
             .h(placed.bounds.size.height)
-            .flex()
+            .row()
             .items_center()
             .justify_center()
             .gap(px(ICON_GAP))
@@ -823,7 +933,9 @@ fn shaped_strip(list: &[Pill], b: crate::bar::items::TagButtons, monitor: &Share
             Face::Icon(app) => button.child(app_icon(app, icon_px, fg, monochrome, palette)),
             Face::Label if square => button.child(p.label.clone()),
             Face::Label => {
-                let mut button = button.child(div().px(px(if p.apps.is_empty() { 0.0 } else { NUMBER_PAD_PX })).child(p.label.clone()));
+                let mut button = button
+                    .when(p.urgent, |el| el.child(icon("alert", URGENT_GLYPH_PX, fg)))
+                    .child(div().px(px(if p.apps.is_empty() { 0.0 } else { NUMBER_PAD_PX })).child(p.label.clone()));
                 for app in &p.apps {
                     button = button.child(app_icon(app, crate::style::bar_icon(ICON), fg, monochrome, palette));
                 }
@@ -832,6 +944,18 @@ fn shaped_strip(list: &[Pill], b: crate::bar::items::TagButtons, monitor: &Share
                 }
                 button
             }
+        };
+        // A square button shows one icon or its number: name what it can't
+        // show with a corner badge (urgency first, then the app count, then
+        // windows when app icons are off).
+        let button = if square && p.urgent {
+            button.child(status_badge("alert", fg, fill))
+        } else if square && app_count > 1 {
+            button.child(count_badge(app_count, fg, fill, palette.surface_base))
+        } else if square && p.occupied && app_count == 0 {
+            button.child(status_badge("window", fg, fill))
+        } else {
+            button
         };
         tag_actions(button, monitor, p.id)
     });
@@ -850,7 +974,7 @@ pub fn register(r: &mut PluginRegistry) {
                 sync_icon_cache(cx);
                 let cx_ref: &gpui::App = cx;
                 let h = hub(cx_ref).read(cx_ref);
-                let Some(model) = h.navigation.get(monitor.as_ref()).or_else(|| h.navigation.values().next()) else { return div().into_any_element() };
+                let Some(model) = h.navigation.get(monitor.as_ref()).or_else(|| h.navigation.values().next()) else { return quiet_strip(palette) };
                 let cfg = crate::state::config(cx_ref).read(cx_ref).snapshot();
                 let list = pills(model, &h.clients, &monitor, Look::of(&cfg));
                 let monochrome = cfg.appearance.bar_icons == mandara_config::IconStyle::Monochrome;
@@ -892,36 +1016,53 @@ pub fn register(r: &mut PluginRegistry) {
                         .h(px(if vertical { strip_len } else { PILL_H }))
                 };
 
-                let hover = palette.on_surface.with_alpha(alpha(WASH_TRACK, palette)).hsla();
+                let wash_hover = palette.on_surface.with_alpha(alpha(WASH_TRACK, palette));
                 let children = list.iter().enumerate().map(|(i, p)| {
                     let (px0, pw) = xs[i];
                     let centre = px0 + pw / 2.0;
                     let under = blobs.covers(centre);
+                    // The pill's own tone: the liquid under the active one, a
+                    // coral tonal for urgent, nothing for the rest.
+                    let urgent_fill = (!under && p.urgent).then(|| palette.urgent_coral.with_alpha(alpha(URGENT_TINT, palette)));
+                    let hover = (if p.urgent && !under { palette.urgent_coral.with_alpha(alpha(URGENT_HOVER, palette)) } else { wash_hover }).hsla();
                     let fg = if under {
                         palette.on_primary
                     } else if p.urgent {
                         palette.urgent_coral
-                    } else if p.apps.is_empty() {
+                    } else if !p.occupied {
                         palette.on_surface_variant.with_alpha(EMPTY_ALPHA)
                     } else {
                         palette.on_surface
                     };
+                    // A rail stacks the alert over the number; a bar puts it beside.
+                    let stacked = vertical && p.urgent;
+                    let label = div()
+                        .px(px(if p.apps.is_empty() { 0.0 } else { NUMBER_PAD_PX }))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .gap(px(URGENT_GLYPH_GAP_PX))
+                        .when(!stacked, |el| el.row())
+                        .when(stacked, |el| el.flex_col().line_height(gpui::relative(STACK_LABEL_LEADING)))
+                        .when(p.urgent, |el| el.child(icon("alert", URGENT_GLYPH_PX, fg)))
+                        .child(p.label.clone());
                     let mut pill = div()
                         .id(("tag", i))
                         .h(px(PILL_H))
                         .w(px(if vertical { NUMBER_W } else { pw }))
                         .flex_none()
                         .rounded_full()
-                        .flex()
+                        .row()
                         .items_center()
                         .justify_center()
                         .gap(px(ICON_GAP))
                         .cursor_pointer()
                         .text_size(px(text::LABEL))
-                        .font_weight(if under || !p.apps.is_empty() { gpui::FontWeight::SEMIBOLD } else { gpui::FontWeight::NORMAL })
+                        .font_weight(if under || p.occupied { gpui::FontWeight::SEMIBOLD } else { gpui::FontWeight::NORMAL })
                         .text_color(fg.hsla())
+                        .when_some(urgent_fill, |el, fill| el.bg(fill.hsla()))
                         .hover(move |s| s.bg(hover))
-                        .child(div().px(px(if p.apps.is_empty() { 0.0 } else { NUMBER_PAD_PX })).child(p.label.clone()));
+                        .child(label);
                     for app in p.apps.iter().filter(|_| !vertical) {
                         pill = pill.child(app_icon(app, crate::style::bar_icon(ICON), fg, monochrome, palette));
                     }
@@ -964,44 +1105,49 @@ pub fn register(r: &mut PluginRegistry) {
                     }
                     l.1.value().clamp(0.0, POP_MAX)
                 };
-                let secondary = palette.secondary;
+                let layout_fill = palette.surface_container_high;
+                let layout_hover = layout_fill.mix(palette.on_surface, alpha(LAYOUT_HOVER, palette));
                 // The layout pill is a button: it follows the button design
                 // picked under Themes → Components.
-                let ink = crate::components::buttons::Ink { bg: Some(secondary.with_alpha(TINT_FILL.0)), hover: secondary.with_alpha(TINT_HOVER.0), outline: None };
+                let ink = crate::components::buttons::Ink { bg: Some(layout_fill), hover: layout_hover, outline: None };
                 let layout_pill = div().id("mango-layout").h(px(PILL_H)).px(px(LAYOUT_PAD_X_PX));
                 let layout_pill = crate::components::buttons::designed(layout_pill, "mango-layout", PILL_H, false, ink, Some(palette), |el| {
-                    el.rounded_full().bg(secondary.with_alpha(TINT_FILL.0).hsla()).hover(move |s| s.bg(secondary.with_alpha(TINT_HOVER.0).hsla()))
+                    el.rounded_full().bg(layout_fill.hsla()).hover(move |s| s.bg(layout_hover.hsla()))
                 });
                 let layout_pill = layout_pill
-                    .flex()
+                    .row()
                     .items_center()
                     .gap(px(LAYOUT_GAP_PX))
                     .cursor_pointer()
-                    .text_color(secondary.hsla())
+                    .text_color(palette.on_surface.hsla())
                     .text_size(px(LAYOUT_TEXT_PX))
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .opacity(LAYOUT_MIN_OPACITY + (1.0 - LAYOUT_MIN_OPACITY) * pop.min(1.0))
-                    .child(icon(glyph, SMALL_ICON_PX * (LAYOUT_GLYPH_MIN + (1.0 - LAYOUT_GLYPH_MIN) * pop), secondary))
+                    .child(icon(glyph, SMALL_ICON_PX * (LAYOUT_GLYPH_MIN + (1.0 - LAYOUT_GLYPH_MIN) * pop), palette.on_surface_variant))
                     .child(mandara_i18n::tr(name))
                     .on_click(|_, _, cx| {
                         let _ = dispatch(cx, |b| b.cycle_layout(""));
                     });
                 let mode = (!keymode.is_empty() && keymode != "default").then(|| {
-                    // A badge: shaped like the chips of the current design.
+                    // A badge: shaped like the chips of the current design, and
+                    // named with a glyph as well as its colour.
                     let chip = crate::style::chip_design();
+                    let ink = readable(palette.tertiary, palette);
                     div()
                         .h(px(PILL_H))
                         .px(px(KEYMODE_PAD_X_PX))
                         .rounded(px(crate::components::chips::chip_radius(chip, PILL_H)))
-                        .flex()
+                        .row()
                         .items_center()
-                        .bg(palette.tertiary.hsla())
-                        .text_color(palette.on_primary.hsla())
+                        .gap(px(KEYMODE_GAP_PX))
+                        .bg(palette.tertiary.with_alpha(alpha(TINT_FILL, palette)).hsla())
+                        .text_color(ink.hsla())
                         .text_size(px(KEYMODE_TEXT_PX))
-                        .font_weight(gpui::FontWeight::BOLD)
+                        .font_weight(gpui::FontWeight::SEMIBOLD)
+                        .child(icon("keyboard", KEYMODE_ICON_PX, ink))
                         .child(keymode.to_uppercase())
                 });
-                div().flex().items_center().gap(px(STRIP_GAP_PX)).child(strip).child(layout_pill).children(mode).into_any_element()
+                div().row().items_center().gap(px(STRIP_GAP_PX)).child(strip).child(layout_pill).children(mode).into_any_element()
             },
             window,
             cx,

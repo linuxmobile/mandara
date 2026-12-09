@@ -26,47 +26,81 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, App, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, ScrollDelta, ScrollEvent, SharedString, Styled as _, Task, Window, div, prelude::FluentBuilder as _, px, size};
+use gpui::{AnyElement, App, Div, FontWeight, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, ScrollDelta, ScrollEvent, SharedString, Styled as _, Task, Window, div, prelude::FluentBuilder as _, px, size};
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::backlight::{self, Backlight};
 use mandara_services::ddc::{self, Access, DdcMonitor};
-use mandara_theme::MandaraPalette;
+use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
 use super::fn_view;
-use super::panel_fx::{HEADER_H, ViewSet, big_slider, glass_card, header, percent_text, readable};
-use crate::bidi::Bidi as _;
+use super::panel_fx::{ViewSet, big_slider, percent_text, readable, rim};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
 use crate::icons::icon;
-use crate::kit::text;
+use crate::kit::{text, tokens};
 
 pub const ID: &str = "brightness";
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, grouped rows
+// without dividers, one strong tone (the header's glyph seat), and a hero
+// card for the first display.
 
 const PANEL_W: f32 = 348.0;
-const PAD: f32 = 14.0;
-const GAP: f32 = 10.0;
-const CARD_PAD: f32 = 12.0;
-/// A card's label row and the gap under it.
-const LABEL_H: f32 = 20.0;
-const LABEL_GAP: f32 = 8.0;
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
+const GAP: f32 = tokens::MD;
+/// Outer cards: their Material Expressive radius, padding, and the gap
+/// between a card's label row and its slider.
+const CARD_RADIUS: f32 = 20.0;
+const CARD_PAD: f32 = tokens::LG;
+const CARD_GAP: f32 = tokens::SM;
+/// The grouped card of the other displays: tighter padding and the gap
+/// between its rows.
+const GROUP_PAD: f32 = tokens::MD;
+const GROUP_GAP: f32 = tokens::MD;
+/// Radius of a nested block (an icon seat), inside a card.
+const INNER_RADIUS: f32 = tokens::MD + 2.0;
+/// A seat's glyph as a share of the seat's side.
+const SEAT_GLYPH_SHARE: f32 = 0.48;
+
+/// The header: its height, glyph seat and the gap to the titles.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::MD;
+/// The hero card's icon seat and its label row.
+const HERO_SEAT: f32 = 40.0;
+const HERO_ROW_H: f32 = 44.0;
+/// A grouped row's icon seat and label row.
+const ROW_SEAT: f32 = 36.0;
+const ROW_H: f32 = 44.0;
+/// The gap between a label row's parts.
+const ROW_GAP_PX: f32 = tokens::SM;
 /// The height `big_slider` draws itself at.
 const SLIDER_H: f32 = 40.0;
-const CARD_H: f32 = CARD_PAD * 2.0 + LABEL_H + LABEL_GAP + SLIDER_H;
-/// The note shown when DDC/CI can't be reached: two lines and its padding.
-const NOTE_H: f32 = 62.0;
-/// The empty state (nothing to dim): one line and its padding.
-const EMPTY_H: f32 = 44.0;
+/// The hero card: padding, its label row, the gap, the slider.
+const HERO_H: f32 = CARD_PAD * 2.0 + HERO_ROW_H + CARD_GAP + SLIDER_H;
+/// One grouped row: its label row, the gap, the slider.
+const GROUP_ROW_H: f32 = ROW_H + CARD_GAP + SLIDER_H;
+/// The shortest body a panel draws (one hero card).
+const MIN_BODY_H: f32 = HERO_H;
+/// A BODY_S note line's leading and height, and how many characters fit a
+/// line: a conservative average across scripts (Latin fits more, wide
+/// scripts fewer), so the panel reserves enough room for a wrapped note.
+const NOTE_LEADING: f32 = 1.5;
+const NOTE_LINE_H: f32 = 18.0;
+const NOTE_CHARS_PER_LINE: f32 = 30.0;
+const NOTE_MAX_LINES: usize = 5;
 
 const BAR_ICON_PX: f32 = 15.0;
 const BAR_GAP_PX: f32 = 5.0;
-const ROW_ICON_PX: f32 = 13.0;
-const ROW_GAP_PX: f32 = 6.0;
-/// The readout's width: three digits and a percent sign, so the sliders of
-/// every card start and end on the same column.
+/// The readout's width in a grouped row: three digits and a percent sign, so
+/// every row's percentage ends on the same column.
 const READOUT_W_PX: f32 = 38.0;
 
 // ── Cadence ──────────────────────────────────────────────────────────────
@@ -425,7 +459,7 @@ fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyE
         .gap(px(BAR_GAP_PX))
         .font_features(tabular_nums())
         .child(icon(level.map_or("sun", level_icon), crate::style::bar_icon(BAR_ICON_PX), palette.on_surface))
-        .when(show_level && level.is_some(), |el| el.child(div().text_color(palette.on_surface_variant.hsla()).child(percent_text(level.unwrap_or(1.0)))))
+        .when(show_level && level.is_some(), |el| el.child(div().text_color(palette.on_surface_variant.hsla()).child(ltr_isolate(&percent_text(level.unwrap_or(1.0))))))
         .on_scroll(|e: &ScrollEvent, _, cx| {
             let dy = match e.delta {
                 ScrollDelta::Lines(l) => l.y,
@@ -461,34 +495,86 @@ impl View {
             (lb.access.clone(), lb.loaded, lb.monitors.len())
         };
         let rows = l.borrow_mut().displays();
+        // The reason, in the person's words, when nothing can dim: the
+        // panel's whole body is then this one designed note.
         let note = rows.is_empty().then(|| match access {
             Access::Ready if loaded => t("No display can dim: this machine has no backlight and no monitor answers DDC/CI").to_string(),
             Access::Ready => t("Looking for displays…").to_string(),
-            Access::NoModule => t("External monitors need the i2c-dev kernel module (sudo modprobe i2c-dev)").to_string(),
-            Access::NoPermission { group } => match group {
-                Some(group) => tf("External monitors need permission for /dev/i2c-*: add yourself to the {group} group", &[("group", &group)]),
-                None => t("External monitors need permission for /dev/i2c-* (Studio → Displays explains how)").to_string(),
-            },
+            _ => access_note(&access),
         });
-        let height = PAD * 2.0 + HEADER_H + GAP + rows.len() as f32 * (CARD_H + GAP) + note.as_ref().map_or(0.0, |_| NOTE_H);
-        self.size_cell.set(size(px(PANEL_W), px(height.max(PAD * 2.0 + HEADER_H + GAP + EMPTY_H))));
+        let body_h = match rows.split_first() {
+            None => note.as_deref().map_or(MIN_BODY_H, note_h),
+            Some((_, rest)) => HERO_H + if rest.is_empty() { 0.0 } else { GAP + group_h(rest.len()) },
+        };
+        self.size_cell.set(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + body_h)));
         let subtitle = if monitors > 0 { tf("{count} displays", &[("count", &(rows.len()))]) } else { t("Screen brightness").to_string() };
+        let (hero, rest): (Option<&Display>, &[Display]) = match rows.split_first() {
+            Some((first, rest)) => (Some(first), rest),
+            None => (None, &[]),
+        };
         div()
             .size_full()
             .p(px(PAD))
             .flex()
             .flex_col()
             .gap(px(GAP))
-            .child(header("sun", palette.primary, t("Brightness"), subtitle, palette, None))
-            .children(rows.iter().map(|row| card(row, palette)))
-            .when_some(note, |el, note| el.child(div().h(px(NOTE_H)).px(px(CARD_PAD)).flex().items_center().child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(note))))
+            .child(panel_header(subtitle, palette))
+            .when_some(hero, |el, row| el.child(hero_card(row, palette)))
+            .when(!rest.is_empty(), |el| el.child(other_displays(rest, palette)))
+            .when_some(note, |el, note| el.child(status_card(&access, loaded, note, palette)))
             .into_any_element()
     }
 }
 
-/// One display's card: its name and percentage over its slider.
-fn card(row: &Display, palette: &MandaraPalette) -> AnyElement {
-    let key = gpui::ElementId::Name(SharedString::from(format!("brightness-{}", row.id)));
+/// The panel's header: a glyph seat in the one strong tone, the title and
+/// the supporting line.
+fn panel_header(subtitle: String, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("sun", HEADER_SEAT, palette.primary_container, readable(palette.primary, palette)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("Brightness")))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+        )
+}
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
+/// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(INNER_RADIUS)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card: the shared card designs (corners, elevation, grain) over a
+/// flat palette fill, without [`super::panel_fx::glass_card`]'s sheen.
+fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(CARD_RADIUS), Fill(fill, None), rim(palette), palette)
+}
+
+/// The slider key of a display, shared by the panel and its readout.
+fn slider_key(row: &Display) -> gpui::ElementId {
+    gpui::ElementId::Name(SharedString::from(format!("brightness-{}", row.id)))
+}
+
+/// A display's slider with its write path, and the readout the panel draws
+/// for it (your value while you hold it, else the hardware's).
+fn slider_row(row: &Display, palette: &MandaraPalette) -> (SharedString, gpui::Stateful<Div>) {
+    let key = slider_key(row);
     let value = crate::slider_model::shown(&key, row.level);
     let readout = percent_text(crate::slider_model::held(&key).unwrap_or(value));
     let (id, kind) = (row.id.clone(), row.kind);
@@ -496,28 +582,107 @@ fn card(row: &Display, palette: &MandaraPalette) -> AnyElement {
         Kind::BuiltIn => write_builtin(v, cx),
         Kind::External => write_external(id.clone(), v, cx),
     };
-    glass_card(palette)
-        .h(px(CARD_H))
-        .px(px(CARD_PAD))
-        .py(px(CARD_PAD))
+    let slider = big_slider(key, value, row_icon(row), false, palette, writer);
+    (readout, slider)
+}
+
+/// The hero card of the first display: its seat and name over the level set
+/// large, then the slider.
+fn hero_card(row: &Display, palette: &MandaraPalette) -> AnyElement {
+    let (readout, slider) = slider_row(row, palette);
+    tonal_card(palette.surface_container_low, palette)
+        .p(px(CARD_PAD))
         .flex()
         .flex_col()
-        .gap(px(LABEL_GAP))
+        .gap(px(CARD_GAP))
         .child(
             div()
-                .h(px(LABEL_H))
+                .h(px(HERO_ROW_H))
                 .row()
                 .items_center()
                 .gap(px(ROW_GAP_PX))
-                .child(icon(match row.kind {
-                    Kind::BuiltIn => "laptop",
-                    Kind::External => "monitor",
-                }, ROW_ICON_PX, palette.on_surface_variant))
-                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface.hsla()).child(row.label.clone()))
-                .child(div().w(px(READOUT_W_PX)).flex_none().text_end().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(readable(palette.primary, palette).hsla()).child(readout)),
+                .child(seat("monitor", HERO_SEAT, palette.surface_container_high, palette.on_surface_variant))
+                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(row.label.clone()))
+                .child(div().flex_none().font_features(tabular_nums()).text_size(px(text::HEADLINE)).font_weight(FontWeight::SEMIBOLD).text_color(readable(palette.primary, palette).hsla()).child(ltr_isolate(&readout))),
         )
-        .child(big_slider(key, value, row_icon(row), false, palette, writer))
+        .child(slider)
         .into_any_element()
+}
+
+/// The grouped card of the remaining displays: one tonal card, a row per
+/// display, no dividers.
+fn other_displays(rows: &[Display], palette: &MandaraPalette) -> AnyElement {
+    tonal_card(palette.surface_container_low, palette)
+        .p(px(GROUP_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(GROUP_GAP))
+        .children(rows.iter().map(|row| secondary_row(row, palette)))
+        .into_any_element()
+}
+
+/// One display in the grouped card: its seat, name and percentage over its
+/// slider.
+fn secondary_row(row: &Display, palette: &MandaraPalette) -> AnyElement {
+    let (readout, slider) = slider_row(row, palette);
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(CARD_GAP))
+        .child(
+            div()
+                .h(px(ROW_H))
+                .row()
+                .items_center()
+                .gap(px(ROW_GAP_PX))
+                .child(seat("monitor", ROW_SEAT, palette.surface_container_high, palette.on_surface_variant))
+                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).text_color(palette.on_surface.hsla()).child(row.label.clone()))
+                .child(div().w(px(READOUT_W_PX)).flex_none().text_end().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(ltr_isolate(&readout))),
+        )
+        .child(slider)
+        .into_any_element()
+}
+
+/// The panel's whole body when nothing can dim: the state's glyph on its
+/// seat, a short title and the reason in full.
+fn status_card(access: &Access, loaded: bool, note: String, palette: &MandaraPalette) -> AnyElement {
+    let (glyph, ink, title) = match access {
+        Access::Ready if !loaded => ("sun", readable(palette.primary, palette), t("Displays")),
+        Access::Ready => ("info", palette.on_surface_variant, t("Displays")),
+        _ => ("alert", palette.warning_amber, t("Displays")),
+    };
+    tonal_card(palette.surface_container_low, palette)
+        .p(px(CARD_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(CARD_GAP))
+        .child(
+            div()
+                .h(px(ROW_H))
+                .row()
+                .items_center()
+                .gap(px(ROW_GAP_PX))
+                .child(seat(glyph, ROW_SEAT, palette.surface_container_high, ink))
+                .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(title)),
+        )
+        .child(div().text_size(px(text::BODY_S)).line_height(gpui::relative(NOTE_LEADING)).text_color(palette.on_surface_variant.hsla()).child(note))
+        .into_any_element()
+}
+
+/// Estimated lines of a note at [`NOTE_CHARS_PER_LINE`].
+fn note_lines(body: &str) -> usize {
+    ((body.chars().count() as f32 / NOTE_CHARS_PER_LINE).ceil() as usize).clamp(1, NOTE_MAX_LINES)
+}
+
+/// The status card's height for a note: its padding, title row, the gap and
+/// the wrapped lines, so the sized panel never cuts the reason off.
+fn note_h(body: &str) -> f32 {
+    CARD_PAD * 2.0 + ROW_H + CARD_GAP + note_lines(body) as f32 * NOTE_LINE_H
+}
+
+/// The grouped card's height for `n` displays.
+fn group_h(n: usize) -> f32 {
+    GROUP_PAD * 2.0 + n as f32 * GROUP_ROW_H + n.saturating_sub(1) as f32 * GROUP_GAP
 }
 
 fn row_icon(row: &Display) -> &'static str {
@@ -533,7 +698,7 @@ fn row_icon(row: &Display) -> &'static str {
 pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, tk("Brightness"), tk("Screen brightness for this panel and external monitors"), Some(Zone::Right)), |window, cx, _panel_cx| {
         let bar = fn_view(None, bar_view, window, cx);
-        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + CARD_H))));
+        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + HERO_H))));
         let view = View { size_cell: size_cell.clone() };
         let panel = fn_view(None, move |palette, window, cx| view.render(palette, window, cx), window, cx);
         PluginInstance { bar: Some(bar), panel: Some(PanelSpec { view: panel, size: size_cell }), ..PluginInstance::empty() }
@@ -605,7 +770,7 @@ fn built_in_set(percent: f64) -> Result<String, String> {
 fn external_set(target: &str, percent: f64, min: u32) -> Result<String, String> {
     let access = ddc::access();
     if access != Access::Ready {
-        return Err(access_note(access));
+        return Err(access_note(&access));
     }
     let connectors: Vec<String> = match target {
         "all" => ddc::monitors().into_iter().map(|m| m.connector).collect(),
@@ -634,12 +799,12 @@ fn external_set(target: &str, percent: f64, min: u32) -> Result<String, String> 
 }
 
 /// Why DDC/CI can't be reached, in the person's words.
-fn access_note(access: Access) -> String {
+fn access_note(access: &Access) -> String {
     match access {
         Access::Ready => t("No DDC/CI monitor answered").to_string(),
         Access::NoModule => t("External monitors need the i2c-dev kernel module (sudo modprobe i2c-dev)").to_string(),
         Access::NoPermission { group } => match group {
-            Some(group) => tf("External monitors need permission for /dev/i2c-*: add yourself to the {group} group", &[("group", &group)]),
+            Some(group) => tf("External monitors need permission for /dev/i2c-*: add yourself to the {group} group", &[("group", group)]),
             None => t("External monitors need permission for /dev/i2c-* (Studio → Displays explains how)").to_string(),
         },
     }

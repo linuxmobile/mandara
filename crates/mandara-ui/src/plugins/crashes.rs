@@ -1,10 +1,10 @@
 //! Crash reports: apps that crashed in the last 7 days, from
 //! systemd-coredump. The bar chip is a bug glyph with an urgent-coral count
-//! of crashes you haven't seen, hidden when nothing is new. The panel sums
-//! up the week (how many, which app crashed most, the latest) and lists
-//! each crash with the app, its signal (SIGSEGV, SIGABRT…), when, the PID
-//! and whether a core file is stored; clicking a row reveals Copy report
-//! (`coredumpctl info`) and Debug in a terminal (`coredumpctl debug`).
+//! of crashes you haven't seen, hidden when nothing is new. The panel puts
+//! the newest crash first as a report card (app, when, the signal in plain
+//! words, PID, core file and the Copy report / Debug in terminal actions)
+//! and groups the older ones as calm rows; each row carries its Copy report
+//! action and opens to reveal Debug in terminal and the executable's path.
 //! "Mark all as seen" clears the badge. A desktop notification announces
 //! each new crash.
 //!
@@ -21,8 +21,8 @@ use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, div,
-    prelude::FluentBuilder as _, px, size,
+    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, Task, Window, div, prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::{ToGpui, oklab_gradient};
 use mandara_i18n::{t, tf, tk};
@@ -33,7 +33,9 @@ use serde_json::json;
 
 use super::extras::{Flash, toast};
 use super::model_view as fn_view;
-use super::panel_fx::{ANGLE_DOWN_DEG, HEADER_H, PanelShape, ViewSet, alpha, empty_state, header, pill_button, readable, rim};
+use super::panel_fx::{ANGLE_DOWN_DEG, PanelShape, ViewSet, alpha, empty_state, pill_button, readable, rim};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::{reveal, text, tokens};
@@ -41,61 +43,106 @@ use crate::kit::{reveal, text, tokens};
 pub const ID: &str = "crashes";
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, grouped rows
+// without dividers, one strong tone (the header's glyph seat), and the
+// newest crash as the panel's hero.
 
 const PANEL_W: f32 = 500.0;
-const PAD: f32 = 14.0;
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
 const GAP: f32 = tokens::MD;
-/// Summary hero.
-const HERO_H: f32 = 84.0;
-const HERO_PAD_X_PX: f32 = 18.0;
-const HERO_GAP_PX: f32 = 16.0;
-const HERO_VALUE_PX: f32 = 34.0;
-const HERO_VALUE_LINE_PX: f32 = 38.0;
-const HERO_LINE_GAP_PX: f32 = 3.0;
-const HERO_ANGLE_DEG: f32 = 125.0;
-const HERO_DARK_L: (f32, f32) = (0.27, 0.21);
-const HERO_DARK_CHROMA: ((f32, f32), (f32, f32)) = ((0.55, 0.07), (0.5, 0.055));
-const HERO_LIGHT_L: (f32, f32) = (0.935, 0.955);
-const HERO_LIGHT_CHROMA: ((f32, f32), (f32, f32)) = ((0.35, 0.045), (0.3, 0.035));
-/// Rows.
-const ROW_H: f32 = 56.0;
-const ROW_GAP: f32 = 4.0;
-const ACTIONS_H: f32 = 60.0;
-const ROW_PAD_X_PX: f32 = 10.0;
-const ROW_INNER_GAP_PX: f32 = 12.0;
-const ROW_HOVER: (f32, f32) = (0.05, 0.04);
-const ROW_SELECTED: (f32, f32) = (0.09, 0.07);
-const ROW_RADIUS_INSET_PX: f32 = 2.0;
-const ROW_MIN_RADIUS_PX: f32 = 10.0;
-const LINE_GAP_PX: f32 = 2.0;
-const INLINE_GAP_PX: f32 = 6.0;
+
+/// Header: its height, the glyph seat, and the gap to the titles.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::MD;
+
+/// A glyph seat nested in a card: its radius as a share of its side, the
+/// glyph as a share of its side (an app icon reads larger than the bug),
+/// and the tonal fill behind it (`(dark, light)` alphas of the seat's tint).
+const SEAT_RADIUS_SHARE: f32 = 0.32;
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+const SEAT_APP_GLYPH_SHARE: f32 = 0.58;
+const SEAT_BUG_GLYPH_SHARE: f32 = 0.47;
+const SEAT_TINT: (f32, f32) = (0.18, 0.14);
+
+/// Cards: the outer padding and the gap between what a card stacks.
+const CARD_PAD: f32 = tokens::LG;
+const CARD_GAP: f32 = tokens::SM;
+/// Rows nest inside a card: their radius is the card's less this inset.
+const ROW_RADIUS_INSET: f32 = 2.0;
+const ROW_MIN_RADIUS: f32 = 10.0;
+
+/// The hero report card: its top row, the reason's two lines, the meta line,
+/// the actions and the week's most-often line.
+const HERO_TOP_H: f32 = 40.0;
+const HERO_SEAT: f32 = 40.0;
+const REASON_H: f32 = 34.0;
+const REASON_LEADING: f32 = 1.35;
+const META_H: f32 = 18.0;
+const SUMMARY_H: f32 = 18.0;
+/// Pill actions: height, horizontal padding, the gap between them and their
+/// glyph.
+const ACTION_H: f32 = 32.0;
+const ACTION_PAD_X: f32 = 13.0;
+const ACTION_GAP: f32 = 6.0;
+const ACTION_GLYPH: f32 = 14.0;
+/// The executable path under an opened crash.
+const DETAIL_H: f32 = 18.0;
+const HERO_H: f32 = CARD_PAD * 2.0 + HERO_TOP_H + CARD_GAP + REASON_H + CARD_GAP + META_H + CARD_GAP + ACTION_H + CARD_GAP + SUMMARY_H;
+/// The extra height of the hero's path line when its details are open.
+const HERO_DETAIL_H: f32 = CARD_GAP + DETAIL_H;
+
+/// The relative-time pill: height, side padding, gap and glyph.
+const CHIP_H: f32 = 24.0;
+const CHIP_PAD_X: f32 = 9.0;
+const CHIP_GAP: f32 = 5.0;
+const CHIP_ICON: f32 = 12.0;
+
+/// Grouped rows: the row, the gap between rows, the card's padding around
+/// them, and the row's own side padding / inner gaps / seat / glyph.
+const ROW_H: f32 = 52.0;
+const ROW_GAP: f32 = 2.0;
+const GROUP_PAD: f32 = tokens::SM;
+const ROW_PAD_X: f32 = tokens::SM;
+const ROW_INNER_GAP: f32 = tokens::SM + 2.0;
+const ROW_SEAT: f32 = 34.0;
+const ROW_GLYPH: f32 = 16.0;
+const LINE_GAP: f32 = 2.0;
+const INLINE_GAP: f32 = 6.0;
+/// Hover wash on a row, `(dark, light)`.
+const ROW_HOVER: (f32, f32) = (0.06, 0.05);
+/// Secondary ink (a path, a saved value) kept a little quieter than the role.
 const MUTED_ALPHA: f32 = 0.85;
-/// App avatar and its "new" dot.
-const AVATAR_PX: f32 = 34.0;
-const AVATAR_GLYPH_PX: f32 = 22.0;
-const AVATAR_ICON_PX: f32 = 16.0;
-const AVATAR_RADIUS_FRAC: f32 = 0.32;
-const AVATAR_FILL: (f32, f32) = (0.06, 0.045);
-const NEW_DOT_PX: f32 = 10.0;
-const NEW_DOT_OFFSET_PX: f32 = -2.0;
-/// Signal badge.
-const BADGE_H_PX: f32 = 16.0;
-const BADGE_PAD_X_PX: f32 = 6.0;
-const BADGE_TEXT_PX: f32 = 10.0;
-const BADGE_FILL: (f32, f32) = (0.14, 0.1);
-/// Action strip.
-const ACTIONS_PAD_PX: f32 = 8.0;
-const ACTIONS_GAP_PX: f32 = 6.0;
-const PATH_TEXT_PX: f32 = 10.5;
-/// Rows visible before the list scrolls.
-const VISIBLE_ROWS: f32 = 6.5;
+
+/// An opened row's actions: its height, the gap inside, and the path's size.
+const ROW_ACTIONS_H: f32 = 60.0;
+const ROW_ACTIONS_GAP: f32 = tokens::SM;
+const PATH_TEXT: f32 = text::CAPTION;
+
+/// The signal chip beside an app's name: height, padding, text and fill
+/// (`(dark, light)` alpha of the signal's tint).
+const BADGE_H: f32 = 20.0;
+const BADGE_PAD_X: f32 = 8.0;
+const BADGE_TEXT: f32 = text::LABEL;
+const BADGE_FILL: (f32, f32) = (0.16, 0.12);
+
+/// The "new" dot on a crash's seat: its side and its inset from the corners.
+const NEW_DOT: f32 = 10.0;
+const NEW_DOT_OFFSET: f32 = -2.0;
+
+/// Rows visible before the list scrolls, and the fade at its edge.
+const VISIBLE_ROWS: f32 = 4.5;
 const LIST_MAX_H: f32 = VISIBLE_ROWS * (ROW_H + ROW_GAP);
-const LIST_FADE_PX: f32 = 22.0;
+const LIST_FADE: f32 = 22.0;
 const EMPTY_H: f32 = 180.0;
+/// Sizes below half a pixel are the same layout.
+const SIZE_EPSILON: f32 = 0.5;
+
 /// Bar chip: its glyph and the glow round its count (`crate::bar::badge`).
 const CHIP_ICON_PX: f32 = 15.0;
 const CHIP_GLOW: (f32, f32) = (0.45, 6.0);
-const SIZE_EPSILON_PX: f32 = 0.5;
 /// `ink_on`: fills lighter than this get dark ink.
 const INK_SWITCH_L: f32 = 0.64;
 const DARK_INK: (f32, f32) = (0.2, 0.02);
@@ -132,7 +179,12 @@ enum Source {
 struct Row {
     name: SharedString,
     signal: SharedString,
+    /// The whole supporting line: `Aborted · PID 1 · 2m · core stored`.
     detail: SharedString,
+    /// `PID 1 · core stored`, for the layouts that show the time apart.
+    meta: SharedString,
+    /// `now`, `2m`, `3h`, `04 Dec`.
+    when: SharedString,
     exe: SharedString,
 }
 
@@ -238,6 +290,11 @@ impl Model {
         self.seen_up_to = Some(up_to);
         up_to
     }
+
+    /// The index of the crash whose details are open.
+    fn selected_index(&self) -> Option<usize> {
+        self.selected.and_then(|key| self.crashes.iter().position(|c| (c.time, c.pid) == key))
+    }
 }
 
 fn now_micros() -> u64 {
@@ -261,14 +318,23 @@ fn signal_meaning(sig: i32) -> Option<&'static str> {
 
 fn row_labels(c: &Crash) -> Row {
     let core = if c.has_core() { t("core stored") } else { t("no core") };
+    let pid = tf("PID {pid}", &[("pid", &c.pid)]);
+    let when = super::notifications::ago(c.unix());
     let mut parts: Vec<String> = Vec::new();
     if let Some(m) = signal_meaning(c.sig) {
         parts.push(m.into());
     }
-    parts.push(tf("PID {pid}", &[("pid", &c.pid)]));
-    parts.push(super::notifications::ago(c.unix()));
+    parts.push(pid.clone());
+    parts.push(when.clone());
     parts.push(core.into());
-    Row { name: c.name().to_string().into(), signal: c.signal().into(), detail: parts.join(" · ").into(), exe: c.exe.clone().into() }
+    Row {
+        name: c.name().to_string().into(),
+        signal: c.signal().into(),
+        detail: parts.join(" · ").into(),
+        meta: format!("{pid} · {core}").into(),
+        when: when.into(),
+        exe: c.exe.clone().into(),
+    }
 }
 
 type Shared = Rc<RefCell<Model>>;
@@ -456,35 +522,327 @@ fn crash_id(prefix: &'static str, c: &Crash) -> ElementId {
     ElementId::NamedInteger(SharedString::new_static(prefix), c.time ^ (u64::from(c.pid) << 1))
 }
 
-fn actions(c: &Crash, row: &Row, m: &Shared, palette: &MandaraPalette, cx: &App) -> AnyElement {
-    let accent = readable(palette.primary, palette);
-    let muted = palette.on_surface_variant;
-    let copying = m.borrow().copying.contains(&c.pid);
-    let pid = c.pid;
-    let copy: AnyElement = if copying {
-        pill_button(crash_id("crash-copying", c), Some("timer"), t("Copying…"), muted, palette, |_, _| {}).into_any_element()
+/// A tonal card: the shared surface designs over a flat palette fill, with
+/// the specular rim. `radius` is already final (panel- or row-concentric).
+fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(radius, Fill(fill, None), rim(palette), palette)
+}
+
+/// A glyph on its rounded tonal seat.
+fn seat(glyph: AnyElement, side: f32, fill: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(side * SEAT_RADIUS_SHARE)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(glyph)
+}
+
+/// A crash's leading seat: its app icon (or the bug), tinted by severity, with
+/// the "new" dot when it is unseen. `under` is the surface it sits on, so the
+/// dot's ring reads as a cutout.
+fn crash_seat(c: &Crash, has_icon: bool, side: f32, tint: Color, new: bool, under: Color, palette: &MandaraPalette) -> Div {
+    let dot = readable(palette.urgent_coral, palette);
+    let inner: AnyElement = if has_icon {
+        super::workspaces::app_icon(c.name(), side * SEAT_APP_GLYPH_SHARE, tint, false, palette)
     } else {
-        let m = m.clone();
-        pill_button(crash_id("crash-copy", c), Some("copy"), t("Copy report"), accent, palette, move |_, cx| copy_report(&m, pid, cx)).into_any_element()
+        icon("bug", side * SEAT_BUG_GLYPH_SHARE, tint).into_any_element()
     };
-    let debug: AnyElement = if c.has_core() {
-        let m = m.clone();
-        pill_button(crash_id("crash-debug", c), Some("terminal"), t("Debug in terminal"), accent, palette, move |_, cx| debug_in_terminal(&m, pid, cx)).into_any_element()
-    } else {
-        div().text_size(px(text::LABEL)).text_color(muted.hsla()).child(t("No core file to debug")).into_any_element()
+    seat(inner, side, tint.with_alpha(alpha(SEAT_TINT, palette)))
+        .relative()
+        .when(new, |el| {
+            el.child(
+                div()
+                    .absolute()
+                    .inset_end(px(NEW_DOT_OFFSET))
+                    .top(px(NEW_DOT_OFFSET))
+                    .size(px(NEW_DOT))
+                    .rounded_full()
+                    .border_2()
+                    .border_color(under.hsla())
+                    .bg(dot.hsla()),
+            )
+        })
+}
+
+/// The relative time as a tonal pill with a clock, in tabular numerals.
+fn time_chip(when: &SharedString, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(CHIP_H))
+        .px(px(CHIP_PAD_X))
+        .flex_none()
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(CHIP_GAP))
+        .bg(palette.surface_container_high.hsla())
+        .font_features(tabular_nums())
+        .text_size(px(text::LABEL))
+        .text_color(palette.on_surface_variant.hsla())
+        .child(icon("clock", CHIP_ICON, palette.on_surface_variant))
+        .child(ltr_isolate(when))
+}
+
+/// The signal's name in a tinted chip (the reason line below spells out what
+/// it means, so the meaning never rests on colour alone).
+fn signal_badge(signal: &SharedString, tint: Color, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(BADGE_H))
+        .px(px(BADGE_PAD_X))
+        .flex_none()
+        .rounded_full()
+        .flex()
+        .items_center()
+        .bg(tint.with_alpha(alpha(BADGE_FILL, palette)).hsla())
+        .text_size(px(BADGE_TEXT))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(tint.hsla())
+        .child(signal.clone())
+}
+
+/// How a pill action reads: the one filled primary action, a tonal
+/// secondary one, or a quiet one that is working.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pill {
+    Filled,
+    Tonal,
+    Quiet,
+}
+
+fn action_pill(
+    id: impl Into<ElementId>,
+    glyph: &'static str,
+    label: SharedString,
+    kind: Pill,
+    palette: &MandaraPalette,
+    on_click: impl Fn(&mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let (bg, ink) = match kind {
+        Pill::Filled => (palette.primary, palette.on_primary),
+        Pill::Tonal => (palette.surface_container_high, palette.on_surface),
+        Pill::Quiet => (palette.surface_container_high, palette.on_surface_variant),
+    };
+    let hover = bg.mix(ink, crate::kit::alpha::HOVER_FILLED);
+    div()
+        .id(id)
+        .h(px(ACTION_H))
+        .px(px(ACTION_PAD_X))
+        .flex_none()
+        .rounded_full()
+        .row()
+        .items_center()
+        .justify_center()
+        .gap(px(ACTION_GAP))
+        .cursor_pointer()
+        .bg(bg.hsla())
+        .hover(move |s| s.bg(hover.hsla()))
+        .text_size(px(text::LABEL))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(ink.hsla())
+        .child(icon(glyph, ACTION_GLYPH, ink))
+        .child(label)
+        .on_click(move |_, window, cx| on_click(window, cx))
+}
+
+/// Copy report, or the same pill busy while the report is being read.
+/// `stop` keeps the click from also toggling the row it sits in.
+fn copy_pill(c: &Crash, m: &Shared, kind: Pill, stop: bool, palette: &MandaraPalette) -> AnyElement {
+    let pid = c.pid;
+    if m.borrow().copying.contains(&pid) {
+        return action_pill(crash_id("crash-copying", c), "timer", t("Copying…").into(), Pill::Quiet, palette, move |_, cx| {
+            if stop {
+                cx.stop_propagation();
+            }
+        })
+        .into_any_element();
+    }
+    let m = m.clone();
+    action_pill(crash_id("crash-copy", c), "copy", t("Copy report").into(), kind, palette, move |_, cx| {
+        if stop {
+            cx.stop_propagation();
+        }
+        copy_report(&m, pid, cx)
+    })
+    .into_any_element()
+}
+
+/// Debug in a terminal, or the reason it can't be offered.
+fn debug_pill(c: &Crash, m: &Shared, kind: Pill, palette: &MandaraPalette) -> AnyElement {
+    if !c.has_core() {
+        return div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(t("No core file to debug")).into_any_element();
+    }
+    let pid = c.pid;
+    let m = m.clone();
+    action_pill(crash_id("crash-debug", c), "terminal", t("Debug in terminal").into(), kind, palette, move |_, cx| debug_in_terminal(&m, pid, cx)).into_any_element()
+}
+
+/// The reason the crash happened: the signal's meaning, else its name, in
+/// the severity's ink, wrapped to two lines.
+fn reason_line(c: &Crash, palette: &MandaraPalette) -> Div {
+    let tint = signal_color(c.sig, palette);
+    let reason: SharedString = match signal_meaning(c.sig) {
+        Some(meaning) => meaning.into(),
+        None => c.signal().into(),
     };
     div()
-        .h(px(ACTIONS_H))
-        .px(px(ACTIONS_PAD_PX))
+        .h(px(REASON_H))
+        .flex_none()
+        .whitespace_normal()
+        .line_height(gpui::relative(REASON_LEADING))
+        .line_clamp(2)
+        .text_size(px(text::BODY_S))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(tint.hsla())
+        .child(reason)
+}
+
+/// PID and core-file state in tabular numerals.
+fn meta_line(row: &Row, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(META_H))
+        .flex_none()
+        .row()
+        .items_center()
+        .gap(px(INLINE_GAP))
+        .font_features(tabular_nums())
+        .text_size(px(text::LABEL))
+        .text_color(palette.on_surface_variant.with_alpha(MUTED_ALPHA).hsla())
+        .child(div().truncate().child(row.meta.clone()))
+}
+
+/// The week's summary, kept as a quiet line in the hero: which app crashed
+/// most often.
+fn most_often_line(crashes: &[Crash], palette: &MandaraPalette) -> Div {
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for c in crashes {
+        *counts.entry(c.name()).or_default() += 1;
+    }
+    let top = counts.into_iter().max_by(|x, y| x.1.cmp(&y.1).then(y.0.cmp(x.0)));
+    let most = top.map(|(name, n)| tf("Most often: {app} ×{count}", &[("app", &name), ("count", &n)])).unwrap_or_default();
+    div()
+        .h(px(SUMMARY_H))
+        .flex_none()
+        .row()
+        .items_center()
+        .text_size(px(text::LABEL))
+        .text_color(palette.on_surface_variant.hsla())
+        .child(div().truncate().child(most))
+}
+
+/// Opens / closes a crash's details, keeping the scroll position of the list.
+fn toggle_selected(m: &Shared, key: (u64, u32), cx: &mut App) {
+    let views = {
+        let mut mb = m.borrow_mut();
+        mb.selected = if mb.selected == Some(key) { None } else { Some(key) };
+        mb.views.clone()
+    };
+    views.notify(cx);
+}
+
+/// The hero: the newest crash as a report card, with its actions always in
+/// reach and its executable path when the details are open.
+fn hero_card(i: usize, m: &Shared, palette: &MandaraPalette, radius: f32, cx: &App) -> AnyElement {
+    let mb = m.borrow();
+    let (c, row) = (&mb.crashes[i], &mb.rows[i]);
+    let selected = mb.selected == Some((c.time, c.pid));
+    let new = mb.is_new(c);
+    let has_icon = mb.icons.get(c.name()).copied().unwrap_or(false);
+    let tint = signal_color(c.sig, palette);
+    let muted = palette.on_surface_variant;
+    let key = (c.time, c.pid);
+    let m2 = m.clone();
+    let height = HERO_H + if selected { HERO_DETAIL_H } else { 0.0 };
+    tonal_card(palette.surface_container_low, radius, palette)
+        .h(px(height))
+        .flex_none()
+        .p(px(CARD_PAD))
         .flex()
         .flex_col()
-        .justify_center()
-        .gap(px(ACTIONS_GAP_PX))
-        .child(div().flex().items_center().gap(px(ACTIONS_GAP_PX)).child(copy).child(debug))
-        .child(div().truncate().font_family(fonts(cx).mono).text_size(px(PATH_TEXT_PX)).text_color(muted.with_alpha(MUTED_ALPHA).hsla()).child(row.exe.clone()))
+        .gap(px(CARD_GAP))
+        .child(
+            div()
+                .id(crash_id("crash-row", c))
+                .h(px(HERO_TOP_H))
+                .flex_none()
+                .row()
+                .items_center()
+                .gap(px(ROW_INNER_GAP))
+                .cursor_pointer()
+                .child(crash_seat(c, has_icon, HERO_SEAT, tint, new, palette.surface_container_low, palette))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .row()
+                        .items_center()
+                        .gap(px(INLINE_GAP))
+                        .child(div().min_w(px(0.0)).truncate().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(row.name.clone()))
+                        .child(signal_badge(&row.signal, tint, palette)),
+                )
+                .child(time_chip(&row.when, palette))
+                .on_click(move |_, _, cx| toggle_selected(&m2, key, cx)),
+        )
+        .child(reason_line(c, palette))
+        .child(meta_line(row, palette))
+        .child(
+            div()
+                .h(px(ACTION_H))
+                .flex_none()
+                .row()
+                .items_center()
+                .gap(px(ACTION_GAP))
+                .child(copy_pill(c, m, Pill::Filled, false, palette))
+                .child(debug_pill(c, m, Pill::Tonal, palette)),
+        )
+        .when(selected, |el| {
+            el.child(
+                div()
+                    .h(px(DETAIL_H))
+                    .flex_none()
+                    .truncate()
+                    .font_family(fonts(cx).mono)
+                    .text_size(px(PATH_TEXT))
+                    .text_color(muted.with_alpha(MUTED_ALPHA).hsla())
+                    .child(row.exe.clone()),
+            )
+        })
+        .child(most_often_line(&mb.crashes, palette))
         .into_any_element()
 }
 
+/// The actions under an opened crash row: copy, debug and the executable.
+fn row_actions(c: &Crash, row: &Row, m: &Shared, palette: &MandaraPalette, cx: &App) -> AnyElement {
+    div()
+        .h(px(ROW_ACTIONS_H))
+        .flex_none()
+        .px(px(ROW_PAD_X))
+        .flex()
+        .flex_col()
+        .justify_center()
+        .gap(px(ROW_ACTIONS_GAP))
+        .child(
+            div()
+                .row()
+                .items_center()
+                .gap(px(ACTION_GAP))
+                .child(debug_pill(c, m, Pill::Tonal, palette)),
+        )
+        .child(
+            div()
+                .truncate()
+                .font_family(fonts(cx).mono)
+                .text_size(px(PATH_TEXT))
+                .text_color(palette.on_surface_variant.with_alpha(MUTED_ALPHA).hsla())
+                .child(row.exe.clone()),
+        )
+        .into_any_element()
+}
+
+/// One crash in the grouped list: severity seat, app, signal, time and the
+/// chevron that opens its actions.
 fn crash_row(i: usize, m: &Shared, palette: &MandaraPalette, radius: f32, cx: &App) -> AnyElement {
     let mb = m.borrow();
     let (c, row) = (&mb.crashes[i], &mb.rows[i]);
@@ -492,136 +850,112 @@ fn crash_row(i: usize, m: &Shared, palette: &MandaraPalette, radius: f32, cx: &A
     let new = mb.is_new(c);
     let has_icon = mb.icons.get(c.name()).copied().unwrap_or(false);
     let muted = palette.on_surface_variant;
-    let coral = readable(palette.urgent_coral, palette);
-    let hover = palette.on_surface.with_alpha(alpha(ROW_HOVER, palette));
-    let sel = readable(palette.primary, palette).with_alpha(alpha(ROW_SELECTED, palette));
     let tint = signal_color(c.sig, palette);
-    let glyph: AnyElement = if has_icon { super::workspaces::app_icon(c.name(), AVATAR_GLYPH_PX, muted, false, palette) } else { icon("bug", AVATAR_ICON_PX, muted).into_any_element() };
-    let ring = crate::shell::frame_color(palette);
-    let avatar = div()
-        .relative()
-        .size(px(AVATAR_PX))
-        .flex_none()
-        .rounded(px(crate::style::radius(AVATAR_PX * AVATAR_RADIUS_FRAC)))
-        .bg(palette.on_surface.with_alpha(alpha(AVATAR_FILL, palette)).hsla())
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(glyph)
-        .when(new, |el| {
-            el.child(div().absolute().right(px(NEW_DOT_OFFSET_PX)).top(px(NEW_DOT_OFFSET_PX)).size(px(NEW_DOT_PX)).rounded_full().border_2().border_color(ring.hsla()).bg(coral.hsla()))
-        });
+    let hover = palette.on_surface.with_alpha(alpha(ROW_HOVER, palette));
     let key = (c.time, c.pid);
     let m2 = m.clone();
     let head = div()
         .id(crash_id("crash-row", c))
         .h(px(ROW_H))
         .flex_none()
-        .px(px(ROW_PAD_X_PX))
-        .flex()
+        .px(px(ROW_PAD_X))
+        .row()
         .items_center()
-        .gap(px(ROW_INNER_GAP_PX))
+        .gap(px(ROW_INNER_GAP))
         .cursor_pointer()
         .when(!selected, |el| el.rounded(px(radius)).hover(move |s| s.bg(hover.hsla())))
-        .child(avatar)
+        .child(crash_seat(c, has_icon, ROW_SEAT, tint, new, if selected { palette.surface_container } else { palette.surface_container_low }, palette))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .gap(px(LINE_GAP_PX))
+                .gap(px(LINE_GAP))
                 .child(
                     div()
-                        .flex()
+                        .row()
                         .items_center()
-                        .gap(px(INLINE_GAP_PX))
+                        .gap(px(INLINE_GAP))
                         .min_w(px(0.0))
-                        .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(if new { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM }).child(row.name.clone()))
                         .child(
                             div()
-                                .flex_none()
-                                .h(px(BADGE_H_PX))
-                                .px(px(BADGE_PAD_X_PX))
-                                .rounded_full()
-                                .flex()
-                                .items_center()
-                                .bg(tint.with_alpha(alpha(BADGE_FILL, palette)).hsla())
-                                .text_size(px(BADGE_TEXT_PX))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(tint.hsla())
-                                .child(row.signal.clone()),
-                        ),
+                                .min_w(px(0.0))
+                                .truncate()
+                                .text_size(px(text::BODY))
+                                .font_weight(if new { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
+                                .text_color(palette.on_surface.hsla())
+                                .child(row.name.clone()),
+                        )
+                        .child(signal_badge(&row.signal, tint, palette)),
                 )
                 .child(div().min_w(px(0.0)).truncate().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(muted.hsla()).child(row.detail.clone())),
         )
-        .on_click(move |_, _, cx| {
-            let views = {
-                let mut mb = m2.borrow_mut();
-                mb.selected = if mb.selected == Some(key) { None } else { Some(key) };
-                mb.views.clone()
-            };
-            views.notify(cx);
-        });
+        .child(copy_pill(c, m, Pill::Tonal, true, palette))
+        .child(icon(if selected { "chevron-up" } else { "chevron-down" }, ROW_GLYPH, muted))
+        .on_click(move |_, _, cx| toggle_selected(&m2, key, cx));
     if !selected {
         return head.into_any_element();
     }
-    div().flex_none().rounded(px(radius)).bg(sel.hsla()).flex().flex_col().child(head).child(actions(c, row, m, palette, cx)).into_any_element()
+    div()
+        .flex_none()
+        .rounded(px(radius))
+        .bg(palette.surface_container.hsla())
+        .flex()
+        .flex_col()
+        .child(head)
+        .child(row_actions(c, row, m, palette, cx))
+        .into_any_element()
 }
 
-/// The week in numbers: crash count, the app that crashed most, the latest.
-fn hero(mb: &Model, palette: &MandaraPalette, radius: f32) -> AnyElement {
-    let tone = |c: Color, l: f32, (share, cap): (f32, f32)| c.with_lightness(l).with_chroma((c.chroma() * share).min(cap));
-    let (a, b) = (palette.urgent_coral, palette.tertiary);
-    let (bg_a, bg_b) = if palette.is_dark {
-        (tone(a, HERO_DARK_L.0, HERO_DARK_CHROMA.0), tone(b, HERO_DARK_L.1, HERO_DARK_CHROMA.1))
-    } else {
-        (tone(a, HERO_LIGHT_L.0, HERO_LIGHT_CHROMA.0), tone(b, HERO_LIGHT_L.1, HERO_LIGHT_CHROMA.1))
-    };
-    let mut counts: HashMap<&str, usize> = HashMap::new();
-    for c in &mb.crashes {
-        *counts.entry(c.name()).or_default() += 1;
-    }
-    let top = counts.into_iter().max_by(|x, y| x.1.cmp(&y.1).then(y.0.cmp(x.0)));
-    let most = top.map(|(name, n)| tf("Most often: {app} ×{count}", &[("app", &name), ("count", &n)])).unwrap_or_default();
-    let last = mb.crashes.first().map(|c| tf("Latest: {app}, {when}", &[("app", &c.name()), ("when", &super::notifications::ago(c.unix()))])).unwrap_or_default();
-    let unseen = mb.unseen();
-    div()
-        .h(px(HERO_H))
-        .rounded(px(radius))
-        .bg(oklab_gradient(HERO_ANGLE_DEG, bg_a, bg_b))
-        .shadow(rim(palette))
-        .px(px(HERO_PAD_X_PX))
-        .flex()
-        .items_center()
-        .gap(px(HERO_GAP_PX))
+/// The grouped card of older crashes, scrolling with a fade once they no
+/// longer fit.
+fn older_group(count: usize, content_h: f32, inner_h: f32, m: &Shared, palette: &MandaraPalette, row_r: f32, card_r: f32, cx: &App) -> AnyElement {
+    let rows: Vec<AnyElement> = (1..count).map(|i| crash_row(i, m, palette, row_r, cx)).collect();
+    let clipped = content_h > inner_h + SIZE_EPSILON;
+    let fill = palette.surface_container_low;
+    tonal_card(fill, card_r, palette)
+        .p(px(GROUP_PAD))
         .child(
             div()
-                .flex_none()
-                .font_features(tabular_nums())
-                .text_size(px(HERO_VALUE_PX))
-                .line_height(px(HERO_VALUE_LINE_PX))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(if unseen > 0 { readable(palette.urgent_coral, palette).hsla() } else { palette.on_surface.hsla() })
-                .child(mb.crashes.len().to_string()),
+                .relative()
+                .h(px(inner_h))
+                .child(div().id("crash-list").size_full().overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP)).children(rows))
+                .when(clipped, |el| {
+                    el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill)))
+                }),
         )
+        .into_any_element()
+}
+
+/// A designed state card: the shared empty state on a tonal surface.
+fn state_card(icon_name: &'static str, title: SharedString, hint: SharedString, palette: &MandaraPalette, radius: f32) -> AnyElement {
+    tonal_card(palette.surface_container_low, radius, palette)
+        .h(px(EMPTY_H))
+        .child(empty_state(icon_name, title, hint, EMPTY_H, palette))
+        .into_any_element()
+}
+
+/// The panel header: the one strong tone on its glyph seat, the title, the
+/// supporting line and a trailing pill.
+fn panel_header(subtitle: SharedString, trailing: Option<AnyElement>, palette: &MandaraPalette) -> Div {
+    let primary = readable(palette.primary, palette);
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat(icon("bug", HEADER_SEAT * SEAT_GLYPH_SHARE, primary).into_any_element(), HEADER_SEAT, palette.primary_container))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .gap(px(HERO_LINE_GAP_PX))
-                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(match (mb.crashes.len(), unseen) {
-                    (1, 0) => t("crash in the last 7 days").to_string(),
-                    (1, _) => t("crash in the last 7 days · new").to_string(),
-                    (_, 0) => t("crashes in the last 7 days").to_string(),
-                    (_, n) => tf("crashes in the last 7 days · {count} new", &[("count", &n)]),
-                }))
-                .child(div().truncate().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(most))
-                .child(div().truncate().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(last)),
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("Crash reports")))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
         )
-        .into_any_element()
+        .when_some(trailing, |el, t| el.child(t))
 }
 
 // ── Panel ────────────────────────────────────────────────────────────────
@@ -654,12 +988,11 @@ impl View {
         let flash = m.borrow().flash.current(window, cx);
         let shape = PanelShape::of(cx);
         let card_r = shape.inner(PAD);
-        let row_r = (card_r - ROW_RADIUS_INSET_PX).max(ROW_MIN_RADIUS_PX);
-        let (count, unseen, source, collecting, selected) = {
+        let row_r = (card_r - ROW_RADIUS_INSET).max(ROW_MIN_RADIUS);
+        let (count, unseen, source, collecting, selected_index) = {
             let mb = m.borrow();
-            (mb.crashes.len(), mb.unseen(), mb.source.clone(), mb.collecting, mb.selected.is_some())
+            (mb.crashes.len(), mb.unseen(), mb.source.clone(), mb.collecting, mb.selected_index())
         };
-        let accent = readable(if unseen > 0 { palette.urgent_coral } else { palette.primary }, palette);
         let subtitle = match (&source, count) {
             (Source::Loading, _) => t("Reading the crash log…").to_string(),
             (Source::Ready, 0) => t("No crashes in the last 7 days").to_string(),
@@ -675,36 +1008,56 @@ impl View {
             })
             .into_any_element()
         });
-        let head = header("bug", accent, t("Crash reports"), subtitle, palette, mark);
+        let head = panel_header(subtitle.into(), mark, palette);
 
-        let show_hero = source == Source::Ready && count > 0;
-        let rows: Vec<AnyElement> = (0..count).map(|i| crash_row(i, m, palette, row_r, cx)).collect();
-        let content_h = count as f32 * (ROW_H + ROW_GAP) + if selected { ACTIONS_H } else { 0.0 };
-        let list_h = if count == 0 { EMPTY_H } else { content_h.min(LIST_MAX_H) };
-        let list: AnyElement = match (&source, count) {
-            (Source::Loading, _) => empty_state("bug", t("Reading the crash log…"), t("Asking coredumpctl"), EMPTY_H, palette).into_any_element(),
-            (Source::Missing, _) => empty_state("bug", t("Crashes aren't being collected"), t("coredumpctl isn't installed, so systemd-coredump isn't collecting crashes"), EMPTY_H, palette).into_any_element(),
-            (Source::Failed(e), _) => empty_state("alert", t("Couldn't read the crash log"), e.clone(), EMPTY_H, palette).into_any_element(),
-            (Source::Ready, 0) if !collecting => empty_state("bug", t("Crashes aren't being collected"), t("systemd-coredump isn't set as the kernel's core handler"), EMPTY_H, palette).into_any_element(),
-            (Source::Ready, 0) => empty_state("check", t("No crashes this week"), t("Apps that crash show up here"), EMPTY_H, palette).into_any_element(),
-            (Source::Ready, _) => {
-                let fill = crate::shell::frame_color(palette);
-                let clipped = content_h > LIST_MAX_H + SIZE_EPSILON_PX;
-                div()
-                    .relative()
-                    .h(px(list_h))
-                    .child(div().id("crash-list").size_full().overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP)).children(rows))
-                    .when(clipped, |el| el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill))))
-                    .into_any_element()
-            }
+        let ready = source == Source::Ready;
+        let hero = (ready && count > 0).then(|| hero_card(0, m, palette, card_r, cx));
+        let hero_h = hero.as_ref().map_or(0.0, |_| HERO_H + if selected_index == Some(0) { HERO_DETAIL_H } else { 0.0 });
+        let older_content = if ready && count > 1 {
+            (count - 1) as f32 * (ROW_H + ROW_GAP) + if selected_index.is_some_and(|i| i > 0) { ROW_ACTIONS_H } else { 0.0 }
+        } else {
+            0.0
         };
-        let hero_h = if show_hero { HERO_H + GAP } else { 0.0 };
-        let height = PAD * 2.0 + HEADER_H + GAP + hero_h + list_h;
-        if (f32::from(self.size_cell.get().height) - height).abs() > SIZE_EPSILON_PX {
+        let group_inner_h = older_content.min(LIST_MAX_H);
+        let list_h = if !ready || count == 0 {
+            EMPTY_H
+        } else if count > 1 {
+            GROUP_PAD * 2.0 + group_inner_h
+        } else {
+            0.0
+        };
+        let list: Option<AnyElement> = (list_h > 0.0).then(|| match (&source, count) {
+            (Source::Loading, _) => state_card("bug", t("Reading the crash log…").into(), t("Asking coredumpctl").into(), palette, card_r),
+            (Source::Missing, _) => state_card(
+                "bug",
+                t("Crashes aren't being collected").into(),
+                t("coredumpctl isn't installed, so systemd-coredump isn't collecting crashes").into(),
+                palette,
+                card_r,
+            ),
+            (Source::Failed(e), _) => state_card("alert", t("Couldn't read the crash log").into(), e.clone().into(), palette, card_r),
+            (Source::Ready, 0) if !collecting => state_card(
+                "bug",
+                t("Crashes aren't being collected").into(),
+                t("systemd-coredump isn't set as the kernel's core handler").into(),
+                palette,
+                card_r,
+            ),
+            (Source::Ready, 0) => state_card("check", t("No crashes this week").into(), t("Apps that crash show up here").into(), palette, card_r),
+            (Source::Ready, _) => older_group(count, older_content, group_inner_h, m, palette, row_r, card_r, cx),
+        });
+
+        let mut height = PAD * 2.0 + HEADER_H;
+        if hero.is_some() {
+            height += GAP + hero_h;
+        }
+        if list_h > 0.0 {
+            height += GAP + list_h;
+        }
+        if (f32::from(self.size_cell.get().height) - height).abs() > SIZE_EPSILON {
             self.size_cell.set(size(px(PANEL_W), px(height)));
         }
         let p = &self.p;
-        let hero_el = show_hero.then(|| hero(&m.borrow(), palette, card_r));
         div()
             .relative()
             .size_full()
@@ -713,8 +1066,8 @@ impl View {
             .flex_col()
             .gap(px(GAP))
             .child(reveal(p, 0, head))
-            .when_some(hero_el, |el, h| el.child(reveal(p, 1, h)))
-            .child(reveal(p, 2, list))
+            .when_some(hero, |el, h| el.child(reveal(p, 1, h)))
+            .when_some(list, |el, l| el.child(reveal(p, 2, l)))
             .when_some(flash, |el, (ok, msg)| el.child(toast(ok, msg, PAD, palette)))
             .into_any_element()
     }

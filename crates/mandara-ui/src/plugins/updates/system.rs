@@ -16,7 +16,7 @@ use gpui::{
     AnyElement, App, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div, prelude::FluentBuilder as _, px,
 };
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf};
 use mandara_services::sysupdate::job::{self, Finished, Job, JobOutcome, JobState, Request};
 use mandara_services::sysupdate::nixos::{
@@ -26,74 +26,73 @@ use mandara_services::sysupdate::{self, FailureKind, Phase, System};
 use mandara_theme::{Color, MandaraPalette};
 
 use super::super::panel_fx::{
-    ANGLE_RIGHT_DEG, PILL_H_PX, SECTION_H_PX, SMALL_ICON_PX, TINT_FILL, TINT_HOVER, WASH_SOFT,
-    alpha, glass_card, meter, partner, pill_button, readable, section, wash,
+    PILL_H_PX, SECTION_H_PX, SMALL_ICON_PX, TINT_FILL, TINT_HOVER, WASH_SOFT,
+    alpha, meter, percent_text, pill_button, readable, section, wash,
 };
-use super::{Shared, alive, notify};
+use super::{Shared, alive, notify, seat, tonal_card};
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::fonts::tabular_nums;
 use crate::icons::icon;
 use crate::kit::text;
 
 // ── Geometry (px) ────────────────────────────────────────────────────────
 
-const CARD_PAD_PX: f32 = 12.0;
-const CARD_GAP_PX: f32 = 8.0;
-const TITLE_ROW_H: f32 = 32.0;
-const BAR_H: f32 = 8.0;
-const META_ROW_H: f32 = 16.0;
+const CARD_PAD_PX: f32 = 14.0;
+const CARD_GAP_PX: f32 = 10.0;
+const TITLE_ROW_H: f32 = 44.0;
+const BAR_H: f32 = 10.0;
+const META_ROW_H: f32 = 18.0;
 const BUTTON_ROW_H: f32 = PILL_H_PX;
-const ICON_DISC_PX: f32 = 32.0;
-const ICON_GLYPH_PX: f32 = 15.0;
+const ICON_DISC_PX: f32 = 36.0;
 const LOG_LINE_H: f32 = 15.0;
 const LOG_PAD_PX: f32 = 8.0;
 const LOG_TEXT_PX: f32 = 10.5;
 /// Log lines shown when the log is open (the whole log is in the file).
 const LOG_VISIBLE: usize = 12;
 const LOG_H: f32 = LOG_VISIBLE as f32 * LOG_LINE_H + LOG_PAD_PX * 2.0;
-const BANNER_H: f32 = 40.0;
+const BANNER_H: f32 = 44.0;
 /// A failure's advice: two lines of body text.
 const ADVICE_LINES: usize = 2;
 const ADVICE_H: f32 = 40.0;
 const BANNER_PAD_X_PX: f32 = 10.0;
-const INPUT_ROW_H: f32 = 20.0;
+const INPUT_ROW_H: f32 = 22.0;
 /// Flake inputs listed in the summary at most.
 const INPUTS_SHOWN: usize = 4;
 const INLINE_GAP_PX: f32 = 6.0;
-const ROW_RADIUS_PX: f32 = 10.0;
+const ROW_RADIUS_PX: f32 = 12.0;
 /// NixOS view.
-const SETUP_H: f32 = 58.0;
-const MODES_H: f32 = 32.0;
+const SETUP_H: f32 = 64.0;
+const MODES_H: f32 = 34.0;
 const MODE_CHIP_PAD_X_PX: f32 = 10.0;
-const MODE_HINT_H: f32 = 16.0;
-const GEN_ROW_H: f32 = 40.0;
+/// The connected mode group's outer padding and the gap between its chips.
+const MODE_GROUP_PAD_PX: f32 = 2.0;
+const MODE_HINT_H: f32 = 18.0;
+const GEN_ROW_H: f32 = 44.0;
 const GEN_ROW_GAP: f32 = 2.0;
-const GEN_ACTIONS_H: f32 = 34.0;
+const GEN_ACTIONS_H: f32 = 36.0;
 /// Generation rows visible before the list scrolls.
 const GEN_VISIBLE: f32 = 5.5;
 const GEN_VISIBLE_COMPACT: f32 = 3.5;
 const GEN_BADGE_PX: f32 = 30.0;
-const CONFIRM_H: f32 = 48.0;
-const DIFF_ROW_H: f32 = 20.0;
+const CONFIRM_H: f32 = 52.0;
+const DIFF_ROW_H: f32 = 22.0;
 /// Package changes listed in a comparison at most.
 const DIFF_SHOWN: usize = 8;
-const CLEAN_H: f32 = 32.0;
-const STEPPER_PX: f32 = 24.0;
-const HOME_ROW_H: f32 = 24.0;
+const CLEAN_H: f32 = 36.0;
+const STEPPER_PX: f32 = 28.0;
+const HOME_ROW_H: f32 = 28.0;
 /// Home-manager generations listed at most.
 const HOME_SHOWN: usize = 3;
 /// Generations whose configuration revision is looked up.
 const REVISIONS_LOOKED_UP: usize = 12;
 /// Short revisions and hashes show this many characters.
 const SHORT_REV: usize = 7;
-const PILL_GAP_PX: f32 = 6.0;
-const BADGE_H_PX: f32 = 16.0;
-const BADGE_PAD_X_PX: f32 = 6.0;
-const BADGE_TEXT_PX: f32 = 10.0;
+const PILL_GAP_PX: f32 = 8.0;
+const BADGE_H_PX: f32 = 18.0;
+const BADGE_PAD_X_PX: f32 = 7.0;
+const BADGE_TEXT_PX: f32 = text::CAPTION;
 const BADGE_TINT: (f32, f32) = (0.16, 0.11);
-const SELECTED_ROW: (f32, f32) = (0.08, 0.06);
 const ROW_HOVER: (f32, f32) = (0.05, 0.04);
-const BUTTON_GLOW_ALPHA: f32 = 0.3;
-const BUTTON_GLOW_BLUR_PX: f32 = 8.0;
 const DISABLED_OPACITY: f32 = 0.45;
 
 thread_local! {
@@ -284,17 +283,9 @@ fn phase_icon(phase: Phase) -> &'static str {
 
 // ── Pieces ───────────────────────────────────────────────────────────────
 
-fn disc(icon_name: &'static str, tint: Color) -> AnyElement {
-    div()
-        .size(px(ICON_DISC_PX))
-        .flex_none()
-        .rounded_full()
-        .bg(tint.with_alpha(TINT_FILL.0).hsla())
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(icon_name, ICON_GLYPH_PX, tint))
-        .into_any_element()
+/// A glyph on its tonal seat (the job, setup and comparison cards).
+fn disc(icon_name: &'static str, tint: Color, palette: &MandaraPalette) -> AnyElement {
+    seat(icon_name, ICON_DISC_PX, palette.surface_container_high, tint).into_any_element()
 }
 
 fn badge(label: impl Into<SharedString>, tint: Color, palette: &MandaraPalette) -> AnyElement {
@@ -314,7 +305,7 @@ fn badge(label: impl Into<SharedString>, tint: Color, palette: &MandaraPalette) 
         .into_any_element()
 }
 
-/// The accent gradient button (the main action of a row).
+/// The filled button (the main action of a row).
 fn primary_button(
     id: &'static str,
     icon_name: &'static str,
@@ -323,25 +314,18 @@ fn primary_button(
     palette: &MandaraPalette,
     on_click: impl Fn(&mut gpui::Window, &mut App) + 'static,
 ) -> AnyElement {
-    let from = palette.primary;
-    let to = partner(palette.primary).with_lightness(palette.primary.lightness());
     let ink = palette.on_primary;
+    let hover = palette.primary.mix(ink, crate::kit::alpha::HOVER_FILLED);
     div()
         .id(id)
         .h(px(PILL_H_PX))
         .px(px(MODE_CHIP_PAD_X_PX + 2.0))
         .flex_none()
         .rounded_full()
-        .flex()
+        .row()
         .items_center()
         .gap(px(INLINE_GAP_PX))
-        .bg(oklab_gradient(ANGLE_RIGHT_DEG, from, to))
-        .shadow(vec![super::super::panel_fx::glow(
-            readable(from, palette).with_alpha(BUTTON_GLOW_ALPHA),
-            BUTTON_GLOW_BLUR_PX,
-            0.0,
-            1.0,
-        )])
+        .bg(palette.primary.hsla())
         .text_size(px(text::LABEL + 0.5))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(ink.hsla())
@@ -349,7 +333,7 @@ fn primary_button(
         .child(label.into())
         .when(!enabled, |el| el.opacity(DISABLED_OPACITY))
         .when(enabled, |el| {
-            el.cursor_pointer().on_click(move |_, window, cx| {
+            el.cursor_pointer().hover(move |s| s.bg(hover.hsla())).on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 on_click(window, cx);
             })
@@ -417,7 +401,7 @@ fn log_box(m: &Shared, palette: &MandaraPalette, cx: &App) -> AnyElement {
         .w_full()
         .p(px(LOG_PAD_PX))
         .rounded(px(crate::style::radius(ROW_RADIUS_PX)))
-        .bg(wash(WASH_SOFT, palette).hsla())
+        .bg(palette.surface_container_high.hsla())
         .overflow_hidden()
         .flex()
         .flex_col()
@@ -513,6 +497,7 @@ fn running_card(
         .collect::<Vec<_>>()
         .join(" · ");
     let elapsed = crate::kit::format_duration(s.started.elapsed().as_secs());
+    let readout = ltr_isolate(&format!("{} · {elapsed}", percent_text(s.overall())));
     let cancel: AnyElement = if s.cancellable() {
         let job = job.clone();
         pill_button(
@@ -561,8 +546,7 @@ fn running_card(
     if log_open {
         h += CARD_GAP_PX + LOG_H;
     }
-    let el = glass_card(palette)
-        .rounded(px(card_r))
+    let el = tonal_card(palette.surface_container_low, card_r, palette)
         .p(px(CARD_PAD_PX))
         .flex()
         .flex_col()
@@ -570,10 +554,10 @@ fn running_card(
         .child(
             div()
                 .h(px(TITLE_ROW_H))
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(CARD_GAP_PX))
-                .child(disc(phase_icon(phase), accent))
+                .child(disc(phase_icon(phase), accent, palette))
                 .child(
                     div()
                         .flex_1()
@@ -582,7 +566,7 @@ fn running_card(
                         .flex_col()
                         .child(
                             div()
-                                .text_size(px(text::BODY))
+                                .text_size(px(text::TITLE))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .truncate()
                                 .child(what),
@@ -601,24 +585,24 @@ fn running_card(
             s.overall(),
             BAR_H,
             palette.primary,
-            partner(palette.primary),
+            palette.accent_gradient_end,
             palette,
         ))
         .child(
             div()
                 .h(px(META_ROW_H))
-                .flex()
+                .row()
                 .justify_between()
                 .font_features(tabular_nums())
                 .text_size(px(text::LABEL))
                 .text_color(palette.on_surface_variant.hsla())
                 .child(meta)
-                .child(elapsed),
+                .child(readout),
         )
         .child(
             div()
                 .h(px(BUTTON_ROW_H))
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(PILL_GAP_PX))
                 .child(log_toggle(m, log_open, palette))
@@ -696,8 +680,7 @@ fn finished_card(
         _ => None,
     };
     let terminal_m = m.clone();
-    let el = glass_card(palette)
-        .rounded(px(card_r))
+    let el = tonal_card(palette.surface_container_low, card_r, palette)
         .p(px(CARD_PAD_PX))
         .flex()
         .flex_col()
@@ -705,10 +688,10 @@ fn finished_card(
         .child(
             div()
                 .h(px(TITLE_ROW_H))
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(CARD_GAP_PX))
-                .child(disc(glyph, tint))
+                .child(disc(glyph, tint, palette))
                 .child(
                     div()
                         .flex_1()
@@ -717,7 +700,7 @@ fn finished_card(
                         .flex_col()
                         .child(
                             div()
-                                .text_size(px(text::BODY))
+                                .text_size(px(text::TITLE))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .truncate()
                                 .child(headline),
@@ -775,7 +758,7 @@ fn finished_card(
                             .unwrap_or_default();
                         div()
                             .h(px(INPUT_ROW_H))
-                            .flex()
+                            .row()
                             .items_center()
                             .gap(px(INLINE_GAP_PX))
                             .text_size(px(text::BODY_S))
@@ -785,7 +768,7 @@ fn finished_card(
                                 div()
                                     .font_features(tabular_nums())
                                     .text_color(palette.on_surface_variant.hsla())
-                                    .child(format!("{old} → {new}")),
+                                    .child(ltr_isolate(&format!("{old} → {new}"))),
                             )
                             .child(
                                 div()
@@ -803,7 +786,7 @@ fn finished_card(
                     .px(px(BANNER_PAD_X_PX))
                     .rounded(px(crate::style::radius(ROW_RADIUS_PX)))
                     .bg(warn.with_alpha(alpha(TINT_FILL, palette)).hsla())
-                    .flex()
+                    .row()
                     .items_center()
                     .gap(px(CARD_GAP_PX))
                     .child(icon("refresh", SMALL_ICON_PX, warn))
@@ -838,7 +821,7 @@ fn finished_card(
         .child(
             div()
                 .h(px(BUTTON_ROW_H))
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(PILL_GAP_PX))
                 .child(log_toggle(m, log_open, palette))
@@ -1152,14 +1135,13 @@ pub(super) fn nix_view(
         .zip(current)
         .filter(|(b, c)| b.number != c.number)
         .map(|(b, _)| b.number);
-    let setup_card = glass_card(palette)
-        .rounded(px(card_r))
+    let setup_card = tonal_card(palette.surface_container_low, card_r, palette)
         .h(px(SETUP_H))
         .px(px(CARD_PAD_PX))
-        .flex()
+        .row()
         .items_center()
         .gap(px(CARD_GAP_PX))
-        .child(disc(setup_icon, accent))
+        .child(disc(setup_icon, accent, palette))
         .child(
             div()
                 .flex_1()
@@ -1170,6 +1152,7 @@ pub(super) fn nix_view(
                     div()
                         .text_size(px(text::BODY))
                         .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
                         .truncate()
                         .child(setup_title),
                 )
@@ -1193,29 +1176,37 @@ pub(super) fn nix_view(
     push(setup_card, SETUP_H, &mut out, &mut h);
 
     // ── Modes and update ─────────────────────────────────────────────────
-    let modes = div().flex().items_center().gap(px(PILL_GAP_PX)).children(
-        RebuildMode::ALL.into_iter().map(|md| {
+    // A connected pill group: the chosen mode fills its segment.
+    let modes = div()
+        .h(px(MODES_H - MODE_GROUP_PAD_PX))
+        .rounded_full()
+        .bg(palette.surface_container_high.hsla())
+        .p(px(MODE_GROUP_PAD_PX))
+        .row()
+        .items_center()
+        .gap(px(MODE_GROUP_PAD_PX))
+        .children(RebuildMode::ALL.into_iter().map(|md| {
             let on = md == mode;
             let m = m.clone();
             let tint = if on {
-                accent
+                readable(palette.primary, palette)
             } else {
                 palette.on_surface_variant
             };
             let hover = tint.with_alpha(alpha(TINT_HOVER, palette));
             div()
                 .id(gpui::ElementId::Name(SharedString::new_static(md.id())))
-                .h(px(MODES_H - 4.0))
+                .h(px(MODES_H - MODE_GROUP_PAD_PX * 3.0))
                 .px(px(MODE_CHIP_PAD_X_PX))
                 .rounded_full()
-                .flex()
+                .row()
                 .items_center()
                 .cursor_pointer()
                 .text_size(px(text::LABEL))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(tint.hsla())
                 .when(on, |el| {
-                    el.bg(tint.with_alpha(alpha(TINT_FILL, palette)).hsla())
+                    el.bg(palette.primary_container.hsla())
                 })
                 .hover(move |s| s.bg(hover.hsla()))
                 .child(mode_label(md))
@@ -1223,12 +1214,11 @@ pub(super) fn nix_view(
                     m.borrow_mut().nix.mode = Some(md);
                     notify(&m, cx);
                 })
-        }),
-    );
+        }));
     let (mu, mr) = (m.clone(), m.clone());
     let actions = div()
         .h(px(MODES_H))
-        .flex()
+        .row()
         .items_center()
         .gap(px(PILL_GAP_PX))
         .child(modes)
@@ -1308,7 +1298,7 @@ pub(super) fn nix_view(
             .px(px(CARD_PAD_PX))
             .rounded(px(row_r))
             .bg(danger.with_alpha(alpha(TINT_FILL, palette)).hsla())
-            .flex()
+            .row()
             .items_center()
             .gap(px(CARD_GAP_PX))
             .child(icon("alert", SMALL_ICON_PX, danger))
@@ -1436,7 +1426,7 @@ pub(super) fn nix_view(
     };
     let clean_row = div()
         .h(px(CLEAN_H))
-        .flex()
+        .row()
         .items_center()
         .gap(px(INLINE_GAP_PX))
         .text_size(px(text::BODY_S))
@@ -1501,7 +1491,7 @@ pub(super) fn nix_view(
             .children(shown.into_iter().map(|g| {
                 div()
                     .h(px(HOME_ROW_H))
-                    .flex()
+                    .row()
                     .items_center()
                     .gap(px(INLINE_GAP_PX))
                     .text_size(px(text::BODY_S))
@@ -1535,7 +1525,6 @@ fn gen_row(
 ) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let hover = palette.on_surface.with_alpha(alpha(ROW_HOVER, palette));
-    let sel = accent.with_alpha(alpha(SELECTED_ROW, palette));
     let n = g.number;
     let m = m.clone();
     let detail = [
@@ -1553,11 +1542,11 @@ fn gen_row(
         .flex_none()
         .px(px(CARD_GAP_PX))
         .rounded(px(radius))
-        .flex()
+        .row()
         .items_center()
         .gap(px(CARD_GAP_PX))
         .cursor_pointer()
-        .when(selected, |el| el.bg(sel.hsla()))
+        .when(selected, |el| el.bg(palette.surface_container_high.hsla()))
         .when(!selected, |el| el.hover(move |s| s.bg(hover.hsla())))
         .child(
             div()
@@ -1571,7 +1560,7 @@ fn gen_row(
                 } else {
                     palette.on_surface.hsla()
                 })
-                .child(format!("#{n}")),
+                .child(ltr_isolate(&format!("#{n}"))),
         )
         .child(
             div()
@@ -1632,8 +1621,8 @@ fn gen_actions(
     div()
         .h(px(GEN_ACTIONS_H))
         .flex_none()
-        .pl(px(GEN_BADGE_PX + CARD_GAP_PX * 2.0))
-        .flex()
+        .pad_start(px(GEN_BADGE_PX + CARD_GAP_PX * 2.0))
+        .row()
         .items_center()
         .gap(px(PILL_GAP_PX))
         .when(!g.current && !busy, |el| {
@@ -1718,7 +1707,7 @@ fn diff_card(
                     );
                     div()
                         .h(px(DIFF_ROW_H))
-                        .flex()
+                        .row()
                         .items_center()
                         .gap(px(INLINE_GAP_PX))
                         .text_size(px(text::BODY_S))
@@ -1734,7 +1723,7 @@ fn diff_card(
                         .child(
                             div()
                                 .text_color(palette.on_surface_variant.hsla())
-                                .child(versions),
+                                .child(ltr_isolate(&versions)),
                         )
                         .when(c.delta != 0, |el| {
                             el.child(
@@ -1753,8 +1742,7 @@ fn diff_card(
     if !rows.is_empty() {
         h += CARD_GAP_PX + rows.len() as f32 * DIFF_ROW_H;
     }
-    let el = glass_card(palette)
-        .rounded(px(card_r))
+    let el = tonal_card(palette.surface_container_low, card_r, palette)
         .p(px(CARD_PAD_PX))
         .flex()
         .flex_col()
@@ -1762,10 +1750,10 @@ fn diff_card(
         .child(
             div()
                 .h(px(TITLE_ROW_H))
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(CARD_GAP_PX))
-                .child(disc("sliders", accent))
+                .child(disc("sliders", accent, palette))
                 .child(
                     div()
                         .flex_1()
@@ -1774,7 +1762,7 @@ fn diff_card(
                         .flex_col()
                         .child(
                             div()
-                                .text_size(px(text::BODY))
+                                .text_size(px(text::TITLE))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .truncate()
                                 .child(title),

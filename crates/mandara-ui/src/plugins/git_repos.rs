@@ -1,11 +1,11 @@
 //! Git repositories: every local repository under a few project folders at
 //! a glance. The bar chip is a branch glyph with the number of repositories
 //! that need attention (uncommitted changes or unpushed commits), just the
-//! glyph when none do. The panel opens with a summary (repositories, dirty,
-//! unpushed) and lists them by most recent activity with the branch,
-//! ahead / behind, staged / modified / untracked counts and the last
-//! commit; clicking a row reveals Terminal, Open folder, Copy path and
-//! Fetch.
+//! glyph when none do. The panel opens with a summary hero (repositories,
+//! uncommitted, unpushed) and lists them by most recent activity in one tonal
+//! card: a branch seat, the name with its branch pill and ahead / behind
+//! counts, a changes chip and the last commit; clicking a row reveals
+//! Terminal, Open folder, Copy path and Fetch.
 //!
 //! Data comes from the `git` CLI ([`mandara_services::git_repos`]) on a
 //! background thread: a scan when the panel opens and every 5 minutes while
@@ -21,7 +21,7 @@ use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, div,
+    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, div,
     prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::{ToGpui, oklab_gradient};
@@ -33,10 +33,9 @@ use serde_json::json;
 
 use super::extras::{Flash, toast};
 use super::model_view as fn_view;
-use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, HEADER_H, PanelShape, ViewSet, alpha, empty_state, header, partner, pill_button, readable, redraw_in,
-    rim,
-};
+use super::panel_fx::{ANGLE_DOWN_DEG, ViewSet, alpha, empty_state, readable, redraw_in, rim};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::{icon_button, reveal, text, tokens};
@@ -44,61 +43,94 @@ use crate::kit::{icon_button, reveal, text, tokens};
 pub const ID: &str = "git-repos";
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, no dividers, one
+// hero (the summary) and one strong tone (the header's glyph seat).
+// Everything a person could notice is a named constant here.
 
 const PANEL_W: f32 = 520.0;
-const PAD: f32 = 14.0;
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
 const GAP: f32 = tokens::MD;
-/// Summary hero: height, padding, figures and the gradient tones.
-const HERO_H: f32 = 86.0;
-const HERO_PAD_X_PX: f32 = 18.0;
-const HERO_VALUE_PX: f32 = 28.0;
-const HERO_VALUE_LINE_PX: f32 = 32.0;
-const HERO_LABEL_GAP_PX: f32 = 2.0;
-const HERO_DIVIDER_W_PX: f32 = 1.0;
-const HERO_DIVIDER_H_PX: f32 = 40.0;
-const HERO_DIVIDER_ALPHA: f32 = 0.1;
-const HERO_ANGLE_DEG: f32 = 125.0;
-const HERO_DARK_L: (f32, f32) = (0.29, 0.22);
-const HERO_DARK_CHROMA: ((f32, f32), (f32, f32)) = ((0.55, 0.07), (0.5, 0.055));
-const HERO_LIGHT_L: (f32, f32) = (0.93, 0.955);
-const HERO_LIGHT_CHROMA: ((f32, f32), (f32, f32)) = ((0.35, 0.045), (0.3, 0.035));
-/// Rows.
-const ROW_H: f32 = 58.0;
+
+/// The header: its height, the glyph seat and the gap to the titles.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::MD;
+/// The glyph's share of its seat, and a seat's corner radius.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+const SEAT_RADIUS: f32 = tokens::MD;
+
+/// Tonal cards: the Material Expressive radius, their padding and the gap
+/// between a card's blocks.
+const CARD_RADIUS: f32 = tokens::XL;
+const CARD_PAD: f32 = tokens::LG;
+const CARD_GAP: f32 = tokens::SM;
+
+/// The summary hero: the big count, its label line and the state pills.
+const HERO_NUM_PX: f32 = 40.0;
+const HERO_NUM_LINE: f32 = 44.0;
+const HERO_LABEL_LINE: f32 = 18.0;
+const HERO_PILL_H: f32 = 26.0;
+const HERO_PILL_PAD_X: f32 = 10.0;
+const HERO_PILL_GAP: f32 = 5.0;
+const HERO_PILL_GLYPH: f32 = 13.0;
+const HERO_PILL_STACK_GAP: f32 = 6.0;
+/// A tinted pill's fill alpha `(dark, light)` over its card.
+const PILL_FILL: (f32, f32) = (0.18, 0.14);
+/// The hero's content: the count and its label (the two pills fit beside).
+const HERO_CONTENT_H: f32 = HERO_NUM_LINE + HERO_LABEL_LINE;
+const HERO_H: f32 = CARD_PAD * 2.0 + HERO_CONTENT_H;
+
+/// One repository row, and the gap between rows in the grouped card.
+const ROW_H: f32 = 56.0;
 const ROW_GAP: f32 = 4.0;
-/// The action strip under a selected row.
-const ACTIONS_H: f32 = 60.0;
-const ROW_PAD_X_PX: f32 = 10.0;
-const ROW_INNER_GAP_PX: f32 = 12.0;
-const ROW_HOVER: (f32, f32) = (0.05, 0.04);
-const ROW_SELECTED: (f32, f32) = (0.09, 0.07);
-const ROW_RADIUS_INSET_PX: f32 = 2.0;
-const ROW_MIN_RADIUS_PX: f32 = 10.0;
-const LINE_GAP_PX: f32 = 2.0;
-const INLINE_GAP_PX: f32 = 6.0;
+const ROW_SEAT: f32 = 36.0;
+const ROW_PAD_X: f32 = tokens::SM;
+const ROW_GAP_X: f32 = tokens::MD;
+const ROW_TITLE_LINE: f32 = 18.0;
+const ROW_SUB_LINE: f32 = 16.0;
+/// The gap between a row's two lines, and its nested radius.
+const LINE_GAP: f32 = 2.0;
+const ROW_RADIUS: f32 = tokens::MD + 2.0;
+/// Status pills (a branch, ahead / behind, the changes): their height,
+/// horizontal padding, glyph and gap.
+const BADGE_H: f32 = 20.0;
+const BADGE_PAD_X: f32 = 8.0;
+const BADGE_GAP: f32 = 4.0;
+const BADGE_GLYPH: f32 = 11.0;
+/// Alpha of a badge's tinted fill `(dark, light)`.
+const BADGE_FILL: (f32, f32) = (0.16, 0.12);
+/// The widest a branch pill and the changes chip get before they ellipsize.
+const BRANCH_MAX_W: f32 = 140.0;
+const CHANGES_MAX_W: f32 = 230.0;
+/// The gap between pills and their neighbours on one line.
+const BADGE_GAP_X: f32 = BADGE_GAP + 2.0;
+/// Secondary text that sits behind the primary reading.
 const MUTED_ALPHA: f32 = 0.85;
-/// State avatar.
-const AVATAR_PX: f32 = 34.0;
-const AVATAR_ICON_PX: f32 = 16.0;
-const AVATAR_RADIUS_FRAC: f32 = 0.32;
-const AVATAR_FILL: (f32, f32) = (0.18, 0.1);
-/// Branch / ahead-behind badges.
-const BADGE_H_PX: f32 = 18.0;
-const BADGE_PAD_X_PX: f32 = 7.0;
-const BADGE_TEXT_PX: f32 = 10.5;
-const BADGE_GAP_PX: f32 = 3.0;
-const BADGE_ICON_PX: f32 = 10.0;
-const BADGE_FILL: (f32, f32) = (0.14, 0.1);
-const BRANCH_MAX_W_PX: f32 = 150.0;
-/// Action strip.
-const ACTIONS_PAD_PX: f32 = 8.0;
-const ACTIONS_GAP_PX: f32 = 6.0;
-const PATH_TEXT_PX: f32 = 10.5;
-/// Rows visible before the list scrolls.
+
+/// The grouped list card: its padding, and the rows visible before it
+/// scrolls (the list fades out at the bottom edge).
+const LIST_PAD: f32 = tokens::SM;
 const VISIBLE_ROWS: f32 = 6.5;
 const LIST_MAX_H: f32 = VISIBLE_ROWS * (ROW_H + ROW_GAP);
 const LIST_FADE_PX: f32 = 22.0;
-const EMPTY_H: f32 = 180.0;
-const REFRESH_BTN_PX: f32 = 30.0;
+const EMPTY_H: f32 = 170.0;
+
+/// The action strip under a selected row: its height, padding, the gap
+/// between the pills and the path line, and a pill's metrics.
+const ACTIONS_H: f32 = 64.0;
+const ACTIONS_PAD: f32 = tokens::SM;
+const ACTIONS_GAP: f32 = 6.0;
+const ACTION_H: f32 = 28.0;
+const ACTION_PAD_X: f32 = 11.0;
+const ACTION_GLYPH: f32 = 13.0;
+const ACTION_TEXT: f32 = text::LABEL + 0.5;
+const PATH_TEXT: f32 = text::CAPTION;
+
+/// The header's refresh action.
+const REFRESH_BTN_PX: f32 = 36.0;
+
 /// Bar chip.
 const CHIP_ICON_PX: f32 = 15.0;
 const CHIP_GAP_PX: f32 = 4.0;
@@ -391,24 +423,6 @@ fn state_color(r: &Repo, palette: &MandaraPalette) -> Color {
     readable(c, palette)
 }
 
-fn badge(glyph: Option<&'static str>, label: impl Into<SharedString>, tint: Color, palette: &MandaraPalette) -> gpui::Div {
-    div()
-        .flex_none()
-        .h(px(BADGE_H_PX))
-        .px(px(BADGE_PAD_X_PX))
-        .rounded_full()
-        .flex()
-        .items_center()
-        .gap(px(BADGE_GAP_PX))
-        .bg(tint.with_alpha(alpha(BADGE_FILL, palette)).hsla())
-        .font_features(tabular_nums())
-        .text_size(px(BADGE_TEXT_PX))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(tint.hsla())
-        .when_some(glyph, |el, g| el.child(icon(g, BADGE_ICON_PX, tint)))
-        .child(div().min_w(px(0.0)).truncate().child(label.into()))
-}
-
 fn path_id(prefix: &'static str, path: &Path) -> ElementId {
     use std::hash::{Hash as _, Hasher as _};
     let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -416,13 +430,124 @@ fn path_id(prefix: &'static str, path: &Path) -> ElementId {
     ElementId::NamedInteger(SharedString::new_static(prefix), h.finish())
 }
 
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(SEAT_RADIUS)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card: the shared surface designs over a flat palette fill, with
+/// no sheen (the expressive language separates with tone, not glass).
+fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(CARD_RADIUS), Fill(fill, None), rim(palette), palette)
+}
+
+/// A compact status pill: an optional glyph, a value and its tint.
+fn badge(glyph: Option<&'static str>, label: impl Into<SharedString>, tint: Color, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(BADGE_H))
+        .flex_none()
+        .px(px(BADGE_PAD_X))
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(BADGE_GAP))
+        .bg(tint.with_alpha(alpha(BADGE_FILL, palette)).hsla())
+        .font_features(tabular_nums())
+        .text_size(px(text::LABEL))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(tint.hsla())
+        .when_some(glyph, |el, g| el.child(icon(g, BADGE_GLYPH, tint)))
+        .child(div().min_w(px(0.0)).truncate().child(label.into()))
+}
+
+/// Ahead / behind as arrow-glyphed tabular counts; nothing when in sync.
+fn sync_badge(st: &svc::Status, palette: &MandaraPalette) -> Option<Div> {
+    if st.ahead == 0 && st.behind == 0 {
+        return None;
+    }
+    let tint = readable(palette.primary, palette);
+    Some(
+        div()
+            .h(px(BADGE_H))
+            .flex_none()
+            .px(px(BADGE_PAD_X))
+            .rounded_full()
+            .row()
+            .items_center()
+            .gap(px(BADGE_GAP))
+            .bg(tint.with_alpha(alpha(BADGE_FILL, palette)).hsla())
+            .font_features(tabular_nums())
+            .text_size(px(text::LABEL))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(tint.hsla())
+            .when(st.ahead > 0, |el| el.child(icon("arrow-up", BADGE_GLYPH, tint)).child(ltr_isolate(&st.ahead.to_string())))
+            .when(st.behind > 0, |el| el.child(icon("arrow-down", BADGE_GLYPH, tint)).child(ltr_isolate(&st.behind.to_string()))),
+    )
+}
+
+/// The repository's change summary as a state pill: a check when clean, an
+/// alert with the counts when not, the error itself when Git failed.
+fn changes_chip(r: &Repo, row: &Row, palette: &MandaraPalette) -> Div {
+    let (glyph, tint) = if r.error.is_some() || r.status.conflicts > 0 {
+        ("alert", palette.urgent_coral)
+    } else if r.status.dirty() {
+        ("alert", palette.warning_amber)
+    } else {
+        ("check", palette.success_emerald)
+    };
+    badge(Some(glyph), row.changes.clone(), readable(tint, palette), palette).max_w(px(CHANGES_MAX_W))
+}
+
+/// How a pill action reads: the one filled primary action, a tonal
+/// secondary one, or a quiet one that is working.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pill {
+    Filled,
+    Tonal,
+    Quiet,
+}
+
+fn action_pill(id: ElementId, glyph: &'static str, label: &'static str, kind: Pill, palette: &MandaraPalette, on_click: impl Fn(&mut Window, &mut App) + 'static) -> gpui::Stateful<Div> {
+    let (bg, ink) = match kind {
+        Pill::Filled => (palette.primary, palette.on_primary),
+        Pill::Tonal => (palette.surface_container_high, palette.on_surface),
+        Pill::Quiet => (palette.surface_container_high, palette.on_surface_variant),
+    };
+    let hover = bg.mix(ink, crate::kit::alpha::HOVER_FILLED);
+    div()
+        .id(id)
+        .h(px(ACTION_H))
+        .px(px(ACTION_PAD_X))
+        .flex_none()
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(BADGE_GAP))
+        .cursor_pointer()
+        .bg(bg.hsla())
+        .hover(move |s| s.bg(hover.hsla()))
+        .text_size(px(ACTION_TEXT))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(ink.hsla())
+        .child(icon(glyph, ACTION_GLYPH, ink))
+        .child(label)
+        .on_click(move |_, window, cx| on_click(window, cx))
+}
+
 fn actions(r: &Repo, row: &Row, m: &Shared, palette: &MandaraPalette, cx: &App) -> AnyElement {
-    let accent = readable(palette.primary, palette);
     let muted = palette.on_surface_variant;
     let fetching = m.borrow().fetching.contains(&r.path);
     let mono = fonts(cx).mono;
-    let button = |id: &'static str, glyph: &'static str, label: &'static str, f: Rc<dyn Fn(&mut App)>| {
-        pill_button(path_id(id, &r.path), Some(glyph), t(label), accent, palette, move |_, cx| f(cx))
+    let button = |id: &'static str, glyph: &'static str, label: &'static str, kind: Pill, f: Rc<dyn Fn(&mut App)>| {
+        action_pill(path_id(id, &r.path), glyph, t(label), kind, palette, move |_, cx| f(cx))
     };
     let (p1, p2, p3, p4) = (r.path.clone(), r.path.clone(), r.path.clone(), r.path.clone());
     let (m1, m2, m3) = (m.clone(), m.clone(), m.clone());
@@ -430,6 +555,7 @@ fn actions(r: &Repo, row: &Row, m: &Shared, palette: &MandaraPalette, cx: &App) 
         "git-term",
         "terminal",
         tk("Terminal"),
+        Pill::Tonal,
         Rc::new(move |cx| {
             if let Err(e) = open_terminal(&p1, cx) {
                 m1.borrow().flash.show(false, e);
@@ -437,11 +563,12 @@ fn actions(r: &Repo, row: &Row, m: &Shared, palette: &MandaraPalette, cx: &App) 
             }
         }),
     );
-    let folder = button("git-folder", "folder", tk("Open folder"), Rc::new(move |cx| super::dock::stacks::open_path(&p2, cx)));
+    let folder = button("git-folder", "folder", tk("Open folder"), Pill::Tonal, Rc::new(move |cx| super::dock::stacks::open_path(&p2, cx)));
     let copy = button(
         "git-copy",
         "copy",
         tk("Copy path"),
+        Pill::Tonal,
         Rc::new(move |cx| {
             let path = p3.display().to_string();
             match mandara_services::clipboard::serve(path.as_bytes().to_vec(), None) {
@@ -452,96 +579,113 @@ fn actions(r: &Repo, row: &Row, m: &Shared, palette: &MandaraPalette, cx: &App) 
         }),
     );
     let fetch_btn = if fetching {
-        pill_button(path_id("git-fetching", &r.path), Some("timer"), t("Fetching…"), muted, palette, |_, _| {}).into_any_element()
+        action_pill(path_id("git-fetching", &r.path), "timer", t("Fetching…"), Pill::Quiet, palette, |_, _| {}).into_any_element()
     } else {
-        button("git-fetch", "download", tk("Fetch"), Rc::new(move |cx| fetch(&m3, p4.clone(), cx))).into_any_element()
+        action_pill(path_id("git-fetch", &r.path), "download", t("Fetch"), Pill::Filled, palette, move |_, cx| fetch(&m3, p4.clone(), cx)).into_any_element()
     };
     div()
         .h(px(ACTIONS_H))
-        .px(px(ACTIONS_PAD_PX))
+        .px(px(ACTIONS_PAD))
         .flex()
         .flex_col()
         .justify_center()
-        .gap(px(ACTIONS_GAP_PX))
-        .child(div().flex().items_center().gap(px(ACTIONS_GAP_PX)).child(terminal).child(folder).child(copy).child(fetch_btn))
-        .child(div().px(px(LINE_GAP_PX)).truncate().font_family(mono).text_size(px(PATH_TEXT_PX)).text_color(muted.with_alpha(MUTED_ALPHA).hsla()).child(row.path.clone()))
+        .gap(px(ACTIONS_GAP))
+        .child(div().row().items_center().gap(px(ACTIONS_GAP)).child(terminal).child(folder).child(copy).child(fetch_btn))
+        .child(
+            div()
+                .px(px(BADGE_GAP))
+                .truncate()
+                .text_start()
+                .font_family(mono)
+                .text_size(px(PATH_TEXT))
+                .text_color(muted.with_alpha(MUTED_ALPHA).hsla())
+                .child(ltr_isolate(row.path.as_ref())),
+        )
         .into_any_element()
 }
 
-fn repo_row(i: usize, m: &Shared, palette: &MandaraPalette, radius: f32, cx: &App) -> AnyElement {
+fn repo_row(i: usize, m: &Shared, palette: &MandaraPalette, cx: &App) -> AnyElement {
     let mb = m.borrow();
     let (r, row) = (&mb.repos[i], &mb.rows[i]);
     let selected = mb.selected.as_ref() == Some(&r.path);
     let tint = state_color(r, palette);
     let muted = palette.on_surface_variant;
-    let hover = palette.on_surface.with_alpha(alpha(ROW_HOVER, palette));
-    let sel = readable(palette.primary, palette).with_alpha(alpha(ROW_SELECTED, palette));
+    let hover = palette.surface_container;
     let st = &r.status;
-    let ahead_behind = (st.ahead > 0 || st.behind > 0).then(|| {
-        let mut s = String::new();
-        if st.ahead > 0 {
-            s.push_str(&format!("↑{}", st.ahead));
-        }
-        if st.behind > 0 {
-            if !s.is_empty() {
-                s.push(' ');
-            }
-            s.push_str(&format!("↓{}", st.behind));
-        }
-        s
-    });
+    let branch_tint = if st.branch.is_some() { readable(palette.tertiary, palette) } else { muted };
+    let sync = sync_badge(st, palette);
     let (m2, path) = (m.clone(), r.path.clone());
     let head = div()
         .id(path_id("git-row", &r.path))
         .h(px(ROW_H))
         .flex_none()
-        .px(px(ROW_PAD_X_PX))
-        .flex()
+        .px(px(ROW_PAD_X))
+        .row()
         .items_center()
-        .gap(px(ROW_INNER_GAP_PX))
+        .gap(px(ROW_GAP_X))
         .cursor_pointer()
-        .when(!selected, |el| el.rounded(px(radius)).hover(move |s| s.bg(hover.hsla())))
-        .child(
-            div()
-                .size(px(AVATAR_PX))
-                .flex_none()
-                .rounded(px(crate::style::radius(AVATAR_PX * AVATAR_RADIUS_FRAC)))
-                .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, tint.with_alpha(alpha(AVATAR_FILL, palette)), partner(tint).with_alpha(alpha(AVATAR_FILL, palette) * 0.5)))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(icon("git-branch", AVATAR_ICON_PX, tint)),
-        )
+        .rounded(px(ROW_RADIUS))
+        .when(!selected, move |el| el.hover(move |s| s.bg(hover.hsla())))
+        .child(seat("git-branch", ROW_SEAT, palette.surface_container_high, tint))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .gap(px(LINE_GAP_PX))
+                .gap(px(LINE_GAP))
                 .child(
                     div()
-                        .flex()
+                        .row()
                         .items_center()
-                        .gap(px(INLINE_GAP_PX))
+                        .gap(px(BADGE_GAP_X))
                         .min_w(px(0.0))
-                        .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(row.name.clone()))
-                        .child(badge(Some("git-branch"), row.branch.clone(), readable(palette.tertiary, palette), palette).max_w(px(BRANCH_MAX_W_PX)))
-                        .when_some(ahead_behind, |el, ab| el.child(badge(None, ab, readable(palette.primary, palette), palette))),
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .truncate()
+                                .line_height(px(ROW_TITLE_LINE))
+                                .text_size(px(text::BODY))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(palette.on_surface.hsla())
+                                .child(row.name.clone()),
+                        )
+                        .child(badge(Some("git-branch"), row.branch.clone(), branch_tint, palette).max_w(px(BRANCH_MAX_W)))
+                        .when_some(sync, |el, s| el.child(s)),
                 )
                 .child(
                     div()
-                        .flex()
+                        .row()
                         .items_center()
-                        .gap(px(INLINE_GAP_PX))
+                        .gap(px(BADGE_GAP_X))
                         .min_w(px(0.0))
-                        .text_size(px(text::LABEL))
-                        .text_color(muted.hsla())
-                        .child(div().flex_none().text_color(tint.hsla()).font_weight(FontWeight::MEDIUM).child(row.changes.clone()))
-                        .when(!row.commit.is_empty(), |el| el.child(div().flex_none().child("·")).child(div().min_w(px(0.0)).truncate().text_color(muted.with_alpha(MUTED_ALPHA).hsla()).child(row.commit.clone()))),
+                        .child(changes_chip(r, row, palette))
+                        .when(!row.commit.is_empty(), |el| {
+                            el.child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.0))
+                                    .truncate()
+                                    .line_height(px(ROW_SUB_LINE))
+                                    .text_size(px(text::LABEL))
+                                    .text_color(muted.with_alpha(MUTED_ALPHA).hsla())
+                                    .child(row.commit.clone()),
+                            )
+                        }),
                 ),
         )
-        .child(div().flex_none().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(muted.hsla()).child(row.when.clone()))
+        .when(!row.when.is_empty(), |el| {
+            el.child(
+                div()
+                    .flex_none()
+                    .text_end()
+                    .font_features(tabular_nums())
+                    .text_size(px(text::LABEL))
+                    .text_color(muted.hsla())
+                    .child(ltr_isolate(row.when.as_ref())),
+            )
+        })
         .on_click(move |_, _, cx| {
             let views = {
                 let mut mb = m2.borrow_mut();
@@ -553,50 +697,111 @@ fn repo_row(i: usize, m: &Shared, palette: &MandaraPalette, radius: f32, cx: &Ap
     if !selected {
         return head.into_any_element();
     }
-    div().flex_none().rounded(px(radius)).bg(sel.hsla()).flex().flex_col().child(head).child(actions(r, row, m, palette, cx)).into_any_element()
+    div()
+        .flex_none()
+        .rounded(px(ROW_RADIUS))
+        .bg(palette.surface_container.hsla())
+        .flex()
+        .flex_col()
+        .child(head)
+        .child(actions(r, row, m, palette, cx))
+        .into_any_element()
 }
 
-fn hero(repos: usize, dirty: usize, unpushed: usize, scanned: bool, palette: &MandaraPalette, radius: f32) -> AnyElement {
-    let tone = |c: Color, l: f32, (share, cap): (f32, f32)| c.with_lightness(l).with_chroma((c.chroma() * share).min(cap));
-    let (bg_a, bg_b) = if palette.is_dark {
-        (tone(palette.primary, HERO_DARK_L.0, HERO_DARK_CHROMA.0), tone(palette.tertiary, HERO_DARK_L.1, HERO_DARK_CHROMA.1))
-    } else {
-        (tone(palette.primary, HERO_LIGHT_L.0, HERO_LIGHT_CHROMA.0), tone(palette.tertiary, HERO_LIGHT_L.1, HERO_LIGHT_CHROMA.1))
-    };
-    let figure = |value: usize, label: &'static str, tint: Color| {
+fn hero(repos: usize, dirty: usize, unpushed: usize, scanned: bool, palette: &MandaraPalette) -> AnyElement {
+    let quiet = palette.on_surface_variant;
+    let pill = |glyph: &'static str, value: Option<String>, label: &'static str, tint: Color| -> Div {
+        let ink = readable(tint, palette);
         div()
-            .flex_1()
-            .flex()
-            .flex_col()
+            .h(px(HERO_PILL_H))
+            .flex_none()
+            .px(px(HERO_PILL_PAD_X))
+            .rounded_full()
+            .row()
             .items_center()
-            .gap(px(HERO_LABEL_GAP_PX))
-            .child(
-                div()
-                    .font_features(tabular_nums())
-                    .text_size(px(HERO_VALUE_PX))
-                    .line_height(px(HERO_VALUE_LINE_PX))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(tint.hsla())
-                    .child(if scanned { value.to_string() } else { "–".into() }),
-            )
-            .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).child(t(label)))
+            .gap(px(HERO_PILL_GAP))
+            .bg(tint.with_alpha(alpha(PILL_FILL, palette)).hsla())
+            .font_features(tabular_nums())
+            .text_size(px(text::LABEL))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(ink.hsla())
+            .child(icon(glyph, HERO_PILL_GLYPH, ink))
+            .when_some(value, |el, v| el.child(div().font_weight(FontWeight::SEMIBOLD).child(v)))
+            .child(div().child(t(label)))
     };
-    let divider = || div().w(px(HERO_DIVIDER_W_PX)).h(px(HERO_DIVIDER_H_PX)).flex_none().rounded_full().bg(palette.on_surface.with_alpha(HERO_DIVIDER_ALPHA).hsla());
-    let quiet = palette.on_surface;
-    div()
+    let warning = readable(palette.warning_amber, palette);
+    let success = readable(palette.success_emerald, palette);
+    let accent = readable(palette.primary, palette);
+    let changes = if !scanned {
+        pill("clock", Some("–".into()), "Uncommitted", quiet)
+    } else if dirty > 0 {
+        pill("alert", Some(dirty.to_string()), "Uncommitted", warning)
+    } else {
+        pill("check", None, "Clean", success)
+    };
+    let sync = if !scanned {
+        pill("clock", Some("–".into()), "Unpushed", quiet)
+    } else if unpushed > 0 {
+        pill("arrow-up", Some(unpushed.to_string()), "Unpushed", accent)
+    } else {
+        pill("check", None, "Up to date", success)
+    };
+    tonal_card(palette.surface_container_low, palette)
         .h(px(HERO_H))
-        .rounded(px(radius))
-        .bg(oklab_gradient(HERO_ANGLE_DEG, bg_a, bg_b))
-        .shadow(rim(palette))
-        .px(px(HERO_PAD_X_PX))
-        .flex()
+        .flex_none()
+        .p(px(CARD_PAD))
+        .row()
         .items_center()
-        .child(figure(repos, tk("Repositories"), quiet))
-        .child(divider())
-        .child(figure(dirty, tk("Uncommitted"), if dirty > 0 { readable(palette.warning_amber, palette) } else { quiet }))
-        .child(divider())
-        .child(figure(unpushed, tk("Unpushed"), if unpushed > 0 { readable(palette.primary, palette) } else { quiet }))
+        .gap(px(CARD_GAP))
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .font_features(tabular_nums())
+                        .line_height(px(HERO_NUM_LINE))
+                        .text_size(px(HERO_NUM_PX))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(accent.hsla())
+                        .child(if scanned { repos.to_string() } else { String::from("–") }),
+                )
+                .child(div().h(px(HERO_LABEL_LINE)).text_size(px(text::BODY_S)).text_color(quiet.hsla()).child(t("Repositories"))),
+        )
+        .child(div().flex_1())
+        .child(div().flex_none().flex().flex_col().cross_end().gap(px(HERO_PILL_STACK_GAP)).child(changes).child(sync))
         .into_any_element()
+}
+
+/// The panel header: the one strong tone on its glyph seat, the title, the
+/// supporting line and the refresh action.
+fn panel_header(subtitle: String, refresh: AnyElement, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .flex_none()
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("git-branch", HEADER_SEAT, palette.primary_container, readable(palette.primary, palette)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .text_size(px(text::TITLE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .whitespace_nowrap()
+                        .truncate()
+                        .text_color(palette.on_surface.hsla())
+                        .child(t("Git repositories")),
+                )
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+        )
+        .child(refresh)
 }
 
 // ── Panel ────────────────────────────────────────────────────────────────
@@ -643,11 +848,7 @@ impl View {
         if scanning || busy {
             redraw_in(BUSY_TICK, window, cx);
         }
-        let shape = PanelShape::of(cx);
-        let card_r = shape.inner(PAD);
-        let row_r = (card_r - ROW_RADIUS_INSET_PX).max(ROW_MIN_RADIUS_PX);
 
-        let accent = readable(palette.primary, palette);
         let subtitle = match (scanning, scanned) {
             (true, _) => t("Scanning…").to_string(),
             (false, Some(at)) => tf("Checked {span} ago", &[("span", &super::panel_fx::duration_short(at.elapsed().as_secs() as i64))]),
@@ -655,28 +856,40 @@ impl View {
         };
         let rescan = {
             let m = m.clone();
-            icon_button("git-rescan", "refresh", REFRESH_BTN_PX, palette.on_surface_variant, None, move |_, cx| scan(&m, cx)).into_any_element()
+            icon_button("git-rescan", "refresh", REFRESH_BTN_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |_, cx| scan(&m, cx)).into_any_element()
         };
-        let head = header("git-branch", accent, t("Git repositories"), subtitle, palette, Some(rescan));
+        let head = panel_header(subtitle, rescan, palette);
 
-        let rows: Vec<AnyElement> = (0..count).map(|i| repo_row(i, m, palette, row_r, cx)).collect();
-        let content_h = count as f32 * (ROW_H + ROW_GAP) + if selected { ACTIONS_H } else { 0.0 };
-        let list_h = if count == 0 { EMPTY_H } else { content_h.min(LIST_MAX_H) };
+        let rows: Vec<AnyElement> = (0..count).map(|i| repo_row(i, m, palette, cx)).collect();
+        let content_h = count as f32 * ROW_H + count.saturating_sub(1) as f32 * ROW_GAP + if selected { ACTIONS_H } else { 0.0 };
+        let scroll_h = content_h.min(LIST_MAX_H);
+        let list_h = if count == 0 { EMPTY_H } else { scroll_h + LIST_PAD * 2.0 };
         let list: AnyElement = if count == 0 {
-            match (scanned.is_some(), roots) {
-                (false, _) => empty_state("git-branch", t("Looking for repositories…"), t("Reading your project folders"), EMPTY_H, palette),
-                (true, 0) => empty_state("folder", t("No project folders found"), t("Set the folders to search in Studio → Plugins → Git repositories"), EMPTY_H, palette),
-                (true, _) => empty_state("git-branch", t("No repositories found"), t("Clone or init one in your project folders"), EMPTY_H, palette),
-            }
-            .into_any_element()
+            let (glyph, title, hint) = match (scanned.is_some(), roots) {
+                (false, _) => ("git-branch", t("Looking for repositories…"), t("Reading your project folders")),
+                (true, 0) => ("folder", t("No project folders found"), t("Set the folders to search in Studio → Plugins → Git repositories")),
+                (true, _) => ("git-branch", t("No repositories found"), t("Clone or init one in your project folders")),
+            };
+            tonal_card(palette.surface_container_low, palette)
+                .h(px(EMPTY_H))
+                .flex_none()
+                .child(empty_state(glyph, title, hint, EMPTY_H, palette))
+                .into_any_element()
         } else {
-            let fill = crate::shell::frame_color(palette);
             let clipped = content_h > LIST_MAX_H + SIZE_EPSILON_PX;
-            div()
-                .relative()
-                .h(px(list_h))
-                .child(div().id("git-list").size_full().overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP)).children(rows))
-                .when(clipped, |el| el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill))))
+            let fill = palette.surface_container_low;
+            tonal_card(palette.surface_container_low, palette)
+                .flex_none()
+                .p(px(LIST_PAD))
+                .child(
+                    div()
+                        .relative()
+                        .h(px(scroll_h))
+                        .child(div().id("git-list").size_full().overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP)).children(rows))
+                        .when(clipped, |el| {
+                            el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill)))
+                        }),
+                )
                 .into_any_element()
         };
         let height = PAD * 2.0 + HEADER_H + GAP + HERO_H + GAP + list_h;
@@ -692,7 +905,7 @@ impl View {
             .flex_col()
             .gap(px(GAP))
             .child(reveal(p, 0, head))
-            .child(reveal(p, 1, hero(count, dirty, unpushed, scanned.is_some(), palette, card_r)))
+            .child(reveal(p, 1, hero(count, dirty, unpushed, scanned.is_some(), palette)))
             .child(reveal(p, 2, list))
             .when_some(flash, |el, (ok, msg)| el.child(toast(ok, msg, PAD, palette)))
             .into_any_element()
@@ -704,11 +917,20 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &Window, cx: &mut App) -> 
     let n = m.borrow().attention();
     let tint = if n > 0 { readable(palette.warning_amber, palette) } else { palette.on_surface };
     div()
-        .flex()
+        .row()
         .items_center()
         .gap(px(CHIP_GAP_PX))
         .child(icon("git-branch", crate::style::bar_icon(CHIP_ICON_PX), palette.on_surface))
-        .when(n > 0, |el| el.child(div().font_features(tabular_nums()).text_size(px(CHIP_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).text_color(tint.hsla()).child(n.to_string())))
+        .when(n > 0, |el| {
+            el.child(
+                div()
+                    .font_features(tabular_nums())
+                    .text_size(px(CHIP_TEXT_PX))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(tint.hsla())
+                    .child(ltr_isolate(&n.to_string())),
+            )
+        })
         .into_any_element()
 }
 

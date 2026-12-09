@@ -41,8 +41,11 @@ mod scrub_state;
 use scrub_state::ScrubState;
 use lyrics_view::LyricsPane;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, ANGLE_RIGHT_DEG, Cached, PanelShape, SpectrumTap, alpha, glow, readable, redraw_in, wash,
+    ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, ANGLE_RIGHT_DEG, Cached, PanelShape, SpectrumTap, WASH_STRONG, alpha, glow, readable, redraw_in, rim,
+    wash,
 };
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
 use crate::hub::hub;
 use crate::icons::icon;
@@ -51,45 +54,43 @@ use crate::kit::{card, ellipsize, format_duration, reveal, text, tokens};
 pub const ID: &str = "media";
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: the track is one tonal hero card, the seek and
+// transport a grouped control cluster, every control a pill and every
+// surface a rounded rectangle with a generous, concentric radius.
 
 const PANEL_W: f32 = 420.0;
-const PAD: f32 = 18.0;
-const HEAD_H: f32 = 26.0;
-const ART: f32 = 136.0;
-const VIZ_H: f32 = 40.0;
-const SCRUB_H: f32 = 38.0;
-const TRANSPORT_H: f32 = 60.0;
-/// Gaps between the panel's rows (head → info → visualizer → scrubber →
-/// transport).
-const HEAD_GAP: f32 = 14.0;
-const INFO_GAP: f32 = 12.0;
-const VIZ_GAP: f32 = 8.0;
-const SCRUB_GAP: f32 = 4.0;
-/// The playing panel without lyrics: every row has a fixed height (the
-/// title clamps to [`TITLE_MAX_LINES`], the info row is the art box).
-const PLAYING_H: f32 = PAD * 2.0 + HEAD_H + HEAD_GAP + ART + INFO_GAP + VIZ_H + VIZ_GAP + SCRUB_H + SCRUB_GAP + TRANSPORT_H;
-const EMPTY_H: f32 = 216.0;
-/// Space above the lyrics pane.
-const LYRICS_GAP: f32 = 12.0;
-/// Panel size changes smaller than this are ignored (no relayout jitter).
-const SIZE_EPSILON_PX: f32 = 0.5;
-/// A media player's full own volume (MPRIS `1.0`) in percent, for `media volume set`.
-const PLAYER_PERCENT: f64 = 100.0;
+/// The panel's gutter, the gap between its major blocks and above the
+/// lyrics pane.
+const PAD: f32 = tokens::LG;
+const BLOCK_GAP: f32 = tokens::SM;
+const HEAD_GAP: f32 = tokens::MD;
+const LYRICS_GAP: f32 = tokens::MD;
 
-/// Head: player pill padding / gap, its icon, and the level glyph.
-const HEAD_ROW_GAP_PX: f32 = 8.0;
-const PLAYER_PAD_L_PX: f32 = 4.0;
-const PLAYER_PAD_R_PX: f32 = 10.0;
-const PLAYER_GAP_PX: f32 = 6.0;
-const PLAYER_ICON_PX: f32 = 18.0;
-const PLAYER_GLYPH_PX: f32 = 11.0;
-const PLAYER_GLYPH_BG_ALPHA: f32 = 0.2;
-/// Player pill wash `(dark, light)`.
-const PLAYER_WASH: (f32, f32) = (0.08, 0.06);
+/// The header row: its height, glyph seat (side, radius, glyph), the gap to
+/// the titles and between the title and its supporting status line, and
+/// both lines' leading.
+const HEAD_H: f32 = 44.0;
+const HEAD_SEAT_PX: f32 = 36.0;
+const HEAD_SEAT_RADIUS_PX: f32 = tokens::MD;
+const HEAD_SEAT_GLYPH_PX: f32 = 18.0;
+const HEAD_ROW_GAP_PX: f32 = tokens::MD;
+const HEAD_TITLE_GAP_PX: f32 = 2.0;
+const HEAD_TITLE_LINE_PX: f32 = 20.0;
+const HEAD_STATUS_LINE_PX: f32 = 16.0;
+/// The player's own app icon in the seat.
+const PLAYER_ICON_PX: f32 = 20.0;
+/// The status line's glyph and the gap to its word.
+const STATUS_ICON_PX: f32 = 12.0;
+const STATUS_GAP_PX: f32 = 5.0;
+/// The live level meter's pill: height and horizontal padding.
+const LEVEL_CHIP_H_PX: f32 = 24.0;
+const LEVEL_CHIP_PAD_PX: f32 = tokens::SM;
+/// Level glyph geometry: height, bar width, gap, silence height (share of
+/// the glyph) and the shortest bar.
 const LEVEL_H_PX: f32 = 12.0;
 const LEVEL_BAR_W_PX: f32 = 3.0;
 const LEVEL_GAP_PX: f32 = 2.0;
-/// Level bar height at silence (share of the glyph) and its minimum.
 const LEVEL_FLOOR: f32 = 0.25;
 const LEVEL_MIN_PX: f32 = 3.0;
 /// Level glyph bands: low, mid and high thirds of the spectrum.
@@ -103,16 +104,25 @@ const CHIP_GAP_PX: f32 = 7.0;
 const CHIP_ICON_PX: f32 = 13.0;
 const CHIP_TITLE_MAX_W_PX: f32 = 260.0;
 
-/// Info row: gap, art radius and glow (blur, spread, y offset), text sizes.
-const INFO_ROW_GAP_PX: f32 = 16.0;
-const ART_RADIUS_PX: f32 = 20.0;
-const ART_GLOW: (f32, f32, f32) = (22.0, -4.0, 8.0);
-const INFO_TEXT_GAP_PX: f32 = 4.0;
-const TITLE_PX: f32 = 18.0;
-/// Title line height for Latin / Arabic script.
-const TITLE_LINE_PX: f32 = 23.0;
+/// The hero's artwork (decoded at this size), its radius, the card's
+/// padding and the gap between the art and the text column.
+const ART: f32 = 128.0;
+const ART_RADIUS_PX: f32 = 16.0;
+const CARD_PAD: f32 = tokens::MD;
+const HERO_GAP_PX: f32 = tokens::MD;
+/// Outer radius of the panel's tonal cards.
+const CARD_RADIUS_PX: f32 = 22.0;
+/// Art glow (blur, spread, y offset), kept inside the hero card's padding
+/// so the card's rounded clip never cuts it into a hard edge.
+const ART_GLOW: (f32, f32, f32) = (14.0, -2.0, 5.0);
+/// Gap between the lines of the hero's text column.
+const INFO_TEXT_GAP_PX: f32 = tokens::XS;
+/// Track title: size, line height for Latin / Arabic script, and lines kept.
+const TITLE_PX: f32 = 19.0;
+const TITLE_LINE_PX: f32 = 24.0;
 const TITLE_LINE_RTL_PX: f32 = 28.0;
 const TITLE_MAX_LINES: usize = 2;
+/// Album line: icon gap, icon size and its alpha.
 const ALBUM_GAP_PX: f32 = 5.0;
 const ALBUM_ICON_PX: f32 = 11.0;
 const ALBUM_ICON_ALPHA: f32 = 0.7;
@@ -120,30 +130,41 @@ const ALBUM_ICON_ALPHA: f32 = 0.7;
 const ART_PLACEHOLDER_FILL: (f32, f32) = (0.35, 0.18);
 const ART_PLACEHOLDER_GLYPH: f32 = 0.36;
 
-/// Scrubber: track height / knob size (compact, full), label gap, knob
-/// headroom, track wash `(dark, light)`, knob colours and glows.
-const TRACK_H_PX: (f32, f32) = (4.0, 6.0);
-const KNOB_PX: (f32, f32) = (12.0, 15.0);
-const SCRUB_LABEL_GAP_PX: (f32, f32) = (3.0, 5.0);
+/// The spectrum strip (a nested tonal pill), its radius and side inset.
+const VIZ_H: f32 = 32.0;
+const VIZ_RADIUS_PX: f32 = 16.0;
+const VIZ_PAD_X_PX: f32 = tokens::SM;
+
+/// Scrubber row (the seek row inside the control cluster): track height /
+/// knob size (compact, full), label gap, knob headroom, knob colours and
+/// glows.
+const SCRUB_H: f32 = 40.0;
+const TRACK_H_PX: (f32, f32) = (6.0, 8.0);
+const KNOB_PX: (f32, f32) = (14.0, 18.0);
+const SCRUB_LABEL_GAP_PX: (f32, f32) = (3.0, 4.0);
 const KNOB_HEADROOM_PX: f32 = 4.0;
-const SCRUB_TRACK_WASH: (f32, f32) = (0.12, 0.1);
 /// Knob OKLCH lightness / chroma on dark (tinted by the accent hue) and
 /// on light themes.
 const KNOB_DARK: (f32, f32) = (0.97, 0.01);
 const KNOB_LIGHT_L: f32 = 0.99;
 const KNOB_GLOW: (f32, f32) = (0.5, 8.0);
 const KNOB_SHADOW: (f32, f32, f32) = (0.2, 3.0, 1.0);
+/// The times' line height over the label size, so the seek row fits
+/// [`SCRUB_H`] exactly.
+const TIME_LINE_EXTRA_PX: f32 = 2.0;
 /// Shown instead of the remaining time when the length is unknown.
 const UNKNOWN_TIME: &str = "--:--";
 /// The live dot's size, and its gap to "Live", as a share of the text size.
 const LIVE_DOT_EM: f32 = 0.5;
 
-/// Transport: side button size, icon share and disabled alpha; gaps and
-/// play button glow as shares of the play button size; contrast inks.
+/// Transport: side button size, icon share and disabled alphas (text,
+/// tonal fill); gaps and play button glow as shares of the play button
+/// size; contrast inks.
 const SIDE_BUTTON_SCALE: f32 = 0.74;
 const BUTTON_ICON_SCALE: f32 = 0.42;
 const PLAY_ICON_SCALE: f32 = 0.4;
 const DISABLED_ALPHA: f32 = 0.3;
+const DISABLED_FILL_ALPHA: f32 = 0.45;
 const BUTTON_HOVER_ALPHA: f32 = 0.08;
 const TRANSPORT_GAP_SCALE: f32 = 0.32;
 const PLAY_GLOW_BLUR_SCALE: f32 = 0.36;
@@ -152,17 +173,23 @@ const PLAY_GLOW_DY_SCALE: f32 = 0.1;
 const PLAY_HOVER_OPACITY: f32 = 0.9;
 const PLAY_PANEL_PX: f32 = 56.0;
 const PLAY_SIDEBAR_PX: f32 = 40.0;
+/// The transport row's height (the play button's side) and the gap under
+/// the seek row.
+const TRANSPORT_H: f32 = PLAY_PANEL_PX;
+const CONTROL_GAP: f32 = tokens::SM;
 /// Light / dark ink choices on the play button (OKLCH L, C).
 const INK_LIGHT: (f32, f32) = (0.99, 0.0);
 const INK_DARK: (f32, f32) = (0.17, 0.02);
 
-/// Empty state: ring diameters with alphas, glyph size, title gap.
-const EMPTY_RINGS_PX: f32 = 96.0;
-const EMPTY_RING_D_PX: [f32; 3] = [96.0, 72.0, 50.0];
-const EMPTY_RING_ALPHA: [f32; 3] = [0.05, 0.08, 0.14];
-const EMPTY_ICON_PX: f32 = 22.0;
-const EMPTY_GAP_PX: f32 = 4.0;
-const EMPTY_TITLE_GAP_PX: f32 = 10.0;
+/// Empty state: the glyph seat (side, radius, glyph), the gap between its
+/// parts, the gap above the title, the hint's width cap and leading.
+const EMPTY_SEAT_PX: f32 = 64.0;
+const EMPTY_SEAT_RADIUS_PX: f32 = tokens::XL;
+const EMPTY_ICON_PX: f32 = 28.0;
+const EMPTY_GAP_PX: f32 = 6.0;
+const EMPTY_TITLE_GAP_PX: f32 = 8.0;
+const EMPTY_HINT_MAX_W_PX: f32 = 260.0;
+const EMPTY_HINT_LEADING: f32 = 1.5;
 
 /// Backdrop: blurred art alpha `(dark, light)`, the bottom settle
 /// gradient's alpha, the attached-panel seam extent and grain.
@@ -172,11 +199,28 @@ const SEAM_STOP: f32 = 0.3;
 /// Gradient angle pointing up (attached bottom bars).
 const ANGLE_UP_DEG: f32 = 0.0;
 
-/// Sidebar card: art size / radius.
+/// Sidebar card: art size / radius, the grouped control block's padding,
+/// and how far the card's tonal fill leans toward the art tint (top,
+/// bottom).
 const SIDE_ART_PX: f32 = 52.0;
-const SIDE_ART_RADIUS_PX: f32 = 12.0;
-/// How far the card's tonal fill leans toward the art tint (top, bottom).
+const SIDE_ART_RADIUS_PX: f32 = 14.0;
+const SIDE_GROUP_PAD_PX: f32 = tokens::SM;
+const SIDE_GROUP_RADIUS_PX: f32 = tokens::MD;
 const SIDE_TINT: (f32, f32) = (0.55, 0.4);
+
+/// The hero card: art plus its padding, fixed so every track state is the
+/// same height.
+const HERO_H: f32 = ART + CARD_PAD * 2.0;
+/// The control cluster: padding, the seek row, a gap and the transport.
+const CONTROLS_H: f32 = CARD_PAD * 2.0 + SCRUB_H + CONTROL_GAP + TRANSPORT_H;
+/// The playing panel without lyrics: every row has a fixed height (the
+/// title clamps to [`TITLE_MAX_LINES`], the hero is the art box).
+const PLAYING_H: f32 = PAD * 2.0 + HEAD_H + HEAD_GAP + HERO_H + BLOCK_GAP + VIZ_H + BLOCK_GAP + CONTROLS_H;
+const EMPTY_H: f32 = 216.0;
+/// Panel size changes smaller than this are ignored (no relayout jitter).
+const SIZE_EPSILON_PX: f32 = 0.5;
+/// A media player's full own volume (MPRIS `1.0`) in percent, for `media volume set`.
+const PLAYER_PERCENT: f64 = 100.0;
 
 // ── Timing ───────────────────────────────────────────────────────────────
 
@@ -720,45 +764,76 @@ fn level_glyph(bands: &[f32], color: Color) -> impl IntoElement {
     }))
 }
 
+/// The panel's header: the player's glyph seat, its name and playback
+/// status, and the live level meter while sound is playing.
 fn head(snap: &Snap, bands: Option<&[f32]>, m: &ArtTheme, palette: &MandaraPalette) -> impl IntoElement {
     let playing = snap.playing();
-    let status = match snap.state.status {
-        PlaybackStatus::Playing => t("Now playing"),
-        PlaybackStatus::Paused => t("Paused"),
-        PlaybackStatus::Stopped => t("Stopped"),
+    let (status, status_icon) = match snap.state.status {
+        PlaybackStatus::Playing => (t("Now playing"), "play"),
+        PlaybackStatus::Paused => (t("Paused"), "pause"),
+        PlaybackStatus::Stopped => (t("Stopped"), "stop"),
     };
+    let accent = readable(palette.primary, palette);
+    let status_ink = if playing { m.a } else { palette.on_surface_variant };
     div()
         .h(px(HEAD_H))
-        .flex()
+        .row()
         .items_center()
         .gap(px(HEAD_ROW_GAP_PX))
         .child(
             div()
-                .h(px(HEAD_H))
-                .pl(px(PLAYER_PAD_L_PX))
-                .pr(px(PLAYER_PAD_R_PX))
-                .rounded_full()
-                .bg(wash(PLAYER_WASH, palette).hsla())
+                .size(px(HEAD_SEAT_PX))
+                .flex_none()
+                .rounded(px(crate::style::radius(HEAD_SEAT_RADIUS_PX)))
+                .bg(palette.primary_container.hsla())
                 .flex()
                 .items_center()
-                .gap(px(PLAYER_GAP_PX))
+                .justify_center()
                 .child(match &snap.app_icon {
                     Some(path) => img(path.clone()).size(px(PLAYER_ICON_PX)).object_fit(ObjectFit::Contain).into_any_element(),
-                    None => div()
-                        .size(px(PLAYER_ICON_PX))
-                        .rounded_full()
-                        .bg(m.a.with_alpha(PLAYER_GLYPH_BG_ALPHA).hsla())
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(icon("music", PLAYER_GLYPH_PX, m.a))
-                        .into_any_element(),
-                })
-                .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).child(snap.player.clone())),
+                    None => icon("music", HEAD_SEAT_GLYPH_PX, accent).into_any_element(),
+                }),
         )
-        .child(div().flex_1())
-        .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::MEDIUM).text_color(if playing { m.a.hsla() } else { palette.on_surface_variant.hsla() }).child(status))
-        .when_some(bands.filter(|_| playing), |el, b| el.child(level_glyph(b, m.a)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(HEAD_TITLE_GAP_PX))
+                .child(
+                    div()
+                        .text_size(px(text::TITLE))
+                        .line_height(px(HEAD_TITLE_LINE_PX))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
+                        .whitespace_nowrap()
+                        .truncate()
+                        .child(snap.player.clone()),
+                )
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(STATUS_GAP_PX))
+                        .line_height(px(HEAD_STATUS_LINE_PX))
+                        .child(icon(status_icon, STATUS_ICON_PX, status_ink))
+                        .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).child(status)),
+                ),
+        )
+        .when_some(bands.filter(|_| playing), |el, b| {
+            el.child(
+                div()
+                    .h(px(LEVEL_CHIP_H_PX))
+                    .px(px(LEVEL_CHIP_PAD_PX))
+                    .flex_none()
+                    .rounded_full()
+                    .bg(palette.surface_container_high.hsla())
+                    .flex()
+                    .items_center()
+                    .child(level_glyph(b, m.a)),
+            )
+        })
 }
 
 fn script_text(label: &Label, arabic_font: &SharedString) -> gpui::Div {
@@ -766,16 +841,23 @@ fn script_text(label: &Label, arabic_font: &SharedString) -> gpui::Div {
     if label.arabic { el.font_family(arabic_font.clone()).truncate() } else { el }
 }
 
-fn info(snap: &Snap, cover: Option<Arc<RenderImage>>, m: &ArtTheme, palette: &MandaraPalette, arabic: &SharedString) -> impl IntoElement {
+/// A tonal Material Expressive card: a flat palette fill with the current
+/// card design's corners, elevation and rim (no gradient sheen). Its
+/// content is inset, so the card doesn't clip it (a glow keeps its soft edge).
+fn tonal_card(fill: Color, palette: &MandaraPalette) -> gpui::Div {
+    div().card_surface(crate::style::radius(CARD_RADIUS_PX), Fill(fill, None), rim(palette), palette)
+}
+
+/// The panel's one hero: the artwork beside the track's identity, in a
+/// tonal card as tall as the art whatever the metadata.
+fn hero(snap: &Snap, cover: Option<Arc<RenderImage>>, m: &ArtTheme, palette: &MandaraPalette, arabic: &SharedString) -> impl IntoElement {
     let rtl_title = snap.title.arabic;
-    div()
-        // As tall as the art box whatever the text: a long title, a missing
-        // artist or album never changes the panel's layout.
-        .h(px(ART))
-        .flex()
-        .gap(px(INFO_ROW_GAP_PX))
+    tonal_card(palette.surface_container_low, palette)
+        .p(px(CARD_PAD))
+        .row()
         .items_center()
-        // A tight glow that fades out well inside the panel padding.
+        .gap(px(HERO_GAP_PX))
+        // A tight glow that fades out well inside the card padding.
         .child(div().rounded(px(crate::style::radius(ART_RADIUS_PX))).shadow(vec![glow(m.glow, ART_GLOW.0, ART_GLOW.1, ART_GLOW.2)]).child(art(cover, ART, crate::style::radius(ART_RADIUS_PX), m)))
         .child(
             div()
@@ -789,6 +871,7 @@ fn info(snap: &Snap, cover: Option<Arc<RenderImage>>, m: &ArtTheme, palette: &Ma
                         .text_size(px(TITLE_PX))
                         .line_height(px(if rtl_title { TITLE_LINE_RTL_PX } else { TITLE_LINE_PX }))
                         .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
                         .when(!rtl_title, |el| el.line_clamp(TITLE_MAX_LINES).text_ellipsis()),
                 )
                 .when(!snap.state.artist.is_empty(), |el| {
@@ -797,7 +880,7 @@ fn info(snap: &Snap, cover: Option<Arc<RenderImage>>, m: &ArtTheme, palette: &Ma
                 .when(!snap.state.album.is_empty(), |el| {
                     el.child(
                         div()
-                            .flex()
+                            .row()
                             .items_center()
                             .gap(px(ALBUM_GAP_PX))
                             .min_w(px(0.0))
@@ -882,7 +965,9 @@ fn scrubber(
                         .w_full()
                         .h(px(track_h))
                         .rounded_full()
-                        .bg(wash(SCRUB_TRACK_WASH, palette).hsla())
+                        // A wash, not a container tone: the track sits on
+                        // cards and pods of both tones (panel and sidebar).
+                        .bg(wash(WASH_STRONG, palette).hsla())
                         .child(div().h_full().w(gpui::relative(frac)).min_w(px(track_h)).rounded_full().bg(oklab_gradient(ANGLE_RIGHT_DEG, m.a, m.b))),
                 )
                 .when(length.is_some(), |el| {
@@ -926,13 +1011,16 @@ fn scrubber(
         )
         .child(
             div()
-                .flex()
+                // The times read left to right in every language, like the
+                // track they belong to.
+                .ltr_row()
                 .justify_between()
                 .font_features(tabular_nums())
+                .line_height(px(text::LABEL + TIME_LINE_EXTRA_PX))
                 .text_size(px(text::LABEL))
                 .text_color(palette.on_surface_variant.hsla())
-                .child(elapsed)
-                .child(remaining),
+                .child(ltr_isolate(&elapsed))
+                .child(ltr_isolate(&remaining)),
         )
         .into_any_element()
 }
@@ -953,24 +1041,30 @@ pub(crate) fn live_label(size: f32, palette: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
+/// A secondary transport action: a tonal icon pill beside the filled play
+/// button (a flat wash when the player can't do it).
 fn transport_button(id: &'static str, icon_name: &'static str, side: f32, enabled: bool, palette: &MandaraPalette, command: MediaCommand) -> impl IntoElement {
     let fg = if enabled { palette.on_surface } else { palette.on_surface.with_alpha(DISABLED_ALPHA) };
     use crate::components::buttons::{Ink, designed};
-    let hover = palette.on_surface.with_alpha(BUTTON_HOVER_ALPHA);
+    let fill = palette.surface_container_high.with_alpha(if enabled { 1.0 } else { DISABLED_FILL_ALPHA });
+    let hover = palette.surface_container_high.mix(palette.on_surface, BUTTON_HOVER_ALPHA);
     // Disabled it shows no hover (a clear one in the designed shapes).
-    let ink = Ink { bg: None, hover: if enabled { hover } else { hover.with_alpha(0.0) }, outline: None };
+    let ink = Ink { bg: Some(fill), hover: if enabled { hover } else { hover.with_alpha(0.0) }, outline: None };
     let el = div().id(id).size(px(side)).flex_none();
-    designed(el, id, side, true, ink, Some(palette), |el| el.rounded_full().when(enabled, |el| el.hover(move |s| s.bg(hover.hsla()))))
-        .flex()
-        .items_center()
-        .justify_center()
-        .when(enabled, |el| el.cursor_pointer())
-        .child(icon(icon_name, side * BUTTON_ICON_SCALE, fg))
-        .on_click(move |_, _, cx| {
-            if enabled {
-                send(cx, command.clone());
-            }
-        })
+    designed(el, id, side, true, ink, Some(palette), move |el| {
+        let el = el.rounded_full().bg(fill.hsla());
+        if enabled { el.hover(move |s| s.bg(hover.hsla())) } else { el }
+    })
+    .flex()
+    .items_center()
+    .justify_center()
+    .when(enabled, |el| el.cursor_pointer())
+    .child(icon(icon_name, side * BUTTON_ICON_SCALE, fg))
+    .on_click(move |_, _, cx| {
+        if enabled {
+            send(cx, command.clone());
+        }
+    })
 }
 
 /// Which transport row (their element ids must differ).
@@ -992,7 +1086,8 @@ pub(crate) fn transport(which: Transport, state: &MediaState, m: &ArtTheme, pale
         Transport::Card => ("media-prev-c", "media-play-c", "media-next-c"),
     };
     div()
-        .flex()
+        // Media transport keeps its physical order in every language.
+        .ltr_row()
         .items_center()
         .justify_center()
         .gap(px(big * TRANSPORT_GAP_SCALE))
@@ -1018,16 +1113,14 @@ pub(crate) fn transport(which: Transport, state: &MediaState, m: &ArtTheme, pale
 
 fn empty(p: &PanelCx, palette: &MandaraPalette, idle_player: Option<&str>) -> AnyElement {
     let accent = readable(palette.primary, palette);
-    let rings = div()
-        .relative()
-        .size(px(EMPTY_RINGS_PX))
+    let seat = div()
+        .size(px(EMPTY_SEAT_PX))
+        .flex_none()
+        .rounded(px(crate::style::radius(EMPTY_SEAT_RADIUS_PX)))
+        .bg(palette.primary_container.hsla())
         .flex()
         .items_center()
         .justify_center()
-        .children(EMPTY_RING_D_PX.into_iter().zip(EMPTY_RING_ALPHA).map(move |(d, a)| {
-            let inset = (EMPTY_RINGS_PX - d) / 2.0;
-            div().absolute().left(px(inset)).top(px(inset)).size(px(d)).rounded_full().bg(accent.with_alpha(a).hsla())
-        }))
         .child(icon("music", EMPTY_ICON_PX, accent));
     div()
         .size_full()
@@ -1036,15 +1129,25 @@ fn empty(p: &PanelCx, palette: &MandaraPalette, idle_player: Option<&str>) -> An
         .items_center()
         .justify_center()
         .gap(px(EMPTY_GAP_PX))
-        .child(reveal(p, 0, rings))
-        .child(reveal(p, 1, div().mt(px(EMPTY_TITLE_GAP_PX)).text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).child(t("Nothing playing"))))
+        .child(reveal(p, 0, seat))
+        .child(reveal(
+            p,
+            1,
+            div().mt(px(EMPTY_TITLE_GAP_PX)).text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(t("Nothing playing")),
+        ))
         .child(reveal(
             p,
             2,
-            div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(match idle_player {
-                Some(name) => tf("{name} is idle — start something to see it here", &[("name", &name)]),
-                None => t("Play music or video in any MPRIS player").to_string(),
-            }),
+            div()
+                .max_w(px(EMPTY_HINT_MAX_W_PX))
+                .text_center()
+                .text_size(px(text::BODY_S))
+                .line_height(gpui::relative(EMPTY_HINT_LEADING))
+                .text_color(palette.on_surface_variant.hsla())
+                .child(match idle_player {
+                    Some(name) => tf("{name} is idle — start something to see it here", &[("name", &name)]),
+                    None => t("Play music or video in any MPRIS player").to_string(),
+                }),
         ))
         .into_any_element()
 }
@@ -1063,20 +1166,47 @@ fn active_audio(p: &PanelCx, palette: &MandaraPalette, bands: &[f32], cx: &App) 
             p,
             0,
             div()
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(HEAD_ROW_GAP_PX))
-                .child(icon("volume-2", CHIP_ICON_PX, accent))
+                .child(
+                    div()
+                        .size(px(HEAD_SEAT_PX))
+                        .flex_none()
+                        .rounded(px(crate::style::radius(HEAD_SEAT_RADIUS_PX)))
+                        .bg(palette.primary_container.hsla())
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(icon("volume-high", HEAD_SEAT_GLYPH_PX, accent)),
+                )
                 .child(
                     div()
                         .flex()
                         .flex_col()
                         .gap(px(EMPTY_GAP_PX))
-                        .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).child(t("Live audio")))
+                        .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(t("Live audio")))
                         .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(t("Visualizing sound from apps and games"))),
                 ),
         ))
-        .child(reveal(p, 1, super::visualizer::media_visualizer(bands, None, accent, accent_end, palette, VIZ_H, cx)))
+        .child(reveal(p, 1, spectrum_strip(bands, None, accent, accent_end, palette, cx)))
+        .into_any_element()
+}
+
+/// The live spectrum in a nested tonal pill (its resting baseline when
+/// nothing is playing).
+fn spectrum_strip(bands: &[f32], art: Option<ImageSource>, from: Color, to: Color, palette: &MandaraPalette, cx: &App) -> AnyElement {
+    use crate::style::ClipRounded as _;
+    div()
+        .h(px(VIZ_H))
+        .w_full()
+        .px(px(VIZ_PAD_X_PX))
+        .rounded(px(crate::style::radius(VIZ_RADIUS_PX)))
+        .clip_rounded()
+        .bg(palette.surface_container_high.hsla())
+        .flex()
+        .items_center()
+        .child(super::visualizer::media_visualizer(bands, art, from, to, palette, VIZ_H, cx))
         .into_any_element()
 }
 
@@ -1258,14 +1388,22 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, drag: R
                     .flex_col()
                     .child(reveal(&p, 0, head(&snap, bands.as_ref().map(|b| &b[..]), &m, palette)))
                     .child(div().h(px(HEAD_GAP)))
-                    .child(reveal(&p, 1, info(&snap, art.cover, &m, palette, &fonts.arabic)))
+                    .child(reveal(&p, 1, hero(&snap, art.cover, &m, palette, &fonts.arabic)))
                     .when_some(lyrics_el, |el, lyr| el.child(div().h(px(LYRICS_GAP))).child(reveal(&p, 2, lyr)))
-                    .child(div().h(px(INFO_GAP)))
-                    .child(reveal(&p, 2, super::visualizer::media_visualizer(bands.as_ref().map_or(&[][..], |b| &b[..]), ring_art, m.a, m.b, palette, VIZ_H, cx)))
-                    .child(div().h(px(VIZ_GAP)))
-                    .child(reveal(&p, 3, div().h(px(SCRUB_H)).child(scrubber("media-progress", state, &m, palette, drag.clone(), &labels, false))))
-                    .child(div().h(px(SCRUB_GAP)))
-                    .child(reveal(&p, 4, div().h(px(TRANSPORT_H)).flex().items_center().justify_center().child(transport(Transport::Panel, state, &m, palette, PLAY_PANEL_PX)))),
+                    .child(div().h(px(BLOCK_GAP)))
+                    .child(reveal(&p, 2, spectrum_strip(bands.as_ref().map_or(&[][..], |b| &b[..]), ring_art, m.a, m.b, palette, cx)))
+                    .child(div().h(px(BLOCK_GAP)))
+                    .child(reveal(
+                        &p,
+                        3,
+                        tonal_card(palette.surface_container_low, palette)
+                            .p(px(CARD_PAD))
+                            .flex()
+                            .flex_col()
+                            .gap(px(CONTROL_GAP))
+                            .child(div().h(px(SCRUB_H)).child(scrubber("media-progress", state, &m, palette, drag.clone(), &labels, false)))
+                            .child(div().h(px(TRANSPORT_H)).flex().items_center().justify_center().child(transport(Transport::Panel, state, &m, palette, PLAY_PANEL_PX))),
+                    )),
             )
             .into_any_element()
     }
@@ -1289,7 +1427,7 @@ pub fn register(r: &mut PluginRegistry) {
                 }
                 let m = ArtTheme::of(&snap.state, palette);
                 div()
-                    .flex()
+                    .row()
                     .items_center()
                     .gap(px(CHIP_GAP_PX))
                     .child(icon(if playing { "music" } else { "pause" }, crate::style::bar_icon(CHIP_ICON_PX), if playing { m.a } else { palette.on_surface_variant }))
@@ -1337,7 +1475,7 @@ pub fn register(r: &mut PluginRegistry) {
                     .gap(px(tokens::MD))
                     .child(
                         div()
-                            .flex()
+                            .row()
                             .gap(px(tokens::MD))
                             .items_center()
                             .child(art(cover, SIDE_ART_PX, crate::style::radius(SIDE_ART_RADIUS_PX), &m))
@@ -1347,12 +1485,30 @@ pub fn register(r: &mut PluginRegistry) {
                                     .min_w(px(0.0))
                                     .flex()
                                     .flex_col()
-                                    .child(script_text(&snap.title, &arabic).font_weight(FontWeight::SEMIBOLD).truncate())
+                                    .gap(px(HEAD_TITLE_GAP_PX))
+                                    .child(
+                                        script_text(&snap.title, &arabic)
+                                            .text_size(px(text::BODY))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(palette.on_surface.hsla())
+                                            .truncate(),
+                                    )
                                     .child(script_text(&snap.artist, &arabic).text_size(px(text::LABEL)).text_color(m.a.hsla()).truncate()),
                             ),
                     )
-                    .child(scrubber("media-progress-s", state, &m, palette, side_drag.clone(), &side_labels, true))
-                    .child(transport(Transport::Sidebar, state, &m, palette, PLAY_SIDEBAR_PX))
+                    // Seek and transport as one grouped control pod.
+                    .child(
+                        div()
+                            .p(px(SIDE_GROUP_PAD_PX))
+                            .rounded(px(crate::style::radius(SIDE_GROUP_RADIUS_PX)))
+                            // One step under the tonal transport pills.
+                            .bg(palette.surface_container_low.hsla())
+                            .flex()
+                            .flex_col()
+                            .gap(px(tokens::SM))
+                            .child(scrubber("media-progress-s", state, &m, palette, side_drag.clone(), &side_labels, true))
+                            .child(transport(Transport::Sidebar, state, &m, palette, PLAY_SIDEBAR_PX)),
+                    )
                     .into_any_element()
             },
             window,

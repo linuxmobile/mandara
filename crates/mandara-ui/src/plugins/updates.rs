@@ -24,7 +24,7 @@ use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, AppContext as _, ElementId, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    Animation, AnimationExt as _, AnyElement, App, AppContext as _, Div, ElementId, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::{ToGpui, oklab_gradient};
@@ -40,9 +40,11 @@ use serde_json::json;
 
 use super::model_view as fn_view;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, ANGLE_RIGHT_DEG, EXPIRY_MARGIN, HEADER_H, PILL_H_PX, PanelShape, SMALL_ICON_PX, TINT_FILL, TINT_HOVER, ViewSet, alpha,
-    empty_state, glass_card, glow, header, partner, readable, redraw_in,
+    ANGLE_DOWN_DEG, EXPIRY_MARGIN, HEADER_CHIP_PX, HEADER_H, PILL_H_PX, PanelShape, SMALL_ICON_PX, TINT_FILL, TINT_HOVER, ViewSet, alpha,
+    empty_state, glow, readable, redraw_in, rim,
 };
+use crate::bidi::{Bidi as _, dir_icon, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
 use crate::icons::icon;
 use crate::kit::{icon_button, reveal, text, tokens};
@@ -89,29 +91,46 @@ const CACHE_FILE: &str = "updates.json";
 const PANEL_W: f32 = 560.0;
 const PAD: f32 = 14.0;
 const GAP: f32 = 12.0;
-const TILE_H: f32 = 66.0;
+const TILE_H: f32 = 70.0;
 const TILE_GAP: f32 = 8.0;
-const NEWS_H: f32 = 58.0;
-const CONTROLS_H: f32 = 36.0;
-const GROUP_H: f32 = 52.0;
-const ROW_H: f32 = 36.0;
+const NEWS_H: f32 = 60.0;
+const CONTROLS_H: f32 = 40.0;
+const GROUP_H: f32 = 56.0;
+const ROW_H: f32 = 44.0;
 const ROW_GAP: f32 = 2.0;
 /// Rows visible before the list scrolls (the cut half row hints at more).
-const VISIBLE_ROWS: f32 = 9.5;
+const VISIBLE_ROWS: f32 = 7.5;
 /// Visible list height before it scrolls (the cut row hints at more).
 const LIST_MAX_H: f32 = VISIBLE_ROWS * (ROW_H + ROW_GAP);
 const EMPTY_H: f32 = 196.0;
 const BUTTON_H: f32 = PILL_H_PX;
-const OLD_VERSION_MAX_W: f32 = 150.0;
+const OLD_VERSION_MAX_W: f32 = 120.0;
 /// Height changes smaller than this don't resize the panel.
 const SIZE_EPSILON_PX: f32 = 0.5;
 
+// The hero: the update situation, the panel's one expressive moment.
+const HERO_ROW_H: f32 = 64.0;
+const HERO_PAD_PX: f32 = 12.0;
+const HERO_H: f32 = HERO_ROW_H + HERO_PAD_PX * 2.0;
+const HERO_SEAT_PX: f32 = 48.0;
+/// The count's size while updates are pending (a headline, not a label).
+const HERO_COUNT_PX: f32 = text::HEADLINE;
+
 // Visual tokens of this panel (px unless noted; alpha pairs are
 // `(dark, light)`).
+/// A glyph seat's corner as a share of its side, and its glyph.
+const SEAT_RADIUS_SHARE: f32 = 0.34;
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+/// The panel header's gap to its titles and between title and subtitle.
+const HEADER_GAP_PX: f32 = tokens::MD;
+const HEADER_TITLE_GAP_PX: f32 = 1.0;
+/// The radius of a card nested one level inside the panel (the M3E inner
+/// shape), capped by the panel's own card radius where it is small.
+const INNER_RADIUS_PX: f32 = 16.0;
 /// Small tinted label badge (repo names, counts).
-const BADGE_H_PX: f32 = 16.0;
-const BADGE_PAD_X_PX: f32 = 6.0;
-const BADGE_TEXT_PX: f32 = 10.0;
+const BADGE_H_PX: f32 = 18.0;
+const BADGE_PAD_X_PX: f32 = 7.0;
+const BADGE_TEXT_PX: f32 = text::CAPTION;
 const BADGE_TINT: (f32, f32) = (0.14, 0.1);
 /// Label size of buttons: half a step above the label size.
 const BUTTON_TEXT_PX: f32 = text::LABEL + 0.5;
@@ -119,9 +138,6 @@ const BUTTON_PAD_X_PX: f32 = 12.0;
 const CHECK_PAD_X_PX: f32 = 11.0;
 const BUTTON_GAP_PX: f32 = 6.0;
 const CHECK_GAP_PX: f32 = 5.0;
-/// Glow under the gradient Update button: alpha, blur, y offset.
-const BUTTON_GLOW: (f32, f32, f32) = (0.3, 8.0, 1.0);
-const BUTTON_HOVER_OPACITY: f32 = 0.92;
 /// Update buttons dim while a system update runs.
 const BUSY_OPACITY: f32 = 0.5;
 /// The check button dims while a check runs.
@@ -129,51 +145,43 @@ const CHECKING_OPACITY: f32 = 0.85;
 /// Old version text alpha and the arrow glyph between versions.
 const OLD_VERSION_ALPHA: f32 = 0.85;
 const ARROW_ICON_PX: f32 = 11.0;
-/// Package rows: inset past the guide line, right padding, guide inset
-/// from the row height and its alpha.
-const ROW_PAD_L_PX: f32 = 16.0;
-const ROW_PAD_R_PX: f32 = 10.0;
+/// Package rows: their inset past the group's seat and their right padding,
+/// the gap between a row's parts and the guide tying it to its group.
+const ROW_PAD_L_PX: f32 = GROUP_PAD_X_PX + GROUP_SEAT_PX + ROW_INNER_GAP_PX;
+const ROW_PAD_R_PX: f32 = 12.0;
 const ROW_INNER_GAP_PX: f32 = 10.0;
 const GUIDE_INSET_PX: f32 = 12.0;
 const GUIDE_ALPHA: f32 = 0.09;
 const ROW_HOVER: (f32, f32) = (0.05, 0.04);
-const GROUP_SELECTED: (f32, f32) = (0.08, 0.06);
 const GROUP_PAD_X_PX: f32 = 8.0;
-/// Source avatar of a group row: side, radius, glyph, gradient alphas.
-const GROUP_AVATAR_PX: f32 = 34.0;
-const GROUP_AVATAR_RADIUS_PX: f32 = 11.0;
-const GROUP_AVATAR_ICON_PX: f32 = 17.0;
-const AVATAR_FILL: (f32, f32) = (0.2, 0.1);
+/// Source seat of a group row.
+const GROUP_SEAT_PX: f32 = 36.0;
 const LINE_GAP_PX: f32 = 1.0;
 const INLINE_GAP_PX: f32 = 6.0;
-/// Chevron box and glyph.
+/// Chevron box.
 const CHEVRON_BOX_PX: f32 = 16.0;
-/// Source tiles: padding, glyph, big number size / line height, caption.
+/// Source tiles: padding, seat, big number size / line height, caption.
 const TILE_PAD_X_PX: f32 = 12.0;
-const TILE_PAD_Y_PX: f32 = 9.0;
-const TILE_ICON_PX: f32 = 13.0;
-const TILE_VALUE_PX: f32 = 20.0;
-const TILE_VALUE_LINE_PX: f32 = 22.0;
-const TILE_VALUE_GAP_PX: f32 = 7.0;
+const TILE_PAD_Y_PX: f32 = 10.0;
+const TILE_SEAT_PX: f32 = 28.0;
+const TILE_VALUE_PX: f32 = text::TITLE;
+const TILE_VALUE_LINE_PX: f32 = 18.0;
+const TILE_VALUE_GAP_PX: f32 = 6.0;
 const TILE_CAPTION_PAD_PX: f32 = 2.0;
-const TILE_CAPTION_PX: f32 = 10.5;
-/// News card: padding, hover wash, bell tile (side, radius, alpha, glyph),
-/// external-link glyph.
+const TILE_CAPTION_PX: f32 = text::LABEL;
+/// News card: padding, hover wash, bell seat and external-link glyph.
 const NEWS_PAD_X_PX: f32 = 12.0;
 const NEWS_GAP_PX: f32 = 10.0;
 const NEWS_HOVER_ALPHA: f32 = 0.03;
-const NEWS_ICON_BOX_PX: f32 = 32.0;
-const NEWS_ICON_RADIUS_PX: f32 = 10.0;
-const NEWS_ICON_FILL_ALPHA: f32 = 0.14;
-const NEWS_ICON_PX: f32 = 15.0;
+const NEWS_SEAT_PX: f32 = 32.0;
 const NEWS_LINK_ICON_PX: f32 = 13.0;
-/// Search field: left / right padding, radius, glyph, clear button.
+/// Search field: start / end padding, glyph, clear button and the gap
+/// between its parts.
 const SEARCH_PAD_L_PX: f32 = 12.0;
-const SEARCH_PAD_R_PX: f32 = 2.0;
-const SEARCH_RADIUS_PX: f32 = 12.0;
-const SEARCH_GAP_PX: f32 = 2.0;
+const SEARCH_PAD_R_PX: f32 = 4.0;
+const SEARCH_GAP_PX: f32 = 4.0;
 const SEARCH_ICON_PX: f32 = 14.0;
-const CLEAR_BUTTON_PX: f32 = 26.0;
+const CLEAR_BUTTON_PX: f32 = 28.0;
 /// Toast: height, padding, shadow (alpha pair, blur, y), icon disc.
 const TOAST_H_PX: f32 = 36.0;
 const TOAST_PAD_L_PX: f32 = 6.0;
@@ -555,6 +563,49 @@ fn matching<'a>(report: &'a SourceReport, q: &str) -> Vec<&'a Package> {
 
 // ── Pieces ───────────────────────────────────────────────────────────────
 
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
+/// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(side * SEAT_RADIUS_SHARE)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card: the shared card designs (corners, elevation, grain) over a
+/// flat palette fill, without `glass_card`'s sheen. `radius` is already in
+/// panel scale (concentric with the panel or a nested shape).
+fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(radius, Fill(fill, None), rim(palette), palette)
+}
+
+/// The panel header: a glyph seat in the one strong tone, the title and
+/// the supporting line, and an optional trailing action.
+fn panel_header(title: impl Into<SharedString>, subtitle: impl Into<SharedString>, trailing: Option<AnyElement>, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP_PX))
+        .child(seat("package", HEADER_CHIP_PX, palette.primary_container, readable(palette.primary, palette)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(HEADER_TITLE_GAP_PX))
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(title.into()))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle.into())),
+        )
+        .when_some(trailing, |el, t| el.child(t))
+}
+
 fn badge(label: impl Into<SharedString>, tint: Color, palette: &MandaraPalette) -> AnyElement {
     div()
         .flex_none()
@@ -580,6 +631,14 @@ enum UpdateAction {
     /// Opens the terminal with this command (image-based systems, or the
     /// "Terminal" setting).
     Terminal(String),
+}
+
+/// The hero's Update all: what it runs, and whether it takes the filled
+/// style (the panel's one filled button; on NixOS the generations view has
+/// its own primary action).
+struct HeroAction {
+    action: UpdateAction,
+    filled: bool,
 }
 
 /// Whether Mandara's own update job updates `kind` on `system`: Flatpak
@@ -647,27 +706,21 @@ fn run_action(m: &Shared, action: &UpdateAction, cx: &mut App) {
     notify(m, cx);
 }
 
-/// The accent gradient "Update" button (runs the update, or opens the
-/// terminal).
-fn update_button(id: ElementId, label: &'static str, action: UpdateAction, m: &Shared, palette: &MandaraPalette) -> AnyElement {
+/// An "Update" button (runs the update, or opens the terminal): the one
+/// filled action in the hero, a tonal pill beside a group.
+fn update_button(id: ElementId, label: &'static str, action: UpdateAction, m: &Shared, palette: &MandaraPalette, filled: bool) -> AnyElement {
     use crate::components::buttons::{Ink, designed};
-    let from = palette.primary;
-    let to = partner(palette.primary).with_lightness(palette.primary.lightness());
-    let ink = palette.on_primary;
+    let accent = readable(palette.primary, palette);
+    let (bg, ink) = if filled { (palette.primary, palette.on_primary) } else { (accent.with_alpha(alpha(TINT_FILL, palette)), accent) };
+    let hover = if filled { bg.mix(ink, crate::kit::alpha::HOVER_FILLED) } else { accent.with_alpha(alpha(TINT_HOVER, palette)) };
     let m = m.clone();
     let busy = matches!(action, UpdateAction::Job(_)) && system::running();
     let glyph = if matches!(action, UpdateAction::Job(_)) { "download" } else { "terminal" };
-    // Designed shapes are filled with the gradient's start; the classic
-    // pill keeps the gradient and its glow.
-    let hover = from.mix(ink, crate::kit::alpha::HOVER_FILLED);
     let el = div().id(id.clone()).h(px(BUTTON_H)).px(px(BUTTON_PAD_X_PX)).flex_none();
-    designed(el, id, BUTTON_H, false, Ink { bg: Some(from), hover, outline: None }, Some(palette), |el| {
-        el.rounded_full()
-            .bg(oklab_gradient(ANGLE_RIGHT_DEG, from, to))
-            .shadow(vec![glow(readable(from, palette).with_alpha(BUTTON_GLOW.0), BUTTON_GLOW.1, 0.0, BUTTON_GLOW.2)])
-            .hover(|s| s.opacity(BUTTON_HOVER_OPACITY))
+    designed(el, id, BUTTON_H, false, Ink { bg: Some(bg), hover, outline: None }, Some(palette), |el| {
+        el.rounded_full().bg(bg.hsla()).hover(move |s| s.bg(hover.hsla()))
     })
-        .flex()
+        .row()
         .items_center()
         .gap(px(BUTTON_GAP_PX))
         .cursor_pointer()
@@ -686,24 +739,26 @@ fn update_button(id: ElementId, label: &'static str, action: UpdateAction, m: &S
         .into_any_element()
 }
 
-/// `old → new`, the changed tail of `new` lit with the accent.
+/// `old → new`, the changed tail of `new` lit with the accent. Versions stay
+/// left to right in every language, so they are laid out (and isolated) as
+/// such inside a right-to-left row.
 fn version_cell(p: &Package, palette: &MandaraPalette) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let dim = palette.on_surface_variant;
-    let cell = div().flex_none().flex().items_center().gap(px(INLINE_GAP_PX)).font_features(tabular_nums()).text_size(px(text::BODY_S));
+    let cell = div().flex_none().ltr_row().items_center().gap(px(INLINE_GAP_PX)).font_features(tabular_nums()).text_size(px(text::BODY_S));
     if p.old.is_empty() && p.new.is_empty() {
         return cell.text_color(dim.hsla()).child(t("update available")).into_any_element();
     }
     let (same, changed) = updates::version_split(&p.old, &p.new);
     cell.when(!p.old.is_empty(), |el| {
-        el.child(div().max_w(px(OLD_VERSION_MAX_W)).truncate().text_color(dim.with_alpha(OLD_VERSION_ALPHA).hsla()).child(p.old.clone())).child(icon("arrow", ARROW_ICON_PX, dim))
+        el.child(div().max_w(px(OLD_VERSION_MAX_W)).truncate().text_color(dim.with_alpha(OLD_VERSION_ALPHA).hsla()).child(ltr_isolate(&p.old))).child(icon("arrow", ARROW_ICON_PX, dim))
     })
     .child(
         div()
-            .flex()
+            .ltr_row()
             .whitespace_nowrap()
-            .child(div().text_color(palette.on_surface.hsla()).child(same.to_string()))
-            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(accent.hsla()).child(changed.to_string())),
+            .child(div().text_color(palette.on_surface.hsla()).child(ltr_isolate(same)))
+            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(accent.hsla()).child(ltr_isolate(changed))),
     )
     .into_any_element()
 }
@@ -711,15 +766,19 @@ fn version_cell(p: &Package, palette: &MandaraPalette) -> AnyElement {
 /// One package; `index` is its position in the list (a cheap element id
 /// instead of formatting the name into one on every frame).
 fn package_row(index: usize, p: &Package, radius: f32, palette: &MandaraPalette) -> AnyElement {
-    let hover = palette.on_surface.with_alpha(alpha(ROW_HOVER, palette));
+    // Rows only show under an open group: they share its tonal block, a
+    // step below its header, with no dividers between them.
+    let bg = palette.surface_container_low;
+    let hover = bg.mix(palette.on_surface, alpha(ROW_HOVER, palette));
     div()
         .id(ElementId::named_usize("upd-pkg", index))
         .h(px(ROW_H))
         .flex_none()
-        .pl(px(ROW_PAD_L_PX))
-        .pr(px(ROW_PAD_R_PX))
+        .pad_start(px(ROW_PAD_L_PX))
+        .pad_end(px(ROW_PAD_R_PX))
         .rounded(px(radius))
-        .flex()
+        .bg(bg.hsla())
+        .row()
         .items_center()
         .gap(px(ROW_INNER_GAP_PX))
         .hover(move |s| s.bg(hover.hsla()))
@@ -746,14 +805,7 @@ fn chevron(expanded: bool, palette: &MandaraPalette) -> AnyElement {
         .flex()
         .items_center()
         .justify_center()
-        .child(
-            gpui::svg()
-                .path("icons/chevron-right.svg")
-                .size(px(SMALL_ICON_PX))
-                .flex_none()
-                .text_color(palette.on_surface_variant.hsla())
-                .with_transformation(gpui::Transformation::rotate(gpui::radians(if expanded { std::f32::consts::FRAC_PI_2 } else { 0.0 }))),
-        )
+        .child(icon(dir_icon(if expanded { "chevron-down" } else { "chevron-right" }), SMALL_ICON_PX, palette.on_surface_variant))
         .into_any_element()
 }
 
@@ -768,35 +820,37 @@ fn group_row(report: &SourceReport, shown: usize, expanded: bool, action: Update
     } else if n == 0 {
         (readable(palette.success_emerald, palette), t("Up to date").to_string())
     } else {
-        (palette.on_surface_variant, report.command.clone())
+        // A command reads left to right even in a right-to-left panel.
+        (palette.on_surface_variant, ltr_isolate(&report.command))
     };
     let hover = palette.on_surface.with_alpha(alpha(ROW_HOVER, palette));
-    let sel = accent.with_alpha(alpha(GROUP_SELECTED, palette));
     let m2 = m.clone();
     let lead_tint = if report.error.is_some() { palette.urgent_coral } else { palette.primary };
+    let open = expanded && n > 0;
+    // A problem tints its seat (like a badge); an open group takes the
+    // panel's one strong tone.
+    let seat_fill = if report.error.is_some() {
+        palette.urgent_coral.with_alpha(alpha(TINT_FILL, palette))
+    } else if report.hint.is_some() {
+        palette.warning_amber.with_alpha(alpha(TINT_FILL, palette))
+    } else if open {
+        palette.primary_container
+    } else {
+        palette.surface_container_high
+    };
     div()
         .id(ElementId::Name(SharedString::new_static(kind.id())))
         .h(px(GROUP_H))
         .flex_none()
         .px(px(GROUP_PAD_X_PX))
         .rounded(px(radius))
-        .flex()
+        .row()
         .items_center()
         .gap(px(ROW_INNER_GAP_PX))
         .when(n > 0, |el| el.cursor_pointer())
-        .when(expanded && n > 0, |el| el.bg(sel.hsla()))
-        .when(!expanded && n > 0, |el| el.hover(move |s| s.bg(hover.hsla())))
-        .child(
-            div()
-                .size(px(GROUP_AVATAR_PX))
-                .flex_none()
-                .rounded(px(crate::style::radius(GROUP_AVATAR_RADIUS_PX)))
-                .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, readable(lead_tint, palette).with_alpha(AVATAR_FILL.0), readable(partner(lead_tint), palette).with_alpha(AVATAR_FILL.1)))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(icon(source_icon(kind), GROUP_AVATAR_ICON_PX, readable(lead_tint, palette))),
-        )
+        .when(open, |el| el.bg(palette.surface_container_high.hsla()))
+        .when(!open, |el| el.when(n > 0, |el| el.hover(move |s| s.bg(hover.hsla()))))
+        .child(seat(source_icon(kind), GROUP_SEAT_PX, seat_fill, readable(lead_tint, palette)))
         .child(
             div()
                 .flex_1()
@@ -806,7 +860,7 @@ fn group_row(report: &SourceReport, shown: usize, expanded: bool, action: Update
                 .gap(px(LINE_GAP_PX))
                 .child(
                     div()
-                        .flex()
+                        .row()
                         .items_center()
                         .gap(px(INLINE_GAP_PX))
                         .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(kind.label()))
@@ -815,9 +869,9 @@ fn group_row(report: &SourceReport, shown: usize, expanded: bool, action: Update
                             el.child(badge(label, accent, palette)).child(chevron(expanded, palette))
                         }),
                 )
-                .child(div().text_size(px(text::LABEL)).text_color(tint.hsla()).truncate().child(detail)),
+                .child(div().text_size(px(text::BODY_S)).text_color(tint.hsla()).truncate().child(detail)),
         )
-        .when(n > 0, |el| el.child(update_button("upd-run".into(), t("Update"), action, m, palette)))
+        .when(n > 0, |el| el.child(update_button("upd-run".into(), t("Update"), action, m, palette, false)))
         .on_click(move |_, window, _| {
             if n == 0 {
                 return;
@@ -850,8 +904,8 @@ fn tile(report: &SourceReport, radius: f32, palette: &MandaraPalette) -> AnyElem
         // The big number already says how many; the caption says what.
         (readable(palette.primary, palette), t("pending").to_string())
     };
-    glass_card(palette)
-        .rounded(px(radius))
+    let count = if report.error.is_some() || report.hint.is_some() { "–".to_string() } else { n.to_string() };
+    tonal_card(palette.surface_container_low, radius, palette)
         .flex_1()
         .min_w(px(0.0))
         .h(px(TILE_H))
@@ -862,18 +916,26 @@ fn tile(report: &SourceReport, radius: f32, palette: &MandaraPalette) -> AnyElem
         .justify_between()
         .child(
             div()
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(INLINE_GAP_PX))
-                .child(icon(source_icon(report.kind), TILE_ICON_PX, tint))
-                .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(report.kind.label())),
+                .child(seat(source_icon(report.kind), TILE_SEAT_PX, palette.surface_container_high, tint))
+                .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).truncate().child(report.kind.label())),
         )
         .child(
             div()
-                .flex()
+                .row()
                 .items_end()
                 .gap(px(TILE_VALUE_GAP_PX))
-                .child(div().font_features(tabular_nums()).text_size(px(TILE_VALUE_PX)).line_height(px(TILE_VALUE_LINE_PX)).font_weight(FontWeight::MEDIUM).child(if report.error.is_some() || report.hint.is_some() { "–".to_string() } else { n.to_string() }))
+                .child(
+                    div()
+                        .font_features(tabular_nums())
+                        .text_size(px(TILE_VALUE_PX))
+                        .line_height(px(TILE_VALUE_LINE_PX))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
+                        .child(ltr_isolate(&count)),
+                )
                 .child(div().pb(px(TILE_CAPTION_PAD_PX)).min_w(px(0.0)).truncate().text_size(px(TILE_CAPTION_PX)).text_color(tint.hsla()).child(detail)),
         )
         .into_any_element()
@@ -913,26 +975,15 @@ fn news_card(m: &Shared, i: usize, radius: f32, palette: &MandaraPalette) -> Any
     };
     let link = item.map(|n| n.link).filter(|l| !l.is_empty());
     let hover = palette.on_surface.with_alpha(NEWS_HOVER_ALPHA);
-    glass_card(palette)
+    tonal_card(palette.surface_container_low, radius, palette)
         .id(("upd-news", i))
-        .rounded(px(radius))
         .h(px(NEWS_H))
         .px(px(NEWS_PAD_X_PX))
-        .flex()
+        .row()
         .items_center()
         .gap(px(NEWS_GAP_PX))
         .when(link.is_some(), |el| el.cursor_pointer().hover(move |s| s.bg(hover.hsla())))
-        .child(
-            div()
-                .size(px(NEWS_ICON_BOX_PX))
-                .flex_none()
-                .rounded(px(crate::style::radius(NEWS_ICON_RADIUS_PX)))
-                .bg(accent.with_alpha(NEWS_ICON_FILL_ALPHA).hsla())
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(icon("bell", NEWS_ICON_PX, accent)),
-        )
+        .child(seat("bell", NEWS_SEAT_PX, palette.surface_container_high, accent))
         .child(
             div()
                 .flex_1()
@@ -940,7 +991,7 @@ fn news_card(m: &Shared, i: usize, radius: f32, palette: &MandaraPalette) -> Any
                 .flex()
                 .flex_col()
                 .gap(px(LINE_GAP_PX))
-                .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).truncate().child(title))
+                .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).truncate().child(title))
                 .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(sub)),
         )
         .when(link.is_some(), |el| el.child(icon("external", NEWS_LINK_ICON_PX, palette.on_surface_variant)))
@@ -972,7 +1023,7 @@ fn check_button(m: &Shared, checking: bool, palette: &MandaraPalette) -> AnyElem
     let ink_of = Ink { bg: Some(fill), hover: if checking { fill } else { hover }, outline: None };
     let el = div().id("upd-check").h(px(BUTTON_H)).px(px(CHECK_PAD_X_PX)).flex_none();
     designed(el, "upd-check", BUTTON_H, false, ink_of, Some(palette), |el| el.rounded_full().bg(fill.hsla()).when(!checking, |el| el.hover(move |s| s.bg(hover.hsla()))))
-        .flex()
+        .row()
         .items_center()
         .gap(px(CHECK_GAP_PX))
         .text_size(px(BUTTON_TEXT_PX))
@@ -989,13 +1040,13 @@ fn check_button(m: &Shared, checking: bool, palette: &MandaraPalette) -> AnyElem
 fn search_box(field: &Entity<TextField>, query: &str, palette: &MandaraPalette, cx: &mut App) -> AnyElement {
     let f = field.clone();
     let focused = crate::components::inputs::embed(field, cx);
-    crate::components::inputs::search_frame(div(), SEARCH_RADIUS_PX, focused, palette)
+    crate::components::inputs::search_frame(div(), CONTROLS_H / 2.0, focused, palette)
         .flex_1()
         .min_w(px(0.0))
         .h(px(CONTROLS_H))
-        .pl(px(SEARCH_PAD_L_PX))
-        .pr(px(SEARCH_PAD_R_PX))
-        .flex()
+        .pad_start(px(SEARCH_PAD_L_PX))
+        .pad_end(px(SEARCH_PAD_R_PX))
+        .row()
         .items_center()
         .gap(px(SEARCH_GAP_PX))
         .child(icon("search", SEARCH_ICON_PX, palette.on_surface_variant))
@@ -1027,7 +1078,7 @@ fn toast(ok: bool, msg: String, palette: &MandaraPalette) -> AnyElement {
                 .rounded_full()
                 .bg(palette.surface_container_high.hsla())
                 .shadow(vec![glow(Color::oklch(0.0, 0.0, 0.0).with_alpha(alpha(TOAST_SHADOW, palette)), TOAST_SHADOW_BLUR_PX, 0.0, TOAST_SHADOW_DY_PX)])
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(TOAST_GAP_PX))
                 .child(
@@ -1039,10 +1090,53 @@ fn toast(ok: bool, msg: String, palette: &MandaraPalette) -> AnyElement {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(icon(if ok { "terminal" } else { "close" }, SMALL_ICON_PX, tint)),
+                        .child(icon(if ok { "check" } else { "alert" }, SMALL_ICON_PX, tint)),
                 )
                 .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).child(msg)),
         )
+        .into_any_element()
+}
+
+/// The hero: the update situation (the pending count, or a failed check) as
+/// the panel's expressive moment, carrying its one filled action.
+fn situation_hero(total: usize, checked_at: Option<i64>, errors: bool, action: Option<HeroAction>, m: &Shared, palette: &MandaraPalette, radius: f32) -> AnyElement {
+    let (glyph, tint, title, count) = if total > 0 {
+        ("download", readable(palette.primary, palette), if total == 1 { t("1 update").to_string() } else { tf("{count} updates", &[("count", &total)]) }, true)
+    } else if errors {
+        ("alert", readable(palette.warning_amber, palette), t("Check failed").to_string(), false)
+    } else {
+        ("check", readable(palette.success_emerald, palette), t("Everything is up to date").to_string(), false)
+    };
+    let support = checked_at.map(checked_label).unwrap_or_default();
+    // The pending count is the strong moment; the calm states sit on a
+    // neutral seat.
+    let seat_fill = if total > 0 { palette.primary_container } else { palette.surface_container_high };
+    tonal_card(palette.surface_container, radius, palette)
+        .h(px(HERO_H))
+        .p(px(HERO_PAD_PX))
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(seat(glyph, HERO_SEAT_PX, seat_fill, tint))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(LINE_GAP_PX))
+                .child(
+                    div()
+                        .text_size(px(if count { HERO_COUNT_PX } else { text::TITLE }))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
+                        .whitespace_nowrap()
+                        .truncate()
+                        .child(title),
+                )
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(support)),
+        )
+        .when_some(action, |el, a| el.child(update_button("upd-run-all".into(), t("Update all"), a.action, m, palette, a.filled)))
         .into_any_element()
 }
 
@@ -1108,9 +1202,8 @@ impl View {
     /// The reopened panel while its result reloads: the header and a
     /// placeholder at the last height (no reflow when it lands).
     fn reloading(&self, checked_at: i64, checking: bool, palette: &MandaraPalette) -> AnyElement {
-        let accent = readable(palette.primary, palette);
         let body_h = (f32::from(self.size_cell.get().height) - PAD * 2.0 - HEADER_H - GAP).max(EMPTY_H);
-        let head = header("package", accent, t("Updates"), checked_label(checked_at), palette, Some(check_button(&self.m, checking, palette)));
+        let head = panel_header(t("Updates"), checked_label(checked_at), Some(check_button(&self.m, checking, palette)), palette);
         div()
             .relative()
             .size_full()
@@ -1184,19 +1277,19 @@ impl View {
         }
 
         // ── Header ───────────────────────────────────────────────────────
-        let accent = readable(palette.primary, palette);
+        // The count is the hero's job; the header carries the check state.
         let subtitle = match (&result, checking) {
             (_, true) => t("Checking for updates…").to_string(),
-            (Some(r), false) if total > 0 => format!("{} · {}", if total == 1 { t("1 update").to_string() } else { tf("{count} updates", &[("count", &total)]) }, checked_label(r.checked_at)),
             (Some(r), false) => checked_label(r.checked_at),
             (None, false) => t("Not checked yet").to_string(),
         };
-        let head = header("package", accent, t("Updates").to_string(), subtitle, palette, Some(check_button(m, checking, palette)));
+        let head = panel_header(t("Updates"), subtitle, Some(check_button(m, checking, palette)), palette);
 
         // ── Source tiles ─────────────────────────────────────────────────
+        let tile_r = crate::style::radius(INNER_RADIUS_PX).min(card_r);
         let tile_rows: Vec<AnyElement> = reports
             .chunks(TILES_PER_ROW)
-            .map(|chunk| div().flex().gap(px(TILE_GAP)).children(chunk.iter().map(|r| tile(r, card_r, palette))).into_any_element())
+            .map(|chunk| div().flex().gap(px(TILE_GAP)).children(chunk.iter().map(|r| tile(r, tile_r, palette))).into_any_element())
             .collect();
         let tiles_h = if tile_rows.is_empty() { 0.0 } else { tile_rows.len() as f32 * TILE_H + (tile_rows.len() - 1) as f32 * TILE_GAP };
 
@@ -1250,10 +1343,15 @@ impl View {
         // pending Flatpak updates are listed below it.
         let show_list = !nixos || total > 0;
 
-        // ── Controls: search + update all ────────────────────────────────
-        let show_controls = total > 0;
+        // ── The hero: the situation, and the one filled action ───────────
         let kinds: Vec<SourceKind> = reports.iter().filter(|r| !r.packages.is_empty()).map(|r| r.kind).collect();
         let all = all_action(&kinds, helper, system, s.in_mandara);
+        let show_hero = total > 0 || (result.is_some() && errors);
+        let hero_action = if total > 0 { Some(HeroAction { action: all, filled: !nixos }) } else { None };
+        let hero = show_hero.then(|| situation_hero(total, result.as_ref().map(|r| r.checked_at), errors, hero_action, m, palette, card_r));
+
+        // ── Controls: search ─────────────────────────────────────────────
+        let show_controls = total > 0;
         let controls = div()
             .h(px(CONTROLS_H))
             .flex()
@@ -1270,11 +1368,13 @@ impl View {
                         .text_color(palette.on_surface_variant.hsla())
                         .child(tf("{count} packages from {sources} sources", &[("count", &total), ("sources", &kinds.len())])),
                 )
-            })
-            .child(update_button("upd-run-all".into(), t("Update all"), all, m, palette));
+            });
 
         // ── Size ─────────────────────────────────────────────────────────
         let mut height = PAD * 2.0 + HEADER_H;
+        if show_hero {
+            height += GAP + HERO_H;
+        }
         let tiles_h = if nixos { 0.0 } else { tiles_h };
         if let Some((_, h)) = &job {
             height += GAP + h;
@@ -1326,6 +1426,7 @@ impl View {
             .flex()
             .flex_col()
             .child(reveal(p, 0, head))
+            .when_some(hero, |el, h| el.child(div().h(px(GAP))).child(reveal(p, next(), h)))
             .when_some(job, |el, (card, _)| el.child(div().h(px(GAP))).child(reveal(p, next(), card)))
             .when_some(nix_view, |el, (parts, _)| el.child(div().h(px(GAP))).child(reveal(p, next(), div().flex().flex_col().gap(px(GAP)).children(parts))))
             .when(tiles_h > 0.0, |el| el.child(div().h(px(GAP))).child(reveal(p, next(), div().flex().flex_col().gap(px(TILE_GAP)).children(tile_rows))))

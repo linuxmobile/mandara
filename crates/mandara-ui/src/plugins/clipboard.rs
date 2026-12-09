@@ -30,20 +30,21 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, AppContext as _, Entity, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, RenderImage, ScrollDelta, ScrollEvent,
-    SharedString, StatefulInteractiveElement, Styled, Task, Window, div, prelude::FluentBuilder as _, px, size,
+    AnyElement, App, AppContext as _, BoxShadow, Entity, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, RenderImage, ScrollDelta, ScrollEvent,
+    SharedString, StatefulInteractiveElement, Styled, Task, Window, div, point, prelude::FluentBuilder as _, px, size,
 };
 use mandara_config::workflow::ClipboardConfig;
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk, tr};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::clipboard::{ClipCollection, ClipContent, ClipEntry, ClipboardCommand, Kind};
-use mandara_theme::MandaraPalette;
+use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
 use self::rows::{PICKER_H, RowCx, RowText, THUMB_H_PX, THUMB_W_PX, Thumb, collection_tint, entry_row, kind_icon, kind_label, row_h};
-use super::panel_fx::{HEADER_H, SECTION_H_PX, ViewSet, WASH_SOFT, alpha, empty_state, header, pill_button, readable, wash};
 use super::domain_view;
+use super::panel_fx::{ViewSet, WASH_SOFT, alpha, empty_state, pill_button, readable, rim, wash};
+use crate::bidi::{Bidi as _, dir_icon, ltr_isolate};
 use crate::hub::Domains;
 use crate::hub::hub;
 use crate::icons::icon;
@@ -60,7 +61,7 @@ const PAGE: usize = 8;
 /// the panel fits a 1080p screen with pinned rows and the controls above.
 const PAGE_BUDGET_H: f32 = PAGE_BUDGET_ROWS * rows::IMAGE_H;
 /// Image rows that fit [`PAGE_BUDGET_H`].
-const PAGE_BUDGET_ROWS: f32 = 6.0;
+const PAGE_BUDGET_ROWS: f32 = 5.0;
 /// Wheel notches that turn one page: a wheel click is one notch, touchpads
 /// send fractions, so a nudge does not skip a page.
 const WHEEL_NOTCHES_PER_PAGE: f32 = 2.0;
@@ -78,53 +79,85 @@ const DECODE_RESULTS_QUEUED: usize = 1;
 /// Previews are dropped this long after the panel closes (after its close
 /// animation, so it never flashes placeholders).
 const DROP_AFTER_CLOSE: Duration = Duration::from_millis(600);
-/// Pager arrows.
-const PAGER_PAD_X_PX: f32 = 5.0;
-const PAGER_GAP_PX: f32 = 2.0;
-const PAGER_DISABLED_ALPHA: f32 = 0.35;
 const PANEL_W: f32 = 400.0;
-const PAD: f32 = 14.0;
-const GAP: f32 = 12.0;
-const EMPTY_H: f32 = 170.0;
+const PAD: f32 = tokens::LG;
+const GAP: f32 = tokens::MD;
+const EMPTY_H: f32 = 176.0;
 /// Panel height before the first render measures the list.
 const INITIAL_H: f32 = 260.0;
-/// Gap between the section label and the list.
+/// Gap between a section label and its group.
 const LIST_GAP: f32 = tokens::XS;
-/// Gap between the controls (search, chips, naming row).
+/// Gap between the controls (search, chips, hint, naming row).
 const CONTROL_GAP: f32 = tokens::SM;
 /// Bar glyph size.
 const BAR_ICON_PX: f32 = 15.0;
 /// Bytes per RGBA / BGRA pixel.
 const RGBA_CHANNELS: usize = 4;
 
+// ── Material Expressive metrics ──────────────────────────────────────────
+//
+// Cards are rounded rectangles, controls are pills and one strong tone (the
+// header's glyph seat) carries the panel. History rows group in one tonal
+// card with small inner gaps, and the newest entry is the hero.
+
+/// The panel header: its height, glyph seat, the gap to the titles and
+/// between them.
+const HEADER_H_PX: f32 = 44.0;
+const HEADER_SEAT_PX: f32 = 40.0;
+const HEADER_GLYPH_PX: f32 = 21.0;
+const HEADER_GAP_PX: f32 = tokens::MD;
+const HEADER_TITLE_GAP_PX: f32 = 2.0;
+/// A status glyph on the header's supporting line.
+const SUBTITLE_ICON_PX: f32 = 12.0;
+/// Radius of a glyph seat or another block nested in a card.
+const SEAT_RADIUS_PX: f32 = tokens::MD + 2.0;
+
+/// The grouped list: its card radius, padding, the gap between rows inside
+/// it and the height of a section label.
+const GROUP_RADIUS_PX: f32 = 20.0;
+const GROUP_PAD_PX: f32 = 6.0;
+const GROUP_GAP_PX: f32 = 2.0;
+const SECTION_H: f32 = 28.0;
+
 // Search box and naming row.
-const FIELD_H: f32 = 34.0;
-const FIELD_RADIUS_PX: f32 = 12.0;
-const FIELD_PAD_L_PX: f32 = 12.0;
-const FIELD_PAD_R_PX: f32 = 4.0;
-const FIELD_ICON_PX: f32 = 14.0;
-const FIELD_BUTTON_PX: f32 = 26.0;
-const FIELD_GAP_PX: f32 = 6.0;
-// Filter chips.
-const CHIPS_H: f32 = 28.0;
-const CHIP_H_PX: f32 = 26.0;
-const CHIP_PAD_X_PX: f32 = 10.0;
-const CHIP_GAP_PX: f32 = 6.0;
-const CHIP_INNER_GAP_PX: f32 = 5.0;
-const CHIP_ICON_PX: f32 = 12.0;
-const CHIP_DOT_PX: f32 = 7.0;
-const CHIP_IDLE_ALPHA: f32 = 0.06;
-const CHIP_ACTIVE_ALPHA: f32 = 0.2;
+const FIELD_H: f32 = 40.0;
+const FIELD_PAD_L_PX: f32 = tokens::MD + 2.0;
+const FIELD_PAD_R_PX: f32 = 6.0;
+const FIELD_ICON_PX: f32 = 16.0;
+const FIELD_BUTTON_PX: f32 = 28.0;
+const FIELD_GAP_PX: f32 = tokens::SM;
+/// A focused field's ring: its spread and alpha.
+const FOCUS_RING_PX: f32 = 1.5;
+const FOCUS_RING_ALPHA: f32 = 0.85;
+
+// Filter chips: one connected pill group.
+const CHIPS_H: f32 = 32.0;
+const CHIP_H_PX: f32 = 32.0;
+const CHIP_PAD_X_PX: f32 = 12.0;
+const CHIP_GAP_PX: f32 = tokens::XS;
+const CHIP_INNER_GAP_PX: f32 = 6.0;
+const CHIP_ICON_PX: f32 = 14.0;
+const CHIP_DOT_PX: f32 = 8.0;
 const CHIP_COUNT_ALPHA: f32 = 0.7;
-/// The hairline between kind chips and collection chips.
-const CHIP_DIVIDER_W_PX: f32 = 1.0;
-const CHIP_DIVIDER_H_PX: f32 = 14.0;
-const CHIP_DIVIDER_ALPHA: f32 = 0.14;
+/// Fill of the active filter chip and of its hover (dark, light).
+const ACTIVE_CHIP_ALPHA: (f32, f32) = (0.2, 0.16);
+const ACTIVE_CHIP_HOVER_ALPHA: (f32, f32) = (0.28, 0.22);
+
 /// Section actions (rename / delete a collection).
-const SECTION_BUTTON_PX: f32 = 22.0;
-const SECTION_ICON_PX: f32 = 12.0;
-/// Fill behind the name field's save button (dark, light).
-const SAVE_FILL: (f32, f32) = (0.14, 0.1);
+const SECTION_BUTTON_PX: f32 = 24.0;
+const SECTION_ICON_PX: f32 = 13.0;
+
+// Pager: a tonal pill around two small buttons and the range.
+const PAGER_H_PX: f32 = 26.0;
+const PAGER_BUTTON_PX: f32 = 24.0;
+const PAGER_ICON_PX: f32 = 13.0;
+const PAGER_GAP_PX: f32 = 2.0;
+const PAGER_PAD_X_PX: f32 = 3.0;
+const PAGER_LABEL_PAD_X_PX: f32 = 4.0;
+const PAGER_DISABLED_ALPHA: f32 = 0.35;
+
+/// The keyboard glyph of the hint line.
+const HINT_ICON_PX: f32 = 14.0;
 
 fn send(cx: &mut App, command: ClipboardCommand) {
     if let Some(s) = hub(cx).read(cx).clipboard_service.clone() {
@@ -827,16 +860,21 @@ fn follow_panel(ui: &Shared, open: bool, cx: &mut App) {
 
 // ── Pieces of the panel ──────────────────────────────────────────────────
 
-/// `‹ 9–16 / 40 ›`: steps through older pages of the list.
+/// `‹ 9–16 / 40 ›`: a tonal pill stepping through older pages of the list.
 fn pager(ui: &Shared, pages: &[Range<usize>], page: usize, n: usize, palette: &MandaraPalette) -> AnyElement {
     let last = pages.len().saturating_sub(1);
     let step = |id: &'static str, glyph: &'static str, enabled: bool, to: usize| {
         let ui = ui.clone();
+        let ink = if enabled { palette.on_surface } else { palette.on_surface_variant.with_alpha(PAGER_DISABLED_ALPHA) };
         div()
             .id(id)
-            .px(px(PAGER_PAD_X_PX))
+            .size(px(PAGER_BUTTON_PX))
+            .flex_none()
             .rounded_full()
-            .text_color(if enabled { palette.on_surface.hsla() } else { palette.on_surface_variant.with_alpha(PAGER_DISABLED_ALPHA).hsla() })
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_color(ink.hsla())
             .when(enabled, |el| {
                 el.cursor_pointer().hover(|s| s.bg(wash(WASH_SOFT, palette).hsla())).on_click(move |_, _, cx| {
                     update(&ui, cx, |u| {
@@ -848,19 +886,28 @@ fn pager(ui: &Shared, pages: &[Range<usize>], page: usize, n: usize, palette: &M
                     })
                 })
             })
-            .child(glyph)
+            .child(icon(glyph, PAGER_ICON_PX, ink))
     };
     let range = pages.get(page).cloned().unwrap_or(0..0);
     div()
-        .flex()
+        .h(px(PAGER_H_PX))
+        .row()
         .items_center()
         .gap(px(PAGER_GAP_PX))
+        .px(px(PAGER_PAD_X_PX))
+        .rounded_full()
+        .bg(palette.surface_container_high.hsla())
         .font_features(crate::fonts::tabular_nums())
         .text_size(px(text::LABEL))
         .text_color(palette.on_surface_variant.hsla())
-        .child(step("clip-newer", "‹", page > 0, page.saturating_sub(1)))
-        .child(format!("{}–{} / {n}", range.start + 1, range.end))
-        .child(step("clip-older", "›", page < last, (page + 1).min(last)))
+        .child(step("clip-newer", dir_icon("chevron-left"), page > 0, page.saturating_sub(1)))
+        .child(
+            div()
+                .px(px(PAGER_LABEL_PAD_X_PX))
+                .whitespace_nowrap()
+                .child(ltr_isolate(&format!("{}–{} / {n}", range.start + 1, range.end))),
+        )
+        .child(step("clip-older", dir_icon("chevron-right"), page < last, (page + 1).min(last)))
         .into_any_element()
 }
 
@@ -871,32 +918,41 @@ fn section_label(label: SharedString, palette: &MandaraPalette, trailing: Option
         .row()
         .items_center()
         .justify_between()
-        .h(px(SECTION_H_PX))
-        .child(div().min_w(px(0.0)).truncate().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(label))
+        .h(px(SECTION_H))
+        .child(div().min_w(px(0.0)).truncate().text_start().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(label))
         .when_some(trailing, |el, t| el.child(t))
         .into_any_element()
 }
 
-/// One filter chip.
-fn chip(id: impl Into<gpui::ElementId>, marker: AnyElement, label: SharedString, count: usize, active: bool, tint: mandara_theme::Color, palette: &MandaraPalette, on_click: impl Fn(&mut App) + 'static) -> gpui::Stateful<gpui::Div> {
+/// One filter chip in the connected pill group: the active filter wears the
+/// primary tint, the others rest on a tonal container.
+fn chip(id: impl Into<gpui::ElementId>, marker: AnyElement, label: SharedString, count: usize, active: bool, palette: &MandaraPalette, on_click: impl Fn(&mut App) + 'static) -> gpui::Stateful<gpui::Div> {
+    let (bg, ink) = if active {
+        (palette.primary.with_alpha(alpha(ACTIVE_CHIP_ALPHA, palette)), palette.on_surface)
+    } else {
+        (palette.surface_container_high, palette.on_surface_variant)
+    };
+    let hover = if active { palette.primary.with_alpha(alpha(ACTIVE_CHIP_HOVER_ALPHA, palette)) } else { palette.surface_container };
     div()
         .id(id)
         .h(px(CHIP_H_PX))
         .px(px(CHIP_PAD_X_PX))
         .flex_none()
         .rounded_full()
-        .flex()
+        .row()
         .items_center()
         .gap(px(CHIP_INNER_GAP_PX))
         .cursor_pointer()
         .text_size(px(text::BODY_S))
         .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-        .bg(if active { tint.with_alpha(CHIP_ACTIVE_ALPHA).hsla() } else { palette.on_surface.with_alpha(CHIP_IDLE_ALPHA).hsla() })
-        .text_color(if active { palette.on_surface.hsla() } else { palette.on_surface_variant.hsla() })
-        .hover(move |s| s.bg(tint.with_alpha(CHIP_ACTIVE_ALPHA).hsla()))
+        .bg(bg.hsla())
+        .text_color(ink.hsla())
+        .hover(move |s| s.bg(hover.hsla()))
         .child(marker)
         .child(label)
-        .when(count > 0, |el| el.child(div().font_features(crate::fonts::tabular_nums()).text_color(palette.on_surface_variant.with_alpha(CHIP_COUNT_ALPHA).hsla()).child(count.to_string())))
+        .when(count > 0, |el| {
+            el.child(div().font_features(crate::fonts::tabular_nums()).text_color(ink.with_alpha(CHIP_COUNT_ALPHA).hsla()).child(ltr_isolate(&count.to_string())))
+        })
         .on_click(move |_, _, cx| on_click(cx))
 }
 
@@ -929,11 +985,11 @@ fn chips_strip(ui: &Shared, name_field: &Entity<TextField>, entries: &[ClipEntry
         }
     };
     let glyph = |name: &'static str, tint| icon(name, CHIP_ICON_PX, tint).into_any_element();
-    let mut chips: Vec<AnyElement> = vec![chip("clip-chip-all", glyph("clipboard", accent), t("All").into(), entries.len(), current == Filter::All, accent, palette, pick(Filter::All)).into_any_element()];
+    let mut chips: Vec<AnyElement> = vec![chip("clip-chip-all", glyph("clipboard", accent), t("All").into(), entries.len(), current == Filter::All, palette, pick(Filter::All)).into_any_element()];
     let mut active_ix = (current == Filter::All).then_some(0);
     let pinned = entries.iter().filter(|e| e.pinned).count();
     if pinned > 0 || current == Filter::Pinned {
-        chips.push(chip("clip-chip-pinned", glyph("pin", accent), t("Pinned").into(), pinned, current == Filter::Pinned, accent, palette, pick(Filter::Pinned)).into_any_element());
+        chips.push(chip("clip-chip-pinned", glyph("pin", accent), t("Pinned").into(), pinned, current == Filter::Pinned, palette, pick(Filter::Pinned)).into_any_element());
         if current == Filter::Pinned {
             active_ix = Some(chips.len() - 1);
         }
@@ -948,15 +1004,12 @@ fn chips_strip(ui: &Shared, name_field: &Entity<TextField>, entries: &[ClipEntry
         for (i, k) in Kind::ALL.into_iter().enumerate() {
             let active = current == Filter::Kind(k);
             if counts[i] > 0 || active {
-                chips.push(chip(("clip-chip-kind", i), glyph(kind_icon(k), accent), tr(kind_label(k)).into(), counts[i], active, accent, palette, pick(Filter::Kind(k))).into_any_element());
+                chips.push(chip(("clip-chip-kind", i), glyph(kind_icon(k), accent), tr(kind_label(k)).into(), counts[i], active, palette, pick(Filter::Kind(k))).into_any_element());
                 if active {
                     active_ix = Some(chips.len() - 1);
                 }
             }
         }
-    }
-    if !collections.is_empty() {
-        chips.push(div().w(px(CHIP_DIVIDER_W_PX)).h(px(CHIP_DIVIDER_H_PX)).flex_none().bg(palette.on_surface.with_alpha(CHIP_DIVIDER_ALPHA).hsla()).into_any_element());
     }
     for c in collections {
         let tint = collection_tint(c.id, palette);
@@ -964,7 +1017,7 @@ fn chips_strip(ui: &Shared, name_field: &Entity<TextField>, entries: &[ClipEntry
         let dot = div().size(px(CHIP_DOT_PX)).flex_none().rounded_full().bg(tint.hsla()).into_any_element();
         let (ui_r, field, id, name) = (ui.clone(), name_field.clone(), c.id, c.name.clone());
         chips.push(
-            chip(("clip-chip-col", u64::from(c.id)), dot, c.name.clone().into(), count, current == Filter::Collection(c.id), tint, palette, pick(Filter::Collection(c.id)))
+            chip(("clip-chip-col", u64::from(c.id)), dot, c.name.clone().into(), count, current == Filter::Collection(c.id), palette, pick(Filter::Collection(c.id)))
                 .on_mouse_down(MouseButton::Right, move |_, window, cx| {
                     cx.stop_propagation();
                     start_naming(&ui_r, &field, Naming::Rename(id), &name, window, cx);
@@ -979,7 +1032,7 @@ fn chips_strip(ui: &Shared, name_field: &Entity<TextField>, entries: &[ClipEntry
     chips.push(
         div()
             .id("clip-chip-new")
-            .child(icon_button(("clip-chip-new", 0u64), "plus", CHIP_H_PX, palette.on_surface_variant, Some(palette.on_surface.with_alpha(CHIP_IDLE_ALPHA)), move |window, cx| {
+            .child(icon_button(("clip-chip-new", 0u64), "plus", CHIP_H_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |window, cx| {
                 start_naming(&ui_n, &field, Naming::New { add: None }, "", window, cx);
             }))
             .into_any_element(),
@@ -1000,21 +1053,80 @@ fn chips_strip(ui: &Shared, name_field: &Entity<TextField>, entries: &[ClipEntry
     strip.with_chevrons("clip-chips-more", row, CHIPS_H, palette)
 }
 
-/// A rounded field row: leading icon, the text field, trailing buttons.
-fn field_row(lead_icon: &'static str, field: &Entity<TextField>, trailing: Vec<AnyElement>, palette: &MandaraPalette) -> AnyElement {
+/// A pill field row: leading icon, the text field, trailing buttons. The
+/// focused field carries a primary ring.
+fn field_row(lead_icon: &'static str, field: &Entity<TextField>, trailing: Vec<AnyElement>, focused: bool, palette: &MandaraPalette) -> AnyElement {
     div()
         .h(px(FIELD_H))
-        .pl(px(FIELD_PAD_L_PX))
-        .pr(px(FIELD_PAD_R_PX))
-        .rounded(px(crate::style::radius(FIELD_RADIUS_PX)))
+        .pad_start(px(FIELD_PAD_L_PX))
+        .pad_end(px(FIELD_PAD_R_PX))
+        .rounded_full()
         .bg(palette.surface_container_high.hsla())
-        .flex()
+        .when(focused, |el| {
+            el.shadow(vec![BoxShadow {
+                color: palette.primary.with_alpha(FOCUS_RING_ALPHA).hsla(),
+                offset: point(px(0.0), px(0.0)),
+                blur_radius: px(0.0),
+                spread_radius: px(FOCUS_RING_PX),
+                inset: false,
+            }])
+        })
+        .row()
         .items_center()
         .gap(px(FIELD_GAP_PX))
         .child(icon(lead_icon, FIELD_ICON_PX, palette.on_surface_variant))
         .child(div().flex_1().min_w(px(0.0)).child(field.clone()))
         .children(trailing)
         .into_any_element()
+}
+
+/// A tonal card: the shared card designs (corners, rim) over a flat palette
+/// fill, without a glass sheen.
+fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> gpui::Div {
+    use crate::components::surfaces::{CardSurface as _, Fill};
+    div().clipped_card_surface(crate::style::radius(radius), Fill(fill, None), rim(palette), palette)
+}
+
+/// The panel's header: the glyph seat in the panel's one strong tone, the
+/// title and supporting line, and the clear action at the end.
+fn panel_header(subtitle: SharedString, subtitle_icon: Option<&'static str>, trailing: Option<AnyElement>, palette: &MandaraPalette) -> gpui::Div {
+    div()
+        .h(px(HEADER_H_PX))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP_PX))
+        .child(
+            div()
+                .size(px(HEADER_SEAT_PX))
+                .flex_none()
+                .rounded(px(crate::style::radius(SEAT_RADIUS_PX)))
+                .bg(palette.primary_container.hsla())
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon("clipboard", HEADER_GLYPH_PX, palette.primary)),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(HEADER_TITLE_GAP_PX))
+                .text_start()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("Clipboard")))
+                // A paused history says so with a glyph and the words, never
+                // the words alone.
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::XS))
+                        .when_some(subtitle_icon, |el, glyph| el.child(icon(glyph, SUBTITLE_ICON_PX, palette.on_surface_variant)))
+                        .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(subtitle)),
+                ),
+        )
+        .when_some(trailing, |el, action| el.child(action))
 }
 
 /// Creates or renames a collection from the name field's text.
@@ -1175,7 +1287,6 @@ impl View {
         let page_rows = lay.page_rows();
         let picker = ui.borrow().picker.filter(|id| lay.shown().any(|e| e.id == *id));
         let naming = ui.borrow().naming;
-        let accent = readable(palette.primary, palette);
         let n = entries.len();
         let loose = entries.iter().filter(|e| !e.kept()).count();
 
@@ -1197,20 +1308,23 @@ impl View {
             })
             .into_any_element()
         });
+        // A count is a number with a unit: kept left to right in RTL.
+        let count = ltr_isolate(&n.to_string());
         let subtitle: SharedString = if !look.recording {
             t("History paused").into()
         } else if n == 0 {
             t("History is empty").into()
         } else if look.click_pastes {
-            tf("{n} items · right-click copies", &[("n", &n)]).into()
+            tf("{n} items · right-click copies", &[("n", &count)]).into()
         } else {
-            tf("{n} items · right-click pastes", &[("n", &n)]).into()
+            tf("{n} items · right-click pastes", &[("n", &count)]).into()
         };
 
         // Search, chips, naming.
         let search = {
             let field = self.search.clone();
             let views = ui.borrow().views.clone();
+            let focused = self.search.read(cx).is_focused(window);
             let clear = (!query.is_empty()).then(|| {
                 icon_button("clip-search-clear", "close", FIELD_BUTTON_PX, palette.on_surface_variant, None, move |_, cx| {
                     field.update(cx, |f, _| f.set(""));
@@ -1218,13 +1332,14 @@ impl View {
                 })
                 .into_any_element()
             });
-            field_row("search", &self.search, clear.into_iter().collect(), palette)
+            field_row("search", &self.search, clear.into_iter().collect(), focused, palette)
         };
         let chips = chips_strip(ui, &self.name, &entries, collections, look.kind_chips, palette);
         let naming_row = naming.map(|nm| {
             let (ui_save, field) = (ui.clone(), self.name.clone());
+            let focused = self.name.read(cx).is_focused(window);
             let mut trailing = vec![
-                icon_button("clip-name-save", "check", FIELD_BUTTON_PX, accent, Some(accent.with_alpha(alpha(SAVE_FILL, palette))), move |_, cx| {
+                icon_button("clip-name-save", "check", FIELD_BUTTON_PX, palette.on_primary, Some(palette.primary), move |_, cx| {
                     let value = field.read(cx).value.clone();
                     field.update(cx, |f, _| f.set(""));
                     commit_name(&ui_save, &value, cx);
@@ -1234,10 +1349,21 @@ impl View {
             let ui_cancel = ui.clone();
             trailing.push(icon_button("clip-name-cancel", "close", FIELD_BUTTON_PX, palette.on_surface_variant, None, move |_, cx| update(&ui_cancel, cx, |u| u.naming = None)).into_any_element());
             let lead = if matches!(nm, Naming::Rename(_)) { "pencil" } else { "folder" };
-            field_row(lead, &self.name, trailing, palette)
+            field_row(lead, &self.name, trailing, focused, palette)
         });
 
-        // The list.
+        // The list. The newest entry on screen is the one hero (the first
+        // row, when a search hides the newest).
+        let hero = if page == 0 {
+            let visible = |id: u64| listing.pinned.iter().chain(page_rows.iter()).any(|e| e.id == id);
+            entries
+                .first()
+                .map(|e| e.id)
+                .filter(|id| visible(*id))
+                .or_else(|| listing.pinned.first().or_else(|| page_rows.first()).map(|e| e.id))
+        } else {
+            None
+        };
         let row_with_picker = |e: &ClipEntry, index: usize, u: &Ui| -> AnyElement {
             let rcx = RowCx {
                 index,
@@ -1248,6 +1374,7 @@ impl View {
                 can_edit: look.can_edit,
                 picking: picker == Some(e.id),
                 selected: u.selected == Some(e.id),
+                hero: hero == Some(e.id),
             };
             let row = entry_row(e, &rcx, palette, Actions::new(ui, e, look.click_pastes));
             if picker != Some(e.id) {
@@ -1259,16 +1386,22 @@ impl View {
             let new: Rc<dyn Fn(&mut Window, &mut App)> = Rc::new(move |window, cx| start_naming(&ui_new, &field, Naming::New { add: Some(id) }, "", window, cx));
             div().flex().flex_col().child(row).child(rows::picker(e, collections, palette, toggle, new)).into_any_element()
         };
-        let picker_h = if picker.is_some() { PICKER_H } else { 0.0 };
-        let block_h = |rows: &[&ClipEntry]| if rows.is_empty() { 0.0 } else { SECTION_H_PX + LIST_GAP + rows.iter().map(|e| row_h(e, look.preview_lines)).sum::<f32>() };
+        let picker_h = |e: &ClipEntry| if picker == Some(e.id) { PICKER_H } else { 0.0 };
+        let block_h = |rows: &[&ClipEntry]| {
+            if rows.is_empty() {
+                0.0
+            } else {
+                SECTION_H + LIST_GAP + GROUP_PAD_PX * 2.0 + rows.iter().map(|e| row_h(e, look.preview_lines) + picker_h(e)).sum::<f32>() + GROUP_GAP_PX * rows.len().saturating_sub(1) as f32
+            }
+        };
         let empty = listing.pinned.is_empty() && page_rows.is_empty();
         let list_h = if empty {
             EMPTY_H
         } else {
-            block_h(&listing.pinned) + block_h(page_rows) + picker_h + if listing.pinned.is_empty() || page_rows.is_empty() { 0.0 } else { GAP - LIST_GAP }
+            block_h(&listing.pinned) + block_h(page_rows) + if listing.pinned.is_empty() || page_rows.is_empty() { 0.0 } else { GAP - LIST_GAP }
         };
-        let controls_h = FIELD_H + CONTROL_GAP + CHIPS_H + CONTROL_GAP + SECTION_H_PX + if naming.is_some() { CONTROL_GAP + FIELD_H } else { 0.0 };
-        self.size_cell.set(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + controls_h + GAP + list_h)));
+        let controls_h = FIELD_H + CONTROL_GAP + CHIPS_H + CONTROL_GAP + SECTION_H + if naming.is_some() { CONTROL_GAP + FIELD_H } else { 0.0 };
+        self.size_cell.set(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H_PX + GAP + controls_h + GAP + list_h)));
 
         let body = if empty {
             let (title, hint) = match (n, filter, query.trim().is_empty(), spilled_pending) {
@@ -1280,9 +1413,26 @@ impl View {
             empty_state("clipboard", title, hint, EMPTY_H, palette).into_any_element()
         } else {
             let u = ui.borrow();
-            let mut col = div().flex().flex_col().gap(px(LIST_GAP));
+            // Related rows sit in one tonal card, a hair apart.
+            let group = |rows: &[&ClipEntry], start: usize| -> AnyElement {
+                tonal_card(palette.surface_container_low, GROUP_RADIUS_PX, palette)
+                    .p(px(GROUP_PAD_PX))
+                    .flex()
+                    .flex_col()
+                    .gap(px(GROUP_GAP_PX))
+                    .children(rows.iter().enumerate().map(|(i, e)| row_with_picker(e, start + i, &u)))
+                    .into_any_element()
+            };
+            let mut col = div().flex().flex_col();
             if !listing.pinned.is_empty() {
-                col = col.child(section_label(t("PINNED").into(), palette, None)).child(div().flex().flex_col().children(listing.pinned.iter().enumerate().map(|(i, e)| row_with_picker(e, i, &u))));
+                col = col.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(LIST_GAP))
+                        .child(section_label(t("PINNED").into(), palette, None))
+                        .child(group(&listing.pinned, 0)),
+                );
             }
             if !page_rows.is_empty() {
                 let at = listing.pinned.len();
@@ -1297,15 +1447,33 @@ impl View {
                     Filter::Collection(id) => Some(self.collection_actions(id, collections, paged, palette)),
                     _ => paged,
                 };
-                col = col
-                    .when(!listing.pinned.is_empty(), |el| el.child(div().h(px(GAP - LIST_GAP))))
-                    .child(section_label(label, palette, trailing))
-                    .child(div().flex().flex_col().children(page_rows.iter().enumerate().map(|(i, e)| row_with_picker(e, at + i, &u))));
+                col = col.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(LIST_GAP))
+                        .when(!listing.pinned.is_empty(), |el| el.pt(px(GAP - LIST_GAP)))
+                        .child(section_label(label, palette, trailing))
+                        .child(group(page_rows, at)),
+                );
             }
             col.into_any_element()
         };
-        let mut controls = div().flex().flex_col().gap(px(CONTROL_GAP)).child(search).child(chips)
-            .child(div().h(px(SECTION_H_PX)).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(crate::bidi::paragraph(t("Tab: results · ↑↓: select · Enter: paste"))));
+        let hint = div()
+            .h(px(SECTION_H))
+            .row()
+            .items_center()
+            .gap(px(tokens::SM))
+            .child(icon("keyboard", HINT_ICON_PX, palette.on_surface_variant))
+            .child(
+                div()
+                    .min_w(px(0.0))
+                    .truncate()
+                    .text_size(px(text::LABEL))
+                    .text_color(palette.on_surface_variant.hsla())
+                    .child(crate::bidi::paragraph(t("Tab: results · ↑↓: select · Enter: paste"))),
+            );
+        let mut controls = div().flex().flex_col().gap(px(CONTROL_GAP)).child(search).child(chips).child(hint);
         if let Some(row) = naming_row {
             controls = controls.child(row);
         }
@@ -1356,7 +1524,7 @@ impl View {
                 }
             })
             // Nothing shrinks when the panel is taller than the screen.
-            .child(div().flex_none().child(reveal(&self.p, 0, header("clipboard", accent, t("Clipboard"), subtitle, palette, clear))))
+            .child(div().flex_none().child(reveal(&self.p, 0, panel_header(subtitle, (!look.recording).then_some("pause"), clear, palette))))
             .child(div().flex_none().h(px(GAP)))
             .child(div().flex_none().child(reveal(&self.p, 1, controls)))
             .child(div().flex_none().h(px(GAP)))
@@ -1371,10 +1539,10 @@ impl View {
         let (ui_r, field) = (self.ui.clone(), self.name.clone());
         let ui_d = self.ui.clone();
         div()
-            .flex()
+            .row()
             .items_center()
             .gap(px(PAGER_GAP_PX))
-            .child(icon_button("clip-col-rename", "pencil", SECTION_BUTTON_PX, palette.on_surface_variant, None, move |window, cx| {
+            .child(icon_button("clip-col-rename", "pencil", SECTION_BUTTON_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |window, cx| {
                 start_naming(&ui_r, &field, Naming::Rename(id), &name, window, cx);
             }))
             .child(
@@ -1383,12 +1551,13 @@ impl View {
                     .h(px(SECTION_BUTTON_PX))
                     .px(px(PAGER_PAD_X_PX))
                     .rounded_full()
-                    .flex()
+                    .row()
                     .items_center()
                     .gap(px(PAGER_GAP_PX))
                     .cursor_pointer()
                     .text_size(px(text::LABEL))
                     .text_color(if armed { palette.urgent_coral.hsla() } else { palette.on_surface_variant.hsla() })
+                    .when(armed, |el| el.bg(palette.urgent_coral.with_alpha(crate::kit::alpha::SELECTED).hsla()))
                     .hover(|s| s.bg(wash(WASH_SOFT, palette).hsla()))
                     .child(icon("trash", SECTION_ICON_PX, if armed { palette.urgent_coral } else { palette.on_surface_variant }))
                     .when(armed, |el| el.child(t("Delete collection")))
@@ -1447,9 +1616,10 @@ pub fn register(r: &mut PluginRegistry) {
         .detach();
         // Typing re-renders only this panel.
         let views = ui.borrow().views.clone();
-        let search = cx.new(|cx| TextField::new(String::new(), t("Search text, kinds, collections…"), true, Rc::new(move |_, _, cx| views.notify(cx)), cx));
+        // The search pill draws the field's frame (see `field_row`).
+        let search = cx.new(|cx| TextField::new(String::new(), t("Search text, kinds, collections…"), true, Rc::new(move |_, _, cx| views.notify(cx)), cx).embedded().bare().min_width(0.0));
         let ui_name = ui.clone();
-        let name = cx.new(|cx| TextField::new(String::new(), t("Collection name"), false, Rc::new(move |value, _, cx| commit_name(&ui_name, &value, cx)), cx).clear_on_commit());
+        let name = cx.new(|cx| TextField::new(String::new(), t("Collection name"), false, Rc::new(move |value, _, cx| commit_name(&ui_name, &value, cx)), cx).clear_on_commit().embedded().bare().min_width(0.0));
         PANELS.with(|p| {
             let mut p = p.borrow_mut();
             p.retain(|(w, _)| w.strong_count() > 0);

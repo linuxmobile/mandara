@@ -5,15 +5,17 @@ use std::rc::Rc;
 use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
 use std::time::Duration;
 
-use gpui::{AnyElement, App, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px};
+use gpui::{AnyElement, App, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px};
 use mandara_core::ToGpui as _;
 use mandara_i18n::{t, tk};
 use mandara_services::backups::filesystem::{Backend as _, Maintenance, Mount, Native, Reply, Request, mounted};
-use mandara_theme::MandaraPalette;
+use mandara_theme::{Color, MandaraPalette};
 
-use super::super::{integration, panel_fx::{glass_card, pill_button, readable}};
+use super::super::{integration, panel_fx::{SMALL_ICON_PX, readable}};
+use super::panel::{chip, notice, pill, row_action, seat, tonal_card};
 use super::{Shared, jobs};
-use crate::bidi::Bidi as _;
+use crate::bidi::{Bidi as _, dir_icon};
+use crate::icons::icon;
 use crate::kit::{text, tokens};
 
 type Data<K, V> = Rc<RefCell<integration::Data<K, V>>>;
@@ -22,6 +24,12 @@ const CACHE_SECONDS: u64 = 24 * 60 * 60;
 const AGE: Duration = Duration::from_secs(CACHE_SECONDS);
 /// Bounded card construction even on systems with thousands of snapshots.
 const ROWS_PER_PAGE: usize = 6;
+/// Seats and the height of a seated action row.
+const HERO_SEAT: f32 = 36.0;
+const ROW_SEAT: f32 = 32.0;
+const ROW_ACTION_H: f32 = 48.0;
+/// The inner radius of a nested block (a path line, a note).
+const INNER_RADIUS: f32 = 12.0;
 
 pub(super) struct State {
     mounts: Data<(), Vec<Mount>>,
@@ -114,10 +122,8 @@ fn refresh(model: &Shared, cx: &mut App) {
     }
 }
 
-fn action(id: impl Into<SharedString>, title: &'static str, glyph: &'static str, p: &MandaraPalette, callback: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
-    let action: super::super::panel_fx::controls::Action = std::rc::Rc::new(callback);
-    let click = action.clone();
-    super::super::panel_fx::controls::keyboard(pill_button(id.into(), Some(glyph), title, readable(p.primary, p), p, move |window, cx| click(window, cx)), p, action).into_any_element()
+fn action(id: impl Into<SharedString>, title: &'static str, glyph: &'static str, ink: Color, p: &MandaraPalette, callback: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
+    pill(id, glyph, title, ink, p, callback)
 }
 
 pub(super) fn review(model: &Shared, request: Request, cx: &mut App) {
@@ -169,16 +175,20 @@ fn preview(request: &Request, model: &Shared, p: &MandaraPalette) -> AnyElement 
         }.into()),
         Request::Inspect { .. } => (t("Read local snapshots"), String::new()),
     };
+    let destructive = matches!(request, Request::Delete { .. });
+    let ink = if destructive { p.urgent_coral } else { p.primary };
     let selected = request.clone();
     let confirm = model.clone();
     let cancel = model.clone();
-    glass_card(p).p(px(tokens::LG)).row().flex_col().gap(px(tokens::MD))
-        .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
-        .child(div().text_size(px(text::BODY_S)).child(crate::bidi::paragraph(detail)))
-        .child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(request.mount().target.display().to_string()))
-        .child(div().row().gap(px(tokens::SM))
-            .child(action("storage-confirm", t("Continue"), "check", p, move |_, cx| apply(&confirm, selected.clone(), cx)))
-            .child(action("storage-cancel-review", t("Cancel"), "close", p, move |_, cx| { cancel.borrow_mut().storage.preview = None; cancel.borrow().views.notify(cx); })))
+    tonal_card(p.surface_container_low, p).p(px(tokens::LG)).flex().flex_col().gap(px(tokens::MD))
+        .child(div().row().items_center().gap(px(tokens::MD))
+            .child(seat(if destructive { "alert" } else { "shield" }, HERO_SEAT, p.surface_container_high, ink))
+            .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(title)))
+        .child(div().text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).child(crate::bidi::paragraph(detail)))
+        .child(div().rounded(px(crate::style::radius(INNER_RADIUS))).bg(p.surface_container.hsla()).p(px(tokens::SM)).truncate().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(request.mount().target.display().to_string()))
+        .child(div().row().flex_wrap().gap(px(tokens::SM))
+            .child(action("storage-confirm", t("Continue"), if destructive { "trash" } else { "check" }, ink, p, move |_, cx| apply(&confirm, selected.clone(), cx)))
+            .child(action("storage-cancel-review", t("Cancel"), "close", p.on_surface_variant, p, move |_, cx| { cancel.borrow_mut().storage.preview = None; cancel.borrow().views.notify(cx); })))
         .into_any_element()
 }
 
@@ -190,47 +200,62 @@ pub(super) fn render(model: &Shared, maintenance: bool, p: &MandaraPalette, wind
     model.borrow_mut().storage.normalize_page();
     let state = model.borrow();
     let storage = &state.storage;
-    let mut body = div().flex_1().min_h_0().row().flex_col().gap(px(tokens::MD));
+    let mut body = div().flex_1().min_h_0().flex().flex_col().gap(px(tokens::MD));
     if let Some(request) = &storage.preview { return preview(request, model, p); }
     let mounts = storage.mounts.borrow();
     let native = storage.native.borrow();
     if let Some(error) = mounts.error.as_ref().or(native.error.as_ref()) {
-        body = body.child(div().text_size(px(text::BODY_S)).text_color(p.warning_amber.hsla()).child(crate::bidi::paragraph(error.clone())));
+        body = body.child(notice("alert", p.warning_amber, error.clone(), p));
     }
     if let Some(mount) = &storage.selected {
         let shared = model.clone();
-        body = body.child(action("storage-all-disks", t("All filesystems"), "chevron-left", p, move |_, cx| {
-            if shared.borrow().active.is_some() { return; }
-            shared.borrow_mut().storage.clear(); refresh(&shared, cx); shared.borrow().views.notify(cx);
-        }))
-            .child(glass_card(p).p(px(tokens::LG)).row().flex_col().gap(px(tokens::SM))
-                .child(div().font_weight(FontWeight::SEMIBOLD).child(mount.target.display().to_string()))
-                .child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(format!("{} · {}", mount.filesystem, mount.device))));
+        body = body.child(row_action("storage-all-disks", p, div().h(px(ROW_ACTION_H)).px(px(tokens::SM)).row().items_center().gap(px(tokens::SM))
+                .child(icon(dir_icon("chevron-left"), SMALL_ICON_PX, p.on_surface_variant))
+                .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface_variant.hsla()).child(t("All filesystems"))), move |_, cx| {
+                if shared.borrow().active.is_some() { return; }
+                shared.borrow_mut().storage.clear(); refresh(&shared, cx); shared.borrow().views.notify(cx);
+            }))
+            .child(tonal_card(p.surface_container_low, p).p(px(tokens::LG)).flex().flex_col().gap(px(tokens::SM))
+                .child(div().row().items_center().gap(px(tokens::MD))
+                    .child(seat("disk", HERO_SEAT, p.surface_container_high, readable(p.primary, p)))
+                    .child(div().flex_1().min_w(px(0.0)).flex().flex_col()
+                        .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).truncate().child(mount.target.display().to_string()))
+                        .child(div().text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).truncate().child(format!("{} · {}", mount.filesystem, mount.device))))
+                    .when(mount.read_only, |el| el.child(chip("lock", t("Read-only"), p.on_surface_variant, p)))));
         if maintenance {
             body = body.child(div().text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).child(crate::bidi::paragraph(t("Choose an operation for this filesystem. Each action is reviewed before administrator approval."))));
             if state.active.is_none() {
+                let mut operations = tonal_card(p.surface_container_low, p).p(px(tokens::MD)).flex().flex_col().gap(px(tokens::XS));
                 for (operation, title, hint, glyph, available) in [
                     (Maintenance::Scrub, t("Check integrity"), t("Btrfs scrub validates data and metadata"), "shield", mount.supports_snapshots() && !mount.read_only),
                     (Maintenance::ReclaimEmptyChunks, t("Reclaim empty chunks"), t("A filtered Btrfs balance releases empty block groups"), "box", mount.supports_snapshots() && !mount.read_only),
                     (Maintenance::Trim, t("Trim unused blocks"), t("For supported SSDs and thin-provisioned storage"), "disk", mount.supports_trim()),
                 ] {
                     if !available {
-                        body = body.child(glass_card(p).p(px(tokens::MD)).row().flex_col().gap(px(tokens::SM)).child(title)
+                        operations = operations.child(div().p(px(tokens::SM)).flex().flex_col().gap(px(tokens::XS))
+                            .child(div().row().items_center().gap(px(tokens::SM))
+                                .child(seat(glyph, ROW_SEAT, p.surface_container_high, p.on_surface_variant))
+                                .child(div().flex_1().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).child(title))
+                                .child(chip("lock", t("Unavailable"), p.on_surface_variant, p)))
                             .child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(crate::bidi::paragraph(if mount.read_only { t("This filesystem is mounted read-only.") } else { t("This operation is unavailable for the selected filesystem.") }))));
                         continue;
                     }
                     let shared = model.clone(); let mount = mount.clone();
-                    body = body.child(glass_card(p).p(px(tokens::MD)).row().flex_col().gap(px(tokens::SM)).child(title)
+                    operations = operations.child(div().p(px(tokens::SM)).flex().flex_col().gap(px(tokens::SM))
+                        .child(div().row().items_center().gap(px(tokens::SM))
+                            .child(seat(glyph, ROW_SEAT, p.surface_container_high, readable(p.primary, p)))
+                            .child(div().flex_1().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).child(title)))
                         .child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(hint))
-                        .child(action(format!("storage-{operation:?}"), t("Review…"), glyph, p, move |_, cx| review(&shared, Request::Maintain { mount: mount.clone(), operation }, cx))));
+                        .child(action(format!("storage-{operation:?}"), t("Review…"), glyph, p.primary, p, move |_, cx| review(&shared, Request::Maintain { mount: mount.clone(), operation }, cx))));
                 }
+                body = body.child(div().id("storage-maintenance").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().gap(px(tokens::SM)).child(operations));
             }
         } else if mount.supports_snapshots() {
             let settings = super::preferences(cx);
             if state.active.is_none() && !mount.read_only && settings.1.source.is_absolute() && settings.1.directory.is_absolute() {
                 let source = settings.1.source.clone(); let directory = settings.1.directory.clone();
                 let shared = model.clone(); let selected = mount.clone();
-                body = body.child(action("storage-create", t("Create snapshot…"), "plus", p, move |_, cx| {
+                body = body.child(action("storage-create", t("Create snapshot…"), "plus", p.primary, p, move |_, cx| {
                     match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
                         Ok(time) => review(&shared, Request::Create { mount: selected.clone(), source: source.clone(), directory: directory.clone(), name: format!("Mandara-{}", time.as_nanos()) }, cx),
                         Err(error) => { shared.borrow_mut().error = Some(error.to_string()); shared.borrow().views.notify(cx); }
@@ -242,60 +267,78 @@ pub(super) fn render(model: &Shared, maintenance: bool, p: &MandaraPalette, wind
             let reply = storage.elevated.as_ref().filter(|(owner, _)| owner == mount).map(|(_, reply)| reply).or(native.value.as_deref());
             let rows = reply.map_or(&[][..], |reply| reply.snapshots.as_slice());
             let page = storage.page.min(rows.len().saturating_sub(1) / ROWS_PER_PAGE);
-            let mut list = div().id("local-snapshots").flex_1().min_h_0().overflow_y_scroll().row().flex_col().gap(px(tokens::SM));
+            let list = div().id("local-snapshots").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().gap(px(tokens::SM));
+            let mut group = tonal_card(p.surface_container_low, p).p(px(tokens::MD)).flex().flex_col().gap(px(tokens::XS));
             for snapshot in rows.iter().skip(page * ROWS_PER_PAGE).take(ROWS_PER_PAGE) {
-                let mut card = glass_card(p).p(px(tokens::MD)).row().flex_col().gap(px(tokens::SM))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).truncate().child(snapshot.path.display().to_string()))
-                    .child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(snapshot.id.to_string()));
-                if snapshot.protected { card = card.child(t("Mounted or default snapshot · protected")); }
-                else if mount.read_only { card = card.child(t("This filesystem is mounted read-only.")); }
+                let mut row = div().p(px(tokens::SM)).flex().flex_col().gap(px(tokens::SM))
+                    .child(div().row().items_center().gap(px(tokens::SM))
+                        .child(seat("clock", ROW_SEAT, p.surface_container_high, p.on_surface_variant))
+                        .child(div().flex_1().min_w(px(0.0)).flex().flex_col()
+                            .child(div().font_weight(FontWeight::SEMIBOLD).truncate().child(snapshot.path.display().to_string()))
+                            .child(div().font_features(crate::fonts::tabular_nums()).text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(snapshot.id.to_string()))));
+                if snapshot.protected { row = row.child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(t("Mounted or default snapshot · protected"))); }
+                else if mount.read_only { row = row.child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(t("This filesystem is mounted read-only."))); }
                 else if state.active.is_none() {
                     let shared = model.clone(); let snapshot = snapshot.clone(); let mount = mount.clone();
-                    card = card.child(action(format!("delete-snapshot-{}", snapshot.id), t("Remove snapshot…"), "trash", p, move |_, cx| review(&shared, Request::Delete { mount: mount.clone(), snapshot: snapshot.clone() }, cx)));
+                    row = row.child(action(format!("delete-snapshot-{}", snapshot.id), t("Remove snapshot…"), "trash", p.urgent_coral, p, move |_, cx| review(&shared, Request::Delete { mount: mount.clone(), snapshot: snapshot.clone() }, cx)));
                 }
-                list = list.child(card);
+                group = group.child(row);
             }
-            if rows.is_empty() { list = list.child(if native.busy() { t("Reading local snapshots…") } else { t("No snapshots loaded") }); }
+            if rows.is_empty() {
+                group = group.child(div().p(px(tokens::SM)).flex().flex_col().items_center().text_center().gap(px(tokens::XS))
+                    .child(seat("clock", ROW_SEAT, p.surface_container_high, p.on_surface_variant))
+                    .child(div().text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).child(if native.busy() { t("Reading local snapshots…") } else { t("No snapshots loaded") })));
+            }
             if rows.len() > ROWS_PER_PAGE {
                 let previous = model.clone(); let next = model.clone();
                 let mut pages = div().row().gap(px(tokens::SM));
-                if page > 0 { pages = pages.child(action("snapshots-previous", t("Previous"), "chevron-left", p, move |_, cx| { let mut state = previous.borrow_mut(); state.storage.move_page(false); state.views.notify(cx); })); }
-                if (page + 1) * ROWS_PER_PAGE < rows.len() { pages = pages.child(action("snapshots-next", t("Next"), "chevron-right", p, move |_, cx| { let mut state = next.borrow_mut(); state.storage.move_page(true); state.views.notify(cx); })); }
-                list = list.child(pages);
+                if page > 0 { pages = pages.child(action("snapshots-previous", t("Previous"), "chevron-left", p.on_surface_variant, p, move |_, cx| { let mut state = previous.borrow_mut(); state.storage.move_page(false); state.views.notify(cx); })); }
+                if (page + 1) * ROWS_PER_PAGE < rows.len() { pages = pages.child(action("snapshots-next", t("Next"), "chevron-right", p.on_surface_variant, p, move |_, cx| { let mut state = next.borrow_mut(); state.storage.move_page(true); state.views.notify(cx); })); }
+                group = group.child(pages);
             }
-            body = body.child(list);
+            body = body.child(list.child(group));
             if state.active.is_none() {
                 let shared = model.clone(); let mount = mount.clone();
-                body = body.child(action("storage-read-admin", t("Load snapshots with administrator approval"), "lock", p, move |_, cx| apply(&shared, Request::Inspect { mount: mount.clone() }, cx)));
+                body = body.child(action("storage-read-admin", t("Load snapshots with administrator approval"), "lock", p.on_surface_variant, p, move |_, cx| apply(&shared, Request::Inspect { mount: mount.clone() }, cx)));
             }
-        } else { body = body.child(t("This filesystem does not support native Btrfs snapshots.")); }
-        if let Some(notice) = &storage.notice { body = body.child(div().text_size(px(text::LABEL)).child(crate::bidi::paragraph(notice.clone()))); }
+        } else {
+            body = body.child(notice("info", p.on_surface_variant, t("This filesystem does not support native Btrfs snapshots."), p));
+        }
+        if let Some(notice) = &storage.notice { body = body.child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(crate::bidi::paragraph(notice.clone()))); }
     } else {
-        let mut list = div().id("storage-mounts").flex_1().min_h_0().overflow_y_scroll().row().flex_col().gap(px(tokens::SM));
+        let list = div().id("storage-mounts").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().gap(px(tokens::SM));
         let rows = mounts.value.as_deref().map_or(&[][..], Vec::as_slice);
         let count = rows.iter().filter(|mount| maintenance || mount.supports_snapshots()).count();
         let page = storage.mount_page.min(count.saturating_sub(1) / ROWS_PER_PAGE);
+        let mut group = tonal_card(p.surface_container_low, p).p(px(tokens::MD)).flex().flex_col().gap(px(tokens::XS));
         for mount in rows.iter().filter(|mount| maintenance || mount.supports_snapshots()).skip(page * ROWS_PER_PAGE).take(ROWS_PER_PAGE) {
             let selected = mount.clone(); let shared = model.clone();
-            list = list.child(action(format!("mount-{}", mount.id), if mount.supports_snapshots() { t("Btrfs filesystem") } else { t("Filesystem") }, "disk", p, move |_, cx| {
+            group = group.child(row_action(format!("mount-{}", mount.id), p, div().h(px(ROW_ACTION_H)).px(px(tokens::SM)).row().items_center().gap(px(tokens::SM))
+                .child(seat("disk", ROW_SEAT, p.surface_container_high, p.on_surface_variant))
+                .child(div().flex_1().min_w(px(0.0)).flex().flex_col()
+                    .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).child(if mount.supports_snapshots() { t("Btrfs filesystem") } else { t("Filesystem") }))
+                    .child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).truncate().child(mount.target.display().to_string())))
+                .child(icon(dir_icon("chevron-right"), SMALL_ICON_PX, p.on_surface_variant)), move |_, cx| {
                 if shared.borrow().active.is_some() { return; }
                 shared.borrow_mut().storage.selected = Some(selected.clone()); refresh(&shared, cx); shared.borrow().views.notify(cx);
-            })).child(div().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(mount.target.display().to_string()));
+            }));
         }
-        if count == 0 && let Some(message) = storage.empty_message(&mounts) { list = list.child(message); }
+        if count == 0 && let Some(message) = storage.empty_message(&mounts) {
+            group = group.child(div().p(px(tokens::SM)).text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).child(message));
+        }
         if count > ROWS_PER_PAGE {
             let previous = model.clone(); let next = model.clone();
             let mut pages = div().row().gap(px(tokens::SM));
-            if page > 0 { pages = pages.child(action("mounts-previous", t("Previous"), "chevron-left", p, move |_, cx| { previous.borrow_mut().storage.mount_page = page - 1; previous.borrow().views.notify(cx); })); }
-            if (page + 1) * ROWS_PER_PAGE < count { pages = pages.child(action("mounts-next", t("Next"), "chevron-right", p, move |_, cx| { next.borrow_mut().storage.mount_page = page + 1; next.borrow().views.notify(cx); })); }
-            list = list.child(pages);
+            if page > 0 { pages = pages.child(action("mounts-previous", t("Previous"), "chevron-left", p.on_surface_variant, p, move |_, cx| { previous.borrow_mut().storage.mount_page = page - 1; previous.borrow().views.notify(cx); })); }
+            if (page + 1) * ROWS_PER_PAGE < count { pages = pages.child(action("mounts-next", t("Next"), "chevron-right", p.on_surface_variant, p, move |_, cx| { next.borrow_mut().storage.mount_page = page + 1; next.borrow().views.notify(cx); })); }
+            group = group.child(pages);
         }
-        body = body.child(list);
+        body = body.child(list.child(group));
     }
     let shared = model.clone();
-    body.child(action("storage-refresh", t("Refresh"), "refresh", p, move |_, cx| {
+    body.child(div().row().justify_end().child(action("storage-refresh", t("Refresh"), "refresh", p.on_surface_variant, p, move |_, cx| {
         if shared.borrow().active.is_none() { shared.borrow_mut().storage.clear(); refresh(&shared, cx); shared.borrow().views.notify(cx); }
-    })).into_any_element()
+    }))).into_any_element()
 }
 
 #[cfg(test)]

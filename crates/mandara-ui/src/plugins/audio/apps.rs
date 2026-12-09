@@ -26,11 +26,11 @@ use mandara_services::audio::{AudioCommand, Device, Stream};
 use mandara_theme::MandaraPalette;
 
 use super::super::panel_fx::{PILL_H_PX, Readout, TINT_FILL, TINT_HOVER, ViewSet, alpha, big_slider, pill_button, readable};
-use super::{send, volume_icon, volume_text};
-use crate::bidi::Bidi as _;
+use super::{send, tonal_card, volume_icon, volume_text};
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::fonts::tabular_nums;
 use crate::hub::hub;
-use crate::kit::text;
+use crate::kit::{text, tokens};
 
 /// Volume sliders snap to hundredths (one displayed percent).
 const VOLUME_STEPS: f32 = 100.0;
@@ -337,17 +337,33 @@ impl Presence {
 
 // ── Rows ─────────────────────────────────────────────────────────────────
 
-/// App row geometry: head (icon, name, title, percent, mute), the gap above
-/// the slider, the slider (the output card's), and the icon size.
-pub(super) const ROW_HEAD_H: f32 = 34.0;
+/// App row geometry: the row's own padding, head (icon seat, name, title,
+/// percent, mute), the gap above the slider, the slider (the output
+/// card's), and the icon seat.
+const ROW_PAD: f32 = 10.0;
+pub(super) const ROW_HEAD_H: f32 = 44.0;
 pub(super) const ROW_SLIDER_GAP: f32 = 8.0;
 const SLIDER_H: f32 = 40.0;
-pub(super) const ROW_H: f32 = ROW_HEAD_H + ROW_SLIDER_GAP + SLIDER_H;
-const APP_ICON_PX: f32 = 28.0;
+/// The slider alone (the sidebar's app rows draw it without a head).
+pub(super) const ROW_SLIDER_H: f32 = SLIDER_H;
+pub(super) const ROW_H: f32 = ROW_PAD * 2.0 + ROW_HEAD_H + ROW_SLIDER_GAP + SLIDER_H;
+/// Radius of an app's tonal block inside the Apps card.
+const ROW_RADIUS: f32 = 16.0;
+/// The seat behind an app's icon at the start of its row.
+const APP_SEAT_PX: f32 = 32.0;
+const APP_SEAT_RADIUS: f32 = 10.0;
+const APP_ICON_PX: f32 = 20.0;
 const ROW_HEAD_GAP_PX: f32 = 8.0;
 const NAME_TEXT_PX: f32 = text::BODY_S + 0.5;
 const COUNT_GAP_PX: f32 = 6.0;
-const PERCENT_TEXT_PX: f32 = text::BODY;
+/// The stream-count chip beside an app's name.
+const COUNT_CHIP_H: f32 = 18.0;
+const PERCENT_TEXT_PX: f32 = text::BODY_S;
+/// The level pill at the end of a row.
+const PERCENT_PILL_H: f32 = 24.0;
+const PERCENT_PILL_PAD_X: f32 = 8.0;
+/// A status pill's tint over its surface (coral muted, amber boosted).
+const STATUS_FILL_ALPHA: f32 = 0.14;
 /// The output picker: a round icon button the height of a pill.
 const OUTPUT_ICON_PX: f32 = 13.0;
 /// Joins a row's title and the output it plays on.
@@ -391,7 +407,20 @@ fn name_line(g: &AppGroup, palette: &MandaraPalette) -> impl IntoElement {
         .min_w(px(0.0))
         .child(div().min_w(px(0.0)).text_size(px(NAME_TEXT_PX)).font_weight(FontWeight::MEDIUM).truncate().child(g.name.clone()))
         .when(g.count() > 1, |el| {
-            el.child(div().flex_none().text_size(px(text::LABEL)).font_features(tabular_nums()).text_color(palette.on_surface_variant.hsla()).child(tf("{n} streams", &[("n", &g.count())])))
+            el.child(
+                div()
+                    .flex_none()
+                    .h(px(COUNT_CHIP_H))
+                    .px(px(tokens::XS))
+                    .rounded_full()
+                    .bg(palette.surface_container_high.hsla())
+                    .flex()
+                    .items_center()
+                    .text_size(px(text::LABEL))
+                    .font_features(tabular_nums())
+                    .text_color(palette.on_surface_variant.hsla())
+                    .child(tf("{n} streams", &[("n", &g.count())])),
+            )
         })
 }
 
@@ -486,16 +515,28 @@ pub(super) fn mute_pill(g: &AppGroup, rc: &RowCx<'_>) -> AnyElement {
     .into_any_element()
 }
 
-/// The percentage, tabular; amber when boosted past 100 %.
+/// The percentage in a tonal pill, tabular; amber when boosted past 100 %.
 pub(super) fn percent(volume: f32, muted: bool, palette: &MandaraPalette) -> impl IntoElement {
-    let color = if muted {
-        palette.on_surface_variant
+    let (color, fill) = if muted {
+        (palette.on_surface_variant, palette.urgent_coral.with_alpha(STATUS_FILL_ALPHA))
     } else if volume > UNITY_VOLUME {
-        readable(palette.warning_amber, palette)
+        (readable(palette.warning_amber, palette), palette.warning_amber.with_alpha(STATUS_FILL_ALPHA))
     } else {
-        palette.on_surface
+        (palette.on_surface, palette.surface_container_high)
     };
-    div().flex_none().font_features(tabular_nums()).text_size(px(PERCENT_TEXT_PX)).font_weight(FontWeight::MEDIUM).text_color(color.hsla()).child(volume_text(volume))
+    div()
+        .flex_none()
+        .h(px(PERCENT_PILL_H))
+        .px(px(PERCENT_PILL_PAD_X))
+        .rounded_full()
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .font_features(tabular_nums())
+        .text_size(px(PERCENT_TEXT_PX))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(color.hsla())
+        .child(ltr_isolate(&volume_text(volume)))
 }
 
 /// The output picker: a click sends the app to the next output (shown only
@@ -533,14 +574,16 @@ fn subtitle(g: &AppGroup, rc: &RowCx<'_>, cx: &App) -> SharedString {
     if title.is_empty() { label.to_string().into() } else { format!("{title}{SUBTITLE_SEPARATOR}{label}").into() }
 }
 
-/// A full app row for the sound panel.
+/// A full app row for the sound panel: a tonal block with the app's seat,
+/// name and level over its slider.
 pub(super) fn panel_row(g: &AppGroup, rc: &RowCx<'_>, cx: &App) -> AnyElement {
     let p = rc.palette;
     let (volume, muted) = (shown_volume(g, rc), rc.tap.borrow().muted(g));
     let subtitle = subtitle(g, rc, cx);
     let output = output_button(g, rc);
-    div()
+    tonal_card(p.surface_container, ROW_RADIUS, p)
         .h(px(ROW_H))
+        .p(px(ROW_PAD))
         .flex()
         .flex_col()
         .when(g.corked, |el| el.opacity(PAUSED_OPACITY))
@@ -550,7 +593,17 @@ pub(super) fn panel_row(g: &AppGroup, rc: &RowCx<'_>, cx: &App) -> AnyElement {
                 .row()
                 .items_center()
                 .gap(px(ROW_HEAD_GAP_PX))
-                .child(crate::plugins::workspaces::app_icon(&g.icon_key, APP_ICON_PX, p.on_surface, false, p))
+                .child(
+                    div()
+                        .size(px(APP_SEAT_PX))
+                        .flex_none()
+                        .rounded(px(crate::style::radius(APP_SEAT_RADIUS)))
+                        .bg(p.surface_container_high.hsla())
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(crate::plugins::workspaces::app_icon(&g.icon_key, APP_ICON_PX, p.on_surface, false, p)),
+                )
                 .child(
                     div()
                         .flex_1()

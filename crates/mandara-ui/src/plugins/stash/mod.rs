@@ -48,6 +48,9 @@ use mandara_core::ToGpui as _;
 use mandara_theme::MandaraPalette;
 use serde_json::json;
 
+use crate::bidi::Bidi as _;
+use crate::kit::text;
+
 pub use edges::{catchers, shake_hook};
 use model::{AddArg, Item, ItemKind, Shelf, StashState, Target};
 
@@ -1360,12 +1363,17 @@ fn output_size(name: &str, cx: &App) -> (f32, f32) {
 
 // ── Bar item, tray, commands ─────────────────────────────────────────────
 
-/// The item count on a minimized shelf's tray icon: size and inset.
-const TRAY_COUNT_PX: f32 = 8.0;
+/// The item count on a minimized shelf's tray icon: its inset.
 const TRAY_COUNT_INSET: f32 = 1.0;
 /// Bar chip size.
 const BAR_ICON_PX: f32 = 15.0;
 const BAR_GAP_PX: f32 = 5.0;
+/// The count's pill beside the bar icon.
+const BAR_PILL_H: f32 = 18.0;
+const BAR_PILL_PAD: f32 = 6.0;
+/// A tray icon's count badge: its text size and the badge around it.
+const TRAY_BADGE: f32 = 14.0;
+const TRAY_BADGE_TEXT: f32 = 9.0;
 
 fn counts(cx: &App) -> (usize, usize, usize) {
     entity_ref(cx).map_or((0, 0, 0), |e| {
@@ -1401,7 +1409,24 @@ fn bar_view(palette: &MandaraPalette, cx: &mut App) -> AnyElement {
         .items_center()
         .gap(px(BAR_GAP_PX))
         .child(crate::icons::icon("stash", crate::style::bar_icon(BAR_ICON_PX), if minimized > 0 && to_bar { palette.primary } else { palette.on_surface }))
-        .when_some(label, |el, n| el.child(div().font_features(crate::fonts::tabular_nums()).text_color(palette.on_surface_variant.hsla()).child(n.to_string())))
+        .when_some(label, |el, n| {
+            el.child(
+                div()
+                    .h(px(BAR_PILL_H))
+                    .min_w(px(BAR_PILL_H))
+                    .px(px(BAR_PILL_PAD))
+                    .rounded_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(palette.surface_container_high.hsla())
+                    .font_features(crate::fonts::tabular_nums())
+                    .text_size(px(text::CAPTION))
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .text_color(palette.on_surface_variant.hsla())
+                    .child(crate::bidi::ltr_isolate(&n.to_string())),
+            )
+        })
         .drag_over::<ExternalPaths>(move |s, _, _, _| s.opacity(0.7))
         .drag_over::<ExternalData>(move |s, _, _, _| s.opacity(0.7))
         .on_drop(|paths: &ExternalPaths, _, cx| {
@@ -1439,7 +1464,25 @@ pub fn tray_cells(palette: &MandaraPalette, cell: f32, icon_px: f32, cx: &mut Ap
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover.hsla()))
                 .child(crate::icons::icon("stash", icon_px, palette.primary))
-                .child(div().absolute().top(px(TRAY_COUNT_INSET)).right(px(TRAY_COUNT_INSET)).text_size(px(TRAY_COUNT_PX)).text_color(palette.on_surface_variant.hsla()).child(n.to_string()))
+                .child(
+                    div()
+                        .absolute()
+                        .top(px(TRAY_COUNT_INSET))
+                        .inset_end(px(TRAY_COUNT_INSET))
+                        .h(px(TRAY_BADGE))
+                        .min_w(px(TRAY_BADGE))
+                        .px(px(TRAY_COUNT_INSET))
+                        .rounded_full()
+                        .bg(palette.primary_container.hsla())
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .font_features(crate::fonts::tabular_nums())
+                        .text_size(px(TRAY_BADGE_TEXT))
+                        .font_weight(gpui::FontWeight::SEMIBOLD)
+                        .text_color(palette.primary.hsla())
+                        .child(n.to_string()),
+                )
                 .on_click(move |_, _, cx| restore_shelf(id, cx))
                 .into_any_element()
         })

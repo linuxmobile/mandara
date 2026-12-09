@@ -78,8 +78,9 @@ const PREVIEW_SHARE: f32 = 0.56;
 const HERO_PAD_PX: f32 = SPACE_18_PX;
 const HERO_RADIUS_PX: f32 = SHAPE_XL_PX;
 const PREVIEW_RADIUS_PX: f32 = SHAPE_MD_PX;
-/// The Generate button.
-const GENERATE_H_PX: f32 = DIM_44_PX;
+/// The Generate button: the page's one filled action, at Material's
+/// comfortable main-action height.
+const GENERATE_H_PX: f32 = DIM_48_PX;
 /// Progress bar height, and the smallest share it draws (reads "started").
 const PROGRESS_H_PX: f32 = DIM_6_PX;
 const PROGRESS_MIN: f32 = 0.03;
@@ -92,7 +93,6 @@ const STALE_ALPHA: f32 = ALPHA_75;
 /// Slider rows: label, slider and value columns.
 const SLIDER_W_PX: f32 = DIM_180_PX;
 const VALUE_W_PX: f32 = DIM_64_PX;
-const ROW_H_PX: f32 = DIM_34_PX;
 /// Swatch strips on palette tiles, and custom stop swatches.
 const STRIP_H_PX: f32 = DIM_26_PX;
 const STOP_SWATCH_PX: f32 = DIM_28_PX;
@@ -101,11 +101,25 @@ const STOP_FIELD_W_PX: f32 = DIM_96_PX;
 const PROMO_TILE_PX: f32 = DIM_56_PX;
 /// Gap between a title and its detail line.
 const LINE_GAP_PX: f32 = 2.0;
+/// The hero's header: its glyph seat and the gap to its titles.
+const HERO_SEAT_PX: f32 = DIM_40_PX;
+const HERO_HEAD_GAP_PX: f32 = SPACE_12_PX;
+/// A grouped control card inside the hero: its padding, the gap between
+/// its label and its controls, and the gap between its rows.
+const GROUP_PAD_PX: f32 = SPACE_12_PX;
+const GROUP_GAP_PX: f32 = SPACE_8_PX;
+/// A history row's thumbnail (16:9), the gap between its parts and the
+/// gap between rows in the grouped card.
+const HISTORY_THUMB_W_PX: f32 = DIM_76_PX;
+const HISTORY_THUMB_H_PX: f32 = DIM_44_PX;
+const HISTORY_ROW_GAP_PX: f32 = SPACE_12_PX;
+/// The width reserved for a progress percentage, so the track below keeps
+/// its full width whatever the number.
+const PERCENT_W_PX: f32 = DIM_56_PX;
 
 const STYLE_GRID: CardGrid = CardGrid { min_w: 168.0, max_w: 260.0, gap: SPACE_12_PX };
 const PALETTE_GRID: CardGrid = CardGrid { min_w: 150.0, max_w: 240.0, gap: SPACE_10_PX };
 const PARAM_GRID: CardGrid = CardGrid { min_w: 360.0, max_w: 620.0, gap: SPACE_14_PX };
-const RECENT_GRID: CardGrid = CardGrid { min_w: 176.0, max_w: 280.0, gap: SPACE_12_PX };
 
 /// What the panel keeps between frames (a global, dropped on leaving).
 #[derive(Default)]
@@ -243,6 +257,41 @@ fn in_label(secs: u64) -> String {
     };
     tf("in {time}", &[("time", &mandara_ui::bidi::ltr_isolate(&text))])
 }
+
+/// "just now", "5 min ago", "3 h ago", "2 d ago": how old a generated file is,
+/// in the same existing age strings other pages use.
+fn ago(at: SystemTime) -> String {
+    const MINUTE: u64 = 60;
+    const HOUR: u64 = 60 * MINUTE;
+    const DAY: u64 = 24 * HOUR;
+    let secs = SystemTime::now().duration_since(at).map(|d| d.as_secs()).unwrap_or(0);
+    if secs < MINUTE {
+        t("just now").to_string()
+    } else if secs < HOUR {
+        tf("{minutes} min ago", &[("minutes", &(secs / MINUTE))])
+    } else if secs < DAY {
+        tf("{hours} h ago", &[("hours", &(secs / HOUR))])
+    } else {
+        tf("{days} d ago", &[("days", &(secs / DAY))])
+    }
+}
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`
+/// at half its side.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> gpui::Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(SHAPE_MD_PX))
+        .bg(fill.hsla())
+        .row()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A glyph takes this share of its seat's side.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
 
 /// Opens a folder with the file manager, off the UI thread.
 pub(super) fn reveal(path: &Path) {
@@ -699,21 +748,13 @@ impl StudioView {
         // The preview, its labels and the seed controls.
         let resolution = model::still_resolution(s, g.display);
         let (rw, rh) = resolution.size();
-        let style_chip = div()
+        // The current look over the art: style and palette, readable on any
+        // image.
+        let style_tag = div()
             .absolute()
             .bottom(px(SPACE_10_PX))
             .inset_start(px(SPACE_10_PX))
-            .px(px(SPACE_10_PX))
-            .h(px(DIM_26_PX))
-            .rounded_full()
-            .row()
-            .items_center()
-            .gap(px(SPACE_6_PX))
-            .bg(p.surface_base.with_alpha(ALPHA_80).hsla())
-            .text_size(px(TEXT_12_PX))
-            .font_weight(FontWeight::MEDIUM)
-            .child(icon("brush", ICON_12_PX, p.primary))
-            .child(format!("{} · {}", tr(r.style.label()), tr(r.palette.label())));
+            .child(glass_tag("brush", format!("{} · {}", tr(r.style.label()), tr(r.palette.label())), p));
         let size_chip = div()
             .absolute()
             .top(px(SPACE_10_PX))
@@ -727,7 +768,52 @@ impl StudioView {
             .text_size(px(TEXT_11_PX))
             .font_features(mandara_ui::fonts::tabular_nums())
             .child(mandara_ui::bidi::ltr_isolate(&format!("{rw} × {rh}")));
-        let preview = div().relative().child(picture(main, preview_w, preview_h, PREVIEW_RADIUS_PX, stale, p)).child(style_chip).child(size_chip);
+        let has_main = main.is_some();
+        let preview = div()
+            .relative()
+            .child(picture(main, preview_w, preview_h, PREVIEW_RADIUS_PX, stale, p))
+            // No picture yet: the preview's own empty state, not a bare box.
+            .when(!has_main, |el| {
+                el.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .row()
+                        .flex_col()
+                        .items_center()
+                        .justify_center()
+                        .gap(px(SPACE_6_PX))
+                        .child(seat("brush", DIM_40_PX, p.primary_container, p.primary))
+                        .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("Preview"))),
+                )
+            })
+            .child(style_tag)
+            .child(size_chip);
+
+        // The hero's header: the plugin's glyph on its one strong tone, the
+        // title and what the page is for, and the recipe action at the end.
+        let head = div()
+            .row()
+            .flex_wrap()
+            .items_center()
+            .gap(px(HERO_HEAD_GAP_PX))
+            .child(seat("brush", HERO_SEAT_PX, p.primary_container, p.primary))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_3_PX))
+                    .child(div().font_family(fonts.display.clone()).text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Wallpaper generator")))
+                    .child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Design a wallpaper, then generate it at full size. Every file remembers its recipe, so you can remix it later.")))),
+            )
+            .child(pill("wallgen-surprise", "dice", t("Surprise me"), false, p).on_click(move |_: &ClickEvent, _, cx| {
+                edit(dark, cx, |s, r| {
+                    let keep = s.seed_locked.then_some(r.seed);
+                    *r = model::random_recipe(None, model::fresh_seed(), r.light, keep);
+                });
+            }));
 
         let locked = s.seed_locked;
         let seed_row = div()
@@ -754,14 +840,7 @@ impl StudioView {
             }))
             .child(icon_button("wallgen-lock", if locked { "lock" } else { "lock-open" }, tk("Lock the layout: shuffles and variations keep this seed"), locked, p).on_click(|_: &ClickEvent, _, cx| {
                     wg::update_settings(cx, |s| s.seed_locked = !s.seed_locked)
-                }))
-            .child(div().flex_1())
-            .child(pill("wallgen-surprise", "dice", t("Surprise me"), false, p).on_click(move |_: &ClickEvent, _, cx| {
-                edit(dark, cx, |s, r| {
-                    let keep = s.seed_locked.then_some(r.seed);
-                    *r = model::random_recipe(None, model::fresh_seed(), r.light, keep);
-                });
-            }));
+                }));
 
         // Variations: click to adopt, refresh for new ones.
         let var_gap = SPACE_8_PX;
@@ -834,19 +913,20 @@ impl StudioView {
             .rounded(px(HERO_RADIUS_PX))
             .bg(p.surface_container_low.hsla())
             .p(px(HERO_PAD_PX))
+            .row()
+            .flex_col()
+            .gap(px(SPACE_18_PX))
+            .child(head)
             .child(body)
             .into_any_element()
     }
 
-    /// The hero's right column: title, look, size, format, actions, result.
+    /// The hero's right column: look, size, format, actions, result.
     fn wallgen_controls(&mut self, s: &WallgenSettings, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> (AnyElement, AnyElement) {
-        let fonts = mandara_ui::fonts::fonts(cx);
-        let title = div()
-            .row()
-            .flex_col()
-            .gap(px(SPACE_3_PX))
-            .child(div().font_family(fonts.display.clone()).text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Wallpaper generator")))
-            .child(div().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Design a wallpaper, then generate it at full size. Every file remembers its recipe, so you can remix it later."))));
+        // A labeled block of choice pills, all three grouped in one tonal card.
+        let block = |title: &'static str, controls: AnyElement| {
+            div().row().flex_col().gap(px(SPACE_6_PX)).child(label(t(title), p)).child(controls)
+        };
 
         // Light / dark.
         let tones = [(WallgenTone::Theme, tk("Follow theme")), (WallgenTone::Dark, tk("Dark")), (WallgenTone::Light, tk("Light"))];
@@ -895,7 +975,7 @@ impl StudioView {
                 WallgenFormat::Lossless => sample(WallgenFormat::Webp).zip(sample(WallgenFormat::Png)).map(|(w, p)| logic::estimate_smallest(w, p, sample_px, target_px)),
                 _ => sample(format).map(|b| logic::estimate_bytes(format, b, sample_px, target_px)),
             };
-            let estimate = bytes.map(|b| tf("≈ {size}", &[("size", &model::human_bytes(b))]));
+            let estimate = bytes.map(|b| tf("≈ {size}", &[("size", &mandara_ui::bidi::ltr_isolate(&model::human_bytes(b)))]));
             div()
                 .id(SharedString::from(format!("wallgen-format-{}", format.id())))
                 .flex_1()
@@ -936,7 +1016,7 @@ impl StudioView {
             .text_size(px(TEXT_14_PX))
             .font_weight(FontWeight::SEMIBOLD)
             .hover(|st| st.opacity(ALPHA_90))
-            .active(|st| st.opacity(ALPHA_75))
+            .active(|st| st.opacity(ALPHA_75).rounded(px(SHAPE_MD_PX)))
             .child(icon("brush", ICON_17_PX, if running { p.on_surface_variant } else { p.on_primary }))
             .child(t("Generate wallpaper"))
             .when(!running, |el| {
@@ -963,13 +1043,14 @@ impl StudioView {
             .gap(px(SPACE_8_PX))
             .p(px(SPACE_12_PX))
             .rounded(px(SHAPE_LG_PX))
-            .bg(p.surface_container_high.with_alpha(ALPHA_60).hsla())
+            .bg(p.surface_container.hsla())
             .child(
                 div()
                     .row()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(SPACE_8_PX))
-                    .child(icon("play", ICON_14_PX, p.tertiary))
+                    .child(seat("play", DIM_32_PX, p.surface_container_high, p.tertiary))
                     .child(div().flex_1().min_w_0().row().flex_col().child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).child(t("Video loop"))).child(div().truncate().text_size(px(TEXT_11_PX)).text_color(p.on_surface_variant.hsla()).child(tf("Seamless AV1 loop at {size}", &[("size", &mandara_ui::bidi::ltr_isolate(&format!("{vw} × {vh}")))]))))
                     .when(!running, |el| {
                         el.child(pill("wallgen-video", "play", t("Generate loop"), false, p).on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
@@ -996,15 +1077,18 @@ impl StudioView {
         let folder = self.wallgen_folder_field(s, cx);
         let apply = s.apply;
         let output = div()
+            .rounded(px(SHAPE_LG_PX))
+            .bg(p.surface_container.hsla())
+            .p(px(GROUP_PAD_PX))
             .row()
             .flex_col()
-            .gap(px(SPACE_8_PX))
+            .gap(px(GROUP_GAP_PX))
             .child(
                 div()
                     .row()
                     .items_center()
                     .gap(px(SPACE_8_PX))
-                    .child(icon("folder", ICON_14_PX, p.on_surface_variant))
+                    .child(seat("folder", DIM_32_PX, p.surface_container_high, p.on_surface_variant))
                     .child(div().flex_1().min_w_0().child(folder))
                     .child(icon_button("wallgen-open-folder", "external", tk("Show in folder"), false, p).on_click(move |_: &ClickEvent, _, _| {
                         let _ = std::fs::create_dir_all(&dir);
@@ -1014,10 +1098,14 @@ impl StudioView {
             .child(
                 div()
                     .id("wallgen-apply")
+                    .h(px(DIM_44_PX))
+                    .px(px(SPACE_8_PX))
+                    .rounded(px(SHAPE_MD_PX))
                     .row()
                     .items_center()
                     .gap(px(SPACE_10_PX))
                     .cursor_pointer()
+                    .hover(|st| st.bg(p.on_surface.with_alpha(ALPHA_5).hsla()))
                     .child(div().flex_1().text_size(px(TEXT_12_5_PX)).child(t("Set as wallpaper when it's done")))
                     .child(form::switch(apply, p))
                     .on_click(|_: &ClickEvent, _, cx| {
@@ -1025,14 +1113,21 @@ impl StudioView {
                     }),
             );
 
+        let look = div()
+            .rounded(px(SHAPE_LG_PX))
+            .bg(p.surface_container.hsla())
+            .p(px(GROUP_PAD_PX))
+            .row()
+            .flex_col()
+            .gap(px(SPACE_12_PX))
+            .child(block("Tone", tone_row.into_any_element()))
+            .child(block("Size", size_row.into_any_element()))
+            .child(block("Format", format_row.into_any_element()));
         let right = div()
             .row()
             .flex_col()
             .gap(px(SPACE_14_PX))
-            .child(title)
-            .child(div().row().flex_col().gap(px(SPACE_6_PX)).child(label(t("Mode"), p)).child(tone_row))
-            .child(div().row().flex_col().gap(px(SPACE_6_PX)).child(label(t("Size"), p)).child(size_row))
-            .child(div().row().flex_col().gap(px(SPACE_6_PX)).child(label(t("Format"), p)).child(format_row))
+            .child(look)
             .child(generate)
             .children(progress)
             .children(result)
@@ -1078,17 +1173,30 @@ impl StudioView {
             (false, None, true) => t("Starting the loop…").to_string(),
             (false, None, false) => t("Rendering at full size…").to_string(),
         };
+        // The fraction as its own large tabular readout (the sentence above
+        // already carries it for loops, so only a still's sweep goes without).
+        let percent = job.progress.map(|f| format!("{}%", (f * 100.0).round() as u32));
+        let has_percent = percent.is_some();
         div()
+            .rounded(px(SHAPE_LG_PX))
+            .bg(p.surface_container.hsla())
+            .p(px(GROUP_PAD_PX))
             .row()
             .flex_col()
-            .gap(px(SPACE_8_PX))
+            .gap(px(GROUP_GAP_PX))
             .child(
                 div()
                     .row()
                     .items_center()
                     .gap(px(SPACE_8_PX))
-                    .child(div().flex_1().text_size(px(TEXT_12_5_PX)).font_features(mandara_ui::fonts::tabular_nums()).child(text))
-                    .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(format!("{:.0} {}", job.seconds, t("s"))))
+                    .child(seat(if job.video { "play" } else { "brush" }, DIM_32_PX, p.primary_container, p.primary))
+                    .child(div().flex_1().min_w_0().text_size(px(TEXT_12_5_PX)).font_features(mandara_ui::fonts::tabular_nums()).child(text))
+                    .when_some(percent, |el, pct| {
+                        el.child(div().w(px(PERCENT_W_PX)).flex_none().text_end().text_size(px(TEXT_17_PX)).font_weight(FontWeight::SEMIBOLD).font_features(mandara_ui::fonts::tabular_nums()).text_color(p.primary.hsla()).child(mandara_ui::bidi::ltr_isolate(&pct)))
+                    })
+                    .when(!has_percent, |el| {
+                        el.child(div().flex_none().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(format!("{:.0} {}", job.seconds, t("s"))))
+                    })
                     .when(!job.cancelling, |el| {
                         el.child(pill("wallgen-cancel", "close", t("Cancel"), false, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.wallgen_cancel(cx))))
                     }),
@@ -1109,7 +1217,20 @@ impl StudioView {
     fn wallgen_result(&mut self, res: Result<Made, String>, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let made = match res {
             Ok(m) => m,
-            Err(e) => return form::note(&e, true, p),
+            // A failed job keeps its reason, in the error's own tone and with
+            // its glyph so it never reads by colour alone.
+            Err(e) => {
+                return div()
+                    .rounded(px(SHAPE_LG_PX))
+                    .bg(p.urgent_coral.with_alpha(ALPHA_8).hsla())
+                    .p(px(GROUP_PAD_PX))
+                    .row()
+                    .items_start()
+                    .gap(px(SPACE_12_PX))
+                    .child(seat("alert", DIM_32_PX, p.urgent_coral.with_alpha(ALPHA_16), p.urgent_coral))
+                    .child(div().flex_1().min_w_0().text_size(px(TEXT_12_5_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface.hsla()).child(mandara_ui::bidi::paragraph(e)))
+                    .into_any_element();
+            }
         };
         let name = made.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let detail = format!("{} × {} · {} · {:.1} {}", made.width, made.height, model::human_bytes(made.bytes), made.seconds, t("s"));
@@ -1126,7 +1247,7 @@ impl StudioView {
                     .row()
                     .items_center()
                     .gap(px(SPACE_8_PX))
-                    .child(icon(if made.video { "play" } else { "check" }, ICON_15_PX, p.success_emerald))
+                    .child(seat(if made.video { "play" } else { "check" }, DIM_32_PX, p.success_emerald.with_alpha(ALPHA_16), p.success_emerald))
                     .child(
                         div()
                             .flex_1()
@@ -1142,7 +1263,7 @@ impl StudioView {
                     .row()
                     .flex_wrap()
                     .gap(px(SPACE_6_PX))
-                    .child(pill("wallgen-result-set", "image", t("Set as wallpaper"), true, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                    .child(pill("wallgen-result-set", "image", t("Set as wallpaper"), false, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                         form::shell(vec!["wallpaper".into(), "set".into(), set_path.display().to_string()], cx, |_, res, cx| {
                             if let Err(e) = res {
                                 st(cx).result = Some(Err(e));
@@ -1175,10 +1296,10 @@ impl StudioView {
                 let image = g.images.get(&logic::key(&style_recipe(style, r), THUMB_W, THUMB_H)).cloned();
                 div()
                     .id(SharedString::from(format!("wallgen-style-{}", style.id())))
-                    .p(px(SPACE_6_PX))
+                    .p(px(SPACE_8_PX))
                     .rounded(px(SHAPE_LG_PX))
                     .cursor_pointer()
-                    .bg(if active { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+                    .bg(if active { p.primary_container.hsla() } else { p.surface_container_low.hsla() })
                     .hover(|st| st.bg(p.primary.with_alpha(ALPHA_8).hsla()))
                     .active(|st| st.opacity(ALPHA_80))
                     .child(picture(image, thumb_w, thumb_h, SHAPE_MD_PX, false, p))
@@ -1216,12 +1337,27 @@ impl StudioView {
                     .into_any_element()
             })
             .collect();
+        let body = if cards.is_empty() {
+            div()
+                .rounded(px(SHAPE_XL_PX))
+                .bg(p.surface_container_low.hsla())
+                .py(px(SPACE_22_PX))
+                .row()
+                .flex_col()
+                .items_center()
+                .gap(px(SPACE_6_PX))
+                .child(icon("brush", ICON_22_PX, p.on_surface_variant.with_alpha(ALPHA_60)))
+                .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Nothing here yet")))
+                .into_any_element()
+        } else {
+            fit.render(cards)
+        };
         div()
             .row()
             .flex_col()
             .gap(px(SPACE_14_PX))
             .child(section_head(t("Styles"), t("Twelve looks, each with its own controls. Previews use your palette and seed."), Vec::new(), fonts.display.clone(), p))
-            .child(fit.render(cards))
+            .child(body)
             .into_any_element()
     }
 
@@ -1235,9 +1371,9 @@ impl StudioView {
             div()
                 .id(id)
                 .p(px(SPACE_8_PX))
-                .rounded(px(SHAPE_MD_PX))
+                .rounded(px(SHAPE_LG_PX))
                 .cursor_pointer()
-                .bg(if active { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+                .bg(if active { p.primary_container.hsla() } else { p.surface_container_low.hsla() })
                 .hover(|st| st.bg(p.primary.with_alpha(ALPHA_8).hsla()))
                 .active(|st| st.opacity(ALPHA_80))
                 .row()
@@ -1396,7 +1532,7 @@ impl StudioView {
                     let spec: &'static ParamSpec = spec;
                     let v = r.param(spec.key);
                     div()
-                        .h(px(ROW_H_PX))
+                        .h(px(DIM_44_PX))
                         .row()
                         .items_center()
                         .gap(px(SPACE_10_PX))
@@ -1405,7 +1541,7 @@ impl StudioView {
                             let value = logic::from_fraction(spec, f);
                             edit(dark, cx, move |_, r| r.set_param(spec.key, value));
                         })))
-                        .child(div().w(px(VALUE_W_PX)).flex_none().text_end().text_size(px(TEXT_12_PX)).font_features(mandara_ui::fonts::tabular_nums()).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::ltr_isolate(&logic::value_label(spec, v))))
+                        .child(div().w(px(VALUE_W_PX)).flex_none().text_end().text_size(px(TEXT_15_PX)).font_weight(FontWeight::SEMIBOLD).font_features(mandara_ui::fonts::tabular_nums()).text_color(p.on_surface.hsla()).child(mandara_ui::bidi::ltr_isolate(&logic::value_label(spec, v))))
                 });
                 div()
                     .clip_rounded()
@@ -1466,15 +1602,13 @@ impl StudioView {
     fn wallgen_recent(&mut self, s: &WallgenSettings, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let fonts = mandara_ui::fonts::fonts(cx);
         let dir = s.output_dir(&mandara_config::paths::wallpaper_dir(&cfg.wallpaper.directory));
-        let shown = st(cx).recent.as_ref().map_or(0, Vec::len);
-        let fit = grid::fit(self.page.column_w, RECENT_GRID).balanced(shown);
-        let thumb_w = fit.card_w;
-        let thumb_h = (thumb_w * ASPECT).floor();
         let g = st(cx);
         let confirm = g.confirm_delete.clone();
         let list = g.recent.clone();
         let recent_thumbs = g.recent_thumbs.clone();
-        let tiles: Vec<AnyElement> = list
+        // History rows, newest first: the picture, what it is and when it was
+        // made, then its actions as pills. One grouped tonal card, no dividers.
+        let rows: Vec<AnyElement> = list
             .unwrap_or_default()
             .into_iter()
             .map(|e| {
@@ -1483,42 +1617,63 @@ impl StudioView {
                 let confirming = confirm.as_ref() == Some(&e.path);
                 let (remix, set, del) = (e.recipe.clone(), e.path.clone(), e.path.clone());
                 let slug = SharedString::from(format!("{:x}", logic::key(&e.recipe, e.bytes as u32, 0)));
+                let meta = format!("{} · {}", model::human_bytes(e.bytes), mandara_ui::bidi::ltr_isolate(&ago(e.modified)));
                 div()
                     .row()
-                    .flex_col()
-                    .gap(px(SPACE_6_PX))
+                    .items_center()
+                    .gap(px(HISTORY_ROW_GAP_PX))
+                    .p(px(SPACE_6_PX))
+                    .rounded(px(SHAPE_LG_PX))
+                    .hover(|st| st.bg(p.surface_container_high.hsla()))
                     .child(
                         div()
                             .relative()
-                            .w(px(thumb_w))
-                            .h(px(thumb_h))
-                            .rounded(px(SHAPE_MD_PX))
+                            .w(px(HISTORY_THUMB_W_PX))
+                            .h(px(HISTORY_THUMB_H_PX))
+                            .flex_none()
+                            .rounded(px(SHAPE_SM_PX))
                             .clip_rounded()
                             .bg(p.surface_container_high.hsla())
                             .child(match thumb {
                                 Some(t) => img(t).size_full().object_fit(gpui::ObjectFit::Cover).into_any_element(),
-                                None => div().size_full().row().items_center().justify_center().child(icon("image", ICON_22_PX, p.on_surface_variant.with_alpha(ALPHA_50))).into_any_element(),
+                                None => div().size_full().row().items_center().justify_center().child(icon("image", ICON_15_PX, p.on_surface_variant.with_alpha(ALPHA_50))).into_any_element(),
                             })
                             .when(e.video, |el| {
-                                el.child(glass_tag("play", t("Video"), p).absolute().top(px(SPACE_8_PX)).inset_start(px(SPACE_8_PX)))
-                            })
-                            // The actions float on the picture in a glass pill.
-                            .child(
-                                div()
-                                    .absolute()
-                                    .bottom(px(SPACE_8_PX))
-                                    .inset_end(px(SPACE_8_PX))
-                                    .p(px(SPACE_3_PX))
-                                    .rounded_full()
-                                    .row()
-                                    .items_center()
-                                    .gap(px(SPACE_3_PX))
-                                    .bg(p.surface_base.with_alpha(ALPHA_80).hsla())
-                                    .child(icon_button(SharedString::from(format!("wallgen-recent-remix-{slug}")), "sliders", tk("Remix: load its recipe"), false, p).on_click(move |_: &ClickEvent, _, cx| {
+                                el.child(
+                                    div()
+                                        .absolute()
+                                        .bottom(px(SPACE_3_PX))
+                                        .inset_end(px(SPACE_3_PX))
+                                        .size(px(DIM_20_PX))
+                                        .rounded_full()
+                                        .bg(p.surface_base.with_alpha(ALPHA_80).hsla())
+                                        .row()
+                                        .items_center()
+                                        .justify_center()
+                                        .child(icon("play", ICON_10_PX, p.primary)),
+                                )
+                            }),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .row()
+                            .flex_col()
+                            .gap(px(LINE_GAP_PX))
+                            .child(div().id(SharedString::from(format!("wallgen-recent-name-{slug}"))).truncate().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).tooltip(super::compositor_page::tip(name, p)).child(tr(e.recipe.style.label())))
+                            .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(meta)),
+                    )
+                    .child(
+                        div()
+                            .row()
+                            .items_center()
+                            .gap(px(SPACE_4_PX))
+                            .child(icon_button(SharedString::from(format!("wallgen-recent-remix-{slug}")), "sliders", tk("Remix: load its recipe"), false, p).on_click(move |_: &ClickEvent, _, cx| {
                                 let recipe = remix.clone();
                                 wg::update_settings(cx, move |s| {
-                                                    model::store_recipe(s, &recipe)
-                                                });
+                                    model::store_recipe(s, &recipe)
+                                });
                             }))
                             .child(icon_button(SharedString::from(format!("wallgen-recent-set-{slug}")), "image", tk("Set as wallpaper"), false, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                                 form::shell(vec!["wallpaper".into(), "set".into(), set.display().to_string()], cx, |_, _, _| {});
@@ -1537,7 +1692,7 @@ impl StudioView {
                                     .gap(px(SPACE_4_PX))
                                     .cursor_pointer()
                                     .bg(if confirming { p.urgent_coral.hsla() } else { p.surface_container_high.hsla() })
-                                    .text_color(p.on_primary.hsla())
+                                    .text_color(if confirming { p.on_primary.hsla() } else { p.urgent_coral.hsla() })
                                     .text_size(px(TEXT_11_5_PX))
                                     .hover(|st| st.opacity(ALPHA_85))
                                     .active(|st| st.opacity(ALPHA_70))
@@ -1559,21 +1714,11 @@ impl StudioView {
                                         cx.notify();
                                     })),
                             ),
-                    ),
-                    )
-                    .child(
-                        div()
-                            .px(px(SPACE_4_PX))
-                            .row()
-                            .items_center()
-                            .gap(px(SPACE_8_PX))
-                            .child(div().id(SharedString::from(format!("wallgen-recent-name-{slug}"))).flex_1().min_w_0().truncate().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::MEDIUM).tooltip(super::compositor_page::tip(name, p)).child(tr(e.recipe.style.label())))
-                            .child(div().flex_none().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(model::human_bytes(e.bytes))),
                     )
                     .into_any_element()
             })
             .collect();
-        let count = tiles.len();
+        let count = rows.len();
         let open = dir.clone();
         let trailing = vec![pill("wallgen-recent-open", "folder", t("Open folder"), false, p).on_click(move |_: &ClickEvent, _, _| {
             let _ = std::fs::create_dir_all(&open);
@@ -1593,7 +1738,15 @@ impl StudioView {
                 .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(if st(cx).recent_loading { t("Looking for generated wallpapers…") } else { t("Nothing generated yet. Your wallpapers appear here.") }))
                 .into_any_element()
         } else {
-            fit.render(tiles).into_any_element()
+            div()
+                .rounded(px(SHAPE_XL_PX))
+                .bg(p.surface_container_low.hsla())
+                .p(px(SPACE_6_PX))
+                .row()
+                .flex_col()
+                .gap(px(SPACE_3_PX))
+                .children(rows)
+                .into_any_element()
         };
         div()
             .row()
@@ -1625,7 +1778,7 @@ impl StudioView {
             .items_center()
             .gap(px(SPACE_12_PX))
             .cursor_pointer()
-            .child(div().size(px(DIM_40_PX)).flex_none().rounded(px(SHAPE_MD_PX)).bg(if on { p.primary_container.hsla() } else { p.surface_container_high.hsla() }).row().items_center().justify_center().child(icon("clock", ICON_17_PX, if on { p.primary } else { p.on_surface_variant })))
+            .child(seat("clock", DIM_40_PX, if on { p.primary_container } else { p.surface_container_high }, if on { p.primary } else { p.on_surface_variant }))
             .child(
                 div()
                     .flex_1()
@@ -1640,6 +1793,35 @@ impl StudioView {
             .on_click(|_: &ClickEvent, _, cx| {
                 wg::update_settings(cx, |s| s.schedule.enabled = !s.schedule.enabled)
             });
+
+        // The schedule at a glance: interval, mode, kind and how many stay.
+        let mode_name = match s.schedule.mode {
+            ScheduleMode::Random => t("A random style"),
+            ScheduleMode::Variation => t("A variation of my recipe"),
+            ScheduleMode::Reseed => t("My recipe, new layout"),
+        };
+        let kept = if s.schedule.keep == 0 { t("All").to_string() } else { s.schedule.keep.to_string() };
+        let summary: Vec<AnyElement> = [
+            ("clock", schedule::every_label(s.schedule.every_minutes)),
+            ("dice", mode_name.to_string()),
+            (if s.schedule.kind == WallgenKind::Video { "play" } else { "image" }, tr(if s.schedule.kind == WallgenKind::Video { tk("Video loop") } else { tk("Still image") }).to_string()),
+            ("layers", kept),
+        ]
+        .into_iter()
+        .map(|(icon_name, text)| {
+            div()
+                .h(px(DIM_24_PX))
+                .px(px(SPACE_8_PX))
+                .rounded_full()
+                .bg(p.surface_container_high.hsla())
+                .row()
+                .items_center()
+                .gap(px(SPACE_4_PX))
+                .child(icon(icon_name, ICON_12_PX, p.on_surface_variant))
+                .child(div().text_size(px(TEXT_11_PX)).text_color(p.on_surface_variant.hsla()).child(text))
+                .into_any_element()
+        })
+        .collect();
 
         let every = logic::EVERY_CHOICES.map(|m| {
             chip(SharedString::from(format!("wallgen-every-{m}")), schedule::every_label(m), s.schedule.every_minutes == m, p).on_click(move |_: &ClickEvent, _, cx| {
@@ -1676,12 +1858,12 @@ impl StudioView {
         };
         let apply = s.schedule.apply;
         let body = div()
+            .rounded(px(SHAPE_LG_PX))
+            .bg(p.surface_container.hsla())
+            .p(px(GROUP_PAD_PX))
             .row()
             .flex_col()
             .gap(px(SPACE_12_PX))
-            .pt(px(SPACE_14_PX))
-            .border_t_1()
-            .border_color(p.outline.with_alpha(ALPHA_12).hsla())
             .when(!on, |el| el.opacity(ALPHA_60))
             .child(line(tk("Every"), div().row().flex_wrap().gap(px(SPACE_6_PX)).children(every).into_any_element()))
             .child(line(tk("Make"), div().row().flex_wrap().gap(px(SPACE_6_PX)).children(mode_row).into_any_element()))
@@ -1698,7 +1880,20 @@ impl StudioView {
             .flex_col()
             .gap(px(SPACE_14_PX))
             .child(section_head(t("Schedule"), t("Opt-in: a fresh wallpaper every few hours. Missed runs never pile up; older files are cleaned up."), Vec::new(), fonts.display.clone(), p))
-            .child(div().id("wallgen-schedule").clip_rounded().rounded(px(SHAPE_XL_PX)).bg(p.surface_container_low.hsla()).p(px(SPACE_16_PX)).row().flex_col().child(header).child(body))
+            .child(
+                div()
+                    .id("wallgen-schedule")
+                    .clip_rounded()
+                    .rounded(px(SHAPE_XL_PX))
+                    .bg(p.surface_container_low.hsla())
+                    .p(px(SPACE_16_PX))
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_14_PX))
+                    .child(header)
+                    .child(div().row().flex_wrap().gap(px(SPACE_6_PX)).when(!on, |el| el.opacity(ALPHA_60)).children(summary))
+                    .child(body),
+            )
             .into_any_element()
     }
 }

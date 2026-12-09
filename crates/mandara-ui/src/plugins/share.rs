@@ -4,13 +4,14 @@
 //! with its camera. Nothing is served until you pick something; only that
 //! one item is served (`mandara_services::share`).
 //!
-//! The panel shows what is shared (a thumbnail, the size or a text
-//! preview), the QR code on a light tile that scans in dark themes too,
-//! the link (click to copy), a countdown ring until it stops, the download
-//! count and Stop. Idle, it offers Clipboard and Latest screenshot. The bar
-//! chip appears only while sharing: a gently pulsing glyph. The server
-//! thread reports downloads and its end through a channel; the countdown
-//! and the pulse redraw only while their view is on screen. Settings
+//! The panel is a Material 3 Expressive column: a tonal header seat, the
+//! shared item as the hero (its name, kind and size or text preview), the
+//! QR code on a light tile that scans in dark themes too, the link (click
+//! to copy), a countdown ring until it stops, the download count and Stop.
+//! Idle, it offers Clipboard and Latest screenshot. The bar chip appears
+//! only while sharing: a gently pulsing glyph. The server thread reports
+//! downloads and its end through a channel; the countdown and the pulse
+//! redraw only while their view is on screen. Settings
 //! (`[plugins.settings.share]`): `minutes`, `once`. Commands:
 //! `share clipboard|text|file|screenshot|stop|status`.
 
@@ -21,10 +22,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui::{
-    AnyElement, App, FontWeight, ImageSource, InteractiveElement, IntoElement, ObjectFit, ParentElement, RenderImage, SharedString, StatefulInteractiveElement, Styled, StyledImage as _, Window, div, img,
+    AnyElement, App, Div, FontWeight, ImageSource, InteractiveElement, IntoElement, ObjectFit, ParentElement, RenderImage, SharedString, StatefulInteractiveElement, Styled, StyledImage as _, Window, div, img,
     prelude::FluentBuilder as _, px, size,
 };
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::share::{self as sh, Ended, Event, Item, Kind, Qr, Share};
@@ -34,46 +35,59 @@ use serde_json::{Value, json};
 use super::extras::{Flash, caption, toast};
 use super::model_view as fn_view;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, EXPIRY_MARGIN, HEADER_H, SMALL_ICON_PX, ViewSet, WASH_FAINT, WASH_SOFT, alpha, dot_ring, empty_state, glass_card, header, icon_chip, partner, pill_button,
-    readable, redraw_in, wash,
+    EXPIRY_MARGIN, SMALL_ICON_PX, ViewSet, alpha, dot_ring, empty_state, partner, pill_button, readable, redraw_in, rim,
 };
-use crate::bidi::Bidi as _;
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
-use crate::kit::{reveal, text, tokens};
+use crate::kit::{alpha as kit_alpha, reveal, text, tokens};
 use crate::widgets::system::format_bytes;
 
 pub const ID: &str = "share";
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous corners, grouped rows
+// without dividers, one hero (the thing being shared) and one strong tone
+// (the header's glyph seat).
 
 const PANEL_W: f32 = 420.0;
-const PAD: f32 = 14.0;
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
 const GAP: f32 = tokens::MD;
-/// Idle: the two big buttons and the command hint.
-const BIG_H: f32 = 104.0;
-const BIG_GAP_PX: f32 = 10.0;
-const BIG_ICON_PX: f32 = 40.0;
-const BIG_FILL: (f32, f32) = (0.16, 0.08);
-const BIG_HOVER: (f32, f32) = (0.24, 0.13);
-const HINT_H: f32 = 58.0;
-const HINT_PAD_PX: f32 = 12.0;
-const BUSY_H: f32 = 150.0;
-/// The item card.
-const ITEM_H: f32 = 72.0;
-const ITEM_PAD_PX: f32 = 12.0;
-const THUMB_PX: f32 = 48.0;
-const THUMB_RADIUS_PX: f32 = 10.0;
+/// Corner of the panel's outer cards, and of a nested block.
+const CARD_RADIUS: f32 = 22.0;
+const INNER_RADIUS: f32 = tokens::MD + 2.0;
+/// A card's inner padding.
+const CARD_PAD: f32 = tokens::MD;
+/// A seat's glyph as a share of the seat's side.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+/// The header: its height, glyph seat and the gap to the titles.
+const PANEL_HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::MD;
+/// The item hero: height, thumbnail side and corner, and the kind chip.
+const ITEM_H: f32 = 96.0;
+const THUMB_PX: f32 = 56.0;
+const THUMB_RADIUS_PX: f32 = 14.0;
 /// Decoded thumbnails are this many times the drawn size (sharp on HiDPI).
 const THUMB_DECODE_SCALE: f32 = 2.0;
-const ITEM_FILL: (f32, f32) = (0.14, 0.05);
+const KIND_CHIP_H: f32 = 22.0;
+const KIND_CHIP_PAD_X: f32 = 8.0;
+const KIND_CHIP_GAP: f32 = 4.0;
+/// Line height of a text preview, relative (denser than GPUI's default so
+/// two lines fit the hero).
+const PREVIEW_LEADING: f32 = 1.4;
 /// QR tile: total side, quiet zone in modules, colours (dark on light in
-/// every theme so phones read it).
+/// every theme so phones read it) and corner.
 const QR_SIDE_PX: f32 = 196.0;
 const QR_QUIET_MODULES: usize = 4;
-const QR_RADIUS_PX: f32 = 14.0;
+const QR_RADIUS_PX: f32 = 16.0;
 const QR_LIGHT: (u8, u8, u8) = (255, 255, 255);
 const QR_DARK: (u8, u8, u8) = (17, 17, 17);
+/// The QR card: its padding around the tile and the column beside it.
+const QR_CARD_H: f32 = CARD_PAD * 2.0 + QR_SIDE_PX;
 /// The column beside the QR code: countdown ring and its text.
 const RING_D_PX: f32 = 96.0;
 const RING_DOTS: usize = 30;
@@ -81,9 +95,18 @@ const RING_DOT_PX: f32 = 4.0;
 const RING_TEXT_PX: f32 = 18.0;
 const RING_TRACK: (f32, f32) = (0.12, 0.1);
 /// The link row.
-const URL_H: f32 = 34.0;
-const URL_PAD_X_PX: f32 = 12.0;
-const URL_RADIUS_PX: f32 = 12.0;
+const URL_H: f32 = 36.0;
+const URL_PAD_X_PX: f32 = 14.0;
+/// Idle: the two source tiles and the command hint.
+const BIG_H: f32 = 96.0;
+const BIG_GAP_PX: f32 = tokens::SM;
+const BIG_ICON_PX: f32 = 40.0;
+const HINT_H: f32 = 64.0;
+const HINT_SEAT: f32 = 32.0;
+/// Heights of the idle and preparing bodies, used for the panel's size.
+const SOURCE_CARD_H: f32 = CARD_PAD * 2.0 + BIG_H;
+const BUSY_H: f32 = 150.0;
+const IDLE_H: f32 = PAD * 2.0 + PANEL_HEADER_H + GAP + SOURCE_CARD_H + GAP + HINT_H;
 /// A Stop press arms the button; a second press within this confirms.
 const ARM: Duration = Duration::from_secs(3);
 /// Bar chip: glyph, pulse period, floor and frame cadence.
@@ -92,11 +115,8 @@ const PULSE_PERIOD_S: f32 = 1.8;
 const PULSE_MIN_ALPHA: f32 = 0.45;
 const PULSE_FRAME: Duration = Duration::from_millis(80);
 const SIZE_EPSILON_PX: f32 = 0.5;
-/// Gradient partners fade to this share of the accent's alpha.
-const PARTNER_FADE: f32 = 0.35;
-/// Gap between stacked text lines, and the command hint's glyph.
+/// Gap between stacked text lines.
 const LINE_GAP_PX: f32 = 2.0;
-const HINT_ICON_PX: f32 = 14.0;
 /// The open panel's countdown cadence.
 const TICK: Duration = Duration::from_secs(1);
 const SECS_PER_MINUTE: u64 = 60;
@@ -309,6 +329,54 @@ fn rgb((r, g, b): (u8, u8, u8)) -> Color {
     Color::from_rgba8(r, g, b, u8::MAX)
 }
 
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`
+/// at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(INNER_RADIUS)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card with the panel's outer corner: the shared card designs
+/// (corners, elevation, grain) over a flat palette fill.
+fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(CARD_RADIUS), Fill(fill, None), rim(palette), palette)
+}
+
+/// The panel's header: a glyph seat in the one strong tone, the title and
+/// the supporting line.
+fn panel_header(subtitle: impl Into<SharedString>, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(PANEL_HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("external", HEADER_SEAT, palette.primary_container, readable(palette.primary, palette)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .text_size(px(text::TITLE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .whitespace_nowrap()
+                        .truncate()
+                        .text_color(palette.on_surface.hsla())
+                        .child(t("Share to phone")),
+                )
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle.into())),
+        )
+}
+
 /// The QR code as crisp square modules: one bar per run of dark modules,
 /// on a light tile with the quiet zone. Never mirrored.
 fn qr_tile(qr: &Qr) -> AnyElement {
@@ -342,39 +410,70 @@ fn kind_glyph(kind: Kind) -> &'static str {
     }
 }
 
-fn item_card(a: &Active, palette: &MandaraPalette) -> AnyElement {
+/// The kind's word (an existing i18n key per kind), beside its glyph so the
+/// identity never rests on colour or shape alone.
+fn kind_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Text => "Text",
+        Kind::Image => "Image",
+        Kind::File => "File",
+    }
+}
+
+/// A small tonal pill naming the item's kind.
+fn kind_pill(kind: Kind, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(KIND_CHIP_H))
+        .px(px(KIND_CHIP_PAD_X))
+        .rounded_full()
+        .bg(palette.surface_container_high.hsla())
+        .row()
+        .items_center()
+        .gap(px(KIND_CHIP_GAP))
+        .child(icon(kind_glyph(kind), SMALL_ICON_PX, palette.on_surface_variant))
+        .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).child(t(kind_name(kind))))
+}
+
+/// The hero: what is being shared. An image or file shows its name and its
+/// size as the big tabular number; text shows its name and a two-line
+/// preview instead.
+fn item_hero(a: &Active, palette: &MandaraPalette) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let item = &a.share.item;
+    let text_item = item.kind == Kind::Text;
     let lead: AnyElement = match &a.thumb {
         Some(image) => img(ImageSource::Render(image.clone())).size(px(THUMB_PX)).flex_none().rounded(px(crate::style::radius(THUMB_RADIUS_PX))).object_fit(ObjectFit::Cover).into_any_element(),
-        None => icon_chip(kind_glyph(item.kind), accent, THUMB_PX).into_any_element(),
+        None => seat(kind_glyph(item.kind), THUMB_PX, palette.primary_container, accent).into_any_element(),
     };
-    let text_item = item.kind == Kind::Text;
-    glass_card(palette)
+    let identity = div()
+        .flex_1()
+        .min_w(px(0.0))
+        .flex()
+        .flex_col()
+        .gap(px(LINE_GAP_PX))
+        .child(div().truncate().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(item.name.clone()))
+        .when(text_item, |el| {
+            el.child(
+                div()
+                    .text_size(px(text::BODY_S))
+                    .line_height(gpui::relative(PREVIEW_LEADING))
+                    .text_color(palette.on_surface_variant.hsla())
+                    .line_clamp(2)
+                    .child(a.detail.clone()),
+            )
+        })
+        .when(!text_item, |el| el.child(kind_pill(item.kind, palette)));
+    tonal_card(palette.surface_container_low, palette)
         .h(px(ITEM_H))
-        .p(px(ITEM_PAD_PX))
-        .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, accent.with_alpha(alpha(ITEM_FILL, palette)), partner(accent).with_alpha(alpha(ITEM_FILL, palette) * PARTNER_FADE)))
+        .p(px(CARD_PAD))
         .row()
         .items_center()
         .gap(px(tokens::MD))
         .child(lead)
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .gap(px(LINE_GAP_PX))
-                .child(div().truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(item.name.clone()))
-                .child(
-                    div()
-                        .text_size(px(text::BODY_S))
-                        .text_color(palette.on_surface_variant.hsla())
-                        .when(text_item, |el| el.line_clamp(2))
-                        .when(!text_item, |el| el.truncate().font_features(tabular_nums()))
-                        .child(a.detail.clone()),
-                ),
-        )
+        .child(identity)
+        .when(!text_item, |el| {
+            el.child(div().flex_none().font_features(tabular_nums()).text_size(px(text::HEADLINE)).font_weight(FontWeight::SEMIBOLD).text_color(accent.hsla()).child(ltr_isolate(&a.detail)))
+        })
         .into_any_element()
 }
 
@@ -383,6 +482,8 @@ fn mm_ss(d: Duration) -> String {
     format!("{}:{:02}", s / SECS_PER_MINUTE, s % SECS_PER_MINUTE)
 }
 
+/// The column beside the QR code: the countdown ring, the download count,
+/// whether it stops after the first download, and Stop.
 fn side_column(a: &Active, armed: bool, palette: &MandaraPalette) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let left = a.share.expires_in();
@@ -399,7 +500,7 @@ fn side_column(a: &Active, armed: bool, palette: &MandaraPalette) -> AnyElement 
             .flex()
             .flex_col()
             .items_center()
-            .child(div().text_size(px(RING_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).font_features(tabular_nums()).child(mm_ss(left)))
+            .child(div().text_size(px(RING_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).font_features(tabular_nums()).child(ltr_isolate(&mm_ss(left))))
             .child(caption(t("left"), palette))
             .into_any_element(),
     );
@@ -434,87 +535,98 @@ fn side_column(a: &Active, armed: bool, palette: &MandaraPalette) -> AnyElement 
                 .flex_col()
                 .items_center()
                 .gap(px(LINE_GAP_PX))
-                .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).font_features(tabular_nums()).child(downloads))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(KIND_CHIP_GAP))
+                        .child(icon("download", SMALL_ICON_PX, palette.on_surface_variant))
+                        .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).font_features(tabular_nums()).text_color(palette.on_surface.hsla()).child(downloads)),
+                )
                 .when(a.share.once, |el| el.child(caption(t("Stops after the first download"), palette))),
         )
-        .child(button)
+        .child(button.w_full().justify_center())
         .into_any_element()
 }
 
+/// The link: one tonal pill, click to copy (the copy glyph is its affordance).
 fn url_row(url: &str, palette: &MandaraPalette, cx: &App) -> AnyElement {
     let link = url.to_string();
-    let hover = wash(WASH_SOFT, palette);
+    let hover = palette.surface_container_high.mix(palette.on_surface, kit_alpha::HOVER);
     div()
         .id("share-url")
         .h(px(URL_H))
         .px(px(URL_PAD_X_PX))
-        .rounded(px(crate::style::radius(URL_RADIUS_PX)))
-        .bg(wash(WASH_FAINT, palette).hsla())
+        .rounded_full()
+        .bg(palette.surface_container_high.hsla())
         .hover(move |s| s.bg(hover.hsla()))
         .cursor_pointer()
         .ltr_row()
         .items_center()
         .gap(px(tokens::SM))
         .child(icon("globe", SMALL_ICON_PX, palette.on_surface_variant))
-        .child(div().flex_1().min_w(px(0.0)).truncate().font_family(fonts(cx).mono).text_size(px(text::LABEL)).child(url.to_string()))
+        .child(div().flex_1().min_w(px(0.0)).truncate().font_family(fonts(cx).mono).text_size(px(text::LABEL)).text_color(palette.on_surface.hsla()).child(url.to_string()))
         .child(icon("copy", SMALL_ICON_PX, palette.on_surface_variant))
         .on_click(move |_, _, cx| copy(&link, cx))
         .into_any_element()
 }
 
+/// One of the two idle sources: a tonal tile with a seat, its name and what
+/// it shares.
 fn big_button(id: &'static str, glyph: &'static str, title: &'static str, hint: &'static str, palette: &MandaraPalette, on_click: impl Fn(&mut App) + 'static) -> AnyElement {
     let accent = readable(palette.primary, palette);
     use crate::components::buttons::{Ink, designed};
-    let (fill, hover) = (accent.with_alpha(alpha(BIG_FILL, palette)), accent.with_alpha(alpha(BIG_HOVER, palette)));
-    let corner = crate::style::radius(super::panel_fx::CARD_RADIUS_PX);
+    let fill = palette.surface_container_high;
+    let hover = fill.mix(palette.on_surface, kit_alpha::HOVER);
+    let corner = crate::style::radius(INNER_RADIUS);
     let el = div().id(id).flex_1().h(px(BIG_H));
     // A tile: its designed shape is sized from its card corner, not its
-    // height (a round tile this tall would be a stadium). Designed shapes are
-    // filled with the gradient's start.
+    // height (a round tile this tall would be a stadium).
     designed(el, id, corner * 2.0, false, Ink { bg: Some(fill), hover, outline: None }, Some(palette), |el| {
-        el.rounded(px(corner))
-            .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, fill, partner(accent).with_alpha(alpha(BIG_FILL, palette) * PARTNER_FADE)))
-            .hover(move |s| s.bg(hover.hsla()))
+        el.rounded(px(corner)).bg(fill.hsla()).hover(move |s| s.bg(hover.hsla()))
     })
-        .cursor_pointer()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(tokens::XS))
-        .child(icon_chip(glyph, accent, BIG_ICON_PX))
-        .child(div().mt(px(tokens::XS)).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(title))
-        .child(caption(hint, palette))
-        .on_click(move |_, _, cx| on_click(cx))
-        .into_any_element()
+    .cursor_pointer()
+    .flex()
+    .flex_col()
+    .items_center()
+    .justify_center()
+    .gap(px(tokens::XS))
+    .child(seat(glyph, BIG_ICON_PX, palette.primary_container, accent))
+    .child(div().mt(px(tokens::XS)).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(title))
+    .child(caption(hint, palette))
+    .on_click(move |_, _, cx| on_click(cx))
+    .into_any_element()
 }
 
 fn idle_view(palette: &MandaraPalette, cx: &App) -> Vec<AnyElement> {
     let dir = screenshot_dir(cx);
-    let buttons = div()
+    let sources = tonal_card(palette.surface_container_low, palette)
+        .p(px(CARD_PAD))
         .row()
         .gap(px(BIG_GAP_PX))
         .child(big_button("share-clip", "clipboard", t("Clipboard"), t("Text, an image or a file"), palette, |cx| drop(start(Source::Clipboard, cx))))
         .child(big_button("share-shot", "image", t("Latest screenshot"), t("The newest one saved"), palette, move |cx| drop(start(Source::Screenshot(dir.clone()), cx))))
         .into_any_element();
-    let hint = glass_card(palette)
+    let hint = tonal_card(palette.surface_container_low, palette)
         .h(px(HINT_H))
-        .p(px(HINT_PAD_PX))
+        .p(px(CARD_PAD))
         .row()
         .items_center()
         .gap(px(tokens::MD))
-        .child(icon("terminal", HINT_ICON_PX, palette.on_surface_variant))
+        .child(seat("terminal", HINT_SEAT, palette.surface_container_high, palette.on_surface_variant))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
+                .justify_center()
+                .gap(px(LINE_GAP_PX))
                 .child(caption(t("Share any file from a terminal:"), palette))
-                .child(div().truncate().font_family(fonts(cx).mono).text_size(px(text::LABEL)).child("mandara msg share file <path>")),
+                .child(div().truncate().font_family(fonts(cx).mono).text_size(px(text::LABEL)).text_color(palette.on_surface.hsla()).child("mandara msg share file <path>")),
         )
         .into_any_element();
-    vec![buttons, hint]
+    vec![sources, hint]
 }
 
 // ── Views ────────────────────────────────────────────────────────────────
@@ -548,8 +660,7 @@ impl View {
         let m = model();
         m.borrow().views.track(window);
         let flash = m.borrow().flash.clone().current(window, cx);
-        let accent = readable(palette.primary, palette);
-        let mut h = PAD * 2.0 + HEADER_H;
+        let mut h = PAD * 2.0 + PANEL_HEADER_H;
         let mut blocks: Vec<AnyElement> = Vec::new();
         let mb = m.borrow();
         let armed = mb.armed.is_some_and(|at| at.elapsed() < ARM);
@@ -563,26 +674,42 @@ impl View {
         };
         if mb.starting {
             h += GAP + BUSY_H;
-            blocks.push(empty_state("external", t("Preparing the share…"), t("Starting a private link on your network"), BUSY_H, palette).into_any_element());
+            blocks.push(
+                tonal_card(palette.surface_container_low, palette)
+                    .h(px(BUSY_H))
+                    .p(px(CARD_PAD))
+                    .child(empty_state("external", t("Preparing the share…"), t("Starting a private link on your network"), BUSY_H - CARD_PAD * 2.0, palette))
+                    .into_any_element(),
+            );
         } else if let Some(a) = &mb.active {
             if self.p.progress() > 0.0 {
                 redraw_in(TICK, window, cx);
             }
-            h += GAP + ITEM_H + GAP + QR_SIDE_PX + GAP + URL_H;
-            blocks.push(item_card(a, palette));
+            h += GAP + ITEM_H + GAP + QR_CARD_H + GAP + URL_H;
+            blocks.push(item_hero(a, palette));
             let qr = match &a.qr {
                 Some(qr) => qr_tile(qr),
                 None => div().size(px(QR_SIDE_PX)).flex_none().into_any_element(),
             };
-            blocks.push(div().row().items_center().gap(px(GAP)).child(qr).child(side_column(a, armed, palette)).into_any_element());
+            blocks.push(
+                tonal_card(palette.surface_container_low, palette)
+                    .h(px(QR_CARD_H))
+                    .p(px(CARD_PAD))
+                    .row()
+                    .items_center()
+                    .gap(px(GAP))
+                    .child(qr)
+                    .child(side_column(a, armed, palette))
+                    .into_any_element(),
+            );
             blocks.push(url_row(&a.share.url, palette, cx));
         } else {
-            h += GAP + BIG_H + GAP + HINT_H;
+            h += GAP + SOURCE_CARD_H + GAP + HINT_H;
             blocks.extend(idle_view(palette, cx));
         }
         drop(mb);
         self.set_height(h);
-        let mut col = div().flex().flex_col().gap(px(GAP)).child(reveal(&self.p, 0, header("external", accent, t("Share to phone"), subtitle, palette, None)));
+        let mut col = div().flex().flex_col().gap(px(GAP)).child(reveal(&self.p, 0, panel_header(subtitle, palette)));
         for (i, b) in blocks.into_iter().enumerate() {
             col = col.child(reveal(&self.p, i + 1, b));
         }
@@ -595,7 +722,7 @@ impl View {
 pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, tk("Share to phone"), tk("Send the clipboard, a screenshot or a file to your phone with a QR code"), Some(Zone::Right)).opt_in(), |window, cx, panel_cx| {
         let bar = fn_view(None, bar_view, window, cx);
-        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + BIG_H + GAP + HINT_H))));
+        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(IDLE_H))));
         let view = View { p: panel_cx.clone(), size_cell: size_cell.clone() };
         let panel = fn_view(None, move |palette, window, cx| view.render(palette, window, cx), window, cx);
         PluginInstance { bar: Some(bar), panel: Some(PanelSpec { view: panel, size: size_cell }), ..PluginInstance::empty() }

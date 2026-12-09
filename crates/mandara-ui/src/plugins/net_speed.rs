@@ -1,8 +1,9 @@
 //! Network speed plugin: live download / upload rates in the bar; a panel
-//! with springy rate tiles and sparklines, a mirrored 60 s / 10 min graph,
-//! per-interface breakdown with local addresses, session totals, the public
-//! address (looked up when the panel opens) and an on-demand Cloudflare
-//! download speed test with an animated gauge.
+//! whose hero is the download rate over its real history, with upload as a
+//! secondary stat, the mirrored 60 s / 10 min graph, per-interface breakdown
+//! with local addresses, session totals, the public address (looked up when
+//! the panel opens) and an on-demand Cloudflare download speed test with an
+//! animated gauge.
 //!
 //! Counters are sampled once a second off the UI thread, only while the
 //! bar chip or the panel is on screen: one sampler task runs while a view
@@ -31,12 +32,12 @@ use mandara_services::net_speed::{self as ns, IfaceRate, LinkKind, LocalAddr, Ra
 use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
-use super::extras::{Flash, Segment, caption, segmented, toast};
+use super::extras::{CONTROL_H, Flash, Segment, caption, segmented, toast};
 use super::fn_view;
 use super::panel_fx::{
-    Cached, HEADER_H, History, PanelShape, SECTION_H_PX, SMALL_ICON_PX, ViewSet, WASH_FAINT, chip, glass_card, glow, header, partner, pill_button,
-    readable, redraw_in, section, sparkline, wash,
+    Cached, History, SECTION_H_PX, SMALL_ICON_PX, ViewSet, WASH_FAINT, chip, glass_card, glow, partner, pill_button, readable, redraw_in, section, sparkline, wash,
 };
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::{reveal, text, tokens};
@@ -47,44 +48,66 @@ mod chart_samples;
 use chart_samples::{chart_columns, chart_samples};
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, one strong tone
+// (the header's glyph seat), one hero (the download rate over its history)
+// and grouped rows without dividers.
 
 const PANEL_W: f32 = 404.0;
+/// The panel's inner padding and the gap between its blocks.
 const PAD: f32 = 14.0;
-const GAP: f32 = 12.0;
-const TILE_H: f32 = 118.0;
-const GRAPH_H: f32 = 150.0;
-const CHART_H: f32 = 84.0;
-const IFACE_H: f32 = 38.0;
-const TOTALS_H: f32 = 44.0;
-/// The totals card: its content row plus the card's vertical padding.
-const TOTALS_CARD_H: f32 = TOTALS_H + tokens::MD;
-const TEST_H: f32 = 124.0;
-/// Inner padding of the glass cards.
-const CARD_PAD_PX: f32 = tokens::MD;
-/// Gap between a section label and its content.
-const SECTION_GAP_PX: f32 = tokens::XS;
-/// Gap inside a card's label row (icon · text).
-const ROW_GAP_PX: f32 = 6.0;
-/// Gap between the two rate tiles / the totals cells.
-const TILE_GAP_PX: f32 = 10.0;
-/// Glyph size of tile and interface icons.
-const ICON_PX: f32 = 14.0;
-/// Rate arrow glyph next to interface / totals figures.
-const RATE_ICON_PX: f32 = 11.0;
-/// Gap between a rate arrow and its figure.
-const RATE_ICON_GAP_PX: f32 = 3.0;
-/// Tile figure: size, line height and the unit's baseline nudge.
-const TILE_VALUE_PX: f32 = 28.0;
-const TILE_VALUE_LINE_PX: f32 = 32.0;
-const TILE_UNIT_PAD_PX: f32 = tokens::XS;
-/// Tile sparkline height and the alpha of its low end.
-const TILE_SPARK_H_PX: f32 = 30.0;
-const TILE_SPARK_FROM_ALPHA: f32 = 0.7;
+const GAP: f32 = 10.0;
+/// The header: its height, the glyph seat, the gap to the titles and the gap
+/// between the title and its supporting line.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::MD;
+const HEAD_TITLE_GAP: f32 = 2.0;
+/// A seat's glyph as a share of the seat's side.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+/// Radius of the panel's cards, and of a nested block (a seat, a stat cell).
+const CARD_RADIUS: f32 = 20.0;
+const INNER_RADIUS: f32 = 12.0;
 
-/// Mirrored chart: inner padding, corner radius, column gap / radius, the
-/// gap at the midline, and the fade of its oldest columns.
+/// The hero card: padding, its four rows (label, value, chart, upload) and
+/// the gap between them.
+const CARD_PAD_PX: f32 = tokens::MD;
+const HERO_ROW_GAP: f32 = tokens::XS;
+const HERO_LABEL_ROW: f32 = 18.0;
+const HERO_VALUE_ROW: f32 = 36.0;
+const HERO_CHART_H: f32 = 22.0;
+const HERO_UP_ROW: f32 = 16.0;
+const HERO_H: f32 = CARD_PAD_PX * 2.0 + HERO_LABEL_ROW + HERO_VALUE_ROW + HERO_CHART_H + HERO_UP_ROW + HERO_ROW_GAP * 3.0;
+/// Hero value: size, line height and the unit's baseline nudge.
+const HERO_VALUE_PX: f32 = 34.0;
+const HERO_VALUE_LINE_PX: f32 = 36.0;
+const HERO_UNIT_PAD_PX: f32 = tokens::XS;
+/// Glyph size of the hero's rate icons.
+const HERO_ICON_PX: f32 = 12.0;
+/// The upload row's mini sparkline: its width / height and the number of
+/// bars it folds the history into (a 60-sample window can't fit a narrow row
+/// at one bar per sample).
+const UP_SPARK_W: f32 = 64.0;
+const UP_SPARK_H: f32 = 14.0;
+const UP_SPARK_COLUMNS: usize = 16;
+/// The alpha of a sparkline's low end.
+const SPARK_FROM_ALPHA: f32 = 0.7;
+
+/// The state pill: height, horizontal padding, icon gap, fill alpha and
+/// glyph size.
+const STATE_H: f32 = 18.0;
+const STATE_PAD_X: f32 = 7.0;
+const STATE_GAP: f32 = 4.0;
+const STATE_FILL_ALPHA: f32 = 0.14;
+const STATE_ICON_PX: f32 = 10.0;
+
+/// The mirrored history card: height, chart height, inner padding, corner
+/// radius, column gap / radius, the gap at the midline, and the fade of its
+/// oldest columns.
+const CHART_H: f32 = 68.0;
+const GRAPH_H: f32 = CARD_PAD_PX * 2.0 + CONTROL_H + tokens::SM + CHART_H;
 const CHART_PAD_PX: f32 = 3.0;
-const CHART_RADIUS_PX: f32 = 10.0;
+const CHART_RADIUS_PX: f32 = 12.0;
 const CHART_COL_GAP_PX: f32 = 2.0;
 const CHART_COL_RADIUS_PX: f32 = 1.5;
 const CHART_MIDLINE_PX: f32 = tokens::XS;
@@ -92,22 +115,47 @@ const CHART_AGE_FADE: f32 = 0.55;
 /// Height of an idle (≈ 0) chart column and its tick alpha.
 const IDLE_BAR: f32 = 1.0;
 const IDLE_TICK_ALPHA: f32 = 0.12;
+/// The baseline under the hero chart: its height, inset from the well's
+/// edge, and alpha.
+const BASELINE_PX: f32 = 1.0;
+const BASELINE_INSET_PX: f32 = 3.0;
+const BASELINE_ALPHA: f32 = 0.08;
 /// Graph legend: dot size and gap; width of the 60 s / 10 min toggle.
 const LEGEND_DOT_PX: f32 = 7.0;
 const LEGEND_GAP_PX: f32 = 5.0;
 const WINDOW_TOGGLE_W_PX: f32 = 116.0;
 
-/// Interface rows: badge side / radius / alpha, the gap after it, and the
-/// fixed width of each rate column.
-const IFACE_BADGE_PX: f32 = 26.0;
-const IFACE_BADGE_RADIUS_PX: f32 = 9.0;
+/// Interface rows: the card's padding and the gap between rows, the row
+/// height (the pitch between rows is [`IFACE_H`]), the row's own side
+/// padding, the badge side / alpha, the gap after it, and the fixed width of
+/// each rate column.
+const IFACE_CARD_PAD: f32 = 6.0;
+const IFACE_GAP: f32 = tokens::XS;
+const IFACE_ROW_H: f32 = 40.0;
+#[cfg(test)]
+const IFACE_H: f32 = IFACE_ROW_H + IFACE_GAP;
+const IFACE_ROW_PAD: f32 = tokens::SM;
+const IFACE_BADGE_PX: f32 = 32.0;
 const IFACE_BADGE_ALPHA: f32 = 0.14;
-const IFACE_GAP_PX: f32 = 9.0;
-const IFACE_RATE_W_PX: f32 = 84.0;
-/// Totals: divider size and alpha.
-const DIVIDER_W_PX: f32 = 1.0;
-const DIVIDER_H_PX: f32 = 26.0;
-const DIVIDER_ALPHA: f32 = 0.08;
+const IFACE_GAP_PX: f32 = tokens::SM;
+const IFACE_RATE_W_PX: f32 = 72.0;
+
+/// Section label row and the gap to its content.
+const SECTION_GAP_PX: f32 = tokens::XS;
+/// Gap inside a row's label line (icon · text).
+const ROW_GAP_PX: f32 = 6.0;
+/// Gap between the hero's two rate blocks / the graph's legend items.
+const TILE_GAP_PX: f32 = 10.0;
+/// Rate arrow glyph next to interface / totals figures, and the gap between
+/// an arrow and its figure.
+const RATE_ICON_PX: f32 = 11.0;
+const RATE_ICON_GAP_PX: f32 = 3.0;
+
+/// Totals card: its content row (the card adds its padding) and the gap
+/// between a stat's label and its figures.
+const TOTALS_H: f32 = 44.0;
+const TOTALS_CARD_H: f32 = TOTALS_H + tokens::MD;
+const STAT_GAP: f32 = 2.0;
 
 /// Gauge: diameter, dot count / size, dot inset (× dot size) from the rim,
 /// head glow (alpha, blur), track alpha `(dark, light)`.
@@ -128,15 +176,21 @@ const GAUGE_FLOOR_FRAC: f64 = 0.04;
 const GAUGE_VALUE_PX: f32 = 20.0;
 const GAUGE_VALUE_LINE_PX: f32 = 22.0;
 const GAUGE_UNIT_PX: f32 = 10.0;
-/// Gap between the gauge and the test text, and above the button.
+/// The speed test card: height (the gauge plus the card's padding), the gap
+/// between the gauge and the text, and above the button.
+const TEST_H: f32 = GAUGE_D + CARD_PAD_PX * 2.0;
 const TEST_GAP_PX: f32 = 14.0;
 const TEST_BUTTON_GAP_PX: f32 = 6.0;
-/// Bar chip: gap between the two readouts, and the fixed width of a rate
-/// readout (no jitter as digits change).
-const BAR_GAP_PX: f32 = 6.0;
+/// Bar chip: gap between the two readouts, the fixed width of a rate
+/// readout (no jitter as digits change), and the gap before its unit.
+const BAR_GAP_PX: f32 = 8.0;
 const BAR_VALUE_W: f32 = 62.0;
+const BAR_UNIT_GAP_PX: f32 = 3.0;
 /// Panel size changes smaller than this are ignored.
 const SIZE_EPSILON_PX: f32 = 0.5;
+/// Single-line leading for text in a fixed compact row (loose enough for
+/// Arabic descenders, tighter than GPUI's golden-ratio default).
+const TIGHT_LINE: f32 = 1.2;
 
 // ── Timing & units ───────────────────────────────────────────────────────
 
@@ -153,10 +207,10 @@ const ADDR_EVERY: Duration = Duration::from_secs(10);
 const PANEL_SEEN: Duration = Duration::from_millis(1500);
 /// The public address is looked up again after this long.
 const PUBLIC_IP_TTL: Duration = Duration::from_secs(600);
-/// The panel tiles' spring.
+/// The hero's rate spring.
 const TILE_SPRING: SpringConfig = SpringConfig::new(120.0, 20.0, 1.0);
-/// A tile spring rests within this fraction of its target (below the
-/// three significant digits a rate is shown with) …
+/// A rate spring rests within this fraction of its target (below the three
+/// significant digits a rate is shown with) …
 const TILE_SETTLE_REL: f32 = 0.002;
 /// … or within this many bytes per second of it.
 const TILE_SETTLE_BPS: f32 = 1.0;
@@ -209,6 +263,20 @@ enum SpeedTest {
     Failed(String),
 }
 
+/// What the live link is doing, so the panel names it with an icon and a
+/// word (never colour alone).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LinkState {
+    /// No counter sample yet.
+    Measuring,
+    /// No interface to count traffic on.
+    Disconnected,
+    /// Interfaces are up but nothing moved this second.
+    Idle,
+    /// Traffic is flowing.
+    Active,
+}
+
 /// What the speed-test texts were formatted from.
 #[derive(Clone, Debug, Default, PartialEq)]
 enum TestKey {
@@ -227,6 +295,9 @@ struct Derived {
     iface_text: Vec<IfaceText>,
     virtuals: Option<SharedString>,
     subtitle: SharedString,
+    /// The primary link's state and kind, for the header and the hero.
+    state: LinkState,
+    kind: Option<LinkKind>,
     peak_rx: SharedString,
     peak_tx: SharedString,
     down_series: History,
@@ -269,7 +340,7 @@ struct Live {
     derived: Option<Derived>,
     test_status: Cached<TestKey>,
     test_detail: Cached<TestKey>,
-    /// Displayed tile values spring toward the samples.
+    /// Displayed hero values spring toward the samples.
     shown: (SpringValue<f32>, SpringValue<f32>, FrameClock),
     gauge: (SpringValue<f32>, FrameClock),
     /// The 1 Hz sampler (dropped = cancelled) and the last view render.
@@ -495,7 +566,27 @@ fn notify_views(cx: &mut App) {
     views.notify(cx);
 }
 
-// ── Views ────────────────────────────────────────────────────────────────
+// ── Type & tone helpers ──────────────────────────────────────────────────
+
+/// Single-line leading: a text box exactly as tall as its text, for rows
+/// with a fixed compact height.
+fn tight<E: Styled>(el: E) -> E {
+    el.line_height(gpui::relative(TIGHT_LINE))
+}
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`
+/// at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> gpui::Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(INNER_RADIUS)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
 
 fn colors(palette: &MandaraPalette) -> ((Color, Color), (Color, Color)) {
     let pair = |c: Color| (readable(c, palette), readable(partner(c), palette));
@@ -507,6 +598,71 @@ fn rate_text(bps: f64, unit: Unit) -> String {
     format!("{v} {u}")
 }
 
+fn link_icon(kind: LinkKind) -> &'static str {
+    match kind {
+        LinkKind::Wifi => "wifi-4",
+        LinkKind::Ethernet => "ethernet",
+        LinkKind::Tunnel => "shield",
+        LinkKind::Virtual => "box",
+        LinkKind::Other => "globe",
+    }
+}
+
+fn link_label(kind: LinkKind) -> &'static str {
+    match kind {
+        LinkKind::Wifi => t("Wi-Fi"),
+        LinkKind::Ethernet => t("Ethernet"),
+        LinkKind::Tunnel => t("VPN / tunnel"),
+        LinkKind::Virtual => t("Virtual"),
+        LinkKind::Other => t("Network"),
+    }
+}
+
+fn state_icon(state: LinkState, kind: Option<LinkKind>) -> &'static str {
+    match state {
+        LinkState::Measuring => "gauge",
+        LinkState::Disconnected => "wifi-off",
+        LinkState::Idle => "pause",
+        LinkState::Active => kind.map_or("globe", link_icon),
+    }
+}
+
+fn state_label(state: LinkState) -> &'static str {
+    match state {
+        LinkState::Measuring => t("Measuring…"),
+        LinkState::Disconnected => t("Disconnected"),
+        LinkState::Idle => t("Idle"),
+        LinkState::Active => t("Connected"),
+    }
+}
+
+fn state_tint(state: LinkState, palette: &MandaraPalette) -> Color {
+    match state {
+        LinkState::Measuring | LinkState::Idle => palette.on_surface_variant,
+        LinkState::Disconnected => readable(palette.warning_amber, palette),
+        LinkState::Active => readable(palette.success_emerald, palette),
+    }
+}
+
+/// The state as a small tonal pill: icon + word.
+fn state_pill(state: LinkState, kind: Option<LinkKind>, palette: &MandaraPalette) -> AnyElement {
+    let tint = state_tint(state, palette);
+    div()
+        .h(px(STATE_H))
+        .px(px(STATE_PAD_X))
+        .flex_none()
+        .rounded_full()
+        .bg(tint.with_alpha(STATE_FILL_ALPHA).hsla())
+        .row()
+        .items_center()
+        .gap(px(STATE_GAP))
+        .child(icon(state_icon(state, kind), STATE_ICON_PX, tint))
+        .child(tight(div().text_size(px(text::CAPTION)).font_weight(FontWeight::MEDIUM).text_color(tint.hsla())).child(state_label(state)))
+        .into_any_element()
+}
+
+// ── Bar ─────────────────────────────────────────────────────────────────
+
 fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
     let l = live();
     keep_sampling(&l, window, cx);
@@ -516,15 +672,25 @@ fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyE
     let ((down, _), (up, _)) = colors(palette);
     let (rx, tx) = l.borrow().total;
     let value = |icon_name: &'static str, tint: Color, bps: f64| {
+        let (v, u) = ns::format_rate(bps, unit);
+        // The figure and its unit stay left to right in every language.
         div()
-            .flex()
+            .ltr_row()
             .items_center()
-            .gap(px(RATE_ICON_GAP_PX))
+            .gap(px(BAR_UNIT_GAP_PX))
             .child(icon(icon_name, SMALL_ICON_PX, tint))
-            .child(div().min_w(px(BAR_VALUE_W)).text_color(palette.on_surface.hsla()).child(rate_text(bps, unit)))
+            .child(
+                div()
+                    .min_w(px(BAR_VALUE_W))
+                    .flex()
+                    .items_baseline()
+                    .gap(px(BAR_UNIT_GAP_PX))
+                    .child(div().font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(ltr_isolate(&v)))
+                    .child(div().text_color(palette.on_surface_variant.hsla()).child(u)),
+            )
     };
     div()
-        .flex()
+        .row()
         .items_center()
         .gap(px(BAR_GAP_PX))
         .font_features(tabular_nums())
@@ -533,52 +699,7 @@ fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyE
         .into_any_element()
 }
 
-#[allow(clippy::too_many_arguments)]
-fn tile(
-    icon_name: &'static str,
-    label: &'static str,
-    shown: f32,
-    peak: SharedString,
-    series: &History,
-    (from, to): (Color, Color),
-    unit: Unit,
-    palette: &MandaraPalette,
-    display: SharedString,
-    radius: f32,
-) -> AnyElement {
-    let (v, u) = ns::format_rate(f64::from(shown), unit);
-    glass_card(palette)
-        .rounded(px(radius))
-        .flex_1()
-        .min_w(px(0.0))
-        .h(px(TILE_H))
-        .p(px(CARD_PAD_PX))
-        .flex()
-        .flex_col()
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(ROW_GAP_PX))
-                .child(icon(icon_name, ICON_PX, from))
-                .child(div().flex_1().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).child(label))
-                .child(caption(peak, palette).font_features(tabular_nums())),
-        )
-        .child(
-            div()
-                .mt(px(tokens::XS))
-                .flex()
-                .items_end()
-                .gap(px(tokens::XS))
-                .font_family(display)
-                .font_features(tabular_nums())
-                .child(div().text_size(px(TILE_VALUE_PX)).line_height(px(TILE_VALUE_LINE_PX)).font_weight(FontWeight::MEDIUM).child(v))
-                .child(div().pb(px(TILE_UNIT_PAD_PX)).text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).child(u)),
-        )
-        .child(div().flex_1())
-        .child(sparkline(series, TILE_SPARK_H_PX, from.with_alpha(TILE_SPARK_FROM_ALPHA), to, palette))
-        .into_any_element()
-}
+// ── Hero ────────────────────────────────────────────────────────────────
 
 fn normalized(values: impl Iterator<Item = f64>, peak: f64, capacity: usize) -> History {
     let mut h = History::new(capacity);
@@ -588,6 +709,149 @@ fn normalized(values: impl Iterator<Item = f64>, peak: f64, capacity: usize) -> 
     }
     h
 }
+
+/// The same history in at most `columns` bars, each the peak of the samples
+/// it folds, so a full sixty-sample window fits a narrow strip at a legible
+/// bar width. Real samples only: nothing is invented.
+fn folded(series: &History, columns: usize) -> History {
+    let values: Vec<f32> = series.iter().collect();
+    let mut out = History::new(columns);
+    let now = Instant::now();
+    let chunk = values.len().div_ceil(columns.max(1)).max(1);
+    for bar in values.chunks(chunk) {
+        out.push_every(bar.iter().copied().fold(0.0, f32::max), Duration::ZERO, now);
+    }
+    out
+}
+
+/// The hero's history well: the shared bar sparkline (tonal track, accent
+/// bars fading with age) over a baseline, with a word while nothing has
+/// been sampled yet.
+fn hero_chart(series: &History, height: f32, from: Color, to: Color, palette: &MandaraPalette, empty: &'static str) -> AnyElement {
+    let baseline = palette.on_surface.with_alpha(BASELINE_ALPHA);
+    div()
+        .relative()
+        .w_full()
+        .child(sparkline(series, height, from.with_alpha(SPARK_FROM_ALPHA), to, palette))
+        .when(series.is_empty(), |el| {
+            el.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(tight(div().text_size(px(text::CAPTION)).text_color(palette.on_surface_variant.hsla()).child(empty))),
+            )
+        })
+        .child(div().absolute().left(px(BASELINE_INSET_PX)).right(px(BASELINE_INSET_PX)).bottom(px(BASELINE_INSET_PX)).h(px(BASELINE_PX)).bg(baseline.hsla()))
+        .into_any_element()
+}
+
+/// The panel's hero: the download rate set large over its real history,
+/// upload as the secondary stat beside it.
+#[allow(clippy::too_many_arguments)]
+fn hero(
+    state: LinkState,
+    kind: Option<LinkKind>,
+    down: f32,
+    up: f32,
+    peak_rx: SharedString,
+    peak_tx: SharedString,
+    down_series: &History,
+    up_series: &History,
+    (from, to): (Color, Color),
+    unit: Unit,
+    palette: &MandaraPalette,
+    display: SharedString,
+    radius: f32,
+) -> AnyElement {
+    let (dv, du) = ns::format_rate(f64::from(down), unit);
+    let (uv, uu) = ns::format_rate(f64::from(up), unit);
+    let ink = readable(palette.primary, palette);
+    glass_card(palette)
+        .rounded(px(radius))
+        .h(px(HERO_H))
+        .p(px(CARD_PAD_PX))
+        .flex()
+        .flex_col()
+        .gap(px(HERO_ROW_GAP))
+        // Label · state · peak.
+        .child(
+            div()
+                .h(px(HERO_LABEL_ROW))
+                .row()
+                .items_center()
+                .gap(px(ROW_GAP_PX))
+                .child(icon("arrow-down", HERO_ICON_PX, from))
+                .child(tight(div().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla())).child(t("Download")))
+                .child(state_pill(state, kind, palette))
+                .child(div().flex_1())
+                .child(tight(caption(peak_rx, palette)).font_features(tabular_nums())),
+        )
+        // The hero figure.
+        .child(
+            div()
+                .h(px(HERO_VALUE_ROW))
+                .row()
+                .items_end()
+                // The number and its unit stay left to right in every language.
+                .child(
+                    div()
+                        .ltr_row()
+                        .items_end()
+                        .gap(px(tokens::XS))
+                        .child(
+                            div()
+                                .font_family(display)
+                                .font_features(tabular_nums())
+                                .line_height(px(HERO_VALUE_LINE_PX))
+                                .text_size(px(HERO_VALUE_PX))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(ink.hsla())
+                                .child(ltr_isolate(&dv)),
+                        )
+                        .child(
+                            tight(div().pb(px(HERO_UNIT_PAD_PX)).text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()))
+                                .child(du),
+                        ),
+                ),
+        )
+        // Its history.
+        .child(hero_chart(
+            down_series,
+            HERO_CHART_H,
+            from,
+            to,
+            palette,
+            if state == LinkState::Disconnected { t("No active connection") } else { t("Measuring…") },
+        ))
+        // Upload, quieter: figure, its own mini history and peak.
+        .child(
+            div()
+                .h(px(HERO_UP_ROW))
+                .row()
+                .items_center()
+                .gap(px(ROW_GAP_PX))
+                .child(icon("arrow-up", HERO_ICON_PX, to))
+                .child(tight(div().text_size(px(text::LABEL)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla())).child(t("Upload")))
+                .child(
+                    div()
+                        .flex()
+                        .items_baseline()
+                        .gap(px(BAR_UNIT_GAP_PX))
+                        .font_features(tabular_nums())
+                        .child(tight(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla())).child(ltr_isolate(&uv)))
+                        .child(tight(div().text_size(px(text::LABEL)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla())).child(uu)),
+                )
+                .child(div().flex_1())
+                .child(div().w(px(UP_SPARK_W)).child(sparkline(&folded(up_series, UP_SPARK_COLUMNS), UP_SPARK_H, to.with_alpha(SPARK_FROM_ALPHA), to, palette)))
+                .child(tight(caption(peak_tx, palette)).font_features(tabular_nums())),
+        )
+        .into_any_element()
+}
+
+// ── Graph ──────────────────────────────────────────────────────────────
 
 /// Mirrored columns: download grows up from the midline, upload down.
 fn mirrored_chart(samples: &VecDeque<(f64, f64)>, capacity: usize, peak: f64, palette: &MandaraPalette) -> AnyElement {
@@ -630,25 +894,7 @@ fn mirrored_chart(samples: &VecDeque<(f64, f64)>, capacity: usize, peak: f64, pa
         .into_any_element()
 }
 
-fn link_icon(kind: LinkKind) -> &'static str {
-    match kind {
-        LinkKind::Wifi => "wifi-4",
-        LinkKind::Ethernet => "ethernet",
-        LinkKind::Tunnel => "shield",
-        LinkKind::Virtual => "box",
-        LinkKind::Other => "globe",
-    }
-}
-
-fn link_label(kind: LinkKind) -> &'static str {
-    match kind {
-        LinkKind::Wifi => t("Wi-Fi"),
-        LinkKind::Ethernet => t("Ethernet"),
-        LinkKind::Tunnel => t("VPN / tunnel"),
-        LinkKind::Virtual => t("Virtual"),
-        LinkKind::Other => t("Network"),
-    }
-}
+// ── Interfaces & totals ─────────────────────────────────────────────────
 
 /// Interfaces worth listing: physical links and tunnels (busiest first);
 /// bridges and container veths are summarised, not listed.
@@ -677,8 +923,8 @@ fn derive(l: &mut Live, unit: Unit) {
         .iter()
         .map(|r| IfaceText {
             addr: addr_of(&r.name).map_or_else(|| SharedString::from(t("no address")), |a| a.to_string().into()),
-            rx: rate_text(r.rx, unit).into(),
-            tx: rate_text(r.tx, unit).into(),
+            rx: ltr_isolate(&rate_text(r.rx, unit)).into(),
+            tx: ltr_isolate(&rate_text(r.tx, unit)).into(),
         })
         .collect();
     let virtuals = virtual_count(&l.rates);
@@ -690,6 +936,18 @@ fn derive(l: &mut Live, unit: Unit) {
         None if l.last.is_none() => t("Measuring…").into(),
         None => t("No active connection").into(),
     };
+    // One state for the whole panel: measuring until a sample exists, then
+    // whether a link is up and whether anything moves over it.
+    let state = if l.last.is_none() {
+        LinkState::Measuring
+    } else if ifaces.is_empty() {
+        LinkState::Disconnected
+    } else if l.total.0 + l.total.1 > 0.0 {
+        LinkState::Active
+    } else {
+        LinkState::Idle
+    };
+    let kind = ifaces.first().map(|r| r.kind);
     let empty;
     let history = match &l.history {
         Some(h) => h,
@@ -700,7 +958,7 @@ fn derive(l: &mut Live, unit: Unit) {
     };
     let peak = history.peak_seconds();
     let (peak_rx, peak_tx) = history.seconds.iter().fold((0.0f64, 0.0f64), |(a, b), (r, t)| (a.max(*r), b.max(*t)));
-    let peak_label = |bps: f64| SharedString::from(tf("peak {rate}", &[("rate", &rate_text(bps, unit))]));
+    let peak_label = |bps: f64| SharedString::from(tf("peak {rate}", &[("rate", &ltr_isolate(&rate_text(bps, unit)))]));
     let (capacity, gpeak) = if l.long_window { (ns::LONG_BUCKETS, history.peak_buckets()) } else { (ns::SHORT_WINDOW, peak) };
     let (boot_rx, boot_tx) = l.rates.iter().filter(|r| r.kind.counts_toward_total()).fold((0u64, 0u64), |(a, b), r| (a + r.rx_total, b + r.tx_total));
     l.derived = Some(Derived {
@@ -708,6 +966,8 @@ fn derive(l: &mut Live, unit: Unit) {
         iface_text,
         virtuals: (virtuals > 0).then(|| tf("+{n} virtual", &[("n", &virtuals)]).into()),
         subtitle,
+        state,
+        kind,
         peak_rx: peak_label(peak_rx),
         peak_tx: peak_label(peak_tx),
         down_series: normalized(history.seconds.iter().map(|s| s.0), peak, ns::SHORT_WINDOW),
@@ -715,8 +975,8 @@ fn derive(l: &mut Live, unit: Unit) {
         capacity,
         gpeak,
         gpeak_text: peak_label(gpeak),
-        session: (ns::format_amount(l.session.0 as u64).into(), ns::format_amount(l.session.1 as u64).into()),
-        boot: (ns::format_amount(boot_rx).into(), ns::format_amount(boot_tx).into()),
+        session: (ltr_isolate(&ns::format_amount(l.session.0 as u64)).into(), ltr_isolate(&ns::format_amount(l.session.1 as u64)).into()),
+        boot: (ltr_isolate(&ns::format_amount(boot_rx)).into(), ltr_isolate(&ns::format_amount(boot_tx)).into()),
         ifaces,
     });
 }
@@ -727,30 +987,21 @@ fn iface_row(r: &IfaceRate, txt: &IfaceText, palette: &MandaraPalette) -> AnyEle
     let rate = |icon_name: &'static str, c: Color, v: SharedString| {
         div()
             .w(px(IFACE_RATE_W_PX))
-            .flex()
+            .row()
             .items_center()
             .justify_end()
             .gap(px(RATE_ICON_GAP_PX))
             .child(icon(icon_name, RATE_ICON_PX, c))
-            .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).child(v))
+            .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(v))
     };
     div()
-        .h(px(IFACE_H))
-        .flex()
+        .h(px(IFACE_ROW_H))
+        .px(px(IFACE_ROW_PAD))
+        .row()
         .items_center()
         .gap(px(IFACE_GAP_PX))
         .font_features(tabular_nums())
-        .child(
-            div()
-                .size(px(IFACE_BADGE_PX))
-                .flex_none()
-                .rounded(px(crate::style::radius(IFACE_BADGE_RADIUS_PX)))
-                .bg(tint.with_alpha(IFACE_BADGE_ALPHA).hsla())
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(icon(link_icon(r.kind), ICON_PX, tint)),
-        )
+        .child(seat(link_icon(r.kind), IFACE_BADGE_PX, tint.with_alpha(IFACE_BADGE_ALPHA), tint))
         .child(
             div()
                 .flex_1()
@@ -759,13 +1010,13 @@ fn iface_row(r: &IfaceRate, txt: &IfaceText, palette: &MandaraPalette) -> AnyEle
                 .flex_col()
                 .child(
                     div()
-                        .flex()
+                        .row()
                         .items_center()
                         .gap(px(ROW_GAP_PX))
-                        .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).child(SharedString::from(r.name.clone())))
-                        .child(caption(link_label(r.kind), palette)),
+                        .child(tight(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla())).child(SharedString::from(r.name.clone())))
+                        .child(tight(caption(link_label(r.kind), palette))),
                 )
-                .child(caption(txt.addr.clone(), palette).truncate()),
+                .child(tight(caption(txt.addr.clone(), palette)).truncate()),
         )
         .child(rate("arrow-down", down, txt.rx.clone()))
         .child(rate("arrow-up", up, txt.tx.clone()))
@@ -775,37 +1026,41 @@ fn iface_row(r: &IfaceRate, txt: &IfaceText, palette: &MandaraPalette) -> AnyEle
 fn totals(d: &Derived, palette: &MandaraPalette, radius: f32) -> AnyElement {
     let ((down, _), (up, _)) = colors(palette);
     let cell = |label: &'static str, (rx, tx): (SharedString, SharedString)| {
-        let figure = |name: &'static str, c: Color, v: SharedString| div().flex().items_center().gap(px(RATE_ICON_GAP_PX)).child(icon(name, RATE_ICON_PX, c)).child(v);
+        let figure = |name: &'static str, c: Color, v: SharedString| {
+            div()
+                .row()
+                .items_center()
+                .gap(px(RATE_ICON_GAP_PX))
+                .child(icon(name, RATE_ICON_PX, c))
+                .child(tight(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla())).child(v))
+        };
         div()
             .flex_1()
+            .min_w(px(0.0))
+            .h_full()
+            .rounded(px(crate::style::radius(INNER_RADIUS)))
+            .bg(palette.surface_container_high.hsla())
+            .px(px(tokens::SM))
             .flex()
             .flex_col()
-            .gap(px(RATE_ICON_GAP_PX))
-            .child(caption(label, palette))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(tokens::SM))
-                    .font_features(tabular_nums())
-                    .text_size(px(text::BODY_S))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(figure("arrow-down", down, rx))
-                    .child(figure("arrow-up", up, tx)),
-            )
+            .justify_center()
+            .gap(px(STAT_GAP))
+            .child(tight(caption(label, palette)))
+            .child(div().row().items_center().gap(px(tokens::SM)).font_features(tabular_nums()).child(figure("arrow-down", down, rx)).child(figure("arrow-up", up, tx)))
     };
     glass_card(palette)
         .rounded(px(radius))
         .h(px(TOTALS_CARD_H))
-        .px(px(CARD_PAD_PX))
-        .flex()
+        .p(px(CARD_PAD_PX))
+        .row()
         .items_center()
-        .gap(px(TILE_GAP_PX))
+        .gap(px(tokens::SM))
         .child(cell(t("This session"), d.session.clone()))
-        .child(div().w(px(DIVIDER_W_PX)).h(px(DIVIDER_H_PX)).bg(palette.on_surface.with_alpha(DIVIDER_ALPHA).hsla()))
         .child(cell(t("Since the link came up"), d.boot.clone()))
         .into_any_element()
 }
+
+// ── Speed test ─────────────────────────────────────────────────────────
 
 /// Log position of a rate on the gauge (`0..=1`).
 fn gauge_fraction(bps: f64) -> f32 {
@@ -848,7 +1103,7 @@ fn gauge(frac: f32, inner: AnyElement, palette: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
-/// Steps a tile spring toward `target`; true while it is visibly moving.
+/// Steps a hero spring toward `target`; true while it is visibly moving.
 fn step_tile(spring: &mut SpringValue<f32>, target: f32, dt: f32) -> bool {
     spring.set_target(target);
     if !spring.step(dt) {
@@ -903,9 +1158,15 @@ fn speed_card(l: &mut Live, unit: Unit, mb: u64, palette: &MandaraPalette, displ
         .font_family(display)
         .font_features(tabular_nums())
         .child(div().text_size(px(GAUGE_VALUE_PX)).line_height(px(GAUGE_VALUE_LINE_PX)).font_weight(FontWeight::MEDIUM).child(if has_value { v } else { "–".into() }))
-        .child(div().text_size(px(GAUGE_UNIT_PX)).text_color(palette.on_surface_variant.hsla()).child(u))
+        .child(tight(div().text_size(px(GAUGE_UNIT_PX)).text_color(palette.on_surface_variant.hsla())).child(u))
         .into_any_element();
     let failed = matches!(l.test, SpeedTest::Failed(_));
+    let (status_icon, status_tint) = match &test {
+        SpeedTest::Idle => ("arrow-down", accent),
+        SpeedTest::Running(_) => ("gauge", accent),
+        SpeedTest::Done(_) => ("check", readable(palette.success_emerald, palette)),
+        SpeedTest::Failed(_) => ("alert", readable(palette.urgent_coral, palette)),
+    };
     let button = if running {
         pill_button("ns-cancel", Some("close"), t("Cancel"), palette.on_surface_variant, palette, |_, _| cancel_test()).into_any_element()
     } else {
@@ -920,7 +1181,7 @@ fn speed_card(l: &mut Live, unit: Unit, mb: u64, palette: &MandaraPalette, displ
         .rounded(px(radius))
         .h(px(TEST_H))
         .px(px(CARD_PAD_PX))
-        .flex()
+        .row()
         .items_center()
         .gap(px(TEST_GAP_PX))
         .child(gauge(frac, inner, palette))
@@ -931,7 +1192,14 @@ fn speed_card(l: &mut Live, unit: Unit, mb: u64, palette: &MandaraPalette, displ
                 .flex()
                 .flex_col()
                 .gap(px(tokens::XS))
-                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(status))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(ROW_GAP_PX))
+                        .child(icon(status_icon, SMALL_ICON_PX, status_tint))
+                        .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(status)),
+                )
                 .child(
                     div()
                         .text_size(px(text::LABEL))
@@ -944,9 +1212,12 @@ fn speed_card(l: &mut Live, unit: Unit, mb: u64, palette: &MandaraPalette, displ
         .into_any_element()
 }
 
+// ── Panel ──────────────────────────────────────────────────────────────
+
 fn panel_height(ifaces: usize) -> f32 {
-    let list = if ifaces == 0 { IFACE_H } else { ifaces as f32 * IFACE_H };
-    PAD * 2.0 + HEADER_H + GAP + TILE_H + GAP + GRAPH_H + GAP + SECTION_H_PX + SECTION_GAP_PX + list + GAP + TOTALS_CARD_H + GAP + TEST_H
+    let rows = ifaces.max(1) as f32;
+    let list = IFACE_CARD_PAD * 2.0 + rows * IFACE_ROW_H + (rows - 1.0) * IFACE_GAP;
+    PAD * 2.0 + HEADER_H + GAP * 5.0 + HERO_H + GRAPH_H + SECTION_H_PX + SECTION_GAP_PX + list + TOTALS_CARD_H + TEST_H
 }
 
 struct View {
@@ -970,7 +1241,7 @@ impl View {
         let cfg = crate::state::config(cx).read(cx).snapshot();
         let unit = unit(&cfg);
         let mb = test_megabytes(&cfg);
-        let radius = PanelShape::of(cx).inner(PAD);
+        let radius = crate::style::radius(CARD_RADIUS);
         let display = fonts(cx).display;
         let mut lb = l.borrow_mut();
         derive(&mut lb, unit);
@@ -982,7 +1253,7 @@ impl View {
             self.size_cell.set(size(px(PANEL_W), px(h)));
         }
 
-        // ── Tiles (spring per frame while moving) ────────────────────────
+        // ── Hero (spring per frame while moving) ─────────────────────────
         let (rx, tx) = lb.total;
         let (sd, su) = {
             let shown = &mut lb.shown;
@@ -1003,7 +1274,7 @@ impl View {
         let public_ip = lb.public_ip.clone();
         let Some(d) = lb.derived.as_ref() else { return div().into_any_element() };
 
-        // ── Header ───────────────────────────────────────────────────────
+        // ── Header ──────────────────────────────────────────────────────
         let accent = readable(palette.primary, palette);
         let ip_chip: AnyElement = match public_ip {
             PublicIp::Done(ip, _) => {
@@ -1024,16 +1295,26 @@ impl View {
             PublicIp::Loading | PublicIp::Idle => chip("globe", t("Public IP…"), palette.on_surface_variant, palette).into_any_element(),
             PublicIp::Failed(..) => chip("wifi-off", t("Public IP unavailable"), readable(palette.warning_amber, palette), palette).into_any_element(),
         };
-        let head = header("gauge", accent, t("Network speed"), d.subtitle.clone(), palette, Some(ip_chip));
+        let head = panel_header(d.state, d.kind, d.subtitle.clone(), ip_chip, palette);
 
         let (dc, uc) = colors(palette);
-        let tiles = div()
-            .flex()
-            .gap(px(TILE_GAP_PX))
-            .child(tile("arrow-down", t("Download"), sd, d.peak_rx.clone(), &d.down_series, dc, unit, palette, display.clone(), radius))
-            .child(tile("arrow-up", t("Upload"), su, d.peak_tx.clone(), &d.up_series, uc, unit, palette, display, radius));
+        let rates = hero(
+            d.state,
+            d.kind,
+            sd,
+            su,
+            d.peak_rx.clone(),
+            d.peak_tx.clone(),
+            &d.down_series,
+            &d.up_series,
+            dc,
+            unit,
+            palette,
+            display,
+            radius,
+        );
 
-        // ── Graph ────────────────────────────────────────────────────────
+        // ── Graph ───────────────────────────────────────────────────────
         let set_window = |long: bool| -> Rc<dyn Fn(&mut Window, &mut App)> {
             Rc::new(move |_, cx| {
                 {
@@ -1053,7 +1334,7 @@ impl View {
             ],
             palette,
         );
-        let legend = |c: Color, s: &'static str| div().flex().items_center().gap(px(LEGEND_GAP_PX)).child(div().size(px(LEGEND_DOT_PX)).rounded_full().bg(c.hsla())).child(caption(s, palette));
+        let legend = |c: Color, s: &'static str| div().row().items_center().gap(px(LEGEND_GAP_PX)).child(div().size(px(LEGEND_DOT_PX)).rounded_full().bg(c.hsla())).child(tight(caption(s, palette)));
         let graph = glass_card(palette)
             .rounded(px(radius))
             .h(px(GRAPH_H))
@@ -1063,13 +1344,14 @@ impl View {
             .gap(px(tokens::SM))
             .child(
                 div()
-                    .flex()
+                    .h(px(CONTROL_H))
+                    .row()
                     .items_center()
                     .gap(px(TILE_GAP_PX))
                     .child(legend(dc.0, t("Download")))
                     .child(legend(uc.0, t("Upload")))
                     .child(div().flex_1())
-                    .child(caption(d.gpeak_text.clone(), palette).font_features(tabular_nums()))
+                    .child(tight(caption(d.gpeak_text.clone(), palette)).font_features(tabular_nums()))
                     .child(div().w(px(WINDOW_TOGGLE_W_PX)).child(window_toggle)),
             )
             .child(if let Some(samples) = samples.filter(|samples| !samples.is_empty()) {
@@ -1086,18 +1368,29 @@ impl View {
                     .into_any_element()
             });
 
-        // ── Interfaces, totals ───────────────────────────────────────────
+        // ── Interfaces, totals ─────────────────────────────────────────
+        let iface_card = glass_card(palette).rounded(px(radius)).p(px(IFACE_CARD_PAD)).flex().flex_col().gap(px(IFACE_GAP));
         let iface_list: AnyElement = if d.ifaces.is_empty() {
-            div()
-                .h(px(IFACE_H * rows.max(1) as f32))
-                .flex()
-                .items_center()
-                .text_size(px(text::BODY_S))
-                .text_color(palette.on_surface_variant.hsla())
-                .child(if measured && lb.iface_hint == 0 { t("No network interfaces with traffic") } else { t("Measuring…") })
+            let rows = rows.max(1) as f32;
+            iface_card
+                .child(
+                    div()
+                        .h(px(rows * IFACE_ROW_H + (rows - 1.0) * IFACE_GAP))
+                        .px(px(IFACE_ROW_PAD))
+                        .row()
+                        .items_center()
+                        .gap(px(IFACE_GAP_PX))
+                        .child(seat(if measured && lb.iface_hint == 0 { "wifi-off" } else { "gauge" }, IFACE_BADGE_PX, palette.surface_container_high, palette.on_surface_variant))
+                        .child(
+                            div()
+                                .text_size(px(text::BODY_S))
+                                .text_color(palette.on_surface_variant.hsla())
+                                .child(if measured && lb.iface_hint == 0 { t("No network interfaces with traffic") } else { t("Measuring…") }),
+                        ),
+                )
                 .into_any_element()
         } else {
-            div().flex().flex_col().children(d.ifaces.iter().zip(&d.iface_text).map(|(r, txt)| iface_row(r, txt, palette))).into_any_element()
+            iface_card.children(d.ifaces.iter().zip(&d.iface_text).map(|(r, txt)| iface_row(r, txt, palette))).into_any_element()
         };
         let virtuals = d.virtuals.clone().map(|v| caption(v, palette).into_any_element());
         let totals_card = totals(d, palette, radius);
@@ -1112,7 +1405,7 @@ impl View {
             .flex_col()
             .child(reveal(p, 0, head))
             .child(div().h(px(GAP)))
-            .child(reveal(p, 1, tiles))
+            .child(reveal(p, 1, rates))
             .child(div().h(px(GAP)))
             .child(reveal(p, 2, graph))
             .child(div().h(px(GAP)))
@@ -1124,6 +1417,38 @@ impl View {
             .when_some(flash, |el, (ok, msg)| el.child(toast(ok, msg, PAD, palette)))
             .into_any_element()
     }
+}
+
+/// The panel's header: a glyph seat in the one strong tone, the title and
+/// the supporting line (state glyph · interface and address), and the
+/// public address as a trailing pill.
+fn panel_header(state: LinkState, kind: Option<LinkKind>, subtitle: SharedString, trailing: AnyElement, palette: &MandaraPalette) -> AnyElement {
+    let accent = readable(palette.primary, palette);
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("gauge", HEADER_SEAT, palette.primary_container, accent))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(HEAD_TITLE_GAP))
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("Network speed")))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(ROW_GAP_PX))
+                        .child(icon(state_icon(state, kind), SMALL_ICON_PX, palette.on_surface_variant))
+                        .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+                ),
+        )
+        .child(trailing)
+        .into_any_element()
 }
 
 fn pending<T: serde::Serialize + Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Output {
@@ -1258,7 +1583,7 @@ mod tests {
 
     #[test]
     fn panel_height_matches_the_original_layout() {
-        // 14·2 + 38 + 12 + 118 + 12 + 150 + 12 + 18 + 4 + 38 + 12 + 56 + 12 + 124
+        // 14·2 + 44 + 10·5 + 128 + 134 + 18 + 4 + 52 + 56 + 120
         assert_eq!(panel_height(1), 634.0);
     }
 

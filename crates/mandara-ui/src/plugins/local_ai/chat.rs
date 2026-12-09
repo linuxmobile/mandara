@@ -188,6 +188,7 @@ impl State {
                 cx,
             )
             .max_bytes(MAX_QUERY_BYTES)
+            .design(crate::components::InputDesign::Pill)
         });
         Self {
             input,

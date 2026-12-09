@@ -19,7 +19,7 @@ use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, FontWeight, IntoElement, ParentElement, SharedString, Styled, Task, Window, div, prelude::FluentBuilder as _, px, size,
+    AnyElement, App, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, Task, Window, div, prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::ToGpui as _;
 use mandara_i18n::{t, tf, tk};
@@ -31,8 +31,9 @@ use serde_json::json;
 
 use super::bar_chip;
 use super::model_view as fn_view;
-use super::panel_fx::{self, HEADER_H, empty_state, glass_card, header, readable, redraw_in};
-use crate::bidi::Bidi as _;
+use super::panel_fx::{self, empty_state, meter, readable, redraw_in, rim};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
 use crate::icons::icon;
 use crate::kit::{icon_button, reveal, text, tokens};
@@ -40,28 +41,72 @@ use crate::kit::{icon_button, reveal, text, tokens};
 pub const ID: &str = "opencode-go";
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, no dividers, one
+// hero (the limit closest to its ceiling) and one strong tone (the header's
+// glyph seat). Everything a person could want to change is a setting; what
+// stays fixed is a named constant.
 
 const PANEL_W: f32 = 426.0;
-const PAD: f32 = 14.0;
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
 const GAP: f32 = tokens::MD;
-/// A limit's card: its padding, the label row, the meter bar and the note
-/// row under it, with the two gaps between.
-const CARD_PAD_PX: f32 = 12.0;
-const CARD_HEAD_H: f32 = 22.0;
-const CARD_METER_H: f32 = 6.0;
-const CARD_NOTE_H: f32 = 16.0;
-const CARD_GAP_PX: f32 = tokens::SM;
-const CARD_INNER_GAP_PX: f32 = 8.0;
-const CARD_H: f32 = CARD_PAD_PX * 2.0 + CARD_HEAD_H + CARD_METER_H + CARD_NOTE_H + CARD_INNER_GAP_PX * 2.0;
-const CARDS_GAP: f32 = tokens::SM;
-/// The percentage at the head of a card.
-const PERCENT_PX: f32 = 20.0;
-/// A failed poll's line.
-const NOTE_H: f32 = 32.0;
-const NOTE_ICON_PX: f32 = 13.0;
-const NOTE_GAP_PX: f32 = 6.0;
+
+/// The header: its height, the glyph seat, and the gap to the titles.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::MD;
+/// The glyph's share of its seat, and a seat's corner radius.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+const SEAT_RADIUS: f32 = tokens::MD;
+
+/// Tonal cards: the Material Expressive radius, their padding and the gap
+/// between a card's blocks.
+const CARD_RADIUS: f32 = tokens::XL;
+const CARD_PAD: f32 = tokens::LG;
+const CARD_GAP: f32 = tokens::SM;
+
+/// The hero: its top row, the number line, the supporting line and the meter.
+const HERO_TOP_H: f32 = 40.0;
+const HERO_SEAT: f32 = 36.0;
+const HERO_NUM_PX: f32 = 40.0;
+const HERO_NUM_H: f32 = 44.0;
+const HERO_SUPPORT_H: f32 = 18.0;
+const HERO_METER_H: f32 = 10.0;
+/// The hero's whole height: padding, its four blocks and the three gaps.
+const HERO_H: f32 = CARD_PAD * 2.0 + HERO_TOP_H + HERO_NUM_H + HERO_SUPPORT_H + HERO_METER_H + CARD_GAP * 3.0;
+
+/// A status pill: its height, horizontal padding, glyph and gap.
+const PILL_H: f32 = 26.0;
+const PILL_PAD_X: f32 = 10.0;
+const PILL_GAP: f32 = 5.0;
+const PILL_GLYPH: f32 = 13.0;
+/// The alpha of a pill's tinted fill over its card.
+const PILL_FILL_ALPHA: f32 = 0.16;
+
+/// A grouped row: its height, the gap between rows, the seat, the gap from
+/// the seat to the text, and the thin meter under the row.
+const ROW_H: f32 = 56.0;
+const ROW_GAP: f32 = 4.0;
+const ROW_SEAT: f32 = 36.0;
+const ROW_GAP_X: f32 = tokens::MD;
+const ROW_PAD_X: f32 = tokens::SM;
+const ROW_TITLE_LINE: f32 = 18.0;
+const ROW_SUB_LINE: f32 = 15.0;
+const ROW_METER_H: f32 = 4.0;
+const ROW_METER_GAP: f32 = 4.0;
+/// The widest the trailing value column gets before its lines ellipsize.
+const ROW_TRAILING_W: f32 = 120.0;
+/// The grouped card's inner padding.
+const GROUP_PAD: f32 = tokens::MD;
+
+/// A failed poll's card: its height, seat and gap.
+const NOTE_H: f32 = 44.0;
+const NOTE_SEAT: f32 = 28.0;
+const NOTE_GAP: f32 = tokens::SM;
+
 const EMPTY_H: f32 = 150.0;
-const REFRESH_BTN_PX: f32 = 30.0;
+const REFRESH_BTN_PX: f32 = 36.0;
 /// Bar chip: the glyph and its gap to the reading.
 const CHIP_ICON_PX: f32 = 15.0;
 const CHIP_GAP_PX: f32 = 5.0;
@@ -69,6 +114,11 @@ const CHIP_MUTED_ALPHA: f32 = 0.5;
 /// Room a chip reading may take before it ellipsizes.
 const CHIP_LABEL_W_PX: f32 = 64.0;
 const SIZE_EPSILON_PX: f32 = 0.5;
+
+/// The height of a grouped card holding `n` rows.
+fn group_h(n: usize) -> f32 {
+    GROUP_PAD * 2.0 + n as f32 * ROW_H + n.saturating_sub(1) as f32 * ROW_GAP
+}
 
 // ── Timing ───────────────────────────────────────────────────────────────
 
@@ -486,78 +536,281 @@ fn tone_of(meter: &Meter, palette: &MandaraPalette) -> Color {
     readable(raw, palette)
 }
 
-/// One limit: its name and percentage, its meter, and when it starts over.
-fn card(meter: &Meter, row: &Row, palette: &MandaraPalette) -> AnyElement {
-    let tone = tone_of(meter, palette);
-    let muted = palette.on_surface_variant;
-    let accent = readable(palette.primary, palette);
-    let state: SharedString = if meter.exhausted { t("At the limit").into() } else { row.headroom.clone() };
-    glass_card(palette)
-        .h(px(CARD_H))
+/// The glyph a limit's row wears.
+fn kind_icon(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Rolling => "clock",
+        Kind::Weekly => "calendar",
+        Kind::Monthly => "hourglass",
+    }
+}
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
         .flex_none()
-        .p(px(CARD_PAD_PX))
+        .rounded(px(crate::style::radius(SEAT_RADIUS)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card: the shared surface designs over a flat palette fill, with
+/// no sheen (the expressive language separates with tone, not glass).
+fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(CARD_RADIUS), Fill(fill, None), rim(palette), palette)
+}
+
+/// A pill that states something in a word next to its glyph, tinted `tint`.
+fn status_pill(glyph: &'static str, label: &'static str, tint: Color, palette: &MandaraPalette) -> Div {
+    let ink = readable(tint, palette);
+    div()
+        .h(px(PILL_H))
+        .flex_none()
+        .px(px(PILL_PAD_X))
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(PILL_GAP))
+        .bg(tint.with_alpha(PILL_FILL_ALPHA).hsla())
+        .text_size(px(text::LABEL))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(ink.hsla())
+        .child(icon(glyph, PILL_GLYPH, ink))
+        .child(label)
+}
+
+/// The limit the panel sets largest: the one closest to its ceiling (the
+/// first of equals), or `None` before any answer.
+fn hero_index(meters: &[Meter]) -> Option<usize> {
+    meters.iter().enumerate().fold(None, |best, (i, limit)| match best {
+        Some(b) if meters[b].fraction() >= limit.fraction() => Some(b),
+        _ => Some(i),
+    })
+}
+
+/// The supporting line of a limit: when it starts over, else its headroom.
+fn support_of(row: &Row) -> SharedString {
+    if row.reset.as_ref().is_empty() { row.headroom.clone() } else { row.reset.clone() }
+}
+
+/// The trailing extra of a limit: its headroom, when the supporting line
+/// already carries the reset.
+fn headroom_of(row: &Row) -> Option<SharedString> {
+    if !row.reset.as_ref().is_empty() && !row.headroom.as_ref().is_empty() { Some(row.headroom.clone()) } else { None }
+}
+
+/// One limit set large: its name and state, its percentage, when it starts
+/// over and the meter itself.
+fn hero_card(limit: &Meter, row: &Row, palette: &MandaraPalette) -> AnyElement {
+    let tone = tone_of(limit, palette);
+    let accent = readable(palette.primary, palette);
+    let muted = palette.on_surface_variant;
+    tonal_card(palette.surface_container_low, palette)
+        .w_full()
+        .h(px(HERO_H))
+        .flex_none()
+        .p(px(CARD_PAD))
         .flex()
         .flex_col()
-        .gap(px(CARD_INNER_GAP_PX))
+        .gap(px(CARD_GAP))
         .child(
             div()
-                .h(px(CARD_HEAD_H))
+                .h(px(HERO_TOP_H))
                 .flex_none()
                 .row()
                 .items_center()
-                .gap(px(CARD_GAP_PX))
-                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).child(row.label.clone()))
+                .gap(px(CARD_GAP))
+                .child(seat(kind_icon(limit.kind), HERO_SEAT, palette.surface_container_high, muted))
                 .child(
                     div()
-                        .flex_none()
-                        .row()
-                        .items_center()
-                        .gap(px(CHIP_GAP_PX))
-                        .font_features(tabular_nums())
-                        .text_size(px(PERCENT_PX))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .line_height(gpui::relative(1.0))
-                        .text_color(tone.hsla())
-                        .child(row.used.clone()),
-                ),
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .truncate()
+                        .text_size(px(text::BODY))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.on_surface.hsla())
+                        .child(row.label.clone()),
+                )
+                .when(limit.exhausted, |el| el.child(status_pill("alert", t("At the limit"), palette.urgent_coral, palette))),
         )
-        .child(panel_fx::meter(meter.fraction(), CARD_METER_H, accent, tone, palette))
         .child(
             div()
-                .h(px(CARD_NOTE_H))
+                .h(px(HERO_NUM_H))
+                .flex_none()
+                .row()
+                .items_center()
+                .font_features(tabular_nums())
+                .line_height(px(HERO_NUM_H))
+                .text_size(px(HERO_NUM_PX))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(tone.hsla())
+                .child(ltr_isolate(&row.used)),
+        )
+        .child(
+            div()
+                .h(px(HERO_SUPPORT_H))
                 .flex_none()
                 .row()
                 .items_center()
                 .justify_between()
-                .gap(px(CARD_GAP_PX))
-                .text_size(px(text::LABEL))
+                .gap(px(CARD_GAP))
+                .font_features(tabular_nums())
+                .line_height(px(HERO_SUPPORT_H))
+                .text_size(px(text::BODY_S))
                 .text_color(muted.hsla())
-                .child(div().min_w(px(0.0)).truncate().child(row.reset.clone()))
-                .child(
-                    div()
-                        .flex_none()
-                        .when(meter.exhausted, |el| el.text_color(tone.hsla()).font_weight(FontWeight::SEMIBOLD))
-                        .child(state),
-                ),
+                .child(div().min_w(px(0.0)).truncate().child(support_of(row)))
+                .when_some(headroom_of(row), |el, headroom| {
+                    el.child(div().flex_none().font_features(tabular_nums()).child(headroom))
+                }),
         )
+        .child(meter(limit.fraction(), HERO_METER_H, accent, tone, palette))
         .into_any_element()
 }
 
-/// A quiet line above the cards: why the last poll failed.
+/// One limit in the grouped card: seat, name and reset, the percentage and
+/// the daily headroom at the end.
+fn limit_row(limit: &Meter, row: &Row, palette: &MandaraPalette) -> AnyElement {
+    let tone = tone_of(limit, palette);
+    let muted = palette.on_surface_variant;
+    let trailing = if limit.exhausted { None } else { headroom_of(row) };
+    let accent = readable(palette.primary, palette);
+    div()
+        .h(px(ROW_H))
+        .flex_none()
+        .px(px(ROW_PAD_X))
+        .flex()
+        .flex_col()
+        .justify_center()
+        .gap(px(ROW_METER_GAP))
+        .child(
+            div()
+                .row()
+                .items_center()
+                .gap(px(ROW_GAP_X))
+                .child(seat(kind_icon(limit.kind), ROW_SEAT, palette.surface_container_high, muted))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .text_size(px(text::BODY))
+                                .line_height(px(ROW_TITLE_LINE))
+                                .font_weight(FontWeight::MEDIUM)
+                                .truncate()
+                                .text_color(palette.on_surface.hsla())
+                                .child(row.label.clone()),
+                        )
+                        .child(
+                            div()
+                                .font_features(tabular_nums())
+                                .text_size(px(text::BODY_S))
+                                .line_height(px(ROW_SUB_LINE))
+                                .truncate()
+                                .text_color(muted.hsla())
+                                .child(support_of(row)),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .max_w(px(ROW_TRAILING_W))
+                        .flex()
+                        .flex_col()
+                        .cross_end()
+                        .child(
+                            div()
+                                .font_features(tabular_nums())
+                                .text_size(px(text::TITLE))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(tone.hsla())
+                                .child(ltr_isolate(&row.used)),
+                        )
+                        // The state is a word beside its glyph, never colour alone.
+                        .when(limit.exhausted, |el| {
+                            el.child(
+                                div()
+                                    .row()
+                                    .items_center()
+                                    .gap(px(PILL_GAP))
+                                    .text_size(px(text::LABEL))
+                                    .text_color(tone.hsla())
+                                    .child(icon("alert", PILL_GLYPH, tone))
+                                    .child(div().min_w(px(0.0)).truncate().child(t("At the limit"))),
+                            )
+                        })
+                        .when_some(trailing, |el, headroom| {
+                            el.child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(muted.hsla()).truncate().child(headroom))
+                        }),
+                ),
+        )
+        .child(meter(limit.fraction(), ROW_METER_H, accent, tone, palette))
+        .into_any_element()
+}
+
+/// The grouped card of the limits the hero doesn't show: one tonal card, a
+/// row per limit, no dividers.
+fn limits_card(rows: &[(&Meter, &Row)], palette: &MandaraPalette) -> AnyElement {
+    tonal_card(palette.surface_container_low, palette)
+        .w_full()
+        .flex_none()
+        .p(px(GROUP_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(ROW_GAP))
+        .children(rows.iter().map(|(limit, row)| limit_row(limit, row, palette)))
+        .into_any_element()
+}
+
+/// A quiet card above the content: why the last poll failed.
 fn note(message: String, palette: &MandaraPalette) -> AnyElement {
     let tint = readable(palette.urgent_coral, palette);
-    div()
+    tonal_card(palette.surface_container_low, palette)
         .h(px(NOTE_H))
         .flex_none()
-        .px(px(CARD_PAD_PX))
+        .px(px(CARD_PAD))
         .row()
         .items_center()
-        .gap(px(NOTE_GAP_PX))
-        .text_size(px(text::LABEL))
-        .text_color(palette.on_surface_variant.hsla())
-        .child(icon("alert", NOTE_ICON_PX, tint))
-        .child(div().min_w(px(0.0)).truncate().child(message))
+        .gap(px(NOTE_GAP))
+        .child(seat("alert", NOTE_SEAT, palette.surface_container_high, tint))
+        .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(message))
         .into_any_element()
+}
+
+/// The panel header: the one strong tone on its glyph seat, the title, the
+/// supporting line and the refresh action.
+fn panel_header(subtitle: String, refresh: AnyElement, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .flex_none()
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("gauge", HEADER_SEAT, palette.primary_container, readable(palette.primary, palette)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .text_size(px(text::TITLE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .whitespace_nowrap()
+                        .truncate()
+                        .text_color(palette.on_surface.hsla())
+                        .child(t("OpenCode Go")),
+                )
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+        )
+        .child(refresh)
 }
 
 // ── Panel ────────────────────────────────────────────────────────────────
@@ -605,12 +858,12 @@ impl View {
             checked.unwrap_or_else(|| t("Checking…").to_string())
         };
         let error = mb.error.clone();
-        let accent = if mb.tight() { readable(palette.urgent_coral, palette) } else { readable(palette.primary, palette) };
         let refresh = {
             let m = m.clone();
-            icon_button("opencode-go-refresh", "refresh", REFRESH_BTN_PX, palette.on_surface_variant, None, move |_, cx| poll(&m, true, cx)).into_any_element()
+            icon_button("opencode-go-refresh", "refresh", REFRESH_BTN_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |_, cx| poll(&m, true, cx))
+                .into_any_element()
         };
-        let head = header("gauge", accent, t("OpenCode Go"), subtitle, palette, Some(refresh));
+        let head = panel_header(subtitle, refresh, palette);
         let (content, content_h) = if mb.meters.is_empty() {
             let (glyph, title, hint) = if mb.needs_key {
                 ("key", t("Add your OpenCode Go key"), t("Studio → Plugins → OpenCode Go"))
@@ -619,11 +872,22 @@ impl View {
             } else {
                 ("gauge", t("Reading your plan…"), t("The meters fill in as soon as opencode.ai answers"))
             };
-            (empty_state(glyph, title, hint, EMPTY_H, palette).into_any_element(), EMPTY_H)
+            let card = tonal_card(palette.surface_container_low, palette).h(px(EMPTY_H)).flex_none().child(empty_state(glyph, title, hint, EMPTY_H, palette));
+            (card.into_any_element(), EMPTY_H)
         } else {
-            let cards: Vec<AnyElement> = mb.meters.iter().zip(&mb.rows).map(|(meter, row)| card(meter, row, palette)).collect();
-            let height = CARD_H * cards.len() as f32 + CARDS_GAP * cards.len().saturating_sub(1) as f32;
-            (div().flex().flex_col().gap(px(CARDS_GAP)).children(cards).into_any_element(), height)
+            // The limit closest to its ceiling leads; the others follow in
+            // one grouped card. Both keep every meter on screen.
+            let pairs: Vec<(&Meter, &Row)> = mb.meters.iter().zip(&mb.rows).collect();
+            let hero = hero_index(&mb.meters).unwrap_or(0);
+            let (hero_limit, hero_row) = pairs[hero];
+            let rest: Vec<(&Meter, &Row)> = pairs.iter().enumerate().filter(|(i, _)| *i != hero).map(|(_, pair)| *pair).collect();
+            let mut column = div().flex().flex_col().gap(px(GAP)).child(hero_card(hero_limit, hero_row, palette));
+            let mut height = HERO_H;
+            if !rest.is_empty() {
+                column = column.child(limits_card(&rest, palette));
+                height += GAP + group_h(rest.len());
+            }
+            (column.into_any_element(), height)
         };
         // A note only fits a panel that has cards to sit above.
         let message = (!mb.meters.is_empty()).then_some(error).flatten();
@@ -842,6 +1106,16 @@ mod tests {
         assert_eq!(week.headroom.as_ref(), "25% a day", "half the limit over two days");
         let spent = row_of(&Meter { kind: Kind::Monthly, percent: 100.0, exhausted: true, resets_at: Some(now) }, now);
         assert_eq!(spent.reset.as_ref(), "Resets now");
+    }
+
+    /// The hero is the limit closest to its ceiling, so the panel leads with
+    /// what is most likely to refuse a request.
+    #[test]
+    fn the_hero_is_the_most_spent_limit() {
+        let limits = vec![meter(Kind::Rolling, 10.0, None), meter(Kind::Weekly, 80.0, None), meter(Kind::Monthly, 80.0, None)];
+        assert_eq!(hero_index(&limits), Some(1), "the first of equal maxima");
+        assert_eq!(hero_index(&[meter(Kind::Monthly, 99.0, None)]), Some(0));
+        assert_eq!(hero_index(&[]), None);
     }
 
     /// The settings are clamped and parsed into the limits the chip shows.

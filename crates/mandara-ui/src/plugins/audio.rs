@@ -15,22 +15,23 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::InteractiveElement as _;
-use gpui::{AnyElement, App, FontWeight, MouseButton, MouseDownEvent, SharedString, IntoElement, ParentElement, ScrollDelta, ScrollEvent, Styled, div, prelude::FluentBuilder as _, px, size};
+use gpui::{AnyElement, App, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement, ScrollDelta, ScrollEvent, SharedString, Styled, div, prelude::FluentBuilder as _, px, size};
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::audio::{AudioCommand, AudioState, Channel, MAX_VOLUME};
-use mandara_theme::MandaraPalette;
+use mandara_theme::{Color, MandaraPalette};
 
 mod apps;
 mod device_picker;
 
 use apps::{AppsTap, Presence, RowCx};
 
-use super::panel_fx::{HEADER_H, PanelShape, SpectrumTap, TINT_FILL, alpha, big_slider, glass_card, header, icon_chip, partner, pill_button, readable, redraw_in, spectrum_bars};
+use super::panel_fx::{SpectrumTap, TINT_FILL, alpha, big_slider, partner, pill_button, readable, redraw_in, rim, spectrum_bars};
 use crate::hub::Domains;
 use super::{domain_view, domain_view_observing, json};
-use crate::bidi::Bidi as _;
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::{fonts, tabular_nums};
 use crate::hub::hub;
 use crate::icons::icon;
@@ -39,26 +40,40 @@ use crate::kit::{card, reveal, text, tokens};
 pub const ID: &str = "audio";
 
 const PANEL_W: f32 = 380.0;
-const PAD: f32 = 14.0;
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = 16.0;
 const GAP: f32 = 10.0;
 /// Gap under the panel header.
 const HEADER_GAP: f32 = 12.0;
-const CARD_PAD: f32 = 12.0;
-const LABEL_H: f32 = 34.0;
+/// The panel header: a 36 px seat with two lines of text beside it.
+const HEADER_H: f32 = 46.0;
+const HEADER_SEAT_PX: f32 = 36.0;
+const HEADER_TITLE_GAP_PX: f32 = 2.0;
+/// Radius of the panel's outer cards.
+const CARD_RADIUS: f32 = 22.0;
+const CARD_PAD: f32 = 14.0;
+/// The channel cards' heads: the output's is the hero, the input's calmer.
+const OUT_HEAD_H: f32 = 48.0;
+const IN_HEAD_H: f32 = 46.0;
+const SEAT_PX: f32 = 40.0;
+const IN_SEAT_PX: f32 = 36.0;
+/// A glyph seat's corner radius and the glyph's share of its side.
+const SEAT_RADIUS: f32 = 13.0;
+const SEAT_GLYPH_SHARE: f32 = 0.48;
 const SLIDER_H: f32 = 40.0;
 const VIZ_H: f32 = 24.0;
 /// Gap between the rows inside a channel card.
 const ROW_GAP: f32 = 10.0;
 /// Gap between spectrum bars.
 const VIZ_BAR_GAP_PX: f32 = 2.0;
-const OUT_CARD_H: f32 = CARD_PAD * 2.0 + LABEL_H + ROW_GAP + SLIDER_H + ROW_GAP + VIZ_H;
+const OUT_CARD_H: f32 = CARD_PAD * 2.0 + OUT_HEAD_H + ROW_GAP + SLIDER_H + ROW_GAP + VIZ_H;
 /// The spectrum's share of the output card, moved to the playing app's
 /// row when there is one.
 const OUT_VIZ_H: f32 = ROW_GAP + VIZ_H;
 /// Apps that process everyone's sound (their own stream always "plays"),
 /// never the one the spectrum belongs to.
 const EFFECT_APPS: [&str; 6] = ["easyeffects", "pulseeffects", "noisetorch", "jamesdsp", "carla", "pipewire"];
-const IN_CARD_H: f32 = CARD_PAD * 2.0 + LABEL_H + ROW_GAP + SLIDER_H;
+const IN_CARD_H: f32 = CARD_PAD * 2.0 + IN_HEAD_H + ROW_GAP + SLIDER_H;
 const PANEL_H: f32 = PAD * 2.0 + HEADER_H + HEADER_GAP + OUT_CARD_H + GAP + IN_CARD_H;
 
 // "All sound muted" banner (shown under the header while global mute is on).
@@ -66,37 +81,34 @@ const BANNER_H: f32 = 58.0;
 const BANNER_PAD_X: f32 = 12.0;
 const BANNER_CHIP_PX: f32 = 34.0;
 const BANNER_GAP_PX: f32 = 12.0;
-/// Banner fill: a coral wash a step stronger than a pill's.
-const BANNER_FILL_BOOST: f32 = 0.6;
-/// Banner coral edge alpha (dark / light).
-const BANNER_EDGE: (f32, f32) = (0.32, 0.28);
 /// Panel height while the banner shows.
 const PANEL_H_MUTED: f32 = PANEL_H + BANNER_H + GAP;
 
 // Apps card (per-app volume): its label, the gap under it, the gap between
-// rows, the empty line, and the tallest the panel grows before the list
+// rows, the empty state, and the tallest the panel grows before the list
 // scrolls.
-const APPS_LABEL_H: f32 = 14.0;
+const APPS_LABEL_H: f32 = 20.0;
 const APPS_LABEL_GAP: f32 = 10.0;
-const APP_ROW_GAP: f32 = 12.0;
-const APPS_EMPTY_H: f32 = 20.0;
+const APP_ROW_GAP: f32 = 8.0;
+const APPS_EMPTY_H: f32 = 44.0;
+const APPS_EMPTY_SEAT_PX: f32 = 28.0;
 const APPS_CARD_CHROME_H: f32 = CARD_PAD * 2.0 + APPS_LABEL_H + APPS_LABEL_GAP;
 const MAX_PANEL_H: f32 = 720.0;
 
 // Channel card head.
-const KIND_TEXT_PX: f32 = 10.5;
-/// Device name: half a step above the small body size.
-const DEVICE_TEXT_PX: f32 = text::BODY_S + 0.5;
-const VOLUME_TEXT_PX: f32 = 22.0;
-const HEAD_GAP_PX: f32 = 10.0;
+const KIND_TEXT_PX: f32 = text::LABEL;
+/// The hero's level, set large; the input's a step down.
+const VOLUME_TEXT_PX: f32 = text::HEADLINE;
+const IN_VOLUME_TEXT_PX: f32 = text::TITLE;
+const HEAD_GAP_PX: f32 = tokens::SM + 2.0;
 /// Gap between the device name and an optional Bluetooth codec chip.
 const CODEC_GAP_PX: f32 = 6.0;
 /// Codec chip height: sits beside the device name without growing the head.
-const CODEC_BADGE_H_PX: f32 = 16.0;
+const CODEC_BADGE_H_PX: f32 = 18.0;
 /// Horizontal padding inside the codec chip.
-const CODEC_BADGE_PAD_X_PX: f32 = 5.0;
+const CODEC_BADGE_PAD_X_PX: f32 = 6.0;
 /// Codec chip label size: a step under the kind label so it stays secondary.
-const CODEC_BADGE_TEXT_PX: f32 = 9.5;
+const CODEC_BADGE_TEXT_PX: f32 = text::LABEL - 1.5;
 /// Codec chip wash: quiet enough to read as chrome, not a second accent.
 const CODEC_BADGE_FILL_ALPHA: f32 = 0.14;
 
@@ -107,9 +119,12 @@ const SIDEBAR_ROW_GAP_PX: f32 = 6.0;
 /// Apps listed in the sidebar card (playing ones; the panel lists all).
 const SIDEBAR_MAX_APPS: usize = 3;
 /// A sidebar app row: its name line, the gap, then the slider.
-const SIDEBAR_LINE_H: f32 = 18.0;
+const SIDEBAR_LINE_H: f32 = 20.0;
 const SIDEBAR_APP_ICON_PX: f32 = 16.0;
-const SIDEBAR_APP_ROW_H: f32 = SIDEBAR_LINE_H + SIDEBAR_ROW_GAP_PX + apps::ROW_H - apps::ROW_HEAD_H - apps::ROW_SLIDER_GAP;
+const SIDEBAR_APP_ROW_H: f32 = SIDEBAR_LINE_H + SIDEBAR_ROW_GAP_PX + apps::ROW_SLIDER_H;
+/// A sidebar channel's identity line (seat, device name, level).
+const SIDE_IDENTITY_H: f32 = 32.0;
+const SIDE_SEAT_PX: f32 = 32.0;
 /// Sidebar card opacity while the audio server is unavailable.
 const UNAVAILABLE_OPACITY: f32 = 0.6;
 
@@ -229,6 +244,26 @@ fn shown_volume(key: &'static str, ch: &Channel, lim: f32) -> f32 {
     crate::slider_model::held(&key.into()).map_or(ch.volume, |frac| frac * lim)
 }
 
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
+/// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(SEAT_RADIUS)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card: the shared card designs (corners, elevation, grain) over a
+/// flat palette fill, with no glass sheen.
+pub(super) fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(radius), Fill(fill, None), rim(palette), palette)
+}
+
 /// A small muted chip naming the codec a Bluetooth endpoint negotiated
 /// ("AAC", "SBC" …); absent on wired devices.
 fn codec_badge(codec: &str, palette: &MandaraPalette) -> AnyElement {
@@ -247,7 +282,9 @@ fn codec_badge(codec: &str, palette: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
-/// Label row of a channel card: kind, device name, big percentage, mute.
+/// Head of a channel card: the kind, the device identity, the level set
+/// large and the mute pill. `(head_h, seat_px, volume_px)` sizes it: the
+/// output is the panel's hero, the input a calmer row.
 #[allow(clippy::too_many_arguments)]
 fn channel_head(
     id: &'static str,
@@ -258,13 +295,16 @@ fn channel_head(
     mute: AudioCommand,
     palette: &MandaraPalette,
     (display, volume): (gpui::SharedString, f32),
+    (head_h, seat_px, volume_px): (f32, f32, f32),
 ) -> impl IntoElement {
     let accent = readable(palette.primary, palette);
+    let ink = if ch.muted { palette.on_surface_variant } else { palette.on_surface };
     div()
-        .h(px(LABEL_H))
-        .flex()
+        .h(px(head_h))
+        .row()
         .items_center()
         .gap(px(HEAD_GAP_PX))
+        .child(seat(if ch.muted { off_icon } else { on_icon }, seat_px, palette.surface_container_high, accent))
         .child(
             div()
                 .flex_1()
@@ -278,19 +318,11 @@ fn channel_head(
                         .items_center()
                         .gap(px(CODEC_GAP_PX))
                         .min_w(px(0.0))
-                        .child(div().text_size(px(DEVICE_TEXT_PX)).font_weight(FontWeight::MEDIUM).truncate().child(name))
+                        .child(name)
                         .when_some(ch.codec.as_deref(), |row, codec| row.child(codec_badge(codec, palette))),
                 ),
         )
-        .child(
-            div()
-                .font_family(display)
-                .font_features(tabular_nums())
-                .text_size(px(VOLUME_TEXT_PX))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(if ch.muted { palette.on_surface_variant.hsla() } else { palette.on_surface.hsla() })
-                .child(volume_text(volume)),
-        )
+        .child(div().font_family(display).font_features(tabular_nums()).text_size(px(volume_px)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).child(ltr_isolate(&volume_text(volume))))
         .child(pill_button(
             id,
             Some(if ch.muted { off_icon } else { on_icon }),
@@ -301,37 +333,62 @@ fn channel_head(
         ))
 }
 
-/// The output card; `bands` draws the spectrum in it (`None`: an app row
-/// shows it instead).
-fn output_card(s: &AudioState, bands: Option<Option<&[f32]>>, palette: &MandaraPalette, radius: f32, display: gpui::SharedString, (devices, lim): (device_picker::Controls, f32)) -> impl IntoElement {
+/// The panel's header: a glyph seat in the one strong tone, the title, the
+/// supporting line and the trailing action.
+fn panel_header(icon_name: &'static str, tint: Color, subtitle: SharedString, palette: &MandaraPalette, trailing: Option<AnyElement>) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(seat(icon_name, HEADER_SEAT_PX, palette.primary_container, readable(tint, palette)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(HEADER_TITLE_GAP_PX))
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("Sound")))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+        )
+        .when_some(trailing, |el, trailing| el.child(trailing))
+}
+
+/// The output card, the panel's hero; `bands` draws the spectrum in it
+/// (`None`: an app row shows it instead).
+fn output_card(s: &AudioState, bands: Option<Option<&[f32]>>, palette: &MandaraPalette, display: gpui::SharedString, (devices, lim): (device_picker::Controls, f32)) -> impl IntoElement {
     let o = &s.output;
     let volume = shown_volume(OUT_SLIDER, o, lim);
     let from = readable(palette.primary, palette);
-    glass_card(palette)
-        .rounded(px(radius))
+    tonal_card(palette.surface_container_low, CARD_RADIUS, palette)
         .p(px(CARD_PAD))
         .flex()
         .flex_col()
-        .child(channel_head("audio-out-mute", t("OUTPUT"), o, devices.name, ("volume-high", "volume-mute"), AudioCommand::ToggleMute, palette, (display, volume)))
+        .child(channel_head("audio-out-mute", t("OUTPUT"), o, devices.name, ("volume-high", "volume-mute"), AudioCommand::ToggleMute, palette, (display, volume), (OUT_HEAD_H, SEAT_PX, VOLUME_TEXT_PX)))
         .children(devices.list)
         .child(div().h(px(ROW_GAP)))
         .child(big_slider(OUT_SLIDER, o.volume / lim, volume_icon(volume, o.muted), o.muted, palette, move |v, _, cx| write(cx, AudioCommand::SetVolume(v * lim))))
         .when_some(bands, |el, bands| el.child(div().h(px(ROW_GAP))).child(spectrum_bars(bands.unwrap_or(&[]), from, readable(partner(palette.primary), palette), palette, VIZ_H, VIZ_BAR_GAP_PX)))
 }
 
-fn input_card(s: &AudioState, palette: &MandaraPalette, radius: f32, display: gpui::SharedString, (devices, lim): (device_picker::Controls, f32)) -> impl IntoElement {
+/// The input card: the microphone's level and device, a calm row under the
+/// hero.
+fn input_card(s: &AudioState, palette: &MandaraPalette, display: gpui::SharedString, (devices, lim): (device_picker::Controls, f32)) -> impl IntoElement {
     let i = &s.input;
     let volume = shown_volume(IN_SLIDER, i, lim);
-    glass_card(palette)
-        .rounded(px(radius))
+    tonal_card(palette.surface_container_low, CARD_RADIUS, palette)
         .p(px(CARD_PAD))
         .flex()
         .flex_col()
-        .child(channel_head("audio-in-mute", t("MICROPHONE"), i, devices.name, ("mic", "mic-off"), AudioCommand::ToggleMicMute, palette, (display, volume)))
+        .child(channel_head("audio-in-mute", t("MICROPHONE"), i, devices.name, ("mic", "mic-off"), AudioCommand::ToggleMicMute, palette, (display, volume), (IN_HEAD_H, IN_SEAT_PX, IN_VOLUME_TEXT_PX)))
         .children(devices.list)
         .child(div().h(px(ROW_GAP)))
         .child(big_slider(IN_SLIDER, i.volume / lim, if i.muted { "mic-off" } else { "mic" }, i.muted, palette, move |v, _, cx| write(cx, AudioCommand::SetMicVolume(v * lim))))
 }
+
+/// Height of the main menu's volume readout pill.
+const MENU_READOUT_H: f32 = 24.0;
 
 /// The main menu's volume row: the output slider and its level.
 pub fn volume_row(palette: &MandaraPalette, cx: &App) -> AnyElement {
@@ -344,7 +401,22 @@ pub fn volume_row(palette: &MandaraPalette, cx: &App) -> AnyElement {
         .items_center()
         .gap(px(tokens::SM))
         .child(div().flex_1().min_w(px(0.0)).child(big_slider(KEY, o.volume / lim, volume_icon(volume, o.muted), o.muted, palette, move |v, _, cx| write(cx, AudioCommand::SetVolume(v * lim)))))
-        .child(div().w(px(VOLUME_LABEL_W)).flex().justify_end().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(volume_text(volume)))
+        .child(
+            div()
+                .h(px(MENU_READOUT_H))
+                .w(px(VOLUME_LABEL_W))
+                .flex_none()
+                .rounded_full()
+                .bg(palette.surface_container_high.hsla())
+                .flex()
+                .items_center()
+                .justify_center()
+                .font_features(tabular_nums())
+                .text_size(px(text::LABEL))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(palette.on_surface_variant.hsla())
+                .child(ltr_isolate(&volume_text(volume))),
+        )
         .into_any_element()
 }
 
@@ -361,21 +433,17 @@ fn mute_all_button(on: bool, palette: &MandaraPalette) -> AnyElement {
     .into_any_element()
 }
 
-/// The coral "All sound muted" banner.
-fn muted_banner(palette: &MandaraPalette, radius: f32) -> impl IntoElement {
+/// The coral "All sound muted" banner: a tonal card with a coral seat, no
+/// outline.
+fn muted_banner(palette: &MandaraPalette) -> impl IntoElement {
     let coral = readable(palette.urgent_coral, palette);
-    let fill = palette.urgent_coral.with_alpha(alpha(TINT_FILL, palette) * BANNER_FILL_BOOST);
-    div()
+    tonal_card(palette.surface_container_low, CARD_RADIUS, palette)
         .h(px(BANNER_H))
         .px(px(BANNER_PAD_X))
-        .rounded(px(radius))
-        .bg(fill.hsla())
-        .border_1()
-        .border_color(palette.urgent_coral.with_alpha(alpha(BANNER_EDGE, palette)).hsla())
         .flex()
         .items_center()
         .gap(px(BANNER_GAP_PX))
-        .child(icon_chip("volume-off", coral, BANNER_CHIP_PX))
+        .child(seat("volume-off", BANNER_CHIP_PX, palette.urgent_coral.with_alpha(alpha(TINT_FILL, palette)), coral))
         .child(
             div()
                 .flex_1()
@@ -465,12 +533,19 @@ fn player_level<'a>(groups: &'a [apps::AppGroup], media: Option<&mandara_service
 /// The Apps card: one row per app playing sound, or a muted empty line;
 /// scrolls once it would push the panel past [`MAX_PANEL_H`]. Returns the
 /// card and its height.
-fn apps_card(rows: &[(apps::AppGroup, f32)], rc: &RowCx<'_>, radius: f32, max_list_h: f32, (host, bands): (Option<&str>, Option<&[f32]>), cx: &App) -> (AnyElement, f32) {
+fn apps_card(rows: &[(apps::AppGroup, f32)], rc: &RowCx<'_>, max_list_h: f32, (host, bands): (Option<&str>, Option<&[f32]>), cx: &App) -> (AnyElement, f32) {
     let palette = rc.palette;
     let content_h = if rows.is_empty() { APPS_EMPTY_H } else { apps_content_h(rows, apps::ROW_H, APP_ROW_GAP, host) };
     let list_h = content_h.min(max_list_h.max(0.0));
     let list = if rows.is_empty() {
-        div().h(px(APPS_EMPTY_H)).flex().items_center().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(t("No apps are playing sound")).into_any_element()
+        div()
+            .h(px(APPS_EMPTY_H))
+            .row()
+            .items_center()
+            .gap(px(tokens::SM))
+            .child(seat("volume-off", APPS_EMPTY_SEAT_PX, palette.surface_container_high, palette.on_surface_variant))
+            .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(t("No apps are playing sound")))
+            .into_any_element()
     } else {
         let from = readable(palette.primary, palette);
         let items = rows.iter().enumerate().map(|(i, (g, a))| {
@@ -484,8 +559,7 @@ fn apps_card(rows: &[(apps::AppGroup, f32)], rc: &RowCx<'_>, radius: f32, max_li
         if content_h > list_h { gpui::StatefulInteractiveElement::overflow_y_scroll(list).into_any_element() } else { list.overflow_hidden().into_any_element() }
     };
     let accent = readable(palette.primary, palette);
-    let card = glass_card(palette)
-        .rounded(px(radius))
+    let card = tonal_card(palette.surface_container_low, CARD_RADIUS, palette)
         .p(px(CARD_PAD))
         .flex()
         .flex_col()
@@ -508,7 +582,6 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, apps_ta
         if visible {
             redraw_in(if bands.is_some() { SPECTRUM_FRAME } else { SILENCE_POLL }, window, cx);
         }
-        let r = PanelShape::of(cx).inner(PAD);
         let accent = readable(palette.primary, palette);
         let display = fonts(cx).display;
         // Borrow this frame's hub state instead of cloning it.
@@ -534,7 +607,7 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, apps_ta
         let player = player_level(&snapshot.groups, hub.read(cx).media.as_ref());
         let rc = RowCx { tap: &apps_tap, limit: lim, all_muted: all, outputs: &outputs, default_sink, palette, id_prefix: "audio-app", player };
         let band_slice = bands.as_ref().map(|b| &b[..]);
-        let (apps, apps_h) = apps_card(&rows, &rc, r, MAX_PANEL_H - base_h - GAP - APPS_CARD_CHROME_H, (host.as_deref(), band_slice), cx);
+        let (apps, apps_h) = apps_card(&rows, &rc, MAX_PANEL_H - base_h - GAP - APPS_CARD_CHROME_H, (host.as_deref(), band_slice), cx);
         size_cell.set(size(px(PANEL_W), px(base_h + GAP + apps_h)));
         let subtitle = if !s.available { t("Audio server unavailable").into() } else { out_name.clone() };
         let chip_tint = if all { readable(palette.urgent_coral, palette) } else { accent };
@@ -544,12 +617,12 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, apps_ta
             .p(px(PAD))
             .flex()
             .flex_col()
-            .child(reveal(&p, 0, header(audio_icon(s), chip_tint, t("Sound"), subtitle, palette, trailing)))
+            .child(reveal(&p, 0, panel_header(audio_icon(s), chip_tint, subtitle, palette, trailing)))
             .child(div().h(px(HEADER_GAP)))
-            .when(all, |el| el.child(reveal(&p, 1, muted_banner(palette, r))).child(div().h(px(GAP))))
-            .child(reveal(&p, 2, output_card(s, host.is_none().then_some(band_slice), palette, r, display.clone(), (out_devices, lim))))
+            .when(all, |el| el.child(reveal(&p, 1, muted_banner(palette))).child(div().h(px(GAP))))
+            .child(reveal(&p, 2, output_card(s, host.is_none().then_some(band_slice), palette, display.clone(), (out_devices, lim))))
             .child(div().h(px(GAP)))
-            .child(reveal(&p, 3, input_card(s, palette, r, display, (in_devices, lim))))
+            .child(reveal(&p, 3, input_card(s, palette, display, (in_devices, lim))))
             .child(div().h(px(GAP)))
             .child(reveal(&p, 4, apps))
             .into_any_element()
@@ -569,7 +642,7 @@ fn sidebar_apps(rows: &[(apps::AppGroup, f32)], rc: &RowCx<'_>) -> AnyElement {
             .gap(px(tokens::SM))
             .child(crate::plugins::workspaces::app_icon(&g.icon_key, SIDEBAR_APP_ICON_PX, palette.on_surface, false, palette))
             .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).child(g.name.clone()))
-            .child(div().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).when(muted || rc.all_muted, |el| el.opacity(UNAVAILABLE_OPACITY)).child(volume_text(volume)));
+            .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).when(muted || rc.all_muted, |el| el.opacity(UNAVAILABLE_OPACITY)).child(ltr_isolate(&volume_text(volume))));
         div()
             .flex_none()
             .h(px(a * (SIDEBAR_APP_ROW_H + gap)))
@@ -601,7 +674,7 @@ pub fn register(r: &mut PluginRegistry) {
                     .gap(px(BAR_GAP_PX))
                     .font_features(tabular_nums())
                     .child(icon(audio_icon(s), crate::style::bar_icon(BAR_ICON_PX), if s.all_muted { readable(palette.urgent_coral, palette) } else { palette.on_surface }))
-                    .when(level, |el| el.child(div().text_color(palette.on_surface_variant.hsla()).when(s.all_muted, |el| el.opacity(UNAVAILABLE_OPACITY)).child(volume_text(s.output.volume))))
+                    .when(level, |el| el.child(div().text_color(palette.on_surface_variant.hsla()).when(s.all_muted, |el| el.opacity(UNAVAILABLE_OPACITY)).child(ltr_isolate(&volume_text(s.output.volume)))))
                     .on_mouse_down(MouseButton::Middle, |_: &MouseDownEvent, _, cx| {
                         cx.stop_propagation();
                         send(cx, AudioCommand::ToggleMuteAll);
@@ -669,11 +742,13 @@ pub fn register(r: &mut PluginRegistry) {
                         .gap(px(SIDEBAR_ROW_GAP_PX))
                         .child(
                             div()
-                                .flex()
+                                .h(px(SIDE_IDENTITY_H))
+                                .row()
                                 .items_center()
                                 .gap(px(tokens::SM))
-                                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).child(devices.name))
-                                .child(div().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(volume_text(volume))),
+                                .child(seat(icon_name, SIDE_SEAT_PX, palette.surface_container_high, if ch.muted { palette.urgent_coral } else { palette.primary }))
+                                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).child(devices.name))
+                                .child(div().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(ltr_isolate(&volume_text(volume)))),
                         )
                         .children(devices.list)
                         .child(big_slider(id, ch.volume / lim, icon_name, ch.muted, palette, move |v, _, cx| write(cx, set(v * lim))))
@@ -687,6 +762,14 @@ pub fn register(r: &mut PluginRegistry) {
                     .flex()
                     .flex_col()
                     .gap(px(tokens::MD))
+                    .child(
+                        div()
+                            .row()
+                            .items_center()
+                            .gap(px(tokens::SM))
+                            .child(seat(audio_icon(s), SIDE_SEAT_PX, palette.primary_container, readable(palette.primary, palette)))
+                            .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).child(t("Sound"))),
+                    )
                     .child(row(SIDE_OUT_SLIDER, &s.output, out_devices, AudioCommand::SetVolume, false))
                     .child(row(SIDE_IN_SLIDER, &s.input, in_devices, AudioCommand::SetMicVolume, true))
                     .when_some(app_list, |el, list| el.child(list))

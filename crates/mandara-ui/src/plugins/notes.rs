@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Entity, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
+    AnyElement, App, AppContext as _, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
     SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::ToGpui;
@@ -19,6 +19,7 @@ use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
 use super::fn_view;
+use super::panel_fx::{WASH_SOFT, empty_state, rim, wash};
 use super::todo::color_of;
 use crate::bidi::Bidi as _;
 use crate::card_drafts::TextDraft;
@@ -92,52 +93,106 @@ const CARD_IDS: Ids = Ids {
     view: "card-note-md",
 };
 
-const HEAD_ICON_PX: f32 = 16.0;
-/// Header buttons.
-const BUTTON_PX: f32 = 26.0;
-const NEW_FILL_ALPHA: f32 = 0.12;
-const EDITOR_GAP_PX: f32 = 6.0;
-const DONE_PAD_X_PX: f32 = 12.0;
-/// Done label: a half step above the label size.
-const DONE_TEXT_PX: f32 = text::LABEL + 0.5;
-/// Note tiles.
-const TILE_PAD_X_PX: f32 = 10.0;
-const TILE_PAD_Y_PX: f32 = 8.0;
-const TILE_RADIUS_PX: f32 = 12.0;
-const TILE_ALPHA: f32 = 0.6;
-const TILE_TEXT_GAP_PX: f32 = 2.0;
-const TILE_DOT_PX: f32 = 7.0;
-const LIST_GAP_PX: f32 = 6.0;
-/// Block gap: a step above the small spacing.
-const BLOCK_GAP_PX: f32 = tokens::SM + 2.0;
-/// Topic chips (as the to-do list switcher).
-const CHIP_H_PX: f32 = 26.0;
+// ── Material 3 Expressive layout ────────────────────────────────────────
+//
+// Tonal cards in the surface ladder with no dividers, grouped rows, pill
+// controls and one strong tone (the header's glyph seat). The panel is
+// roomy and the sidebar card compact; every measure is shared.
+
+// Header.
+/// The glyph seat at the header's start, in `primary_container`.
+const HEAD_SEAT_PX: f32 = 40.0;
+/// The seat's glyph as a share of its side.
+const SEAT_GLYPH_SHARE: f32 = 0.48;
+/// Gap between the seat and the titles, and between title and subtitle.
+const HEAD_GAP_PX: f32 = tokens::MD;
+const HEAD_TITLE_GAP_PX: f32 = 2.0;
+/// Header actions (search, new note): their round target.
+const ACTION_PX: f32 = 36.0;
+/// The live note count, as a tonal pill after the title.
+const COUNT_H_PX: f32 = 22.0;
+const COUNT_PAD_X_PX: f32 = 8.0;
+
+// Blocks.
+/// Gap between the panel's blocks.
+const BLOCK_GAP_PX: f32 = tokens::MD;
+/// Gap inside a block (a card's rows, an editor and its actions).
+const INNER_GAP_PX: f32 = tokens::SM;
+/// An outer tonal card: its radius and padding.
+const CARD_RADIUS_PX: f32 = 20.0;
+const CARD_PAD_PX: f32 = tokens::MD;
+/// A nested pane (the rendered note, a status strip): radius and padding.
+const PANE_RADIUS_PX: f32 = 16.0;
+const PANE_PAD_PX: f32 = tokens::MD;
+/// The hero's action row and the Done pill in it.
+const HERO_ROW_H_PX: f32 = 34.0;
+const DONE_H_PX: f32 = 34.0;
+const DONE_PAD_X_PX: f32 = tokens::LG;
+const DONE_GAP_PX: f32 = tokens::XS + 2.0;
+/// A status strip's glyph and tint alpha.
+const STATUS_GLYPH_PX: f32 = 16.0;
+const STATUS_TINT_ALPHA: f32 = 0.12;
+/// The rendered note scrolls past this height (card) / fills the panel.
+const VIEW_MAX_H_PX: f32 = 360.0;
+
+// Note rows.
+/// One row of a grouped list: its least height, padding and radius.
+const ROW_H_PX: f32 = 52.0;
+const ROW_PAD_X_PX: f32 = tokens::SM;
+const ROW_PAD_Y_PX: f32 = 6.0;
+const ROW_RADIUS_PX: f32 = 14.0;
+/// The leading tonal seat and its glyph.
+const ROW_SEAT_PX: f32 = 34.0;
+const ROW_SEAT_RADIUS_PX: f32 = 10.0;
+const ROW_SEAT_GLYPH_PX: f32 = 16.0;
+const ROW_DOT_PX: f32 = 8.0;
+/// Fill of a seat: a share of its topic's tint.
+const SEAT_ALPHA: f32 = 0.16;
+/// Gap between a row's title and its snippet.
+const ROW_TEXT_GAP_PX: f32 = 2.0;
+/// The group card around the rows: its padding, radius and row gap.
+const GROUP_PAD_PX: f32 = 6.0;
+const GROUP_RADIUS_PX: f32 = 20.0;
+const ROW_GAP_PX: f32 = 2.0;
+/// The time column's least width, so times line up.
+const ROW_TIME_MIN_W_PX: f32 = 34.0;
+
+// Search.
+/// The search pill: height, side padding, gap and glyph.
+const SEARCH_H_PX: f32 = 40.0;
+const SEARCH_PAD_X_PX: f32 = tokens::MD;
+const SEARCH_GAP_PX: f32 = tokens::SM;
+const SEARCH_ICON_PX: f32 = 15.0;
+
+// Topic chips (as the to-do list switcher).
+const CHIP_H_PX: f32 = 30.0;
 /// Room above and below the chips in their strip (the chevrons sit centred).
 const CHIP_STRIP_PAD_PX: f32 = 4.0;
-const CHIP_PAD_X_PX: f32 = 10.0;
+const CHIP_PAD_X_PX: f32 = tokens::MD;
 const CHIP_GAP_PX: f32 = 6.0;
 const CHIP_DOT_PX: f32 = 8.0;
 const CHIP_ICON_PX: f32 = 13.0;
-const CHIP_IDLE_ALPHA: f32 = 0.06;
 const CHIP_ACTIVE_ALPHA: f32 = 0.2;
 const CHIP_COUNT_ALPHA: f32 = 0.75;
 const CHIP_DROP_ALPHA: f32 = 0.35;
-const MENU_PAD_PX: f32 = 10.0;
-const MENU_RADIUS_PX: f32 = 12.0;
-const MENU_BG_ALPHA: f32 = 0.05;
-const MENU_BUTTON_H_PX: f32 = 26.0;
-const MENU_BUTTON_PAD_X_PX: f32 = 10.0;
-const SWATCH_PX: f32 = 20.0;
+
+// Topic menu.
+const MENU_PAD_PX: f32 = tokens::MD;
+const MENU_RADIUS_PX: f32 = 16.0;
+const MENU_GAP_PX: f32 = tokens::SM;
+const MENU_BUTTON_H_PX: f32 = 30.0;
+const MENU_BUTTON_PAD_X_PX: f32 = tokens::MD;
+const SWATCH_PX: f32 = 22.0;
 const SWATCH_RING_PX: f32 = 2.0;
-/// The rendered note scrolls past this height (card) / fills the panel.
-const VIEW_MAX_H_PX: f32 = 360.0;
-const VIEW_PAD_PX: f32 = 12.0;
-const VIEW_RADIUS_PX: f32 = 12.0;
+
+// Sizes.
 const PANEL_NOTES: usize = 8;
 const CARD_NOTES: usize = 4;
 const PANEL_W_PX: f32 = 420.0;
 const PANEL_H_PX: f32 = 560.0;
 const BAR_ICON_PX: f32 = 15.0;
+/// The empty state's height: its rings and two lines.
+const EMPTY_H_PX: f32 = 140.0;
 
 /// A topic's name as shown (the shipped default follows the language).
 pub fn topic_name(t: &Topic) -> String {
@@ -377,8 +432,146 @@ fn fields(ui: &Ui, cx: &mut App) -> Fields {
             Rc::new(move |value, _, cx| set_ui(&q, cx, |u| u.query = value)),
             cx,
         )
+        // The pill around it draws the shape; the field draws only its text.
+        .bare()
+        .min_width(0.0)
     });
     Fields { editor, name, search }
+}
+
+// ── Material 3 Expressive pieces ─────────────────────────────────────────
+
+/// A tonal card: a flat fill from the surface ladder, with the theme's
+/// corners, elevation and grain from the shared card designs.
+fn tonal_card(fill: Color, radius_px: f32, palette: &MandaraPalette) -> Div {
+    use crate::components::surfaces::{CardSurface as _, Fill};
+    div().clipped_card_surface(crate::style::radius(radius_px), Fill(fill, None), rim(palette), palette)
+}
+
+/// A glyph on its rounded-square seat.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(tokens::MD)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tinted status strip: a state's glyph and its words (never colour alone).
+fn status_card(glyph: &'static str, tone: Color, message: String, palette: &MandaraPalette) -> AnyElement {
+    div()
+        .w_full()
+        .p(px(CARD_PAD_PX))
+        .rounded(px(crate::style::radius(PANE_RADIUS_PX)))
+        .bg(tone.with_alpha(STATUS_TINT_ALPHA).hsla())
+        .row()
+        .items_start()
+        .gap(px(INNER_GAP_PX))
+        .child(icon(glyph, STATUS_GLYPH_PX, tone))
+        .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY_S)).text_color(palette.on_surface.hsla()).child(message))
+        .into_any_element()
+}
+
+/// The search field in a full pill on a tonal surface: a press anywhere on
+/// the pill puts the caret in the field.
+fn search_pill(field: &Entity<TextField>, palette: &MandaraPalette) -> AnyElement {
+    let f = field.clone();
+    div()
+        .w_full()
+        .h(px(SEARCH_H_PX))
+        .px(px(SEARCH_PAD_X_PX))
+        .rounded_full()
+        .bg(palette.surface_container_high.hsla())
+        .row()
+        .items_center()
+        .gap(px(SEARCH_GAP_PX))
+        .child(icon("search", SEARCH_ICON_PX, palette.on_surface_variant))
+        .child(div().flex_1().min_w(px(0.0)).child(field.clone()))
+        .on_mouse_down(MouseButton::Left, move |_, window, cx| f.update(cx, |f, cx| f.focus(window, cx)))
+        .into_any_element()
+}
+
+/// The panel's or card's header: a glyph seat in the one strong tone, the
+/// title and the topic it shows, the live count, then search and a new note.
+fn header(store: &NotesSnapshot, shown: Option<u64>, searching: bool, palette: &MandaraPalette, ids: &'static Ids, ui: &Ui, f: &Fields) -> AnyElement {
+    let count = store.count(shown);
+    let topic = match shown.and_then(|id| store.topic(id)) {
+        Some(topic) => topic_name(topic),
+        None => mandara_i18n::t("All").to_string(),
+    };
+    let ui_search = ui.clone();
+    let search = f.search.clone();
+    let ui_new = ui.clone();
+    let f_new = f.clone();
+    div()
+        .row()
+        .items_center()
+        .gap(px(HEAD_GAP_PX))
+        .child(seat("note", HEAD_SEAT_PX, palette.primary_container, palette.primary))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(HEAD_TITLE_GAP_PX))
+                .text_start()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).whitespace_nowrap().truncate().child(mandara_i18n::t("Notes")))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).whitespace_nowrap().truncate().child(topic)),
+        )
+        .when(count > 0, |el| {
+            el.child(
+                div()
+                    .h(px(COUNT_H_PX))
+                    .px(px(COUNT_PAD_X_PX))
+                    .flex_none()
+                    .rounded_full()
+                    .bg(palette.surface_container_high.hsla())
+                    .flex()
+                    .items_center()
+                    .font_features(crate::fonts::tabular_nums())
+                    .text_size(px(text::LABEL))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(palette.on_surface_variant.hsla())
+                    .child(count.to_string()),
+            )
+        })
+        .child(icon_button(ids.search, "search", ACTION_PX, if searching { palette.primary } else { palette.on_surface_variant }, searching.then_some(palette.primary_container), move |window, cx| {
+            let on = !ui_search.borrow().searching;
+            if on {
+                search.update(cx, |s, cx| s.focus(window, cx));
+            }
+            set_ui(&ui_search, cx, |u| {
+                u.searching = on;
+                if !on {
+                    u.query.clear();
+                }
+            });
+        }))
+        .child(icon_button(ids.new, "plus", ACTION_PX, palette.primary, Some(palette.surface_container_high), move |window, cx| {
+            if ui_new.borrow().creating || ui_new.borrow().transitioning {
+                return;
+            }
+            ui_new.borrow_mut().creating = true;
+            let topic = target_topic(cx);
+            let pending = productivity(cx).update(cx, |p, cx| p.add_note("", topic, cx));
+            let handle = window.window_handle();
+            let (ui, fields) = (ui_new.clone(), f_new.clone());
+            complete(pending, cx, move |result, cx| {
+                ui.borrow_mut().creating = false;
+                match result {
+                    Ok(id) => {
+                        let _ = handle.update(cx, |_, window, cx| open(&ui, &fields, id, true, window, cx));
+                    }
+                    Err(error) => set_ui(&ui, cx, |ui| ui.error = Some(error)),
+                }
+            });
+        }))
+        .into_any_element()
 }
 
 /// Opens a note in this surface (preview or editor per the setting).
@@ -482,12 +675,21 @@ fn chip(topic: Option<&Topic>, count: usize, active: bool, palette: &MandaraPale
         .cursor_pointer()
         .text_size(px(text::BODY_S))
         .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-        .bg(if active { tint.with_alpha(CHIP_ACTIVE_ALPHA).hsla() } else { palette.on_surface.with_alpha(CHIP_IDLE_ALPHA).hsla() })
+        .bg(if active { tint.with_alpha(CHIP_ACTIVE_ALPHA).hsla() } else { wash(WASH_SOFT, palette).hsla() })
         .text_color(if active { palette.on_surface.hsla() } else { palette.on_surface_variant.hsla() })
-        .hover(|s| s.bg(tint.with_alpha(CHIP_ACTIVE_ALPHA).hsla()))
+        .hover(move |s| s.bg(tint.with_alpha(CHIP_ACTIVE_ALPHA).hsla()))
         .child(marker)
         .child(label)
-        .when(count > 0, |el| el.child(div().font_features(crate::fonts::tabular_nums()).text_color(palette.on_surface_variant.with_alpha(CHIP_COUNT_ALPHA).hsla()).child(count.to_string())))
+        .when(count > 0, |el| {
+            el.child(
+                div()
+                    .flex_none()
+                    .font_features(crate::fonts::tabular_nums())
+                    .text_size(px(text::LABEL))
+                    .text_color(palette.on_surface_variant.with_alpha(CHIP_COUNT_ALPHA).hsla())
+                    .child(count.to_string()),
+            )
+        })
         .on_click({
             let ui = ui.clone();
             move |_, _, cx| {
@@ -512,7 +714,7 @@ fn chip(topic: Option<&Topic>, count: usize, active: bool, palette: &MandaraPale
 
 fn menu_button(id: (&'static str, u64), label: &'static str, color: Color, palette: &MandaraPalette, on: impl Fn(&mut App) + 'static) -> AnyElement {
     use crate::components::buttons::{Ink, designed};
-    let (fill, hover) = (palette.on_surface.with_alpha(CHIP_IDLE_ALPHA), color.with_alpha(CHIP_ACTIVE_ALPHA));
+    let (fill, hover) = (wash(WASH_SOFT, palette), color.with_alpha(CHIP_ACTIVE_ALPHA));
     let el = div().id(id).h(px(MENU_BUTTON_H_PX)).px(px(MENU_BUTTON_PAD_X_PX));
     designed(el, id, MENU_BUTTON_H_PX, false, Ink { bg: Some(fill), hover, outline: None }, Some(palette), |el| el.rounded_full().bg(fill.hsla()).hover(move |s| s.bg(hover.hsla())))
         .row()
@@ -545,12 +747,19 @@ fn store_edit(cx: &mut App, f: impl FnOnce(&mut NoteStore) -> anyhow::Result<()>
 }
 
 fn menu(m: Menu, store: &NotesSnapshot, palette: &MandaraPalette, ids: &'static Ids, ui: &Ui, name_field: &Entity<TextField>) -> Option<AnyElement> {
-    let shell = div().id(ids.menu).p(px(MENU_PAD_PX)).rounded(px(crate::style::radius(MENU_RADIUS_PX))).bg(palette.on_surface.with_alpha(MENU_BG_ALPHA).hsla()).flex().flex_col().gap(px(tokens::SM));
+    let shell = div()
+        .id(ids.menu)
+        .p(px(MENU_PAD_PX))
+        .rounded(px(crate::style::radius(MENU_RADIUS_PX)))
+        .bg(palette.surface_container_high.hsla())
+        .flex()
+        .flex_col()
+        .gap(px(MENU_GAP_PX));
     let close = {
         let ui = ui.clone();
-        icon_button((ids.menu, btn::CLOSE), "close", BUTTON_PX, palette.on_surface_variant, None, move |_, cx| set_ui(&ui, cx, |u| u.menu = None))
+        icon_button((ids.menu, btn::CLOSE), "close", MENU_BUTTON_H_PX, palette.on_surface_variant, Some(wash(WASH_SOFT, palette)), move |_, cx| set_ui(&ui, cx, |u| u.menu = None))
     };
-    let title = |s: String| div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).child(s);
+    let title = |s: String| div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(s);
     match m {
         Menu::Topic { id, confirm } => {
             let topic = store.topic(id)?;
@@ -637,8 +846,8 @@ fn menu(m: Menu, store: &NotesSnapshot, palette: &MandaraPalette, ids: &'static 
                     .gap(px(CHIP_GAP_PX))
                     .cursor_pointer()
                     .text_size(px(text::BODY_S))
-                    .bg(palette.on_surface.with_alpha(CHIP_IDLE_ALPHA).hsla())
-                    .hover(|s| s.bg(tint.with_alpha(CHIP_ACTIVE_ALPHA).hsla()))
+                    .bg(wash(WASH_SOFT, palette).hsla())
+                    .hover(move |s| s.bg(tint.with_alpha(CHIP_ACTIVE_ALPHA).hsla()))
                     .child(div().size(px(CHIP_DOT_PX)).rounded_full().bg(tint.hsla()))
                     .child(topic_name(t))
                     .on_click(move |_, _, cx| {
@@ -674,9 +883,10 @@ fn rendered(ui: &Ui, id: u64, text_now: &str, palette: &MandaraPalette, ids: &'s
 #[allow(clippy::too_many_arguments)]
 fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: usize, ids: &'static Ids, reveal_cx: Option<&PanelCx>, mono: SharedString) -> AnyElement {
     if !p.notes_ready {
-        return div().text_color(palette.on_surface_variant.hsla()).child(
-            p.notes_error.as_ref().map_or_else(|| mandara_i18n::t("Loading…").to_owned(), |error| mandara_i18n::tf("Couldn't load: {error}", &[("error", error)]))
-        ).into_any_element();
+        return match p.notes_error.as_ref() {
+            Some(error) => status_card("alert", palette.urgent_coral, mandara_i18n::tf("Couldn't load: {error}", &[("error", error)]), palette),
+            None => status_card("hourglass", palette.primary, mandara_i18n::t("Loading…").to_owned(), palette),
+        };
     }
 
     {
@@ -693,58 +903,19 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
     let state = ui.borrow();
     let selected = state.selected.filter(|id| store.note(*id).is_some());
     let shown = p.notes_topic;
-    let (ui_new, f_new) = (ui.clone(), f.clone());
-    let ui_search = ui.clone();
     let searching = state.searching;
-    let head = div()
-        .row()
-        .items_center()
-        .gap(px(tokens::SM))
-        .child(icon("note", HEAD_ICON_PX, palette.primary))
-        .child(div().flex_1().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).child(mandara_i18n::t("Notes")))
-        .when(store.count(shown) > 0, |el| el.child(div().text_size(px(text::LABEL)).font_features(crate::fonts::tabular_nums()).text_color(palette.on_surface_variant.hsla()).child(store.count(shown).to_string())))
-        .child(icon_button(ids.search, "search", BUTTON_PX, if searching { palette.primary } else { palette.on_surface_variant }, searching.then_some(palette.primary.with_alpha(NEW_FILL_ALPHA)), {
-            let search = f.search.clone();
-            move |window, cx| {
-                let on = !ui_search.borrow().searching;
-                if on {
-                    search.update(cx, |s, cx| s.focus(window, cx));
-                }
-                set_ui(&ui_search, cx, |u| {
-                    u.searching = on;
-                    if !on {
-                        u.query.clear();
-                    }
-                });
-            }
-        }))
-        .child(icon_button(ids.new, "plus", BUTTON_PX, palette.primary, Some(palette.primary.with_alpha(NEW_FILL_ALPHA)), move |window, cx| {
-            if ui_new.borrow().creating || ui_new.borrow().transitioning { return; }
-            ui_new.borrow_mut().creating = true;
-            let topic = target_topic(cx);
-            let pending = productivity(cx).update(cx, |p, cx| p.add_note("", topic, cx));
-            let handle = window.window_handle();
-            let (ui, fields) = (ui_new.clone(), f_new.clone());
-            complete(pending, cx, move |result, cx| {
-                ui.borrow_mut().creating = false;
-                match result {
-                    Ok(id) => { let _ = handle.update(cx, |_, window, cx| open(&ui, &fields, id, true, window, cx)); }
-                    Err(error) => set_ui(&ui, cx, |ui| ui.error = Some(error)),
-                }
-            });
-        }));
-    let mut blocks: Vec<AnyElement> = vec![head.into_any_element()];
+    let mut blocks: Vec<AnyElement> = vec![header(store, shown, searching, palette, ids, ui, f)];
     if let Some(error) = store.read_errors.as_ref().and_then(|errors| errors.first()).map(|error| &error.message) {
-        blocks.push(div().text_color(palette.urgent_coral.hsla()).child(mandara_i18n::tf("Couldn't load: {error}", &[("error", error)])).into_any_element());
+        blocks.push(status_card("alert", palette.urgent_coral, mandara_i18n::tf("Couldn't load: {error}", &[("error", error)]), palette));
     }
     if p.has_note_conflicts() {
-        blocks.push(div().text_color(palette.urgent_coral.hsla()).child(mandara_i18n::t("This item changed elsewhere. Your text is still here.")).into_any_element());
+        blocks.push(status_card("alert", palette.warning_amber, mandara_i18n::t("This item changed elsewhere. Your text is still here.").to_string(), palette));
     }
     if let Some(error) = state.error.as_ref().or(p.notes_error.as_ref()) {
-        blocks.push(div().text_color(palette.urgent_coral.hsla()).child(mandara_i18n::tf("Couldn't save: {error}", &[("error", error)])).into_any_element());
+        blocks.push(status_card("alert", palette.urgent_coral, mandara_i18n::tf("Couldn't save: {error}", &[("error", error)]), palette));
     }
     if searching {
-        blocks.push(div().child(f.search.clone()).into_any_element());
+        blocks.push(search_pill(&f.search, palette));
     }
     // Topic switcher.
     let mut chips: Vec<AnyElement> = Vec::with_capacity(store.topics.len() + 2);
@@ -757,7 +928,7 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
         chips.push(
             div()
                 .id(ids.chip_new)
-                .child(icon_button((ids.chip_new, 0u64), "plus", CHIP_H_PX, palette.on_surface_variant, Some(palette.on_surface.with_alpha(CHIP_IDLE_ALPHA)), move |window, cx| {
+                .child(icon_button((ids.chip_new, 0u64), "plus", CHIP_H_PX, palette.on_surface_variant, Some(wash(WASH_SOFT, palette)), move |window, cx| {
                     nf.update(cx, |f, cx| {
                         f.set("");
                         f.focus(window, cx);
@@ -773,7 +944,23 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
     let strip = ui.borrow().chips.clone();
     blocks.push(strip.with_chevrons(ids.chips, strip.row(ids.chips).row().items_center().gap(px(CHIP_GAP_PX)).children(chips), CHIP_H_PX + CHIP_STRIP_PAD_PX, palette));
     if state.naming.is_some() {
-        blocks.push(div().child(f.name.clone()).into_any_element());
+        blocks.push(
+            tonal_card(palette.surface_container_low, CARD_RADIUS_PX, palette)
+                .p(px(CARD_PAD_PX))
+                .flex()
+                .flex_col()
+                .gap(px(INNER_GAP_PX))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::XS))
+                        .child(icon("folder", CHIP_ICON_PX, palette.primary))
+                        .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(mandara_i18n::t("Topic name"))),
+                )
+                .child(f.name.clone())
+                .into_any_element(),
+        );
     }
     if let Some(m) = state.menu.and_then(|m| menu(m, store, palette, ids, ui, &f.name)) {
         blocks.push(m);
@@ -781,7 +968,7 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
     let editing = state.editing;
     let query = state.query.trim().to_string();
     drop(state);
-    // The open note: rendered, or its editor.
+    // The open note: the hero, rendered or in its editor.
     if let Some(id) = selected {
         let note = store.note(id).expect("checked");
         let (ui_done, ui_del, ui_mode, ui_move) = (ui.clone(), ui.clone(), ui.clone(), ui.clone());
@@ -793,41 +980,49 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
                 .id((ids.view, id))
                 .max_h(px(VIEW_MAX_H_PX))
                 .overflow_y_scroll()
-                .p(px(VIEW_PAD_PX))
-                .rounded(px(crate::style::radius(VIEW_RADIUS_PX)))
-                .bg(palette.surface_container_high.with_alpha(TILE_ALPHA).hsla())
+                .p(px(PANE_PAD_PX))
+                .rounded(px(crate::style::radius(PANE_RADIUS_PX)))
+                .bg(palette.surface_container_high.hsla())
                 .child(rendered(ui, id, &note.text, palette, ids, mono.clone()))
                 .into_any_element()
         };
         let tint = store.topic(note.topic).map_or(palette.primary, |t| color_of(palette, &t.color));
         let topic_label = store.topic(note.topic).map(topic_name).unwrap_or_default();
+        let done_hover = palette.primary.mix(palette.on_primary, crate::kit::alpha::HOVER_FILLED);
         blocks.push(
-            div()
+            tonal_card(palette.surface_container_low, CARD_RADIUS_PX, palette)
+                .p(px(CARD_PAD_PX))
                 .flex()
                 .flex_col()
-                .gap(px(EDITOR_GAP_PX))
-                .child(content)
+                .gap(px(INNER_GAP_PX))
                 .child(
                     div()
                         .row()
                         .items_center()
-                        .gap(px(EDITOR_GAP_PX))
+                        .gap(px(tokens::XS))
                         .child(
                             div()
                                 .id((ids.move_to, 0u64))
                                 .flex_1()
                                 .min_w(px(0.0))
+                                .h(px(HERO_ROW_H_PX))
+                                .px(px(tokens::SM))
+                                .rounded_full()
+                                .bg(palette.surface_container_high.hsla())
                                 .row()
                                 .items_center()
                                 .gap(px(tokens::XS))
                                 .cursor_pointer()
                                 .text_size(px(text::LABEL))
+                                .font_weight(FontWeight::MEDIUM)
                                 .text_color(palette.on_surface_variant.hsla())
-                                .child(div().size(px(TILE_DOT_PX)).rounded_full().bg(tint.hsla()))
+                                .hover(move |s| s.bg(tint.with_alpha(CHIP_ACTIVE_ALPHA).hsla()))
+                                .child(div().size(px(ROW_DOT_PX)).flex_none().rounded_full().bg(tint.hsla()))
                                 .child(div().truncate().child(topic_label))
+                                .child(icon("chevron-down", CHIP_ICON_PX, palette.on_surface_variant))
                                 .on_click(move |_, _, cx| set_ui(&ui_move, cx, |u| u.menu = Some(Menu::Note(id)))),
                         )
-                        .child(icon_button(ids.mode, if editing { "eye" } else { "pencil" }, BUTTON_PX, palette.on_surface_variant, None, move |window, cx| {
+                        .child(icon_button(ids.mode, if editing { "eye" } else { "pencil" }, HERO_ROW_H_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |window, cx| {
                             let now_editing = ui_mode.borrow().editing;
                             if now_editing {
                                 productivity(cx).update(cx, |p, cx| {
@@ -838,7 +1033,7 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
                                 open(&ui_mode, &f_mode, id, true, window, cx);
                             }
                         }))
-                        .child(icon_button(ids.delete, "trash", BUTTON_PX, palette.on_surface_variant, None, move |_, cx| {
+                        .child(icon_button(ids.delete, "trash", HERO_ROW_H_PX, palette.urgent_coral, Some(palette.urgent_coral.with_alpha(SEAT_ALPHA)), move |_, cx| {
                             let pending = productivity(cx).update(cx, |p, cx| p.remove_note(id, cx));
                             let ui = ui_del.clone();
                             complete(pending, cx, move |result, cx| match result {
@@ -846,23 +1041,29 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
                                 Err(error) => set_ui(&ui, cx, |ui| ui.error = Some(error)),
                             });
                         }))
+                        // Kept in the action row, above the content: a long note
+                        // scrolls, the way out never does.
                         .child(
                             div()
                                 .id(ids.done)
+                                .h(px(DONE_H_PX))
                                 .px(px(DONE_PAD_X_PX))
-                                .h(px(BUTTON_PX))
                                 .rounded_full()
                                 .flex()
                                 .items_center()
+                                .gap(px(DONE_GAP_PX))
                                 .cursor_pointer()
                                 .bg(palette.primary.hsla())
+                                .hover(move |s| s.bg(done_hover.hsla()))
                                 .text_color(palette.on_primary.hsla())
-                                .text_size(px(DONE_TEXT_PX))
-                                .font_weight(FontWeight::MEDIUM)
+                                .text_size(px(text::BODY_S))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(icon("check", ROW_SEAT_GLYPH_PX, palette.on_primary))
                                 .child(mandara_i18n::t("Done"))
                                 .on_click(move |_, _, cx| close(&ui_done, cx)),
                         ),
                 )
+                .child(content)
                 .into_any_element(),
         );
     }
@@ -872,7 +1073,7 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
     } else {
         store.notes.iter().filter(|n| shown.is_none_or(|t| n.topic == t) && !n.text.trim().is_empty()).map(|n| n.id).collect()
     };
-    let list: Vec<AnyElement> = order
+    let rows: Vec<AnyElement> = order
         .into_iter()
         .filter(|id| Some(*id) != selected)
         .take(limit)
@@ -884,18 +1085,19 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
             // Arabic (RTL) notes read from the right whatever the UI language.
             let rtl = crate::bidi::text_is_rtl(&title);
             let tint = store.topic(n.topic).map_or(palette.primary, |t| color_of(palette, &t.color));
+            let ink = super::panel_fx::readable(tint, palette);
             let drag = DragNote { id, title: title.clone().into(), bg: palette.primary, fg: palette.on_primary };
             div()
                 .id((ids.note, id))
-                .px(px(TILE_PAD_X_PX))
-                .py(px(TILE_PAD_Y_PX))
-                .rounded(px(crate::style::radius(TILE_RADIUS_PX)))
-                .bg(palette.surface_container_high.with_alpha(TILE_ALPHA).hsla())
+                .min_h(px(ROW_H_PX))
+                .px(px(ROW_PAD_X_PX))
+                .py(px(ROW_PAD_Y_PX))
+                .rounded(px(crate::style::radius(ROW_RADIUS_PX)))
                 .hover(|s| s.bg(palette.surface_container_high.hsla()))
                 .cursor_pointer()
-                .flex()
-                .flex_col()
-                .gap(px(TILE_TEXT_GAP_PX))
+                .row()
+                .items_center()
+                .gap(px(INNER_GAP_PX))
                 .on_drag(drag, |d, _, _, cx| cx.new(|_| d.clone()))
                 .on_mouse_down(MouseButton::Right, move |_, _, cx| {
                     cx.stop_propagation();
@@ -903,14 +1105,32 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
                 })
                 .child(
                     div()
-                        .row()
+                        .size(px(ROW_SEAT_PX))
+                        .flex_none()
+                        .rounded(px(crate::style::radius(ROW_SEAT_RADIUS_PX)))
+                        .bg(tint.with_alpha(SEAT_ALPHA).hsla())
+                        .flex()
                         .items_center()
-                        .gap(px(tokens::SM))
-                        .when(shown.is_none(), |el| el.child(div().size(px(TILE_DOT_PX)).flex_none().rounded_full().bg(tint.hsla())))
-                        .child(div().flex_1().min_w(px(0.0)).truncate().font_weight(FontWeight::MEDIUM).text_size(px(text::BODY)).when(rtl, |el| el.text_right()).when(!rtl, |el| el.text_left()).child(title))
-                        .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(ago(n.updated))),
+                        .justify_center()
+                        .child(if shown.is_none() {
+                            div().size(px(ROW_DOT_PX)).rounded_full().bg(tint.hsla()).into_any_element()
+                        } else {
+                            icon("note", ROW_SEAT_GLYPH_PX, ink).into_any_element()
+                        }),
                 )
-                .when(!preview.is_empty(), |el| el.child(div().truncate().text_size(px(text::BODY_S)).when(rtl, |el| el.text_right()).when(!rtl, |el| el.text_left()).text_color(palette.on_surface_variant.hsla()).child(preview)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .gap(px(ROW_TEXT_GAP_PX))
+                        .child(div().truncate().font_weight(FontWeight::MEDIUM).text_size(px(text::BODY)).text_color(palette.on_surface.hsla()).when(rtl, |el| el.text_right()).when(!rtl, |el| el.text_left()).child(title))
+                        .when(!preview.is_empty(), |el| {
+                            el.child(div().truncate().text_size(px(text::BODY_S)).when(rtl, |el| el.text_right()).when(!rtl, |el| el.text_left()).text_color(palette.on_surface_variant.hsla()).child(preview))
+                        }),
+                )
+                .child(div().flex_none().min_w(px(ROW_TIME_MIN_W_PX)).text_end().font_features(crate::fonts::tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(ago(n.updated)))
                 .on_click(move |_, window, cx| {
                     let cfg = crate::state::config(cx).read(cx).snapshot();
                     let preview = cfg.plugins.setting(ID, PREVIEW_KEY, DEFAULT_PREVIEW);
@@ -919,11 +1139,23 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
                 .into_any_element()
         })
         .collect();
-    if list.is_empty() && selected.is_none() {
-        let msg = if query.is_empty() { mandara_i18n::t("No notes yet. Press + to jot something down.").to_string() } else { mandara_i18n::tf("No note matches “{query}”", &[("query", &query)]) };
-        blocks.push(div().py(px(LIST_GAP_PX)).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(msg).into_any_element());
-    } else if !list.is_empty() {
-        blocks.push(div().flex().flex_col().gap(px(LIST_GAP_PX)).children(list).into_any_element());
+    if rows.is_empty() && selected.is_none() {
+        let (glyph, title, hint) = if query.is_empty() {
+            ("note", mandara_i18n::t("No notes yet").to_string(), mandara_i18n::t("Write in Markdown…").to_string())
+        } else {
+            ("search", mandara_i18n::t("No results").to_string(), mandara_i18n::tf("No note matches “{query}”", &[("query", &query)]))
+        };
+        blocks.push(empty_state(glyph, title, hint, EMPTY_H_PX, palette).into_any_element());
+    } else if !rows.is_empty() {
+        blocks.push(
+            tonal_card(palette.surface_container_low, GROUP_RADIUS_PX, palette)
+                .p(px(GROUP_PAD_PX))
+                .flex()
+                .flex_col()
+                .gap(px(ROW_GAP_PX))
+                .children(rows)
+                .into_any_element(),
+        );
     }
     div()
         .flex()

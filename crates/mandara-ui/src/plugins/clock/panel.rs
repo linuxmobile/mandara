@@ -25,11 +25,11 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeDelta, Weekday};
 use gpui::{
-    AnyElement, App, FocusHandle, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement, Pixels, ScrollDelta,
+    AnyElement, App, Div, FocusHandle, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement, Pixels, ScrollDelta,
     ScrollEvent, SharedString, Size, StatefulInteractiveElement as _, Styled, TouchPhase, Window, div, prelude::FluentBuilder as _, px, size,
 };
 use mandara_config::ShellConfig;
-use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui, oklab_gradient};
+use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui};
 use mandara_i18n::{t, tf};
 use mandara_plugins::PanelCx;
 use mandara_services::calendar::Occurrence;
@@ -39,33 +39,37 @@ use smallvec::SmallVec;
 use super::days::{self, GRID_DAYS, GRID_WEEKS, WEEK_DAYS, YEAR_MONTHS};
 use super::{AGENDA_ROWS_RANGE, DEFAULT_AGENDA_ROWS, until_next_tick, week_start_days};
 use crate::bidi::Bidi as _;
+use crate::components::tonal::Tonal;
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::{reveal, text, tokens};
 use crate::plugins::panel_fx::{
-    ANGLE_DIAGONAL_DEG, ANGLE_RIGHT_DEG, HALF_TURN_DEG, PanelShape, SMALL_ICON_PX, TINT_FILL, TINT_HOVER, ViewSet, WASH_FAINT, WASH_SOFT,
-    alpha, glass_card, glow, partner, pill_button, readable, redraw_in, rim, wash,
+    SMALL_ICON_PX, TINT_FILL, TINT_HOVER, ViewSet, WASH_SOFT, alpha, pill_button, readable, redraw_in, rim, wash,
 };
 use crate::style::ClipRounded as _;
 use crate::widgets::clock as fmt;
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, grouped content
+// without dividers, one strong tone (the date tile) and the time as the
+// panel's one hero.
 
 /// Panel width, padding and the gap between its blocks.
 pub(super) const PANEL_W_PX: f32 = 372.0;
 const PAD_PX: f32 = tokens::LG;
 const GAP_PX: f32 = tokens::MD;
-/// Inner padding of the month and agenda cards.
-const CARD_PAD_PX: f32 = 14.0;
+/// Outer cards: their Material Expressive radius and inner padding.
+const CARD_RADIUS_PX: f32 = 22.0;
+const CARD_PAD_PX: f32 = tokens::LG;
+/// Nested blocks (the week column, agenda rows, the empty seat).
+const INNER_RADIUS_PX: f32 = 14.0;
 
-/// Hero: height, inner padding, gradient angle and its two tones (dark /
-/// light theme: lightness, share of the accent's chroma, chroma cap for the
-/// primary and the tertiary colour).
-const HERO_H_PX: f32 = 112.0;
-const HERO_PAD_PX: f32 = 18.0;
-const HERO_ANGLE_DEG: f32 = 125.0;
-const HERO_DARK: [(f32, f32, f32); 2] = [(0.30, 0.55, 0.075), (0.22, 0.5, 0.06)];
-const HERO_LIGHT: [(f32, f32, f32); 2] = [(0.93, 0.35, 0.045), (0.96, 0.3, 0.035)];
+/// Hero: inner padding and the gap between its blocks, and the height of
+/// the supporting line under the time.
+const HERO_PAD_PX: f32 = tokens::LG;
+const HERO_GAP_PX: f32 = tokens::SM + 2.0;
+const HERO_SUB_LINE_PX: f32 = text::BODY_S + tokens::SM;
 /// The big clock, its line height, and where the seconds sit on its
 /// baseline.
 const BIG_TIME_PX: f32 = 40.0;
@@ -73,30 +77,32 @@ const BIG_TIME_LINE_PX: f32 = 44.0;
 const SECONDS_BASELINE_PX: f32 = 7.0;
 /// Seconds and secondary text alpha.
 const MUTED_ALPHA: f32 = 0.7;
-/// Gap between the hero's chips.
-const CHIP_GAP_PX: f32 = 6.0;
-/// Hero chips: height, side padding and gap to their glyph.
-const HERO_CHIP_H_PX: f32 = 22.0;
-const HERO_CHIP_PAD_PX: f32 = 8.0;
+
+/// The page-a-day tile: side, corner radius, month label and day number.
+const TILE_PX: f32 = 56.0;
+const TILE_RADIUS_PX: f32 = 16.0;
+const TILE_MONTH_PX: f32 = 10.5;
+const TILE_DAY_PX: f32 = 28.0;
+const TILE_DAY_LINE_PX: f32 = 30.0;
+
+/// The week pill on the hero: height, side padding and gap to its glyph.
+const HERO_CHIP_H_PX: f32 = 24.0;
+const HERO_CHIP_PAD_PX: f32 = 9.0;
 const HERO_CHIP_ICON_GAP_PX: f32 = 5.0;
 
-/// The page-a-day tile: size, corner radius, the coloured month band, the
-/// day number and the tile's drop shadow (alpha, blur, y offset).
-const TILE_W_PX: f32 = 64.0;
-const TILE_H_PX: f32 = 72.0;
-const TILE_RADIUS_PX: f32 = 15.0;
-const TILE_BAND_PX: f32 = 22.0;
-const TILE_MONTH_PX: f32 = 10.5;
-const TILE_DAY_PX: f32 = 30.0;
-const TILE_SHADOW: (f32, f32, f32) = (0.32, 10.0, 3.0);
+/// Hero height: its padding and the gaps around the header row (as tall as
+/// the tile), the time and its supporting line.
+const HERO_H_PX: f32 = HERO_PAD_PX * 2.0 + TILE_PX + HERO_GAP_PX + BIG_TIME_LINE_PX + HERO_GAP_PX + HERO_SUB_LINE_PX;
 
 /// Month card: the title row, the Hijri month line under it, the
-/// navigation buttons, the weekday header and the gap above it.
+/// navigation group, the weekday header and the gap above it.
 const TITLE_ROW_PX: f32 = 34.0;
 const HIJRI_LINE_PX: f32 = 16.0;
+const NAV_GROUP_H_PX: f32 = 32.0;
+const NAV_GROUP_PAD_PX: f32 = 2.0;
 const NAV_BTN_PX: f32 = 28.0;
 const NAV_ICON_PX: f32 = 14.0;
-const NAV_GAP_PX: f32 = 4.0;
+const NAV_GAP_PX: f32 = 2.0;
 const WEEKDAY_ROW_PX: f32 = 26.0;
 const HEAD_GAP_PX: f32 = 2.0;
 /// Day discs: width, height (taller with a Hijri number under the day),
@@ -112,10 +118,8 @@ const HIJRI_DAY_PX: f32 = 9.0;
 const OTHER_MONTH_ALPHA: f32 = 0.34;
 const HIJRI_ALPHA: f32 = 0.62;
 const WEEK_NUMBER_ALPHA: f32 = 0.6;
-/// The selected day's ring width and fill.
+/// The selected day's ring width.
 const RING_PX: f32 = 1.5;
-/// Glow under today's disc: alpha, blur, y offset.
-const TODAY_GLOW: (f32, f32, f32) = (0.38, 10.0, 2.0);
 /// Event dots: size, gap, distance from the disc's bottom, and how many
 /// calendars one day shows at most.
 const DOT_PX: f32 = 4.0;
@@ -129,20 +133,26 @@ const MONTH_H_PX: f32 = CARD_PAD_PX * 2.0 + TITLE_ROW_PX + HEAD_GAP_PX + WEEKDAY
 /// The panel without an agenda: its size before the first frame.
 pub(super) const PANEL_MIN_H_PX: f32 = PAD_PX * 2.0 + HERO_H_PX + GAP_PX + MONTH_H_PX;
 
-/// Agenda: head row, event row, the gap between rows, the empty line, the
-/// time column, the calendar stripe and the "now" fill.
+/// Agenda: head row, event row, the gap between rows, the empty block, the
+/// time column, a row's padding and inner gap, and its calendar dot.
 const AGENDA_HEAD_PX: f32 = 28.0;
-const AGENDA_ROW_PX: f32 = 44.0;
-const AGENDA_ROW_GAP_PX: f32 = 2.0;
-const AGENDA_EMPTY_PX: f32 = 34.0;
-const AGENDA_TIME_W_PX: f32 = 62.0;
-const AGENDA_ROW_PAD_PX: f32 = 8.0;
-const STRIPE_W_PX: f32 = 3.0;
-const STRIPE_H_PX: f32 = 28.0;
-const NOW_FILL: (f32, f32) = (0.13, 0.10);
-const BADGE_H_PX: f32 = 18.0;
-const BADGE_PAD_PX: f32 = 7.0;
+const AGENDA_ROW_PX: f32 = 46.0;
+const AGENDA_ROW_GAP_PX: f32 = 4.0;
+const AGENDA_EMPTY_PX: f32 = 72.0;
+const AGENDA_TIME_W_PX: f32 = 60.0;
+const AGENDA_ROW_PAD_PX: f32 = 10.0;
+const AGENDA_ROW_INNER_GAP_PX: f32 = 8.0;
+const AGENDA_DOT_PX: f32 = 6.0;
+/// The empty state's icon seat, its glyph, and the text's leading.
+const EMPTY_SEAT_PX: f32 = 36.0;
+const EMPTY_SEAT_ICON_PX: f32 = 16.0;
+const EMPTY_LEADING: f32 = 1.35;
+/// A status / relative-day badge: height, side padding, text size and its
+/// leading dot.
+const BADGE_H_PX: f32 = 20.0;
+const BADGE_PAD_PX: f32 = 8.0;
 const BADGE_TEXT_PX: f32 = 10.5;
+const BADGE_DOT_PX: f32 = 4.0;
 
 // ── Motion & input ───────────────────────────────────────────────────────
 
@@ -671,11 +681,6 @@ struct Cache {
 
 // ── View ─────────────────────────────────────────────────────────────────
 
-/// Hero backdrop tone from a theme colour: `(lightness, chroma share, cap)`.
-fn tone(c: Color, (l, share, cap): (f32, f32, f32)) -> Color {
-    c.with_lightness(l).with_chroma((c.chroma() * share).min(cap))
-}
-
 /// The family numbers are drawn in: Eastern Arabic digits take the Arabic
 /// face (Latin faces lack them or fall back to a mismatched one).
 fn num_font(o: &Opts, cx: &App) -> Option<SharedString> {
@@ -689,14 +694,21 @@ fn month_height(o: &Opts) -> f32 {
     CARD_PAD_PX * 2.0 + title + HEAD_GAP_PX + WEEKDAY_ROW_PX + GRID_WEEKS as f32 * disc + (GRID_WEEKS - 1) as f32 * WEEK_GAP_PX
 }
 
-/// A small chip on the hero glass: glyph and a tabular label.
-fn hero_chip(icon_name: &'static str, label: SharedString, accent: Color, arabic: Option<SharedString>, palette: &MandaraPalette) -> AnyElement {
+/// A tonal card: Material's grouped content surface over a flat palette
+/// fill, with the shared card corners, elevation and grain.
+fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
+    use crate::components::surfaces::{CardSurface as _, Fill};
+    div().clipped_card_surface(crate::style::radius(CARD_RADIUS_PX), Fill(fill, None), rim(palette), palette)
+}
+
+/// A small tonal pill on the hero: glyph and a tabular label.
+fn hero_chip(icon_name: &'static str, label: SharedString, tint: Color, arabic: Option<SharedString>, palette: &MandaraPalette) -> AnyElement {
     div()
         .h(px(HERO_CHIP_H_PX))
         .px(px(HERO_CHIP_PAD_PX))
         .flex_none()
         .rounded_full()
-        .bg(wash(WASH_SOFT, palette).hsla())
+        .bg(palette.surface_container_high.hsla())
         .row()
         .items_center()
         .gap(px(HERO_CHIP_ICON_GAP_PX))
@@ -705,58 +717,39 @@ fn hero_chip(icon_name: &'static str, label: SharedString, accent: Color, arabic
         .text_color(palette.on_surface_variant.hsla())
         .whitespace_nowrap()
         .when_some(arabic, |el, f| el.font_family(f))
-        .child(icon(icon_name, SMALL_ICON_PX, accent))
+        .child(icon(icon_name, SMALL_ICON_PX, tint))
         .child(label)
         .into_any_element()
 }
 
-fn hero(h: &HeroText, palette: &MandaraPalette, radius: f32, nf: Option<SharedString>, cx: &App) -> AnyElement {
+/// The hero: today's date as a header (the page-a-day tile in the panel's one
+/// strong tone, the weekday, the week pill) over the large time and its Hijri
+/// or day-of-year line.
+fn hero(h: &HeroText, palette: &MandaraPalette, nf: Option<SharedString>, cx: &App) -> AnyElement {
     let f = fonts(cx);
     let display = nf.clone().unwrap_or_else(|| f.display.clone());
     let accent = readable(palette.primary, palette);
-    let tones = if palette.is_dark { HERO_DARK } else { HERO_LIGHT };
+    let tonal = Tonal::of(palette);
     let muted = palette.on_surface_variant.with_alpha(MUTED_ALPHA).hsla();
-    let shadow = palette.specular_rim_shadow.with_alpha(TILE_SHADOW.0);
-    let tile_bg = if palette.is_dark { palette.surface_container_high } else { palette.surface_base };
-    let band = oklab_gradient(if crate::bidi::rtl() { ANGLE_RIGHT_DEG + HALF_TURN_DEG } else { ANGLE_RIGHT_DEG }, palette.primary, partner(palette.primary).with_lightness(palette.primary.lightness()));
     let tile = div()
-        .w(px(TILE_W_PX))
-        .h(px(TILE_H_PX))
+        .size(px(TILE_PX))
         .flex_none()
         .rounded(px(crate::style::radius(TILE_RADIUS_PX)))
         .clip_rounded()
-        .bg(tile_bg.hsla())
-        .shadow({
-            let mut s = rim(palette);
-            s.push(glow(shadow, TILE_SHADOW.1, 0.0, TILE_SHADOW.2));
-            s
-        })
+        .bg(tonal.primary_container.hsla())
         .flex()
         .flex_col()
+        .items_center()
+        .justify_center()
+        .child(div().text_size(px(TILE_MONTH_PX)).font_weight(FontWeight::BOLD).text_color(tonal.on_primary_container.hsla()).child(h.tile_month.clone()))
         .child(
             div()
-                .h(px(TILE_BAND_PX))
-                .w_full()
-                .bg(band)
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_size(px(TILE_MONTH_PX))
-                .font_weight(FontWeight::BOLD)
-                .text_color(palette.on_primary.hsla())
-                .child(h.tile_month.clone()),
-        )
-        .child(
-            div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_center()
                 .font_family(display.clone())
                 .font_features(tabular_nums())
+                .line_height(px(TILE_DAY_LINE_PX))
                 .text_size(px(TILE_DAY_PX))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(palette.on_surface.hsla())
+                .text_color(tonal.on_primary_container.hsla())
                 .child(h.tile_day.clone()),
         );
     let clock = div()
@@ -764,58 +757,87 @@ fn hero(h: &HeroText, palette: &MandaraPalette, radius: f32, nf: Option<SharedSt
         .items_end()
         .gap(px(tokens::XS))
         .font_features(tabular_nums())
-        .child(div().font_family(display).text_size(px(BIG_TIME_PX)).line_height(px(BIG_TIME_LINE_PX)).font_weight(FontWeight::LIGHT).child(h.hh_mm.clone()))
-        .child(div().pb(px(SECONDS_BASELINE_PX)).when_some(nf.clone(), |el, f| el.font_family(f)).text_size(px(text::TITLE)).text_color(muted).child(h.seconds.clone()));
-    div()
-        .relative()
-        .h(px(HERO_H_PX))
-        .rounded(px(radius))
-        .clip_rounded()
-        .bg(oklab_gradient(HERO_ANGLE_DEG, tone(palette.primary, tones[0]), tone(palette.tertiary, tones[1])))
-        .shadow(rim(palette))
-        .px(px(HERO_PAD_PX))
-        .row()
-        .items_center()
-        .gap(px(tokens::LG))
         .child(
             div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .cross_start()
-                .child(
-                    div()
-                        .when(h.arabic_weekday, |el| el.font_family(f.arabic.clone()))
-                        .text_size(px(text::TITLE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(accent.hsla())
-                        .child(h.weekday.clone()),
-                )
-                .child(clock)
-                .child(
-                    div()
-                        .row()
-                        .gap(px(CHIP_GAP_PX))
-                        .child(hero_chip("calendar", h.week.clone(), accent, nf.clone(), palette))
-                        .child(hero_chip(h.second_icon, h.second_chip.clone(), accent, h.second_arabic.then(|| f.arabic.clone()).or(nf), palette)),
-                ),
+                .font_family(display)
+                .text_size(px(BIG_TIME_PX))
+                .line_height(px(BIG_TIME_LINE_PX))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(palette.on_surface.hsla())
+                .child(h.hh_mm.clone()),
         )
-        .child(tile)
+        .child(
+            div()
+                .pb(px(SECONDS_BASELINE_PX))
+                .when_some(nf.clone(), |el, f| el.font_family(f))
+                .text_size(px(text::TITLE))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(muted)
+                .child(h.seconds.clone()),
+        );
+    tonal_card(palette.surface_container_low, palette)
+        .p(px(HERO_PAD_PX))
+        .flex()
+        .flex_col()
+        .gap(px(HERO_GAP_PX))
+        .child(
+            div()
+                .row()
+                .items_center()
+                .gap(px(tokens::MD))
+                .child(tile)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .when(h.arabic_weekday, |el| el.font_family(f.arabic.clone()))
+                                .text_size(px(text::TITLE))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(palette.on_surface.hsla())
+                                .whitespace_nowrap()
+                                .truncate()
+                                .child(h.weekday.clone()),
+                        ),
+                )
+                .child(hero_chip("calendar", h.week.clone(), accent, nf.clone(), palette)),
+        )
+        // The time reads left to right in every language, but sits at the
+        // reading start of the card.
+        .child(div().flex().flex_col().cross_start().child(clock))
+        // The Hijri date or day of the year, in full: it is the longest line
+        // the hero shows.
+        .child(
+            div()
+                .h(px(HERO_SUB_LINE_PX))
+                .row()
+                .items_center()
+                .gap(px(tokens::XS))
+                .font_features(tabular_nums())
+                .text_size(px(text::BODY_S))
+                .text_color(muted)
+                .when_some(h.second_arabic.then(|| f.arabic.clone()).or(nf), |el, f| el.font_family(f))
+                .child(icon(h.second_icon, SMALL_ICON_PX, palette.on_surface_variant))
+                .child(div().min_w(px(0.0)).truncate().child(h.second_chip.clone())),
+        )
         .into_any_element()
 }
 
-/// A round navigation button.
+/// One segment of the month's connected navigation group: a pill inside the
+/// group's track, so the two arrows read as one control.
 fn nav_button(id: &'static str, glyph: &'static str, palette: &MandaraPalette, on_click: impl Fn(&mut App) + 'static) -> AnyElement {
     use crate::components::buttons::{Ink, designed};
-    let (fill, hover) = (wash(WASH_FAINT, palette), wash(WASH_SOFT, palette));
+    let hover = wash(WASH_SOFT, palette);
     let el = div().id(id).size(px(NAV_BTN_PX)).flex_none();
-    designed(el, id, NAV_BTN_PX, true, Ink { bg: Some(fill), hover, outline: None }, Some(palette), |el| el.rounded_full().bg(fill.hsla()).hover(move |s| s.bg(hover.hsla())))
+    designed(el, id, NAV_BTN_PX, true, Ink { bg: None, hover, outline: None }, Some(palette), |el| el.rounded_full().hover(move |s| s.bg(hover.hsla())))
         .flex()
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .child(icon(crate::bidi::dir_icon(glyph), NAV_ICON_PX, palette.on_surface))
+        .child(icon(crate::bidi::dir_icon(glyph), NAV_ICON_PX, palette.on_surface_variant))
         .on_click(move |_, _, cx| on_click(cx))
         .into_any_element()
 }
@@ -832,7 +854,7 @@ struct GridFrame<'a> {
     opts: Opts,
 }
 
-fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, radius: f32, cx: &App) -> AnyElement {
+fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, cx: &App) -> AnyElement {
     let f = fonts(cx);
     let accent = readable(palette.primary, palette);
     let weekend_ink = readable(palette.tertiary, palette);
@@ -844,11 +866,13 @@ fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, radius: f32, cx: &App)
     let away = g.selected != g.today || g.view != days::month_start(g.today);
     let nf = num_font(&o, cx);
 
+    // The title row: the month (sliding with the page), the way back to
+    // today, and the connected prev / next group.
     let title = div()
         .h(px(TITLE_ROW_PX))
         .row()
         .items_center()
-        .gap(px(NAV_GAP_PX))
+        .gap(px(tokens::SM))
         .child(
             div()
                 .flex_1()
@@ -857,15 +881,28 @@ fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, radius: f32, cx: &App)
                 .left(shift)
                 .opacity(fade)
                 .when_some(nf.clone(), |el, f| el.font_family(f))
+                .font_features(tabular_nums())
                 .text_size(px(text::TITLE))
                 .font_weight(FontWeight::SEMIBOLD)
+                .text_color(palette.on_surface.hsla())
                 .whitespace_nowrap()
                 .truncate()
                 .child(g.grid.title.clone()),
         )
         .when(away, |el| el.child(pill_button("cal-today", Some("undo"), t("Today"), accent, palette, |_, cx| go_to(Local::now().date_naive(), cx))))
-        .child(nav_button("cal-prev", "chevron-left", palette, |cx| turn(-1, cx)))
-        .child(nav_button("cal-next", "chevron-right", palette, |cx| turn(1, cx)));
+        .child(
+            div()
+                .h(px(NAV_GROUP_H_PX))
+                .flex_none()
+                .rounded_full()
+                .bg(palette.surface_container_high.hsla())
+                .p(px(NAV_GROUP_PAD_PX))
+                .row()
+                .items_center()
+                .gap(px(NAV_GAP_PX))
+                .child(nav_button("cal-prev", "chevron-left", palette, |cx| turn(-1, cx)))
+                .child(nav_button("cal-next", "chevron-right", palette, |cx| turn(1, cx))),
+        );
     // The Hijri months the page spans, across the card's full width.
     let hijri_line = g.grid.hijri_title.clone().map(|h| {
         div()
@@ -876,9 +913,10 @@ fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, radius: f32, cx: &App)
             .flex()
             .items_center()
             .when(o.arabic_ui || o.eastern, |el| el.font_family(f.arabic.clone()))
+            .font_features(tabular_nums())
             .text_size(px(text::LABEL))
             .font_weight(FontWeight::MEDIUM)
-            .text_color(accent.with_alpha(MUTED_ALPHA).hsla())
+            .text_color(palette.on_surface_variant.with_alpha(MUTED_ALPHA).hsla())
             .whitespace_nowrap()
             .truncate()
             .child(h)
@@ -889,7 +927,7 @@ fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, radius: f32, cx: &App)
         .mt(px(HEAD_GAP_PX))
         .row()
         .items_center()
-        .when(g.week_numbers, |el| el.child(div().w(px(WEEK_COL_PX)).flex_none()))
+        .when(g.week_numbers, |el| el.child(div().w(px(WEEK_COL_PX + tokens::XS)).flex_none()))
         .children(g.grid.weekdays.iter().map(|(label, weekend)| {
             div()
                 .flex_1()
@@ -903,8 +941,7 @@ fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, radius: f32, cx: &App)
                 .child(label.clone())
         }));
 
-    let today_fill = oklab_gradient(ANGLE_DIAGONAL_DEG, palette.primary, partner(palette.primary).with_lightness(palette.primary.lightness()));
-    let selected_fill = accent.with_alpha(alpha(TINT_FILL, palette));
+    let selected_fill = palette.surface_container_high;
     let hover_fill = wash(WASH_SOFT, palette);
     let selected_hover = accent.with_alpha(alpha(TINT_HOVER, palette));
     let cells = g.grid.cells.iter().enumerate().map(|(i, c)| {
@@ -935,7 +972,7 @@ fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, radius: f32, cx: &App)
             .font_features(tabular_nums())
             .when_some(nf.clone(), |el, f| el.font_family(f))
             .text_color(ink.hsla())
-            .when(is_today, |el| el.bg(today_fill).font_weight(FontWeight::SEMIBOLD).shadow(vec![glow(palette.primary.with_alpha(TODAY_GLOW.0), TODAY_GLOW.1, 0.0, TODAY_GLOW.2)]))
+            .when(is_today, |el| el.bg(palette.primary.hsla()).font_weight(FontWeight::SEMIBOLD))
             .when(is_sel && !is_today, |el| el.bg(selected_fill.hsla()).border(px(RING_PX)).border_color(accent.hsla()).font_weight(FontWeight::SEMIBOLD).hover(move |s| s.bg(selected_hover.hsla())))
             .when(!is_sel && !is_today, |el| el.hover(move |s| s.bg(hover_fill.hsla())))
             .child(div().text_size(px(text::BODY_S)).line_height(px(text::BODY_S + tokens::XS)).child(c.label.clone()))
@@ -958,8 +995,8 @@ fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, radius: f32, cx: &App)
             .flex()
             .flex_col()
             .gap(px(WEEK_GAP_PX))
-            .rounded(px(crate::style::radius(tokens::MD)))
-            .bg(wash(WASH_FAINT, palette).hsla())
+            .rounded(px(crate::style::radius(INNER_RADIUS_PX)))
+            .bg(palette.surface_container_high.hsla())
             .when_some(nf.clone(), |el, f| el.font_family(f))
             .children(g.grid.weeks.iter().map(|w| {
                 div()
@@ -975,12 +1012,12 @@ fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, radius: f32, cx: &App)
     });
     let body = div()
         .row()
-        .child(div().when_some(weeks, |el, w| el.child(w)))
+        .gap(px(tokens::XS))
+        .when_some(weeks, |el, w| el.child(w))
         .child(div().flex_1().min_w(px(0.0)).relative().left(shift).opacity(fade).flex().flex_col().gap(px(WEEK_GAP_PX)).children(rows));
 
-    glass_card(palette)
+    tonal_card(palette.surface_container_low, palette)
         .id("cal-month")
-        .rounded(px(radius))
         .p(px(CARD_PAD_PX))
         .flex()
         .flex_col()
@@ -997,7 +1034,7 @@ const fn metrics_nudge() -> f32 {
     crate::kit::metrics::NUDGE
 }
 
-fn agenda_card(a: &Agenda, palette: &MandaraPalette, radius: f32, nf: Option<SharedString>) -> AnyElement {
+fn agenda_card(a: &Agenda, palette: &MandaraPalette, nf: Option<SharedString>) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let muted = palette.on_surface_variant.hsla();
     let head = div()
@@ -1006,24 +1043,38 @@ fn agenda_card(a: &Agenda, palette: &MandaraPalette, radius: f32, nf: Option<Sha
         .items_center()
         .gap(px(tokens::SM))
         .when_some(nf.clone(), |el, f| el.font_family(f))
-        .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().child(a.title.clone()))
+        .font_features(tabular_nums())
+        .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).whitespace_nowrap().truncate().child(a.title.clone()))
         .when_some(a.badge.clone(), |el, b| el.child(badge(b, accent, palette)));
     let body = if a.rows.is_empty() {
         div()
-            .h(px(AGENDA_EMPTY_PX))
+            .min_h(px(AGENDA_EMPTY_PX))
+            .p(px(tokens::SM))
+            .rounded(px(crate::style::radius(INNER_RADIUS_PX)))
+            .bg(palette.surface_container.hsla())
             .row()
             .items_center()
             .gap(px(tokens::SM))
-            .text_size(px(text::BODY_S))
-            .text_color(muted)
-            .child(icon("calendar", SMALL_ICON_PX, palette.on_surface_variant))
-            .child(div().min_w(px(0.0)).truncate().child(a.empty.clone()))
+            .child(
+                div()
+                    .size(px(EMPTY_SEAT_PX))
+                    .flex_none()
+                    .rounded(px(crate::style::radius(INNER_RADIUS_PX)))
+                    .bg(palette.surface_container_high.hsla())
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(icon("calendar", EMPTY_SEAT_ICON_PX, palette.on_surface_variant)),
+            )
+            .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY_S)).line_height(gpui::relative(EMPTY_LEADING)).text_color(muted).child(a.empty.clone()))
     } else {
         div().flex().flex_col().gap(px(AGENDA_ROW_GAP_PX)).children(a.rows.iter().map(|r| agenda_row(r, accent, palette, nf.clone())))
     };
-    glass_card(palette).rounded(px(radius)).p(px(CARD_PAD_PX)).flex().flex_col().child(head).child(body).into_any_element()
+    tonal_card(palette.surface_container_low, palette).p(px(CARD_PAD_PX)).flex().flex_col().child(head).child(body).into_any_element()
 }
 
+/// A small tonal status pill: a leading dot and its word, so the state never
+/// reads by colour alone.
 fn badge(label: SharedString, tint: Color, palette: &MandaraPalette) -> AnyElement {
     div()
         .h(px(BADGE_H_PX))
@@ -1032,27 +1083,30 @@ fn badge(label: SharedString, tint: Color, palette: &MandaraPalette) -> AnyEleme
         .rounded_full()
         .flex()
         .items_center()
+        .gap(px(tokens::XS))
         .bg(tint.with_alpha(alpha(TINT_FILL, palette)).hsla())
         .text_size(px(BADGE_TEXT_PX))
         .font_weight(FontWeight::SEMIBOLD)
         .font_features(tabular_nums())
         .text_color(tint.hsla())
         .whitespace_nowrap()
+        .child(div().size(px(BADGE_DOT_PX)).flex_none().rounded_full().bg(tint.hsla()))
         .child(label)
         .into_any_element()
 }
 
 fn agenda_row(r: &AgendaRow, accent: Color, palette: &MandaraPalette, nf: Option<SharedString>) -> AnyElement {
-    let stripe = r.color.map_or(accent, |c| readable(c, palette));
+    let dot = r.color.map_or(accent, |c| readable(c, palette));
     let muted = palette.on_surface_variant.hsla();
     div()
         .h(px(AGENDA_ROW_PX))
         .px(px(AGENDA_ROW_PAD_PX))
-        .rounded(px(crate::style::radius(tokens::MD)))
-        .when(r.now, |el| el.bg(stripe.with_alpha(alpha(NOW_FILL, palette)).hsla()))
+        .rounded(px(crate::style::radius(INNER_RADIUS_PX)))
+        .when(r.now, |el| el.bg(dot.with_alpha(alpha(TINT_FILL, palette)).hsla()))
+        .when(!r.now, |el| el.bg(palette.surface_container.hsla()))
         .row()
         .items_center()
-        .gap(px(tokens::SM + crate::kit::metrics::NUDGE))
+        .gap(px(AGENDA_ROW_INNER_GAP_PX))
         .child(
             div()
                 .w(px(AGENDA_TIME_W_PX))
@@ -1062,20 +1116,20 @@ fn agenda_row(r: &AgendaRow, accent: Color, palette: &MandaraPalette, nf: Option
                 .cross_start()
                 .font_features(tabular_nums())
                 .when_some(nf, |el, f| el.font_family(f))
-                .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().child(r.time.clone()))
+                .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).whitespace_nowrap().truncate().child(r.time.clone()))
                 .when(!r.sub.is_empty(), |el| el.child(div().text_size(px(text::LABEL)).text_color(muted).whitespace_nowrap().truncate().child(r.sub.clone()))),
         )
-        .child(div().w(px(STRIPE_W_PX)).h(px(STRIPE_H_PX)).flex_none().rounded_full().bg(stripe.hsla()))
+        .child(div().size(px(AGENDA_DOT_PX)).flex_none().rounded_full().bg(dot.hsla()))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).whitespace_nowrap().truncate().child(r.title.clone()))
+                .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).whitespace_nowrap().truncate().child(r.title.clone()))
                 .when(!r.detail.is_empty(), |el| el.child(div().text_size(px(text::LABEL)).text_color(muted).whitespace_nowrap().truncate().child(r.detail.clone()))),
         )
-        .when(r.now, |el| el.child(badge(t("Now").into(), stripe, palette)))
+        .when(r.now, |el| el.child(badge(t("Now").into(), dot, palette)))
         .into_any_element()
 }
 
@@ -1125,7 +1179,6 @@ pub(super) fn view(p: PanelCx, size_cell: Rc<Cell<Size<Pixels>>>, focus: FocusHa
         if size_cell.get() != want {
             size_cell.set(want);
         }
-        let radius = PanelShape::of(cx).inner(PAD_PX);
         let today = now.date_naive();
         let frame = GridFrame { grid: &c.grid, dots: &c.dots, today, selected, view, slide, week_numbers, opts: o };
         div()
@@ -1141,9 +1194,9 @@ pub(super) fn view(p: PanelCx, size_cell: Rc<Cell<Size<Pixels>>>, focus: FocusHa
                     cx.stop_propagation();
                 }
             })
-            .child(reveal(&p, 0, hero(&c.hero, palette, radius, num_font(&o, cx), cx)))
-            .child(reveal(&p, 1, month_card(frame, palette, radius, cx)))
-            .when(c.agenda.show, |el| el.child(reveal(&p, 2, agenda_card(&c.agenda, palette, radius, num_font(&o, cx)))))
+            .child(reveal(&p, 0, hero(&c.hero, palette, num_font(&o, cx), cx)))
+            .child(reveal(&p, 1, month_card(frame, palette, cx)))
+            .when(c.agenda.show, |el| el.child(reveal(&p, 2, agenda_card(&c.agenda, palette, num_font(&o, cx)))))
             .into_any_element()
     }
 }

@@ -27,27 +27,38 @@ use mandara_services::toplevels::ToplevelCommand;
 
 use super::model::{Item, Kind};
 use super::sheet::{self, Sheet};
+use crate::bidi::Bidi as _;
 use crate::icons::icon;
 use crate::kit::text;
 use crate::plugins::panel_fx::{elevation, readable, rim};
 use crate::state::{config, update_config};
 
-const MENU_W: f32 = 300.0;
-const MENU_ROW_H: f32 = 32.0;
+const MENU_W: f32 = 320.0;
+/// M3E menu rows are comfortable, not compact.
+const MENU_ROW_H: f32 = 48.0;
 /// A locked action has room for its explanation below the label.
-const UNAVAILABLE_ROW_H: f32 = MENU_ROW_H * 2.0;
-const MENU_PAD: f32 = 7.0;
-const MENU_HEADER_H: f32 = 40.0;
-const MENU_SEPARATOR_H: f32 = 9.0;
-const MENU_RADIUS: f32 = 16.0;
+const REASON_H: f32 = 24.0;
+const UNAVAILABLE_ROW_H: f32 = MENU_ROW_H + REASON_H;
+const MENU_PAD: f32 = 8.0;
+const MENU_HEADER_H: f32 = 56.0;
+const MENU_SEPARATOR_H: f32 = 8.0;
+const MENU_RADIUS: f32 = 20.0;
 const MENU_GAP: f32 = 10.0;
-const ROW_PAD: f32 = 10.0;
-const ROW_RADIUS: f32 = 9.0;
-const ROW_GAP: f32 = 10.0;
-const GLYPH_PX: f32 = 15.0;
-const HEADER_ICON_PX: f32 = 26.0;
-const HEADER_PAD: f32 = 6.0;
-const DIVIDER_ALPHA: f32 = 0.08;
+const ROW_PAD: f32 = 8.0;
+const ROW_RADIUS: f32 = 12.0;
+const ROW_GAP: f32 = 12.0;
+const GLYPH_PX: f32 = 16.0;
+const HEADER_ICON_PX: f32 = 20.0;
+const HEADER_PAD: f32 = 8.0;
+/// The leading glyph seat of a row, and the trailing state pill.
+const SEAT_PX: f32 = 32.0;
+const SEAT_RADIUS: f32 = 10.0;
+const PILL_PX: f32 = 24.0;
+/// The header's glyph seat, in the menu's one strong tone.
+const HEADER_SEAT_PX: f32 = 40.0;
+const HEADER_SEAT_RADIUS: f32 = 12.0;
+/// Tint of a tonal seat or pill over the menu surface.
+const SEAT_TINT: f32 = 0.55;
 const HOVER_ALPHA: f32 = 0.07;
 const DISABLED_ALPHA: f32 = 0.45;
 const MENU_TITLE_CHARS: usize = 34;
@@ -509,31 +520,76 @@ impl DockMenu {
         let mut list = div().flex().flex_col();
         for (i, r) in rows.into_iter().enumerate() {
             if r.sep {
-                list = list.child(div().h(px(MENU_SEPARATOR_H)).flex().items_center().child(div().w_full().h(px(1.0)).bg(palette.on_surface.with_alpha(DIVIDER_ALPHA).hsla())));
+                // Grouped by space, not a divider line.
+                list = list.child(div().h(px(MENU_SEPARATOR_H)));
             }
             let confirm = self.confirming && r.action == MenuAction::EmptyTrash;
             let label: SharedString = if confirm { tf("Empty Trash? {n} items are deleted forever — click again", &[("n", &self.facts.trash_items)]).into() } else { r.label.clone() };
-            let tint = if r.danger || confirm { palette.urgent_coral } else { palette.on_surface_variant };
+            let danger = r.danger || confirm;
+            let tint = if danger { palette.urgent_coral } else { palette.on_surface_variant };
             let disabled = r.unavailable.is_some() || (r.action == MenuAction::EmptyTrash && self.facts.trash_items == 0);
             let action = r.action.clone();
             let submenu = r.action == MenuAction::Options;
+            let seat = if danger { palette.urgent_coral.with_alpha(SEAT_TINT).hsla() } else { palette.surface_container_high.hsla() };
             list = list.child(
                 div()
                     .id(("dock-menu-row", i))
                     .h(px(row_height(&r)))
                     .px(px(ROW_PAD))
                     .rounded(px(crate::style::radius(ROW_RADIUS)))
-                    .flex()
+                    .row()
                     .items_center()
                     .gap(px(ROW_GAP))
                     .when(!disabled, |el| el.cursor_pointer().hover(|s| s.bg(palette.on_surface.with_alpha(HOVER_ALPHA).hsla())))
                     .when(disabled, |el| el.opacity(DISABLED_ALPHA))
-                    .child(icon(if r.unavailable.is_some() { "lock" } else { r.glyph }, GLYPH_PX, tint))
-                    .child(div().flex_1().min_w(px(0.0)).flex().flex_col()
-                        .child(div().truncate().text_size(px(text::BODY_S)).when(r.danger || confirm, |el| el.text_color(palette.urgent_coral.hsla())).child(label))
-                        .when_some(r.unavailable, |el, reason| el.child(div().text_size(px(text::LABEL)).child(crate::bidi::paragraph(reason)))))
-                    .when_some(r.check, |el, on| el.child(div().size(px(GLYPH_PX)).when(on, |el| el.child(icon("check", GLYPH_PX, accent)))))
-                    .when(submenu, |el| el.child(icon("chevron-right", GLYPH_PX, palette.on_surface_variant)))
+                    // A tonal seat holds the row's glyph.
+                    .child(
+                        div()
+                            .size(px(SEAT_PX))
+                            .flex_none()
+                            .rounded(px(crate::style::radius(SEAT_RADIUS)))
+                            .bg(seat)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(icon(if r.unavailable.is_some() { "lock" } else { r.glyph }, GLYPH_PX, tint)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .flex()
+                            .flex_col()
+                            .child(div().truncate().text_size(px(text::BODY)).when(danger, |el| el.text_color(palette.urgent_coral.hsla())).child(label))
+                            .when_some(r.unavailable, |el, reason| el.child(div().truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(crate::bidi::paragraph(reason)))),
+                    )
+                    // Trailing state as a pill: checked, or a way into a submenu.
+                    .when_some(r.check, |el, on| {
+                        el.child(
+                            div()
+                                .size(px(PILL_PX))
+                                .flex_none()
+                                .rounded_full()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .when(on, |el| el.bg(palette.primary_container.hsla()).child(icon("check", GLYPH_PX, accent)))
+                                .when(!on, |el| el.bg(palette.on_surface.with_alpha(HOVER_ALPHA).hsla())),
+                        )
+                    })
+                    .when(submenu, |el| {
+                        el.child(
+                            div()
+                                .size(px(PILL_PX))
+                                .flex_none()
+                                .rounded_full()
+                                .bg(palette.on_surface.with_alpha(HOVER_ALPHA).hsla())
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(icon(crate::bidi::dir_icon("chevron-right"), GLYPH_PX, palette.on_surface_variant)),
+                        )
+                    })
                     .when(!disabled, |el| el.on_click(cx.listener(move |this, _, window, cx| this.run(action.clone(), window, cx)))),
             );
         }
@@ -550,7 +606,9 @@ impl Render for DockMenu {
         let rows = self.rows(cx);
         let separators = rows.iter().filter(|r| r.sep).count() as f32;
         let header = !self.space && matches!(self.item.kind, Kind::App | Kind::Stack(_) | Kind::Trash | Kind::Minimized(_));
-        let h = MENU_PAD * 2.0 + if header { MENU_HEADER_H } else { 0.0 } + rows.iter().map(row_height).sum::<f32>() + separators * MENU_SEPARATOR_H;
+        let natural = MENU_PAD * 2.0 + if header { MENU_HEADER_H } else { 0.0 } + rows.iter().map(row_height).sum::<f32>() + separators * MENU_SEPARATOR_H;
+        // A long window list scrolls instead of running off the screen.
+        let h = natural.min((sh - MENU_GAP * 2.0).max(0.0));
         let (ax, ay, aw, ah) = self.anchor;
         let (x, y) = match self.position {
             DockPosition::Bottom => (ax + aw / 2.0 - MENU_W / 2.0, ay - MENU_GAP - h),
@@ -612,7 +670,7 @@ impl Render for DockMenu {
                     .h(px(h))
                     .opacity(p)
                     .rounded(px(crate::style::radius(MENU_RADIUS)))
-                    .bg(crate::shell::frame_color(&palette).hsla())
+                    .bg(palette.surface_container.hsla())
                     .shadow(shadow)
                     .p(px(MENU_PAD))
                     .flex()
@@ -622,15 +680,33 @@ impl Render for DockMenu {
                             div()
                                 .h(px(MENU_HEADER_H))
                                 .px(px(HEADER_PAD))
-                                .flex()
+                                .row()
                                 .items_center()
                                 .gap(px(ROW_GAP))
-                                .child(header_glyph)
-                                .child(div().flex_1().min_w(px(0.0)).truncate().font_weight(FontWeight::SEMIBOLD).child(title))
-                                .when_some(count, |el, c| el.child(div().text_size(px(text::LABEL)).text_color(accent.hsla()).font_features(crate::fonts::tabular_nums()).child(c))),
+                                // The header's glyph on its one strong seat.
+                                .child(
+                                    div()
+                                        .size(px(HEADER_SEAT_PX))
+                                        .flex_none()
+                                        .rounded(px(crate::style::radius(HEADER_SEAT_RADIUS)))
+                                        .bg(palette.primary_container.hsla())
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .child(header_glyph),
+                                )
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w(px(0.0))
+                                        .flex()
+                                        .flex_col()
+                                        .child(div().truncate().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).child(title))
+                                        .when_some(count, |el, c| el.child(div().truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).font_features(crate::fonts::tabular_nums()).child(c))),
+                                ),
                         )
                     })
-                    .child(list),
+                    .child(div().id("dock-menu-scroll").flex_1().min_h(px(0.0)).overflow_y_scroll().child(list)),
             )
     }
 }

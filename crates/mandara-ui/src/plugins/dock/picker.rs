@@ -16,6 +16,7 @@ use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config as MatcherConfig, Matcher};
 
 use crate::apps::App as DesktopApp;
+use crate::bidi::Bidi as _;
 use crate::icons::icon;
 use crate::kit::text;
 use crate::plugins::panel_fx::{elevation, readable, rim};
@@ -25,19 +26,27 @@ use crate::text_field::TextField;
 /// Card geometry.
 const CARD_W: f32 = 640.0;
 const CARD_H: f32 = 540.0;
-const CARD_PAD: f32 = 18.0;
+const CARD_PAD: f32 = 20.0;
 const CARD_RADIUS: f32 = 24.0;
 const TILE_W: f32 = 112.0;
 const TILE_H: f32 = 104.0;
 const TILE_ICON: f32 = 48.0;
-const TILE_RADIUS: f32 = 14.0;
-const CHECK_PX: f32 = 18.0;
+const TILE_RADIUS: f32 = 16.0;
+const CHECK_PX: f32 = 20.0;
 const CHECK_INSET: f32 = 6.0;
 const GAP: f32 = 10.0;
 const FOOTER_H: f32 = 44.0;
-const BUTTON_H: f32 = 34.0;
-const BUTTON_PAD: f32 = 16.0;
-const SEARCH_H: f32 = 40.0;
+const BUTTON_H: f32 = 36.0;
+const BUTTON_PAD: f32 = 18.0;
+const SEARCH_H: f32 = 44.0;
+/// Side padding of the search pill and of the header's glyph seat.
+const SEARCH_PAD: f32 = 14.0;
+const HEADER_SEAT: f32 = 36.0;
+/// The empty state's glyph seat and glyph.
+const EMPTY_SEAT: f32 = 56.0;
+const EMPTY_GLYPH: f32 = 24.0;
+/// Tonal fill of a resting app tile over the picker's surface.
+const TILE_ALPHA: f32 = 0.55;
 const SELECTED_ALPHA: f32 = 0.16;
 const HOVER_ALPHA: f32 = 0.07;
 const NAME_CHARS: usize = 16;
@@ -123,6 +132,8 @@ impl DockPicker {
                 }),
                 cx,
             )
+            // The pill around it already bounds it.
+            .min_width(0.0)
         });
         search.update(cx, |f, cx| f.focus(window, cx));
         let results = rank_apps(&apps, "");
@@ -166,7 +177,6 @@ impl Render for DockPicker {
         let (sw, sh) = (f32::from(vp.width), f32::from(vp.height));
         let p = self.sheet.step(false, window, cx).clamp(0.0, 1.0);
         let accent = readable(palette.primary, &palette);
-        let hover = palette.on_surface.with_alpha(HOVER_ALPHA).hsla();
         let changed = {
             let pinned = &config(cx).read(cx).get().dock.pinned;
             let (a, b) = selection_changes(pinned, &self.selected, &self.apps);
@@ -177,6 +187,9 @@ impl Render for DockPicker {
             let a = &self.apps[i];
             let checked = self.selected.contains(&a.id);
             let id = a.id.clone();
+            let rest = palette.surface_container_high.with_alpha(TILE_ALPHA);
+            // A state layer over whatever tone the tile has.
+            let hover = if checked { palette.primary_container.mix(palette.on_surface, HOVER_ALPHA) } else { palette.on_surface.with_alpha(HOVER_ALPHA) };
             grid = grid.child(
                 div()
                     .id(gpui::SharedString::from(format!("pick-{}", a.id)))
@@ -190,10 +203,12 @@ impl Render for DockPicker {
                     .gap(px(GAP / 2.0))
                     .rounded(px(crate::style::radius(TILE_RADIUS)))
                     .cursor_pointer()
-                    .when(checked, |el| el.bg(accent.with_alpha(SELECTED_ALPHA).hsla()))
-                    .hover(|s| s.bg(hover))
+                    // Tonal cards: selected wears the one strong tone.
+                    .when(checked, |el| el.bg(palette.primary_container.hsla()))
+                    .when(!checked, |el| el.bg(rest.hsla()))
+                    .hover(move |s| s.bg(hover.hsla()))
                     .child(crate::plugins::workspaces::app_icon(a.wm_class.as_deref().unwrap_or(&a.id), TILE_ICON, palette.on_surface, false, &palette))
-                    .child(div().w_full().px(px(GAP / 2.0)).text_center().truncate().text_size(px(text::LABEL)).child(crate::kit::ellipsize(&a.name, NAME_CHARS)))
+                    .child(div().w_full().px(px(GAP / 2.0)).text_center().truncate().text_size(px(text::BODY_S)).when(checked, |el| el.text_color(accent.hsla())).child(crate::kit::ellipsize(&a.name, NAME_CHARS)))
                     .child(
                         div()
                             .absolute()
@@ -204,8 +219,8 @@ impl Render for DockPicker {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .when(checked, |el| el.bg(accent.hsla()).child(icon("check", CHECK_PX * 0.7, accent.best_on(mandara_theme::Color::hex("#ffffff"), mandara_theme::Color::hex("#101010")))))
-                            .when(!checked, |el| el.border_1().border_color(palette.on_surface.with_alpha(SELECTED_ALPHA).hsla())),
+                            .when(checked, |el| el.bg(palette.primary.hsla()).child(icon("check", CHECK_PX * 0.7, palette.on_primary)))
+                            .when(!checked, |el| el.bg(palette.surface_container_high.hsla()).border_1().border_color(palette.outline.with_alpha(SELECTED_ALPHA).hsla())),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle(&id, cx))),
             );
@@ -215,6 +230,7 @@ impl Render for DockPicker {
         let mut shadow = elevation(&palette, p);
         shadow.extend(rim(&palette));
         let label = if changed == 0 { t("Done").to_string() } else { tf("Apply {n} changes", &[("n", &changed)]) };
+        let focused = crate::components::inputs::embed(&self.search, cx);
         div()
             .id("picker-root")
             .size_full()
@@ -231,7 +247,7 @@ impl Render for DockPicker {
                 }
                 _ => {}
             }))
-            .child(div().id("picker-outside").absolute().inset_0().bg(mandara_theme::Color::hex("#000000").with_alpha(p * SCRIM_ALPHA).hsla()).on_any_mouse_down(cx.listener(|this, _: &MouseDownEvent, _, cx| this.close(cx))))
+            .child(div().id("picker-outside").absolute().inset_0().bg(palette.surface_dim.with_alpha(p * SCRIM_ALPHA).hsla()).on_any_mouse_down(cx.listener(|this, _: &MouseDownEvent, _, cx| this.close(cx))))
             .child(
                 div()
                     .id("picker-card")
@@ -243,14 +259,42 @@ impl Render for DockPicker {
                     .h(px(CARD_H))
                     .opacity(p)
                     .rounded(px(crate::style::radius(CARD_RADIUS)))
-                    .bg(crate::shell::frame_color(&palette).hsla())
+                    .bg(palette.surface_container.hsla())
                     .shadow(shadow)
                     .p(px(CARD_PAD))
                     .flex()
                     .flex_col()
                     .gap(px(GAP))
-                    .child(div().flex().items_center().gap(px(GAP)).child(icon("plus", text::BODY, accent)).child(div().font_weight(FontWeight::SEMIBOLD).child(t("Add apps to the Dock"))))
-                    .child(div().h(px(SEARCH_H)).child(self.search.clone()))
+                    // Header: a glyph seat in the one strong tone, then a title.
+                    .child(
+                        div()
+                            .row()
+                            .items_center()
+                            .gap(px(GAP))
+                            .child(
+                                div()
+                                    .size(px(HEADER_SEAT))
+                                    .flex_none()
+                                    .rounded(px(crate::style::radius(GAP)))
+                                    .bg(palette.primary_container.hsla())
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon("plus", text::TITLE, accent)),
+                            )
+                            .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).child(t("Add apps to the Dock"))),
+                    )
+                    // A pill search field.
+                    .child(
+                        crate::components::inputs::search_frame(div(), SEARCH_H / 2.0, focused, &palette)
+                            .h(px(SEARCH_H))
+                            .px(px(SEARCH_PAD))
+                            .flex()
+                            .items_center()
+                            .gap(px(GAP / 2.0))
+                            .child(icon("search", text::BODY_S, palette.on_surface_variant))
+                            .child(div().flex_1().min_w(px(0.0)).child(self.search.clone())),
+                    )
                     .child(
                         div()
                             .id("picker-scroll")
@@ -259,12 +303,33 @@ impl Render for DockPicker {
                             .overflow_y_scroll()
                             .track_scroll(&self.scroll)
                             .child(grid)
-                            .when(empty, |el| el.child(div().p(px(GAP)).text_color(palette.on_surface_variant.hsla()).child(tf("No apps match “{query}”", &[("query", &self.query)])))),
+                            .when(empty, |el| {
+                                el.child(
+                                    div()
+                                        .h_full()
+                                        .flex()
+                                        .flex_col()
+                                        .items_center()
+                                        .justify_center()
+                                        .gap(px(GAP))
+                                        .child(
+                                            div()
+                                                .size(px(EMPTY_SEAT))
+                                                .rounded_full()
+                                                .bg(palette.primary_container.hsla())
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .child(icon("search", EMPTY_GLYPH, accent)),
+                                        )
+                                        .child(div().text_size(px(text::BODY)).text_color(palette.on_surface_variant.hsla()).child(tf("No apps match “{query}”", &[("query", &self.query)]))),
+                                )
+                            }),
                     )
                     .child(
                         div()
                             .h(px(FOOTER_H))
-                            .flex()
+                            .row()
                             .items_center()
                             .justify_between()
                             .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(t("Checked apps stay in the Dock")))
@@ -277,8 +342,9 @@ impl Render for DockPicker {
                                     .flex()
                                     .items_center()
                                     .cursor_pointer()
-                                    .bg(accent.hsla())
-                                    .text_color(accent.best_on(mandara_theme::Color::hex("#ffffff"), mandara_theme::Color::hex("#101010")).hsla())
+                                    // One filled primary action, tonal when there is nothing to apply.
+                                    .when(changed == 0, |el| el.bg(palette.surface_container_high.hsla()).text_color(palette.on_surface.hsla()))
+                                    .when(changed > 0, |el| el.bg(palette.primary.hsla()).text_color(palette.on_primary.hsla()))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_size(px(text::BODY_S))
                                     .child(label)

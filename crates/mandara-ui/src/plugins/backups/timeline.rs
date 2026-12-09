@@ -37,8 +37,13 @@ pub(super) struct Row {
     pub identity: String,
     pub restore_id: SharedString,
     pub time: SharedString,
+    /// How long ago the snapshot was made, in words (`created 2 d 3 h ago`);
+    /// `None` when the timestamp isn't a date.
+    pub age: Option<SharedString>,
     pub detail: SharedString,
     pub size: SharedString,
+    /// The size as a number, for the archive's total (when every row has one).
+    pub bytes: Option<u64>,
     pub files: SharedString,
     pub paths: Vec<SharedString>,
     pub more: Option<SharedString>,
@@ -46,11 +51,18 @@ pub(super) struct Row {
 impl Row {
     pub fn new(snapshot: Snapshot, language: Lang, format: Format) -> Self {
         let more = snapshot.paths.len().saturating_sub(VISIBLE_PATHS);
+        let created = chrono::DateTime::parse_from_rfc3339(&snapshot.time).ok();
+        let bytes = snapshot.summary.as_ref().and_then(|summary| summary.total_bytes_processed);
         mandara_i18n::with_language(Some(language), || Self {
             restore_id: format!("restore-{}", snapshot.id).into(),
             time: format.timestamp(snapshot.time),
+            age: created.map(|date| {
+                let secs = chrono::Local::now().signed_duration_since(date.with_timezone(&chrono::Local)).num_seconds().max(0);
+                tf("created {span} ago", &[("span", &super::super::panel_fx::duration_short(secs))]).into()
+            }),
             detail: format!("{} · {}", &snapshot.id[..snapshot.id.len().min(8)], snapshot.hostname).into(),
             size: snapshot.summary.as_ref().and_then(|summary| summary.total_bytes_processed).map(crate::widgets::system::format_bytes).unwrap_or_else(|| t("Size unavailable").into()).into(),
+            bytes,
             files: snapshot.summary.as_ref().and_then(|summary| summary.total_files_processed).map(|count| format!("{}: {count}", t("Files"))).unwrap_or_else(|| t("File count unavailable").into()).into(),
             paths: snapshot.paths.into_iter().take(VISIBLE_PATHS).map(Into::into).collect(),
             more: (more > 0).then(|| tf("{count} more folders", &[("count", &more)]).into()),

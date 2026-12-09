@@ -4,6 +4,13 @@
 //! buttons, an OKLCH tonal ramp and WCAG contrast against white, black and
 //! the current theme surface.
 //!
+//! The panel is Material 3 Expressive: one tonal hero (the picked colour as
+//! a swatch card with the single filled Copy action), the formats as grouped
+//! tonal rows with a copy pill each, the ramp and contrast in their own
+//! cards, and the history as colour chips in a grouped card with a clear
+//! action. The header's glyph seat is the one strong tone; everything else
+//! separates by tone, never by lines.
+//!
 //! History lives in `~/.local/state/mandara/colors.toml` (capped). Settings
 //! (`[plugins.settings.color-picker]`): `copy_on_pick`, `copy_format`
 //! (`hex` / `rgb` / `hsl` / `oklch`), `open_after_pick`.
@@ -13,7 +20,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, SharedString, StatefulInteractiveElement, Styled, Window, div,
+    AnyElement, App, Div, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, SharedString, StatefulInteractiveElement, Styled, Window, div,
     prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::{ToGpui, oklab_gradient};
@@ -26,100 +33,144 @@ use serde_json::json;
 use super::extras::{Flash, caption, toast};
 use super::fn_view;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, EXPIRY_MARGIN, HEADER_H, LINK_HOVER_ALPHA, PanelShape, SECTION_H_PX, ViewSet, WASH_TRACK, empty_state, header, pill_button,
-    readable, redraw_in, section,
+    ANGLE_DIAGONAL_DEG, EXPIRY_MARGIN, SECTION_H_PX, TINT_FILL, TINT_HOVER, ViewSet, WASH_TRACK, alpha, empty_state, pill_button, glow, readable, redraw_in, rim, section,
 };
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
-use crate::kit::{reveal, text};
+use crate::kit::{reveal, text, tokens};
 
 pub const ID: &str = "color-picker";
 
+// ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, grouped rows
+// without dividers, one strong tone (the header's glyph seat) and one hero
+// card for the picked colour.
+
+const PANEL_W: f32 = 420.0;
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
+const GAP: f32 = tokens::MD;
+const SECTION_H: f32 = SECTION_H_PX;
+/// Gap between a section label and its content.
+const SECTION_GAP: f32 = tokens::XS + 2.0;
+/// Gap between the hero card and the format rows.
+const HERO_GAP: f32 = tokens::SM;
 /// Panel height changes smaller than this don't resize the surface.
 const RESIZE_EPSILON_PX: f32 = 0.5;
 
-const PANEL_W: f32 = 404.0;
-const PAD: f32 = 14.0;
-const GAP: f32 = 12.0;
-const SECTION_H: f32 = SECTION_H_PX;
-/// Gap between a section label and its content.
-const SECTION_GAP: f32 = 6.0;
-/// Gap between the hero and the format rows.
-const HERO_GAP: f32 = 8.0;
-const HERO_H: f32 = 92.0;
-const FORMAT_H: f32 = 32.0;
-const FORMATS: usize = 4;
-const RAMP_H: f32 = 34.0;
-const CONTRAST_H: f32 = 78.0;
-const SWATCH: f32 = 34.0;
-const SWATCH_GAP: f32 = 8.0;
-const SWATCHES_PER_ROW: usize = 9;
-const EMPTY_H: f32 = 190.0;
-/// A copy button shows its check mark this long.
-const COPIED_FOR: Duration = Duration::from_millis(1400);
-/// Wait for the panel to slide away before freezing the screen.
-const PANEL_CLEAR_DELAY: Duration = Duration::from_millis(280);
+// Header.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::MD;
+/// A glyph seat's glyph as a share of its side.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
 
-// Hero.
-/// Hero gradient: lightness lift of the top stop / drop of the bottom.
+// Cards.
+/// Outer card radius and the radius of a nested block.
+const CARD_RADIUS: f32 = 22.0;
+const INNER_RADIUS: f32 = tokens::MD;
+
+// Hero: the colour swatch and the one filled action.
+const HERO_PAD: f32 = tokens::MD;
+const HERO_SWATCH_H: f32 = 88.0;
+const HERO_SWATCH_PAD: f32 = tokens::MD;
+const HERO_GAP_INNER: f32 = tokens::SM;
+const HERO_ACTION_H: f32 = 36.0;
+const HERO_ACTION_GAP: f32 = tokens::XS + 2.0;
+const HERO_ACTION_ICON: f32 = 15.0;
+const HERO_ACTION_TEXT: f32 = text::BODY_S;
+const HERO_H: f32 = HERO_PAD * 2.0 + HERO_SWATCH_H + HERO_GAP_INNER + HERO_ACTION_H;
+/// The hex set large on the swatch.
+const HERO_HEX_PX: f32 = 30.0;
+const HERO_HEX_LINE_PX: f32 = 34.0;
+/// Alpha of the meta line on the swatch.
+const HERO_META_ALPHA: f32 = 0.75;
+/// A hairline of the swatch's ink, so a near-white or near-black swatch still
+/// has an edge against the card.
+const HERO_EDGE_ALPHA: f32 = 0.14;
+/// Swatch sheen: lightness lift of the top stop / drop of the bottom.
 const HERO_SHEEN: f32 = 0.03;
-/// Hero glow: alpha, blur, spread and y offset.
+/// Swatch glow: alpha, blur, spread and y offset.
 const HERO_GLOW_ALPHA: f32 = 0.35;
 const HERO_GLOW_BLUR_PX: f32 = 18.0;
 const HERO_GLOW_SPREAD_PX: f32 = -4.0;
 const HERO_GLOW_DY_PX: f32 = 6.0;
-const HERO_PAD_PX: f32 = 14.0;
-const HERO_HEX_PX: f32 = 26.0;
-const HERO_HEX_LINE_PX: f32 = 28.0;
-const HERO_META_ALPHA: f32 = 0.75;
 /// Ink on light / dark swatches: white and near-black (OKLCH lightness).
 const INK_DARK_L: f32 = 0.16;
 const PERCENT: f32 = 100.0;
 
 // Format rows.
-const FORMAT_PAD_X_PX: f32 = 8.0;
-const FORMAT_RADIUS_PX: f32 = 9.0;
-const FORMAT_GAP_PX: f32 = 10.0;
-const FORMAT_LABEL_W_PX: f32 = 48.0;
-const COPY_ICON_PX: f32 = 14.0;
-const FORMAT_HOVER_ALPHA: f32 = 0.045;
+const FORMATS: usize = 4;
+const FORMATS_PAD: f32 = tokens::SM;
+const FORMAT_ROW_H: f32 = 44.0;
+const FORMAT_GAP: f32 = 2.0;
+const FORMAT_PAD_X: f32 = tokens::MD;
+const FORMAT_LABEL_W: f32 = 52.0;
+const FORMAT_VALUE_GAP: f32 = tokens::SM;
+const FORMAT_PILL_H: f32 = 28.0;
+const FORMAT_PILL_PAD_X: f32 = tokens::SM;
+const FORMAT_PILL_GAP: f32 = tokens::XS;
+const FORMAT_PILL_TEXT: f32 = text::CAPTION;
+const FORMAT_ICON_PX: f32 = 12.0;
+/// Height of the grouped format card.
+const FORMATS_H: f32 = FORMATS_PAD * 2.0 + FORMAT_ROW_H * FORMATS as f32 + FORMAT_GAP * (FORMATS as f32 - 1.0);
 
 // Tonal ramp.
+const RAMP_H: f32 = 36.0;
+const RAMP_CARD_PAD: f32 = tokens::SM;
+const RAMP_CARD_H: f32 = RAMP_H + RAMP_CARD_PAD * 2.0;
 const RAMP_GAP_PX: f32 = 3.0;
-const RAMP_MARK_PAD_PX: f32 = 4.0;
-const RAMP_END_RADIUS_PX: f32 = 10.0;
-const RAMP_RADIUS_PX: f32 = 3.0;
+const RAMP_MARK_PAD_PX: f32 = 5.0;
+const RAMP_END_RADIUS_PX: f32 = 12.0;
+const RAMP_RADIUS_PX: f32 = 4.0;
 const RAMP_MARK_PX: f32 = 5.0;
 const RAMP_HOVER_OPACITY: f32 = 0.85;
 
 // Contrast cards.
-const CONTRAST_GAP_PX: f32 = 8.0;
-/// Contrast cards are this much tighter than the panel's concentric radius.
-const CONTRAST_RADIUS_INSET_PX: f32 = 4.0;
-const CONTRAST_PAD_PX: f32 = 10.0;
+const CONTRAST_H: f32 = 82.0;
+const CONTRAST_GAP_PX: f32 = tokens::SM;
+const CONTRAST_PAD_PX: f32 = tokens::MD;
 const CONTRAST_SAMPLE_PX: f32 = 20.0;
 const GRADE_PAD_X_PX: f32 = 6.0;
-const GRADE_H_PX: f32 = 18.0;
-const GRADE_FILL_ALPHA: f32 = 0.18;
-const GRADE_TEXT_PX: f32 = 10.0;
+const GRADE_H_PX: f32 = 20.0;
+const GRADE_GAP_PX: f32 = tokens::XS;
+const GRADE_TEXT_PX: f32 = text::CAPTION;
 const CONTRAST_LABEL_ALPHA: f32 = 0.65;
 /// Ratios are reported rounded to this many steps per unit.
 const RATIO_STEPS: f32 = 100.0;
 
 // History swatches.
-const SWATCH_RADIUS_PX: f32 = 11.0;
+const HISTORY_PAD: f32 = tokens::SM + tokens::XS;
+const SWATCH: f32 = 34.0;
+const SWATCH_GAP: f32 = tokens::SM;
+const SWATCHES_PER_ROW: usize = 9;
+const SWATCH_RADIUS_PX: f32 = 10.0;
 const SWATCH_SELECTED_PAD_PX: f32 = 3.0;
-const SWATCH_SELECTED_RADIUS_PX: f32 = 7.0;
+const SWATCH_SELECTED_RADIUS_PX: f32 = 6.0;
 
-// "Clear" link.
+// Clear action (it sits in the section's 18 px label row).
 const CLEAR_H_PX: f32 = 18.0;
-const CLEAR_PAD_X_PX: f32 = 6.0;
+const CLEAR_PAD_X_PX: f32 = tokens::SM;
+const CLEAR_GAP_PX: f32 = tokens::XS;
+const CLEAR_ICON_PX: f32 = 11.0;
+
+// Empty state.
+const EMPTY_H: f32 = 180.0;
 
 // Bar item.
 const BAR_GAP_PX: f32 = 6.0;
 const BAR_ICON_PX: f32 = 15.0;
 const BAR_SWATCH_PX: f32 = 10.0;
 const BAR_SWATCH_EDGE_ALPHA: f32 = 0.25;
+
+// Timing.
+/// A copy button shows its check mark this long.
+const COPIED_FOR: Duration = Duration::from_millis(1400);
+/// Wait for the panel to slide away before freezing the screen.
+const PANEL_CLEAR_DELAY: Duration = Duration::from_millis(280);
 
 #[derive(Default)]
 struct State {
@@ -275,6 +326,41 @@ fn copy_and_flash(value: &str, copied_key: Option<&'static str>, flash: &Flash, 
     views().notify(cx);
 }
 
+// ── Tonal pieces ────────────────────────────────────────────────────────
+
+/// A flat tonal card in the shared surface designs: corners, style and rim,
+/// without the glass sheen.
+fn card_at(radius: f32, fill: Color, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(radius), Fill(fill, None), rim(palette), palette)
+}
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
+/// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(glyph: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div().size(px(side)).flex_none().rounded(px(crate::style::radius(INNER_RADIUS))).bg(fill.hsla()).flex().items_center().justify_center().child(icon(glyph, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// The panel's header: a glyph seat in the one strong tone, the title and
+/// the supporting line, and the Pick action.
+fn panel_header(subtitle: SharedString, pick: AnyElement, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("eyedropper", HEADER_SEAT, palette.primary_container, readable(palette.primary, palette)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("Color picker")))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+        )
+        .child(pick)
+}
+
 // ── Views ────────────────────────────────────────────────────────────────
 
 fn to_color(rgb: [u8; 3]) -> Color {
@@ -334,88 +420,166 @@ impl Detail {
     }
 }
 
-fn hero(rgb: [u8; 3], d: &Detail, display: SharedString, radius: f32) -> AnyElement {
+/// The hero: the picked colour as a swatch card with its hex and meta set on
+/// it, and the panel's one filled action (Copy).
+fn hero(rgb: [u8; 3], d: &Detail, mono: SharedString, copied: Option<&'static str>, flash: &Flash, palette: &MandaraPalette) -> AnyElement {
     let c = to_color(rgb);
     let ink = ink_on(c);
-    div()
-        .h(px(HERO_H))
-        .rounded(px(radius))
-        .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, c.lighten(HERO_SHEEN), c.lighten(-HERO_SHEEN)))
-        .shadow(vec![super::panel_fx::glow(c.with_alpha(HERO_GLOW_ALPHA), HERO_GLOW_BLUR_PX, HERO_GLOW_SPREAD_PX, HERO_GLOW_DY_PX)])
-        .p(px(HERO_PAD_PX))
+    let done = copied == Some("hex");
+    let hex = d.hex.clone();
+    let flash = flash.clone();
+    let hover = palette.primary.mix(palette.on_primary, crate::kit::alpha::HOVER_FILLED);
+    let meta = ink.with_alpha(HERO_META_ALPHA);
+    card_at(CARD_RADIUS, palette.surface_container_low, palette)
+        .p(px(HERO_PAD))
         .flex()
         .flex_col()
-        .justify_between()
+        .gap(px(HERO_GAP_INNER))
         .child(
             div()
-                .font_family(display)
-                .font_features(tabular_nums())
-                .text_size(px(HERO_HEX_PX))
-                .line_height(px(HERO_HEX_LINE_PX))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(ink.hsla())
-                .child(d.hex.clone()),
+                .h(px(HERO_SWATCH_H))
+                .rounded(px(crate::style::radius(INNER_RADIUS + tokens::XS)))
+                .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, c.lighten(HERO_SHEEN), c.lighten(-HERO_SHEEN)))
+                .border_1()
+                .border_color(ink.with_alpha(HERO_EDGE_ALPHA).hsla())
+                .shadow(vec![glow(c.with_alpha(HERO_GLOW_ALPHA), HERO_GLOW_BLUR_PX, HERO_GLOW_SPREAD_PX, HERO_GLOW_DY_PX)])
+                .p(px(HERO_SWATCH_PAD))
+                .flex()
+                .flex_col()
+                .justify_between()
+                .child(
+                    div()
+                        .font_family(mono)
+                        .font_features(tabular_nums())
+                        .text_size(px(HERO_HEX_PX))
+                        .line_height(px(HERO_HEX_LINE_PX))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(ink.hsla())
+                        .child(ltr_isolate(&d.hex)),
+                )
+                .child(
+                    div()
+                        .row()
+                        .items_end()
+                        .justify_between()
+                        .gap(px(tokens::SM))
+                        .text_size(px(text::LABEL))
+                        .text_color(meta.hsla())
+                        .child(div().min_w(px(0.0)).truncate().child(ltr_isolate(&d.lch)))
+                        .when(!d.when.is_empty(), |el| el.child(div().flex_none().child(ltr_isolate(&d.when)))),
+                ),
         )
-        .child(div().flex().justify_between().text_size(px(text::LABEL)).text_color(ink.with_alpha(HERO_META_ALPHA).hsla()).child(d.lch.clone()).child(d.when.clone()))
+        .child(
+            div()
+                .id("cp-hero-copy")
+                .h(px(HERO_ACTION_H))
+                .rounded_full()
+                .bg(palette.primary.hsla())
+                .hover(move |s| s.bg(hover.hsla()))
+                .cursor_pointer()
+                .row()
+                .items_center()
+                .justify_center()
+                .gap(px(HERO_ACTION_GAP))
+                .text_size(px(HERO_ACTION_TEXT))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(palette.on_primary.hsla())
+                .child(icon(if done { "check" } else { "copy" }, HERO_ACTION_ICON, palette.on_primary))
+                .child(if done { t("Copied") } else { t("Copy") })
+                .on_click(move |_, _, cx| copy_and_flash(&hex, Some("hex"), &flash, cx)),
+        )
         .into_any_element()
 }
 
+/// The formats as grouped tonal rows, each with its copy pill (the whole row
+/// is the copy target, as before).
 fn format_rows(d: &Detail, copied: Option<&'static str>, flash: &Flash, mono: SharedString, palette: &MandaraPalette) -> AnyElement {
-    let accent = readable(palette.primary, palette);
-    let hover = palette.on_surface.with_alpha(FORMAT_HOVER_ALPHA);
-    div()
+    let success = readable(palette.success_emerald, palette);
+    card_at(CARD_RADIUS, palette.surface_container_low, palette)
+        .p(px(FORMATS_PAD))
         .flex()
         .flex_col()
+        .gap(px(FORMAT_GAP))
         .children(d.formats.iter().enumerate().map(|(i, (key, label, value))| {
             let key = *key;
             let done = copied == Some(key);
             let v = value.clone();
             let flash = flash.clone();
+            let mono = mono.clone();
+            let row_bg = palette.surface_container;
+            let hover = palette.surface_container_high;
+            let (pill_bg, pill_ink, glyph, word) = if done {
+                (success.with_alpha(alpha(TINT_FILL, palette)), success, "check", t("Copied"))
+            } else {
+                (palette.surface_container_high, palette.on_surface_variant, "copy", t("Copy"))
+            };
             div()
                 .id(("cp-fmt", i))
-                .h(px(FORMAT_H))
-                .px(px(FORMAT_PAD_X_PX))
-                .rounded(px(crate::style::radius(FORMAT_RADIUS_PX)))
-                .flex()
-                .items_center()
-                .gap(px(FORMAT_GAP_PX))
-                .cursor_pointer()
+                .h(px(FORMAT_ROW_H))
+                .px(px(FORMAT_PAD_X))
+                .rounded(px(crate::style::radius(INNER_RADIUS)))
+                .bg(row_bg.hsla())
                 .hover(move |s| s.bg(hover.hsla()))
-                .child(div().w(px(FORMAT_LABEL_W_PX)).text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(*label))
-                .child(div().flex_1().min_w(px(0.0)).font_family(mono.clone()).font_features(tabular_nums()).text_size(px(text::BODY_S)).truncate().child(value.clone()))
-                .child(icon(if done { "check" } else { "copy" }, COPY_ICON_PX, if done { readable(palette.success_emerald, palette) } else { accent }))
+                .cursor_pointer()
+                .row()
+                .items_center()
+                .gap(px(FORMAT_VALUE_GAP))
+                .child(div().w(px(FORMAT_LABEL_W)).flex_none().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(*label))
+                .child(div().flex_1().min_w(px(0.0)).font_family(mono).font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface.hsla()).truncate().child(ltr_isolate(value)))
+                .child(
+                    div()
+                        .h(px(FORMAT_PILL_H))
+                        .px(px(FORMAT_PILL_PAD_X))
+                        .flex_none()
+                        .rounded_full()
+                        .bg(pill_bg.hsla())
+                        .row()
+                        .items_center()
+                        .gap(px(FORMAT_PILL_GAP))
+                        .text_size(px(FORMAT_PILL_TEXT))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(pill_ink.hsla())
+                        .child(icon(glyph, FORMAT_ICON_PX, pill_ink))
+                        .child(word),
+                )
                 .on_click(move |_, _, cx| copy_and_flash(&v, Some(key), &flash, cx))
         }))
         .into_any_element()
 }
 
-fn ramp(d: &Detail, flash: &Flash) -> AnyElement {
+/// The OKLCH tonal ramp, each step a copy target.
+fn ramp(d: &Detail, flash: &Flash, palette: &MandaraPalette) -> AnyElement {
     let n = d.tones.len();
-    div()
-        .h(px(RAMP_H))
-        .flex()
-        .gap(px(RAMP_GAP_PX))
-        .children(d.tones.iter().enumerate().map(|(i, (tone, hex))| {
-            let c = to_color(*tone);
-            let hex = hex.clone();
-            let flash = flash.clone();
+    card_at(CARD_RADIUS, palette.surface_container_low, palette)
+        .p(px(RAMP_CARD_PAD))
+        .h(px(RAMP_CARD_H))
+        .child(
             div()
-                .id(("cp-ramp", i))
-                .flex_1()
-                .h_full()
-                .bg(c.hsla())
-                .cursor_pointer()
+                .h(px(RAMP_H))
                 .flex()
-                .items_end()
-                .justify_center()
-                .pb(px(RAMP_MARK_PAD_PX))
-                .when(i == 0, |el| el.rounded_l(px(crate::style::radius(RAMP_END_RADIUS_PX))))
-                .when(i == n - 1, |el| el.rounded_r(px(crate::style::radius(RAMP_END_RADIUS_PX))))
-                .when(i != 0 && i != n - 1, |el| el.rounded(px(crate::style::radius(RAMP_RADIUS_PX))))
-                .when(Some(i) == d.nearest, |el| el.child(div().size(px(RAMP_MARK_PX)).rounded_full().bg(ink_on(c).hsla())))
-                .hover(|s| s.opacity(RAMP_HOVER_OPACITY))
-                .on_click(move |_, _, cx| copy_and_flash(&hex, None, &flash, cx))
-        }))
+                .gap(px(RAMP_GAP_PX))
+                .children(d.tones.iter().enumerate().map(|(i, (tone, hex))| {
+                    let c = to_color(*tone);
+                    let hex = hex.clone();
+                    let flash = flash.clone();
+                    div()
+                        .id(("cp-ramp", i))
+                        .flex_1()
+                        .h_full()
+                        .bg(c.hsla())
+                        .cursor_pointer()
+                        .flex()
+                        .items_end()
+                        .justify_center()
+                        .pb(px(RAMP_MARK_PAD_PX))
+                        .when(i == 0, |el| el.rounded_l(px(crate::style::radius(RAMP_END_RADIUS_PX))))
+                        .when(i == n - 1, |el| el.rounded_r(px(crate::style::radius(RAMP_END_RADIUS_PX))))
+                        .when(i != 0 && i != n - 1, |el| el.rounded(px(crate::style::radius(RAMP_RADIUS_PX))))
+                        .when(Some(i) == d.nearest, |el| el.child(div().size(px(RAMP_MARK_PX)).rounded_full().bg(ink_on(c).hsla())))
+                        .hover(|s| s.opacity(RAMP_HOVER_OPACITY))
+                        .on_click(move |_, _, cx| copy_and_flash(&hex, None, &flash, cx))
+                })),
+        )
         .into_any_element()
 }
 
@@ -430,8 +594,19 @@ fn grade_tint(g: Grade, palette: &MandaraPalette) -> Color {
     )
 }
 
-fn contrast(rgb: [u8; 3], d: &Detail, palette: &MandaraPalette, radius: f32) -> AnyElement {
-    let c = to_color(rgb);
+/// The grade's glyph, so the badge reads as icon and word, not colour alone.
+fn grade_icon(g: Grade) -> &'static str {
+    match g {
+        Grade::Aaa | Grade::Aa => "check",
+        Grade::AaLarge => "info",
+        Grade::Fail => "alert",
+    }
+}
+
+/// WCAG contrast against white, black and the theme surface: each card is
+/// the compared background with the picked colour as its sample.
+fn contrast(d: &Detail, palette: &MandaraPalette) -> AnyElement {
+    let c = to_color(d.key.0);
     div()
         .flex()
         .gap(px(CONTRAST_GAP_PX))
@@ -440,86 +615,151 @@ fn contrast(rgb: [u8; 3], d: &Detail, palette: &MandaraPalette, radius: f32) -> 
             let bg_ink = ink_on(*bg);
             div()
                 .flex_1()
+                .min_w(px(0.0))
                 .h(px(CONTRAST_H))
-                .rounded(px(crate::style::concentric(radius, CONTRAST_RADIUS_INSET_PX)))
+                .rounded(px(crate::style::radius(INNER_RADIUS + tokens::XS)))
                 .bg(bg.hsla())
                 .border_1()
-                .border_color(palette.on_surface.with_alpha(WASH_TRACK.0).hsla())
+                .border_color(palette.on_surface.with_alpha(alpha(WASH_TRACK, palette)).hsla())
                 .p(px(CONTRAST_PAD_PX))
                 .flex()
                 .flex_col()
                 .justify_between()
-                .child(div().flex().items_center().justify_between().child(div().text_size(px(CONTRAST_SAMPLE_PX)).font_weight(FontWeight::BOLD).text_color(c.hsla()).child("Aa")).child(
-                    div()
-                        .px(px(GRADE_PAD_X_PX))
-                        .h(px(GRADE_H_PX))
-                        .rounded_full()
-                        .bg(tint.with_alpha(GRADE_FILL_ALPHA).hsla())
-                        .flex()
-                        .items_center()
-                        .text_size(px(GRADE_TEXT_PX))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(tint.hsla())
-                        .child(grade.label()),
-                ))
                 .child(
                     div()
-                        .flex()
+                        .row()
+                        .items_center()
+                        .justify_between()
+                        .child(div().text_size(px(CONTRAST_SAMPLE_PX)).font_weight(FontWeight::BOLD).text_color(c.hsla()).child("Aa"))
+                        .child(
+                            div()
+                                .h(px(GRADE_H_PX))
+                                .px(px(GRADE_PAD_X_PX))
+                                .rounded_full()
+                                .bg(tint.with_alpha(alpha(TINT_FILL, palette)).hsla())
+                                .row()
+                                .items_center()
+                                .gap(px(GRADE_GAP_PX))
+                                .text_size(px(GRADE_TEXT_PX))
+                                .font_weight(FontWeight::BOLD)
+                                // The tint marks the grade; the card's own ink keeps the word readable on white, black and the theme surface.
+                                .text_color(bg_ink.hsla())
+                                .child(icon(grade_icon(*grade), FORMAT_ICON_PX, bg_ink))
+                                .child(grade.label()),
+                        ),
+                )
+                .child(
+                    div()
+                        .row()
                         .items_end()
                         .justify_between()
-                        .child(div().font_features(tabular_nums()).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(bg_ink.hsla()).child(ratio.clone()))
-                        .child(div().text_size(px(GRADE_TEXT_PX)).text_color(bg_ink.with_alpha(CONTRAST_LABEL_ALPHA).hsla()).child(*label)),
+                        .gap(px(tokens::XS))
+                        .child(div().font_features(tabular_nums()).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(bg_ink.hsla()).child(ltr_isolate(ratio)))
+                        .child(div().min_w(px(0.0)).truncate().text_size(px(GRADE_TEXT_PX)).text_color(bg_ink.with_alpha(CONTRAST_LABEL_ALPHA).hsla()).child(*label)),
                 )
         }))
         .into_any_element()
 }
 
-fn swatches(colors: &[Picked], selected: Option<&str>, palette: &MandaraPalette) -> AnyElement {
+/// One history chip; right-click forgets it (as before).
+fn swatch_chip(p: &Picked, index: usize, selected: bool, palette: &MandaraPalette) -> impl IntoElement {
+    let hex = p.hex.clone();
+    let hex_remove = p.hex.clone();
+    let rgb = p.rgb();
     let ring = palette.on_surface;
+    let outer_radius = crate::style::radius(SWATCH_RADIUS_PX);
+    let inner_radius = crate::style::radius(if selected { SWATCH_SELECTED_RADIUS_PX } else { SWATCH_RADIUS_PX });
     div()
-        .flex()
-        .flex_wrap()
-        .gap(px(SWATCH_GAP))
-        .children(colors.iter().enumerate().map(|(i, p)| {
-            let rgb = p.rgb().unwrap_or_default();
-            let c = to_color(rgb);
-            let is_sel = selected == Some(p.hex.as_str());
-            let hex = p.hex.clone();
-            let hex_remove = p.hex.clone();
+        .id(("cp-swatch", index))
+        .flex_1()
+        .min_w(px(0.0))
+        .h(px(SWATCH))
+        .rounded(px(outer_radius))
+        .p(px(if selected { SWATCH_SELECTED_PAD_PX } else { 0.0 }))
+        .when(selected, |el| el.border_2().border_color(ring.hsla()))
+        .cursor_pointer()
+        .child(
             div()
-                .id(("cp-swatch", i))
-                .size(px(SWATCH))
-                .rounded(px(crate::style::radius(SWATCH_RADIUS_PX)))
-                .p(px(if is_sel { SWATCH_SELECTED_PAD_PX } else { 0.0 }))
-                .when(is_sel, |el| el.border_2().border_color(ring.hsla()))
-                .cursor_pointer()
-                .child(
-                    div()
-                        .size_full()
-                        .rounded(px(crate::style::radius(if is_sel { SWATCH_SELECTED_RADIUS_PX } else { SWATCH_RADIUS_PX })))
-                        .bg(c.hsla())
-                        .border_1()
-                        .border_color(palette.on_surface.with_alpha(WASH_TRACK.0).hsla()),
-                )
-                .on_click(move |_, _, cx| {
-                    state().borrow_mut().selected = Some(hex.clone());
-                    views().notify(cx);
-                })
-                // Right-click forgets a color.
-                .on_mouse_down(MouseButton::Right, move |_, _, cx| {
-                    let s = state();
-                    let colors = {
-                        let mut st = s.borrow_mut();
-                        st.colors.retain(|c| c.hex != hex_remove);
-                        if st.selected.as_deref() == Some(hex_remove.as_str()) {
-                            st.selected = st.colors.first().map(|c| c.hex.clone());
-                        }
-                        st.colors.clone()
-                    };
-                    persist(colors);
-                    views().notify(cx);
-                })
+                .size_full()
+                .rounded(px(inner_radius))
+                .when_some(rgb, |el, rgb| el.bg(to_color(rgb).hsla()))
+                // An unreadable entry stays a designed chip, never a black swatch.
+                .when(rgb.is_none(), |el| el.bg(palette.surface_container_high.hsla()).flex().items_center().justify_center().child(icon("alert", FORMAT_ICON_PX, palette.on_surface_variant)))
+                .border_1()
+                .border_color(palette.on_surface.with_alpha(alpha(WASH_TRACK, palette)).hsla()),
+        )
+        .on_click(move |_, _, cx| {
+            state().borrow_mut().selected = Some(hex.clone());
+            views().notify(cx);
+        })
+        .on_mouse_down(MouseButton::Right, move |_, _, cx| {
+            let s = state();
+            let colors = {
+                let mut st = s.borrow_mut();
+                st.colors.retain(|c| c.hex != hex_remove);
+                if st.selected.as_deref() == Some(hex_remove.as_str()) {
+                    st.selected = st.colors.first().map(|c| c.hex.clone());
+                }
+                st.colors.clone()
+            };
+            persist(colors);
+            views().notify(cx);
+        })
+}
+
+/// The history as colour chips in one grouped card, in rows that fill the
+/// card evenly (a long history wraps instead of overflowing).
+fn history(colors: &[Picked], selected: Option<&str>, palette: &MandaraPalette) -> AnyElement {
+    let per_row = SWATCHES_PER_ROW;
+    card_at(CARD_RADIUS, palette.surface_container_low, palette)
+        .p(px(HISTORY_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(SWATCH_GAP))
+        .children(colors.chunks(per_row).enumerate().map(|(row, chips)| {
+            div()
+                .row()
+                .items_center()
+                .gap(px(SWATCH_GAP))
+                .children(chips.iter().enumerate().map(|(col, p)| {
+                    let index = row * per_row + col;
+                    swatch_chip(p, index, selected == Some(p.hex.as_str()), palette)
+                }))
+                // The last row keeps the grid's chip width instead of stretching its few chips.
+                .children((chips.len()..per_row).map(|_| div().flex_1().min_w(px(0.0)).h(px(SWATCH))))
         }))
+        .into_any_element()
+}
+
+/// The Clear action beside the history heading: a destructive tonal pill.
+fn clear_action(palette: &MandaraPalette) -> AnyElement {
+    let ink = readable(palette.urgent_coral, palette);
+    div()
+        .id("cp-clear")
+        .h(px(CLEAR_H_PX))
+        .px(px(CLEAR_PAD_X_PX))
+        .rounded_full()
+        .bg(ink.with_alpha(alpha(TINT_FILL, palette)).hsla())
+        .hover(move |s| s.bg(ink.with_alpha(alpha(TINT_HOVER, palette)).hsla()))
+        .cursor_pointer()
+        .row()
+        .items_center()
+        .gap(px(CLEAR_GAP_PX))
+        .text_size(px(text::LABEL))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(ink.hsla())
+        .child(icon("trash", CLEAR_ICON_PX, ink))
+        .child(t("Clear"))
+        .on_click(|_, _, cx| {
+            {
+                let s = state();
+                let mut st = s.borrow_mut();
+                st.colors.clear();
+                st.selected = None;
+            }
+            persist(Vec::new());
+            views().notify(cx);
+        })
         .into_any_element()
 }
 
@@ -527,18 +767,24 @@ fn swatch_rows(n: usize) -> usize {
     n.div_ceil(SWATCHES_PER_ROW).max(1)
 }
 
+/// Height of the history card for `n` chips.
+fn history_h(n: usize) -> f32 {
+    let rows = swatch_rows(n) as f32;
+    HISTORY_PAD * 2.0 + rows * SWATCH + (rows - 1.0) * SWATCH_GAP
+}
+
 fn panel_height(has_selection: bool, n: usize) -> f32 {
     let head = PAD * 2.0 + HEADER_H;
     if n == 0 {
         return head + GAP + EMPTY_H;
     }
-    let detail = if has_selection {
-        GAP + HERO_H + HERO_GAP + FORMAT_H * FORMATS as f32 + GAP + SECTION_H + SECTION_GAP + RAMP_H + GAP + SECTION_H + SECTION_GAP + CONTRAST_H
-    } else {
-        0.0
-    };
-    let rows = swatch_rows(n) as f32;
-    head + detail + GAP + SECTION_H + SECTION_GAP + rows * SWATCH + (rows - 1.0) * SWATCH_GAP
+    let mut h = head;
+    if has_selection {
+        h += GAP + HERO_H + HERO_GAP + FORMATS_H;
+        h += GAP + SECTION_H + SECTION_GAP + RAMP_CARD_H;
+        h += GAP + SECTION_H + SECTION_GAP + CONTRAST_H;
+    }
+    h + GAP + SECTION_H + SECTION_GAP + history_h(n)
 }
 
 struct View {
@@ -566,23 +812,24 @@ impl View {
         let st = s.borrow();
         let colors = &st.colors;
         let sel = st.selected.as_deref().and_then(|h| colors.iter().find(|c| c.hex == h)).or(colors.first());
-        let h = panel_height(sel.is_some(), colors.len());
+        // An entry whose hex no longer parses isn't presented as a colour:
+        // the history still lists it (with an alert chip), nothing else.
+        let rgb = sel.and_then(Picked::rgb);
+        let h = panel_height(rgb.is_some(), colors.len());
         if (f32::from(self.size_cell.get().height) - h).abs() > RESIZE_EPSILON_PX {
             self.size_cell.set(size(px(PANEL_W), px(h)));
         }
         let f = fonts(cx);
-        let radius = PanelShape::of(cx).inner(PAD);
         let accent = readable(palette.primary, palette);
         let subtitle: SharedString = if colors.is_empty() { t("Pick any pixel on screen").into() } else { tf("Saved colors: {n}", &[("n", &colors.len())]).into() };
         let pick = pill_button("cp-pick", Some("eyedropper"), t("Pick"), accent, palette, |_, cx| start_pick(None, cx));
-        let head = header("eyedropper", accent, t("Color picker"), subtitle, palette, Some(pick.into_any_element()));
+        let head = panel_header(subtitle, pick.into_any_element(), palette);
         let p = &self.p;
         let mut col = div().relative().size_full().p(px(PAD)).flex().flex_col().child(reveal(p, 0, head));
         if colors.is_empty() {
-            col = col.child(div().h(px(GAP))).child(reveal(p, 1, empty_state("eyedropper", t("No colors yet"), t("Pick a pixel anywhere on screen — it lands here"), EMPTY_H, palette)));
+            col = col.child(div().h(px(GAP))).child(reveal(p, 1, card_at(CARD_RADIUS, palette.surface_container_low, palette).child(empty_state("eyedropper", t("No colors yet"), t("Pick a pixel anywhere on screen — it lands here"), EMPTY_H, palette))));
         } else {
-            if let Some(sel) = sel {
-                let rgb = sel.rgb().unwrap_or_default();
+            if let (Some(sel), Some(rgb)) = (sel, rgb) {
                 let key = (rgb, Some(sel.at), palette.surface_base);
                 let mut cache = self.detail.borrow_mut();
                 if cache.as_ref().is_none_or(|d| d.key != key) {
@@ -591,7 +838,7 @@ impl View {
                 if let Some(d) = cache.as_ref() {
                     col = col
                         .child(div().h(px(GAP)))
-                        .child(reveal(p, 1, div().flex().flex_col().gap(px(HERO_GAP)).child(hero(rgb, d, f.display.clone(), radius)).child(format_rows(d, copied, &self.flash, f.mono.clone(), palette))))
+                        .child(reveal(p, 1, div().flex().flex_col().gap(px(HERO_GAP)).child(hero(rgb, d, f.mono.clone(), copied, &self.flash, palette)).child(format_rows(d, copied, &self.flash, f.mono.clone(), palette))))
                         .child(div().h(px(GAP)))
                         .child(reveal(
                             p,
@@ -601,41 +848,16 @@ impl View {
                                 .flex_col()
                                 .gap(px(SECTION_GAP))
                                 .child(section(t("TONAL RAMP · OKLCH"), palette, Some(caption(t("click to copy"), palette).into_any_element())))
-                                .child(ramp(d, &self.flash)),
+                                .child(ramp(d, &self.flash, palette)),
                         ))
                         .child(div().h(px(GAP)))
-                        .child(reveal(p, 3, div().flex().flex_col().gap(px(SECTION_GAP)).child(section(t("CONTRAST · WCAG 2"), palette, None)).child(contrast(rgb, d, palette, radius))));
+                        .child(reveal(p, 3, div().flex().flex_col().gap(px(SECTION_GAP)).child(section(t("CONTRAST · WCAG 2"), palette, None)).child(contrast(d, palette))));
                 }
             }
-            let clear = {
-                let fg = readable(palette.primary, palette);
-                div()
-                    .id("cp-clear")
-                    .h(px(CLEAR_H_PX))
-                    .px(px(CLEAR_PAD_X_PX))
-                    .rounded_full()
-                    .cursor_pointer()
-                    .text_size(px(text::LABEL))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(fg.hsla())
-                    .hover(move |s| s.bg(fg.with_alpha(LINK_HOVER_ALPHA).hsla()))
-                    .child(t("Clear"))
-                    .on_click(|_, _, cx| {
-                        {
-                            let s = state();
-                            let mut st = s.borrow_mut();
-                            st.colors.clear();
-                            st.selected = None;
-                        }
-                        persist(Vec::new());
-                        views().notify(cx);
-                    })
-                    .into_any_element()
-            };
             col = col.child(div().h(px(GAP))).child(reveal(
                 p,
                 4,
-                div().flex().flex_col().gap(px(SECTION_GAP)).child(section(t("HISTORY"), palette, Some(clear))).child(swatches(colors, sel.map(|s| s.hex.as_str()), palette)),
+                div().flex().flex_col().gap(px(SECTION_GAP)).child(section(t("HISTORY"), palette, Some(clear_action(palette)))).child(history(colors, sel.map(|s| s.hex.as_str()), palette)),
             ));
         }
         drop(st);

@@ -4,17 +4,21 @@
 //! reader. The card never downloads: it reads the open panel's history,
 //! or the saved history on disk (off the UI thread) when the panel is
 //! closed, and lets go of its rows when the sidebar hides.
+//!
+//! Material 3 Expressive: a glyph seat in the one strong tone, a tonal
+//! count pill, rows grouped a hair apart with monogram seats and no
+//! dividers.
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px};
+use gpui::{AnyElement, App, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px};
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf};
 use mandara_services::feeds::{Cache, Subscription};
 use mandara_theme::{Color, MandaraPalette};
 
 use super::super::extras::{monogram, name_color};
-use super::super::panel_fx::{WASH_SOFT, pill_button, readable, wash};
+use super::super::panel_fx::{TINT_FILL, alpha, readable};
 use super::library::{Filter, Library, Scope, host};
 use super::panel::ago;
 use super::{ID, cached_settings, hub};
@@ -24,15 +28,27 @@ use crate::kit::{card, text, tokens};
 
 /// Articles the card lists at most.
 pub const CARD_ITEMS: usize = 5;
-const ROW_RADIUS: f32 = 12.0;
-const ROW_PAD_X: f32 = 8.0;
-const ROW_PAD_Y: f32 = 7.0;
-const MONOGRAM: f32 = 22.0;
-const HEAD_ICON: f32 = 15.0;
-const DOT: f32 = 6.0;
+/// A row's radius and padding.
+const ROW_RADIUS: f32 = 14.0;
+const ROW_PAD_X: f32 = tokens::SM;
+const ROW_PAD_Y: f32 = tokens::SM;
+/// The gap between a row's title lines and its meta parts.
+const ROW_GAP: f32 = 2.0;
 const META_GAP: f32 = 5.0;
-const COUNT_H: f32 = 18.0;
-const COUNT_PAD_X: f32 = 7.0;
+/// The header's glyph seat and its glyph share.
+const HEAD_SEAT: f32 = 32.0;
+const HEAD_GLYPH_SHARE: f32 = 0.5;
+/// The monogram seat's side.
+const MONOGRAM: f32 = 28.0;
+/// The unread dot.
+const DOT: f32 = 6.0;
+/// A count pill's height and side padding.
+const COUNT_H: f32 = 20.0;
+const COUNT_PAD_X: f32 = 8.0;
+/// A small action pill.
+const ACTION_H: f32 = 30.0;
+const ACTION_PAD_X: f32 = tokens::MD;
+const ACTION_ICON: f32 = 14.0;
 
 /// One row of the card.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -154,6 +170,36 @@ fn tint(row: &Headline, palette: &MandaraPalette) -> Color {
     Color::from_hex(&row.color).map(|c| readable(c, palette)).unwrap_or_else(|_| name_color(&row.feed, palette))
 }
 
+/// A glyph on its rounded-square seat.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(tokens::SM)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * HEAD_GLYPH_SHARE, ink))
+}
+
+/// The card's unread count, in a tonal pill with tabular numerals.
+fn unread_pill(unread: usize, tint: Color, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(COUNT_H))
+        .px(px(COUNT_PAD_X))
+        .flex_none()
+        .rounded_full()
+        .bg(tint.with_alpha(alpha(TINT_FILL, palette)).hsla())
+        .flex()
+        .items_center()
+        .text_size(px(text::CAPTION))
+        .font_weight(FontWeight::SEMIBOLD)
+        .font_features(crate::fonts::tabular_nums())
+        .text_color(tint.hsla())
+        .child(tf("{count} unread", &[("count", &unread)]))
+}
+
 /// The card.
 pub(super) fn render(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
     let hub = hub();
@@ -166,28 +212,36 @@ pub(super) fn render(palette: &MandaraPalette, window: &mut Window, cx: &mut App
     let now = chrono::Utc::now().timestamp();
     let title: SharedString = if folder.is_empty() { t("Feeds").into() } else { folder.to_string().into() };
     let head = div().id("feeds-card-head").row().items_center().gap(px(tokens::SM)).cursor_pointer()
-        .child(icon("rss", HEAD_ICON, accent))
-        .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(title))
-        .when(unread > 0, |el| el.child(div().h(px(COUNT_H)).px(px(COUNT_PAD_X)).rounded_full().bg(accent.with_alpha(super::super::panel_fx::alpha(super::super::panel_fx::TINT_FILL, palette)).hsla())
-            .flex().items_center().text_size(px(text::CAPTION)).font_weight(FontWeight::SEMIBOLD).font_features(crate::fonts::tabular_nums()).text_color(accent.hsla())
-            .child(tf("{count} unread", &[("count", &unread)]))))
+        .child(seat("rss", HEAD_SEAT, palette.primary_container, accent))
+        .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(title))
+        .when(unread > 0, |el| el.child(unread_pill(unread, accent, palette)))
         .on_click(|_, _, cx| crate::state::shell(cx).update(cx, |shell, cx| shell.set_panel(Some(ID.into()), cx)));
     let mut body = div().flex().flex_col().gap(px(tokens::XS)).child(head);
+    let pill_hover = palette.surface_container_high.mix(palette.on_surface, alpha(TINT_FILL, palette));
     if settings.subs.is_empty() {
-        body = body.child(div().pt(px(tokens::SM)).row().child(pill_button("feeds-card-add", Some("plus"), t("Add feeds"), accent, palette, |_, cx| crate::state::open_studio_at(Some("plugins/feeds/settings".into()), cx))));
+        body = body.child(div().pt(px(tokens::SM)).row().child(
+            div().id("feeds-card-add").h(px(ACTION_H)).px(px(ACTION_PAD_X)).rounded_full().flex_none()
+                .row().items_center().gap(px(tokens::SM)).cursor_pointer()
+                .bg(palette.surface_container_high.hsla())
+                .hover(move |s| s.bg(pill_hover.hsla()))
+                .text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(accent.hsla())
+                .child(icon("plus", ACTION_ICON, accent))
+                .child(t("Add feeds"))
+                .on_click(|_, _, cx| crate::state::open_studio_at(Some("plugins/feeds/settings".into()), cx)),
+        ));
     } else if items.is_empty() {
         body = body.child(div().py(px(tokens::SM)).row().items_center().gap(px(tokens::SM)).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla())
-            .child(icon("check", HEAD_ICON, palette.on_surface_variant)).child(t("All caught up")));
+            .child(icon("check", ACTION_ICON, palette.on_surface_variant)).child(t("All caught up")));
     }
-    let hover = wash(WASH_SOFT, palette);
     for (index, row) in items.iter().enumerate() {
         let color = tint(row, palette);
         let initial: String = row.feed.chars().find(|c| c.is_alphanumeric()).map(|c| c.to_uppercase().collect()).unwrap_or_default();
         let (url, link) = (row.url.clone(), row.link.clone());
+        let hover = palette.surface_container_high;
         body = body.child(div().id(("feeds-card-row", index)).px(px(ROW_PAD_X)).py(px(ROW_PAD_Y)).rounded(px(crate::style::radius(ROW_RADIUS))).cursor_pointer()
             .hover(move |s| s.bg(hover.hsla())).row().items_start().gap(px(tokens::SM))
             .child(monogram(&initial, color, MONOGRAM))
-            .child(div().flex_1().min_w(px(0.0)).flex().flex_col()
+            .child(div().flex_1().min_w(px(0.0)).flex().flex_col().gap(px(ROW_GAP))
                 .child(div().row().items_center().gap(px(META_GAP)).text_size(px(text::CAPTION)).text_color(palette.on_surface_variant.hsla())
                     .child(div().size(px(DOT)).flex_none().rounded_full().bg(color.hsla()))
                     .child(div().min_w(px(0.0)).truncate().font_weight(FontWeight::MEDIUM).text_color(color.hsla()).child(row.feed.clone()))

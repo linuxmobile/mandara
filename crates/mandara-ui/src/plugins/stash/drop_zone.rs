@@ -12,14 +12,13 @@ use crate::kit::{text, tokens};
 const SHELF_INSET: f32 = 14.0;
 /// The inner outline follows the existing shelf's smaller corner radius.
 const SHELF_RADIUS: f32 = 16.0;
-/// The empty-state symbol remains the same size in both presentations.
-const BADGE_SIZE: f32 = 52.0;
-const ICON_SIZE: f32 = 24.0;
-/// Quiet outlines and badge fill keep the drop prompt readable in either palette.
-const BORDER_ALPHA: f32 = 0.25;
-const BADGE_ALPHA: f32 = 0.14;
-/// A live drag highlights the existing outline instead of adding another frame.
-const ACTIVE_ALPHA: f32 = 0.9;
+/// The empty-state symbol: a big rounded badge in the accent's container.
+const BADGE_SIZE: f32 = 64.0;
+const BADGE_RADIUS: f32 = 20.0;
+const ICON_SIZE: f32 = 28.0;
+/// The tonal invitation fill over the card, and the tint a live drag adds.
+const INVITE_ALPHA: f32 = 0.65;
+const ACTIVE_FILL: f32 = 0.16;
 
 pub(super) fn frameless(origin: Option<Origin>, items: usize) -> bool {
     items == 0 && matches!(origin, Some(Origin::Shake | Origin::Edge(_)))
@@ -38,11 +37,14 @@ pub(super) fn empty(p: &MandaraPalette, busy: bool, frameless: bool, active: boo
         div().id("stash-drop-zone").size_full()
             .rounded(px(crate::style::radius(if frameless { radius } else { SHELF_RADIUS })))
             .when(frameless, |el| el.bg(fill))
-            .border_2().border_dashed()
-            .border_color(if frameless && active { p.primary.with_alpha(ACTIVE_ALPHA) } else { p.on_surface_variant.with_alpha(BORDER_ALPHA) }.hsla())
-            .flex().flex_col().items_center().justify_center().gap(px(tokens::SM))
-            .child(div().size(px(BADGE_SIZE)).rounded_full().bg(p.primary.with_alpha(BADGE_ALPHA).hsla()).flex().items_center().justify_center().child(crate::icons::icon("download", ICON_SIZE, p.primary)))
-            .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(if busy { t("Adding…") } else { t("Drop anything here") }))
+            .when(!frameless, |el| el.bg(p.surface_container.with_alpha(INVITE_ALPHA).hsla()))
+            .when(active, |el| el.bg(p.primary.with_alpha(ACTIVE_FILL).hsla()))
+            .flex().flex_col().items_center().justify_center().gap(px(tokens::MD))
+            .child(
+                div().size(px(BADGE_SIZE)).rounded(px(crate::style::radius(BADGE_RADIUS))).bg(p.primary_container.hsla()).flex().items_center().justify_center()
+                    .child(crate::icons::icon("download", ICON_SIZE, p.primary)),
+            )
+            .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(if active { p.primary } else { p.on_surface }.hsla()).child(if busy { t("Adding…") } else { t("Drop anything here") }))
             .child(div().w_full().min_w(px(0.0)).px(px(tokens::MD)).text_center().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(crate::bidi::editable_paragraph(t("Files, pictures, text and links wait here until you drag them out"), layout))),
     )
 }

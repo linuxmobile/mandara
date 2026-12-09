@@ -1,23 +1,38 @@
-//! Quick settings: toggle tiles for the sidebar (Wi-Fi, Bluetooth,
-//! light/dark appearance, keep-awake, night light, mute all sound,
-//! presentation mode when its plugin is on, and
+//! Quick settings: a tonal card of stateful toggle tiles for the sidebar
+//! (Wi-Fi, Bluetooth, light/dark appearance, keep-awake, night light, mute
+//! all sound, presentation mode when its plugin is on, and
 //! KeePassXC when it's installed), a screen brightness slider (laptop
-//! backlight or DDC/CI monitors), an optional brightness chip for the bar,
-//! plus the keep-awake command.
+//! backlight or DDC/CI monitors) in a nested card, an optional brightness
+//! chip for the bar, plus the keep-awake command.
+//!
+//! The layout follows Material 3 Expressive: tonal containers instead of
+//! lines, a seated glyph over the state word in every tile, a grid that
+//! wraps to one column when the card is narrow, and one strong tone (the
+//! header's and the slider's glyph seats). A tile's visible surface is a
+//! child of its interactive frame, so a containing surface (the main menu's
+//! decorated tiles) can paint its own frame behind it without overriding
+//! the tile's tone.
 
 use std::rc::Rc;
 
-use gpui::{App, Bounds, Global, IntoElement, ParentElement, Styled, canvas, div, point, prelude::FluentBuilder as _, px};
+use gpui::{
+    App, Bounds, Div, FontWeight, Global, InteractiveElement as _, IntoElement, ParentElement, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled, Window, canvas, div, point, prelude::FluentBuilder as _, px,
+};
 use mandara_core::ToGpui as _;
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, PluginInstance, PluginManifest, PluginRegistry};
 use mandara_services::{BluetoothCommand, NetworkCommand};
-use mandara_theme::MandaraPalette;
+use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
 use super::fn_view;
-use crate::hub::hub;
+use super::panel_fx::{readable, rim};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
-use crate::kit::{text, toggle_tile, tokens};
+use crate::hub::hub;
+use crate::icons::icon;
+use crate::kit::{alpha, metrics, text, tokens};
 use crate::state::{config, update_config};
 
 pub const ID: &str = "quick-settings";
@@ -35,6 +50,27 @@ const SOFTWARE_TICK_W_PX: f32 = 2.0;
 /// The bar chip's icon size and its gap to the percentage.
 const BAR_ICON_PX: f32 = 15.0;
 const BAR_GAP_PX: f32 = 5.0;
+
+// ── Material 3 Expressive layout ─────────────────────────────────────────
+
+/// Radius of the sidebar card, its outermost container.
+const CARD_RADIUS_PX: f32 = 20.0;
+/// Radius of a block nested in the card: a toggle tile, the brightness card.
+const BLOCK_RADIUS_PX: f32 = 16.0;
+/// A glyph seat's corner radius as a share of its side, and its glyph's.
+const SEAT_RADIUS_SHARE: f32 = 0.36;
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+/// The header's glyph seat.
+const HEADER_SEAT_PX: f32 = 40.0;
+/// The brightness row's glyph seat.
+const BRIGHTNESS_SEAT_PX: f32 = 28.0;
+/// The narrowest a toggle tile gets: below two of them the grid wraps to
+/// one column, so a tile never squeezes its label away.
+const TILE_MIN_W_PX: f32 = 118.0;
+/// A toggle tile's glyph seat.
+const TILE_SEAT_PX: f32 = 30.0;
+/// Opacity of a tile whose hardware isn't available here.
+const UNAVAILABLE_OPACITY: f32 = 0.6;
 
 /// X offsets of a slider's software zone, from value 0 to `zone`, measured
 /// from the slider's start. Mirrored with the track in right-to-left layouts.
@@ -75,25 +111,178 @@ pub fn set_keep_awake(on: bool, cx: &mut App) -> Result<bool, String> {
     Ok(on)
 }
 
-/// Keep toggle behavior shared while a menu supplies only its frame.
-fn decorated_toggle(
-    decorate: &impl Fn(gpui::Stateful<gpui::Div>, &'static str, bool) -> gpui::Stateful<gpui::Div>,
-    id: &'static str,
-    icon: &'static str,
-    label: impl Into<gpui::SharedString>,
-    detail: Option<String>,
-    active: bool,
-    palette: &MandaraPalette,
-    on_click: impl Fn(&mut gpui::Window, &mut App) + 'static,
-) -> gpui::Stateful<gpui::Div> {
-    decorate(toggle_tile(id, icon, label, detail, active, palette, on_click), id, active)
+// ── Controls ─────────────────────────────────────────────────────────────
+
+/// How a quick toggle reads: what its fill, seat and state word say.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TileState {
+    On,
+    Off,
+    /// A command is on its way (Wi-Fi connecting): the change isn't done yet.
+    Pending,
+    /// The hardware isn't here (Bluetooth without BlueZ).
+    Unavailable,
 }
 
-/// The toggle tiles (Wi-Fi, Bluetooth, appearance, keep awake, night
-/// light, mute all, presentation, KeePassXC) and the brightness slider: the sidebar card,
-/// and the main menu's home page.
+fn tile_state(active: bool, pending: bool, available: bool) -> TileState {
+    if !available {
+        TileState::Unavailable
+    } else if pending {
+        TileState::Pending
+    } else if active {
+        TileState::On
+    } else {
+        TileState::Off
+    }
+}
+
+/// A glyph on its rounded seat.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(side * SEAT_RADIUS_SHARE)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card: the shared card designs (corners, elevation, grain) over a
+/// flat palette fill, with no sheen of its own.
+fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(radius), Fill(fill, None), rim(palette), palette)
+}
+
+/// A quick toggle: a rounded tonal tile with a seated glyph, its label and
+/// the state named under it. The visible surface is a child of the
+/// interactive frame so a decorating container can paint its frame behind
+/// the tile without overriding the tile's own tone (and its own hover).
+#[allow(clippy::too_many_arguments)]
+fn quick_tile(
+    id: &'static str,
+    icon_name: &'static str,
+    label: SharedString,
+    detail: Option<String>,
+    state: TileState,
+    palette: &MandaraPalette,
+    on_click: impl Fn(&mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let (fill, label_ink, detail_ink, seat_fill, seat_ink) = match state {
+        TileState::On => (palette.primary_container, palette.on_surface, readable(palette.primary, palette), palette.primary, palette.on_primary),
+        TileState::Pending => (
+            palette.surface_container_high,
+            palette.on_surface,
+            palette.on_surface_variant,
+            palette.primary.with_alpha(alpha::SELECTED),
+            readable(palette.primary, palette),
+        ),
+        TileState::Off | TileState::Unavailable => (
+            palette.surface_container_high,
+            palette.on_surface,
+            palette.on_surface_variant,
+            palette.surface_container,
+            palette.on_surface_variant,
+        ),
+    };
+    let hover = fill.mix(label_ink, alpha::HOVER_FILLED);
+    div()
+        .id(id)
+        .relative()
+        .flex_basis(px(TILE_MIN_W_PX))
+        .flex_grow_1()
+        .flex_shrink_1()
+        .min_w(px(0.0))
+        .h(px(metrics::TILE_H))
+        .pad_start(px(tokens::MD))
+        .pad_end(px(tokens::SM))
+        .rounded(px(crate::style::radius(BLOCK_RADIUS_PX)))
+        .row()
+        .items_center()
+        .gap(px(tokens::SM))
+        .when(state == TileState::Unavailable, |el| el.opacity(UNAVAILABLE_OPACITY))
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .rounded(px(crate::style::radius(BLOCK_RADIUS_PX)))
+                .bg(fill.hsla())
+                .hover(move |s| s.bg(hover.hsla())),
+        )
+        .child(seat(icon_name, TILE_SEAT_PX, seat_fill, seat_ink))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(label_ink.hsla()).truncate().child(label))
+                .when_some(detail, |el, d| el.child(div().text_size(px(text::CAPTION)).text_color(detail_ink.hsla()).truncate().child(d))),
+        )
+        .on_click(move |_, window, cx| on_click(window, cx))
+}
+
+/// Keep toggle behavior shared while a menu supplies only its frame.
+#[allow(clippy::too_many_arguments)]
+fn decorated_toggle(
+    decorate: &impl Fn(Stateful<Div>, &'static str, bool) -> Stateful<Div>,
+    id: &'static str,
+    icon: &'static str,
+    label: impl Into<SharedString>,
+    detail: Option<String>,
+    state: TileState,
+    palette: &MandaraPalette,
+    on_click: impl Fn(&mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    decorate(quick_tile(id, icon, label.into(), detail, state, palette, on_click), id, state == TileState::On)
+}
+
+/// The header's summary: how many of the toggles are on.
+fn active_count(cx: &App) -> usize {
+    let mut on = {
+        let h = hub(cx).read(cx);
+        usize::from(h.network.wifi_enabled) + usize::from(h.bluetooth.powered) + usize::from(h.audio.all_muted)
+    };
+    on += usize::from(config(cx).read(cx).get().theme.mode.is_dark());
+    on += usize::from(keep_awake_active(cx));
+    on += usize::from(crate::night_light::active(cx));
+    let presentation = {
+        let cfg = config(cx).read(cx).snapshot();
+        cx.global::<mandara_plugins::PluginRegistry>().is_enabled(super::presentation::ID, &cfg.plugins)
+    };
+    on += usize::from(presentation && super::presentation::active(cx));
+    on += usize::from(crate::keepassxc_prompt::available(cx) && crate::keepassxc_prompt::unlocked(cx));
+    on
+}
+
+/// The sidebar card: a header with the one strong tone, then the toggles
+/// and the brightness slider.
 pub fn tiles(palette: &MandaraPalette, cx: &mut App) -> gpui::AnyElement {
-    tiles_with(palette, cx, |tile, _, _| tile)
+    let on = active_count(cx);
+    tonal_card(palette.surface_container_low, CARD_RADIUS_PX, palette)
+        .p(px(tokens::LG))
+        .flex()
+        .flex_col()
+        .gap(px(tokens::MD))
+        .child(
+            div()
+                .row()
+                .items_center()
+                .gap(px(tokens::MD))
+                .child(seat("grid", HEADER_SEAT_PX, palette.primary_container, readable(palette.primary, palette)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).truncate().child(mandara_i18n::t("Quick settings")))
+                        .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(mandara_i18n::tf("{count} on", &[("count", &on)]))),
+                ),
+        )
+        .child(tiles_with(palette, cx, |tile, _, _| tile))
+        .into_any_element()
 }
 
 /// Reuse the same controls with the containing surface's card decoration.
@@ -101,202 +290,221 @@ pub fn tiles(palette: &MandaraPalette, cx: &mut App) -> gpui::AnyElement {
 pub(super) fn tiles_with(
     palette: &MandaraPalette,
     cx: &mut App,
-    decorate: impl Fn(gpui::Stateful<gpui::Div>, &'static str, bool) -> gpui::Stateful<gpui::Div>,
+    decorate: impl Fn(Stateful<Div>, &'static str, bool) -> Stateful<Div>,
 ) -> gpui::AnyElement {
-                let hub = hub(cx).read(cx);
-                let (net, bt) = (&hub.network, &hub.bluetooth);
-                let (wifi_on, bt_on) = (net.wifi_enabled, bt.powered);
-                let dark = config(cx).read(cx).get().theme.mode.is_dark();
-                let awake = keep_awake_active(cx);
-                let row1 = div()
-                    .flex()
-                    .gap(px(tokens::SM))
-                    .child(decorated_toggle(
-                        &decorate,
-                        "qs-wifi",
-                        super::network::status_icon(net),
-                        mandara_i18n::t("Wi-Fi"),
-                        Some(if net.wifi_enabled && !net.primary.is_empty() { net.primary.clone() } else if net.wifi_enabled { mandara_i18n::t("On").into() } else { mandara_i18n::t("Off").into() }),
-                        net.wifi_enabled,
-                        palette,
-                        move |_, cx| {
-                            if let Some(s) = super::hub_network(cx) {
-                                s.send(NetworkCommand::SetWifi(!wifi_on));
-                            }
-                        },
-                    ))
-                    .child(decorated_toggle(
-                        &decorate,
-                        "qs-bt",
-                        if bt.powered { "bluetooth" } else { "bluetooth-off" },
-                        mandara_i18n::t("Bluetooth"),
-                        // FreeBSD has no BlueZ: the tile says so and does nothing.
-                        Some(if cfg!(target_os = "freebsd") {
-                            mandara_i18n::t("Not available here").into()
-                        } else if !bt.powered {
-                            mandara_i18n::t("Off").into()
-                        } else if bt.connected_count() > 0 {
-                            mandara_i18n::tf("{count} connected", &[("count", &bt.connected_count())])
-                        } else {
-                            mandara_i18n::t("On").into()
-                        }),
-                        bt.powered,
-                        palette,
-                        move |_, cx| {
-                            if let Some(s) = super::hub_bluetooth(cx).filter(|_| !cfg!(target_os = "freebsd")) {
-                                s.send(BluetoothCommand::SetPower(!bt_on));
-                            }
-                        },
-                    ));
-                let row2 = div()
-                    .flex()
-                    .gap(px(tokens::SM))
-                    .child(decorated_toggle(
-                        &decorate,
-                        "qs-theme",
-                        if dark { "moon" } else { "sun" },
-                        if dark { mandara_i18n::t("Dark") } else { mandara_i18n::t("Light") },
-                        Some(mandara_i18n::t("Appearance").into()),
-                        dark,
-                        palette,
-                        |_, cx| {
-                            let mode = config(cx).read(cx).get().theme.mode.toggled();
-                            update_config(cx, |c| c.theme.mode = mode);
-                        },
-                    ))
-                    .child(decorated_toggle(
-                        &decorate,
-                        "qs-awake",
-                        "coffee",
-                        mandara_i18n::t("Keep awake"),
-                        Some(if awake { mandara_i18n::t("On").into() } else { mandara_i18n::t("Off").into() }),
-                        awake,
-                        palette,
-                        move |_, cx| {
-                            let _ = set_keep_awake(!awake, cx);
-                        },
-                    ));
-                let night = crate::night_light::active(cx);
-                let all_muted = crate::hub::hub(cx).read(cx).audio.all_muted;
-                let row3 = div()
-                    .flex()
-                    .gap(px(tokens::SM))
-                    .child(decorated_toggle(
-                        &decorate,
-                        "qs-night-light",
-                        "sunset",
-                        mandara_i18n::t("Night light"),
-                        Some(if night { mandara_i18n::t("Warm").into() } else { mandara_i18n::t("Off").into() }),
-                        night,
-                        palette,
-                        |_, cx| {
-                            crate::night_light::toggle(cx);
-                            cx.refresh_windows();
-                        },
-                    ))
-                    // Global mute (every output and app; `audio mute-all`).
-                    .child(decorated_toggle(
-                        &decorate,
-                        "qs-mute-all",
-                        if all_muted { "volume-off" } else { "volume-high" },
-                        mandara_i18n::t("Mute all"),
-                        Some(if all_muted { mandara_i18n::t("All sound muted").into() } else { mandara_i18n::t("Off").into() }),
-                        all_muted,
-                        palette,
-                        |_, cx| {
-                            if let Some(s) = crate::hub::hub(cx).read(cx).audio_service.clone() {
-                                s.send(mandara_services::AudioCommand::ToggleMuteAll);
-                            }
-                        },
-                    ));
-                // Presentation mode (when its plugin is on) and KeePassXC (when
-                // it's installed and Mandara's dialog is on) share a row.
-                let presentation = {
-                    let cfg = config(cx).read(cx).snapshot();
-                    cx.global::<mandara_plugins::PluginRegistry>().is_enabled(super::presentation::ID, &cfg.plugins)
+    let hub = hub(cx).read(cx);
+    let (net, bt) = (&hub.network, &hub.bluetooth);
+    let (wifi_on, bt_on) = (net.wifi_enabled, bt.powered);
+    // While the connection is being made the tile says so with its seat,
+    // without claiming the change is done.
+    let wifi_pending = net.connectivity == mandara_services::network::Connectivity::Connecting;
+    // FreeBSD has no BlueZ: the tile says so and does nothing.
+    let bt_available = !cfg!(target_os = "freebsd");
+    let dark = config(cx).read(cx).get().theme.mode.is_dark();
+    let awake = keep_awake_active(cx);
+    let night = crate::night_light::active(cx);
+    let all_muted = hub.audio.all_muted;
+    let mut grid: Vec<Stateful<Div>> = Vec::new();
+    grid.push(decorated_toggle(
+        &decorate,
+        "qs-wifi",
+        super::network::status_icon(net),
+        mandara_i18n::t("Wi-Fi"),
+        Some(if wifi_pending {
+            mandara_i18n::t("Connecting…").into()
+        } else if net.wifi_enabled && !net.primary.is_empty() {
+            net.primary.clone()
+        } else if net.wifi_enabled {
+            mandara_i18n::t("On").into()
+        } else {
+            mandara_i18n::t("Off").into()
+        }),
+        tile_state(wifi_on, wifi_pending, true),
+        palette,
+        move |_, cx| {
+            if let Some(s) = super::hub_network(cx) {
+                s.send(NetworkCommand::SetWifi(!wifi_on));
+            }
+        },
+    ));
+    grid.push(decorated_toggle(
+        &decorate,
+        "qs-bt",
+        if bt.powered { "bluetooth" } else { "bluetooth-off" },
+        mandara_i18n::t("Bluetooth"),
+        Some(if cfg!(target_os = "freebsd") {
+            mandara_i18n::t("Not available here").into()
+        } else if !bt.powered {
+            mandara_i18n::t("Off").into()
+        } else if bt.connected_count() > 0 {
+            mandara_i18n::tf("{count} connected", &[("count", &bt.connected_count())])
+        } else {
+            mandara_i18n::t("On").into()
+        }),
+        tile_state(bt.powered, false, bt_available),
+        palette,
+        move |_, cx| {
+            if let Some(s) = super::hub_bluetooth(cx).filter(|_| !cfg!(target_os = "freebsd")) {
+                s.send(BluetoothCommand::SetPower(!bt_on));
+            }
+        },
+    ));
+    grid.push(decorated_toggle(
+        &decorate,
+        "qs-theme",
+        if dark { "moon" } else { "sun" },
+        if dark { mandara_i18n::t("Dark") } else { mandara_i18n::t("Light") },
+        Some(mandara_i18n::t("Appearance").into()),
+        tile_state(dark, false, true),
+        palette,
+        |_, cx| {
+            let mode = config(cx).read(cx).get().theme.mode.toggled();
+            update_config(cx, |c| c.theme.mode = mode);
+        },
+    ));
+    grid.push(decorated_toggle(
+        &decorate,
+        "qs-awake",
+        "coffee",
+        mandara_i18n::t("Keep awake"),
+        Some(if awake { mandara_i18n::t("On").into() } else { mandara_i18n::t("Off").into() }),
+        tile_state(awake, false, true),
+        palette,
+        move |_, cx| {
+            let _ = set_keep_awake(!awake, cx);
+        },
+    ));
+    grid.push(decorated_toggle(
+        &decorate,
+        "qs-night-light",
+        "sunset",
+        mandara_i18n::t("Night light"),
+        Some(if night { mandara_i18n::t("Warm").into() } else { mandara_i18n::t("Off").into() }),
+        tile_state(night, false, true),
+        palette,
+        |_, cx| {
+            crate::night_light::toggle(cx);
+            cx.refresh_windows();
+        },
+    ));
+    // Global mute (every output and app; `audio mute-all`).
+    grid.push(decorated_toggle(
+        &decorate,
+        "qs-mute-all",
+        if all_muted { "volume-off" } else { "volume-high" },
+        mandara_i18n::t("Mute all"),
+        Some(if all_muted { mandara_i18n::t("All sound muted").into() } else { mandara_i18n::t("Off").into() }),
+        tile_state(all_muted, false, true),
+        palette,
+        |_, cx| {
+            if let Some(s) = crate::hub::hub(cx).read(cx).audio_service.clone() {
+                s.send(mandara_services::AudioCommand::ToggleMuteAll);
+            }
+        },
+    ));
+    // Presentation mode (when its plugin is on) and KeePassXC (when
+    // it's installed and Mandara's dialog is on) join the grid.
+    let presentation = {
+        let cfg = config(cx).read(cx).snapshot();
+        cx.global::<mandara_plugins::PluginRegistry>().is_enabled(super::presentation::ID, &cfg.plugins)
+    }
+    .then(|| {
+        let on = super::presentation::active(cx);
+        decorated_toggle(
+            &decorate,
+            "qs-presentation",
+            "monitor",
+            mandara_i18n::t("Presenting"),
+            Some(if on { mandara_i18n::t("On").into() } else { mandara_i18n::t("Off").into() }),
+            tile_state(on, false, true),
+            palette,
+            move |_, cx| super::presentation::set(!on, false, cx),
+        )
+    });
+    let keepass = crate::keepassxc_prompt::available(cx).then(|| {
+        let open = crate::keepassxc_prompt::unlocked(cx);
+        decorated_toggle(
+            &decorate,
+            "qs-keepassxc",
+            if open { "lock-open" } else { "key" },
+            mandara_i18n::t("KeePassXC"),
+            Some(if open { mandara_i18n::t("Unlocked").into() } else { mandara_i18n::t("Unlock").into() }),
+            tile_state(open, false, true),
+            palette,
+            |_, cx| {
+                if let Err(e) = crate::keepassxc_prompt::open(None, cx) {
+                    tracing::warn!("keepassxc: {e}");
                 }
-                .then(|| {
-                    let on = super::presentation::active(cx);
-                    decorated_toggle(
-                        &decorate,
-                        "qs-presentation",
-                        "monitor",
-                        mandara_i18n::t("Presenting"),
-                        Some(if on { mandara_i18n::t("On").into() } else { mandara_i18n::t("Off").into() }),
-                        on,
-                        palette,
-                        move |_, cx| super::presentation::set(!on, false, cx),
-                    )
-                });
-                let keepass = crate::keepassxc_prompt::available(cx).then(|| {
-                    let open = crate::keepassxc_prompt::unlocked(cx);
-                    decorated_toggle(
-                        &decorate,
-                        "qs-keepassxc",
-                        if open { "lock-open" } else { "key" },
-                        mandara_i18n::t("KeePassXC"),
-                        Some(if open { mandara_i18n::t("Unlocked").into() } else { mandara_i18n::t("Unlock").into() }),
-                        open,
-                        palette,
-                        |_, cx| {
-                            if let Err(e) = crate::keepassxc_prompt::open(None, cx) {
-                                tracing::warn!("keepassxc: {e}");
-                            }
-                        },
-                    )
-                });
-                let row4 = (presentation.is_some() || keepass.is_some()).then(|| div().flex().gap(px(tokens::SM)).children(presentation).children(keepass));
-                // Screen brightness, when this machine can change it.
-                let brightness = crate::osd::brightness_level(cx).map(|level| {
-                    let shown = crate::slider_model::held(&BRIGHTNESS_SLIDER.into()).unwrap_or(level);
-                    let soft = crate::soft_brightness::software(cx);
-                    let zone = crate::soft_brightness::software_zone(cx);
-                    let chip = software_chip(shown, zone, crate::soft_brightness::effective_floor(cx));
-                    // A tint over the software part of the track and a tick at
-                    // the hardware floor: the one slider reads as two ranges.
-                    let marker = zone.map(|zone| {
-                        let track = crate::slider::Size::Large.track();
-                        let d = crate::slider::Size::Large.dims();
-                        let rtl = crate::bidi::rtl();
-                        let band = palette.primary.with_alpha(SOFTWARE_BAND_ALPHA).hsla();
-                        let tick = palette.primary.hsla();
-                        canvas(|_, _, _| {}, move |bounds, _, window, _| {
-                            let (a, b) = software_zone_x(track, zone, f32::from(bounds.size.width), rtl);
-                            let (left, right) = (a.min(b), a.max(b));
-                            let y = (d.h - d.track_h) / 2.0;
-                            window.paint_quad(gpui::fill(
-                                Bounds::new(point(bounds.origin.x + px(left), bounds.origin.y + px(y)), gpui::size(px(right - left), px(d.track_h))),
-                                band,
-                            ).corner_radii(px(d.track_h / 2.0)));
-                            window.paint_quad(gpui::fill(
-                                Bounds::new(point(bounds.origin.x + px(b - SOFTWARE_TICK_W_PX / 2.0), bounds.origin.y + px(y)), gpui::size(px(SOFTWARE_TICK_W_PX), px(d.track_h))),
-                                tick,
-                            ).corner_radii(px(SOFTWARE_TICK_W_PX / 2.0)));
-                        })
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .size_full()
-                    });
-                    div()
-                        .pt(px(tokens::XS))
-                        .flex()
-                        .flex_col()
-                        .gap(px(BRIGHTNESS_ROW_GAP_PX))
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(tokens::SM))
-                                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).child(mandara_i18n::t("Brightness")))
-                                .children(chip.map(|amount| div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.primary.hsla()).child(format!("{} {}%", mandara_i18n::t("Software dimming"), amount))))
-                                .child(div().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(format!("{}%", (shown * PERCENT).round()))),
-                        )
-                        .child(super::panel_fx::big_slider(BRIGHTNESS_SLIDER, level, "sun", false, palette, |v, _, cx| crate::osd::set_brightness(v, cx)).children(marker))
-                        .children(zone.map(|z| div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(format!("{} 0–{}%", mandara_i18n::t("Software dimming"), (z * PERCENT).round()))))
-                        .when(soft, |el| el.child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(mandara_i18n::t("Below the hardware floor, dimming is software-based"))))
-                });
-                div().flex().flex_col().gap(px(tokens::SM)).child(row1).child(row2).child(row3).children(row4).children(brightness).into_any_element()
+            },
+        )
+    });
+    grid.extend(presentation);
+    grid.extend(keepass);
+    // Screen brightness, when this machine can change it.
+    let brightness = crate::osd::brightness_level(cx).map(|level| {
+        let shown = crate::slider_model::held(&BRIGHTNESS_SLIDER.into()).unwrap_or(level);
+        let soft = crate::soft_brightness::software(cx);
+        let zone = crate::soft_brightness::software_zone(cx);
+        let chip = software_chip(shown, zone, crate::soft_brightness::effective_floor(cx));
+        // A tint over the software part of the track and a tick at
+        // the hardware floor: the one slider reads as two ranges.
+        let marker = zone.map(|zone| {
+            let track = crate::slider::Size::Large.track();
+            let d = crate::slider::Size::Large.dims();
+            let rtl = crate::bidi::rtl();
+            let band = palette.primary.with_alpha(SOFTWARE_BAND_ALPHA).hsla();
+            let tick = palette.primary.hsla();
+            canvas(|_, _, _| {}, move |bounds, _, window, _| {
+                let (a, b) = software_zone_x(track, zone, f32::from(bounds.size.width), rtl);
+                let (left, right) = (a.min(b), a.max(b));
+                let y = (d.h - d.track_h) / 2.0;
+                window.paint_quad(gpui::fill(
+                    Bounds::new(point(bounds.origin.x + px(left), bounds.origin.y + px(y)), gpui::size(px(right - left), px(d.track_h))),
+                    band,
+                ).corner_radii(px(d.track_h / 2.0)));
+                window.paint_quad(gpui::fill(
+                    Bounds::new(point(bounds.origin.x + px(b - SOFTWARE_TICK_W_PX / 2.0), bounds.origin.y + px(y)), gpui::size(px(SOFTWARE_TICK_W_PX), px(d.track_h))),
+                    tick,
+                ).corner_radii(px(SOFTWARE_TICK_W_PX / 2.0)));
+            })
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+        });
+        tonal_card(palette.surface_container, BLOCK_RADIUS_PX, palette)
+            .p(px(tokens::SM))
+            .flex()
+            .flex_col()
+            .gap(px(BRIGHTNESS_ROW_GAP_PX))
+            .child(
+                div()
+                    .row()
+                    .items_center()
+                    .gap(px(tokens::SM))
+                    .child(seat("sun", BRIGHTNESS_SEAT_PX, palette.primary_container, readable(palette.primary, palette)))
+                    .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(mandara_i18n::t("Brightness")))
+                    .child(div().flex_none().font_features(tabular_nums()).text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(readable(palette.primary, palette).hsla()).child(ltr_isolate(&format!("{}%", (shown * PERCENT).round())))),
+            )
+            .child(super::panel_fx::big_slider(BRIGHTNESS_SLIDER, level, "sun", false, palette, |v, _, cx| crate::osd::set_brightness(v, cx)).children(marker))
+            .children(chip.map(|amount| {
+                super::panel_fx::chip(
+                    "sun",
+                    format!("{} {}", mandara_i18n::t("Software dimming"), ltr_isolate(&format!("{amount}%"))),
+                    readable(palette.primary, palette),
+                    palette,
+                )
+            }))
+            .children(zone.map(|z| div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(format!("{} {}", mandara_i18n::t("Software dimming"), ltr_isolate(&format!("0–{}%", (z * PERCENT).round()))))))
+            .when(soft, |el| el.child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(mandara_i18n::t("Below the hardware floor, dimming is software-based"))))
+    });
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(tokens::MD))
+        .child(div().row().flex_wrap().gap(px(tokens::SM)).children(grid))
+        .children(brightness)
+        .into_any_element()
 }
 
 /// The bar chip's readout, kept pure for the test.
@@ -315,7 +523,7 @@ fn brightness_chip(palette: &MandaraPalette, cx: &App) -> gpui::AnyElement {
         .items_center()
         .gap(px(BAR_GAP_PX))
         .child(crate::icons::icon("sun", BAR_ICON_PX, ink))
-        .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface.hsla()).child(brightness_chip_text(level)))
+        .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface.hsla()).child(ltr_isolate(&brightness_chip_text(level))))
         .into_any_element()
 }
 

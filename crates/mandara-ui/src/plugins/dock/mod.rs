@@ -60,7 +60,7 @@ use crate::apps::App as DesktopApp;
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::text;
-use crate::plugins::panel_fx::{glow, readable, rim};
+use crate::plugins::panel_fx::{alpha, glow, readable, rim};
 use crate::state::{config, shell, update_config};
 use crate::windows::Windows;
 
@@ -133,6 +133,19 @@ const GLOW_H_PX: f32 = 3.0;
 /// wallpapers without a blurred halo.
 const INDICATOR_FOCUSED_ALPHA: f32 = 0.92;
 const INDICATOR_RUNNING_ALPHA: f32 = 0.92;
+/// The tonal seat under every slot, as an `on_surface` state layer
+/// `(dark, light)`: a quiet one for pinned apps, stronger while running,
+/// and the one strong tone (`primary_container`) for the focused app.
+const SEAT_IDLE: (f32, f32) = (0.06, 0.05);
+const SEAT_RUNNING: (f32, f32) = (0.16, 0.12);
+const SEAT_GLYPH: (f32, f32) = (0.10, 0.08);
+const SEAT_FOCUSED_ALPHA: f32 = 0.85;
+/// The ring on a focused app's seat, so the mark reads even under an opaque icon.
+const SEAT_RING_ALPHA: f32 = 0.55;
+/// How far a seat reaches past its icon into the slot's gap, as a share of
+/// the dock's spacing: enough to read around an opaque icon, never enough
+/// to grow the dock or the hit target.
+const SEAT_REACH_FRAC: f32 = 0.25;
 /// The Highlight hover's plate: its margin round the icon (a share of the
 /// dock's padding, within bounds, logical px) and its alpha `(dark, light)`.
 const HIGHLIGHT_PAD_FRAC: f32 = 0.5;
@@ -166,7 +179,7 @@ const HIDE_OVERSHOOT: f32 = 1.2;
 const HIDE_EXTRA_PX: f32 = 2.0;
 /// Alphas: separator, idle indicator.
 const SEPARATOR_ALPHA: f32 = 0.18;
-const INDICATOR_ALPHA: f32 = 0.55;
+const INDICATOR_ALPHA: f32 = 0.65;
 /// Drop highlight on an icon and the "Drop to install" glow `(alpha, blur)`.
 const DROP_ALPHA: f32 = 0.22;
 const INSTALL_GLOW: (f32, f32) = (0.55, 18.0);
@@ -186,6 +199,8 @@ const MEDIA_TITLE_PX: f32 = text::BODY_S;
 const MEDIA_ARTIST_PX: f32 = text::LABEL;
 const MEDIA_PLAY_FRAC: f32 = 0.62;
 const MEDIA_PLAY_GLYPH: f32 = 0.5;
+/// Inset of the chip's art and text inside its tonal seat.
+const MEDIA_PAD_PX: f32 = 4.0;
 pub(crate) const TILE_RADIUS_FRAC: f32 = 0.3;
 /// Stack tiles: the newest file's size over the folder, folder alpha.
 pub(crate) const STACK_TOP_FRAC: f32 = 0.62;
@@ -1568,9 +1583,47 @@ impl Render for DockView {
             }
             max_cross = max_cross.max(cfg.padding + drawn.max(sized) + lift);
             let running = it.running();
+            let focused = it.focused();
             let mut opacity = if it.is_app() && !running { cfg.inactive_opacity } else { 1.0 } * f.alpha;
             if dragging.as_deref() == Some(it.key.as_str()) {
                 opacity *= if removing { REMOVE_ALPHA } else { DRAG_ALPHA };
+            }
+            // The designed seat under the icon: a quiet tonal plate, stronger
+            // while running, and the one strong tone for the focused app. It
+            // stays inside the slot, so the dock never grows.
+            if !removing && shown > 0.0 && it.kind != Kind::Media {
+                let fill = if focused {
+                    palette.primary_container.with_alpha(SEAT_FOCUSED_ALPHA)
+                } else if running {
+                    palette.on_surface.with_alpha(alpha(SEAT_RUNNING, &palette))
+                } else if it.is_app() {
+                    palette.on_surface.with_alpha(alpha(SEAT_IDLE, &palette))
+                } else {
+                    palette.on_surface.with_alpha(alpha(SEAT_GLYPH, &palette))
+                };
+                // Reach only across the dock's axis: a seat never overlaps a
+                // neighbour's icon (magnified icons do), and the indicator
+                // draws over it.
+                let reach = cfg.spacing * SEAT_REACH_FRAC;
+                let (x, y, w, h) = match cfg.position {
+                    DockPosition::Bottom => snap((rect.0, rect.1 - reach, rect.2, rect.3 + reach * 2.0), scale),
+                    DockPosition::Left | DockPosition::Right => snap((rect.0 - reach, rect.1, rect.2 + reach * 2.0, rect.3), scale),
+                };
+                // Concentric with the icon's own corners.
+                let r = crate::style::radius(w.min(h) * TILE_RADIUS_FRAC);
+                children.push(
+                    div()
+                        .absolute()
+                        .left(px(x))
+                        .top(px(y))
+                        .w(px(w))
+                        .h(px(h))
+                        .rounded(px(r))
+                        .bg(fill.hsla())
+                        .when(focused, |el| el.border_1().border_color(palette.primary.with_alpha(SEAT_RING_ALPHA).hsla()))
+                        .opacity(opacity * shown.max(0.0))
+                        .into_any_element(),
+                );
             }
             // A launch Ripple: a ring spreading from under the icon.
             if let Some((reach, ring_alpha)) = f.ring.filter(|_| shown > 0.0) {
@@ -1671,8 +1724,7 @@ impl Render for DockView {
             // Running indicator between the icon and the outer edge: marks
             // grow in, fade or appear as the app's windows come and go.
             if cfg.indicator != DockIndicator::None && !removing && f.marks > 0.0 {
-                let focused = it.focused();
-                let tint = if focused { accent } else { palette.on_surface.with_alpha(INDICATOR_ALPHA) };
+                let tint = if focused { accent } else { palette.on_surface_variant.with_alpha(INDICATOR_ALPHA) };
                 let inset = cfg.padding * INDICATOR_INSET_FRAC;
                 let style = motion.indicator;
                 // (along, length, depth, opacity) per mark, without allocating.
@@ -1695,6 +1747,8 @@ impl Render for DockView {
                         DockIndicator::Bar => (BAR_W_PX, DOT_PX),
                         DockIndicator::Glow if focused => (GLOW_W_FOCUSED_PX, GLOW_H_PX),
                         DockIndicator::Glow => (GLOW_W_PX, GLOW_H_PX),
+                        // The focused app's dot widens into a pill.
+                        DockIndicator::Dot if focused => (BAR_W_PX, DOT_PX),
                         _ => (DOT_PX, DOT_PX),
                     };
                     marks[0] = (centre - w * grown / 2.0, w * grown, depth * grown, alpha);
@@ -1741,6 +1795,9 @@ impl Render for DockView {
                         .items_center()
                         .justify_center()
                         .bg(fill.hsla())
+                        // A ring of the dock surface lifts the badge off a busy icon.
+                        .border_2()
+                        .border_color(crate::shell::frame_color(&palette).hsla())
                         .text_color(fill.best_on(Color::hex("#ffffff"), Color::hex("#101010")).hsla())
                         .text_size(px(BADGE_TEXT_PX))
                         .font_weight(FontWeight::BOLD)
@@ -1871,7 +1928,8 @@ impl Render for DockView {
             let (x, y, w, h) = snap((x.clamp(2.0, (surface.0 - est_w - 2.0).max(2.0)), y.max(2.0), est_w, TOOLTIP_H), scale);
             let tip = div().absolute().left(px(x)).top(px(y)).w(px(w)).h(px(h)).flex().items_center().justify_center().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).truncate();
             let tip = match cfg.tooltip_style {
-                TooltipStyle::Pill => tip.rounded_full().bg(crate::shell::frame_color(&palette).hsla()).shadow(rim(&palette)),
+                // A plain M3E tooltip: a tonal pill, no border.
+                TooltipStyle::Pill => tip.rounded_full().bg(palette.surface_container_high.hsla()).text_color(palette.on_surface.hsla()).shadow(rim(&palette)),
                 // The dock's own glass and texture, on a pill.
                 TooltipStyle::Material => crate::components::materials::dress(tip, &crate::components::materials::Material::dock(cfg), h, h / 2.0, &palette, scale, Some(window.window_handle()), cx),
             };
@@ -1899,8 +1957,9 @@ impl Render for DockView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .bg(accent.hsla())
-                    .text_color(accent.best_on(Color::hex("#ffffff"), Color::hex("#101010")).hsla())
+                    // A tonal hint, not the dock's main action.
+                    .bg(palette.primary_container.hsla())
+                    .text_color(accent.hsla())
                     .text_size(px(text::BODY_S))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(label)
@@ -2126,7 +2185,7 @@ fn minimized_tile(app_id: &str, shape: mandara_config::AppIconShape, size_px: f3
         .size(px(size_px))
         .relative()
         .child(shaped_app_icon(app_id, shape, size_px, decode_px, palette, auto_squircle))
-        .child(div().absolute().right(px(0.0)).bottom(px(0.0)).size(px(g)).rounded_full().bg(crate::shell::frame_color(palette).hsla()).flex().items_center().justify_center().child(icon("minus", g * 0.5, palette.on_surface_variant)))
+        .child(div().absolute().right(px(0.0)).bottom(px(0.0)).size(px(g)).rounded_full().bg(palette.primary_container.hsla()).flex().items_center().justify_center().child(icon("minus", g * 0.5, readable(palette.primary, palette))))
         .into_any_element()
 }
 
@@ -2163,37 +2222,43 @@ fn media_chip(cover: &Rc<std::cell::RefCell<crate::plugins::media::CoverSlot>>, 
     let radius = crate::style::radius(h * TILE_RADIUS_FRAC);
     let playing = state.status == mandara_services::PlaybackStatus::Playing;
     let glyph = if playing { "pause" } else { "play" };
+    let inner = (h - MEDIA_PAD_PX * 2.0).max(0.0);
+    // The chip is one tonal card on the dock: art, text and the transport
+    // in a rounded seat, so it reads as a group rather than loose icons.
+    let chip = div().w(px(w)).h(px(h)).rounded(px(radius)).bg(palette.surface_container_high.hsla()).flex().items_center().p(px(MEDIA_PAD_PX)).gap(px(MEDIA_GAP_PX));
     if w <= h + 1.0 {
-        return div()
+        let play = inner * MEDIA_PLAY_FRAC;
+        return chip
             .relative()
-            .size(px(h))
-            .child(art(image, h, radius, &m))
-            .child(div().absolute().inset_0().flex().items_center().justify_center().child(icon(glyph, h * MEDIA_PLAY_GLYPH, palette.on_surface)))
+            .child(art(image, inner, radius, &m))
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(div().size(px(play)).rounded_full().bg(palette.primary.hsla()).flex().items_center().justify_center().child(icon(glyph, play * MEDIA_PLAY_GLYPH, palette.on_primary))),
+            )
             .into_any_element();
     }
-    let play = h * MEDIA_PLAY_FRAC;
-    div()
-        .w(px(w))
-        .h(px(h))
-        .flex()
-        .items_center()
-        .gap(px(MEDIA_GAP_PX))
-        .child(art(image, h, radius, &m))
+    let play = inner * MEDIA_PLAY_FRAC;
+    chip.child(art(image, inner, radius, &m))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .child(div().text_size(px(MEDIA_TITLE_PX)).font_weight(gpui::FontWeight::SEMIBOLD).truncate().child(SharedString::from(state.title.clone())))
-                .child(div().text_size(px(MEDIA_ARTIST_PX)).text_color(m.a.hsla()).truncate().child(SharedString::from(state.artist.clone()))),
+                .child(div().text_size(px(MEDIA_TITLE_PX)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).truncate().child(SharedString::from(state.title.clone())))
+                .child(div().text_size(px(MEDIA_ARTIST_PX)).text_color(palette.on_surface_variant.hsla()).truncate().child(SharedString::from(state.artist.clone()))),
         )
         .child(
             div()
                 .size(px(play))
                 .flex_none()
                 .rounded_full()
-                .bg(mandara_core::oklab_gradient(crate::plugins::panel_fx::ANGLE_DIAGONAL_DEG, m.a, m.b))
+                .bg(palette.primary.hsla())
                 .flex()
                 .items_center()
                 .justify_center()

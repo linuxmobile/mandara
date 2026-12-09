@@ -7,9 +7,11 @@
 //! shows a ring with the percent of the most recent running task (an animated
 //! running light while it has no value yet) and `+N` for the others; finished tasks stay
 //! in the bar for 30 s and in the panel until cleared. A task with no update
-//! for 10 minutes shows as stalled. The panel lists every task with an OKLCH
-//! gradient bar (a shimmer when the amount is unknown), elapsed time, an ETA
-//! from the rate so far and a status pill.
+//! for 10 minutes shows as stalled. The panel leads with the first task as a
+//! hero (its percent set large in tabular numerals, a real meter, elapsed and
+//! remaining time) and lists the rest as tonal rows: a state seat, the title,
+//! a thin meter with its percentage and a tinted state word. The dismiss
+//! action is the coral one.
 //!
 //! Timers: the only animation (running light / shimmer) ticks while an
 //! indeterminate task is on screen; elapsed times tick once a second while
@@ -34,7 +36,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, AppContext as _, Background, Bounds, Entity, FontWeight, Global, IntoElement, ParentElement, SharedString, Styled, Window, canvas, div, fill, point,
+    AnyElement, App, AppContext as _, Background, Bounds, Div, Entity, FontWeight, Global, IntoElement, ParentElement, SharedString, Styled, Window, canvas, div, fill, point,
     prelude::FluentBuilder as _, px, relative, size,
 };
 use mandara_config::ShellConfig;
@@ -47,11 +49,13 @@ use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
 use super::extras::caption;
-use super::panel_fx::{ANGLE_RIGHT_DEG, EXPIRY_MARGIN, HEADER_H, duration_short, empty_state, glass_card, header, partner, percent_text, pill_button, readable, redraw_in, wash, WASH_TRACK};
+use super::panel_fx::{ANGLE_RIGHT_DEG, EXPIRY_MARGIN, duration_short, empty_state, meter, partner, percent_text, pill_button, readable, redraw_in, rim, wash, WASH_TRACK};
 use super::{fn_view, follow, json};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::{fonts, tabular_nums};
-use crate::icons::ring;
-use crate::kit::{icon_button, reveal, text};
+use crate::icons::{icon, ring};
+use crate::kit::{icon_button, reveal, text, tokens};
 
 pub const ID: &str = "progress";
 
@@ -61,28 +65,52 @@ use order::ordered_tasks;
 use state::TaskState;
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, grouped rows
+// without dividers, one hero, and the state always as icon + word.
 
 const PANEL_W: f32 = 380.0;
-const PAD: f32 = 14.0;
-const GAP: f32 = 12.0;
+/// The panel's padding and the gap between its blocks (the shared scale).
+const PAD: f32 = tokens::LG;
+const GAP: f32 = tokens::MD;
 const EMPTY_H: f32 = 170.0;
-/// Task rows: height, gap, padding, the gradient bar's height.
-const ROW_H: f32 = 76.0;
-const ROW_GAP: f32 = 6.0;
-const ROW_PAD_X_PX: f32 = 12.0;
+/// Task rows: height, gap and padding. The hero and the plain rows lay their
+/// content out inside the same height, so the panel's size stays a function
+/// of the row count ([`panel_height`]).
+const ROW_H: f32 = 100.0;
+const ROW_GAP: f32 = tokens::SM;
+const ROW_PAD_X_PX: f32 = 14.0;
 const ROW_PAD_Y_PX: f32 = 10.0;
 const ROW_LINE_GAP_PX: f32 = 6.0;
+/// Meters: a row's thin one and the hero's.
 const BAR_TRACK_H: f32 = 6.0;
-/// Status pill and the remove button.
+const HERO_TRACK_H: f32 = 8.0;
+/// Corners: the cards (M3E's large outer radius) and the nested seats.
+const CARD_RADIUS: f32 = 20.0;
+const SEAT_RADIUS: f32 = 12.0;
+/// Glyph seats: a row's (and the hero's) state seat and the header's; and a
+/// glyph's share of its seat.
+const SEAT_PX: f32 = 32.0;
+const HEADER_SEAT_PX: f32 = 40.0;
+const SEAT_GLYPH_SHARE: f32 = 0.52;
+/// Alpha of a seat's (or a state word's) tinted fill.
+const SEAT_FILL_ALPHA: f32 = 0.16;
+/// The header: its height and the gap between its parts.
+const HEADER_H: f32 = 44.0;
+const HEADER_GAP_PX: f32 = tokens::MD;
+/// Status word pill and the remove button.
 const PILL_H_PX: f32 = 20.0;
 const PILL_PAD_X_PX: f32 = 8.0;
 const PILL_FILL_ALPHA: f32 = 0.16;
-const REMOVE_PX: f32 = 22.0;
+const REMOVE_PX: f32 = 24.0;
 const INLINE_GAP_PX: f32 = 6.0;
+/// The task id caption is capped so a long id can never push the row's detail
+/// (or its remove action) out of the card.
+const ID_MAX_W_PX: f32 = 110.0;
 /// Most rows shown; the rest are summarised.
-const MAX_ROWS: usize = 7;
+const MAX_ROWS: usize = 5;
 const MORE_H: f32 = 18.0;
-/// Bar chip: ring, stroke, gaps, the finished glyph, the +N badge.
+/// Bar chip: ring, stroke, gaps, the +N badge.
 const BAR_RING_PX: f32 = 15.0;
 const BAR_RING_STROKE_PX: f32 = 2.2;
 const BAR_GAP_PX: f32 = 5.0;
@@ -218,21 +246,16 @@ fn cached_gradient(color: Color) -> Background {
     })
 }
 
-/// The panel's progress bar: an OKLCH gradient fill, or a shimmer sweeping
-/// the track while the amount is unknown.
-fn progress_bar(fraction: Option<f64>, color: Color, palette: &MandaraPalette) -> AnyElement {
-    let track = div().relative().w_full().h(px(BAR_TRACK_H)).rounded_full().overflow_hidden().bg(wash(WASH_TRACK, palette).hsla());
-    let fill = cached_gradient(color);
-    match fraction {
-        Some(f) => {
-            let f = f.clamp(0.0, 1.0) as f32;
-            track.child(div().h_full().w(relative(f)).min_w(px(if f > 0.0 { BAR_TRACK_H } else { 0.0 })).rounded_full().bg(fill)).into_any_element()
-        }
-        None => {
-            let pos = (clock_s() * SHIMMER_PER_S).fract() * (1.0 + SHIMMER_W) - SHIMMER_W;
-            track.child(div().absolute().top_0().h_full().left(relative(pos)).w(relative(SHIMMER_W)).rounded_full().bg(fill)).into_any_element()
-        }
+/// A task's progress track: the designed meter when the amount is known, or a
+/// shimmer sweeping the track while it is not.
+fn progress_bar(fraction: Option<f64>, color: Color, palette: &MandaraPalette, height: f32) -> AnyElement {
+    if let Some(f) = fraction {
+        return meter(f as f32, height, color, partner(color).with_lightness(color.lightness()), palette).into_any_element();
     }
+    let track = div().relative().w_full().h(px(height)).rounded_full().overflow_hidden().bg(wash(WASH_TRACK, palette).hsla());
+    let fill = cached_gradient(color);
+    let pos = (clock_s() * SHIMMER_PER_S).fract() * (1.0 + SHIMMER_W) - SHIMMER_W;
+    track.child(div().absolute().top_0().h_full().inset_start(relative(pos)).w(relative(SHIMMER_W)).rounded_full().bg(fill)).into_any_element()
 }
 
 /// Everything a row shows, formatted once per second (not per frame).
@@ -270,23 +293,74 @@ fn row_text(task: &Task, now: i64) -> RowText {
     }
 }
 
-fn row(i: usize, r: &RowText, now: i64, palette: &MandaraPalette, mono: &SharedString) -> AnyElement {
-    let base = r.state.color(now, palette);
-    let tint = readable(base, palette);
-    let id = r.id.to_string();
-    let pill = div()
+/// A tonal card: a flat palette fill in the current corner family and card
+/// style, without any sheen (M3E separates content by tone, not by light).
+fn tonal_card(fill: Color, palette: &MandaraPalette, radius: f32) -> Div {
+    div().clipped_card_surface(crate::style::radius(radius), Fill(fill, None), rim(palette), palette)
+}
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
+/// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(SEAT_RADIUS)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// The state word in its tinted pill; the seat beside it carries the icon, so
+/// the state reads as icon + word, never colour alone.
+fn state_word(r: &RowText, now: i64, ink: Color) -> Div {
+    div()
         .h(px(PILL_H_PX))
         .px(px(PILL_PAD_X_PX))
         .flex_none()
         .rounded_full()
-        .bg(tint.with_alpha(PILL_FILL_ALPHA).hsla())
+        .bg(ink.with_alpha(PILL_FILL_ALPHA).hsla())
         .flex()
         .items_center()
         .text_size(px(text::LABEL))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(tint.hsla())
-        .child(r.state.label(now));
-    glass_card(palette)
+        .text_color(ink.hsla())
+        .child(r.state.label(now))
+}
+
+/// The remove action of a task, as the coral (destructive) tonal icon
+/// button. Same id slot and write path as ever.
+fn remove_button(i: usize, id: String, palette: &MandaraPalette) -> AnyElement {
+    let ink = readable(palette.urgent_coral, palette);
+    icon_button(("progress-remove", i), "close", REMOVE_PX, ink, Some(ink.with_alpha(SEAT_FILL_ALPHA)), move |_, cx| {
+        let _ = change(cx, |b, _| b.remove(&id));
+    })
+    .into_any_element()
+}
+
+/// The percent a task can honestly show: only when it pushed a value (a
+/// finished task without one has no percent, not 0 %).
+fn percent_of(r: &RowText) -> Option<SharedString> {
+    r.amount.as_ref().and(r.fraction).map(|f| percent_text(f as f32))
+}
+
+/// The hero: the first task, set large. Its percent (or, with no value yet,
+/// its state word) in tabular numerals, the meter, and the amount / elapsed /
+/// remaining line.
+fn hero(i: usize, r: &RowText, now: i64, palette: &MandaraPalette) -> AnyElement {
+    let base = r.state.color(now, palette);
+    let ink = readable(base, palette);
+    let percent = percent_of(r);
+    let value = percent.clone().unwrap_or_else(|| r.state.label(now).into());
+    // The pill names the state beside its glyph; when the big value already is
+    // that word (no amount yet), it would only repeat it.
+    let named = percent.is_some();
+    // A steps count says more than the percent already shown; a percent is
+    // the same value twice.
+    let amount = r.amount.clone().filter(|a| Some(a) != percent.as_ref());
+    tonal_card(palette.surface_container_high, palette, CARD_RADIUS)
         .h(px(ROW_H))
         .px(px(ROW_PAD_X_PX))
         .py(px(ROW_PAD_Y_PX))
@@ -295,28 +369,74 @@ fn row(i: usize, r: &RowText, now: i64, palette: &MandaraPalette, mono: &SharedS
         .justify_between()
         .child(
             div()
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(INLINE_GAP_PX))
-                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(r.label.clone()))
-                .when_some(r.amount.clone(), |el, a| el.child(div().flex_none().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(a)))
-                .child(pill)
-                .when(r.finished, |el| {
-                    el.child(icon_button(("progress-remove", i), "close", REMOVE_PX, palette.on_surface_variant, None, move |_, cx| {
-                        let _ = change(cx, |b, _| b.remove(&id));
-                    }))
-                }),
+                .child(seat(r.state.icon(now), SEAT_PX, ink.with_alpha(SEAT_FILL_ALPHA), ink))
+                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(r.label.clone()))
+                .when(named, |el| el.child(state_word(r, now, ink)))
+                .when(r.finished, |el| el.child(remove_button(i, r.id.to_string(), palette))),
         )
-        .child(progress_bar(r.fraction, base, palette))
         .child(
             div()
-                .flex()
+                .row()
+                .items_center()
+                .gap(px(GAP))
+                .child(div().flex_none().font_features(tabular_nums()).text_size(px(text::HEADLINE)).line_height(relative(1.0)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).child(ltr_isolate(&value)))
+                .child(div().flex_1().min_w(px(0.0)).child(progress_bar(r.fraction, ink, palette, HERO_TRACK_H))),
+        )
+        .child(
+            div()
+                .row()
                 .items_center()
                 .gap(px(ROW_LINE_GAP_PX))
-                .child(caption(r.id.clone(), palette).flex_none().font_family(mono.clone()))
-                .child(caption(r.detail.clone(), palette).flex_1().min_w(px(0.0)).truncate().font_features(tabular_nums())),
+                .when_some(amount, |el, a| el.child(caption(ltr_isolate(&a), palette).flex_none().line_height(relative(1.2)).font_features(tabular_nums())))
+                .child(caption(r.detail.clone(), palette).flex_1().min_w(px(0.0)).truncate().line_height(relative(1.2)).font_features(tabular_nums())),
         )
         .into_any_element()
+}
+
+/// A plain task row: state seat, title and tabular percentage, the thin
+/// meter, then the state word, id, times and the coral remove action.
+/// Finished rows keep a calmer seat than live ones. It draws no card of its
+/// own: the panel groups every plain row in one tonal card.
+fn compact_row(i: usize, r: &RowText, now: i64, palette: &MandaraPalette, mono: &SharedString) -> AnyElement {
+    let base = r.state.color(now, palette);
+    let ink = readable(base, palette);
+    let (seat_fill, seat_ink) = if r.finished { (wash(WASH_TRACK, palette), palette.on_surface_variant) } else { (ink.with_alpha(SEAT_FILL_ALPHA), ink) };
+    let percent = percent_of(r);
+    div()
+        .h(px(ROW_H))
+        .px(px(ROW_PAD_X_PX))
+        .py(px(ROW_PAD_Y_PX))
+        .flex()
+        .flex_col()
+        .justify_between()
+        .child(
+            div()
+                .row()
+                .items_center()
+                .gap(px(INLINE_GAP_PX))
+                .child(seat(r.state.icon(now), SEAT_PX, seat_fill, seat_ink))
+                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(r.label.clone()))
+                .when_some(percent, |el, p| el.child(div().flex_none().font_features(tabular_nums()).text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).child(ltr_isolate(&p)))),
+        )
+        .child(progress_bar(r.fraction, ink, palette, BAR_TRACK_H))
+        .child(
+            div()
+                .row()
+                .items_center()
+                .gap(px(ROW_LINE_GAP_PX))
+                .child(state_word(r, now, ink))
+                .child(caption(ltr_isolate(&r.id), palette).flex_none().max_w(px(ID_MAX_W_PX)).truncate().font_family(mono.clone()))
+                .child(caption(r.detail.clone(), palette).flex_1().min_w(px(0.0)).truncate().line_height(relative(1.2)).font_features(tabular_nums()))
+                .when(r.finished, |el| el.child(remove_button(i, r.id.to_string(), palette))),
+        )
+        .into_any_element()
+}
+
+fn row(i: usize, r: &RowText, now: i64, palette: &MandaraPalette, mono: &SharedString) -> AnyElement {
+    if i == 0 { hero(i, r, now, palette) } else { compact_row(i, r, now, palette, mono) }
 }
 
 fn panel_height(rows: usize, more: bool) -> f32 {
@@ -341,6 +461,28 @@ impl RowCache {
         self.entry = Some((key, rows.clone()));
         rows
     }
+}
+
+/// The panel's header: the glyph seat in the one strong tone, the title and
+/// the supporting counts, and the clear action when something finished.
+fn panel_header(subtitle: String, clear: Option<AnyElement>, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP_PX))
+        .child(seat("gauge", HEADER_SEAT_PX, palette.primary_container, palette.primary))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .text_start()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("Task progress")))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+        )
+        .when_some(clear, |el, c| el.child(c))
 }
 
 struct PanelView {
@@ -400,14 +542,29 @@ impl PanelView {
         });
         let mono = fonts(cx).mono.clone();
         let body: AnyElement = if rows.is_empty() {
-            empty_state("gauge", t("No tasks yet"), t("Scripts report here: mandara msg progress start build"), EMPTY_H, palette).into_any_element()
+            tonal_card(palette.surface_container_low, palette, CARD_RADIUS)
+                .h(px(EMPTY_H))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(empty_state("gauge", t("No tasks yet"), t("Scripts report here: mandara msg progress start build"), EMPTY_H, palette))
+                .into_any_element()
         } else {
             div()
                 .flex()
                 .flex_col()
                 .gap(px(ROW_GAP))
-                .children(rows.iter().enumerate().map(|(i, r)| reveal(&self.p, i + 1, row(i, r, now, palette, &mono))))
-                .when(more > 0, |el| el.child(caption(tf("+{n} more (mandara msg progress list)", &[("n", &more)]), palette).h(px(MORE_H)).flex().items_center().justify_center()))
+                .child(reveal(&self.p, 1, row(0, &rows[0], now, palette, &mono)))
+                .when(rows.len() > 1 || more > 0, |el| {
+                    el.child(
+                        tonal_card(palette.surface_container_low, palette, CARD_RADIUS)
+                            .flex()
+                            .flex_col()
+                            .gap(px(ROW_GAP))
+                            .children(rows.iter().enumerate().skip(1).map(|(i, r)| reveal(&self.p, i + 1, row(i, r, now, palette, &mono))))
+                            .when(more > 0, |el| el.child(caption(tf("+{n} more (mandara msg progress list)", &[("n", &more)]), palette).h(px(MORE_H)).flex().items_center().justify_center())),
+                    )
+                })
                 .into_any_element()
         };
         div()
@@ -416,7 +573,7 @@ impl PanelView {
             .flex()
             .flex_col()
             .gap(px(GAP))
-            .child(reveal(&self.p, 0, header("gauge", accent, t("Task progress"), subtitle, palette, trailing)))
+            .child(reveal(&self.p, 0, panel_header(subtitle, trailing, palette)))
             .child(body)
             .into_any_element()
     }
@@ -599,7 +756,7 @@ fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyE
                 }
             };
             chip.child(ring_el)
-                .when_some(fraction, |el, f| el.child(div().font_weight(FontWeight::SEMIBOLD).child(percent_text(f as f32))))
+                .when_some(fraction, |el, f| el.child(div().font_weight(FontWeight::SEMIBOLD).child(ltr_isolate(&percent_text(f as f32)))))
                 .when(others > 0, |el| el.child(div().text_size(px(BAR_MORE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(format!("+{others}"))))
                 .into_any_element()
         }

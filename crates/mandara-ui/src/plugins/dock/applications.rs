@@ -34,27 +34,38 @@ use mandara_config::dock::{AppsOrder, AppsView};
 use mandara_config::workflow::DockPosition;
 use mandara_core::{SpringConfig, ToGpui};
 use mandara_i18n::{t, tf};
-use mandara_theme::{Color, MandaraPalette};
+use mandara_theme::MandaraPalette;
 
 use super::model::{Item, Kind};
 use super::sheet::{self, MenuRow, Sheet};
 use crate::apps::App as DesktopApp;
+use crate::bidi::Bidi as _;
 use crate::icons::icon;
 use crate::kit::text;
-use crate::plugins::panel_fx::{WASH_SOFT, glow, readable, rim, wash};
+use crate::plugins::panel_fx::{glow, readable, rim};
 use crate::state::{config, update_config};
 use crate::text_field::TextField;
 
 /// Panel geometry (logical px).
-const PAD: f32 = 26.0;
+const PAD: f32 = 24.0;
 const RADIUS: f32 = 28.0;
 const GAP: f32 = 12.0;
-const HEADER_H: f32 = 40.0;
-const SEARCH_H: f32 = 40.0;
+const HEADER_H: f32 = 48.0;
+const SEARCH_H: f32 = 44.0;
 const SEARCH_W: f32 = 340.0;
-const CHIPS_H: f32 = 30.0;
-const CHIP_PAD: f32 = 12.0;
+/// Side padding of the search pill.
+const SEARCH_PAD: f32 = 14.0;
+const CHIPS_H: f32 = 32.0;
+const CHIP_PAD: f32 = 14.0;
 const CHIP_GAP: f32 = 6.0;
+/// The header's glyph seat and the tonal fill of a resting grid tile.
+const HEADER_SEAT: f32 = 40.0;
+/// The app-count pill beside the header's title.
+const COUNT_H: f32 = 24.0;
+const TILE_ALPHA: f32 = 0.5;
+/// The empty state's glyph seat and glyph.
+const EMPTY_SEAT: f32 = 52.0;
+const EMPTY_GLYPH: f32 = 22.0;
 /// The panel at most this wide / tall, and this far from the screen edges.
 const MAX_W: f32 = 1180.0;
 const MAX_H: f32 = 820.0;
@@ -72,9 +83,11 @@ const MIN_COLUMNS: usize = 4;
 const MAX_COLUMNS: usize = 8;
 /// List rows.
 const LIST_W: f32 = 620.0;
-const LIST_ROW_H: f32 = 54.0;
+const LIST_ROW_H: f32 = 56.0;
 const LIST_ICON: f32 = 36.0;
 const LIST_ROWS: usize = 11;
+/// Corner radius of a list row's icon seat.
+const ROW_SEAT_RADIUS: f32 = 10.0;
 /// "New" badge.
 const BADGE_H: f32 = 18.0;
 const BADGE_PAD: f32 = 7.0;
@@ -84,9 +97,8 @@ const NEW_FOR: Duration = Duration::from_secs(3 * 24 * 3600);
 /// Launcher usage rows read for "Most used".
 const USAGE_ROWS: usize = 400;
 const HOVER_ALPHA: f32 = 0.07;
-const SELECTED_ALPHA: f32 = 0.16;
 const DROP_GLOW: (f32, f32) = (0.6, 26.0);
-const DROP_SCRIM_ALPHA: f32 = 0.10;
+const DROP_SCRIM_ALPHA: f32 = 0.92;
 const OPEN_SPRING: SpringConfig = SpringConfig::new(380.0, 30.0, 1.0);
 /// The panel's content fades in from this openness.
 const CONTENT_FROM: f32 = 0.3;
@@ -274,6 +286,8 @@ impl AppsGrid {
                 }),
                 cx,
             )
+            // The pill around it already bounds it.
+            .min_width(0.0)
         });
         field.update(cx, |f, cx| f.focus(window, cx));
         field
@@ -406,8 +420,6 @@ impl AppsGrid {
 
     fn render_rows(&mut self, range: Range<usize>, icon_px: f32, tile_w: f32, list: bool, palette: &MandaraPalette, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let accent = readable(palette.primary, palette);
-        let hover = palette.on_surface.with_alpha(HOVER_ALPHA).hsla();
-        let on_accent = accent.best_on(Color::hex("#ffffff"), Color::hex("#101010"));
         let mut out = Vec::with_capacity(range.len());
         for r in range {
             let Some(row) = self.rows.get(r).cloned() else { continue };
@@ -425,8 +437,10 @@ impl AppsGrid {
                     self.seen.push(icon_id.clone());
                 }
                 let selected = self.selected == Some(i);
+                // A state layer over whatever tone the tile has.
+                let hover_fill = if selected { palette.primary_container.mix(palette.on_surface, HOVER_ALPHA) } else { palette.on_surface.with_alpha(HOVER_ALPHA) };
                 let is_new = self.new_ids.iter().any(|n| n.eq_ignore_ascii_case(&a.id));
-                let badge = is_new.then(|| div().h(px(BADGE_H)).px(px(BADGE_PAD)).rounded_full().flex().items_center().bg(accent.hsla()).text_color(on_accent.hsla()).text_size(px(BADGE_TEXT)).font_weight(FontWeight::BOLD).child(t("New")));
+                let badge = is_new.then(|| div().h(px(BADGE_H)).px(px(BADGE_PAD)).rounded_full().flex().items_center().bg(palette.primary_container.hsla()).text_color(accent.hsla()).text_size(px(BADGE_TEXT)).font_weight(FontWeight::BOLD).child(t("New")));
                 // App icons sit on the shared app-icon shape, like the launcher's.
                 let shape = crate::icon_shape::current(cx);
                 let shaped = |side: f32| crate::icon_shape::plate(shape, side, crate::icon_shape::plate_color(palette), crate::plugins::workspaces::app_icon(&icon_id, crate::icon_shape::inner(shape, side), palette.on_surface, false, palette));
@@ -436,17 +450,19 @@ impl AppsGrid {
                     .relative()
                     .rounded(px(crate::style::radius(TILE_RADIUS)))
                     .cursor_pointer()
-                    .when(selected, |el| el.bg(accent.with_alpha(SELECTED_ALPHA).hsla()))
-                    .hover(|s| s.bg(hover));
+                    // Tonal cards: the selected app wears the one strong tone.
+                    .when(selected, |el| el.bg(palette.primary_container.hsla()))
+                    .when(!selected, |el| el.bg(palette.surface_container_high.with_alpha(TILE_ALPHA).hsla()))
+                    .hover(move |s| s.bg(hover_fill.hsla()));
                 if list {
                     tile = tile
                         .w_full()
                         .h(px(LIST_ROW_H))
                         .px(px(GAP))
-                        .flex()
+                        .row()
                         .items_center()
                         .gap(px(GAP))
-                        .child(shaped(LIST_ICON))
+                        .child(div().size(px(LIST_ICON)).flex_none().rounded(px(crate::style::radius(ROW_SEAT_RADIUS))).bg(palette.surface_container_high.hsla()).flex().items_center().justify_center().child(shaped(LIST_ICON)))
                         .child(
                             div()
                                 .flex_1()
@@ -579,8 +595,8 @@ impl Render for AppsGrid {
                 .flex_none()
                 .cursor_pointer()
                 .text_size(px(text::BODY_S))
-                .when(on, |el| el.bg(accent.hsla()).text_color(accent.best_on(Color::hex("#ffffff"), Color::hex("#101010")).hsla()).font_weight(FontWeight::SEMIBOLD))
-                .when(!on, |el| el.bg(wash(WASH_SOFT, &palette).hsla()).hover(|st| st.bg(palette.on_surface.with_alpha(HOVER_ALPHA).hsla())))
+                .when(on, |el| el.bg(palette.primary.hsla()).text_color(palette.on_primary.hsla()).font_weight(FontWeight::SEMIBOLD))
+                .when(!on, |el| el.bg(palette.surface_container_high.hsla()).text_color(palette.on_surface.hsla()).hover(|st| st.bg(palette.on_surface.with_alpha(HOVER_ALPHA).hsla())))
                 .child(label)
         };
         let strip = self.chips.clone();
@@ -603,16 +619,40 @@ impl Render for AppsGrid {
             })));
         }
 
+        let focused = crate::components::inputs::embed(&self.search, cx);
         let header = div()
             .h(px(HEADER_H))
-            .flex()
+            .row()
             .items_center()
             .gap(px(GAP))
-            .child(folder_tile(HEADER_H * FOLDER_HEADER_FRAC, &palette))
+            .child(folder_tile(HEADER_SEAT, &palette))
             .child(div().font_weight(FontWeight::SEMIBOLD).text_size(px(text::TITLE)).child(t("Applications")))
-            .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).font_features(crate::fonts::tabular_nums()).child(tf("{n} apps", &[("n", &self.order.len())])))
+            .child(
+                div()
+                    .h(px(COUNT_H))
+                    .px(px(CHIP_GAP))
+                    .rounded_full()
+                    .flex()
+                    .items_center()
+                    .bg(palette.surface_container_high.hsla())
+                    .text_size(px(text::LABEL))
+                    .text_color(palette.on_surface_variant.hsla())
+                    .font_features(crate::fonts::tabular_nums())
+                    .child(tf("{n} apps", &[("n", &self.order.len())])),
+            )
             .child(div().flex_1())
-            .child(div().w(px(SEARCH_W)).h(px(SEARCH_H)).child(self.search.clone()));
+            // The search field is a pill on the header's end.
+            .child(
+                crate::components::inputs::search_frame(div(), SEARCH_H / 2.0, focused, &palette)
+                    .w(px(SEARCH_W))
+                    .h(px(SEARCH_H))
+                    .px(px(SEARCH_PAD))
+                    .flex()
+                    .items_center()
+                    .gap(px(CHIP_GAP))
+                    .child(icon("search", text::BODY_S, palette.on_surface_variant))
+                    .child(div().flex_1().min_w(px(0.0)).child(self.search.clone())),
+            );
         let count = self.rows.len();
         let grid = uniform_list(
             "apps-grid",
@@ -626,6 +666,31 @@ impl Render for AppsGrid {
         .h(px(body_h))
         .w_full();
         let empty = self.order.is_empty();
+        // A designed empty state in the grid's place: a tonal seat, then why.
+        let body: gpui::AnyElement = if empty {
+            div()
+                .h(px(body_h))
+                .w_full()
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(px(GAP))
+                .child(
+                    div()
+                        .size(px(EMPTY_SEAT))
+                        .rounded_full()
+                        .bg(palette.primary_container.hsla())
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(icon("grid", EMPTY_GLYPH, accent)),
+                )
+                .child(div().text_size(px(text::BODY)).text_color(palette.on_surface_variant.hsla()).child(tf("No apps match “{query}”", &[("query", &self.query)])))
+                .into_any_element()
+        } else {
+            grid.into_any_element()
+        };
         let content = div()
             .absolute()
             .left(px(x - card.0))
@@ -639,8 +704,7 @@ impl Render for AppsGrid {
             .gap(px(GAP))
             .child(header)
             .child(strip.with_chevrons("apps-chips-more", chips, CHIPS_H, &palette))
-            .child(grid)
-            .when(empty, |el| el.child(div().absolute().left(px(PAD)).top(px(chrome - PAD)).text_color(palette.on_surface_variant.hsla()).child(tf("No apps match “{query}”", &[("query", &self.query)]))));
+            .child(body);
         let mut shadow = sheet::panel_shadow(&palette, p);
         if self.install_hover {
             shadow.push(glow(accent.with_alpha(DROP_GLOW.0), DROP_GLOW.1, 0.0, 0.0));
@@ -704,7 +768,9 @@ impl Render for AppsGrid {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .bg(accent.with_alpha(DROP_SCRIM_ALPHA).hsla())
+                                // A tonal takeover while an app hovers: the
+                                // grid dims under the one instruction.
+                                .bg(palette.primary_container.with_alpha(DROP_SCRIM_ALPHA).hsla())
                                 .text_size(px(text::TITLE))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(accent.hsla())
@@ -719,9 +785,6 @@ impl Render for AppsGrid {
         root
     }
 }
-
-/// Header folder size, a fraction of the header height.
-const FOLDER_HEADER_FRAC: f32 = 0.8;
 
 /// Desktop id → frecency from the launcher's usage.
 fn usage_map(cx: &App) -> HashMap<String, f64> {
@@ -750,10 +813,12 @@ fn new_apps(apps: &[DesktopApp], cx: &App) -> Vec<String> {
 /// The Applications folder icon: a theme-tinted folder (back sheet with
 /// its tab, a lighter gradient front) wearing the apps glyph.
 pub fn folder_tile(size: f32, palette: &MandaraPalette) -> AnyElement {
-    let accent = palette.accent_gradient_start;
-    let back = accent.mix(palette.surface_dim, FOLDER_BACK_MIX);
-    let front_top = palette.accent_gradient_end.lighten(FOLDER_SHEEN);
-    let glyph = accent.best_on(Color::hex("#ffffff"), Color::hex("#101010"));
+    // A tonal folder: the back sheet a quiet surface tone, the front the
+    // panel's strong tone with the accent glyph on it.
+    let accent = readable(palette.primary, palette);
+    let back = palette.surface_container_high.mix(palette.primary_container, FOLDER_BACK_MIX);
+    let front_top = palette.primary_container.lighten(FOLDER_SHEEN);
+    let glyph = accent;
     let r = crate::style::radius(size * FOLDER_RADIUS);
     let rect = |(x, y, w, h): (f32, f32, f32, f32)| div().absolute().left(px(size * x)).top(px(size * y)).w(px(size * w)).h(px(size * h));
     div()
@@ -765,7 +830,7 @@ pub fn folder_tile(size: f32, palette: &MandaraPalette) -> AnyElement {
         .child(
             rect(FOLDER_FRONT)
                 .rounded(px(r))
-                .bg(linear_gradient(180.0, linear_color_stop(front_top.hsla(), 0.0), linear_color_stop(accent.hsla(), 1.0)))
+                .bg(linear_gradient(180.0, linear_color_stop(front_top.hsla(), 0.0), linear_color_stop(palette.primary_container.hsla(), 1.0)))
                 .shadow(rim(palette))
                 .flex()
                 .items_center()

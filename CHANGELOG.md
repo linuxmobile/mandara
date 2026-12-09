@@ -10,6 +10,17 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### New
 
+- **The shell's plugins wear Material 3 Expressive.** Bar items and panels
+  across the shell - Brightness, Pomodoro, Clock, Media, Notifications,
+  Screenshot, Audio, Network, Power, Resources, Weather, Clipboard, Tray,
+  Quick settings, Updates, To-do, Notes, Process hunter, Drives, Containers,
+  Services, Backups, Feeds, Reddit, Stash, Home Assistant, Phone Connect,
+  Translator, Prayer times, Mini stats, World clock, Network speed, Privacy,
+  App permissions, Wallpaper, Main menu, Workspaces, Dock and the cursor,
+  icon, boot and sound theme pickers - now lead with one clear hero, group
+  their content into calm tonal cards without divider lines, seat their
+  icons, use connected pill groups and name every state in words as well as
+  colour. Every setting, action and shortcut is kept.
 - **Studio's settings wear Material 3 Expressive.** Pages open with a tonal
   glyph seat and a large Unbounded title, settings groups are soft tonal
   cards without divider lines, and switches, filter chips, buttons, tabs and

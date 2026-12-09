@@ -16,7 +16,7 @@ use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, AppContext as _, ElementId, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement, ScrollHandle, SharedString,
+    AnyElement, App, AppContext as _, Div, ElementId, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement, ScrollHandle, SharedString,
     StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::{ToGpui, oklab_gradient};
@@ -30,10 +30,12 @@ use serde_json::{Value, json};
 
 use super::model_view as fn_view;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, EXPIRY_MARGIN, HEADER_H, History, PILL_H_PX, PanelShape, SMALL_ICON_PX, ViewSet, alpha, empty_state, glass_card,
-    glow, header, meter, partner, readable, redraw_in, sparkline,
+    ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, EXPIRY_MARGIN, History, PILL_H_PX, PanelShape, SMALL_ICON_PX, ViewSet, alpha, empty_state, glow, meter, partner,
+    readable, redraw_in, rim, sparkline,
 };
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::buttons::{Ink, designed};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
 use crate::icons::icon;
 use crate::kit::{icon_button, reveal, text, tokens};
@@ -47,35 +49,87 @@ const PANEL_W: f32 = 600.0;
 const NAME_MIN_W: f32 = 64.0;
 /// The project badge shrinks this many times faster than the name.
 const PROJECT_BADGE_SHRINK: f32 = 8.0;
-const PAD: f32 = 14.0;
-const GAP: f32 = 12.0;
-const TILE_H: f32 = 74.0;
-const SEARCH_H: f32 = 36.0;
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
+const GAP: f32 = tokens::MD;
+
+// ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with large corners, grouped rows
+// without dividers, one strong tone (the header's glyph seat), a hero
+// runtime strip and pill-shaped controls.
+
+/// Header row, its glyph seat and the gap to the titles.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT_PX: f32 = 40.0;
+const HEADER_SEAT_RADIUS_PX: f32 = 14.0;
+const HEADER_GAP_PX: f32 = tokens::MD;
+const HEADER_TITLE_GAP_PX: f32 = 2.0;
+/// The trailing controls of the header (engine segments, project toggle).
+const HEADER_CONTROL_H_PX: f32 = HEADER_SEAT_PX - tokens::SM;
+
+/// A row inside the list card, and a child row nested under its project.
+const ROW_RADIUS_PX: f32 = 14.0;
+const CHILD_RADIUS_PX: f32 = 12.0;
+/// Rows sit this far inside the list card, so their hover fill never
+/// touches its edge.
+const LIST_PAD_PX: f32 = 2.0;
+
+/// The hero runtime strip: its height, padding and column gap.
+const HERO_H: f32 = 104.0;
+const HERO_PAD_X_PX: f32 = tokens::MD;
+const HERO_GAP_PX: f32 = tokens::MD;
+/// The identity line inside the hero, its dot and gap.
+const HERO_IDENTITY_H_PX: f32 = 22.0;
+const HERO_DOT_PX: f32 = 6.0;
+const HERO_CHIP_GAP_PX: f32 = tokens::XS + 1.0;
+/// The big running count and the label beside it.
+const HERO_NUMBER_PX: f32 = 28.0;
+const HERO_NUMBER_LINE_PX: f32 = 30.0;
+const HERO_LABEL_GAP_PX: f32 = tokens::XS;
+/// A hero stat column: its width, the label seat and the sparkline.
+const HERO_STAT_W_PX: f32 = 132.0;
+const HERO_SEAT_PX: f32 = 22.0;
+const HERO_SEAT_RADIUS_PX: f32 = 8.0;
+const HERO_SPARK_H_PX: f32 = 28.0;
+const HERO_SPARK_FROM_ALPHA: f32 = 0.75;
+
+/// Search field and segmented controls.
+const SEARCH_H: f32 = 40.0;
 const COLS_H: f32 = 18.0;
+
+/// Rows.
 const ROW_H: f32 = 54.0;
 const CHILD_H: f32 = 50.0;
 const ROW_GAP: f32 = 2.0;
 /// Rows visible before the list scrolls (the cut half row hints at more).
-const VISIBLE_ROWS: f32 = 7.5;
+const VISIBLE_ROWS: f32 = 6.5;
 /// Visible list height before it scrolls (a cut row hints at more).
 const LIST_MAX_H: f32 = VISIBLE_ROWS * (ROW_H + ROW_GAP);
-const EMPTY_H: f32 = 190.0;
-const ERROR_H: f32 = 230.0;
-const LOGS_H: f32 = 392.0;
+const EMPTY_H: f32 = 176.0;
+const ERROR_H: f32 = 236.0;
+const LOGS_H: f32 = 404.0;
 const LOG_TOOLBAR_H: f32 = 40.0;
+/// Padding of the logs sheet card around its toolbar and well.
+const LOG_CARD_PAD_PX: f32 = tokens::SM + 2.0;
 const LOG_LINE_H: f32 = 17.0;
 const FOOTER_H: f32 = 26.0;
+/// The footer line sits a little shorter than the column gap row it ends.
+const FOOTER_INSET_PX: f32 = tokens::XS;
+const FOOTER_GAP_PX: f32 = tokens::SM - 2.0;
+const FOOTER_ICON_PX: f32 = 11.0;
 const AVATAR: f32 = 34.0;
+const AVATAR_RADIUS_PX: f32 = 12.0;
 const CPU_W: f32 = 68.0;
 const MEM_W: f32 = 70.0;
-const ACTIONS_W: f32 = 124.0;
+const ACTIONS_W: f32 = 132.0;
 /// Rows (containers or projects) rendered at most.
 const ROWS: usize = 60;
 /// Published ports shown per row before "+n".
 const PORT_CHIPS: usize = 2;
-/// Sparkline columns of the CPU / memory tiles.
+/// Sparkline columns of the CPU / memory strips.
 const HISTORY: usize = 18;
-/// Minimum spacing of tile sparkline samples.
+/// Minimum spacing of hero sparkline samples.
 const HISTORY_EVERY: Duration = Duration::from_millis(1800);
 /// How often an open panel re-renders (live readouts, pinging the poller).
 const RENDER_EVERY: Duration = Duration::from_secs(1);
@@ -127,23 +181,22 @@ const HUE_DEGREES: u32 = 360;
 // Visual tokens of this panel (px unless noted; alpha pairs are
 // `(dark, light)`).
 /// Small tinted label badges and the state / project pills.
-const BADGE_H_PX: f32 = 16.0;
-const BADGE_PAD_X_PX: f32 = 6.0;
+const BADGE_H_PX: f32 = 18.0;
+const BADGE_PAD_X_PX: f32 = 7.0;
 const BADGE_GAP_PX: f32 = 4.0;
-const BADGE_TEXT_PX: f32 = 10.0;
-const BADGE_TINT: (f32, f32) = (0.14, 0.1);
-/// State pill: left / right padding, dot and its glow (alpha, blur).
+const BADGE_TEXT_PX: f32 = text::CAPTION;
+const BADGE_TINT: (f32, f32) = (0.16, 0.12);
+/// State pill: left / right padding, its dot and the glyph of the roomier
+/// detail view.
 const STATE_PILL_PAD_L_PX: f32 = 5.0;
 const STATE_PILL_PAD_R_PX: f32 = 7.0;
-const DOT_PX: f32 = 6.0;
-const DOT_GLOW: (f32, f32) = (0.5, 4.0);
-/// Port chip radius and fill.
-const PORT_RADIUS_PX: f32 = 5.0;
+const STATE_PILL_DOT_PX: f32 = 6.0;
+const STATE_GLYPH_PX: f32 = 11.0;
+/// Port chip fill.
 const PORT_FILL: (f32, f32) = (0.07, 0.055);
-/// Avatars: radius / glyph as fractions of the side, image-hue tint
-/// (lightness, chroma) on dark and light themes, gradient alphas, and the
-/// state dot (offset, side).
-const AVATAR_RADIUS_FRAC: f32 = 0.32;
+/// Avatars: glyph as fractions of the side, image-hue tint (lightness,
+/// chroma) on dark and light themes, gradient alphas, and the state dot
+/// (offset, side).
 const MONOGRAM_FRAC: f32 = 0.42;
 const PROJECT_GLYPH_FRAC: f32 = 0.5;
 const AVATAR_TINT_DARK: (f32, f32) = (0.78, 0.11);
@@ -185,32 +238,20 @@ const ARMED_GLOW: (f32, f32, f32) = (0.3, 8.0, 1.0);
 const BUSY_FILL_ALPHA: f32 = 0.06;
 /// Chevron of a project row.
 const CHEVRON_BOX_PX: f32 = 16.0;
-/// Tiles: padding, value size / line height, caption size, sparkline
-/// width / height / start alpha.
-const TILE_PAD_X_PX: f32 = 12.0;
-const TILE_PAD_Y_PX: f32 = 10.0;
-const TILE_ICON_PX: f32 = 13.0;
-const TILE_VALUE_PX: f32 = 20.0;
-const TILE_VALUE_LINE_PX: f32 = 24.0;
-const TILE_CAPTION_PX: f32 = 10.5;
-const SPARK_W_PX: f32 = 64.0;
-const SPARK_H_PX: f32 = 40.0;
-const SPARK_FROM_ALPHA: f32 = 0.75;
+/// Glyph share of a tonal seat's side.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
 /// Segmented controls.
 const SEG_INSET_PX: f32 = 3.0;
 const SEG_PAD_X_PX: f32 = 10.0;
-const SEG_RADIUS_PX: f32 = 9.0;
 const SEG_GAP_PX: f32 = 5.0;
-const SEGMENTS_RADIUS_PX: f32 = 12.0;
 const SEGMENTS_GAP_PX: f32 = 2.0;
-const SEGMENTS_FILL: (f32, f32) = (0.05, 0.045);
 const SEG_ACTIVE: (f32, f32) = (0.18, 0.13);
 const SEG_HOVER_ALPHA: f32 = 0.05;
 const TOGGLE_HOVER_ALPHA: f32 = 0.1;
+const TOGGLE_OFF_ALPHA: f32 = 0.06;
 /// Search field.
 const SEARCH_PAD_L_PX: f32 = 12.0;
 const SEARCH_PAD_R_PX: f32 = 2.0;
-const SEARCH_RADIUS_PX: f32 = 12.0;
 const SEARCH_ICON_PX: f32 = 14.0;
 const CLEAR_BUTTON_PX: f32 = 26.0;
 /// Toast: height, padding, shadow (alpha pair, blur, y), icon disc.
@@ -224,45 +265,34 @@ const TOAST_ICON_DISC_PX: f32 = 24.0;
 const TOAST_ICON_FILL_ALPHA: f32 = 0.16;
 /// The toast stays this many paddings narrower than the panel.
 const TOAST_SIDE_PADS: f32 = 4.0;
-/// Error card: rings (outer side, ring diameters and alphas), glyph,
-/// paddings, hint box.
+/// Error card: paddings, its glyph seat, the title gap and the hint box.
 const ERROR_PAD_X_PX: f32 = 28.0;
-const ERROR_RINGS_PX: f32 = 76.0;
-const ERROR_RING_D_PX: [f32; 3] = [76.0, 56.0, 38.0];
-const ERROR_RING_ALPHA: [f32; 3] = [0.05, 0.08, 0.14];
-const ERROR_ICON_PX: f32 = 19.0;
+const ERROR_SEAT_PX: f32 = 44.0;
 const ERROR_TITLE_GAP_PX: f32 = 8.0;
 const HINT_GAP_PX: f32 = 10.0;
 const HINT_PAD_X_PX: f32 = 12.0;
 const HINT_PAD_Y_PX: f32 = 8.0;
-const HINT_RADIUS_PX: f32 = 10.0;
-const HINT_FILL: (f32, f32) = (0.05, 0.04);
+const HINT_RADIUS_PX: f32 = 12.0;
 const HINT_ICON_PX: f32 = 13.0;
-/// Logs sheet: toolbar buttons, gaps, well (fill, padding, text), stderr
-/// rule alpha and plain-line alpha, nested radius inset.
+/// Logs sheet: toolbar buttons, gaps, well (padding, text), stderr rule
+/// alpha and plain-line alpha.
 const LOG_BUTTON_PX: f32 = 30.0;
 const LOG_BUTTON_FILL_ALPHA: f32 = 0.06;
 const LOG_RELOAD_FILL_ALPHA: f32 = 0.12;
 const LOG_GAP_PX: f32 = 10.0;
-const LOG_WELL: (f32, f32) = (0.045, 0.035);
 const LOG_PAD_PX: f32 = 10.0;
 const LOG_TEXT_PX: f32 = 11.5;
 const LOG_LINE_GAP_PX: f32 = 8.0;
 const STDERR_RULE_ALPHA: f32 = 0.7;
 const LOG_TEXT_ALPHA: f32 = 0.86;
-const NESTED_RADIUS_INSET_PX: f32 = 4.0;
 const MIN_NESTED_RADIUS_PX: f32 = 8.0;
 /// Fade over a clipped list's last row; footer glyph; column labels.
 const LIST_FADE_H_PX: f32 = 22.0;
-const FOOTER_ICON_PX: f32 = 11.0;
 const COLUMN_LABEL_ALPHA: f32 = 0.85;
 /// Gap between the column labels and the list, and between controls and
 /// the list block.
 const COLUMNS_GAP_PX: f32 = 4.0;
 const CONTROLS_GAP_PX: f32 = 10.0;
-/// Rows sit this far inside the card radius, never rounder than the min.
-const ROW_RADIUS_INSET_PX: f32 = 2.0;
-const MIN_ROW_RADIUS_PX: f32 = 10.0;
 /// Bar chip.
 const CHIP_GAP_PX: f32 = 5.0;
 const CHIP_ICON_PX: f32 = 15.0;
@@ -717,13 +747,49 @@ fn state_label(state: State) -> &'static str {
     }
 }
 
+/// The state's glyph, so its pill reads as icon and word, never colour
+/// alone.
+fn state_icon(state: State) -> &'static str {
+    match state {
+        State::Running => "play",
+        State::Paused => "pause",
+        State::Restarting => "restart",
+        State::Created => "plus",
+        State::Exited => "stop",
+        State::Removing => "trash",
+        State::Dead => "alert",
+        State::Unknown => "info",
+    }
+}
+
+/// A tonal card of the M3E container ladder: a flat fill, the shared corner
+/// family and rim, without the chromatic-glass sheen.
+fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(radius, Fill(fill, None), rim(palette), palette)
+}
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
+/// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(icon_name: &'static str, side: f32, radius: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(radius)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A small tonal chip with a label in `tint`.
 fn badge(label: impl Into<SharedString>, tint: Color, palette: &MandaraPalette) -> AnyElement {
     div()
         .flex_none()
         .h(px(BADGE_H_PX))
         .px(px(BADGE_PAD_X_PX))
         .rounded_full()
-        .flex()
+        .row()
         .items_center()
         .gap(px(BADGE_GAP_PX))
         .bg(tint.with_alpha(alpha(BADGE_TINT, palette)).hsla())
@@ -735,8 +801,9 @@ fn badge(label: impl Into<SharedString>, tint: Color, palette: &MandaraPalette) 
         .into_any_element()
 }
 
-/// Running / Paused / Exited pill with a leading dot.
-fn state_pill(c: &Container, palette: &MandaraPalette) -> AnyElement {
+/// Running / Paused / Exited pill: a dot in dense rows, the state's glyph
+/// where there is room (the logs toolbar).
+fn state_pill(c: &Container, with_icon: bool, palette: &MandaraPalette) -> AnyElement {
     let tint = readable(state_color(c.state, c.exit_code, palette), palette);
     div()
         .flex_none()
@@ -744,14 +811,15 @@ fn state_pill(c: &Container, palette: &MandaraPalette) -> AnyElement {
         .pl(px(STATE_PILL_PAD_L_PX))
         .pr(px(STATE_PILL_PAD_R_PX))
         .rounded_full()
-        .flex()
+        .row()
         .items_center()
         .gap(px(BADGE_GAP_PX))
         .bg(tint.with_alpha(alpha(BADGE_TINT, palette)).hsla())
         .text_size(px(BADGE_TEXT_PX))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(tint.hsla())
-        .child(div().size(px(DOT_PX)).rounded_full().bg(tint.hsla()).when(c.state == State::Running, |el| el.shadow(vec![glow(tint.with_alpha(DOT_GLOW.0), DOT_GLOW.1, 0.0, 0.0)])))
+        .when(with_icon, |el| el.child(icon(state_icon(c.state), STATE_GLYPH_PX, tint)))
+        .when(!with_icon, |el| el.child(div().size(px(STATE_PILL_DOT_PX)).rounded_full().bg(tint.hsla())))
         .child(crate::bidi::paragraph(tr(state_label(c.state))))
         .into_any_element()
 }
@@ -770,14 +838,14 @@ fn port_chip(label: String, palette: &MandaraPalette) -> AnyElement {
         .flex_none()
         .h(px(BADGE_H_PX))
         .px(px(BADGE_PAD_X_PX))
-        .rounded(px(crate::style::radius(PORT_RADIUS_PX)))
+        .rounded_full()
         .flex()
         .items_center()
         .bg(palette.on_surface.with_alpha(alpha(PORT_FILL, palette)).hsla())
         .font_features(tabular_nums())
         .text_size(px(BADGE_TEXT_PX))
         .text_color(palette.on_surface_variant.hsla())
-        .child(label)
+        .child(ltr_isolate(&label))
         .into_any_element()
 }
 
@@ -792,7 +860,7 @@ fn avatar(c: &Container, side: f32, palette: &MandaraPalette) -> AnyElement {
         .relative()
         .size(px(side))
         .flex_none()
-        .rounded(px(crate::style::radius(side * AVATAR_RADIUS_FRAC)))
+        .rounded(px(crate::style::radius(AVATAR_RADIUS_PX)))
         .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, tint.with_alpha(AVATAR_FILL.0), partner(tint).with_alpha(AVATAR_FILL.1)))
         .flex()
         .items_center()
@@ -809,7 +877,7 @@ fn avatar(c: &Container, side: f32, palette: &MandaraPalette) -> AnyElement {
 fn state_dot(ring: Color, dot: Color) -> gpui::Div {
     div()
         .absolute()
-        .right(px(STATE_DOT_OFFSET_PX))
+        .inset_end(px(STATE_DOT_OFFSET_PX))
         .bottom(px(STATE_DOT_OFFSET_PX))
         .size(px(STATE_DOT_PX))
         .rounded_full()
@@ -827,7 +895,7 @@ fn project_avatar(running: usize, side: f32, palette: &MandaraPalette) -> AnyEle
         .relative()
         .size(px(side))
         .flex_none()
-        .rounded(px(crate::style::radius(side * AVATAR_RADIUS_FRAC)))
+        .rounded(px(crate::style::radius(AVATAR_RADIUS_PX)))
         .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, accent.with_alpha(AVATAR_FILL.0), partner(accent).with_alpha(AVATAR_FILL.1)))
         .flex()
         .items_center()
@@ -859,7 +927,7 @@ fn cpu_cell(cpu: Option<f32>, scale: CpuScale, palette: &MandaraPalette) -> AnyE
                 .text_size(px(text::BODY_S))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(if hot { readable(palette.urgent_coral, palette).hsla() } else { palette.on_surface.hsla() })
-                .child(cpu.map(|c| format!("{c:.1}%")).unwrap_or_else(|| "–".into())),
+                .child(cpu.map(|c| ltr_isolate(&format!("{c:.1}%"))).unwrap_or_else(|| "–".into())),
         )
         .child(div().w(px(CPU_METER_W_PX)).child(meter(frac, CPU_METER_H_PX, from, to, palette)))
         .into_any_element()
@@ -874,7 +942,7 @@ fn mem_cell(mem: Option<u64>, palette: &MandaraPalette) -> AnyElement {
         .font_features(tabular_nums())
         .text_size(px(text::BODY_S))
         .text_color(palette.on_surface_variant.hsla())
-        .child(mem.map(format_bytes).unwrap_or_else(|| "–".into()))
+        .child(mem.map(|m| ltr_isolate(&format_bytes(m))).unwrap_or_else(|| "–".into()))
         .into_any_element()
 }
 
@@ -889,7 +957,7 @@ fn row_shell(id: ElementId, height: f32, radius: f32, highlighted: bool, armed: 
         .flex_none()
         .px(px(ROW_PAD_X_PX))
         .rounded(px(radius))
-        .flex()
+        .row()
         .items_center()
         .gap(px(ROW_INNER_GAP_PX))
         .cursor_pointer()
@@ -928,46 +996,40 @@ fn stop_button(key: Key, targets: Targets, ui: &UiRc, sh: &Rc<Shared>, palette: 
     let label = match (armed, label_all) {
         (true, false) => t("Confirm").to_string(),
         (true, true) => tf("Confirm ×{count}", &[("count", &n)]),
-        (false, false) => String::new(),
+        (false, false) => t("Stop").to_string(),
         (false, true) => t("Stop all").to_string(),
     };
-    let compact = label.is_empty();
     let (ui, sh) = (ui.clone(), sh.clone());
     let (stop_hover, stop_fill) = (coral.with_alpha(alpha(MINI_HOVER, palette)), coral.with_alpha(alpha(STOP_FILL, palette)));
     // Unique within its row (the row's id namespaces it).
-    let el = div()
-        .id("stop")
-        .h(px(BUTTON_PX))
-        .when(compact, |el| el.w(px(BUTTON_PX)).justify_center())
-        .when(!compact, |el| el.px(px(BUTTON_PAD_X_PX)).gap(px(BUTTON_GAP_PX)))
-        .flex_none();
+    let el = div().id("stop").h(px(BUTTON_PX)).px(px(BUTTON_PAD_X_PX)).gap(px(BUTTON_GAP_PX)).flex_none();
     // Armed it is filled coral (the classic one glows too).
     let ink_of = if armed { Ink { bg: Some(coral), hover: coral, outline: None } } else { Ink { bg: Some(stop_fill), hover: stop_hover, outline: None } };
-    designed(el, "stop", BUTTON_PX, compact, ink_of, Some(palette), |el| {
+    designed(el, "stop", BUTTON_PX, false, ink_of, Some(palette), |el| {
         el.rounded_full()
             .when(armed, |el| el.bg(coral.hsla()).shadow(vec![glow(coral.with_alpha(ARMED_GLOW.0), ARMED_GLOW.1, 0.0, ARMED_GLOW.2)]))
             .when(!armed, |el| el.bg(stop_fill.hsla()).hover(move |s| s.bg(stop_hover.hsla())))
     })
-        .flex()
-        .items_center()
-        .cursor_pointer()
-        .text_size(px(BUTTON_TEXT_PX))
-        .font_weight(FontWeight::SEMIBOLD)
-        .when(armed, |el| el.text_color(ink.hsla()))
-        .when(!armed, |el| el.text_color(soft.hsla()).invisible().group_hover("ctr-row", |s| s.visible()))
-        .child(icon(if armed { "check" } else { "stop" }, SMALL_ICON_PX, if armed { ink } else { soft }))
-        .when(!compact, |el| el.child(label))
-        .on_click(move |_, _, cx| {
-            cx.stop_propagation();
-            let armed = ui.borrow().armed(&key);
-            if armed {
-                run(&ui, &sh, targets.clone(), Action::Stop, cx);
-            } else {
-                ui.borrow_mut().armed.insert(key.clone(), Instant::now());
-                sh.views.notify(cx);
-            }
-        })
-        .into_any_element()
+    .row()
+    .items_center()
+    .cursor_pointer()
+    .text_size(px(BUTTON_TEXT_PX))
+    .font_weight(FontWeight::SEMIBOLD)
+    .when(armed, |el| el.text_color(ink.hsla()))
+    .when(!armed, |el| el.text_color(soft.hsla()).invisible().group_hover("ctr-row", |s| s.visible()))
+    .child(icon(if armed { "check" } else { "stop" }, SMALL_ICON_PX, if armed { ink } else { soft }))
+    .child(label)
+    .on_click(move |_, _, cx| {
+        cx.stop_propagation();
+        let armed = ui.borrow().armed(&key);
+        if armed {
+            run(&ui, &sh, targets.clone(), Action::Stop, cx);
+        } else {
+            ui.borrow_mut().armed.insert(key.clone(), Instant::now());
+            sh.views.notify(cx);
+        }
+    })
+    .into_any_element()
 }
 
 fn busy_pill(action: Action, palette: &MandaraPalette) -> AnyElement {
@@ -976,7 +1038,7 @@ fn busy_pill(action: Action, palette: &MandaraPalette) -> AnyElement {
         .px(px(BUSY_PAD_X_PX))
         .flex_none()
         .rounded_full()
-        .flex()
+        .row()
         .items_center()
         .gap(px(BUTTON_GAP_PX))
         .bg(palette.on_surface.with_alpha(BUSY_FILL_ALPHA).hsla())
@@ -994,7 +1056,7 @@ fn actions(c: &Container, ui: &UiRc, sh: &Rc<Shared>, palette: &MandaraPalette) 
         let u = ui.borrow();
         (u.busy.get(&c.id).copied(), u.armed(&Key::Container(c.id.clone())))
     };
-    let mut row = div().w(px(ACTIONS_W)).flex_none().flex().items_center().justify_end().gap(px(ACTIONS_GAP_PX));
+    let mut row = div().w(px(ACTIONS_W)).flex_none().row().items_center().justify_end().gap(px(ACTIONS_GAP_PX));
     if let Some(a) = busy {
         return row.child(busy_pill(a, palette)).into_any_element();
     }
@@ -1027,13 +1089,21 @@ fn actions(c: &Container, ui: &UiRc, sh: &Rc<Shared>, palette: &MandaraPalette) 
 /// Name line: name, state pill, health and (ungrouped) project badges.
 fn title_line(c: &Container, show_project: bool, palette: &MandaraPalette) -> AnyElement {
     div()
-        .flex()
+        .row()
         .items_center()
         .gap(px(INLINE_GAP_PX))
         .min_w(px(0.0))
         // The name keeps a readable minimum; the project badge gives way first.
-        .child(div().min_w(px(NAME_MIN_W)).text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).truncate().child(c.name.clone()))
-        .child(state_pill(c, palette))
+        .child(
+            div()
+                .min_w(px(NAME_MIN_W))
+                .text_size(px(text::BODY))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(palette.on_surface.hsla())
+                .truncate()
+                .child(c.name.clone()),
+        )
+        .child(state_pill(c, false, palette))
         .when_some(c.health.filter(|_| c.state == State::Running), |el, h| el.child(health_badge(h, palette)))
         .when_some(c.project.clone().filter(|_| show_project), |el, p| {
             let tint = readable(palette.tertiary, palette);
@@ -1061,7 +1131,7 @@ fn sub_line(c: &Container, snap: &Snapshot, now: i64, palette: &MandaraPalette) 
     let extra = ports.len().saturating_sub(PORT_CHIPS);
     let muted = palette.on_surface_variant.with_alpha(MUTED_TEXT_ALPHA);
     div()
-        .flex()
+        .row()
         .items_center()
         .gap(px(SUB_GAP_PX))
         .min_w(px(0.0))
@@ -1102,7 +1172,7 @@ fn container_row(c: &Container, snap: &Snapshot, ui: &UiRc, sh: &Rc<Shared>, pal
 }
 
 #[allow(clippy::too_many_arguments)]
-fn project_rows(g: &Group, snap: &Snapshot, ui: &UiRc, sh: &Rc<Shared>, palette: &MandaraPalette, scale: CpuScale, radius: f32, now: i64) -> Vec<AnyElement> {
+fn project_rows(g: &Group, snap: &Snapshot, ui: &UiRc, sh: &Rc<Shared>, palette: &MandaraPalette, scale: CpuScale, radius: f32, child_radius: f32, now: i64) -> Vec<AnyElement> {
     let name = g.project.clone().unwrap_or_default();
     let key = Key::Project(name.clone());
     let (expanded, armed) = {
@@ -1112,13 +1182,15 @@ fn project_rows(g: &Group, snap: &Snapshot, ui: &UiRc, sh: &Rc<Shared>, palette:
     let running = g.running();
     let (cpu, mem) = g.members.iter().filter_map(|c| snap.live.get(&c.id)).fold((None::<f32>, 0u64), |(cpu, mem), l| (l.cpu.map(|v| cpu.unwrap_or(0.0) + v).or(cpu), mem + l.mem_used));
     let detail = tf("{running} of {count} running", &[("running", &running), ("count", &g.members.len())]);
+    let chevron_path = if crate::bidi::rtl() { "icons/chevron-left.svg" } else { "icons/chevron-right.svg" };
+    let chevron_turn = if expanded { if crate::bidi::rtl() { -std::f32::consts::FRAC_PI_2 } else { std::f32::consts::FRAC_PI_2 } } else { 0.0 };
     let chevron = div().size(px(CHEVRON_BOX_PX)).flex_none().flex().items_center().justify_center().child(
         gpui::svg()
-            .path("icons/chevron-right.svg")
+            .path(chevron_path)
             .size(px(SMALL_ICON_PX))
             .flex_none()
             .text_color(palette.on_surface_variant.hsla())
-            .with_transformation(gpui::Transformation::rotate(gpui::radians(if expanded { std::f32::consts::FRAC_PI_2 } else { 0.0 }))),
+            .with_transformation(gpui::Transformation::rotate(gpui::radians(chevron_turn))),
     );
     let busy = g.members.iter().find_map(|c| ui.borrow().busy.get(&c.id).copied());
     let group_action: AnyElement = if let Some(a) = busy {
@@ -1138,7 +1210,7 @@ fn project_rows(g: &Group, snap: &Snapshot, ui: &UiRc, sh: &Rc<Shared>, palette:
             .px(px(BUTTON_PAD_X_PX))
             .flex_none()
             .rounded_full()
-            .flex()
+            .row()
             .items_center()
             .gap(px(BUTTON_GAP_PX))
             .cursor_pointer()
@@ -1169,11 +1241,11 @@ fn project_rows(g: &Group, snap: &Snapshot, ui: &UiRc, sh: &Rc<Shared>, palette:
                 .gap(px(ROW_LINES_GAP_PX))
                 .child(
                     div()
-                        .flex()
+                        .row()
                         .items_center()
                         .gap(px(INLINE_GAP_PX))
                         .min_w(px(0.0))
-                        .child(div().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).truncate().child(name.clone()))
+                        .child(div().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).truncate().child(name.clone()))
                         .child(badge(format!("×{}", g.members.len()), readable(palette.primary, palette), palette))
                         .child(chevron),
                 )
@@ -1181,7 +1253,7 @@ fn project_rows(g: &Group, snap: &Snapshot, ui: &UiRc, sh: &Rc<Shared>, palette:
         )
         .child(cpu_cell(cpu, scale, palette))
         .child(mem_cell((mem > 0).then_some(mem), palette))
-        .child(div().w(px(ACTIONS_W)).flex_none().flex().justify_end().child(group_action))
+        .child(div().w(px(ACTIONS_W)).flex_none().row().justify_end().child(group_action))
         .on_click(move |_, _, cx| {
             {
                 let mut u = ui2.borrow_mut();
@@ -1194,38 +1266,105 @@ fn project_rows(g: &Group, snap: &Snapshot, ui: &UiRc, sh: &Rc<Shared>, palette:
         .into_any_element();
     let mut out = vec![head];
     if expanded {
-        out.extend(g.members.iter().map(|c| container_row(c, snap, ui, sh, palette, scale, radius, true, false, now)));
+        out.extend(g.members.iter().map(|c| container_row(c, snap, ui, sh, palette, scale, child_radius, true, false, now)));
     }
     out
 }
 
-#[allow(clippy::too_many_arguments)]
-fn tile(icon_name: &'static str, label: &'static str, value: String, detail: String, history: Option<&History>, (from, to): (Color, Color), radius: f32, palette: &MandaraPalette) -> AnyElement {
-    glass_card(palette)
-        .rounded(px(radius))
-        .flex_1()
-        .min_w(px(0.0))
-        .h(px(TILE_H))
-        .px(px(TILE_PAD_X_PX))
-        .py(px(TILE_PAD_Y_PX))
+/// One stat of the hero strip: its label on a small seat, the value set
+/// large beside its sparkline, and the supporting detail.
+fn hero_stat(icon_name: &'static str, label: &'static str, value: SharedString, detail: String, history: &History, (from, to): (Color, Color), palette: &MandaraPalette) -> AnyElement {
+    div()
+        .w(px(HERO_STAT_W_PX))
+        .flex_none()
         .flex()
-        .gap(px(ROW_INNER_GAP_PX))
+        .flex_col()
+        .gap(px(HERO_LABEL_GAP_PX))
         .child(
             div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .justify_between()
-                .child(div().flex().items_center().gap(px(INLINE_GAP_PX)).child(icon(icon_name, TILE_ICON_PX, from)).child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(crate::bidi::paragraph(tr(label)))))
-                .child(div().font_features(tabular_nums()).text_size(px(TILE_VALUE_PX)).line_height(px(TILE_VALUE_LINE_PX)).font_weight(FontWeight::MEDIUM).whitespace_nowrap().child(value))
-                .child(div().font_features(tabular_nums()).text_size(px(TILE_CAPTION_PX)).text_color(palette.on_surface_variant.hsla()).whitespace_nowrap().truncate().child(detail)),
+                .row()
+                .items_center()
+                .gap(px(HERO_CHIP_GAP_PX))
+                .child(seat(icon_name, HERO_SEAT_PX, HERO_SEAT_RADIUS_PX, palette.surface_container_high, from))
+                .child(div().min_w(px(0.0)).truncate().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(label)),
         )
-        .when_some(history, |el, h| el.child(div().w(px(SPARK_W_PX)).flex_none().flex().items_end().child(sparkline(h, SPARK_H_PX, from.with_alpha(SPARK_FROM_ALPHA), to, palette))))
+        .child(
+            div()
+                .row()
+                .items_end()
+                .gap(px(HERO_CHIP_GAP_PX))
+                .child(
+                    div()
+                        .flex_none()
+                        .font_features(tabular_nums())
+                        .text_size(px(text::BODY))
+                        .line_height(px(HERO_SPARK_H_PX))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
+                        .child(ltr_isolate(value.as_ref())),
+                )
+                .child(div().flex_1().min_w(px(0.0)).child(sparkline(history, HERO_SPARK_H_PX, from.with_alpha(HERO_SPARK_FROM_ALPHA), to, palette))),
+        )
+        .child(div().text_start().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).whitespace_nowrap().truncate().child(detail))
         .into_any_element()
 }
 
-fn segmented<T: Copy + PartialEq + 'static>(id: &'static str, items: &[(T, &'static str, &'static str)], current: T, palette: &MandaraPalette, on_pick: impl Fn(T, &mut Window, &mut App) + 'static) -> AnyElement {
+/// The hero's leading block: the engine's identity over the running count
+/// set large, with the images / volumes (or stopped) caption beside it.
+fn hero_runtime(connected: bool, engine: String, running: usize, counts: String, palette: &MandaraPalette) -> AnyElement {
+    let dot = if connected { palette.success_emerald } else { palette.warning_amber };
+    div()
+        .flex_1()
+        .min_w(px(0.0))
+        .flex()
+        .flex_col()
+        .justify_center()
+        .gap(px(HERO_LABEL_GAP_PX))
+        .child(
+            div()
+                .h(px(HERO_IDENTITY_H_PX))
+                .row()
+                .items_center()
+                .gap(px(HERO_CHIP_GAP_PX))
+                .child(div().size(px(HERO_DOT_PX)).flex_none().rounded_full().bg(dot.hsla()))
+                .child(
+                    div()
+                        .min_w(px(0.0))
+                        .truncate()
+                        .text_size(px(text::LABEL))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
+                        .child(engine),
+                ),
+        )
+        .child(
+            div()
+                .row()
+                .items_end()
+                .gap(px(tokens::SM))
+                .child(
+                    div()
+                        .flex_none()
+                        .font_features(tabular_nums())
+                        .text_size(px(HERO_NUMBER_PX))
+                        .line_height(px(HERO_NUMBER_LINE_PX))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
+                        .child(ltr_isolate(&running.to_string())),
+                )
+                .child(
+                    div()
+                        .min_w(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(t("Running")))
+                        .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(counts)),
+                ),
+        )
+        .into_any_element()
+}
+
+fn segmented<T: Copy + PartialEq + 'static>(id: &'static str, items: &[(T, &'static str, &'static str)], current: T, height: f32, palette: &MandaraPalette, on_pick: impl Fn(T, &mut Window, &mut App) + 'static) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let on_pick = Rc::new(on_pick);
     let segs: Vec<AnyElement> = items
@@ -1237,10 +1376,10 @@ fn segmented<T: Copy + PartialEq + 'static>(id: &'static str, items: &[(T, &'sta
             let on_pick = on_pick.clone();
             div()
                 .id(ElementId::named_usize(id, i))
-                .h(px(SEARCH_H - SEG_INSET_PX * 2.0))
+                .h(px(height - SEG_INSET_PX * 2.0))
                 .px(px(SEG_PAD_X_PX))
-                .rounded(px(crate::style::radius(SEG_RADIUS_PX)))
-                .flex()
+                .rounded_full()
+                .row()
                 .items_center()
                 .gap(px(SEG_GAP_PX))
                 .cursor_pointer()
@@ -1255,12 +1394,12 @@ fn segmented<T: Copy + PartialEq + 'static>(id: &'static str, items: &[(T, &'sta
         })
         .collect();
     div()
-        .h(px(SEARCH_H))
+        .h(px(height))
         .flex_none()
         .p(px(SEG_INSET_PX))
-        .rounded(px(crate::style::radius(SEGMENTS_RADIUS_PX)))
-        .bg(palette.on_surface.with_alpha(alpha(SEGMENTS_FILL, palette)).hsla())
-        .flex()
+        .rounded_full()
+        .bg(palette.surface_container_high.hsla())
+        .row()
         .items_center()
         .gap(px(SEGMENTS_GAP_PX))
         .children(segs)
@@ -1270,13 +1409,17 @@ fn segmented<T: Copy + PartialEq + 'static>(id: &'static str, items: &[(T, &'sta
 fn search_box(field: &Entity<TextField>, query: &str, palette: &MandaraPalette, cx: &mut App) -> AnyElement {
     let f = field.clone();
     let focused = crate::components::inputs::embed(field, cx);
-    crate::components::inputs::search_frame(div(), SEARCH_RADIUS_PX, focused, palette)
+    let frame = crate::components::inputs::search_frame(div(), SEARCH_H / 2.0, focused, palette);
+    // The search field is a pill in the M3E layout, whatever the corner
+    // scale; the other input designs keep their own shape.
+    let frame = if crate::style::input_design() == crate::components::InputDesign::Classic { frame.rounded_full() } else { frame };
+    frame
         .flex_1()
         .min_w(px(0.0))
         .h(px(SEARCH_H))
-        .pl(px(SEARCH_PAD_L_PX))
-        .pr(px(SEARCH_PAD_R_PX))
-        .flex()
+        .pad_start(px(SEARCH_PAD_L_PX))
+        .pad_end(px(SEARCH_PAD_R_PX))
+        .row()
         .items_center()
         .gap(px(SEGMENTS_GAP_PX))
         .child(icon("search", SEARCH_ICON_PX, palette.on_surface_variant))
@@ -1308,7 +1451,7 @@ fn toast(ok: bool, msg: String, palette: &MandaraPalette) -> AnyElement {
                 .rounded_full()
                 .bg(palette.surface_container_high.hsla())
                 .shadow(vec![glow(Color::oklch(0.0, 0.0, 0.0).with_alpha(alpha(TOAST_SHADOW, palette)), TOAST_SHADOW_BLUR_PX, 0.0, TOAST_SHADOW_DY_PX)])
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(tokens::SM))
                 .child(
@@ -1327,7 +1470,7 @@ fn toast(ok: bool, msg: String, palette: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
-/// The engine unreachable: what happened and what to do.
+/// The engine unreachable: what happened and what to do, as one tonal card.
 fn error_card(err: &api::ApiError, radius: f32, palette: &MandaraPalette) -> AnyElement {
     let coral = readable(palette.urgent_coral, palette);
     let hint = err.hint();
@@ -1336,12 +1479,7 @@ fn error_card(err: &api::ApiError, radius: f32, palette: &MandaraPalette) -> Any
         api::ApiError::PermissionDenied { .. } => (t("No access to the engine").to_string(), "lock"),
         _ => (t("Engine unreachable").to_string(), "alert"),
     };
-    let rings = div().relative().size(px(ERROR_RINGS_PX)).flex().items_center().justify_center().children(ERROR_RING_D_PX.into_iter().zip(ERROR_RING_ALPHA).map(move |(d, a)| {
-        let inset = (ERROR_RINGS_PX - d) / 2.0;
-        div().absolute().left(px(inset)).top(px(inset)).size(px(d)).rounded_full().bg(coral.with_alpha(a).hsla())
-    }));
-    glass_card(palette)
-        .rounded(px(radius))
+    tonal_card(palette.surface_container_low, radius, palette)
         .h(px(ERROR_H))
         .px(px(ERROR_PAD_X_PX))
         .flex()
@@ -1349,8 +1487,8 @@ fn error_card(err: &api::ApiError, radius: f32, palette: &MandaraPalette) -> Any
         .items_center()
         .justify_center()
         .gap(px(tokens::XS))
-        .child(rings.child(icon(icon_name, ERROR_ICON_PX, coral)))
-        .child(div().mt(px(ERROR_TITLE_GAP_PX)).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(title))
+        .child(seat(icon_name, ERROR_SEAT_PX, HEADER_SEAT_RADIUS_PX, palette.surface_container_high, coral))
+        .child(div().mt(px(ERROR_TITLE_GAP_PX)).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(title))
         .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).text_center().child(err.message()))
         .when(!hint.is_empty(), |el| {
             el.child(
@@ -1359,8 +1497,8 @@ fn error_card(err: &api::ApiError, radius: f32, palette: &MandaraPalette) -> Any
                     .px(px(HINT_PAD_X_PX))
                     .py(px(HINT_PAD_Y_PX))
                     .rounded(px(crate::style::radius(HINT_RADIUS_PX)))
-                    .bg(palette.on_surface.with_alpha(alpha(HINT_FILL, palette)).hsla())
-                    .flex()
+                    .bg(palette.surface_container_high.hsla())
+                    .row()
                     .items_center()
                     .gap(px(tokens::SM))
                     .child(icon("terminal", HINT_ICON_PX, palette.on_surface_variant))
@@ -1370,7 +1508,8 @@ fn error_card(err: &api::ApiError, radius: f32, palette: &MandaraPalette) -> Any
         .into_any_element()
 }
 
-/// The logs sheet: toolbar plus the last lines in the monospace font.
+/// The logs sheet: a toolbar over the last lines in the monospace font,
+/// both nested tonal panels.
 fn logs_sheet(ui: &UiRc, sh: &Rc<Shared>, snap: &Snapshot, radius: f32, palette: &MandaraPalette, cx: &mut App) -> AnyElement {
     let u = ui.borrow();
     let Some(l) = u.logs.as_ref() else { return div().into_any_element() };
@@ -1401,7 +1540,7 @@ fn logs_sheet(ui: &UiRc, sh: &Rc<Shared>, snap: &Snapshot, radius: f32, palette:
     };
     let toolbar = div()
         .h(px(LOG_TOOLBAR_H))
-        .flex()
+        .row()
         .items_center()
         .gap(px(LOG_GAP_PX))
         .child(back)
@@ -1412,12 +1551,19 @@ fn logs_sheet(ui: &UiRc, sh: &Rc<Shared>, snap: &Snapshot, radius: f32, palette:
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .child(div().flex().items_center().gap(px(INLINE_GAP_PX)).child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).truncate().child(l.name.clone())).when_some(container, |el, c| el.child(state_pill(c, palette))))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(INLINE_GAP_PX))
+                        .child(div().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).truncate().child(l.name.clone()))
+                        .when_some(container, |el, c| el.child(state_pill(c, true, palette))),
+                )
                 .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(detail)),
         )
         .when_some(reload, |el, r| el.child(r));
-    let body_h = LOGS_H - LOG_TOOLBAR_H - LOG_GAP_PX;
-    let well = palette.on_surface.with_alpha(alpha(LOG_WELL, palette));
+    let body_h = LOGS_H - LOG_CARD_PAD_PX * 2.0 - LOG_TOOLBAR_H - LOG_GAP_PX;
+    let well = palette.surface_container;
     let body: AnyElement = match &l.lines {
         None => empty_state("note", t("Loading logs…"), l.name.clone(), body_h, palette).into_any_element(),
         Some(Err(e)) => empty_state("alert", t("Could not read the logs"), e.clone(), body_h, palette).into_any_element(),
@@ -1429,7 +1575,7 @@ fn logs_sheet(ui: &UiRc, sh: &Rc<Shared>, snap: &Snapshot, radius: f32, palette:
             let rows = lines.iter().map(|line| {
                 let err = line.stderr;
                 div()
-                    .flex()
+                    .row()
                     .gap(px(LOG_LINE_GAP_PX))
                     .min_h(px(LOG_LINE_H))
                     .child(div().w(px(2.0)).flex_none().rounded_full().when(err, |el| el.bg(coral.with_alpha(STDERR_RULE_ALPHA).hsla())))
@@ -1439,7 +1585,7 @@ fn logs_sheet(ui: &UiRc, sh: &Rc<Shared>, snap: &Snapshot, radius: f32, palette:
                 .id("ctr-logs")
                 .track_scroll(&l.scroll)
                 .h(px(body_h))
-                .rounded(px(crate::style::concentric(radius, NESTED_RADIUS_INSET_PX).max(crate::style::radius(MIN_NESTED_RADIUS_PX))))
+                .rounded(px(crate::style::concentric(radius, LOG_CARD_PAD_PX).max(crate::style::radius(MIN_NESTED_RADIUS_PX))))
                 .bg(well.hsla())
                 .p(px(LOG_PAD_PX))
                 .overflow_y_scroll()
@@ -1452,7 +1598,15 @@ fn logs_sheet(ui: &UiRc, sh: &Rc<Shared>, snap: &Snapshot, radius: f32, palette:
                 .into_any_element()
         }
     };
-    div().h(px(LOGS_H)).flex().flex_col().gap(px(LOG_GAP_PX)).child(toolbar).child(body).into_any_element()
+    tonal_card(palette.surface_container_low, radius, palette)
+        .h(px(LOGS_H))
+        .p(px(LOG_CARD_PAD_PX))
+        .flex()
+        .flex_col()
+        .gap(px(LOG_GAP_PX))
+        .child(toolbar)
+        .child(body)
+        .into_any_element()
 }
 
 // ── Panel ────────────────────────────────────────────────────────────────
@@ -1548,7 +1702,8 @@ impl View {
         let snap = sh.snapshot();
         let shape = PanelShape::of(cx);
         let card_r = shape.inner(PAD);
-        let row_r = (card_r - ROW_RADIUS_INSET_PX).max(MIN_ROW_RADIUS_PX);
+        let row_r = crate::style::radius(ROW_RADIUS_PX);
+        let child_r = crate::style::radius(CHILD_RADIUS_PX);
         let now = chrono::Utc::now().timestamp();
         let accent = readable(palette.primary, palette);
         let stopped_too = show_stopped(cx);
@@ -1576,24 +1731,23 @@ impl View {
         // ── Header ───────────────────────────────────────────────────────
         let running = snap.running();
         let engine = snap.endpoint.as_ref().map(|e| e.engine);
-        let subtitle = match (&snap.error, engine, snap.listed) {
-            (Some(e), _, _) => e.message(),
-            (None, Some(eng), Some(_)) => {
-                let name = match &snap.version {
-                    Some(v) if !v.is_empty() => format!("{} {v}", eng.label()),
-                    _ => eng.label().to_string(),
-                };
-                tf("{engine} · {running} running of {total}", &[("engine", &name), ("running", &running), ("total", &snap.containers.len())])
-            }
+        let engine_name = match (engine, &snap.version) {
+            (Some(eng), Some(v)) if !v.is_empty() => format!("{} {v}", eng.label()),
+            (Some(eng), _) => eng.label().to_string(),
             _ => t("Connecting…").to_string(),
         };
-        let mut trailing = div().flex().items_center().gap(px(INLINE_GAP_PX));
+        let subtitle = match (&snap.error, engine, snap.listed) {
+            (Some(e), _, _) => e.message(),
+            (None, Some(_), Some(_)) => tf("{running} of {count} running", &[("running", &running), ("count", &snap.containers.len())]),
+            _ => t("Connecting…").to_string(),
+        };
+        let mut trailing = div().row().items_center().gap(px(INLINE_GAP_PX));
         if snap.endpoints.len() > 1
             && let Some(current) = engine
         {
             let items: Vec<(Engine, &'static str, &'static str)> = snap.endpoints.iter().map(|e| (e.engine, e.engine.label(), "")).collect();
             let sh2 = sh.clone();
-            trailing = trailing.child(segmented("ctr-engine", &items, current, palette, move |e, _, cx| {
+            trailing = trailing.child(segmented("ctr-engine", &items, current, HEADER_CONTROL_H_PX, palette, move |e, _, cx| {
                 sh2.monitor.use_engine(e);
                 sh2.views.notify(cx);
             }));
@@ -1605,18 +1759,18 @@ impl View {
             trailing = trailing.child(
                 div()
                     .id("ctr-group")
-                    .h(px(BUTTON_PX))
+                    .h(px(HEADER_CONTROL_H_PX))
                     .px(px(BUSY_PAD_X_PX))
                     .flex_none()
                     .rounded_full()
-                    .flex()
+                    .row()
                     .items_center()
                     .gap(px(BUTTON_GAP_PX))
                     .cursor_pointer()
                     .text_size(px(BUTTON_TEXT_PX))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .when(on, |el| el.bg(accent.with_alpha(alpha(SEG_ACTIVE, palette)).hsla()).text_color(accent.hsla()))
-                    .when(!on, |el| el.bg(palette.on_surface.with_alpha(BUSY_FILL_ALPHA).hsla()).text_color(palette.on_surface_variant.hsla()).hover(move |s| s.bg(hover.hsla())))
+                    .when(on, |el| el.bg(palette.surface_container_high.hsla()).text_color(accent.hsla()))
+                    .when(!on, |el| el.bg(palette.on_surface.with_alpha(TOGGLE_OFF_ALPHA).hsla()).text_color(palette.on_surface_variant.hsla()).hover(move |s| s.bg(hover.hsla())))
                     .child(icon("grid", SMALL_ICON_PX, if on { accent } else { palette.on_surface_variant }))
                     .child(t("Projects"))
                     .on_click(move |_, _, cx| {
@@ -1628,7 +1782,24 @@ impl View {
                     }),
             );
         }
-        let head = header("box", accent, t("Containers"), subtitle, palette, Some(trailing.into_any_element()));
+        let head = div()
+            .h(px(HEADER_H))
+            .row()
+            .items_center()
+            .gap(px(HEADER_GAP_PX))
+            .child(seat("box", HEADER_SEAT_PX, HEADER_SEAT_RADIUS_PX, palette.primary_container, accent))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .flex()
+                    .flex_col()
+                    .gap(px(HEADER_TITLE_GAP_PX))
+                    .text_start()
+                    .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("Containers")))
+                    .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+            )
+            .child(trailing);
 
         // ── Error state ──────────────────────────────────────────────────
         if let Some(err) = &snap.error {
@@ -1646,7 +1817,7 @@ impl View {
                 .into_any_element();
         }
 
-        // ── Tiles ────────────────────────────────────────────────────────
+        // ── Hero strip ───────────────────────────────────────────────────
         let cores = cores() as f32;
         let cpu_sum: f32 = snap.live.values().filter_map(|l| l.cpu).sum();
         let mem_sum: u64 = snap.live.values().map(|l| l.mem_used).sum();
@@ -1669,38 +1840,40 @@ impl View {
             _ => tf("{stopped} stopped", &[("stopped", &stopped)]),
         };
         let u = ui.borrow();
-        let strip = div()
-            .flex()
-            .gap(px(ROW_INNER_GAP_PX))
-            .child(tile("play", tk("Running"), running.to_string(), counts, None, pair(palette.success_emerald), card_r, palette))
-            .child(tile(
+        let cpu_value: SharedString = if have_cpu { format!("{cpu_sum:.0}%").into() } else { "–".into() };
+        let mem_value: SharedString = if snap.live.is_empty() { "–".into() } else { format_bytes(mem_sum).into() };
+        let strip = tonal_card(palette.surface_container_low, card_r, palette)
+            .h(px(HERO_H))
+            .px(px(HERO_PAD_X_PX))
+            .row()
+            .items_center()
+            .gap(px(HERO_GAP_PX))
+            .child(hero_runtime(snap.listed.is_some(), engine_name, running, counts, palette))
+            .child(hero_stat(
                 "cpu",
                 tk("CPU"),
-                if have_cpu { format!("{cpu_sum:.0}%") } else { "–".into() },
+                cpu_value,
                 if have_cpu { tf("of {cores} cores", &[("cores", &cores)]) } else { t("sampling…").to_string() },
-                Some(&u.cpu),
+                &u.cpu,
                 pair(palette.primary),
-                card_r,
                 palette,
             ))
-            .child(tile(
+            .child(hero_stat(
                 "memory",
                 tk("Memory"),
-                if snap.live.is_empty() { "–".into() } else { format_bytes(mem_sum) },
+                mem_value,
                 if mem_total > 0 { tf("of {total}", &[("total", &format_bytes(mem_total))]) } else { t("sampling…").to_string() },
-                Some(&u.mem),
+                &u.mem,
                 pair(palette.tertiary),
-                card_r,
                 palette,
             ));
         let logs_open = u.logs.is_some();
         let (filter, grouped) = (u.filter, u.grouped);
         drop(u);
 
-        let base_h = PAD * 2.0 + HEADER_H + GAP + TILE_H + GAP;
         let p = &self.p;
         if logs_open {
-            self.set_height(base_h + LOGS_H);
+            self.set_height(PAD * 2.0 + HEADER_H + GAP + HERO_H + GAP + LOGS_H);
             return div()
                 .relative()
                 .size_full()
@@ -1743,7 +1916,7 @@ impl View {
                         list_h += ROW_H + ROW_GAP;
                     }
                 } else {
-                    let els = project_rows(g, &snap, ui, sh, palette, scale, row_r, now);
+                    let els = project_rows(g, &snap, ui, sh, palette, scale, row_r, child_r, now);
                     list_h += ROW_H + ROW_GAP + (els.len() - 1) as f32 * (CHILD_H + ROW_GAP);
                     rows.extend(els);
                 }
@@ -1758,25 +1931,35 @@ impl View {
         drop(cache);
         let more = entries.saturating_sub(ROWS);
         let empty = rows.is_empty();
-        let list_h = if empty { EMPTY_H } else { list_h.min(LIST_MAX_H) };
-        self.set_height(base_h + SEARCH_H + CONTROLS_GAP_PX + COLS_H + COLUMNS_GAP_PX + list_h + if more > 0 { FOOTER_H } else { 0.0 });
+        let list_view_h = if empty { EMPTY_H } else { list_h.min(LIST_MAX_H) };
+        let list_card_h = if empty { list_view_h } else { list_view_h + LIST_PAD_PX * 2.0 };
+        let footer_h = if more > 0 { FOOTER_H } else { 0.0 };
+        self.set_height(PAD * 2.0 + HEADER_H + GAP + HERO_H + GAP + SEARCH_H + CONTROLS_GAP_PX + COLS_H + COLUMNS_GAP_PX + list_card_h + footer_h);
 
-        let mut controls = div().flex().items_center().gap(px(tokens::SM)).child(search_box(&self.field, &query, palette, cx));
+        let mut controls = div().row().items_center().gap(px(tokens::SM)).child(search_box(&self.field, &query, palette, cx));
         if stopped_too {
             let (ui2, sh2) = (ui.clone(), sh.clone());
-            controls = controls.child(segmented("ctr-filter", &[(Filter::Running, tk("Running"), "play"), (Filter::All, tk("All"), "list-check")], filter, palette, move |f, _, cx| {
-                ui2.borrow_mut().filter = f;
-                sh2.views.notify(cx);
-            }));
+            controls = controls.child(segmented(
+                "ctr-filter",
+                &[(Filter::Running, tk("Running"), "play"), (Filter::All, tk("All"), "list-check")],
+                filter,
+                SEARCH_H,
+                palette,
+                move |f, _, cx| {
+                    ui2.borrow_mut().filter = f;
+                    sh2.views.notify(cx);
+                },
+            ));
         }
 
         let label = |s: &'static str| div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.with_alpha(COLUMN_LABEL_ALPHA).hsla()).child(s);
         let columns = div()
             .h(px(COLS_H))
-            .flex()
+            .row()
             .items_center()
             .gap(px(ROW_INNER_GAP_PX))
-            .px(px(ROW_PAD_X_PX))
+            .pad_start(px(ROW_PAD_X_PX + LIST_PAD_PX))
+            .pad_end(px(ROW_PAD_X_PX + LIST_PAD_PX))
             .child(div().w(px(AVATAR)).flex_none())
             .child(div().flex_1().child(label(t("CONTAINER"))))
             .child(div().w(px(CPU_W)).flex().justify_end().child(label(t("CPU"))))
@@ -1784,23 +1967,39 @@ impl View {
             .child(div().w(px(ACTIONS_W)).flex_none());
 
         let list: AnyElement = if empty {
-            if snap.listed.is_none() {
-                empty_state("box", t("Connecting to the engine…"), t("Reading the container list"), EMPTY_H, palette).into_any_element()
+            let (icon_name, title, hint) = if snap.listed.is_none() {
+                ("box", t("Connecting to the engine…").to_string(), t("Reading the container list").to_string())
             } else if !q.is_empty() {
-                empty_state("search", tf("No container matches \u{201c}{query}\u{201d}", &[("query", &q)]), t("Try a name, image, compose project or ID"), EMPTY_H, palette).into_any_element()
+                ("search", tf("No container matches \u{201c}{query}\u{201d}", &[("query", &q)]), t("Try a name, image, compose project or ID").to_string())
             } else if snap.containers.is_empty() {
-                empty_state("box", t("No containers yet"), t("Containers you create with docker or podman appear here"), EMPTY_H, palette).into_any_element()
+                ("box", t("No containers yet").to_string(), t("Containers you create with docker or podman appear here").to_string())
             } else {
-                empty_state("pause", t("Nothing is running"), tf("{count} stopped containers — show All to start one", &[("count", &snap.containers.len())]), EMPTY_H, palette).into_any_element()
-            }
+                ("pause", t("Nothing is running").to_string(), tf("{count} stopped containers — show All to start one", &[("count", &snap.containers.len())]))
+            };
+            tonal_card(palette.surface_container_low, card_r, palette)
+                .h(px(list_view_h))
+                .flex()
+                .flex_col()
+                .child(empty_state(icon_name, title, hint, list_view_h, palette))
+                .into_any_element()
         } else {
-            let fill = crate::shell::frame_color(palette);
+            let fade = palette.surface_container_low;
             let clipped = list_h >= LIST_MAX_H - SIZE_EPSILON_PX;
-            div()
-                .relative()
-                .h(px(list_h))
-                .child(div().id("ctr-list").size_full().overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP)).children(rows))
-                .when(clipped, |el| el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_H_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill))))
+            tonal_card(palette.surface_container_low, card_r, palette)
+                .h(px(list_card_h))
+                .p(px(LIST_PAD_PX))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .relative()
+                        .h(px(list_view_h))
+                        .child(div().id("ctr-list").size_full().overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP)).children(rows))
+                        // Soft fade where the list scrolls under the card edge.
+                        .when(clipped, |el| {
+                            el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_H_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fade.with_alpha(0.0), fade)))
+                        }),
+                )
                 .into_any_element()
         };
 
@@ -1822,15 +2021,16 @@ impl View {
                 div().flex().flex_col().gap(px(COLUMNS_GAP_PX)).child(columns).child(list).when(more > 0, |el| {
                     el.child(
                         div()
-                            .h(px(FOOTER_H - COLUMNS_GAP_PX))
-                            .flex()
+                            .h(px(FOOTER_H - FOOTER_INSET_PX))
+                            .row()
                             .items_center()
                             .justify_center()
-                            .gap(px(INLINE_GAP_PX))
+                            .gap(px(FOOTER_GAP_PX))
+                            .font_features(tabular_nums())
                             .text_size(px(text::LABEL))
                             .text_color(palette.on_surface_variant.hsla())
                             .child(icon("search", FOOTER_ICON_PX, palette.on_surface_variant))
-                            .child(tf("+{count} more — refine the search", &[("count", &more)])),
+                            .child(tf("+{count} more — refine the search", &[("count", &ltr_isolate(&more.to_string()))])),
                     )
                 }),
             ))

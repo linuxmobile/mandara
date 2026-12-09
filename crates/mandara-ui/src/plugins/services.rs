@@ -33,9 +33,10 @@ use serde_json::json;
 
 use super::model_view as fn_view;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, EXPIRY_MARGIN, HEADER_CHIP_PX, HEADER_H, PARTNER_HUE_DEG, PanelShape, SMALL_ICON_PX, ViewSet,
-    alpha, empty_state, glass_card, glow, header, readable, redraw_in,
+    ANGLE_DOWN_DEG, EXPIRY_MARGIN, HEADER_CHIP_PX, HEADER_H, PanelShape, SMALL_ICON_PX, ViewSet, alpha, empty_state, glow, readable,
+    redraw_in, rim,
 };
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::fonts::tabular_nums;
 use crate::icons::icon;
 use crate::kit::{icon_button, reveal, text, tokens};
@@ -51,12 +52,12 @@ pub const JOURNAL_LINES_RANGE: (i64, i64) = (10, 200);
 const PANEL_W: f32 = 600.0;
 const PAD: f32 = 14.0;
 const GAP: f32 = 12.0;
-const TILE_H: f32 = 68.0;
 const SEARCH_H: f32 = 36.0;
 const CONTROLS_GAP: f32 = 10.0;
-const ROW_H: f32 = 52.0;
+const ROW_H: f32 = 56.0;
 const ROW_GAP: f32 = 2.0;
-const AVATAR: f32 = 34.0;
+/// Inset of the rows inside the list card.
+const LIST_PAD_PX: f32 = 4.0;
 /// Rows visible before the list scrolls (the cut half row hints at more).
 const VISIBLE_ROWS: f32 = 7.5;
 /// Visible list height before it scrolls.
@@ -65,7 +66,7 @@ const EMPTY_H: f32 = 196.0;
 const FOOTER_H: f32 = 26.0;
 /// Detail sheet under a selected unit.
 const SHEET_PAD: f32 = 12.0;
-const ACTIONS_H: f32 = 30.0;
+const ACTIONS_H: f32 = 32.0;
 const JOURNAL_HEAD_H: f32 = 22.0;
 const JOURNAL_H: f32 = 196.0;
 const JOURNAL_LINE_H: f32 = 17.0;
@@ -106,82 +107,86 @@ const SIZE_EPSILON_PX: f32 = 0.5;
 // Visual tokens of this panel (px unless noted; alpha pairs are
 // `(dark, light)`).
 /// Small tinted label badge (unit kind, file state).
-const BADGE_H_PX: f32 = 16.0;
-const BADGE_PAD_X_PX: f32 = 6.0;
+const BADGE_H_PX: f32 = 18.0;
+const BADGE_PAD_X_PX: f32 = 7.0;
 const BADGE_TEXT_PX: f32 = 10.0;
 const BADGE_TINT: (f32, f32) = (0.14, 0.1);
 /// Label size of buttons and segments: half a step above the label size.
 const BUTTON_TEXT_PX: f32 = text::LABEL + 0.5;
-/// State avatar: radius and glyph as fractions of its side, fill alphas.
-const AVATAR_RADIUS_FRAC: f32 = 0.32;
-const AVATAR_GLYPH_FRAC: f32 = 0.44;
-const AVATAR_FILL: (f32, f32) = (0.14, 0.11);
+/// Glyph share of a seat's side.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+/// State seat: side, radius as a share of it, and fill alpha.
+const SEAT_PX: f32 = 36.0;
+const SEAT_RADIUS_FRAC: f32 = 0.34;
+const SEAT_FILL: (f32, f32) = (0.16, 0.12);
 /// State pill: height, padding, gap, dot, fill and dot glow.
-const PILL_H_PX: f32 = 22.0;
-const PILL_PAD_X_PX: f32 = 9.0;
+const PILL_H_PX: f32 = 24.0;
+const PILL_PAD_X_PX: f32 = 10.0;
 const PILL_GAP_PX: f32 = 6.0;
 const DOT_PX: f32 = 6.0;
-const PILL_FILL: (f32, f32) = (0.12, 0.09);
+const PILL_FILL: (f32, f32) = (0.14, 0.1);
 const DOT_GLOW: (f32, f32) = (0.5, 6.0);
 const SUBSTATE_ALPHA: f32 = 0.85;
 /// Unit rows.
-const ROW_PAD_X_PX: f32 = 8.0;
-const ROW_INNER_GAP_PX: f32 = 10.0;
-const ROW_HOVER: (f32, f32) = (0.05, 0.04);
-const ROW_SELECTED: (f32, f32) = (0.1, 0.08);
-const LINE_GAP_PX: f32 = 1.0;
+const ROW_PAD_X_PX: f32 = 10.0;
+const ROW_INNER_GAP_PX: f32 = 12.0;
+const ROW_HOVER: (f32, f32) = (0.06, 0.05);
+const ROW_SELECTED: (f32, f32) = (0.14, 0.11);
+/// A failed row's coral wash.
+const ROW_FAILED: (f32, f32) = (0.06, 0.05);
+const LINE_GAP_PX: f32 = 2.0;
 const INLINE_GAP_PX: f32 = 6.0;
 const MUTED_TEXT_ALPHA: f32 = 0.82;
-/// Action buttons in the sheet: padding, gap, armed glow (alpha, blur, y).
-const ACTION_PAD_X_PX: f32 = 12.0;
-const ACTION_GAP_PX: f32 = 5.0;
+/// Hero strip: padding, its stat row, the gaps and the value sizes.
+const HERO_PAD_X_PX: f32 = 16.0;
+const HERO_PAD_Y_PX: f32 = 14.0;
+const HERO_ROW_H_PX: f32 = 44.0;
+const HERO_GAP_PX: f32 = 10.0;
+const HERO_STAT_GAP_PX: f32 = 20.0;
+const HERO_MAIN_VALUE_PX: f32 = text::HEADLINE;
+const HERO_VALUE_PX: f32 = 20.0;
+const HERO_VALUE_LINE: f32 = 1.0;
+/// Height of the hero strip: the counts over the filter pills.
+const HERO_H: f32 = HERO_PAD_Y_PX * 2.0 + HERO_ROW_H_PX + HERO_GAP_PX + SEARCH_H;
+/// Action pills in the sheet: padding, gap, armed glow, tonal fills and the
+/// press mix of a filled one.
+const ACTION_PAD_X_PX: f32 = 13.0;
+const ACTION_GAP_PX: f32 = 6.0;
 const ARMED_GLOW: (f32, f32, f32) = (0.3, 8.0, 1.0);
-const ACTION_FILL: (f32, f32) = (0.16, 0.11);
-const ACTION_HOVER: (f32, f32) = (0.26, 0.18);
+const ACTION_FILL: (f32, f32) = (0.16, 0.12);
+const ACTION_HOVER: (f32, f32) = (0.26, 0.2);
 const BUSY_FILL_ALPHA: f32 = 0.06;
-/// Journal: timestamp column width / alpha, well padding and fill.
+const PRESS_MIX: f32 = 0.08;
+/// Journal: timestamp column width / alpha and well padding.
 const JOURNAL_TIME_W_PX: f32 = 92.0;
 const JOURNAL_TIME_ALPHA: f32 = 0.75;
 const JOURNAL_PAD_X_PX: f32 = 10.0;
 const JOURNAL_PAD_Y_PX: f32 = 8.0;
 const JOURNAL_LINE_GAP_PX: f32 = 2.0;
-const JOURNAL_WELL: (f32, f32) = (0.045, 0.04);
 const UPDATING_ALPHA: f32 = 0.7;
 /// Quiet one-line states inside the journal well.
 const QUIET_PAD_X_PX: f32 = 16.0;
 const QUIET_ICON_PX: f32 = 14.0;
+const QUIET_SEAT_PX: f32 = 28.0;
 /// Sheet: horizontal / bottom inset, lock hint glyph, nested radius inset.
 const SHEET_INSET_PX: f32 = 4.0;
 const HINT_ICON_PX: f32 = 11.0;
 const NESTED_RADIUS_INSET_PX: f32 = 4.0;
 const MIN_NESTED_RADIUS_PX: f32 = 8.0;
-/// Tiles: padding, gradient alphas, glyph, value size / line height,
-/// caption size.
-const TILE_PAD_X_PX: f32 = 12.0;
-const TILE_PAD_Y_PX: f32 = 10.0;
-const TILE_ICON_RADIUS_PX: f32 = 12.0;
-const TILE_ICON_FILL: (f32, f32) = (0.2, 0.1);
-const TILE_ICON_PX: f32 = 17.0;
-const TILE_VALUE_PX: f32 = 20.0;
-const TILE_VALUE_LINE_PX: f32 = 24.0;
-const TILE_CAPTION_PX: f32 = 10.5;
-/// Segmented controls: segment padding / radius, scope toggle height,
-/// group padding / radius / fill, hover wash.
-const SEG_PAD_X_PX: f32 = 10.0;
-const SEG_RADIUS_PX: f32 = 9.0;
+/// Segmented controls: segment padding / gap, group inset / gap, scope
+/// toggle and segment heights.
+const SEG_PAD_X_PX: f32 = 11.0;
 const SEG_GAP_PX: f32 = 5.0;
 const SEG_INSET_PX: f32 = 3.0;
 const SCOPE_SEG_H_PX: f32 = 24.0;
 const SCOPE_TOGGLE_H_PX: f32 = 30.0;
-const SEGMENTS_RADIUS_PX: f32 = 12.0;
 const SEGMENTS_GAP_PX: f32 = 2.0;
-const SEGMENTS_FILL: (f32, f32) = (0.05, 0.045);
-const SEG_ACTIVE: (f32, f32) = (0.18, 0.13);
-const SEG_HOVER_ALPHA: f32 = 0.05;
+const SEG_HOVER_ALPHA: f32 = 0.06;
 /// Search field.
 const SEARCH_PAD_L_PX: f32 = 12.0;
 const SEARCH_PAD_R_PX: f32 = 2.0;
-const SEARCH_RADIUS_PX: f32 = 12.0;
+/// The search is a full pill at its height.
+const SEARCH_RADIUS_PX: f32 = SEARCH_H / 2.0;
 const SEARCH_ICON_PX: f32 = 14.0;
 const CLEAR_BUTTON_PX: f32 = 26.0;
 /// Toast: height, padding, shadow (alpha pair, blur, y), icon disc.
@@ -199,7 +204,7 @@ const TOAST_SIDE_PADS: f32 = 4.0;
 const LIST_FADE_H_PX: f32 = 22.0;
 const FOOTER_ICON_PX: f32 = 11.0;
 /// Rows sit this far inside the card radius, never rounder than the min.
-const ROW_RADIUS_INSET_PX: f32 = 2.0;
+const ROW_RADIUS_INSET_PX: f32 = 4.0;
 const MIN_ROW_RADIUS_PX: f32 = 10.0;
 /// Chip: glyph and failed-count badge.
 const CHIP_GAP_PX: f32 = 4.0;
@@ -229,7 +234,9 @@ struct JournalRow {
 
 impl JournalRow {
     fn new(l: JournalLine) -> Self {
-        Self { time: l.timestamp_us.map(format_time).unwrap_or_default().into(), message: l.message.into(), priority: l.priority }
+        // Timestamps are formatted (and isolated for right-to-left layouts)
+        // once here, on the reader thread, never on every frame.
+        Self { time: l.timestamp_us.map(format_time).map(|t| ltr_isolate(&t)).unwrap_or_default().into(), message: l.message.into(), priority: l.priority }
     }
 }
 
@@ -240,7 +247,7 @@ struct Journal {
     loading: bool,
 }
 
-/// The filtered, ordered rows of one unit list plus its tile counts,
+/// The filtered, ordered rows of one unit list plus its hero counts,
 /// recomputed only when the list, query or filters change.
 struct VisibleCache {
     key: (Scope, u64, String, Filter, bool),
@@ -527,6 +534,47 @@ fn ink_on(bg: Color) -> Color {
     if bg.lightness() > INK_FLIP_LIGHTNESS { Color::oklch(DARK_INK.0, DARK_INK.1, bg.hue()) } else { Color::oklch(LIGHT_INK_L, 0.0, 0.0) }
 }
 
+/// A tonal card: the shared card surface over a flat palette fill.
+fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> gpui::Div {
+    use crate::components::surfaces::{CardSurface as _, Fill};
+    div().clipped_card_surface(crate::style::radius(radius), Fill(fill, None), rim(palette), palette)
+}
+
+/// A glyph on its rounded tonal seat.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> gpui::Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(side * SEAT_RADIUS_FRAC)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// The panel header: a glyph seat in the one strong tone, the title and the
+/// supporting line, with the scope switch trailing.
+fn panel_header(subtitle: String, trailing: AnyElement, palette: &MandaraPalette) -> gpui::Div {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(seat("server", HEADER_CHIP_PX, palette.primary_container, readable(palette.primary, palette)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .text_start()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("Services")))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+        )
+        .child(trailing)
+}
+
 fn health_color(h: Health, palette: &MandaraPalette) -> Color {
     match h {
         Health::Active => palette.success_emerald,
@@ -590,7 +638,7 @@ fn visible_indices(units: &[Unit], query: &str, filter: Filter, all_types: bool)
     out.into_iter().map(|(i, _)| i).collect()
 }
 
-/// [`visible`] as indices plus the tile counts, for [`VisibleCache`].
+/// [`visible`] as indices plus the hero counts, for [`VisibleCache`].
 fn visible_cache(units: &[Unit], key: (Scope, u64, String, Filter, bool)) -> VisibleCache {
     let (_, _, q, filter, all_types) = &key;
     let rows: Rc<[usize]> = visible_indices(units, q, *filter, *all_types).into();
@@ -631,19 +679,19 @@ fn file_state_badge(state: Option<&str>, palette: &MandaraPalette) -> Option<Any
     }
 }
 
-/// State glyph on a tinted tile.
-fn avatar(h: Health, palette: &MandaraPalette) -> AnyElement {
+/// The state seat: the health glyph on its tinted square.
+fn state_seat(h: Health, palette: &MandaraPalette) -> AnyElement {
     let c = health_color(h, palette);
     let fg = readable(c, palette);
     div()
-        .size(px(AVATAR))
+        .size(px(SEAT_PX))
         .flex_none()
-        .rounded(px(crate::style::radius(AVATAR * AVATAR_RADIUS_FRAC)))
-        .bg(c.with_alpha(alpha(AVATAR_FILL, palette)).hsla())
+        .rounded(px(crate::style::radius(SEAT_PX * SEAT_RADIUS_FRAC)))
+        .bg(c.with_alpha(alpha(SEAT_FILL, palette)).hsla())
         .flex()
         .items_center()
         .justify_center()
-        .child(icon(health_icon(h), AVATAR * AVATAR_GLYPH_FRAC, fg))
+        .child(icon(health_icon(h), SEAT_PX * SEAT_GLYPH_SHARE, fg))
         .into_any_element()
 }
 
@@ -657,7 +705,7 @@ fn state_pill(u: &Unit, palette: &MandaraPalette) -> AnyElement {
         .h(px(PILL_H_PX))
         .px(px(PILL_PAD_X_PX))
         .rounded_full()
-        .flex()
+        .row()
         .items_center()
         .gap(px(PILL_GAP_PX))
         .bg(c.with_alpha(alpha(PILL_FILL, palette)).hsla())
@@ -674,7 +722,9 @@ fn state_pill(u: &Unit, palette: &MandaraPalette) -> AnyElement {
 fn unit_row(u: &Unit, index: usize, scope: Scope, m: &Shared, palette: &MandaraPalette, radius: f32) -> AnyElement {
     let key: UnitKey = (scope, u.name.clone());
     let selected = m.borrow().selected.as_ref() == Some(&key);
+    let failed = u.health() == Health::Failed;
     let hover = palette.on_surface.with_alpha(alpha(ROW_HOVER, palette));
+    let failed_wash = palette.urgent_coral.with_alpha(alpha(ROW_FAILED, palette));
     let sel = readable(palette.primary, palette).with_alpha(alpha(ROW_SELECTED, palette));
     let m2 = m.clone();
     div()
@@ -683,13 +733,13 @@ fn unit_row(u: &Unit, index: usize, scope: Scope, m: &Shared, palette: &MandaraP
         .flex_none()
         .px(px(ROW_PAD_X_PX))
         .rounded(px(radius))
-        .flex()
+        .row()
         .items_center()
         .gap(px(ROW_INNER_GAP_PX))
         .cursor_pointer()
         .when(selected, |el| el.bg(sel.hsla()))
-        .when(!selected, |el| el.hover(move |s| s.bg(hover.hsla())))
-        .child(avatar(u.health(), palette))
+        .when(!selected, |el| el.when(failed, |el| el.bg(failed_wash.hsla())).hover(move |s| s.bg(hover.hsla())))
+        .child(state_seat(u.health(), palette))
         .child(
             div()
                 .flex_1()
@@ -697,9 +747,10 @@ fn unit_row(u: &Unit, index: usize, scope: Scope, m: &Shared, palette: &MandaraP
                 .flex()
                 .flex_col()
                 .gap(px(LINE_GAP_PX))
+                .text_start()
                 .child(
                     div()
-                        .flex()
+                        .row()
                         .items_center()
                         .gap(px(INLINE_GAP_PX))
                         .min_w(px(0.0))
@@ -709,7 +760,7 @@ fn unit_row(u: &Unit, index: usize, scope: Scope, m: &Shared, palette: &MandaraP
                 )
                 .child(
                     div()
-                        .text_size(px(text::LABEL))
+                        .text_size(px(text::BODY_S))
                         .text_color(palette.on_surface_variant.with_alpha(MUTED_TEXT_ALPHA).hsla())
                         .truncate()
                         .child(if u.description.is_empty() { u.name.clone() } else { u.description.clone() }),
@@ -737,36 +788,39 @@ fn unit_row(u: &Unit, index: usize, scope: Scope, m: &Shared, palette: &MandaraP
 
 /// One action button in the detail sheet. Stop / Disable arm first.
 fn action_button(m: &Shared, key: &UnitKey, action: UnitAction, palette: &MandaraPalette) -> AnyElement {
-    let (label, glyph, tint, needs_arm): (&str, &'static str, Color, bool) = match action {
-        UnitAction::Start => (tk("Start"), "play", palette.success_emerald, false),
-        UnitAction::Stop => (tk("Stop"), "stop", palette.urgent_coral, true),
-        UnitAction::Restart => (tk("Restart"), "restart", palette.primary, false),
-        UnitAction::Enable => (tk("Enable"), "check", palette.tertiary, false),
-        UnitAction::Disable => (tk("Disable"), "close", palette.urgent_coral, true),
+    let (label, glyph, tint, needs_arm, filled): (&str, &'static str, Color, bool, bool) = match action {
+        UnitAction::Start => (tk("Start"), "play", palette.primary, false, true),
+        UnitAction::Stop => (tk("Stop"), "stop", palette.urgent_coral, true, false),
+        UnitAction::Restart => (tk("Restart"), "restart", palette.primary, false, true),
+        UnitAction::Enable => (tk("Enable"), "check", palette.tertiary, false, false),
+        UnitAction::Disable => (tk("Disable"), "close", palette.urgent_coral, true, false),
     };
     let armed = m.borrow().armed(key, action);
     let soft = readable(tint, palette);
-    let ink = ink_on(tint);
     use crate::components::buttons::{Ink, designed};
     let (m, key) = (m.clone(), key.clone());
     let id = ElementId::Name(SharedString::from(format!("svc-act-{}", action.as_str())));
-    let (fill, hover) = (tint.with_alpha(alpha(ACTION_FILL, palette)), tint.with_alpha(alpha(ACTION_HOVER, palette)));
-    // Armed it is filled with its tint (the classic one glows too).
-    let ink_of = if armed { Ink { bg: Some(tint), hover: tint, outline: None } } else { Ink { bg: Some(fill), hover, outline: None } };
+    // One filled primary action; the rest are tonal, destructive ones coral.
+    let solid = if armed { tint } else { soft };
+    let fill = if filled || armed { solid } else { tint.with_alpha(alpha(ACTION_FILL, palette)) };
+    let hover = if filled || armed { solid.mix(palette.on_surface, PRESS_MIX) } else { tint.with_alpha(alpha(ACTION_HOVER, palette)) };
+    let fg = if filled || armed { ink_on(solid) } else { soft };
+    let ink_of = Ink { bg: Some(fill), hover, outline: None };
     let el = div().id(id.clone()).h(px(ACTIONS_H)).px(px(ACTION_PAD_X_PX)).flex_none();
     designed(el, id, ACTIONS_H, false, ink_of, Some(palette), |el| {
         el.rounded_full()
-            .when(armed, |el| el.bg(tint.hsla()).shadow(vec![glow(tint.with_alpha(ARMED_GLOW.0), ARMED_GLOW.1, 0.0, ARMED_GLOW.2)]))
-            .when(!armed, |el| el.bg(fill.hsla()).hover(move |s| s.bg(hover.hsla())))
+            .bg(fill.hsla())
+            .when(armed, |el| el.shadow(vec![glow(tint.with_alpha(ARMED_GLOW.0), ARMED_GLOW.1, 0.0, ARMED_GLOW.2)]))
+            .when(!armed, |el| el.hover(move |s| s.bg(hover.hsla())))
     })
-        .flex()
+        .row()
         .items_center()
         .gap(px(ACTION_GAP_PX))
         .cursor_pointer()
         .text_size(px(BUTTON_TEXT_PX))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(if armed { ink.hsla() } else { soft.hsla() })
-        .child(icon(if armed { "check" } else { glyph }, SMALL_ICON_PX, if armed { ink } else { soft }))
+        .text_color(fg.hsla())
+        .child(icon(if armed { "check" } else { glyph }, SMALL_ICON_PX, fg))
         .child(if armed { t("Confirm").to_string() } else { tr(label) })
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
@@ -812,7 +866,7 @@ fn journal_view(m: &Shared, key: &UnitKey, palette: &MandaraPalette, radius: f32
             let rows = lines.iter().rev().map(|l| {
                 let c = priority_color(l.priority, palette);
                 div()
-                    .flex()
+                    .ltr_row()
                     .gap(px(ROW_INNER_GAP_PX))
                     .min_h(px(JOURNAL_LINE_H))
                     .line_height(px(JOURNAL_LINE_H))
@@ -853,12 +907,12 @@ fn journal_view(m: &Shared, key: &UnitKey, palette: &MandaraPalette, radius: f32
         .child(
             div()
                 .h(px(JOURNAL_HEAD_H))
-                .flex()
+                .row()
                 .items_center()
                 .justify_between()
                 .child(
                     div()
-                        .flex()
+                        .row()
                         .items_center()
                         .gap(px(INLINE_GAP_PX))
                         .child(icon("note", SMALL_ICON_PX, palette.on_surface_variant))
@@ -870,21 +924,31 @@ fn journal_view(m: &Shared, key: &UnitKey, palette: &MandaraPalette, radius: f32
                     notify(&m2, cx);
                 })),
         )
-        .child(div().h(px(JOURNAL_H)).rounded(px(radius)).bg(palette.on_surface.with_alpha(alpha(JOURNAL_WELL, palette)).hsla()).child(body))
+        .child(div().h(px(JOURNAL_H)).rounded(px(radius)).bg(palette.surface_container_low.hsla()).child(body))
         .into_any_element()
 }
 
 fn quiet_line(glyph: &'static str, msg: impl Into<SharedString>, palette: &MandaraPalette) -> AnyElement {
     div()
         .size_full()
-        .flex()
+        .row()
         .items_center()
         .justify_center()
         .gap(px(tokens::SM))
         .px(px(QUIET_PAD_X_PX))
         .text_size(px(text::BODY_S))
         .text_color(palette.on_surface_variant.hsla())
-        .child(icon(glyph, QUIET_ICON_PX, palette.on_surface_variant))
+        .child(
+            div()
+                .size(px(QUIET_SEAT_PX))
+                .flex_none()
+                .rounded_full()
+                .bg(palette.surface_container_high.hsla())
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon(glyph, QUIET_ICON_PX, palette.on_surface_variant)),
+        )
         .child(div().min_w(px(0.0)).child(msg.into()))
         .into_any_element()
 }
@@ -901,7 +965,7 @@ fn detail_sheet(u: &Unit, scope: Scope, m: &Shared, palette: &MandaraPalette, ra
                 .h(px(ACTIONS_H))
                 .px(px(ACTION_PAD_X_PX))
                 .rounded_full()
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(INLINE_GAP_PX))
                 .bg(palette.on_surface.with_alpha(BUSY_FILL_ALPHA).hsla())
@@ -932,11 +996,10 @@ fn detail_sheet(u: &Unit, scope: Scope, m: &Shared, palette: &MandaraPalette, ra
         }
     }
     let hint = match scope {
-        Scope::System => Some(div().flex().items_center().gap(px(ACTION_GAP_PX)).child(icon("lock", HINT_ICON_PX, palette.on_surface_variant)).child(t("Asks for your password")).into_any_element()),
+        Scope::System => Some(div().row().items_center().gap(px(ACTION_GAP_PX)).child(icon("lock", HINT_ICON_PX, palette.on_surface_variant)).child(t("Asks for your password")).into_any_element()),
         Scope::User => None,
     };
-    glass_card(palette)
-        .rounded(px(radius))
+    tonal_card(palette.surface_container, radius, palette)
         .mx(px(SHEET_INSET_PX))
         .mb(px(SHEET_INSET_PX))
         .p(px(SHEET_PAD))
@@ -945,8 +1008,8 @@ fn detail_sheet(u: &Unit, scope: Scope, m: &Shared, palette: &MandaraPalette, ra
         .gap(px(GAP))
         .child(
             div()
-                .h(px(ACTIONS_H))
-                .flex()
+                .min_h(px(ACTIONS_H))
+                .row()
                 .items_center()
                 .gap(px(tokens::SM))
                 .children(actions)
@@ -957,45 +1020,95 @@ fn detail_sheet(u: &Unit, scope: Scope, m: &Shared, palette: &MandaraPalette, ra
         .into_any_element()
 }
 
-fn tile(glyph: &'static str, label: &'static str, value: String, detail: impl Into<SharedString>, tint: Color, radius: f32, palette: &MandaraPalette) -> AnyElement {
-    let accent = readable(tint, palette);
-    glass_card(palette)
-        .rounded(px(radius))
-        .flex_1()
-        .min_w(px(0.0))
-        .h(px(TILE_H))
-        .px(px(TILE_PAD_X_PX))
-        .py(px(TILE_PAD_Y_PX))
+/// One count in the hero strip: a large tabular value over its label, with
+/// an optional quiet caption beside the label.
+fn hero_stat(value: String, label: String, caption: Option<String>, big: bool, tint: Color, palette: &MandaraPalette) -> AnyElement {
+    div()
+        .flex_none()
         .flex()
-        .items_center()
-        .gap(px(tokens::MD))
+        .flex_col()
+        .gap(px(LINE_GAP_PX))
+        .text_start()
         .child(
             div()
-                .size(px(HEADER_CHIP_PX))
-                .flex_none()
-                .rounded(px(crate::style::radius(TILE_ICON_RADIUS_PX)))
-                .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, accent.with_alpha(TILE_ICON_FILL.0), accent.rotate_hue(PARTNER_HUE_DEG).with_alpha(TILE_ICON_FILL.1)))
-                .flex()
+                .font_features(tabular_nums())
+                .line_height(gpui::relative(HERO_VALUE_LINE))
+                .text_size(px(if big { HERO_MAIN_VALUE_PX } else { HERO_VALUE_PX }))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(tint.hsla())
+                .child(ltr_isolate(&value)),
+        )
+        .child(
+            div()
+                .row()
                 .items_center()
-                .justify_center()
-                .child(icon(glyph, TILE_ICON_PX, accent)),
+                .gap(px(tokens::XS))
+                .font_features(tabular_nums())
+                .text_size(px(text::LABEL))
+                .text_color(palette.on_surface_variant.hsla())
+                .child(label)
+                .when_some(caption, |el, c| el.child(div().text_color(palette.on_surface_variant.with_alpha(MUTED_TEXT_ALPHA).hsla()).child(c))),
         )
+        .into_any_element()
+}
+
+/// A status pill: glyph + word, never colour alone.
+fn status_pill(glyph: &'static str, word: String, tint: Color, palette: &MandaraPalette) -> AnyElement {
+    let ink = readable(tint, palette);
+    div()
+        .flex_none()
+        .h(px(PILL_H_PX))
+        .px(px(PILL_PAD_X_PX))
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(PILL_GAP_PX))
+        .bg(tint.with_alpha(alpha(PILL_FILL, palette)).hsla())
+        .child(icon(glyph, SMALL_ICON_PX, ink))
+        .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).child(word))
+        .into_any_element()
+}
+
+/// The panel's hero: the failed / running / enabled counts as one expressive
+/// strip, the summary pill and the filters as connected segments.
+#[allow(clippy::too_many_arguments)]
+fn hero(running: usize, failed: usize, enabled: usize, typed: usize, loaded: bool, unreachable: bool, m: &Shared, palette: &MandaraPalette, radius: f32) -> AnyElement {
+    let num = |n: usize| if loaded { n.to_string() } else { "–".to_string() };
+    let failed_tint = if failed > 0 && loaded { palette.urgent_coral } else { palette.on_surface_variant };
+    let (glyph, word, tint) = if unreachable {
+        ("alert", t("Can't reach systemd").to_string(), palette.warning_amber)
+    } else if !loaded {
+        ("timer", t("loading…").to_string(), palette.on_surface_variant)
+    } else if failed > 0 {
+        ("alert", t("Needs attention").to_string(), palette.urgent_coral)
+    } else {
+        ("check", t("All clear").to_string(), palette.success_emerald)
+    };
+    tonal_card(palette.surface_container_low, radius, palette)
+        .px(px(HERO_PAD_X_PX))
+        .py(px(HERO_PAD_Y_PX))
+        .flex()
+        .flex_col()
+        .gap(px(HERO_GAP_PX))
         .child(
             div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(crate::bidi::paragraph(tr(label))))
-                .child(div().font_features(tabular_nums()).text_size(px(TILE_VALUE_PX)).line_height(px(TILE_VALUE_LINE_PX)).font_weight(FontWeight::MEDIUM).child(value))
-                .child(div().font_features(tabular_nums()).text_size(px(TILE_CAPTION_PX)).text_color(palette.on_surface_variant.hsla()).truncate().child(detail.into())),
+                .h(px(HERO_ROW_H_PX))
+                .row()
+                .items_center()
+                .gap(px(HERO_STAT_GAP_PX))
+                .child(hero_stat(num(failed), t("Failed").to_string(), None, true, failed_tint, palette))
+                .child(hero_stat(num(running), t("Running").to_string(), loaded.then(|| tf("of {total} loaded", &[("total", &typed)])), false, palette.on_surface, palette))
+                .child(hero_stat(num(enabled), t("Enabled").to_string(), None, false, palette.on_surface, palette))
+                .child(div().flex_1())
+                .child(status_pill(glyph, word, tint, palette)),
         )
+        .child(filter_segments(m, palette))
         .into_any_element()
 }
 
 /// System / User switch with a coral dot on a scope that has failures.
 fn scope_toggle(m: &Shared, current: Scope, palette: &MandaraPalette) -> AnyElement {
-    let accent = readable(palette.primary, palette);
+    let ink = readable(palette.primary, palette);
     let failed_in = |s: Scope| m.borrow().failed.get(&s).copied().unwrap_or(0) > 0;
     let seg = |label: &'static str, which: Scope| {
         let active = current == which;
@@ -1006,14 +1119,14 @@ fn scope_toggle(m: &Shared, current: Scope, palette: &MandaraPalette) -> AnyElem
             .id(label)
             .h(px(SCOPE_SEG_H_PX))
             .px(px(SEG_PAD_X_PX))
-            .rounded(px(crate::style::radius(SEG_RADIUS_PX)))
-            .flex()
+            .rounded_full()
+            .row()
             .items_center()
             .gap(px(SEG_GAP_PX))
             .cursor_pointer()
             .text_size(px(BUTTON_TEXT_PX))
             .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-            .when(active, |el| el.bg(accent.with_alpha(alpha(SEG_ACTIVE, palette)).hsla()).text_color(accent.hsla()))
+            .when(active, |el| el.bg(palette.primary_container.hsla()).text_color(ink.hsla()))
             .when(!active, |el| el.text_color(palette.on_surface_variant.hsla()).hover(move |s| s.bg(hover.hsla())))
             .child(crate::bidi::paragraph(tr(label)))
             .when(dot, |el| el.child(div().size(px(DOT_PX)).rounded_full().bg(palette.urgent_coral.hsla())))
@@ -1031,9 +1144,9 @@ fn scope_toggle(m: &Shared, current: Scope, palette: &MandaraPalette) -> AnyElem
         .h(px(SCOPE_TOGGLE_H_PX))
         .flex_none()
         .p(px(SEG_INSET_PX))
-        .rounded(px(crate::style::radius(SEGMENTS_RADIUS_PX)))
-        .bg(palette.on_surface.with_alpha(alpha(SEGMENTS_FILL, palette)).hsla())
-        .flex()
+        .rounded_full()
+        .bg(palette.surface_container_high.hsla())
+        .row()
         .items_center()
         .gap(px(SEGMENTS_GAP_PX))
         .child(seg(tk("System"), Scope::System))
@@ -1046,7 +1159,7 @@ fn filter_segments(m: &Shared, palette: &MandaraPalette) -> AnyElement {
         let mb = m.borrow();
         (mb.filter, mb.all_types)
     };
-    let accent = readable(palette.primary, palette);
+    let ink = readable(palette.primary, palette);
     let hover = palette.on_surface.with_alpha(SEG_HOVER_ALPHA);
     let seg_h = SEARCH_H - SEG_INSET_PX * 2.0;
     let seg = |label: &'static str, glyph: &'static str, which: Filter| {
@@ -1056,16 +1169,16 @@ fn filter_segments(m: &Shared, palette: &MandaraPalette) -> AnyElement {
             .id(label)
             .h(px(seg_h))
             .px(px(SEG_PAD_X_PX))
-            .rounded(px(crate::style::radius(SEG_RADIUS_PX)))
-            .flex()
+            .rounded_full()
+            .row()
             .items_center()
             .gap(px(SEG_GAP_PX))
             .cursor_pointer()
             .text_size(px(BUTTON_TEXT_PX))
             .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-            .when(active, |el| el.bg(accent.with_alpha(alpha(SEG_ACTIVE, palette)).hsla()).text_color(accent.hsla()))
+            .when(active, |el| el.bg(palette.primary_container.hsla()).text_color(ink.hsla()))
             .when(!active, |el| el.text_color(palette.on_surface_variant.hsla()).hover(move |s| s.bg(hover.hsla())))
-            .child(icon(glyph, SMALL_ICON_PX, if active { accent } else { palette.on_surface_variant }))
+            .child(icon(glyph, SMALL_ICON_PX, if active { ink } else { palette.on_surface_variant }))
             .child(crate::bidi::paragraph(tr(label)))
             .on_click(move |_, _, cx| {
                 m.borrow_mut().filter = which;
@@ -1078,16 +1191,16 @@ fn filter_segments(m: &Shared, palette: &MandaraPalette) -> AnyElement {
             .id("svc-types")
             .h(px(seg_h))
             .px(px(SEG_PAD_X_PX))
-            .rounded(px(crate::style::radius(SEG_RADIUS_PX)))
-            .flex()
+            .rounded_full()
+            .row()
             .items_center()
             .gap(px(SEG_GAP_PX))
             .cursor_pointer()
             .text_size(px(BUTTON_TEXT_PX))
             .font_weight(if all_types { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-            .when(all_types, |el| el.bg(accent.with_alpha(alpha(SEG_ACTIVE, palette)).hsla()).text_color(accent.hsla()))
+            .when(all_types, |el| el.bg(palette.primary_container.hsla()).text_color(ink.hsla()))
             .when(!all_types, |el| el.text_color(palette.on_surface_variant.hsla()).hover(move |s| s.bg(hover.hsla())))
-            .child(icon("grid", SMALL_ICON_PX, if all_types { accent } else { palette.on_surface_variant }))
+            .child(icon("grid", SMALL_ICON_PX, if all_types { ink } else { palette.on_surface_variant }))
             .child(t("All types"))
             .on_click(move |_, _, cx| {
                 {
@@ -1103,15 +1216,15 @@ fn filter_segments(m: &Shared, palette: &MandaraPalette) -> AnyElement {
             .h(px(SEARCH_H))
             .flex_none()
             .p(px(SEG_INSET_PX))
-            .rounded(px(crate::style::radius(SEGMENTS_RADIUS_PX)))
-            .bg(palette.on_surface.with_alpha(alpha(SEGMENTS_FILL, palette)).hsla())
-            .flex()
+            .rounded_full()
+            .bg(palette.surface_container_high.hsla())
+            .row()
             .items_center()
             .gap(px(SEGMENTS_GAP_PX))
             .children(children)
     };
     div()
-        .flex()
+        .row()
         .items_center()
         .gap(px(INLINE_GAP_PX))
         .child(group(vec![
@@ -1119,6 +1232,7 @@ fn filter_segments(m: &Shared, palette: &MandaraPalette) -> AnyElement {
             seg(tk("Running"), "play", Filter::Running).into_any_element(),
             seg(tk("All"), "list-check", Filter::All).into_any_element(),
         ]))
+        .child(div().flex_1())
         .child(group(vec![types.into_any_element()]))
         .into_any_element()
 }
@@ -1130,9 +1244,9 @@ fn search_box(field: &Entity<TextField>, query: &str, palette: &MandaraPalette, 
         .flex_1()
         .min_w(px(0.0))
         .h(px(SEARCH_H))
-        .pl(px(SEARCH_PAD_L_PX))
-        .pr(px(SEARCH_PAD_R_PX))
-        .flex()
+        .pad_start(px(SEARCH_PAD_L_PX))
+        .pad_end(px(SEARCH_PAD_R_PX))
+        .row()
         .items_center()
         .gap(px(SEGMENTS_GAP_PX))
         .child(icon("search", SEARCH_ICON_PX, palette.on_surface_variant))
@@ -1159,12 +1273,12 @@ fn toast(ok: bool, msg: String, palette: &MandaraPalette) -> AnyElement {
             div()
                 .max_w(px(PANEL_W - PAD * TOAST_SIDE_PADS))
                 .h(px(TOAST_H_PX))
-                .pl(px(TOAST_PAD_L_PX))
-                .pr(px(TOAST_PAD_R_PX))
+                .pad_start(px(TOAST_PAD_L_PX))
+                .pad_end(px(TOAST_PAD_R_PX))
                 .rounded_full()
                 .bg(palette.surface_container_high.hsla())
                 .shadow(vec![glow(Color::oklch(0.0, 0.0, 0.0).with_alpha(alpha(TOAST_SHADOW, palette)), TOAST_SHADOW_BLUR_PX, 0.0, TOAST_SHADOW_DY_PX)])
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(tokens::SM))
                 .child(
@@ -1189,7 +1303,7 @@ fn toast(ok: bool, msg: String, palette: &MandaraPalette) -> AnyElement {
 /// host has closed it.
 const CLOSE_POLL: Duration = Duration::from_secs(1);
 /// Panel height without the unit list (or its footer).
-const FIXED_H: f32 = PAD * 2.0 + HEADER_H + GAP + TILE_H + GAP + SEARCH_H + CONTROLS_GAP;
+const FIXED_H: f32 = PAD * 2.0 + HEADER_H + GAP + HERO_H + GAP + SEARCH_H + CONTROLS_GAP;
 
 /// Runs a panel's clean-up once the host has fully closed it: armed by
 /// the first visible render, it polls the host-set progress (no renders)
@@ -1303,30 +1417,10 @@ impl View {
         }
         let Some(vis) = cache.as_ref() else { return div().into_any_element() };
 
-        // ── Tiles ────────────────────────────────────────────────────────
-        let (running, failed, enabled) = (vis.running, vis.failed, vis.enabled);
+        // ── Hero ─────────────────────────────────────────────────────────
         let loaded = matches!(listing, Some(Ok(_)));
-        let num = |n: usize| if loaded { n.to_string() } else { "–".into() };
-        let tiles = div()
-            .flex()
-            .gap(px(ROW_INNER_GAP_PX))
-            .child(tile("play", tk("Running"), num(running), if loaded { tf("of {total} loaded", &[("total", &vis.typed)]) } else { t("loading…").to_string() }, palette.success_emerald, card_r, palette))
-            .child(tile(
-                "alert",
-                tk("Failed"),
-                num(failed),
-                if !loaded {
-                    t("loading…")
-                } else if failed == 0 {
-                    t("All clear")
-                } else {
-                    t("Needs attention")
-                },
-                if failed > 0 { palette.urgent_coral } else { palette.on_surface_variant },
-                card_r,
-                palette,
-            ))
-            .child(tile("check", tk("Enabled"), num(enabled), if loaded { t("start at boot or login") } else { t("loading…") }, palette.primary, card_r, palette));
+        let unreachable = matches!(&listing, Some(Err(_)));
+        let hero = hero(vis.running, vis.failed, vis.enabled, vis.typed, loaded, unreachable, m, palette, card_r);
 
         // ── Rows ─────────────────────────────────────────────────────────
         let total = vis.rows.len();
@@ -1349,13 +1443,14 @@ impl View {
         // While the first list loads, reserve the full list height so the
         // panel doesn't grow (and reflow) when the units arrive.
         // While a list loads, the placeholder keeps the last loaded height.
-        let list_h = match (&listing, empty) {
-            (None, _) => (self.last_h.get() - FIXED_H).max(EMPTY_H),
+        let list_view_h = match (&listing, empty) {
+            (None, _) => (self.last_h.get() - FIXED_H).max(EMPTY_H + LIST_PAD_PX * 2.0),
             (_, true) => EMPTY_H,
             (_, false) => list_h.min(max_h),
         };
+        let list_card_h = if empty { list_view_h } else { list_view_h + LIST_PAD_PX * 2.0 };
         let more = total.saturating_sub(ROWS);
-        let height = FIXED_H + list_h + if more > 0 { FOOTER_H } else { 0.0 };
+        let height = FIXED_H + list_card_h + if more > 0 { FOOTER_H } else { 0.0 };
         if listing.is_some() {
             self.last_h.set(height);
         }
@@ -1364,14 +1459,13 @@ impl View {
         }
 
         // ── Header ───────────────────────────────────────────────────────
-        let accent = readable(palette.primary, palette);
         let subtitle = match scope {
             Scope::System => t("System units · changes ask for your password").to_string(),
             Scope::User => t("Your session's units").to_string(),
         };
-        let head = header("server", accent, t("Services"), subtitle, palette, Some(scope_toggle(m, scope, palette)));
+        let head = panel_header(subtitle, scope_toggle(m, scope, palette), palette);
 
-        let controls = div().flex().items_center().gap(px(tokens::SM)).child(search_box(&self.field, &query, palette, cx)).child(filter_segments(m, palette));
+        let controls = div().row().items_center().child(search_box(&self.field, &query, palette, cx));
 
         let list: AnyElement = if empty {
             let (glyph, title, hint) = match &listing {
@@ -1381,15 +1475,28 @@ impl View {
                 Some(Ok(_)) if filter == Filter::Failed => ("check", t("No failed units").to_string(), t("Everything started cleanly").to_string()),
                 Some(Ok(_)) => ("server", t("No units here").to_string(), t("Try All types or another filter").to_string()),
             };
-            empty_state(glyph, title, hint, list_h, palette).into_any_element()
+            tonal_card(palette.surface_container_low, card_r, palette)
+                .h(px(list_view_h))
+                .flex()
+                .flex_col()
+                .child(empty_state(glyph, title, hint, list_view_h, palette))
+                .into_any_element()
         } else {
-            let fill = crate::shell::frame_color(palette);
-            let clipped = list_h >= max_h - SIZE_EPSILON_PX;
-            div()
-                .relative()
-                .h(px(list_h))
-                .child(div().id("svc-list").size_full().overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP)).children(rows))
-                .when(clipped, |el| el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_H_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill))))
+            let fade = palette.surface_container_low;
+            let clipped = list_view_h >= max_h - SIZE_EPSILON_PX;
+            tonal_card(palette.surface_container_low, card_r, palette)
+                .h(px(list_card_h))
+                .p(px(LIST_PAD_PX))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .relative()
+                        .h(px(list_view_h))
+                        .child(div().id("svc-list").size_full().overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP)).children(rows))
+                        // Soft fade where the list scrolls under the card edge.
+                        .when(clipped, |el| el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_H_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fade.with_alpha(0.0), fade)))),
+                )
                 .into_any_element()
         };
 
@@ -1402,7 +1509,7 @@ impl View {
             .flex_col()
             .child(reveal(p, 0, head))
             .child(div().h(px(GAP)))
-            .child(reveal(p, 1, tiles))
+            .child(reveal(p, 1, hero))
             .child(div().h(px(GAP)))
             .child(reveal(p, 2, controls))
             .child(div().h(px(CONTROLS_GAP)))
@@ -1413,10 +1520,11 @@ impl View {
                     el.child(
                         div()
                             .h(px(FOOTER_H))
-                            .flex()
+                            .row()
                             .items_center()
                             .justify_center()
                             .gap(px(INLINE_GAP_PX))
+                            .font_features(tabular_nums())
                             .text_size(px(text::LABEL))
                             .text_color(palette.on_surface_variant.hsla())
                             .child(icon("search", FOOTER_ICON_PX, palette.on_surface_variant))
@@ -1433,8 +1541,9 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &Window, cx: &App) -> AnyE
     m.borrow().views.track(window);
     let failed = if alert_enabled(cx) { m.borrow().failed_total() } else { 0 };
     let coral = palette.urgent_coral;
+    let count = if failed > BADGE_MAX { format!("{BADGE_MAX}+") } else { failed.to_string() };
     div()
-        .flex()
+        .row()
         .items_center()
         .gap(px(CHIP_GAP_PX))
         .child(icon("server", crate::style::bar_icon(CHIP_ICON_PX), if failed > 0 { readable(coral, palette) } else { palette.on_surface }))
@@ -1453,7 +1562,7 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &Window, cx: &App) -> AnyE
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(if failed > BADGE_MAX { format!("{BADGE_MAX}+") } else { failed.to_string() }),
+                    .child(ltr_isolate(&count)),
             )
         })
         .into_any_element()
@@ -1495,7 +1604,7 @@ pub fn register(r: &mut PluginRegistry) {
         let bar_model = m.clone();
         let bar = fn_view(None, move |palette, window, cx| chip(&bar_model, palette, window, cx), window, cx);
         // The first open reserves the loading height (see View::render).
-        let initial_h = FIXED_H + LIST_MAX_H;
+        let initial_h = FIXED_H + LIST_MAX_H + LIST_PAD_PX * 2.0;
         let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(initial_h))));
         let view = View { p: panel_cx.clone(), m, field, size_cell: size_cell.clone(), cache: Rc::default(), watch: CloseWatch::default(), last_h: Cell::new(initial_h) };
         let panel = fn_view(None, move |palette, window, cx| view.render(palette, window, cx), window, cx);

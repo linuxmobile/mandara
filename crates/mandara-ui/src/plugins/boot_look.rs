@@ -7,29 +7,58 @@
 //! Every change goes through `mandara_services::boot`: a plan you see
 //! first (`--dry-run`), your approval, backups, the tools' own checkers
 //! and one-step Restore.
+//!
+//! Its panel (`panel open boot-look`) is a read-only stage of that look: a
+//! preview of the boot screen built from what this machine boots with, and
+//! the facts grouped under it. Changing anything stays in Studio → Themes →
+//! Boot, so the panel has no write path of its own.
 
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::atomic::AtomicBool;
 
-use mandara_i18n::{tf, tk};
-use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PluginInstance, PluginManifest, PluginRegistry};
+use gpui::{
+    AnyElement, App, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, StatefulInteractiveElement as _, Styled, Window, div,
+    prelude::FluentBuilder as _, px,
+};
+use mandara_core::{ToGpui, oklab_gradient};
+use mandara_i18n::{t, tf, tk};
+use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry};
 use mandara_services::boot::detect::{self, Detection, Loader};
 use mandara_services::boot::image::{Options, Position, Spinner};
 use mandara_services::boot::plan::{self, Approved, LimineStyle, Request, SplashChoice, Staged};
 use mandara_services::boot::theme::Kind;
 use mandara_services::boot::{catalog, helper, stage};
+use mandara_theme::{Color, MandaraPalette};
 use serde_json::{Value, json};
+
+use super::fn_view;
+use super::panel_fx::{ViewSet, chip, readable, rim};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
+use crate::fonts::tabular_nums;
+use crate::icons::icon;
+use crate::kit::{icon_button, text, tokens};
 
 pub const ID: &str = "boot-look";
 /// Resolution used when none is given (GRUB and Limine menus, the splash).
 pub const DEFAULT_SCREEN: (u32, u32) = (1920, 1080);
 
 pub fn register(r: &mut PluginRegistry) {
-    r.register(PluginManifest::builtin(ID, tk("Boot look"), tk("Restyle the boot menu and the boot splash with popular themes or your own image, with a plan preview, backups and one-step restore"), None).opt_in(), |_, _, _| PluginInstance::empty());
+    r.register(
+        PluginManifest::builtin(ID, tk("Boot look"), tk("Restyle the boot menu and the boot splash with popular themes or your own image, with a plan preview, backups and one-step restore"), None).opt_in(),
+        |window, cx, panel_cx| {
+            let size_cell = Rc::new(Cell::new(gpui::size(px(PANEL_W), px(PANEL_H_LOADING))));
+            let view = View { size_cell: size_cell.clone(), panel: panel_cx };
+            let panel = fn_view(None, move |palette, window, cx| view.render(palette, window, cx), window, cx);
+            PluginInstance { panel: Some(PanelSpec { view: panel, size: size_cell }), ..PluginInstance::empty() }
+        },
+    );
 }
 
-/// Runs `f` on a worker thread; the command resolves to its JSON.
-fn job(f: impl FnOnce() -> Result<Value, String> + Send + 'static) -> Output {
+/// Runs `f` on a worker thread and returns the channel its JSON arrives on.
+fn job_rx(f: impl FnOnce() -> Result<Value, String> + Send + 'static) -> async_channel::Receiver<Result<String, String>> {
     let (tx, rx) = async_channel::bounded(1);
     let _ = std::thread::Builder::new().name("mandara-boot".into()).spawn(move || {
         let _ = tx.send_blocking(f().map(|v| match v {
@@ -37,7 +66,12 @@ fn job(f: impl FnOnce() -> Result<Value, String> + Send + 'static) -> Output {
             other => serde_json::to_string_pretty(&other).unwrap_or_default(),
         }));
     });
-    Output::Pending(rx)
+    rx
+}
+
+/// Runs `f` on a worker thread; the command resolves to its JSON.
+fn job(f: impl FnOnce() -> Result<Value, String> + Send + 'static) -> Output {
+    Output::Pending(job_rx(f))
 }
 
 /// `--name value` / `--flag` options after the positional words.
@@ -190,17 +224,19 @@ fn plan_json(det: &Detection, plan: &plan::Plan) -> Value {
     })
 }
 
+/// The `boot status` reply: what this machine boots with and the backups
+/// Boot look kept. The panel reads the same facts.
+fn status_value() -> Result<Value, String> {
+    let det = detect::detect_now();
+    let backups: Vec<Value> = helper::records(&mandara_services::boot::Sys::real()).iter().map(|r| json!({ "id": r.id, "what": r.what, "state": r.state })).collect();
+    Ok(json!({ "detected": det, "backups": backups }))
+}
+
 /// `boot status|list|install|import|apply|restore`.
 pub fn register_commands(r: &mut PluginRegistry) {
     r.command(
         ID,
-        CommandSpec::new_output("boot status", tk("Which bootloader and splash this machine uses, where their files are, and the backups Boot look kept"), |_, _| {
-            Ok(job(|| {
-                let det = detect::detect_now();
-                let backups: Vec<Value> = helper::records(&mandara_services::boot::Sys::real()).iter().map(|r| json!({ "id": r.id, "what": r.what, "state": r.state })).collect();
-                Ok(json!({ "detected": det, "backups": backups }))
-            }))
-        }),
+        CommandSpec::new_output("boot status", tk("Which bootloader and splash this machine uses, where their files are, and the backups Boot look kept"), |_, _| Ok(job(status_value))),
     );
     r.command(
         ID,
@@ -312,6 +348,517 @@ pub fn register_commands(r: &mut PluginRegistry) {
     );
 }
 
+// ── Panel ────────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: the preview of the boot screen is the hero (one
+// tonal card), the facts are grouped rows without dividers, and the header's
+// glyph seat carries the one strong tone. Everything here is read-only; the
+// filled action opens Studio → Themes → Boot.
+
+const PANEL_W: f32 = 356.0;
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
+const GAP: f32 = tokens::MD;
+/// Outer cards: their Material Expressive radius and padding, and the gap
+/// between a card's parts.
+const CARD_RADIUS: f32 = 20.0;
+const CARD_PAD: f32 = tokens::LG;
+const CARD_GAP: f32 = tokens::SM;
+/// The grouped facts card: tighter padding and the gap between its rows.
+const GROUP_PAD: f32 = tokens::MD;
+const GROUP_GAP: f32 = tokens::SM;
+/// Radius of a nested block (an icon seat, the preview screen).
+const INNER_RADIUS: f32 = tokens::MD + 2.0;
+/// A seat's glyph as a share of the seat's side.
+const SEAT_GLYPH_SHARE: f32 = 0.48;
+
+/// The header: its height, glyph seat and the gap to the titles.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::MD;
+/// A fact row: its height, icon seat and label gap.
+const ROW_H: f32 = 48.0;
+const ROW_SEAT: f32 = 36.0;
+const ROW_GAP: f32 = tokens::SM;
+
+/// The preview screen inside the hero card: its height, padding, and the
+/// angle of the tonal gradient that stands for the screen.
+const SCREEN_H: f32 = 136.0;
+const SCREEN_PAD: f32 = tokens::LG;
+const SCREEN_ANGLE_DEG: f32 = 180.0;
+/// The stage's text leading: tight, so the boot screen stays one calm block.
+const STAGE_LEADING: f32 = 1.2;
+/// The waiting dots under the preview: their size, gap, count and the alpha
+/// of the ones not leading.
+const SPINNER_DOT: f32 = 6.0;
+const SPINNER_GAP: f32 = tokens::XS;
+const SPINNER_DOTS: usize = 3;
+const SPINNER_REST_ALPHA: f32 = 0.32;
+/// The loading stage's placeholder bars: the big line's width and height,
+/// the supporting line's, and the alpha of both.
+const SKELETON_BIG: (f32, f32) = (120.0, 14.0);
+const SKELETON_SMALL: (f32, f32) = (76.0, 8.0);
+const SKELETON_ALPHA: f32 = 0.08;
+
+/// The primary action: its height and glyph.
+const ACTION_H: f32 = 44.0;
+const ACTION_ICON: f32 = 16.0;
+/// The retry button beside a failed read.
+const RETRY_BTN: f32 = 36.0;
+
+/// Studio's page for the boot look (`mandara studio themes boot`).
+const STUDIO_BOOT: &str = "themes/boot";
+
+/// Hero card height: its padding around the screen.
+const HERO_H: f32 = CARD_PAD * 2.0 + SCREEN_H;
+/// The facts card height: three rows.
+const ROWS_H: f32 = GROUP_PAD * 2.0 + ROW_H * 3.0 + GROUP_GAP * 2.0;
+/// The panel's height before the read lands (header and the stage).
+const PANEL_H_LOADING: f32 = PAD * 2.0 + HEADER_H + GAP + HERO_H;
+
+/// A wrapped note line's leading and height, how many characters fit a line
+/// (a conservative average across scripts) and the most lines reserved.
+const NOTE_LEADING: f32 = 1.5;
+const NOTE_LINE_H: f32 = 18.0;
+const NOTE_CHARS_PER_LINE: f32 = 30.0;
+const NOTE_MAX_LINES: usize = 5;
+/// Longest error text the panel draws (what [`NOTE_MAX_LINES`] reserves).
+const ERROR_MAX_CHARS: usize = 150;
+
+/// What the panel knows about this machine's boot, read from the same
+/// `boot status` reply the command returns.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Boot {
+    /// Why the bootloader is unknown, when it is.
+    evidence: String,
+    /// The bootloader in use (`grub`, `limine`, `refind`, `systemd-boot`).
+    loader: Option<String>,
+    plymouth: bool,
+    /// The Plymouth theme in effect.
+    splash: Option<String>,
+    screen: Option<(u32, u32)>,
+    /// GRUB's menu is configured never to show.
+    menu_hidden: bool,
+    /// GRUB's theme in effect.
+    menu_theme: Option<String>,
+    /// Backups Boot look kept, newest first.
+    backups: usize,
+    latest: Option<String>,
+}
+
+impl Boot {
+    /// Reads the panel's facts from a `boot status` reply.
+    fn from_status(status: &Value) -> Self {
+        fn text(v: Option<&Value>) -> Option<String> {
+            v.and_then(Value::as_str).map(str::to_string)
+        }
+        fn flag(v: Option<&Value>) -> Option<bool> {
+            v.and_then(Value::as_bool)
+        }
+        let nothing = Value::Null;
+        let det = status.get("detected").unwrap_or(&nothing);
+        let backups = status.get("backups").and_then(Value::as_array);
+        Self {
+            evidence: text(det.get("evidence")).unwrap_or_default(),
+            loader: text(det.get("in_use")),
+            plymouth: det.get("plymouth").is_some_and(|v| !v.is_null()),
+            splash: text(det.pointer("/plymouth/current")),
+            screen: det.get("screen").and_then(Value::as_array).and_then(|a| Some((a.first()?.as_u64()? as u32, a.get(1)?.as_u64()? as u32))),
+            menu_hidden: flag(det.pointer("/grub/current/menu_hidden")).unwrap_or(false),
+            menu_theme: text(det.pointer("/grub/current/theme")),
+            backups: backups.map_or(0, |b| b.len()),
+            latest: backups.and_then(|b| b.first()).and_then(|b| text(b.get("id"))),
+        }
+    }
+
+    fn is_systemd_boot(&self) -> bool {
+        self.loader.as_deref() == Some("systemd-boot")
+    }
+}
+
+/// The panel's read of `boot status`: one background run when it first
+/// shows (and again on Retry), dropped with the panel.
+#[derive(Clone, Default)]
+enum Load {
+    #[default]
+    Loading,
+    Ready(Boot),
+    Failed(String),
+}
+
+#[derive(Default)]
+struct Live {
+    load: Load,
+    /// A read was started (done, running, or failed).
+    started: bool,
+    views: ViewSet,
+}
+
+thread_local! {
+    static LIVE: Rc<RefCell<Live>> = Rc::new(RefCell::new(Live::default()));
+}
+
+fn live() -> Rc<RefCell<Live>> {
+    LIVE.with(|l| l.clone())
+}
+
+/// Starts the background read unless one already ran or is running.
+fn start_load(l: &Rc<RefCell<Live>>, cx: &mut App) {
+    {
+        let mut lb = l.borrow_mut();
+        if lb.started {
+            return;
+        }
+        lb.started = true;
+        lb.load = Load::Loading;
+    }
+    let rx = job_rx(status_value);
+    let state = l.clone();
+    cx.spawn(async move |cx| {
+        let result = rx.recv().await;
+        let views = {
+            let mut lb = state.borrow_mut();
+            lb.load = match result {
+                Ok(Ok(reply)) => serde_json::from_str::<Value>(&reply).map(|v| Load::Ready(Boot::from_status(&v))).unwrap_or_else(|e| Load::Failed(e.to_string())),
+                Ok(Err(error)) => Load::Failed(error),
+                Err(_) => Load::Failed(t("Couldn't load this").to_string()),
+            };
+            lb.views.clone()
+        };
+        views.notify_async(cx);
+    })
+    .detach();
+}
+
+/// Reads again after a failure (the failed read is done by then), showing
+/// the loading stage at once.
+fn retry(l: &Rc<RefCell<Live>>, cx: &mut App) {
+    l.borrow_mut().started = false;
+    start_load(l, cx);
+    let views = l.borrow().views.clone();
+    views.notify(cx);
+}
+
+struct View {
+    size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>,
+    /// The panel's morph progress, for the staggered entrance.
+    panel: PanelCx,
+}
+
+impl View {
+    fn render(&self, palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
+        let l = live();
+        l.borrow().views.track(window);
+        start_load(&l, cx);
+        let load = l.borrow().load.clone();
+        let (support, body_h, note) = match &load {
+            Load::Loading => (t("Looking at how this machine boots…").to_string(), HERO_H, None),
+            Load::Failed(error) => {
+                let note = crate::kit::ellipsize(error, ERROR_MAX_CHARS);
+                (t("Couldn't load this").to_string(), note_h(&note), Some(note))
+            }
+            Load::Ready(_) => (t("Your boot").to_string(), HERO_H + GAP + ROWS_H + GAP + ACTION_H, None),
+        };
+        self.size_cell.set(gpui::size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + body_h)));
+        div()
+            .size_full()
+            .p(px(PAD))
+            .flex()
+            .flex_col()
+            .gap(px(GAP))
+            .child(crate::kit::reveal(&self.panel, 0, panel_header(support, palette)))
+            .child(crate::kit::reveal(
+                &self.panel,
+                1,
+                match &load {
+                    Load::Loading => loading_stage(palette),
+                    Load::Failed(_) => error_card(note.as_deref().unwrap_or_default(), palette),
+                    Load::Ready(boot) => ready_body(boot, palette),
+                },
+            ))
+            .into_any_element()
+    }
+}
+
+/// The header: a glyph seat in the one strong tone, the title and the
+/// supporting line.
+fn panel_header(support: String, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("power", HEADER_SEAT, palette.primary_container, readable(palette.primary, palette)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("Boot look")))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(support)),
+        )
+}
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`
+/// at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(glyph: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(INNER_RADIUS)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(glyph, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card: the shared card designs over a flat palette fill, without
+/// the glass sheen (the same calm surface the dashboard panels use).
+fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(CARD_RADIUS), Fill(fill, None), rim(palette), palette)
+}
+
+/// The panel's content once the read landed: the hero stage, the grouped
+/// facts and the way into Studio.
+fn ready_body(boot: &Boot, palette: &MandaraPalette) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(GAP))
+        .child(stage_card(boot, palette))
+        .child(facts_card(boot, palette))
+        .child(studio_action(palette))
+        .into_any_element()
+}
+
+/// The screen the preview is drawn on: a tonal gradient with the stage's own
+/// padding, so both states share one silhouette.
+fn screen_shell(palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(SCREEN_H))
+        .w_full()
+        .rounded(px(crate::style::radius(INNER_RADIUS)))
+        .p(px(SCREEN_PAD))
+        .flex()
+        .flex_col()
+        .bg(oklab_gradient(SCREEN_ANGLE_DEG, palette.surface_dim, palette.surface_base))
+}
+
+/// The stage's top line: a Preview chip and, when known, the screen's size.
+fn stage_top(resolution: Option<String>, palette: &MandaraPalette) -> Div {
+    div()
+        .row()
+        .items_center()
+        .justify_between()
+        .child(chip("image", t("Preview"), readable(palette.primary, palette), palette))
+        .when_some(resolution, |el, r| {
+            el.child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(ltr_isolate(&r)))
+        })
+}
+
+/// The stage's middle: the boot screen's big line, its supporting line and
+/// the waiting dots.
+fn stage_center(big: String, small: String, live: bool, palette: &MandaraPalette) -> Div {
+    div()
+        .flex_1()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(CARD_GAP))
+        .child(div().text_size(px(text::HEADLINE)).line_height(gpui::relative(STAGE_LEADING)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(big))
+        .child(div().text_size(px(text::BODY_S)).line_height(gpui::relative(STAGE_LEADING)).text_color(palette.on_surface_variant.hsla()).child(small))
+        .child(spinner(live, palette))
+}
+
+/// The boot's waiting dots: the leading one lit once there is something.
+fn spinner(live: bool, palette: &MandaraPalette) -> Div {
+    let rest = palette.on_surface_variant.with_alpha(SPINNER_REST_ALPHA);
+    div().row().items_center().gap(px(SPINNER_GAP)).children((0..SPINNER_DOTS).map(move |i| {
+        let ink = if i == 0 && live { palette.primary } else { rest };
+        div().size(px(SPINNER_DOT)).rounded_full().bg(ink.hsla())
+    }))
+}
+
+/// The hero while the facts load: the screen with placeholder bars, no text
+/// pretending to be a value.
+fn loading_stage(palette: &MandaraPalette) -> AnyElement {
+    let bar = |(w, h): (f32, f32)| div().w(px(w)).h(px(h)).rounded_full().bg(palette.on_surface.with_alpha(SKELETON_ALPHA).hsla());
+    tonal_card(palette.surface_container_low, palette)
+        .p(px(CARD_PAD))
+        .child(
+            screen_shell(palette).child(stage_top(None, palette)).child(
+                div()
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(CARD_GAP))
+                    .child(bar(SKELETON_BIG))
+                    .child(bar(SKELETON_SMALL))
+                    .child(spinner(false, palette)),
+            ),
+        )
+        .into_any_element()
+}
+
+/// The hero: the boot screen as this machine has it, on one tonal stage.
+fn stage_card(boot: &Boot, palette: &MandaraPalette) -> AnyElement {
+    let big = if boot.plymouth { t("Splash") } else { t("Boot menu") };
+    let small = match (&boot.splash, boot.plymouth) {
+        (Some(theme), _) => tf("Plymouth · {theme}", &[("theme", theme)]),
+        (None, true) => t("Default").to_string(),
+        (None, false) => t("No Plymouth").to_string(),
+    };
+    let resolution = boot.screen.map(|(w, h)| format!("{w}×{h}"));
+    tonal_card(palette.surface_container_low, palette)
+        .p(px(CARD_PAD))
+        .child(screen_shell(palette).child(stage_top(resolution, palette)).child(stage_center(big.to_string(), small, true, palette)))
+        .into_any_element()
+}
+
+/// The facts, grouped in one card: the menu, the splash and the backups.
+fn facts_card(boot: &Boot, palette: &MandaraPalette) -> AnyElement {
+    tonal_card(palette.surface_container_low, palette)
+        .p(px(GROUP_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(GROUP_GAP))
+        .child(menu_row(boot, palette))
+        .child(splash_row(boot, palette))
+        .child(backups_row(boot, palette))
+        .into_any_element()
+}
+
+fn menu_row(boot: &Boot, palette: &MandaraPalette) -> Div {
+    let support = if boot.loader.is_none() {
+        let why = if boot.evidence.is_empty() { t("Unknown") } else { boot.evidence.as_str() };
+        Some(tf("Mandara can't tell which bootloader starts this machine ({why}), so the menu can't be changed safely. The splash still can.", &[("why", &why)]))
+    } else if boot.is_systemd_boot() {
+        Some(t("systemd-boot has no themes or colours, so only the splash can change.").to_string())
+    } else if boot.menu_hidden {
+        Some(t("GRUB's menu is hidden on this system (GRUB_TIMEOUT_STYLE=hidden or GRUB_TIMEOUT=0): the theme shows when you hold Shift or press Esc while it starts.").to_string())
+    } else {
+        boot.menu_theme.clone()
+    };
+    let trailing = if boot.loader.is_none() {
+        chip("alert", t("Unknown"), readable(palette.warning_amber, palette), palette)
+    } else if boot.menu_theme.is_some() {
+        chip("check", t("Installed"), readable(palette.success_emerald, palette), palette)
+    } else {
+        chip("monitor", t("Default"), palette.on_surface_variant, palette)
+    };
+    fact_row("monitor", t("Boot menu"), support, trailing, palette)
+}
+
+fn splash_row(boot: &Boot, palette: &MandaraPalette) -> Div {
+    let support = match (&boot.splash, boot.plymouth) {
+        (Some(theme), _) => tf("Plymouth · {theme}", &[("theme", theme)]),
+        (None, true) => t("Default").to_string(),
+        (None, false) => t("No Plymouth").to_string(),
+    };
+    let trailing = if boot.plymouth {
+        chip("check", t("Installed"), readable(palette.success_emerald, palette), palette)
+    } else {
+        chip("close", t("Not installed"), palette.on_surface_variant, palette)
+    };
+    fact_row("image", t("Splash"), Some(support), trailing, palette)
+}
+
+fn backups_row(boot: &Boot, palette: &MandaraPalette) -> Div {
+    let support = boot.latest.clone().unwrap_or(t("Nothing to show").to_string());
+    let trailing = if boot.backups > 0 {
+        chip("undo", boot.backups.to_string(), palette.primary, palette)
+    } else {
+        chip("minus", t("None"), palette.on_surface_variant, palette)
+    };
+    fact_row("undo", t("Backups"), Some(support), trailing, palette)
+}
+
+/// One fact: its seat, a title and supporting line, and a trailing value.
+fn fact_row(glyph: &'static str, title: &'static str, support: Option<String>, trailing: impl IntoElement, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(ROW_H))
+        .row()
+        .items_center()
+        .gap(px(ROW_GAP))
+        .child(seat(glyph, ROW_SEAT, palette.surface_container_high, palette.on_surface_variant))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).truncate().child(title))
+                .when_some(support, |el, s| el.child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(s))),
+        )
+        .child(trailing)
+}
+
+/// The one filled action: every change happens on Studio's Boot page.
+fn studio_action(palette: &MandaraPalette) -> AnyElement {
+    let fill = palette.primary;
+    let ink = palette.on_primary;
+    let hover = fill.mix(ink, crate::kit::alpha::HOVER_FILLED);
+    div()
+        .id("boot-studio")
+        .focusable()
+        .tab_index(0)
+        .h(px(ACTION_H))
+        .w_full()
+        .flex_none()
+        .rounded_full()
+        .row()
+        .items_center()
+        .justify_center()
+        .gap(px(tokens::SM))
+        .cursor_pointer()
+        .bg(fill.hsla())
+        .text_color(ink.hsla())
+        .text_size(px(text::BODY))
+        .font_weight(FontWeight::SEMIBOLD)
+        .hover(move |s| s.bg(hover.hsla()))
+        .child(icon("sliders", ACTION_ICON, ink))
+        .child(t("Open in Studio"))
+        .on_click(|_, _, cx| crate::state::open_studio_at(Some(STUDIO_BOOT.into()), cx))
+        .into_any_element()
+}
+
+/// The read failed: what happened, in full, and a way to try again.
+fn error_card(error: &str, palette: &MandaraPalette) -> AnyElement {
+    tonal_card(palette.surface_container_low, palette)
+        .p(px(CARD_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(CARD_GAP))
+        .child(
+            div()
+                .h(px(ROW_H))
+                .row()
+                .items_center()
+                .gap(px(ROW_GAP))
+                .child(seat("alert", ROW_SEAT, palette.surface_container_high, readable(palette.warning_amber, palette)))
+                .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(t("Couldn't load this")))
+                .child(icon_button("boot-panel-retry", "refresh", RETRY_BTN, palette.primary, Some(palette.surface_container_high), |_, cx| retry(&live(), cx))),
+        )
+        .child(div().text_size(px(text::BODY_S)).line_height(gpui::relative(NOTE_LEADING)).text_color(palette.on_surface_variant.hsla()).child(error.to_string()))
+        .into_any_element()
+}
+
+/// Estimated lines of a note at [`NOTE_CHARS_PER_LINE`].
+fn note_lines(body: &str) -> usize {
+    ((body.chars().count() as f32 / NOTE_CHARS_PER_LINE).ceil() as usize).clamp(1, NOTE_MAX_LINES)
+}
+
+/// The error card's height for a note: its padding, title row, the gap and
+/// the wrapped lines, so the sized panel never cuts the reason off.
+fn note_h(body: &str) -> f32 {
+    CARD_PAD * 2.0 + ROW_H + CARD_GAP + note_lines(body) as f32 * NOTE_LINE_H
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -348,5 +895,33 @@ mod tests {
         let Request::LimineStyle { style } = request("limine", &flags("x --branding My_Machine").unwrap(), &det, &env, |_| Some(p.clone())).unwrap() else { panic!() };
         assert_eq!(style.branding.as_deref(), Some("My Machine"));
         assert!(request("kernel", &flags("x").unwrap(), &det, &env, none).is_err());
+    }
+
+    /// The panel reads the facts it draws from the very reply `boot status`
+    /// returns: the splash in effect, the screen, the menu theme and the
+    /// newest backup.
+    #[test]
+    fn the_panel_reads_boot_status() {
+        let status = json!({
+            "detected": {
+                "supported": true,
+                "in_use": "grub",
+                "evidence": "EFI variable",
+                "plymouth": { "current": "rings", "installed": ["rings"], "in_initramfs": true },
+                "screen": [2560, 1440],
+                "grub": { "current": { "menu_hidden": false, "theme": "/boot/grub/themes/vimix" } }
+            },
+            "backups": [{ "id": "b1", "what": "menu", "state": "ok" }]
+        });
+        let boot = Boot::from_status(&status);
+        assert_eq!(boot.loader.as_deref(), Some("grub"));
+        assert_eq!(boot.splash.as_deref(), Some("rings"));
+        assert_eq!(boot.screen, Some((2560, 1440)));
+        assert_eq!(boot.menu_theme.as_deref(), Some("/boot/grub/themes/vimix"));
+        assert_eq!((boot.backups, boot.latest.as_deref()), (1, Some("b1")));
+        assert!(boot.plymouth && !boot.is_systemd_boot());
+        // A machine with nothing detected still has a designed state.
+        let empty = Boot::from_status(&json!({ "detected": { "supported": false }, "backups": [] }));
+        assert_eq!((empty.loader, empty.splash, empty.screen, empty.backups), (None, None, None, 0));
     }
 }

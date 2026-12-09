@@ -17,8 +17,9 @@ use super::apps::Snapshot;
 use crate::bidi::Bidi as _;
 use crate::kit::{text, tokens};
 
-/// Device rows fit a comfortable pointer target in the compact sidebar.
-const ROW_H: f32 = 32.0;
+/// Device rows: Material Expressive's comfortable list row, in the compact
+/// sidebar too.
+const ROW_H: f32 = 44.0;
 /// Keep long device lists inside the panel; the rest remain scrollable.
 const VISIBLE_ROWS: usize = 4;
 /// One wrapped service error, with room for a retry below the device name.
@@ -28,8 +29,15 @@ const SELECTED_ALPHA: f32 = 0.14;
 const HOVER_ALPHA: f32 = 0.07;
 /// Keep the selected fill's text contrast; underlining marks keyboard focus.
 const FOCUS_ALPHA: f32 = SELECTED_ALPHA;
+/// The device trigger: a tonal pill the height of a chip.
+const TRIGGER_H: f32 = 28.0;
+/// The expanded list's tonal block: its radius, side padding and the gap
+/// between its rows.
+const LIST_RADIUS: f32 = 16.0;
+const LIST_PAD_X: f32 = 4.0;
+const ROW_GAP: f32 = 2.0;
 /// Picker arrows stay smaller than the device label.
-const ICON_PX: f32 = 12.0;
+const ICON_PX: f32 = 14.0;
 /// Rotate the bundled horizontal chevron for the two disclosure states.
 const DISCLOSURE_ICON: &str = "chevron-right";
 
@@ -181,7 +189,12 @@ pub(super) fn controls(
             .aria_expanded(open)
             .focusable()
             .tab_index(0)
+            .flex_1()
             .min_w_0()
+            .h(px(TRIGGER_H))
+            .px(px(tokens::SM))
+            .rounded_full()
+            .bg(p.surface_container_high.hsla())
             .row()
             .items_center()
             .gap(px(tokens::XS))
@@ -217,13 +230,18 @@ pub(super) fn controls(
             height: 0.0,
         };
     }
-    let list_h = count.clamp(1, VISIBLE_ROWS) as f32 * ROW_H;
+    let shown = count.clamp(1, VISIBLE_ROWS) as f32;
+    let list_h = shown * ROW_H + (shown - 1.0) * ROW_GAP;
     let mut rows = div()
         .id(SharedString::from(format!("{id}-list")))
         .h(px(list_h))
         .flex_none()
         .flex()
         .flex_col()
+        .gap(px(ROW_GAP))
+        .px(px(LIST_PAD_X))
+        .rounded(px(crate::style::radius(LIST_RADIUS)))
+        .bg(p.surface_container_high.hsla())
         .overflow_y_scroll();
     for device in visible(kind.list(snapshot), &config.audio) {
         let label = config
@@ -233,7 +251,7 @@ pub(super) fn controls(
         let click_name = device.name.clone();
         let (click, keys) = (state.clone(), state.clone());
         let active = device.is_default;
-        let tint = if active { p.primary } else { p.on_surface };
+        let tint = if active { p.primary } else { p.on_surface_variant };
         let hover = p.on_surface.with_alpha(HOVER_ALPHA).hsla();
         rows = rows.child(
             div()
@@ -245,8 +263,8 @@ pub(super) fn controls(
                 .tab_index(0)
                 .h(px(ROW_H))
                 .flex_none()
-                .px(px(tokens::XS))
-                .rounded(px(tokens::SM))
+                .px(px(tokens::SM))
+                .rounded_full()
                 .row()
                 .items_center()
                 .gap(px(tokens::SM))
@@ -257,7 +275,7 @@ pub(super) fn controls(
                 .hover(move |style| style.bg(hover))
                 .focus(|style| style.bg(p.primary.with_alpha(FOCUS_ALPHA).hsla()).underline())
                 .when(busy, |row| row.opacity(super::UNAVAILABLE_OPACITY))
-                .text_color(p.on_surface.hsla())
+                .text_color(if active { p.on_surface.hsla() } else { p.on_surface_variant.hsla() })
                 .text_size(px(text::BODY_S))
                 .font_weight(if active {
                     FontWeight::MEDIUM
@@ -291,7 +309,21 @@ pub(super) fn controls(
             div()
                 .h(px(ROW_H))
                 .flex_none()
+                .row()
+                .items_center()
+                .gap(px(tokens::SM))
+                .px(px(tokens::SM))
                 .text_size(px(text::BODY_S))
+                .text_color(p.on_surface_variant.hsla())
+                .child(crate::icons::icon(
+                    if kind == Kind::Output {
+                        "headphones"
+                    } else {
+                        "mic"
+                    },
+                    ICON_PX,
+                    p.on_surface_variant,
+                ))
                 .child(match kind {
                     Kind::Output => t("No output devices"),
                     Kind::Input => t("No input devices"),
@@ -309,9 +341,14 @@ pub(super) fn controls(
             list.child(
                 div()
                     .h(px(ERROR_H))
+                    .px(px(tokens::XS))
+                    .row()
+                    .items_center()
+                    .gap(px(tokens::XS))
                     .text_size(px(text::LABEL))
                     .text_color(super::super::panel_fx::readable(p.warning_amber, p).hsla())
-                    .child(crate::bidi::paragraph(error)),
+                    .child(crate::icons::icon("info", ICON_PX, super::super::panel_fx::readable(p.warning_amber, p)))
+                    .child(div().flex_1().min_w(px(0.0)).child(crate::bidi::paragraph(error))),
             )
         })
         .into_any_element();

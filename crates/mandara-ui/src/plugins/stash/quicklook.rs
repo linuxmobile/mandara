@@ -11,7 +11,7 @@ use gpui::{
     Window, WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind, WindowOptions, div, img, point, prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::{SurfaceRole, ToGpui as _};
-use mandara_i18n::t;
+use mandara_i18n::{t, tf};
 
 use super::model::{Item, ItemKind};
 use super::{entity, entity_ref, store, thumbs};
@@ -26,6 +26,18 @@ const MAX_H: f32 = 760.0;
 const FOOT_H: f32 = 56.0;
 /// The text preview's corners.
 const TEXT_RADIUS: f32 = 12.0;
+/// The preview's header: its height, glyph seat and the seat's glyph.
+const QL_HEADER_H: f32 = 44.0;
+const QL_SEAT: f32 = 34.0;
+const QL_SEAT_GLYPH: f32 = 0.52;
+/// The preview surface's corners.
+const QL_RADIUS: f32 = 24.0;
+/// The footer's filled open pill.
+const QL_ACTION_H: f32 = 34.0;
+/// The big glyph seat an item with no preview shows.
+const QL_INFO_SEAT: f32 = 96.0;
+const QL_INFO_RADIUS: f32 = 28.0;
+const QL_INFO_GLYPH: f32 = 0.46;
 
 pub struct Handle(WindowHandle<QuickLook>);
 
@@ -175,18 +187,19 @@ impl Render for QuickLook {
         let (w, h) = (f32::from(viewport.width), f32::from(viewport.height));
         if !self.started && w > 1.0 {
             let s = window.scale_factor();
-            self.load((((w - 2.0 * tokens::LG) * s) as u32, ((h - FOOT_H - 2.0 * tokens::LG) * s) as u32), cx);
+            self.load((((w - 2.0 * tokens::LG) * s) as u32, ((h - QL_HEADER_H - FOOT_H - 2.0 * tokens::LG) * s) as u32), cx);
         }
         let title: SharedString = self.item.title().into();
         let detail: SharedString = match &self.item.kind {
             ItemKind::File { path, .. } => path.display().to_string().into(),
             ItemKind::Url { url, .. } => url.clone().into(),
             ItemKind::Image { source: Some(s), .. } => s.clone().into(),
+            ItemKind::Text { chars, .. } => tf("{count} characters", &[("count", chars)]).into(),
             ItemKind::Data { mime, bytes, .. } => format!("{mime} · {}", super::shelf::human_bytes(*bytes)).into(),
             _ => SharedString::default(),
         };
         let body = match &self.content {
-            Content::Picture(image) => img(ImageSource::Render(image.clone())).size_full().object_fit(ObjectFit::Contain).into_any_element(),
+            Content::Picture(image) => div().size_full().rounded(px(TEXT_RADIUS)).overflow_hidden().child(img(ImageSource::Render(image.clone())).size_full().object_fit(ObjectFit::Contain)).into_any_element(),
             Content::Text(text_) => div()
                 .id("stash-ql-text")
                 .size_full()
@@ -198,8 +211,19 @@ impl Render for QuickLook {
                 .text_color(p.on_surface.hsla())
                 .child(text_.clone())
                 .into_any_element(),
-            Content::Loading => div().size_full().flex().items_center().justify_center().text_color(p.on_surface_variant.hsla()).child(t("Loading…")).into_any_element(),
-            Content::Failed(why) => div().size_full().flex().items_center().justify_center().text_color(p.on_surface_variant.hsla()).child(why.clone()).into_any_element(),
+            Content::Loading => div().size_full().flex().items_center().justify_center().gap(px(tokens::SM)).text_size(px(text::BODY)).text_color(p.on_surface_variant.hsla()).child(icon("hourglass", text::TITLE, p.primary)).child(t("Loading…")).into_any_element(),
+            Content::Failed(why) => div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(px(tokens::SM))
+                .text_size(px(text::BODY))
+                .text_color(p.on_surface_variant.hsla())
+                .child(icon("alert", text::HEADLINE, p.warning_amber))
+                .child(why.clone())
+                .into_any_element(),
             Content::Info => {
                 let glyph = match &self.item.kind {
                     ItemKind::File { dir: true, .. } => "folder",
@@ -207,7 +231,25 @@ impl Render for QuickLook {
                     ItemKind::Image { .. } => "image",
                     _ => "box",
                 };
-                div().size_full().flex().flex_col().items_center().justify_center().gap(px(tokens::MD)).child(icon(glyph, 96.0, p.primary)).child(div().text_size(px(text::TITLE)).text_color(p.on_surface.hsla()).child(title.clone())).into_any_element()
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(tokens::MD))
+                    .child(
+                        div()
+                            .size(px(QL_INFO_SEAT))
+                            .rounded(px(crate::style::radius(QL_INFO_RADIUS)))
+                            .bg(p.primary_container.hsla())
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(icon(glyph, QL_INFO_SEAT * QL_INFO_GLYPH, p.primary)),
+                    )
+                    .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(title.clone()))
+                    .into_any_element()
             }
         };
         let shelf = self.shelf;
@@ -218,7 +260,7 @@ impl Render for QuickLook {
             .text_start()
             .track_focus(&self.focus)
             .size_full()
-            .rounded(px(crate::style::radius(22.0)))
+            .rounded(px(crate::style::radius(QL_RADIUS)))
             .bg(p.surface_container_low.with_alpha(0.98).hsla())
             .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
             .overflow_hidden()
@@ -232,6 +274,17 @@ impl Render for QuickLook {
                 }
             })
             .on_click(|_, _, cx| close(cx))
+            .child(
+                div()
+                    .h(px(QL_HEADER_H))
+                    .flex_none()
+                    .row()
+                    .items_center()
+                    .gap(px(tokens::SM))
+                    .child(div().size(px(QL_SEAT)).flex_none().rounded(px(crate::style::radius(tokens::MD))).bg(p.primary_container.hsla()).flex().items_center().justify_center().child(icon("eye", QL_SEAT * QL_SEAT_GLYPH, p.primary)))
+                    .child(div().flex_1().min_w(px(0.0)).text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(t("Quick look")))
+                    .child(crate::kit::icon_button("stash-ql-close", "close", QL_SEAT, p.on_surface_variant, Some(p.surface_container_high), |_, cx| close(cx))),
+            )
             .child(div().flex_1().min_h(px(0.0)).child(body))
             .child(
                 div()
@@ -249,11 +302,29 @@ impl Render for QuickLook {
                             .child(div().truncate().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(title))
                             .child(div().truncate().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(detail)),
                     )
-                    .child(crate::kit::icon_button("stash-ql-open", "external", 34.0, p.on_surface, Some(p.surface_container_high), move |_, cx| {
-                        super::open_item(&item, shelf, cx);
-                        close(cx);
-                    }))
-                    .child(crate::kit::icon_button("stash-ql-close", "close", 34.0, p.on_surface, Some(p.surface_container_high), |_, cx| close(cx))),
+                    .child(
+                        div()
+                            .id("stash-ql-open")
+                            .h(px(QL_ACTION_H))
+                            .px(px(tokens::MD))
+                            .rounded_full()
+                            .row()
+                            .items_center()
+                            .gap(px(tokens::SM))
+                            .cursor_pointer()
+                            .bg(p.primary.hsla())
+                            .text_color(p.on_primary.hsla())
+                            .text_size(px(text::BODY_S))
+                            .font_weight(FontWeight::MEDIUM)
+                            .hover(|s| s.opacity(0.9))
+                            .on_click(move |_, _, cx| {
+                                cx.stop_propagation();
+                                super::open_item(&item, shelf, cx);
+                                close(cx);
+                            })
+                            .child(icon("external", text::BODY_S, p.on_primary))
+                            .child(t("Open")),
+                    ),
             )
             .when(entity(cx).read(cx).quicklook.is_none(), |el| el.opacity(0.0))
     }

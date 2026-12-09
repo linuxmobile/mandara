@@ -1,8 +1,9 @@
-//! World clock plugin: city codes and times in the bar; a panel listing
-//! each city's local time, its offset from you, sunrise / sunset and a
-//! 24-hour daylight strip, with a meeting planner that slides every clock
-//! together (working hours highlighted per city) and a city search over the
-//! curated list (English + Arabic names) and the whole tz database.
+//! World clock plugin: city codes and times in the bar; a panel led by your
+//! own clock, then each city's local time, its offset from you, sunrise /
+//! sunset and a 24-hour daylight strip, with a meeting planner that slides
+//! every clock together (working hours highlighted per city) and a city
+//! search over the curated list (English + Arabic names) and the whole tz
+//! database.
 //!
 //! Everything shown changes at most once a minute (or when the planner
 //! moves), so the per-city rows — names, clocks, offsets, sunrise / sunset
@@ -20,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local, Offset as _, TimeZone as _, Timelike, Utc};
 use gpui::{
-    AnyElement, App, AppContext as _, Bounds, Entity, FontWeight, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
+    AnyElement, App, AppContext as _, Bounds, Div, Entity, FontWeight, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
     ParentElement, Pixels, SharedString, StatefulInteractiveElement, Styled, Task, Window, canvas, div, prelude::FluentBuilder as _, px, size,
 };
 use mandara_config::ShellConfig;
@@ -34,9 +35,11 @@ use serde_json::json;
 use super::extras::{CONTROL_H, caption, search_box};
 use super::fn_view;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, ANGLE_RIGHT_DEG, HEADER_H, PanelShape, SECTION_H_PX, ViewSet, WASH_SOFT, chip, empty_state, glass_card, glow, header, partner,
-    pill_button, readable, redraw_in, section, wash,
+    ANGLE_DIAGONAL_DEG, ANGLE_RIGHT_DEG, HEADER_H, SECTION_H_PX, ViewSet, WASH_SOFT, chip, empty_state, glow, partner, pill_button, readable, redraw_in,
+    rim, section, wash,
 };
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::{dot, icon};
 use crate::kit::{icon_button, reveal, text, tokens};
@@ -48,6 +51,10 @@ pub const ID: &str = "world-clock";
 mod planner;
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, grouped rows
+// without dividers, one strong tone (the header's glyph seat), and the
+// local clock set large as the panel's hero.
 
 const PANEL_W: f32 = 404.0;
 const PAD: f32 = 14.0;
@@ -67,14 +74,25 @@ const INLINE_GAP_PX: f32 = 6.0;
 const ROW_PAD_X_PX: f32 = 10.0;
 const ROW_PAD_Y_PX: f32 = tokens::SM;
 const ROW_INNER_GAP_PX: f32 = 10.0;
-/// A row's hover radius sits this far inside the card's.
-const ROW_RADIUS_INSET_PX: f32 = tokens::XS;
-const ROW_HOVER_ALPHA: f32 = 0.035;
+/// The top line of a city row: seat, city, clock and remove button above
+/// the daylight strip.
+const ROW_TOP_H: f32 = 44.0;
+/// A row's hover radius sits this far inside the card's: the card's own
+/// padding around it.
+const ROW_RADIUS_INSET_PX: f32 = CITIES_PAD_PX;
+const ROW_HOVER_ALPHA: f32 = 0.05;
+/// Tonal card radii: the roomy cards and the seats nested in them.
+const CARD_RADIUS_PX: f32 = tokens::XL;
+const INNER_RADIUS_PX: f32 = tokens::MD + 2.0;
+/// Header glyph seat: its side, and the share of a seat's side its glyph
+/// fills.
+const HEADER_SEAT_PX: f32 = 36.0;
+const SEAT_GLYPH_SHARE: f32 = 0.5;
 /// Sky glyph tile: side, radius, glyph size and gradient alphas.
-const SKY_TILE_PX: f32 = 34.0;
-const SKY_TILE_RADIUS_PX: f32 = 11.0;
-const SKY_GLYPH_PX: f32 = 17.0;
-const SKY_TILE_FILL: (f32, f32) = (0.22, 0.10);
+const SKY_TILE_PX: f32 = 36.0;
+const SKY_TILE_RADIUS_PX: f32 = tokens::MD;
+const SKY_GLYPH_PX: f32 = 18.0;
+const SKY_TILE_FILL: (f32, f32) = (0.20, 0.08);
 /// The city clock: size, line height, meridiem size / baseline nudge and the
 /// gap between them.
 const CLOCK_PX: f32 = 22.0;
@@ -82,14 +100,30 @@ const CLOCK_LINE_PX: f32 = 24.0;
 const MERIDIEM_PX: f32 = 10.5;
 const MERIDIEM_PAD_PX: f32 = 3.0;
 const CLOCK_GAP_PX: f32 = 3.0;
+/// The hero card's padding.
+const HERO_PAD_PX: f32 = 10.0;
+/// The hero clock: size, line height, and the height of its row.
+const HERO_CLOCK_PX: f32 = 32.0;
+const HERO_CLOCK_LINE_PX: f32 = 36.0;
+const HERO_ROW_H: f32 = 36.0;
+/// The planner's labels row under its track.
+const LABELS_ROW_H: f32 = 14.0;
+/// The day-difference pill: height, horizontal padding, text size and the
+/// alpha of its tonal fill.
+const DAY_PILL_H: f32 = 16.0;
+const DAY_PILL_PAD_X: f32 = 6.0;
+const DAY_PILL_TEXT_PX: f32 = 9.5;
+const DAY_PILL_ALPHA: f32 = 0.14;
 /// "Working hours" dot.
 const WORKING_DOT_PX: f32 = 5.0;
 /// Remove button side (shown on hover).
 const REMOVE_BTN_PX: f32 = 24.0;
-/// Search results: padding, radius, glyph, hover / already-added alpha.
+/// Search results: padding, radius, glyph seat and glyph, hover /
+/// already-added alpha.
 const RESULT_PAD_X_PX: f32 = 10.0;
-const RESULT_RADIUS_PX: f32 = 10.0;
+const RESULT_RADIUS_PX: f32 = tokens::MD;
 const RESULT_GAP_PX: f32 = 10.0;
+const RESULT_SEAT_PX: f32 = 26.0;
 const RESULT_ICON_PX: f32 = 14.0;
 const RESULT_HOVER_ALPHA: f32 = 0.05;
 const RESULT_ADDED_OPACITY: f32 = 0.55;
@@ -128,20 +162,20 @@ const MOON_L: f32 = 0.75;
 /// Meeting planner: track height, hour ticks (every 6th is major) with
 /// their offsets / heights / alphas, the selection band inset and alpha,
 /// the centre line, and the knob (side, inset, dot, glow).
-const PLANNER_TRACK_H: f32 = 30.0;
+const PLANNER_TRACK_H: f32 = 22.0;
 const PLANNER_HOURS: i64 = 24;
 const MAJOR_TICK_EVERY: i64 = 6;
-const TICK_TOP_PX: (f32, f32) = (9.0, 12.0);
-const TICK_H_PX: (f32, f32) = (12.0, 6.0);
+const TICK_TOP_PX: (f32, f32) = (4.0, 5.0);
+const TICK_H_PX: (f32, f32) = (9.0, 5.0);
 const TICK_ALPHA: (f32, f32) = (0.22, 0.12);
 const TICK_W_PX: f32 = 1.0;
 const BAND_INSET_PX: f32 = tokens::XS;
 const BAND_ALPHA: f32 = 0.35;
 const CENTER_INSET_PX: f32 = 3.0;
 const CENTER_ALPHA: f32 = 0.5;
-const KNOB_PX: f32 = 20.0;
-const KNOB_TOP_PX: f32 = 5.0;
-const KNOB_DOT_PX: f32 = 8.0;
+const KNOB_PX: f32 = 18.0;
+const KNOB_TOP_PX: f32 = 2.0;
+const KNOB_DOT_PX: f32 = 6.0;
 const KNOB_GLOW: (f32, f32) = (0.45, 10.0);
 const PLANNER_ICON_PX: f32 = 13.0;
 
@@ -341,6 +375,8 @@ struct Row {
     detail: SharedString,
     time: SharedString,
     meridiem: Option<&'static str>,
+    /// Calendar days from today (-1 yesterday, 1 tomorrow).
+    delta: i64,
     working: bool,
     sky_now: Option<Sky>,
     /// Sky (when coordinates are known) and working-hour flag per segment.
@@ -432,6 +468,7 @@ fn build_row<Tz: chrono::TimeZone>(place: &Place, at: DateTime<Tz>, h24: bool, w
         detail: detail.join(" · ").into(),
         time: clock.time.into(),
         meridiem: clock.meridiem,
+        delta,
         working: wc::is_working_hour(lt.hour(), work.0, work.1),
         sky_now: sky_at(place, at),
         strip,
@@ -511,12 +548,73 @@ fn sky_glyph(sky: Option<Sky>, palette: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
+/// A glyph on its tonal seat: a rounded square in `fill` with the glyph in
+/// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(INNER_RADIUS_PX)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card: the shared card designs (corners, elevation, grain) over a
+/// flat palette fill, without the glass sheen. `radius` is already final.
+fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(radius, Fill(fill, None), rim(palette), palette)
+}
+
+/// The panel header: a glyph seat in the one strong tone, the title and the
+/// supporting line, with an optional trailing status pill.
+fn panel_header(subtitle: SharedString, trailing: Option<AnyElement>, palette: &MandaraPalette) -> Div {
+    let accent = readable(palette.primary, palette);
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(seat("globe", HEADER_SEAT_PX, palette.primary_container, accent))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().child(t("World clock")))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+        )
+        .when_some(trailing, |el, t| el.child(t))
+}
+
 struct Ctx<'a> {
     arabic_font: SharedString,
     display: SharedString,
     palette: &'a MandaraPalette,
+    /// Corner radius of the panel's outer cards.
     radius: f32,
     views: &'a ViewSet,
+}
+
+/// The day difference from today, as a tonal pill (`Tomorrow`, `Yesterday`,
+/// `+n days`).
+fn day_pill(delta: i64, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(DAY_PILL_H))
+        .px(px(DAY_PILL_PAD_X))
+        .rounded_full()
+        .bg(palette.primary.with_alpha(DAY_PILL_ALPHA).hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(px(DAY_PILL_TEXT_PX))
+        .font_weight(FontWeight::SEMIBOLD)
+        .font_features(tabular_nums())
+        .text_color(readable(palette.primary, palette).hsla())
+        .child(day_label(delta))
 }
 
 fn city_row(row: &Row, c: &Ctx<'_>) -> AnyElement {
@@ -537,7 +635,8 @@ fn city_row(row: &Row, c: &Ctx<'_>) -> AnyElement {
         .justify_between()
         .child(
             div()
-                .flex()
+                .h(px(ROW_TOP_H))
+                .row()
                 .items_center()
                 .gap(px(ROW_INNER_GAP_PX))
                 .child(sky_glyph(row.sky_now, palette))
@@ -549,7 +648,7 @@ fn city_row(row: &Row, c: &Ctx<'_>) -> AnyElement {
                         .flex_col()
                         .child(
                             div()
-                                .flex()
+                                .row()
                                 .items_center()
                                 .gap(px(INLINE_GAP_PX))
                                 .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).truncate().child(row.primary.clone()))
@@ -564,14 +663,22 @@ fn city_row(row: &Row, c: &Ctx<'_>) -> AnyElement {
                     div()
                         .flex_none()
                         .flex()
+                        .flex_col()
                         .items_end()
                         .gap(px(CLOCK_GAP_PX))
-                        .font_family(c.display.clone())
-                        .font_features(tabular_nums())
-                        .child(div().text_size(px(CLOCK_PX)).line_height(px(CLOCK_LINE_PX)).font_weight(FontWeight::MEDIUM).child(row.time.clone()))
-                        .when_some(row.meridiem, |el, m| {
-                            el.child(div().pb(px(MERIDIEM_PAD_PX)).text_size(px(MERIDIEM_PX)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(m))
-                        }),
+                        .child(
+                            div()
+                                .ltr_row()
+                                .items_end()
+                                .gap(px(CLOCK_GAP_PX))
+                                .font_family(c.display.clone())
+                                .font_features(tabular_nums())
+                                .child(div().text_size(px(CLOCK_PX)).line_height(px(CLOCK_LINE_PX)).font_weight(FontWeight::MEDIUM).child(ltr_isolate(&row.time)))
+                                .when_some(row.meridiem, |el, m| {
+                                    el.child(div().pb(px(MERIDIEM_PAD_PX)).text_size(px(MERIDIEM_PX)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(m))
+                                }),
+                        )
+                        .when(row.delta != 0, |el| el.child(day_pill(row.delta, palette))),
                 )
                 .child(div().w(px(REMOVE_BTN_PX)).flex_none().invisible().group_hover("wc-row", |s| s.visible()).child(icon_button(
                     row.remove_id.clone(),
@@ -589,9 +696,20 @@ fn city_row(row: &Row, c: &Ctx<'_>) -> AnyElement {
         .into_any_element()
 }
 
-/// The meeting planner: a track with hour ticks and a knob that shifts all
-/// clocks by up to ±12 h in 15-minute steps.
-fn planner(shift: &Rc<Cell<i64>>, bounds: &Rc<Cell<Bounds<Pixels>>>, when: SharedString, views: &ViewSet, palette: &MandaraPalette, radius: f32) -> AnyElement {
+/// The hero: your own clock set large, then the meeting planner — a track
+/// with hour ticks and a knob that shifts all clocks by up to ±12 h in
+/// 15-minute steps.
+#[allow(clippy::too_many_arguments)]
+fn hero_planner(
+    local: &wc::ClockText,
+    shift: &Rc<Cell<i64>>,
+    bounds: &Rc<Cell<Bounds<Pixels>>>,
+    when: SharedString,
+    views: &ViewSet,
+    palette: &MandaraPalette,
+    radius: f32,
+    display: SharedString,
+) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let v = fraction_for(shift.get());
     let bounds = bounds.clone();
@@ -672,37 +790,58 @@ fn planner(shift: &Rc<Cell<i64>>, bounds: &Rc<Cell<Bounds<Pixels>>>, when: Share
             }
         });
     let label = |s: SharedString| caption(s, palette).font_features(tabular_nums());
-    glass_card(palette)
-        .rounded(px(radius))
+    tonal_card(palette.surface_container_low, radius, palette)
         .h(px(PLANNER_H))
-        .p(px(tokens::MD))
+        .p(px(HERO_PAD_PX))
         .flex()
         .flex_col()
-        .gap(px(BLOCK_GAP_PX))
         .child(
             div()
-                .flex()
+                .h(px(HERO_ROW_H))
+                .row()
                 .items_center()
-                .justify_between()
+                .gap(px(INLINE_GAP_PX))
                 .child(
                     div()
-                        .flex()
+                        .ltr_row()
+                        .items_end()
+                        .gap(px(CLOCK_GAP_PX))
+                        .font_family(display.clone())
+                        .font_features(tabular_nums())
+                        .child(div().text_size(px(HERO_CLOCK_PX)).line_height(px(HERO_CLOCK_LINE_PX)).font_weight(FontWeight::SEMIBOLD).child(ltr_isolate(&local.time)))
+                        .when_some(local.meridiem, |el, m| {
+                            el.child(div().pb(px(MERIDIEM_PAD_PX)).text_size(px(MERIDIEM_PX)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(m))
+                        }),
+                )
+                .child(div().flex_1())
+                .child(
+                    div()
+                        .row()
                         .items_center()
                         .gap(px(INLINE_GAP_PX))
+                        .min_w(px(0.0))
                         .child(icon("calendar", PLANNER_ICON_PX, accent))
-                        .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).child(t("Meeting planner"))),
-                )
-                .child(
-                    div()
-                        .font_features(tabular_nums())
-                        .text_size(px(text::BODY_S))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(if shift.get() == 0 { palette.on_surface_variant.hsla() } else { accent.hsla() })
-                        .child(when),
+                        .child(div().truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(t("Meeting planner"))),
                 ),
         )
         .child(track)
-        .child(div().flex().justify_between().child(label("−12 h".into())).child(label(t("now").into())).child(label("+12 h".into())))
+        .child(
+            div()
+                .h(px(LABELS_ROW_H))
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(label(ltr_isolate("−12 h").into()))
+                .child(
+                    div().flex_1().min_w(px(0.0)).flex().justify_center().child(
+                        caption(when, palette)
+                            .font_features(tabular_nums())
+                            .text_color(if shift.get() == 0 { palette.on_surface_variant.hsla() } else { accent.hsla() })
+                            .truncate(),
+                    ),
+                )
+                .child(label(ltr_isolate("+12 h").into())),
+        )
         .into_any_element()
 }
 
@@ -713,22 +852,50 @@ struct Hit {
     time: SharedString,
 }
 
-fn result_row(hit: &Hit, already: bool, field: &Entity<TextField>, views: &ViewSet, palette: &MandaraPalette, arabic_font: &SharedString) -> AnyElement {
+/// One search hit in the grouped result list (`group` is its index and the
+/// list's length, so the first and last rows carry the group's outer
+/// corners).
+fn result_row(
+    hit: &Hit,
+    already: bool,
+    group: (usize, usize),
+    field: &Entity<TextField>,
+    views: &ViewSet,
+    palette: &MandaraPalette,
+    arabic_font: &SharedString,
+) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let m = &hit.m;
     let key = m.key.clone();
     let (f, views) = (field.clone(), views.clone());
+    let (index, count) = group;
+    let radius = crate::style::radius(RESULT_RADIUS_PX);
+    let (top, bottom) = (index == 0, index + 1 == count);
     div()
         .id(hit.id.clone())
         .h(px(RESULT_H))
         .px(px(RESULT_PAD_X_PX))
-        .rounded(px(crate::style::radius(RESULT_RADIUS_PX)))
-        .flex()
+        .bg(palette.surface_container.hsla())
+        .rounded_tl(px(if top { radius } else { 0.0 }))
+        .rounded_tr(px(if top { radius } else { 0.0 }))
+        .rounded_bl(px(if bottom { radius } else { 0.0 }))
+        .rounded_br(px(if bottom { radius } else { 0.0 }))
+        .row()
         .items_center()
         .gap(px(RESULT_GAP_PX))
         .when(!already, |el| el.cursor_pointer().hover(|s| s.bg(palette.on_surface.with_alpha(RESULT_HOVER_ALPHA).hsla())))
         .when(already, |el| el.opacity(RESULT_ADDED_OPACITY))
-        .child(icon(if already { "check" } else { "plus" }, RESULT_ICON_PX, accent))
+        .child(
+            div()
+                .size(px(RESULT_SEAT_PX))
+                .flex_none()
+                .rounded_full()
+                .bg(palette.surface_container_high.hsla())
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon(if already { "check" } else { "plus" }, RESULT_ICON_PX, accent)),
+        )
         .child(
             div()
                 .flex_1()
@@ -740,7 +907,7 @@ fn result_row(hit: &Hit, already: bool, field: &Entity<TextField>, views: &ViewS
                 .when_some(m.arabic, |el, ar| el.child(div().font_family(arabic_font.clone()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(ar)))
                 .child(caption(m.zone.clone(), palette).truncate()),
         )
-        .child(div().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(hit.time.clone()))
+        .child(div().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(ltr_isolate(&hit.time)))
         .when(!already, |el| {
             el.on_click(move |_, _, cx| {
                 if add_city(&key, cx).is_ok() {
@@ -887,7 +1054,7 @@ impl View {
         drop(caches);
 
         let f = fonts(cx);
-        let radius = PanelShape::of(cx).inner(PAD);
+        let radius = crate::style::radius(CARD_RADIUS_PX);
         let height = panel_height(list.len(), !query_trimmed.is_empty(), hits.len());
         if (f32::from(self.size_cell.get().height) - height).abs() > SIZE_EPSILON_PX {
             self.size_cell.set(size(px(PANEL_W), px(height)));
@@ -903,16 +1070,24 @@ impl View {
             })
             .into_any_element()
         } else {
-            chip("globe", utc, palette.on_surface_variant, palette).into_any_element()
+            chip("clock", ltr_isolate(&utc), palette.on_surface_variant, palette).into_any_element()
         };
-        let head = header("globe", accent, t("World clock"), subtitle, palette, Some(trailing));
+        let head = panel_header(subtitle, Some(trailing), palette);
 
         let cities: AnyElement = if rows.is_empty() {
             empty_state("globe", t("No cities yet"), t("Search below to add a city or time zone"), EMPTY_H, palette).into_any_element()
         } else {
-            glass_card(palette).rounded(px(radius)).p(px(CITIES_PAD_PX)).flex().flex_col().gap(px(ROW_GAP)).children(rows.iter().map(|row| city_row(row, &c))).into_any_element()
+            tonal_card(palette.surface_container_low, radius, palette)
+                .p(px(CITIES_PAD_PX))
+                .flex()
+                .flex_col()
+                .gap(px(ROW_GAP))
+                .children(rows.iter().map(|row| city_row(row, &c)))
+                .into_any_element()
         };
         let count = tf("{n} of {max}", &[("n", &list.len()), ("max", &MAX_CITIES)]);
+        let local = at.with_timezone(&Local);
+        let hero = wc::format_time(local.hour(), local.minute(), clock24);
         let search = div()
             .flex()
             .flex_col()
@@ -923,18 +1098,22 @@ impl View {
                     el.child(
                         div()
                             .h(px(RESULT_H))
+                            .px(px(RESULT_PAD_X_PX))
+                            .rounded(px(crate::style::radius(RESULT_RADIUS_PX)))
+                            .bg(palette.surface_container.hsla())
                             .flex()
                             .items_center()
                             .justify_center()
-                            .text_size(px(text::BODY_S))
-                            .text_color(palette.on_surface_variant.hsla())
-                            .child(tf("No city or zone matches \u{201c}{query}\u{201d}", &[("query", &query_trimmed)])),
+                            .gap(px(INLINE_GAP_PX))
+                            .child(icon("search", RESULT_ICON_PX, palette.on_surface_variant))
+                            .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(tf("No city or zone matches \u{201c}{query}\u{201d}", &[("query", &query_trimmed)]))),
                     )
                 } else {
-                    el.children(hits.iter().map(|h| {
+                    let count = hits.len();
+                    el.children(hits.iter().enumerate().map(|(i, h)| {
                         let m = &h.m;
                         let already = list.iter().any(|p| p.key == m.key || (p.name == m.name && p.tz.name() == m.zone));
-                        result_row(h, already, &self.field, &self.views, palette, &f.arabic)
+                        result_row(h, already, (i, count), &self.field, &self.views, palette, &f.arabic)
                     }))
                 }
             });
@@ -946,7 +1125,7 @@ impl View {
             .flex_col()
             .child(reveal(p, 0, head))
             .child(div().h(px(GAP)))
-            .child(reveal(p, 1, planner(&self.shift, &self.planner_bounds, when, &self.views, palette, radius)))
+            .child(reveal(p, 1, hero_planner(&hero, &self.shift, &self.planner_bounds, when, &self.views, palette, radius, f.display.clone())))
             .child(div().h(px(GAP)))
             .child(reveal(
                 p,
@@ -1000,22 +1179,23 @@ fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyE
         return icon("globe", crate::style::bar_icon(BAR_ICON_PX), palette.on_surface).into_any_element();
     }
     div()
-        .flex()
+        .row()
         .items_center()
         .gap(px(BAR_GAP_PX))
         .font_features(tabular_nums())
         .children(list.iter().take(n).map(|p| {
             let lt = p.time(now);
             let c = wc::format_time(lt.hour(), lt.minute(), h24);
+            let clock = match c.meridiem {
+                Some(m) => format!("{}{}", c.time, m.to_lowercase()),
+                None => c.time,
+            };
             div()
-                .flex()
+                .row()
                 .items_center()
                 .gap(px(BAR_CITY_GAP_PX))
                 .child(div().text_size(px(BAR_CODE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(SharedString::from(p.code.clone())))
-                .child(div().font_weight(FontWeight::SEMIBOLD).child(match c.meridiem {
-                    Some(m) => format!("{}{}", c.time, m.to_lowercase()),
-                    None => c.time,
-                }))
+                .child(div().font_weight(FontWeight::SEMIBOLD).child(ltr_isolate(&clock)))
         }))
         .into_any_element()
 }

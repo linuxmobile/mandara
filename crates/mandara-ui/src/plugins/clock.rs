@@ -21,6 +21,7 @@ use serde_json::json;
 
 use super::fn_view;
 use super::panel_fx::{EXPIRY_MARGIN, redraw_in};
+use crate::bidi::Bidi as _;
 use crate::fonts::tabular_nums;
 use crate::icons::dot;
 use crate::widgets::clock as fmt;
@@ -171,7 +172,7 @@ pub fn register(r: &mut PluginRegistry) {
                     return div()
                         .flex()
                         .flex_col()
-                        .items_end()
+                        .cross_end()
                         .font_features(tabular_nums())
                         .line_height(gpui::relative(STACKED_LINE))
                         .child(div().font_weight(FontWeight::MEDIUM).child(cache.time.clone()))
@@ -179,7 +180,7 @@ pub fn register(r: &mut PluginRegistry) {
                         .into_any_element();
                 }
                 div()
-                    .flex()
+                    .row()
                     .items_center()
                     .gap(px(BAR_GAP_PX))
                     .font_features(tabular_nums())

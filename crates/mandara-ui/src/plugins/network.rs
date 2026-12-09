@@ -1,9 +1,14 @@
 //! Network plugin (NetworkManager): connectivity icon in the bar (or a chip
-//! with the network's name and / or its signal, `bar_style`); a panel
-//! with the current connection as a hero (signal, band, live throughput),
-//! the Wi-Fi radio switch, rescan, saved VPNs with a connect switch, and
-//! nearby networks with signal bars, lock badges and connect / disconnect
-//! actions.
+//! with the network's name and / or its signal, `bar_style`); a panel with
+//! the current connection as one hero card (state, signal, live throughput),
+//! the Wi-Fi radio switch and rescan, saved VPNs with a connect switch, and
+//! nearby networks grouped in one tonal card with signal bars, lock badges
+//! and connect actions.
+//!
+//! The panel follows Material 3 Expressive: tonal cards instead of lines
+//! (`surface_container_low` for cards, `surface_container_high` for nested
+//! seats), one strong `primary_container` tone, generous radii and pill
+//! controls, with no dividers between rows.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -15,38 +20,116 @@ use gpui::SharedString;
 use gpui::{AnyElement, App, FontWeight, InteractiveElement as _, IntoElement, ParentElement, StatefulInteractiveElement as _, Styled, div, prelude::FluentBuilder as _, px, size};
 use mandara_config::ShellConfig;
 use mandara_config::bar_display::{BarDisplay, NETWORK_BAR_WIDTH, NETWORK_BAR_WIDTH_RANGE, NetworkBar};
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{Lang, t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::nm_admin::{self, DbusNm, VpnInfo};
 use mandara_services::network::{AccessPoint, Connectivity, NetworkCommand, NetworkState, strength_tier};
-use mandara_theme::MandaraPalette;
+use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
 use super::bar_chip;
-use super::panel_fx::{
-    self, ANGLE_DIAGONAL_DEG, Cached, HEADER_H, PanelShape, SECTION_H_PX, WASH_SOFT, empty_state, header, partner, percent_text, pill_button, readable, redraw_in, section,
-    signal_bars, wash,
-};
+use super::panel_fx::{self, Cached, SECTION_H_PX, WASH_SOFT, empty_state, percent_text, pill_button, readable, redraw_in, rim, section, signal_bars, wash};
 use super::settings_cache::{ConfigSettings, SettingsCache};
-use crate::bidi::Bidi as _;
-use crate::hub::Domains;
 use super::{domain_view, json};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
+use crate::hub::Domains;
 use crate::hub::hub;
 use crate::icons::icon;
-use crate::kit::{icon_button, reveal, text};
+use crate::kit::{icon_button, reveal, text, tokens};
 use crate::state::update_config;
 use crate::widgets::system::format_bytes;
 
 pub const ID: &str = "network";
 
+// ── Layout ───────────────────────────────────────────────────────────────
+
 const PANEL_W: f32 = 372.0;
 /// Panel height before the first layout pass.
 const INITIAL_PANEL_H: f32 = 360.0;
-const PAD: f32 = 14.0;
-const HERO_H: f32 = 96.0;
-const ROW_H: f32 = 48.0;
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
+const GAP: f32 = tokens::MD;
+
+/// An outer tonal card: its Material Expressive radius and inner padding.
+const CARD_RADIUS_PX: f32 = 20.0;
+const CARD_PAD_PX: f32 = tokens::SM;
+/// A row inside a grouped card: radius, height and horizontal padding.
+const INNER_RADIUS_PX: f32 = 14.0;
+const ROW_H: f32 = 52.0;
+const VPN_ROW_H: f32 = 48.0;
+const ROW_PAD_X_PX: f32 = tokens::SM + 2.0;
+/// Gap between a row's seat, its text and its trailing control.
+const ROW_INNER_GAP_PX: f32 = tokens::SM + 2.0;
+/// Gap between rows inside one card.
+const ROW_GAP_PX: f32 = 2.0;
+/// Gap between a row's title and its supporting line.
+const ROW_TEXT_GAP_PX: f32 = 2.0;
+/// Gap between a small glyph and the text beside it.
+const ROW_DETAIL_GAP_PX: f32 = tokens::XS + 1.0;
+/// A row's leading icon seat and the glyphs drawn in it.
+const ROW_SEAT_PX: f32 = 36.0;
+const ROW_SEAT_RADIUS_PX: f32 = 11.0;
+const LOCK_ICON_PX: f32 = 11.0;
+/// The trailing "Connect" pill of a network row.
+const ROW_ACTION_H_PX: f32 = 24.0;
+const ROW_ACTION_PAD_X_PX: f32 = 10.0;
+/// Tint of that pill and of a selected VPN row.
+const ACTION_FILL_ALPHA: f32 = 0.14;
+const SELECTED_TINT_ALPHA: f32 = 0.12;
+/// Gap between a section label and its card.
+const LIST_LABEL_GAP_PX: f32 = tokens::XS + 2.0;
+/// Height of the "no networks" empty state.
+const EMPTY_LIST_H: f32 = 112.0;
+
+// Header.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT_PX: f32 = 40.0;
+const HEADER_SEAT_RADIUS_PX: f32 = tokens::MD;
+const HEADER_GAP_PX: f32 = tokens::MD;
+const HEADER_LINE_GAP_PX: f32 = 1.0;
+/// A glyph's size as a share of its seat.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+/// The header's control group: a pill holding the rescan button and the
+/// Wi-Fi switch, with its padding and the gap between them.
+const CONTROLS_H_PX: f32 = 36.0;
+const CONTROLS_PAD_PX: f32 = tokens::XS;
+const CONTROLS_GAP_PX: f32 = tokens::XS;
+/// Side of the rescan button.
+const SCAN_BUTTON_PX: f32 = 28.0;
+
+// Hero card.
+/// The hero's padding, identity row and meta row.
+const HERO_PAD_PX: f32 = 14.0;
+const HERO_IDENTITY_H_PX: f32 = 52.0;
+const HERO_META_H_PX: f32 = 24.0;
+const HERO_META_GAP_PX: f32 = tokens::SM;
+const HERO_SEAT_PX: f32 = 52.0;
+const HERO_SEAT_RADIUS_PX: f32 = tokens::LG;
+const HERO_GAP_PX: f32 = 14.0;
+const HERO_TITLE_PX: f32 = text::TITLE + 1.0;
+const HERO_LINE_GAP_PX: f32 = 2.0;
+/// Small glyph in the hero's supporting line.
+const HERO_DETAIL_ICON_PX: f32 = 13.0;
+/// Gap between the two live rate readouts, and between an arrow and its value.
+const RATES_GAP_PX: f32 = tokens::MD;
+const RATE_ARROW_GAP_PX: f32 = tokens::XS;
+
+/// The network count pill in a section label (as tall as the label row).
+const COUNT_H_PX: f32 = 18.0;
+const COUNT_PAD_X_PX: f32 = 7.0;
+
+/// Bar status glyph and its alpha while disconnected.
+const BAR_ICON_PX: f32 = 15.0;
+const BAR_OFFLINE_ALPHA: f32 = 0.6;
+/// Fixed width of a chip's strength figure, so `9%` → `10%` never shifts
+/// its neighbours.
+const BAR_STRENGTH_W_PX: f32 = 28.0;
+/// Signal strength is reported in percent.
+const PERCENT: f32 = 100.0;
+
 /// Other Wi-Fi networks listed (`networks_shown`).
 pub const DEFAULT_NETWORKS_SHOWN: i64 = 7;
 pub const NETWORKS_SHOWN_RANGE: (i64, i64) = (1, 20);
@@ -57,23 +140,6 @@ pub const VPNS_SHOWN_RANGE: (i64, i64) = (1, 20);
 /// profiles imported or removed elsewhere show up (a change in the
 /// connected set reloads at once).
 const VPN_REFRESH: Duration = Duration::from_secs(5);
-const GAP: f32 = 12.0;
-/// Height of the "no networks" empty state.
-const EMPTY_LIST_H: f32 = 96.0;
-/// Gap between the networks section label and its list.
-const LIST_LABEL_GAP_PX: f32 = 4.0;
-/// Gap between the header controls.
-const CONTROLS_GAP_PX: f32 = 6.0;
-/// Rescan button side.
-const SCAN_BUTTON_PX: f32 = 30.0;
-/// Bar status glyph and its alpha while disconnected.
-const BAR_ICON_PX: f32 = 15.0;
-const BAR_OFFLINE_ALPHA: f32 = 0.6;
-/// Fixed width of a chip's strength figure, so `9%` → `10%` never shifts
-/// its neighbours.
-const BAR_STRENGTH_W_PX: f32 = 28.0;
-/// Signal strength is reported in percent.
-const PERCENT: f32 = 100.0;
 
 /// Lower bounds of the 6 GHz and 5 GHz Wi-Fi bands.
 const BAND_6GHZ_FROM_MHZ: u32 = 5900;
@@ -85,37 +151,6 @@ const RATE_EVERY: Duration = Duration::from_secs(1);
 const RATE_MIN_GAP: Duration = Duration::from_millis(900);
 /// Shortest interval used to divide byte deltas (guards tiny `dt`).
 const RATE_MIN_DT_S: f64 = 0.1;
-
-// Hero card.
-/// Hero background: OKLCH lightness of the primary / tertiary stops and
-/// `(share of chroma kept, chroma cap)` per stop, on dark and light themes.
-const HERO_DARK_L: (f32, f32) = (0.29, 0.22);
-const HERO_DARK_CHROMA: ((f32, f32), (f32, f32)) = ((0.55, 0.07), (0.5, 0.055));
-const HERO_LIGHT_L: (f32, f32) = (0.93, 0.955);
-const HERO_LIGHT_CHROMA: ((f32, f32), (f32, f32)) = ((0.35, 0.045), (0.3, 0.035));
-/// Hero gradient angle.
-const HERO_ANGLE_DEG: f32 = 125.0;
-const HERO_PAD_X_PX: f32 = 14.0;
-const HERO_GAP_PX: f32 = 14.0;
-const HERO_GLYPH_PX: f32 = 52.0;
-const HERO_ICON_PX: f32 = 24.0;
-/// Disconnected glyph wash `(start, end)` alphas.
-const HERO_IDLE_WASH: (f32, f32) = (0.1, 0.06);
-const HERO_TITLE_PX: f32 = 16.0;
-const HERO_LINE_GAP_PX: f32 = 2.0;
-const RATES_TOP_PX: f32 = 4.0;
-const RATES_GAP_PX: f32 = 12.0;
-const RATE_ARROW_GAP_PX: f32 = 4.0;
-
-// Access point rows.
-const ROW_PAD_X_PX: f32 = 10.0;
-const ROW_RADIUS_PX: f32 = 12.0;
-const ROW_GAP_PX: f32 = 12.0;
-const ROW_BARS_W_PX: f32 = 18.0;
-const ROW_DETAIL_GAP_PX: f32 = 4.0;
-const LOCK_ICON_PX: f32 = 10.0;
-/// VPN row glyph, centred in the signal-bars column.
-const VPN_ICON_PX: f32 = 16.0;
 
 pub fn status_icon(state: &NetworkState) -> &'static str {
     match state.connectivity {
@@ -153,6 +188,44 @@ fn band(ap: &AccessPoint) -> &'static str {
     } else {
         "2.4 GHz"
     }
+}
+
+// ── Tonal building blocks ───────────────────────────────────────────────
+
+/// A flat tonal card: the current card design's corners and rim over one
+/// palette fill (no gradient sheen).
+fn tonal_card(fill: Color, palette: &MandaraPalette) -> gpui::Div {
+    div().clipped_card_surface(crate::style::radius(CARD_RADIUS_PX), Fill(fill, None), rim(palette), palette)
+}
+
+/// A rounded tonal seat, empty for its caller to fill with a glyph or bars.
+fn seat_box(side: f32, radius: f32, fill: Color) -> gpui::Div {
+    div().size(px(side)).flex_none().rounded(px(crate::style::radius(radius))).bg(fill.hsla()).flex().items_center().justify_center()
+}
+
+/// A glyph on its tonal seat.
+fn seat(icon_name: &'static str, side: f32, radius: f32, fill: Color, ink: Color) -> gpui::Div {
+    seat_box(side, radius, fill).child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// Height of a grouped card holding `rows` rows of `row_h`, 2 px apart.
+fn grouped_h(rows: usize, row_h: f32) -> f32 {
+    if rows == 0 {
+        return 0.0;
+    }
+    CARD_PAD_PX * 2.0 + rows as f32 * row_h + rows.saturating_sub(1) as f32 * ROW_GAP_PX
+}
+
+/// The hero card's height: its padding and identity row, plus the meta row
+/// on a connected panel.
+fn hero_height(meta: bool) -> f32 {
+    HERO_PAD_PX * 2.0 + HERO_IDENTITY_H_PX + if meta { HERO_META_GAP_PX + HERO_META_H_PX } else { 0.0 }
+}
+
+/// Whether the hero draws its meta row (signal and live rates): only while
+/// a link is up, so the card never changes height once it settles.
+fn hero_has_meta(state: &NetworkState) -> bool {
+    matches!(state.connectivity, Connectivity::Wifi | Connectivity::Ethernet)
 }
 
 // ── Live throughput (from sysfs counters of the default-route interface) ─
@@ -363,22 +436,25 @@ fn vpn_row(i: usize, vpn: &VpnInfo, vpns: &Rc<RefCell<Vpns>>, palette: &MandaraP
     let (vpn, vpns) = (vpn.clone(), vpns.clone());
     div()
         .id(("vpn", i))
-        .h(px(ROW_H))
+        .h(px(VPN_ROW_H))
         .px(px(ROW_PAD_X_PX))
-        .rounded(px(crate::style::radius(ROW_RADIUS_PX)))
-        .flex()
+        .rounded(px(crate::style::radius(INNER_RADIUS_PX)))
+        .row()
         .items_center()
-        .gap(px(ROW_GAP_PX))
+        .gap(px(ROW_INNER_GAP_PX))
         .cursor_pointer()
-        .hover(move |s| s.bg(hover.hsla()))
-        .child(div().w(px(ROW_BARS_W_PX)).flex().justify_center().child(icon("shield", VPN_ICON_PX, if vpn.active { accent } else { palette.on_surface_variant })))
+        .when(on, |el| el.bg(palette.primary.with_alpha(SELECTED_TINT_ALPHA).hsla()))
+        .when(!on, move |el| el.hover(move |s| s.bg(hover.hsla())))
+        .child(seat("shield", ROW_SEAT_PX, ROW_SEAT_RADIUS_PX, palette.surface_container_high, if on { accent } else { palette.on_surface_variant }))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).truncate().child(vpn.name.clone()))
+                .gap(px(ROW_TEXT_GAP_PX))
+                .text_start()
+                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).truncate().child(vpn.name.clone()))
                 .child(
                     div()
                         .text_size(px(text::LABEL))
@@ -387,7 +463,7 @@ fn vpn_row(i: usize, vpn: &VpnInfo, vpns: &Rc<RefCell<Vpns>>, palette: &MandaraP
                         .child(format!("{} · {status}", vpn_kind_label(&vpn.kind))),
                 ),
         )
-        .child(panel_fx::switch(on, palette))
+        .child(switch(on, palette))
         .on_click(move |_, window, cx| switch_vpn(&vpns, &vpn, window, cx))
         .into_any_element()
 }
@@ -404,21 +480,66 @@ fn subtitle(state: &NetworkState) -> &'static str {
     }
 }
 
-fn hero(state: &NetworkState, rates: &mut Rates, palette: &MandaraPalette, radius: f32) -> AnyElement {
+/// The panel header: a glyph seat in the one strong tone, the title, the
+/// connectivity line, and the Wi-Fi controls.
+fn panel_header(state: &NetworkState, palette: &MandaraPalette, controls: Option<AnyElement>) -> gpui::Div {
     let accent = readable(palette.primary, palette);
-    let connected = matches!(state.connectivity, Connectivity::Wifi | Connectivity::Ethernet);
-    let tone = |c: mandara_theme::Color, l: f32, (share, cap): (f32, f32)| c.with_lightness(l).with_chroma((c.chroma() * share).min(cap));
-    let (bg_a, bg_b) = if palette.is_dark {
-        (tone(palette.primary, HERO_DARK_L.0, HERO_DARK_CHROMA.0), tone(palette.tertiary, HERO_DARK_L.1, HERO_DARK_CHROMA.1))
-    } else {
-        (tone(palette.primary, HERO_LIGHT_L.0, HERO_LIGHT_CHROMA.0), tone(palette.tertiary, HERO_LIGHT_L.1, HERO_LIGHT_CHROMA.1))
-    };
-    let active_ap = state.access_points.iter().find(|a| a.active);
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP_PX))
+        .child(seat(status_icon(state), HEADER_SEAT_PX, HEADER_SEAT_RADIUS_PX, palette.primary_container, accent))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(HEADER_LINE_GAP_PX))
+                .text_start()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).whitespace_nowrap().truncate().child(t("Network")))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).whitespace_nowrap().truncate().child(subtitle(state))),
+        )
+        .when_some(controls, |el, c| el.child(c))
+}
+
+/// The Wi-Fi controls as one pill group: rescan (while the radio is on)
+/// and the radio switch.
+fn controls(state: &NetworkState, palette: &MandaraPalette) -> Option<AnyElement> {
+    if !(state.wifi_enabled || state.wifi_hardware) {
+        return None;
+    }
+    Some(
+        div()
+            .h(px(CONTROLS_H_PX))
+            .px(px(CONTROLS_PAD_PX))
+            .rounded_full()
+            .bg(palette.surface_container_high.hsla())
+            .row()
+            .items_center()
+            .gap(px(CONTROLS_GAP_PX))
+            .when(state.wifi_enabled, |el| {
+                el.child(icon_button("net-scan", "refresh", SCAN_BUTTON_PX, palette.on_surface_variant, None, |_, cx| send(cx, NetworkCommand::Scan)))
+            })
+            .child(div().id("net-wifi-switch").cursor_pointer().child(switch(state.wifi_enabled, palette)).on_click({
+                let on = state.wifi_enabled;
+                move |_, _, cx| send(cx, NetworkCommand::SetWifi(!on))
+            }))
+            .into_any_element(),
+    )
+}
+
+/// The one hero: the current connection, its state, signal and throughput,
+/// with the key action (disconnect, or turn the radio on).
+fn hero(state: &NetworkState, rates: &mut Rates, palette: &MandaraPalette) -> AnyElement {
+    let accent = readable(palette.primary, palette);
+    let connected = hero_has_meta(state);
     let (title, detail): (SharedString, SharedString) = match state.connectivity {
         Connectivity::Wifi => (
             state.primary.clone().into(),
-            match active_ap {
-                Some(ap) => format!("{} · {} · {}%", if ap.secured { t("Secured") } else { t("Open") }, band(ap), state.strength).into(),
+            match state.access_points.iter().find(|a| a.active) {
+                Some(ap) => format!("{} · {} · {}%", if ap.secured { t("Secured") } else { t("Open") }, ltr_isolate(band(ap)), state.strength).into(),
                 None => format!("Wi-Fi · {}%", state.strength).into(),
             },
         ),
@@ -427,7 +548,7 @@ fn hero(state: &NetworkState, rates: &mut Rates, palette: &MandaraPalette, radiu
         Connectivity::Disconnected if !state.wifi_enabled => (t("Wi-Fi is off").into(), t("Turn it on to see nearby networks").into()),
         Connectivity::Disconnected => (t("Not connected").into(), t("Pick a network below").into()),
     };
-    // VPNs and the hotspot ride along on the detail line.
+    // VPNs and the hotspot ride along on the supporting line.
     let detail: SharedString = match (state.vpns.is_empty(), state.hotspot) {
         (true, false) => detail,
         (vpn_off, hotspot) => {
@@ -441,20 +562,11 @@ fn hero(state: &NetworkState, rates: &mut Rates, palette: &MandaraPalette, radiu
             parts.join(" · ").into()
         }
     };
-    let glyph = div()
-        .size(px(HERO_GLYPH_PX))
-        .flex_none()
-        .rounded_full()
-        .bg(if connected {
-            oklab_gradient(ANGLE_DIAGONAL_DEG, palette.primary, partner(palette.primary).with_lightness(palette.primary.lightness()))
-        } else {
-            oklab_gradient(ANGLE_DIAGONAL_DEG, palette.on_surface.with_alpha(HERO_IDLE_WASH.0), palette.on_surface.with_alpha(HERO_IDLE_WASH.1))
-        })
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(status_icon(state), HERO_ICON_PX, if connected { palette.on_primary } else { palette.on_surface_variant }));
-    let trailing: Option<AnyElement> = match state.connectivity {
+    // The header seat carries the panel's one strong tone; the hero stays
+    // tonal and lets the accent, the type and the action carry it.
+    let glyph_fill = palette.surface_container_high;
+    let glyph_ink = if connected { accent } else { palette.on_surface_variant };
+    let action: Option<AnyElement> = match state.connectivity {
         Connectivity::Wifi => Some(pill_button("net-disconnect", None, t("Disconnect"), accent, palette, |_, cx| send(cx, NetworkCommand::Disconnect)).into_any_element()),
         Connectivity::Disconnected if !state.wifi_enabled && state.wifi_hardware => {
             Some(pill_button("net-on", Some("wifi-4"), t("Turn on"), accent, palette, |_, cx| send(cx, NetworkCommand::SetWifi(true))).into_any_element())
@@ -469,43 +581,76 @@ fn hero(state: &NetworkState, rates: &mut Rates, palette: &MandaraPalette, radiu
     } else {
         Default::default()
     };
-    div()
-        .h(px(HERO_H))
-        .rounded(px(radius))
-        .bg(oklab_gradient(HERO_ANGLE_DEG, bg_a, bg_b))
-        .shadow(panel_fx::rim(palette))
-        .px(px(HERO_PAD_X_PX))
+    let meta = connected.then(|| {
+        div()
+            .h(px(HERO_META_H_PX))
+            .row()
+            .items_center()
+            .gap(px(HERO_META_GAP_PX))
+            .when(state.connectivity == Connectivity::Wifi, |el| el.child(div().ltr_row().child(signal_bars(state.strength, accent, palette))))
+            .child(div().flex_1())
+            .when(show_rates, |el| {
+                el.child(
+                    div()
+                        .ltr_row()
+                        .items_center()
+                        .gap(px(RATES_GAP_PX))
+                        .font_features(tabular_nums())
+                        .text_size(px(text::LABEL))
+                        .text_color(palette.on_surface_variant.hsla())
+                        .child(div().flex().items_center().gap(px(RATE_ARROW_GAP_PX)).child(div().text_color(accent.hsla()).child("↓")).child(down))
+                        .child(div().flex().items_center().gap(px(RATE_ARROW_GAP_PX)).child(div().text_color(readable(palette.tertiary, palette).hsla()).child("↑")).child(up)),
+                )
+            })
+            .into_any_element()
+    });
+    tonal_card(palette.surface_container_low, palette)
+        .p(px(HERO_PAD_PX))
         .flex()
-        .items_center()
-        .gap(px(HERO_GAP_PX))
-        .child(glyph)
+        .flex_col()
+        .gap(px(HERO_META_GAP_PX))
         .child(
             div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .gap(px(HERO_LINE_GAP_PX))
-                .child(div().text_size(px(HERO_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(title))
-                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(detail))
-                .when(show_rates, |el| {
-                    el.child(
-                        div()
-                            .mt(px(RATES_TOP_PX))
-                            .flex()
-                            .gap(px(RATES_GAP_PX))
-                            .font_features(tabular_nums())
-                            .text_size(px(text::LABEL))
-                            .text_color(palette.on_surface_variant.hsla())
-                            .child(div().flex().items_center().gap(px(RATE_ARROW_GAP_PX)).child(div().text_color(accent.hsla()).child("↓")).child(down))
-                            .child(div().flex().items_center().gap(px(RATE_ARROW_GAP_PX)).child(div().text_color(readable(palette.tertiary, palette).hsla()).child("↑")).child(up)),
-                    )
-                }),
+                .h(px(HERO_IDENTITY_H_PX))
+                .row()
+                .items_center()
+                .gap(px(HERO_GAP_PX))
+                .child(seat(status_icon(state), HERO_SEAT_PX, HERO_SEAT_RADIUS_PX, glyph_fill, glyph_ink))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .gap(px(HERO_LINE_GAP_PX))
+                        .text_start()
+                        .child(div().text_size(px(HERO_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).truncate().child(title))
+                        .child(
+                            div()
+                                .row()
+                                .items_center()
+                                .gap(px(ROW_DETAIL_GAP_PX))
+                                .text_size(px(text::BODY_S))
+                                .text_color(palette.on_surface_variant.hsla())
+                                .child(icon(
+                                    match state.connectivity {
+                                        Connectivity::Wifi | Connectivity::Ethernet => "check",
+                                        Connectivity::Connecting => "refresh",
+                                        Connectivity::Disconnected => "info",
+                                    },
+                                    HERO_DETAIL_ICON_PX,
+                                    palette.on_surface_variant,
+                                ))
+                                .child(div().min_w(px(0.0)).truncate().child(detail)),
+                        ),
+                )
+                .when_some(action, |el, a| el.child(a)),
         )
-        .when_some(trailing, |el, t| el.child(t))
+        .when_some(meta, |el, m| el.child(m))
         .into_any_element()
 }
 
+/// One nearby network: signal seat, name, lock and band, and a connect pill.
 fn ap_row(i: usize, ap: &AccessPoint, palette: &MandaraPalette) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let ssid = ap.ssid.clone();
@@ -514,41 +659,77 @@ fn ap_row(i: usize, ap: &AccessPoint, palette: &MandaraPalette) -> AnyElement {
         .id(("ap", i))
         .h(px(ROW_H))
         .px(px(ROW_PAD_X_PX))
-        .rounded(px(crate::style::radius(ROW_RADIUS_PX)))
-        .flex()
+        .rounded(px(crate::style::radius(INNER_RADIUS_PX)))
+        .row()
         .items_center()
-        .gap(px(ROW_GAP_PX))
+        .gap(px(ROW_INNER_GAP_PX))
         .cursor_pointer()
         .hover(move |s| s.bg(hover.hsla()))
-        .child(div().w(px(ROW_BARS_W_PX)).flex().justify_center().child(signal_bars(ap.strength, accent, palette)))
+        .child(seat_box(ROW_SEAT_PX, ROW_SEAT_RADIUS_PX, palette.surface_container_high).child(signal_bars(ap.strength, accent, palette)))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).truncate().child(ap.ssid.clone()))
+                .gap(px(ROW_TEXT_GAP_PX))
+                .text_start()
+                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).truncate().child(ap.ssid.clone()))
                 .child(
                     div()
-                        .flex()
+                        .row()
                         .items_center()
                         .gap(px(ROW_DETAIL_GAP_PX))
                         .text_size(px(text::LABEL))
                         .text_color(palette.on_surface_variant.hsla())
                         .when(ap.secured, |el| el.child(icon("lock", LOCK_ICON_PX, palette.on_surface_variant)))
-                        .child(format!("{} · {}", if ap.secured { t("Secured") } else { t("Open") }, band(ap))),
+                        .child(format!("{} · {}", if ap.secured { t("Secured") } else { t("Open") }, ltr_isolate(band(ap)))),
                 ),
         )
-        .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(accent.hsla()).child(t("Connect")))
+        .child(
+            div()
+                .h(px(ROW_ACTION_H_PX))
+                .px(px(ROW_ACTION_PAD_X_PX))
+                .flex_none()
+                .rounded_full()
+                .bg(accent.with_alpha(ACTION_FILL_ALPHA).hsla())
+                .flex()
+                .items_center()
+                .text_size(px(text::LABEL))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(accent.hsla())
+                .child(t("Connect")),
+        )
         .on_click(move |_, _, cx| send(cx, NetworkCommand::Connect { ssid: ssid.clone(), password: None }))
         .into_any_element()
+}
+
+/// The network count as a small value pill in the section label.
+fn count_pill(count: usize, palette: &MandaraPalette) -> AnyElement {
+    div()
+        .h(px(COUNT_H_PX))
+        .px(px(COUNT_PAD_X_PX))
+        .rounded_full()
+        .bg(palette.surface_container_high.hsla())
+        .flex()
+        .items_center()
+        .font_features(tabular_nums())
+        .text_size(px(text::LABEL))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(palette.on_surface_variant.hsla())
+        .child(count.to_string())
+        .into_any_element()
+}
+
+/// A grouped card: one tonal container, its rows 2 px apart, no dividers.
+fn grouped_card(rows: Vec<AnyElement>, palette: &MandaraPalette) -> gpui::Div {
+    tonal_card(palette.surface_container_low, palette).p(px(CARD_PAD_PX)).flex().flex_col().gap(px(ROW_GAP_PX)).children(rows)
 }
 
 fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl Fn(&MandaraPalette, &mut gpui::Window, &mut App) -> AnyElement {
     let rates = Rc::new(RefCell::new(Rates::default()));
     let vpns = Rc::new(RefCell::new(Vpns::default()));
     move |palette, window, cx| {
-        let shape = PanelShape::of(cx);
         // Borrow this frame's hub state instead of cloning its lists.
         let hub = hub(cx);
         if p.progress() > 0.0 {
@@ -564,45 +745,38 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
         let vpn_limit: i64 = plugins.setting(ID, "vpns_shown", DEFAULT_VPNS_SHOWN);
         let vpn_limit = vpn_limit.clamp(VPNS_SHOWN_RANGE.0, VPNS_SHOWN_RANGE.1) as usize;
         let vpn_rows = vpns.borrow().list.len().min(vpn_limit);
-        let vpn_block = if vpn_rows > 0 { GAP + SECTION_H_PX + LIST_LABEL_GAP_PX + vpn_rows as f32 * ROW_H } else { 0.0 };
         let others: Vec<&AccessPoint> = state.access_points.iter().filter(|a| !a.active).take(limit).collect();
-        let list_h = if !state.wifi_enabled { 0.0 } else if others.is_empty() { EMPTY_LIST_H } else { others.len() as f32 * ROW_H };
+        let vpn_block = if vpn_rows > 0 { GAP + SECTION_H_PX + LIST_LABEL_GAP_PX + grouped_h(vpn_rows, VPN_ROW_H) } else { 0.0 };
+        let list_h = if others.is_empty() { CARD_PAD_PX * 2.0 + EMPTY_LIST_H } else { grouped_h(others.len(), ROW_H) };
         let list_block = if state.wifi_enabled { GAP + SECTION_H_PX + LIST_LABEL_GAP_PX + list_h } else { 0.0 };
-        size_cell.set(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + HERO_H + vpn_block + list_block)));
-        let accent = readable(palette.primary, palette);
-        let controls = div()
-            .flex()
-            .items_center()
-            .gap(px(CONTROLS_GAP_PX))
-            .when(state.wifi_enabled, |el| el.child(icon_button("net-scan", "refresh", SCAN_BUTTON_PX, palette.on_surface_variant, None, |_, cx| send(cx, NetworkCommand::Scan))))
-            .when(state.wifi_hardware || state.wifi_enabled, |el| {
-                el.child(div().id("net-wifi-switch").cursor_pointer().child(panel_fx::switch(state.wifi_enabled, palette)).on_click({
-                    let on = state.wifi_enabled;
-                    move |_, _, cx| send(cx, NetworkCommand::SetWifi(!on))
-                }))
-            });
+        size_cell.set(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + hero_height(hero_has_meta(state)) + vpn_block + list_block)));
         let mut col = div()
             .size_full()
             .p(px(PAD))
             .flex()
             .flex_col()
-            .child(reveal(&p, 0, header(status_icon(state), accent, t("Network"), subtitle(state), palette, Some(controls.into_any_element()))))
+            .child(reveal(&p, 0, panel_header(state, palette, controls(state, palette))))
             .child(div().h(px(GAP)))
-            .child(reveal(&p, 1, hero(state, &mut rates.borrow_mut(), palette, shape.inner(PAD))));
+            .child(reveal(&p, 1, hero(state, &mut rates.borrow_mut(), palette)));
         if vpn_rows > 0 {
             let rows: Vec<AnyElement> = vpns.borrow().list.iter().take(vpn_rows).enumerate().map(|(i, v)| vpn_row(i, v, &vpns, palette)).collect();
             col = col.child(div().h(px(GAP))).child(reveal(
                 &p,
                 2,
-                div().flex().flex_col().gap(px(LIST_LABEL_GAP_PX)).child(section(t("VPN"), palette, None)).child(div().flex().flex_col().children(rows)),
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(LIST_LABEL_GAP_PX))
+                    .child(section(t("VPN"), palette, None))
+                    .child(grouped_card(rows, palette)),
             ));
         }
         if state.wifi_enabled {
             let count = state.access_points.iter().filter(|a| !a.active).count();
             let list = if others.is_empty() {
-                empty_state("wifi-0", t("No networks found"), t("Rescan or move closer to an access point"), list_h, palette).into_any_element()
+                empty_state("wifi-0", t("No networks found"), t("Rescan or move closer to an access point"), EMPTY_LIST_H, palette).into_any_element()
             } else {
-                div().flex().flex_col().children(others.iter().enumerate().map(|(i, ap)| ap_row(i, ap, palette))).into_any_element()
+                div().flex().flex_col().gap(px(ROW_GAP_PX)).children(others.iter().enumerate().map(|(i, ap)| ap_row(i, ap, palette))).into_any_element()
             };
             col = col.child(div().h(px(GAP))).child(reveal(
                 &p,
@@ -611,12 +785,8 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
                     .flex()
                     .flex_col()
                     .gap(px(LIST_LABEL_GAP_PX))
-                    .child(section(
-                        t("NETWORKS"),
-                        palette,
-                        (count > 0).then(|| div().text_size(px(text::LABEL)).font_features(tabular_nums()).text_color(palette.on_surface_variant.hsla()).child(count.to_string()).into_any_element()),
-                    ))
-                    .child(list),
+                    .child(section(t("NETWORKS"), palette, (count > 0).then(|| count_pill(count, palette))))
+                    .child(tonal_card(palette.surface_container_low, palette).p(px(CARD_PAD_PX)).child(list)),
             ));
         }
         col.into_any_element()

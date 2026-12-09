@@ -9,16 +9,18 @@
 //! The panel has two styles (`power.panel_style`). **Classic**, the
 //! default, is drawn by [`classic`]: profile cards first, then a battery
 //! card with a dotted ring, stats and charge-history bars; it names no CPU
-//! scaling driver. **Modern**, drawn here, leads with each battery: a large charge gauge (SDF dots along
-//! the arc, the state inside), the time left, health / capacity / chemistry
-//! and a charge-history area graph from UPower's `GetHistory`. Below it the
-//! profiles that exist form a segmented control with a sliding indicator,
-//! followed by the "performance degraded" reason and the apps holding a
-//! profile; then the charge limit (only when UPower can switch it) and
-//! peripheral batteries (mice, keyboards, headsets). Technical readouts —
-//! rate, energy, voltage, cycles, temperature, the profile and CPU scaling
-//! drivers, a firmware-set charge limit — sit in a collapsed *Details*
-//! fold. A desktop without a battery gets a calm "No battery" card instead.
+//! scaling driver. **Modern**, drawn here, leads with each battery as a
+//! Material 3 Expressive hero: a large tabular percentage, the state as a
+//! pill, a designed battery visual, the time left, health / capacity /
+//! chemistry in a tonal well and a charge-history area graph from UPower's
+//! `GetHistory`. Below it the profiles that exist form a connected pill
+//! group with a sliding indicator, followed by the "performance degraded"
+//! reason and the apps holding a profile; then the charge limit (only when
+//! UPower can switch it) and peripheral batteries (mice, keyboards,
+//! headsets). Technical readouts — rate, energy, voltage, cycles,
+//! temperature, the profile and CPU scaling drivers, a firmware-set charge
+//! limit — sit in a collapsed *Details* fold. A desktop without a battery
+//! gets a calm mains-power hero instead.
 //!
 //! One actor is shared by every bar instance (thread-local `Weak`); it
 //! follows `PropertiesChanged` from both daemons and stops when the last
@@ -45,11 +47,10 @@ use serde_json::json;
 
 use super::fn_view;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, EXPIRY_MARGIN, HEADER_H, PARTNER_HUE_DEG, PERCENT_STEP, PanelShape, SECTION_H_PX, SMALL_ICON_PX, ViewSet, WASH_FAINT,
-    WASH_SOFT, alpha, empty_state, glass_card, glow, header, icon_chip, meter, partner, percent_text, readable, redraw_in, rim, section,
-    switch, wash,
+    ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, ANGLE_RIGHT_DEG, EXPIRY_MARGIN, PARTNER_HUE_DEG, PERCENT_STEP, PanelShape, SECTION_H_PX, SMALL_ICON_PX, TINT_FILL,
+    ViewSet, WASH_FAINT, alpha, empty_state, glow, meter, partner, percent_text, readable, redraw_in, rim, section, switch, wash,
 };
-use crate::bidi::Bidi as _;
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::fonts::tabular_nums;
 use crate::icons::icon;
 use crate::kit::{reveal, text, tokens};
@@ -74,8 +75,7 @@ const SECTION_GAP: f32 = tokens::SM;
 const HOLD_H: f32 = 34.0;
 const NOTICE_H: f32 = 34.0;
 const ERROR_H: f32 = 74.0;
-const NO_BATTERY_H: f32 = 76.0;
-const PERIPHERAL_H: f32 = 46.0;
+const PERIPHERAL_H: f32 = 52.0;
 const LOADING_H: f32 = 180.0;
 /// UPower history resolution (samples requested).
 const HISTORY_RESOLUTION: u32 = 240;
@@ -105,11 +105,48 @@ const SECS_PER_HOUR: u64 = 3600;
 /// UPower reports charge in percent.
 const PERCENT_FULL: f64 = 100.0;
 
+// ── Material 3 Expressive layout ────────────────────────────────────────
+//
+// Tonal cards with generous radii, grouped rows without dividers, one
+// strong tone (the header's glyph seat), and a hero per battery.
+
+/// The radius of a block nested in an outer card.
+const INNER_RADIUS_PX: f32 = 14.0;
+/// A glyph seat and the share of its side the glyph takes.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+const SEAT_RADIUS_SHARE: f32 = 0.36;
+/// A status pill: height, horizontal padding and the gap to its word.
+const PILL_H_PX: f32 = 28.0;
+const PILL_PAD_X_PX: f32 = 10.0;
+const PILL_GAP_PX: f32 = 5.0;
+/// The header's glyph seat (inside the shared header height).
+const HEADER_SEAT_PX: f32 = 36.0;
+/// The header is a little taller than the shared one: a 36 px glyph seat
+/// and two lines of expressive type need the room.
+const POWER_HEADER_H: f32 = 44.0;
+
 // Battery hero card.
 const HERO_PAD_PX: f32 = 18.0;
-/// The battery's name above its gauge (only with several batteries).
-const HERO_NAME_H: f32 = 18.0;
-const HERO_NAME_GAP: f32 = 6.0;
+/// The name row at the top of the hero and the seat inside it.
+const HERO_TOP_H: f32 = 40.0;
+const HERO_SEAT_PX: f32 = 36.0;
+/// The large figure, its unit and their line heights.
+const HERO_VALUE_PX: f32 = 54.0;
+const HERO_VALUE_LINE_PX: f32 = 56.0;
+const HERO_UNIT_PX: f32 = 22.0;
+const HERO_UNIT_DROP_PX: f32 = 8.0;
+/// Gap between the hero's sections.
+const HERO_GAP: f32 = tokens::MD;
+/// The battery visual: body height, corner radius, fill inset and terminal
+/// nub.
+const BATTERY_H_PX: f32 = 18.0;
+const BATTERY_RADIUS_PX: f32 = 6.0;
+const BATTERY_INSET_PX: f32 = 3.0;
+const BATTERY_NUB_W_PX: f32 = 4.0;
+const BATTERY_NUB_H_PX: f32 = 8.0;
+/// The mains hero (a desktop with no battery) and its glyph seat.
+const MAINS_H: f32 = 156.0;
+const MAINS_SEAT_PX: f32 = 56.0;
 /// Charge gauge: diameter and stroke.
 const GAUGE_D: f32 = 172.0;
 const GAUGE_STROKE: f32 = 12.0;
@@ -128,29 +165,17 @@ const GAUGE_DISC_INSET_PX: f32 = 10.0;
 const GAUGE_DISC_FILL: (f32, f32) = (0.025, 0.03);
 const GAUGE_DISC_HALO: (f32, f32) = (0.16, 0.12);
 const GAUGE_DISC_HALO_BLUR_PX: f32 = 26.0;
-/// Percent figure inside the gauge, its unit and their line height.
-const GAUGE_VALUE_PX: f32 = 46.0;
-const GAUGE_VALUE_LINE_PX: f32 = 50.0;
-const GAUGE_UNIT_PX: f32 = 18.0;
-/// The unit sits this far below the figure's cap height.
-const GAUGE_UNIT_DROP_PX: f32 = 6.0;
-const GAUGE_STATE_GAP_PX: f32 = 2.0;
-/// The state word inside the gauge stays inside the disc's inner diameter.
-const GAUGE_STATE_W: f32 = GAUGE_D - (GAUGE_STROKE + GAUGE_DISC_INSET_PX) * 2.0 - 16.0;
-/// Time-left line under the gauge.
-const TIME_GAP: f32 = 12.0;
+/// Time-left line under the hero figure.
 const TIME_H: f32 = 22.0;
-/// Hairline between the gauge and the stats.
-const DIVIDER_GAP: f32 = 14.0;
-const DIVIDER_W: f32 = 1.0;
-/// Stats row: height, value size and the gap between value and label.
-const STATS_H: f32 = 40.0;
+/// Stats well: height, horizontal padding, value size and the gap between
+/// value and label.
+const STATS_H: f32 = 58.0;
+const STATS_PAD_X_PX: f32 = tokens::MD;
 const STAT_VALUE_PX: f32 = 17.0;
 const STAT_VALUE_LINE_PX: f32 = 22.0;
 const STAT_GAP_PX: f32 = 2.0;
 const STATS_COL_GAP_PX: f32 = 12.0;
-/// Charge history graph: gap above, plot height, axis labels.
-const GRAPH_GAP: f32 = 16.0;
+/// Charge history graph: plot height and axis labels.
 const GRAPH_H: f32 = 56.0;
 const AXIS_GAP: f32 = 6.0;
 const AXIS_H: f32 = 14.0;
@@ -169,14 +194,14 @@ const GRAPH_NOW_HALO_ALPHA: f32 = 0.22;
 const GRAPH_WELL_RADIUS_PX: f32 = 8.0;
 
 // Profiles segmented control.
-const SEG_H: f32 = 44.0;
+const SEG_H: f32 = 48.0;
 const SEG_PAD: f32 = 4.0;
-const SEG_RADIUS_PX: f32 = 16.0;
+const SEG_RADIUS_PX: f32 = 24.0;
 const SEG_ICON_PX: f32 = 14.0;
 const SEG_MARK_PX: f32 = 11.0;
 const SEG_INNER_GAP_PX: f32 = 6.0;
 /// How much of the profile's accent pair tints the indicator.
-const SEG_TINT: (f32, f32) = (0.2, 0.12);
+const SEG_TINT: (f32, f32) = (0.14, 0.1);
 /// Hover wash on inactive segments `(dark, light)`.
 const SEG_HOVER: (f32, f32) = (0.05, 0.04);
 /// The indicator slides with this spring.
@@ -188,9 +213,8 @@ const SEG_SETTLE: f32 = 0.002;
 /// Rows are this much shorter than their slot.
 const ROW_INSET_PX: f32 = 4.0;
 const ROW_PAD_X_PX: f32 = 10.0;
-const ROW_RADIUS_PX: f32 = 10.0;
+const ROW_RADIUS_PX: f32 = 12.0;
 const ROW_ICON_PX: f32 = 13.0;
-const HOLD_FILL: (f32, f32) = (0.04, 0.035);
 const NOTICE_FILL: (f32, f32) = (0.12, 0.09);
 
 // Info cards.
@@ -199,33 +223,32 @@ const INFO_CHIP_PX: f32 = 38.0;
 const INFO_LINE_GAP_PX: f32 = 2.0;
 
 // Charge limit card.
-const LIMIT_H: f32 = 62.0;
-const LIMIT_PAD_X_PX: f32 = 14.0;
-const LIMIT_CHIP_PX: f32 = 34.0;
+const LIMIT_H: f32 = 64.0;
+const LIMIT_PAD_X_PX: f32 = 18.0;
+const LIMIT_CHIP_PX: f32 = 36.0;
 const LIMIT_BUSY_OPACITY: f32 = 0.6;
 
 // Peripheral rows.
-const PERIPH_PAD_X_PX: f32 = 8.0;
-const PERIPH_GLYPH_BOX_PX: f32 = 32.0;
-const PERIPH_GLYPH_RADIUS_PX: f32 = 10.0;
-const PERIPH_GLYPH_PX: f32 = 16.0;
-const PERIPH_FILL: (f32, f32) = (0.06, 0.045);
+const PERIPH_PAD_X_PX: f32 = 10.0;
+const PERIPH_GLYPH_BOX_PX: f32 = 34.0;
 const PERIPH_METER_W_PX: f32 = 72.0;
 const PERIPH_METER_H_PX: f32 = 5.0;
 const PERIPH_VALUE_W_PX: f32 = 40.0;
 const PERIPH_GAP_PX: f32 = 10.0;
-/// Inner padding of the peripherals card.
-const PERIPH_CARD_PAD_PX: f32 = 4.0;
+/// Inner padding of the peripherals card and the gap between its rows.
+const PERIPH_CARD_PAD_PX: f32 = 6.0;
+const PERIPH_ROW_GAP_PX: f32 = 2.0;
 
 // Details fold.
-const FOLD_H: f32 = 34.0;
+const FOLD_H: f32 = 44.0;
 const FOLD_PAD_X_PX: f32 = 12.0;
-const FOLD_CHEVRON_PX: f32 = 12.0;
+const FOLD_CHEVRON_PX: f32 = 14.0;
+const FOLD_SEAT_PX: f32 = 28.0;
 const FOLD_HOVER: (f32, f32) = (0.05, 0.04);
 const DETAILS_PAD_PX: f32 = 12.0;
-const DETAIL_ROW_H: f32 = 26.0;
+const DETAIL_ROW_H: f32 = 28.0;
 const DETAIL_HEAD_H: f32 = 22.0;
-const DETAIL_GROUP_GAP: f32 = 8.0;
+const DETAIL_GROUP_GAP: f32 = 12.0;
 
 // Toast.
 const TOAST_PAD_L_PX: f32 = 6.0;
@@ -794,9 +817,130 @@ fn charge_graph(curve: Vec<Option<f32>>, (from, to): (Color, Color)) -> impl Int
     .h(px(GRAPH_H))
 }
 
-// ── Pieces ───────────────────────────────────────────────────────────────
+// ── Pieces ──────────────────────────────────────────────────────────────
+
+/// A tonal M3E card: a flat palette fill under the shared card design
+/// (corners, elevation, grain), without the glass sheen.
+fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> gpui::Div {
+    use crate::components::surfaces::{CardSurface as _, Fill};
+    div().clipped_card_surface(radius, Fill(fill, None), rim(palette), palette)
+}
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
+/// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
+fn glyph_seat(name: &'static str, side: f32, fill: Color, ink: Color) -> gpui::Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(side * SEAT_RADIUS_SHARE)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// The panel header: the glyph seat in the one strong tone, the title and
+/// the supporting line.
+fn power_header(glyph: &'static str, subtitle: String, palette: &MandaraPalette) -> gpui::Div {
+    div()
+        .h(px(POWER_HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(glyph_seat(glyph, HEADER_SEAT_PX, palette.primary_container, palette.primary))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).whitespace_nowrap().truncate().child(t("Power")))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+        )
+}
+
+/// The glyph for a charge state, so a state pill reads as icon and word.
+fn state_icon(state: ChargeState) -> &'static str {
+    match state {
+        ChargeState::Charging => "zap",
+        ChargeState::Discharging => "battery",
+        ChargeState::FullyCharged => "check",
+        ChargeState::Empty => "alert",
+        ChargeState::PendingCharge => "plug",
+        ChargeState::PendingDischarge => "timer",
+        ChargeState::Unknown => "info",
+    }
+}
+
+/// The state as a tonal pill: its glyph and the one-word state.
+fn state_pill(d: &PowerDevice, tint: Color, palette: &MandaraPalette) -> gpui::Div {
+    div()
+        .h(px(PILL_H_PX))
+        .px(px(PILL_PAD_X_PX))
+        .flex_none()
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(PILL_GAP_PX))
+        .bg(tint.with_alpha(alpha(TINT_FILL, palette)).hsla())
+        .child(icon(state_icon(d.state), SMALL_ICON_PX, tint))
+        .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(tint.hsla()).child(state_short(d)))
+}
+
+/// The battery as one designed object: a rounded well with the charge fill
+/// and the terminal nub. Fills left to right in every language, like the
+/// graph: it is a picture, not prose.
+fn battery_visual(frac: f32, (from, to): (Color, Color), palette: &MandaraPalette) -> gpui::Div {
+    let frac = frac.clamp(0.0, 1.0);
+    let inner = BATTERY_H_PX - BATTERY_INSET_PX * 2.0;
+    div()
+        .ltr_row()
+        .items_center()
+        .w_full()
+        .child(
+            div()
+                .flex_1()
+                .h(px(BATTERY_H_PX))
+                .rounded(px(crate::style::radius(BATTERY_RADIUS_PX)))
+                .bg(palette.surface_container_high.hsla())
+                .p(px(BATTERY_INSET_PX))
+                .child(
+                    div()
+                        .h_full()
+                        .w(gpui::relative(frac))
+                        .min_w(px(if frac > 0.0 { inner } else { 0.0 }))
+                        .rounded(px(crate::style::radius(BATTERY_RADIUS_PX - BATTERY_INSET_PX)))
+                        .bg(oklab_gradient(ANGLE_RIGHT_DEG, from, to)),
+                ),
+        )
+        .child(
+            div()
+                .w(px(BATTERY_NUB_W_PX))
+                .h(px(BATTERY_NUB_H_PX))
+                .rounded_r(px(crate::style::radius(BATTERY_NUB_W_PX / 2.0)))
+                .bg(palette.surface_container_high.hsla()),
+        )
+}
+
+/// The hero of a desktop with no battery: the mains plug in the one strong
+/// tone, saying the machine runs on mains power.
+fn mains_hero(radius: f32, palette: &MandaraPalette) -> AnyElement {
+    tonal_card(palette.surface_container_low, radius, palette)
+        .h(px(MAINS_H))
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(tokens::SM))
+        .child(glyph_seat("plug", MAINS_SEAT_PX, palette.primary_container, palette.primary))
+        .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(t("No battery")))
+        .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(t("This computer runs on mains power")))
+        .into_any_element()
+}
 
 fn stat(value: impl Into<SharedString>, label: impl Into<SharedString>, tint: Option<Color>, palette: &MandaraPalette) -> AnyElement {
+    let value = value.into();
     div()
         .flex_1()
         .min_w(px(0.0))
@@ -808,12 +952,12 @@ fn stat(value: impl Into<SharedString>, label: impl Into<SharedString>, tint: Op
                 .font_features(tabular_nums())
                 .text_size(px(STAT_VALUE_PX))
                 .line_height(px(STAT_VALUE_LINE_PX))
-                .font_weight(FontWeight::MEDIUM)
+                .font_weight(FontWeight::SEMIBOLD)
                 .when_some(tint, |el, c| el.text_color(c.hsla()))
                 .truncate()
-                .child(value.into()),
+                .child(ltr_isolate(value.as_ref())),
         )
-        .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(label.into()))
+        .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(label.into()))
         .into_any_element()
 }
 
@@ -837,70 +981,59 @@ fn battery_stats(d: &PowerDevice, palette: &MandaraPalette) -> smallvec::SmallVe
     out
 }
 
-/// One battery: gauge, time left, stats and the charge-history graph.
+/// One battery: the figure, battery visual, time left, stats and the
+/// charge-history graph.
 fn battery_hero(d: &PowerDevice, named: bool, history: Option<&(Instant, Duration, Vec<HistoryPoint>)>, span: Duration, radius: f32, low_percent: f64, palette: &MandaraPalette) -> (AnyElement, f32) {
     let colors = level_colors(d, low_percent, palette);
     let frac = level_fraction(d.percentage);
     let muted = palette.on_surface_variant;
+    let critical = d.percentage <= low_percent && matches!(d.state, ChargeState::Discharging | ChargeState::Empty);
+    let tint = readable(if critical { palette.urgent_coral } else { colors.0 }, palette);
     let figure = (frac / PERCENT_STEP).round() as i32;
-    let state = div()
+    let title: SharedString = if named { d.display_name().into() } else { t("Battery").into() };
+
+    // The identity row: what this battery is, and its state as a pill.
+    let top = div()
+        .h(px(HERO_TOP_H))
         .row()
         .items_center()
-        .gap(px(tokens::XS))
-        // The bolt only while charge is actually going in: `is_charging()`
-        // covers "plugged in, not charging" too, which would read as a lie
-        // beside that label.
-        .when(d.state == ChargeState::Charging, |el| el.child(icon("zap", SMALL_ICON_PX, colors.0)))
-        .child(div().max_w(px(GAUGE_STATE_W)).truncate().text_size(px(text::BODY_S)).text_color(muted.hsla()).child(state_short(d)));
-    let inner = div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap(px(GAUGE_STATE_GAP_PX))
-        .child(
-            div()
-                .ltr_row()
-                .items_start()
-                .child(div().font_features(tabular_nums()).text_size(px(GAUGE_VALUE_PX)).line_height(px(GAUGE_VALUE_LINE_PX)).font_weight(FontWeight::LIGHT).child(figure.to_string()))
-                .child(div().mt(px(GAUGE_UNIT_DROP_PX)).text_size(px(GAUGE_UNIT_PX)).font_weight(FontWeight::LIGHT).text_color(muted.hsla()).child("%")),
-        )
-        .child(state)
-        .into_any_element();
-    let gauge = div().w_full().flex().justify_center().child(charge_gauge(frac, colors, palette, inner));
+        .gap(px(tokens::MD))
+        .child(glyph_seat("battery", HERO_SEAT_PX, palette.surface_container_high, tint))
+        .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(title))
+        .child(state_pill(d, tint, palette));
+
+    // The hero figure: a large tabular percentage and the time left.
+    let figure_el = div()
+        .ltr_row()
+        .items_start()
+        .child(div().font_features(tabular_nums()).text_size(px(HERO_VALUE_PX)).line_height(px(HERO_VALUE_LINE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(if critical { tint.hsla() } else { palette.on_surface.hsla() }).child(figure.to_string()))
+        .child(div().mt(px(HERO_UNIT_DROP_PX)).text_size(px(HERO_UNIT_PX)).font_weight(FontWeight::MEDIUM).text_color(muted.hsla()).child("%"));
     let time = div()
-        .mt(px(TIME_GAP))
         .h(px(TIME_H))
         .flex()
         .items_center()
-        .justify_center()
         .font_features(tabular_nums())
         .text_size(px(text::TITLE))
         .font_weight(FontWeight::MEDIUM)
+        .text_color(palette.on_surface.hsla())
         .children(time_line(d));
-    let mut height = HERO_PAD_PX * 2.0 + GAUGE_D + TIME_GAP + TIME_H;
-    let mut card = glass_card(palette).rounded(px(radius)).p(px(HERO_PAD_PX)).flex().flex_col();
-    if named {
-        card = card.child(
-            div()
-                .h(px(HERO_NAME_H))
-                .mb(px(HERO_NAME_GAP))
-                .text_size(px(text::LABEL))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(muted.hsla())
-                .truncate()
-                .child(d.display_name()),
-        );
-        height += HERO_NAME_H + HERO_NAME_GAP;
-    }
-    card = card.child(gauge).child(time);
+    let figure_block = div().flex().flex_col().child(figure_el).child(time);
+
+    let visual = battery_visual(frac, colors, palette);
 
     let stats = battery_stats(d, palette);
-    if !stats.is_empty() {
-        card = card
-            .child(div().my(px(DIVIDER_GAP)).h(px(DIVIDER_W)).w_full().bg(wash(WASH_SOFT, palette).hsla()))
-            .child(div().h(px(STATS_H)).row().items_center().gap(px(STATS_COL_GAP_PX)).children(stats));
-        height += DIVIDER_GAP * 2.0 + DIVIDER_W + STATS_H;
-    }
+    let stats_el = (!stats.is_empty()).then(|| {
+        div()
+            .h(px(STATS_H))
+            .px(px(STATS_PAD_X_PX))
+            .rounded(px(crate::style::radius(INNER_RADIUS_PX)))
+            .bg(palette.surface_container_high.hsla())
+            .row()
+            .items_center()
+            .gap(px(STATS_COL_GAP_PX))
+            .children(stats)
+            .into_any_element()
+    });
 
     // Charge history: a quiet well while the first read runs, the graph
     // once samples arrive, nothing when UPower keeps no history.
@@ -911,7 +1044,7 @@ fn battery_hero(d: &PowerDevice, named: bool, history: Option<&(Instant, Duratio
             curve.iter().any(Option::is_some).then(|| charge_graph(curve, colors).into_any_element())
         }
     };
-    if let Some(plot) = plot {
+    let graph_el = plot.map(|plot| {
         let hours = span.as_secs() / SECS_PER_HOUR;
         let axis = div()
             .mt(px(AXIS_GAP))
@@ -924,14 +1057,40 @@ fn battery_hero(d: &PowerDevice, named: bool, history: Option<&(Instant, Duratio
             .text_color(muted.hsla())
             .child(tf("{hours} h ago", &[("hours", &hours)]))
             .child(t("Now"));
-        card = card.child(div().mt(px(GRAPH_GAP)).child(plot)).child(axis);
-        height += GRAPH_GAP + GRAPH_H + AXIS_GAP + AXIS_H;
+        div().flex().flex_col().child(plot).child(axis).into_any_element()
+    });
+
+    let mut children = 3usize;
+    let mut height = HERO_PAD_PX * 2.0 + HERO_TOP_H + HERO_VALUE_LINE_PX + TIME_H + BATTERY_H_PX;
+    if stats_el.is_some() {
+        children += 1;
+        height += STATS_H;
     }
-    (card.into_any_element(), height)
+    if graph_el.is_some() {
+        children += 1;
+        height += GRAPH_H + AXIS_GAP + AXIS_H;
+    }
+    height += HERO_GAP * (children - 1) as f32;
+
+    (
+        tonal_card(palette.surface_container_low, radius, palette)
+            .p(px(HERO_PAD_PX))
+            .flex()
+            .flex_col()
+            .gap(px(HERO_GAP))
+            .child(top)
+            .child(figure_block)
+            .child(visual)
+            .when_some(stats_el, |el, s| el.child(s))
+            .when_some(graph_el, |el, g| el.child(g))
+            .into_any_element(),
+        height,
+    )
 }
 
-/// The profiles that exist as a segmented control; the indicator, drawn at
-/// `slot` (in segments from the left), slides between them on a spring.
+/// The profiles that exist as one connected pill group; the indicator,
+/// drawn at `slot` (in segments from the left), slides between them on a
+/// spring.
 fn profile_switcher(profiles: &Profiles, switching: Option<&str>, slot: f32, m: &Shared, palette: &MandaraPalette) -> AnyElement {
     let n = profiles.available.len().max(1);
     let shown = switching.unwrap_or(&profiles.active);
@@ -939,7 +1098,7 @@ fn profile_switcher(profiles: &Profiles, switching: Option<&str>, slot: f32, m: 
     let seg_w = (MODERN_W - PAD * 2.0 - SEG_PAD * 2.0) / n as f32;
     let outer_r = crate::style::radius(SEG_RADIUS_PX);
     let inner_r = crate::style::concentric(outer_r, SEG_PAD);
-    let base = palette.surface_container_high;
+    let base = palette.primary_container;
     let indicator = div()
         .absolute()
         .top(px(SEG_PAD))
@@ -990,7 +1149,7 @@ fn profile_switcher(profiles: &Profiles, switching: Option<&str>, slot: f32, m: 
         .h(px(SEG_H))
         .p(px(SEG_PAD))
         .rounded(px(outer_r))
-        .bg(wash(WASH_FAINT, palette).hsla())
+        .bg(palette.surface_container_high.hsla())
         .child(indicator)
         .child(div().relative().size_full().row().children(segments))
         .into_any_element()
@@ -1013,7 +1172,7 @@ fn hold_row(app: &str, reason: &str, profile: &str, palette: &MandaraPalette) ->
         .h(px(HOLD_H - ROW_INSET_PX))
         .px(px(ROW_PAD_X_PX))
         .rounded(px(crate::style::radius(ROW_RADIUS_PX)))
-        .bg(palette.on_surface.with_alpha(alpha(HOLD_FILL, palette)).hsla())
+        .bg(palette.surface_container_high.hsla())
         .row()
         .items_center()
         .gap(px(tokens::SM))
@@ -1046,14 +1205,13 @@ fn notice(icon_name: &'static str, msg: String, tint: Color, palette: &MandaraPa
 
 /// A compact explanatory card (missing daemon, no battery).
 fn info_card(icon_name: &'static str, title: &'static str, hint: impl Into<SharedString>, height: f32, tint: Color, radius: f32, palette: &MandaraPalette) -> AnyElement {
-    glass_card(palette)
-        .rounded(px(radius))
+    tonal_card(palette.surface_container_low, radius, palette)
         .h(px(height))
         .px(px(INFO_PAD_X_PX))
         .row()
         .items_center()
         .gap(px(tokens::MD))
-        .child(icon_chip(icon_name, readable(tint, palette), INFO_CHIP_PX))
+        .child(glyph_seat(icon_name, INFO_CHIP_PX, palette.surface_container_high, readable(tint, palette)))
         .child(
             div()
                 .flex_1()
@@ -1061,7 +1219,7 @@ fn info_card(icon_name: &'static str, title: &'static str, hint: impl Into<Share
                 .flex()
                 .flex_col()
                 .gap(px(INFO_LINE_GAP_PX))
-                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(title))
+                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(title))
                 .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(hint.into())),
         )
         .into_any_element()
@@ -1072,9 +1230,8 @@ fn limit_card(d: &PowerDevice, m: &Shared, busy: bool, radius: f32, palette: &Ma
     let th = d.threshold.as_ref().filter(|th| th.supported)?;
     let (m, path, on) = (m.clone(), d.path.clone(), th.enabled);
     Some(
-        glass_card(palette)
+        tonal_card(palette.surface_container_low, radius, palette)
             .id(hashed_id("power-limit", &d.path))
-            .rounded(px(radius))
             .h(px(LIMIT_H))
             .px(px(LIMIT_PAD_X_PX))
             .row()
@@ -1082,7 +1239,7 @@ fn limit_card(d: &PowerDevice, m: &Shared, busy: bool, radius: f32, palette: &Ma
             .gap(px(tokens::MD))
             .cursor_pointer()
             .when(busy, |el| el.opacity(LIMIT_BUSY_OPACITY))
-            .child(icon_chip("heart", readable(palette.success_emerald, palette), LIMIT_CHIP_PX))
+            .child(glyph_seat("heart", LIMIT_CHIP_PX, palette.surface_container_high, readable(palette.success_emerald, palette)))
             .child(
                 div()
                     .flex_1()
@@ -1090,7 +1247,7 @@ fn limit_card(d: &PowerDevice, m: &Shared, busy: bool, radius: f32, palette: &Ma
                     .flex()
                     .flex_col()
                     .gap(px(INFO_LINE_GAP_PX))
-                    .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).child(t("Charge limit")))
+                    .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(t("Charge limit")))
                     .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(limit_text(th.start, th.end))),
             )
             .child(switch(on, palette))
@@ -1112,17 +1269,7 @@ fn peripheral_row(d: &PowerDevice, low_percent: f64, palette: &MandaraPalette) -
         .row()
         .items_center()
         .gap(px(PERIPH_GAP_PX))
-        .child(
-            div()
-                .size(px(PERIPH_GLYPH_BOX_PX))
-                .flex_none()
-                .rounded(px(crate::style::radius(PERIPH_GLYPH_RADIUS_PX)))
-                .bg(palette.on_surface.with_alpha(alpha(PERIPH_FILL, palette)).hsla())
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(icon(kind_icon(d.kind), PERIPH_GLYPH_PX, palette.on_surface_variant)),
-        )
+        .child(glyph_seat(kind_icon(d.kind), PERIPH_GLYPH_BOX_PX, palette.surface_container_high, palette.on_surface_variant))
         .child(
             div()
                 .flex_1()
@@ -1143,7 +1290,8 @@ fn peripheral_row(d: &PowerDevice, low_percent: f64, palette: &MandaraPalette) -
                 .font_features(tabular_nums())
                 .text_size(px(text::BODY_S))
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(percent_text(frac)),
+                .text_color(palette.on_surface.hsla())
+                .child(ltr_isolate(&percent_text(frac))),
         )
         .into_any_element()
 }
@@ -1235,13 +1383,14 @@ fn details(groups: &[DetailGroup], open: bool, m: &Shared, radius: f32, palette:
         .id("power-details")
         .h(px(FOLD_H))
         .px(px(FOLD_PAD_X_PX))
-        .rounded(px(radius))
+        .rounded_full()
         .row()
         .items_center()
         .gap(px(tokens::SM))
         .cursor_pointer()
         .hover(move |s| s.bg(hover.hsla()))
-        .child(div().flex_1().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(muted.hsla()).child(t("Details")))
+        .child(glyph_seat("list", FOLD_SEAT_PX, palette.surface_container_high, muted))
+        .child(div().flex_1().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(t("Details")))
         .child(chevron)
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
@@ -1255,7 +1404,7 @@ fn details(groups: &[DetailGroup], open: bool, m: &Shared, radius: f32, palette:
     let mut height = FOLD_H;
     let mut col = div().flex().flex_col().child(head);
     if open {
-        let mut card = glass_card(palette).rounded(px(radius)).p(px(DETAILS_PAD_PX)).flex().flex_col().gap(px(DETAIL_GROUP_GAP));
+        let mut card = tonal_card(palette.surface_container_low, radius, palette).p(px(DETAILS_PAD_PX)).flex().flex_col().gap(px(DETAIL_GROUP_GAP));
         let mut card_h = DETAILS_PAD_PX * 2.0 + DETAIL_GROUP_GAP * groups.len().saturating_sub(1) as f32;
         for g in groups {
             let rows = g.rows.iter().map(|(label, value)| {
@@ -1267,13 +1416,13 @@ fn details(groups: &[DetailGroup], open: bool, m: &Shared, radius: f32, palette:
                     .gap(px(tokens::MD))
                     .text_size(px(text::BODY_S))
                     .child(div().flex_none().text_color(muted.hsla()).child(*label))
-                    .child(div().min_w(px(0.0)).truncate().font_features(tabular_nums()).font_weight(FontWeight::MEDIUM).child(value.clone()))
+                    .child(div().min_w(px(0.0)).truncate().font_features(tabular_nums()).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(ltr_isolate(value)))
             });
             card = card.child(
                 div()
                     .flex()
                     .flex_col()
-                    .child(div().h(px(DETAIL_HEAD_H)).flex().items_center().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(muted.hsla()).truncate().child(g.title.clone()))
+                    .child(div().h(px(DETAIL_HEAD_H)).flex().items_center().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.primary.hsla()).truncate().child(g.title.clone()))
                     .children(rows),
             );
             card_h += DETAIL_HEAD_H + DETAIL_ROW_H * g.rows.len() as f32;
@@ -1405,7 +1554,7 @@ fn chip_view(m: &Shared, palette: &MandaraPalette, window: &Window, pulse: Optio
             .gap(px(CHIP_GAP_PX))
             .child(crate::icons::battery(frac, b.state.is_charging(), fill, palette.on_surface.with_alpha(CHIP_OUTLINE_ALPHA)))
             .when(b.state.is_charging(), |el| el.child(icon("zap", CHIP_BOLT_PX, from)))
-            .when(show_percent, |el| el.child(div().font_features(tabular_nums()).text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).child(percent_text(frac))))
+            .when(show_percent, |el| el.child(div().font_features(tabular_nums()).text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).child(ltr_isolate(&percent_text(frac)))))
             .into_any_element();
     }
     match mb.state.profiles.as_ref() {
@@ -1506,7 +1655,6 @@ impl View {
 
         let mb = m.borrow();
         let state = &mb.state;
-        let accent = readable(palette.primary, palette);
         let batteries: smallvec::SmallVec<[&PowerDevice; INLINE_BATTERIES]> = state.batteries().collect();
         let peripherals: smallvec::SmallVec<[&PowerDevice; INLINE_PERIPHERALS]> = if peripherals_on { state.peripherals().collect() } else { smallvec::SmallVec::new() };
 
@@ -1522,10 +1670,10 @@ impl View {
             }
         };
         let glyph = if classic || batteries.is_empty() { "gauge" } else { "battery" };
-        let head = header(glyph, accent, t("Power"), subtitle, palette, None);
+        let head = power_header(glyph, subtitle, palette);
 
         let mut blocks: Vec<AnyElement> = Vec::new();
-        let mut height = PAD * 2.0 + HEADER_H;
+        let mut height = PAD * 2.0 + POWER_HEADER_H;
         let mut push = |el: AnyElement, h: f32, blocks: &mut Vec<AnyElement>| {
             blocks.push(el);
             height += GAP + h;
@@ -1559,7 +1707,7 @@ impl View {
             if !state.upower {
                 push(info_card("battery", t("UPower is not running"), t("Battery details need the upower service"), ERROR_H, palette.warning_amber, card_r, palette), ERROR_H, &mut blocks);
             } else if batteries.is_empty() {
-                push(info_card("plug", t("No battery"), t("This computer runs on mains power"), NO_BATTERY_H, palette.primary, card_r, palette), NO_BATTERY_H, &mut blocks);
+                push(mains_hero(card_r, palette), MAINS_H, &mut blocks);
             } else if classic {
                 let (el, h) = classic::batteries_block(&batteries, &mb.history, span, m, mb.limit_busy, card_r, low, palette);
                 push(el, h, &mut blocks);
@@ -1575,8 +1723,13 @@ impl View {
             match (profiles, slot) {
                 _ if classic => {}
                 (Some(profiles), Some(slot)) => {
-                    let mut col = div().flex().flex_col().gap(px(SECTION_GAP)).child(profile_switcher(profiles, switching, slot, m, palette));
-                    let mut h = SEG_H;
+                    let mut col = div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(SECTION_GAP))
+                        .child(section(t("Power profile"), palette, None))
+                        .child(profile_switcher(profiles, switching, slot, m, palette));
+                    let mut h = SECTION_H + SECTION_GAP + SEG_H;
                     if !profiles.degraded.is_empty() {
                         col = col.child(notice("thermometer", degraded_text(&profiles.degraded), palette.warning_amber, palette));
                         h += SECTION_GAP + NOTICE_H - ROW_INSET_PX;
@@ -1602,8 +1755,14 @@ impl View {
 
             // ── Peripherals ──────────────────────────────────────────────
             if !peripherals.is_empty() {
-                let list = glass_card(palette).rounded(px(card_r)).p(px(PERIPH_CARD_PAD_PX)).flex().flex_col().children(peripherals.iter().map(|d| peripheral_row(d, peripheral_low, palette)));
-                let h = SECTION_H + SECTION_GAP + PERIPH_CARD_PAD_PX * 2.0 + PERIPHERAL_H * peripherals.len() as f32;
+                let n = peripherals.len();
+                let list = tonal_card(palette.surface_container_low, card_r, palette)
+                    .p(px(PERIPH_CARD_PAD_PX))
+                    .flex()
+                    .flex_col()
+                    .gap(px(PERIPH_ROW_GAP_PX))
+                    .children(peripherals.iter().map(|d| peripheral_row(d, peripheral_low, palette)));
+                let h = SECTION_H + SECTION_GAP + PERIPH_CARD_PAD_PX * 2.0 + PERIPHERAL_H * n as f32 + PERIPH_ROW_GAP_PX * n.saturating_sub(1) as f32;
                 push(div().flex().flex_col().gap(px(SECTION_GAP)).child(section(t("Devices"), palette, None)).child(list).into_any_element(), h, &mut blocks);
             }
 
@@ -1709,7 +1868,7 @@ pub fn register(r: &mut PluginRegistry) {
             cx,
         );
         let first_w = if crate::state::config(cx).read(cx).get().power.panel_style == PowerPanelStyle::Classic { CLASSIC_W } else { MODERN_W };
-        let size_cell = Rc::new(Cell::new(size(px(first_w), px(PAD * 2.0 + HEADER_H + GAP + LOADING_H))));
+        let size_cell = Rc::new(Cell::new(size(px(first_w), px(PAD * 2.0 + POWER_HEADER_H + GAP + LOADING_H))));
         let view = View { p: panel_cx.clone(), m: m.clone(), size_cell: size_cell.clone(), scroll: (gpui::ScrollHandle::new(), crate::scrollbar::ScrollbarState::new()) };
         let panel = fn_view(None, move |palette, window, cx| view.render(palette, window, cx), window, cx);
         let cycle_m = m.clone();

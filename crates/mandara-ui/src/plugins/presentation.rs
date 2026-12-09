@@ -22,58 +22,94 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{AnyElement, App, AppContext as _, Entity, FontWeight, Global, InteractiveElement as _, IntoElement, ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div, prelude::FluentBuilder as _, px, size};
+use gpui::{AnyElement, App, AppContext as _, Div, Entity, FontWeight, Global, InteractiveElement as _, IntoElement, ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div, prelude::FluentBuilder as _, px, size};
 use mandara_config::ShellConfig;
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{CommandSpec, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::NotificationCommand;
 use mandara_services::presentation::{self as pm, Plan, Session, Switches};
-use mandara_theme::MandaraPalette;
+use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
-use super::panel_fx::{ANGLE_DIAGONAL_DEG, EXPIRY_MARGIN, HEADER_H, SECTION_H_PX, glass_card, glow, header, partner, readable, redraw_in, section, switch};
+use super::panel_fx::{EXPIRY_MARGIN, SECTION_H_PX, readable, redraw_in, rim, section, switch};
 use super::{fn_view, follow};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
+use crate::components::tonal::Tonal;
 use crate::fonts::tabular_nums;
 use crate::icons::icon;
-use crate::kit::{reveal, text, tokens};
+use crate::kit::{alpha, reveal, text, tokens};
 use crate::state::{config, update_config};
 
 pub const ID: &str = "presentation";
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, grouped rows
+// without dividers, one strong tone on the state that matters (the hero
+// while presenting), and exactly one filled action.
 
-const PANEL_W: f32 = 340.0;
-const PAD: f32 = 14.0;
-const GAP: f32 = 12.0;
-/// The big toggle card.
-const HERO_H: f32 = 92.0;
-const HERO_PAD_PX: f32 = 16.0;
-const HERO_GLYPH_PX: f32 = 46.0;
-const HERO_ICON_PX: f32 = 22.0;
-const HERO_FILL: (f32, f32) = (0.24, 0.10);
-const HERO_GLOW: (f32, f32) = (0.35, 18.0);
-const HERO_TITLE_PX: f32 = 16.0;
-/// Glyph disc alpha while on / off.
-const HERO_GLYPH_ALPHA: (f32, f32) = (0.22, 0.12);
-/// "What it changes" rows.
-const ROW_H: f32 = 40.0;
-const ROW_GAP: f32 = 4.0;
-const ROW_PAD_X_PX: f32 = 12.0;
-const ROW_ICON_PX: f32 = 15.0;
-const STATE_DOT_PX: f32 = 7.0;
-const STATE_DOT_OFF_ALPHA: f32 = 0.14;
-const ROW_INNER_GAP_PX: f32 = 10.0;
-const LIST_PAD_PX: f32 = 6.0;
-/// Bar chip: height, padding, dot and its glow, the fill.
+/// The panel's width.
+const PANEL_W: f32 = 348.0;
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
+const GAP: f32 = tokens::MD;
+/// Outer cards: their Expressive radius, padding, and the gap between a
+/// card's parts.
+const CARD_RADIUS: f32 = 20.0;
+const CARD_PAD: f32 = tokens::LG;
+const CARD_GAP: f32 = tokens::SM;
+/// Radius of a nested block (an icon seat) inside a card.
+const INNER_RADIUS: f32 = tokens::MD + 2.0;
+/// A seat's glyph as a share of the seat's side.
+const SEAT_GLYPH_SHARE: f32 = 0.48;
+/// A text block's leading as a multiple of its size (GPUI's default is the
+/// golden ratio, too airy for a header's two lines).
+const TEXT_LEADING: f32 = 1.2;
+/// The hero timer's leading: its digits stay tight beside the title.
+const TIMER_LEADING: f32 = 1.1;
+
+/// The header: its height, glyph seat, gap to the titles and between them.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::MD;
+const HEADER_TITLE_GAP: f32 = 2.0;
+
+/// The hero: its seat, the row, the gap inside the row, the timer, the
+/// filled action and the wash of its seat while presenting.
+const HERO_SEAT: f32 = 44.0;
+const HERO_ROW_H: f32 = 52.0;
+const HERO_GAP: f32 = tokens::MD;
+const HERO_TITLE_GAP: f32 = 2.0;
+const HERO_TIMER_PX: f32 = text::HEADLINE;
+const HERO_ACTION_H: f32 = 44.0;
+const HERO_ACTION_ICON: f32 = 18.0;
+const SEAT_WASH_ALPHA: f32 = 0.14;
+/// The hero's whole height: padding, the row, the gap, the action.
+const HERO_H: f32 = CARD_PAD * 2.0 + HERO_ROW_H + CARD_GAP + HERO_ACTION_H;
+
+/// A toggle row: height, glyph seat, side padding, gap to the text, gap
+/// between its title and supporting line, and the state's glyph.
+const ROW_H: f32 = 48.0;
+const ROW_SEAT: f32 = 32.0;
+const ROW_PAD_X: f32 = tokens::SM;
+const ROW_GAP: f32 = tokens::MD;
+const ROW_TEXT_GAP: f32 = 2.0;
+const ROW_STATE_GAP: f32 = tokens::XS;
+const ROW_STATE_ICON: f32 = 12.0;
+/// The grouped card: its padding and the gap between its rows.
+const GROUP_PAD: f32 = tokens::SM;
+const GROUP_GAP: f32 = 2.0;
+/// Rows in "what it changes".
+const ROWS: usize = 4;
+
+/// Bar chip: height, padding, gap, fill and glyph.
 const BAR_H_PX: f32 = 20.0;
 const BAR_PAD_X_PX: f32 = 8.0;
 const BAR_GAP_PX: f32 = 5.0;
-const BAR_DOT_PX: f32 = 6.0;
-const BAR_DOT_GLOW: (f32, f32) = (0.6, 6.0);
 const BAR_FILL_ALPHA: f32 = 0.16;
-/// Rows in "what it changes".
-const ROWS: usize = 4;
+const BAR_ICON_PX: f32 = 12.0;
 
 const MS_PER_S: i64 = 1000;
 const SECS_PER_MIN: i64 = 60;
@@ -86,6 +122,9 @@ pub struct Presentation {
     /// Turned off by hand while the screen is shared (stays off until the
     /// share ends).
     declined: bool,
+    /// Why keeping the screen awake failed last time, shown in the panel
+    /// until a later attempt succeeds.
+    keep_awake_error: Option<SharedString>,
 }
 
 struct GlobalPresentation(Entity<Presentation>);
@@ -95,7 +134,7 @@ pub fn model(cx: &mut App) -> Entity<Presentation> {
     if let Some(g) = cx.try_global::<GlobalPresentation>() {
         return g.0.clone();
     }
-    let entity = cx.new(|_| Presentation { session: None, declined: false });
+    let entity = cx.new(|_| Presentation { session: None, declined: false, keep_awake_error: None });
     cx.set_global(GlobalPresentation(entity.clone()));
     entity
 }
@@ -146,10 +185,25 @@ fn apply(plan: Plan, cx: &mut App) {
     if let Some(on) = plan.dnd {
         super::notifications::send(cx, NotificationCommand::SetDnd(on));
     }
-    if let Some(on) = plan.keep_awake
-        && let Err(e) = super::quick_settings::set_keep_awake(on, cx)
-    {
-        tracing::warn!("presentation: keep awake: {e}");
+    if let Some(on) = plan.keep_awake {
+        let result = super::quick_settings::set_keep_awake(on, cx);
+        // The panel shows a failed inhibitor (and why) instead of only
+        // logging it; a later success clears it.
+        let m = model(cx);
+        match result {
+            Ok(_) => m.update(cx, |p, cx| {
+                if p.keep_awake_error.take().is_some() {
+                    cx.notify();
+                }
+            }),
+            Err(e) => {
+                tracing::warn!("presentation: keep awake: {e}");
+                m.update(cx, |p, cx| {
+                    p.keep_awake_error = Some(e.into());
+                    cx.notify();
+                });
+            }
+        }
     }
     if let Some(hidden) = plan.widgets_hidden {
         update_config(cx, |c| c.desktop.widgets.hidden = hidden);
@@ -199,6 +253,7 @@ fn set_inner(on: bool, auto: bool, cx: &mut App) {
             m.update(cx, |p, cx| {
                 p.session = None;
                 p.declined = declined;
+                p.keep_awake_error = None;
                 cx.notify();
             });
         }
@@ -310,36 +365,271 @@ fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyE
         .px(px(BAR_PAD_X_PX))
         .rounded_full()
         .bg(coral.with_alpha(BAR_FILL_ALPHA).hsla())
-        .flex()
+        .row()
         .items_center()
         .gap(px(BAR_GAP_PX))
-        .child(div().size(px(BAR_DOT_PX)).rounded_full().bg(coral.hsla()).shadow(vec![glow(coral.with_alpha(BAR_DOT_GLOW.0), BAR_DOT_GLOW.1, 0.0, 0.0)]))
-        .child(div().font_features(tabular_nums()).font_weight(FontWeight::SEMIBOLD).text_color(coral.hsla()).child(elapsed_label(now - session.since_ms)))
+        .child(icon("monitor", BAR_ICON_PX, coral))
+        .child(div().font_features(tabular_nums()).font_weight(FontWeight::SEMIBOLD).text_color(coral.hsla()).child(ltr_isolate(&elapsed_label(now - session.since_ms))))
         .into_any_element()
 }
 
-/// One line of "what it changes": its icon, what it is and whether it is on.
-fn change_row(glyph: &'static str, label: &'static str, state: SharedString, on: bool, palette: &MandaraPalette) -> AnyElement {
-    let tint = readable(if on { palette.urgent_coral } else { palette.on_surface_variant }, palette);
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`
+/// at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
     div()
-        .h(px(ROW_H))
-        .px(px(ROW_PAD_X_PX))
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(INNER_RADIUS)))
+        .bg(fill.hsla())
         .flex()
         .items_center()
-        .gap(px(ROW_INNER_GAP_PX))
-        .child(icon(glyph, ROW_ICON_PX, tint))
-        .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).child(label))
-        .child(div().size(px(STATE_DOT_PX)).rounded_full().bg(if on { tint.hsla() } else { palette.on_surface.with_alpha(STATE_DOT_OFF_ALPHA).hsla() }))
-        .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(tint.hsla()).child(state))
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card: the shared card designs (corners, elevation, grain) over a
+/// flat palette fill, without the glass sheen.
+fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(CARD_RADIUS), Fill(fill, None), rim(palette), palette)
+}
+
+/// The header: a glyph seat in the one strong tone, the title and the
+/// supporting line.
+fn panel_header(subtitle: SharedString, palette: &MandaraPalette) -> AnyElement {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("monitor", HEADER_SEAT, palette.primary_container, readable(palette.primary, palette)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(HEADER_TITLE_GAP))
+                .child(
+                    div()
+                        .line_height(gpui::relative(TEXT_LEADING))
+                        .text_size(px(text::TITLE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .whitespace_nowrap()
+                        .truncate()
+                        .text_color(palette.on_surface.hsla())
+                        .child(t("Presentation mode")),
+                )
+                .child(div().line_height(gpui::relative(TEXT_LEADING)).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+        )
         .into_any_element()
+}
+
+/// The hero's one filled action: Start, or Stop while presenting.
+fn hero_action(on: bool, palette: &MandaraPalette) -> Div {
+    let fill = palette.primary;
+    let ink = palette.on_primary;
+    let hover = fill.mix(ink, alpha::HOVER_FILLED);
+    div()
+        .h(px(HERO_ACTION_H))
+        .w_full()
+        .rounded_full()
+        .row()
+        .items_center()
+        .justify_center()
+        .gap(px(tokens::SM))
+        .bg(fill.hsla())
+        .text_color(ink.hsla())
+        .text_size(px(text::BODY))
+        .font_weight(FontWeight::SEMIBOLD)
+        .hover(move |s| s.bg(hover.hsla()))
+        .child(icon(if on { "stop" } else { "play" }, HERO_ACTION_ICON, ink))
+        .child(if on { t("Stop") } else { t("Start") })
+}
+
+/// The mode's state as the panel's hero: what it is now (icon and word), the
+/// elapsed time while presenting, and the one filled action.
+fn hero(session: Option<Session>, now: i64, error: Option<&SharedString>, palette: &MandaraPalette) -> AnyElement {
+    let on = session.is_some();
+    let tonal = Tonal::of(palette);
+    let (fill, ink) = if on {
+        (tonal.primary_container, tonal.on_primary_container)
+    } else {
+        (palette.surface_container_low, palette.on_surface)
+    };
+    let seat_fill = if on { ink.with_alpha(SEAT_WASH_ALPHA) } else { palette.surface_container_high };
+    let note = match (session, error) {
+        (Some(_), Some(error)) => tf("Could not keep the screen awake: {error}", &[("error", error)]),
+        (Some(_), None) => t("Click to end and put everything back").to_string(),
+        (None, _) => t("Quiet, awake and tidy in one click").to_string(),
+    };
+    let note_ink = match (on, error.is_some()) {
+        (true, true) => readable(palette.warning_amber, palette),
+        (true, false) => ink,
+        (false, _) => palette.on_surface_variant,
+    };
+    tonal_card(fill, palette)
+        .id("presentation-toggle")
+        .p(px(CARD_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(CARD_GAP))
+        .cursor_pointer()
+        .child(
+            div()
+                .h(px(HERO_ROW_H))
+                .row()
+                .items_center()
+                .gap(px(HERO_GAP))
+                .child(seat("monitor", HERO_SEAT, seat_fill, if on { ink } else { readable(palette.primary, palette) }))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .gap(px(HERO_TITLE_GAP))
+                        .child(
+                            div()
+                                .row()
+                                .items_center()
+                                .gap(px(tokens::SM))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w(px(0.0))
+                                        .truncate()
+                                        .text_size(px(text::TITLE))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(if on { ink.hsla() } else { palette.on_surface.hsla() })
+                                        .child(if on { t("Presenting") } else { t("Ready to present") }),
+                                )
+                                .when_some(session.map(|s| elapsed_label(now - s.since_ms)), |el, timer| {
+                                    el.child(
+                                        div()
+                                            .flex_none()
+                                            .font_features(tabular_nums())
+                                            .line_height(gpui::relative(TIMER_LEADING))
+                                            .text_size(px(HERO_TIMER_PX))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(ink.hsla())
+                                            .child(ltr_isolate(&timer)),
+                                    )
+                                }),
+                        )
+                        .child(div().truncate().text_size(px(text::BODY_S)).text_color(note_ink.hsla()).child(note)),
+                ),
+        )
+        .child(hero_action(on, palette))
+        .on_click(|_, _, cx| toggle(cx))
+        .into_any_element()
+}
+
+/// A row's state: its word, the glyph beside it and its tone.
+struct RowState {
+    word: SharedString,
+    glyph: &'static str,
+    tone: Color,
+}
+
+/// One toggle row: its seat, what it is, the state it is in and the switch.
+fn change_row(glyph: &'static str, title: &'static str, supporting: SharedString, state: RowState, on: bool, palette: &MandaraPalette) -> AnyElement {
+    div()
+        .h(px(ROW_H))
+        .px(px(ROW_PAD_X))
+        .row()
+        .items_center()
+        .gap(px(ROW_GAP))
+        .child(seat(glyph, ROW_SEAT, palette.surface_container_high, palette.on_surface_variant))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(ROW_TEXT_GAP))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(ROW_STATE_GAP))
+                        .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(title))
+                        .child(
+                            div()
+                                .flex_none()
+                                .row()
+                                .items_center()
+                                .gap(px(ROW_STATE_GAP))
+                                .text_size(px(text::LABEL))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(state.tone.hsla())
+                                .child(icon(state.glyph, ROW_STATE_ICON, state.tone))
+                                .child(state.word),
+                        ),
+                )
+                .child(div().truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(supporting)),
+        )
+        .child(switch(on, palette))
+        .into_any_element()
+}
+
+/// The switches presentation mode drives, grouped in one tonal card; each
+/// row names its state (and the inhibitor's failure is its own state).
+fn changes_card(switches: Switches, auto: bool, presenting: bool, palette: &MandaraPalette) -> AnyElement {
+    let accent = readable(palette.primary, palette);
+    let muted = palette.on_surface_variant;
+    let warning = readable(palette.warning_amber, palette);
+    let named = |on: bool, on_word: SharedString, off_word: SharedString| RowState {
+        word: if on { on_word } else { off_word },
+        glyph: if on { "check" } else { "minus" },
+        tone: if on { accent } else { muted },
+    };
+    let keep_awake = if presenting && !switches.keep_awake {
+        RowState { word: t("Unavailable").into(), glyph: "alert", tone: warning }
+    } else {
+        named(switches.keep_awake, t("On").into(), t("Off").into())
+    };
+    let rows = [
+        change_row(
+            "bell",
+            t("Do not disturb"),
+            if switches.dnd { t("Quiet in do not disturb").into() } else { t("Notifications").into() },
+            named(switches.dnd, t("On").into(), t("Off").into()),
+            switches.dnd,
+            palette,
+        ),
+        change_row("coffee", t("Keep the screen awake"), t("Idle & sleep").into(), keep_awake, switches.keep_awake, palette),
+        change_row(
+            "eye-off",
+            t("Hide desktop widgets"),
+            t("Desktop widgets").into(),
+            RowState {
+                word: if switches.widgets_hidden { t("Hidden").into() } else { t("Shown").into() },
+                glyph: if switches.widgets_hidden { "eye-off" } else { "eye" },
+                tone: if switches.widgets_hidden { accent } else { muted },
+            },
+            switches.widgets_hidden,
+            palette,
+        ),
+        change_row("monitor", t("Start when sharing the screen"), t("Screen sharing").into(), named(auto, t("Auto").into(), t("Off").into()), auto, palette),
+    ];
+    tonal_card(palette.surface_container_low, palette).p(px(GROUP_PAD)).flex().flex_col().gap(px(GROUP_GAP)).children(rows).into_any_element()
+}
+
+/// The grouped card's height for every switch row.
+fn group_height() -> f32 {
+    GROUP_PAD * 2.0 + ROWS as f32 * ROW_H + (ROWS as f32 - 1.0) * GROUP_GAP
 }
 
 fn panel_height() -> f32 {
-    PAD * 2.0 + HEADER_H + GAP + HERO_H + GAP + SECTION_H_PX + tokens::XS + ROWS as f32 * ROW_H + (ROWS as f32 - 1.0) * ROW_GAP + LIST_PAD_PX * 2.0
+    PAD * 2.0 + HEADER_H + GAP + HERO_H + GAP + SECTION_H_PX + tokens::XS + group_height()
 }
 
 fn panel_view(p: &PanelCx, palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
-    let session = model(cx).read(cx).session;
+    let m = model(cx);
+    let (session, error) = {
+        let m = m.read(cx);
+        (m.session, m.keep_awake_error.clone())
+    };
     let now = now_ms();
     if let Some(s) = session
         && p.progress() > 0.0
@@ -348,64 +638,20 @@ fn panel_view(p: &PanelCx, palette: &MandaraPalette, window: &mut Window, cx: &m
     }
     let sw = current(cx);
     let auto = auto_setting(&config(cx).read(cx).snapshot());
-    let on = session.is_some();
-    let coral = readable(palette.urgent_coral, palette);
-    let accent = if on { coral } else { readable(palette.primary, palette) };
-    let subtitle = match session {
-        Some(s) if s.auto => tf("On for {time} · started by screen sharing", &[("time", &super::panel_fx::duration_short((now - s.since_ms) / MS_PER_S))]),
-        Some(s) => tf("On for {time}", &[("time", &super::panel_fx::duration_short((now - s.since_ms) / MS_PER_S))]),
-        None => t("Off").to_string(),
+    let subtitle: SharedString = match session {
+        Some(s) if s.auto => tf("On for {time} · started by screen sharing", &[("time", &super::panel_fx::duration_short((now - s.since_ms) / MS_PER_S))]).into(),
+        Some(s) => tf("On for {time}", &[("time", &super::panel_fx::duration_short((now - s.since_ms) / MS_PER_S))]).into(),
+        None => t("Off").into(),
     };
-    let head = header("monitor", accent, t("Presentation mode"), subtitle, palette, None);
-    let hero = glass_card(palette)
-        .id("presentation-toggle")
-        .h(px(HERO_H))
-        .p(px(HERO_PAD_PX))
-        .flex()
-        .items_center()
-        .gap(px(tokens::MD))
-        .cursor_pointer()
-        .when(on, |el| el.bg(oklab_gradient(ANGLE_DIAGONAL_DEG, coral.with_alpha(HERO_FILL.0), partner(coral).with_alpha(HERO_FILL.1))))
-        .child(
-            div()
-                .size(px(HERO_GLYPH_PX))
-                .flex_none()
-                .rounded_full()
-                .bg(accent.with_alpha(if on { HERO_GLYPH_ALPHA.0 } else { HERO_GLYPH_ALPHA.1 }).hsla())
-                .when(on, |el| el.shadow(vec![glow(coral.with_alpha(HERO_GLOW.0), HERO_GLOW.1, 0.0, 0.0)]))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(icon("monitor", HERO_ICON_PX, accent)),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .child(div().text_size(px(HERO_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).child(if on { t("You're presenting") } else { t("Ready to present") }))
-                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(if on { t("Click to end and put everything back") } else { t("Quiet, awake and tidy in one click") })),
-        )
-        .child(switch(on, palette))
-        .on_click(|_, _, cx| toggle(cx));
-    let state = |b: bool| -> SharedString { if b { t("On").into() } else { t("Off").into() } };
-    let rows = [
-        change_row("bell", t("Do not disturb"), state(sw.dnd), sw.dnd, palette),
-        change_row("coffee", t("Keep the screen awake"), state(sw.keep_awake), sw.keep_awake, palette),
-        change_row("eye-off", t("Hide desktop widgets"), if sw.widgets_hidden { t("Hidden").into() } else { t("Shown").into() }, sw.widgets_hidden, palette),
-        change_row("monitor", t("Start when sharing the screen"), if auto { t("Auto").into() } else { t("Off").into() }, auto, palette),
-    ];
-    let list = glass_card(palette).p(px(LIST_PAD_PX)).flex().flex_col().gap(px(ROW_GAP)).children(rows);
     div()
         .size_full()
         .p(px(PAD))
         .flex()
         .flex_col()
         .gap(px(GAP))
-        .child(reveal(p, 0, head))
-        .child(reveal(p, 1, hero))
-        .child(reveal(p, 2, div().flex().flex_col().gap(px(tokens::XS)).child(section(t("WHAT IT CHANGES"), palette, None)).child(list)))
+        .child(reveal(p, 0, panel_header(subtitle, palette)))
+        .child(reveal(p, 1, hero(session, now, error.as_ref(), palette)))
+        .child(reveal(p, 2, div().flex().flex_col().gap(px(tokens::XS)).child(section(t("WHAT IT CHANGES"), palette, None)).child(changes_card(sw, auto, session.is_some(), palette))))
         .into_any_element()
 }
 

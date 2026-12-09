@@ -1,10 +1,11 @@
 //! CI status: GitHub Actions runs of a few repositories. The bar chip is a
 //! workflow glyph with a rotating ring of dots while any run is queued or
 //! in progress and a success-emerald or urgent-coral mark for the latest
-//! finished run (a muted glyph until repositories are set). The panel shows
-//! one card per repository with its latest runs (status, workflow, branch,
-//! commit title, duration and age); a click opens the run on GitHub. A
-//! desktop notification says when a run you saw in progress finishes.
+//! finished run (a muted glyph until repositories are set). The panel sets
+//! the overall state as one hero (a named state and the passing count) and
+//! lists one card per repository with its latest runs (state, workflow,
+//! branch, commit title, duration and age); a click opens the run on GitHub.
+//! A desktop notification says when a run you saw in progress finishes.
 //!
 //! Data comes from `GET /repos/{owner}/{repo}/actions/runs`
 //! ([`mandara_services::ci`]), polled off the UI thread every 30 s while a
@@ -25,8 +26,8 @@ use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, div,
-    prelude::FluentBuilder as _, px, size,
+    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window,
+    div, prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::{ToGpui, oklab_gradient};
 use mandara_i18n::{t, tf, tk};
@@ -37,7 +38,9 @@ use serde_json::json;
 
 use super::extras::caption;
 use super::model_view as fn_view;
-use super::panel_fx::{ANGLE_DOWN_DEG, HEADER_H, PanelShape, ViewSet, alpha, empty_state, glass_card, glow, header, readable, redraw_in};
+use super::panel_fx::{ANGLE_DOWN_DEG, ViewSet, alpha, empty_state, glow, readable, redraw_in, rim};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
 use crate::icons::icon;
 use crate::kit::{format_duration, icon_button, reveal, text, tokens};
@@ -45,44 +48,91 @@ use crate::kit::{format_duration, icon_button, reveal, text, tokens};
 pub const ID: &str = "ci";
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, grouped rows
+// without dividers, one strong tone (the header's glyph seat), and one hero
+// (the overall state and its passing count).
 
 const PANEL_W: f32 = 500.0;
-const PAD: f32 = 14.0;
+const PAD: f32 = tokens::LG;
 const GAP: f32 = tokens::MD;
-/// Repository cards.
-const CARD_PAD_PX: f32 = 10.0;
-const CARD_HEAD_H: f32 = 26.0;
-const CARD_GAP: f32 = 10.0;
-const CARD_HEAD_GAP_PX: f32 = 4.0;
-const NOTE_H: f32 = 30.0;
-const NOTE_ICON_PX: f32 = 13.0;
+/// The gap between the blocks inside the content column.
+const BLOCK_GAP: f32 = tokens::SM;
+
+/// The header row, its glyph seat and the gap to the titles.
+const HEADER_ROW_H: f32 = 44.0;
+const HEADER_SEAT_PX: f32 = 40.0;
+const HEADER_GAP_PX: f32 = tokens::MD;
+/// A seat's corner radius and the share of its side its glyph takes.
+const SEAT_RADIUS_PX: f32 = tokens::MD + 2.0;
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+/// The header's trailing action.
+const REFRESH_BTN_PX: f32 = 36.0;
+
+/// The hero card: padding, the row inside, its seat and the gap between
+/// the state and its figure.
+const HERO_PAD_PX: f32 = tokens::MD;
+const HERO_ROW_H: f32 = 64.0;
+const HERO_H: f32 = HERO_PAD_PX * 2.0 + HERO_ROW_H;
+const HERO_SEAT_PX: f32 = 44.0;
+const HERO_GAP_PX: f32 = tokens::MD;
+const HERO_LINE_GAP_PX: f32 = 2.0;
+
+/// The section eyebrow above the repository cards.
+const SECTION_H: f32 = 20.0;
+
+/// Repository cards: radius, padding, head row, the gap under the head and
+/// between cards, the head's inner gap and its seat.
+const CARD_RADIUS_PX: f32 = 20.0;
+const CARD_PAD_PX: f32 = tokens::MD;
+const CARD_HEAD_H: f32 = 32.0;
+const CARD_GAP: f32 = tokens::SM;
+const CARD_HEAD_GAP_PX: f32 = tokens::SM;
+const CARD_SEAT_PX: f32 = 32.0;
+
+/// Notes inside a card (an error, the rate limit, loading, no runs).
+const NOTE_H: f32 = 32.0;
+const NOTE_PAD_X_PX: f32 = tokens::SM;
+const NOTE_GAP_PX: f32 = 6.0;
+const NOTE_ICON_PX: f32 = 14.0;
+const NOTE_RADIUS_PX: f32 = 12.0;
+const NOTE_FILL: (f32, f32) = (0.12, 0.1);
+
 /// Run rows.
-const RUN_H: f32 = 46.0;
+const RUN_H: f32 = 56.0;
 const RUN_GAP: f32 = 2.0;
-const RUN_PAD_X_PX: f32 = 6.0;
+const RUN_PAD_X_PX: f32 = tokens::SM;
 const RUN_INNER_GAP_PX: f32 = 10.0;
 const RUN_HOVER: (f32, f32) = (0.06, 0.05);
-const RUN_RADIUS_PX: f32 = 10.0;
-const LINE_GAP_PX: f32 = 1.0;
-const META_W_PX: f32 = 64.0;
-/// The status disc of a run.
-const DISC_PX: f32 = 26.0;
-const DISC_ICON_PX: f32 = 13.0;
-const DISC_FILL: (f32, f32) = (0.18, 0.12);
-/// Overall pill in a card's head.
-const PILL_H_PX: f32 = 20.0;
+const RUN_RADIUS_PX: f32 = 14.0;
+const LINE_GAP_PX: f32 = 2.0;
+const META_W_PX: f32 = 58.0;
+
+/// A run's state pill: height, padding, gap, dot, fill and the dot's glow.
+const STATE_H_PX: f32 = 24.0;
+const STATE_PAD_X_PX: f32 = 9.0;
+const STATE_GAP_PX: f32 = 6.0;
+const STATE_DOT_PX: f32 = 6.0;
+const STATE_FILL: (f32, f32) = (0.16, 0.12);
+const DOT_GLOW: (f32, f32) = (0.5, 6.0);
+
+/// The Open pill at a run row's end.
+const OPEN_H_PX: f32 = 24.0;
+const OPEN_PAD_X_PX: f32 = 9.0;
+const OPEN_GAP_PX: f32 = 5.0;
+const OPEN_ICON_PX: f32 = 11.0;
+
+/// The overall pill in a repository card's head.
+const PILL_H_PX: f32 = 22.0;
 const PILL_PAD_X_PX: f32 = 8.0;
 const PILL_GAP_PX: f32 = 5.0;
-const PILL_TEXT_PX: f32 = 10.5;
-const PILL_DOT_PX: f32 = 6.0;
-const PILL_FILL: (f32, f32) = (0.14, 0.1);
-const DOT_GLOW: (f32, f32) = (0.5, 6.0);
+
 /// Cards visible before the list scrolls.
-const CARDS_MAX_H: f32 = 560.0;
+const CARDS_MAX_H: f32 = 420.0;
 const LIST_FADE_PX: f32 = 22.0;
 const EMPTY_H: f32 = 170.0;
 const FOOTER_H: f32 = 16.0;
-const REFRESH_BTN_PX: f32 = 30.0;
+
 /// Bar chip: the glyph box, the glyph, the dots of the ring and the mark.
 const CHIP_BOX_PX: f32 = 20.0;
 const CHIP_ICON_PX: f32 = 13.0;
@@ -421,27 +471,95 @@ fn phase_icon(p: Phase) -> &'static str {
     }
 }
 
-fn status_pill(label: SharedString, p: Phase, palette: &MandaraPalette) -> AnyElement {
+/// A tonal card in the current card design: a flat palette fill, the rounded
+/// corners and the specular rim, without [`super::panel_fx::glass_card`]'s
+/// sheen.
+fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(radius), Fill(fill, None), rim(palette), palette)
+}
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`
+/// at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(SEAT_RADIUS_PX)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A run's state: a dot and the state word. The word carries the meaning;
+/// the tint only reinforces it.
+fn state_pill(label: SharedString, p: Phase, palette: &MandaraPalette) -> AnyElement {
+    let tint = phase_color(p, palette);
+    div()
+        .flex_none()
+        .h(px(STATE_H_PX))
+        .px(px(STATE_PAD_X_PX))
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(STATE_GAP_PX))
+        .bg(tint.with_alpha(alpha(STATE_FILL, palette)).hsla())
+        .text_size(px(text::CAPTION))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(tint.hsla())
+        .child(
+            div()
+                .size(px(STATE_DOT_PX))
+                .flex_none()
+                .rounded_full()
+                .bg(tint.hsla())
+                .when(p == Phase::Running, |el| el.shadow(vec![glow(tint.with_alpha(DOT_GLOW.0), DOT_GLOW.1, 0.0, 0.0)])),
+        )
+        .child(label)
+        .into_any_element()
+}
+
+/// The overall pill in a repository card's head: the state's glyph and word.
+fn head_pill(label: SharedString, p: Phase, palette: &MandaraPalette) -> AnyElement {
     let tint = phase_color(p, palette);
     div()
         .flex_none()
         .h(px(PILL_H_PX))
         .px(px(PILL_PAD_X_PX))
         .rounded_full()
-        .flex()
+        .row()
         .items_center()
         .gap(px(PILL_GAP_PX))
-        .bg(tint.with_alpha(alpha(PILL_FILL, palette)).hsla())
-        .text_size(px(PILL_TEXT_PX))
+        .bg(tint.with_alpha(alpha(STATE_FILL, palette)).hsla())
+        .text_size(px(text::CAPTION))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(tint.hsla())
-        .child(div().size(px(PILL_DOT_PX)).rounded_full().bg(tint.hsla()).shadow(vec![glow(tint.with_alpha(DOT_GLOW.0), DOT_GLOW.1, 0.0, 0.0)]))
+        .child(icon(phase_icon(p), NOTE_ICON_PX, tint))
         .child(label)
         .into_any_element()
 }
 
+/// The trailing affordance of a run row: the whole row opens the run, and
+/// the pill says so.
+fn open_pill(palette: &MandaraPalette) -> Div {
+    div()
+        .flex_none()
+        .h(px(OPEN_H_PX))
+        .px(px(OPEN_PAD_X_PX))
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(OPEN_GAP_PX))
+        .bg(palette.surface_container_high.hsla())
+        .text_size(px(text::CAPTION))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(palette.on_surface_variant.hsla())
+        .child(icon("external", OPEN_ICON_PX, palette.on_surface_variant))
+        .child(t("Open"))
+}
+
 fn run_element(repo: &str, i: usize, run: &Run, row: &RunRow, palette: &MandaraPalette, now: i64) -> AnyElement {
-    let tint = phase_color(run.phase, palette);
     let muted = palette.on_surface_variant;
     let hover = palette.on_surface.with_alpha(alpha(RUN_HOVER, palette));
     // Running durations tick in the open panel; finished ones are fixed.
@@ -459,22 +577,12 @@ fn run_element(repo: &str, i: usize, run: &Run, row: &RunRow, palette: &MandaraP
         .flex_none()
         .px(px(RUN_PAD_X_PX))
         .rounded(px(crate::style::radius(RUN_RADIUS_PX)))
-        .flex()
+        .row()
         .items_center()
         .gap(px(RUN_INNER_GAP_PX))
         .cursor_pointer()
         .hover(move |s| s.bg(hover.hsla()))
-        .child(
-            div()
-                .size(px(DISC_PX))
-                .flex_none()
-                .rounded_full()
-                .bg(tint.with_alpha(alpha(DISC_FILL, palette)).hsla())
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(icon(phase_icon(run.phase), DISC_ICON_PX, tint)),
-        )
+        .child(state_pill(row.status.clone(), run.phase, palette))
         .child(
             div()
                 .flex_1()
@@ -482,19 +590,16 @@ fn run_element(repo: &str, i: usize, run: &Run, row: &RunRow, palette: &MandaraP
                 .flex()
                 .flex_col()
                 .gap(px(LINE_GAP_PX))
-                .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).child(row.title.clone()))
                 .child(
                     div()
-                        .flex()
-                        .items_center()
-                        .gap(px(PILL_GAP_PX))
                         .min_w(px(0.0))
-                        .text_size(px(text::LABEL))
-                        .text_color(muted.hsla())
-                        .child(div().flex_none().text_color(tint.hsla()).font_weight(FontWeight::SEMIBOLD).child(row.status.clone()))
-                        .child(div().flex_none().child("·"))
-                        .child(div().min_w(px(0.0)).truncate().child(row.meta.clone())),
-                ),
+                        .truncate()
+                        .text_size(px(text::BODY_S))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.on_surface.hsla())
+                        .child(row.title.clone()),
+                )
+                .child(div().min_w(px(0.0)).truncate().text_size(px(text::LABEL)).text_color(muted.hsla()).child(row.meta.clone())),
         )
         .child(
             div()
@@ -502,12 +607,13 @@ fn run_element(repo: &str, i: usize, run: &Run, row: &RunRow, palette: &MandaraP
                 .flex_none()
                 .flex()
                 .flex_col()
-                .items_end()
+                .cross_end()
                 .gap(px(LINE_GAP_PX))
                 .font_features(tabular_nums())
-                .child(div().text_size(px(text::BODY_S)).child(duration))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface.hsla()).child(ltr_isolate(&duration)))
                 .child(div().text_size(px(text::LABEL)).text_color(muted.hsla()).child(row.when.clone())),
         )
+        .child(open_pill(palette))
         .on_click(move |_, _, _| {
             let url = url.clone();
             std::thread::spawn(move || {
@@ -519,15 +625,17 @@ fn run_element(repo: &str, i: usize, run: &Run, row: &RunRow, palette: &MandaraP
         .into_any_element()
 }
 
-/// A quiet line inside a card (an error or the rate limit).
+/// A quiet tonal line inside a card (an error, the rate limit, loading).
 fn note(glyph: &'static str, msg: String, tint: Color, palette: &MandaraPalette) -> AnyElement {
     div()
         .h(px(NOTE_H))
-        .px(px(RUN_PAD_X_PX))
-        .flex()
+        .px(px(NOTE_PAD_X_PX))
+        .rounded(px(crate::style::radius(NOTE_RADIUS_PX)))
+        .row()
         .items_center()
-        .gap(px(PILL_GAP_PX))
-        .text_size(px(text::LABEL))
+        .gap(px(NOTE_GAP_PX))
+        .bg(tint.with_alpha(alpha(NOTE_FILL, palette)).hsla())
+        .text_size(px(text::BODY_S))
         .text_color(palette.on_surface_variant.hsla())
         .child(icon(glyph, NOTE_ICON_PX, tint))
         .child(div().min_w(px(0.0)).truncate().child(msg))
@@ -535,20 +643,28 @@ fn note(glyph: &'static str, msg: String, tint: Color, palette: &MandaraPalette)
 }
 
 /// One repository's card and its height.
-fn card(repo: &str, mb: &Model, palette: &MandaraPalette, radius: f32, now: i64) -> (AnyElement, f32) {
+fn card(repo: &str, mb: &Model, palette: &MandaraPalette, now: i64) -> (AnyElement, f32) {
     let st = mb.states.get(repo);
     let (owner, name) = repo.split_once('/').unwrap_or(("", repo));
     let latest = st.and_then(|s| s.runs.first().zip(s.rows.first()));
-    let mut h = CARD_PAD_PX * 2.0 + CARD_HEAD_H;
+    let mut h = CARD_PAD_PX * 2.0 + CARD_HEAD_H + CARD_GAP;
     let head = div()
         .h(px(CARD_HEAD_H))
-        .px(px(RUN_PAD_X_PX))
-        .flex()
+        .row()
         .items_center()
         .gap(px(CARD_HEAD_GAP_PX))
-        .child(div().flex_none().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(format!("{owner}/")))
-        .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(name.to_string()))
-        .when_some(latest, |el, (run, row)| el.child(status_pill(row.status.clone(), run.phase, palette)));
+        .child(seat("github", CARD_SEAT_PX, palette.surface_container_high, palette.on_surface_variant))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .ltr_row()
+                .items_center()
+                .gap(px(tokens::XS))
+                .child(div().flex_none().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(format!("{owner}/")))
+                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(name.to_string())),
+        )
+        .when_some(latest, |el, (run, row)| el.child(head_pill(row.status.clone(), run.phase, palette)));
     let mut body = div().flex().flex_col().gap(px(RUN_GAP));
     let warn = readable(palette.warning_amber, palette);
     if let Some(wait) = mb.limited() {
@@ -576,8 +692,95 @@ fn card(repo: &str, mb: &Model, palette: &MandaraPalette, radius: f32, now: i64)
             h += NOTE_H + RUN_GAP;
         }
     }
-    let el = glass_card(palette).rounded(px(radius)).p(px(CARD_PAD_PX)).flex().flex_col().child(head).child(body).into_any_element();
+    let el = tonal_card(palette.surface_container_low, CARD_RADIUS_PX, palette)
+        .p(px(CARD_PAD_PX))
+        .flex()
+        .flex_col()
+        .gap(px(CARD_GAP))
+        .child(head)
+        .child(body)
+        .into_any_element();
     (el, h)
+}
+
+/// The hero's numbers: repositories whose latest run passed or failed, and
+/// the runs going right now.
+fn summary(mb: &Model) -> (usize, usize, usize) {
+    let (mut passing, mut failing) = (0, 0);
+    for repo in &mb.repos {
+        match mb.states.get(repo).and_then(|s| s.runs.first()).map(|r| r.phase) {
+            Some(Phase::Success) => passing += 1,
+            Some(Phase::Failure) => failing += 1,
+            _ => {}
+        }
+    }
+    (passing, failing, mb.running())
+}
+
+/// The panel's one hero: the overall state and the passing repositories
+/// over the watched ones, on a tonal card.
+fn hero(mb: &Model, palette: &MandaraPalette, radius: f32) -> AnyElement {
+    let total = mb.repos.len();
+    let (passing, failing, running) = summary(mb);
+    let errored = mb.repos.iter().any(|repo| mb.states.get(repo).is_some_and(|s| s.error.is_some()));
+    let (glyph, word, tint) = if failing > 0 {
+        ("close", t("Needs attention"), readable(palette.urgent_coral, palette))
+    } else if errored {
+        ("alert", t("Needs attention"), readable(palette.urgent_coral, palette))
+    } else if running > 0 {
+        ("timer", t("Running"), readable(palette.primary, palette))
+    } else if mb.polled_at.is_none() {
+        ("timer", t("Checking…"), readable(palette.primary, palette))
+    } else if passing == total {
+        ("check", t("All good"), readable(palette.success_emerald, palette))
+    } else {
+        ("workflow", t("Nothing running"), palette.on_surface_variant)
+    };
+    let figure = format!("{passing}/{total}");
+    tonal_card(palette.surface_container, radius, palette)
+        .h(px(HERO_H))
+        .p(px(HERO_PAD_PX))
+        .row()
+        .items_center()
+        .gap(px(HERO_GAP_PX))
+        .child(seat(glyph, HERO_SEAT_PX, palette.surface_container_high, tint))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .truncate()
+                .text_size(px(text::HEADLINE))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(palette.on_surface.hsla())
+                .child(word),
+        )
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .cross_end()
+                .gap(px(HERO_LINE_GAP_PX))
+                .child(
+                    div()
+                        .font_features(tabular_nums())
+                        .text_size(px(text::HEADLINE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(tint.hsla())
+                        .child(ltr_isolate(&figure)),
+                )
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(t("Passed"))),
+        )
+        .into_any_element()
+}
+
+/// The eyebrow above the repository cards.
+fn section_label(palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(SECTION_H))
+        .row()
+        .items_center()
+        .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(t("Repositories")))
 }
 
 // ── Panel ────────────────────────────────────────────────────────────────
@@ -608,8 +811,6 @@ impl View {
                 redraw_in(PANEL_TICK, window, cx);
             }
         }
-        let shape = PanelShape::of(cx);
-        let card_r = shape.inner(PAD);
         let now = now_unix();
         let mb = m.borrow();
         let running = mb.running();
@@ -623,9 +824,24 @@ impl View {
         };
         let refresh = {
             let m = m.clone();
-            icon_button("ci-refresh", "refresh", REFRESH_BTN_PX, palette.on_surface_variant, None, move |_, cx| poll(&m, true, cx)).into_any_element()
+            icon_button("ci-refresh", "refresh", REFRESH_BTN_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |_, cx| poll(&m, true, cx)).into_any_element()
         };
-        let head = header("workflow", accent, t("CI status"), subtitle, palette, Some(refresh));
+        let head = div()
+            .h(px(HEADER_ROW_H))
+            .row()
+            .items_center()
+            .gap(px(HEADER_GAP_PX))
+            .child(seat("workflow", HEADER_SEAT_PX, palette.primary_container, accent))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .flex()
+                    .flex_col()
+                    .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("CI status")))
+                    .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+            )
+            .child(refresh);
 
         let (content, content_h): (AnyElement, f32) = if mb.repos.is_empty() {
             (empty_state("workflow", t("No repositories to watch"), t("Add owner/name repositories in Studio → Plugins → CI status"), EMPTY_H, palette).into_any_element(), EMPTY_H)
@@ -633,20 +849,28 @@ impl View {
             let mut total = 0.0;
             let mut cards = Vec::with_capacity(mb.repos.len());
             for repo in &mb.repos {
-                let (el, h) = card(repo, &mb, palette, card_r, now);
+                let (el, h) = card(repo, &mb, palette, now);
                 total += h + CARD_GAP;
                 cards.push(el);
             }
             let total = total - CARD_GAP;
             let shown = total.min(CARDS_MAX_H);
             let fill = crate::shell::frame_color(palette);
-            let el = div()
+            let list = div()
                 .relative()
                 .h(px(shown))
                 .child(div().id("ci-cards").size_full().overflow_y_scroll().flex().flex_col().gap(px(CARD_GAP)).children(cards))
                 .when(total > CARDS_MAX_H + SIZE_EPSILON_PX, |el| el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill))))
                 .into_any_element();
-            (el, shown)
+            let content = div()
+                .flex()
+                .flex_col()
+                .gap(px(BLOCK_GAP))
+                .child(hero(&mb, palette, CARD_RADIUS_PX))
+                .child(section_label(palette))
+                .child(list)
+                .into_any_element();
+            (content, HERO_H + BLOCK_GAP + SECTION_H + BLOCK_GAP + shown)
         };
         let auth_line = match mb.auth {
             Some(AuthSource::GhCli) => Some(t("Signed in through the gh CLI")),
@@ -656,7 +880,7 @@ impl View {
         };
         drop(mb);
         let footer_h = if auth_line.is_some() { GAP + FOOTER_H } else { 0.0 };
-        let height = PAD * 2.0 + HEADER_H + GAP + content_h + footer_h;
+        let height = PAD * 2.0 + HEADER_ROW_H + GAP + content_h + footer_h;
         if (f32::from(self.size_cell.get().height) - height).abs() > SIZE_EPSILON_PX {
             self.size_cell.set(size(px(PANEL_W), px(height)));
         }
@@ -730,7 +954,7 @@ pub fn register(r: &mut PluginRegistry) {
         let m = model();
         let bar_model = m.clone();
         let bar = fn_view(None, move |palette, window, cx| chip(&bar_model, palette, window, cx), window, cx);
-        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + EMPTY_H))));
+        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(PAD * 2.0 + HEADER_ROW_H + GAP + EMPTY_H))));
         let view = View { p: panel_cx.clone(), m, size_cell: size_cell.clone() };
         let panel = fn_view(None, move |palette, window, cx| view.render(palette, window, cx), window, cx);
         PluginInstance { bar: Some(bar), panel: Some(PanelSpec { view: panel, size: size_cell }), ..PluginInstance::empty() }

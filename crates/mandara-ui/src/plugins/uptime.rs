@@ -2,8 +2,10 @@
 //! (`host:port`, a TCP connect) and tells you when one goes down or comes
 //! back. The bar chip is one status dot (emerald: all up, amber: something
 //! answers slowly, coral: something is down, with how many). The panel
-//! shows a summary, then every check with its state, latency, a sparkline
-//! of the last 30 results, uptime and when it was last checked.
+//! shows the overall health as its hero (a state pill and the up / slow /
+//! down / waiting counts), then every check as a tonal card with its state
+//! seat and word, latency, uptime, a sparkline of the last 30 results and
+//! when it was last checked.
 //!
 //! This plugin is a monitor, so unlike most it keeps checking in the
 //! background while it is enabled and placed in the bar (whether or not
@@ -18,7 +20,7 @@ use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, AsyncApp, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div,
+    Animation, AnimationExt as _, AnyElement, App, AsyncApp, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div,
     prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::{ToGpui, oklab_gradient};
@@ -31,66 +33,117 @@ use serde_json::{Value, json};
 use super::extras::caption;
 use super::fn_view;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, EXPIRY_MARGIN, HEADER_H, PILL_H_PX, SECTION_H_PX, SMALL_ICON_PX, ViewSet, WASH_FAINT, alpha, duration_short, empty_state, glass_card, glow, header, partner,
-    pill_button, readable, redraw_in, section, wash,
+    ANGLE_DIAGONAL_DEG, EXPIRY_MARGIN, SECTION_H_PX, SMALL_ICON_PX, ViewSet, alpha, duration_short, empty_state, glow, partner, readable, redraw_in, rim, section,
 };
-use crate::bidi::Bidi as _;
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
+use crate::icons::icon;
 use crate::kit::{reveal, text, tokens};
 
 pub const ID: &str = "uptime";
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, grouped rows
+// without dividers, one strong tone (the header's glyph seat) and one hero
+// card for the fleet's overall health.
 
 const PANEL_W: f32 = 460.0;
-const PAD: f32 = 14.0;
+const PAD: f32 = tokens::LG;
 const GAP: f32 = tokens::MD;
 const EMPTY_H: f32 = 170.0;
 const SECTION_GAP_PX: f32 = tokens::XS + 2.0;
-/// Summary card.
-const HERO_H: f32 = 78.0;
-const HERO_PAD_PX: f32 = 16.0;
-const HERO_FILL: (f32, f32) = (0.22, 0.08);
-const HERO_DOT_PX: f32 = 14.0;
-const HERO_TITLE_PX: f32 = 18.0;
-const HERO_GLOW: (f32, f32) = (0.6, 10.0);
-/// Skipped-entry note.
-const NOTE_H: f32 = 18.0;
-/// Check rows.
-const ROW_H: f32 = 60.0;
-const ROW_GAP_PX: f32 = 4.0;
-const ROW_PAD_X_PX: f32 = 12.0;
-const ROW_RADIUS_PX: f32 = 12.0;
-const ROW_LINE_GAP_PX: f32 = 5.0;
-const VISIBLE_ROWS: f32 = 6.5;
-const DOT_PX: f32 = 8.0;
-const DOT_GLOW: (f32, f32) = (0.5, 5.0);
-const STATUS_H_PX: f32 = 20.0;
-const STATUS_PAD_X_PX: f32 = 8.0;
-const STATUS_TEXT_PX: f32 = 10.5;
-const STATUS_FILL_ALPHA: f32 = 0.15;
+
+/// GPUI's default line height (the golden ratio times the font size), for
+/// the heights reserved below.
+const TEXT_LEADING: f32 = std::f32::consts::GOLDEN_RATIO;
+
+const fn line(size: f32) -> f32 {
+    size * TEXT_LEADING
+}
+
+// Header.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::MD;
+/// A glyph seat's glyph as a share of its side.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+
+// Cards.
+const CARD_RADIUS: f32 = 22.0;
+const ROW_RADIUS_PX: f32 = 16.0;
+const INNER_RADIUS: f32 = tokens::MD;
+
+// Hero.
+const HERO_PAD: f32 = tokens::LG;
+const HERO_GAP: f32 = tokens::SM;
+const HERO_PILL_H: f32 = 26.0;
+const HERO_PILL_PAD_X: f32 = tokens::SM + tokens::XS;
+const HERO_PILL_GAP: f32 = tokens::XS + 2.0;
+const HERO_PILL_TEXT: f32 = text::BODY_S;
+const HERO_PILL_FILL: (f32, f32) = (0.18, 0.14);
+const HERO_COUNT_PX: f32 = 20.0;
+const HERO_COUNT_GAP: f32 = tokens::SM;
+const HERO_FILL: (f32, f32) = (0.22, 0.10);
+/// Gradient partners fade to this share of the accent's alpha.
+const PARTNER_FADE: f32 = 0.3;
+/// A zero count is present but quiet.
+const ZERO_ALPHA: f32 = 0.55;
+const HERO_H: f32 = HERO_PAD * 2.0 + HERO_PILL_H + HERO_GAP + line(HERO_COUNT_PX) + line(text::LABEL) + HERO_GAP + line(text::CAPTION);
+
+// Check rows.
+const ROW_SEAT: f32 = 32.0;
+const ROW_GAP_PX: f32 = tokens::SM;
+const ROW_PAD_Y_PX: f32 = 5.0;
+const ROW_PAD_X_PX: f32 = tokens::MD;
+const ROW_LINE_GAP_PX: f32 = tokens::XS;
+const ROW_H: f32 = ROW_SEAT + ROW_LINE_GAP_PX + ROW_PILL_H + ROW_PAD_Y_PX * 2.0;
+/// The second line starts under the host name, past the seat.
+const ROW_INDENT_PX: f32 = ROW_SEAT + ROW_GAP_PX;
+const ROW_GAP_BETWEEN_PX: f32 = tokens::XS;
+const VISIBLE_ROWS: f32 = 5.0;
+const NAME_MAX_W_PX: f32 = 160.0;
 const LATENCY_W_PX: f32 = 62.0;
 const UPTIME_W_PX: f32 = 40.0;
-/// Mini sparkline: size, column gap / radius / floor, down-column height.
+
+// State pill (a row's word, the hero's phrase).
+const ROW_PILL_H: f32 = 18.0;
+const ROW_PILL_PAD_X: f32 = 7.0;
+const ROW_PILL_TEXT: f32 = text::CAPTION;
+const ROW_PILL_FILL: (f32, f32) = (0.16, 0.13);
+const SEAT_FILL_ALPHA: (f32, f32) = (0.18, 0.14);
+
+// Sparkline: size, column gap / radius / floor, age fade.
 const SPARK_W_PX: f32 = 96.0;
 const SPARK_H_PX: f32 = 16.0;
-const SPARK_GAP_PX: f32 = 1.0;
-const SPARK_COL_RADIUS_PX: f32 = 1.0;
+const SPARK_GAP_PX: f32 = 1.5;
+const SPARK_COL_RADIUS_PX: f32 = 1.5;
 const SPARK_MIN_FRAC: f32 = 0.18;
 const SPARK_AGE_FADE: f32 = 0.45;
-/// Spinner of the Check now pill.
+
+// The Check now action and its spinner.
+const CHECK_H: f32 = 32.0;
+const CHECK_PAD_X: f32 = tokens::MD;
+const CHECK_GAP: f32 = tokens::XS + 2.0;
+const CHECK_TEXT: f32 = text::BODY_S;
+const CHECK_ICON: f32 = 14.0;
 const SPIN: Duration = Duration::from_millis(900);
-const BUSY_PAD_X_PX: f32 = 12.0;
-/// Bar chip.
+
+// Section count pill and the skipped-checks note.
+const SECTION_PILL_H: f32 = 18.0;
+const SECTION_PILL_PAD_X: f32 = 7.0;
+const NOTE_H: f32 = 28.0;
+const NOTE_PAD_X: f32 = tokens::SM + tokens::XS;
+const NOTE_GAP: f32 = tokens::XS + 2.0;
+const NOTE_FILL: (f32, f32) = (0.14, 0.10);
+
+// Bar chip.
 const CHIP_DOT_PX: f32 = 8.0;
 const CHIP_GAP_PX: f32 = 5.0;
 const CHIP_GLOW: (f32, f32) = (0.55, 6.0);
 const CHIP_IDLE_ALPHA: f32 = 0.5;
 const SIZE_EPSILON_PX: f32 = 0.5;
-/// Gradient partners fade to this share of the accent's alpha.
-const PARTNER_FADE: f32 = 0.3;
-/// A check's name never takes more than this before its target.
-const NAME_MAX_W_PX: f32 = 180.0;
 /// Fraction → percent.
 const PERCENT: f32 = 100.0;
 
@@ -342,12 +395,31 @@ fn health_color(h: Option<Health>, palette: &MandaraPalette) -> Color {
     }
 }
 
+/// The full-strength ink of a state: its pill, seat and count read clearly
+/// (the bar dot keeps [`health_color`]'s idle fade).
+fn state_ink(h: Option<Health>, palette: &MandaraPalette) -> Color {
+    match h {
+        Some(_) => health_color(h, palette),
+        None => palette.on_surface_variant,
+    }
+}
+
 fn health_label(h: Option<Health>) -> &'static str {
     match h {
         Some(Health::Up) => t("Up"),
         Some(Health::Slow) => t("Slow"),
         Some(Health::Down) => t("Down"),
         None => t("Waiting"),
+    }
+}
+
+/// The state's glyph, so a row names it with an icon as well as a word.
+fn state_icon(h: Option<Health>) -> &'static str {
+    match h {
+        Some(Health::Up) => "check",
+        Some(Health::Slow) => "clock",
+        Some(Health::Down) => "alert",
+        None => "hourglass",
     }
 }
 
@@ -387,32 +459,49 @@ fn ago(at: i64) -> String {
     tf("checked {span} ago", &[("span", &duration_short(chrono::Utc::now().timestamp() - at))])
 }
 
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
+/// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
+fn seat(glyph: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div().size(px(side)).flex_none().rounded(px(crate::style::radius(INNER_RADIUS))).bg(fill.hsla()).flex().items_center().justify_center().child(icon(glyph, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A flat tonal card in the shared surface designs: corners, style and rim,
+/// without the glass sheen.
+fn card_at(radius: f32, fill: Color, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(radius), Fill(fill, None), rim(palette), palette)
+}
+
+/// A status word over a tint of its state's ink, never colour alone (the
+/// seat beside it carries the state's glyph).
+fn state_pill(h: Option<Health>, palette: &MandaraPalette) -> Div {
+    let ink = state_ink(h, palette);
+    div()
+        .h(px(ROW_PILL_H))
+        .px(px(ROW_PILL_PAD_X))
+        .flex_none()
+        .rounded_full()
+        .bg(ink.with_alpha(alpha(ROW_PILL_FILL, palette)).hsla())
+        .flex()
+        .items_center()
+        .text_size(px(ROW_PILL_TEXT))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(ink.hsla())
+        .child(health_label(h))
+}
+
 fn row_view(r: &Row, palette: &MandaraPalette) -> AnyElement {
-    let tint = health_color(r.health, palette);
     let last = r.results.last();
     let when: String = match last {
         Some(p) if !p.up && !p.reason.is_empty() => format!("{} · {}", p.reason, ago(p.at)),
         Some(p) => ago(p.at),
         None => t("not checked yet").into(),
     };
-    let status = div()
-        .h(px(STATUS_H_PX))
-        .px(px(STATUS_PAD_X_PX))
-        .flex_none()
-        .rounded_full()
-        .bg(tint.with_alpha(STATUS_FILL_ALPHA).hsla())
-        .flex()
-        .items_center()
-        .text_size(px(STATUS_TEXT_PX))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(tint.hsla())
-        .child(health_label(r.health));
-    div()
+    // A failing check's reason leads the second line in the warning ink.
+    let when_ink = if r.health == Some(Health::Down) { readable(palette.urgent_coral, palette) } else { palette.on_surface_variant };
+    let ink = state_ink(r.health, palette);
+    card_at(ROW_RADIUS_PX, palette.surface_container_low, palette)
         .h(px(ROW_H))
-        .flex_none()
         .px(px(ROW_PAD_X_PX))
-        .rounded(px(crate::style::radius(ROW_RADIUS_PX)))
-        .bg(wash(WASH_FAINT, palette).hsla())
         .flex()
         .flex_col()
         .justify_center()
@@ -421,39 +510,53 @@ fn row_view(r: &Row, palette: &MandaraPalette) -> AnyElement {
             div()
                 .row()
                 .items_center()
-                .gap(px(tokens::SM))
-                .child(div().size(px(DOT_PX)).flex_none().rounded_full().bg(tint.hsla()).when(r.health.is_some(), |el| el.shadow(vec![glow(tint.with_alpha(DOT_GLOW.0), DOT_GLOW.1, 0.0, 0.0)])))
-                .child(div().flex_none().max_w(px(NAME_MAX_W_PX)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(r.check.name.clone()))
+                .gap(px(ROW_GAP_PX))
+                .child(seat(state_icon(r.health), ROW_SEAT, ink.with_alpha(alpha(SEAT_FILL_ALPHA, palette)), ink))
+                .child(div().flex_none().max_w(px(NAME_MAX_W_PX)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(r.check.name.clone()))
                 .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(r.target.clone()))
-                .child(status)
-                .child(div().w(px(LATENCY_W_PX)).flex_none().text_end().font_features(tabular_nums()).text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).child(r.latency.clone())),
+                .child(div().w(px(LATENCY_W_PX)).flex_none().text_end().font_features(tabular_nums()).text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(ltr_isolate(&r.latency))),
         )
         .child(
             div()
                 .row()
                 .items_center()
-                .gap(px(tokens::SM))
-                .child(div().w(px(DOT_PX)).flex_none())
-                .child(caption(when, palette).flex_1().min_w(px(0.0)).truncate().font_features(tabular_nums()))
+                .gap(px(ROW_GAP_PX))
+                .pad_start(px(ROW_INDENT_PX))
+                .child(state_pill(r.health, palette))
+                .child(div().flex_1().min_w(px(0.0)).truncate().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(when_ink.hsla()).child(when))
                 .child(mini_spark(&r.results, palette))
-                .child(div().w(px(UPTIME_W_PX)).flex_none().text_end().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(r.uptime.clone())),
+                .child(div().w(px(UPTIME_W_PX)).flex_none().text_end().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(ltr_isolate(&r.uptime))),
         )
         .into_any_element()
+}
+
+/// One count in the hero: the number over its word.
+fn count_stat(n: usize, label: &'static str, tint: Color, palette: &MandaraPalette) -> Div {
+    let ink = if n > 0 { tint } else { palette.on_surface_variant.with_alpha(ZERO_ALPHA) };
+    div()
+        .flex_1()
+        .min_w(px(0.0))
+        .flex()
+        .flex_col()
+        .child(div().font_features(tabular_nums()).text_size(px(HERO_COUNT_PX)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).child(ltr_isolate(&n.to_string())))
+        .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(label))
 }
 
 fn hero(m: &Mon, palette: &MandaraPalette) -> AnyElement {
     let (upn, slow, down) = m.counts();
     let total = m.rows.len();
+    let pending = total.saturating_sub(upn + slow + down);
     let state = if m.offline { None } else { overall(down, slow).or((upn > 0).then_some(Health::Up)) };
     let tint = health_color(state, palette);
-    let title: String = if m.offline {
-        t("Paused: offline mode is on").into()
+    let ink = state_ink(state, palette);
+    let (glyph, phrase): (&'static str, String) = if m.offline {
+        ("wifi-off", t("Paused: offline mode is on").into())
     } else {
         match state {
-            Some(Health::Down) => tf("{count} of {total} down", &[("count", &down), ("total", &total)]),
-            Some(Health::Slow) => tf("{count} answering slowly", &[("count", &slow)]),
-            Some(Health::Up) if upn == total => t("All systems up").into(),
-            _ => t("Checking…").into(),
+            Some(Health::Down) => ("alert", tf("{count} of {total} down", &[("count", &down), ("total", &total)])),
+            Some(Health::Slow) => ("clock", tf("{count} answering slowly", &[("count", &slow)])),
+            Some(Health::Up) if upn == total => ("check", t("All systems up").into()),
+            _ => ("hourglass", t("Checking…").into()),
         }
     };
     let results: Vec<f32> = m.rows.iter().filter_map(|r| r.results.uptime()).collect();
@@ -463,44 +566,61 @@ fn hero(m: &Mon, palette: &MandaraPalette) -> AnyElement {
         let mean = results.iter().sum::<f32>() / results.len() as f32;
         tf("{count} checks · {uptime}% uptime · every {span}", &[("count", &total), ("uptime", &format!("{:.1}", mean * PERCENT)), ("span", &duration_short(m.every.as_secs() as i64))])
     };
-    glass_card(palette)
-        .h(px(HERO_H))
-        .px(px(HERO_PAD_PX))
+    let counts = [
+        (upn, t("Up"), readable(palette.success_emerald, palette)),
+        (slow, t("Slow"), readable(palette.warning_amber, palette)),
+        (down, t("Down"), readable(palette.urgent_coral, palette)),
+        (pending, t("Waiting"), palette.on_surface_variant),
+    ];
+    card_at(CARD_RADIUS, palette.surface_container_low, palette)
+        .p(px(HERO_PAD))
         .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, tint.with_alpha(alpha(HERO_FILL, palette)), partner(tint).with_alpha(alpha(HERO_FILL, palette) * PARTNER_FADE)))
-        .row()
-        .items_center()
-        .gap(px(tokens::MD))
-        .child(div().size(px(HERO_DOT_PX)).flex_none().rounded_full().bg(tint.hsla()).shadow(vec![glow(tint.with_alpha(HERO_GLOW.0), HERO_GLOW.1, 0.0, 0.0)]))
+        .flex()
+        .flex_col()
+        .gap(px(HERO_GAP))
         .child(
             div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .child(div().text_size(px(HERO_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(title))
-                .child(caption(detail, palette).font_features(tabular_nums())),
+                .row()
+                .items_center()
+                .child(
+                    div()
+                        .h(px(HERO_PILL_H))
+                        .px(px(HERO_PILL_PAD_X))
+                        .flex_none()
+                        .rounded_full()
+                        .bg(ink.with_alpha(alpha(HERO_PILL_FILL, palette)).hsla())
+                        .row()
+                        .items_center()
+                        .gap(px(HERO_PILL_GAP))
+                        .child(icon(glyph, SMALL_ICON_PX, ink))
+                        .child(div().text_size(px(HERO_PILL_TEXT)).font_weight(FontWeight::MEDIUM).text_color(ink.hsla()).child(phrase)),
+                ),
         )
+        .child(div().row().items_start().gap(px(HERO_COUNT_GAP)).children(counts.into_iter().map(|(n, label, tint)| count_stat(n, label, tint, palette))))
+        .child(caption(detail, palette).font_features(tabular_nums()).truncate())
         .into_any_element()
 }
 
 fn check_button(running: bool, palette: &MandaraPalette) -> AnyElement {
     let accent = readable(palette.primary, palette);
+    let hover = palette.primary.mix(palette.on_primary, crate::kit::alpha::HOVER_FILLED);
     if running {
         return div()
-            .h(px(PILL_H_PX))
-            .px(px(BUSY_PAD_X_PX))
+            .h(px(CHECK_H))
+            .px(px(CHECK_PAD_X))
             .flex_none()
             .rounded_full()
-            .bg(wash(WASH_FAINT, palette).hsla())
+            .bg(palette.surface_container_high.hsla())
             .row()
             .items_center()
-            .gap(px(SECTION_GAP_PX))
-            .text_size(px(text::LABEL))
+            .gap(px(CHECK_GAP))
+            .text_size(px(CHECK_TEXT))
+            .font_weight(FontWeight::MEDIUM)
             .text_color(palette.on_surface_variant.hsla())
             .child(
                 gpui::svg()
                     .path("icons/refresh.svg")
-                    .size(px(SMALL_ICON_PX))
+                    .size(px(CHECK_ICON))
                     .flex_none()
                     .text_color(accent.hsla())
                     .with_animation("up-spin", Animation::new(SPIN).repeat(), |svg, d| svg.with_transformation(gpui::Transformation::rotate(gpui::radians(d * std::f32::consts::TAU)))),
@@ -508,7 +628,25 @@ fn check_button(running: bool, palette: &MandaraPalette) -> AnyElement {
             .child(t("Checking…"))
             .into_any_element();
     }
-    pill_button("up-check", Some("refresh"), t("Check now"), accent, palette, |_, cx| check_now(cx)).into_any_element()
+    div()
+        .id("up-check")
+        .h(px(CHECK_H))
+        .px(px(CHECK_PAD_X))
+        .flex_none()
+        .rounded_full()
+        .bg(palette.primary.hsla())
+        .hover(move |s| s.bg(hover.hsla()))
+        .cursor_pointer()
+        .row()
+        .items_center()
+        .gap(px(CHECK_GAP))
+        .text_size(px(CHECK_TEXT))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(palette.on_primary.hsla())
+        .child(icon("refresh", CHECK_ICON, palette.on_primary))
+        .child(t("Check now"))
+        .on_click(|_, _, cx| check_now(cx))
+        .into_any_element()
 }
 
 // ── Views ────────────────────────────────────────────────────────────────
@@ -568,31 +706,73 @@ impl View {
         let mut blocks: Vec<AnyElement> = Vec::new();
         if m.rows.is_empty() {
             h += GAP + EMPTY_H;
-            blocks.push(empty_state("heart", t("Nothing to watch yet"), t("Add checks in Studio → Plugins → Uptime monitor"), EMPTY_H, palette).into_any_element());
+            blocks.push(card_at(CARD_RADIUS, palette.surface_container_low, palette).child(empty_state("heart", t("Nothing to watch yet"), t("Add checks in Studio → Plugins → Uptime monitor"), EMPTY_H, palette)).into_any_element());
         } else {
             h += GAP + HERO_H;
             blocks.push(hero(&m, palette));
-            let list_h = (m.rows.len() as f32).min(VISIBLE_ROWS) * (ROW_H + ROW_GAP_PX) - ROW_GAP_PX;
+            let list_h = (m.rows.len() as f32).min(VISIBLE_ROWS) * (ROW_H + ROW_GAP_BETWEEN_PX) - ROW_GAP_BETWEEN_PX;
             h += GAP + SECTION_H_PX + SECTION_GAP_PX + list_h;
             let rows: Vec<AnyElement> = m.rows.iter().map(|r| row_view(r, palette)).collect();
+            let count = div()
+                .h(px(SECTION_PILL_H))
+                .px(px(SECTION_PILL_PAD_X))
+                .rounded_full()
+                .flex_none()
+                .bg(palette.surface_container_high.hsla())
+                .flex()
+                .items_center()
+                .font_features(tabular_nums())
+                .text_size(px(text::LABEL))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(palette.on_surface_variant.hsla())
+                .child(m.rows.len().to_string())
+                .into_any_element();
             blocks.push(
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(SECTION_GAP_PX))
-                    .child(section(t("Checks"), palette, None))
-                    .child(div().h(px(list_h)).child(div().id("up-rows").size_full().overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP_PX)).children(rows)))
+                    .child(section(t("Checks"), palette, Some(count)))
+                    .child(div().h(px(list_h)).child(div().id("up-rows").size_full().overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP_BETWEEN_PX)).children(rows)))
                     .into_any_element(),
             );
         }
         if !m.problems.is_empty() {
             h += GAP + NOTE_H;
             let coral = readable(palette.urgent_coral, palette);
-            blocks.push(div().h(px(NOTE_H)).truncate().text_size(px(text::LABEL)).text_color(coral.hsla()).child(tf("Skipped: {problems}", &[("problems", &m.problems.join("; "))])).into_any_element());
+            blocks.push(
+                div()
+                    .h(px(NOTE_H))
+                    .px(px(NOTE_PAD_X))
+                    .rounded_full()
+                    .bg(coral.with_alpha(alpha(NOTE_FILL, palette)).hsla())
+                    .row()
+                    .items_center()
+                    .gap(px(NOTE_GAP))
+                    .child(icon("alert", SMALL_ICON_PX, coral))
+                    .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::LABEL)).text_color(coral.hsla()).child(tf("Skipped: {problems}", &[("problems", &m.problems.join("; "))])))
+                    .into_any_element(),
+            );
         }
         drop(m);
         self.set_height(h);
-        let mut col = div().flex().flex_col().gap(px(GAP)).child(reveal(&self.p, 0, header("heart", accent, t("Uptime monitor"), subtitle, palette, trailing)));
+        let header = div()
+            .h(px(HEADER_H))
+            .row()
+            .items_center()
+            .gap(px(HEADER_GAP))
+            .child(seat("heart", HEADER_SEAT, palette.primary_container, accent))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .flex()
+                    .flex_col()
+                    .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("Uptime monitor")))
+                    .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+            )
+            .children(trailing);
+        let mut col = div().flex().flex_col().gap(px(GAP)).child(reveal(&self.p, 0, header));
         for (i, b) in blocks.into_iter().enumerate() {
             col = col.child(reveal(&self.p, i + 1, b));
         }

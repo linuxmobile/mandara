@@ -1,4 +1,6 @@
-//! Chat presentation: a compact toolbar, reading space and one composer.
+//! Chat presentation: a pill toolbar, the conversation as the hero (your
+//! messages as compact tonal bubbles, the model's replies as editorial
+//! blocks) and one composer pill with a single filled action.
 
 use super::{Shared, State, WIDTH, clear, following_tail, load_catalog, model, notify, submit};
 use crate::bidi::Bidi as _;
@@ -12,26 +14,55 @@ use gpui::{
 };
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf};
-use mandara_services::local_ai::chat::{Provider, Role, Settings};
-use mandara_theme::MandaraPalette;
+use mandara_services::local_ai::chat::{Message, Provider, Role, Settings};
+use mandara_theme::{Color, MandaraPalette};
 use std::sync::Arc;
 
-/// Toolbar targets leave enough room for translated labels.
-const CONTROL_H: f32 = 32.0;
+// ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: pill controls, tonal containers instead of lines,
+// one filled action per surface, and a single hero: the conversation.
+
+/// The header row, its glyph seat and the gap between its parts.
+const HEADER_H: f32 = 40.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::SM;
+/// Every pill action.
+const CONTROL_H: f32 = 36.0;
 const CONTROL_ICON: f32 = 14.0;
-/// The composer keeps its actions outside the text's scroll region.
+/// The model picker row.
+const PICKER_H: f32 = 40.0;
+/// The composer's text area, its container radius, padding and inner gap.
 const COMPOSER_TEXT_H: f32 = 100.0;
+const COMPOSER_RADIUS: f32 = 24.0;
+const COMPOSER_PAD: f32 = tokens::MD;
+const COMPOSER_GAP: f32 = tokens::SM;
 /// A long catalog scrolls over the conversation rather than squeezing it.
 const CATALOG_H: f32 = 220.0;
-const CATALOG_TOP: f32 = CONTROL_H * 2.0 + tokens::LG + tokens::SM * 2.0;
+/// The catalog floats just under the picker row: the column's padding, the
+/// header, the picker and the gaps between them.
+const CATALOG_TOP: f32 = tokens::LG + HEADER_H + tokens::SM + PICKER_H + tokens::SM;
+const CATALOG_PAD: f32 = tokens::MD;
 /// A user message leaves a readable gutter beside the assistant's replies.
 const MESSAGE_GUTTER: f32 = 56.0;
-const MESSAGE_LINE_H: f32 = 20.0;
+const MESSAGE_MAX_W: f32 = WIDTH - tokens::LG * 2.0 - MESSAGE_GUTTER;
+const MESSAGE_LINE_H: f32 = 21.0;
+const MESSAGE_RADIUS: f32 = 20.0;
+const MESSAGE_PAD: f32 = tokens::MD;
+/// The assistant's avatar seat, and the share of a seat its glyph and radius take.
+const ASSISTANT_SEAT: f32 = 28.0;
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+const SEAT_RADIUS_SHARE: f32 = 0.3;
+/// A rounded note's radius.
+const NOTE_RADIUS: f32 = tokens::MD + 2.0;
+/// Alpha of a warning note's fill.
+const ERROR_FILL: f32 = 0.1;
 /// The empty-state mark is static; it holds no images or animation task.
 const MARK_SIDE: f32 = 64.0;
 const MARK_GLYPH: f32 = 28.0;
-const INTRO_W: f32 = 340.0;
-const INTRO_LINE_H: f32 = 32.0;
+const MARK_RADIUS: f32 = 20.0;
+const INTRO_W: f32 = 360.0;
+const INTRO_LINE_H: f32 = 34.0;
 const DISABLED_OPACITY: f32 = 0.45;
 /// Search reaches every model; only a small menu is built in one frame.
 const VISIBLE_MODELS: usize = 8;
@@ -54,31 +85,53 @@ impl ComposerAction {
     }
 }
 
+/// How loud a pill action is: one filled action per surface, tonal for the
+/// rest, and the destructive coral for stopping a reply.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Emphasis {
+    Filled,
+    Tonal,
+    Danger,
+}
+
 fn action(
     id: impl Into<ElementId>,
     glyph: &'static str,
     label: impl Into<SharedString>,
     enabled: bool,
-    primary: bool,
+    emphasis: Emphasis,
     p: &MandaraPalette,
     click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
-    let foreground = if primary {
-        p.on_primary
-    } else {
-        p.on_surface_variant
-    };
-    let hover = if primary {
-        p.primary.mix(p.on_primary, alpha::HOVER)
-    } else {
-        p.on_surface.with_alpha(alpha::HOVER)
+    let label: SharedString = label.into();
+    let (foreground, fill, hover) = match emphasis {
+        Emphasis::Filled => (
+            p.on_primary,
+            p.primary,
+            p.primary.mix(p.on_primary, alpha::HOVER_FILLED),
+        ),
+        Emphasis::Tonal => (
+            p.on_surface,
+            p.surface_container_high,
+            p.surface_container_high
+                .mix(p.on_surface, alpha::HOVER_FILLED),
+        ),
+        Emphasis::Danger => {
+            let ink = readable(p.urgent_coral, p);
+            (
+                ink,
+                p.urgent_coral.with_alpha(alpha::SELECTED),
+                p.urgent_coral.with_alpha(alpha::SELECTED * 2.0),
+            )
+        }
     };
     div()
         .id(id)
         .h(px(CONTROL_H))
-        .px(px(tokens::SM))
+        .px(px(tokens::MD))
         .flex_none()
-        .rounded(px(crate::style::radius(tokens::MD)))
+        .rounded_full()
+        .bg(fill.hsla())
         .row()
         .items_center()
         .justify_center()
@@ -86,14 +139,13 @@ fn action(
         .text_size(px(text::LABEL))
         .font_weight(FontWeight::MEDIUM)
         .text_color(foreground.hsla())
-        .when(primary, |el| el.bg(p.primary.hsla()))
         .when(enabled, |el| {
             el.cursor_pointer()
                 .hover(move |style| style.bg(hover.hsla()))
         })
         .when(!enabled, |el| el.opacity(DISABLED_OPACITY))
         .child(icon(glyph, CONTROL_ICON, foreground))
-        .child(div().min_w_0().truncate().child(label.into()))
+        .child(div().min_w(px(0.0)).truncate().child(label))
         .focusable()
         .tab_index(0)
         .on_click(move |_, window, cx| {
@@ -101,6 +153,19 @@ fn action(
                 click(window, cx);
             }
         })
+}
+
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .rounded(px(crate::style::radius(side * SEAT_RADIUS_SHARE)))
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
 }
 
 fn toolbar(state: &State, shared: &Shared, settings: &Settings, p: &MandaraPalette) -> Div {
@@ -113,19 +178,22 @@ fn toolbar(state: &State, shared: &Shared, settings: &Settings, p: &MandaraPalet
     div()
         .row()
         .items_center()
-        .gap(px(tokens::SM))
+        .gap(px(HEADER_GAP))
+        .h(px(HEADER_H))
         .flex_none()
-        .child(icon(
+        .child(seat(
             "sparkles",
-            CONTROL_H - tokens::SM,
+            HEADER_SEAT,
+            p.primary_container,
             readable(p.primary, p),
         ))
         .child(
             div()
                 .flex_1()
-                .min_w_0()
+                .min_w(px(0.0))
                 .text_size(px(text::TITLE))
                 .font_weight(FontWeight::SEMIBOLD)
+                .text_color(p.on_surface.hsla())
                 .truncate()
                 .child(t("Local AI")),
         )
@@ -134,7 +202,7 @@ fn toolbar(state: &State, shared: &Shared, settings: &Settings, p: &MandaraPalet
             "plus",
             t("New chat"),
             true,
-            false,
+            Emphasis::Tonal,
             p,
             move |_, cx| {
                 clear(&mut reset.borrow_mut());
@@ -153,7 +221,7 @@ fn toolbar(state: &State, shared: &Shared, settings: &Settings, p: &MandaraPalet
             "layers",
             t("Models"),
             can_manage,
-            false,
+            Emphasis::Tonal,
             p,
             move |_, cx| {
                 models.borrow_mut().models = true;
@@ -165,7 +233,7 @@ fn toolbar(state: &State, shared: &Shared, settings: &Settings, p: &MandaraPalet
             "sliders",
             t("Settings"),
             true,
-            false,
+            Emphasis::Tonal,
             p,
             |_, cx| {
                 crate::state::open_studio_at(Some("plugins/local-ai/settings".into()), cx);
@@ -185,7 +253,9 @@ fn model_picker(
     let refresh = shared.clone();
     let refresh_settings = settings.clone();
     let busy = shared.borrow().catalog.borrow().busy();
-    let hover = p.on_surface.with_alpha(alpha::HOVER);
+    let hover = p
+        .surface_container_high
+        .mix(p.on_surface, alpha::HOVER_FILLED);
     div()
         .row()
         .items_center()
@@ -195,11 +265,11 @@ fn model_picker(
             div()
                 .id("ai-model-picker")
                 .flex_1()
-                .min_w_0()
-                .h(px(CONTROL_H))
-                .px(px(tokens::SM))
-                .rounded(px(crate::style::radius(tokens::SM)))
-                .bg(p.on_surface.with_alpha(alpha::HOVER).hsla())
+                .min_w(px(0.0))
+                .h(px(PICKER_H))
+                .px(px(tokens::MD))
+                .rounded_full()
+                .bg(p.surface_container_high.hsla())
                 .row()
                 .items_center()
                 .gap(px(tokens::SM))
@@ -215,9 +285,10 @@ fn model_picker(
                 .child(
                     div()
                         .flex_1()
-                        .min_w_0()
+                        .min_w(px(0.0))
                         .text_size(px(text::BODY_S))
                         .font_weight(FontWeight::MEDIUM)
+                        .text_color(p.on_surface.hsla())
                         .truncate()
                         .child(if name.is_empty() {
                             SharedString::from(t("Choose a model or workspace"))
@@ -242,7 +313,7 @@ fn model_picker(
             "refresh",
             t("Refresh"),
             !busy,
-            false,
+            Emphasis::Tonal,
             p,
             move |_, cx| {
                 load_catalog(&refresh, refresh_settings.clone(), true, cx);
@@ -280,7 +351,7 @@ fn catalog(state: &State, shared: &Shared, p: &MandaraPalette) -> Div {
                     "box",
                     name.clone(),
                     true,
-                    false,
+                    Emphasis::Tonal,
                     p,
                     move |window, cx| {
                         let mut model = choose.borrow_mut();
@@ -296,19 +367,22 @@ fn catalog(state: &State, shared: &Shared, p: &MandaraPalette) -> Div {
             );
         }
         if matches == 0 {
-            rows = rows.child(div().text_size(px(text::BODY_S)).child(t("No results")));
+            rows = rows.child(catalog_note("search", t("No results"), p));
         }
         if names.len() > VISIBLE_MODELS {
             rows = rows.child(
                 div()
+                    .px(px(tokens::XS))
                     .text_size(px(text::LABEL))
                     .text_color(p.on_surface_variant.hsla())
-                    .child(t("Search to find more models or workspaces")),
+                    .child(crate::bidi::paragraph(t(
+                        "Search to find more models or workspaces",
+                    ))),
             );
         }
     }
     if data.value.is_none() && data.busy() {
-        rows = rows.child(div().text_size(px(text::BODY_S)).child(t("Loading…")));
+        rows = rows.child(catalog_note("refresh", t("Loading…"), p));
     }
     if let Some(error) = &data.error {
         rows = rows.child(error_line(error, p));
@@ -316,9 +390,9 @@ fn catalog(state: &State, shared: &Shared, p: &MandaraPalette) -> Div {
     glass_card(p)
         .absolute()
         .top(px(CATALOG_TOP))
-        .left(px(tokens::LG))
-        .right(px(tokens::LG))
-        .p(px(tokens::MD))
+        .inset_start(px(tokens::LG))
+        .inset_end(px(tokens::LG))
+        .p(px(CATALOG_PAD))
         .flex()
         .flex_col()
         .gap(px(tokens::SM))
@@ -327,33 +401,196 @@ fn catalog(state: &State, shared: &Shared, p: &MandaraPalette) -> Div {
         .child(rows)
 }
 
+/// A quiet line inside the catalog: an icon and a short state.
+fn catalog_note(glyph: &'static str, line: &'static str, p: &MandaraPalette) -> Div {
+    div()
+        .h(px(CONTROL_H))
+        .px(px(tokens::SM))
+        .row()
+        .items_center()
+        .gap(px(tokens::SM))
+        .text_size(px(text::BODY_S))
+        .text_color(p.on_surface_variant.hsla())
+        .child(icon(glyph, CONTROL_ICON, p.on_surface_variant))
+        .child(line)
+}
+
 fn introduction(p: &MandaraPalette) -> Div {
     let accent = readable(p.primary, p);
-    div().flex_1().min_h_0().flex().flex_col().justify_center().cross_start()
-        .gap(px(tokens::XL)).py(px(tokens::XXL))
-        .child(glass_card(p).size(px(MARK_SIDE)).flex_none().flex().items_center().justify_center()
-            .child(icon("sparkles", MARK_GLYPH, accent)))
-        .child(div().max_w(px(INTRO_W)).text_size(px(text::HEADLINE)).line_height(px(INTRO_LINE_H))
-            .font_weight(FontWeight::SEMIBOLD).child(crate::bidi::paragraph(t("A little room to think"))))
-        .child(div().max_w(px(INTRO_W)).text_size(px(text::BODY)).line_height(px(MESSAGE_LINE_H))
-            .text_color(p.on_surface_variant.hsla())
-            .child(crate::bidi::paragraph(t("Ask your local model. Mandara clears this chat when you close the panel. Your server may keep its own history."))))
+    div()
+        .flex_1()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .justify_center()
+        .cross_start()
+        .gap(px(tokens::XL))
+        .py(px(tokens::XXL))
+        .child(
+            div()
+                .size(px(MARK_SIDE))
+                .flex_none()
+                .rounded(px(crate::style::radius(MARK_RADIUS)))
+                .bg(p.primary_container.hsla())
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon("sparkles", MARK_GLYPH, accent)),
+        )
+        .child(
+            div()
+                .max_w(px(INTRO_W))
+                .text_size(px(text::HEADLINE))
+                .line_height(px(INTRO_LINE_H))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(p.on_surface.hsla())
+                .child(crate::bidi::paragraph(t("A little room to think"))),
+        )
+        .child(
+            div()
+                .max_w(px(INTRO_W))
+                .text_size(px(text::BODY))
+                .line_height(px(MESSAGE_LINE_H))
+                .text_color(p.on_surface_variant.hsla())
+                .child(crate::bidi::paragraph(t(
+                    "Ask your local model. Mandara clears this chat when you close the panel. Your server may keep its own history.",
+                ))),
+        )
 }
 
 fn error_line(error: &str, p: &MandaraPalette) -> Div {
     div()
+        .rounded(px(crate::style::radius(NOTE_RADIUS)))
+        .bg(p.warning_amber.with_alpha(ERROR_FILL).hsla())
+        .p(px(tokens::MD))
         .row()
+        .items_start()
         .gap(px(tokens::SM))
-        .text_size(px(text::BODY_S))
-        .line_height(px(MESSAGE_LINE_H))
-        .text_color(readable(p.warning_amber, p).hsla())
         .child(icon("alert", CONTROL_ICON, readable(p.warning_amber, p)))
         .child(
             div()
                 .flex_1()
-                .min_w_0()
+                .min_w(px(0.0))
+                .text_size(px(text::BODY_S))
+                .line_height(px(MESSAGE_LINE_H))
+                .text_color(p.on_surface.hsla())
                 .child(crate::bidi::paragraph(error.to_owned())),
         )
+}
+
+/// The assistant's identity row: its seat, its name and, while a reply
+/// streams, the turn of a loading glyph.
+fn assistant_head(p: &MandaraPalette, busy: bool) -> Div {
+    div()
+        .row()
+        .items_center()
+        .gap(px(tokens::SM))
+        .child(seat(
+            "sparkles",
+            ASSISTANT_SEAT,
+            p.surface_container_high,
+            readable(p.primary, p),
+        ))
+        .child(
+            div()
+                .text_size(px(text::LABEL))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(p.on_surface_variant.hsla())
+                .child(t("Assistant")),
+        )
+        .when(busy, |el| {
+            el.child(super::super::spinner(
+                "ai-chat-stream",
+                readable(p.primary, p),
+            ))
+        })
+}
+
+/// One assistant block: its identity, the reply in reading type, and an
+/// optional trailing action.
+fn assistant_block(
+    p: &MandaraPalette,
+    busy: bool,
+    body: AnyElement,
+    trailing: Option<AnyElement>,
+) -> AnyElement {
+    div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .gap(px(tokens::SM))
+        .child(assistant_head(p, busy))
+        .child(body)
+        .when_some(trailing, |el, trailing| {
+            el.child(div().row().child(trailing))
+        })
+        .into_any_element()
+}
+
+/// One message: your words as a compact tonal bubble at the reading end,
+/// the model's as an editorial block across the panel.
+fn message_block(index: usize, message: &Message, p: &MandaraPalette) -> AnyElement {
+    let text = SharedString::from(message.content.clone());
+    if message.role == Role::User {
+        return div()
+            .w_full()
+            .row()
+            .child(
+                div()
+                    .max_w(px(MESSAGE_MAX_W))
+                    .p(px(MESSAGE_PAD))
+                    .rounded(px(crate::style::radius(MESSAGE_RADIUS)))
+                    .bg(p.primary_container.hsla())
+                    .push_end()
+                    .flex()
+                    .flex_col()
+                    .gap(px(tokens::XS))
+                    .text_size(px(text::BODY))
+                    .line_height(px(MESSAGE_LINE_H))
+                    .text_color(p.on_surface.hsla())
+                    .child(
+                        div()
+                            .row()
+                            .items_center()
+                            .gap(px(tokens::XS))
+                            .child(icon("user", CONTROL_ICON, readable(p.primary, p)))
+                            .child(
+                                div()
+                                    .text_size(px(text::LABEL))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(readable(p.primary, p).hsla())
+                                    .child(t("You")),
+                            ),
+                    )
+                    .child(crate::bidi::paragraph(text)),
+            )
+            .into_any_element();
+    }
+    let copy = message.content.clone();
+    assistant_block(
+        p,
+        false,
+        div()
+            .text_size(px(text::BODY))
+            .line_height(px(MESSAGE_LINE_H))
+            .text_color(p.on_surface.hsla())
+            .child(crate::bidi::paragraph(text))
+            .into_any_element(),
+        Some(
+            action(
+                ("ai-copy-reply", index),
+                "copy",
+                t("Copy"),
+                true,
+                Emphasis::Tonal,
+                p,
+                move |_, cx| {
+                    cx.write_to_clipboard(ClipboardItem::new_string(copy.to_string()));
+                },
+            )
+            .into_any_element(),
+        ),
+    )
 }
 
 fn transcript(state: &State, shared: &Shared, p: &MandaraPalette) -> Stateful<Div> {
@@ -378,95 +615,28 @@ fn transcript(state: &State, shared: &Shared, p: &MandaraPalette) -> Stateful<Di
         body = body.child(introduction(p));
     }
     for (index, message) in model.history.iter().enumerate() {
-        let text = SharedString::from(message.content.clone());
-        let user = message.role == Role::User;
-        let mut block = div()
-            .flex()
-            .flex_col()
-            .gap(px(tokens::SM))
-            .text_size(px(text::BODY))
-            .line_height(px(MESSAGE_LINE_H));
-        if user {
-            block = block
-                .max_w(px(WIDTH - tokens::LG * 2.0 - MESSAGE_GUTTER))
-                .p(px(tokens::MD))
-                .rounded(px(crate::style::radius(tokens::LG)))
-                .bg(p.primary.with_alpha(alpha::HOVER).hsla())
-                .child(
-                    div()
-                        .text_size(px(text::LABEL))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(p.on_surface_variant.hsla())
-                        .child(t("You")),
-                )
-                .child(crate::bidi::paragraph(text));
-        } else {
-            let copy = message.content.clone();
-            block = block
-                .w_full()
-                .child(
-                    div()
-                        .row()
-                        .items_center()
-                        .gap(px(tokens::SM))
-                        .child(icon("sparkles", CONTROL_ICON, readable(p.primary, p)))
-                        .child(
-                            div()
-                                .text_size(px(text::LABEL))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(p.on_surface_variant.hsla())
-                                .child(t("Assistant")),
-                        ),
-                )
-                .child(crate::bidi::paragraph(text))
-                .child(div().row().child(action(
-                    ("ai-copy-reply", index),
-                    "copy",
-                    t("Copy"),
-                    true,
-                    false,
-                    p,
-                    move |_, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(copy.to_string()));
-                    },
-                )));
-        }
-        body = body.child(if user {
-            div().w_full().row().child(block.push_end())
-        } else {
-            block
-        });
+        body = body.child(message_block(index, message, p));
     }
     if let Some(progress) = &model.progress {
         let mut progress = progress.lock().unwrap_or_else(|error| error.into_inner());
-        let text = if progress.text.is_empty() {
+        let waiting = progress.text.is_empty();
+        let text: SharedString = if waiting {
             t("Waiting for the model…").into()
         } else {
             progress.display()
         };
-        body = body.child(
+        body = body.child(assistant_block(
+            p,
+            true,
             div()
-                .flex()
-                .flex_col()
-                .gap(px(tokens::SM))
                 .text_size(px(text::BODY))
                 .line_height(px(MESSAGE_LINE_H))
-                .child(
-                    div()
-                        .row()
-                        .items_center()
-                        .gap(px(tokens::SM))
-                        .child(icon("sparkles", CONTROL_ICON, readable(p.primary, p)))
-                        .child(
-                            div()
-                                .text_size(px(text::LABEL))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(p.on_surface_variant.hsla())
-                                .child(t("Assistant")),
-                        ),
-                )
-                .child(crate::bidi::paragraph(text)),
-        );
+                .when(waiting, |el| el.text_color(p.on_surface_variant.hsla()))
+                .when(!waiting, |el| el.text_color(p.on_surface.hsla()))
+                .child(crate::bidi::paragraph(text))
+                .into_any_element(),
+            None,
+        ));
     }
     if let Some(error) = &model.error {
         body = body.child(error_line(error, p));
@@ -495,10 +665,13 @@ fn composer(
     } else {
         tf("{bytes} / 8192 bytes", &[("bytes", &bytes)])
     };
-    glass_card(p)
+    let stop = mode == ComposerAction::Stop;
+    div()
         .id("ai-chat-composer")
         .flex_none()
-        .p(px(tokens::MD))
+        .p(px(COMPOSER_PAD))
+        .rounded(px(crate::style::radius(COMPOSER_RADIUS)))
+        .bg(p.surface_container_low.hsla())
         .border_1()
         .border_color(
             p.primary
@@ -507,7 +680,7 @@ fn composer(
         )
         .flex()
         .flex_col()
-        .gap(px(tokens::XS))
+        .gap(px(COMPOSER_GAP))
         .child(
             div()
                 .id("ai-chat-input-scroll")
@@ -523,7 +696,7 @@ fn composer(
                 .child(
                     div()
                         .flex_1()
-                        .min_w_0()
+                        .min_w(px(0.0))
                         .text_size(px(text::LABEL))
                         .text_color(p.on_surface_variant.hsla())
                         .font_features(crate::fonts::tabular_nums())
@@ -531,18 +704,14 @@ fn composer(
                 )
                 .child(action(
                     "ai-chat-submit",
-                    if mode == ComposerAction::Stop {
-                        "stop"
-                    } else {
-                        "arrow-up"
-                    },
-                    if mode == ComposerAction::Stop {
-                        t("Stop")
-                    } else {
-                        t("Send")
-                    },
+                    if stop { "stop" } else { "arrow-up" },
+                    if stop { t("Stop") } else { t("Send") },
                     mode != ComposerAction::Disabled,
-                    mode == ComposerAction::Send,
+                    if stop {
+                        Emphasis::Danger
+                    } else {
+                        Emphasis::Filled
+                    },
                     p,
                     move |_, cx| {
                         if mode == ComposerAction::Stop {

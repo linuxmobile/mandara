@@ -19,35 +19,48 @@ use mandara_services::clipboard::{ClipClass, ClipCollection, ClipContent, ClipEn
 use mandara_theme::{Color, MandaraPalette};
 
 use super::tint::{self, Tok};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::fonts::tabular_nums;
 use crate::icons::icon;
 use crate::kit::{icon_button, text, tokens};
 use crate::markdown;
 use crate::plugins::panel_fx::{WASH_SOFT, alpha, readable, wash};
 
 // ── Geometry ─────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: rows are tall and calm, their content grouped in
+// one tonal card with small inner gaps, their leading a rounded tonal seat,
+// and the newest entry drawn as the panel's hero.
 
-/// One-line rows (text, links, colours, files).
+/// One-line rows (text, links, colours, files): a list row tall enough for
+/// a headline and a supporting line.
 pub const TEXT_H: f32 = 52.0;
-/// Image rows (room for the thumbnail).
+/// Image rows (room for the thumbnail and its tonal margins).
 pub const IMAGE_H: f32 = 84.0;
-const ROW_PAD_X_PX: f32 = 8.0;
-const ROW_PAD_Y_PX: f32 = 7.0;
-const ROW_RADIUS_PX: f32 = 12.0;
+const ROW_PAD_X_PX: f32 = 10.0;
+const ROW_PAD_Y_PX: f32 = 8.0;
+/// A row's own corners inside its group card.
+const ROW_RADIUS_PX: f32 = 16.0;
 const ROW_GAP_PX: f32 = 12.0;
-const ROW_TEXT_GAP_PX: f32 = 2.0;
-/// Row title: half a step above the small body size.
-const ROW_TITLE_PX: f32 = text::BODY_S + 0.5;
-/// Height of the meta line under a preview.
-const META_H_PX: f32 = 15.0;
-/// Image preview tile.
+const ROW_TEXT_GAP_PX: f32 = 3.0;
+/// Row title: half a step above the small body size, a step bigger for the
+/// hero.
+const ROW_TITLE_PX: f32 = text::BODY + 0.5;
+const HERO_TITLE_PX: f32 = text::BODY + 1.5;
+/// Height of the meta line under a title or preview.
+const META_H_PX: f32 = 16.0;
+/// Image preview tile. Fixed (the decoder's cache key): the row height is
+/// independent of it.
 pub const THUMB_W_PX: f32 = 104.0;
-pub const THUMB_H_PX: f32 = IMAGE_H - 16.0;
-const THUMB_RADIUS_PX: f32 = 10.0;
-/// Kind badge (and colour swatch).
-const BADGE_PX: f32 = 34.0;
-const BADGE_RADIUS_PX: f32 = 10.0;
-const BADGE_ICON_PX: f32 = 15.0;
-const BADGE_ALPHA: (f32, f32) = (0.14, 0.1);
+pub const THUMB_H_PX: f32 = 68.0;
+const THUMB_RADIUS_PX: f32 = 12.0;
+/// Kind badge (and colour swatch): a tonal seat.
+const BADGE_PX: f32 = 36.0;
+const BADGE_RADIUS_PX: f32 = 12.0;
+const BADGE_ICON_PX: f32 = 17.0;
+const BADGE_ALPHA: (f32, f32) = (0.16, 0.12);
+/// The hero's seat: a primary-toned fill behind its kind glyph.
+const HERO_BADGE_ALPHA: (f32, f32) = (0.2, 0.14);
 /// Ring around a colour swatch, so near-surface colours stay visible.
 const SWATCH_RING_ALPHA: f32 = 0.18;
 /// Row buttons (collection, pin, edit, delete).
@@ -55,31 +68,30 @@ pub const ROW_BUTTON_PX: f32 = 28.0;
 const BUTTON_ALPHA: f32 = 0.8;
 /// Fill of the row the keyboard is on: the theme's tint, so it reads in
 /// light and dark (hover then wins while the pointer rests on the row).
-const SELECTED_ALPHA: (f32, f32) = (0.16, 0.12);
+const SELECTED_ALPHA: (f32, f32) = (0.18, 0.14);
 /// The floating action pill shown on hover: inner padding, gap between its
 /// buttons and its soft shadow.
 const ACTIONS_PAD_PX: f32 = 3.0;
 const ACTIONS_GAP_PX: f32 = 1.0;
-const ACTIONS_SHADOW_ALPHA: f32 = 0.5;
+const ACTIONS_SHADOW_ALPHA: f32 = 0.4;
 const ACTIONS_SHADOW_BLUR_PX: f32 = 10.0;
 /// The quiet marks a pinned / collected row keeps at its end: pin glyph,
 /// collection dots (at most this many), and the room kept for them.
-const MARK_ICON_PX: f32 = 12.0;
-const MARK_DOT_PX: f32 = 6.0;
+const MARK_ICON_PX: f32 = 13.0;
+const MARK_DOT_PX: f32 = 7.0;
 const MARK_GAP_PX: f32 = 4.0;
 const MAX_MARK_DOTS: usize = 3;
 const MARK_ROOM_PX: f32 = 44.0;
 /// Code / CSS preview lines: text size and line height, box padding.
-const CODE_TEXT_PX: f32 = text::LABEL + 0.5;
-const CODE_LINE_PX: f32 = 16.0;
+const CODE_TEXT_PX: f32 = text::BODY_S;
+const CODE_LINE_PX: f32 = 17.0;
 /// Markdown previews keep the notes' line height.
-const MD_LINE_PX: f32 = 19.0;
+const MD_LINE_PX: f32 = 20.0;
 /// Gap between Markdown blocks (the notes' block gap).
 const MD_BLOCK_GAP_PX: f32 = tokens::SM;
-const PREVIEW_PAD_X_PX: f32 = 8.0;
-const PREVIEW_PAD_Y_PX: f32 = 4.0;
-const PREVIEW_RADIUS_PX: f32 = 8.0;
-const PREVIEW_BG: (f32, f32) = (0.05, 0.04);
+const PREVIEW_PAD_X_PX: f32 = 10.0;
+const PREVIEW_PAD_Y_PX: f32 = 6.0;
+const PREVIEW_RADIUS_PX: f32 = 12.0;
 /// Comment runs are muted this much.
 const COMMENT_ALPHA: f32 = 0.75;
 /// Characters kept per previewed line (the rest is clipped anyway).
@@ -93,13 +105,12 @@ const MD_SOURCE_BYTES: usize = 2048;
 /// Characters of a text entry shown as its title.
 const PREVIEW_CHARS: usize = 90;
 /// Collection picker strip under a row.
-pub const PICKER_H: f32 = 36.0;
-const PICKER_CHIP_H_PX: f32 = 26.0;
-const PICKER_PAD_X_PX: f32 = 10.0;
-const PICKER_DOT_PX: f32 = 7.0;
+pub const PICKER_H: f32 = 40.0;
+const PICKER_CHIP_H_PX: f32 = 28.0;
+const PICKER_PAD_X_PX: f32 = 12.0;
+const PICKER_DOT_PX: f32 = 8.0;
 const PICKER_GAP_PX: f32 = 6.0;
-const PICKER_ICON_PX: f32 = 12.0;
-const PICKER_IDLE_ALPHA: f32 = 0.06;
+const PICKER_ICON_PX: f32 = 13.0;
 const PICKER_ACTIVE_ALPHA: f32 = 0.22;
 
 /// Seconds per minute / hour / day for the "copied … ago" label.
@@ -459,6 +470,8 @@ pub struct RowCx<'a> {
     pub picking: bool,
     /// The keyboard selection is on this row.
     pub selected: bool,
+    /// This is the newest row on screen: the panel's one hero.
+    pub hero: bool,
 }
 
 /// An event from a row or its action buttons.
@@ -489,12 +502,13 @@ fn tok_color(tok: Tok, palette: &MandaraPalette) -> Color {
 fn preview_box(e: &ClipEntry, r: &RowText, rcx: &RowCx, palette: &MandaraPalette) -> AnyElement {
     // As many lines as the entry has, up to the setting (see `row_h`).
     let n = r.lines.len().clamp(1, rcx.preview_lines.max(1)) as f32;
+    // A nested tonal block: one step above the row's own surface.
     let shell = div()
         .w_full()
         .px(px(PREVIEW_PAD_X_PX))
         .py(px(PREVIEW_PAD_Y_PX))
         .rounded(px(crate::style::radius(PREVIEW_RADIUS_PX)))
-        .bg(palette.on_surface.with_alpha(alpha(PREVIEW_BG, palette)).hsla())
+        .bg((if rcx.hero { palette.surface_container_high } else { palette.surface_container }).hsla())
         .overflow_hidden();
     if let Some(doc) = &r.doc {
         let rcx_md = markdown::RenderCx { id: SharedString::from(format!("clip-md-{}", e.id)), on_toggle: None, mono: rcx.mono.clone() };
@@ -520,11 +534,13 @@ fn preview_box(e: &ClipEntry, r: &RowText, rcx: &RowCx, palette: &MandaraPalette
 fn lead(e: &ClipEntry, rcx: &RowCx, palette: &MandaraPalette) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let badge = |icon_name: &'static str| {
+        // The hero's seat carries the accent; the history's stays neutral.
+        let seat = if rcx.hero { accent.with_alpha(alpha(HERO_BADGE_ALPHA, palette)) } else { palette.surface_container_high };
         div()
             .size(px(BADGE_PX))
             .flex_none()
             .rounded(px(crate::style::radius(BADGE_RADIUS_PX)))
-            .bg(accent.with_alpha(alpha(BADGE_ALPHA, palette)).hsla())
+            .bg(seat.hsla())
             .flex()
             .items_center()
             .justify_center()
@@ -537,8 +553,8 @@ fn lead(e: &ClipEntry, rcx: &RowCx, palette: &MandaraPalette) -> AnyElement {
             match rcx.thumb {
                 Some(Thumb::Ready(image)) => img(ImageSource::Render(image.clone())).w(px(THUMB_W_PX)).h(px(THUMB_H_PX)).flex_none().rounded(px(crate::style::radius(THUMB_RADIUS_PX))).object_fit(ObjectFit::Cover).into_any_element(),
                 // Same-size skeleton while decoding: the row never reflows.
-                Some(Thumb::Loading) | None => tile.bg(wash(WASH_SOFT, palette).hsla()).into_any_element(),
-                Some(Thumb::Failed) => tile.bg(wash(WASH_SOFT, palette).hsla()).flex().items_center().justify_center().child(icon("image", BADGE_ICON_PX, palette.on_surface_variant)).into_any_element(),
+                Some(Thumb::Loading) | None => tile.bg(palette.surface_container_high.hsla()).into_any_element(),
+                Some(Thumb::Failed) => tile.bg(palette.surface_container_high.hsla()).flex().items_center().justify_center().child(icon("image", BADGE_ICON_PX, palette.on_surface_variant)).into_any_element(),
             }
         }
         (_, ClipClass::Color { rgba, .. }) => {
@@ -559,26 +575,41 @@ fn lead(e: &ClipEntry, rcx: &RowCx, palette: &MandaraPalette) -> AnyElement {
 
 pub fn entry_row(e: &ClipEntry, rcx: &RowCx, palette: &MandaraPalette, actions: impl RowActions) -> AnyElement {
     let i = rcx.index;
-    let hover = wash(WASH_SOFT, palette);
+    let hero = rcx.hero;
+    // Hover keeps the hero's tone instead of replacing it with a wash.
+    let hover = if hero { palette.surface_container_high } else { wash(WASH_SOFT, palette) };
     let is_image = matches!(e.content, ClipContent::Image { .. });
     let preview = previews(e, rcx.preview_lines);
+    // The age is a number with a unit: tabular and kept left to right in
+    // right-to-left layouts.
+    let age = ltr_isolate(&ago(e.copied_at));
     let (title, meta) = match rcx.text {
-        Some(r) if r.meta.is_empty() => (r.title.clone(), SharedString::from(ago(e.copied_at))),
-        Some(r) => (r.title.clone(), SharedString::from(format!("{} · {}", r.meta, ago(e.copied_at)))),
+        Some(r) if r.meta.is_empty() => (r.title.clone(), SharedString::from(age)),
+        Some(r) => (r.title.clone(), SharedString::from(format!("{} · {age}", r.meta))),
         None => (SharedString::default(), SharedString::default()),
     };
     let mono_title = matches!(e.class.kind(), Kind::Code | Kind::Css | Kind::Color);
-    let meta_el = div().h(px(META_H_PX)).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(meta);
+    let meta_el = div()
+        .h(px(META_H_PX))
+        .flex()
+        .items_center()
+        .text_size(px(text::BODY_S))
+        .font_features(tabular_nums())
+        .text_color(palette.on_surface_variant.hsla())
+        .text_start()
+        .truncate()
+        .child(meta);
+    let title_el = div()
+        .text_size(px(if hero { HERO_TITLE_PX } else { ROW_TITLE_PX }))
+        .font_weight(if hero { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
+        .text_color(palette.on_surface.hsla())
+        .when(mono_title, |el| el.font_family(rcx.mono.clone()))
+        .text_start()
+        .truncate()
+        .child(title);
     let body = match rcx.text {
         Some(r) if preview => div().flex_1().min_w(px(0.0)).flex().flex_col().gap(px(ROW_TEXT_GAP_PX)).child(preview_box(e, r, rcx, palette)).child(meta_el),
-        _ => div()
-            .flex_1()
-            .min_w(px(0.0))
-            .flex()
-            .flex_col()
-            .gap(px(ROW_TEXT_GAP_PX))
-            .child(div().text_size(px(ROW_TITLE_PX)).font_weight(FontWeight::MEDIUM).when(mono_title, |el| el.font_family(rcx.mono.clone())).truncate().child(title))
-            .child(meta_el),
+        _ => div().flex_1().min_w(px(0.0)).flex().flex_col().gap(px(ROW_TEXT_GAP_PX)).child(title_el).child(meta_el),
     };
     let quiet = palette.on_surface_variant.with_alpha(BUTTON_ALPHA);
     let in_collection = !e.collections.is_empty();
@@ -590,16 +621,16 @@ pub fn entry_row(e: &ClipEntry, rcx: &RowCx, palette: &MandaraPalette, actions: 
     let group = SharedString::from(format!("clip-row-{i}"));
     let marks = div()
         .absolute()
-        .right(px(ROW_PAD_X_PX + ACTIONS_PAD_PX))
+        .inset_end(px(ROW_PAD_X_PX + ACTIONS_PAD_PX))
         .when(preview, |el| el.top(px(ROW_PAD_Y_PX + ACTIONS_PAD_PX)))
         .when(!preview, |el| el.top_0().bottom_0())
-        .flex()
+        .row()
         .items_center()
         .gap(px(MARK_GAP_PX))
         .when(e.pinned, |el| el.child(icon("pin", MARK_ICON_PX, readable(palette.primary, palette))))
         .children(e.collections.iter().take(MAX_MARK_DOTS).map(|c| div().size(px(MARK_DOT_PX)).rounded_full().bg(collection_tint(*c, palette).hsla())));
     let actions_pill = div()
-        .flex()
+        .row()
         .items_center()
         .gap(px(ACTIONS_GAP_PX))
         .p(px(ACTIONS_PAD_PX))
@@ -628,17 +659,17 @@ pub fn entry_row(e: &ClipEntry, rcx: &RowCx, palette: &MandaraPalette, actions: 
             cx.stop_propagation();
             pin.run(RowAction::Pin, cx);
         }))
-        .child(icon_button(("clip-del", i), "trash", ROW_BUTTON_PX, quiet, None, move |_, cx| {
+        .child(icon_button(("clip-del", i), "trash", ROW_BUTTON_PX, palette.urgent_coral, None, move |_, cx| {
             // Don't let the row's click (copy) fire too.
             cx.stop_propagation();
             delete.run(RowAction::Delete, cx);
         }));
     let overlay = div()
         .absolute()
-        .right(px(ROW_PAD_X_PX))
+        .inset_end(px(ROW_PAD_X_PX))
         .when(preview, |el| el.top(px(ROW_PAD_Y_PX)))
         .when(!preview, |el| el.top_0().bottom_0())
-        .flex()
+        .row()
         .items_center()
         .when(!rcx.picking, |el| el.invisible().group_hover(group.clone(), |s| s.visible()))
         .child(actions_pill);
@@ -650,15 +681,16 @@ pub fn entry_row(e: &ClipEntry, rcx: &RowCx, palette: &MandaraPalette, actions: 
         .px(px(ROW_PAD_X_PX))
         .when(preview, |el| el.py(px(ROW_PAD_Y_PX)))
         .rounded(px(crate::style::radius(ROW_RADIUS_PX)))
-        .flex()
+        .row()
         .when(preview, |el| el.items_start())
         .when(!preview, |el| el.items_center())
         .gap(px(ROW_GAP_PX))
         .cursor_pointer()
+        .when(hero, |el| el.bg(palette.surface_container.hsla()))
         .when(rcx.selected, |el| el.bg(palette.primary.with_alpha(alpha(SELECTED_ALPHA, palette)).hsla()))
         .hover(move |s| s.bg(hover.hsla()))
         .child(lead(e, rcx, palette))
-        .child(body.when(e.pinned || in_collection, |el| el.pr(px(MARK_ROOM_PX))))
+        .child(body.when(e.pinned || in_collection, |el| el.pad_end(px(MARK_ROOM_PX))))
         .when(!rcx.picking, |el| el.child(marks.group_hover(group.clone(), |s| s.invisible())))
         .child(overlay)
         .on_click(move |_, _, cx| restore.run(RowAction::Restore(false), cx))
@@ -685,13 +717,13 @@ pub fn picker(e: &ClipEntry, collections: &[ClipCollection], palette: &MandaraPa
             .px(px(PICKER_PAD_X_PX))
             .flex_none()
             .rounded_full()
-            .flex()
+            .row()
             .items_center()
             .gap(px(PICKER_GAP_PX))
             .cursor_pointer()
             .text_size(px(text::BODY_S))
             .font_weight(if member { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-            .bg(if member { tint.with_alpha(PICKER_ACTIVE_ALPHA).hsla() } else { palette.on_surface.with_alpha(PICKER_IDLE_ALPHA).hsla() })
+            .bg((if member { tint.with_alpha(PICKER_ACTIVE_ALPHA) } else { palette.surface_container_high }).hsla())
             .hover(move |s| s.bg(tint.with_alpha(PICKER_ACTIVE_ALPHA).hsla()))
             .child(if member { icon("check", PICKER_ICON_PX, tint).into_any_element() } else { div().size(px(PICKER_DOT_PX)).rounded_full().bg(tint.hsla()).into_any_element() })
             .child(c.name.clone())
@@ -704,13 +736,13 @@ pub fn picker(e: &ClipEntry, collections: &[ClipCollection], palette: &MandaraPa
         .px(px(PICKER_PAD_X_PX))
         .flex_none()
         .rounded_full()
-        .flex()
+        .row()
         .items_center()
         .gap(px(tokens::XS))
         .cursor_pointer()
         .text_size(px(text::BODY_S))
         .text_color(palette.on_surface_variant.hsla())
-        .bg(palette.on_surface.with_alpha(PICKER_IDLE_ALPHA).hsla())
+        .bg(palette.surface_container_high.hsla())
         .hover(|s| s.bg(wash(WASH_SOFT, palette).hsla()))
         .child(icon("plus", PICKER_ICON_PX, palette.on_surface_variant))
         .child(t("New collection"))
@@ -718,9 +750,9 @@ pub fn picker(e: &ClipEntry, collections: &[ClipCollection], palette: &MandaraPa
     div()
         .id(("clip-picker", e.id))
         .h(px(PICKER_H))
-        .pl(px(ROW_PAD_X_PX + BADGE_PX + ROW_GAP_PX))
+        .pad_start(px(ROW_PAD_X_PX + BADGE_PX + ROW_GAP_PX))
         .overflow_x_scroll()
-        .flex()
+        .row()
         .items_center()
         .gap(px(PICKER_GAP_PX))
         .children(chips)

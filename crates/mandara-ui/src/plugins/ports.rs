@@ -1,11 +1,12 @@
 //! Listening ports: which servers are listening on this computer and who
 //! can reach them. The bar chip is a plug glyph with the number of
-//! listening TCP ports. The panel lists TCP listeners and unconnected UDP
-//! sockets with the port, protocol, bind scope (localhost only / all
-//! interfaces / one address) and the owning process with its app icon,
-//! plus a search box and an All / TCP / UDP filter. Each row opens
-//! `http://localhost:PORT` (TCP), copies the address, or ends the process
-//! (End arms first, then SIGTERM, like the process hunter).
+//! listening TCP ports. The panel leads with the listener count, protocol
+//! and reachability metrics, a search box and an All / TCP / UDP filter,
+//! then lists TCP listeners and unconnected UDP sockets with the port,
+//! protocol, bind scope (localhost only / all interfaces / one address)
+//! and address, and the owning process (app icon, PID, command). Each row
+//! opens `http://localhost:PORT` (TCP), copies the address, or ends the
+//! process (End arms first, then SIGTERM, like the process hunter).
 //!
 //! Data comes from `/proc/net/{tcp,tcp6,udp,udp6}` and `/proc/<pid>/fd`
 //! ([`mandara_services::ports`]); other users' sockets show as a system
@@ -20,7 +21,7 @@ use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, AppContext as _, ElementId, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
+    AnyElement, App, AppContext as _, Div, ElementId, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
     Styled, Task, Window, div, prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::{ToGpui, oklab_gradient};
@@ -32,11 +33,10 @@ use serde_json::json;
 
 use super::extras::{CONTROL_H, Flash, Segment, search_box, segmented, toast};
 use super::model_view as fn_view;
-use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, HEADER_H, PILL_H_PX, PanelShape, SMALL_ICON_PX, ViewSet, alpha, empty_state, glass_card, glow, header, partner, readable,
-    redraw_in,
-};
-use crate::fonts::tabular_nums;
+use super::panel_fx::{ANGLE_DOWN_DEG, PILL_H_PX, SMALL_ICON_PX, PanelShape, ViewSet, alpha, empty_state, glow, readable, redraw_in, rim};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::components::surfaces::{CardSurface as _, Fill};
+use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::{icon_button, reveal, text, tokens};
 use crate::text_field::TextField;
@@ -44,71 +44,108 @@ use crate::text_field::TextField;
 pub const ID: &str = "ports";
 
 // ── Layout ───────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: tonal cards with generous radii, no dividers, one
+// hero (the listener count) and one strong tone (the header's glyph seat).
 
 const PANEL_W: f32 = 540.0;
-const PAD: f32 = 14.0;
+/// The panel's inner padding and the gap between its blocks.
+const PAD: f32 = tokens::LG;
 const GAP: f32 = tokens::MD;
-/// Summary tiles.
-const STATS_H: f32 = 72.0;
-const STAT_GAP_PX: f32 = 10.0;
-const STAT_PAD_PX: f32 = 12.0;
-const STAT_VALUE_PX: f32 = 24.0;
-const STAT_VALUE_LINE_PX: f32 = 28.0;
-const STAT_ICON_PX: f32 = 13.0;
-const STAT_LABEL_GAP_PX: f32 = 6.0;
-/// Rows.
-const ROW_H: f32 = 58.0;
+
+/// The header: its height, the glyph seat and the gap to the titles.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::MD;
+/// A seat's glyph as a share of its side, and a seat's corner radius.
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+const SEAT_RADIUS: f32 = tokens::MD;
+
+/// Tonal cards: the Material Expressive radius, their padding, and the gap
+/// between a card's blocks.
+const CARD_RADIUS: f32 = tokens::XL;
+const CARD_PAD: f32 = tokens::LG;
+const CARD_GAP: f32 = tokens::SM;
+
+/// The hero: its number row, the number itself (tabular, the thing the
+/// panel is about), and the width it keeps so the metrics line up.
+const HERO_ROW_H: f32 = 52.0;
+const HERO_NUM_PX: f32 = 40.0;
+const HERO_NUM_MIN_W: f32 = 58.0;
+/// A metric pill: its height, padding, gap, glyph and fill alpha.
+const METRIC_H: f32 = 24.0;
+const METRIC_PAD_X: f32 = 8.0;
+const METRIC_GAP: f32 = 4.0;
+const METRIC_GLYPH: f32 = 12.0;
+const METRIC_FILL: (f32, f32) = (0.16, 0.12);
+/// The hero's whole height: padding, the number row, the gap, the search row.
+const HERO_H: f32 = CARD_PAD * 2.0 + HERO_ROW_H + CARD_GAP + CONTROL_H;
+
+/// Rows: their height (two lines of text), the gap between them, their
+/// inner padding and the gap between the port, the text and the actions.
+const ROW_H: f32 = 56.0;
 const ROW_GAP: f32 = 4.0;
-const ROW_PAD_X_PX: f32 = 8.0;
-const ROW_INNER_GAP_PX: f32 = 12.0;
+const ROW_PAD_X: f32 = tokens::SM;
+const ROW_GAP_X: f32 = tokens::MD;
 const ROW_HOVER: (f32, f32) = (0.05, 0.04);
 const ROW_ARMED: (f32, f32) = (0.1, 0.07);
-const ROW_RADIUS_INSET_PX: f32 = 2.0;
-const ROW_MIN_RADIUS_PX: f32 = 10.0;
-/// The big port number on its tinted tile.
-const PORT_W_PX: f32 = 78.0;
-const PORT_H_PX: f32 = 44.0;
-const PORT_TEXT_PX: f32 = 20.0;
-const PORT_RADIUS_PX: f32 = 12.0;
-const PORT_FILL: (f32, f32) = (0.16, 0.08);
-/// App icon / glyph avatar.
-const AVATAR_PX: f32 = 30.0;
-const AVATAR_GLYPH_PX: f32 = 20.0;
-const AVATAR_ICON_PX: f32 = 15.0;
-const AVATAR_RADIUS_FRAC: f32 = 0.32;
-const AVATAR_FILL: (f32, f32) = (0.06, 0.045);
-const LINE_GAP_PX: f32 = 2.0;
-const INLINE_GAP_PX: f32 = 6.0;
-/// Protocol and scope badges.
-const BADGE_H_PX: f32 = 16.0;
-const BADGE_PAD_X_PX: f32 = 6.0;
-const BADGE_TEXT_PX: f32 = 10.0;
-const BADGE_FILL: (f32, f32) = (0.14, 0.1);
-const SCOPE_DOT_PX: f32 = 6.0;
+const ROW_RADIUS_INSET: f32 = 2.0;
+const ROW_MIN_RADIUS: f32 = 12.0;
+/// The list card's inner padding (rows sit inside it).
+const LIST_PAD: f32 = tokens::SM;
+
+/// The port column: the protocol pill and the port under it, on a tonal
+/// seat.
+const PORT_COL_W: f32 = 56.0;
+const PORT_SEAT_H: f32 = 44.0;
+const PORT_SEAT_RADIUS: f32 = 12.0;
+const PROTO_H: f32 = 18.0;
+const PROTO_PAD_X: f32 = 6.0;
+const PROTO_TEXT: f32 = text::CAPTION;
+const PROTO_FILL: (f32, f32) = (0.14, 0.1);
+const PORT_TEXT: f32 = 17.0;
+/// The port's own line box, so the pill and the number together stay
+/// compact inside a row.
+const PORT_LINE: f32 = 20.0;
+
+/// A row's lines: the gap between them, the gap between inline parts, the
+/// app glyph, the scope dot and the PID chip.
+const LINE_GAP: f32 = 2.0;
+const INLINE_GAP: f32 = 6.0;
+const APP_GLYPH: f32 = 16.0;
+const SCOPE_DOT: f32 = 6.0;
+const PID_H: f32 = 18.0;
+const PID_PAD_X: f32 = 5.0;
+const PID_FILL: (f32, f32) = (0.1, 0.08);
+
 /// Row actions.
-const ACTION_BTN_PX: f32 = 28.0;
-const ACTIONS_GAP_PX: f32 = 4.0;
-const END_PAD_X_PX: f32 = 11.0;
-const END_TEXT_PX: f32 = text::LABEL + 0.5;
+const ACTION_BTN: f32 = 28.0;
+const ACTIONS_GAP: f32 = 4.0;
+const END_PAD_X: f32 = 11.0;
+const END_TEXT: f32 = text::LABEL + 0.5;
 const END_SOFT: (f32, f32) = (0.16, 0.11);
 const END_HOVER: (f32, f32) = (0.26, 0.18);
 const ARMED_GLOW: (f32, f32, f32) = (0.3, 8.0, 1.0);
-/// Rows visible before the list scrolls (the cut row hints at more).
+
+/// Rows visible before the list scrolls (the cut row hints at more), the
+/// fade that says the list goes on, and the empty state's height.
 const VISIBLE_ROWS: f32 = 6.5;
 const LIST_MAX_H: f32 = VISIBLE_ROWS * (ROW_H + ROW_GAP);
-const LIST_FADE_PX: f32 = 22.0;
+const LIST_FADE: f32 = 22.0;
 const EMPTY_H: f32 = 170.0;
-/// Bar chip.
-const CHIP_ICON_PX: f32 = 15.0;
-const CHIP_GAP_PX: f32 = 4.0;
-const CHIP_TEXT_PX: f32 = 12.0;
-const CHIP_IDLE_ALPHA: f32 = 0.7;
+
 /// Size changes smaller than this don't resize the panel.
-const SIZE_EPSILON_PX: f32 = 0.5;
+const SIZE_EPSILON: f32 = 0.5;
 /// `ink_on`: fills lighter than this get dark ink.
 const INK_SWITCH_L: f32 = 0.64;
 const DARK_INK: (f32, f32) = (0.2, 0.02);
 const LIGHT_INK_L: f32 = 0.99;
+
+/// Bar chip.
+const CHIP_ICON: f32 = 15.0;
+const CHIP_GAP: f32 = 4.0;
+const CHIP_TEXT: f32 = 12.0;
+const CHIP_IDLE_ALPHA: f32 = 0.7;
 
 // ── Timing ───────────────────────────────────────────────────────────────
 
@@ -167,8 +204,12 @@ impl RowKey {
 struct Row {
     port: SharedString,
     name: SharedString,
+    /// `PID 4242`; empty for another user's process.
+    pid: SharedString,
+    /// The command, or why there is no PID to end.
     detail: SharedString,
     scope: SharedString,
+    address: SharedString,
 }
 
 struct Model {
@@ -280,12 +321,13 @@ fn scope_label(l: &Listener) -> String {
 
 fn row_labels(l: &Listener) -> Row {
     let name = l.process.clone().unwrap_or_else(|| t("System process").into());
+    let pid = l.pid.map(|pid| tf("PID {pid}", &[("pid", &pid)])).unwrap_or_default();
     let detail = match (l.pid, l.command.as_deref()) {
-        (Some(pid), Some(cmd)) => tf("PID {pid} · {command}", &[("pid", &pid), ("command", &cmd)]),
-        (Some(pid), None) => tf("PID {pid}", &[("pid", &pid)]),
-        (None, _) => t("Owned by another user").into(),
+        (Some(_), Some(cmd)) => cmd.to_string(),
+        (None, _) => t("Owned by another user").to_string(),
+        _ => String::new(),
     };
-    Row { port: l.port.to_string().into(), name: name.into(), detail: detail.into(), scope: scope_label(l).into() }
+    Row { port: l.port.to_string().into(), name: name.into(), pid: pid.into(), detail: detail.into(), scope: scope_label(l).into(), address: l.address().into() }
 }
 
 type Shared = Rc<RefCell<Model>>;
@@ -420,56 +462,113 @@ fn scope_color(scope: Scope, palette: &MandaraPalette) -> Color {
     )
 }
 
-fn badge(label: impl Into<SharedString>, tint: Color, palette: &MandaraPalette) -> AnyElement {
+/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`.
+fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
     div()
+        .size(px(side))
         .flex_none()
-        .h(px(BADGE_H_PX))
-        .px(px(BADGE_PAD_X_PX))
-        .rounded_full()
-        .flex()
-        .items_center()
-        .bg(tint.with_alpha(alpha(BADGE_FILL, palette)).hsla())
-        .text_size(px(BADGE_TEXT_PX))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(tint.hsla())
-        .child(label.into())
-        .into_any_element()
-}
-
-fn avatar(l: &Listener, has_icon: bool, palette: &MandaraPalette) -> AnyElement {
-    let inner: AnyElement = match l.process.as_deref() {
-        Some(name) if has_icon => super::workspaces::app_icon(name, AVATAR_GLYPH_PX, palette.on_surface_variant, false, palette),
-        Some(_) => icon("terminal", AVATAR_ICON_PX, palette.on_surface_variant).into_any_element(),
-        None => icon("server", AVATAR_ICON_PX, palette.on_surface_variant).into_any_element(),
-    };
-    div()
-        .size(px(AVATAR_PX))
-        .flex_none()
-        .rounded(px(crate::style::radius(AVATAR_PX * AVATAR_RADIUS_FRAC)))
-        .bg(palette.on_surface.with_alpha(alpha(AVATAR_FILL, palette)).hsla())
+        .rounded(px(crate::style::radius(SEAT_RADIUS)))
+        .bg(fill.hsla())
         .flex()
         .items_center()
         .justify_center()
-        .child(inner)
+        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A tonal card: the shared surface designs over a flat palette fill, with
+/// no sheen (the expressive language separates with tone, not glass).
+fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
+    div().clipped_card_surface(crate::style::radius(CARD_RADIUS), Fill(fill, None), rim(palette), palette)
+}
+
+/// An empty state in the list's own tonal card.
+fn empty_card(inner: Div, palette: &MandaraPalette) -> AnyElement {
+    tonal_card(palette.surface_container_low, palette).h(px(EMPTY_H)).flex_none().child(inner).into_any_element()
+}
+
+/// A metric pill: a glyph, a label and its tabular value, tinted.
+fn metric(glyph: &'static str, label: &'static str, value: Option<usize>, tint: Color, palette: &MandaraPalette) -> AnyElement {
+    let ink = readable(tint, palette);
+    div()
+        .h(px(METRIC_H))
+        .flex_none()
+        .px(px(METRIC_PAD_X))
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(METRIC_GAP))
+        .bg(tint.with_alpha(alpha(METRIC_FILL, palette)).hsla())
+        .font_features(tabular_nums())
+        .text_size(px(text::LABEL))
+        .text_color(ink.hsla())
+        .child(icon(glyph, METRIC_GLYPH, ink))
+        .child(label)
+        .child(div().font_weight(FontWeight::SEMIBOLD).child(value.map_or_else(|| SharedString::from("–"), |n| SharedString::from(n.to_string()))))
         .into_any_element()
 }
 
-fn port_tile(port: SharedString, proto: Proto, palette: &MandaraPalette) -> AnyElement {
+/// The process's app glyph (or a terminal / server one) on a row's title.
+fn app_glyph(l: &Listener, has_icon: bool, palette: &MandaraPalette) -> AnyElement {
+    match l.process.as_deref() {
+        Some(name) if has_icon => super::workspaces::app_icon(name, APP_GLYPH, palette.on_surface_variant, false, palette),
+        Some(_) => icon("terminal", APP_GLYPH, palette.on_surface_variant).into_any_element(),
+        None => icon("server", APP_GLYPH, palette.on_surface_variant).into_any_element(),
+    }
+}
+
+/// The port column: the protocol pill over the port in tabular mono, on a
+/// tonal seat.
+fn port_seat(port: SharedString, proto: Proto, palette: &MandaraPalette, mono: &SharedString) -> AnyElement {
     let tint = readable(if proto == Proto::Tcp { palette.primary } else { palette.tertiary }, palette);
     div()
-        .w(px(PORT_W_PX))
-        .h(px(PORT_H_PX))
+        .w(px(PORT_COL_W))
+        .h(px(PORT_SEAT_H))
         .flex_none()
-        .rounded(px(crate::style::radius(PORT_RADIUS_PX)))
-        .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, tint.with_alpha(alpha(PORT_FILL, palette)), partner(tint).with_alpha(alpha(PORT_FILL, palette) * 0.5)))
+        .rounded(px(crate::style::radius(PORT_SEAT_RADIUS)))
+        .bg(palette.surface_container_high.hsla())
         .flex()
+        .flex_col()
         .items_center()
         .justify_center()
+        .gap(px(LINE_GAP))
+        .child(
+            div()
+                .h(px(PROTO_H))
+                .px(px(PROTO_PAD_X))
+                .rounded_full()
+                .bg(tint.with_alpha(alpha(PROTO_FILL, palette)).hsla())
+                .text_size(px(PROTO_TEXT))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(tint.hsla())
+                .child(proto.label()),
+        )
+        .child(
+            div()
+                .font_family(mono.clone())
+                .font_features(tabular_nums())
+                .line_height(px(PORT_LINE))
+                .text_size(px(PORT_TEXT))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(palette.on_surface.hsla())
+                .child(ltr_isolate(&port)),
+        )
+        .into_any_element()
+}
+
+/// A small `PID 4242` chip.
+fn pid_chip(pid: SharedString, palette: &MandaraPalette) -> AnyElement {
+    div()
+        .h(px(PID_H))
+        .flex_none()
+        .px(px(PID_PAD_X))
+        .rounded_full()
+        .bg(palette.on_surface.with_alpha(alpha(PID_FILL, palette)).hsla())
+        .flex()
+        .items_center()
         .font_features(tabular_nums())
-        .text_size(px(PORT_TEXT_PX))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(tint.hsla())
-        .child(port)
+        .text_size(px(text::CAPTION))
+        .text_color(palette.on_surface_variant.hsla())
+        .child(pid)
         .into_any_element()
 }
 
@@ -499,17 +598,17 @@ fn end_button(key: RowKey, name: SharedString, pid: u32, m: &Shared, palette: &M
     let id = key.element("ports-end");
     // Armed it is filled coral (the classic one glows too).
     let ink_of = if armed { Ink { bg: Some(coral), hover: coral, outline: None } } else { Ink { bg: Some(coral.with_alpha(soft_fill)), hover: coral.with_alpha(hover_fill), outline: None } };
-    let el = div().id(id.clone()).h(px(PILL_H_PX)).px(px(END_PAD_X_PX)).flex_none();
+    let el = div().id(id.clone()).h(px(PILL_H_PX)).px(px(END_PAD_X)).flex_none();
     designed(el, id, PILL_H_PX, false, ink_of, Some(palette), |el| {
         el.rounded_full()
             .when(armed, |el| el.bg(coral.hsla()).shadow(vec![glow(coral.with_alpha(glow_alpha), glow_blur, 0.0, glow_dy)]))
             .when(!armed, |el| el.bg(coral.with_alpha(soft_fill).hsla()).hover(move |s| s.bg(coral.with_alpha(hover_fill).hsla())))
     })
-        .flex()
+        .row()
         .items_center()
-        .gap(px(ACTIONS_GAP_PX))
+        .gap(px(ACTIONS_GAP))
         .cursor_pointer()
-        .text_size(px(END_TEXT_PX))
+        .text_size(px(END_TEXT))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(if armed { ink.hsla() } else { soft.hsla() })
         .child(icon(if armed { "check" } else { "close" }, SMALL_ICON_PX, if armed { ink } else { soft }))
@@ -536,7 +635,7 @@ fn end_button(key: RowKey, name: SharedString, pid: u32, m: &Shared, palette: &M
         .into_any_element()
 }
 
-fn row(i: usize, m: &Shared, palette: &MandaraPalette, radius: f32) -> AnyElement {
+fn row(i: usize, m: &Shared, palette: &MandaraPalette, radius: f32, mono: &SharedString) -> AnyElement {
     let mb = m.borrow();
     let (l, labels) = (&mb.listeners[i], &mb.rows[i]);
     let key = RowKey::of(l);
@@ -547,26 +646,27 @@ fn row(i: usize, m: &Shared, palette: &MandaraPalette, radius: f32) -> AnyElemen
     let warn = palette.urgent_coral.with_alpha(alpha(ROW_ARMED, palette));
     let muted = palette.on_surface_variant;
     let flash = mb.flash.clone();
+    // Another user's socket: no PID to end, and its own line says who owns it.
+    let system = l.pid.is_none();
 
-    let mut actions = div().flex().items_center().gap(px(ACTIONS_GAP_PX)).flex_none();
+    let mut actions = div().row().items_center().gap(px(ACTIONS_GAP)).flex_none();
     if let Some(url) = l.url() {
         let flash = flash.clone();
         let views = mb.views.clone();
-        actions = actions.child(
-            div().invisible().group_hover("ports-row", |s| s.visible()).child(icon_button(key.element("ports-open"), "external", ACTION_BTN_PX, muted, None, move |_, cx| {
-                open_url(url.clone());
-                flash.show(true, tf("Opening {url}", &[("url", &url)]));
-                views.notify(cx);
-            })),
-        );
+        actions = actions.child(icon_button(key.element("ports-open"), "external", ACTION_BTN, muted, None, move |_, cx| {
+            open_url(url.clone());
+            flash.show(true, tf("Opening {url}", &[("url", &url)]));
+            views.notify(cx);
+        }));
     }
     {
         let address = l.address();
         let views = mb.views.clone();
-        actions = actions.child(div().when(!armed, |el| el.invisible().group_hover("ports-row", |s| s.visible())).child(icon_button(
+        // While End is armed the row's whole trailing side is the confirm.
+        actions = actions.child(div().when(armed, |el| el.invisible()).child(icon_button(
             key.element("ports-copy"),
             "copy",
-            ACTION_BTN_PX,
+            ACTION_BTN,
             muted,
             None,
             move |_, cx| {
@@ -588,72 +688,81 @@ fn row(i: usize, m: &Shared, palette: &MandaraPalette, radius: f32) -> AnyElemen
         .group("ports-row")
         .h(px(ROW_H))
         .flex_none()
-        .px(px(ROW_PAD_X_PX))
+        .px(px(ROW_PAD_X))
         .rounded(px(radius))
-        .flex()
+        .row()
         .items_center()
-        .gap(px(ROW_INNER_GAP_PX))
+        .gap(px(ROW_GAP_X))
         .when(armed, |el| el.bg(warn.hsla()))
         .when(!armed, |el| el.hover(move |s| s.bg(hover.hsla())))
-        .child(port_tile(labels.port.clone(), l.proto, palette))
-        .child(avatar(l, has_icon, palette))
+        .child(port_seat(labels.port.clone(), l.proto, palette, mono))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .gap(px(LINE_GAP_PX))
+                .gap(px(LINE_GAP))
                 .child(
                     div()
-                        .flex()
+                        .row()
                         .items_center()
-                        .gap(px(INLINE_GAP_PX))
+                        .gap(px(INLINE_GAP))
                         .min_w(px(0.0))
-                        .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).child(labels.name.clone()))
-                        .child(badge(l.proto.label(), readable(if l.proto == Proto::Tcp { palette.primary } else { palette.tertiary }, palette), palette)),
+                        .child(app_glyph(l, has_icon, palette))
+                        .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(labels.name.clone()))
+                        .when(!labels.pid.is_empty(), |el| el.child(pid_chip(labels.pid.clone(), palette))),
                 )
                 .child(
                     div()
-                        .flex()
+                        .row()
                         .items_center()
-                        .gap(px(INLINE_GAP_PX))
+                        .gap(px(INLINE_GAP))
                         .min_w(px(0.0))
                         .text_size(px(text::LABEL))
                         .text_color(muted.hsla())
-                        .child(div().size(px(SCOPE_DOT_PX)).flex_none().rounded_full().bg(scope_tint.hsla()))
+                        .child(div().size(px(SCOPE_DOT)).flex_none().rounded_full().bg(scope_tint.hsla()))
                         .child(div().flex_none().text_color(scope_tint.hsla()).font_weight(FontWeight::MEDIUM).child(labels.scope.clone()))
-                        .child(div().flex_none().child("·"))
-                        .child(div().min_w(px(0.0)).truncate().font_features(tabular_nums()).child(labels.detail.clone())),
+                        .child(div().min_w(px(0.0)).truncate().font_family(mono.clone()).font_features(tabular_nums()).child(ltr_isolate(&labels.address)))
+                        .when(system, |el| el.child(icon("lock", SMALL_ICON_PX, muted)))
+                        .when(!labels.detail.is_empty(), |el| el.child(div().min_w(px(0.0)).truncate().font_features(tabular_nums()).child(labels.detail.clone()))),
                 ),
         )
         .child(actions)
         .into_any_element()
 }
 
-fn stat(glyph: &'static str, label: &'static str, value: String, tint: Color, radius: f32, palette: &MandaraPalette) -> AnyElement {
-    glass_card(palette)
-        .rounded(px(radius))
-        .flex_1()
-        .min_w(px(0.0))
-        .h(px(STATS_H))
-        .p(px(STAT_PAD_PX))
-        .flex()
-        .flex_col()
-        .justify_between()
+// ── Panel ────────────────────────────────────────────────────────────────
+
+/// The panel header: the one strong tone on its glyph seat, the title and
+/// the supporting line.
+fn panel_header(subtitle: String, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .flex_none()
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("plug", HEADER_SEAT, palette.primary_container, readable(palette.primary, palette)))
         .child(
             div()
+                .flex_1()
+                .min_w(px(0.0))
                 .flex()
-                .items_center()
-                .gap(px(STAT_LABEL_GAP_PX))
-                .child(icon(glyph, STAT_ICON_PX, tint))
-                .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(label)),
+                .flex_col()
+                .text_start()
+                .child(
+                    div()
+                        .text_size(px(text::TITLE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .whitespace_nowrap()
+                        .truncate()
+                        .text_color(palette.on_surface.hsla())
+                        .child(t("Listening ports")),
+                )
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
         )
-        .child(div().font_features(tabular_nums()).text_size(px(STAT_VALUE_PX)).line_height(px(STAT_VALUE_LINE_PX)).font_weight(FontWeight::MEDIUM).child(value))
-        .into_any_element()
 }
-
-// ── Panel ────────────────────────────────────────────────────────────────
 
 struct View {
     p: PanelCx,
@@ -678,7 +787,7 @@ impl View {
         }
         let shape = PanelShape::of(cx);
         let card_r = shape.inner(PAD);
-        let row_r = (card_r - ROW_RADIUS_INSET_PX).max(ROW_MIN_RADIUS_PX);
+        let row_r = (card_r - ROW_RADIUS_INSET).max(ROW_MIN_RADIUS);
         let query = self.field.read(cx).value.clone();
         let flash = m.borrow().flash.current(window, cx);
         if !m.borrow().armed.is_empty() {
@@ -698,24 +807,16 @@ impl View {
             )
         };
         let shown: Vec<usize> = m.borrow_mut().shown(&query).to_vec();
+        let searching = !query.trim().is_empty();
 
-        let accent = readable(palette.primary, palette);
         let subtitle = if !sampled {
             t("Reading sockets…").to_string()
-        } else if query.trim().is_empty() {
+        } else if !searching {
             tf("{count} listening · {exposed} reachable from the network", &[("count", &total), ("exposed", &exposed)])
         } else {
             tf("{matches} of {total} match", &[("matches", &shown.len()), ("total", &total)])
         };
-        let head = header("plug", accent, t("Listening ports"), subtitle, palette, None);
-
-        let dash = |n: usize| if sampled { n.to_string() } else { "–".into() };
-        let stats = div()
-            .flex()
-            .gap(px(STAT_GAP_PX))
-            .child(stat("plug", t("TCP"), dash(tcp), readable(palette.primary, palette), card_r, palette))
-            .child(stat("waves", t("UDP"), dash(udp), readable(palette.tertiary, palette), card_r, palette))
-            .child(stat("globe", t("Open to network"), dash(exposed), readable(if exposed > 0 { palette.warning_amber } else { palette.success_emerald }, palette), card_r, palette));
+        let head = panel_header(subtitle, palette);
 
         let seg = |label: &'static str, which: Filter| {
             let m = m.clone();
@@ -734,33 +835,88 @@ impl View {
             }
         };
         let controls = div()
-            .flex()
+            .row()
             .items_center()
             .gap(px(tokens::SM))
             .child(search_box("ports-clear", &self.field, &query, palette, cx))
             .child(segmented("ports-filter", vec![seg(tk("All"), Filter::All), seg(tk("TCP"), Filter::Tcp), seg(tk("UDP"), Filter::Udp)], palette));
 
-        let rows: Vec<AnyElement> = shown.iter().map(|&i| row(i, m, palette, row_r)).collect();
-        let list_h = if rows.is_empty() { EMPTY_H } else { (rows.len() as f32 * (ROW_H + ROW_GAP)).min(LIST_MAX_H) };
+        // The hero: how many are listening, the protocol and reachability
+        // metrics, then the search and filter.
+        let reach = if exposed > 0 { palette.warning_amber } else { palette.success_emerald };
+        let hero_count = sampled.then_some(if searching { shown.len() } else { total });
+        let accent = readable(palette.primary, palette);
+        let hero = tonal_card(palette.surface_container_low, palette)
+            .w_full()
+            .flex_none()
+            .p(px(CARD_PAD))
+            .flex()
+            .flex_col()
+            .gap(px(CARD_GAP))
+            .child(
+                div()
+                    .h(px(HERO_ROW_H))
+                    .flex_none()
+                    .row()
+                    .items_center()
+                    .gap(px(tokens::LG))
+                    .child(
+                        div()
+                            .min_w(px(HERO_NUM_MIN_W))
+                            .font_features(tabular_nums())
+                            .line_height(px(HERO_ROW_H))
+                            .text_size(px(HERO_NUM_PX))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(accent.hsla())
+                            .child(ltr_isolate(&hero_count.map_or_else(|| "–".to_string(), |n| n.to_string()))),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .row()
+                            .items_center()
+                            .gap(px(METRIC_GAP))
+                            .child(metric("plug", t("TCP"), sampled.then_some(tcp), palette.primary, palette))
+                            .child(metric("waves", t("UDP"), sampled.then_some(udp), palette.tertiary, palette))
+                            .child(metric("globe", t("Open to network"), sampled.then_some(exposed), reach, palette)),
+                    ),
+            )
+            .child(controls)
+            .into_any_element();
+
+        let mono = fonts(cx).mono.clone();
+        let rows: Vec<AnyElement> = shown.iter().map(|&i| row(i, m, palette, row_r, &mono)).collect();
+        let row_count = rows.len();
+        let list_h = if row_count == 0 { EMPTY_H } else { (row_count as f32 * (ROW_H + ROW_GAP)).min(LIST_MAX_H) };
         let list: AnyElement = if !sampled {
-            empty_state("plug", t("Reading sockets…"), t("Looking at /proc/net"), EMPTY_H, palette).into_any_element()
-        } else if rows.is_empty() && total == 0 {
-            empty_state("plug", t("Nothing is listening"), t("Start a dev server and it shows up here"), EMPTY_H, palette).into_any_element()
-        } else if rows.is_empty() {
-            empty_state("search", tf("No port matches \u{201c}{query}\u{201d}", &[("query", &query.trim())]), t("Try a port number or a process name"), EMPTY_H, palette).into_any_element()
+            empty_card(empty_state("plug", t("Reading sockets…"), t("Looking at /proc/net"), EMPTY_H, palette), palette)
+        } else if row_count == 0 && total == 0 {
+            empty_card(empty_state("plug", t("Nothing is listening"), t("Start a dev server and it shows up here"), EMPTY_H, palette), palette)
+        } else if row_count == 0 && searching {
+            empty_card(empty_state("search", tf("No port matches \u{201c}{query}\u{201d}", &[("query", &query.trim())]), t("Try a port number or a process name"), EMPTY_H, palette), palette)
+        } else if row_count == 0 {
+            empty_card(empty_state("search", t("No matches"), t("Try a port number or a process name"), EMPTY_H, palette), palette)
         } else {
-            let fill = crate::shell::frame_color(palette);
-            let clipped = list_h >= LIST_MAX_H - SIZE_EPSILON_PX;
-            div()
-                .relative()
-                .h(px(list_h))
-                .child(div().id("ports-list").size_full().overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP)).children(rows))
-                .when(clipped, |el| el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill))))
+            let fill = palette.surface_container_low;
+            let clipped = list_h >= LIST_MAX_H - SIZE_EPSILON;
+            tonal_card(fill, palette)
+                .w_full()
+                .flex_none()
+                .p(px(LIST_PAD))
+                .child(
+                    div()
+                        .relative()
+                        .h(px(list_h))
+                        .child(div().id("ports-list").size_full().overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP)).children(rows))
+                        .when(clipped, |el| el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill)))),
+                )
                 .into_any_element()
         };
 
-        let height = PAD * 2.0 + HEADER_H + GAP + STATS_H + GAP + CONTROL_H + GAP + list_h;
-        if (f32::from(self.size_cell.get().height) - height).abs() > SIZE_EPSILON_PX {
+        let list_block_h = if row_count == 0 { EMPTY_H } else { list_h + LIST_PAD * 2.0 };
+        let height = PAD * 2.0 + HEADER_H + GAP + HERO_H + GAP + list_block_h;
+        if (f32::from(self.size_cell.get().height) - height).abs() > SIZE_EPSILON {
             self.size_cell.set(size(px(PANEL_W), px(height)));
         }
         let p = &self.p;
@@ -772,9 +928,8 @@ impl View {
             .flex_col()
             .gap(px(GAP))
             .child(reveal(p, 0, head))
-            .child(reveal(p, 1, stats))
-            .child(reveal(p, 2, controls))
-            .child(reveal(p, 3, list))
+            .child(reveal(p, 1, hero))
+            .child(reveal(p, 2, list))
             .when_some(flash, |el, (ok, msg)| el.child(toast(ok, msg, PAD, palette)))
             .into_any_element()
     }
@@ -787,11 +942,11 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &Window, cx: &mut App) -> 
     let busy = count.is_some_and(|n| n > 0);
     let tint = if busy { palette.on_surface } else { palette.on_surface.with_alpha(CHIP_IDLE_ALPHA) };
     div()
-        .flex()
+        .row()
         .items_center()
-        .gap(px(CHIP_GAP_PX))
-        .child(icon("plug", crate::style::bar_icon(CHIP_ICON_PX), tint))
-        .when_some(count, |el, n| el.child(div().font_features(tabular_nums()).text_size(px(CHIP_TEXT_PX)).font_weight(FontWeight::MEDIUM).text_color(tint.hsla()).child(n.to_string())))
+        .gap(px(CHIP_GAP))
+        .child(icon("plug", crate::style::bar_icon(CHIP_ICON), tint))
+        .when_some(count, |el, n| el.child(div().font_features(tabular_nums()).text_size(px(CHIP_TEXT)).font_weight(FontWeight::MEDIUM).text_color(tint.hsla()).child(n.to_string())))
         .into_any_element()
 }
 
@@ -834,7 +989,7 @@ pub fn register(r: &mut PluginRegistry) {
         let field = cx.new(|cx| TextField::new(String::new(), t("Port or process…"), true, Rc::new(move |_, _, cx| views.notify(cx)), cx));
         let bar_model = m.clone();
         let bar = fn_view(None, move |palette, window, cx| chip(&bar_model, palette, window, cx), window, cx);
-        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + STATS_H + GAP + CONTROL_H + GAP + EMPTY_H))));
+        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + HERO_H + GAP + EMPTY_H))));
         let view = View { p: panel_cx.clone(), m, field, size_cell: size_cell.clone() };
         let panel = fn_view(None, move |palette, window, cx| view.render(palette, window, cx), window, cx);
         PluginInstance { bar: Some(bar), panel: Some(PanelSpec { view: panel, size: size_cell }), ..PluginInstance::empty() }
