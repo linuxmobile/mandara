@@ -25,7 +25,7 @@ const AUTO_HIDE: &[(&str, &str)] = &[("never", tk("Never")), ("always", tk("Alwa
 const SLIDER_HANDLE: &[(&str, &str)] = &[("line", tk("Line")), ("none", tk("None"))];
 /// `style.slider_design`, in `SliderDesign::ALL`'s order (Themes →
 /// Components draws each as a live preview).
-pub(crate) const SLIDER_DESIGN: &[(&str, &str)] = &[("classic", tk("Classic")), ("continuous", tk("Continuous")), ("pill", tk("Pill")), ("wavy", tk("Wavy")), ("segmented", tk("Segmented"))];
+pub(crate) const SLIDER_DESIGN: &[(&str, &str)] = &[("classic", tk("Classic")), ("continuous", tk("Continuous")), ("pill", tk("Pill")), ("segmented", tk("Segmented"))];
 /// The other component designs, each in its design's `ALL` order
 /// (`mandara_config::components`).
 pub(crate) const BUTTON_DESIGN: &[(&str, &str)] = &[("classic", tk("Classic")), ("square", tk("Square")), ("expressive", tk("Expressive")), ("cut", tk("Cut")), ("elevated", tk("Elevated"))];

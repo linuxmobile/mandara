@@ -33,6 +33,10 @@ const NOTE_LINE: f32 = 1.55;
 const GRID_ALPHA: f32 = 0.12;
 const DOT_R: f32 = 1.4;
 const COUNT_SCALE: f32 = 0.65;
+/// The "open" count's tonal chip: padding and strength.
+const CHIP_PAD_X: f32 = 8.0;
+const CHIP_PAD_Y: f32 = 3.0;
+const CHIP_ALPHA: f32 = 0.14;
 const TIMER_RING_W: f32 = 0.05;
 const TIMER_TIME: f32 = 0.24;
 const TIMER_LABEL: f32 = 0.075;
@@ -88,10 +92,15 @@ pub fn todo(w: &TodoWidget, items: &[TodoItem], lists: &[(u64, String)], l: &Lin
         let cs = style(w.look.font, size * COUNT_SCALE, face::MEDIUM);
         let count_text = l.digits(l.word(tk("{count} open")).replace("{count}", &open.to_string()));
         let (cw, ch) = m.measure(&count_text, &cs);
-        let name = fit(&name, &hs, width - cw - px(CHECK_GAP), m);
+        let chip_w = cw + 2.0 * px(CHIP_PAD_X);
+        let name = fit(&name, &hs, width - chip_w - px(CHECK_GAP), m);
         let (nw, nh) = m.measure(&name, &hs);
-        let (nx, cx) = if l.rtl { (width - nw, 0.0) } else { (0.0, width - cw) };
+        let chip_x = if l.rtl { 0.0 } else { width - chip_w };
+        let nx = if l.rtl { width - nw } else { 0.0 };
+        let cx = chip_x + px(CHIP_PAD_X);
         marks.push(Mark::new(MarkKind::Text { text: name, style: hs, x: nx, y: 0.0, w: nw, h: nh }, InkRole::Fg));
+        // The count is a status chip: a tonal pill with its number.
+        marks.push(Mark::new(MarkKind::Rect { x: chip_x, y: nh - ch - px(CHIP_PAD_Y), w: chip_w, h: ch + 2.0 * px(CHIP_PAD_Y), radius: ch / 2.0 + px(CHIP_PAD_Y), width: 0.0 }, InkRole::Accent).dim(CHIP_ALPHA));
         marks.push(Mark::new(MarkKind::Text { text: count_text, style: cs, x: cx, y: nh - ch, w: cw, h: ch }, InkRole::Accent));
         y += nh + px(TITLE_GAP);
     }
@@ -289,7 +298,7 @@ pub fn pomodoro(w: &PomodoroWidget, p: &PomodoroState, now: &DateTime<Local>, l:
         let y = d + d * BUTTON_GAP;
         for (i, (icon, action)) in [("refresh", Action::PomodoroReset), ("skip", Action::PomodoroSkip)].into_iter().enumerate() {
             let x = c.0 + if i == 0 { -b - d * BUTTON_GAP / 2.0 } else { d * BUTTON_GAP / 2.0 };
-            marks.push(Mark::new(MarkKind::Rect { x, y, w: b, h: b, radius: b / 2.0, width: 0.0 }, InkRole::Fg).dim(TRACK_ALPHA / 2.0));
+            marks.push(Mark::new(MarkKind::Rect { x, y, w: b, h: b, radius: b / 2.0, width: 0.0 }, InkRole::Fg).dim(TRACK_ALPHA));
             marks.push(Mark::new(MarkKind::Icon { name: icon, x: x + b * 0.25, y: y + b * 0.25, size: b * 0.5 }, InkRole::Fg));
             hits.push(Hit { rect: rect(x, y, b, b), action });
         }
@@ -367,7 +376,7 @@ pub fn quote(w: &QuoteWidget, now: &DateTime<Local>, turns: u32, l: &Lingo, k: f
         let st = tracked(style(w.look.font, size * QUOTE_AUTHOR, face::SEMIBOLD), AUTHOR_TRACKING);
         let a = attribution(&author, &work, l, &st, width, m);
         let (aw, ah) = m.measure(&a, &st);
-        marks.push(Mark::new(MarkKind::Text { text: a, style: st, x: (width - aw) * align, y, w: aw, h: ah }, InkRole::Accent).dim(face::DIM));
+        marks.push(Mark::new(MarkKind::Text { text: a, style: st, x: (width - aw) * align, y, w: aw, h: ah }, InkRole::Fg).dim(face::DIM));
         y += ah;
     }
     let hits = vec![Hit { rect: rect(0.0, 0.0, width, y), action: Action::Next }];

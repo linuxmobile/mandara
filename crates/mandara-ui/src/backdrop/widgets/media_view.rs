@@ -25,6 +25,8 @@ const RPM_DEG_PER_S: f32 = 200.0;
 /// Reference sizes and proportions.
 const TITLE: f32 = 22.0;
 const ARTIST: f32 = 16.0;
+/// Air between the title and the artist line.
+const TITLE_GAP: f32 = 3.0;
 const GAP: f32 = 18.0;
 const TEXT_W: f32 = 260.0;
 const BUTTON: f32 = 40.0;
@@ -85,8 +87,8 @@ fn titles(m: &MediaInfo, w: &MediaWidget, x: f32, y: f32, width: f32, k: f32, ma
     let (tw, th) = meas.measure(&title, &ts);
     let (aw, ah) = meas.measure(&artist, &as_);
     marks.push(Mark::new(MarkKind::Text { text: title, style: ts, x: if rtl { x + width - tw } else { x }, y, w: tw, h: th }, InkRole::Fg));
-    marks.push(Mark::new(MarkKind::Text { text: artist, style: as_, x: if reads_rtl(&m.artist).unwrap_or(rtl) { x + width - aw } else { x }, y: y + th, w: aw, h: ah }, InkRole::Fg).dim(face::DIM));
-    th + ah
+    marks.push(Mark::new(MarkKind::Text { text: artist, style: as_, x: if reads_rtl(&m.artist).unwrap_or(rtl) { x + width - aw } else { x }, y: y + th + TITLE_GAP * k, w: aw, h: ah }, InkRole::Fg).dim(face::DIM));
+    th + TITLE_GAP * k + ah
 }
 
 /// A thin progress line, live (it moves each second while playing).

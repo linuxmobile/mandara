@@ -423,12 +423,13 @@ pub fn search(w: &SearchWidget, l: &Lingo, k: f32, m: &mut dyn Measure) -> Compo
     Composition::with_hits(marks, vec![Hit { rect: (0.0, 0.0, sw, sh), action: Action::Search }])
 }
 
-/// At a glance: the date (and the weather) over the one thing worth
-/// knowing now.
+/// At a glance: the date (and the weather) as a quiet label over the one
+/// thing worth knowing now.
 #[allow(clippy::too_many_arguments)]
 pub fn glance(w: &GlanceWidget, g: &GlanceInfo, weather: Option<&(&'static str, String)>, now: &DateTime<Local>, l: &Lingo, k: f32, align: f32, m: &mut dyn Measure) -> Composition {
     let px = |v: f32| v * k;
-    let ds = style(w.look.font, px(BIG) * 0.7, face::SEMIBOLD);
+    // The label is the context; the glance itself is the hero.
+    let ds = tracked(style(w.look.font, px(SMALL), face::BOLD), TRACKING);
     let date = l.date(&now.date_naive(), tk("%A, %-d %B"));
     let mut head = date;
     if w.weather
@@ -437,18 +438,18 @@ pub fn glance(w: &GlanceWidget, g: &GlanceInfo, weather: Option<&(&'static str, 
         head = format!("{head}  {SEPARATOR}  {}", l.digits(temp.clone()));
     }
     let (hw, hh) = m.measure(&head, &ds);
-    let ns = style(w.look.font, px(TEXT) * 1.15, face::MEDIUM);
+    let ns = style(w.look.font, px(BIG) * 0.55, face::SEMIBOLD);
     let note = g.text.clone();
     let (nw, nh) = m.measure(&note, &ns);
     let icon = px(ICON);
     let width = hw.max(nw + icon + px(GAP));
-    let mut marks = vec![Mark::new(MarkKind::Text { text: head, style: ds, x: (width - hw) * align, y: 0.0, w: hw, h: hh }, InkRole::Fg)];
+    let mut marks = vec![Mark::new(MarkKind::Text { text: head, style: ds, x: (width - hw) * align, y: 0.0, w: hw, h: hh }, InkRole::Fg).dim(face::DIM)];
     let row_w = nw + icon + px(GAP);
     let x0 = (width - row_w) * align;
     let (ix, tx) = if l.rtl { (x0 + nw + px(GAP), x0) } else { (x0, x0 + icon + px(GAP)) };
-    let y = hh + px(LINE_GAP);
+    let y = hh + px(LINE_GAP) * 2.0;
     marks.push(Mark::new(MarkKind::Icon { name: g.icon, x: ix, y: y + (nh - icon) / 2.0, size: icon }, InkRole::Accent));
-    marks.push(Mark::new(MarkKind::Text { text: note, style: ns, x: tx, y, w: nw, h: nh }, InkRole::Fg).dim(face::DIM));
+    marks.push(Mark::new(MarkKind::Text { text: note, style: ns, x: tx, y, w: nw, h: nh }, InkRole::Fg));
     let mut c = Composition::of(marks);
     if let Some(a) = g.action.clone() {
         c.hits.push(Hit { rect: (0.0, 0.0, c.size.0, c.size.1), action: a });

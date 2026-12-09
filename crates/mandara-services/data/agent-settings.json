@@ -1751,6 +1751,17 @@
     "values": []
   },
   {
+    "path": "/plugins/settings/soundscapes/bar_timer",
+    "section": "Plugins",
+    "group": "Soundscapes",
+    "label": "Sleep timer in the bar",
+    "help": "Show the minutes left next to the playing indicator",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
     "path": "/plugins/settings/tray/show_icons",
     "section": "Plugins",
     "group": "System tray",
@@ -2657,17 +2668,6 @@
     "group": "Color picker",
     "label": "Open the panel after picking",
     "help": "Show formats, ramp and contrast for the new color",
-    "kind": "bool",
-    "minimum": null,
-    "maximum": null,
-    "values": []
-  },
-  {
-    "path": "/plugins/settings/soundscapes/bar_timer",
-    "section": "Plugins",
-    "group": "Soundscapes",
-    "label": "Sleep timer in the bar",
-    "help": "Show the minutes left next to the playing indicator",
     "kind": "bool",
     "minimum": null,
     "maximum": null,
@@ -4835,7 +4835,6 @@
       "classic",
       "continuous",
       "pill",
-      "wavy",
       "segmented"
     ]
   },
@@ -12734,7 +12733,6 @@
       "classic",
       "continuous",
       "pill",
-      "wavy",
       "segmented"
     ]
   },

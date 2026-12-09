@@ -20,9 +20,9 @@ use super::lingo::Lingo;
 /// rings, a little stronger: they sit on a wallpaper, not a surface).
 const RING_D: [f32; 3] = [72.0, 54.0, 38.0];
 const RING_ALPHA: [f32; 3] = [0.1, 0.16, 0.26];
-const ICON: f32 = 20.0;
-const TITLE: f32 = 17.0;
-const HINT: f32 = 13.5;
+const ICON: f32 = 22.0;
+const TITLE: f32 = 18.0;
+const HINT: f32 = 14.0;
 /// The hint wraps at this width, at most this many lines.
 const HINT_W: f32 = 250.0;
 const HINT_LINES: usize = 2;
@@ -30,13 +30,13 @@ const HINT_LINES: usize = 2;
 /// for word breaks.
 const HINT_BALANCE: f32 = 1.12;
 const RING_GAP: f32 = 12.0;
-const LINE_GAP: f32 = 3.0;
-const BUTTON_GAP: f32 = 14.0;
-const BUTTON_H: f32 = 32.0;
-const BUTTON_PAD: f32 = 14.0;
-const BUTTON_ICON: f32 = 14.0;
-const BUTTON_ICON_GAP: f32 = 7.0;
-const BUTTON_TEXT: f32 = 13.0;
+const LINE_GAP: f32 = 4.0;
+const BUTTON_GAP: f32 = 16.0;
+const BUTTON_H: f32 = 38.0;
+const BUTTON_PAD: f32 = 16.0;
+const BUTTON_ICON: f32 = 16.0;
+const BUTTON_ICON_GAP: f32 = 8.0;
+const BUTTON_TEXT: f32 = 14.0;
 
 /// Why a widget has nothing to show, in the widget's own words.
 #[derive(Clone, Debug, PartialEq)]
@@ -157,7 +157,7 @@ mod tests {
         let (x, y, w, h) = c.hits[0].rect;
         assert!(x >= -0.01 && y > 0.0 && x + w <= c.size.0 + 0.01 && y + h <= c.size.1 + 0.01);
         // The hint breaks into two even lines, not a line and a lone word.
-        let hint: Vec<f32> = c.marks.iter().filter_map(|m| match &m.kind { MarkKind::Text { style, w, .. } if (style.size - HINT).abs() < 0.01 => Some(*w), _ => None }).collect();
+        let hint: Vec<f32> = c.marks.iter().filter_map(|m| match &m.kind { MarkKind::Text { style, w, .. } if m.ink == InkRole::Fg && (style.size - HINT).abs() < 0.01 => Some(*w), _ => None }).collect();
         assert_eq!(hint.len(), 2);
         assert!(hint[1] > hint[0] * 0.6, "{hint:?}");
     }

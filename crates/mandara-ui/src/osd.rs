@@ -1,7 +1,8 @@
-//! On-screen displays: a small `mandara-osd` layer surface showing an
-//! elegant chromatic-glass pill (icon chip, spring-animated level bar and a
-//! tabular value). It springs in, follows live changes, fades out after
-//! `osd.hold_ms` and then the surface is destroyed (nothing stays mapped).
+//! On-screen displays: a small `mandara-osd` layer surface showing a
+//! compact tonal card (a glyph seat, the label, a large tabular value and a
+//! real meter for levels). It springs in, follows live changes, fades out
+//! after `osd.hold_ms` and then the surface is destroyed (nothing stays
+//! mapped).
 //!
 //! Kinds: volume, microphone, brightness, keyboard layout, Caps / Num /
 //! Scroll Lock, keyboard backlight, now playing, power profile, do not
@@ -23,7 +24,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer};
-use gpui::{App, AppContext as _, Context, Entity, FontWeight, Global, IntoElement, ParentElement, Render, Styled, Window, WindowHandle, div, prelude::FluentBuilder as _, px};
+use gpui::{AnyElement, App, AppContext as _, Context, Div, Entity, FontWeight, Global, IntoElement, ParentElement, Render, Styled, Window, WindowHandle, div, prelude::FluentBuilder as _, px};
 use mandara_config::{OsdPosition, ShellConfig};
 use mandara_core::{FrameClock, InputMaskRegistry, LayerSurfaceSpec, SpringConfig, SpringValue, SurfaceRole, ToGpui, oklab_gradient};
 use mandara_i18n::{t, tf, tk};
@@ -33,6 +34,7 @@ use mandara_services::backlight;
 use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::fonts::{fonts, tabular_nums};
 use crate::hub::Hub;
 use crate::icons::{ICON_NAMES, icon};
@@ -51,48 +53,55 @@ const CLOSE_PRESENCE: f32 = 0.01;
 const PRESENCE_OVERSHOOT_MAX: f32 = 1.2;
 const ENTER_TRAVEL_PX: f32 = 18.0;
 const CENTER_TRAVEL_FACTOR: f32 = 0.5;
-/// Icon chip metrics and gradients.
-const CHIP_PX: f32 = 38.0;
-const CHIP_ICON_PX: f32 = 19.0;
-const CHIP_GRADIENT_DEG: f32 = 135.0;
-const CHIP_GLOW_ALPHA: f32 = 0.30;
-const CHIP_GLOW_BLUR_PX: f32 = 10.0;
-/// Muted chip / level-bar tints (from → to).
-const MUTED_CHIP_ALPHAS: (f32, f32) = (0.22, 0.14);
+/// The floating card's metrics at scale 1: the outer corner radius
+/// (Material 3 Expressive's rounded-rectangle card), the glyph seat's
+/// radius / side and the glyph inside it.
+const CARD_RADIUS_PX: f32 = 24.0;
+const SEAT_RADIUS_PX: f32 = 14.0;
+const SEAT_PX: f32 = 38.0;
+const SEAT_GLYPH_PX: f32 = 20.0;
+/// Muted level-bar tints (from → to).
 const MUTED_BAR_ALPHAS: (f32, f32) = (0.40, 0.28);
 /// Levels above 100 % (+ this slack) render as "boosted" (amber).
 const BOOST_THRESHOLD: f32 = 1.0005;
 /// Highest level drawn (boosted volume).
 const MAX_LEVEL: f32 = 1.5;
-/// Value column min width and body gaps, in px.
+/// Value column min width and the card's inner gaps, in px: the seat to the
+/// text column, between text lines, and between the title row and its meter.
 const VALUE_MIN_W_PX: f32 = 44.0;
-const BODY_GAP_PX: f32 = 7.0;
+const SEAT_GAP_PX: f32 = 12.0;
 const TITLE_GAP_PX: f32 = 1.0;
-/// Pill padding (chip side / far side) and chip gap, in px.
+const BODY_GAP_PX: f32 = 4.0;
+/// The hero numeral's line height: tight, so headline-size digits fit the
+/// card beside the meter. Stacked lines use a tighter leading than GPUI's
+/// default golden one for the same reason.
+const HERO_LEADING: f32 = 1.0;
+const COMPACT_LEADING: f32 = 1.25;
+/// Card padding (seat side / far side), in px.
 const PILL_PAD_START_PX: f32 = 8.0;
-const PILL_PAD_END_PX: f32 = 20.0;
-const PILL_GAP_PX: f32 = 12.0;
+const PILL_PAD_END_PX: f32 = 16.0;
 /// Pill sheen: lightness lift at the top (dark / light) and drop at the bottom.
 const SHEEN_TOP_DARK: f32 = 0.02;
 const SHEEN_TOP_LIGHT: f32 = 0.01;
 const SHEEN_BOTTOM: f32 = -0.008;
-/// CSS gradient angles, in degrees.
+/// CSS gradient angles, in degrees (the half turn mirrors a fill in RTL).
 const TOP_TO_BOTTOM_DEG: f32 = 180.0;
 const LEFT_TO_RIGHT_DEG: f32 = 90.0;
 const BOTTOM_TO_TOP_DEG: f32 = 0.0;
-/// Level bar: thickness, track alpha (dark / light), tip glow.
+const HALF_TURN_DEG: f32 = 180.0;
+/// Level bar: thickness and track alpha (dark / light).
 const LEVEL_BAR_H_PX: f32 = 6.0;
 const TRACK_ALPHA_DARK: f32 = 0.10;
 const TRACK_ALPHA_LIGHT: f32 = 0.08;
-const TIP_GLOW_MIN_LEVEL: f32 = 0.02;
-const TIP_GLOW_ALPHA: f32 = 0.35;
-const TIP_GLOW_BLUR_PX: f32 = 6.0;
-/// On/off badge metrics and tint (dark / light).
+/// State pill metrics: height, side padding, status glyph and its gap, and
+/// the text bump over a label.
 const BADGE_H_PX: f32 = 24.0;
-const BADGE_PAD_PX: f32 = 11.0;
+const BADGE_PAD_PX: f32 = 9.0;
+const BADGE_ICON_PX: f32 = 12.0;
+const BADGE_GAP_PX: f32 = 4.0;
 const BADGE_TEXT_BUMP_PX: f32 = 0.5;
-const BADGE_ALPHA_DARK: f32 = 0.18;
-const BADGE_ALPHA_LIGHT: f32 = 0.13;
+/// Tint behind a "Low" state pill.
+const WARN_TINT_ALPHA: f32 = 0.16;
 /// Default brightness step and percent scale for the commands.
 const DEFAULT_STEP_PERCENT: f32 = 5.0;
 const PERCENT: f32 = 100.0;
@@ -815,7 +824,7 @@ impl Render for OsdView {
     }
 }
 
-/// Look settings shared by both pill shapes.
+/// Look settings shared by both card shapes.
 #[derive(Copy, Clone)]
 struct Look {
     scale: f32,
@@ -824,25 +833,24 @@ struct Look {
     rim: f32,
 }
 
-fn chip(event: &OsdEvent, palette: &MandaraPalette, s: f32) -> impl IntoElement {
-    let accent = readable(palette.primary, palette);
-    let dim = event.muted;
-    let (chip_from, chip_to) = if dim {
-        (palette.on_surface_variant.with_alpha(MUTED_CHIP_ALPHAS.0), palette.on_surface_variant.with_alpha(MUTED_CHIP_ALPHAS.1))
+/// The glyph seat: the card's one strong tone (the primary container with
+/// the primary glyph) while the OSD is on, and a quiet high surface with a
+/// muted glyph when it is off or muted (the value says so in words too).
+fn seat(event: &OsdEvent, palette: &MandaraPalette, s: f32) -> impl IntoElement {
+    let (fill, ink) = if event.muted {
+        (palette.surface_container_high, palette.on_surface_variant)
     } else {
-        (palette.primary, partner(palette.primary).with_lightness(palette.primary.lightness()))
+        (palette.primary_container, readable(palette.primary, palette))
     };
-    let chip_fg = if dim { palette.on_surface_variant } else { palette.on_primary };
     div()
-        .size(px(CHIP_PX * s))
+        .size(px(SEAT_PX * s))
         .flex_none()
-        .rounded_full()
-        .bg(oklab_gradient(CHIP_GRADIENT_DEG, chip_from, chip_to))
-        .when(!dim, |el| el.shadow(vec![crate::plugins::panel_fx::glow(accent.with_alpha(CHIP_GLOW_ALPHA), CHIP_GLOW_BLUR_PX * s, 0.0, 1.0)]))
+        .rounded(px(crate::style::radius(SEAT_RADIUS_PX) * s))
+        .bg(fill.hsla())
         .flex()
         .items_center()
         .justify_center()
-        .child(icon(event.icon(), CHIP_ICON_PX * s, chip_fg))
+        .child(icon(event.icon(), SEAT_GLYPH_PX * s, ink))
 }
 
 /// The level bar's gradient: muted grey, boosted amber, else the accent.
@@ -858,103 +866,222 @@ fn level_colors(event: &OsdEvent, level: f32, palette: &MandaraPalette) -> (Colo
     }
 }
 
+/// The card's fill: the low tonal surface, sheened top to bottom, at the
+/// person's opacity.
 fn pill_fill(palette: &MandaraPalette, opacity: f32) -> (Color, Color) {
-    let fill = crate::shell::frame_color(palette);
-    let fill = fill.with_alpha(fill.alpha() * opacity);
+    let fill = palette.surface_container_low.with_alpha(opacity.clamp(0.0, 1.0));
     (fill.lighten(if palette.is_dark { SHEEN_TOP_DARK } else { SHEEN_TOP_LIGHT }), fill.lighten(SHEEN_BOTTOM))
 }
 
 fn pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraPalette, look: Look) -> impl IntoElement {
     let s = look.scale;
-    let dim = event.muted;
-    let value = event.value();
     let sz = |v: f32| px(v * s);
     let body = match event.body() {
-        Body::Label => div()
-            .flex_1()
-            .min_w(px(0.0))
-            .flex()
-            .flex_col()
-            .gap(sz(TITLE_GAP_PX))
-            .child(div().text_size(sz(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(event.title()))
-            .child(div().text_size(sz(text::TITLE)).font_weight(FontWeight::SEMIBOLD).truncate().child(if event.label.is_empty() { t("Unknown").to_string() } else { event.label.clone() })),
-        Body::Toggle => div()
-            .flex_1()
-            .min_w(px(0.0))
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap(sz(BODY_GAP_PX))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(0.0))
-                    .flex()
-                    .flex_col()
-                    .gap(sz(TITLE_GAP_PX))
-                    .child(div().text_size(sz(text::BODY)).font_weight(FontWeight::SEMIBOLD).truncate().child(event.title()))
-                    .when(!event.label.is_empty(), |el| el.child(div().text_size(sz(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(event.label.clone()))),
-            )
-            .child(state_badge(value, !dim, palette, s)),
-        Body::Level => {
-            let (from, to, warn) = level_colors(event, level, palette);
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .gap(sz(BODY_GAP_PX))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(div().text_size(sz(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).truncate().child(event.title()))
-                        .when(look.show_value, |el| {
-                            el.child(
-                                div()
-                                    .min_w(sz(VALUE_MIN_W_PX))
-                                    .flex()
-                                    .justify_end()
-                                    .text_size(sz(text::BODY))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .font_features(tabular_nums())
-                                    .text_color(if warn && !dim { readable(palette.warning_amber, palette).hsla() } else { palette.on_surface.hsla() })
-                                    .child(value),
-                            )
-                        }),
-                )
-                .child(level_bar(level.clamp(0.0, 1.0), from, to, palette, s, false))
-        }
+        Body::Label => label_body(event, palette, s),
+        Body::Toggle => toggle_body(event, palette, s),
+        Body::Level => level_body(event, level, palette, look, s),
     };
     let (top, bottom) = pill_fill(palette, look.opacity);
     div()
         .w(sz(PILL_W))
         .h(sz(PILL_H))
-        .rounded_full()
+        .rounded(px(crate::style::radius(CARD_RADIUS_PX) * s))
         .bg(oklab_gradient(TOP_TO_BOTTOM_DEG, top, bottom))
         .border(px(crate::plugins::panel_fx::edge_px()))
         .border_color(surface_edge(palette, look.rim).hsla())
         .shadow(elevation(palette, presence.clamp(0.0, 1.0)))
-        .pl(sz(PILL_PAD_START_PX))
-        .pr(sz(PILL_PAD_END_PX))
-        .flex()
+        .pad_start(sz(PILL_PAD_START_PX))
+        .pad_end(sz(PILL_PAD_END_PX))
+        .row()
         .items_center()
-        .gap(sz(PILL_GAP_PX))
-        .child(chip(event, palette, s))
+        .gap(sz(SEAT_GAP_PX))
+        .child(seat(event, palette, s))
         .child(body)
 }
 
-/// Left / right: chip on top, a vertical level bar filling upwards, the
+/// A title and its detail: the detail is the hero, except for now playing,
+/// where the track leads and the artist follows.
+fn label_body(event: &OsdEvent, palette: &MandaraPalette, s: f32) -> Div {
+    let (overline, hero) = match event.kind {
+        OsdKind::Media => (event.label.clone(), event.title()),
+        // A custom OSD's title is its message: show it whole, without an
+        // "Unknown" detail, when the script gave no text.
+        OsdKind::Custom if event.label.is_empty() => (String::new(), event.title()),
+        _ => (event.title(), if event.label.is_empty() { t("Unknown").to_string() } else { event.label.clone() }),
+    };
+    // A custom OSD switched off says so in words, not only through its
+    // dimmed seat: a small icon-and-word tag beside the text.
+    let off = event.kind == OsdKind::Custom && event.muted;
+    div()
+        .flex_1()
+        .min_w(px(0.0))
+        .flex()
+        .flex_col()
+        .gap(px(TITLE_GAP_PX * s))
+        .text_start()
+        .when(!overline.is_empty(), |el| {
+            el.child(
+                div()
+                    .line_height(gpui::relative(COMPACT_LEADING))
+                    .text_size(px(text::LABEL * s))
+                    .text_color(palette.on_surface_variant.hsla())
+                    .truncate()
+                    .child(overline),
+            )
+        })
+        .child(
+            div()
+                .row()
+                .items_center()
+                .gap(px(BODY_GAP_PX * s))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .line_height(gpui::relative(COMPACT_LEADING))
+                        .text_size(px(text::TITLE * s))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
+                        .truncate()
+                        .child(hero),
+                )
+                .when(off, |el| {
+                    el.child(
+                        div()
+                            .flex_none()
+                            .row()
+                            .items_center()
+                            .gap(px(BADGE_GAP_PX * s))
+                            .text_size(px(text::LABEL * s))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(palette.on_surface_variant.hsla())
+                            .child(icon("minus", BADGE_ICON_PX * s, palette.on_surface_variant))
+                            .child(t("Off")),
+                    )
+                }),
+        )
+}
+
+/// A title, an optional detail and the state as an icon-and-word pill.
+fn toggle_body(event: &OsdEvent, palette: &MandaraPalette, s: f32) -> Div {
+    div()
+        .flex_1()
+        .min_w(px(0.0))
+        .row()
+        .items_center()
+        .justify_between()
+        .gap(px(BODY_GAP_PX * s))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(TITLE_GAP_PX * s))
+                .text_start()
+                .child(
+                    div()
+                        .line_height(gpui::relative(COMPACT_LEADING))
+                        .text_size(px(text::TITLE * s))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
+                        .truncate()
+                        .child(event.title()),
+                )
+                .when(!event.label.is_empty(), |el| {
+                    // The night light's temperature is a number with a unit:
+                    // keep it left to right inside a right-to-left card.
+                    let supporting = if event.kind == OsdKind::NightLight { ltr_isolate(&event.label) } else { event.label.clone() };
+                    el.child(
+                        div()
+                            .line_height(gpui::relative(COMPACT_LEADING))
+                            .text_size(px(text::LABEL * s))
+                            .text_color(palette.on_surface_variant.hsla())
+                            .truncate()
+                            .child(supporting),
+                    )
+                }),
+        )
+        .child(state_badge(event.value(), !event.muted, palette, s))
+}
+
+/// A title row with the hero numeral and a real meter underneath.
+fn level_body(event: &OsdEvent, level: f32, palette: &MandaraPalette, look: Look, s: f32) -> Div {
+    let (from, to, warn) = level_colors(event, level, palette);
+    let low = event.kind == OsdKind::Battery && event.muted;
+    let value = event.value();
+    let ink = if warn && !event.muted { readable(palette.warning_amber, palette) } else { palette.on_surface };
+    // A percentage is the hero at headline size; a word ("Muted") stays at
+    // title size so a long translation never crowds the label out.
+    let hero_px = if value.ends_with('%') { text::HEADLINE } else { text::TITLE };
+    // Without the numeric readout the state still needs its word: a low
+    // battery and a muted level keep a small pill.
+    let state = if low {
+        Some(state_word(t("Low").to_string(), palette.warning_amber.with_alpha(WARN_TINT_ALPHA), readable(palette.warning_amber, palette), s))
+    } else if event.muted && !look.show_value {
+        Some(state_word(value.clone(), palette.surface_container_high, palette.on_surface_variant, s))
+    } else {
+        None
+    };
+    div()
+        .flex_1()
+        .min_w(px(0.0))
+        .flex()
+        .flex_col()
+        .gap(px(BODY_GAP_PX * s))
+        .child(
+            div()
+                .row()
+                .items_center()
+                .justify_between()
+                .gap(px(BODY_GAP_PX * s))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .row()
+                        .items_center()
+                        .gap(px(BODY_GAP_PX * s))
+                        .child(
+                            div()
+                                .text_size(px(text::BODY_S * s))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(palette.on_surface_variant.hsla())
+                                .text_start()
+                                .truncate()
+                                .child(event.title()),
+                        )
+                        .when_some(state, |el, chip| el.child(chip)),
+                )
+                .when(look.show_value, |el| {
+                    el.child(
+                        div()
+                            .flex_none()
+                            .min_w(px(VALUE_MIN_W_PX * s))
+                            .text_end()
+                            .font_features(tabular_nums())
+                            .line_height(gpui::relative(HERO_LEADING))
+                            .text_size(px(hero_px * s))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(ink.hsla())
+                            .child(ltr_isolate(&value)),
+                    )
+                }),
+        )
+        .child(level_bar(level.clamp(0.0, 1.0), from, to, palette, s, false))
+}
+
+/// Left / right: the seat on top, a vertical meter filling the card, the
 /// value at the bottom.
 fn vertical_pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraPalette, look: Look) -> impl IntoElement {
     let s = look.scale;
     let (from, to, warn) = level_colors(event, level, palette);
     let (top, bottom) = pill_fill(palette, look.opacity);
+    let ink = if warn && !event.muted { readable(palette.warning_amber, palette) } else { palette.on_surface };
     div()
         .w(px(VPILL_W * s))
         .h(px(VPILL_H * s))
-        .rounded_full()
+        .rounded(px(crate::style::radius(CARD_RADIUS_PX) * s))
         .bg(oklab_gradient(TOP_TO_BOTTOM_DEG, top, bottom))
         .border(px(crate::plugins::panel_fx::edge_px()))
         .border_color(surface_edge(palette, look.rim).hsla())
@@ -964,22 +1091,26 @@ fn vertical_pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraP
         .flex_col()
         .items_center()
         .gap(px(VPILL_GAP_PX * s))
-        .child(chip(event, palette, s))
+        .child(seat(event, palette, s))
         .child(div().flex_1().min_h(px(0.0)).child(level_bar(level.clamp(0.0, 1.0), from, to, palette, s, true)))
         .when(look.show_value, |el| {
             el.child(
                 div()
-                    .text_size(px(text::LABEL * s))
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .w_full()
+                    .text_center()
+                    .truncate()
                     .font_features(tabular_nums())
-                    .text_color(if warn && !event.muted { readable(palette.warning_amber, palette).hsla() } else { palette.on_surface.hsla() })
-                    .child(format!("{}", (level * PERCENT).round() as i32)),
+                    .text_size(px(text::BODY * s))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(ink.hsla())
+                    .child(ltr_isolate(&event.value())),
             )
         })
 }
 
-/// A slim rounded track with an OKLab gradient fill and a soft glowing tip.
-fn level_bar(v: f32, from: Color, to: Color, palette: &MandaraPalette, s: f32, vertical: bool) -> impl IntoElement {
+/// A slim rounded track with an OKLab gradient fill. The fill starts at the
+/// reading start (the right in RTL) and its gradient turns with it.
+fn level_bar(v: f32, from: Color, to: Color, palette: &MandaraPalette, s: f32, vertical: bool) -> AnyElement {
     let h = LEVEL_BAR_H_PX * s;
     let v = v.clamp(0.0, 1.0);
     let track_ink = palette.on_surface.with_alpha(if palette.is_dark { TRACK_ALPHA_DARK } else { TRACK_ALPHA_LIGHT });
@@ -990,10 +1121,7 @@ fn level_bar(v: f32, from: Color, to: Color, palette: &MandaraPalette, s: f32, v
         return crate::components::progress::bar(v, h, from, to, track_ink, design).into_any_element();
     }
     let track = track_ink.hsla();
-    let fill = div()
-        .rounded_full()
-        .min_w(px(if v > 0.0 { h } else { 0.0 }))
-        .when(v > TIP_GLOW_MIN_LEVEL, |el| el.shadow(vec![crate::plugins::panel_fx::glow(to.with_alpha(TIP_GLOW_ALPHA), TIP_GLOW_BLUR_PX * s, 0.0, 0.0)]));
+    let fill = div().rounded_full().min_w(px(if v > 0.0 { h } else { 0.0 }));
     if vertical {
         div()
             .w(px(h))
@@ -1006,24 +1134,51 @@ fn level_bar(v: f32, from: Color, to: Color, palette: &MandaraPalette, s: f32, v
             .child(fill.w_full().h(gpui::relative(v)).min_h(px(if v > 0.0 { h } else { 0.0 })).bg(oklab_gradient(BOTTOM_TO_TOP_DEG, from, to)))
             .into_any_element()
     } else {
-        div().w_full().h(px(h)).rounded_full().bg(track).child(fill.h_full().w(gpui::relative(v)).bg(oklab_gradient(LEFT_TO_RIGHT_DEG, from, to))).into_any_element()
+        let angle = if crate::bidi::rtl() { LEFT_TO_RIGHT_DEG + HALF_TURN_DEG } else { LEFT_TO_RIGHT_DEG };
+        div()
+            .w_full()
+            .h(px(h))
+            .rounded_full()
+            .bg(track)
+            .row()
+            .child(fill.h_full().w(gpui::relative(v)).bg(oklab_gradient(angle, from, to)))
+            .into_any_element()
     }
 }
 
+/// The on / off state as an icon and a word in a tonal pill (never colour
+/// alone).
 fn state_badge(label: String, on: bool, palette: &MandaraPalette, s: f32) -> impl IntoElement {
-    let accent = readable(palette.primary, palette);
-    let tint = if on { accent } else { palette.on_surface_variant };
+    let ink = if on { palette.on_surface } else { palette.on_surface_variant };
     div()
         .h(px(BADGE_H_PX * s))
         .px(px(BADGE_PAD_PX * s))
         .flex_none()
         .rounded_full()
-        .bg(tint.with_alpha(if palette.is_dark { BADGE_ALPHA_DARK } else { BADGE_ALPHA_LIGHT }).hsla())
+        .bg(palette.surface_container_high.hsla())
+        .row()
+        .items_center()
+        .gap(px(BADGE_GAP_PX * s))
+        .text_size(px((text::LABEL + BADGE_TEXT_BUMP_PX) * s))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(ink.hsla())
+        .child(icon(if on { "check" } else { "minus" }, BADGE_ICON_PX * s, ink))
+        .child(label)
+}
+
+/// A small word pill for a state the meter can't say on its own.
+fn state_word(label: String, fill: Color, ink: Color, s: f32) -> Div {
+    div()
+        .h(px(BADGE_H_PX * s))
+        .px(px(BADGE_PAD_PX * s))
+        .flex_none()
+        .rounded_full()
+        .bg(fill.hsla())
         .flex()
         .items_center()
         .text_size(px((text::LABEL + BADGE_TEXT_BUMP_PX) * s))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(tint.hsla())
+        .text_color(ink.hsla())
         .child(label)
 }
 

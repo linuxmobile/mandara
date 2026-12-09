@@ -27,10 +27,10 @@ const BIT_WEIGHTS: [u32; 4] = [8, 4, 2, 1];
 mod words;
 use words::phrase;
 
-fn text(marks: &mut Vec<Mark>, value: &str, role: FontRole, size: f32, center: f32, y: f32, ink: InkRole, m: &mut dyn Measure) -> f32 {
+fn text(marks: &mut Vec<Mark>, value: &str, role: FontRole, size: f32, center: f32, y: f32, ink: InkRole, alpha: f32, m: &mut dyn Measure) -> f32 {
     let font = style(role, size, face::MEDIUM);
     let (w, h) = m.measure(value, &font);
-    marks.push(Mark::new(MarkKind::Text { text: value.into(), style: font, x: center - w / 2.0, y, w, h }, ink));
+    marks.push(Mark::new(MarkKind::Text { text: value.into(), style: font, x: center - w / 2.0, y, w, h }, ink).dim(alpha));
     h
 }
 
@@ -51,9 +51,9 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, m: &mut dyn Measure) -> 
         let lines = wrap(&words, &font, WORD_WIDTH * k, WORD_LINES, m);
         let mut y = 0.0;
         for value in lines {
-            y += text(&mut marks, &value, c.look.font, WORD_SIZE * k, WORD_WIDTH * k / 2.0, y, InkRole::Fg, m);
+            y += text(&mut marks, &value, c.look.font, WORD_SIZE * k, WORD_WIDTH * k / 2.0, y, InkRole::Fg, 1.0, m);
         }
-        text(&mut marks, &s.time, FontRole::Mono, CAPTION * k, WORD_WIDTH * k / 2.0, y + CAPTION_GAP * k, InkRole::Accent, m);
+        text(&mut marks, &s.time, FontRole::Mono, CAPTION * k, WORD_WIDTH * k / 2.0, y + CAPTION_GAP * k, InkRole::Accent, 1.0, m);
         return marks;
     }
     let width = (DIGIT_W * 4.0 + DIGIT_GAP * 2.0 + PAIR_GAP) * k;
@@ -66,13 +66,13 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, m: &mut dyn Measure) -> 
                 let on = digit & weight != 0;
                 marks.push(Mark::new(MarkKind::Disc { c: (center, (row as f32 + 0.5) * BIT_PITCH * k), r: BIT_R * k }, if on { InkRole::Accent } else { InkRole::Fg }).dim(if on { 1.0 } else { MUTED }));
             }
-            text(&mut marks, &value, FontRole::Mono, CAPTION * k, center, BIT_PITCH * BIT_WEIGHTS.len() as f32 * k, InkRole::Fg, m);
+            text(&mut marks, &value, FontRole::Mono, CAPTION * k, center, BIT_PITCH * BIT_WEIGHTS.len() as f32 * k, InkRole::Fg, 1.0, m);
         } else {
             let tube = c.face == ClockFace::Nixie;
             marks.push(Mark::new(MarkKind::Rect { x, y: 0.0, w: DIGIT_W * k, h: DIGIT_H * k, radius: if tube { DIGIT_W / 2.0 } else { RADIUS } * k, width: if tube { STROKE * k } else { 0.0 } }, if tube { InkRole::Accent } else { InkRole::Plate }).flat());
             let font = style(FontRole::Mono, DIGIT_SIZE * k, face::MEDIUM);
             let (_, h) = m.measure(&value, &font);
-            text(&mut marks, &value, FontRole::Mono, DIGIT_SIZE * k, center, (DIGIT_H * k - h) / 2.0, if tube { InkRole::Accent } else { InkRole::OnPlate }, m);
+            text(&mut marks, &value, FontRole::Mono, DIGIT_SIZE * k, center, (DIGIT_H * k - h) / 2.0, if tube { InkRole::Accent } else { InkRole::OnPlate }, 1.0, m);
             if tube {
                 marks.push(Mark::new(MarkKind::Line { a: (x + RADIUS * k, DIGIT_H * k + STROKE * k), b: (x + (DIGIT_W - RADIUS) * k, DIGIT_H * k + STROKE * k), width: STROKE * k }, InkRole::Fg).dim(SOFT));
             } else {
@@ -82,7 +82,7 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, m: &mut dyn Measure) -> 
     }
     let y = if c.face == ClockFace::Binary { (BIT_PITCH * BIT_WEIGHTS.len() as f32 + CAPTION + CAPTION_GAP) * k } else { (DIGIT_H + CAPTION_GAP) * k };
     if !s.day_month.is_empty() {
-        text(&mut marks, &format!("{} · {}", s.weekday_short, s.day_month), c.look.font, CAPTION * k, width / 2.0, y, InkRole::Fg, m);
+        text(&mut marks, &format!("{} · {}", s.weekday_short, s.day_month), c.look.font, CAPTION * k, width / 2.0, y, InkRole::Fg, face::DIM, m);
     }
     marks
 }

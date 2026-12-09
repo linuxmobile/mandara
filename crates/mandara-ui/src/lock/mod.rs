@@ -68,6 +68,7 @@ use zeroize::{Zeroize as _, Zeroizing};
 
 use self::paint::{Font, TextPainter};
 use self::pam::{AuthPoll, AuthResult, AuthWorker, Authenticator, DemoAuthenticator, PamAuthenticator};
+use crate::components::tonal::Tonal;
 
 /// Fake PAM round-trip of the lock-screen preview.
 const DEMO_AUTH_DELAY: Duration = Duration::from_millis(450);
@@ -141,6 +142,54 @@ const COMPACT_CLOCK: f32 = 0.45;
 /// Stacked clock: line height relative to the digits and weight.
 const STACK_LINE: f32 = 0.86;
 const STACK_WEIGHT: u16 = 600;
+
+// ── The password entry (Material 3 Expressive) ──
+//
+// One designed pill: a tonal glyph seat at the reading start, the symbols'
+// fixed lane, and the action at the reading end. Metrics are logical px at
+// the 1080p reference: pads and gaps scale with the screen's unit, text and
+// stroke widths with the painter's scale, as elsewhere in the painter.
+
+/// Inner padding of the entry, the leading seat's side and the gap from
+/// the seat to the symbols.
+const FIELD_PAD: f32 = 18.0;
+const FIELD_SEAT: f32 = 32.0;
+const FIELD_GAP: f32 = 12.0;
+/// The action pill: its inset inside the entry, the gap to the symbols,
+/// the padding around its content, its label size and the glyph share of
+/// its height.
+const FIELD_INSET: f32 = 4.0;
+const ACTION_GAP: f32 = 8.0;
+const ACTION_PAD: f32 = 14.0;
+const ACTION_TEXT: f32 = 12.0;
+const ACTION_GLYPH_GAP: f32 = 5.0;
+const ACTION_GLYPH: f32 = 0.22;
+/// The narrowest lane the symbols may get, in text sizes: room for five
+/// symbols before the row scrolls. Below it the action pill drops its label.
+const MIN_LANE_SYMBOLS: f32 = 5.2;
+/// The visible focus ring, the soft halo outside it and their opacity.
+const FOCUS_RING: f32 = 2.0;
+const FOCUS_HALO: f32 = 5.0;
+const FOCUS_HALO_ALPHA: f32 = 0.10;
+const ERROR_HALO_ALPHA: f32 = 0.14;
+/// The Glass entry's tonal fill opacity.
+const FIELD_TINT: f32 = 0.86;
+/// The Underline entry's hairline.
+const UNDERLINE_H: f32 = 2.0;
+/// Space between the entry and the first status line, and between lines.
+const NOTE_TOP: f32 = 14.0;
+const NOTE_GAP: f32 = 6.0;
+/// A status line: its text size, glyph diameter and the gap between them.
+const NOTE_TEXT: f32 = 13.0;
+const NOTE_ICON: f32 = 15.0;
+const NOTE_ICON_GAP: f32 = 7.0;
+/// Clearance kept at both screen edges for a status line.
+const STATUS_EDGE: f32 = 24.0;
+/// The Caps Lock chip: icon inset, text inset and end padding.
+const CAPS_ICON_X: f32 = 14.0;
+const CAPS_TEXT_X: f32 = 26.0;
+const CAPS_PAD_END: f32 = 12.0;
+const CAPS_PAD_Y: f32 = 4.0;
 
 /// How long until the lock clock changes: the next second boundary when it
 /// shows seconds, else the next minute boundary, plus [`TICK_SLACK_MS`] so
@@ -1289,6 +1338,11 @@ impl LockScreen {
         let active = n > 0 || self.phase != Phase::Idle;
         let flash = self.flash.value().clamp(0.0, 1.0);
         let error = matches!(self.note, Some(Note::Error(_)));
+        // This painter only runs on the focused output, so the ring and halo
+        // are always shown; the ink turns coral on error, while the status
+        // words and glyph beside the field say why (never colour alone).
+        let focus_ink = if error { p.urgent_coral } else { p.primary };
+        let meridian = self.look.cfg.design == mandara_config::desktop::LockDesign::Meridian;
         let underline_ink = if flash > 0.01 {
             p.primary.mix(p.urgent_coral, flash)
         } else if error {
@@ -1298,106 +1352,201 @@ impl LockScreen {
         } else {
             p.outline
         };
-        if self.look.cfg.design == mandara_config::desktop::LockDesign::Meridian {
+        // The halo and ring: the entry's edge says it has focus, while the
+        // symbols and the status words say what is happening (never colour
+        // alone).
+        if !meridian && self.look.cfg.field_style != mandara_config::desktop::LockFieldStyle::Underline {
+            let halo = paint::rounded_rect(
+                px - FOCUS_HALO * s,
+                py - FOCUS_HALO * s,
+                pw + 2.0 * FOCUS_HALO * s,
+                ph + 2.0 * FOCUS_HALO * s,
+                radius + FOCUS_HALO * s,
+            );
+            let ink = if error { ERROR_HALO_ALPHA } else { FOCUS_HALO_ALPHA };
+            paint::fill(pm, &halo, &paint::solid(focus_ink, ink * alpha));
+        }
+        if meridian {
             paint::fill(pm, &paint::rounded_rect(px, py + ph, pw, unit, 0.0), &paint::solid(p.primary, alpha));
         } else {
             match self.look.cfg.field_style {
                 mandara_config::desktop::LockFieldStyle::Glass => {
                     if tokens.is_some() {
+                        // Preset designs sit on their own card: a flat tonal
+                        // field, with no glass fighting the card's edge.
                         paint::fill(pm, &pill, &paint::solid(p.surface_dim, alpha));
                         paint::stroke(pm, &pill, &paint::solid(p.outline, alpha * 0.5), unit);
                     } else {
-                        paint::soft_shadow(pm, px, py, pw, ph, radius, 18.0 * s, 0.32 * alpha);
-                        paint::fill(pm, &pill, &paint::solid(p.surface_container_high, 0.58 * alpha));
-                        let sheen = paint::linear((px, py), (px, py + ph), paint::skia(Color::hex("#ffffff"), 0.07 * alpha), paint::skia(Color::hex("#ffffff"), 0.0));
-                        paint::fill(pm, &pill, &sheen);
+                        paint::soft_shadow(pm, px, py, pw, ph, radius, 18.0 * s, 0.30 * alpha);
+                        paint::fill(pm, &pill, &paint::solid(p.surface_container_high, FIELD_TINT * alpha));
                         paint::glass_rim(pm, &pill, px, py, pw, ph, p.specular_rim_light, p.specular_rim_shadow, alpha, 1.0 * s);
                     }
                 }
                 mandara_config::desktop::LockFieldStyle::Solid => {
-                    paint::soft_shadow(pm, px, py, pw, ph, radius, 14.0 * s, 0.24 * alpha);
+                    paint::soft_shadow(pm, px, py, pw, ph, radius, 14.0 * s, 0.22 * alpha);
                     paint::fill(pm, &pill, &paint::solid(p.surface_container, 0.94 * alpha));
                     paint::stroke(pm, &pill, &paint::solid(p.outline, 0.55 * alpha), 1.0 * s);
                 }
                 mandara_config::desktop::LockFieldStyle::Outlined => {
-                    paint::fill(pm, &pill, &paint::solid(p.surface_container_high, 0.22 * alpha));
-                    paint::stroke(pm, &pill, &paint::solid(if active { p.primary } else { p.outline }, 0.85 * alpha), 1.5 * s);
+                    paint::fill(pm, &pill, &paint::solid(p.surface_container_high, 0.20 * alpha));
+                    paint::stroke(pm, &pill, &paint::solid(focus_ink, 0.9 * alpha), FOCUS_RING * s);
                 }
                 mandara_config::desktop::LockFieldStyle::Underline => {
-                    paint::fill(pm, &paint::rounded_rect(px, py + ph - 2.0 * s, pw, 2.0 * s, s), &paint::solid(underline_ink, alpha));
+                    paint::fill(
+                        pm,
+                        &paint::rounded_rect(px, py + ph - UNDERLINE_H * s, pw, UNDERLINE_H * s, UNDERLINE_H * s / 2.0),
+                        &paint::solid(underline_ink, alpha),
+                    );
                 }
+            }
+            // Glass and Solid keep their own edge; the ring is added on top.
+            if matches!(
+                self.look.cfg.field_style,
+                mandara_config::desktop::LockFieldStyle::Glass | mandara_config::desktop::LockFieldStyle::Solid
+            ) {
+                paint::stroke(pm, &pill, &paint::solid(focus_ink, 0.8 * alpha), FOCUS_RING * s);
             }
         }
         if flash > 0.01 && self.look.cfg.field_style != mandara_config::desktop::LockFieldStyle::Underline {
             paint::stroke(pm, &pill, &paint::solid(p.urgent_coral, flash * alpha), 1.6 * s);
         }
 
-        // Trailing button: lock glyph → arrow → spinner.
-        let bx = px + pw - ph / 2.0;
-        let by = py + ph / 2.0;
-        let br = ph / 2.0 - 6.0 * s;
-        if active {
-            let grad = paint::linear((bx - br, by - br), (bx + br, by + br), paint::skia(p.accent_gradient_start, alpha), paint::skia(p.accent_gradient_end, alpha));
-            paint::fill(pm, &paint::circle(bx, by, br), &grad);
-        }
-        let ink = if active { p.on_primary } else { p.on_surface_variant };
-        match self.phase {
-            Phase::Checking => {
-                let t = now.duration_since(self.started).as_secs_f32();
-                let a0 = t * 7.0;
-                let mut pb = tiny_skia::PathBuilder::new();
-                let rr = br * 0.48;
-                for i in 0..=24 {
-                    let a = a0 + i as f32 / 24.0 * std::f32::consts::PI * 1.4;
-                    let (x, y) = (bx + rr * a.cos(), by + rr * a.sin());
-                    if i == 0 { pb.move_to(x, y) } else { pb.line_to(x, y) }
-                }
-                let mut stroke = tiny_skia::Stroke { width: 2.2 * s, ..Default::default() };
-                stroke.line_cap = tiny_skia::LineCap::Round;
-                if let Some(path) = pb.finish() {
-                    pm.stroke_path(&path, &paint::solid(ink, alpha), &stroke, tiny_skia::Transform::identity(), None);
-                }
-            }
-            Phase::Unlocking => draw_check(pm, bx, by, br * 0.45, ink, alpha, s),
-            Phase::Idle if active => draw_arrow(pm, bx, by, br * 0.45, ink, alpha, s),
-            Phase::Idle => draw_padlock(pm, bx, by, br * 0.5, ink, alpha * 0.85, s),
-        }
-
-        // Symbols (or placeholder).
-        let field_l = px + 22.0 * s;
-        let field_r = bx - br - 12.0 * s;
-        let field_c = (field_l + field_r) / 2.0;
+        // The entry's two ends, in reading order: a tonal seat with the lock
+        // glyph at the start, the action pill at the end; the symbols keep
+        // the lane between them, anchored to its start edge, so typing never
+        // moves what came before. Meridian keeps its hairline and its round
+        // trailing button instead: no boxes.
         let text_px = PASSWORD_TEXT_PX * s;
+        let mid_y = py + ph / 2.0;
+        let (text_left, text_right, centred) = if meridian {
+            let bx = px + pw - ph / 2.0;
+            let br = ph / 2.0 - 6.0 * s;
+            if active {
+                let grad = paint::linear((bx - br, mid_y - br), (bx + br, mid_y + br), paint::skia(p.accent_gradient_start, alpha), paint::skia(p.accent_gradient_end, alpha));
+                paint::fill(pm, &paint::circle(bx, mid_y, br), &grad);
+            }
+            let ink = if active { p.on_primary } else { p.on_surface_variant };
+            match self.phase {
+                Phase::Checking => {
+                    let t = now.duration_since(self.started).as_secs_f32();
+                    draw_loading_arc(pm, bx, mid_y, br * 0.48, ink, alpha, s, t);
+                }
+                Phase::Unlocking => draw_check(pm, bx, mid_y, br * 0.45, ink, alpha, s),
+                Phase::Idle if active => draw_arrow(pm, bx, mid_y, br * 0.45, ink, alpha, s),
+                Phase::Idle => draw_padlock(pm, bx, mid_y, br * 0.5, ink, alpha * 0.85, s),
+            }
+            (px + 22.0 * s, bx - br - 12.0 * s, true)
+        } else {
+            let tonal = Tonal::of(&p);
+            let pad = FIELD_PAD * unit;
+            let inner_h = (ph - FIELD_INSET * 2.0 * s).max(0.0);
+            let seat = (FIELD_SEAT * unit).min(inner_h).max(0.0);
+            let seat_cx = if self.rtl { px + pw - pad - seat / 2.0 } else { px + pad + seat / 2.0 };
+            paint::fill(pm, &paint::circle(seat_cx, mid_y, seat / 2.0), &paint::solid(tonal.primary_container, 0.92 * alpha));
+            draw_padlock(pm, seat_cx, mid_y + seat * 0.05, seat * 0.24, tonal.on_primary_container, alpha, s);
+
+            let action_h = inner_h;
+            let action_font = Font { family: &self.fonts.ui, size: ACTION_TEXT * s, weight: 600, tabular: false, tracking: 0.01 };
+            let label = t("Unlock");
+            let (label_w, label_h) = self.text.measure(label, &action_font);
+            let glyph_r = action_h * ACTION_GLYPH;
+            let glyph_gap = ACTION_GLYPH_GAP * s;
+            // The label is dropped when it would leave the symbols fewer than
+            // [`MIN_LANE_SYMBOLS`] of room; the pill then carries its glyph only.
+            let lane_with_label = pw - pad * 2.0 - seat - (FIELD_GAP + ACTION_GAP) * unit - (glyph_r * 2.0 + glyph_gap + label_w + 2.0 * ACTION_PAD * unit);
+            let show_label = lane_with_label >= MIN_LANE_SYMBOLS * text_px;
+            let content_w = if show_label { glyph_r * 2.0 + glyph_gap + label_w } else { glyph_r * 2.0 };
+            let action_w = (content_w + 2.0 * ACTION_PAD * unit).max(action_h * 1.2);
+            let action_x = if self.rtl { px + pad } else { px + pw - pad - action_w };
+            let action_y = py + (ph - action_h) / 2.0;
+            let action = paint::rounded_rect(action_x, action_y, action_w, action_h, action_h / 2.0);
+            let busy = self.phase != Phase::Idle;
+            let filled = n > 0 || busy;
+            let (action_bg, action_ink) = if filled { (p.primary, p.on_primary) } else { (p.surface_container, p.on_surface_variant) };
+            paint::fill(pm, &action, &paint::solid(action_bg, alpha));
+            if !filled {
+                paint::stroke(pm, &action, &paint::solid(p.outline, 0.55 * alpha), 1.0 * s);
+            }
+            let content_x = action_x + (action_w - content_w) / 2.0;
+            let (glyph_cx, label_x) = if show_label && !self.rtl {
+                (content_x + glyph_r, content_x + glyph_r * 2.0 + glyph_gap)
+            } else if show_label {
+                (content_x + label_w + glyph_gap + glyph_r, content_x)
+            } else {
+                (content_x + glyph_r, content_x)
+            };
+            let glyph_cy = action_y + action_h / 2.0;
+            match self.phase {
+                Phase::Checking => {
+                    let t = now.duration_since(self.started).as_secs_f32();
+                    draw_loading_arc(pm, glyph_cx, glyph_cy, glyph_r * 0.9, action_ink, alpha, s, t);
+                }
+                Phase::Unlocking => draw_check(pm, glyph_cx, glyph_cy, glyph_r, action_ink, alpha, s),
+                Phase::Idle => draw_arrow_dir(pm, glyph_cx, glyph_cy, glyph_r, action_ink, alpha, s, if self.rtl { -1.0 } else { 1.0 }),
+            }
+            if show_label {
+                self.text.draw(pm, label, &action_font, label_x, glyph_cy - label_h / 2.0, action_ink, alpha);
+            }
+
+            let text_left = if self.rtl { action_x + action_w + ACTION_GAP * unit } else { seat_cx + seat / 2.0 + FIELD_GAP * unit };
+            let text_right = if self.rtl { seat_cx - seat / 2.0 - FIELD_GAP * unit } else { action_x - ACTION_GAP * unit };
+            (text_left, text_right.max(text_left + 1.0), false)
+        };
         if n == 0 && self.phase == Phase::Idle {
             let ph_font = Font { family: &self.fonts.ui, size: text_px, weight: 400, tabular: false, tracking: 0.0 };
-            let label = self.look.custom_prompt().unwrap_or_else(|| t("Enter password")).to_string();
-            let (_, lh) = self.text.measure(&label, &ph_font);
-            self.text.draw_centered(pm, &label, &ph_font, field_c, by - lh / 2.0, p.on_surface_variant, 0.75 * alpha);
+            let prompt = self.look.custom_prompt().unwrap_or_else(|| t("Enter password")).to_string();
+            let prompt = elide(&prompt, &ph_font, text_right - text_left, &mut self.text);
+            let (lw, lh) = self.text.measure(&prompt, &ph_font);
+            let lx = if centred {
+                (text_left + text_right) / 2.0 - lw / 2.0
+            } else if self.rtl {
+                text_right - lw
+            } else {
+                text_left
+            };
+            self.text.draw(pm, &prompt, &ph_font, lx, mid_y - lh / 2.0, p.on_surface_variant, 0.8 * alpha);
         }
         // Laid out in device pixels from a fixed start edge (the right in
         // right-to-left languages), so typing never moves earlier symbols.
-        self.draw_password_symbols(pm, (field_l, field_r, by), text_px, &p, alpha, now);
+        self.draw_password_symbols(pm, (text_left, text_right, mid_y), text_px, &p, alpha, now);
 
-        // Status line + Caps Lock.
-        let mut y = py + ph + 14.0 * s;
-        let note_font = Font { family: &self.fonts.ui, size: 14.0 * s, weight: 500, tabular: false, tracking: 0.0 };
+        // Status: an icon and words (never colour alone), then Caps Lock. A
+        // module's own message can be long: it is elided to the screen edges
+        // instead of running off them.
+        let mut y = py + ph + NOTE_TOP * s;
+        let note_font = Font { family: &self.fonts.ui, size: NOTE_TEXT * s, weight: 500, tabular: false, tracking: 0.0 };
+        let half = cx.min(fw - cx).max(0.0);
+        let status_max = (half * 2.0 - 2.0 * STATUS_EDGE * s - NOTE_ICON * s - NOTE_ICON_GAP * s).max(0.0);
         match &self.note {
-            Some(Note::Error(m)) => y += self.text.draw_centered(pm, m, &note_font, cx, y, p.urgent_coral, alpha).1 + 6.0 * s,
-            Some(Note::Info(m)) => y += self.text.draw_centered(pm, m, &note_font, cx, y, p.on_surface_variant, alpha).1 + 6.0 * s,
+            Some(note) => {
+                let (message, icon, ink) = match note {
+                    Note::Error(m) => (m.as_str(), StatusIcon::Alert, p.urgent_coral),
+                    Note::Info(m) => (m.as_str(), StatusIcon::Info, p.on_surface_variant),
+                };
+                let h = draw_status_line(&mut self.text, pm, cx, y, message, icon, ink, alpha, &note_font, s, self.rtl, status_max);
+                y += h + NOTE_GAP * s;
+            }
             None if self.phase == Phase::Checking => {
-                y += self.text.draw_centered(pm, t("Checking…"), &note_font, cx, y, p.on_surface_variant, alpha * 0.8).1 + 6.0 * s;
+                let h = draw_status_line(&mut self.text, pm, cx, y, t("Checking…"), StatusIcon::Pending, p.on_surface_variant, alpha * 0.85, &note_font, s, self.rtl, status_max);
+                y += h + NOTE_GAP * s;
             }
             None => {}
         }
         if self.keyboard.caps_lock {
             let caps = t("Caps Lock is on");
             let (cw, ch) = self.text.measure(caps, &note_font);
-            let chip_w = cw + 34.0 * s;
-            let chip_h = ch + 8.0 * s;
-            let chip = paint::rounded_rect(cx - chip_w / 2.0, y, chip_w, chip_h, chip_h / 2.0);
+            let chip_w = cw + (CAPS_TEXT_X + CAPS_PAD_END) * s;
+            let chip_h = ch + 2.0 * CAPS_PAD_Y * s;
+            let chip_x = cx - chip_w / 2.0;
+            let chip = paint::rounded_rect(chip_x, y, chip_w, chip_h, chip_h / 2.0);
             paint::fill(pm, &chip, &paint::solid(p.warning_amber, 0.16 * alpha));
-            paint::fill(pm, &paint::circle(cx - chip_w / 2.0 + 14.0 * s, y + chip_h / 2.0, 3.5 * s), &paint::solid(p.warning_amber, alpha));
-            self.text.draw(pm, caps, &note_font, cx - chip_w / 2.0 + 24.0 * s, y + 4.0 * s, p.warning_amber, alpha);
+            let (icon_x, text_x) = if self.rtl {
+                (chip_x + chip_w - CAPS_ICON_X * s, chip_x + chip_w - CAPS_TEXT_X * s - cw)
+            } else {
+                (chip_x + CAPS_ICON_X * s, chip_x + CAPS_TEXT_X * s)
+            };
+            draw_warning_glyph(pm, icon_x, y + chip_h / 2.0, 4.5 * s, p.warning_amber, alpha, s);
+            self.text.draw(pm, caps, &note_font, text_x, y + CAPS_PAD_Y * s, p.warning_amber, alpha);
         }
 
         // Footer: demo hint, keyboard layout.
@@ -1442,12 +1591,19 @@ fn round_stroke(width: f32) -> tiny_skia::Stroke {
 }
 
 fn draw_arrow(pm: &mut PixmapMut<'_>, cx: f32, cy: f32, r: f32, c: Color, alpha: f32, s: f32) {
+    draw_arrow_dir(pm, cx, cy, r, c, alpha, s, 1.0);
+}
+
+/// An arrow pointing `dir` (1 = right, -1 = left, the reading direction in
+/// right-to-left languages).
+#[expect(clippy::too_many_arguments, reason = "glyph centre, radius, ink and direction")]
+fn draw_arrow_dir(pm: &mut PixmapMut<'_>, cx: f32, cy: f32, r: f32, c: Color, alpha: f32, s: f32, dir: f32) {
     let mut pb = tiny_skia::PathBuilder::new();
-    pb.move_to(cx - r, cy);
-    pb.line_to(cx + r, cy);
-    pb.move_to(cx + r * 0.25, cy - r * 0.75);
-    pb.line_to(cx + r, cy);
-    pb.line_to(cx + r * 0.25, cy + r * 0.75);
+    pb.move_to(cx - r * dir, cy);
+    pb.line_to(cx + r * dir, cy);
+    pb.move_to(cx + r * 0.25 * dir, cy - r * 0.75);
+    pb.line_to(cx + r * dir, cy);
+    pb.line_to(cx + r * 0.25 * dir, cy + r * 0.75);
     if let Some(path) = pb.finish() {
         pm.stroke_path(&path, &line_paint(c, alpha), &round_stroke(2.2 * s), tiny_skia::Transform::identity(), None);
     }
@@ -1476,6 +1632,136 @@ fn draw_padlock(pm: &mut PixmapMut<'_>, cx: f32, cy: f32, r: f32, c: Color, alph
     pb.line_to(cx + sr, top);
     if let Some(path) = pb.finish() {
         pm.stroke_path(&path, &line_paint(c, alpha), &round_stroke(1.8 * s), tiny_skia::Transform::identity(), None);
+    }
+}
+
+/// The glyph beside a status line. The words carry the meaning; the glyph
+/// backs them up, so nothing depends on colour alone.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum StatusIcon {
+    Alert,
+    Info,
+    Pending,
+}
+
+/// Draws one status line (glyph + words) centred on `cx`; returns its
+/// height. In right-to-left languages the glyph comes first from the right.
+#[expect(clippy::too_many_arguments, reason = "a status line's place, text, glyph, ink, font and direction")]
+fn draw_status_line(text: &mut TextPainter, pm: &mut PixmapMut<'_>, cx: f32, y: f32, message: &str, icon: StatusIcon, ink: Color, alpha: f32, font: &Font<'_>, s: f32, rtl: bool, max_w: f32) -> f32 {
+    let message = elide(message, font, max_w, text);
+    let (tw, th) = text.measure(&message, font);
+    let d = NOTE_ICON * s;
+    let gap = NOTE_ICON_GAP * s;
+    let start = cx - (d + gap + tw) / 2.0;
+    let (glyph_cx, text_x) = if rtl { (start + tw + gap + d / 2.0, start) } else { (start + d / 2.0, start + d + gap) };
+    draw_status_glyph(pm, icon, glyph_cx, y + th / 2.0, d / 2.0, ink, alpha, s);
+    text.draw(pm, &message, font, text_x, y, ink, alpha);
+    th
+}
+
+/// `text` cut to fit `max` px, ending in an ellipsis when it had to be (a
+/// long custom prompt on a narrow field never runs under the action).
+/// The fitting prefix is found by bisection: widths grow with each added
+/// character, and shaping every prefix would cost a cache entry per letter
+/// on every frame the placeholder stands.
+fn elide(text: &str, font: &Font<'_>, max: f32, painter: &mut TextPainter) -> String {
+    if painter.measure(text, font).0 <= max {
+        return text.to_string();
+    }
+    if max <= 0.0 {
+        return String::new();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    // `lo` characters are known to fit (with the ellipsis); `hi` may not.
+    let (mut lo, mut hi) = (0usize, chars.len());
+    while lo < hi {
+        let mid = (lo + hi + 1).div_ceil(2);
+        let mut probe: String = chars[..mid].iter().collect();
+        probe.push('…');
+        if painter.measure(&probe, font).0 <= max {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    let mut out: String = chars[..lo].iter().collect();
+    out.push('…');
+    out
+}
+
+/// A ring with the mark of `icon` inside: an exclamation, an `i` or clock
+/// hands.
+#[expect(clippy::too_many_arguments, reason = "glyph centre, radius, ink and kind")]
+fn draw_status_glyph(pm: &mut PixmapMut<'_>, icon: StatusIcon, cx: f32, cy: f32, r: f32, c: Color, alpha: f32, s: f32) {
+    let ink = line_paint(c, alpha);
+    paint::stroke(pm, &paint::circle(cx, cy, r), &ink, 1.5 * s);
+    let dot = (1.1 * s).max(0.9);
+    match icon {
+        StatusIcon::Alert => {
+            let mut pb = tiny_skia::PathBuilder::new();
+            pb.move_to(cx, cy - r * 0.45);
+            pb.line_to(cx, cy + r * 0.1);
+            if let Some(path) = pb.finish() {
+                pm.stroke_path(&path, &ink, &round_stroke(1.6 * s), tiny_skia::Transform::identity(), None);
+            }
+            paint::fill(pm, &paint::circle(cx, cy + r * 0.48, dot), &ink);
+        }
+        StatusIcon::Info => {
+            paint::fill(pm, &paint::circle(cx, cy - r * 0.45, dot), &ink);
+            let mut pb = tiny_skia::PathBuilder::new();
+            pb.move_to(cx, cy - r * 0.08);
+            pb.line_to(cx, cy + r * 0.45);
+            if let Some(path) = pb.finish() {
+                pm.stroke_path(&path, &ink, &round_stroke(1.6 * s), tiny_skia::Transform::identity(), None);
+            }
+        }
+        StatusIcon::Pending => {
+            let mut pb = tiny_skia::PathBuilder::new();
+            pb.move_to(cx, cy);
+            pb.line_to(cx, cy - r * 0.5);
+            pb.move_to(cx, cy);
+            pb.line_to(cx + r * 0.4, cy + r * 0.18);
+            if let Some(path) = pb.finish() {
+                pm.stroke_path(&path, &ink, &round_stroke(1.6 * s), tiny_skia::Transform::identity(), None);
+            }
+        }
+    }
+}
+
+/// A small warning triangle beside the Caps Lock words.
+fn draw_warning_glyph(pm: &mut PixmapMut<'_>, cx: f32, cy: f32, r: f32, c: Color, alpha: f32, s: f32) {
+    let ink = line_paint(c, alpha);
+    let mut pb = tiny_skia::PathBuilder::new();
+    pb.move_to(cx, cy - r);
+    pb.line_to(cx + r, cy + r * 0.75);
+    pb.line_to(cx - r, cy + r * 0.75);
+    pb.close();
+    if let Some(path) = pb.finish() {
+        pm.stroke_path(&path, &ink, &round_stroke(1.3 * s), tiny_skia::Transform::identity(), None);
+    }
+    let mut pb = tiny_skia::PathBuilder::new();
+    pb.move_to(cx, cy - r * 0.35);
+    pb.line_to(cx, cy + r * 0.2);
+    if let Some(path) = pb.finish() {
+        pm.stroke_path(&path, &ink, &round_stroke(1.3 * s), tiny_skia::Transform::identity(), None);
+    }
+    paint::fill(pm, &paint::circle(cx, cy + r * 0.48, (0.9 * s).max(0.8)), &ink);
+}
+
+/// The loading arc: a share of a ring turning with `t` seconds.
+#[expect(clippy::too_many_arguments, reason = "arc centre, radius, ink and turn")]
+fn draw_loading_arc(pm: &mut PixmapMut<'_>, cx: f32, cy: f32, r: f32, c: Color, alpha: f32, s: f32, t: f32) {
+    let a0 = t * 7.0;
+    let mut pb = tiny_skia::PathBuilder::new();
+    for i in 0..=24 {
+        let a = a0 + i as f32 / 24.0 * std::f32::consts::PI * 1.4;
+        let (x, y) = (cx + r * a.cos(), cy + r * a.sin());
+        if i == 0 { pb.move_to(x, y) } else { pb.line_to(x, y) }
+    }
+    if let Some(path) = pb.finish() {
+        let mut stroke = tiny_skia::Stroke { width: 2.2 * s, ..Default::default() };
+        stroke.line_cap = tiny_skia::LineCap::Round;
+        pm.stroke_path(&path, &line_paint(c, alpha), &stroke, tiny_skia::Transform::identity(), None);
     }
 }
 

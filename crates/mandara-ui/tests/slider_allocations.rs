@@ -1,13 +1,12 @@
 //! Every thick-slider design paints its frames without allocating: the
-//! press spring (and the Wavy design's wave phase) reuse the held slider's
-//! entry, and the canvas-drawn pieces and wave dots are fixed arrays and
-//! iterators turned straight into bounds.
+//! press spring reuses the held slider's entry, and the canvas-drawn
+//! pieces are fixed arrays and iterators turned straight into bounds.
 
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
 use gpui::{ElementId, point, px};
-use mandara_ui::slider::{PieceKind, SliderDesign, pill_pieces, press_state, segment_pieces, wave_dots};
+use mandara_ui::slider::{PieceKind, SliderDesign, pill_pieces, press_state, segment_pieces};
 
 #[path = "support/allocations.rs"]
 mod allocations;
@@ -23,9 +22,9 @@ const WIDTHS: [f32; 2] = [180.0, 360.0];
 /// Everything one frame of `design` computes for painting, folded into a
 /// number so nothing is optimised away.
 fn frame(design: SliderDesign, key: &ElementId, now: Instant, width: f32, v: f32, rtl: bool) -> f32 {
-    let press = press_state(key, true, design == SliderDesign::Wavy, now);
+    let press = press_state(key, true, now);
     let origin = point(px(8.0), px(4.0));
-    let mut sum = press.amount + press.phase;
+    let mut sum = press.amount;
     match design {
         SliderDesign::Pill => {
             for piece in pill_pieces(width, v, press.amount) {
@@ -39,13 +38,9 @@ fn frame(design: SliderDesign, key: &ElementId, now: Instant, width: f32, v: f32
                 sum += f32::from(b.size.width) + if let PieceKind::Fill { t1, .. } = piece.kind { t1 } else { 0.0 };
             }
         }
-        SliderDesign::Wavy => {
-            for (x, y) in wave_dots(width, v, true, press.amount, press.phase) {
-                sum += if rtl { width - x } else { x } + y;
-            }
-        }
-        // The divs of these two carry no per-frame geometry of their own.
-        SliderDesign::Classic | SliderDesign::Continuous => sum += mandara_ui::slider::handle_width(&mandara_ui::slider::Size::Large.dims(), press.amount),
+        // The divs of these carry no per-frame geometry of their own. The
+        // legacy Wavy draws as Classic, so it is measured with them.
+        SliderDesign::Classic | SliderDesign::Continuous | SliderDesign::Wavy => sum += mandara_ui::slider::handle_width(&mandara_ui::slider::Size::Large.dims(), press.amount),
     }
     sum
 }
@@ -70,14 +65,14 @@ fn every_slider_design_paints_its_frames_without_allocating() {
         }
         // Released, the entry settles and is dropped.
         let mut t = start + FRAME * (FRAMES as u32 + 1);
-        while press_state(&key, false, design == SliderDesign::Wavy, t).moving {
+        while press_state(&key, false, t).moving {
             t += FRAME;
         }
     }
     // A positive control: collecting the same geometry does allocate.
     let control = allocations(|| {
-        black_box(wave_dots(360.0, 0.8, true, 1.0, 0.5).collect::<Vec<_>>());
         black_box(segment_pieces(360.0, 0.5).collect::<Vec<_>>());
+        black_box(segment_pieces(180.0, 0.8).collect::<Vec<_>>());
     });
     assert!(control.0 >= 2, "the counter sees allocations ({control:?})");
     eprintln!("slider designs: 0 allocations over {FRAMES} frames each; collecting control {control:?}");

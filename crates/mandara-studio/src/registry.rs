@@ -1003,6 +1003,7 @@ fn build() -> Vec<Setting> {
         ),
         // An action row (on a live path, as the other command rows are).
         sd(Plugins, tk("Prayer times"), "/plugins/settings/prayer-times/adhan", tk("Downloaded adhan"), tk("Delete the downloaded recording and turn the adhan off"), Command { button: tk("Remove"), args: &["prayer", "adhan", "remove"] }, Value::from(false)),
+        sd(Plugins, tk("Soundscapes"), "/plugins/settings/soundscapes/bar_timer", tk("Sleep timer in the bar"), tk("Show the minutes left next to the playing indicator"), Toggle, Value::from(true)),
         sd(Plugins, tk("System tray"), "/plugins/settings/tray/show_icons", tk("App icons in the bar"), tk("An icon per running app in the bar. Off leaves one arrow that opens the tray panel, where every app is listed and its menu opens"), Toggle, Value::from(false)),
         sd(Plugins, tk("System tray"), "/plugins/settings/tray/show_passive", tk("Show idle items"), tk("Keep passive (idle) tray icons in the bar; they're always listed in the tray panel"), Toggle, Value::from(false)),
         sd(Plugins, tk("Screenshot"), "/plugins/settings/screenshot/copy", tk("Copy to clipboard"), tk("Enter / Capture copies the image"), Toggle, Value::from(true)),

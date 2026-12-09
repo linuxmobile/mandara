@@ -22,6 +22,10 @@ const MOON: f32 = 14.0;
 const COLUMNS: usize = 7;
 const CARD_RADIUS: f32 = 12.0;
 const MUTED: f32 = 0.4;
+/// The ring around today's moon: its width and the air it keeps around the
+/// moon (reference px).
+const TODAY_RING: f32 = 2.0;
+const TODAY_RING_GAP: f32 = 5.0;
 
 fn label(out: &mut Vec<Mark>, value: String, w: &DateWidget, size: f32, center: f32, y: f32, ink: InkRole, m: &mut dyn Measure) -> f32 {
     let font = style(w.look.font, size, face::MEDIUM);
@@ -51,7 +55,8 @@ pub fn layout(w: &DateWidget, today: NaiveDate, l: &Lingo, hijri: Option<HijriDa
             let y = head_h + GAP * k + (slot / COLUMNS) as f32 * (CELL + GAP) * k;
             let center = (x, y + MOON * k);
             if date == today {
-                out.push(Mark::new(MarkKind::Disc { c: center, r: (MOON + GAP / 2.0) * k }, InkRole::Accent).dim(MUTED));
+                // Today is a ring around its moon, not a wash over it.
+                out.push(Mark::new(MarkKind::Arc { c: center, r: (MOON + TODAY_RING_GAP) * k, width: TODAY_RING * k, start: 0.0, sweep: std::f32::consts::TAU }, InkRole::Accent));
             }
             let noon = date.and_hms_opt(12, 0, 0).unwrap().and_utc().timestamp();
             out.extend(super::faces::moon(center, MOON * k, super::sky::moon_phase(noon), InkRole::Fg));
@@ -85,14 +90,16 @@ pub fn layout(w: &DateWidget, today: NaiveDate, l: &Lingo, hijri: Option<HijriDa
         let side = (WIDTH * k - gap * 2.0) / 3.0;
         for (i, value) in [month, day, l.date(&today, "%a")].into_iter().enumerate() {
             let x = i as f32 * (side + gap);
-            out.push(Mark::new(MarkKind::Rect { x, y: 0.0, w: side, h: HEIGHT * k, radius: CARD_RADIUS * k, width: 0.0 }, InkRole::Plate).flat());
-            let base_size = if i == 1 { DAY * k } else { LABEL * k };
+            // One strong tone: the day itself. The month and weekday are
+            // quiet tonal cards beside it, without divider lines.
+            let hero = i == 1;
+            out.push(Mark::new(MarkKind::Rect { x, y: 0.0, w: side, h: HEIGHT * k, radius: CARD_RADIUS * k, width: 0.0 }, if hero { InkRole::Accent } else { InkRole::Plate }).flat());
+            let base_size = if hero { DAY * k } else { LABEL * k };
             let measured = m.measure(&value, &style(w.look.font, base_size, face::MEDIUM)).0;
             let font_size = base_size * ((side - PAD * k) / measured.max(1.0)).min(1.0);
             let font = style(w.look.font, font_size, face::MEDIUM);
             let (_, h) = m.measure(&value, &font);
-            label(&mut out, value, w, font_size, x + side / 2.0, (HEIGHT * k - h) / 2.0, if i == 1 { InkRole::Accent } else { InkRole::OnPlate }, m);
-            out.push(Mark::new(MarkKind::Line { a: (x + PAD * k, PAD * k), b: (x + side - PAD * k, PAD * k), width: RULE * k }, InkRole::Fg).dim(MUTED).flat());
+            label(&mut out, value, w, font_size, x + side / 2.0, (HEIGHT * k - h) / 2.0, if hero { InkRole::OnAccent } else { InkRole::OnPlate }, m);
         }
     }
     if !hijri_only && l.calendar.hijri() && let Some(h) = hijri {

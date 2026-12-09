@@ -98,16 +98,33 @@ pub fn layout(w: &WeatherWidget, s: &WeatherStrings, forecast: Option<&Forecast>
     if !s.place.is_empty() {
         y += label(&mut out, &s.place, w, l.rtl, TEXT * k, 0.0, y, WIDTH * k, InkRole::Fg, m) + GAP * k;
     }
-    out.push(Mark::new(MarkKind::Line { a: (0.0, y), b: (WIDTH * k, y), width: RULE * k }, InkRole::Fg).dim(MUTED));
+    // The days are quiet tonal chips, not a table under a rule.
+    y += GAP * k / 2.0;
     let count = s.days.len().min(4);
     if count > 0 {
         let cell = WIDTH * k / count as f32;
+        let pad = GAP * k / 2.0;
+        let ds = style(w.look.font, SMALL * k, face::MEDIUM);
         for (i, (day, icon, temperature)) in s.days.iter().take(count).enumerate() {
             let col = if l.rtl { count - 1 - i } else { i };
             let x = col as f32 * cell;
-            let th = label(&mut out, day, w, l.rtl, SMALL * k, x, y + GAP * k, cell - GAP * k, InkRole::Fg, m);
-            out.push(Mark::new(MarkKind::Icon { name: icon, x, y: y + GAP * k + th, size: ICON * k / 2.0 }, InkRole::Accent));
-            label(&mut out, temperature, w, l.rtl, SMALL * k, x, y + GAP * k + th + ICON * k / 2.0, cell - GAP * k, InkRole::Fg, m);
+            let inner_w = cell - pad * 2.0;
+            // Measure the column first so its chip wraps it exactly.
+            let day_text = fit(day, &ds, inner_w, m);
+            let (_, dh) = m.measure(&day_text, &ds);
+            let temp_text = fit(temperature, &ds, inner_w, m);
+            let (_, th2) = m.measure(&temp_text, &ds);
+            let icon_size = ICON * k / 2.0;
+            let gap = GAP * k / 2.0;
+            let chip_h = pad * 2.0 + dh + gap + icon_size + gap + th2;
+            out.push(Mark::new(MarkKind::Rect { x: x + pad / 2.0, y, w: cell - pad, h: chip_h, radius: GAP * k, width: 0.0 }, InkRole::Fg).dim(MUTED * 0.5));
+            let text_x = x + pad;
+            let mut ty = y + pad;
+            ty += label(&mut out, &day_text, w, l.rtl, SMALL * k, text_x, ty, inner_w, InkRole::Fg, m) + gap;
+            let icon_x = if l.rtl { x + cell - pad - icon_size } else { text_x };
+            out.push(Mark::new(MarkKind::Icon { name: icon, x: icon_x, y: ty, size: icon_size }, InkRole::Accent));
+            ty += icon_size + gap;
+            label(&mut out, &temp_text, w, l.rtl, SMALL * k, text_x, ty, inner_w, InkRole::Fg, m);
         }
     }
     out

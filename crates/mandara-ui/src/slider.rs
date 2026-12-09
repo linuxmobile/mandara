@@ -16,8 +16,9 @@
 //!   facing it, and the handle stands proud of it;
 //! - while pressed the handle springs narrower (with a little overshoot)
 //!   and, on sliders that show a value, a **value bubble** rises above it;
-//! - the thick size carries an icon inside the start of the track and a
-//!   gradient fill.
+//! - the thick size carries an icon inside the start of the track; its
+//!   fill is solid primary, so the handle reads against the gaps around
+//!   it, never washed into a gradient.
 //!
 //! Themes → Components → **Slider design** (`style.slider_design`) picks how
 //! the thick sliders draw; thin sliders always keep the classic look:
@@ -28,20 +29,20 @@
 //!   dot;
 //! - **Pill**: one continuous track with a round knob on the fill's end that
 //!   stretches into a pill while pressed;
-//! - **Wavy**: the classic layout with a gentle wave along the fill, which
-//!   flows while the slider is held (never on idle frames, and not at all
-//!   with reduced motion);
 //! - **Segmented**: ten rounded steps that fill one after another.
+//!
+//! A config written when a wavy slider existed (`slider_design = "wavy"`)
+//! still loads, but draws as the straight Classic slider: no slider is
+//! ever drawn wavy (the wavy design remains for progress meters only).
 //!
 //! Themes → Components → **Slider handle** (`style.slider_handle`) set to
 //! *None* draws no handle, gaps or stop dot: the fill's rounded end alone
 //! marks the value (issue #20). The Pill and Segmented designs mark the
 //! value their own way and ignore it.
 //!
-//! The canvas-drawn parts (the pill, the steps, the wave) come from the pure
-//! geometry below ([`pill_pieces`], [`segment_pieces`], [`wave_dots`]):
-//! fixed arrays and iterators, nothing allocated per frame, and the wave is
-//! a run of SDF dots rather than a tessellated path.
+//! The canvas-drawn parts (the pill and the steps) come from the pure
+//! geometry below ([`pill_pieces`], [`segment_pieces`]): fixed arrays and
+//! iterators, nothing allocated per frame.
 //!
 //! The knob and fill draw the pointer's value on the very next frame from
 //! the drag state, whatever the owner does with the value.
@@ -90,11 +91,14 @@ pub struct Dims {
 impl Size {
     pub const fn dims(self) -> Dims {
         match self {
-            Size::Standard => Dims { h: 24.0, track_h: 10.0, handle_h: 22.0, handle_w: 4.0, gap: 4.0, start_inset: 2.0, end_inset: 2.0, stop_dot: 4.0 },
+            Size::Standard => Dims { h: 24.0, track_h: 14.0, handle_h: 24.0, handle_w: 4.0, gap: 4.0, start_inset: 2.0, end_inset: 2.0, stop_dot: 5.0 },
             // The track is shorter than the slider so the handle stands
             // proud of it, and the handle's centre never comes closer to the
             // start than one track height: the fill always holds the icon.
-            Size::Large => Dims { h: 40.0, track_h: 35.0, handle_h: 40.0, handle_w: 4.0, gap: 4.0, start_inset: 42.0, end_inset: 4.0, stop_dot: 5.0 },
+            // The insets are unchanged (the pointed value mapping): the
+            // handle is as wide as the end inset allows, with a wider gap
+            // on each side so it reads as its own bar.
+            Size::Large => Dims { h: 40.0, track_h: 32.0, handle_h: 40.0, handle_w: 8.0, gap: 6.0, start_inset: 42.0, end_inset: 4.0, stop_dot: 8.0 },
         }
     }
 
@@ -131,11 +135,13 @@ const GRIP_BACK_PX: f32 = 8.0;
 const GRIP_ALPHA: f32 = 0.85;
 /// The Pill design's knob: its resting size (a circle), how much it grows
 /// while pressed (into an upright pill), its ring, the room it keeps from
-/// the slider's end and from the icon, and its glow `(alpha, blur)`.
+/// the slider's end and from the icon, the room it keeps from the track's
+/// edges at full growth, and its glow `(alpha, blur)`.
 const KNOB_PX: f32 = 24.0;
 const KNOB_GROW_PX: (f32, f32) = (2.0, 10.0);
 const KNOB_RING_PX: f32 = 2.0;
 const KNOB_END_PAD_PX: f32 = 4.0;
+const KNOB_TRACK_PAD_PX: f32 = 2.0;
 const KNOB_ICON_GAP_PX: f32 = 2.0;
 const KNOB_GLOW: (f32, f32) = (0.35, 6.0);
 /// The Segmented design: how many steps share the travel, the gap between
@@ -143,22 +149,6 @@ const KNOB_GLOW: (f32, f32) = (0.35, 6.0);
 pub const SEGMENTS: usize = 10;
 const SEGMENT_GAP_PX: f32 = 3.0;
 const SEGMENT_INNER_RADIUS_PX: f32 = 6.0;
-/// The Wavy design's wave: amplitude, wavelength, line width, dot spacing,
-/// its room from the icon and from the fill's end, the run it fades in
-/// and out over, how much it swells while held, and how fast it flows
-/// then (radians per second at the normal animation speed).
-const WAVE_AMPLITUDE_PX: f32 = 3.5;
-const WAVE_LENGTH_PX: f32 = 26.0;
-const WAVE_STROKE_PX: f32 = 2.5;
-const WAVE_STEP_PX: f32 = 1.0;
-const WAVE_ICON_GAP_PX: f32 = 6.0;
-const WAVE_END_GAP_PX: f32 = 8.0;
-const WAVE_TAPER_PX: f32 = WAVE_LENGTH_PX / 2.0;
-const WAVE_SWELL: f32 = 0.25;
-const WAVE_FLOW_RAD_S: f32 = std::f32::consts::TAU * 1.5;
-/// How far the wave's ink leans toward the fill (a softer line than the
-/// icon's).
-const WAVE_SOFTEN: f32 = 0.3;
 /// The value bubble: gap above the slider, how far it rises as it appears,
 /// the slot it is centred in, its height, padding and text size.
 const BUBBLE_GAP_PX: f32 = 6.0;
@@ -195,8 +185,7 @@ pub struct Look {
 }
 
 thread_local! {
-    /// Press springs (and the Wavy design's wave phase) of sliders being
-    /// pressed or settling back, by key.
+    /// Press springs of sliders being pressed or settling back, by key.
     static PRESS: RefCell<HashMap<ElementId, Pressing>> = RefCell::new(HashMap::new());
 }
 
@@ -204,8 +193,6 @@ thread_local! {
 struct Pressing {
     spring: SpringValue<f32>,
     clock: FrameClock,
-    /// The wave's phase, radians in `0..TAU`.
-    phase: f32,
 }
 
 /// A slider's press for this frame.
@@ -214,59 +201,47 @@ pub struct Press {
     /// `0` resting, `1` pressed, a little past it while the spring
     /// overshoots.
     pub amount: f32,
-    /// The Wavy design's wave phase, radians (`0` at rest).
-    pub phase: f32,
     /// Still changing: the caller asks for another frame.
     pub moving: bool,
 }
 
 impl Press {
-    const REST: Press = Press { amount: 0.0, phase: 0.0, moving: false };
+    const REST: Press = Press { amount: 0.0, moving: false };
 }
 
-/// The press of slider `key`, stepped for this frame. With `flow` (the
-/// Wavy design) its wave runs while `held` and, once let go, on to the end
-/// of its wavelength, where it looks exactly like the resting wave, so
-/// nothing jumps when the entry is dropped. Reduced motion keeps the wave
-/// still. Nothing is kept for a slider at rest, and a held slider's entry
-/// is reused frame to frame (no allocation).
-pub fn press_state(key: &ElementId, held: bool, flow: bool, now: Instant) -> Press {
-    press_state_in(key, held, flow, now, &mandara_core::spring::motion_profile())
+/// The press of slider `key`, stepped for this frame. Nothing is kept for a
+/// slider at rest, and a held slider's entry is reused frame to frame (no
+/// allocation). Reduced motion settles the press at once (the spring's own
+/// doing, in `step_in`).
+pub fn press_state(key: &ElementId, held: bool, now: Instant) -> Press {
+    press_state_in(key, held, now, &mandara_core::spring::motion_profile())
 }
 
 /// [`press_state`] under an explicit motion profile.
-fn press_state_in(key: &ElementId, held: bool, flow: bool, now: Instant, profile: &mandara_core::spring::MotionProfile) -> Press {
-    use std::f32::consts::TAU;
+fn press_state_in(key: &ElementId, held: bool, now: Instant, profile: &mandara_core::spring::MotionProfile) -> Press {
     PRESS.with(|m| {
         let mut m = m.borrow_mut();
         if !held && !m.contains_key(key) {
             return Press::REST;
         }
-        let entry = m.entry(key.clone()).or_insert_with(|| Pressing { spring: SpringValue::new(0.0, PRESS_SPRING), clock: FrameClock::new(), phase: 0.0 });
+        let entry = m.entry(key.clone()).or_insert_with(|| Pressing { spring: SpringValue::new(0.0, PRESS_SPRING), clock: FrameClock::new() });
         entry.spring.set_target(if held { 1.0 } else { 0.0 });
         let dt = entry.clock.tick(now);
         let springing = entry.spring.step_in(dt, profile);
-        let still = !flow || profile.reduce;
-        let flowing = if still || (!held && entry.phase == 0.0) {
-            entry.phase = 0.0;
-            false
-        } else {
-            let next = entry.phase + dt * WAVE_FLOW_RAD_S * mandara_core::spring::time_scale();
-            // Let go: the wave finishes its wavelength, the resting wave again.
-            entry.phase = match (next >= TAU, held) {
-                (true, true) => next - TAU,
-                (true, false) => 0.0,
-                (false, _) => next,
-            };
-            held || entry.phase != 0.0
-        };
-        let (amount, phase) = (entry.spring.value(), entry.phase);
-        if !held && !springing && !flowing {
+        let amount = entry.spring.value();
+        if !held && !springing {
             m.remove(key);
             return Press::REST;
         }
-        Press { amount, phase, moving: springing || flowing }
+        Press { amount, moving: springing }
     })
+}
+
+/// The design actually drawn for `design`: the legacy Wavy (a config spelling
+/// kept so old configs load) is the straight Classic slider, so no slider
+/// ever draws a wave, whatever design a config selects.
+fn straight_design(design: SliderDesign) -> SliderDesign {
+    if design == SliderDesign::Wavy { SliderDesign::Classic } else { design }
 }
 
 /// The handle's width for a press amount.
@@ -349,7 +324,7 @@ pub fn pill_pieces(width: f32, v: f32, press: f32) -> [Piece; 3] {
     let fill = Piece { kind: PieceKind::Fill { t0: 0.0, t1: 1.0 }, x: 0.0, y, w: open_fill_end(v, width), h, start_r: r, end_r: r };
     let p = press.max(0.0);
     let kw = KNOB_PX + KNOB_GROW_PX.0 * p;
-    let kh = (KNOB_PX + KNOB_GROW_PX.1 * p).min(d.track_h - 2.0 * KNOB_END_PAD_PX);
+    let kh = (KNOB_PX + KNOB_GROW_PX.1 * p).min(d.track_h - 2.0 * KNOB_TRACK_PAD_PX);
     let lo = ICON_END_PX + KNOB_ICON_GAP_PX + kw / 2.0;
     let hi = (width - KNOB_END_PAD_PX - kw / 2.0).max(lo);
     let centre = value_x(v, width).clamp(lo, hi);
@@ -384,28 +359,6 @@ pub fn segment_pieces(width: f32, v: f32) -> impl Iterator<Item = Piece> {
             Piece { kind: PieceKind::Fill { t0: start / at, t1: filled / at }, x: start, y, w: fw, h, start_r: start_r.min(fw / 2.0), end_r: fill_end_r.min(fw / 2.0) }
         });
         rest.into_iter().chain(fill)
-    })
-}
-
-/// The Wavy design's wave on a slider `width` wide: the centres of the SDF
-/// dots that draw it (from the reading start and the top), along the fill
-/// from past the icon to short of the fill's end (which sits before the
-/// handle's gap with a `handle`), fading in and out at its ends. `press`
-/// swells it a little; `phase` moves it along. Nothing is drawn until the
-/// fill holds a whole wavelength.
-pub fn wave_dots(width: f32, v: f32, handle: bool, press: f32, phase: f32) -> impl Iterator<Item = (f32, f32)> {
-    let d = Size::Large.dims();
-    let fill_end = if handle { value_x(v, width) - (d.handle_w / 2.0 + d.gap) } else { open_fill_end(v, width) };
-    let (x0, x1) = (ICON_END_PX + WAVE_ICON_GAP_PX, fill_end - WAVE_END_GAP_PX);
-    let n = if x1 - x0 >= WAVE_LENGTH_PX { ((x1 - x0) / WAVE_STEP_PX) as usize + 1 } else { 0 };
-    let amp = WAVE_AMPLITUDE_PX * (1.0 + WAVE_SWELL * press.clamp(0.0, 1.0));
-    let (cy, k) = (d.h / 2.0, std::f32::consts::TAU / WAVE_LENGTH_PX);
-    (0..n).map(move |i| {
-        let x = (x0 + i as f32 * WAVE_STEP_PX).min(x1);
-        let t = ((x - x0).min(x1 - x) / WAVE_TAPER_PX).clamp(0.0, 1.0);
-        let taper = t * t * (3.0 - 2.0 * t);
-        // It flows toward the slider's end.
-        (x, cy + amp * taper * (k * (x - x0) - phase).sin())
     })
 }
 
@@ -453,15 +406,18 @@ pub fn slider<R: IntoWrite>(id: ElementId, value: f32, size: Size, look: Look, p
     let v = crate::slider_model::shown(&id, value).clamp(0.0, 1.0);
     let rtl = crate::bidi::rtl();
     let large = size == Size::Large;
-    // Thin sliders always keep the classic look.
-    let design = if large { look.design.unwrap_or_else(crate::style::slider_design) } else { SliderDesign::Classic };
+    // Thin sliders always keep the classic look, and so does a legacy
+    // Wavy: every slider draws a straight track.
+    let design = if large { straight_design(look.design.unwrap_or_else(crate::style::slider_design)) } else { SliderDesign::Classic };
     let handle = crate::style::slider_handle() && design.uses_handle();
-    let Press { amount: press, phase, moving } = press_state(&id, crate::slider_model::dragging(&id), design == SliderDesign::Wavy, Instant::now());
+    let Press { amount: press, moving } = press_state(&id, crate::slider_model::dragging(&id), Instant::now());
 
+    // Solid primary active ink (the gradient machinery below is then only
+    // the muted fill's): the handle must read against its gaps, not wash
+    // into a lightening fill.
     let (from, to) = match (large, look.muted) {
         (_, true) => (palette.on_surface_variant.with_alpha(MUTED_FILL.0), palette.on_surface_variant.with_alpha(MUTED_FILL.1)),
-        (true, false) => (palette.primary, crate::plugins::panel_fx::partner(palette.primary).with_lightness(palette.primary.lightness())),
-        (false, false) => (palette.primary, palette.primary),
+        (_, false) => (palette.primary, palette.primary),
     };
     let inactive = if large { crate::plugins::panel_fx::wash(crate::plugins::panel_fx::WASH_TRACK, palette) } else { palette.surface_container_high };
     let on_fill = if look.muted { palette.on_surface } else { palette.on_primary };
@@ -470,9 +426,9 @@ pub fn slider<R: IntoWrite>(id: ElementId, value: f32, size: Size, look: Look, p
     // Margins on the reading-start / -end side.
     let margin_start = move |el: Div, m: f32| if rtl { el.mr(px(m)) } else { el.ml(px(m)) };
     let margin_end = move |el: Div, m: f32| if rtl { el.ml(px(m)) } else { el.mr(px(m)) };
-    // Classic and Wavy set the handle between two gaps and end the track in
-    // a stop dot; Continuous runs one track with a grip inside the fill.
-    let gapped = handle && matches!(design, SliderDesign::Classic | SliderDesign::Wavy);
+    // Classic sets the handle between two gaps and ends the track in a stop
+    // dot; Continuous runs one track with a grip inside the fill.
+    let gapped = handle && design == SliderDesign::Classic;
     // Pill and Segmented paint their whole track on a canvas.
     let painted = matches!(design, SliderDesign::Pill | SliderDesign::Segmented);
     // Clearance from the handle's centre to each track: none without gaps.
@@ -526,8 +482,7 @@ pub fn slider<R: IntoWrite>(id: ElementId, value: f32, size: Size, look: Look, p
         let inset = d.track_h * STOP_DOT_INSET;
         div().absolute().top(px((d.h - d.stop_dot) / 2.0)).inset_end(px(inset)).size(px(d.stop_dot)).rounded_full().bg(from.hsla())
     });
-    // The canvas-drawn parts: the pill and the steps under the icon, the
-    // wave on the fill.
+    // The canvas-drawn parts: the pill and the steps, under the icon.
     let inks = Inks {
         from,
         to,
@@ -537,9 +492,6 @@ pub fn slider<R: IntoWrite>(id: ElementId, value: f32, size: Size, look: Look, p
         ring: if look.muted { palette.on_surface_variant } else { palette.primary },
         angle,
     };
-    // The wave: the fill's ink softened toward the fill, opaque (its dots
-    // overlap, so a translucent ink would bead).
-    let wave_ink = if look.muted { on_fill } else { on_fill.mix(from, WAVE_SOFTEN) };
     let drawn = match design {
         SliderDesign::Pill => Some(
             canvas(|_, _, _| {}, move |bounds, _, window, _| {
@@ -563,25 +515,14 @@ pub fn slider<R: IntoWrite>(id: ElementId, value: f32, size: Size, look: Look, p
             .left_0()
             .size_full(),
         ),
-        SliderDesign::Wavy => Some(
-            canvas(|_, _, _| {}, move |bounds, _, window, _| {
-                let width = f32::from(bounds.size.width);
-                let r = WAVE_STROKE_PX / 2.0;
-                for (x, y) in wave_dots(width, v, handle, press, phase) {
-                    let x = if rtl { width - x } else { x };
-                    let dot = Bounds::new(point(bounds.origin.x + px(x - r), bounds.origin.y + px(y - r)), gpui::size(px(WAVE_STROKE_PX), px(WAVE_STROKE_PX)));
-                    // Unsnapped, so the curve stays smooth.
-                    window.paint_subpixel_quad(gpui::fill(dot, wave_ink.hsla()).corner_radii(px(r)));
-                }
-            })
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full(),
-        ),
-        SliderDesign::Classic | SliderDesign::Continuous => None,
+        // Wavy is normalized to Classic above, so it never reaches here;
+        // grouping it with the div-drawn designs means a legacy value can
+        // never paint anything but the straight track.
+        SliderDesign::Classic | SliderDesign::Continuous | SliderDesign::Wavy => None,
     };
     let icon = look.icon.map(|name| {
+        // On the fill once the fill has reached past the icon, on the
+        // tonal track before that.
         let color: Color = if v * NOMINAL_W_PX > ICON_COVERED_PX { on_fill } else { palette.on_surface_variant };
         div().absolute().top_0().inset_start(px(ICON_INSET_PX)).h_full().flex().items_center().child(crate::icons::icon(name, ICON_PX, color))
     });
@@ -617,7 +558,7 @@ pub fn slider<R: IntoWrite>(id: ElementId, value: f32, size: Size, look: Look, p
         .children(drawn)
         .children(icon)
         .children(bubble)
-        // Keeps frames coming while the press springs (and the wave flows).
+        // Keeps frames coming while the press springs.
         .child(canvas(|_, _, _| {}, move |_, _, window, _| {
             if moving {
                 window.request_animation_frame();
@@ -664,13 +605,21 @@ mod tests {
     #[test]
     fn the_classic_design_keeps_its_metrics() {
         assert_eq!(SliderDesign::default(), SliderDesign::Classic);
-        assert_eq!(Size::Large.dims(), Dims { h: 40.0, track_h: 35.0, handle_h: 40.0, handle_w: 4.0, gap: 4.0, start_inset: 42.0, end_inset: 4.0, stop_dot: 5.0 });
-        assert_eq!(Size::Standard.dims(), Dims { h: 24.0, track_h: 10.0, handle_h: 22.0, handle_w: 4.0, gap: 4.0, start_inset: 2.0, end_inset: 2.0, stop_dot: 4.0 });
+        assert_eq!(Size::Large.dims(), Dims { h: 40.0, track_h: 32.0, handle_h: 40.0, handle_w: 8.0, gap: 6.0, start_inset: 42.0, end_inset: 4.0, stop_dot: 8.0 });
+        assert_eq!(Size::Standard.dims(), Dims { h: 24.0, track_h: 14.0, handle_h: 24.0, handle_w: 4.0, gap: 4.0, start_inset: 2.0, end_inset: 2.0, stop_dot: 5.0 });
         assert_eq!((PRESS_NARROW, STOP_DOT_HIDE), (0.5, 0.97));
         assert!(SliderDesign::Classic.uses_handle() && SliderDesign::Wavy.uses_handle() && SliderDesign::Continuous.uses_handle());
         assert!(!SliderDesign::Pill.uses_handle() && !SliderDesign::Segmented.uses_handle());
-        let d = Size::Large.dims();
-        assert!(d.handle_h > d.track_h, "the handle stands proud of the track");
+        for size in [Size::Standard, Size::Large] {
+            let d = size.dims();
+            assert!(d.handle_h > d.track_h, "{size:?}: the handle stands proud of the track");
+            assert!(d.gap >= d.handle_w / 2.0, "{size:?}: a clear gap on each side of the handle");
+        }
+        // Material's bar against its track: a quarter of the track's
+        // height wide, and the stroke dot a visible share of it.
+        let large = Size::Large.dims();
+        assert!(large.handle_w * 4.0 >= large.track_h && large.handle_w * 4.0 <= large.track_h + large.handle_w, "the thick handle reads at a glance");
+        assert!(large.stop_dot * 4.0 >= large.track_h, "the stop dot is visible inside the track");
     }
 
     /// Material Expressive's filled track, at both sizes: a wide cap at the
@@ -769,31 +718,48 @@ mod tests {
         }
     }
 
+    /// A legacy Wavy value is offered nowhere and draws as the straight
+    /// Classic slider: one solid fill from the start to a gap before the
+    /// handle, the handle between its gaps inside the slider, the icon on
+    /// the fill even at zero, and the same spans mirrored in right-to-left
+    /// languages. (That `slider_design = "wavy"` still loads is pinned in
+    /// mandara-config.)
     #[test]
-    fn the_wave_rides_the_fill_clear_of_the_icon_and_the_handle() {
+    fn a_legacy_wavy_design_draws_the_straight_classic_slider() {
+        assert_eq!(straight_design(SliderDesign::Wavy), SliderDesign::Classic);
+        assert!(!SliderDesign::ALL.contains(&SliderDesign::Wavy), "not offered in Studio");
+        for design in SliderDesign::ALL {
+            assert_eq!(straight_design(design), design, "{design:?}: a straight design draws as itself");
+        }
+        assert_eq!(SliderDesign::Wavy.uses_handle(), SliderDesign::Classic.uses_handle(), "the legacy spelling keeps the classic handle");
         let d = Size::Large.dims();
+        let side = d.handle_w / 2.0 + d.gap;
+        let track_y = (d.h - d.track_h) / 2.0;
+        assert!(track_y >= 0.0 && track_y + d.track_h <= d.h, "the straight track sits inside the slider");
         for width in WIDTHS {
             for v in values() {
-                for handle in [true, false] {
-                    for press in PRESSES {
-                        let fill_end = if handle { value_x(v, width) - d.handle_w / 2.0 - d.gap } else { open_fill_end(v, width) };
-                        for (x, y) in wave_dots(width, v, handle, press, 1.0) {
-                            assert!(x - WAVE_STROKE_PX / 2.0 >= ICON_END_PX, "{width} {v}: clear of the icon");
-                            assert!(x + WAVE_STROKE_PX / 2.0 <= fill_end, "{width} {v} {handle}: on the fill, short of the handle");
-                            assert!(y - WAVE_STROKE_PX / 2.0 >= 0.0 && y + WAVE_STROKE_PX / 2.0 <= d.h, "inside the track");
-                        }
-                    }
-                }
+                let centre = value_x(v, width);
+                // One solid fill span, from the start to short of the handle.
+                let fill_end = centre - side;
+                let handle_start = centre - d.handle_w / 2.0;
+                assert!(fill_end >= ICON_END_PX - 1e-3, "{width} {v}: the fill holds the icon");
+                assert!(((handle_start - fill_end) - d.gap).abs() < 1e-3, "{width} {v}: a clear gap after the fill");
+                // The handle stands between its gaps, inside the slider.
+                let handle_end = centre + d.handle_w / 2.0;
+                assert!(handle_start >= 0.0 && handle_end <= width + 1e-3, "{width} {v}: the handle stays inside");
+                // Mirrored (right to left) the same spans fit the same slider:
+                // the fill's mirrored start keeps the icon's room at the far
+                // end, and the handle's mirrored span stays inside, centred
+                // opposite the original.
+                let mirrored_fill_start = width - fill_end;
+                assert!(mirrored_fill_start >= 0.0 && mirrored_fill_start <= width - ICON_END_PX + 1e-3, "{width} {v}: mirrored fill inside");
+                let (mirrored_handle_start, mirrored_handle_end) = (width - handle_end, width - handle_start);
+                assert!(mirrored_handle_start >= 0.0 && mirrored_handle_end <= width + 1e-3, "{width} {v}: mirrored handle inside");
+                assert!(((mirrored_handle_start + mirrored_handle_end) / 2.0 - (width - centre)).abs() < 1e-3, "{width} {v}: the handle mirrors about the middle");
             }
+            // Full: the fill stops short of the end by the handle's gap.
+            assert!(((value_x(1.0, width) - side) - (width - d.end_inset - side)).abs() < 1e-3, "{width}: full stops at the handle's gap");
         }
-        // Too little fill for a wavelength: no wave.
-        assert_eq!(wave_dots(260.0, 0.0, true, 0.0, 0.0).count(), 0);
-        // A whole wavelength on is the resting wave again, so letting go
-        // ends on exactly the picture it started from.
-        let rest: Vec<_> = wave_dots(260.0, 0.8, true, 0.0, 0.0).collect();
-        let around: Vec<_> = wave_dots(260.0, 0.8, true, 0.0, std::f32::consts::TAU).collect();
-        assert!(rest.iter().zip(&around).all(|(a, b)| (a.1 - b.1).abs() < 1e-3));
-        assert!(rest.iter().any(|(_, y)| (y - d.h / 2.0).abs() > WAVE_AMPLITUDE_PX * 0.9), "it really waves");
     }
 
     #[test]
@@ -813,12 +779,11 @@ mod tests {
         let key: ElementId = "press-test".into();
         let t0 = Instant::now();
         let at = |ms: u64| t0 + std::time::Duration::from_millis(ms);
-        assert_eq!(press_state_in(&key, false, false, t0, &MOTION), Press::REST, "untouched: nothing kept");
+        assert_eq!(press_state_in(&key, false, t0, &MOTION), Press::REST, "untouched: nothing kept");
         let mut peak: f32 = 0.0;
         let mut ms = 0;
         loop {
-            let p = press_state_in(&key, true, false, at(ms), &MOTION);
-            assert_eq!(p.phase, 0.0, "no wave without flow");
+            let p = press_state_in(&key, true, at(ms), &MOTION);
             peak = peak.max(p.amount);
             if !p.moving {
                 assert!((p.amount - 1.0).abs() < 1e-3, "settles pressed");
@@ -832,7 +797,7 @@ mod tests {
         assert_eq!(handle_width(&d, 1.0), d.handle_w * (1.0 - PRESS_NARROW));
         assert_eq!(handle_width(&d, 0.0), d.handle_w);
         loop {
-            let p = press_state_in(&key, false, false, at(ms), &MOTION);
+            let p = press_state_in(&key, false, at(ms), &MOTION);
             if !p.moving {
                 assert_eq!(p.amount, 0.0);
                 break;
@@ -844,43 +809,15 @@ mod tests {
     }
 
     #[test]
-    fn the_wave_flows_only_while_held_and_comes_to_rest_where_it_began() {
-        let key: ElementId = "wave-test".into();
-        let t0 = Instant::now();
-        let at = |ms: u64| t0 + std::time::Duration::from_millis(ms);
-        let mut ms = 0;
-        let mut phases = Vec::new();
-        for _ in 0..120 {
-            let p = press_state_in(&key, true, true, at(ms), &MOTION);
-            assert!(p.moving, "held: frames keep coming while it flows");
-            assert!((0.0..std::f32::consts::TAU).contains(&p.phase));
-            phases.push(p.phase);
-            ms += 7;
-        }
-        assert!(phases.windows(2).any(|w| w[1] != w[0]), "it flows");
-        loop {
-            let p = press_state_in(&key, false, true, at(ms), &MOTION);
-            if !p.moving {
-                assert_eq!(p, Press::REST, "at rest the wave is back where it started");
-                break;
-            }
-            ms += 7;
-            assert!(ms < 6000, "it settles after a wavelength at most");
-        }
-        assert!(PRESS.with(|m| !m.borrow().contains_key(&key)), "nothing kept once still");
-        assert_eq!(press_state_in(&key, false, true, at(ms + 7), &MOTION), Press::REST, "no idle frames");
-    }
-
-    #[test]
-    fn reduced_motion_keeps_the_wave_still() {
+    fn reduced_motion_settles_the_press_at_once() {
         let reduced = mandara_core::spring::MotionProfile { reduce: true, ..Default::default() };
-        let key: ElementId = "wave-reduced".into();
+        let key: ElementId = "press-reduced".into();
         let t0 = Instant::now();
-        let held = press_state_in(&key, true, true, t0, &reduced);
-        let later = press_state_in(&key, true, true, t0 + std::time::Duration::from_millis(200), &reduced);
-        let released = press_state_in(&key, false, true, t0 + std::time::Duration::from_millis(207), &reduced);
-        assert_eq!((held.phase, later.phase), (0.0, 0.0), "no flow");
-        assert!(!later.moving, "no frames asked for while held still");
+        let held = press_state_in(&key, true, t0, &reduced);
+        assert_eq!(held.amount, 1.0, "pressed at once");
+        assert!(!held.moving, "no frames asked for while held still");
+        let released = press_state_in(&key, false, t0 + std::time::Duration::from_millis(7), &reduced);
         assert_eq!(released, Press::REST, "let go: at rest at once");
+        assert!(PRESS.with(|m| !m.borrow().contains_key(&key)), "nothing kept once still");
     }
 }

@@ -203,7 +203,12 @@ pub fn photo(w: &PhotoWidget, pic: Option<&Picture>, folder: &str, l: &Lingo, k:
             let st = style(w.look.font, NOTE * k, face::MEDIUM);
             let text = super::layout::fit(&text, &st, pw * 0.9, m);
             let (tw, th) = m.measure(&text, &st);
-            marks.push(Mark::new(MarkKind::Text { text, style: st, x: (pw - tw) / 2.0, y: (ph - th) / 2.0, w: tw, h: th }, InkRole::Fg).dim(face::DIM));
+            // A quiet image glyph over the line: an empty frame, not a blank.
+            let icon = NOTE * k * 1.6;
+            let gap = NOTE * k * 0.4;
+            let top = (ph - th - icon - gap) / 2.0;
+            marks.push(Mark::new(MarkKind::Icon { name: "image", x: (pw - icon) / 2.0, y: top, size: icon }, InkRole::Fg).dim(face::DIM));
+            marks.push(Mark::new(MarkKind::Text { text, style: st, x: (pw - tw) / 2.0, y: top + icon + gap, w: tw, h: th }, InkRole::Fg).dim(face::DIM));
         }
     }
     Composition::with_hits(marks, vec![Hit { rect: (0.0, 0.0, pw, ph), action: Action::Next }])

@@ -101,7 +101,6 @@ pub(super) const COMPONENTS: &[Component] = &[
             tk("The fill, a small gap, an upright handle, then the rest of the track ending in a dot"),
             tk("One continuous track with a short grip inside the end of the fill"),
             tk("A round knob on the end of the fill that stretches into a pill while you hold it"),
-            tk("A gentle wave along the fill that flows while you drag"),
             tk("Ten rounded steps that fill one after another"),
         ],
         rows: &["/style/slider_handle"],

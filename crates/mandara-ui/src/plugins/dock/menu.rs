@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use gpui::layer_shell::KeyboardInteractivity;
 use gpui::{App, AppContext as _, Context, FocusHandle, FontWeight, Global, InteractiveElement, IntoElement, KeyDownEvent, MouseDownEvent, ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Window, WindowHandle, div, prelude::FluentBuilder as _, px};
 use mandara_config::workflow::{DockAutoHide, DockPosition};
-use mandara_core::{SpringConfig, ToGpui};
+use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui};
 use mandara_i18n::{t, tf};
 use mandara_services::toplevels::ToplevelCommand;
 
@@ -32,6 +32,7 @@ use crate::icons::icon;
 use crate::kit::text;
 use crate::plugins::panel_fx::{elevation, readable, rim};
 use crate::state::{config, update_config};
+use crate::style::ClipRounded as _;
 
 const MENU_W: f32 = 320.0;
 /// M3E menu rows are comfortable, not compact.
@@ -63,6 +64,20 @@ const HOVER_ALPHA: f32 = 0.07;
 const DISABLED_ALPHA: f32 = 0.45;
 const MENU_TITLE_CHARS: usize = 34;
 const OPEN_SPRING: SpringConfig = SpringConfig::new(460.0, 32.0, 1.0);
+/// M3E DefaultSpatial (ζ 0.8, stiffness 380): the Options drill-in's slide
+/// and card-height morph may overshoot slightly. Damping is
+/// 2 · 0.8 · √380 ≈ 31.2.
+const PAGE_SPRING: SpringConfig = SpringConfig::new(380.0, 31.2, 1.0);
+/// M3E FastEffects (ζ 1, stiffness 3800): the drill-in's crossfade never
+/// overshoots. Critical damping is 2 · √3800 ≈ 123.3, so 124 sits just
+/// past it.
+const FADE_SPRING: SpringConfig = SpringConfig::new(3800.0, 124.0, 1.0);
+/// A drill-in fraction with no visible slide or height left (under a
+/// pixel on screen), so the springs stop requesting frames there.
+const PAGE_REST: f32 = 0.002;
+/// Row element ids, per page (both pages are on screen mid drill-in).
+const ROW_TAG_MAIN: &str = "dock-menu-row";
+const ROW_TAG_OPTIONS: &str = "dock-menu-row-options";
 /// After Quit, the menu offers Force Quit for this long.
 const FORCE_QUIT_AFTER: Duration = Duration::from_secs(30);
 
@@ -116,6 +131,33 @@ fn row(label: impl Into<SharedString>, glyph: &'static str, action: MenuAction) 
 
 fn row_height(row: &Row) -> f32 {
     if row.unavailable.is_some() { UNAVAILABLE_ROW_H } else { MENU_ROW_H }
+}
+
+/// Natural height of a page: padding, the header and every row (with its
+/// separator space), before the screen clamp.
+fn page_height(rows: &[Row], header: bool) -> f32 {
+    MENU_PAD * 2.0 + if header { MENU_HEADER_H } else { 0.0 } + rows.iter().map(row_height).sum::<f32>() + rows.iter().filter(|r| r.sep).count() as f32 * MENU_SEPARATOR_H
+}
+
+/// The `(incoming, outgoing)` left offsets of the two drill-in pages,
+/// inside the clipped scroll region.
+///
+/// Each page keeps the side its own page owns, as a function of the
+/// absolute `slide_t` alone (0 = main at home, 1 = Options at home,
+/// `dir` mirrors it in RTL): main sits at `-slide_t` and Options at
+/// `1 - slide_t`, exactly one page width apart, so they always tile the
+/// region with no gap. The destination (`to_options`) only decides
+/// which page is incoming — never where a page sits. Keying the offsets
+/// off incoming/outgoing instead teleports both pages to the opposite
+/// sides when turning back (`slide_t` still near 1): Options vanished
+/// fully clipped while main faded in at home, a blank body for the
+/// first frames. Reversing mid-flight is continuous here: flipping the
+/// destination swaps the roles at the same `slide_t`, moving neither
+/// page.
+fn page_offsets(slide_t: f32, inner_w: f32, dir: f32, to_options: bool) -> (f32, f32) {
+    let main = -slide_t * inner_w * dir;
+    let options = (1.0 - slide_t) * inner_w * dir;
+    if to_options { (options, main) } else { (main, options) }
 }
 
 impl Row {
@@ -368,6 +410,12 @@ pub struct DockMenu {
     options: bool,
     focus: FocusHandle,
     sheet: Sheet,
+    /// Drill-in progress: 0 = main page, 1 = Options (may overshoot).
+    slide: SpringValue<f32>,
+    /// The same progress on the effects spring (never overshoots), for
+    /// the pages' opacity.
+    fade: SpringValue<f32>,
+    clock: FrameClock,
     /// Empty dock space (the dock menu, not an app's).
     space: bool,
     /// "Empty Trash…" was clicked once: the next click empties.
@@ -375,11 +423,45 @@ pub struct DockMenu {
 }
 
 impl DockMenu {
-    fn rows(&self, cx: &App) -> Vec<Row> {
+    fn rows_for(&self, options: bool, cx: &App) -> Vec<Row> {
         if self.space {
             return dock_rows(&config(cx).read(cx).get().dock);
         }
-        rows(&self.item, self.options, &self.facts)
+        rows(&self.item, options, &self.facts)
+    }
+
+    /// Shows the main (`false`) or Options (`true`) page: retargets both
+    /// drill-in springs from wherever they are, so turning back
+    /// mid-transition reverses from the current position and velocity
+    /// instead of restarting.
+    fn go_to(&mut self, options: bool, cx: &mut Context<Self>) {
+        self.options = options;
+        let target = if options { 1.0 } else { 0.0 };
+        self.slide.set_target(target);
+        self.fade.set_target(target);
+        cx.notify();
+    }
+
+    /// Advances the drill-in springs one frame, asking for the next
+    /// while either still moves (nothing is requested at rest). Reduced
+    /// motion snaps both to their target at once, like the sheet's own
+    /// spring.
+    fn step_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let _motion = mandara_core::spring::MotionScope::new(mandara_config::motion::surface_speed(crate::state::config(cx).read(cx).get().motion.surfaces.dock));
+        let reduce = mandara_core::spring::motion_profile().reduce;
+        self.slide.set_instant(reduce);
+        self.fade.set_instant(reduce);
+        if !self.slide.is_animating() && !self.fade.is_animating() {
+            self.clock.idle();
+            return;
+        }
+        let dt = self.clock.tick_vsync(Instant::now(), window.refresh_interval(cx));
+        let moving = self.slide.step(dt) | self.fade.step(dt);
+        if moving {
+            window.request_animation_frame();
+        } else {
+            self.clock.idle();
+        }
     }
 
     fn run(&mut self, action: MenuAction, window: &mut Window, cx: &mut Context<Self>) {
@@ -387,13 +469,11 @@ impl DockMenu {
         let windows = crate::windows::init(cx);
         match action {
             MenuAction::Options => {
-                self.options = true;
-                cx.notify();
+                self.go_to(true, cx);
                 return;
             }
             MenuAction::Back => {
-                self.options = false;
-                cx.notify();
+                self.go_to(false, cx);
                 return;
             }
             MenuAction::Focus(id) => {
@@ -515,7 +595,7 @@ impl DockMenu {
 }
 
 impl DockMenu {
-    fn render_rows(&self, rows: Vec<Row>, palette: &mandara_theme::MandaraPalette, cx: &mut Context<Self>) -> gpui::Div {
+    fn render_rows(&self, rows: Vec<Row>, palette: &mandara_theme::MandaraPalette, interactive: bool, tag: &'static str, cx: &mut Context<Self>) -> gpui::Div {
         let accent = readable(palette.primary, palette);
         let mut list = div().flex().flex_col();
         for (i, r) in rows.into_iter().enumerate() {
@@ -528,19 +608,22 @@ impl DockMenu {
             let danger = r.danger || confirm;
             let tint = if danger { palette.urgent_coral } else { palette.on_surface_variant };
             let disabled = r.unavailable.is_some() || (r.action == MenuAction::EmptyTrash && self.facts.trash_items == 0);
+            // The outgoing page of a drill-in is inert (its rows are
+            // leaving); the incoming one already takes clicks.
+            let clickable = interactive && !disabled;
             let action = r.action.clone();
             let submenu = r.action == MenuAction::Options;
             let seat = if danger { palette.urgent_coral.with_alpha(SEAT_TINT).hsla() } else { palette.surface_container_high.hsla() };
             list = list.child(
                 div()
-                    .id(("dock-menu-row", i))
+                    .id((tag, i))
                     .h(px(row_height(&r)))
                     .px(px(ROW_PAD))
                     .rounded(px(crate::style::radius(ROW_RADIUS)))
                     .row()
                     .items_center()
                     .gap(px(ROW_GAP))
-                    .when(!disabled, |el| el.cursor_pointer().hover(|s| s.bg(palette.on_surface.with_alpha(HOVER_ALPHA).hsla())))
+                    .when(clickable, |el| el.cursor_pointer().hover(|s| s.bg(palette.on_surface.with_alpha(HOVER_ALPHA).hsla())))
                     .when(disabled, |el| el.opacity(DISABLED_ALPHA))
                     // A tonal seat holds the row's glyph.
                     .child(
@@ -590,7 +673,7 @@ impl DockMenu {
                                 .child(icon(crate::bidi::dir_icon("chevron-right"), GLYPH_PX, palette.on_surface_variant)),
                         )
                     })
-                    .when(!disabled, |el| el.on_click(cx.listener(move |this, _, window, cx| this.run(action.clone(), window, cx)))),
+                    .when(clickable, |el| el.on_click(cx.listener(move |this, _, window, cx| this.run(action.clone(), window, cx)))),
             );
         }
         list
@@ -603,12 +686,29 @@ impl Render for DockMenu {
         let f = crate::fonts::fonts(cx);
         let vp = window.viewport_size();
         let (sw, sh) = (f32::from(vp.width), f32::from(vp.height));
-        let rows = self.rows(cx);
-        let separators = rows.iter().filter(|r| r.sep).count() as f32;
+        // The drill-in first: its springs decide the card height and
+        // whether both pages are on screen this frame.
+        self.step_page(window, cx);
+        let slide_t = self.slide.value();
+        let fade_t = self.fade.value().clamp(0.0, 1.0);
+        let transitioning = self.slide.is_animating() || self.fade.is_animating();
         let header = !self.space && matches!(self.item.kind, Kind::App | Kind::Stack(_) | Kind::Trash | Kind::Minimized(_));
-        let natural = MENU_PAD * 2.0 + if header { MENU_HEADER_H } else { 0.0 } + rows.iter().map(row_height).sum::<f32>() + separators * MENU_SEPARATOR_H;
         // A long window list scrolls instead of running off the screen.
-        let h = natural.min((sh - MENU_GAP * 2.0).max(0.0));
+        let max_h = (sh - MENU_GAP * 2.0).max(0.0);
+        let incoming = self.rows_for(self.options, cx);
+        let outgoing = if transitioning { Some(self.rows_for(!self.options, cx)) } else { None };
+        let h_in = page_height(&incoming, header).min(max_h);
+        let h = match &outgoing {
+            // The height morphs with the slide spring between the two
+            // pages' heights (its slight overshoot included), still
+            // clamped to the screen.
+            Some(out) => {
+                let h_out = page_height(out, header).min(max_h);
+                let (main_h, opt_h) = if self.options { (h_out, h_in) } else { (h_in, h_out) };
+                (main_h + (opt_h - main_h) * slide_t).clamp(0.0, max_h)
+            }
+            None => h_in,
+        };
         let (ax, ay, aw, ah) = self.anchor;
         let (x, y) = match self.position {
             DockPosition::Bottom => (ax + aw / 2.0 - MENU_W / 2.0, ay - MENU_GAP - h),
@@ -618,7 +718,6 @@ impl Render for DockMenu {
         let (x, y) = (x.clamp(MENU_GAP, (sw - MENU_W - MENU_GAP).max(MENU_GAP)), y.clamp(MENU_GAP, (sh - h - MENU_GAP).max(MENU_GAP)));
         let p = self.sheet.step(false, window, cx).clamp(0.0, 1.0);
         let accent = readable(palette.primary, &palette);
-        let list = self.render_rows(rows, &palette, cx);
         let mut shadow = elevation(&palette, p);
         shadow.extend(rim(&palette));
         let title: SharedString = match self.item.kind {
@@ -636,6 +735,55 @@ impl Render for DockMenu {
             Kind::Trash => Some(tf("{n} items", &[("n", &self.facts.trash_items)])),
             _ => None,
         };
+        // At rest the shown page is the one scroll region, as before.
+        // Mid drill-in both pages slide inside a clipped region: going
+        // forward the incoming Options page comes in from the
+        // reading-end side and main leaves out the start side; coming
+        // back the same two page positions run in reverse (main in from
+        // the start side, Options out the end side), crossfading on the
+        // effects spring. The outgoing page is inert; the incoming one
+        // already takes clicks, so turning back mid-slide retargets
+        // from here. At every `slide_t` the outgoing page still covers
+        // home until the incoming one has slid in — no blank frame.
+        let body: gpui::Stateful<gpui::Div> = match outgoing {
+            Some(out_rows) => {
+                let dir = if crate::bidi::rtl() { -1.0 } else { 1.0 };
+                let inner_w = MENU_W - MENU_PAD * 2.0;
+                let (in_left, out_left) = page_offsets(slide_t, inner_w, dir, self.options);
+                let (in_op, out_op) = if self.options { (fade_t, 1.0 - fade_t) } else { (1.0 - fade_t, fade_t) };
+                let (in_tag, out_tag) = if self.options { (ROW_TAG_OPTIONS, ROW_TAG_MAIN) } else { (ROW_TAG_MAIN, ROW_TAG_OPTIONS) };
+                div()
+                    .id("dock-menu-scroll")
+                    .flex_1()
+                    .min_h(px(0.0))
+                    .relative()
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(out_left))
+                            .top(px(0.0))
+                            .w(px(inner_w))
+                            .opacity(out_op)
+                            .child(self.render_rows(out_rows, &palette, false, out_tag, cx)),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(in_left))
+                            .top(px(0.0))
+                            .w(px(inner_w))
+                            .opacity(in_op)
+                            .child(self.render_rows(incoming, &palette, true, in_tag, cx)),
+                    )
+            }
+            None => div()
+                .id("dock-menu-scroll")
+                .flex_1()
+                .min_h(px(0.0))
+                .overflow_y_scroll()
+                .child(self.render_rows(incoming, &palette, true, if self.options { ROW_TAG_OPTIONS } else { ROW_TAG_MAIN }, cx)),
+        };
         div()
             .id("dock-menu-root")
             .size_full()
@@ -646,11 +794,11 @@ impl Render for DockMenu {
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| {
                 if e.keystroke.key == "escape" {
                     if this.options {
-                        this.options = false;
+                        this.go_to(false, cx);
                     } else {
                         this.sheet.close();
+                        cx.notify();
                     }
-                    cx.notify();
                 }
             }))
             // Outside clicks hit this catcher; the card occludes it (see
@@ -671,6 +819,7 @@ impl Render for DockMenu {
                     .opacity(p)
                     .rounded(px(crate::style::radius(MENU_RADIUS)))
                     .bg(palette.surface_container.hsla())
+                    .clip_rounded()
                     .shadow(shadow)
                     .p(px(MENU_PAD))
                     .flex()
@@ -706,7 +855,7 @@ impl Render for DockMenu {
                                 ),
                         )
                     })
-                    .child(div().id("dock-menu-scroll").flex_1().min_h(px(0.0)).overflow_y_scroll().child(list)),
+                    .child(body),
             )
     }
 }
@@ -738,7 +887,7 @@ pub fn open(item: Item, space: bool, force: bool, monitor: String, anchor: (f32,
         cx.new(|cx| {
             let focus = cx.focus_handle();
             focus.focus(window, cx);
-            DockMenu { item, monitor, anchor, position: cfg.position, facts, options: false, focus, sheet: Sheet::new(OPEN_SPRING), space, confirming: false }
+            DockMenu { item, monitor, anchor, position: cfg.position, facts, options: false, focus, sheet: Sheet::new(OPEN_SPRING), slide: SpringValue::new(0.0, PAGE_SPRING).with_rest_epsilon(PAGE_REST), fade: SpringValue::new(0.0, FADE_SPRING).with_rest_epsilon(PAGE_REST), clock: FrameClock::new(), space, confirming: false }
         })
     });
     match handle {
@@ -837,5 +986,25 @@ mod tests {
         assert_eq!(show_in_files_target("/opt/Thing/thing.AppImage --x", None), Some(PathBuf::from("/opt/Thing")));
         assert_eq!(show_in_files_target("firefox %u", Some(PathBuf::from("/usr/share/applications/firefox.desktop"))), Some(PathBuf::from("/usr/share/applications")));
         assert_eq!(show_in_files_target("/usr/bin/foo", None), None);
+    }
+
+    /// Regression: turning back used to key the offsets off
+    /// incoming/outgoing, teleporting both pages. At the first Back
+    /// frame (`slide_t` still 1) the outgoing Options page must still
+    /// be home and visible, the incoming main page one width to its
+    /// start side — in RTL mirrored, and mid-flight a reversal swaps
+    /// only the roles, never a page's side.
+    #[test]
+    fn drill_in_pages_keep_their_sides_when_turning_back() {
+        let w = MENU_W - MENU_PAD * 2.0;
+        assert_eq!(page_offsets(0.0, w, 1.0, true), (w, 0.0), "forward: Options in from the end side, main home");
+        assert_eq!(page_offsets(1.0, w, 1.0, false), (-w, 0.0), "back: main in from the start side, Options still home");
+        let fwd = page_offsets(0.5, w, 1.0, true);
+        let back = page_offsets(0.5, w, 1.0, false);
+        assert_eq!(fwd, (w / 2.0, -w / 2.0));
+        assert_eq!(back, (-w / 2.0, w / 2.0));
+        assert_eq!((fwd.0, fwd.1), (back.1, back.0), "reversing mid-flight moves neither page");
+        assert_eq!(page_offsets(0.0, w, -1.0, true), (-w, 0.0), "RTL mirrors the forward entry");
+        assert_eq!(page_offsets(1.0, w, -1.0, false), (w, 0.0), "RTL mirrors the back entry");
     }
 }

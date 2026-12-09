@@ -176,7 +176,19 @@ pub fn svg_draws(path: &Path) -> bool {
     if let Some(hit) = DRAWS.with_borrow(|d| d.get(path).copied()) {
         return hit;
     }
-    let draws = std::fs::read(path).ok().and_then(|bytes| resvg::usvg::Tree::from_data(&bytes, &resvg::usvg::Options::default()).ok()).is_some_and(|tree| tree.root().has_children());
+    // A raster icon (app icons are often PNG) always draws, and the SVG
+    // parser logs an error for any data that is not UTF-8 text or gzip:
+    // only hand it bytes it can read.
+    let is_svg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg") || e.eq_ignore_ascii_case("svgz"));
+    let draws = if !is_svg {
+        true
+    } else {
+        std::fs::read(path)
+            .ok()
+            .filter(|bytes| std::str::from_utf8(bytes).is_ok() || bytes.starts_with(&[0x1f, 0x8b]))
+            .and_then(|bytes| resvg::usvg::Tree::from_data(&bytes, &resvg::usvg::Options::default()).ok())
+            .is_some_and(|tree| tree.root().has_children())
+    };
     DRAWS.with_borrow_mut(|d| d.insert(path.to_path_buf(), draws));
     draws
 }

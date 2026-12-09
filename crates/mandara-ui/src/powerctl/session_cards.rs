@@ -22,7 +22,7 @@ pub const CARD_GAP_PX: f32 = 18.0;
 const SCREEN_MARGIN_PX: f32 = 48.0;
 const SCREEN_MARGIN_SHARE: f32 = 0.08;
 /// The hint line under the cards and its distance from them.
-pub const HINT_H_PX: f32 = 32.0;
+pub const HINT_H_PX: f32 = 36.0;
 pub const HINT_GAP_PX: f32 = 22.0;
 /// The smallest a card is drawn when many entries must share a small
 /// screen (a share of its full size); below it they simply overflow less

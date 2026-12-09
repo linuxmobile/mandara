@@ -848,19 +848,23 @@ pub enum SliderDesign {
     /// One continuous track with a rounded pill knob on it that grows
     /// while pressed.
     Pill,
-    /// The classic layout with a gentle wave along the fill, which flows
-    /// while the slider is dragged.
+    /// Legacy: a config written when this design drew a wave along the
+    /// fill (`"wavy"`) still loads, but it draws as the straight Classic
+    /// slider and Studio no longer offers it (see [`SliderDesign::ALL`]).
     Wavy,
     /// The track split into ten rounded steps that fill one after another.
     Segmented,
 }
 
 impl SliderDesign {
-    /// Every design, in the order Studio offers them.
-    pub const ALL: [SliderDesign; 5] = [SliderDesign::Classic, SliderDesign::Continuous, SliderDesign::Pill, SliderDesign::Wavy, SliderDesign::Segmented];
+    /// Every design Studio offers, in order. `Wavy` is deliberately
+    /// absent: it is the legacy spelling above, kept so old configs load,
+    /// and it draws as Classic.
+    pub const ALL: [SliderDesign; 4] = [SliderDesign::Classic, SliderDesign::Continuous, SliderDesign::Pill, SliderDesign::Segmented];
 
     /// Whether `style.slider_handle` changes this design (Pill draws its
-    /// own knob and Segmented marks the value with its steps).
+    /// own knob and Segmented marks the value with its steps; the legacy
+    /// Wavy draws as Classic, so it counts).
     pub const fn uses_handle(self) -> bool {
         matches!(self, SliderDesign::Classic | SliderDesign::Continuous | SliderDesign::Wavy)
     }
@@ -1460,13 +1464,19 @@ mod tests {
         let back: StyleConfig = toml::from_str(&saved).unwrap();
         assert_eq!(back, old.style);
         assert!(saved.contains("slider_design = \"classic\"") && saved.contains("slider_handle = \"none\""), "{saved}");
-        for (design, raw) in SliderDesign::ALL.into_iter().zip(["classic", "continuous", "pill", "wavy", "segmented"]) {
+        for (design, raw) in SliderDesign::ALL.into_iter().zip(["classic", "continuous", "pill", "segmented"]) {
             let style: StyleConfig = toml::from_str(&format!("slider_design = \"{raw}\"")).unwrap();
             assert_eq!(style.slider_design, design);
             assert_eq!(style.slider_handle, SliderHandle::Line, "{raw}: the handle default stays");
         }
+        // The removed wavy slider's spelling still loads (as the legacy
+        // variant, which draws as Classic) but is no longer offered.
+        let legacy: StyleConfig = toml::from_str("slider_design = \"wavy\"").unwrap();
+        assert_eq!(legacy.slider_design, SliderDesign::Wavy);
+        assert!(!SliderDesign::ALL.contains(&SliderDesign::Wavy));
+        assert!(SliderDesign::Wavy.uses_handle(), "draws as Classic, handle and all");
         assert!(toml::from_str::<StyleConfig>("slider_design = \"zigzag\"").is_err(), "an unknown design is reported, not guessed");
-        assert_eq!(SliderDesign::ALL.iter().filter(|d| d.uses_handle()).count(), 3);
+        assert_eq!(SliderDesign::ALL.iter().filter(|d| d.uses_handle()).count(), 2);
     }
 
     #[test]

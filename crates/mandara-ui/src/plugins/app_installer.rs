@@ -36,23 +36,42 @@
 //! (`[plugins.settings.app-installer]`, Studio → Plugins → App installer):
 //! `install_dir`, `path_shims`, `confirm_rootless`, `flatpak_scope`,
 //! `allow_native`, `after_install`, `notify`.
+//!
+//! Panel (`app-installer`): the install queue as an app list. The hero holds
+//! the search pill, the source summary and the selected job's one action;
+//! grouped tonal rows carry each job's state, a real meter and percentage
+//! while installing, a check when installed and the reason when it failed.
 
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use gpui::{App, AppContext as _, Entity, Global};
+use gpui::{
+    AnyElement, App, AppContext as _, Div, Entity, FontWeight, Global, InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, StatefulInteractiveElement as _, Styled, StyledImage as _, div,
+    prelude::FluentBuilder as _, px, size,
+};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk};
-use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PluginManifest, PluginRegistry};
+use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry};
 use mandara_services::app_install::{self as engine, Choices, InstallEnv, InstallSettings, Outcome, Phase, Plan, Progress};
 use mandara_services::app_uninstall::SystemRunner;
+use mandara_theme::{Color, MandaraPalette};
 use serde_json::{Value, json};
 
 pub use mandara_services::app_install::Phase as JobPhase;
 
+use super::extras::search_box;
+use super::panel_fx::{empty_state, meter, percent_text};
+use super::{fn_view, follow};
+use crate::bidi::{Bidi as _, ltr_isolate};
+use crate::fonts::tabular_nums;
+use crate::icons::icon;
+use crate::kit::{alpha, reveal, text, tokens};
 use crate::state::config;
+use crate::text_field::TextField;
 
 pub const ID: &str = "app-installer";
 
@@ -830,10 +849,502 @@ fn parse_install_args(words: &[String]) -> Result<(Vec<PathBuf>, JobOptions), St
     Ok((paths, options))
 }
 
+// ── Panel ────────────────────────────────────────────────────────────────
+//
+// Material 3 Expressive: a tonal header, one hero (the search pill, the
+// source summary and the selected job's action), then the queue as grouped
+// tonal lists. Every state is drawn: nothing queued, a search with no
+// match, installing (a real meter and percentage), installed (a check and
+// a word) and failed (why).
+
+/// The panel's size.
+const PANEL_W: f32 = 360.0;
+const PANEL_H: f32 = 520.0;
+/// Padding around the column and the gap between its blocks.
+const PANEL_PAD: f32 = tokens::LG;
+const PANEL_GAP: f32 = tokens::MD;
+/// The header: its height, the glyph seat and the gap to the titles.
+const HEADER_H: f32 = 44.0;
+const HEADER_SEAT: f32 = 40.0;
+const HEADER_GAP: f32 = tokens::MD;
+/// A glyph's size as a share of its seat.
+const SEAT_GLYPH_SHARE: f32 = 0.48;
+/// Tonal cards (the hero and a group), their padding and the seats inside.
+const CARD_RADIUS: f32 = 20.0;
+const GROUP_PAD: f32 = tokens::SM;
+const INNER_RADIUS: f32 = tokens::MD;
+/// A queue row: its height (the taller one carries a meter), its seat, the
+/// gap between rows of one group, its padding and its radius.
+const ROW_H: f32 = 52.0;
+const ROW_METER_H: f32 = 68.0;
+const ROW_SEAT: f32 = 36.0;
+const ROW_GAP: f32 = 2.0;
+const ROW_PAD_X: f32 = tokens::SM;
+const ROW_RADIUS: f32 = tokens::MD + 2.0;
+/// The install meter's height.
+const METER_H: f32 = 5.0;
+/// A state chip, a group's count pill and the glyphs inside them.
+const CHIP_H: f32 = 22.0;
+const CHIP_PAD: f32 = tokens::SM;
+const CHIP_GLYPH: f32 = 12.0;
+const COUNT_PILL: f32 = 20.0;
+/// Alpha of a state chip's tint.
+const TINT_ALPHA: f32 = 0.14;
+/// A group's header, the gap under it and the gap between groups.
+const GROUP_HEADER_H: f32 = 20.0;
+const GROUP_GAP: f32 = tokens::XS;
+/// The hero's padding, the gap inside it and the summary row under the
+/// search pill.
+const HERO_PAD: f32 = tokens::MD;
+const HERO_GAP: f32 = tokens::SM;
+const SUMMARY_H: f32 = 32.0;
+/// The hero action pill.
+const ACTION_H: f32 = 32.0;
+const ACTION_PAD: f32 = tokens::MD;
+/// The empty state's height.
+const EMPTY_H: f32 = 200.0;
+
+/// What the panel keeps between frames: the search field, the selected job
+/// and the view's id (a row click repaints it).
+struct PanelState {
+    search: Entity<TextField>,
+    selected: Rc<Cell<Option<u64>>>,
+    view: Rc<Cell<Option<gpui::EntityId>>>,
+}
+
+/// A job's place in the panel's list.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Group {
+    Available,
+    Installing,
+    Installed,
+    Failed,
+}
+
+/// The groups in drawing order: what runs, what waits, what failed, what
+/// finished.
+const GROUPS: [Group; 4] = [Group::Installing, Group::Available, Group::Failed, Group::Installed];
+
+/// The group a phase shows in.
+fn group(phase: Phase) -> Group {
+    match phase {
+        Phase::Inspect | Phase::Install | Phase::Integrate => Group::Installing,
+        Phase::Confirm => Group::Available,
+        Phase::Done => Group::Installed,
+        Phase::Failed | Phase::Cancelled => Group::Failed,
+    }
+}
+
+fn group_glyph(group: Group) -> &'static str {
+    match group {
+        Group::Available => "download",
+        Group::Installing => "refresh",
+        Group::Installed => "check",
+        Group::Failed => "alert",
+    }
+}
+
+fn group_label(group: Group) -> &'static str {
+    match group {
+        Group::Available => t("Available"),
+        Group::Installing => t("Installing"),
+        Group::Installed => t("Installed"),
+        Group::Failed => t("Failed"),
+    }
+}
+
+fn group_tint(group: Group, p: &MandaraPalette) -> Color {
+    match group {
+        Group::Available | Group::Installing => p.primary,
+        Group::Installed => p.success_emerald,
+        Group::Failed => p.urgent_coral,
+    }
+}
+
+/// A job's state as icon, word and tint (never colour alone).
+fn job_state(j: &Job, p: &MandaraPalette) -> (&'static str, &'static str, Color) {
+    match j.phase {
+        Phase::Inspect => ("search", t("Inspecting…"), p.on_surface_variant),
+        Phase::Confirm if j.plan.as_ref().is_some_and(|plan| !plan.can_install()) => ("alert", t("Can't install"), p.urgent_coral),
+        Phase::Confirm => ("download", t("Available"), p.primary),
+        Phase::Install | Phase::Integrate => ("refresh", t("Installing"), p.primary),
+        Phase::Done if was_dry_run(j) => ("check", t("Done"), p.warning_amber),
+        Phase::Done => ("check", t("Installed"), p.success_emerald),
+        Phase::Failed => ("alert", t("Failed"), p.urgent_coral),
+        Phase::Cancelled => ("close", t("Cancelled"), p.on_surface_variant),
+    }
+}
+
+/// The supporting line of a job: its format and version, or why it failed.
+fn job_support(j: &Job) -> String {
+    if j.phase == Phase::Failed {
+        return j.result.as_ref().and_then(|r| r.as_ref().err()).cloned().unwrap_or_default();
+    }
+    if j.phase == Phase::Done && was_dry_run(j) {
+        return t("Dry run: nothing was installed").to_string();
+    }
+    let version = j.plan.as_ref().map(|p| p.inspection.version.clone()).unwrap_or_default();
+    match (j.badge.is_empty(), version.is_empty()) {
+        (false, false) => format!("{} · {version}", j.badge),
+        (false, true) => j.badge.clone(),
+        (true, false) => version,
+        (true, true) => String::new(),
+    }
+}
+
+/// Whether a job matches a (lower-case) search: every word must appear in
+/// its name, format, app id or desktop id.
+fn job_matches(j: &Job, query: &str) -> bool {
+    if query.is_empty() {
+        return true;
+    }
+    let mut hay = format!("{} {}", j.name, j.badge);
+    for id in j.app_id.iter().chain(j.desktop_id.iter()) {
+        hay.push(' ');
+        hay.push_str(id);
+    }
+    let hay = hay.to_lowercase();
+    query.split_whitespace().all(|word| hay.contains(word))
+}
+
+/// The distinct formats of `jobs` with their counts (`Flatpak 2 · AppImage 1`).
+fn source_summary(jobs: &[&Job]) -> Option<String> {
+    let mut seen: Vec<(&str, usize)> = Vec::new();
+    for j in jobs {
+        if j.badge.is_empty() {
+            continue;
+        }
+        match seen.iter_mut().find(|(badge, _)| *badge == j.badge.as_str()) {
+            Some((_, n)) => *n += 1,
+            None => seen.push((j.badge.as_str(), 1)),
+        }
+    }
+    (!seen.is_empty()).then(|| seen.iter().map(|(badge, n)| format!("{badge} {n}")).collect::<Vec<_>>().join(" · "))
+}
+
+/// The one action of a job.
+#[derive(Clone)]
+enum PrimaryAction {
+    Install(u64),
+    Cancel(u64),
+    Open(String, u64),
+    Retry(u64),
+    Close(u64),
+}
+
+/// What `j` can do now: install, stop, open, try again or close.
+fn primary(j: &Job) -> Option<PrimaryAction> {
+    match j.phase {
+        Phase::Confirm if j.plan.as_ref().is_some_and(|plan| plan.can_install()) => Some(PrimaryAction::Install(j.id)),
+        Phase::Confirm => Some(PrimaryAction::Cancel(j.id)),
+        Phase::Inspect | Phase::Install | Phase::Integrate => Some(PrimaryAction::Cancel(j.id)),
+        Phase::Done if was_dry_run(j) => Some(PrimaryAction::Close(j.id)),
+        Phase::Done => match &j.desktop_id {
+            Some(desktop) => Some(PrimaryAction::Open(desktop.clone(), j.id)),
+            None => Some(PrimaryAction::Close(j.id)),
+        },
+        Phase::Failed => Some(PrimaryAction::Retry(j.id)),
+        Phase::Cancelled => Some(PrimaryAction::Close(j.id)),
+    }
+}
+
+fn action_look(action: &PrimaryAction) -> (&'static str, &'static str) {
+    match action {
+        PrimaryAction::Install(_) => ("download", t("Install")),
+        PrimaryAction::Cancel(_) => ("close", t("Cancel")),
+        PrimaryAction::Open(_, _) => ("play", t("Open")),
+        PrimaryAction::Retry(_) => ("refresh", t("Try again")),
+        PrimaryAction::Close(_) => ("check", t("Close")),
+    }
+}
+
+/// The job the hero acts on: the selected one, else the first in the
+/// groups' order (what runs, what waits, what failed, what finished).
+fn focus_job<'a>(jobs: &[&'a Job], selected: Option<u64>) -> Option<&'a Job> {
+    selected.and_then(|id| jobs.iter().copied().find(|j| j.id == id)).or_else(|| GROUPS.iter().find_map(|g| jobs.iter().copied().find(|j| group(j.phase) == *g)))
+}
+
+/// A glyph on its tonal seat.
+fn seat(glyph: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+    div().size(px(side)).flex_none().rounded(px(crate::style::radius(INNER_RADIUS))).bg(fill.hsla()).flex().items_center().justify_center().child(icon(glyph, side * SEAT_GLYPH_SHARE, ink))
+}
+
+/// A flat tonal card: the shared card corners and designs, no sheen.
+fn tonal_card(fill: Color, p: &MandaraPalette) -> Div {
+    use crate::components::surfaces::{CardSurface as _, Fill};
+    div().clipped_card_surface(crate::style::radius(CARD_RADIUS), Fill(fill, None), Vec::new(), p)
+}
+
+/// A small tinted state pill: icon and word.
+fn state_chip(glyph: &'static str, label: &str, tint: Color) -> Div {
+    div()
+        .h(px(CHIP_H))
+        .px(px(CHIP_PAD))
+        .flex_none()
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(tokens::XS))
+        .bg(tint.with_alpha(TINT_ALPHA).hsla())
+        .text_size(px(text::LABEL))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(tint.hsla())
+        .child(icon(glyph, CHIP_GLYPH, tint))
+        .child(label.to_string())
+}
+
+/// A count in a small round pill.
+fn count_pill(n: usize, p: &MandaraPalette) -> Div {
+    div()
+        .min_w(px(COUNT_PILL))
+        .h(px(COUNT_PILL))
+        .px(px(tokens::XS))
+        .rounded_full()
+        .bg(p.surface_container_high.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(px(text::LABEL))
+        .font_features(tabular_nums())
+        .text_color(p.on_surface_variant.hsla())
+        .child(n.to_string())
+}
+
+/// The app's icon file (or a package glyph) on its tonal seat.
+fn app_seat(j: &Job, p: &MandaraPalette) -> AnyElement {
+    let tile = div().size(px(ROW_SEAT)).flex_none().rounded(px(crate::style::radius(INNER_RADIUS))).bg(p.surface_container_high.hsla()).flex().items_center().justify_center();
+    match &j.icon {
+        Some(path) => tile.child(gpui::img(path.clone()).size_full().object_fit(ObjectFit::Contain)).into_any_element(),
+        None => tile.child(icon("package", ROW_SEAT * SEAT_GLYPH_SHARE, p.on_surface_variant)).into_any_element(),
+    }
+}
+
+/// One job: its seat, name, supporting line, state and (installing) the
+/// real meter and percentage.
+fn job_row(j: &Job, focused: bool, state: &PanelState, p: &MandaraPalette) -> AnyElement {
+    let id = j.id;
+    let fraction = j.fraction.unwrap_or(0.0).clamp(0.0, 1.0);
+    let show_meter = matches!(j.phase, Phase::Install | Phase::Integrate) && j.fraction.is_some();
+    let (glyph, label, tint) = job_state(j, p);
+    let support = job_support(j);
+    let hover_bg = p.on_surface.with_alpha(alpha::HOVER);
+    let selected_bg = p.primary.with_alpha(alpha::SELECTED);
+    let selected = state.selected.clone();
+    let view = state.view.clone();
+    let middle = div()
+        .flex_1()
+        .min_w(px(0.0))
+        .flex()
+        .flex_col()
+        .gap(px(tokens::XS))
+        .child(
+            div()
+                .row()
+                .items_center()
+                .gap(px(tokens::SM))
+                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface.hsla()).child(j.name.clone()))
+                .when(show_meter, |el| {
+                    el.child(
+                        div()
+                            .flex_none()
+                            .font_features(tabular_nums())
+                            .text_size(px(text::BODY_S))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(p.primary.hsla())
+                            .child(ltr_isolate(&percent_text(fraction))),
+                    )
+                }),
+        )
+        .when(!support.is_empty(), |el| el.child(div().truncate().text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).child(support)))
+        .when(show_meter, |el| el.child(meter(fraction, METER_H, p.primary, p.primary, p)));
+    div()
+        .id(("app-installer-job", id))
+        .min_h(px(if show_meter { ROW_METER_H } else { ROW_H }))
+        .px(px(ROW_PAD_X))
+        .py(px(tokens::XS))
+        .rounded(px(crate::style::radius(ROW_RADIUS)))
+        .row()
+        .items_center()
+        .gap(px(tokens::SM))
+        .cursor_pointer()
+        .when(focused, |el| el.bg(selected_bg.hsla()))
+        .hover(move |s| if focused { s } else { s.bg(hover_bg.hsla()) })
+        .on_click(move |_, _, cx| {
+            selected.set(Some(id));
+            if let Some(view) = view.get() {
+                cx.notify(view);
+            }
+        })
+        .child(app_seat(j, p))
+        .child(middle)
+        .when(!show_meter, |el| el.child(state_chip(glyph, label, tint)))
+        .into_any_element()
+}
+
+/// One group: its header with a count, then its jobs on a tonal card.
+fn job_group(group: Group, jobs: &[&Job], focus: Option<u64>, state: &PanelState, p: &MandaraPalette) -> AnyElement {
+    let tint = group_tint(group, p);
+    let header = div()
+        .h(px(GROUP_HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(tokens::SM))
+        .child(icon(group_glyph(group), CHIP_GLYPH, tint))
+        .child(div().flex_1().min_w(px(0.0)).text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(group_label(group)))
+        .child(count_pill(jobs.len(), p));
+    let card = tonal_card(p.surface_container_low, p)
+        .p(px(GROUP_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(ROW_GAP))
+        .children(jobs.iter().map(|j| job_row(j, focus == Some(j.id), state, p)));
+    div().flex().flex_col().gap(px(GROUP_GAP)).child(header).child(card).into_any_element()
+}
+
+/// The hero action: the one filled pill (or a tonal one for stopping and
+/// closing).
+fn action_pill(action: PrimaryAction, p: &MandaraPalette) -> AnyElement {
+    let (glyph, label) = action_look(&action);
+    let filled = matches!(&action, PrimaryAction::Install(_) | PrimaryAction::Open(_, _) | PrimaryAction::Retry(_));
+    let destructive = matches!(&action, PrimaryAction::Cancel(_));
+    let (bg, ink) = if filled {
+        (p.primary, p.on_primary)
+    } else if destructive {
+        (p.urgent_coral.with_alpha(TINT_ALPHA), p.urgent_coral)
+    } else {
+        (p.surface_container_high, p.on_surface)
+    };
+    let hover = bg.mix(ink, alpha::HOVER_FILLED);
+    div()
+        .id("app-installer-primary")
+        .h(px(ACTION_H))
+        .px(px(ACTION_PAD))
+        .flex_none()
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(tokens::XS))
+        .cursor_pointer()
+        .bg(bg.hsla())
+        .text_color(ink.hsla())
+        .text_size(px(text::LABEL))
+        .font_weight(FontWeight::SEMIBOLD)
+        .hover(move |s| s.bg(hover.hsla()))
+        .child(icon(glyph, CHIP_GLYPH, ink))
+        .child(label)
+        .on_click(move |_, _, cx| match &action {
+            PrimaryAction::Install(id) => confirm(*id, cx),
+            PrimaryAction::Cancel(id) => cancel(*id, cx),
+            PrimaryAction::Open(desktop, id) => {
+                if let Err(e) = open_app(desktop, cx) {
+                    tracing::warn!("open installed app: {e}");
+                }
+                dismiss(*id, cx);
+            }
+            PrimaryAction::Retry(id) => retry(*id, cx),
+            PrimaryAction::Close(id) => dismiss(*id, cx),
+        })
+        .into_any_element()
+}
+
+/// The panel header: glyph seat, title and what the plugin does.
+fn panel_header(p: &MandaraPalette) -> Div {
+    div()
+        .h(px(HEADER_H))
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP))
+        .child(seat("download", HEADER_SEAT, p.primary_container, p.primary))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(p.on_surface.hsla()).child(t("App installer")))
+                .child(div().text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).truncate().child(t("Install apps"))),
+        )
+}
+
+/// The hero: the search pill over the source summary and the selected
+/// job's action.
+fn hero(state: &PanelState, summary: String, action: Option<AnyElement>, query: &str, p: &MandaraPalette, cx: &mut App) -> AnyElement {
+    tonal_card(p.surface_container_low, p)
+        .p(px(HERO_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(HERO_GAP))
+        .child(div().row().flex_none().child(search_box("app-installer-search-clear", &state.search, query, p, cx)))
+        .child(
+            div()
+                .h(px(SUMMARY_H))
+                .row()
+                .items_center()
+                .gap(px(tokens::SM))
+                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).child(summary))
+                .when_some(action, |el, action| el.child(action)),
+        )
+        .into_any_element()
+}
+
+/// The designed empty state: nothing queued, or a search with no match.
+fn empty_panel(total: usize, query: &str, p: &MandaraPalette) -> AnyElement {
+    if total == 0 {
+        empty_state("download", t("No apps here"), t("Install apps"), EMPTY_H, p).into_any_element()
+    } else {
+        empty_state("search", t("No results"), tf("No apps match “{query}”", &[("query", &query)]), EMPTY_H, p).into_any_element()
+    }
+}
+
+/// The panel's whole body: header, hero, then the grouped queue.
+fn panel_body(state: &PanelState, panel: &PanelCx, p: &MandaraPalette, cx: &mut App) -> AnyElement {
+    let jobs: Vec<Job> = queue(cx).read(cx).jobs().to_vec();
+    let query = state.search.read(cx).value.to_lowercase();
+    let visible: Vec<&Job> = jobs.iter().filter(|j| job_matches(j, &query)).collect();
+    let focus = focus_job(&visible, state.selected.get());
+    let action = focus.and_then(primary).map(|action| action_pill(action, p));
+    let summary = source_summary(&visible).unwrap_or_else(|| tf("{count} apps", &[("count", &visible.len())]));
+    let list = div()
+        .id("app-installer-list")
+        .flex_1()
+        .min_h(px(0.0))
+        .overflow_y_scroll()
+        .flex()
+        .flex_col()
+        .gap(px(PANEL_GAP))
+        .children(GROUPS.iter().filter_map(|g| {
+            let jobs: Vec<&Job> = visible.iter().copied().filter(|j| group(j.phase) == *g).collect();
+            (!jobs.is_empty()).then(|| job_group(*g, &jobs, focus.map(|j| j.id), state, p))
+        }));
+    let body = if visible.is_empty() {
+        div().flex_1().min_h(px(0.0)).flex().items_center().justify_center().child(empty_panel(jobs.len(), &query, p)).into_any_element()
+    } else {
+        list.into_any_element()
+    };
+    div()
+        .size_full()
+        .p(px(PANEL_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(PANEL_GAP))
+        .child(reveal(panel, 0, panel_header(p)))
+        .child(reveal(panel, 1, hero(state, summary, action, &query, p, cx)))
+        .child(crate::kit::reveal_box(panel, 2).flex_1().min_h(px(0.0)).flex().flex_col().child(body))
+        .into_any_element()
+}
+
 pub fn register(r: &mut PluginRegistry) {
-    r.register(PluginManifest::builtin(ID, tk("App installer"), tk("Install apps by dropping AppImages, Flatpaks, archives or packages on the dock or Studio"), None).opt_in(), |_, cx, _| {
-        queue(cx);
-        mandara_plugins::PluginInstance::empty()
+    r.register(PluginManifest::builtin(ID, tk("App installer"), tk("Install apps by dropping AppImages, Flatpaks, archives or packages on the dock or Studio"), None).opt_in(), |window, cx, panel_cx| {
+        let queue = queue(cx);
+        let search = cx.new(|cx| TextField::new(String::new(), t("Search apps…"), true, Rc::new(|_, _, _| {}), cx));
+        let state = Rc::new(PanelState { search: search.clone(), selected: Rc::new(Cell::new(None)), view: Rc::new(Cell::new(None)) });
+        let shared = state.clone();
+        let panel_cx = panel_cx.clone();
+        let panel = fn_view(None, move |palette, _, cx| panel_body(&shared, &panel_cx, palette, cx), window, cx);
+        state.view.set(Some(panel.entity_id()));
+        follow(&panel, &search, cx);
+        follow(&panel, &queue, cx);
+        PluginInstance { panel: Some(PanelSpec { view: panel, size: Rc::new(Cell::new(size(px(PANEL_W), px(PANEL_H)))) }), ..PluginInstance::empty() }
     });
     r.command(
         ID,
@@ -964,5 +1475,63 @@ mod tests {
         assert!(parse_install_args(&["relative.AppImage".into()]).is_err());
         assert!(parse_install_args(&[]).is_err());
         std::fs::remove_file(file).unwrap();
+    }
+
+    #[test]
+    fn the_queue_is_grouped_by_state() {
+        assert_eq!(group(Phase::Inspect), Group::Installing);
+        assert_eq!(group(Phase::Confirm), Group::Available);
+        assert_eq!(group(Phase::Done), Group::Installed);
+        assert_eq!(group(Phase::Failed), Group::Failed);
+        assert_eq!(group(Phase::Cancelled), Group::Failed);
+        assert_eq!(GROUPS.len(), 4);
+    }
+
+    #[test]
+    fn searching_matches_a_job_by_name_format_or_id() {
+        let mut j = job(1, 1, false, Phase::Done);
+        j.name = "Sea Glass".into();
+        j.badge = "Flatpak".into();
+        j.app_id = Some("org.example.SeaGlass".into());
+        assert!(job_matches(&j, ""));
+        assert!(job_matches(&j, "sea"));
+        assert!(job_matches(&j, "flatpak example"));
+        assert!(!job_matches(&j, "firefox"));
+    }
+
+    #[test]
+    fn the_source_summary_counts_each_format() {
+        let mut a = job(1, 1, false, Phase::Done);
+        a.badge = "Flatpak".into();
+        let mut b = job(2, 1, false, Phase::Done);
+        b.badge = "Flatpak".into();
+        let c = job(3, 1, false, Phase::Done);
+        assert_eq!(source_summary(&[&a, &b, &c]).as_deref(), Some("Flatpak 2"));
+        assert_eq!(source_summary(&[&c]), None);
+    }
+
+    #[test]
+    fn the_hero_picks_running_then_waiting_then_failed() {
+        let done = job(1, 1, false, Phase::Done);
+        let failed = job(2, 1, false, Phase::Failed);
+        let ready = job(3, 1, false, Phase::Confirm);
+        let running = job(4, 1, false, Phase::Install);
+        let jobs = [&done, &failed, &ready, &running];
+        assert_eq!(focus_job(&jobs, None).map(|j| j.id), Some(4));
+        assert_eq!(focus_job(&jobs, Some(1)).map(|j| j.id), Some(1), "the selected job wins");
+        assert_eq!(focus_job(&[&done, &failed], None).map(|j| j.id), Some(2), "nothing runs or waits: the failure");
+    }
+
+    #[test]
+    fn each_state_offers_one_action() {
+        let mut j = job(1, 1, false, Phase::Confirm);
+        assert!(matches!(primary(&j), Some(PrimaryAction::Cancel(_))), "no plan yet");
+        j.phase = Phase::Done;
+        j.desktop_id = Some("org.example.App".into());
+        assert!(matches!(primary(&j), Some(PrimaryAction::Open(_, _))));
+        j.phase = Phase::Failed;
+        assert!(matches!(primary(&j), Some(PrimaryAction::Retry(_))));
+        j.phase = Phase::Cancelled;
+        assert!(matches!(primary(&j), Some(PrimaryAction::Close(_))));
     }
 }

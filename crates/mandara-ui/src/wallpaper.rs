@@ -22,11 +22,13 @@ use mandara_i18n::{t, tf};
 use mandara_services::wallhaven::{self, Wall};
 use mandara_theme::{SchemeVariant, ThemeSource};
 
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::dismiss::KeepInside as _;
 use crate::first_frame::{self, FirstFrame};
 use crate::fonts::fonts;
 use crate::icons::icon;
-use crate::kit::text;
+use crate::kit::{text, tokens};
+use crate::plugins::panel_fx::{chip, elevation, readable, rim};
 use crate::shell::frame_color;
 use crate::style::ClipRounded as _;
 use crate::state::{ShellState, config, shell, update_config};
@@ -1550,6 +1552,104 @@ const PICKER_SPRING: SpringConfig = SpringConfig::new(320.0, 22.0, 1.0);
 const SMALL_W: f32 = 340.0;
 const GAP: f32 = 26.0;
 
+// ── Picker chrome (Material 3 Expressive) ────────────────────────────────
+//
+// The picker is one full-screen surface: a header at the top, the gallery
+// (with its hero caption) in the middle and a control deck at the bottom.
+// New measurements are named here; the few numbers left inline are the
+// picker's pre-existing control geometry.
+
+/// The frame's padding from the screen edges.
+const FRAME_PAD: f32 = tokens::XXL;
+/// Air between the chrome and the gallery.
+const GAP_Y: f32 = tokens::LG;
+/// The shortest gallery band, whatever the header and deck take.
+const MIN_BAND_H: f32 = 160.0;
+
+/// Header height, glyph seat, gap to the titles and between the two lines.
+const HEADER_H: f32 = 48.0;
+const HEADER_SEAT: f32 = 44.0;
+const HEADER_GAP: f32 = tokens::MD;
+const HEADER_LINE_GAP: f32 = 2.0;
+/// The close action at the header's end.
+const CLOSE_SIZE: f32 = 40.0;
+
+/// A glyph seat: its corner radius and the glyph's share of its side.
+const SEAT_RADIUS: f32 = 14.0;
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+
+/// Hero caption under the gallery: its widest, height, padding, radius and
+/// the gap between the name block and the Apply action.
+const HERO_W: f32 = 620.0;
+const HERO_H: f32 = 64.0;
+const HERO_PAD: f32 = tokens::SM;
+const HERO_PAD_X: f32 = tokens::LG;
+const HERO_RADIUS: f32 = 24.0;
+const HERO_GAP: f32 = tokens::MD;
+const HERO_META_GAP: f32 = tokens::SM;
+/// Its fill at rest (the wallpaper glows through a little).
+const HERO_ALPHA: f32 = 0.94;
+/// The one filled action.
+const APPLY_H: f32 = 44.0;
+const APPLY_PAD_X: f32 = tokens::LG;
+const APPLY_GAP: f32 = tokens::SM;
+const APPLY_ICON: f32 = 16.0;
+
+/// Control deck: width, padding, radius and the gap between its two rows.
+const DECK_W: f32 = 760.0;
+const DECK_PAD: f32 = tokens::MD;
+const DECK_GAP: f32 = tokens::SM;
+const DECK_RADIUS: f32 = 28.0;
+/// Search field height and glyph.
+const SEARCH_H: f32 = 42.0;
+const SEARCH_ICON: f32 = 13.0;
+/// Source segments: container padding, height, text padding, glyph and gap.
+const SEGMENT_PAD: f32 = tokens::XS;
+const SEGMENT_H: f32 = 34.0;
+const SEGMENT_PAD_X: f32 = tokens::MD;
+const SEGMENT_ICON: f32 = 14.0;
+const SEGMENT_GAP: f32 = tokens::XS;
+/// Action pills: height, glyph and gap.
+const ACTION_H: f32 = 30.0;
+const ACTION_ICON: f32 = 14.0;
+const ACTION_GAP: f32 = 6.0;
+/// The count pill at the deck's end.
+const META_H: f32 = 30.0;
+const META_GAP: f32 = tokens::SM;
+
+/// Gallery cards: radius, focus ring and the share of a card's tone it keeps
+/// when it is not focused.
+const CARD_RADIUS: f32 = 24.0;
+const CARD_RING: f32 = 2.0;
+const CARD_REST_ALPHA: f32 = 0.55;
+/// The online contact sheet: gap, width, cell floor, columns, aspect, radius,
+/// hover layer, check chip (and its inset) and the glyph on a plain cell.
+const GRID_GAP: f32 = tokens::MD;
+const GRID_W_FRAC: f32 = 0.82;
+const GRID_MAX_W: f32 = 1400.0;
+const GRID_MIN_CELL: f32 = 190.0;
+const GRID_COLS_MAX: usize = 6;
+const GRID_ASPECT: f32 = 1.6;
+const GRID_RADIUS: f32 = 16.0;
+const GRID_HOVER: f32 = 0.1;
+const GRID_CHECK: f32 = 22.0;
+const GRID_CHECK_SHARE: f32 = 0.6;
+const GRID_CHECK_INSET: f32 = tokens::SM;
+const GRID_GLYPH: f32 = 22.0;
+/// The loading skeleton: its fill, glyph and how much narrower its side
+/// cards are than the strip's.
+const SKELETON_ALPHA: f32 = 0.9;
+const SKELETON_GLYPH: f32 = 28.0;
+const SKELETON_STEP: f32 = 0.82;
+/// The empty / error card: width, padding, radius, seat, gap and the tint of
+/// its glyph seat.
+const STATE_W: f32 = 430.0;
+const STATE_PAD: f32 = tokens::XL;
+const STATE_RADIUS: f32 = 24.0;
+const STATE_SEAT: f32 = 44.0;
+const STATE_GAP: f32 = tokens::MD;
+const STATE_TINT: f32 = 0.16;
+
 /// Where the picker's wallpapers come from.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum Source {
@@ -1604,6 +1704,11 @@ pub struct PickerView {
     /// from GPUI's image cache when the picker goes, or every session kept
     /// its decoded pixels for good.
     painted: HashSet<PathBuf>,
+    /// Pixel sizes of local wallpapers, read once each off the UI thread
+    /// (the hero shows them in tabular numerals).
+    resolutions: HashMap<PathBuf, (u32, u32)>,
+    /// The file a size read is running for (one at a time).
+    resolution_job: Option<PathBuf>,
 }
 
 impl PickerView {
@@ -1648,6 +1753,8 @@ impl PickerView {
             gen_job: None,
             gen_error: None,
             painted: HashSet::new(),
+            resolutions: HashMap::new(),
+            resolution_job: None,
         };
         // A picker removed without its outro (its output went away) still
         // lets go of its images.
@@ -1777,6 +1884,41 @@ impl PickerView {
                 cx.notify();
             });
         }));
+    }
+
+    /// The pixel size of a local wallpaper, read once per file off the UI
+    /// thread (an image's header, a video's stream info). Until it lands the
+    /// hero shows no size; an unreadable file is remembered as unknown.
+    fn resolution(&mut self, path: &Path, cx: &mut Context<Self>) -> Option<(u32, u32)> {
+        if let Some(size) = self.resolutions.get(path) {
+            return (*size != (0, 0)).then_some(*size);
+        }
+        if self.resolution_job.as_deref() == Some(path) {
+            return None;
+        }
+        self.resolution_job = Some(path.to_path_buf());
+        let file = path.to_path_buf();
+        let read = file.clone();
+        let task = cx.background_executor().spawn(async move {
+            if mandara_media::is_video(&read) {
+                mandara_media::Demuxer::open(&read).ok().map(|d| {
+                    let info = d.info();
+                    (info.width, info.height)
+                })
+            } else {
+                image::image_dimensions(&read).ok()
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let size = task.await;
+            let _ = this.update(cx, |this, cx| {
+                this.resolution_job = None;
+                this.resolutions.insert(file, size.unwrap_or((0, 0)));
+                cx.notify();
+            });
+        })
+        .detach();
+        None
     }
 
     fn close(&mut self, cx: &mut Context<Self>) {
@@ -2024,19 +2166,42 @@ impl Render for PickerView {
         let appear = self.appear.value().clamp(0.0, 1.2);
         let shown_alpha = appear.min(1.0);
         let offset = self.offset.value();
-        let (cx0, cy0) = (sw / 2.0, sh / 2.0 - 30.0);
+        let cx0 = sw / 2.0;
         let style = cfg.wallpaper.picker_style;
         let size = cfg.wallpaper.picker_size.clamp(0.6, 1.6);
         // Carousel metrics.
         let small = SMALL_W * size;
         let big = (small * cfg.wallpaper.picker_focus.clamp(1.5, 4.0)).min(sw * 0.62);
         let gap = GAP * size;
-        // Slices metrics.
-        let slices = Slices::new(sw, sh, size, cy0);
+        // Chrome bands: the header on top, the control deck at the bottom,
+        // and the gallery (its hero caption under it) in between.
+        let deck_w = DECK_W.min(sw - FRAME_PAD * 2.0);
+        let deck_h = DECK_PAD * 2.0 + SEARCH_H + DECK_GAP + ACTION_H;
+        let deck_top = sh - deck_h - FRAME_PAD;
+        let band_top = FRAME_PAD + HEADER_H + GAP_Y;
+        let band_bottom = (deck_top - HERO_H - GAP_Y).max(band_top + MIN_BAND_H);
+        let cy0 = (band_top + band_bottom) / 2.0;
+        // Slices metrics (sized to the gallery band, not the whole screen).
+        let slices = Slices::new(sw, band_bottom - band_top, size, cy0);
         let reach = match style {
             mandara_config::PickerStyle::Carousel => ((sw / 2.0) / (small + gap)).ceil() as isize + 1,
             mandara_config::PickerStyle::Slices => ((slices.preview_x / slices.step()).ceil() as isize).clamp(1, 6) + 1,
         };
+        let online = self.source == Source::Wallhaven;
+        // The online results as a contact sheet: the cells that fit the
+        // band, centred, following the selection.
+        let grid_w = (sw * GRID_W_FRAC).min(GRID_MAX_W);
+        let grid_cols = ((grid_w / GRID_MIN_CELL).floor() as usize).clamp(2, GRID_COLS_MAX);
+        let cell_w = (grid_w - GRID_GAP * (grid_cols as f32 - 1.0)) / grid_cols as f32;
+        let cell_h = cell_w / GRID_ASPECT;
+        let grid_rows = (((band_bottom - band_top) + GRID_GAP) / (cell_h + GRID_GAP)).floor().max(1.0) as usize;
+        let grid_slots = grid_cols * grid_rows;
+        let grid_start = self.selected.saturating_sub(grid_slots / 2).min(self.shown.len().saturating_sub(grid_slots));
+        let grid_end = (grid_start + grid_slots).min(self.shown.len());
+        let grid_x0 = (sw - grid_w) / 2.0;
+        let grid_used_rows = grid_end.saturating_sub(grid_start).div_ceil(grid_cols).max(1);
+        let grid_h = grid_used_rows as f32 * cell_h + grid_used_rows.saturating_sub(1) as f32 * GRID_GAP;
+        let grid_y0 = band_top + ((band_bottom - band_top) - grid_h).max(0.0) / 2.0;
 
         // Thumbnails for what's visible, nearest first (workers pop from the end).
         let mut wanted: Vec<PathBuf> = Vec::new();
@@ -2048,12 +2213,98 @@ impl Render for PickerView {
                 }
             }
         }
+        if online {
+            wanted.extend((grid_start..grid_end).map(|i| self.all[self.shown[i]].clone()));
+        }
         self.thumbs.update(cx, |t, cx| t.request(wanted, cx));
 
+        // The hero's own facts: the focused wallpaper's size and kind.
         let current = cfg.wallpaper.path.clone();
+        let selected_path = self.shown.get(self.selected).map(|&i| self.all[i].clone());
+        let selected_wall = if online { self.shown.get(self.selected).and_then(|&i| self.online.walls.get(i)) } else { None };
+        let resolution = match (&selected_wall, &selected_path) {
+            (Some(w), _) => Some(w.resolution.clone()),
+            (None, Some(p)) => self.resolution(p, cx).map(|(w, h)| format!("{w} × {h}")),
+            _ => None,
+        };
+        let selected_video = selected_path.as_deref().is_some_and(mandara_media::is_video);
+        let selected_generated = selected_path.as_ref().is_some_and(|p| self.generated.contains(p));
         let thumbs = self.thumbs.read(cx);
         let mut cards = Vec::new();
-        if style == mandara_config::PickerStyle::Slices && !self.shown.is_empty() {
+        // Wallhaven's first page is still coming: a skeleton strip in place
+        // of the (not yet known) focused and neighbouring tiles.
+        let skeleton = online && self.online.loading && self.shown.is_empty() && self.online.error.is_none();
+        if online && !self.shown.is_empty() {
+            // The contact sheet: tonal thumb cards, the focused one ringed
+            // in the accent, the current wallpaper checked.
+            for slot in grid_start..grid_end {
+                let path = &self.all[self.shown[slot]];
+                let col = (slot - grid_start) % grid_cols;
+                let row = (slot - grid_start) / grid_cols;
+                let x = grid_x0 + col as f32 * (cell_w + GRID_GAP);
+                let y = grid_y0 + row as f32 * (cell_h + GRID_GAP) + (1.0 - shown_alpha) * tokens::XL;
+                let is_selected = slot == self.selected;
+                let is_current = current.as_deref() == Some(path.as_path());
+                let is_video = mandara_media::is_video(path);
+                let thumb = thumbs.get(path).cloned();
+                self.painted.extend(thumb.iter().cloned());
+                let failed = thumbs.failed(path);
+                let hover_fill = palette.surface_container_low.mix(palette.on_surface, GRID_HOVER);
+                cards.push(
+                    div()
+                        .id(("wall", slot))
+                        .absolute()
+                        .left(px(x))
+                        .top(px(y))
+                        .w(px(cell_w))
+                        .h(px(cell_h))
+                        .rounded(px(crate::style::radius(GRID_RADIUS)))
+                        .clip_rounded()
+                        .cursor_pointer()
+                        .opacity(shown_alpha)
+                        .bg(palette.surface_container_low.hsla())
+                        .hover(move |s| s.bg(hover_fill.hsla()))
+                        .shadow(if is_selected { elevation(&palette, 1.0) } else { rim(&palette) })
+                        .when(is_selected, |el| el.border(px(CARD_RING)).border_color(palette.primary.hsla()))
+                        .child(match thumb {
+                            Some(t) => img(t).size_full().object_fit(ObjectFit::Cover).into_any_element(),
+                            None => div()
+                                .size_full()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(icon(if failed { "close" } else { "image" }, GRID_GLYPH, palette.on_surface_variant.with_alpha(UNREADABLE_ALPHA)))
+                                .into_any_element(),
+                        })
+                        .when(is_current, |el| {
+                            el.child(
+                                div()
+                                    .absolute()
+                                    .top(px(GRID_CHECK_INSET))
+                                    .inset_start(px(GRID_CHECK_INSET))
+                                    .size(px(GRID_CHECK))
+                                    .rounded_full()
+                                    .bg(palette.primary.hsla())
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon("check", GRID_CHECK * GRID_CHECK_SHARE, palette.on_primary)),
+                            )
+                        })
+                        .when(is_video, |el| el.child(video_badge(&palette, true).left(px(BADGE_INSET))))
+                        .keep_inside()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if this.selected == slot {
+                                this.apply_selected(cx);
+                            } else {
+                                this.selected = slot;
+                                this.online_upkeep(cx);
+                            }
+                            cx.notify();
+                        })),
+                );
+            }
+        } else if style == mandara_config::PickerStyle::Slices && !self.shown.is_empty() {
             // Slanted variants at device-pixel sizes (quantized so the cache
             // keys stay stable), the preview one a bit under full resolution.
             let scale = window.scale_factor();
@@ -2175,7 +2426,7 @@ impl Render for PickerView {
                 }
                 let focus = (1.0 - rel.abs()).clamp(0.0, 1.0);
                 let alpha = (1.0 - (rel.abs() - 1.0).max(0.0) * 0.16).clamp(0.25, 1.0) * shown_alpha;
-                let radius = 14.0 + 8.0 * focus;
+                let radius = 14.0 + (CARD_RADIUS - 14.0) * focus;
                 let is_current = current.as_deref() == Some(path.as_path());
                 let is_video = mandara_media::is_video(path);
                 let is_generated = self.generated.contains(path);
@@ -2194,7 +2445,7 @@ impl Render for PickerView {
                         .clip_rounded()
                         .cursor_pointer()
                         .opacity(alpha)
-                        .bg(palette.surface_container_high.with_alpha(0.6).hsla())
+                        .bg(palette.surface_container_high.with_alpha(CARD_REST_ALPHA).hsla())
                         .shadow(vec![BoxShadow {
                             color: gpui::black().opacity(0.22 + 0.2 * focus),
                             offset: point(px(0.0), px(8.0 + 10.0 * focus)),
@@ -2202,7 +2453,7 @@ impl Render for PickerView {
                             spread_radius: px(0.0),
                             inset: false,
                         }])
-                        .when(focus > 0.6, |el| el.border_2().border_color(gpui::white().opacity(0.85)))
+                        .when(focus > 0.6, |el| el.border(px(CARD_RING)).border_color(palette.primary.hsla()))
                         .child(match thumb {
                             Some(t) => img(t).size_full().rounded(px(crate::style::radius(radius))).object_fit(ObjectFit::Cover).into_any_element(),
                             None => div()
@@ -2242,16 +2493,40 @@ impl Render for PickerView {
                         })),
                 );
             }
+        } else if skeleton {
+            // Side tiles a step narrower than the strip's, as the carousel
+            // they stand in for would draw them.
+            let side_w = small * SKELETON_STEP;
+            let tiles = [(cx0 - big / 2.0 - gap - side_w, side_w), (cx0 - big / 2.0, big), (cx0 + big / 2.0 + gap, side_w)];
+            for (i, (tx, tw)) in tiles.iter().enumerate() {
+                let th = tw / 1.6;
+                let ty = cy0 - th / 2.0 + (1.0 - shown_alpha) * tokens::XL;
+                cards.push(
+                    div()
+                        .id(("skeleton", i))
+                        .absolute()
+                        .left(px(*tx))
+                        .top(px(ty))
+                        .w(px(*tw))
+                        .h(px(th))
+                        .rounded(px(crate::style::radius(CARD_RADIUS)))
+                        .clip_rounded()
+                        .bg(palette.surface_container_high.with_alpha(SKELETON_ALPHA).hsla())
+                        .opacity(shown_alpha)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(icon("image", SKELETON_GLYPH, palette.on_surface_variant.with_alpha(UNREADABLE_ALPHA)))
+                        .keep_inside(),
+                );
+            }
         }
-
-        // The light controls: one floating pill under the focused card.
-        let online = self.source == Source::Wallhaven;
         let name = if online {
             match (&self.online.applying, &self.online.error, self.online.loading && self.all.is_empty()) {
                 (Some(_), _, _) => t("Downloading…").to_string(),
                 (_, Some(e), _) => e.clone(),
                 (_, _, true) => t("Searching Wallhaven…").to_string(),
-                _ => self.shown.get(self.selected).and_then(|&i| self.online.walls.get(i)).map(|w| tf("Wallhaven · {resolution}", &[("resolution", &w.resolution)])).unwrap_or_default(),
+                _ => t("Wallhaven").to_string(),
             }
         } else {
             self.shown.get(self.selected).and_then(|&i| self.all[i].file_stem()).map(|s| s.to_string_lossy().replace(['-', '_'], " ")).unwrap_or_default()
@@ -2265,110 +2540,398 @@ impl Render for PickerView {
             _ => name,
         };
         let match_colors = cfg.wallpaper.match_colors;
-        let glass = frame_color(&palette).with_alpha(0.92);
+        // The container/content pairs Material builds selected controls
+        // from, derived from the palette's own hues.
+        let tonal = crate::components::tonal::Tonal::of(&palette);
+        // Elevation plus the specular rim, for the floating chrome cards.
+        let chrome_shadow = || {
+            let mut shadow = elevation(&palette, shown_alpha);
+            shadow.extend(rim(&palette));
+            shadow
+        };
+        let is_current_sel = selected_path.is_some() && current == selected_path;
         let pill_btn = |id: &'static str, icon_name: &'static str, label: Option<gpui::SharedString>, on: bool| {
             div()
                 .id(id)
-                .h(px(30.0))
-                .px(px(if label.is_some() { 12.0 } else { 8.0 }))
+                .h(px(ACTION_H))
+                .px(px(if label.is_some() { tokens::MD } else { tokens::SM }))
                 .rounded_full()
                 .flex()
                 .items_center()
-                .gap(px(6.0))
+                .gap(px(ACTION_GAP))
                 .cursor_pointer()
                 .text_size(px(text::BODY_S))
                 .font_weight(FontWeight::MEDIUM)
-                .bg(if on { palette.primary.hsla() } else { gpui::transparent_black() })
-                .text_color(if on { palette.on_primary.hsla() } else { palette.on_surface.hsla() })
+                .bg(if on { palette.primary_container.hsla() } else { gpui::transparent_black() })
+                .text_color(if on { tonal.on_primary_container.hsla() } else { palette.on_surface.hsla() })
                 .when(on, |el| el.hover(|s| s.opacity(0.9)))
-                .when(!on, |el| el.hover(|s| s.bg(palette.on_surface.with_alpha(0.08).hsla())))
-                .child(icon(icon_name, 14.0, if on { palette.on_primary } else { palette.on_surface_variant }))
+                .when(!on, |el| el.hover(|s| s.bg(palette.on_surface.with_alpha(crate::kit::alpha::HOVER).hsla())))
+                .child(icon(icon_name, ACTION_ICON, if on { tonal.on_primary_container } else { palette.on_surface_variant }))
                 .when_some(label, |el, l| el.child(l))
         };
         let searching = !self.query.is_empty();
-        let controls = div()
-            .id("picker-controls")
-            .flex()
+        // Source segments: a connected pill group, the current source
+        // filled with the primary container tone. The Local segment keeps
+        // the picker's `wall-source` id.
+        let segments = div()
+            .row()
             .items_center()
-            .gap(px(4.0))
-            .h(px(42.0))
-            .px(px(6.0))
+            .gap(px(SEGMENT_GAP))
+            .p(px(SEGMENT_PAD))
             .rounded_full()
-            .bg(glass.hsla())
-            .shadow(vec![BoxShadow { color: gpui::black().opacity(0.2), offset: point(px(0.0), px(6.0)), blur_radius: px(18.0), spread_radius: px(0.0), inset: false }])
+            .bg(palette.surface_container_high.hsla())
+            .child(
+                div()
+                    .id("wall-source")
+                    .h(px(SEGMENT_H))
+                    .px(px(SEGMENT_PAD_X))
+                    .rounded_full()
+                    .row()
+                    .items_center()
+                    .gap(px(SEGMENT_GAP))
+                    .cursor_pointer()
+                    .text_size(px(text::BODY_S))
+                    .font_weight(FontWeight::MEDIUM)
+                    .bg(if online { gpui::transparent_black() } else { palette.primary_container.hsla() })
+                    .text_color(if online { palette.on_surface_variant.hsla() } else { tonal.on_primary_container.hsla() })
+                    .when(online, |el| el.hover(|s| s.bg(palette.on_surface.with_alpha(crate::kit::alpha::HOVER).hsla())))
+                    .when(!online, |el| el.hover(|s| s.opacity(0.9)))
+                    .child(icon("image", SEGMENT_ICON, if online { palette.on_surface_variant } else { tonal.on_primary_container }))
+                    .child(t("Local"))
+                    .on_click(cx.listener(|this, _, _, cx| this.set_source(Source::Local, cx))),
+            )
+            .child(
+                div()
+                    .id("wall-source-wallhaven")
+                    .h(px(SEGMENT_H))
+                    .px(px(SEGMENT_PAD_X))
+                    .rounded_full()
+                    .row()
+                    .items_center()
+                    .gap(px(SEGMENT_GAP))
+                    .cursor_pointer()
+                    .text_size(px(text::BODY_S))
+                    .font_weight(FontWeight::MEDIUM)
+                    .bg(if online { palette.primary_container.hsla() } else { gpui::transparent_black() })
+                    .text_color(if online { tonal.on_primary_container.hsla() } else { palette.on_surface_variant.hsla() })
+                    .when(!online, |el| el.hover(|s| s.bg(palette.on_surface.with_alpha(crate::kit::alpha::HOVER).hsla())))
+                    .when(online, |el| el.hover(|s| s.opacity(0.9)))
+                    .child(icon("cloud", SEGMENT_ICON, if online { tonal.on_primary_container } else { palette.on_surface_variant }))
+                    .child(t("Wallhaven"))
+                    .on_click(cx.listener(|this, _, _, cx| this.set_source(Source::Wallhaven, cx))),
+            );
+        // Header: a glyph seat and the picker's titles at the reading
+        // start, the close action at the end.
+        let close_hover = palette.surface_container_high.mix(palette.on_surface, crate::kit::alpha::HOVER);
+        let header = div()
+            .id("picker-header")
+            .absolute()
+            .left(px(FRAME_PAD))
+            .right(px(FRAME_PAD))
+            .top(px(FRAME_PAD))
+            .h(px(HEADER_H))
+            .row()
+            .items_center()
+            .justify_between()
+            .gap(px(HEADER_GAP))
+            .opacity(shown_alpha)
             .keep_inside()
             .child(
                 div()
-                    .px(px(10.0))
-                    .flex()
+                    .row()
                     .items_center()
-                    .gap(px(6.0))
-                    .child(icon("search", 13.0, palette.on_surface_variant))
+                    .gap(px(HEADER_GAP))
+                    .min_w(px(0.0))
                     .child(
                         div()
-                            .min_w(px(90.0))
+                            .size(px(HEADER_SEAT))
+                            .flex_none()
+                            .rounded(px(SEAT_RADIUS))
+                            .bg(palette.primary_container.hsla())
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("image", HEADER_SEAT * SEAT_GLYPH_SHARE, readable(palette.primary, &palette))),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(HEADER_LINE_GAP))
+                            .min_w(px(0.0))
+                            .child(div().text_start().truncate().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(t("Wallpaper")))
+                            .child(
+                                div()
+                                    .text_start()
+                                    .truncate()
+                                    .text_size(px(text::BODY_S))
+                                    .text_color(palette.on_surface_variant.hsla())
+                                    .child(if online { t("Wallhaven").to_string() } else { ltr_isolate(&cfg.wallpaper.directory) }),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .id("wall-close")
+                    .size(px(CLOSE_SIZE))
+                    .flex_none()
+                    .rounded_full()
+                    .bg(palette.surface_container_high.hsla())
+                    .hover(move |s| s.bg(close_hover.hsla()))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .child(icon("close", CLOSE_SIZE * SEAT_GLYPH_SHARE, palette.on_surface_variant))
+                    .keep_inside()
+                    .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
+            );
+        // Hero caption: the focused wallpaper's name and facts in the
+        // primary container tone, with the one filled Apply action.
+        let hero_w = HERO_W.min(sw - FRAME_PAD * 2.0);
+        let hero = if selected_path.is_none() {
+            None
+        } else {
+            let mut hero_meta = div().row().flex_wrap().items_center().gap(px(HERO_META_GAP));
+            if let Some(res) = &resolution {
+                hero_meta = hero_meta.child(chip("image", ltr_isolate(res), readable(palette.primary, &palette), &palette));
+            }
+            if selected_video {
+                hero_meta = hero_meta.child(chip("play", t("Video"), palette.on_surface_variant, &palette));
+            }
+            if selected_generated {
+                hero_meta = hero_meta.child(chip("brush", t("Generated"), readable(palette.primary, &palette), &palette));
+            }
+            if is_current_sel {
+                hero_meta = hero_meta.child(chip("check", t("Current"), readable(palette.success_emerald, &palette), &palette));
+            }
+            let hero_title = if online || cfg.wallpaper.picker_names { name.clone() } else { String::new() };
+            let applying = online && self.online.applying.is_some();
+            Some(
+                div()
+                    .id("picker-hero")
+                    .absolute()
+                    .left(px((sw - hero_w) / 2.0))
+                    .top(px(band_bottom + GAP_Y))
+                    .w(px(hero_w))
+                    .h(px(HERO_H))
+                    .px(px(HERO_PAD_X))
+                    .py(px(HERO_PAD))
+                    .rounded(px(crate::style::radius(HERO_RADIUS)))
+                    .clip_rounded()
+                    .bg(palette.primary_container.with_alpha(HERO_ALPHA).hsla())
+                    .shadow(chrome_shadow())
+                    .opacity(shown_alpha)
+                    .row()
+                    .items_center()
+                    .gap(px(HERO_GAP))
+                    .keep_inside()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .flex()
+                            .flex_col()
+                            .gap(px(HERO_META_GAP))
+                            .when(!hero_title.is_empty(), |el| {
+                                el.child(
+                                    div()
+                                        .text_start()
+                                        .truncate()
+                                        .text_size(px(text::TITLE))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(tonal.on_primary_container.hsla())
+                                        .child(hero_title.clone()),
+                                )
+                            })
+                            .child(hero_meta),
+                    )
+                    .child(
+                        div()
+                            .id("wall-apply")
+                            .h(px(APPLY_H))
+                            .px(px(APPLY_PAD_X))
+                            .rounded_full()
+                            .flex_none()
+                            .row()
+                            .items_center()
+                            .gap(px(APPLY_GAP))
+                            .cursor_pointer()
+                            .text_size(px(text::BODY_S))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .bg(palette.primary.hsla())
+                            .text_color(palette.on_primary.hsla())
+                            .hover(|s| s.opacity(0.9))
+                            .child(icon(if applying { "refresh" } else { "check" }, APPLY_ICON, palette.on_primary))
+                            .child(if applying { t("Applying…") } else { t("Apply") })
+                            .on_click(cx.listener(|this, _, _, cx| this.apply_selected(cx))),
+                    ),
+            )
+        };
+        // Control deck: the pill search field over the source segments,
+        // the action pills and the count at the end.
+        let deck_top = deck_top + (1.0 - shown_alpha) * tokens::XL;
+        let deck = div()
+            .id("picker-controls")
+            .absolute()
+            .left(px((sw - deck_w) / 2.0))
+            .top(px(deck_top))
+            .w(px(deck_w))
+            .flex()
+            .flex_col()
+            .gap(px(DECK_GAP))
+            .p(px(DECK_PAD))
+            .rounded(px(crate::style::radius(DECK_RADIUS)))
+            .clip_rounded()
+            .bg(palette.surface_container_low.hsla())
+            .shadow(chrome_shadow())
+            .opacity(shown_alpha)
+            .keep_inside()
+            .child(
+                div()
+                    .h(px(SEARCH_H))
+                    .rounded_full()
+                    .bg(palette.surface_container_high.hsla())
+                    .row()
+                    .items_center()
+                    .gap(px(tokens::SM))
+                    .px(px(tokens::MD))
+                    .child(icon("search", SEARCH_ICON, palette.on_surface_variant))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .text_start()
+                            .truncate()
                             .text_size(px(text::BODY_S))
                             .text_color(if searching { palette.on_surface.hsla() } else { palette.on_surface_variant.with_alpha(0.75).hsla() })
                             .child(if searching { format!("{}▏", self.query) } else if online { t("Search Wallhaven").to_string() } else { t("Type to filter").to_string() }),
                     ),
             )
-            .child(div().w(px(1.0)).h(px(18.0)).bg(palette.on_surface.with_alpha(0.12).hsla()))
             .child(
                 div()
-                    .px(px(12.0))
-                    .max_w(px(260.0))
-                    .truncate()
-                    .text_size(px(text::BODY_S))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(if online { name } else if self.all.is_empty() { tf("No images in {directory}", &[("directory", &cfg.wallpaper.directory)]) } else if cfg.wallpaper.picker_names { name } else { String::new() }),
-            )
-            .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).font_features(crate::fonts::tabular_nums()).child(format!("{} / {}", (self.selected + 1).min(self.shown.len()), self.shown.len())))
-            .child(div().w(px(1.0)).h(px(18.0)).mx(px(6.0)).bg(palette.on_surface.with_alpha(0.12).hsla()))
-            .when(cfg.wallhaven_enabled(), |el| {
-                el.child(pill_btn("wall-source", if online { "cloud" } else { "image" }, Some(if online { "Wallhaven" } else { t("Local") }.into()), online).on_click(cx.listener(|this, _, _, cx| {
-                    let next = if this.source == Source::Local { Source::Wallhaven } else { Source::Local };
-                    this.set_source(next, cx);
-                })))
-            })
-            .child(pill_btn("wall-match", "sun", Some(t("Match colors").into()), match_colors).on_click(|_, _, cx| update_config(cx, |c| c.wallpaper.match_colors = !c.wallpaper.match_colors)))
-            // Wallpaper generator: Remix the focused generated one in
-            // Studio, or Generate a new one (a second press cancels).
-            .when(generator && remix.is_some(), |el| {
-                el.child(pill_btn("wall-remix", "sliders", Some(t("Remix").into()), false).on_click(cx.listener(move |this, _, _, cx| {
-                    let Some(path) = this.focused_generated().cloned() else { return };
-                    match crate::plugins::wallpaper_generator::remix_in_studio(&path, cx) {
-                        Ok(()) => this.close(cx),
-                        Err(e) => this.gen_error = Some(e),
-                    }
-                    cx.notify();
-                })))
-            })
-            .when(generator, |el| {
-                let label: gpui::SharedString = match generating {
-                    Some(Some(p)) => tf("Generating… {percent}%", &[("percent", &((p * PERCENT).round() as u32))]).into(),
-                    Some(None) => t("Generating…").into(),
-                    None => t("Generate").into(),
-                };
-                el.child(
-                    pill_btn("wall-generate", if generating.is_some() { "close" } else { "brush" }, Some(label), generating.is_some())
-                        .font_features(crate::fonts::tabular_nums())
-                        .on_click(cx.listener(|this, _, _, cx| this.generate(cx))),
-                )
-            })
-            .child(pill_btn("wall-random", "refresh", None, false).on_click(cx.listener(|this, _, _, cx| {
-                if !this.shown.is_empty() {
-                    let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos() as usize).unwrap_or(0);
-                    this.selected = n % this.shown.len();
-                    this.apply_selected(cx);
+                    .row()
+                    .items_center()
+                    .gap(px(DECK_GAP))
+                    .when(cfg.wallhaven_enabled(), |el| el.child(segments))
+                    .child(pill_btn("wall-match", "sun", Some(t("Match colors").into()), match_colors).on_click(|_, _, cx| update_config(cx, |c| c.wallpaper.match_colors = !c.wallpaper.match_colors)))
+                    // Wallpaper generator: Remix the focused generated one in
+                    // Studio, or Generate a new one (a second press cancels).
+                    .when(generator && remix.is_some(), |el| {
+                        el.child(pill_btn("wall-remix", "sliders", Some(t("Remix").into()), false).on_click(cx.listener(move |this, _, _, cx| {
+                            let Some(path) = this.focused_generated().cloned() else { return };
+                            match crate::plugins::wallpaper_generator::remix_in_studio(&path, cx) {
+                                Ok(()) => this.close(cx),
+                                Err(e) => this.gen_error = Some(e),
+                            }
+                            cx.notify();
+                        })))
+                    })
+                    .when(generator, |el| {
+                        let label: gpui::SharedString = match generating {
+                            Some(Some(p)) => tf("Generating… {percent}%", &[("percent", &((p * PERCENT).round() as u32))]).into(),
+                            Some(None) => t("Generating…").into(),
+                            None => t("Generate").into(),
+                        };
+                        el.child(
+                            pill_btn("wall-generate", if generating.is_some() { "close" } else { "brush" }, Some(label), generating.is_some())
+                                .font_features(crate::fonts::tabular_nums())
+                                .on_click(cx.listener(|this, _, _, cx| this.generate(cx))),
+                        )
+                    })
+                    .child(pill_btn("wall-random", "refresh", None, false).on_click(cx.listener(|this, _, _, cx| {
+                        if !this.shown.is_empty() {
+                            let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos() as usize).unwrap_or(0);
+                            this.selected = n % this.shown.len();
+                            this.apply_selected(cx);
+                        }
+                        cx.notify();
+                    })))
+                    .child(div().flex_1())
+                    .child(
+                        div()
+                            .h(px(META_H))
+                            .px(px(tokens::MD))
+                            .rounded_full()
+                            .flex_none()
+                            .bg(palette.surface_container_high.hsla())
+                            .row()
+                            .items_center()
+                            .gap(px(META_GAP))
+                            .text_size(px(text::LABEL))
+                            .text_color(palette.on_surface_variant.hsla())
+                            .font_features(crate::fonts::tabular_nums())
+                            .child(ltr_isolate(&format!("{} / {}", (self.selected + 1).min(self.shown.len()), self.shown.len()))),
+                    ),
+            );
+        // Nothing to show: a designed empty or error card in the band
+        // (the skeleton strip stands in while the first page loads).
+        let state_card = if !self.shown.is_empty() || skeleton {
+            None
+        } else {
+            let (glyph, title_text, retry) = if online {
+                match &self.online.error {
+                    Some(e) if e.as_str() != t("No Wallhaven results") => ("cloud", e.clone(), true),
+                    Some(e) => ("search", e.clone(), false),
+                    None => ("search", t("No Wallhaven results").to_string(), false),
                 }
-                cx.notify();
-            })))
-            .child(pill_btn("wall-close", "close", None, false).on_click(cx.listener(|this, _, _, cx| this.close(cx))));
-        let half_h = match style {
-            mandara_config::PickerStyle::Carousel => big / 1.6 / 2.0,
-            mandara_config::PickerStyle::Slices => slices.expanded.1 / 2.0,
+            } else if self.all.is_empty() {
+                ("image", tf("No images in {directory}", &[("directory", &cfg.wallpaper.directory)]), false)
+            } else {
+                ("search", t("No matches").to_string(), false)
+            };
+            let state_w = STATE_W.min(sw - FRAME_PAD * 2.0);
+            let card = div()
+                .id("picker-state")
+                .w(px(state_w))
+                .p(px(STATE_PAD))
+                .rounded(px(crate::style::radius(STATE_RADIUS)))
+                .clip_rounded()
+                .bg(palette.surface_container_low.hsla())
+                .shadow(chrome_shadow())
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(STATE_GAP))
+                .keep_inside()
+                .child(
+                    div()
+                        .size(px(STATE_SEAT))
+                        .rounded(px(SEAT_RADIUS))
+                        .bg(palette.primary.with_alpha(STATE_TINT).hsla())
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(icon(glyph, STATE_SEAT * SEAT_GLYPH_SHARE, readable(palette.primary, &palette))),
+                )
+                .child(
+                    div()
+                        .text_center()
+                        .text_size(px(text::BODY))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.on_surface.hsla())
+                        .child(title_text),
+                )
+                .when(retry, |el| {
+                    el.child(
+                        pill_btn("wall-retry", "refresh", Some(t("Retry").into()), false)
+                            .on_click(cx.listener(|this, _, _, cx| this.search_online(true, cx))),
+                    )
+                });
+            Some(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .top(px(band_top))
+                    .h(px(band_bottom - band_top))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .opacity(shown_alpha)
+                    .child(card),
+            )
         };
-        let controls_top = cy0 + half_h + 30.0 + (1.0 - shown_alpha) * 30.0;
 
         div()
             .id("picker-root")
@@ -2396,7 +2959,10 @@ impl Render for PickerView {
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.close(cx)))
             .on_mouse_down(MouseButton::Right, cx.listener(|this, _, _, cx| this.close(cx)))
             .children(cards)
-            .child(div().absolute().left_0().right_0().top(px(controls_top)).flex().justify_center().opacity(shown_alpha).child(controls))
+            .when_some(state_card, |el, c| el.child(c))
+            .child(header)
+            .when_some(hero, |el, h| el.child(h))
+            .child(deck)
             .into_any_element()
     }
 }

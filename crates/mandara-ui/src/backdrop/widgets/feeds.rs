@@ -24,6 +24,8 @@ const SMALL: f32 = 12.0;
 const BIG: f32 = 40.0;
 const GAP: f32 = 10.0;
 const ROW: f32 = 34.0;
+/// Air between a rates list's rows (they are grouped by spacing, not rules).
+const ROW_GAP: f32 = 6.0;
 const RATES_W: f32 = 240.0;
 const BAR_W: f32 = 20.0;
 const BAR_H: f32 = 90.0;
@@ -136,8 +138,7 @@ pub fn currency(w: &CurrencyWidget, id: &str, feed: &Feed<Rates>, l: &Lingo, k: 
         let (cx, vx) = if l.rtl { (width - cw, 0.0) } else { (0.0, width - vw) };
         marks.push(Mark::new(MarkKind::Text { text: code, style: cs.clone(), x: cx, y: y + (row - ch) / 2.0, w: cw, h: ch }, InkRole::Fg));
         marks.push(Mark::new(MarkKind::Text { text: value, style: vs.clone(), x: vx, y: y + (row - vh) / 2.0, w: vw, h: vh }, InkRole::Fg));
-        marks.push(Mark::new(MarkKind::Line { a: (0.0, y + row), b: (width, y + row), width: 1.0 }, InkRole::Fg).dim(LEVEL_ALPHA[0]));
-        y += row;
+        y += row + px(ROW_GAP);
     }
     let when = chrono::DateTime::from_timestamp(r.updated, 0).map(|t| l.date(&t.with_timezone(&Local).date_naive(), tk("%-d %b"))).unwrap_or_default();
     let foot = l.word(tk("Rates by ExchangeRate-API · {date}")).replace("{date}", &when);

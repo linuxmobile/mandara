@@ -16,8 +16,8 @@
 use std::time::{Duration, Instant};
 
 use gpui::{
-    App, ClickEvent, Context, DispatchPhase, Entity, FocusHandle, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, KeyUpEvent, MouseButton, ParentElement, Render,
-    SharedString, StatefulInteractiveElement, Styled, TouchDragEvent, TouchPhase, Window, canvas, div, prelude::FluentBuilder as _, px,
+    App, ClickEvent, Context, DispatchPhase, Entity, FocusHandle, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, KeyUpEvent, MouseButton, ObjectFit, ParentElement, Render,
+    SharedString, StatefulInteractiveElement, Styled, StyledImage as _, TouchDragEvent, TouchPhase, Window, canvas, div, img, prelude::FluentBuilder as _, px,
 };
 use mandara_config::ShellConfig;
 use mandara_config::power::{HookEvent, SessionEntry, SessionEntryKind, SessionMenuConfig, SessionMenuPosition, SessionMenuStyle, SuspendMode};
@@ -28,30 +28,51 @@ use mandara_core::{Edge, FrameClock, SpringConfig, SpringValue, ToGpui, edge_dra
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, PluginRegistry};
 use mandara_services::{SessionAction, hooks, sleep};
-use mandara_theme::Color;
+use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
 use crate::bar::layout::Metrics;
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill, Surface as _};
 use crate::style::ClipRounded as _;
 use crate::first_frame::{self, FirstFrame, Settle};
 use crate::launcher_place::{self, Join, Placement, Rect};
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::any_icon;
-use crate::kit::text;
+use crate::kit::{text, tokens};
+use crate::plugins::main_menu::{Me, me};
 use crate::shell::frame_color;
 use crate::state::{ShellState, config, shell};
 
 /// Owner id of the session commands.
 const OWNER: &str = "session";
 
-// Dock geometry (logical px).
-const BTN_PX: f32 = 72.0;
-const DOCK_PAD_PX: f32 = 14.0;
-const DOCK_GAP_PX: f32 = 12.0;
-const DOCK_ICON_PX: f32 = 26.0;
+// Dock geometry (logical px): a card of labelled action rows under your
+// identity. One row's height, the dock card's padding and the gap between
+// its rows.
+const BTN_PX: f32 = 56.0;
+const DOCK_PAD_PX: f32 = 12.0;
+const DOCK_GAP_PX: f32 = 4.0;
+/// A row's leading glyph seat, the glyph in it, and the row's inner padding.
+const DOCK_SEAT_PX: f32 = 36.0;
+const DOCK_ICON_PX: f32 = 20.0;
+const ROW_PAD_X_PX: f32 = 12.0;
+/// The width of the rows; the dock card is this plus its padding.
+const DOCK_ROW_W_PX: f32 = 264.0;
+/// The identity hero at the top of the card: its height, avatar, the gap to
+/// the rows, the gap between its lines and the room kept for the battery
+/// line (kept without a battery too, so the card never changes height when
+/// UPower reports late).
+const HERO_H_PX: f32 = 56.0;
+const HERO_AVATAR_PX: f32 = 44.0;
+const HERO_GAP_PX: f32 = 12.0;
+const HERO_LINE_GAP_PX: f32 = 2.0;
+const HERO_BATTERY_H_PX: f32 = 16.0;
+/// A monogram avatar's text and fallback glyph, as shares of its side.
+const AVATAR_INITIALS_SHARE: f32 = 0.4;
+const AVATAR_GLYPH_SHARE: f32 = 0.5;
 /// The floating label beside the dock.
-const LABEL_W_PX: f32 = 168.0;
+const LABEL_W_PX: f32 = 280.0;
 const LABEL_H_PX: f32 = 32.0;
 const LABEL_GAP_PX: f32 = 16.0;
 const LABEL_PAD_X_PX: f32 = 14.0;
@@ -60,19 +81,38 @@ const DOCK_REACH_PX: f32 = 170.0;
 const DOCK_REACH_Y_PX: f32 = 24.0;
 // Grid geometry (logical px).
 const TILE_PX: f32 = 112.0;
-const TILE_ICON_PX: f32 = 30.0;
+const TILE_ICON_PX: f32 = 22.0;
+const TILE_SEAT_PX: f32 = 40.0;
+const TILE_PAD_PX: f32 = 10.0;
 const GRID_GAP_PX: f32 = 14.0;
 const GRID_PAD_PX: f32 = 22.0;
 const GRID_TITLE_GAP_PX: f32 = 14.0;
 const GRID_RADIUS_PX: f32 = 28.0;
 const TILE_LABEL_GAP_PX: f32 = 8.0;
-// Button corner radii: pressed, resting, focused.
+/// How many lines a tile's label may take before it ellipsizes.
+const TILE_LABEL_LINES: usize = 2;
+// Button corner radii: pressed, resting, focused (rows are nested cards, so
+// they keep to the inner end of the shape scale).
 const RADIUS_PRESSED_PX: f32 = 12.0;
-const RADIUS_REST_PX: f32 = 20.0;
-const RADIUS_FOCUSED_PX: f32 = 30.0;
+const RADIUS_REST_PX: f32 = 16.0;
+const RADIUS_FOCUSED_PX: f32 = 20.0;
 /// Shortcut badge.
 const BADGE_PX: f32 = 18.0;
-const BADGE_INSET_PX: f32 = 5.0;
+const BADGE_INSET_PX: f32 = 8.0;
+/// Tonal washes: the accent behind a row's glyph, a resting destructive
+/// row's fill, and the hint pill's coral state.
+const SEAT_WASH: f32 = 0.14;
+const DESTRUCTIVE_WASH: f32 = 0.1;
+/// The line gap between a row's title and its supporting line, and how many
+/// lines that line may wrap to (a reason can be longer than a label).
+const ROW_LINE_GAP_PX: f32 = 1.0;
+const SUPPORT_LINES: usize = 2;
+/// Percent per whole (battery fractions).
+const PERCENT: f32 = 100.0;
+/// The compact identity line under the cards: its avatar and the longest a
+/// name runs before it ellipsizes (the hint keeps the rest).
+const HINT_AVATAR_PX: f32 = 22.0;
+const HINT_NAME_MAX_PX: f32 = 110.0;
 /// Scrim darkness when fully open.
 const SCRIM_ALPHA: f32 = 0.45;
 /// Grid columns bounds.
@@ -101,9 +141,12 @@ const CARD_RADIUS_REST_PX: f32 = 22.0;
 const CARD_RADIUS_FOCUSED_PX: f32 = 30.0;
 /// The round plate behind a card's icon, the icon, and the label under it.
 const CARD_PLATE_PX: f32 = 56.0;
-const CARD_ICON_PX: f32 = 28.0;
-const CARD_LABEL_GAP_PX: f32 = 14.0;
+const CARD_ICON_PX: f32 = 26.0;
+const CARD_LABEL_GAP_PX: f32 = 10.0;
 const CARD_LABEL_PAD_PX: f32 = 10.0;
+/// The card's own padding and its seat's corner.
+const CARD_PAD_PX: f32 = 12.0;
+const CARD_SEAT_RADIUS_PX: f32 = 20.0;
 /// The number-key hint sits this far into a card's corner (clear of its
 /// larger, selected curve).
 const CARD_BADGE_INSET_PX: f32 = 11.0;
@@ -171,6 +214,133 @@ pub fn entry_label(e: &SessionEntry) -> String {
 /// The icon shown for an entry (a bundled name).
 pub fn entry_icon(e: &SessionEntry) -> String {
     if e.icon.trim().is_empty() { kind_icon(e.kind).to_string() } else { e.icon.trim().to_string() }
+}
+
+/// Your avatar in the hero: your picture, else your initials, else a person
+/// glyph (a bare container or a locked-down `/etc/passwd` still gets one).
+fn avatar(me: &Me, side: f32, palette: &MandaraPalette) -> gpui::AnyElement {
+    if let Some(path) = &me.picture {
+        return img(path.clone()).size(px(side)).flex_none().rounded_full().object_fit(ObjectFit::Cover).into_any_element();
+    }
+    let name = if me.name.is_empty() { me.login.as_str() } else { me.name.as_str() };
+    let initials = if name.trim().is_empty() { String::new() } else { mandara_services::accounts::initials(name) };
+    let face: gpui::AnyElement = if initials.is_empty() {
+        any_icon("user", side * AVATAR_GLYPH_SHARE, palette.on_primary)
+    } else {
+        div().text_size(px(side * AVATAR_INITIALS_SHARE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_primary.hsla()).child(initials).into_any_element()
+    };
+    div().size(px(side)).flex_none().rounded_full().bg(palette.primary.hsla()).flex().items_center().justify_center().child(face).into_any_element()
+}
+
+/// The battery reading, when there is a real one: percent, whether it
+/// charges, and its state in a word (never colour alone).
+fn battery_status(cx: &App) -> Option<(u8, bool, &'static str)> {
+    let policy = super::battery::policy(cx)?;
+    let policy = policy.read(cx);
+    let summary = policy.summary.filter(|s| s.present)?;
+    let word = if summary.charging {
+        t("Charging")
+    } else if summary.full {
+        t("Fully charged")
+    } else if summary.on_battery {
+        t("On battery")
+    } else {
+        t("Plugged in, not charging")
+    };
+    Some((summary.percent, summary.charging, word))
+}
+
+/// The battery's percentage, kept left to right inside an RTL line.
+fn battery_percent(percent: u8) -> String {
+    ltr_isolate(&crate::plugins::panel_fx::percent_text(f32::from(percent) / PERCENT))
+}
+
+/// The hero's battery line: a real charge icon and value, or an empty line
+/// of the same height (the card keeps its size while UPower is starting).
+fn battery_line(palette: &MandaraPalette, cx: &App) -> gpui::Div {
+    let line = div().h(px(HERO_BATTERY_H_PX)).row().items_center().gap(px(tokens::XS));
+    let Some((percent, charging, word)) = battery_status(cx) else { return line };
+    let value = f32::from(percent) / PERCENT;
+    line.child(crate::icons::battery(value, charging, palette.primary, palette.on_surface_variant))
+        .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).child(battery_percent(percent)))
+        .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(word))
+}
+
+/// The battery as a chip, for lines that sit beside other chips.
+fn battery_chip(palette: &MandaraPalette, cx: &App) -> Option<gpui::Div> {
+    let (percent, charging, word) = battery_status(cx)?;
+    Some(
+        div()
+            .h(px(LABEL_H_PX))
+            .flex_none()
+            .px(px(tokens::SM))
+            .rounded_full()
+            .bg(palette.surface_container_low.hsla())
+            .row()
+            .items_center()
+            .gap(px(tokens::XS))
+            .child(crate::icons::battery(f32::from(percent) / PERCENT, charging, palette.primary, palette.on_surface_variant))
+            .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).child(battery_percent(percent)))
+            .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(word)),
+    )
+}
+
+/// Your name and avatar as a compact chip (the line under the cards),
+/// with where you are signed in.
+fn identity_chip(me: &Me, palette: &MandaraPalette) -> gpui::Div {
+    let name = if me.name.is_empty() { t("User").to_string() } else { me.name.clone() };
+    div()
+        .h(px(LABEL_H_PX))
+        .flex_none()
+        .px(px(tokens::SM))
+        .rounded_full()
+        .bg(palette.surface_container_low.hsla())
+        .row()
+        .items_center()
+        .gap(px(tokens::XS))
+        .child(avatar(me, HINT_AVATAR_PX, palette))
+        .child(
+            div()
+                .max_w(px(HINT_NAME_MAX_PX))
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(div().truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(name))
+                .child(div().truncate().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(ltr_isolate(&identity_place(me)))),
+        )
+}
+
+/// `login@host` (or whichever part is known) for the identity lines.
+fn identity_place(me: &Me) -> String {
+    match (me.login.is_empty(), me.host.is_empty()) {
+        (false, _) => format!("{}@{}", me.login, me.host),
+        (true, false) => me.host.clone(),
+        (true, true) => t("Session").to_string(),
+    }
+}
+
+/// The hero of the session menu: who you are, where, and the power state.
+fn hero(me: &Me, palette: &MandaraPalette, cx: &App) -> gpui::Div {
+    let name = if me.name.is_empty() { t("User").to_string() } else { me.name.clone() };
+    div()
+        .h(px(HERO_H_PX))
+        .w_full()
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(avatar(me, HERO_AVATAR_PX, palette))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(HERO_LINE_GAP_PX))
+                .text_start()
+                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).whitespace_nowrap().truncate().child(name))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).whitespace_nowrap().truncate().child(ltr_isolate(&identity_place(me))))
+                .child(battery_line(palette, cx)),
+        )
 }
 
 /// Before-hook of an entry, if it ends the session.
@@ -263,6 +433,11 @@ fn grid_columns(menu: &SessionMenuConfig, count: usize) -> usize {
     usize::from(menu.grid_columns).clamp(1, GRID_COLUMNS_MAX).min(count.max(1))
 }
 
+/// The top of the selected row's floating label inside the dock card.
+fn row_label_top(selected: usize) -> f32 {
+    DOCK_PAD_PX + HERO_H_PX + HERO_GAP_PX + selected as f32 * (BTN_PX + DOCK_GAP_PX) + BTN_PX / 2.0 - LABEL_H_PX / 2.0
+}
+
 /// Where the dock style opens.
 #[derive(Copy, Clone, Debug, PartialEq)]
 enum DockPlace {
@@ -353,6 +528,22 @@ fn free_area(cfg: &ShellConfig, bar_here: bool, screen: (f32, f32)) -> Rect {
     Rect::new(left, top, (screen.0 - left - right).max(1.0), (screen.1 - top - bottom).max(1.0))
 }
 
+/// The number-key hint itself: a small round chip with the entry's digit.
+fn key_hint(i: usize, fg: Color) -> gpui::Div {
+    div()
+        .size(px(BADGE_PX))
+        .flex_none()
+        .rounded_full()
+        .bg(fg.with_alpha(SEAT_WASH).hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(px(text::LABEL))
+        .font_features(tabular_nums())
+        .text_color(fg.with_alpha(0.8).hsla())
+        .child(SharedString::new_static(DIGITS[i.min(DIGITS.len() - 1)]))
+}
+
 /// The number-key hint `inset` into an entry's top trailing corner (top
 /// left right to left, for the cards that mirror).
 fn badge(i: usize, fg: Color, inset: f32, rtl: bool) -> gpui::Div {
@@ -361,16 +552,7 @@ fn badge(i: usize, fg: Color, inset: f32, rtl: bool) -> gpui::Div {
         .top(px(inset))
         .when(rtl, |el| el.left(px(inset)))
         .when(!rtl, |el| el.right(px(inset)))
-        .size(px(BADGE_PX))
-        .rounded_full()
-        .bg(fg.with_alpha(0.14).hsla())
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_size(px(text::LABEL))
-        .font_features(tabular_nums())
-        .text_color(fg.with_alpha(0.8).hsla())
-        .child(SharedString::new_static(DIGITS[i.min(DIGITS.len() - 1)]))
+        .child(key_hint(i, fg))
 }
 
 /// The number-key hints (no string formatted per frame).
@@ -424,6 +606,8 @@ fn wire(el: gpui::Stateful<gpui::Div>, i: usize, cx: &mut Context<SessionView>) 
 pub struct SessionView {
     shell: Entity<ShellState>,
     focus: FocusHandle,
+    /// Who the menu belongs to, read once when it opens.
+    identity: Me,
     entries: Vec<SessionEntry>,
     /// Each entry's label and icon, resolved once when the menu opens
     /// (the menu lives for one opening; a new one reads them again).
@@ -500,6 +684,7 @@ impl SessionView {
             deactivate_task: None,
             shell,
             focus,
+            identity: me(),
             radii: entries.iter().map(|_| SpringValue::new(rest, RADIUS_SPRING)).collect(),
             appear: entries.iter().map(|_| SpringValue::new(0.0, CARD_SPRING)).collect(),
             shown_at: None,
@@ -693,44 +878,127 @@ impl Render for SessionView {
         let p = self.slide.value().max(0.0);
         let fill = frame_color(&palette).hsla();
         let ramp = |(from, span): (f32, f32)| ((p - from) / span).clamp(0.0, 1.0);
+        // Material's container pairs, with text that stays readable on them.
+        let tonal = crate::components::tonal::Tonal::of(&palette);
 
-        // One button / tile.
+        // One dock row or grid tile.
         let grid = menu.style == SessionMenuStyle::Grid;
         let shortcuts = menu.show_shortcuts;
-        let button = |i: usize, entry: &SessionEntry, this: &Self| {
+        let rtl = crate::bidi::rtl();
+        let button = |i: usize, entry: &SessionEntry, this: &Self| -> gpui::Stateful<gpui::Div> {
             let focused = this.selected == i;
             let destructive = entry.kind.is_destructive();
+            let progress = this.hold_progress(i, hold);
+            let radius = this.radii.get(i).map(|r| r.value()).unwrap_or(RADIUS_REST_PX);
+            // Tones: the focused entry is the one strong tone (primary, or
+            // coral for something that ends the session); the others stay
+            // quiet, except that destructive ones keep a coral wash.
             let (bg, fg) = if focused {
-                if destructive { (palette.urgent_coral, palette.urgent_coral.best_on(Color::hex("#ffffff"), Color::hex("#1a0d0b"))) } else { (palette.primary, palette.on_primary) }
+                if destructive { (palette.urgent_coral, palette.urgent_coral.best_on(palette.surface_base, palette.on_surface)) } else { (tonal.primary_container, tonal.on_primary_container) }
+            } else if destructive {
+                (palette.urgent_coral.with_alpha(DESTRUCTIVE_WASH), crate::plugins::panel_fx::readable(palette.urgent_coral, &palette))
             } else {
                 (palette.surface_container_high, palette.on_surface)
             };
-            let progress = this.hold_progress(i, hold);
-            let side = if grid { TILE_PX } else { BTN_PX };
-            let radius = this.radii.get(i).map(|r| r.value()).unwrap_or(RADIUS_REST_PX);
-            div()
-                .id(("session-entry", i))
-                .relative()
-                .size(px(side))
-                .flex_none()
-                .rounded(px(crate::style::radius(radius)))
-                .overflow_hidden()
-                .bg(bg.hsla())
-                .flex()
-                .flex_col()
-                .items_center()
-                .justify_center()
-                .gap(px(TILE_LABEL_GAP_PX))
-                .cursor_pointer()
-                // Hold-to-confirm: a tide rising from the bottom.
-                .when(progress > 0.0, |el| {
-                    el.child(div().absolute().left_0().bottom_0().w_full().h(px(side * progress)).bg(fg.with_alpha(HOLD_FILL_ALPHA).hsla()))
-                })
-                .child(any_icon(&this.icons[i], if grid { TILE_ICON_PX } else { DOCK_ICON_PX }, fg))
-                .when(grid, |el| {
-                    el.child(div().px(px(BADGE_INSET_PX)).text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(fg.hsla()).truncate().max_w(px(side - 2.0 * BADGE_INSET_PX)).child(this.labels[i].clone()))
-                })
-                .when(shortcuts && i < 9, |el| el.child(badge(i, fg, BADGE_INSET_PX, false)))
+            let seat = if focused {
+                fg.with_alpha(SEAT_WASH)
+            } else if destructive {
+                palette.urgent_coral.with_alpha(SEAT_WASH)
+            } else {
+                palette.primary.with_alpha(SEAT_WASH)
+            };
+            let seat_ink = if destructive || focused { fg } else { crate::plugins::panel_fx::readable(palette.primary, &palette) };
+            // Only real things go under a label: an entry that can't run as
+            // configured says why (it still errors the same way when run),
+            // and a destructive one that needs holding says so.
+            let support: Option<SharedString> = if entry.kind == SessionEntryKind::BootEntry && entry.boot_entry.trim().is_empty() {
+                Some(t("Choose a boot entry for this item in Studio → Power & idle").into())
+            } else {
+                (destructive && menu.hold_to_confirm).then(|| t("Hold to confirm").into())
+            };
+            if grid {
+                div()
+                    .id(("session-entry", i))
+                    .relative()
+                    .size(px(TILE_PX))
+                    .flex_none()
+                    .rounded(px(crate::style::radius(radius)))
+                    .clip_rounded()
+                    .bg(bg.hsla())
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(TILE_LABEL_GAP_PX))
+                    .p(px(TILE_PAD_PX))
+                    .cursor_pointer()
+                    // Hold-to-confirm: a tide rising from the bottom.
+                    .when(progress > 0.0, |el| el.child(div().absolute().left_0().bottom_0().w_full().h(px(TILE_PX * progress)).bg(fg.with_alpha(HOLD_FILL_ALPHA).hsla())))
+                    .child(
+                        div()
+                            .size(px(TILE_SEAT_PX))
+                            .flex_none()
+                            .rounded(px(crate::style::radius(tokens::MD)))
+                            .bg(seat.hsla())
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(any_icon(&this.icons[i], TILE_ICON_PX, seat_ink)),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .text_center()
+                            .text_size(px(text::BODY_S))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(fg.hsla())
+                            .line_clamp(TILE_LABEL_LINES)
+                            .child(this.labels[i].clone()),
+                    )
+                    .when(shortcuts && i < 9, |el| el.child(badge(i, fg, BADGE_INSET_PX, rtl)))
+            } else {
+                div()
+                    .id(("session-entry", i))
+                    .relative()
+                    .h(px(BTN_PX))
+                    .w_full()
+                    .flex_none()
+                    .rounded(px(crate::style::radius(radius)))
+                    .clip_rounded()
+                    .bg(bg.hsla())
+                    .row()
+                    .items_center()
+                    .gap(px(tokens::MD))
+                    .px(px(ROW_PAD_X_PX))
+                    .cursor_pointer()
+                    // Hold-to-confirm: a tide rising from the bottom.
+                    .when(progress > 0.0, |el| el.child(div().absolute().left_0().bottom_0().w_full().h(px(BTN_PX * progress)).bg(fg.with_alpha(HOLD_FILL_ALPHA).hsla())))
+                    .child(
+                        div()
+                            .size(px(DOCK_SEAT_PX))
+                            .flex_none()
+                            .rounded(px(crate::style::radius(tokens::MD)))
+                            .bg(seat.hsla())
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(any_icon(&this.icons[i], DOCK_ICON_PX, seat_ink)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .flex()
+                            .flex_col()
+                            .gap(px(ROW_LINE_GAP_PX))
+                            .text_start()
+                            .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(fg.hsla()).whitespace_nowrap().truncate().child(this.labels[i].clone()))
+                            .when_some(support, |el, s| {
+                                el.child(div().text_size(px(text::BODY_S)).text_color(fg.with_alpha(crate::kit::alpha::SECONDARY_TEXT).hsla()).line_clamp(SUPPORT_LINES).child(s))
+                            }),
+                    )
+                    .when(shortcuts && i < 9, |el| el.child(key_hint(i, fg)))
+            }
         };
         let buttons: Vec<_> = if cards { Vec::new() } else { self.entries.iter().enumerate().map(|(i, e)| wire(button(i, e, self), i, cx).into_any_element()).collect() };
         let label = self.labels.get(self.selected).cloned().unwrap_or_default();
@@ -740,12 +1008,12 @@ impl Render for SessionView {
             (None, None) if self.needs_hold(self.selected, cx) => tf("{action} — press and hold", &[("action", &label)]).into(),
             _ => label,
         };
-        let rtl = crate::bidi::rtl();
         let cards_grid = cards.then(|| CardsGrid::within(menu.cards_layout, n, free_area(&cfg, self.bar_here, (sw, sh))));
 
         // The dock's place (the grid always opens in the middle).
-        let dock_w = BTN_PX + DOCK_PAD_PX * 2.0;
-        let dock_h = n as f32 * (BTN_PX + DOCK_GAP_PX) - DOCK_GAP_PX + DOCK_PAD_PX * 2.0;
+        let rows_h = n as f32 * (BTN_PX + DOCK_GAP_PX) - DOCK_GAP_PX;
+        let dock_w = DOCK_ROW_W_PX + DOCK_PAD_PX * 2.0;
+        let dock_h = rows_h + HERO_H_PX + HERO_GAP_PX + DOCK_PAD_PX * 2.0;
         let place = dock_place(menu.position, cfg.sidebar_on_right(), Metrics::of(&cfg, crate::style::radius_scale()), self.bar_here, cfg.dock_bottom_clearance(), (sw, sh), (dock_w, dock_h));
         // Hanging from the bar, the scrim leaves the bar bright (it
         // still closes the menu when clicked).
@@ -843,13 +1111,24 @@ impl Render for SessionView {
                 let r = g.rect(i, rtl);
                 let focused = self.selected == i;
                 let destructive = entry.kind.is_destructive();
+                // The one strong tone is the selected card; the rest are
+                // quiet tonal cards, destructive ones keeping a coral ink.
                 let (bg, fg) = if focused {
-                    if destructive { (palette.urgent_coral, palette.urgent_coral.best_on(Color::hex("#ffffff"), Color::hex("#1a0d0b"))) } else { (palette.primary, palette.on_primary) }
+                    if destructive { (palette.urgent_coral, palette.urgent_coral.best_on(palette.surface_base, palette.on_surface)) } else { (tonal.primary_container, tonal.on_primary_container) }
+                } else if destructive {
+                    (palette.surface_container_low, crate::plugins::panel_fx::readable(palette.urgent_coral, &palette))
                 } else {
-                    (frame_color(&palette), palette.on_surface)
+                    (palette.surface_container_low, palette.on_surface)
                 };
-                // The icon in a tonal plate: the entry's accent at rest.
-                let (plate, tint) = if focused { (fg.with_alpha(CARD_PLATE_ALPHA), fg) } else { (palette.surface_container_high, if destructive { palette.urgent_coral } else { palette.primary }) };
+                // The icon in a tonal seat: the entry's accent at rest.
+                let (plate, tint) = if focused {
+                    (fg.with_alpha(CARD_PLATE_ALPHA), fg)
+                } else if destructive {
+                    (palette.urgent_coral.with_alpha(SEAT_WASH), palette.urgent_coral)
+                } else {
+                    (palette.primary.with_alpha(SEAT_WASH), crate::plugins::panel_fx::readable(palette.primary, &palette))
+                };
+                let support: Option<SharedString> = (destructive && menu.hold_to_confirm).then(|| t("Hold to confirm").into());
                 let a = self.appear.get(i).map_or(1.0, |s| s.value());
                 let radius = self.radii.get(i).map_or(CARD_RADIUS_REST_PX, |s| s.value());
                 // Selected cards rise, pressed ones sink, following the corner morph.
@@ -879,6 +1158,7 @@ impl Render for SessionView {
                     .items_center()
                     .justify_center()
                     .gap(px(CARD_LABEL_GAP_PX * fit))
+                    .p(px(CARD_PAD_PX * fit))
                     // Hold-to-confirm: a tide rising from the bottom, clipped
                     // inside the card's shape (a layer of its own, so the
                     // cut and squircle outlines themselves stay unclipped).
@@ -892,7 +1172,17 @@ impl Render for SessionView {
                                 .child(div().absolute().left_0().bottom_0().w_full().h(px(r.h * progress)).bg(fg.with_alpha(HOLD_FILL_ALPHA).hsla())),
                         )
                     })
-                    .child(div().size(px(CARD_PLATE_PX * fit)).flex_none().rounded_full().bg(plate.hsla()).flex().items_center().justify_center().child(any_icon(&self.icons[i], CARD_ICON_PX * fit, tint)))
+                    .child(
+                        div()
+                            .size(px(CARD_PLATE_PX * fit))
+                            .flex_none()
+                            .rounded(px(crate::style::radius(CARD_SEAT_RADIUS_PX) * fit))
+                            .bg(plate.hsla())
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(any_icon(&self.icons[i], CARD_ICON_PX * fit, tint)),
+                    )
                     .child(
                         div()
                             .max_w(px((r.w - 2.0 * CARD_LABEL_PAD_PX * fit).max(0.0)))
@@ -902,10 +1192,16 @@ impl Render for SessionView {
                             .text_color(fg.hsla())
                             .child(self.labels[i].clone()),
                     )
+                    .when_some(support, |el, s| {
+                        el.child(div().max_w(px((r.w - 2.0 * CARD_LABEL_PAD_PX * fit).max(0.0))).truncate().text_size(px(text::CAPTION)).text_color(fg.with_alpha(crate::kit::alpha::SECONDARY_TEXT).hsla()).child(s))
+                    })
                     .when(shortcuts && i < 9, |el| el.child(badge(i, fg, CARD_BADGE_INSET_PX * fit, rtl)));
                 root = root.child(wire(card, i, cx));
             }
             let error = self.error.is_some();
+            let confirming = self.holding.is_some();
+            let hint_bg = if error || confirming { palette.urgent_coral } else { palette.surface_container_low };
+            let hint_ink = if error || confirming { palette.urgent_coral.best_on(palette.surface_base, palette.on_surface) } else { palette.on_surface };
             return root
                 .child(
                     div()
@@ -914,20 +1210,28 @@ impl Render for SessionView {
                         .top(px(g.hint.y))
                         .w(px(g.hint.w))
                         .h(px(g.hint.h))
-                        .flex()
-                        .justify_center()
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::SM))
                         .opacity(ramp(LABEL_FADE))
+                        .child(identity_chip(&self.identity, &palette))
+                        .when_some(battery_chip(&palette, cx), |el, chip| el.child(chip))
+                        .child(div().flex_1())
                         .child(
                             div()
                                 .id("session-label")
                                 .occlude()
+                                .h(px(LABEL_H_PX))
+                                .max_w(px(LABEL_W_PX * 2.0))
                                 .px(px(LABEL_PAD_X_PX))
                                 .rounded_full()
-                                .bg(fill)
+                                .bg(hint_bg.hsla())
                                 .flex()
                                 .items_center()
+                                .whitespace_nowrap()
+                                .truncate()
                                 .font_weight(FontWeight::MEDIUM)
-                                .when(error, |el| el.text_color(palette.urgent_coral.hsla()))
+                                .text_color(hint_ink.hsla())
                                 .child(hint),
                         ),
                 )
@@ -939,9 +1243,12 @@ impl Render for SessionView {
             let rows = n.div_ceil(cols);
             let inner_w = cols as f32 * TILE_PX + (cols.saturating_sub(1)) as f32 * GRID_GAP_PX;
             let w = inner_w + GRID_PAD_PX * 2.0;
-            let h = rows as f32 * TILE_PX + rows.saturating_sub(1) as f32 * GRID_GAP_PX + GRID_PAD_PX * 2.0 + LABEL_H_PX + GRID_TITLE_GAP_PX;
+            let tiles_h = rows as f32 * TILE_PX + rows.saturating_sub(1) as f32 * GRID_GAP_PX;
+            let h = GRID_PAD_PX * 2.0 + HERO_H_PX + GRID_TITLE_GAP_PX + tiles_h + GRID_TITLE_GAP_PX + LABEL_H_PX;
             let (x, y) = ((sw - w) / 2.0, (sh - h) / 2.0);
             let scale = 0.92 + 0.08 * p.min(1.0);
+            let error = self.error.is_some();
+            let confirming = self.holding.is_some();
             return root
                 .child(
                     div()
@@ -962,6 +1269,7 @@ impl Render for SessionView {
                         .flex_col()
                         .items_center()
                         .gap(px(GRID_TITLE_GAP_PX))
+                        .child(hero(&self.identity, &palette, cx))
                         .child(
                             div()
                                 .w(px(inner_w))
@@ -970,7 +1278,29 @@ impl Render for SessionView {
                                 .gap(px(GRID_GAP_PX))
                                 .children(buttons),
                         )
-                        .child(div().h(px(LABEL_H_PX)).flex().items_center().font_weight(FontWeight::MEDIUM).text_color(if self.error.is_some() { palette.urgent_coral.hsla() } else { palette.on_surface.hsla() }).child(hint)),
+                        .child(
+                            div()
+                                .h(px(LABEL_H_PX))
+                                .w(px(inner_w))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(
+                                    div()
+                                        .h(px(LABEL_H_PX))
+                                        .max_w(px(inner_w))
+                                        .px(px(LABEL_PAD_X_PX))
+                                        .rounded_full()
+                                        .bg(if error || confirming { palette.urgent_coral.hsla() } else { palette.surface_container_high.hsla() })
+                                        .flex()
+                                        .items_center()
+                                        .whitespace_nowrap()
+                                        .truncate()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(if error || confirming { palette.urgent_coral.best_on(palette.surface_base, palette.on_surface).hsla() } else { palette.on_surface.hsla() })
+                                        .child(hint),
+                                ),
+                        ),
                 )
                 .into_any_element();
         }
@@ -1000,7 +1330,17 @@ impl Render for SessionView {
                 } else {
                     edge_drawer_snapped(if on_left { Edge::Left } else { Edge::Right }, drawer_x, y, drawer_w, dock_h, radius, flare, fill, scale)
                 };
-                let column = div().absolute().left(px(x + DOCK_PAD_PX)).top(px(y + DOCK_PAD_PX)).flex().flex_col().gap(px(DOCK_GAP_PX)).opacity(ramp(BUTTONS_FADE)).children(buttons).into_any_element();
+                let column = div()
+                    .absolute()
+                    .left(px(x + DOCK_PAD_PX))
+                    .top(px(y + DOCK_PAD_PX))
+                    .w(px(DOCK_ROW_W_PX))
+                    .flex()
+                    .flex_col()
+                    .opacity(ramp(BUTTONS_FADE))
+                    .child(hero(&self.identity, &palette, cx))
+                    .child(div().mt(px(HERO_GAP_PX)).flex().flex_col().gap(px(DOCK_GAP_PX)).children(buttons))
+                    .into_any_element();
                 let label_x = if on_left { x + dock_w + LABEL_GAP_PX } else { x - LABEL_W_PX - LABEL_GAP_PX };
                 // From the screen side out to the reach (past the side too).
                 let reach = dock_w + DOCK_REACH_PX;
@@ -1014,7 +1354,18 @@ impl Render for SessionView {
                 let joined = pl.keep_bright.is_some() && pl.join == Join::Flares;
                 let (fill, seam) = crate::overlays::panel_fill(&cfg, &palette, joined);
                 let radius = crate::style::panel_radius(&cfg.bar);
-                let buttons_col = |x: f32, y: f32| div().absolute().left(px(x)).top(px(y)).flex().flex_col().gap(px(DOCK_GAP_PX)).opacity(ramp(BUTTONS_FADE)).children(buttons);
+                let buttons_col = |x: f32, y: f32| {
+                    div()
+                        .absolute()
+                        .left(px(x))
+                        .top(px(y))
+                        .w(px(DOCK_ROW_W_PX))
+                        .flex()
+                        .flex_col()
+                        .opacity(ramp(BUTTONS_FADE))
+                        .child(hero(&self.identity, &palette, cx))
+                        .child(div().mt(px(HERO_GAP_PX)).flex().flex_col().gap(px(DOCK_GAP_PX)).children(buttons))
+                };
                 let (drawer, occluder, column, content_y) = if pl.join == Join::Card {
                     // Under a floating bar: a card the panels' gap away
                     // that slides in and fades, like a drop-down panel.
@@ -1089,7 +1440,7 @@ impl Render for SessionView {
         .child(
             div()
                 .absolute()
-                .top(px(dock_y + DOCK_PAD_PX + self.selected as f32 * (BTN_PX + DOCK_GAP_PX) + BTN_PX / 2.0 - LABEL_H_PX / 2.0))
+                .top(px(dock_y + row_label_top(self.selected)))
                 .left(px(label_x))
                 .w(px(LABEL_W_PX))
                 .h(px(LABEL_H_PX))
@@ -1101,13 +1452,19 @@ impl Render for SessionView {
                     div()
                         .id("session-label")
                         .occlude()
+                        .h(px(LABEL_H_PX))
+                        .max_w(px(LABEL_W_PX))
                         .px(px(LABEL_PAD_X_PX))
                         .rounded_full()
-                        .bg(fill)
+                        // Holding to confirm (or a failure) turns the pill coral:
+                        // the one thing about to happen is stated in plain words.
+                        .bg(if self.holding.is_some() || self.error.is_some() { palette.urgent_coral.hsla() } else { fill })
                         .flex()
                         .items_center()
+                        .whitespace_nowrap()
+                        .truncate()
                         .font_weight(FontWeight::MEDIUM)
-                        .when(self.error.is_some(), |el| el.text_color(palette.urgent_coral.hsla()))
+                        .when(self.holding.is_some() || self.error.is_some(), |el| el.text_color(palette.urgent_coral.best_on(palette.surface_base, palette.on_surface).hsla()))
                         .child(hint),
                 ),
         )

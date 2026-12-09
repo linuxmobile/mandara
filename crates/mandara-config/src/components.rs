@@ -215,7 +215,9 @@ impl ComponentPreset {
                 card: CardStyle::Tonal,
             },
             P::Expressive => ComponentDesigns {
-                slider: SliderDesign::Wavy,
+                // Straight by owner's verdict: the wavy slider is retired
+                // (the variant still loads and draws as Classic).
+                slider: SliderDesign::Classic,
                 button: ButtonDesign::Expressive,
                 toggle: ToggleDesign::Expressive,
                 input: InputDesign::Pill,
