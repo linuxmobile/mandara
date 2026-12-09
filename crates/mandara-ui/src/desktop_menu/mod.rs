@@ -319,13 +319,12 @@ pub enum AddCategory {
     Productivity,
     Weather,
     Decorations,
-    Games,
     Faith,
     More,
 }
 
 impl AddCategory {
-    pub const ALL: [AddCategory; 9] = [AddCategory::Clocks, AddCategory::Media, AddCategory::System, AddCategory::Productivity, AddCategory::Weather, AddCategory::Decorations, AddCategory::Games, AddCategory::Faith, AddCategory::More];
+    pub const ALL: [AddCategory; 8] = [AddCategory::Clocks, AddCategory::Media, AddCategory::System, AddCategory::Productivity, AddCategory::Weather, AddCategory::Decorations, AddCategory::Faith, AddCategory::More];
 
     /// The shelf of a plugin's widgets (third-party ones: More).
     pub fn of(plugin: &str) -> Self {
@@ -336,8 +335,7 @@ impl AddCategory {
             "desktop-productivity" => AddCategory::Productivity,
             "desktop-weather" | "desktop-sky" => AddCategory::Weather,
             "desktop-decorations" | "desktop-fun" => AddCategory::Decorations,
-            "sudoku" | "2048" => AddCategory::Games,
-            "jannah" | "hadith" | "quran" | "prayer-times" => AddCategory::Faith,
+            "prayer-times" => AddCategory::Faith,
             _ => AddCategory::More,
         }
     }
@@ -351,7 +349,6 @@ impl AddCategory {
             AddCategory::Productivity => tk("Productivity"),
             AddCategory::Weather => tk("Weather & sky"),
             AddCategory::Decorations => tk("Decorations & fun"),
-            AddCategory::Games => tk("Games"),
             AddCategory::Faith => tk("Faith"),
             AddCategory::More => tk("More widgets"),
         }
@@ -366,7 +363,6 @@ impl AddCategory {
             AddCategory::Productivity => "list-check",
             AddCategory::Weather => "cloud-sun",
             AddCategory::Decorations => "brush",
-            AddCategory::Games => "dice",
             AddCategory::Faith => "crescent",
             AddCategory::More => "package",
         }

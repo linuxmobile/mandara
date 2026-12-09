@@ -319,7 +319,7 @@ fn picker(state: &State, side: Side, languages: &[Language], p: &MandaraPalette,
     };
     let mut rows = div().id("translator-languages").flex_1().min_h_0().overflow_y_scroll().row().flex_col().gap(px(tokens::XS));
     if matches!(side, Side::Source) {
-        rows = rows.child(language_row("translation-auto", t("Detect automatically").to_string(), None, model.source.is_none(), "sparkles", p, choose(None)));
+        rows = rows.child(language_row("translation-auto", t("Detect automatically").to_string(), None, model.source.is_none(), "globe", p, choose(None)));
     }
     for language in matching.iter().take(VISIBLE_LANGUAGES) {
         let selected = match side {

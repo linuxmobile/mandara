@@ -246,7 +246,7 @@ fn domain_glyph(domain: &str) -> &'static str {
         "switch" | "input_boolean" => "plug",
         "fan" => "wind",
         "sensor" => "gauge",
-        "scene" => "sparkles",
+        "scene" => "palette",
         "script" => "terminal",
         "button" | "input_button" => "play",
         "climate" => "thermometer",

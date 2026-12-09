@@ -522,7 +522,7 @@ fn profile(palette: &MandaraPalette, tc: &TileCx, cx: &App) -> gpui::AnyElement 
                 .gap(px(tokens::XS))
                 .pt(px(tokens::XS))
                 .when_some(up, |el, up| el.child(profile_pill("timer", up, palette)))
-                .child(profile_pill("sparkles", ltr_isolate(&format!("Mandara {}", mandara_services::self_update::running_version())), palette)),
+                .child(profile_pill("release-notes", ltr_isolate(&format!("Mandara {}", mandara_services::self_update::running_version())), palette)),
         );
     let shade = if crate::bidi::rtl() { SHADE_ANGLE_RTL } else { SHADE_ANGLE_LTR };
     card_decoration::plain(div().id("menu-home-profile"), palette, tc)

@@ -96,9 +96,6 @@ pub fn init(cx: &mut App) {
     cx.set_global(CommandGate(Rc::new(off_reason)));
     sync(cx);
     cx.observe(&config(cx), |_, cx| sync(cx)).detach();
-    // Radio's player lives outside its views, and a sidebar card is built
-    // only when its tab first shows.
-    super::radio::resume_at_startup(cx);
 }
 
 thread_local! {
@@ -126,9 +123,6 @@ fn sync(cx: &mut App) {
     for (id, stop) in [
         (super::reddit::ID, super::reddit::stop as fn()),
         (super::prayer::ID, super::prayer::clear_settings as fn()),
-        (super::jannah::ID, super::jannah::clear_settings as fn()),
-        (super::hadith::ID, super::hadith::clear_settings as fn()),
-        (super::quran::ID, super::quran::clear_settings as fn()),
         (super::home_assistant::ID, super::home_assistant::stop as fn()),
         (super::local_ai::ID, super::local_ai::stop as fn()),
         (super::phone_connect::ID, super::phone_connect::stop as fn()),
@@ -146,16 +140,6 @@ fn sync(cx: &mut App) {
     }
     if !is_on(super::soundscapes::ID, cx) {
         super::soundscapes::stop();
-    }
-    if !is_on(super::radio::ID, cx) {
-        super::radio::stop(cx);
-    }
-    // The games save and let their model go.
-    if !is_on(super::sudoku::ID, cx) {
-        crate::games::stop_sudoku(cx);
-    }
-    if !is_on(super::tiles::ID, cx) {
-        crate::games::stop_tiles(cx);
     }
     if !is_on(crate::productivity::POMODORO_ID, cx)
         && let Some(p) = cx.try_global::<crate::productivity::GlobalProductivity>().map(|g| g.0.clone())
@@ -182,7 +166,6 @@ mod tests {
 
     /// The built-ins that ship switched off (README: "ship switched off").
     const OPT_IN: &[&str] = &[
-        "2048",
         "app-installer",
         "app-permissions",
         "authenticator",
@@ -198,10 +181,8 @@ mod tests {
         "drives",
         "feeds",
         "git-repos",
-        "hadith",
         "home-assistant",
         "icon-themes",
-        "jannah",
         "keybinds",
         "local-ai",
         "mini-stats",
@@ -216,8 +197,6 @@ mod tests {
         "privacy",
         "processes",
         "progress",
-        "quran",
-        "radio",
         "reddit",
         "screen-time",
         "services",
@@ -225,7 +204,6 @@ mod tests {
         "sound-themes",
         "soundscapes",
         "stash",
-        "sudoku",
         "tailscale",
         "taskbar",
         "todo",

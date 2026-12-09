@@ -486,7 +486,7 @@ Tests marked `#[ignore = "requires the marked …"]` (in
 `crates/mandara-ui/tests/`) drive a real shell with real input and
 screenshots. They run only against a private desktop that an external
 runner starts for them; `cargo test` alone skips them. The resource-desktop
-tests (`beacon_keyboard`, `desktop_text`, `design_sharing`) share
+tests (`beacon_keyboard`, `desktop_text`) share
 `tests/support/private_desktop.rs`, which checks before every request, tool
 and screenshot that:
 

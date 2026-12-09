@@ -532,9 +532,7 @@ impl StudioView {
             };
             let on_desktop = existing.is_some();
             // Pictures painted from sample data say so.
-            let example = widgets.iter().any(|widget| {
-                matches!(widget.kind, WidgetKind::Jannah(_) | WidgetKind::Hadith(_) | WidgetKind::Quran(_)) || mandara_ui::backdrop::widgets::gallery::info::has_sample(&widget.kind)
-            });
+            let example = widgets.iter().any(|widget| mandara_ui::backdrop::widgets::gallery::info::has_sample(&widget.kind));
             let glyph = mandara_ui::desktop_menu::icon_named(&t.icon);
             let el = div()
                 .id(SharedString::from(format!("dw-add-{}", t.key())))
@@ -1214,50 +1212,6 @@ impl StudioView {
                 rows.push(row(p, t("Names in Arabic"), toggle(&id, "prar", x.arabic_names, prayer_set(|x, v| x.arabic_names = v), p, cx)));
                 rows.push(hint(t("Needs the Prayer times plugin; times follow its settings."), p));
             }
-            WidgetKind::Jannah(x) => {
-                rows.push(choice_row(t("Layout"), &id, "jlayout", x.layout, &[(dw::JannahLayout::Verse, tk("Verse under an arch")), (dw::JannahLayout::Quote, tk("Quote card")), (dw::JannahLayout::Step, tk("Today's step"))], jannah_set(|x, v| x.layout = v), p, cx));
-                if x.layout != dw::JannahLayout::Step {
-                    if x.layout == dw::JannahLayout::Quote {
-                        rows.push(row(p, t("Quotation mark"), toggle(&id, "jmark", x.mark, jannah_set(|x, v| x.mark = v), p, cx)));
-                    }
-                    rows.push(row(p, t("Width"), slider(&id, "jwidth", x.width, kr::WIDTH_PX, 4.0, " px", jannah_set(|x, v| x.width = v), p)));
-                    rows.push(row(p, t("Text size"), slider(&id, "jtext", x.text_size, kr::TEXT_PX, 1.0, " px", jannah_set(|x, v| x.text_size = v), p)));
-                }
-                rows.push(hint(t("Needs the Jannah plugin; today's reminder, its rotation and the meaning follow its settings."), p));
-            }
-            WidgetKind::Hadith(x) => {
-                rows.push(choice_row(t("Layout"), &id, "hlayout", x.layout, &[(dw::HadithLayout::Hadith, tk("Hadith of the day")), (dw::HadithLayout::Collection, tk("Reading progress"))], hadith_set(|x, v| x.layout = v), p, cx));
-                if x.layout == dw::HadithLayout::Collection {
-                    const COLLECTIONS: [(dw::HadithCollection, &str); 10] = [
-                        (dw::HadithCollection::Bukhari, tk("Bukhari")),
-                        (dw::HadithCollection::Muslim, tk("Muslim")),
-                        (dw::HadithCollection::Abudawud, tk("Abu Dawud")),
-                        (dw::HadithCollection::Tirmidhi, tk("Tirmidhi")),
-                        (dw::HadithCollection::Nasai, tk("Nasa'i")),
-                        (dw::HadithCollection::Ibnmajah, tk("Ibn Majah")),
-                        (dw::HadithCollection::Malik, tk("Malik")),
-                        (dw::HadithCollection::Nawawi, tk("Nawawi")),
-                        (dw::HadithCollection::Qudsi, tk("Qudsi")),
-                        (dw::HadithCollection::Dehlawi, tk("Dehlawi")),
-                    ];
-                    rows.push(choice_row(t("Collection"), &id, "hcol", x.collection, &COLLECTIONS, hadith_set(|x, v| x.collection = v), p, cx));
-                } else {
-                    rows.push(row(p, t("Width"), slider(&id, "hwidth", x.width, kr::WIDTH_PX, 4.0, " px", hadith_set(|x, v| x.width = v), p)));
-                    rows.push(row(p, t("Text size"), slider(&id, "htext", x.text_size, kr::TEXT_PX, 1.0, " px", hadith_set(|x, v| x.text_size = v), p)));
-                }
-                rows.push(hint(t("Needs the Hadith plugin; today's hadith, its rotation and the meaning follow its settings."), p));
-            }
-            WidgetKind::Quran(x) => {
-                rows.push(choice_row(t("Layout"), &id, "qlayout", x.layout, &[(dw::QuranLayout::Ayah, tk("Ayah under an arch")), (dw::QuranLayout::Quote, tk("Quote card")), (dw::QuranLayout::Progress, tk("Khatm progress"))], quran_set(|x, v| x.layout = v), p, cx));
-                if x.layout != dw::QuranLayout::Progress {
-                    if x.layout == dw::QuranLayout::Quote {
-                        rows.push(row(p, t("Quotation mark"), toggle(&id, "qmark", x.mark, quran_set(|x, v| x.mark = v), p, cx)));
-                    }
-                    rows.push(row(p, t("Width"), slider(&id, "qwidth", x.width, kr::WIDTH_PX, 4.0, " px", quran_set(|x, v| x.width = v), p)));
-                    rows.push(row(p, t("Text size"), slider(&id, "qtext", x.text_size, kr::TEXT_PX, 1.0, " px", quran_set(|x, v| x.text_size = v), p)));
-                }
-                rows.push(hint(t("Needs the Qur'an plugin; the ayah of the day and your khatm follow it, the meaning its translation setting."), p));
-            }
             WidgetKind::Search(x) => {
                 rows.push(row(p, t("Width"), slider(&id, "swidth", x.width, kr::WIDTH_PX, 4.0, " px", search_set(|x, v| x.width = v), p)));
                 rows.push(choice_row(t("Shape"), &id, "sshape", x.shape, &SHAPES, search_set(|x, v| x.shape = v), p, cx));
@@ -1602,14 +1556,6 @@ impl StudioView {
                 let locale = TextOptions { numerals: opts.numerals, calendar: opts.calendar, language: opts.language.clone(), ..TextOptions::default() };
                 rows.extend(plugin_text_rows(&id, &locale, p, cx));
             }
-            WidgetKind::Card(c) if dc::GAMES.contains(&c.card.as_str()) => {
-                let opts: dc::GameCardOptions = dc::options(c);
-                let card = c.card.clone();
-                let width = opts.width(&card);
-                rows.push(row(p, t("Width"), slider(&id, "gw", width, (dc::ranges::GAME_WIDTH.min, dc::ranges::GAME_WIDTH.max), dc::ranges::GAME_WIDTH.step, " px", Rc::new(|w, v| game_card_edit(w, |o| o.width = v)), p)));
-                rows.push(choice_row(t("Style"), &id, "gstyle", opts.style, &GAME_STYLES, Rc::new(|w, v| game_card_edit(w, |o| o.style = v)), p, cx));
-                rows.push(hint(t("Click the game on the desktop to play it with the keyboard; click anywhere else to give the keyboard back. Its rules are in Studio → Plugins."), p));
-            }
             WidgetKind::Card(_) => rows.push(hint(t("An interactive card — its own settings are with the cards."), p)),
         }
         rows
@@ -1786,7 +1732,7 @@ macro_rules! kind_setter {
     )*};
 }
 
-kind_setter!(media_set: Media(dw::MediaWidget), fetch_set: Fetch(dw::FetchWidget), screen_set: ScreenTime(dw::ScreenTimeWidget), prayer_set: Prayer(dw::PrayerWidget), search_set: Search(dw::SearchWidget), glance_set: Glance(dw::GlanceWidget), monitor_set: Monitor(dw::MonitorWidget), profile_set: Profile(dw::ProfileWidget), tiles_set: Shortcuts(dw::ShortcutsWidget), toggles_set: Toggles(dw::TogglesWidget), sliders_set: Sliders(dw::SlidersWidget), palette_set: Palette(dw::PaletteWidget), pet_set: Pet(dw::PetWidget), bubbles_set: Bubbles(dw::BubblesWidget), photo_set: Photo(dw::PhotoWidget), sticker_set: Sticker(dw::StickerWidget), weather_set: Weather(dw::WeatherWidget), date_set: Date(dw::DateWidget), sky_set: Sky(dw::SkyWidget), todo_set: Todo(dw::TodoWidget), note_set: Note(dw::NoteWidget), timer_set: Pomodoro(dw::PomodoroWidget), quote_set: Quote(dw::QuoteWidget), notebook_set: Notebook(dw::NotebookWidget), github_set: Github(dw::GithubWidget), currency_set: Currency(dw::CurrencyWidget), ai_set: AiUsage(dw::AiUsageWidget), games_set: Games(dw::GamesWidget), jannah_set: Jannah(dw::JannahWidget), hadith_set: Hadith(dw::HadithWidget), quran_set: Quran(dw::QuranWidget));
+kind_setter!(media_set: Media(dw::MediaWidget), fetch_set: Fetch(dw::FetchWidget), screen_set: ScreenTime(dw::ScreenTimeWidget), prayer_set: Prayer(dw::PrayerWidget), search_set: Search(dw::SearchWidget), glance_set: Glance(dw::GlanceWidget), monitor_set: Monitor(dw::MonitorWidget), profile_set: Profile(dw::ProfileWidget), tiles_set: Shortcuts(dw::ShortcutsWidget), toggles_set: Toggles(dw::TogglesWidget), sliders_set: Sliders(dw::SlidersWidget), palette_set: Palette(dw::PaletteWidget), pet_set: Pet(dw::PetWidget), bubbles_set: Bubbles(dw::BubblesWidget), photo_set: Photo(dw::PhotoWidget), sticker_set: Sticker(dw::StickerWidget), weather_set: Weather(dw::WeatherWidget), date_set: Date(dw::DateWidget), sky_set: Sky(dw::SkyWidget), todo_set: Todo(dw::TodoWidget), note_set: Note(dw::NoteWidget), timer_set: Pomodoro(dw::PomodoroWidget), quote_set: Quote(dw::QuoteWidget), notebook_set: Notebook(dw::NotebookWidget), github_set: Github(dw::GithubWidget), currency_set: Currency(dw::CurrencyWidget), ai_set: AiUsage(dw::AiUsageWidget), games_set: Games(dw::GamesWidget));
 
 /// A count slider's setter (the slider works in `f32`).
 /// Adds or removes `level` from a sliders widget's list (empty = both).
@@ -1864,18 +1810,6 @@ fn locale_set<T: 'static>(f: fn(&mut TextOptions, T)) -> Set<T> {
             f(l, v)
         }
     })
-}
-
-/// How a game widget is drawn.
-const GAME_STYLES: [(dc::GameStyle, &str); 3] = [(dc::GameStyle::Glass, tk("Glass")), (dc::GameStyle::Solid, tk("Solid")), (dc::GameStyle::Minimal, tk("Minimal"))];
-
-/// Edits a game card's options.
-fn game_card_edit(w: &mut DesktopWidget, f: impl FnOnce(&mut dc::GameCardOptions)) {
-    if let WidgetKind::Card(c) = &mut w.kind {
-        let mut o: dc::GameCardOptions = dc::options(c);
-        f(&mut o);
-        dc::set_options(c, &o);
-    }
 }
 
 /// Edits a plugin card's options.

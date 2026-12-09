@@ -50,9 +50,6 @@ impl TextControls for WidgetKind {
             ),
             Self::Countdown(_)
             | Self::Quote(_)
-            | Self::Jannah(_)
-            | Self::Hadith(_)
-            | Self::Quran(_)
             | Self::Glance(_) => true,
             Self::Progress(progress) => progress.label,
             Self::Date(date) => date.layout == DateLayout::Tile,

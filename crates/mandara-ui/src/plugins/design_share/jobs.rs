@@ -5,8 +5,8 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-/// The one image-producing slot that panel screenshots and reading-card
-/// exports share: held while a render runs.
+/// The one image-producing slot that panel screenshots share: held while a
+/// render runs.
 #[derive(Clone, Default)]
 pub(crate) struct Gate(Arc<AtomicBool>);
 

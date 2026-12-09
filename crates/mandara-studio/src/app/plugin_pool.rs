@@ -42,7 +42,7 @@ use crate::tokens::*;
 
 /// Faith plugins: listed only under their own category, at the end of the
 /// built-in ones (never among the essentials).
-const FAITH: &[&str] = &["prayer-times", "jannah", "quran", "hadith"];
+const FAITH: &[&str] = &["prayer-times"];
 const FAITH_CATEGORY: &str = tk("Faith");
 /// The launcher button sits with the bar's essentials (the store lists it
 /// on its own).

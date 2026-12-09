@@ -262,24 +262,6 @@ impl StudioView {
         });
     }
 
-    /// Downloads or removes the Qur'an plugin's text and meaning here, then
-    /// lets the shell load (or forget) them.
-    fn maint_quran(&mut self, download: bool, cx: &mut Context<Self>) {
-        use mandara_services::quran::store;
-        self.maint_job("quran".into(), cx, move |p| {
-            if download {
-                let cfg = mandara_config::ConfigStore::open_default().map(|s| s.snapshot()).unwrap_or_default();
-                let chosen: String = cfg.plugins.setting("quran", "translation", String::new());
-                let edition = mandara_services::quran::meaning_edition(mandara_i18n::language().code(), &chosen);
-                store::ensure(edition.as_deref(), &move |pr: store::Progress| p.store(u32::try_from(pr.done * PERMILLE / pr.total.max(1)).unwrap_or(u32::MAX - 1), Ordering::Relaxed))?;
-                Ok((t("The Qur'an is downloaded").into(), vec![vec!["quran".into(), "download".into()]]))
-            } else {
-                let freed = store::remove()?;
-                Ok((tf("The Qur'an's downloads are removed ({size})", &[("size", &human(freed))]), vec![vec!["quran".into(), "remove".into()]]))
-            }
-        });
-    }
-
     /// Refresh diagnostics after relevant settings change and show actions per check.
     pub(super) fn maintenance(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let icons = mandara_ui::state::config(cx).read(cx).get().appearance.icon_theme.clone();
@@ -482,43 +464,6 @@ impl StudioView {
                 pill(format!("dl-{id}"), "download", t("Download").into(), Some(&key), ButtonKind::Primary).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.maint_model(id, true, cx)))
             };
             downloads.push(grouped::row(Some(model.icon), tr(model.title)).caption(format!("{} · {}", tr(model.purpose), human(model.download_size()))).trailing(presence(installed)).trailing(action).render(stack, mono.clone(), p));
-        }
-
-        // The Hadith plugin's library (downloaded by the shell, which hears
-        // about a removal through its status command).
-        let (collections, bytes) = mandara_services::hadith::store::summary();
-        let installed = collections > 0;
-        let key = "hadith-library".to_string();
-        let caption = if installed {
-            format!("{} · {}", tf("{n} collections from hadith-api (public domain)", &[("n", &collections)]), human(bytes))
-        } else {
-            t("Collections the Hadith plugin downloads from hadith-api (public domain)").to_string()
-        };
-        let action = if installed {
-            pill("rm-hadith".into(), "trash", t("Remove").into(), Some(&key), ButtonKind::Tonal).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.maint_job("hadith-library".into(), cx, |_| {
-                    let freed = mandara_services::hadith::store::remove_all()?;
-                    Ok((tf("Hadith library removed · {size} freed", &[("size", &human(freed))]), vec![vec!["hadith".into(), "status".into()]]))
-                });
-            }))
-        } else {
-            pill("dl-hadith".into(), "download", t("Download").into(), Some(&key), ButtonKind::Primary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.maint_job("hadith-library".into(), cx, |_| Ok((t("Downloading in the Hadith panel").to_string(), vec![vec!["hadith".into(), "download".into()]])));
-            }))
-        };
-        downloads.push(grouped::row(Some("hadith"), t("Hadith library")).caption(caption).trailing(presence(installed)).trailing(action).render(stack, mono.clone(), p));
-        // The Qur'an plugin's text and meaning (downloaded, never bundled).
-        {
-            use mandara_services::quran::store;
-            let installed = store::installed_bytes();
-            let key = "quran".to_string();
-            let size = installed.unwrap_or(store::META_BYTES + store::TEXT_BYTES + store::MEANING_BYTES);
-            let action = if installed.is_some() {
-                pill("rm-quran".into(), "trash", t("Remove").into(), Some(&key), ButtonKind::Tonal).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.maint_quran(false, cx)))
-            } else {
-                pill("dl-quran".into(), "download", t("Download").into(), Some(&key), ButtonKind::Primary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.maint_quran(true, cx)))
-            };
-            downloads.push(grouped::row(Some("book"), t("Qur'an")).caption(format!("{} · {}", t("The Tanzil text and its meaning, for the Qur'an plugin (api.alquran.cloud)"), human(size))).trailing(presence(installed.is_some())).trailing(action).render(stack, mono.clone(), p));
         }
         let downloads = grouped::section(
             section_head(

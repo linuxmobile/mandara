@@ -333,11 +333,6 @@ existing widgets. Eligible kinds can also be added to
 - **Desktop cards:** a now-playing card (art, wavy progress, synced lyrics)
   and a calendar card, each on its own tiny surface that exists only while
   shown.
-- **Games on the desktop:** with the opt-in Sudoku and 2048 plugins on,
-  their boards are widgets you play right on the desktop. Click one to give
-  it the keyboard and click anywhere else to give it back. Studio →
-  Desktop → Widgets sets each one's width and style (Glass, Solid or
-  Minimal). See [Games](plugins.md#games-sudoku-and-2048).
 - **Visualizers:** a glowing wave along a screen edge, framed bars or a
   mirrored strip. They listen only while music plays and drop to zero CPU
   after a few seconds of silence.
@@ -367,8 +362,8 @@ existing widgets. Eligible kinds can also be added to
     middle or anywhere outside to close, right-click elsewhere to move it.
   - **Add widget** opens an outer ring of glass pearls next to its item:
     its shelves (Clocks & time, Music & visualizers, System & shortcuts,
-    Productivity, Weather & sky, Decorations & fun, Games, Faith, More
-    widgets; a shelf of one widget is that widget), and pointing at a shelf
+    Productivity, Weather & sky, Decorations & fun, Faith, More widgets; a
+    shelf of one widget is that widget), and pointing at a shelf
     opens its widgets as the next ring out, every widget with an icon of
     its own. With ten widgets or fewer they sit on one ring. Flick through
     the levels in one motion and let go on a widget; the middle (or Esc)

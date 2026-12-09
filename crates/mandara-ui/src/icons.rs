@@ -63,8 +63,6 @@ fn icon_body(name: &str) -> Option<Cow<'static, str>> {
         "next" => r#"<path d="M4.5 6v12a1 1 0 0 0 1.55.83l8.6-6a1 1 0 0 0 0-1.66l-8.6-6A1 1 0 0 0 4.5 6z" fill="black"/><path d="M19 5v14"/>"#.into(),
         "previous" => r#"<path d="M19.5 6v12a1 1 0 0 1-1.55.83l-8.6-6a1 1 0 0 1 0-1.66l8.6-6A1 1 0 0 1 19.5 6z" fill="black"/><path d="M5 5v14"/>"#.into(),
         "music" => r#"<path d="M9 18V5.5l11-2v12.5"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>"#.into(),
-        // A radio set: antenna, body, speaker and dial.
-        "radio" => r#"<path d="M6 8.5L17.5 3"/><rect x="3" y="8.5" width="18" height="12" rx="3"/><circle cx="15.5" cy="14.5" r="2.8"/><path d="M6.5 12.5h3.5M6.5 16.5h3.5"/>"#.into(),
         "cpu" => r#"<rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9.25" y="9.25" width="5.5" height="5.5" rx="1.2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>"#.into(),
         "memory" => r#"<rect x="2.5" y="6.5" width="19" height="11" rx="2.5"/><path d="M7 10.5v3M11 10.5v3M15 10.5v3M7 17.5v2M12 17.5v2M17 17.5v2"/>"#.into(),
         "disk" => r#"<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.66 3.6 3 8 3s8-1.34 8-3v-13"/><path d="M4 12c0 1.66 3.6 3 8 3s8-1.34 8-3"/>"#.into(),
@@ -168,9 +166,6 @@ fn icon_body(name: &str) -> Option<Cow<'static, str>> {
         "eye" => r#"<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>"#.into(),
         "eye-off" => r#"<path d="M9.9 5.8A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.4M6.6 6.6C4 8.3 2.5 12 2.5 12S6 18.5 12 18.5a9 9 0 0 0 5.4-1.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3.5 3.5l17 17"/>"#.into(),
         "pencil" => r#"<path d="M15.5 4.5l4 4L8.5 19.5l-5 1 1-5z"/><path d="M13.5 6.5l4 4"/>"#.into(),
-        // The games: one Sudoku box with a filled cell; four tiles, one merged.
-        "sudoku" => r#"<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/><rect x="15.6" y="4.4" width="4" height="4" rx="1" fill="black" stroke="none"/>"#.into(),
-        "game-2048" => r#"<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2" fill="black"/>"#.into(),
         "redo" => r#"<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>"#.into(),
         "eraser" => r#"<path d="M9 19.5h11"/><path d="M5.2 15.3l9.6-9.6a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L12 18.5H8.4z"/><path d="M9.6 10.9l4.6 4.6"/>"#.into(),
         "lightbulb" => r#"<path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/>"#.into(),
@@ -192,13 +187,8 @@ fn icon_body(name: &str) -> Option<Cow<'static, str>> {
         "workflow" => r#"<rect x="3" y="3.5" width="7.5" height="7.5" rx="2.2"/><rect x="13.5" y="13" width="7.5" height="7.5" rx="2.2"/><path d="M6.75 11v2.5a3.25 3.25 0 0 0 3.25 3.25h3.5"/>"#.into(),
         // A beetle: crashes and bugs.
         "bug" => r#"<rect x="7" y="8" width="10" height="12.5" rx="5"/><path d="M9.5 8a2.5 2.5 0 0 1 5 0"/><path d="M12 11.5v9"/><path d="M7 13H3.5M20.5 13H17M7.4 17l-2.9 2M16.6 17l2.9 2M7.6 9.8L5 7.5M16.4 9.8L19 7.5"/>"#.into(),
-        // A pointed (mihrab) arch with an inner doorway: Jannah.
-        "arch" => r#"<path d="M5 21V11.6c0-3.9 3-6.8 7-8.6 4 1.8 7 4.7 7 8.6V21"/><path d="M3.5 21h17"/><path d="M9.5 21v-4.6c0-1.3 1-2.4 2.5-3.3 1.5.9 2.5 2 2.5 3.3V21"/>"#.into(),
-        // An open book: reading (the Qur'an tab).
+        // An open book: reading.
         "book" => r#"<path d="M12 6.5C10.2 5.1 7.4 4.5 4 4.5V18c3.4 0 6.2.6 8 2 1.8-1.4 4.6-2 8-2V4.5c-3.4 0-6.2.6-8 2z"/><path d="M12 6.5V20"/>"#.into(),
-        // A bound manuscript with a lozenge medallion on its cover: the
-        // Hadith library.
-        "hadith" => r#"<path d="M6.5 3.5h12v14h-12A2 2 0 0 0 4.5 19.5V5.5a2 2 0 0 1 2-2z"/><path d="M4.5 19.5a2 2 0 0 0 2 2h12v-4"/><path d="M12.5 7.2l2.6 3.3-2.6 3.3-2.6-3.3z"/>"#.into(),
         // A ribbon marker: bookmarks.
         "bookmark" => r#"<path d="M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v15.5L12 16.2l-6.5 4.3V5A1.5 1.5 0 0 1 7 3.5z"/>"#.into(),
         // An "i" in a circle: more about something.
@@ -220,7 +210,7 @@ impl AssetSource for MandaraAssets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
         // Plugin artwork (monochrome masks, tinted like icons).
         if let Some(name) = path.strip_prefix("art/").and_then(|p| p.strip_suffix(".svg")) {
-            let svg = crate::plugins::jannah::art::asset(name).or_else(|| crate::plugins::hadith::art::asset(name)).or_else(|| crate::plugins::quran::art::asset(name)).or_else(|| crate::plugins::main_menu::ornament::asset(name));
+            let svg = crate::plugins::main_menu::ornament::asset(name);
             return Ok(svg.map(|svg| Cow::Owned(svg.into_bytes())));
         }
         // Masked password characters (built once, shared).
@@ -260,9 +250,9 @@ pub const ICON_NAMES: &[&str] = &[
     "eyedropper", "waves", "arrow-down", "arrow-up", "shield", "copy", "clock", "flame",
     "user", "user-plus", "key", "tiles", "eye", "eye-off", "pencil", "sparkles", "brush", "dice", "release-notes", "home", "phone", "palette",
     "git-branch", "workflow", "bug",
-    "arch", "book", "info",
-    "hadith", "bookmark", "message", "messages", "radio",
-    "sudoku", "game-2048", "redo", "eraser", "lightbulb",
+    "book", "info",
+    "bookmark", "message", "messages",
+    "redo", "eraser", "lightbulb",
     "clock-digital", "vinyl", "hourglass",
     "stash", "list", "layers",
 ];

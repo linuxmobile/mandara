@@ -403,7 +403,7 @@ mod tests {
     fn languages_in_use_come_from_every_language_setting() {
         let mut cfg = mandara_config::ShellConfig::default();
         cfg.general.locale = mandara_config::Locale::from_lang(Lang::Ar);
-        cfg.plugins.settings.entry("quran".into()).or_default().insert("language".into(), toml::Value::String("ur".into()));
+        cfg.plugins.settings.entry("prayer-times".into()).or_default().insert("language".into(), toml::Value::String("ur".into()));
         cfg.plugins.settings.entry("adhan".into()).or_default().insert("language".into(), toml::Value::String("follow".into()));
         assert_eq!(languages_in_use(&cfg, [Lang::Fr, Lang::En]), vec![Lang::Ar, Lang::Ur, Lang::Fr]);
         cfg.general.locale = mandara_config::Locale::from_lang(Lang::En);

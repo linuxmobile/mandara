@@ -27,10 +27,8 @@ pub mod feeds;
 pub mod frame;
 pub mod fun;
 pub mod gallery;
-pub mod hadith;
 pub mod identity;
 pub mod info;
-pub mod jannah;
 pub mod layout;
 pub mod lingo;
 pub mod media_view;
@@ -38,7 +36,6 @@ pub mod monitor_more;
 pub mod passive;
 pub mod productive;
 pub mod progress;
-pub mod quran;
 pub mod sayings;
 pub mod sky;
 pub mod skyview;
@@ -180,13 +177,6 @@ pub struct WidgetData {
     pub fetch: Option<FetchInfo>,
     pub screen: Option<ScreenInfo>,
     pub prayer: Option<PrayerInfo>,
-    /// Today's Jannah reminder and step (while a Jannah widget shows).
-    pub jannah: Option<JannahInfo>,
-    /// Today's hadith and the reading progress (while a Hadith widget
-    /// shows).
-    pub hadith: Option<HadithInfo>,
-    /// The ayah of the day and your khatm (while a Qur'an widget shows).
-    pub quran: Option<QuranInfo>,
     pub glance: Option<GlanceInfo>,
     /// Each GitHub, exchange rate and AI usage widget's feed, by widget id.
     pub github: std::collections::BTreeMap<String, Feed<Vec<mandara_services::desktop_feeds::ContributionDay>>,
@@ -257,108 +247,6 @@ pub struct PrayerInfo {
     /// Today's Hijri date (the day turns at Maghrib); the widget writes it
     /// in its own language, digits and calendar.
     pub hijri: Option<lingo::HijriDate>,
-    /// The plugin's own language (`None`: the interface's).
-    pub lang: Option<mandara_i18n::Lang>,
-}
-
-/// The Hadith plugin's widgets: today's hadith and the reading progress
-/// through each collection.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct HadithInfo {
-    pub today: Option<HadithCard>,
-    pub progress: Vec<HadithProgress>,
-    /// The plugin's own language (`None`: the interface's).
-    pub lang: Option<mandara_i18n::Lang>,
-}
-
-/// The hadith of the day as the desktop shows it.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct HadithCard {
-    /// The words without the chain, verbatim.
-    pub words: String,
-    /// The meaning (without "Narrated X:") when shown, and its narrator.
-    pub meaning: Option<String>,
-    /// English stands in for the interface language.
-    pub english: bool,
-    pub narrator: Option<String>,
-    /// `Sahih al-Bukhari 1` and `صحيح البخاري ١`.
-    pub reference: String,
-    pub reference_ar: String,
-    /// The lead grade: its family, its words (empty for the two Sahih
-    /// collections) and its colour (`0xRRGGBB`).
-    pub grade: Option<(mandara_services::hadith::GradeClass, String, u32)>,
-    /// Its key (`bukhari:1`): a click opens it in the reader.
-    pub open: String,
-}
-
-/// Reading progress through one collection.
-#[derive(Clone, Debug, PartialEq)]
-pub struct HadithProgress {
-    pub collection: mandara_config::widget_kinds::HadithCollection,
-    /// The English name (a catalog key) and the Arabic.
-    pub title: String,
-    pub arabic: String,
-    pub read: usize,
-    pub total: usize,
-    pub downloaded: bool,
-    /// Where you were (`Bukhari 52`).
-    pub last: Option<String>,
-}
-
-/// Today's Jannah reminder (as the plugin picked it for the desktop) and
-/// today's step.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct JannahInfo {
-    /// The Arabic (a hadith's words without its chain), verbatim.
-    pub arabic: String,
-    /// A verse's ornate number (`﴿٢٥﴾`); none for a hadith.
-    pub ayah_mark: Option<String>,
-    /// The meaning in the interface language, when shown and known.
-    pub meaning: Option<String>,
-    /// The meaning is an AI rendering (labelled as such).
-    pub ai: bool,
-    /// The reference (`Al-Baqara 2:25`) and in Arabic (`البقرة ٢:٢٥`).
-    pub reference: String,
-    pub reference_ar: String,
-    /// The item's key (`quran-2:25`): a click opens it in the reader
-    /// (empty: the panel).
-    pub open: String,
-    /// Today's step: its title and line (catalog keys) and its check.
-    pub step_title: String,
-    pub step_line: String,
-    pub step_done: bool,
-    /// This week's days, done or not, and which is today.
-    pub week: [bool; 7],
-    pub today: usize,
-    /// The plugin's own language (`None`: the interface's).
-    pub lang: Option<mandara_i18n::Lang>,
-}
-
-/// The Qur'an plugin's ayah of the day and where you are in your khatm.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct QuranInfo {
-    /// The ayah of the day, verbatim, and its ornate number (`﴿٢٥٥﴾`).
-    pub arabic: String,
-    pub ayah_mark: String,
-    /// Its meaning in the interface language, when downloaded.
-    pub meaning: Option<String>,
-    /// Its reference (`Al-Baqara 2:255`) and in Arabic (`البقرة ٢:٢٥٥`).
-    pub reference: String,
-    pub reference_ar: String,
-    /// `2:255`: a click on the ayah opens it in the reader.
-    pub open: String,
-    /// This khatm's progress (0–1) and the khatms completed.
-    pub progress: f32,
-    pub khatms: u32,
-    /// Where you read: the surah (Arabic and transliterated), the ayah,
-    /// its ayah count and juz.
-    pub surah_ar: String,
-    pub surah: String,
-    pub ayah: u16,
-    pub ayahs: u16,
-    pub juz: u8,
-    /// The ayah being recited (`2:255`), while a recitation plays.
-    pub reciting: Option<String>,
     /// The plugin's own language (`None`: the interface's).
     pub lang: Option<mandara_i18n::Lang>,
 }
@@ -651,9 +539,6 @@ pub(crate) fn data_key(w: &DesktopWidget, scene: &WidgetScene) -> u64 {
         WidgetKind::Fetch(_) => cache_key::debug(&(&scene.data.fetch,&scene.data.palette)),
         WidgetKind::ScreenTime(_) => cache_key::debug(&scene.data.screen),
         WidgetKind::Prayer(_) => cache_key::debug(&scene.data.prayer),
-        WidgetKind::Jannah(_) => cache_key::debug(&scene.data.jannah),
-        WidgetKind::Hadith(_) => cache_key::debug(&scene.data.hadith),
-        WidgetKind::Quran(_) => cache_key::debug(&scene.data.quran),
         WidgetKind::Glance(_) => cache_key::debug(&(&scene.data.glance,&scene.weather)),
         WidgetKind::Github(_) => cache_key::debug(&scene.data.github.get(&w.id)),
         WidgetKind::Currency(_) => cache_key::debug(&scene.data.rates.get(&w.id)),
@@ -1173,9 +1058,6 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, sampler
     // A faith plugin's widget speaks the plugin's own language unless it has one.
     let plugin = match &w.kind {
         WidgetKind::Prayer(_) => scene.data.prayer.as_ref().and_then(|p| p.lang),
-        WidgetKind::Jannah(_) => scene.data.jannah.as_ref().and_then(|j| j.lang),
-        WidgetKind::Hadith(_) => scene.data.hadith.as_ref().and_then(|h| h.lang),
-        WidgetKind::Quran(_) => scene.data.quran.as_ref().and_then(|q| q.lang),
         _ => None,
     };
     let rtl_of = |opts: Option<&mandara_config::desktop_widgets::TextOptions>| {
@@ -1279,9 +1161,6 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, sampler
                 None => (empty::layout(&info::prayer_off(), p.look.font, &l, k, &mut m), 0.0),
             }
         }
-        WidgetKind::Jannah(jw) => (jannah::jannah(jw, scene.data.jannah.as_ref()?, &Lingo::of_plugin(&jw.locale, scene.rtl, plugin), k, align, &mut m), 0.0),
-        WidgetKind::Hadith(hw) => (hadith::hadith(hw, scene.data.hadith.as_ref()?, &Lingo::of_plugin(&hw.locale, scene.rtl, plugin), k, align, &mut m)?, 0.0),
-        WidgetKind::Quran(qw) => (quran::quran(qw, scene.data.quran.as_ref()?, &Lingo::of_plugin(&qw.locale, scene.rtl, plugin), k, align, &mut m), 0.0),
         WidgetKind::Search(sw) => (info::search(sw, &Lingo::of(&sw.locale, scene.rtl, None), k, &mut m), 0.0),
         WidgetKind::Glance(g) => {
             let gi = scene.data.glance.clone().unwrap_or(GlanceInfo { icon: "clock", text: String::new(), action: None });

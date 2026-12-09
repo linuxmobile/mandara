@@ -631,30 +631,6 @@
     "panel": null
   },
   {
-    "id": "jannah",
-    "name": "Jannah",
-    "palette": "twilight",
-    "motif": "dawn",
-    "angle": -5,
-    "panel": null
-  },
-  {
-    "id": "quran",
-    "name": "Qur'an",
-    "palette": "twilight",
-    "motif": "paper",
-    "angle": -5,
-    "panel": null
-  },
-  {
-    "id": "hadith",
-    "name": "Hadith",
-    "palette": "corniche",
-    "motif": "tiles",
-    "angle": 5,
-    "panel": null
-  },
-  {
     "id": "translator",
     "name": "Translator",
     "palette": "twilight",
@@ -692,30 +668,6 @@
     "palette": "corniche",
     "motif": "peers",
     "angle": -4,
-    "panel": null
-  },
-  {
-    "id": "radio",
-    "name": "Radio",
-    "palette": "twilight",
-    "motif": "signal",
-    "angle": -4,
-    "panel": null
-  },
-  {
-    "id": "sudoku",
-    "name": "Sudoku",
-    "palette": "obsidian",
-    "motif": "lattice",
-    "angle": -4,
-    "panel": null
-  },
-  {
-    "id": "2048",
-    "name": "2048",
-    "palette": "twilight",
-    "motif": "slide",
-    "angle": 5,
     "panel": null
   },
   {

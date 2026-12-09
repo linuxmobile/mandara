@@ -49,8 +49,7 @@ use crate::text_field::TextField;
 /// Studio's widget picker, its plugin pages and `sidebar tab widget add`
 /// offer only these (a test checks the list against the sources).
 pub const SIDEBAR_WIDGETS: &[&str] = &[
-    "quick-settings", "weather", "notifications", "media", "pomodoro", "todo", "notes", "audio", "resources", "prayer-times", "jannah", "hadith", "quran", "radio",
-    "sudoku", "2048", "feeds", "reddit",
+    "quick-settings", "weather", "notifications", "media", "pomodoro", "todo", "notes", "audio", "resources", "prayer-times", "feeds", "reddit",
 ];
 
 /// Whether the plugin of `manifest` can put a card on a sidebar tab.
@@ -1323,7 +1322,7 @@ mod tests {
     #[test]
     fn cards_are_built_when_their_tab_shows_and_shared_across_tabs() {
         let mut pool: CardPool<Rc<String>> = CardPool::default();
-        pool.set_layout(layout(&[("a", &["media", "sudoku"]), ("b", &["sudoku", "radio"])]), gen1);
+        pool.set_layout(layout(&[("a", &["media", "pomodoro"]), ("b", &["pomodoro", "todo"])]), gen1);
         assert!(!pool.is_live(), "a layout alone builds nothing");
         let mut built = Vec::new();
         let mut build = |id: &str| {
@@ -1332,8 +1331,8 @@ mod tests {
         };
         assert_eq!(pool.ensure("a", gen1, &mut build).len(), 2);
         assert_eq!(pool.ensure("b", gen1, &mut build).len(), 2);
-        assert_eq!(built, ["media", "sudoku", "radio"], "one instance per plugin");
-        assert!(Rc::ptr_eq(&pool.cards("a")[1], &pool.cards("b")[0]), "both tabs show the same Sudoku");
+        assert_eq!(built, ["media", "pomodoro", "todo"], "one instance per plugin");
+        assert!(Rc::ptr_eq(&pool.cards("a")[1], &pool.cards("b")[0]), "both tabs show the same Pomodoro");
         // A tab already built is not built again.
         pool.ensure("a", gen1, |_| panic!("cached"));
     }
@@ -1341,13 +1340,13 @@ mod tests {
     #[test]
     fn release_drops_every_card_and_a_reopening_rebuilds_them() {
         let mut pool: CardPool<Rc<String>> = CardPool::default();
-        pool.set_layout(layout(&[("a", &["feeds", "reddit", "2048"])]), gen1);
+        pool.set_layout(layout(&[("a", &["feeds", "reddit", "todo"])]), gen1);
         let cards: Vec<Rc<String>> = pool.ensure("a", gen1, |id| Some(Rc::new(id.to_string()))).to_vec();
         let weak: Vec<_> = cards.iter().map(Rc::downgrade).collect();
         drop(cards);
         let mut released = pool.release();
         released.sort();
-        assert_eq!(released, ["2048", "feeds", "reddit"]);
+        assert_eq!(released, ["feeds", "reddit", "todo"]);
         assert!(!pool.is_live());
         assert!(weak.iter().all(|w| w.upgrade().is_none()), "nothing keeps a card alive");
         assert!(pool.cards("a").is_empty());
@@ -1361,20 +1360,20 @@ mod tests {
     #[test]
     fn layout_edits_keep_live_cards_and_reloads_rebuild_theirs() {
         let mut pool: CardPool<Rc<String>> = CardPool::default();
-        pool.set_layout(layout(&[("a", &["feeds", "radio"])]), gen1);
+        pool.set_layout(layout(&[("a", &["feeds", "todo"])]), gen1);
         let feeds = pool.ensure("a", gen1, |id| Some(Rc::new(id.to_string())))[0].clone();
-        // Moving Radio to another tab keeps both cards' state.
-        pool.set_layout(layout(&[("a", &["feeds"]), ("b", &["radio"])]), gen1);
+        // Moving To-do to another tab keeps both cards' state.
+        pool.set_layout(layout(&[("a", &["feeds"]), ("b", &["todo"])]), gen1);
         assert!(Rc::ptr_eq(&pool.ensure("a", gen1, |_| panic!("kept"))[0], &feeds));
         pool.ensure("b", gen1, |_| panic!("moved, not rebuilt"));
-        // Taking Radio off every tab lets its instance go.
+        // Taking To-do off every tab lets its instance go.
         pool.set_layout(layout(&[("a", &["feeds"]), ("b", &[])]), gen1);
-        let radio = pool.cards("b").first().cloned();
-        assert!(radio.is_none());
-        pool.set_layout(layout(&[("a", &["feeds"]), ("b", &["radio"])]), gen1);
+        let todo = pool.cards("b").first().cloned();
+        assert!(todo.is_none());
+        pool.set_layout(layout(&[("a", &["feeds"]), ("b", &["todo"])]), gen1);
         let mut built = Vec::new();
         pool.ensure("b", gen1, |id| { built.push(id.to_string()); Some(Rc::new(id.to_string())) });
-        assert_eq!(built, ["radio"], "made anew once it comes back");
+        assert_eq!(built, ["todo"], "made anew once it comes back");
         // A hot-reloaded plugin (new build generation) is built again.
         let gen2 = |id: &str| Some(if id == "feeds" { 2 } else { 1 });
         pool.set_layout(layout(&[("a", &["feeds"])]), gen2);
@@ -1467,20 +1466,14 @@ mod tests {
     const CARD_SOURCES: &[(&str, &str)] = &[
         ("plugins/audio.rs", crate::plugins::audio::ID),
         ("plugins/feeds/mod.rs", crate::plugins::feeds::ID),
-        ("plugins/hadith/mod.rs", crate::plugins::hadith::ID),
-        ("plugins/jannah/mod.rs", crate::plugins::jannah::ID),
         ("plugins/media.rs", crate::plugins::media::ID),
         ("plugins/notes.rs", crate::plugins::notes::ID),
         ("plugins/notifications.rs", crate::plugins::notifications::ID),
         ("plugins/pomodoro.rs", crate::productivity::POMODORO_ID),
         ("plugins/prayer.rs", crate::plugins::prayer::ID),
         ("plugins/quick_settings.rs", crate::plugins::quick_settings::ID),
-        ("plugins/quran/mod.rs", crate::plugins::quran::ID),
-        ("plugins/radio/mod.rs", crate::plugins::radio::ID),
         ("plugins/reddit/mod.rs", crate::plugins::reddit::ID),
         ("plugins/resources.rs", crate::plugins::resources::ID),
-        ("plugins/sudoku.rs", crate::plugins::sudoku::ID),
-        ("plugins/tiles.rs", crate::plugins::tiles::ID),
         ("plugins/todo.rs", crate::plugins::todo::ID),
         ("plugins/weather.rs", crate::plugins::weather::ID),
     ];
@@ -1520,7 +1513,7 @@ mod tests {
         r
     }
 
-    const NEW_CARDS: [&str; 5] = [crate::plugins::feeds::ID, crate::plugins::reddit::ID, crate::plugins::radio::ID, crate::plugins::sudoku::ID, crate::plugins::tiles::ID];
+    const NEW_CARDS: [&str; 2] = [crate::plugins::feeds::ID, crate::plugins::reddit::ID];
 
     #[test]
     fn the_picker_lists_every_card_plugin() {

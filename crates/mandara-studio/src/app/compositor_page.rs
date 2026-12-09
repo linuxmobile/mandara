@@ -324,7 +324,7 @@ fn target_glyph(target: Target) -> &'static str {
     match target {
         Target::Mango => "grid",
         Target::Niri => "layers",
-        Target::Hyprland => "sparkles",
+        Target::Hyprland => "wind",
         Target::Umbriel => "window",
         Target::Sway => "tiles",
         Target::River => "waves",

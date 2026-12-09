@@ -125,24 +125,6 @@
       "motif": "frame",
       "panel": null
     },
-    "jannah": {
-      "glyph": "Cream pointed arch doorway with a gold eight-pointed star, a soft interior glow and a gold threshold; Twilight indigo tile with the shared light, rim and shoreline. Suggests a gate opening onto light. No living beings, figures, text, calligraphy or symbols beyond the arch and star.",
-      "palette": "twilight",
-      "motif": "dawn",
-      "panel": null
-    },
-    "quran": {
-      "glyph": "Cream open book on a gold X-shaped rahle with a small gold eight-pointed star above the pages; Twilight indigo tile with the shared light, rim and shoreline, matching Jannah and Prayer times. Broad page contours and a central gutter stay readable at 32 px. No text, calligraphy or figures.",
-      "palette": "twilight",
-      "motif": "paper",
-      "panel": null
-    },
-    "hadith": {
-      "glyph": "Cream closed bound manuscript with a separate spine, gold page edge and gold eight-pointed cover medallion; Corniche blue tile with the shared light, rim and shoreline. A simple upright volume distinguishes the collection library from Qur'an's open book. No text, calligraphy or figures.",
-      "palette": "corniche",
-      "motif": "tiles",
-      "panel": null
-    },
     "excluded": "Compositor is hidden infrastructure and registers commands only; no marketplace art.",
     "translator": {
       "glyph": "Overlapping cream and sand language cards on a rose tile.",
@@ -174,28 +156,10 @@
       "motif": "peers",
       "panel": null
     },
-    "radio": {
-      "glyph": "Cream tabletop radio with a round speaker, slanted aerial and sand tuning marks; a violet-to-indigo tile from #7867B0 to #382B67 with the shared light, rim and shoreline. Four broad shapes keep the receiver readable at small sizes.",
-      "palette": "twilight",
-      "motif": "signal",
-      "panel": null
-    },
     "sound-themes": {
-      "glyph": "Cream tuning fork beside three sand tone dots; Media violet tile from #8666AA to #40316F with the shared light, rim and shoreline. The open fork and three separate dots suggest a coordinated set of short chimes, with four broad shapes that stay clear at 32 px. Original linework, distinct from Audio's speaker, Radio's receiver and Soundscapes' waves; no lettering or borrowed sound-theme marks.",
+      "glyph": "Cream tuning fork beside three sand tone dots; Media violet tile from #8666AA to #40316F with the shared light, rim and shoreline. The open fork and three separate dots suggest a coordinated set of short chimes, with four broad shapes that stay clear at 32 px. Original linework, distinct from Audio's speaker and Soundscapes' waves; no lettering or borrowed sound-theme marks.",
       "palette": "twilight",
       "motif": "sound",
-      "panel": null
-    },
-    "sudoku": {
-      "glyph": "Cream three-by-three puzzle lattice with a path-drawn 9 and a gold selected cell; deep emerald-to-onyx tile with the shared light, rim and shoreline. Broad grid lines remain clear at 32 px, distinct from the To-do check and Notes page.",
-      "palette": "obsidian",
-      "motif": "lattice",
-      "panel": null
-    },
-    "2048": {
-      "glyph": "Four rounded tiles in a two-by-two arrangement, with a gold slide arrow and a larger gold merged tile bearing a path-drawn indigo 8; dusk violet-to-indigo tile with a quiet coral inset, shared light, rim and shoreline. Original tile arrangement, distinct from the Pomodoro dial and Jannah doorway.",
-      "palette": "twilight",
-      "motif": "slide",
       "panel": null
     },
     "stash": {

@@ -1,5 +1,5 @@
-//! A plugin's own language and the peek bar, shared by Jannah, Qur'an,
-//! Hadith and Prayer times.
+//! A plugin's own language and the peek bar, shared by Prayer times and the
+//! adhan.
 //!
 //! Each of those plugins has a `language` setting: `follow` (the shell's
 //! language) or one of Mandara's languages. Their views, commands and

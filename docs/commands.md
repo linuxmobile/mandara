@@ -83,7 +83,7 @@ mandara msg side-bar show left off          # show or hide one side: on|off|togg
 mandara msg side-bar style right tile-dock  # one side bar's own item look: expressive|tile-dock|rail|segmented|none
 mandara msg desktop edit                    # move, resize, add and remove desktop widgets on the desktop (off|toggle)
 mandara msg desktop widgets hide            # show|hide|toggle every desktop widget at once
-mandara msg desktop widgets press todo-1 todo:3   # what a click on a widget does: todo:<id>, toggle:<wifi|dnd|…>, pomodoro, media:<play-pause|next|previous>, level:volume:0.4, step:brightness:1, copy:<text>, open:<path|url>, launch:<app>, next, refresh, panel:<id>, search, studio:<page>, read:<jannah|quran|hadith>:<ref>
+mandara msg desktop widgets press todo-1 todo:3   # what a click on a widget does: todo:<id>, toggle:<wifi|dnd|…>, pomodoro, media:<play-pause|next|previous>, level:volume:0.4, step:brightness:1, copy:<text>, open:<path|url>, launch:<app>, next, refresh, panel:<id>, search, studio:<page>, read:<plugin>:<ref>
 mandara msg desktop widgets press todo-1 todo-edit:3  # edit task 3 at this visible widget; todo-add starts a new task
 mandara msg desktop widgets press note-1 note    # edit the note directly on its visible desktop widget
 mandara msg diagnostics frames              # frame build times, wallpaper_renderer (software/gpui/none), desktop_widgets / desktop_widgets_mapped, desktop_ms / desktop_live_ms
@@ -248,8 +248,6 @@ mandara msg audio mute-all toggle     # on|off|toggle|status: every output and a
 mandara msg privacy status            # who uses the microphone, camera or screen
 mandara msg tray menu "Input Method"  # tray status|activate|secondary|scroll
 mandara msg soundscapes preset corniche-night   # play|pause|toggle|status, volume <layer|master> <0-100>, sleep <min|off>
-mandara msg radio play fip-jazz                 # play [station], pause|toggle|stop|next|previous|status, volume <0-100>, mute, sleep <min|off>
-mandara msg radio stations jazz                 # list (a shelf); favourite <station>, add <url> [name], remove <station>
 ```
 
 ## Displays and night light
@@ -395,14 +393,6 @@ mandara msg breaks status            # now [short|long], skip, snooze [minutes],
 mandara msg presentation toggle      # on, off, status
 mandara msg share clipboard          # text <text>, file <path>, screenshot, stop, status
 mandara msg stash new                # a floating shelf; stash (state, edge catchers), new [x y [output]], list, show|hide [id|last|all], close [id|last|all] [--empty], clear [id], restore [id], add [shelf] <path|https://…|text:…>…
-mandara msg jannah today             # the reminder on screen; next (a fresh one), prev (the one before), peek [n], show <ref>, search <query>, paths, step [done|peek [days]], saved, language [code|follow]
-mandara msg quran open                 # open the panel without a verse reference
-mandara msg jannah open                # open the panel without a hadith reference
-mandara msg quran read 2:255           # surahs, today, peek [days], search <q>, play <ref|surah>, pause, resume, stop, bookmark add|remove <ref>, download, status, remove, language [code|follow]
-mandara msg hadith show bukhari 1      # collections, download|remove <collection|all>, today, peek [n], search <q> [--collection c] [--grade g], bookmarks, language [code|follow]
-mandara msg quran copy-image 2:255     # full ayah design; meaning follows Study mode
-mandara msg hadith copy-image bukhari 1 # full hadith design; shown chain/meaning follow settings
-mandara msg jannah copy-image 89:30    # full reminder design with reference
 mandara msg prayer peek 1              # today, next, peek [days], language [code|follow], adhan [stop|play|download|remove]
 ```
 

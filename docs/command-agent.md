@@ -88,9 +88,8 @@ active inference requests; Studio's purge button cancels both processes.
 Candidates remain visible beneath a compiled launcher preview. Choose an
 alternative to compile it with your original request, then review the new
 arguments before running it. The first row runs the whole preview; clicking
-a compiled action runs just that step. For example, `!open quran`,
-`!open jannah` and `!open calendar` open shell panels without inventing a
-verse, hadith or calendar source. `!enable light mode` changes appearance;
-`!read quran 2:255` opens a specific ayah and keeps the reference you supplied.
-`!disable on-screen displays` turns that feature off. Include values directly,
-such as `!set volume to 47`.
+a compiled action runs just that step. For example, `!open calendar`
+opens a shell panel without inventing a calendar source.
+`!enable light mode` changes appearance; `!disable on-screen displays`
+turns that feature off. Include values directly, such as
+`!set volume to 47`.

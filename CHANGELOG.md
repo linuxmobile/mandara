@@ -364,6 +364,14 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   shell for 41 minutes. Both binaries ship in the tarball and live in the same
   folder.
 
+### Removed
+
+- **Six plugins leave the shell.** Jannah, the Qur'an, Hadith, Radio, Sudoku
+  and 2048 are gone, with their panels, sidebar cards, desktop widgets,
+  settings, bundled data and downloads. Prayer times keeps its times, its own
+  language and the adhan, and the desktop's games widget (your Steam games)
+  stays.
+
 ## 0.45.0 — 2026-12-01
 
 Connect and disconnect your VPNs right from the bar's Network panel.

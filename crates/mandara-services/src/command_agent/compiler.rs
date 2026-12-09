@@ -395,10 +395,6 @@ mod tests {
     #[ignore = "requires the pinned model files in a private XDG data directory"]
     fn pinned_functiongemma_distinguishes_opening_modes_switches_and_values() {
         let commands: Vec<Command> = serde_json::from_value(serde_json::json!([
-            {"path":"quran open","summary":"Open the Qur'an panel"},
-            {"path":"quran read","summary":"Open the reader at a surah or ayah","args":[{"name":"ref","kind":"string","required":true,"description":"a surah or ayah reference"}]},
-            {"path":"jannah open","summary":"Open the Jannah panel"},
-            {"path":"jannah show","summary":"Open a verse or hadith in the Jannah panel","args":[{"name":"ref","kind":"string","required":true,"description":"a verse or hadith reference"}]},
             {"path":"calendar open","summary":"Open the calendar"},
             {"path":"calendar","summary":"Upcoming calendar events as JSON","args":[{"name":"calendar","kind":"string","required":false,"description":"calendar source"}]},
             {"path":"theme mode","summary":"Switch between light and dark appearance","args":[{"name":"mode","kind":"enum","required":true,"description":"appearance mode","choices":["light","dark"]}]},
@@ -408,8 +404,6 @@ mod tests {
         ])).unwrap();
         let mut compiler = Compiler::load(Engine::FunctionGemma).unwrap();
         for (query, expected) in [
-            ("open quran", vec!["quran", "open"]),
-            ("open jannah", vec!["jannah", "open"]),
             ("open calendar", vec!["calendar", "open"]),
             ("enable light mode", vec!["theme", "mode", "light"]),
             ("disable light mode", vec!["theme", "mode", "dark"]),

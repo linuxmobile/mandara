@@ -48,11 +48,11 @@ pub struct Fonts {
     pub panels: SharedString,
     pub studio: SharedString,
     pub widgets: SharedString,
-    /// Qur'anic Naskh for scripture (Jannah): Amiri Quran when installed,
-    /// else Amiri, Noto Naskh Arabic, else the Arabic face.
+    /// Qur'anic Naskh for scripture: Amiri Quran when installed, else
+    /// Amiri, Noto Naskh Arabic, else the Arabic face.
     pub scripture: SharedString,
-    /// Naskh for hadith (the Hadith plugin): Amiri when installed, else
-    /// Amiri Quran, Noto Naskh Arabic, else the Arabic face.
+    /// Naskh for hadith: Amiri when installed, else Amiri Quran, Noto
+    /// Naskh Arabic, else the Arabic face.
     pub hadith: SharedString,
     /// An installed colour emoji family, for text made only of emoji (the
     /// fallback chain would pick a text font's flat symbol first).
@@ -171,7 +171,7 @@ pub fn sync_fallbacks(arabic: &str, cx: &App) {
 
 /// Scripture faces, best first: Studio downloads the two Amiri families
 /// on demand (Maintenance → Fonts); until then a Naskh, then the Arabic
-/// face, sets the verses.
+/// face, sets scripture text.
 pub const SCRIPTURE_FAMILIES: &[&str] = &["Amiri Quran", "Amiri", "Noto Naskh Arabic"];
 
 /// The first installed [`SCRIPTURE_FAMILIES`] face, else `arabic`.

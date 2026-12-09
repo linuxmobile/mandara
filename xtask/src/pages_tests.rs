@@ -171,7 +171,7 @@ fn squash(text: &str) -> String {
 }
 
 /// Opt-in faith plugins never appear in the homepage's pictures or showcases.
-const FAITH: &[&str] = &["prayer", "jannah", "quran", "qur'an", "hadith"];
+const FAITH: &[&str] = &["prayer"];
 
 #[test]
 fn homepage_links_resolve_and_pictures_reserve_their_space() {
@@ -498,7 +498,7 @@ fn the_plugin_shelf_matches_the_guide() {
     let table = guide.split(&format!("The {count} first-party plugins")).nth(1).unwrap().split("\n\n").nth(1).unwrap();
     let names: BTreeSet<_> = table.lines().filter_map(|l| l.strip_prefix("| **")).map(|l| l.split("**").next().unwrap().to_string()).collect();
     assert_eq!(names.len(), count);
-    let faith: BTreeSet<_> = ["Prayer times", "Jannah", "Qur'an", "Hadith"].map(String::from).into();
+    let faith: BTreeSet<_> = ["Prayer times"].map(String::from).into();
     assert!(faith.is_subset(&names));
     let source = homepage();
     let page = roxmltree::Document::parse(&source).unwrap();

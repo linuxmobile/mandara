@@ -18,7 +18,7 @@ use std::ops::RangeInclusive;
 use mandara_i18n::tf;
 use serde::{Deserialize, Serialize};
 
-use crate::jannah::search::fold;
+use super::fold::fold;
 
 /// Surahs, ayahs and ajza' in the Qur'an.
 pub const SURAHS: u16 = 114;

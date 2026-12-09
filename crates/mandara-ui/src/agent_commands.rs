@@ -80,11 +80,9 @@ mod tests {
     fn opening_builtin_readers_needs_no_content_reference() {
         let mut registry = PluginRegistry::default();
         crate::plugins::register_builtin(&mut registry);
-        for name in ["quran", "jannah", "calendar"] {
-            let words = vec![name.into(), "open".into()];
-            let resolved = registry.commands.resolve(&words).unwrap();
-            assert!(resolved.spec.args.is_empty());
-        }
+        let words = vec!["calendar".into(), "open".into()];
+        let resolved = registry.commands.resolve(&words).unwrap();
+        assert!(resolved.spec.args.is_empty());
     }
     #[test]
     fn preview_is_documented_and_requires_a_query() {

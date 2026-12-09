@@ -712,7 +712,7 @@ mod tests {
             assert!(seen.insert(svg), "{name} repeats another ornament");
             assert!(o.units().is_none_or(|(w, h)| w > 0.0 && h > 0.0), "{name}");
         }
-        assert!(asset("tile-word-nope").is_none() && asset("tile-motif-nope").is_none() && asset("jannah-crown").is_none());
+        assert!(asset("tile-word-nope").is_none() && asset("tile-motif-nope").is_none() && asset("no-such-ornament").is_none());
     }
 
     /// The rail's lattice is served under its path, parses and draws, and

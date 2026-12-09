@@ -20,7 +20,7 @@ fn the_readme_keeps_its_images_badges_and_gallery_layout() {
     }
     // Includes source URLs, alt text, scheme variants, cell widths and tag order.
     // Update only when a deliberate visual change has been reviewed.
-    assert_eq!(format!("{:x}", Sha256::digest(tags.join("\n"))), "e03eeaacdc81bfb7a0187a897adc3416c9cbf336a372e25750961d3e7a339adf");
+    assert_eq!(format!("{:x}", Sha256::digest(tags.join("\n"))), "747cf16f354c5a9e992f690cafbddde51feca0ed73488d91c392c08f464aae9c");
 }
 
 fn section<'a>(source: &'a str, heading: &str) -> &'a str {
@@ -38,9 +38,9 @@ fn the_readme_keeps_its_feature_lists_and_key_capabilities() {
     let lower = source.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
     for feature in [
         "dynamic island", "on-screen displays", "offline ocr", "polkit", "clipboard", "all displays", "panel images",
-        "profiles", "19 bar presets", "33 pages", "90 built-in plugins", "webassembly", "natural language",
+        "profiles", "19 bar presets", "33 pages", "84 built-in plugins", "webassembly", "natural language",
         "backups", "app permissions", "btrfs", "helium", "celluloid", "rufin", "ghostty", "gtk 3/4", "qt 5/6", "kvantum", "zed", "kitty", "foot", "alacritty", "btop", "cava", "tmux", "zellij", "spicetify",
-        "grub", "limine", "refind", "plymouth", "nixos", "freebsd", "steamos", "hijri", "eastern arabic", "yasser al-dossary", "abdulrashid sufi", "abdul basit abdul samad",
+        "grub", "limine", "refind", "plymouth", "nixos", "freebsd", "steamos", "hijri", "eastern arabic",
     ] {
         assert!(lower.contains(feature), "missing feature: {feature}");
     }
