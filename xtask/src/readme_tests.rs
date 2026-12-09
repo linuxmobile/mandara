@@ -32,7 +32,7 @@ fn the_readme_keeps_its_feature_lists_and_key_capabilities() {
     let source = readme();
     let detailed = section(&source, "What sets Mandara apart");
     let numbered: Vec<_> = detailed.lines().filter_map(|line| line.split_once(". **")).filter_map(|(number, _)| number.parse::<usize>().ok()).collect();
-    assert_eq!(numbered, (1..=12).collect::<Vec<_>>());
+    assert_eq!(numbered, (1..=4).collect::<Vec<_>>()); // deliberate 2026 docs compression: four points, detail on linked pages
     assert_eq!(section(&source, "Why you'll like it").lines().filter(|line| line.starts_with("- **")).count(), 7);
     assert_eq!(section(&source, "At a glance").lines().filter(|line| line.starts_with("| **")).count(), 10);
     let lower = source.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();

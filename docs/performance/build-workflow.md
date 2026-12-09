@@ -136,21 +136,21 @@ and the project rule is that speed wins over memory until they are. It is:
 
 ## P1-003 — The command for each workflow
 
-| You want to…                          | Run                                                                      | Why this one                                                       |
-| ------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| Catch type errors after an edit       | `cargo check -p <crate>`                                                 | No codegen; the fastest possible signal (sec–min)                  |
-| Type-check everything, tests included | `cargo quick`                                                            | Same as `cargo check --workspace --all-targets`; what review needs |
-| Run one crate's tests                 | `cargo test -p <crate>`                                                  | Keeps to one artifact set (`test` profile)                         |
-| Run the whole suite                   | `cargo test --workspace`                                                 | CI parity; slow first time                                         |
-| Lint                                  | `cargo clippy -p <crate> --all-targets` (or `--workspace` before a PR)   | Warnings are errors in this workspace                              |
-| See a change in the shell             | `cargo build -p mandara-app` then the sandbox (`cargo xtask sandbox up`) | `dev` profile: optimized dependencies, so the UI is honest         |
-| A faster runnable optimized binary    | `cargo fast`                                                             | Thin LTO, 8 CGUs; not for distribution                             |
-| Performance work                      | `cargo profiling` + `mandara msg diagnostics frames`                     | Symbols and line tables for `perf`/`samply`                        |
+| You want to…                          | Run                                                                      | Why this one                                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Catch type errors after an edit       | `cargo check -p <crate>`                                                 | No codegen; the fastest possible signal (sec–min)                                                 |
+| Type-check everything, tests included | `cargo quick`                                                            | Same as `cargo check --workspace --all-targets`; what review needs                                |
+| Run one crate's tests                 | `cargo test -p <crate>`                                                  | Keeps to one artifact set (`test` profile)                                                        |
+| Run the whole suite                   | `cargo test --workspace`                                                 | CI parity; slow first time                                                                        |
+| Lint                                  | `cargo clippy -p <crate> --all-targets` (or `--workspace` before a PR)   | Warnings are errors in this workspace                                                             |
+| See a change in the shell             | `cargo build -p mandara-app` then the sandbox (`cargo xtask sandbox up`) | `dev` profile: optimized dependencies, so the UI is honest                                        |
+| A faster runnable optimized binary    | `cargo fast`                                                             | Thin LTO, 8 CGUs; not for distribution                                                            |
+| Performance work                      | `cargo profiling` + `mandara msg diagnostics frames`                     | Symbols and line tables for `perf`/`samply`                                                       |
 | Time one hot function in isolation    | `cargo bench -p mandara-core`                                            | Release-mode micro-benchmarks of springs, liquid outlines and color conversion; no display needed |
-| The shipped binary                    | `cargo dist`                                                             | Fat LTO, one CGU; the only build whose numbers count               |
-| Probe one crate's compile cost        | `cargo check -p <crate> --timings` then `cargo xtask timings`            | The second prints the ranking this page is built from              |
-| New or changed translations           | `MANDARA_I18N_DUMP=1 cargo test -p mandara-i18n`                         | Refreshes `locales/keys.txt`                                       |
-| Changed a magic-number literal        | `MANDARA_LITERALS_DUMP=1 cargo test -p mandara-ui --test no_hardcoded`   | Rewrites the ratchet counts                                        |
+| The shipped binary                    | `cargo dist`                                                             | Fat LTO, one CGU; the only build whose numbers count                                              |
+| Probe one crate's compile cost        | `cargo check -p <crate> --timings` then `cargo xtask timings`            | The second prints the ranking this page is built from                                             |
+| New or changed translations           | `MANDARA_I18N_DUMP=1 cargo test -p mandara-i18n`                         | Refreshes `locales/keys.txt`                                                                      |
+| Changed a magic-number literal        | `MANDARA_LITERALS_DUMP=1 cargo test -p mandara-ui --test no_hardcoded`   | Rewrites the ratchet counts                                                                       |
 
 Rules of thumb that follow from the numbers, worth stating plainly:
 

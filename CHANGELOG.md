@@ -77,8 +77,8 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   half hour, sooner only while a limit is about to bite, and never while
   nothing of it is on screen. Switched off by default.
 - **Two bar items can now stand down when they have nothing to say.** Studio
-  → Plugins gains *Hide when empty* for Notifications (no bell while nothing
-  is kept; the moon of Do not disturb keeps it) and *Hide when charged* for
+  → Plugins gains _Hide when empty_ for Notifications (no bell while nothing
+  is kept; the moon of Do not disturb keeps it) and _Hide when charged_ for
   Power (no battery while it is plugged in and idle — full or held at a
   charge limit — so only a battery that is doing something shows). Both are
   off by default.
@@ -156,8 +156,8 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   blur, shadow softness and offsets, and the blur behind Mandara's own bar,
   panels, dock and notifications (popups too, with an alpha threshold so a
   see-through bar or dock still shows it, and a live-blur switch that blurs
-  the windows behind panels rather than the cached wallpaper). *Sync colors
-  with the compositor* now writes the palette's `[colors]`,
+  the windows behind panels rather than the cached wallpaper). _Sync colors
+  with the compositor_ now writes the palette's `[colors]`,
   `[colors.border]`, `[colors.overview]`, `[colors.tab_bar]` and
   `[colors.title_bar]` tables, so the compositor's panels, borders, overview,
   tabs and title bars follow the theme along with Mandara's.
@@ -251,7 +251,7 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   instead of leaving the compact idle toolbar behind, which required a click
   first on Hyprland before `Esc` would close it. The **Pause** button on the
   snipping toolbar still switches to the idle toolbar, and Studio → Plugins →
-  Screenshot → *Escape key* (`escape = "toolbar"`) brings back the previous
+  Screenshot → _Escape key_ (`escape = "toolbar"`) brings back the previous
   behavior. (#275)
 - **Dock, desktop cards, floating panels, and Stash shelves recover across monitor power cycles and hotplug.**
   The dock now tracks output changes once fresh Wayland geometry is published,

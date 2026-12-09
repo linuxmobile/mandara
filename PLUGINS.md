@@ -1,43 +1,44 @@
 # Writing and publishing Mandara plugins
 
 Everything in Mandara is a plugin: the bar items, the panels that drop from
-them, and the sidebar cards. Third-party plugins are written in **Rust**,
-compiled to a **WebAssembly component**, and run **sandboxed**. A plugin has
-no filesystem, network or environment access, each call has a time budget,
-and a crash only disables that plugin. The shell keeps running.
+them, and the sidebar cards. Third-party plugins are written in Rust,
+compiled to a WebAssembly component, and run sandboxed, with no filesystem,
+network, or environment access. Each call has a time budget, and if a plugin
+crashes, only that plugin is disabled. The shell keeps running.
 
-Plugins can go deep: rich native views in the bar, panels, the sidebar, on
-the desktop and as tabs in Studio's pages; launcher results; commands people
-run from the terminal, compositor shortcuts, hooks, skills and agents;
-private storage and timers; and the desktop's own services (media,
-wallpapers, folders, windows, workspaces, the clipboard, notifications, the
-network, other plugins), each behind a capability the person grants and can
-revoke. Mandara enforces every rule.
+Plugins can go deep. They draw rich native views in the bar, panels, the
+sidebar, and on the desktop, and as tabs in Studio pages. They return
+launcher results, and they add commands for the terminal, compositor
+shortcuts, hooks, skills, and agents. They use private storage and timers,
+and they can ask for the desktop's own services: media, wallpapers, folders,
+windows, workspaces, the clipboard, notifications, the network, and other
+plugins. Each service sits behind a capability the person grants and can
+revoke, and Mandara enforces every rule.
 
-Plugins hot-reload: drop a folder in, rebuild, edit a translation, or delete
-it, and Mandara picks the change up live, without restarting. Bar items,
-panels and sidebar cards that are already open switch to the new build at
+Plugins hot-reload. Drop a folder in, rebuild, edit a translation, or delete
+it, and Mandara picks up the change live, without a restart. Bar items,
+panels, and sidebar cards that are already open switch to the new build at
 once.
 
 **Studio → Plugins** is a store with five places: **Discover** (the store
 front), **Installed** (your library), **Updates** (marketplace plugin
-updates), **Community** (the GitHub marketplace) and **Develop** (the
-author's handbook). Every card opens the plugin's **product page**: its
+updates), **Community** (the GitHub marketplace), and **Develop** (the
+author's handbook). Every card opens the plugin's **product page**, with its
 cover and icon, what it may access, its settings, where it fits in the bar
 and sidebar, and its homepage and folder.
 
-**Studio → Plugins → Develop** (`mandara studio plugins --tab develop`) is this
-guide, built from your system. It shows your plugin folders resolved to real
-paths, the format, the architecture with the real time budgets, the WIT
-contract of your Mandara build, and copyable commands. Its **Validate**
-section lists every plugin it finds with its load status and the actual
-error, and can test-load a plugin. Jump to a section with `--scroll
-<folders|format|architecture|contract|quick-start|validate>`. The tabs'
-older names still work as deep links: `--tab local` opens Develop and
+**Studio → Plugins → Develop** (`mandara studio plugins --tab develop`)
+puts this guide inside Mandara, built from your system. It shows your plugin
+folders resolved to real paths, the format, the architecture with the real
+time budgets, the WIT contract of your Mandara build, and commands you can
+copy. Its **Validate** section lists every plugin it finds with its load
+status and the actual error, and it can test-load a plugin. Jump to a
+section with `--scroll <folders|format|architecture|contract|quick-start|validate>`.
+The old tab names still work as deep links: `--tab local` opens Develop and
 `--tab marketplace` opens Community.
 
-Contributing to Mandara itself (built-in plugins, Studio, the shell)? See
-[AGENTS.md](AGENTS.md), the contributor guide.
+Contributing to Mandara itself, with built-in plugins, Studio, and the shell?
+See [AGENTS.md](AGENTS.md), the contributor guide.
 
 ## Contents
 
@@ -246,14 +247,14 @@ picture in light mode.
 
 ## Views
 
-A view is a tree stored as an arena: `nodes[root]` is the top node and
+A view is a tree stored as an arena: `nodes[root]` is the top node, and
 `children` are indices into the list. Mandara draws it with its own
-components, so plugins look native in every theme, light or dark, and
-right to left in Arabic. Every
-node has a stable `id` (it keeps a field's text and caret, a list's scroll
-and keyboard focus across renders), `kind`, `text`, `hint` (placeholder,
-tooltip or image description), `action`, `value`, `min`, `max`, `step`,
-`index`, `children`, `style`, `options`, `image`, `marks` and `disabled`.
+components, so plugins look native in every theme, light or dark, and right
+to left in Arabic. Every node has a stable `id`, which keeps a field's text
+and caret, and a list's scroll and keyboard focus, across renders. A node
+also has `kind`, `text`, `hint` (a placeholder, tooltip, or image
+description), `action`, `value`, `min`, `max`, `step`, `index`, `children`,
+`style`, `options`, `image`, `marks`, and `disabled`.
 
 | Kind                         | Meaning                                                                                                                                                                                                                                                                                                                                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -291,8 +292,8 @@ backs every surface, so state you keep in the plugin is shared between them.
 A plugin can also put widgets on the desktop, next to Mandara's own clocks,
 weather and gauges (which are first-party plugins themselves). People find
 your widgets in Studio → Desktop → Widgets and in the desktop's right-click
-**Add widget** menu, place them anywhere, resize them and choose their
-numerals, calendar and language.
+**Add widget** menu, place them anywhere, resize them, and choose their
+numerals, calendar, and language.
 
 List them in `plugin.toml`, so Mandara can offer them without loading your
 plugin:
@@ -384,10 +385,10 @@ and words.
 
 Every service is a capability: list it in `permissions`, and the person
 grants it on your plugin's page in Studio (Plugins → your plugin →
-Permissions). Declaring grants nothing, every grant can be revoked at any
-time, and Mandara checks the live grants when each request arrives:
-revoking closes open subscriptions at once and image handles that relied on
-the grant stop drawing. Ask only for what you use.
+Permissions). Declaring a capability grants nothing by itself, and every
+grant can be revoked at any time. Mandara checks the live grants when each
+request arrives, so revoking closes open subscriptions at once and image
+handles that relied on the grant stop drawing. Ask only for what you use.
 
 | Capability           | Operations (payload → answer)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -521,28 +522,28 @@ update is replaced by its newest); 256 image handles per instance.
 
 ## Designing views
 
-Mandara's surfaces are calm and consistent, and yours should blend in: one
-surface, sections as `group`s with rows and a value at the trailing edge,
-one filled `accent` button at most, a segmented `choice` for switching
-views, `caption`-sized muted text for context, tabular figures for numbers,
-and real artwork (images or canvas marks) rather than emoji used as art.
-Check light and dark themes and right-to-left languages before publishing.
-The moon-phase example shows each of these.
+Mandara's surfaces are calm and consistent, and yours should blend in: use
+one surface, with sections as `group`s holding rows and a value at the
+trailing edge. Use at most one filled `accent` button, a segmented `choice`
+for switching views, `caption`-sized muted text for context, tabular
+figures for numbers, and real artwork (images or canvas marks) rather than
+emoji used as art. Check light and dark themes and right-to-left languages
+before publishing. The moon-phase example shows each of these.
 
 ## Walkthrough: the moon-phase example
 
 [`plugins/examples/moon-phase`](plugins/examples/moon-phase) is a complete
 plugin: a moon icon with the lit percentage in the bar, and a panel with
-tonight's moon as rendered
-artwork, a look-ahead slider, a segmented view switch, grouped details, an
-illumination chart, a virtual list of coming full and new moons, a date
-field and a reminder. It adds a month-of-moons tab to Studio → Desktop,
-launcher results (`moon `), `remind` and `show` commands, a desktop widget,
-remembers its view in private storage, and serves a `phase` operation to
-other plugins. Its moon pictures are original, rendered by the Rust program
-in [`art/`](plugins/examples/moon-phase/art) for every phase and hemisphere.
-Read [`src/lib.rs`](plugins/examples/moon-phase/src/lib.rs) alongside this;
-the notes below cover the parts every plugin has.
+tonight's moon as rendered artwork, a look-ahead slider, a segmented view
+switch, grouped details, an illumination chart, a virtual list of coming
+full and new moons, a date field, and a reminder. It adds a month-of-moons
+tab to Studio → Desktop, launcher results (`moon `), `remind` and `show`
+commands, and a desktop widget. It remembers its view in private storage
+and serves a `phase` operation to other plugins. Its moon pictures are
+original, rendered by the Rust program in
+[`art/`](plugins/examples/moon-phase/art) for every phase and hemisphere.
+Read [`src/lib.rs`](plugins/examples/moon-phase/src/lib.rs) alongside this
+guide; the notes below cover the parts every plugin has.
 
 | Its panel                                                                                                                                                                                                                           | Its tab in Studio → Desktop                                                                                                                                                                                                           |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -662,7 +663,7 @@ the moon changes slowly.
   help = "Where you watch from: it decides which side of the moon is lit"
   default = "north"
   choices = [{ value = "north", label = "Northern" }, { value = "south", label = "Southern" }]
-  
+
   [[settings]]
   key = "show_percent"
   type = "bool"
@@ -777,29 +778,32 @@ of these it supports.
 | `~/.local/share/mandara/plugins/`                                      | installed (marketplace or by hand) | opt-in (a marketplace install switches it on) |
 | `$XDG_DATA_DIRS/mandara/plugins/` (e.g. `/usr/share/mandara/plugins/`) | distribution packages              | opt-in                                        |
 
-Mandara's built-in plugins are composable: a calm default set is on (the bar
-essentials, quick settings, media, weather, wallpaper, screenshot and
-clipboard) and the rest ship opt-in (`PluginManifest::opt_in`): the dock,
+Mandara's built-in plugins are composable: a calm default set is on (the
+bar essentials, quick settings, media, weather, wallpaper, screenshot, and
+clipboard), and the rest ship opt-in (`PluginManifest::opt_in`): the dock,
 mini stats, screen time, prayer times, the wallpaper generator, Wallhaven,
-cursor themes, Boot look, containers, services, drives, updates, the process hunter,
-the authenticator, soundscapes, world clock, network speed, the color
-picker, Pomodoro, notes, to-do, privacy and the app installer. A config
-written before a default changed keeps what it had on: `[plugins]
+cursor themes, Boot look, containers, services, drives, updates, the
+process hunter, the authenticator, soundscapes, world clock, network speed,
+the color picker, Pomodoro, notes, to-do, privacy, and the app installer.
+
+A config written before a default changed keeps what it had on: `[plugins]
 defaults_version` records the defaults a config was written for, and
 `mandara_config::upgrade` writes the plugins an older config had on into
-`enabled`. An opt-in plugin's state can be read without the registry with
-`PluginsConfig::opted_in(id)` (the compositor emitters use it for
-`cursors`).
-First-party plugins without a bar item work the same way, for example the
-**App installer** (`app-installer`): it installs apps dropped on the dock or
-Studio (AppImage, Flatpak, portable archives, native packages through the
-system package manager), with its settings in its Studio modal and the
-`apps install` / `apps jobs` commands; other surfaces call its Rust API
-(`mandara_ui::plugins::app_installer::{accepts, install, queue}`). The
-**Wallpaper generator** (`wallpaper-generator`) is another: procedural
+`enabled`. You can read an opt-in plugin's state without the registry with
+`PluginsConfig::opted_in(id)`, which the compositor emitters use for
+`cursors`.
+
+First-party plugins without a bar item work the same way. The **App
+installer** (`app-installer`) installs apps dropped on the dock or in
+Studio (AppImage, Flatpak, portable archives, and native packages through
+the system package manager), with its settings in its Studio modal and the
+`apps install` / `apps jobs` commands. Other surfaces call its Rust API
+(`mandara_ui::plugins::app_installer::{accepts, install, queue}`).
+
+The **Wallpaper generator** (`wallpaper-generator`) is another: procedural
 wallpapers and AV1 loops from `mandara-wallgen`, designed in Studio →
 Wallpaper, with a Generate button in the wallpaper picker, an opt-in
-schedule and the `wallgen …` commands; other surfaces call
+schedule, and the `wallgen …` commands. Other surfaces call
 `mandara_ui::plugins::wallpaper_generator::{generate, generate_from_picker, wallgen}`.
 
 Any plugin can be switched off (`plugins disable <id>`), which stops its bar
@@ -1008,14 +1012,19 @@ jobs:
             delta/*
 ```
 
-The delta step writes `update.json` (the archive's and `plugin.wasm`'s
-SHA-256s, plus the patch from the previous release), the patch
-`<id>-<old>-to-<new>.patch.zst`, a small `<id>-<new>.meta.tar.gz` (every
-file but `plugin.wasm`, so the manifest, icons and locales stay current)
-and `SHA256SUMS`. `version` in `plugin.toml` names the versions. Releases
-without these still update: Mandara downloads the archive (checked against
-`SHA256SUMS` when present; a `SHA256SUMS` that doesn't list the archive is
-refused). To try it locally, run `mandara-delta plugin
+The delta step writes `update.json`. That file holds the archive's and
+`plugin.wasm`'s SHA-256s. It also holds the patch from the previous
+release. The step also writes the patch
+`<id>-<old>-to-<new>.patch.zst`. It writes a small
+`<id>-<new>.meta.tar.gz` as well. That file holds every file but
+`plugin.wasm`. The manifest, icons and locales therefore stay current. The
+step also writes `SHA256SUMS`.
+
+`version` in `plugin.toml` names the versions. Releases without these
+files still update. Mandara downloads the archive in that case. It checks
+the archive against `SHA256SUMS` when that file is present. A
+`SHA256SUMS` that does not list the archive is refused. To try it locally,
+run `mandara-delta plugin
 --new new.mandara.tar.gz --old old.mandara.tar.gz --out delta` (or `cargo
 xtask plugin-delta` in Mandara's repository).
 
@@ -1040,10 +1049,10 @@ its enabled state is kept.
 ## Design and quality standard
 
 Every plugin, by a person or an AI coding agent, is held to the same bar as
-the built-in ones: it should look designed, feel native, and cost next to
-nothing. **If you are an AI agent, everything in this section is a
-requirement, not a suggestion.** Don't report a plugin as done until each
-pass below has run and found nothing left to fix.
+the built-in ones. It should look designed, feel native, and cost next to
+nothing. If you are an AI agent, everything in this section is a
+requirement. Do not report a plugin as done until each pass below has run
+and found nothing left to fix.
 
 ### Design: tasteful and creative, never a template
 

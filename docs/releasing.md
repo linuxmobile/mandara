@@ -33,10 +33,11 @@ cargo xtask verify          # fail if anything changed without a bump
 
 ### How much to bump
 
-The bump level comes from [Conventional Commits](https://www.conventionalcommits.org)
-since the component's last tag, counting commits that touch its folder or
-the folder of any component it's built from (the same set its content hash
-covers), so a `feat:` in the updater makes a minor shell release:
+The bump level comes from
+[Conventional Commits](https://www.conventionalcommits.org) since the
+component's last tag. It counts commits that touch its folder or the folder
+of any component it's built from. That is the same set its content hash
+covers. So a `feat:` in the updater makes a minor shell release:
 
 | Commits                                           | Bump  | Pre-1.0 |
 | ------------------------------------------------- | ----- | ------- |
@@ -202,8 +203,9 @@ the Release workflow manually with **rebuild** enabled.
 
 When a Release run finishes and it published a release, this workflow asks
 [Mandara OS](https://github.com/theHamdiz/mandara-os) to build its bootable
-image around that version (a `mandara-shell-updated` repository dispatch
-carrying the version). Mandara OS builds only on that signal. Runs that
+image around that version. The signal is a `mandara-shell-updated`
+repository dispatch carrying the version. Mandara OS builds only on that
+signal. Runs that
 publish nothing send nothing. Run the workflow by hand, with an optional
 version, to rebuild the OS around an existing release. It needs the
 `OS_TRIGGER_PAT` secret: a fine-grained token for `theHamdiz/mandara-os`
@@ -211,12 +213,11 @@ with **Contents: Read and write**; without it the run only warns.
 
 ## Changelog
 
-`CHANGELOG.md` is the release notes, written for the people who use
-Mandara: what they'll notice, in plain, friendly sentences, not commit
-messages. It is compiled into the binary (`mandara_version::changelog`), so
+`CHANGELOG.md` is written for people who use Mandara. Write what they will
+notice, in plain, friendly sentences. Leave commit messages out. It is
+compiled into the binary (`mandara_version::changelog`).
 `mandara changelog`, Studio → About → What's new and the update card all
-read it, and its entry for each version becomes that GitHub release's
-notes.
+read it. Its entry for each version becomes that GitHub release's notes.
 
 Every user-facing change adds a line under `## Unreleased` in the same
 commit:
@@ -521,12 +522,13 @@ desktop process.
 
 ## Resource budget
 
-What the idle shell may cost, how to measure it, and what keeps it there.
-`cargo xtask resource-check <binary> [config.toml]` runs the binary in a
-throw-away headless MangoWM session (3840 × 2160 at 1.5, its own runtime
-dir and session bus, a dead system bus), lets it settle for 3 minutes and
-fails when resident or anonymous memory, the thread count or idle CPU is
-over budget, or when a Vulkan renderer also loaded the OpenGL driver.
+The idle shell has a budget. You measure it with
+`cargo xtask resource-check <binary> [config.toml]`. The check runs the
+binary in a throw-away headless MangoWM session (3840 × 2160 at 1.5, its own
+runtime dir and session bus, a dead system bus). It lets the shell settle
+for 3 minutes. Then it fails when resident or anonymous memory, the thread
+count or idle CPU is over budget, or when a Vulkan renderer also loaded the
+OpenGL driver.
 
 Measured on 2026-10-28 that way on the development machine (RX 9070 XT,
 RADV), with copies of the real config, notes, to-dos and clipboard history,
@@ -625,13 +627,13 @@ exclusively).
 Once the anonymous memory was down, most of what remained was the binary's
 own code: a real session kept 36–45 MiB of its 100 MB `.text` resident. A
 page fault maps the whole page-cache folio it lands in (around a small one,
-the kernel's 64 KiB fault-around window), so resident code is roughly
-_distinct 64 KiB pieces touched × 64 KiB_, and the code that runs is
-scattered over the whole segment. Measured 2026-10-29 in the headless
+the kernel's 64 KiB fault-around window). Resident code is roughly
+_distinct 64 KiB pieces touched × 64 KiB_. The code that runs is scattered
+over the whole segment. Measured 2026-10-29 in the headless
 session above at 2560 × 1440 (3840 × 2160 at 1.5 within the noise), copies
 of the real config, a demo MPRIS player and private PipeWire, the shell in
-a scope that cannot swap; _settled_ is 80 s after start (35 s after the
-first drop), _activity_ is 5 minutes of opening media and quick settings,
+a scope that cannot swap. _Settled_ is 80 s after start (35 s after the
+first drop). _Activity_ is 5 minutes of opening media and quick settings,
 the launcher, a notification and a track change every 25 s with audio
 playing. This historical comparison includes the executable-cache discard
 that has since been removed; it does not describe the current memory limit.
@@ -671,7 +673,7 @@ Measured and not shipped, speed first:
 - `opt-level = "s"` for ~100 cold crates (OCR, plugin compilation, D-Bus,
   HTTPS, config/IPC/CLI parsing, archive and rare image formats): −12.7 MB
   of `.text` but under 1 MiB less resident code, panel frames / audio
-  unchanged — yet several of those crates sit on user-triggered paths
+  unchanged. Yet several of those crates sit on user-triggered paths
   (Studio's `config apply`, compositor events, notifications, OCR, first
   plugin load) that were not benchmarked, so it stays at 3.
 - An earlier drop when `RssFile` regrows 8 MiB over the idle level (sheds a
@@ -682,14 +684,15 @@ Measured and not shipped, speed first:
   workflow sets its own).
 - **PGO** (`-Cprofile-generate` → one 5-minute training run here →
   `-Cprofile-use`, with the prefix flag): the 10.4 MB of code the training
-  ran lands in `.text` / `.text.hot`, the other 62 MB in `.text.unlikely`;
-  resident code 9.4 MiB settled and 14.5 after activity (−41 % / −51 %),
+  ran lands in `.text` / `.text.hot`. The other 62 MB lands in
+  `.text.unlikely`. Resident code is 9.4 MiB settled and 14.5 after activity
+  (−41 % / −51 %),
   RSS 55.8 MiB after activity, frames (6.08 / 0.059 ms) and audio CPU
   unchanged. It needs a training run per release (headless MangoWM, a GPU
-  or lavapipe) in the release pipeline, and code the training does not run
-  — Studio, the greeter's AV1 video, the lock screen, recording, OCR — is
-  then treated as cold and optimized for size, so the training would have
-  to cover all of them first.
+  or lavapipe) in the release pipeline. Code the training does not run
+  (Studio, the greeter's AV1 video, the lock screen, recording, OCR) is
+  then treated as cold and optimized for size. The training would have to
+  cover all of them first.
 
 ### Start-up memory
 
@@ -699,12 +702,12 @@ mapping drops run in current builds; settled RSS can therefore differ. The
 font and wallpaper changes remain active. In those older builds, the first
 45 seconds it held far more: the start-up code of the binary, the pages
 RADV's libLLVM touches when it loads, and the fonts it scanned stayed
-resident until the first cold-page drop, and loading a wallpaper briefly
-held several full-size copies of it. Measured 2026-11-03 in the demo
+resident until the first cold-page drop. Loading a wallpaper briefly held
+several full-size copies of it. Measured 2026-11-03 in the demo
 sandbox (`cargo xtask sandbox up`, Vulkan, scale 1.5, three runs each,
-median and range; _peak_ is `VmHWM` 20 s after start, _at 15 s_ and
+median and range). _Peak_ is `VmHWM` 20 s after start. _At 15 s_ and
 _settled_ (median over 60–90 s) are `smaps_rollup` RSS sampled every
-~0.12 s), release builds, MiB:
+~0.12 s. Release builds, MiB:
 
 | Setup                                                         | Peak before → after                       | At 15 s before → after                 | Settled before → after              |
 | ------------------------------------------------------------- | ----------------------------------------- | -------------------------------------- | ----------------------------------- |
@@ -753,10 +756,10 @@ release (see [development.md](development.md)).
 
 ### Settled memory, video memory and residue
 
-Measured 2026-11-03 in the demo sandbox (Vulkan / RADV, scale 1.5, the
-shell in a scope that cannot swap, the binary evicted from the page cache
-before each start, base and new binary alternating, median and range),
-release builds, MiB.
+Measured 2026-11-03 in the demo sandbox (Vulkan / RADV, scale 1.5). The
+shell ran in a scope that cannot swap. The binary was evicted from the page
+cache before each start. Base and new binary alternated. Figures are median
+and range. Release builds, MiB.
 
 What the settled shell holds, default config at 3840 × 2160: anonymous
 memory 18.2 (18.1–18.3). By mapping, 40 s after start: the main malloc heap

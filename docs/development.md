@@ -1,5 +1,11 @@
 # Development tools
 
+This page collects the development tools you use while working on Mandara.
+It covers local checks and cold builds, the demo sandbox, warnings as
+errors, and the website. You will find shell crash diagnostics here too.
+Coding agents use the same sandbox and crash-diagnostic operations when
+they work on Mandara.
+
 `cargo xtask bootstrap` refreshes the short download command’s translated
 messages and public release keys. `cargo xtask bootstrap --check` verifies
 the generated section without writing it. The optional POSIX download
@@ -51,9 +57,9 @@ saved display changes against the compositor's real config.
 GitHub Pages serves `index.html` as the homepage and the Markdown guides as
 documentation. The guides share `_includes/head-custom.html` (phoenix favicon,
 light/dark colours, `assets/css/pages.css`). The homepage is plain static
-HTML with no front matter or Liquid: Pages copies it as is, its links are
-file-relative (so they work under the repository's `/mandara/` path and when
-opened from disk), and it loads only `assets/css/site.css`,
+HTML with no front matter or Liquid. Pages copies it as is. Its links are
+file-relative, so they work under the repository's `/mandara/` path and when
+opened from disk. It loads only `assets/css/site.css`,
 `assets/js/site.js` and `assets/js/copy-code.js`. Open `index.html` in a
 browser to preview it; no build step or server is needed.
 
@@ -136,12 +142,13 @@ these diagnostics before retrying a runner failure.
 
 ## Pure Wayland: no X11
 
-Mandara talks only Wayland. GPUI and its platform crates are built with
-`default-features = false` and without their `x11` features, so the shipped
-binary links no X11 library. A test in `xtask` (`x11_guard_tests`, part of
-`cargo test --workspace` and so of CI) keeps it that way: it reads every
-lockfile (the workspace, `tools/mandara-delta` and the example plugins) and
-fails when an X11 crate is resolved: `x11rb`, `xcb`, `x11` / `x11-dl`,
+Mandara is Wayland only. GPUI and its platform crates are built with
+`default-features = false` and without their `x11` features. The shipped
+binary therefore links no X11 library. A test in `xtask`
+(`x11_guard_tests`, part of `cargo test --workspace` and so of CI) keeps it
+that way. It reads every lockfile (the workspace, `tools/mandara-delta` and
+the example plugins) and fails when an X11 crate is resolved. That includes
+`x11rb`, `xcb`, `x11` / `x11-dl`,
 `x11-clipboard`, X11 input methods, or xkbcommon's `x11` feature (which
 shows up as `as-raw-xcb-connection`). A lockfile is the graph for every
 target and every enabled feature, so this also catches a crate only some
@@ -201,9 +208,10 @@ final link.
 
 ## Local checks and cold builds
 
-Which command to use for which loop — type check, focused test, sandbox run,
-`fast`, release — is [Build workflow](performance/build-workflow.md),
-with the measured reasons. In short: `cargo quick` (a workspace-wide
+Pick the command for your loop from
+[Build workflow](performance/build-workflow.md). It covers type checks,
+focused tests, sandbox runs, `fast` and releases, with the measured
+reasons. In short: `cargo quick` (a workspace-wide
 `check --all-targets`) after an edit, `cargo test -p <crate>` for one crate,
 and only reach for a real build when you need to see pixels.
 
@@ -460,8 +468,8 @@ at 1.5, its own runtime dir and session bus, a dead system bus). It lets
 the shell settle for 3 minutes, then checks resident memory, anonymous
 memory, threads and idle CPU against their budgets. It also checks that a
 Vulkan renderer didn't load the OpenGL driver. Exit status 1 means over
-budget, and the per-thread-name breakdown is printed — plus, when the
-resident size is over budget, a mapping breakdown that says where the bytes
+budget. The per-thread-name breakdown is printed, plus a mapping breakdown
+when the resident size is over budget. That breakdown says where the bytes
 went (the shell's own image, the GPU driver and its shader compiler, the
 heap).
 

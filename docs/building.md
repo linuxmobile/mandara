@@ -1,12 +1,14 @@
 # Building from source
 
+From a checkout of the repository:
+
 ```bash
 cargo build --release -p mandara-app      # → target/release/mandara
 cargo test --workspace
 cargo xtask build                         # release build + fingerprint, hashes and line count
 ```
 
-**Contributing**, by hand or with a coding agent: [AGENTS.md](../AGENTS.md)
+To contribute, by hand or with a coding agent, start with [AGENTS.md](../AGENTS.md). It
 covers the repository map, the checks to run, the hard rules (all-Rust,
 every string translated, no magic numbers, non-destructive dotfiles), the
 design principles and how to add a plugin, setting, command or compositor
@@ -113,6 +115,11 @@ library only when keyboard input is used. This lets `mandara install`
 start before the runtime packages have been installed
 ([`MANDARA-PATCHES.md`](../vendor/xkbcommon/MANDARA-PATCHES.md)).
 
+Script-only fallback fonts do not need Latin glyphs. The vendored renderer
+loads their selected face directly; its Devanagari regression font is test-only
+and licensed under the SIL Open Font License. Primary font validation remains
+separate from fallback selection.
+
 ## Build fingerprint
 
 The last `cargo xtask build`: source fingerprint, toolchain, binary hashes and
@@ -165,8 +172,3 @@ mandara             73d74433cd2fa300db82a7cfaa2581a91c71f9ff3df15fa054b307c48f25
 
 </details>
 <!-- build-info:end -->
-
-Script-only fallback fonts do not need Latin glyphs. The vendored renderer
-loads their selected face directly; its Devanagari regression font is test-only
-and licensed under the SIL Open Font License. Primary font validation remains
-separate from fallback selection.

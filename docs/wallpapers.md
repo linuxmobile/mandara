@@ -1,6 +1,6 @@
 # Wallpapers
 
-The wallpaper picker and engine, and Mandara's own wallpaper generator.
+The wallpaper picker and engine, plus Mandara's own wallpaper generator. Start here to change the picture behind your desktop.
 
 ## Wallpaper picker and engine
 
@@ -11,21 +11,11 @@ The wallpaper picker and engine, and Mandara's own wallpaper generator.
 </tr>
 </table>
 
-- **Picker** (Ctrl+Shift+W): slanted slices or a floating carousel, type to
-  filter, **Match colors** to theme the whole desktop from the wallpaper, and
-  **Wallhaven** browsing (the opt-in `wallhaven` plugin: switched off, the
-  picker has no Wallhaven source and Mandara makes no request to it).
-- **Engine**: fill / fit / stretch / center / tile; fade, wipe, grow,
-  ripple, tide, tear, glitch, shatter, dissolve and sketch transitions,
-  drawn per pixel on the GPU (see [Motion](motion.md#wallpaper-change) for
-  how each looks), optional **random transition each change**, separate
-  **light and dark wallpapers** and **per-display wallpapers**.
-- **In Studio** (_Studio → Wallpaper_): the page opens on the wallpaper on
-  your desktop, large, with its size, folder and colours, then every
-  wallpaper in your folder as a fast, paged grid of thumbnails: click (or
-  use the arrow keys and Enter) to switch, filter by name, add to the
-  slideshow playlist. Tabs hold the slideshow, _Fit & effects_, and the
-  generator and Wallhaven when those plugins are on.
+Open the picker with Ctrl+Shift+W. It comes in two forms, slanted slices or a floating carousel, and typing filters it. **Match colors** themes the whole desktop from the wallpaper you pick. **Wallhaven** browsing lives in the opt-in `wallhaven` plugin: while that plugin is off, the picker has no Wallhaven source and Mandara makes no request to it.
+
+The engine fills, fits, stretches, centres, or tiles your picture. Transitions include fade, wipe, grow, ripple, tide, tear, glitch, shatter, dissolve, and sketch, drawn per pixel on the GPU. [Motion](motion.md#wallpaper-change) shows how each one looks. You can ask for a random transition at every change, keep separate light and dark wallpapers, and give each display its own wallpaper.
+
+In Studio, the Wallpaper page (Studio → Wallpaper) opens on the wallpaper currently on your desktop, large, with its size, folder, and colours. Below it sits every wallpaper in your folder as a fast, paged grid of thumbnails. Click one, or use the arrow keys and Enter, to switch. Filter by name, and add pictures to the slideshow playlist from the same grid. Tabs hold the slideshow, Fit & effects, and the generator and Wallhaven when those plugins are on.
 
 <table>
 <tr>
@@ -36,77 +26,35 @@ The wallpaper picker and engine, and Mandara's own wallpaper generator.
 
 ### Sketch transition
 
-Pick **Sketch** as the transition (_Studio → Wallpaper → Fit & effects_, or
-_Studio → Motion → Wallpaper change_) and line art of the new wallpaper draws
-itself first, its subject's contour first when Mandara has a depth mask for
-it, then the image fills in: fading, bleeding outward from the lines like
-watercolour, or wiping along the strokes. Line colour (theme accent, ink
-black, white or the wallpaper's own colour), thickness, glow, drawing order,
-how long drawing takes against filling, and a faint outline left behind
-afterwards are its options; [Motion](motion.md#sketch-wallpaper-transition)
-lists them. Like every transition but fade and wipe it plays on the GPU, on
-the default software wallpaper too (through a surface that exists only
-while it plays); reduced motion makes it a fade.
+Pick **Sketch** as the transition (Studio → Wallpaper → Fit & effects, or Studio → Motion → Wallpaper change) and line art of the new wallpaper draws itself first. The subject's contour draws first when Mandara has a depth mask for it. Then the image fills in: fading, bleeding outward from the lines like watercolour, or wiping along the strokes.
+
+Line colour (theme accent, ink black, white, or the wallpaper's own colour), thickness, glow, drawing order, how long drawing takes against filling, and a faint outline left behind afterwards are its options. [Motion](motion.md#sketch-wallpaper-transition) lists them. Like every transition except fade and wipe, Sketch plays on the GPU, including on the default software wallpaper, through a surface that exists only while it plays. Reduced motion makes it a fade.
 
 ### Live wallpapers from plugins
 
-A third-party plugin can play live wallpapers, such as Wallpaper Engine
-scenes and videos from your Steam Workshop folder, when
-[`linux-wallpaperengine`](https://github.com/Almamu/linux-wallpaperengine)
-(a build with `--layer`) is installed. Give the plugin the folder once
-(_Studio → Plugins → the plugin → Permissions_, _See the pictures and
-projects in folders you choose for it_), and it can show every project
-inside it with its title and preview. Playing them is a second permission
-(_Play live wallpapers…_), and a scene starts only when you click in the
-plugin. Mandara runs the renderer itself: on one display or all of them,
-silent, without the mouse, at your video wallpaper frame-rate limit, and
-paused by the video wallpaper rules (_Fit & effects_: behind windows, on
-battery, while locked or with the screens off). Your desktop widgets and
-clock stay above the scene and below your windows. The scene ends when you
-pick another wallpaper anywhere, switch off either permission or the
-plugin, unplug the display or quit; your wallpaper comes back as it was.
-Web projects don't run (they run scripts).
+A third-party plugin can play live wallpapers, such as Wallpaper Engine scenes and videos from your Steam Workshop folder, when [`linux-wallpaperengine`](https://github.com/Almamu/linux-wallpaperengine) (a build with `--layer`) is installed. Give the plugin the folder once (Studio → Plugins → the plugin → Permissions, "See the pictures and projects in folders you choose for it"), and it can show every project inside it with its title and preview.
+
+Playing them is a second permission (Play live wallpapers…). A scene starts only when you click it in the plugin. Mandara runs the renderer itself: on one display or all of them, silent, without the mouse, at your video wallpaper frame-rate limit. The video wallpaper rules from Fit & effects pause it: behind windows, on battery, while locked, or with the screens off. Your desktop widgets and clock stay above the scene and below your windows. The scene ends when you pick another wallpaper anywhere, switch off either permission or the plugin, unplug the display, or quit. Your wallpaper then comes back as it was. Web projects do not run, because they run scripts.
 
 ## Slideshow
 
-Turn it on in _Studio → Wallpaper → Slideshow_ or with
-`mandara msg wallpaper slideshow on`. Nothing runs while it is off; while it
-is on, one timer sleeps until the next change.
+Turn the slideshow on in Studio → Wallpaper → Slideshow, or with `mandara msg wallpaper slideshow on`. Nothing runs while it is off. While it is on, one timer sleeps until the next change.
 
-- **How often**: one-click intervals from 5 minutes to a day, or your own
-  (`45`, `90m`, `2h`, `1d`, up to a week). _Previous_ and _Next_ step
-  through it by hand.
-- **Order**: shuffle (every wallpaper once before any repeats, the default
-  for new setups), random, by name or newest first.
-- **Which wallpapers**: your wallpaper folder, another folder (optionally
-  with all its sub-folders), separate folders for the light and the dark
-  theme (it switches when the theme does), or a playlist you pick on the
-  Wallpaper tab.
-- **When**: optionally a new wallpaper at every login, only between two
-  times of day (the window may cross midnight), and paused while a
-  fullscreen app is open, on battery or while the screen is locked.
-- **How it looks**: the desktop's transition, or the slideshow's own (fade,
-  wipe, grow or none) with its own length.
-- **Displays**: the same wallpaper on every display, or a different one on
-  each.
-- **From the terminal**: `mandara msg wallpaper slideshow status` (JSON with
-  the next change and any pause), `next`, `previous`, `interval`, `order`,
-  `source`, `folder`, `playlist`, `hours`, `transition` and `option`; see
-  [the commands guide](commands.md).
-- **Video wallpapers**: AV1 clips (`.webm`, `.mkv`, `.ivf`) loop seamlessly
-  behind the clock and widgets, decoded in pure Rust once per clip for every
-  display showing it, and converted straight into the wallpaper's buffers.
-  They pause (no decoding, no timers) behind windows, while locked, with the
-  screens off and on battery; the picker marks them with a badge, and Match
-  colors themes the desktop from a frame of the clip.
-- **Depth desktop clock**: a big Alexandria / Cairo clock, a Gregorian +
-  Hijri date pill and a ring that moves with your music, drawn _behind_ the
-  wallpaper's subject. Mandara finds the subject itself, either with its
-  hand-tuned finder (no download, skipped when unsure) or with a small depth
-  model downloaded on demand and run once per wallpaper at idle priority,
-  or uses your own mask ([details](plugins.md#wallpaper-depth)).
-  **Place the clock** moves it to where the subject rises into its digits,
-  and the date pill comes to the front whenever anything covers it.
+How often is yours to set. One-click intervals run from 5 minutes to a day, or type your own (`45`, `90m`, `2h`, `1d`, up to a week). Previous and Next step through the slideshow by hand.
+
+Order can shuffle, which shows every wallpaper once before any repeats and is the default for new setups, or it can be random, by name, or newest first.
+
+For which wallpapers, choose your wallpaper folder, another folder with or without all its sub-folders, separate folders for the light and dark themes (the slideshow switches folder when the theme does), or a playlist you pick on the Wallpaper tab.
+
+For when, you can ask for a new wallpaper at every login, limit changes to a window between two times of day (the window may cross midnight), and pause while a fullscreen app is open, on battery, or while the screen is locked.
+
+For how it looks, use the desktop's transition or the slideshow's own (fade, wipe, grow, or none), each with its own length. For displays, show the same wallpaper on every display or a different one on each.
+
+From the terminal, `mandara msg wallpaper slideshow status` reports JSON with the next change and any pause. The other commands are `next`, `previous`, `interval`, `order`, `source`, `folder`, `playlist`, `hours`, `transition`, and `option`. See [the commands guide](commands.md).
+
+Video wallpapers are AV1 clips (`.webm`, `.mkv`, `.ivf`) that loop seamlessly behind the clock and widgets. Mandara decodes each clip in pure Rust once for every display showing it, and converts it straight into the wallpaper's buffers. Playback pauses, with no decoding and no timers, behind windows, while locked, with the screens off, and on battery. The picker marks video wallpapers with a badge, and Match colors themes the desktop from a frame of the clip.
+
+The depth desktop clock is a big Alexandria / Cairo clock with a Gregorian and Hijri date pill and a ring that moves with your music, drawn behind the wallpaper's subject. Mandara finds the subject itself in one of two ways: a hand-tuned finder that needs no download and skips cases it is unsure about, or a small depth model downloaded on demand and run once per wallpaper at idle priority. Your own mask works too ([details](plugins.md#wallpaper-depth)). **Place the clock** moves the clock to where the subject rises into its digits, and the date pill comes to the front whenever anything covers it.
 
 <p align="center">
   <img src="screenshots/wallpaper-depth.webp" alt="The depth clock behind a mountain ridge: the lower digits tuck behind the ridge while the date and weather pill stays in front" width="100%"/>
@@ -136,28 +84,17 @@ is on, one timer sleeps until the next change.
 
 <sub>Every image above came out of the generator as is, at default settings with a palette and seed picked; shown here at 960 × 540.</sub>
 
-Make your own wallpapers on your machine, in pure Rust: twelve styles (mesh
-gradients, landscapes, the Corniche, aurora, dunes, silk flow, contours,
-bokeh, low poly, liquid, waves and glass), the curated palettes, your theme's
-colors or your own, and every variable on a slider. An opt-in plugin
-(_Studio → Plugins_).
+Make your own wallpapers on your machine, in pure Rust. Twelve styles are built in: mesh gradients, landscapes, the Corniche, aurora, dunes, silk flow, contours, bokeh, low poly, liquid, waves, and glass. Use the curated palettes, your theme's colors, or your own, and put every variable on a slider. The generator is an opt-in plugin: turn it on in Studio → Plugins.
 
-- **Designed in Studio**: a live preview that follows your sliders, a style
-  gallery in your palette, clickable variations, a seed you can shuffle or
-  lock, light or dark to follow the theme.
-- **Any size, small files**: 1080p, 2K, 4K, 5K, 8K, ultrawide, portrait or
-  your display's exact shape, saved lossless in the smallest file (WebP or
-  PNG, whichever comes out smaller for the picture; or pick WebP, PNG or
-  JPEG) with the expected size shown before you generate.
-- **Video loops**: seamless AV1 loops that play as video wallpapers.
-- **Remix anything**: each file remembers its recipe, so you can reopen it,
-  vary it or re-render it bigger.
-- **In the picker**: a Generate button, a marker on generated wallpapers
-  and Remix.
-- **On a schedule, if you want**: off until you turn it on; a fresh
-  wallpaper every few hours, old ones cleaned up, missed runs never piling up.
-- **Agent-ready**: `mandara msg wallgen generate aurora --size 8k`, and the
-  rest of `wallgen …` in [the commands guide](commands.md#wallpaper-generator).
+Designed in Studio means a live preview that follows your sliders, a style gallery in your palette, clickable variations, and a seed you can shuffle or lock. Light or dark follows the theme.
+
+Any size means the file stays small. Sizes run from 1080p through 2K, 4K, 5K, and 8K, plus ultrawide, portrait, or your display's exact shape. Mandara saves lossless in the smallest file, WebP or PNG, whichever comes out smaller for that picture. You can also pick WebP, PNG, or JPEG yourself, and you see the expected size before you generate.
+
+Video loops are seamless AV1 loops that play as video wallpapers. Remix works because each generated file remembers its recipe, so you can reopen it, vary it, or re-render it bigger. In the picker, a Generate button sits in the toolbar, generated wallpapers carry a marker, and Remix reopens the recipe.
+
+On a schedule is off until you turn it on. A fresh wallpaper arrives every few hours, old ones are cleaned up, and missed runs never pile up.
+
+Agent-ready means `mandara msg wallgen generate aurora --size 8k` generates from a script or keybind, with the rest of `wallgen …` in [the commands guide](commands.md#wallpaper-generator).
 
 <table>
 <tr>

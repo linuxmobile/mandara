@@ -6,6 +6,15 @@ is laid out, how to build and check your work, the rules every change
 follows, and how to add the common kinds of features. If you only want to
 write a third-party plugin, [PLUGINS.md](PLUGINS.md) is all you need.
 
+## If you are a person first, start here
+
+Most readers do not need the rest of this file.
+
+- To use Mandara, read [Install](docs/install.md), then [Usage](docs/usage.md). Short answers are in the [FAQ](docs/faq.md), and [Mandara Studio](docs/studio.md) explains every setting page.
+- To contribute code, read [CONTRIBUTING.md](CONTRIBUTING.md) first. It is the short version. Then work through Build, test and check and Hard rules below before your first pull request.
+- To write a plugin for other people to install, [PLUGINS.md](PLUGINS.md) is the whole guide.
+- If you are an AI coding agent, keep reading. The hard rules below apply to you in full, and several are enforced by tests.
+
 ## Contents
 
 1. [What Mandara is](#what-mandara-is)
@@ -546,6 +555,36 @@ Every user-facing change updates its docs in the same change:
 - The installer's per-distribution package tables
   (`crates/mandara-install/src/packages.rs`) when a runtime dependency
   changes.
+
+### Writing docs for people
+
+Docs are written for people first. Agent instructions live in this
+file; everything under `docs/` and the front page should read like a
+person wrote it for another person.
+
+- Address the reader as "you" in user guides. Say "we" only for a
+  decision the project actually made.
+- First sentence of a section makes the point, or gives the command.
+  No sentence that only announces the topic.
+- One idea per sentence. Short sentences are fine. Split any sentence
+  a reader has to reread.
+- Bold is for UI labels and code identifiers. A bullet starts with
+  bold only when the text after it adds information the label does
+  not already say.
+- Lists hold parallel items. Prose holds reasons, sequences, and
+  arguments. Tables hold tabular data only.
+- State counts in one place, or with a date. Plugin, compositor, and
+  language counts are checked by `xtask/src/count_drift_tests.rs`
+  against the catalog, drivers, and locale files. Do not restate a
+  count from memory in a new page.
+- Keep em dashes rare in user docs. Use a full stop or a comma.
+  Numeric ranges keep their en dash.
+- Internal audits (`docs/architecture/`, dated baselines) are
+  snapshots. Say so on the page, and re-measure before quoting their
+  numbers as current.
+- Changelog entries under `## Unreleased` say what changed in one to
+  three sentences, in plain words. Name the change people will see,
+  not every plugin it touched.
 
 ## Commits and pull requests
 

@@ -26,9 +26,7 @@ preserved on upgrade.
 
 The six choreographed presets reach further when you let them. Under
 **Presets**, _Presets style the dock and wallpaper_ (on by default) also sets
-each one's [dock animations](#dock) and wallpaper transition: Corniche tide →
-Tide, Lighthouse sweep → Wipe, Felucca drift → Dissolve, Magnetic → Glitch,
-Mercury → Shatter, Raindrop → Ripple. _Presets style windows too_ (off by
+each one's [dock animations](#dock) and wallpaper transition. Corniche tide uses Tide. Lighthouse sweep uses Wipe. Felucca drift uses Dissolve. Magnetic uses Glitch. Mercury uses Shatter. Raindrop uses Ripple. _Presets style windows too_ (off by
 default) also sets the matching [window animations](#windows). The five
 classic presets change only `[motion]`. The two switches are
 `[motion] preset_desktop` and `preset_windows`. From the command line, `mandara msg motion presets`
@@ -49,22 +47,25 @@ spring. They are worked out from each surface's own spring as it moves, so
 they add no timers, and every surface still comes to rest exactly where it
 would without them.
 
-- **Entrance**: where entering content comes from. _From its button or
-  edge_ (the default) keeps each surface's own path; _Rise from below_,
-  _Drop from above_ (it lands on the spring's overshoot, so a loose spring
-  bounces), _Sweep from the reading side_ and _Drift in on a slant_ move the
-  content of drop-down panels, the launcher, notification popups and
-  on-screen displays from that direction instead. Sideways entrances mirror
-  in right-to-left languages.
-- **Cascade**: lists, tiles and cards arrive one after another instead of all
-  at once: the blocks of every panel, sidebar cards, launcher rows and grid
-  tiles, and notifications arriving together. The last one still lands as
-  its surface finishes opening.
-- **Liquid stretch**: moving shapes stretch along their travel and round off
-  at rest: drop-down panels lead the way they pour, and the launcher's
-  selection stretches and thins as it hops between rows.
-- **Parallax**: content trails its surface and settles a beat later, inside
-  drop-down panels, the launcher and notification popups.
+Entrance decides where entering content comes from. _From its button or
+edge_ (the default) keeps each surface's own path. _Rise from below_,
+_Drop from above_ (it lands on the spring's overshoot, so a loose spring
+bounces), _Sweep from the reading side_, and _Drift in on a slant_ move the
+content of drop-down panels, the launcher, notification popups, and
+on-screen displays from that direction instead. Sideways entrances mirror
+in right-to-left languages.
+
+With Cascade, lists, tiles, and cards arrive one after another instead of all
+at once. That covers the blocks of every panel, sidebar cards, launcher rows and grid
+tiles, and notifications arriving together. The last one still lands as
+its surface finishes opening.
+
+Liquid stretch stretches moving shapes along their travel and rounds them off
+at rest. Drop-down panels lead the way they pour, and the launcher's
+selection stretches and thins as it hops between rows.
+
+Parallax makes content trail its surface and settle a beat later, inside
+drop-down panels, the launcher, and notification popups.
 
 All three amounts run from `0` (off, the default) to `1`. Motion intensity
 scales them too, and with reduced motion they are off entirely: transitions

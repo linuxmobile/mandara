@@ -1,6 +1,6 @@
 # Usage
 
-Starting Mandara, the commands you'll use most, default shortcuts and where settings live.
+The few commands you will run most days, the default shortcuts, and where your settings live.
 
 ```bash
 mandara                 # start (with crash-restart supervisor)
@@ -14,10 +14,11 @@ mandara msg <command>   # control the running shell
 mandara commands        # every command, with arguments and examples
 ```
 
+Plain `mandara` starts the shell and its restart supervisor, so a crash brings the desktop back instead of leaving you at a bare compositor. Open Studio with `mandara studio` whenever a setting is easier to see than to type. Both read and write the same config file, so there is only one place for your choices to live.
+
 ## Commands
 
-Everything the UI can do is a documented command (`mandara commands
---json`), usable from scripts, keybinds and AI agents. A few:
+Almost everything you can click is also a command. `mandara commands --json` lists them all with arguments and examples, and you can bind any of them to your own keys or call them from a script. A few you will probably use first:
 
 ```bash
 mandara msg launcher toggle
@@ -52,16 +53,12 @@ mandara msg studio displays
 | Super+Shift+E · Ctrl+Alt+Delete | Power menu                                                              |
 | Alt+Tab · Alt+Shift+Tab         | Window switcher (new installs; Studio → Window switcher → Bind Alt+Tab) |
 
-Shortcuts can be changed in Studio → Keyboard shortcuts. Keys you already
-use in your compositor are never overridden.
+Change any of these in Studio → Keyboard shortcuts. If your compositor already uses a chord, Mandara leaves it alone. Its binds go in its own drop-in file, never over yours.
 
-The color picker has no default key, so it can't clash with your binds. One
-suggestion is Super+Shift+C running `mandara msg color-picker pick` (MangoWM:
-`bind=SUPER+SHIFT,c,spawn,mandara msg color-picker pick`).
+The colour picker has no default key, so it cannot clash with anything. One suggestion is Super+Shift+C running `mandara msg color-picker pick` (MangoWM: `bind=SUPER+SHIFT,c,spawn,mandara msg color-picker pick`).
 
 ## Configuration
 
-`~/.config/mandara/config.toml` is watched live, and Studio writes the same
-file. Generated compositor drop-ins live in `~/.config/mandara/generated/`.
-Plugins live in `~/.local/share/mandara/plugins/` (installed) and
-`plugins-dev/` (your own).
+Your settings live in `~/.config/mandara/config.toml`. Mandara watches that file and applies changes live, and Studio writes to the same file, so editing it by hand and editing in Studio end up in the same place. Generated compositor drop-ins live in `~/.config/mandara/generated/`.
+
+Plugins live in `~/.local/share/mandara/plugins/` once installed. Your own plugins go in `plugins-dev/` next to it, where Mandara hot-reloads them while you work.

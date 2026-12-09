@@ -2,38 +2,30 @@
 
 One command, from any shell (bash, zsh or fish):
 
-On the website, use **Copy** beside a command example to copy its text.
-
 ```bash
 sh -c 'f=$(mktemp) && trap "rm -f -- \"\$f\"" 0 && curl --proto =https -fL https://thehamdiz.github.io/mandara/install.sh -o "$f" && sh "$f" "$@"' sh
 ```
 
-The small [download script](../install.sh) shows Mandara's phoenix and the
-download progress, chooses the build for your CPU and system (GNU or musl
-Linux, or [FreeBSD](#freebsd)), then checks the release's Ed25519 signature
-and the archive's SHA-256 **before extracting or running it**. It uses
-`curl`, `tar`, OpenSSL 3 or newer, `sha256sum` and the usual POSIX tools
-(on FreeBSD, the base system's `fetch` and `sha256` do when curl isn't
-installed); it tells you when one is missing. Downloads retry on temporary connection errors and stop if the
-connection stalls. The command runs the script only after the download
-succeeds. It removes temporary files on completion, failure or interruption.
+It downloads Mandara's small download script, chooses the build for your CPU
+and system (GNU or musl Linux, or [FreeBSD](#freebsd)), and checks the
+release's Ed25519 signature and the archive's SHA-256 before extracting or
+running anything. It then runs the verified script, and the Rust
+`mandara install` command asks you the installation, configuration and
+administrator questions. You can read the script before you run it.
 
-Five numbered stages cover the release signature, archive download, checksum,
-extraction and starting the installer. Each finished download reports its byte
-count. In a terminal, curl also shows the transferred and total sizes, speed
-and percentage when the server provides a total. Retry warnings stay visible
-in logs. A recovered request is followed by **Release signature verified.**
-before the archive download starts; failed signature downloads stop with
-**Nothing was installed.** Check your connection and run the same command
-again. No download fallback skips verification.
+On the website, use **Copy** beside a command example to copy its text.
 
-The verified installer normally runs from your cache, and falls back to
-`/tmp` if the cache is unavailable. Setting `TMPDIR` overrides both: choose
-a writable folder on a filesystem that allows programs to run. A `noexec`
-mount on that folder prevents the extracted installer from starting.
+How you install depends on your system:
 
-Its messages follow your terminal language, with the same twenty-one languages
-as Mandara.
+- On a normal distro, run the command above and see [Compositors](#compositors)
+  for how Mandara hooks into your compositor.
+- On an immutable or image-based system, run the same command and see
+  [Immutable systems](#immutable-systems).
+- On NixOS, use the [flake](#nixos) instead of the command above.
+- On FreeBSD, see [FreeBSD](#freebsd); the script chooses the FreeBSD build
+  for you.
+- If you already run a Plasma Wayland session, see [Plasma / KWin](#plasma--kwin)
+  and use `--compositor kwin --no-greeter` below.
 
 Installation, configuration and administrator prompts stay in the Rust
 `mandara install` command. Forward its options with `"$@"`:
@@ -48,12 +40,7 @@ For an existing Plasma Wayland session:
 sh -c 'f=$(mktemp) && trap "rm -f -- \"\$f\"" 0 && curl --proto =https -fL https://thehamdiz.github.io/mandara/install.sh -o "$f" && sh "$f" "$@"' sh --compositor kwin --no-greeter
 ```
 
-Options are forwarded unchanged, including paths with spaces. Temporary
-downloads stay private; the Rust installer receives your original file-permission
-mask. The bootstrap
-does not request administrator access or edit configuration itself. To read
-it before running it, download `install.sh` to a file and run `sh install.sh`
-with the same options.
+Options are forwarded unchanged, including paths with spaces.
 
 You can also download a tarball by hand:
 
@@ -64,7 +51,7 @@ tar xf mandara-x86_64-linux-gnu.tar.gz
 ```
 
 The tarball carries two binaries: `bin/mandara`, the shell, and
-`bin/mandara-studio`, Studio as its own process — `mandara studio` execs it, so
+`bin/mandara-studio`, Studio as its own process. `mandara studio` execs it, so
 they must stay in the same folder (docs/architecture/binaries.md).
 
 Pick the tarball that fits (or grab it from the
@@ -160,6 +147,20 @@ Mandara that is missing a pack (an install from an older tarball, or a
 language picked later) downloads just that one from its own version's
 signed release, and every update brings the new version's packs for the
 languages you use.
+
+### How the download command works
+
+The [download script](../install.sh) shows Mandara's phoenix and the download progress, then chooses the build for your CPU and system. It uses `curl`, `tar`, OpenSSL 3 or newer, `sha256sum`, and the usual POSIX tools. On FreeBSD, the base system's `fetch` and `sha256` do the same when curl is not installed. If a tool is missing, the script tells you.
+
+Five numbered stages cover the release signature, the archive download, the checksum, extraction, and starting the installer. Each finished download reports its byte count. In a terminal, curl also shows the transferred and total sizes, the speed, and the percentage when the server provides a total.
+
+The Ed25519 signature and the SHA-256 checksum are checked before anything is extracted or run, and no fallback skips verification. A recovered request is followed by **Release signature verified.** before the archive download starts. A failed signature download stops with **Nothing was installed.** Check your connection and run the same command again. The command runs the script only after the download succeeds.
+
+Downloads retry on temporary connection errors and stop if the connection stalls. Retry warnings stay visible in logs. Temporary files are removed on completion, failure, or interruption. Temporary downloads stay private, and the Rust installer receives your original file-permission mask. The bootstrap does not request administrator access or edit configuration itself.
+
+The verified installer normally runs from your cache, and falls back to `/tmp` if the cache is unavailable. Setting `TMPDIR` overrides both. Choose a writable folder on a filesystem that allows programs to run, since a `noexec` mount there prevents the extracted installer from starting.
+
+Installer messages follow your terminal language, with the same twenty-one languages as Mandara. To read the script before running it, download `install.sh` to a file and run `sh install.sh` with the same options you would have passed.
 
 ## No compositor yet
 

@@ -65,7 +65,7 @@ excerpts, authors and feed names; **All | Unread** filters the list. The
 toolbar refreshes every feed, marks everything in the selected list read
 and opens the settings.
 
-**Reading.** Click a card (or press Enter) to open it in the reader: a
+Click a card (or press Enter) to open it in the reader: a
 clean copy of the article drawn with Mandara's own text, without scripts,
 frames, forms, embedded media or tracking pixels, and with only web links.
 Its toolbar saves the article for later, marks it read or unread, copies
@@ -75,20 +75,20 @@ read (_Mark read when opened_). Keys: ↑ ↓ or J K move, Enter opens,
 Esc goes back, O opens the browser, M toggles read, S saves, C copies the
 link, R refreshes and / searches.
 
-**Sidebar card.** Add Feeds to the sidebar (Studio → Bars → Sidebars) for a
+Add Feeds to the sidebar (Studio → Bars → Sidebars) for a
 card with the newest unread articles, each with its feed's monogram and
 colour, how long ago it came out and an unread dot. _Card folder_ limits it
 to one folder. Clicking an article opens it in the panel's reader; the
 header opens the panel. The card never downloads anything: it shows what
 the panel last fetched, and lets go of its rows when the sidebar hides.
 
-**Pictures.** _Pictures_ chooses **None**, **Icons and thumbnails** (the
+The _Pictures_ setting chooses **None**, **Icons and thumbnails** (the
 default: the feed's icon and the thumbnails the feed declares) or **Also
 inside articles**, which loads pictures inside the reader from their
 websites. Only pictures on screen load, decoded at the size they are
 drawn, and a small disk cache keeps them for next time.
 
-**Adding feeds.** Studio → Plugins → Feeds → Settings → _Your feeds_: type
+To add feeds, open Studio → Plugins → Feeds → Settings → _Your feeds_: type
 a site or feed address and **Add**. For a site, Mandara reads the feed its
 page announces (or tries the usual addresses such as `/feed` and
 `/atom.xml`); a site with several feeds lets you pick. Each feed can be
@@ -100,7 +100,7 @@ and writes OPML files from and for other feed readers. In the launcher,
 typing a web address offers **Subscribe in Feeds**, and `mandara msg feeds
 subscribe <address>` does the same (both turn Feeds on). Up to 64 feeds.
 
-**Refreshing.** Nothing downloads while nothing shows the feeds. When you
+Nothing downloads while nothing shows the feeds. When you
 open the panel, feeds older than _Refresh while open_ (five minutes by
 default) refresh, three at a time; the Refresh button fetches all of them.
 _Refresh in the background_ (off by default) keeps the unread count
@@ -115,7 +115,7 @@ A feed that fails waits longer before each new try, from five minutes up
 to six hours, and the panel says when it will try again; the last
 articles stay readable meanwhile.
 
-**History.** Each feed keeps its newest _Articles per feed_ (50 by
+Each feed keeps its newest _Articles per feed_ (50 by
 default) plus every saved article. Articles that leave the feed stay for
 _Keep old articles for_ (14 days by default); saved ones stay until you
 remove them. Read and saved flags, the articles and cleaned-up article
@@ -131,10 +131,10 @@ and move to the new list the first time you change it in Studio.
 
 Read your communities, their posts and comment threads in a panel.
 
-**Two modes.** Reddit stopped answering anonymous `.json` requests in
+Reddit stopped answering anonymous `.json` requests in
 2026 (they return 403). The plugin works either way:
 
-- **Limited mode** needs nothing: it reads Reddit's public Atom feeds
+- Limited mode needs nothing. it reads Reddit's public Atom feeds
   (`/r/<name>/<sort>/.rss` and each post's comments feed). Reddit allows
   about one anonymous feed request a minute, so Mandara asks at most once
   a minute for the whole shell, waits longer when Reddit's
@@ -146,7 +146,7 @@ Read your communities, their posts and comment threads in a panel.
   post links to its picture, which shows); they carry no scores, comment
   counts or reply structure, so those are left out and comments read as
   one list. A banner says so, with the steps to full mode.
-- **Full mode** reads Reddit's official OAuth API with a free app you
+- Full mode reads Reddit's official OAuth API with a free app you
   create once:
 
 1. Open [reddit.com/prefs/apps](https://www.reddit.com/prefs/apps) and
@@ -169,12 +169,12 @@ error wall. Reddit may ask new apps to be approved under its Responsible
 Builder Policy. The optional **Your Reddit user name** only goes into the
 request's user agent, as Reddit asks of developers.
 
-**Opening it.** Add Reddit to a bar in Studio → Bars for a bar button, or
+Add Reddit to a bar in Studio → Bars for a bar button, or
 type `reddit`, `subreddit` or `r/linux` in the launcher
 (`mandara msg reddit open r/linux`); without a bar button the panel
 opens as a floating card.
 
-**Browsing.** Your communities sit along the top (add, remove and
+Your communities sit along the top (add, remove and
 reorder them in Discover, which also has a starter list by topic). Sort
 by hot, new, top rated (with its time range) or rising, search within a
 community, and load more pages as you reach the end of the list; posts
@@ -188,21 +188,21 @@ its text and its comments: fold a reply chain by its header, load hidden
 replies and continue long threads in place. Every post can be opened in
 the browser, and its link copied.
 
-**Sidebar card.** Add Reddit to a sidebar tab (Studio → Bars) for the
+Add Reddit to a sidebar tab (Studio → Bars) for the
 first five posts of a community (Studio → Plugins → Reddit → **Sidebar
 card community**, or your first community), with scores where available.
 A click opens the post in the panel. The card asks only while it is
 shown, at most every ten minutes, through the same queue as the panel,
 and forgets its posts when the sidebar hides.
 
-**Safety.** NSFW posts are hidden by default (Studio can blur them
+NSFW posts are hidden by default (Studio can blur them
 instead, or show them). Spoilers are covered, pictures blurred and
 `>!spoiler!<` text masked, until you reveal them. Post and comment text
 is Reddit's Markdown drawn as the shell's own text: raw HTML stays plain
 text, and only web links (and Reddit's own `/r/` and `/u/` links) open.
 Pictures come only from Reddit's image hosts.
 
-**Requests.** One worker serves the panel, one request at a time; a new
+One worker serves the panel, one request at a time; a new
 sort or community replaces a waiting request, and leaving a post drops
 its result. Every reply's `X-Ratelimit-*` headers are tracked: when the
 window is used up, or after a 429, the panel waits (honouring
@@ -249,8 +249,8 @@ Studio → Plugins → OpenCode Go. The key is scoped to that address in your
 desktop keyring, only ever sent to opencode.ai as a bearer token, and never
 logged.
 
-The answer is three percentages — a rolling five-hour window, the week and
-the billing month — each with the moment it resets. The bar chip reports the
+The answer is three percentages: a rolling five-hour window, the week, and
+the billing month, each with the moment it resets. The bar chip reports the
 limit picked under **Shown in the bar** (5-hour, week, month, or the icon
 alone) and turns amber past three quarters and coral at the limit; the panel
 shows all three meters with reset countdowns and the headroom each leaves per

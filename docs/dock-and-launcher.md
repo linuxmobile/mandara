@@ -1,5 +1,7 @@
 # Dock and launcher
 
+The dock is an opt-in, macOS-style strip for pinned, running, and recent apps. The launcher is the fuzzy search you open with Super+Space. They share the same screen edge, so this page covers them together.
+
 <p align="center">
   <img src="screenshots/dock.png" alt="The dock: pinned apps, the Applications folder, the Downloads stack and the Trash" width="70%"/>
   <br/>
@@ -14,128 +16,92 @@
 </tr>
 </table>
 
-- **Dock** (opt-in), modelled on the macOS Dock: pinned, running and recent
-  apps on a chromatic-glass strip at the bottom, left or right of each
-  display, with freestanding icons (no per-icon plate), spring magnification,
-  open-app dots, notification and progress badges, and launch and attention
-  feedback. Pick a **Spring feel** (Crisp, Fluid, Taut or Off), turn
-  **Auto-squircle** on to bake irregular theme icons into a disk-cached
-  128×128 tile, and choose what a click does (focus/cycle or minimize/restore)
-  in Studio → Dock.
-  - **Animations:** launching apps bounce, pulse or send out ripples until
-    their first window appears; apps asking for attention bounce, pulse or
-    wiggle; open-app dots grow in and shrink away; an icon dips when one of
-    its windows minimizes; icons grow in, shrink out and slide over when
-    you add, remove or reorder them; and the dock slides, fades or zooms
-    in and out. Pick each style (or turn it off) in **Studio → Motion →
-    Dock**; see [Motion](motion.md#dock). A **Hover** style there makes
-    the icon under the pointer rise a little or gain a soft plate behind it.
-  - **Material and grain:** the dock is _Classic glass_ (the frame colour,
-    a 1 px specular rim and a soft shadow) or _Liquid glass_: a translucent
-    tinted body that deepens toward the bottom, a bright top edge, light
-    gathered inside its edges and a soft lens across its upper half, with
-    **Gloss** and **Refraction** to taste. Both are drawn by Mandara itself,
-    so they look the same with or without your compositor's blur, and keep
-    their shadows tight. Either can wear **grain** (_Fine_, _Film_, _Paper
-    fibre_ or _Speckle_, neutral or in the theme's surface colour, with its
-    strength, speck size and contrast): one small tile drawn once in the
-    background and painted pixel for pixel, so it stays crisp at fractional
-    scales. Every edge, icon and mark lands on the device pixel grid, and
-    the hover plate's corners are concentric with the glass round it.
-  - **Indicators and labels:** running apps get one dot, a dot per window,
-    a bar, a soft line of light (_Glow_) or nothing; separators are a
-    hairline or only a gap; app names show as a pill or in the dock's own
-    material, at once or after a delay you set (then they follow the
-    pointer from icon to icon at once).
-  - **Right-click any icon** for its windows, New Window and the app's own
-    actions, **Options ▸ Keep in Dock ✓ · Open at Login ✓ · Show in
-    Files**, Show All Windows, Hide and Quit / Force Quit. Hide is
-    locked with an explanation when the compositor cannot minimize windows,
-    including on Niri. Unpinning a
-    running app keeps its icon until it quits.
-  - **Add app…** (Studio → Dock, or right-click the dock) searches your
-    installed apps. Drag icons to reorder, drag a running app in to keep
-    it, or drag one away from the dock to remove it with a poof.
-  - **The launcher button** is kept like a pinned app: first by default,
-    drag it anywhere among your pinned apps (or `mandara msg dock move
-    launcher 2`), remove it from its right-click menu or by dragging it
-    away, and bring it back with **Keep the launcher in the Dock** in the
-    dock's own right-click menu or **Add the launcher** in Studio → Dock.
-    It opens the launcher and wears the bar's launcher icon. Docks from
-    before 0.23 keep their button where it was (first, or after the pinned
-    apps when it sat at the end).
-  - **Applications folder:** a dock folder beside Downloads opens a
-    Launchpad-style grid of every app (search, category chips, A–Z / Most
-    used / Categories, right-click Keep in Dock / Open at Login /
-    Uninstall…) and installs any app you drop on it, with a progress ring on
-    the new icon.
-  - **macOS stacks:** Downloads and any folder you add open as a fan of the
-    newest files on an arc that pops up out of the icon as one piece, with
-    _Open Downloads · N more_ on top for the rest; or as a glass grid with
-    keyboard navigation, type-to-filter and a right-click menu. A file
-    opens in the app you picked for its type in Studio → Applications →
-    Defaults (else your system's default), a folder in your file manager.
-    The **Trash** takes dropped files and opens in your file manager too.
-  - **The dock stays put** while a stack, menu or the Applications grid is
-    open, and auto-hide resumes cleanly when you close it.
-  - **Auto-hide** (off, on, or only when a window overlaps) reveals at the
-    screen edge; every setting is live in Studio → Dock, and
-    `mandara msg dock pin|unpin|toggle-pin|move <app>`, `dock add`,
-    `dock stack add|open <folder>`, `dock applications open` and
-    `dock trash` script it.
-- **Launcher** (Super+Space): fuzzy search over apps, settings, every plugin
-  and command, a calculator, **slash commands** (`/g`, `/yt`, `/wiki`,
-  `/gh`, `/todo`, `/note` and your own) and **skills** (named routines).
-  **Providers** with their own prefixes: `:` emoji (English or Arabic
-  names), `@` open windows, `#` clipboard history, `*` wallpapers, `~` files.
-  The empty search field lists what a query can start with, the same in
-  every look: `/`, `=`, the AI Shell Agent's `!` while it is switched on
-  ([Local shell commands](command-agent.md)), then each provider that is on
-  with the prefix you gave it. It follows Studio while the launcher is open.
-  Recent-file metadata, usage history, wallpaper folders, apps and icons load in the
-  background, so a slow drive keeps typing and other shell commands responsive.
-  Selection follows the same item when the results refresh. Catalog snapshots
-  are released after the last launcher closes. `launcher search` and
-  `launcher run` wait only for the data they need and stop waiting after ten
-  seconds if a drive does not respond. **Tab finishes a command line** as you
-  type it: `display bri` → `display brightness `, then each argument in turn —
-  the connected outputs, a percentage, an enum's choices, on / off, a theme
-  id, a plugin id, a language, or the values the command's own examples show —
-  and a command line starting with `/` completes even its first word. Where
-  there is nothing to finish, Tab still moves the selection down.
-  It learns what you open (frecency, kept on this computer, with up to 1,024
-  recent ranking entries), shows pinned
-  and recent apps first, and lists desktop actions (_New Private Window_).
-  **Put it anywhere:** float it in the middle of the screen or attach it to
-  the top or bottom edge at the left, middle or right. On the bar's edge it
-  grows out of the bar like a panel (flares on the edge frame, a floating
-  card under pills or the island), optionally out of the launcher button
-  itself. Pick the spot on a screen diagram in Studio → Launcher, or run
-  `mandara msg launcher placement top-left`. The launcher button in the bar
-  shows Mandara's logo in colour; Studio → Launcher → Button icon swaps it
-  for a bundled icon, your distribution's logo, any icon from your theme or
-  your own image (`[appearance] launcher_icon`). Every app icon in the
-  launcher, the dock and its Applications drawer sits on one shape, a
-  squircle by default, so icons themes draw as squares, circles or free
-  shapes read as one set; pick Circle, or Theme's own to keep each icon as
-  drawn (Studio → Launcher → App icon shape, `[appearance] app_icon_shape`).
-  **Three looks, one click each** (Studio → Launcher → Launcher looks, or
-  `mandara msg launcher look classic|grid|beacon`; `launcher looks` lists
-  them): **Classic** is the list drawer above (the default). **Grid** shows
-  every app as a large icon with its name, in as many columns as fit, with
-  All / Pinned / category chips on top; arrows move in two dimensions,
-  Tab switches the category, and the tiles reflow with a spring as you
-  type. **Beacon** is a centred glass search bar in the upper part of the
-  screen, in the style of macOS Spotlight: round mode buttons beside it
-  (Apps, Files, Actions, Clipboard, or Ctrl+1–4) and the results under it,
-  grouped under a Top hit and headings by kind, once you type. Any look's
-  settings (grid icon size, grouping, keyboard hints, the bar's width and
-  height on the screen) can be changed afterwards. The launcher keeps only
-  the icons it shows decoded (8 MiB at most) and frees them all when it
-  closes.
-- **They share the edge.** With the dock on, the bottom edge belongs to the
-  dock: the launcher stops opening on hover, opens by click or keybind only,
-  and floats above the dock instead of covering it.
-- **Alt-Tab window switcher** with live window previews
-  (`ext-image-copy-capture`), most-recently-used order and switch-on-release;
-  started from a click or a script, it stays open until you choose.
+## The dock
+
+The dock sits at the bottom, left, or right of each display. Icons stand on their own with no per-icon plate. Running apps get dots, and icons can carry notification and progress badges. Launching and attention-seeking apps move, so you can see what just happened.
+
+Pick a **Spring feel** in Studio → Dock: Crisp, Fluid, Taut, or Off. **Auto-squircle** bakes irregular theme icons into a disk-cached 128×128 tile so they match the rest. A click can focus or cycle windows, or minimize and restore them. You choose in the same place.
+
+### Animations
+
+Launching apps bounce, pulse, or send out ripples until their first window appears. Apps asking for your attention bounce, pulse, or wiggle. Open-app dots grow in and shrink away. An icon dips when one of its windows minimizes. Icons grow in, shrink out, and slide over when you add, remove, or reorder them. The dock itself slides, fades, or zooms in and out.
+
+Pick each style in **Studio → Motion → Dock**, or turn it off there. See [Motion](motion.md#dock). A **Hover** style makes the icon under your pointer rise a little, or gain a soft plate behind it.
+
+### Material and grain
+
+The dock material is Classic glass or Liquid glass. Classic glass uses the frame colour, a 1 px specular rim, and a soft shadow. Liquid glass is a translucent tinted body that deepens toward the bottom, with a bright top edge, light gathered inside its edges, and a soft lens across its upper half. **Gloss** and **Refraction** tune it to taste.
+
+Mandara draws both materials itself, so they look the same with or without your compositor's blur. Shadows stay tight either way. Either material can wear grain: Fine, Film, Paper fibre, or Speckle, neutral or in the theme's surface colour, with its own strength, speck size, and contrast. One small tile is drawn once in the background and painted pixel for pixel, so grain stays crisp at fractional scales. Every edge, icon, and mark lands on the device pixel grid, and the hover plate's corners stay concentric with the glass around it.
+
+### Indicators and labels
+
+Running apps can show one dot, a dot per window, a bar, a soft line of light (Glow), or nothing. Separators are a hairline or only a gap. App names show as a pill or in the dock's own material, at once or after a delay you set. Once labels appear, they follow your pointer from icon to icon at once instead of waiting again.
+
+### Right-click an icon
+
+Right-click any icon for its windows, New Window, and the app's own actions, plus Options ▸ Keep in Dock ✓ · Open at Login ✓ · Show in Files, Show All Windows, Hide, and Quit or Force Quit. Hide explains itself and locks when your compositor cannot minimise windows, including on Niri. Unpinning a running app keeps its icon until it quits.
+
+### Adding and moving apps
+
+**Add app…** (Studio → Dock, or right-click the dock) searches your installed apps. Drag icons to reorder them. Drag a running app in to keep it. Drag one away from the dock to remove it, poof and all.
+
+The launcher button behaves like a pinned app. It starts first by default. Drag it anywhere among your pinned apps, or run `mandara msg dock move launcher 2`. Remove it from its right-click menu, or by dragging it away. Bring it back with **Keep the launcher in the Dock** in the dock's own right-click menu, or **Add the launcher** in Studio → Dock. It opens the launcher and wears the bar's launcher icon. Docks from before 0.23 keep their button where it was: first, or after the pinned apps when it sat at the end.
+
+### Applications folder
+
+A dock folder beside Downloads opens a Launchpad-style grid of every app. You can search it and filter by category chip, sort A–Z, by Most used, or by Categories, and right-click for Keep in Dock, Open at Login, and Uninstall…. Drop an app package on it and Mandara installs it, with a progress ring on the new icon.
+
+### Stacks and the Trash
+
+Downloads and any folder you add open as a fan of the newest files on an arc. The fan pops out of its icon as one piece, with Open Downloads · N more on top for the rest. Or open it as a glass grid, with keyboard navigation, type-to-filter, and a right-click menu.
+
+A file opens in the app you picked for its type in Studio → Applications → Defaults, or in your system's default app when you have not picked one. A folder opens in your file manager. The Trash takes dropped files and opens in your file manager too.
+
+The dock stays put while a stack, a menu, or the Applications grid is open. Auto-hide resumes cleanly when you close it.
+
+### Auto-hide and scripting
+
+Auto-hide can be off, on, or only when a window overlaps. It reveals at the screen edge. Every dock setting is live in Studio → Dock.
+
+Scripts have their own commands: `mandara msg dock pin|unpin|toggle-pin|move <app>`, `dock add`, `dock stack add|open <folder>`, `dock applications open`, and `dock trash`.
+
+## The launcher
+
+Super+Space opens the launcher. It searches apps, settings, every plugin and command, and a calculator. Slash commands (`/g`, `/yt`, `/wiki`, `/gh`, `/todo`, `/note`, and your own) and skills, which are named routines, live there too.
+
+Providers take their own prefixes: `:` for emoji, with English or Arabic names; `@` for open windows; `#` for clipboard history; `*` for wallpapers; and `~` for files.
+
+An empty search field lists what a query can start with. You get `/` and `=`, then `!` for the AI Shell Agent while it is switched on ([Local shell commands](command-agent.md)), then each provider that is on, with the prefix you gave it. The list is the same in every look, and it follows Studio while the launcher stays open.
+
+Loading happens in the background. Recent-file metadata, usage history, wallpaper folders, apps, and icons load without blocking your typing or other shell commands, even on a slow drive. The same item stays selected when results refresh. Catalog snapshots are released after the last launcher closes. From a script, `launcher search` and `launcher run` wait only for the data they need, and stop waiting after ten seconds if a drive does not respond.
+
+### Tab completion
+
+Tab finishes a command line as you type it. `display bri` becomes `display brightness `, then each argument finishes in turn: the connected outputs, a percentage, an enum's choices, on / off, a theme id, a plugin id, a language, or the values the command's own examples show. A command line starting with `/` completes even its first word. Where there is nothing to finish, Tab still moves the selection down.
+
+The launcher also learns what you open. Frecency ranking is kept on this computer, with up to 1,024 recent ranking entries. Pinned and recent apps show first, and desktop actions such as New Private Window appear in the results.
+
+### Placement and icons
+
+Float the launcher in the middle of the screen, or attach it to the top or bottom edge at the left, middle, or right. On the bar's edge it grows out of the bar like a panel: a flare on the edge frame, a floating card under pills or the island. It can also grow out of the launcher button itself. Pick the spot on a screen diagram in Studio → Launcher, or run `mandara msg launcher placement top-left`.
+
+The launcher button in the bar shows Mandara's logo in colour. Studio → Launcher → Button icon swaps it for a bundled icon, your distribution's logo, any icon from your theme, or your own image (`[appearance] launcher_icon`).
+
+Every app icon in the launcher, the dock, and its Applications drawer sits on one shape, a squircle by default. Theme icons drawn as squares, circles, or free shapes then read as one set. Pick Circle, or Theme's own to keep each icon as drawn (Studio → Launcher → App icon shape, `[appearance] app_icon_shape`).
+
+### Three looks
+
+Studio → Launcher → Launcher looks switches between three looks, one click each. `mandara msg launcher look classic|grid|beacon` does the same from a script, and `launcher looks` lists them.
+
+Classic is the list drawer described above, and it is the default. Grid shows every app as a large icon with its name, in as many columns as fit, with All, Pinned, and category chips on top. Arrow keys move in two dimensions in Grid, Tab switches the category, and the tiles reflow with a spring as you type. Beacon is a centred glass search bar in the upper part of the screen, in the style of macOS Spotlight. Round mode buttons sit beside it (Apps, Files, Actions, Clipboard, or Ctrl+1–4), and results appear under it once you type, under a Top hit and headings by kind.
+
+Any look's settings can change afterwards: grid icon size, grouping, keyboard hints, and the bar's width and height on the screen. The launcher keeps only the icons it shows decoded, 8 MiB at most, and frees them all when it closes.
+
+## They share the edge
+
+With the dock on, the bottom edge belongs to the dock. The launcher stops opening on hover, opens by click or keybind only, and floats above the dock instead of covering it.
+
+## Alt-Tab window switcher
+
+The window switcher shows live window previews (`ext-image-copy-capture`), keeps most-recently-used order, and switches on release. Started from a click or a script, it stays open until you choose.

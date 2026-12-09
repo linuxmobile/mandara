@@ -28,6 +28,41 @@ Compositor borders use **Studio → Compositor → Integration → Sync border
 colors**, where the backend supports it. They use Mandara's validated generated
 drop-in, keeping your own compositor settings intact.
 
+### What switching an app on and off does
+
+Every app starts off. Until you switch one on in Studio → Templates → Mandara
+apps (or with `mandara msg config set /integrations/gtk4 true`), Mandara writes
+nothing outside `~/.config/mandara` and `~/.cache/mandara`. Compositor border
+colours are off by default too, in Studio → Compositor.
+
+Switching an app off takes back exactly what Mandara changed. That includes
+the import line in `gtk.css`, the `fuzzel.ini` block, the Kvantum link and
+selection, and the theme files Mandara created. Any file Mandara had replaced
+comes back from its `.mandara-backup`. Mandara records what it applied in
+`~/.config/mandara/generated/app-themes.toml`.
+
+**Upgrading from 0.1:** if you never changed the app list, it is now recorded
+as off, and the files 0.1 wrote stay exactly as they are. To keep your apps
+following Mandara, switch them back on. Switching one on and then off again
+also removes what 0.1 added. A list you had changed on purpose is kept as you
+left it.
+
+Some apps need one line from you before Mandara's palette takes effect:
+
+- kitty: `include themes/mandara.conf`
+- foot: `include=~/.cache/mandara/themes/foot.ini`
+- Alacritty: `general.import = ["~/.cache/mandara/themes/alacritty.toml"]`
+- WezTerm: `color_scheme = "Mandara"`
+- Helix: `theme = "mandara"`
+- Neovim: `:colorscheme mandara`
+- KDE: Colors → Mandara
+
+Firefox and Zen have their own opt-in export. Mandara writes a pywal-format
+`colors.json` to `~/.cache/mandara/themes/firefox/colors.json`. Point Pywalfox
+at it, or symlink it to `~/.cache/wal/colors.json` if you do not use pywal.
+A `userChrome.css` in the same folder can be `@import`ed from your profile's
+`chrome/userChrome.css`.
+
 ## GTK apps, including Celluloid and Rufin
 
 The **GTK** switch covers Celluloid and Rufin. In Rufin, choose **System** for

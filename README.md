@@ -61,26 +61,30 @@
 
 ---
 
-**Mandara Shell** makes the space around your windows feel like yours.
-Pick a Look, let your wallpaper set the colours, and shape your desktop in
-Studio. Panels move with spring physics, and changes appear as you make them.
+Mandara Shell gives the space around your windows back to you. Pick a Look,
+shape your desktop in [Studio](docs/studio.md), where bar arrangements can be saved as profiles, and let a hand-tuned theme or a Material You
+(HCT) palette from your wallpaper set the colours. [App setup](docs/app-themes.md)
+covers matching your apps to that palette. Opt in to matching Ghostty, GTK 3/4,
+Qt 5/6, Kvantum, Zed, kitty, foot, Alacritty, btop, Cava, tmux, Zellij, and
+Spicetify, including Helium. GTK covers Celluloid and Rufin with its System
+appearance. You'll see changes as you make
+them, and panels move on spring physics. [Motion controls](docs/motion.md)
+lists eleven presets with live previews.
 
-Written in Rust on [GPUI](https://github.com/zed-industries/zed), Mandara brings
-the bar, dock, launcher, widgets and everyday desktop tools together in one
-native program. It runs on **MangoWM, Niri, Hyprland, Umbriel, Sway, River Classic, KWin, Aqueous, labwc and COSMIC**.
+Mandara is one Rust program built on [GPUI](https://github.com/zed-industries/zed).
+It brings the bar, dock, launcher, widgets and everyday desktop tools
+together. It runs natively on **MangoWM, Niri, Hyprland, Umbriel, Sway, River Classic, KWin, Aqueous, labwc and COSMIC**.
 
-You can ask for changes, too. Enable optional local AI control and type
-`!switch to dark mode` in the launcher. Review the action, then press Enter.
+You can ask for changes too. Turn on optional local AI control, type
+`!switch to dark mode` in the launcher, review the action, and press Enter.
 Your words stay on your computer. [Meet the AI Shell Agent](docs/command-agent.md).
-
 For a conversation, [Local AI](docs/local-ai.md) connects to Ollama,
 llama.cpp, Jan, LM Studio, AnythingLLM or your own compatible server.
 
 ## One shell, many desktops
 
-A music corner, a quiet night sky or a bright place to work: start with a
-Look, then move, resize and restyle widgets right on your desktop. Edit notes
-and tick off tasks where they sit.
+You can start with a Look, then move, resize and restyle widgets right on
+your desktop. You can edit notes and tick off tasks where they sit.
 
 <table>
 <tr>
@@ -92,113 +96,76 @@ and tick off tasks where they sit.
 
 ## At a glance
 
-|                 |                                                                                                                                                                      |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **What**        | Bar, dynamic island, dock, launcher, side bars, sidebar, notifications, on-screen displays, wallpapers, widgets, lock screen, login manager and settings app         |
-| **Compositors** | Ten native drivers, including River Classic 0.3; your compositor's own tags, workspaces and windows                                                                  |
-| **Built with**  | 100 % Rust, one binary (`mandara`), GPU-rendered with GPUI and wgpu                                                                                                  |
-| **Resources**   | [Measurements and current limits](docs/performance.md); the 100 MiB startup and operation target remains open                                                        |
-| **Settings**    | Live in Mandara Studio (`mandara studio`), saved to `~/.config/mandara/config.toml`; [thirteen colour launcher icons](docs/configuration.md#launcher-button-artwork) |
-| **Automation**  | JSON replies through `mandara msg`; the full catalog in `mandara commands --json`                                                                                    |
-| **Plugins**     | 84 built in, plus third-party Rust plugins in sandboxed WebAssembly                                                                                                  |
-| **Widgets**     | Mechanical, word and binary clocks, calendars and weather dials; passive widgets work on lock and login screens too                                                  |
-| **Languages**   | 21, including right-to-left Arabic, Persian and Urdu                                                                                                                 |
-| **License**     | GPL-3.0-or-later                                                                                                                                                     |
+|                 |                                                                                                                                                                                                |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **What**        | Bar, dynamic island, dock, launcher, sidebar, notifications, on-screen displays, wallpapers, lock screen, login manager and Studio settings                                                    |
+| **Compositors** | Ten native drivers, including River Classic 0.3                                                                                                                                                |
+| **Built with**  | 100 % Rust in one binary (`mandara`), GPU-rendered with GPUI and wgpu                                                                                                                          |
+| **Resources**   | [Measurements and current limits](docs/performance.md); the 100 MiB startup and operation target still open                                                                                    |
+| **Settings**    | Live in Mandara Studio (`mandara studio`), with 33 pages of settings saved to `~/.config/mandara/config.toml`; [thirteen colour launcher icons](docs/configuration.md#launcher-button-artwork) |
+| **Automation**  | JSON replies through `mandara msg`; the full catalog in `mandara commands --json`                                                                                                              |
+| **Plugins**     | 84 built in, plus third-party Rust plugins in sandboxed WebAssembly                                                                                                                            |
+| **Widgets**     | Mechanical, word and binary clocks, calendars and weather dials; passive widgets also work on lock and login screens                                                                           |
+| **Languages**   | 21 languages, including right-to-left Arabic, Persian and Urdu                                                                                                                                 |
+| **License**     | GPL-3.0-or-later                                                                                                                                                                               |
 
 ## What sets Mandara apart
 
-1. **Your compositor, understood.** Native drivers follow MangoWM and River
-   tags, Niri's scrolling columns, Hyprland, Umbriel and Sway workspaces,
-   KWin's Plasma windows, virtual desktops, clipboard and capture,
-   Aqueous's live state stream, and labwc and COSMIC's ext-workspace protocol.
-   Version-aware setup follows MangoWM's conf or TOML defaults and
-   Hyprland 0.57's Lua config.
-2. **Your setup stays yours.** At most one include line; generated settings
-   live in their own drop-ins, with the compositor's validator and rollback.
-   River uses its native protocol instead. KWin, Aqueous, labwc and COSMIC
-   keep configuration in their own files or settings apps.
-3. **Everyday tools, already here.** Clipboard history, screenshots across
-   all displays, screen recording, offline OCR and polkit prompts come built
-   in. Copy any plugin panel to the clipboard with its camera button,
-   including floating and third-party panels. [Panel images](docs/panel-images.md).
-   Vulkan or OpenGL uses your GPU, including older OpenGL hardware and
-   3D-accelerated virtual machines.
-4. **Performance you can check.** Plugins load when needed; hidden panels
-   stop refreshing, and image previews release their caches after closing.
-   Your display, driver and widgets affect resource use; the performance
-   guide records release measurements and current limits.
-   [See the measurements](docs/performance.md).
-5. **Motion with character.** Interruptible springs and OKLCH colour blends
-   keep transitions smooth. Choose from eleven motion presets, including
-   Corniche tide, Lighthouse sweep, Felucca drift, Magnetic, Mercury,
-   Raindrop and five classic springs, with live previews, per-surface speeds
-   and optional system accessibility preferences. [Motion controls](docs/motion.md).
-6. **Make changes and see them.** Mandara Studio has 33 pages of live
-   settings and previews. Give Studio its own shaped window and controls, or
-   edit your compositor's shortcuts in a roomy split editor with conflict checks and Undo. Save bar arrangements as profiles;
-   Studio remembers its window size. Community plugins show their names and
-   descriptions before installation and ask for permissions when installed.
-   Approve detected Steam Workshop folders, scoped file reads and individual
-   HTTPS hosts; plugin tabs can control live wallpapers through the shell.
-   Plugin updates recheck their release before downloading and keep the installed
-   version when its source is unavailable.
-   Bluetooth resyncs after sleep; `bluetooth refresh` also rereads its state
-   without restarting the shell.
-   Maintenance spots missing icon themes and takes you to the right settings.
-7. **Colours that belong together.** Choose a hand-tuned theme or a Material
-   You (HCT) palette from your wallpaper. Opt in to matching Ghostty, GTK 3/4,
-   Qt 5/6, Kvantum, Zed, kitty, foot, Alacritty, btop, Cava, tmux, Zellij and
-   Spicetify. Review community app templates or write your own; enabled apps
-   follow every Mandara theme, including Helium; GTK covers Celluloid and
-   Rufin with its System appearance. [App setup](docs/app-themes.md).
-8. **Room for your own style.** Start with 19 bar presets, six bar layouts
-   on any edge, side bars that join into a frame, one-click Looks and
-   per-monitor widgets. Choose a launcher list, icon grid or centred
-   Spotlight-style search, with attached placement for compact bars and a
-   placement map. [Boot look](docs/boot-look.md)
-   styles GRUB, Limine, rEFInd and Plymouth, or uses your image, with a plan,
-   backups and one-click restore. Display changes have a keep-or-revert countdown.
-9. **Extensions with room to experiment.** Choose from 84 built-in plugins
-   or write your own in Rust. Sandboxed WebAssembly keeps a crashing plugin
-   from taking down your desktop. With auto-restart enabled, the supervisor
-   restarts the shell after an unexpected display-loop shutdown until its
-   crash-loop limit is reached, with warnings and crash errors saved in the system journal where available.
-   Optional [backups](docs/backups.md) bring
-   encrypted backups, private restore copies, Btrfs snapshots and reviewed cleanup;
-   [app permissions](docs/app-permissions.md) puts Flatpak controls and clear access limits within reach.
-10. **Ready for your routines.** Documented commands with JSON replies let
-    scripts and AI agents drive the desktop and report live progress to the
-    bar. [Automation](docs/agent-ready.md).
-11. **Updates without the guesswork.** Signed binary patches arrive in
-    Studio. The Updates panel also handles system and AUR packages with live
-    progress and Mandara's password dialog, plus NixOS generations.
-    [System updates](docs/apps-and-updates.md#system-updates).
-12. **At home in your language.** Twenty-one interface languages, fonts chosen
-    for each script, right-to-left Arabic, Persian and Urdu, and a live
-    keyboard-layout badge.
+1. **Your compositor, understood.** Mandara has a native driver for each of ten compositors. It follows
+   MangoWM and River tags, Niri's scrolling, Hyprland, Umbriel and Sway
+   workspaces, KWin's Plasma windows, Aqueous's live state, and labwc and
+   COSMIC ext-workspaces. Setup is version-aware and follows MangoWM's conf
+   or TOML defaults and Hyprland 0.57's Lua config.
+   [Supported compositors](docs/install.md#compositors) lists each driver.
+2. **Your setup stays yours.** Mandara adds at most one include line to your compositor config.
+   Generated settings live in separate drop-ins under
+   `~/.config/mandara/generated/`, Mandara checks them with your
+   compositor's validator, and it rolls back on failure. River uses its
+   native protocol instead, and the others keep configuration in their own
+   files or settings apps. Optional [backups](docs/backups.md) add encrypted
+   backups, private restore copies, Btrfs snapshots and reviewed cleanup
+   for that setup.
+3. **Everyday tools, already here.** Clipboard history, screenshots across all displays, screen recording,
+   offline OCR and polkit prompts are built in. Vulkan or OpenGL uses your
+   GPU, including older OpenGL hardware and 3D-accelerated virtual machines.
+   Lyrics, per-app sound, capture tools, night light, and sound themes sit
+   close by. [More features](docs/more-features.md) rounds out the tools.
+4. **Plugins and scripting, with room to experiment.** You get 84 built-in plugins, and you can write your own in Rust for
+   [sandboxed WebAssembly](docs/plugins.md), so a crashing plugin does not
+   take down your desktop. With auto-restart on, a restart supervisor brings
+   the shell back after an unexpected shutdown, up to its crash-loop limit,
+   with warnings and errors saved in the system journal where available. You can drop files onto
+   [floating shelves](docs/plugins.md#stash-floating-shelves), summon a drop
+   zone with a shake, or install an app by dragging its package in. Flatpak
+   controls and clear access limits come through
+   [app permissions](docs/app-permissions.md). Scripts and AI agents can
+   drive the desktop through documented commands with JSON replies and
+   report live progress to the bar.
 
 ## Why you'll like it
 
-- **A calmer desktop.** Open the tools you need and let hidden panels rest.
-  [Resource use](docs/performance.md)
-- **A look that feels like you.** Try glass pills, a flower rail, a taskbar
-  or a full screen frame. Tune the corners, colours, glass and motion.
-  [Your desktop](docs/desktop.md)
-- **Settings you can see.** Preview a change in Studio before making it
+- **A calmer desktop.** Open only the tools you need, and let hidden panels
+  rest. [Resource use](docs/performance.md)
+- **A look that feels like you.** Try glass pills, a flower rail, a taskbar,
+  or a full screen frame, then tune the corners, colours, glass, and
+  motion. [Your desktop](docs/desktop.md)
+- **Settings you can see.** Preview a change in Studio before it becomes
   part of your day. [Mandara Studio](docs/studio.md)
 - **Less app-hopping.** Lyrics, per-app sound, capture tools, a sorted
-  clipboard, night light with software dimming below the hardware brightness
-  floor, and sound themes are close by. Drop files onto
-  [floating shelves](docs/plugins.md#stash-floating-shelves), summon a drop zone
-  with a shake, or install an app by dragging its package in. [More features](docs/more-features.md)
-- **A welcome of your own.** Matching lock and login screens, with your
+  clipboard, night light, and sound themes sit close by.
+  [More features](docs/more-features.md)
+- **A welcome of your own.** Matching lock and login screens carry your
   wallpaper and ready-made looks. [Lock and login](docs/lock-and-login.md)
-- **Words that feel familiar.** Choose your language and reading direction.
-  [Languages](docs/languages.md)
-- **Easy to make your own tools.** Connect commands to scripts and AI agents.
-  [Scripting guide](docs/agent-ready.md)
+- **Words that feel familiar.** Choose your language and reading
+  direction. [Languages](docs/languages.md)
+- **Easy to make your own tools.** Connect commands to your scripts and
+  agents. [Scripting guide](docs/agent-ready.md)
 
 ## A look around
+
+You can copy any plugin panel to the clipboard with its camera button,
+including floating and third-party panels.
+[Panel images](docs/panel-images.md) shows how.
 
 <table>
 <tr>
@@ -214,12 +181,9 @@ and tick off tasks where they sit.
 ### Bar styles
 
 Nine named styles sit among Studio's 19 bar presets. Pick one in
-**Studio → Bars → Bar**, or run `mandara msg bar style <name>`.
-Taskbar centres your launcher and apps along the bottom. Every style shows
-app icons on workspace buttons; rails run them down the side, with the
-launcher in the corner. Your own bar items
-and desktop widgets stay. Side bars can wear their own style too
-(`mandara msg side-bar style right <name>`).
+**Studio → Bars → Bar**, or run `mandara msg bar style <name>`. Your bar
+items and desktop widgets stay. Side bars can take a style of their own
+with `mandara msg side-bar style right <name>`.
 
 <table>
 <tr>
@@ -253,6 +217,9 @@ and desktop widgets stay. Side bars can wear their own style too
   <sub>Looks, one click each: the bar, widgets, colours and fonts change together. Nineteen ship (one on every bar style, a Windows 11-style and a macOS-style desktop, a cel-shaded comic one); change one and it is kept as a look of your own, to export and share.</sub>
 </p>
 
+[Boot look](docs/boot-look.md) styles GRUB, Limine, rEFInd and Plymouth, or
+uses your image, with a plan, backups and one-click restore.
+
 <table>
 <tr>
 <td width="33%" valign="top"><img src="docs/screenshots/greeter.webp" alt="Mandara Login in its Mandara design: a big clock, the avatar and a glass password field floating over glossy cyan, violet and pink ribbons, with the Mandara emblem above the keyboard pill" width="100%"/><br/><sub><b>Mandara Login</b>, the login screen: the <b>Mandara</b> design</sub></td>
@@ -273,6 +240,9 @@ and desktop widgets stay. Side bars can wear their own style too
 </tr>
 </table>
 
+Lock and login screens match, with your wallpaper and ready-made looks.
+[Lock and login](docs/lock-and-login.md) walks through both.
+
 <p align="center">
   <img src="docs/screenshots/studio-login.webp" alt="Studio: the login screen designer with a live preview of the Chrome Halo look, the Try it buttons and the six Looks: Mandara, Midnight card, Material You, Ghostline, Chrome Halo and Meridian" width="100%"/>
   <br/>
@@ -281,12 +251,12 @@ and desktop widgets stay. Side bars can wear their own style too
 
 ## Desktop widgets
 
-Put your day on your desktop with dozens of widgets: clocks, events, weather,
-music, tasks, quick toggles and a desk cat. Give each a glass or solid plate,
-a circle, flower, scalloped or torn-paper shape, and a washi-tape or polaroid
-frame. Choose Western or Eastern Arabic digits, Gregorian or Hijri dates,
-and the language of day names. Switch on only the widget plugins you want,
-or add third-party ones.
+Put your day on your desktop with dozens of widgets, including clocks,
+events, weather, music, tasks and quick toggles. Give each
+widget a glass or solid plate in a circle, flower, scalloped or torn-paper
+shape, with a washi-tape or polaroid frame. Choose Western or Eastern Arabic
+digits, Gregorian or Hijri dates, and the language of day names. Turn on
+only the widget plugins you want, or add third-party ones.
 [Browse desktop widgets](docs/desktop.md#desktop-widgets).
 
 <table>
@@ -308,52 +278,57 @@ One command, from any shell:
 sh -c 'f=$(mktemp) && trap "rm -f -- \"\$f\"" 0 && curl --proto =https -fL https://thehamdiz.github.io/mandara/install.sh -o "$f" && sh "$f" "$@"' sh
 ```
 
-The download shows size and progress, verifies the signature and checksum, and opens
-an arrow-key setup menu. The installer adds the packages your distribution
-needs and connects Mandara to your compositor. It can help install a
-compositor, too.
+The download shows size and progress, verifies the signature and checksum,
+and opens an arrow-key setup menu. The installer adds the packages your
+distribution needs, connects Mandara to your compositor, and can help install
+a compositor too.
 
-Works on **Arch, Debian/Ubuntu, Fedora, openSUSE, Void, Alpine, Gentoo and
-Solus**. Pass installer options after the final `sh`, for example
-`--compositor kwin --no-greeter`. If PATH changes, open a new terminal;
-Studio is always in your application menu.
+Works on Arch, Debian/Ubuntu, Fedora, openSUSE, Void, Alpine, Gentoo and
+Solus. Pass installer options after the final `sh`, for example
+`--compositor kwin --no-greeter`. If PATH changes, open a new terminal.
+You'll find Studio in your application menu.
 
-**Image-based systems** — Bazzite, Silverblue, Kinoite, Bluefin, Aurora,
-Aeon, Kalpa and Vanilla OS — use the same command. Mandara goes in your home
-folder; missing system packages use one approved `rpm-ostree`,
+Image-based systems use the same command, including Bazzite, Silverblue,
+Kinoite, Bluefin, Aurora, Aeon, Kalpa and Vanilla OS. Mandara goes in your
+home folder, and missing system packages use one approved `rpm-ostree`,
 `transactional-update` or `abroot` transaction. Reboot only when prompted,
-then enable Mandara Login in Studio → Login & Lock Screens → Login. **SteamOS** uses your
-home folder only. [Immutable systems](docs/install.md#immutable-systems).
+then enable Mandara Login in Studio → Login & Lock Screens → Login. SteamOS
+uses your home folder only. [Immutable systems](docs/install.md#immutable-systems)
+covers the details.
 
-**FreeBSD 14+** (14.4 and newer, including 15; amd64) uses the same command.
-Without curl, use the base system's `fetch`.
-[FreeBSD install](docs/install.md#freebsd).
+FreeBSD 14+ uses the same command, meaning 14.4 and newer, including 15, on
+amd64. Without curl, use the base system's `fetch`.
+[FreeBSD install](docs/install.md#freebsd) has the steps.
 
-**NixOS:** try `nix run github:theHamdiz/mandara`, then add
+On NixOS, try `nix run github:theHamdiz/mandara`, then add
 `programs.mandara.enable = true;` through the NixOS or Home Manager module.
-The modules use your system's packages; standalone runs default to the
-tested NixOS unstable channel. Stable remains supported.
-Update from your configuration flake directory with
-`nix flake update mandara`, then `sudo nixos-rebuild switch --flake .` or
+The modules use your system's packages, and standalone runs default to the
+tested NixOS unstable channel, with stable still supported. Update from
+your configuration flake directory with `nix flake update mandara`, then
+run `sudo nixos-rebuild switch --flake .` or
 `home-manager switch --flake .`. Use your input name if it differs from
-`mandara`; NixOS updates through the flake rather than Studio.
-Skip the compile with the [binary cache](docs/install.md#binary-cache).
+`mandara`. Studio leaves NixOS installs to your flake, and you can skip the
+compile with the [binary cache](docs/install.md#binary-cache).
 
-→ **[Install guide](docs/install.md)**: packages, setup options and moving
-from an existing desktop.
+The [install guide](docs/install.md) covers packages, setup options, and
+moving from an existing desktop.
 
 ## Common questions
 
-**Does Mandara change my compositor config?** At most one include line;
-validated settings live separately in `~/.config/mandara/generated/`.
+**Does Mandara change my compositor config?** At most one include line.
+Validated settings live separately in `~/.config/mandara/generated/`.
 
-**How do I update?** Studio → About → **Update now**. NixOS uses your flake.
+**How do I update?** In Studio, go to About and choose **Update now**.
+Signed patches arrive there. The Updates panel handles system and AUR
+packages with live progress, Mandara's password dialog, and NixOS
+generations. [System updates](docs/apps-and-updates.md#system-updates)
+covers the details. NixOS installs update through your flake.
 
-**Can I script it or use an AI agent?** Yes: `mandara msg` gives you JSON
+**Can I script it or use an AI agent?** Yes. `mandara msg` gives you JSON
 replies, and scripts can show progress in the bar.
 
-**Can I write plugins?** Yes: Rust to sandboxed WebAssembly, with hot reload
-and a GitHub marketplace. [Start here](PLUGINS.md).
+**Can I write plugins?** Yes, in Rust to sandboxed WebAssembly, with hot
+reload and a GitHub marketplace. [Start here](PLUGINS.md).
 [Store moderation rules](PLUGINS.md#store-moderation) update independently of releases.
 
 ## Learn more
@@ -380,8 +355,8 @@ and a GitHub marketplace. [Start here](PLUGINS.md).
 
 ## Supporting Mandara
 
-Mandara is free, open source and always will be. If it makes your desktop a
-little nicer, you can help cover development time and AI credits:
+Mandara is free and open source, and always will be. If it makes your
+desktop a little nicer, you can help cover development time and AI credits.
 
 [![Buy me a coffee on Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/thehamdiz)
 
@@ -390,14 +365,17 @@ Thank you!
 
 ## Local shell commands
 
-Enable **Studio → AI Shell Agent**, download its models, then type
+Turn on **Studio → AI Shell Agent**, download its models, and type
 `!dark mode` in any launcher look. Review the command and press Enter.
-Inference runs offline on your CPU; its worker exits when finished or closed.
-[Setup and model sizes](docs/command-agent.md).
+Inference runs offline on your CPU, and its worker exits when finished or
+closed. Scripts and agents can also use the documented commands in
+[Automation](docs/agent-ready.md). [Setup and model sizes](docs/command-agent.md)
+covers the rest.
 
 ## License
 
 Mandara Shell is **GPL-3.0-or-later** ([license](LICENSE.md),
 [copyright](COPYRIGHT.md)). Vendored code keeps its own license, as do
-optional downloads: OFL fonts, Apache-2.0 PaddleOCR and Depth Anything V2
-Small models, and FunctionGemma under the [Gemma terms](https://ai.google.dev/gemma/terms).
+optional downloads. Those include OFL fonts, Apache-2.0 PaddleOCR and Depth
+Anything V2 Small models, and FunctionGemma under the
+[Gemma terms](https://ai.google.dev/gemma/terms).
