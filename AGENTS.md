@@ -101,13 +101,51 @@ libfreetype-dev`).
 
 ```bash
 cargo check --workspace --all-targets        # fast type check of everything, tests included (same as `cargo quick`)
-cargo check -p <crate>                       # the fastest signal while working: no codegen
+cargo check -p <crate>                       # the fastest final check for one crate: no codegen
 cargo test --workspace                       # unit, integration and doc tests
 cargo clippy --workspace --all-targets       # lints (CI reports them)
 cargo build --release -p mandara-app         # the shipped binary → target/release/mandara
 ```
 
-Why each loop uses which command, with measured build times, is
+### Finish editing first, then verify once
+
+Make every edit for the task before you run anything: code, tests, docs
+and translations. Read the surrounding code and check types and names
+yourself while you edit. Do not run `cargo check`, `cargo clippy` or
+`cargo test` between edits. Each run recompiles the workspace, and
+repeating it after every file turns one change into many long waits.
+
+When all edits are done, run one verification pass, scoped to what
+changed:
+
+- `cargo check -p <crate>` for each crate you touched, then clippy and
+  tests for the same crates.
+- Workspace-wide commands only when the change crosses crates, changes
+  a public API or shared infrastructure, or is the pre-pull-request gate
+  in [Commits and pull requests](#commits-and-pull-requests).
+
+If that pass fails, fix every failure it printed, then rerun only the
+command that failed, at the same scope. Do not rerun a command that
+already passed, and do not start a second full pass because one fix
+changed a line.
+
+Subagents never run cargo. They return their edits to the agent that
+assigned them, and that agent integrates them and runs the single
+verification pass. Parallel cargo runs queue on the same build lock and
+repeat the same compile.
+
+Docs-only changes run no cargo command at all. The one exception to the
+edit-first rule is a task that is itself a build or test failure, or a
+direct request from the user for an incremental check. In that case run
+one targeted command for the failure under investigation, then go back
+to editing without repeating it.
+
+Generation runs that produce files you then edit are editing steps, not
+verification. The translation dump (`MANDARA_I18N_DUMP=1 cargo test -p
+mandara-i18n`) is one: run it once per batch of new strings, write the
+translations, and let the verification pass cover the result.
+
+Which command fits which pass, with measured build times, is
 [docs/performance/build-workflow.md](docs/performance/build-workflow.md). Never
 run a release build to look at a change.
 
@@ -289,6 +327,12 @@ by tests.
    synthetic clicks and keys to a user's real session, and never send
    commands to their real media player, network or power controls. Tools
    that act on a sandbox check its runtime dir and marker first.
+10. **Finish editing before you verify.** Complete every edit for a task,
+    then run one verification pass scoped to the crates touched (see
+    [Build, test and check](#build-test-and-check) and "Finish editing
+    first, then verify once"). Never run `cargo check`, `cargo clippy` or
+    `cargo test` between edits, and subagents never run cargo at all: the
+    coordinating agent integrates their edits and verifies once.
 
 ## Design principles
 
@@ -462,9 +506,10 @@ and examples with `.example(…)`; replies are JSON. It then shows up in
 ### A translated string
 
 Write the English text in a `t`, `tf`, `tr` or `tk` call, run
-`MANDARA_I18N_DUMP=1 cargo test -p mandara-i18n`, add the translation to
-each of the twenty catalogs in `crates/mandara-i18n/locales/`, and run
-`cargo test -p mandara-i18n` until it passes. Debug builds read the
+`MANDARA_I18N_DUMP=1 cargo test -p mandara-i18n` once for the batch, add
+the translation to each of the twenty catalogs in
+`crates/mandara-i18n/locales/`, and let the final verification pass run
+`cargo test -p mandara-i18n`. Debug builds read the
 catalogs straight from the source tree; a release build only reads
 language packs, so try a translated release build in the sandbox (`cargo
 xtask sandbox up` compiles the packs for it) rather than on its own.
@@ -593,12 +638,26 @@ person wrote it for another person.
   `BREAKING CHANGE:` footer for breaking changes. The release tooling reads
   them to pick each component's version bump (see
   [docs/releasing.md](docs/releasing.md)).
+- Commit when the task is finished, and commit by feature. A feature,
+  fix or refactor is one commit with one subject naming the outcome,
+  however many files it touches. Put the code, tests, docs,
+  translations and changelog for that outcome in the same commit. Do
+  not commit every small edit, file or sub-step on its own, and do not
+  make WIP or checkpoint commits unless the user asks for one. If
+  several commits only make sense together, they are one feature.
+- While the branch is still local, fold follow-up fixes into the
+  feature's commit (amend it, or squash fixups before pushing) instead
+  of stacking a new commit on top. Once a commit has been pushed or
+  shared, leave the history alone.
+- Stage only the files that belong to the feature being committed.
+  Unrelated working-tree changes stay out of the commit.
 - Don't bump versions or edit `versions.toml` by hand: on every push to
   `main` the Release workflow runs `cargo xtask bump`, commits
   `chore(release): …` with tags, and publishes a release when the shell's
   version changed.
-- Before opening a pull request, run `cargo check --workspace --all-targets`
-  and `cargo test --workspace`, and look at `cargo clippy --workspace
+- Before opening a pull request, run the workspace-wide final pass
+  once: `cargo check --workspace --all-targets` and
+  `cargo test --workspace`, and look at `cargo clippy --workspace
   --all-targets`. CI runs the same on x86_64 and aarch64, builds the
   example plugins, checks the alternative allocators and dry-runs the
   installer.
