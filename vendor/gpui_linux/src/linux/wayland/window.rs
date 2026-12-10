@@ -3,7 +3,7 @@ use std::{
     ffi::c_void,
     ptr::NonNull,
     rc::Rc,
-    sync::Arc,
+    sync::{Arc, Once},
     time::{Duration, Instant},
 };
 
@@ -2363,22 +2363,30 @@ impl PlatformWindow for WaylandWindow {
 
     fn request_decorations(&self, decorations: WindowDecorations) {
         let mut state = self.borrow_mut();
-        match state.surface_state.decoration().as_ref() {
-            Some(decoration) => {
+        // Mandara patch 11: layer-shell and popup surfaces have no
+        // toplevel decoration to negotiate, so GPUI's default
+        // server-decorations request on every window it creates is a
+        // no-op there instead of a logged fallback for each shell
+        // surface. A toplevel on a compositor without a decoration
+        // manager likewise follows the compositor silently (it
+        // decorates in its own way, or not at all); that fallback is
+        // logged once a process.
+        let support = decoration_support(&state);
+        let (effective, log_fallback) = resolve_decorations(decorations, support);
+        if support == DecorationSupport::Managed {
+            if let Some(decoration) = state.surface_state.decoration() {
                 decoration.set_mode(decorations.to_xdg());
-                state.decorations = decorations;
-                update_window(state);
             }
-            None => {
-                if matches!(decorations, WindowDecorations::Server) {
-                    log::info!(
-                        "Server-side decorations requested, but the Wayland server does not support them. Falling back to client-side decorations."
-                    );
-                }
-                state.decorations = WindowDecorations::Client;
-                update_window(state);
-            }
+        } else if log_fallback {
+            static FALLBACK_LOGGED: Once = Once::new();
+            FALLBACK_LOGGED.call_once(|| {
+                log::info!(
+                    "Server-side decorations requested, but the Wayland server does not support them. Falling back to client-side decorations."
+                );
+            });
         }
+        state.decorations = effective;
+        update_window(state);
         self.0.request_redraw();
     }
 
@@ -2524,6 +2532,93 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
     }
 
     region.destroy();
+}
+
+// Mandara patch 11: what a decorations request can be honoured with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DecorationSupport {
+    /// An xdg toplevel whose compositor offered a decoration manager:
+    /// the requested mode goes to the compositor, which elects its own.
+    Managed,
+    /// An xdg toplevel on a compositor with no decoration manager: it
+    /// decorates (or not) in its own way, and client-side is the only
+    /// mode on offer.
+    Unsupported,
+    /// A layer-shell or popup surface: there is no toplevel decoration
+    /// to negotiate at all.
+    Unmanaged,
+}
+
+fn decoration_support(state: &WaylandWindowState) -> DecorationSupport {
+    match &state.surface_state {
+        WaylandSurfaceState::Xdg(xdg) => {
+            if xdg.decoration.is_some() {
+                DecorationSupport::Managed
+            } else {
+                DecorationSupport::Unsupported
+            }
+        }
+        WaylandSurfaceState::LayerShell(_) | WaylandSurfaceState::Popup(_) => {
+            DecorationSupport::Unmanaged
+        }
+    }
+}
+
+/// Mandara patch 11: resolve a decorations request, and whether falling
+/// back is worth logging (once, by the caller). Only a real toplevel that
+/// asked for server decorations its compositor cannot offer qualifies:
+/// GPUI asks for server decorations by default on every window, layer
+/// surfaces included, and Mandara creates those by the dozen.
+fn resolve_decorations(
+    requested: WindowDecorations,
+    support: DecorationSupport,
+) -> (WindowDecorations, bool) {
+    match support {
+        DecorationSupport::Managed => (requested, false),
+        DecorationSupport::Unsupported => (
+            WindowDecorations::Client,
+            matches!(requested, WindowDecorations::Server),
+        ),
+        DecorationSupport::Unmanaged => (WindowDecorations::Client, false),
+    }
+}
+
+#[cfg(test)]
+mod decoration_resolution_tests {
+    use super::{DecorationSupport, resolve_decorations};
+    use gpui::WindowDecorations;
+
+    #[test]
+    fn unmanaged_surfaces_never_ask_for_server_decorations() {
+        for requested in [WindowDecorations::Server, WindowDecorations::Client] {
+            assert_eq!(
+                resolve_decorations(requested, DecorationSupport::Unmanaged),
+                (WindowDecorations::Client, false)
+            );
+        }
+    }
+
+    #[test]
+    fn unsupported_toplevels_fall_back_to_client_and_only_server_asks_to_log() {
+        assert_eq!(
+            resolve_decorations(WindowDecorations::Server, DecorationSupport::Unsupported),
+            (WindowDecorations::Client, true)
+        );
+        assert_eq!(
+            resolve_decorations(WindowDecorations::Client, DecorationSupport::Unsupported),
+            (WindowDecorations::Client, false)
+        );
+    }
+
+    #[test]
+    fn managed_toplevels_keep_the_requested_mode() {
+        for requested in [WindowDecorations::Server, WindowDecorations::Client] {
+            assert_eq!(
+                resolve_decorations(requested, DecorationSupport::Managed),
+                (requested, false)
+            );
+        }
+    }
 }
 
 pub(crate) trait WindowDecorationsExt {

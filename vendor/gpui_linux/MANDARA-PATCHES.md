@@ -217,6 +217,38 @@ commits at once, so the focus changes before the next frame builds. The shell
 takes `exclusive` while a panel is open and gives `on_demand` back as it
 closes (a pinned panel keeps only the on-demand focus a click gives it).
 
+## 11. Decorations requests that follow the compositor (`wayland/window.rs`)
+
+GPUI core asks every window for server-side decorations by default
+(`Window::new` falls back to `WindowDecorations::Server`), layer-shell
+surfaces included. Upstream's `request_decorations` logged "Server-side
+decorations requested, but the Wayland server does not support them"
+whenever no decoration object existed — which is every layer surface and
+popup Mandara creates (dozens per session, plus one per transient
+surface), and every toplevel on a compositor with no
+`zxdg_toplevel_decoration_v1` manager (Umbriel, Niri, Hyprland, …). The
+request is now resolved by surface kind (`decoration_support`,
+`resolve_decorations`):
+
+- a layer-shell or popup surface has no toplevel decoration to negotiate:
+  the request is a silent no-op (client-side, as it always resolved);
+- an xdg toplevel whose compositor offered a decoration manager keeps
+  upstream behaviour: the requested mode is set and the compositor
+  elects its own, exactly as Mandara Studio expects when it asks for
+  server decorations and follows the answer;
+- an xdg toplevel on a compositor without a decoration manager falls
+  back to client-side silently — the compositor decorates in its own
+  way, or not at all — and the fallback is logged once per process
+  instead of once per window.
+
+Apart from the logging, the resolution behaves as upstream did: the
+effective mode is stored and `update_window` still runs.
+
+`linux::wayland::window::decoration_resolution_tests`: unmanaged
+surfaces never ask for server decorations, unsupported toplevels fall
+back to client-side (logging only for a server request), and managed
+toplevels keep the requested mode.
+
 ## Tests
 
 `linux::wayland::client::tests`: a data drag enters and drops without

@@ -439,6 +439,39 @@ impl Ledger {
         Ok(changed)
     }
 
+    /// Takes back only `app`'s import lines in `config`, leaving its owned
+    /// files everywhere else untouched. Used when a symlinked config
+    /// cannot be edited in place and an owned forwarding file replaces
+    /// the link instead (see `install_gtk_stylesheet`): the old lines
+    /// were recorded against the link target, which must not be written
+    /// through the link again.
+    pub fn take_back_block(&mut self, app: &str, config: &Path) -> std::io::Result<()> {
+        self.settle()?;
+        let identity = super::destination::identity(config)?;
+        let slot = super::destination::slot(config)?;
+        let keys: Vec<String> = self
+            .blocks
+            .iter()
+            .filter(|(_, entry)| {
+                if entry.app != app {
+                    return false;
+                }
+                let recorded = entry.path.as_deref().unwrap_or_else(|| Path::new(config));
+                super::destination::identity(recorded).is_ok_and(|path| path == identity)
+                    || super::destination::slot(recorded).is_ok_and(|path| path == slot)
+            })
+            .map(|(key, _)| key.clone())
+            .collect();
+        let mut changed = SyncReport::default();
+        for key in keys {
+            self.restore_block(key, &mut changed);
+        }
+        if let Some(error) = changed.errors.values().next() {
+            return Err(std::io::Error::other(error.clone()));
+        }
+        Ok(())
+    }
+
     /// Takes back everything `app` applied. Returns the paths changed.
     pub fn take_back(&mut self, app: &str) -> Vec<PathBuf> {
         self.take_back_except(app, &[])

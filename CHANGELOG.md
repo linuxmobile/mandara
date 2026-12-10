@@ -221,6 +221,20 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **The log no longer repeats a decorations line for every surface.** On
+  compositors without a server-decoration protocol (Umbriel among them),
+  Mandara logged "falling back to client-side decorations" every time it
+  created a window, including its layer surfaces, which never have
+  decorations to negotiate. Windows now follow the compositor silently
+  (the fallback is logged once), and Studio still lets a compositor that
+  offers decorations draw its own frame.
+- **A symlinked system GTK theme exports cleanly again.** When
+  `~/.config/gtk-4.0/gtk.css` is a symlink to a root-owned theme file, as
+  adw-gtk3's installer leaves it, exporting app themes used to fail with
+  "Permission denied" while trying to edit that system file. Mandara now
+  imports the theme file from its own `gtk.css` instead, leaving the
+  system file untouched, and switching GTK theming off restores the
+  symlink exactly as it was.
 - **Dock icons sit directly on the glass again.** Every dock icon drew a
   faint tonal plate behind it, which showed as a dark translucent square
   behind icons with transparent corners. The plate is gone: icons stand

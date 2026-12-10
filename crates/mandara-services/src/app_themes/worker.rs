@@ -482,6 +482,46 @@ mod tests {
     }
 
     #[test]
+    fn a_symlinked_system_gtk_theme_exports_without_errors_and_restores_the_link() {
+        use std::os::unix::fs::{PermissionsExt as _, symlink};
+        let root = tempfile::tempdir().unwrap();
+        let locations = locations(root.path());
+        // A theme installed under /usr/share and linked into the user
+        // config, as adw-gtk3's installer leaves it: root-owned theme
+        // files whose directory the user cannot write.
+        let system = root.path().join("system");
+        std::fs::create_dir_all(&system).unwrap();
+        let theme = system.join("gtk.css");
+        let theme_body = "@import url('libadwaita.css');\n";
+        std::fs::write(&theme, theme_body).unwrap();
+        std::fs::write(system.join("libadwaita.css"), "/* theme */\n").unwrap();
+        let directory = locations.config.join("gtk-4.0");
+        std::fs::create_dir_all(&directory).unwrap();
+        symlink(&theme, directory.join("gtk.css")).unwrap();
+        std::fs::set_permissions(&system, std::fs::Permissions::from_mode(0o555)).unwrap();
+
+        let mut inputs = inputs();
+        inputs.integrations.gtk4 = true;
+        let cancel = AtomicBool::new(false);
+        let report = export_at(&inputs, &locations, &cancel, &|| false).unwrap();
+        assert!(report.errors.is_empty(), "{:?}", report.errors);
+        let stub = std::fs::read_to_string(directory.join("gtk.css")).unwrap();
+        assert!(!std::fs::symlink_metadata(directory.join("gtk.css")).unwrap().file_type().is_symlink());
+        let canonical = std::fs::canonicalize(&theme).unwrap();
+        assert!(stub.contains(&format!("file://{}", canonical.display())), "{stub}");
+        assert!(stub.contains("mandara-colors.css"), "{stub}");
+
+        std::fs::set_permissions(&system, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(std::fs::read_to_string(&theme).unwrap(), theme_body);
+
+        inputs.integrations.gtk4 = false;
+        let report = export_at(&inputs, &locations, &cancel, &|| false).unwrap();
+        assert!(report.errors.is_empty(), "{:?}", report.errors);
+        assert_eq!(std::fs::read_link(directory.join("gtk.css")).unwrap(), theme);
+        assert_eq!(std::fs::read_to_string(&theme).unwrap(), theme_body);
+    }
+
+    #[test]
     fn disabled_exports_do_not_create_folders_or_ownership_records() {
         let root = tempfile::tempdir().unwrap();
         let report = export_at(&inputs(), &locations(root.path()), &AtomicBool::new(false), &||false).unwrap();
