@@ -34,8 +34,9 @@ pub mod ranges {
     pub const SLIDER_LENGTH_DEFAULT_PX: f32 = 180.0;
     pub const SLIDER_THICKNESS_PX: (f32, f32) = (12.0, 90.0);
     pub const SLIDER_THICKNESS_DEFAULT_PX: f32 = 44.0;
-    /// Media widgets: the cover's size, the record's grooves, the halftone
-    /// dot pitch and the lyric lines.
+    /// Media widgets: the cover's size, the halftone dot pitch and the
+    /// lyric lines. `GROOVES` stays for configs written while the record
+    /// face showed them; no layout draws grooves now.
     pub const MEDIA_SIZE_PX: (f32, f32) = (80.0, 600.0);
     pub const MEDIA_SIZE_DEFAULT_PX: f32 = 220.0;
     pub const GROOVES: (u32, u32) = (0, 40);
@@ -62,6 +63,9 @@ pub mod ranges {
     pub const AI_DAYS: (u32, u32) = (1, 30);
     pub const AI_DAYS_DEFAULT: u32 = 7;
     pub const AI_BUDGET_M: (f32, f32) = (0.0, 2_000.0);
+    /// To-Do & Notes card: task and note rows shown.
+    pub const TASKS_ROWS: (u32, u32) = (1, 10);
+    pub const TASKS_ROWS_DEFAULT: u32 = 6;
 }
 
 /// `v` inside `(lo, hi)`, or `fallback` when it isn't a number.
@@ -292,7 +296,7 @@ impl Default for PaletteWidget {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum MediaLayout {
-    /// The cover on a turning record, the track beside it.
+    /// The cover beside the track on a player card.
     #[default]
     Vinyl,
     /// A pocket player: a body with an LCD and buttons.
@@ -312,9 +316,10 @@ pub enum MediaLayout {
 #[serde(default)]
 pub struct MediaWidget {
     pub layout: MediaLayout,
-    /// The cover's (record's, pill's) size, reference px.
+    /// The cover's size (the player card's height), reference px.
     pub size: f32,
-    /// Vinyl: the record turns while music plays; its grooves.
+    /// Kept for old configs: the face that turned and showed grooves is a
+    /// static player card now, and no layout reads these.
     pub spin: bool,
     pub grooves: u32,
     /// Shaped: the shapes it picks from, one per track.
@@ -381,6 +386,66 @@ pub struct FetchWidget {
 impl Default for FetchWidget {
     fn default() -> Self {
         Self { layout: FetchLayout::Terminal, logo: true, colors: true, look: Look::default(), locale: TextOptions::default() }
+    }
+}
+
+/// One tile of the system stats widget, in the order tiles are laid out.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum StatsMeasure {
+    /// Processor use as a percent.
+    Cpu,
+    /// Memory use as a percent.
+    Memory,
+    /// Battery charge as a percent.
+    Battery,
+}
+
+impl StatsMeasure {
+    pub const ALL: [StatsMeasure; 3] = [StatsMeasure::Cpu, StatsMeasure::Memory, StatsMeasure::Battery];
+
+    /// Switches `self` in `tiles` on or off, keeping the display order.
+    pub fn toggle_in(self, tiles: &mut Vec<StatsMeasure>) {
+        if let Some(i) = tiles.iter().position(|r| *r == self) {
+            tiles.remove(i);
+        } else {
+            tiles.push(self);
+            tiles.sort_by_key(|r| Self::ALL.iter().position(|a| a == r));
+        }
+    }
+}
+
+/// Processor, memory and battery as a group of tiles: the user picks
+/// which measures show (one tile, two side by side, or all three), never
+/// a different kind of widget. A tile whose reading is unavailable (a
+/// battery on a desktop) is left out when drawn.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StatsWidget {
+    /// The measures shown, one tile each (empty = all three).
+    pub tiles: Vec<StatsMeasure>,
+    pub look: Look,
+    pub locale: TextOptions,
+}
+
+impl Default for StatsWidget {
+    fn default() -> Self {
+        Self { tiles: vec![StatsMeasure::Cpu, StatsMeasure::Memory, StatsMeasure::Battery], look: Look::default(), locale: TextOptions::default() }
+    }
+}
+
+impl StatsWidget {
+    /// The tiles to draw: [`Self::tiles`] with repeats dropped, or all
+    /// three when none are picked (a stripped or hand-edited config
+    /// still shows the trio).
+    pub fn measures(&self) -> Vec<StatsMeasure> {
+        let mut out: Vec<StatsMeasure> = Vec::new();
+        for m in &self.tiles {
+            if !out.contains(m) {
+                out.push(*m);
+            }
+        }
+        if out.is_empty() { StatsMeasure::ALL.to_vec() } else { out }
     }
 }
 
@@ -524,5 +589,58 @@ pub struct AiUsageWidget {
 impl Default for AiUsageWidget {
     fn default() -> Self {
         Self { read_logs: false, days: ranges::AI_DAYS_DEFAULT, budget_millions: 0.0, look: Look::default(), locale: TextOptions::default() }
+    }
+}
+
+// ── To-Do & Notes ────────────────────────────────────────────────────────
+
+/// Which tab of a [`TasksWidget`] shows. Stored on the widget (not in
+/// shell memory) so the tab a click switched to is still there after a
+/// restart, and Studio's Tab choice edits the same field.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TasksTab {
+    /// The to-do list.
+    #[default]
+    Todo,
+    /// The recent notes.
+    Notes,
+}
+
+impl TasksTab {
+    pub const ALL: [TasksTab; 2] = [TasksTab::Todo, TasksTab::Notes];
+}
+
+/// Your to-dos and recent notes on one dark card with two tabs: tick and
+/// delete tasks where they sit, and open a note from its row. Adding
+/// happens in the to-do or notes panel (the card's `+` button), because a
+/// painted widget cannot take text input.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TasksWidget {
+    /// Task and note rows shown (1 … 10, default 6).
+    pub rows: u32,
+    /// Which to-do list the to-do tab shows: a list name or id, as the
+    /// to-do plugin's own settings take one (empty = every list).
+    pub list: String,
+    /// Completed tasks under the open ones (as the to-do panel shows
+    /// them, after the open tasks of their list).
+    pub show_completed: bool,
+    /// The tab showing; a click on the other pill switches it.
+    pub tab: TasksTab,
+    pub look: Look,
+    pub locale: TextOptions,
+}
+
+impl Default for TasksWidget {
+    fn default() -> Self {
+        Self { rows: ranges::TASKS_ROWS_DEFAULT, list: String::new(), show_completed: true, tab: TasksTab::Todo, look: Look::default(), locale: TextOptions::default() }
+    }
+}
+
+impl TasksWidget {
+    /// Task and note rows shown, clamped to its range.
+    pub fn rows(&self) -> usize {
+        count(self.rows, ranges::TASKS_ROWS) as usize
     }
 }

@@ -11,7 +11,7 @@
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
-use mandara_config::desktop_widgets::{ClockFace, ClockWidget, CountdownMeasure, CountdownWidget, FontRole, RingProgress};
+use mandara_config::desktop_widgets::{ClockFace, ClockWidget, CountdownMeasure, CountdownWidget, FontRole, RingProgress, Tone};
 use mandara_core::shape::Shape;
 
 /// What a text mark is set in.
@@ -55,6 +55,12 @@ pub enum InkRole {
     Container,
     /// Text and marks on [`InkRole::Container`].
     OnContainer,
+    /// A pane that stays dark in both themes (the text colour as a fill
+    /// on a light surface, the darkened surface on a dark one), for the
+    /// dark half of a two-tone card.
+    Dark,
+    /// Text and marks on [`InkRole::Dark`].
+    OnDark,
     /// The accent with its hue turned by this many degrees, at the
     /// accent's own lightness and chroma — a second saturated tone
     /// harmonised with the theme (a countdown's year tile).
@@ -84,6 +90,11 @@ pub enum MarkKind {
     Disc { c: (f32, f32), r: f32 },
     /// Filled when `width` is 0, else an outline.
     Rect { x: f32, y: f32, w: f32, h: f32, radius: f32, width: f32 },
+    /// A rect with a radius per corner, clockwise from the top-left
+    /// (`corners` is `[top-left, top-right, bottom-right, bottom-left]`),
+    /// filled when `width` is 0, else an outline: a connected button
+    /// group's segments, whose inner corners differ from their outer ones.
+    RectCorners { x: f32, y: f32, w: f32, h: f32, corners: [f32; 4], width: f32 },
     /// A horizontal sine line `waves` periods long.
     Wave { x: f32, y: f32, w: f32, amp: f32, waves: f32, width: f32 },
     /// A bundled icon.
@@ -160,7 +171,7 @@ impl Mark {
                 (c.0 - e, c.1 - e, c.0 + e, c.1 + e)
             }
             MarkKind::Disc { c, r } => (c.0 - r, c.1 - r, c.0 + r, c.1 + r),
-            MarkKind::Rect { x, y, w, h, width, .. } => (x - width / 2.0, y - width / 2.0, x + w + width / 2.0, y + h + width / 2.0),
+            MarkKind::Rect { x, y, w, h, width, .. } | MarkKind::RectCorners { x, y, w, h, width, .. } => (x - width / 2.0, y - width / 2.0, x + w + width / 2.0, y + h + width / 2.0),
             MarkKind::Wave { x, y, w, amp, width, .. } => (*x, y - amp - width, x + w, y + amp + width),
             MarkKind::Icon { x, y, size, .. } => (*x, *y, x + size, y + size),
             MarkKind::Graph { x, y, w, h, width, .. } => (*x, y - width, x + w, y + h + width),
@@ -184,6 +195,7 @@ impl Mark {
             MarkKind::Text { x, y, .. }
             | MarkKind::SideText { x, y, .. }
             | MarkKind::Rect { x, y, .. }
+            | MarkKind::RectCorners { x, y, .. }
             | MarkKind::Wave { x, y, .. }
             | MarkKind::Icon { x, y, .. }
             | MarkKind::Graph { x, y, .. }
@@ -355,16 +367,38 @@ pub struct ClockStrings {
 /// What joins two parts of a line (`Sunday · 1 November`).
 pub use self::face::SEPARATOR;
 
-/// Reference sizes of the faces (px at a 1080 px tall display).
-pub(super) mod face {
+/// Reference sizes of the faces (px at a 1080 px tall display). The
+/// Classic digit constants are also the depth clock's (`crate::desktop`,
+/// `crate::backdrop::paint`), so both clocks stack the same way.
+pub(crate) mod face {
     pub const CLASSIC_DIGITS: f32 = 230.0;
-    pub const CLASSIC_LINE: f32 = 0.8;
+    /// Minutes row top, fraction of the hours line height: below 1 the
+    /// two rows' boxes overlap, so the stacked glyphs interlock.
+    pub const CLASSIC_LINE: f32 = 0.74;
+    /// Step between neighbouring Classic digits, fraction of the first
+    /// digit's measured width: below 1 the pair overlaps a little.
+    pub const CLASSIC_DIGIT_STEP: f32 = 0.85;
     pub const CLASSIC_SMALL: f32 = 46.0;
     pub const CLASSIC_GAP: f32 = 14.0;
     pub const CLASSIC_SMALL_DROP: f32 = 0.18;
-    pub const HEADLINE_TIME: f32 = 104.0;
-    pub const HEADLINE_SMALL: f32 = 36.0;
-    pub const HEADLINE_GAP: f32 = 18.0;
+    /// Stacked-digits (`headline`) digits: just under the Classic
+    /// hero's size; the black weight carries the heavy sans of the
+    /// face it replaces.
+    pub const HEADLINE_DIGITS: f32 = 208.0;
+    /// Minutes row top, fraction of the hours line height: tighter
+    /// than Classic's [`CLASSIC_LINE`] by enough that the glyphs
+    /// themselves overlap — the line boxes carry leading the glyphs
+    /// don't need, so a boxes-only overlap still leaves a visible
+    /// gap between the rows (seen in the sandbox at 0.68).
+    pub const HEADLINE_LINE: f32 = 0.46;
+    /// Step between neighbouring stacked digits, fraction of a
+    /// digit's measured width: tighter than Classic's
+    /// [`CLASSIC_DIGIT_STEP`], so the front digit's ink covers —
+    /// crops — its neighbour's behind it, as in the reference face.
+    pub const HEADLINE_DIGIT_STEP: f32 = 0.68;
+    pub const HEADLINE_SMALL: f32 = 42.0;
+    pub const HEADLINE_GAP: f32 = 12.0;
+    pub const HEADLINE_SMALL_DROP: f32 = 0.18;
     pub const RING_R: f32 = 140.0;
     pub const RING_W: f32 = 7.0;
     pub const RING_TRACK_ALPHA: f32 = 0.2;
@@ -382,7 +416,6 @@ pub(super) mod face {
     pub const MIN_GAP: f32 = -0.12;
     /// Letter spacing of the supporting date lines, em.
     pub const MIN_TRACKING: f32 = 0.06;
-    pub const HEADLINE_TRACKING: f32 = 0.08;
     pub const DIM: f32 = 0.72;
     pub const SEPARATOR: &str = " · ";
     /// Weights.
@@ -557,6 +590,92 @@ pub(super) fn caps(s: &str) -> String {
     s.to_uppercase()
 }
 
+/// How a stacked-digits face (Classic, the stacked-digits
+/// `headline`) lays its hours over its minutes.
+struct StackedDigits {
+    digits: TextStyle,
+    small: TextStyle,
+    /// Minutes row top, fraction of the hours line height.
+    line: f32,
+    /// Step between neighbouring digits, fraction of a digit's width.
+    step: f32,
+    /// Gap before the superscript, physical px.
+    gap: f32,
+    /// Superscript top, fraction of the hours line height.
+    small_drop: f32,
+    /// Ink of the even places of the checkerboard.
+    even: InkRole,
+    /// Ink of the odd places.
+    odd: InkRole,
+    /// Draw every even digit before every odd one, so the odd tone
+    /// weaves over its even neighbours where the glyphs overlap.
+    weave: bool,
+}
+
+/// Hours over minutes as one measured mark per digit, stepped tight
+/// so the pair interlocks, the rows overlapped by `spec.line`, each
+/// row shifted within the wider block by `align`. The digits are
+/// Western and read left to right in both directions (as the old
+/// single-run lines did); only the superscript beside the hours
+/// (live seconds, else the AM/PM marker) flips side in RTL.
+fn stacked_digits(c: &ClockWidget, s: &ClockStrings, align: f32, rtl: bool, m: &mut dyn Measure, spec: &StackedDigits) -> Vec<Mark> {
+    let digit_row = |text: &str, row: usize, m: &mut dyn Measure| -> (Vec<Mark>, f32, f32) {
+        let count = text.chars().count();
+        let mut marks = Vec::new();
+        let mut x = 0.0;
+        let mut height: f32 = 0.0;
+        for (col, ch) in text.chars().enumerate() {
+            let digit = ch.to_string();
+            let (w, h) = m.measure(&digit, &spec.digits);
+            height = height.max(h);
+            let ink = if (row + col).is_multiple_of(2) { spec.even } else { spec.odd };
+            marks.push(Mark::new(MarkKind::Text { text: digit, style: spec.digits.clone(), x, y: 0.0, w, h }, ink));
+            x += if col + 1 < count { w * spec.step } else { w };
+        }
+        if marks.is_empty() {
+            height = m.measure("0", &spec.digits).1;
+        }
+        (marks, x, height)
+    };
+    let (mut h_marks, hw, hh) = digit_row(&s.hours, 0, m);
+    let (mut m_marks, mw, _) = digit_row(&s.minutes, 1, m);
+    let top = hh * spec.line;
+    let block_w = hw.max(mw);
+    for mark in &mut h_marks {
+        mark.shift((block_w - hw) * align, 0.0);
+    }
+    for mark in &mut m_marks {
+        mark.shift((block_w - mw) * align, top);
+    }
+    let rows = vec![h_marks, m_marks];
+    let mut marks = Vec::new();
+    if spec.weave {
+        for even in [true, false] {
+            for row in &rows {
+                for mark in row {
+                    if (mark.ink == spec.even) == even {
+                        marks.push(mark.clone());
+                    }
+                }
+            }
+        }
+    } else {
+        marks.extend(rows.into_iter().flatten());
+    }
+    // Seconds (live) or the AM/PM marker beside the hours.
+    let sup = if c.seconds { Some((s.seconds.clone(), true)) } else { s.meridiem.clone().map(|t| (t, false)) };
+    if let Some((text, live)) = sup {
+        let (w, h) = m.measure(&text, &spec.small);
+        // Seconds keep a fixed box (tabular digits): "00" wide.
+        let w = if live { m.measure("00", &spec.small).0.max(w) } else { w };
+        let x = if rtl { -spec.gap - w } else { block_w + spec.gap };
+        let mut mark = Mark::new(MarkKind::Text { text, style: spec.small.clone(), x, y: hh * spec.small_drop, w, h }, InkRole::Accent);
+        mark.live = live;
+        marks.push(mark);
+    }
+    marks
+}
+
 /// Lays out a clock `face` (not the depth faces, which have their own
 /// renderer) at `k` physical px per reference px, lines aligned by `align`.
 pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m: &mut dyn Measure) -> Composition {
@@ -566,46 +685,45 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
     let mut marks = Vec::new();
     match c.face {
         ClockFace::Classic => {
-            let digits = style(role, px(CLASSIC_DIGITS), HEAVY);
-            let (mut h_marks, (hw, hh)) = line(vec![run(&s.hours, digits.clone(), InkRole::Fg)], 0.0, 0.0, false, m);
-            let (mut m_marks, (mw, _)) = line(vec![run(&s.minutes, digits, InkRole::Fg)], 0.0, 0.0, false, m);
-            let top = hh * CLASSIC_LINE;
-            let block_w = hw.max(mw);
-            for mark in &mut h_marks {
-                mark.shift((block_w - hw) * align, 0.0);
-            }
-            for mark in &mut m_marks {
-                mark.shift((block_w - mw) * align, top);
-            }
-            let small = style(role, px(CLASSIC_SMALL), SEMIBOLD);
-            // Seconds (live) or the AM/PM marker beside the hours.
-            let sup = if c.seconds { Some((s.seconds.clone(), true)) } else { s.meridiem.clone().map(|t| (t, false)) };
-            marks.extend(h_marks);
-            marks.extend(m_marks);
-            if let Some((text, live)) = sup {
-                let (w, h) = m.measure(&text, &small);
-                // Seconds keep a fixed box (tabular digits): "00" wide.
-                let w = if live { m.measure("00", &small).0.max(w) } else { w };
-                let x = if rtl { -px(CLASSIC_GAP) - w } else { block_w + px(CLASSIC_GAP) };
-                let mut mark = Mark::new(MarkKind::Text { text, style: small, x, y: hh * CLASSIC_SMALL_DROP, w, h }, InkRole::Accent);
-                mark.live = live;
-                marks.push(mark);
-            }
+            // Two tones in a checkerboard by place: the even places take
+            // the always-dark ink (the theme ink again when a colour is
+            // chosen, as on the other two-tone faces), the odd places a
+            // pale pastel of the accent. The pair reads in both themes,
+            // and the accent still reaches the middle of the face.
+            let dark = if c.look.tone == Tone::Auto { InkRole::Dark } else { InkRole::Fg };
+            marks.extend(stacked_digits(c, s, align, rtl, m, &StackedDigits {
+                digits: style(role, px(CLASSIC_DIGITS), HEAVY),
+                small: style(role, px(CLASSIC_SMALL), SEMIBOLD),
+                line: CLASSIC_LINE,
+                step: CLASSIC_DIGIT_STEP,
+                gap: px(CLASSIC_GAP),
+                small_drop: CLASSIC_SMALL_DROP,
+                even: dark,
+                odd: InkRole::Pastel(0),
+                weave: false,
+            }));
         }
         ClockFace::Headline => {
-            // M3E: the time is the hero (emphasized), the meridiem and date
-            // are supporting labels, not the same size as the hero.
-            let big = style(role, px(HEADLINE_TIME), BOLD);
-            let small = tracked(style(role, px(HEADLINE_SMALL), MEDIUM), HEADLINE_TRACKING);
-            let mut runs = vec![run(&s.time, big, InkRole::Fg)];
-            if let Some(mer) = &s.meridiem {
-                runs.push(Run { gap: px(HEADLINE_GAP) / 3.0, ..run(mer, small.clone(), InkRole::Accent) });
-            }
-            if !s.numeric_date.is_empty() {
-                runs.push(run(SEPARATOR.trim(), small.clone(), InkRole::Accent));
-                runs.push(Run { gap: px(HEADLINE_GAP), opacity: DIM, ..run(&s.numeric_date, small.clone(), InkRole::Fg) });
-            }
-            marks.extend(line(runs, 0.0, 0.0, rtl, m).0);
+            // Bare stacked digits (no plate in the preset): the hours
+            // over the minutes, no colon, no date, woven tighter than
+            // Classic so each digit crops the neighbour behind it.
+            // Even places take the foreground ink and odd places (and
+            // the superscript) the accent: unframed, both automatic
+            // colours are sampled against the wallpaper behind the
+            // widget (`inks_for`), so each reads over any wallpaper in
+            // either theme, where Classic's always-dark/always-pale
+            // pair can vanish against a like-toned wall.
+            marks.extend(stacked_digits(c, s, align, rtl, m, &StackedDigits {
+                digits: style(role, px(HEADLINE_DIGITS), BLACK),
+                small: style(role, px(HEADLINE_SMALL), SEMIBOLD),
+                line: HEADLINE_LINE,
+                step: HEADLINE_DIGIT_STEP,
+                gap: px(HEADLINE_GAP),
+                small_drop: HEADLINE_SMALL_DROP,
+                even: InkRole::Fg,
+                odd: InkRole::Accent,
+                weave: true,
+            }));
         }
         ClockFace::Ring => {
             let (r, w) = (px(RING_R), px(RING_W));
@@ -698,52 +816,60 @@ pub struct WeatherStrings {
     pub condition: String,
     /// `Alexandria`, empty when hidden.
     pub place: String,
-    /// `Feels like 25° · Humidity 60% · 12 km/h`, empty when hidden.
-    pub details: String,
-    /// Today's range as written (`26° / 16°`, high first), empty when the
-    /// forecast carries no range for its current date.
-    pub range: String,
+    /// Humidity as written (`58%`), empty when hidden.
+    pub humidity: String,
+    /// Wind as written (`12 km/h`), empty when hidden.
+    pub wind: String,
     /// Forecast days: weekday, icon, `27° / 18°`.
     pub days: Vec<(String, &'static str, String)>,
     pub rtl: bool,
 }
 
 mod weather {
-    pub const ICON: f32 = 84.0;
-    pub const TEMP: f32 = 96.0;
+    /// The hero condition icon, centred over the temperature.
+    pub const ICON: f32 = 72.0;
+    /// The hero temperature.
+    pub const TEMP: f32 = 84.0;
+    /// The place name in the hero's second pane.
+    pub const PLACE: f32 = 28.0;
+    /// The condition in sentence case under the place.
     pub const CONDITION: f32 = 24.0;
-    /// Letter spacing of the tracked condition label, em.
-    pub const CONDITION_TRACKING: f32 = 0.14;
-    pub const SMALL: f32 = 17.0;
+    /// The humidity and wind values at the pane's foot.
+    pub const DETAIL: f32 = 20.0;
+    /// The droplet and wind glyphs before their values.
+    pub const DETAIL_ICON: f32 = 22.0;
+    /// The card's corners: Material 3 Expressive's extra-large shape.
+    pub const RADIUS: f32 = 28.0;
+    /// Air between a pane's edge and what sits in it.
+    pub const PAD_X: f32 = 24.0;
+    /// Air between the card's edge and its top and bottom lines.
+    pub const PAD_Y: f32 = 20.0;
+    /// Air between the hero icon and the temperature under it.
+    pub const ICON_TEMP_GAP: f32 = 12.0;
+    /// Air between the place and the condition under it.
+    pub const PLACE_GAP: f32 = 6.0;
+    /// Least air between the condition block and the humidity and wind
+    /// row pinned to the pane's foot; a taller first pane stretches it.
+    pub const DETAIL_GAP: f32 = 16.0;
+    /// A detail icon to the value beside it.
+    pub const DETAIL_ICON_GAP: f32 = 6.0;
+    /// Between the humidity group and the wind group.
+    pub const DETAIL_GROUP_GAP: f32 = 20.0;
+    /// Opacity of the humidity and wind row on its pane.
+    pub const DETAIL_ALPHA: f32 = 0.8;
+    /// Widest temperature before it shrinks to fit its pane, reference px.
+    pub const TEMP_MAX_W: f32 = 240.0;
+    /// Widest place, condition or detail value before it shrinks to fit
+    /// its pane, reference px.
+    pub const INFO_MAX_W: f32 = 320.0;
     pub const GAP: f32 = 18.0;
-    /// Least room between the hero temperature and its icon.
-    pub const HERO_GAP: f32 = 24.0;
-    /// Air between the card's sections (hero to condition, details to footer).
-    pub const SECTION_GAP: f32 = 16.0;
-    /// Air either side of the divider rule.
-    pub const RULE_GAP: f32 = 14.0;
-    /// Footer text (place and range) and its pin.
-    pub const FOOTER: f32 = 18.0;
-    pub const FOOTER_ICON: f32 = 20.0;
-    /// Pin to place, reference px.
-    pub const FOOTER_GAP: f32 = 8.0;
-    /// Least room between the place and the range at the footer's ends.
-    pub const FOOTER_RANGE_GAP: f32 = 20.0;
-    pub const DAYS_GAP: f32 = 22.0;
-    pub const DAY_ICON: f32 = 30.0;
-    pub const DAY_GAP: f32 = 26.0;
-    pub const DAY_ROW_GAP: f32 = 6.0;
-    pub const RULE_W: f32 = 1.0;
-    pub const RULE_ALPHA: f32 = 0.25;
     pub const COMPACT_ICON: f32 = 40.0;
     pub const COMPACT_TEMP: f32 = 40.0;
     pub const COMPACT_TEXT: f32 = 22.0;
-    /// Letter spacing of the forecast day labels, em.
-    pub const DAY_TRACKING: f32 = 0.12;
 }
 
 /// The weather widget.
-pub fn weather_widget(w: &mandara_config::desktop_widgets::WeatherWidget, s: &WeatherStrings, k: f32, align: f32, m: &mut dyn Measure) -> Composition {
+pub fn weather_widget(w: &mandara_config::desktop_widgets::WeatherWidget, s: &WeatherStrings, k: f32, _align: f32, m: &mut dyn Measure) -> Composition {
     use mandara_config::desktop_widgets::WeatherLayout;
     use weather::*;
     let px = |v: f32| v * k;
@@ -774,104 +900,97 @@ pub fn weather_widget(w: &mandara_config::desktop_widgets::WeatherWidget, s: &We
         // Drawn from the whole forecast by `super::weather_more`.
         WeatherLayout::Sentence | WeatherLayout::Disc | WeatherLayout::Hourly | WeatherLayout::Ribbon | WeatherLayout::Thermometer | WeatherLayout::HumidityRose => {}
         WeatherLayout::Hero => {
-            // The Material 3 Expressive card: the temperature and its icon
-            // spread across the hero row, the condition tracked under them,
-            // a rule, the measured details, and the place and today's
-            // range at the footer's two ends. Missing parts (no place, no
-            // details, no range) simply leave their line out. The plate
-            // behind it (the preset's, or the user's own shape) is drawn
-            // by `with_plate`.
+            // Two panes under one rounded card, split by a straight seam
+            // with no divider or gap: the temperature pane (the bar's
+            // surface tone) holds the centred icon over the big
+            // temperature, the dark pane holds the bold place over
+            // the condition in sentence case, with the humidity and
+            // wind row pinned to its foot. Missing parts (no place, no
+            // details) simply leave their line out. Automatic keeps the
+            // ink that reads on each pane; a chosen colour puts the
+            // text on the foreground ink instead, and the accent still
+            // reaches the condition icon.
+            let auto = w.look.tone == Tone::Auto;
+            let temp_ink = if auto { InkRole::OnContainer } else { InkRole::Fg };
+            let info_ink = if auto { InkRole::OnDark } else { InkRole::Fg };
+            let pad_x = px(PAD_X);
+            let pad_y = px(PAD_Y);
             let icon = px(ICON);
-            let ts = style(role, px(TEMP), face::BOLD);
-            let (tw, th) = if s.temp.is_empty() { (0.0, 0.0) } else { m.measure(&s.temp, &ts) };
-            let cs = tracked(style(role, px(CONDITION), face::BOLD), CONDITION_TRACKING);
-            let cond = caps(&s.condition);
-            let (cw, ch) = if cond.is_empty() { (0.0, 0.0) } else { m.measure(&cond, &cs) };
-            let ds = style(role, px(SMALL), face::REGULAR);
-            let (dw, dh) = if s.details.is_empty() { (0.0, 0.0) } else { m.measure(&s.details, &ds) };
-            let fs = style(role, px(FOOTER), face::MEDIUM);
-            let (pw, ph) = if s.place.is_empty() { (0.0, 0.0) } else { m.measure(&s.place, &fs) };
-            let rs = style(role, px(FOOTER), face::BOLD);
-            let (rw, rh) = if s.range.is_empty() { (0.0, 0.0) } else { m.measure(&s.range, &rs) };
-            let pin = px(FOOTER_ICON);
-            let place_w = if s.place.is_empty() { 0.0 } else { pin + px(FOOTER_GAP) + pw };
-            let has_range = !s.range.is_empty();
-            let footer_w = place_w + if !s.place.is_empty() && has_range { px(FOOTER_RANGE_GAP) } else { 0.0 } + rw;
-            let footer_h = if s.place.is_empty() && !has_range { 0.0 } else { ph.max(rh).max(pin) };
-            // The days ahead, when asked for, as columns under the card.
-            let mut cols = Vec::new();
-            for (day, ic, range) in &s.days {
-                let ks = tracked(style(role, px(SMALL), face::SEMIBOLD), DAY_TRACKING);
-                let d = caps(day);
-                let (kw, kh) = m.measure(&d, &ks);
-                let (vw, vh) = m.measure(range, &ds);
-                let col_w = kw.max(vw).max(px(DAY_ICON));
-                let mut col = vec![Mark::new(MarkKind::Text { text: d, style: ks, x: (col_w - kw) / 2.0, y: 0.0, w: kw, h: kh }, InkRole::Fg).dim(face::DIM)];
-                let iy = kh + px(DAY_ROW_GAP);
-                col.push(Mark::new(MarkKind::Icon { name: ic, x: (col_w - px(DAY_ICON)) / 2.0, y: iy, size: px(DAY_ICON) }, InkRole::Accent));
-                col.push(Mark::new(MarkKind::Text { text: range.clone(), style: ds.clone(), x: (col_w - vw) / 2.0, y: iy + px(DAY_ICON) + px(DAY_ROW_GAP), w: vw, h: vh }, InkRole::Fg));
-                cols.push((col, col_w));
+            let temp_style = style(role, px(TEMP), face::BOLD);
+            let (temp_style, (tw, th)) = if s.temp.is_empty() { (temp_style, (0.0, 0.0)) } else { fitted(&s.temp, temp_style, px(TEMP_MAX_W), m) };
+            let left_w = tw.max(icon) + 2.0 * pad_x;
+            let left_h = icon + if s.temp.is_empty() { 0.0 } else { px(ICON_TEMP_GAP) + th };
+            let place_style = style(role, px(PLACE), face::BOLD);
+            let (place_style, (pw, ph)) = if s.place.is_empty() { (place_style, (0.0, 0.0)) } else { fitted(&s.place, place_style, px(INFO_MAX_W), m) };
+            let cond_style = style(role, px(CONDITION), face::REGULAR);
+            let (cond_style, (cw, ch)) = if s.condition.is_empty() { (cond_style, (0.0, 0.0)) } else { fitted(&s.condition, cond_style, px(INFO_MAX_W), m) };
+            // The humidity and wind groups, in reading order.
+            let detail_icon = px(DETAIL_ICON);
+            let detail_style = style(role, px(DETAIL), face::MEDIUM);
+            let group_w = |vw: f32| detail_icon + px(DETAIL_ICON_GAP) + vw;
+            let mut groups: Vec<(&'static str, String, TextStyle, f32, f32)> = Vec::new();
+            for (name, value) in [("droplet", &s.humidity), ("wind", &s.wind)] {
+                if value.is_empty() {
+                    continue;
+                }
+                let (value_style, (vw, vh)) = fitted(value, detail_style.clone(), px(INFO_MAX_W), m);
+                groups.push((name, value.clone(), value_style, vw, vh));
             }
-            let days_w = if cols.is_empty() { 0.0 } else { cols.iter().map(|(_, w)| *w).sum::<f32>() + px(DAY_GAP) * (cols.len() as f32 - 1.0) };
-            let hero_w = tw + px(HERO_GAP) + icon;
-            let width = [hero_w, cw, dw, footer_w, days_w].into_iter().fold(0.0, f32::max);
-            // The reading-start edge of a `w`-wide row at the full width.
-            let start = |w: f32| if s.rtl { width - w } else { 0.0 };
-            let mut y = 0.0;
-            // Hero row: the temperature at the start, its icon at the end
-            // (the row mirrors in right-to-left text).
-            let hero_h = th.max(icon);
+            let row_w: f32 = groups.iter().map(|g| group_w(g.3)).sum::<f32>() + px(DETAIL_GROUP_GAP) * groups.len().saturating_sub(1) as f32;
+            let row_h = groups.iter().map(|g| detail_icon.max(g.4)).fold(0.0, f32::max);
+            let right_w = pw.max(cw).max(row_w) + 2.0 * pad_x;
+            let total_w = left_w + right_w;
+            let top_h = ph + ch + if !s.place.is_empty() && !s.condition.is_empty() { px(PLACE_GAP) } else { 0.0 };
+            let info_h = top_h + if row_h > 0.0 { (if top_h > 0.0 { px(DETAIL_GAP) } else { 0.0 }) + row_h } else { 0.0 };
+            let content_h = left_h.max(info_h);
+            let card_h = content_h + 2.0 * pad_y;
+            let radius = px(RADIUS).min(card_h / 2.0);
+            // The temperature pane sits at the reading-start side.
+            let temp_x = if s.rtl { total_w - left_w } else { 0.0 };
+            let info_x = if s.rtl { 0.0 } else { left_w };
+            let seam = if s.rtl { temp_x } else { temp_x + left_w };
+            // The whole card in the dark tone first, then the
+            // temperature pane over it and a square strip along the
+            // seam, so the seam stays straight while the card's outer
+            // corners keep their round.
+            marks.push(Mark::new(MarkKind::Rect { x: 0.0, y: 0.0, w: total_w, h: card_h, radius, width: 0.0 }, InkRole::Dark).flat());
+            marks.push(Mark::new(MarkKind::Rect { x: temp_x, y: 0.0, w: left_w, h: card_h, radius, width: 0.0 }, InkRole::Container).flat());
+            let strip_w = radius.min(left_w);
+            let strip_x = if s.rtl { seam } else { seam - strip_w };
+            marks.push(Mark::new(MarkKind::Rect { x: strip_x, y: 0.0, w: strip_w, h: card_h, radius: 0.0, width: 0.0 }, InkRole::Container).flat());
+            // The temperature pane: icon over temperature, centred.
+            let left_y = pad_y + (content_h - left_h) / 2.0;
+            marks.push(Mark::new(MarkKind::Icon { name: s.icon, x: temp_x + (left_w - icon) / 2.0, y: left_y, size: icon }, InkRole::Accent));
             if !s.temp.is_empty() {
-                marks.push(Mark::new(MarkKind::Text { text: s.temp.clone(), style: ts, x: start(tw), y: (hero_h - th) / 2.0, w: tw, h: th }, InkRole::Fg));
+                marks.push(Mark::new(MarkKind::Text { text: s.temp.clone(), style: temp_style, x: temp_x + (left_w - tw) / 2.0, y: left_y + icon + px(ICON_TEMP_GAP), w: tw, h: th }, temp_ink));
             }
-            marks.push(Mark::new(MarkKind::Icon { name: s.icon, x: if s.rtl { 0.0 } else { width - icon }, y: (hero_h - icon) / 2.0, size: icon }, InkRole::Accent));
-            y += hero_h;
-            if !cond.is_empty() {
-                y += px(SECTION_GAP);
-                marks.push(Mark::new(MarkKind::Text { text: cond, style: cs, x: start(cw), y, w: cw, h: ch }, InkRole::Accent));
-                y += ch;
-            }
-            let has_details = !s.details.is_empty();
-            let has_footer = footer_h > 0.0;
-            if has_details || has_footer {
-                y += px(RULE_GAP);
-                marks.push(Mark::new(MarkKind::Line { a: (0.0, y), b: (width, y), width: px(RULE_W) }, InkRole::Fg).dim(RULE_ALPHA));
-                y += px(RULE_GAP);
-                if has_details {
-                    marks.push(Mark::new(MarkKind::Text { text: s.details.clone(), style: ds, x: start(dw), y, w: dw, h: dh }, InkRole::Fg).dim(face::DIM));
-                    y += dh;
-                }
-                if has_footer {
-                    if has_details {
-                        y += px(SECTION_GAP);
-                    }
-                    if !s.place.is_empty() {
-                        let pin_x = if s.rtl { width - pin } else { 0.0 };
-                        let text_x = if s.rtl { width - pin - px(FOOTER_GAP) - pw } else { pin + px(FOOTER_GAP) };
-                        marks.push(Mark::new(MarkKind::Icon { name: "map-pin", x: pin_x, y: y + (footer_h - pin) / 2.0, size: pin }, InkRole::Accent));
-                        marks.push(Mark::new(MarkKind::Text { text: s.place.clone(), style: fs, x: text_x, y: y + (footer_h - ph) / 2.0, w: pw, h: ph }, InkRole::Fg));
-                    }
-                    if has_range {
-                        marks.push(Mark::new(MarkKind::Text { text: s.range.clone(), style: rs, x: if s.rtl { 0.0 } else { width - rw }, y: y + (footer_h - rh) / 2.0, w: rw, h: rh }, InkRole::Fg));
-                    }
-                    y += footer_h;
+            // The dark pane, start-aligned in its reading direction.
+            let start_x = |w: f32| if s.rtl { info_x + right_w - pad_x - w } else { info_x + pad_x };
+            let mut iy = pad_y;
+            if !s.place.is_empty() {
+                marks.push(Mark::new(MarkKind::Text { text: s.place.clone(), style: place_style, x: start_x(pw), y: iy, w: pw, h: ph }, info_ink));
+                iy += ph;
+                if !s.condition.is_empty() {
+                    iy += px(PLACE_GAP);
                 }
             }
-            if !cols.is_empty() {
-                y += px(DAYS_GAP);
-                if has_footer {
-                    marks.push(Mark::new(MarkKind::Line { a: (0.0, y - px(DAYS_GAP) / 2.0), b: (width, y - px(DAYS_GAP) / 2.0), width: px(RULE_W) }, InkRole::Fg).dim(RULE_ALPHA));
-                }
-                let mut x = (width - days_w).max(0.0) * align;
+            if !s.condition.is_empty() {
+                marks.push(Mark::new(MarkKind::Text { text: s.condition.clone(), style: cond_style, x: start_x(cw), y: iy, w: cw, h: ch }, info_ink).dim(face::DIM));
+            }
+            if !groups.is_empty() {
+                let row_y = card_h - pad_y - row_h;
+                let mut order: Vec<usize> = (0..groups.len()).collect();
                 if s.rtl {
-                    cols.reverse();
+                    order.reverse();
                 }
-                for (col, col_w) in cols {
-                    for mut mk in col {
-                        mk.shift(x, y);
-                        marks.push(mk);
-                    }
-                    x += col_w + px(DAY_GAP);
+                let mut gx = start_x(row_w);
+                let total = order.len();
+                for (n, idx) in order.into_iter().enumerate() {
+                    let (name, text, value_style, vw, vh) = &groups[idx];
+                    let (icon_x, value_x) = if s.rtl { (gx + vw + px(DETAIL_ICON_GAP), gx) } else { (gx, gx + detail_icon + px(DETAIL_ICON_GAP)) };
+                    marks.push(Mark::new(MarkKind::Icon { name, x: icon_x, y: row_y + (row_h - detail_icon) / 2.0, size: detail_icon }, info_ink).dim(DETAIL_ALPHA));
+                    marks.push(Mark::new(MarkKind::Text { text: text.clone(), style: value_style.clone(), x: value_x, y: row_y + (row_h - vh) / 2.0, w: *vw, h: *vh }, info_ink).dim(DETAIL_ALPHA));
+                    gx += group_w(*vw) + if n + 1 < total { px(DETAIL_GROUP_GAP) } else { 0.0 };
                 }
             }
         }
@@ -956,6 +1075,9 @@ pub fn world_clock(w: &mandara_config::desktop_widgets::WorldClockWidget, id: &s
     use world::*;
     let px = |v: f32| v * k;
     let role = w.look.font;
+    // Automatic keeps the ink that reads on the card's own plate; a chosen
+    // colour puts the text on the foreground ink instead.
+    let ink = if w.look.tone == Tone::Auto { InkRole::OnPlate } else { InkRole::Fg };
     let shown: Vec<&CityLine> = cities.iter().take(w.max_cities()).collect();
     let title_style = style(role, px(TITLE), face::SEMIBOLD);
     let city_style = style(role, px(CITY), face::MEDIUM);
@@ -998,7 +1120,7 @@ pub fn world_clock(w: &mandara_config::desktop_widgets::WorldClockWidget, id: &s
     let button = px(BUTTON);
     let button_x = end_x(button);
     let button_y = pad + (header_h - button) / 2.0;
-    marks.push(Mark::new(MarkKind::Text { text: title.to_string(), style: title_style, x: start_x(title_w), y: pad + (header_h - title_h) / 2.0, w: title_w, h: title_h }, InkRole::OnPlate));
+    marks.push(Mark::new(MarkKind::Text { text: title.to_string(), style: title_style, x: start_x(title_w), y: pad + (header_h - title_h) / 2.0, w: title_w, h: title_h }, ink));
     marks.push(Mark::new(MarkKind::Disc { c: (button_x + button / 2.0, button_y + button / 2.0), r: button / 2.0 }, InkRole::Accent).flat());
     let icon = px(BUTTON_ICON);
     marks.push(Mark::new(MarkKind::Icon { name: "plus", x: button_x + (button - icon) / 2.0, y: button_y + (button - icon) / 2.0, size: icon }, InkRole::OnAccent).flat());
@@ -1021,10 +1143,10 @@ pub fn world_clock(w: &mandara_config::desktop_widgets::WorldClockWidget, id: &s
         for (_, c, r) in columns {
             let col_w = r.name_w.max(r.time_w).max(r.note_w);
             let name = caps(&c.name);
-            marks.push(Mark::new(MarkKind::Text { text: name, style: label_style.clone(), x: x + (col_w - r.name_w) / 2.0, y, w: r.name_w, h: r.name_h }, InkRole::OnPlate).dim(face::DIM));
-            marks.push(Mark::new(MarkKind::Text { text: c.time.clone(), style: time_style.clone(), x: x + (col_w - r.time_w) / 2.0, y: y + r.name_h + px(NOTE_GAP), w: r.time_w, h: r.time_h }, InkRole::OnPlate).dim(if c.night { face::DIM } else { 1.0 }));
+            marks.push(Mark::new(MarkKind::Text { text: name, style: label_style.clone(), x: x + (col_w - r.name_w) / 2.0, y, w: r.name_w, h: r.name_h }, ink).dim(face::DIM));
+            marks.push(Mark::new(MarkKind::Text { text: c.time.clone(), style: time_style.clone(), x: x + (col_w - r.time_w) / 2.0, y: y + r.name_h + px(NOTE_GAP), w: r.time_w, h: r.time_h }, ink).dim(if c.night { face::DIM } else { 1.0 }));
             if r.note_h > 0.0 {
-                marks.push(Mark::new(MarkKind::Text { text: c.note.clone(), style: note_style.clone(), x: x + (col_w - r.note_w) / 2.0, y: y + r.name_h + r.time_h + 2.0 * px(NOTE_GAP), w: r.note_w, h: r.note_h }, InkRole::OnPlate).dim(face::DIM));
+                marks.push(Mark::new(MarkKind::Text { text: c.note.clone(), style: note_style.clone(), x: x + (col_w - r.note_w) / 2.0, y: y + r.name_h + r.time_h + 2.0 * px(NOTE_GAP), w: r.note_w, h: r.note_h }, ink).dim(face::DIM));
             }
             x += col_w + px(COL_GAP);
         }
@@ -1033,11 +1155,11 @@ pub fn world_clock(w: &mandara_config::desktop_widgets::WorldClockWidget, id: &s
             let row_h = r.time_h.max(r.block_h(k));
             let block_h = r.block_h(k);
             let name_y = y + (row_h - block_h) / 2.0;
-            marks.push(Mark::new(MarkKind::Text { text: c.name.clone(), style: city_style.clone(), x: start_x(r.name_w), y: name_y, w: r.name_w, h: r.name_h }, InkRole::OnPlate));
+            marks.push(Mark::new(MarkKind::Text { text: c.name.clone(), style: city_style.clone(), x: start_x(r.name_w), y: name_y, w: r.name_w, h: r.name_h }, ink));
             if r.note_h > 0.0 {
-                marks.push(Mark::new(MarkKind::Text { text: c.note.clone(), style: note_style.clone(), x: start_x(r.note_w), y: name_y + r.name_h + px(NOTE_GAP), w: r.note_w, h: r.note_h }, InkRole::OnPlate).dim(face::DIM));
+                marks.push(Mark::new(MarkKind::Text { text: c.note.clone(), style: note_style.clone(), x: start_x(r.note_w), y: name_y + r.name_h + px(NOTE_GAP), w: r.note_w, h: r.note_h }, ink).dim(face::DIM));
             }
-            marks.push(Mark::new(MarkKind::Text { text: c.time.clone(), style: time_style.clone(), x: end_x(r.time_w), y: y + (row_h - r.time_h) / 2.0, w: r.time_w, h: r.time_h }, InkRole::OnPlate).dim(if c.night { face::DIM } else { 1.0 }));
+            marks.push(Mark::new(MarkKind::Text { text: c.time.clone(), style: time_style.clone(), x: end_x(r.time_w), y: y + (row_h - r.time_h) / 2.0, w: r.time_w, h: r.time_h }, ink).dim(if c.night { face::DIM } else { 1.0 }));
             y += row_h + px(ROW_GAP);
         }
     }
@@ -1152,6 +1274,9 @@ fn countdown_tile(c: &CountdownWidget, t: &CountdownTileStrings, k: f32, (x, y):
     use countdown::*;
     let px = |v: f32| v * k;
     let role = c.look.font;
+    // Automatic keeps the ink that reads on the tonal tiles; a chosen
+    // colour puts their text on the foreground ink instead.
+    let ink = if c.look.tone == Tone::Auto { InkRole::OnContainer } else { InkRole::Fg };
     let label_style = tracked(style(role, px(LABEL), face::BOLD), LABEL_TRACKING);
     match t.measure {
         CountdownMeasure::Minutes => {
@@ -1166,8 +1291,8 @@ fn countdown_tile(c: &CountdownWidget, t: &CountdownTileStrings, k: f32, (x, y):
             let (label_style, (lw, lh)) = fitted(&label, label_style, tw * 0.62, m);
             let total = bh + px(INNER_GAP) + lh;
             let top = y + (th - total) / 2.0;
-            out.push(Mark::new(MarkKind::Text { text: t.big.clone(), style: big_style, x: x + (tw - bw) / 2.0, y: top, w: bw, h: bh }, InkRole::OnContainer));
-            out.push(Mark::new(MarkKind::Text { text: label, style: label_style, x: x + (tw - lw) / 2.0, y: top + bh + px(INNER_GAP), w: lw, h: lh }, InkRole::OnContainer).dim(face::DIM));
+            out.push(Mark::new(MarkKind::Text { text: t.big.clone(), style: big_style, x: x + (tw - bw) / 2.0, y: top, w: bw, h: bh }, ink));
+            out.push(Mark::new(MarkKind::Text { text: label, style: label_style, x: x + (tw - lw) / 2.0, y: top + bh + px(INNER_GAP), w: lw, h: lh }, ink).dim(face::DIM));
         }
         CountdownMeasure::Week | CountdownMeasure::Month | CountdownMeasure::Year => {
             let (fill, ink) = if t.measure == CountdownMeasure::Year {
@@ -1194,7 +1319,6 @@ fn countdown_tile(c: &CountdownWidget, t: &CountdownTileStrings, k: f32, (x, y):
         }
         CountdownMeasure::Date => {
             out.push(Mark::new(MarkKind::Rect { x, y, w: tw, h: th, radius: px(TILE_RADIUS).min(th / 2.0), width: 0.0 }, InkRole::Container));
-            let ink = InkRole::OnContainer;
             let mut ly = y + px(PAD_Y);
             if !t.label.is_empty() {
                 let label = caps(&t.label);
@@ -1400,6 +1524,207 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_classic_clock_stacks_interlocked_digits_in_two_tones() {
+        use mandara_config::desktop_widgets::Look;
+        // Fixed at k=1: a digit is 0.6 * 230 wide and 1.2 * 230 tall.
+        let digit_w = 230.0 * 0.6;
+        let line_h = 230.0 * 1.2;
+        let plain = widget(ClockFace::Classic);
+        let s = ClockStrings { hours: "10".into(), minutes: "22".into(), meridiem: None, ..strings() };
+        let c = clock(&plain, &s, 1.0, 0.0, false, &mut Fixed);
+        let marks: Vec<(&String, InkRole, (f32, f32, f32, f32))> = c
+            .marks
+            .iter()
+            .map(|m| {
+                let (text, b) = match &m.kind {
+                    MarkKind::Text { text, .. } => (text, m.bounds()),
+                    _ => panic!("digits only: {:?}", m.kind),
+                };
+                (text, m.ink, b)
+            })
+            .collect();
+        // One mark per digit, its text its own, in reading order.
+        assert_eq!(marks.iter().map(|(t, _, _)| t.as_str()).collect::<Vec<_>>(), ["1", "0", "2", "2"]);
+        // The checkerboard: dark, pale, pale, dark by place.
+        assert_eq!(marks.iter().map(|(_, ink, _)| *ink).collect::<Vec<_>>(), [InkRole::Dark, InkRole::Pastel(0), InkRole::Pastel(0), InkRole::Dark]);
+        // The step overlaps: the second digit starts inside the first's
+        // width, and the block is the steps plus the last full width.
+        let step = digit_w * face::CLASSIC_DIGIT_STEP;
+        assert!((marks[1].2.0 - step).abs() < 0.01, "step: {:?}", marks[1].2);
+        assert!((c.size.0 - (step + digit_w)).abs() < 0.01, "block width: {:?}", c.size);
+        assert!(marks[1].2.0 < marks[0].2.2, "digits overlap horizontally");
+        // The rows overlap: the minutes top sits above the hours bottom.
+        let top = line_h * face::CLASSIC_LINE;
+        assert!((marks[2].2.1 - top).abs() < 0.01, "minutes top: {:?}", marks[2].2);
+        assert!(marks[2].2.1 < marks[0].2.3 && marks[2].2.1 > marks[0].2.1, "rows overlap: {:?}", marks.iter().map(|m| m.2).collect::<Vec<_>>());
+        assert!(inside(&c));
+        // At k=2 and right to left everything still fits, the digit
+        // order is unchanged, and the superscript flips to the left.
+        let rtl_strings = ClockStrings { meridiem: Some("AM".into()), ..s.clone() };
+        let rtl = clock(&plain, &rtl_strings, 2.0, 0.0, true, &mut Fixed);
+        assert!(inside(&rtl), "rtl k=2: {:?}", rtl.size);
+        let rtl_texts: Vec<&str> = rtl
+            .marks
+            .iter()
+            .filter_map(|m| match &m.kind {
+                MarkKind::Text { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(rtl_texts, ["1", "0", "2", "2", "AM"]);
+        let sup = rtl.marks.last().expect("the superscript");
+        assert_eq!(sup.ink, InkRole::Accent);
+        assert!(!sup.live);
+        assert!(sup.bounds().0 < rtl.marks[0].bounds().0, "rtl superscript leads: {:?} vs {:?}", sup.bounds(), rtl.marks[0].bounds());
+        // A one-digit hour (12-hour mornings) does not move the block:
+        // the minutes row is already the wider one.
+        let nine = ClockStrings { hours: "9".into(), ..s.clone() };
+        let morning = clock(&plain, &nine, 1.0, 0.0, false, &mut Fixed);
+        assert_eq!(morning.marks.len(), 3, "one hour digit over two minute digits");
+        assert_eq!(morning.marks[0].ink, InkRole::Dark);
+        assert!((morning.size.0 - c.size.0).abs() < 0.01, "block width holds: {:?} vs {:?}", morning.size, c.size);
+        // Alignment still shifts the short row within the wider block.
+        let end = clock(&plain, &nine, 1.0, 1.0, false, &mut Fixed);
+        assert!((end.marks[0].bounds().0 - (step + digit_w - digit_w)).abs() < 0.01, "end-aligned hour: {:?}", end.marks[0].bounds());
+        // Seconds, when on, keep their live fixed box beside the hours
+        // and take the superscript's place, in the accent.
+        let ticking = ClockWidget { face: ClockFace::Classic, seconds: true, ..Default::default() };
+        let with_seconds = ClockStrings { meridiem: Some("AM".into()), seconds: "07".into(), ..s.clone() };
+        let secs = clock(&ticking, &with_seconds, 1.0, 0.0, false, &mut Fixed);
+        assert!(inside(&secs));
+        let live: Vec<&Mark> = secs.marks.iter().filter(|m| m.live).collect();
+        assert_eq!(live.len(), 1, "only the seconds plane is live");
+        assert_eq!(live[0].ink, InkRole::Accent);
+        let (text, w) = match &live[0].kind {
+            MarkKind::Text { text, w, .. } => (text.as_str(), *w),
+            _ => panic!("seconds text"),
+        };
+        assert_eq!(text, "07");
+        assert!((w - 46.0 * 0.6 * 2.0).abs() < 0.01, "the fixed \"00\" box: {w}");
+        assert!(live[0].bounds().0 >= step + digit_w, "seconds beside the block: {:?}", live[0].bounds());
+        assert!(!secs.marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "AM")), "no meridiem beside seconds");
+        // A chosen colour takes the even places onto the foreground ink
+        // (the two-tone faces' rule); the pale places keep the accent's
+        // pastel, so the accent still reaches the face.
+        let chosen = ClockWidget { face: ClockFace::Classic, look: Look { tone: Tone::Accent, ..Default::default() }, ..Default::default() };
+        let picked = clock(&chosen, &s, 1.0, 0.0, false, &mut Fixed);
+        assert_eq!(picked.marks.iter().map(|m| m.ink).collect::<Vec<_>>(), [InkRole::Fg, InkRole::Pastel(0), InkRole::Pastel(0), InkRole::Fg]);
+        // Every digit mark casts the widget's shadow.
+        assert!(c.marks.iter().all(|m| m.casts), "per-digit marks cast");
+    }
+
+    #[test]
+    fn the_stacked_headline_clock_weaves_two_tones_without_a_colon_or_date() {
+        use mandara_config::desktop_widgets::Look;
+        // Fixed at k=1: a digit is 0.6 * 208 wide and 1.2 * 208 tall.
+        let digit_w = 208.0 * 0.6;
+        let line_h = 208.0 * 1.2;
+        let plain = widget(ClockFace::Headline);
+        let s = ClockStrings { hours: "10".into(), minutes: "23".into(), meridiem: None, ..strings() };
+        let c = clock(&plain, &s, 1.0, 0.0, false, &mut Fixed);
+        let texts: Vec<(&String, InkRole, (f32, f32, f32, f32))> = c
+            .marks
+            .iter()
+            .map(|m| {
+                let (text, b) = match &m.kind {
+                    MarkKind::Text { text, .. } => (text, m.bounds()),
+                    _ => panic!("digits only: {:?}", m.kind),
+                };
+                (text, m.ink, b)
+            })
+            .collect();
+        // Exactly the four digits, in the woven draw order: the even
+        // places first (`1` over `3`), then the odd places (`0`, `2`),
+        // so the accent tone lies over its foreground neighbours where
+        // the glyphs overlap. No colon, no date, no percent anywhere.
+        assert_eq!(texts.iter().map(|(t, _, _)| t.as_str()).collect::<Vec<_>>(), ["1", "3", "0", "2"], "woven order: {:?}", texts);
+        assert_eq!(texts.iter().map(|(_, ink, _)| *ink).collect::<Vec<_>>(), [InkRole::Fg, InkRole::Fg, InkRole::Accent, InkRole::Accent], "checkerboard by place");
+        for (text, _, _) in &texts {
+            assert_eq!(text.chars().count(), 1, "one mark per digit: {text:?}");
+            assert!(!text.contains(':') && !text.contains('/') && !text.contains('%'), "no colon, date or percent: {text:?}");
+        }
+        // The black digits at the headline size.
+        assert!(c.marks.iter().all(|m| matches!(&m.kind, MarkKind::Text { style, .. } if style.size == face::HEADLINE_DIGITS && style.weight == face::BLACK)), "heavy stacked digits: {:?}", c.marks);
+        assert!(c.marks.iter().all(|m| m.casts), "per-digit marks cast the preset's soft shadow");
+        // The interlock: neighbours stepped inside the first digit's
+        // width, and the minutes row's top above the hours' bottom.
+        let one = texts.iter().find(|(t, _, _)| t.as_str() == "1").expect("the hour tens").2;
+        let zero = texts.iter().find(|(t, _, _)| t.as_str() == "0").expect("the hour units").2;
+        let two = texts.iter().find(|(t, _, _)| t.as_str() == "2").expect("the minute tens").2;
+        let step = digit_w * face::HEADLINE_DIGIT_STEP;
+        assert!((zero.0 - step).abs() < 0.01, "digit step: {zero:?}");
+        assert!(zero.0 < one.2, "neighbours tuck into each other");
+        let top = line_h * face::HEADLINE_LINE;
+        assert!((two.1 - top).abs() < 0.01, "minutes top: {two:?}");
+        assert!(two.1 < one.3 && two.1 > one.1, "rows overlap: {one:?} {two:?}");
+        assert!(inside(&c));
+        // A chosen colour and a custom one both reach the even digits
+        // through the foreground ink, as on Classic; the odd places
+        // and the superscript keep the accent.
+        for tone in [Tone::Accent, Tone::Custom] {
+            let chosen = ClockWidget { face: ClockFace::Headline, look: Look { tone, custom_color: "#112233".into(), ..Default::default() }, ..Default::default() };
+            let picked = clock(&chosen, &s, 1.0, 0.0, false, &mut Fixed);
+            assert_eq!(picked.marks.iter().map(|m| m.ink).collect::<Vec<_>>(), [InkRole::Fg, InkRole::Fg, InkRole::Accent, InkRole::Accent], "{tone:?}");
+        }
+        // The preset is bare: no plate behind the woven digits (a
+        // plate stays available in Studio, but the face is drawn
+        // straight on the wallpaper, like Classic's).
+        let preset = crate::desktop_plugins::clock_preset(ClockFace::Headline);
+        assert_eq!(preset.look.plate, mandara_config::desktop_widgets::Plate::None, "the preset draws no plate");
+        let framed = with_plate(clock(&preset, &s, 1.0, 0.0, false, &mut Fixed), &preset.look, 1.0, 0.0, &mut Fixed);
+        assert!(!framed.marks.iter().any(|m| matches!(m.kind, MarkKind::Plate { .. })), "no plate mark behind the digits: {:?}", framed.marks[0]);
+        assert!(inside(&framed), "digits inside their bounds: {:?}", framed.size);
+        // Alignment still shifts the short row within the block.
+        let nine = ClockStrings { hours: "9".into(), ..s.clone() };
+        let start = clock(&plain, &nine, 1.0, 0.0, false, &mut Fixed);
+        let end = clock(&plain, &nine, 1.0, 1.0, false, &mut Fixed);
+        let hour_x = |comp: &Composition| comp.marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "9")).expect("the hour").bounds().0;
+        assert!(hour_x(&start).abs() < 0.01, "start-aligned hour: {:?}", start.size);
+        assert!((hour_x(&end) - step).abs() < 0.01, "end-aligned hour shifts by the block: {:?} vs {:?}", end.marks.iter().map(|m| m.bounds()).collect::<Vec<_>>(), end.size);
+        // At k=2 and right to left everything still fits, the digit
+        // order is unchanged, and the superscript flips to the left.
+        let rtl_strings = ClockStrings { meridiem: Some("AM".into()), ..s.clone() };
+        for k in [1.0, 2.0] {
+            let rtl = clock(&plain, &rtl_strings, k, 0.0, true, &mut Fixed);
+            assert!(inside(&rtl), "rtl k={k}: {:?}", rtl.size);
+        }
+        let rtl = clock(&plain, &rtl_strings, 2.0, 0.0, true, &mut Fixed);
+        let rtl_texts: Vec<&str> = rtl.marks.iter().filter_map(|m| match &m.kind {
+            MarkKind::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        }).collect();
+        assert_eq!(rtl_texts, ["1", "3", "0", "2", "AM"]);
+        let sup = rtl.marks.last().expect("the superscript");
+        assert_eq!(sup.ink, InkRole::Accent);
+        assert!(!sup.live);
+        let first_digit = rtl.marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "1")).expect("the first digit");
+        assert!(sup.bounds().0 < first_digit.bounds().0, "rtl superscript leads: {:?} vs {:?}", sup.bounds(), first_digit.bounds());
+        // Seconds, when on, keep their live fixed box beside the hours
+        // and take the superscript's place, in the accent.
+        let ticking = ClockWidget { face: ClockFace::Headline, seconds: true, ..Default::default() };
+        let with_seconds = ClockStrings { meridiem: Some("AM".into()), seconds: "07".into(), ..s.clone() };
+        let secs = clock(&ticking, &with_seconds, 1.0, 0.0, false, &mut Fixed);
+        assert!(inside(&secs));
+        let live: Vec<&Mark> = secs.marks.iter().filter(|m| m.live).collect();
+        assert_eq!(live.len(), 1, "only the seconds plane is live");
+        assert_eq!(live[0].ink, InkRole::Accent);
+        let (text, w) = match &live[0].kind {
+            MarkKind::Text { text, w, .. } => (text.as_str(), *w),
+            _ => panic!("seconds text"),
+        };
+        assert_eq!(text, "07");
+        assert!((w - face::HEADLINE_SMALL * 0.6 * 2.0).abs() < 0.01, "the fixed \"00\" box: {w}");
+        assert!(!secs.marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "AM")), "no meridiem beside seconds");
+        // Without seconds on a 12-hour clock the superscript is the
+        // meridiem and static; on a 24-hour clock there is none.
+        let am = clock(&plain, &rtl_strings, 1.0, 0.0, false, &mut Fixed);
+        assert!(am.bounds(true).is_none(), "the meridiem is not live");
+        assert_eq!(am.marks.len(), 5, "four digits and the meridiem");
+        assert_eq!(c.marks.len(), 4, "24-hour, no seconds: digits only");
+        assert!(c.bounds(true).is_none());
+    }
+
+    #[test]
     fn every_face_lays_out_inside_its_box() {
         for face in ClockFace::ALL {
             let c = clock(&widget(face), &strings(), 2.0, 0.0, false, &mut Fixed);
@@ -1571,11 +1896,11 @@ pub(crate) mod tests {
         WeatherStrings {
             today: Some((16.0, 26.0)),
             icon: "cloud-sun",
-            temp: "24°".into(),
+            temp: "33°".into(),
             condition: "Partly cloudy".into(),
-            place: "London".into(),
-            details: "Feels like 25° · Humidity 58%".into(),
-            range: "26° / 16°".into(),
+            place: "Jakarta".into(),
+            humidity: "46%".into(),
+            wind: "9 km/h".into(),
             days: vec![("Mon".into(), "sun", "27° / 18°".into())],
             rtl: false,
         }
@@ -1603,70 +1928,151 @@ pub(crate) mod tests {
     #[test]
     fn the_hero_weather_card_orders_its_lines() {
         let c = hero(&hero_strings(), 1.0);
-        let temp = text_bounds(&c, "24°").bounds();
+        // Three fills: the whole card in the dark tone, the
+        // temperature pane in the container tone, and a square strip
+        // along the seam so the seam is straight.
+        let rects: Vec<&Mark> = c.marks.iter().filter(|m| matches!(m.kind, MarkKind::Rect { .. })).collect();
+        assert_eq!(rects.len(), 3, "full card, temperature pane, seam strip");
+        assert_eq!(rects[0].ink, InkRole::Dark);
+        assert_eq!(rects[0].bounds(), (0.0, 0.0, c.size.0, c.size.1), "the first fill is the whole card");
+        assert!(matches!(&rects[0].kind, MarkKind::Rect { radius, .. } if (*radius - weather::RADIUS).abs() < 0.01), "the card's corners are the extra-large shape");
+        assert_eq!(rects[1].ink, InkRole::Container);
+        let pane = rects[1].bounds();
+        assert_eq!(pane.0, 0.0, "the temperature pane leads in ltr");
+        assert_eq!(rects[2].ink, InkRole::Container);
+        assert!(matches!(&rects[2].kind, MarkKind::Rect { radius: 0.0, .. }), "the seam strip is square");
+        assert_eq!(rects[2].bounds().2, pane.2, "the strip ends at the seam");
+        assert_eq!(rects[2].bounds().1, 0.0);
+        assert_eq!(rects[2].bounds().3, c.size.1, "the strip runs the seam's full height");
+        // The temperature pane: the icon centred over the temperature.
+        let temp = text_bounds(&c, "33°");
         let icon = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Icon { name, .. } if *name == "cloud-sun")).expect("the condition icon");
-        // The hero row: temperature at the start, its icon at the end.
-        assert!(icon.bounds().0 > temp.0 && (icon.bounds().1 - temp.1).abs() < temp.3 - temp.1, "hero row: {temp:?} {icon:?}");
-        assert_eq!(icon.ink, InkRole::Accent);
-        // The condition, tracked capitals in bold under the hero.
-        let cond = text_bounds(&c, "PARTLY CLOUDY");
+        let (tb, ib) = (temp.bounds(), icon.bounds());
+        assert_eq!(icon.ink, InkRole::Accent, "the accent reaches the condition icon");
+        assert_eq!(temp.ink, InkRole::OnContainer, "automatic ink on the container pane");
+        let pane_cx = (pane.0 + pane.2) / 2.0;
+        assert!((ib.1 < tb.1) && ((ib.0 + ib.2) / 2.0 - pane_cx).abs() < 0.01 && ((tb.0 + tb.2) / 2.0 - pane_cx).abs() < 0.01, "icon over temperature, both centred in the pane: {ib:?} {tb:?}");
+        // The dark pane: the bold place over the sentence-case
+        // condition, start-aligned at the pane's edge.
+        let place = text_bounds(&c, "Jakarta");
+        assert_eq!(place.ink, InkRole::OnDark, "automatic ink on the dark pane");
+        let (pb, pstyle) = (place.bounds(), match &place.kind { MarkKind::Text { style, .. } => style.clone(), _ => unreachable!() });
+        assert_eq!(pstyle.weight, face::BOLD, "the place is bold");
+        let cond = text_bounds(&c, "Partly cloudy");
         let (cb, cstyle) = (cond.bounds(), match &cond.kind { MarkKind::Text { style, .. } => style.clone(), _ => unreachable!() });
-        assert!(cb.1 >= temp.3, "condition under the temperature");
-        assert!(cstyle.tracking > 0.0 && cstyle.weight == face::BOLD, "tracked bold label: {cstyle:?}");
-        // A rule between the condition and the details.
-        let details = text_bounds(&c, "Feels like 25° · Humidity 58%").bounds();
-        let rule = c.marks.iter().find_map(|m| match m.kind { MarkKind::Line { a, .. } => Some(a.1), _ => None }).expect("the divider");
-        assert!(rule > cb.3 && rule < details.1, "rule between condition and details: {rule} in {cb:?}..{details:?}");
-        // The footer: pin and place at the start, today's range at the end.
-        let pin = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Icon { name, .. } if *name == "map-pin")).expect("the place pin");
-        let place = text_bounds(&c, "London").bounds();
-        let range = text_bounds(&c, "26° / 16°").bounds();
-        assert!(pin.bounds().2 <= place.0 && place.1 >= details.3, "pin and place under the details");
-        assert!((place.0 - pin.bounds().0).abs() < place.2 - place.0, "place beside its pin");
-        assert!(range.0 > place.2 && range.1 >= details.3, "range at the footer's other end");
-        // The days ahead sit under the footer.
-        assert!(text_bounds(&c, "MON").bounds().1 > range.3);
+        assert_eq!(cond.ink, InkRole::OnDark);
+        assert!(cstyle.tracking == 0.0 && cstyle.weight == face::REGULAR, "the condition is plain sentence case: {cstyle:?}");
+        assert!(pb.1 < cb.1 && pb.3 <= cb.1, "place over condition");
+        assert!((pb.0 - cb.0).abs() < 0.01 && (pb.0 - pane.2 - weather::PAD_X).abs() < 0.01, "both start at the pane's inner edge: {pb:?} {cb:?}");
+        // Humidity and wind at the pane's foot, icon before value,
+        // with no words between them but their values.
+        let drop = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Icon { name, .. } if *name == "droplet")).expect("the droplet");
+        let wind_icon = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Icon { name, .. } if *name == "wind")).expect("the wind glyph");
+        let humidity = text_bounds(&c, "46%").bounds();
+        let wind = text_bounds(&c, "9 km/h").bounds();
+        assert!(drop.bounds().2 <= humidity.0 && drop.ink == InkRole::OnDark, "droplet before humidity");
+        assert!(wind_icon.bounds().2 <= wind.0, "wind glyph before wind");
+        assert!(humidity.0 < wind.0, "humidity leads the row");
+        assert!(humidity.1 >= cb.3 && wind.1 >= cb.3, "the row sits below the condition");
+        assert!((humidity.3 - (c.size.1 - weather::PAD_Y)).abs() < 0.01, "the row is pinned to the pane's foot: {humidity:?}");
+        // Nothing else the old face drew: no feels-like, no range, no
+        // days, no rule, no map pin.
+        let texts: Vec<&str> = c.marks.iter().filter_map(|m| match &m.kind { MarkKind::Text { text, .. } => Some(text.as_str()), _ => None }).collect();
+        assert_eq!(texts, ["33°", "Jakarta", "Partly cloudy", "46%", "9 km/h"], "only the new face's words");
+        assert!(!c.marks.iter().any(|m| matches!(m.kind, MarkKind::Line { .. } | MarkKind::Icon { name: "map-pin", .. })), "no rule and no pin");
+    }
+
+    #[test]
+    fn the_hero_weather_card_puts_a_chosen_tone_on_the_foreground_ink() {
+        let widget = mandara_config::desktop_widgets::WeatherWidget {
+            look: mandara_config::desktop_widgets::Look { tone: Tone::Accent, ..Default::default() },
+            ..Default::default()
+        };
+        let c = weather_widget(&widget, &hero_strings(), 1.0, 0.0, &mut Fixed);
+        assert_eq!(text_bounds(&c, "33°").ink, InkRole::Fg, "the temperature leaves the pane ink");
+        assert_eq!(text_bounds(&c, "Jakarta").ink, InkRole::Fg, "the place leaves the dark ink");
+        let icon = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Icon { name, .. } if *name == "cloud-sun")).expect("the condition icon");
+        assert_eq!(icon.ink, InkRole::Accent, "the accent still reaches the icon");
+        assert!(c.marks.iter().any(|m| matches!(m.kind, MarkKind::Rect { .. }) && m.ink == InkRole::Dark), "the fills stay");
     }
 
     #[test]
     fn the_hero_weather_card_mirrors_in_right_to_left() {
         let c = hero(&WeatherStrings { rtl: true, ..hero_strings() }, 1.0);
-        let temp = text_bounds(&c, "24°").bounds();
-        let icon = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Icon { name, .. } if *name == "cloud-sun")).unwrap();
-        // Temperature at the start (right), its icon at the end (left).
-        assert!(temp.2 > c.size.0 / 2.0 && icon.bounds().0 < c.size.0 / 2.0, "hero row mirrors: {temp:?} {icon:?}");
-        // Footer: pin and place lead from the right, the range trails at the left.
-        let pin = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Icon { name, .. } if *name == "map-pin")).unwrap();
-        let place = text_bounds(&c, "London").bounds();
-        let range = text_bounds(&c, "26° / 16°").bounds();
-        assert!(pin.bounds().0 >= place.2, "pin at the reading start");
-        assert!(range.2 < place.0, "range at the footer's end");
-        assert!(text_bounds(&c, "PARTLY CLOUDY").bounds().2 > c.size.0 / 2.0, "condition starts at the right");
+        // The temperature pane sits at the reading start (right), its
+        // icon centred over the temperature in it.
+        let pane = c.marks.iter().find(|m| m.ink == InkRole::Container && matches!(&m.kind, MarkKind::Rect { radius, .. } if *radius > 0.0)).expect("the temperature pane").bounds();
+        assert!(pane.0 > c.size.0 / 2.0 && (pane.2 - c.size.0).abs() < 0.01, "the pane leads from the right: {pane:?}");
+        let temp = text_bounds(&c, "33°").bounds();
+        let icon = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Icon { name, .. } if *name == "cloud-sun")).unwrap().bounds();
+        let pane_cx = (pane.0 + pane.2) / 2.0;
+        assert!(((temp.0 + temp.2) / 2.0 - pane_cx).abs() < 0.01 && ((icon.0 + icon.2) / 2.0 - pane_cx).abs() < 0.01 && icon.1 < temp.1, "icon over temperature, centred in the pane: {icon:?} {temp:?}");
+        // The square strip runs from the seam into the pane.
+        let strip = c.marks.iter().find(|m| m.ink == InkRole::Container && matches!(m.kind, MarkKind::Rect { radius: 0.0, .. })).expect("the seam strip").bounds();
+        assert_eq!(strip.0, pane.0, "the strip starts at the seam");
+        assert!(strip.2 > strip.0 && strip.2 <= pane.2, "the strip stays inside the pane: {strip:?}");
+        // The dark pane (at the left) start-aligns to its right
+        // edge: place and condition end at the same inner edge.
+        let place = text_bounds(&c, "Jakarta").bounds();
+        let cond = text_bounds(&c, "Partly cloudy").bounds();
+        assert!(place.2 < pane.0 && (place.2 - cond.2).abs() < 0.01, "place and condition end together at the pane's start edge: {place:?} {cond:?}");
+        assert!((place.2 - (pane.0 - weather::PAD_X)).abs() < 0.01, "one padding of air from the seam");
+        assert!(place.1 < cond.1, "place over condition");
+        // The foot row mirrors too: humidity leads from the right and
+        // its droplet sits after (right of) its value.
+        let drop = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Icon { name, .. } if *name == "droplet")).expect("the droplet").bounds();
+        let humidity = text_bounds(&c, "46%").bounds();
+        let wind = text_bounds(&c, "9 km/h").bounds();
+        assert!(drop.0 >= humidity.2 && humidity.0 > wind.0, "humidity leads in rtl, droplet after its value: {drop:?} {humidity:?} {wind:?}");
     }
 
     #[test]
     fn missing_weather_parts_leave_their_lines_out() {
-        // No place, details, range or days: hero and condition only, no rule.
-        let bare = WeatherStrings { place: String::new(), details: String::new(), range: String::new(), days: Vec::new(), ..hero_strings() };
+        // No place and no details: the three fills, the icon, the
+        // temperature and the condition only. The forecast days the
+        // strings still carry draw nothing on this face.
+        let bare = WeatherStrings { place: String::new(), humidity: String::new(), wind: String::new(), ..hero_strings() };
         let c = hero(&bare, 1.0);
         assert!(inside(&c));
-        assert_eq!(c.marks.len(), 3, "temperature, icon, condition: {:?}", c.marks.iter().map(|m| &m.kind).collect::<Vec<_>>());
-        assert!(!c.marks.iter().any(|m| matches!(m.kind, MarkKind::Line { .. } | MarkKind::Icon { name: "map-pin", .. })));
-        // Place hidden but range known: the range still closes the footer.
-        let placed = WeatherStrings { place: String::new(), ..hero_strings() };
-        let c = hero(&placed, 1.0);
+        assert_eq!(c.marks.len(), 6, "three fills, icon, temperature, condition: {:?}", c.marks.iter().map(|m| &m.kind).collect::<Vec<_>>());
+        assert!(!c.marks.iter().any(|m| matches!(m.kind, MarkKind::Line { .. } | MarkKind::Icon { name: "map-pin" | "droplet" | "wind", .. })), "no rule, pin or detail glyphs");
+        assert!(!c.marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "Mon")), "no forecast days on the hero face");
+        // No place: the condition takes the pane's top line.
+        assert!((text_bounds(&c, "Partly cloudy").bounds().1 - weather::PAD_Y).abs() < 0.01, "condition at the top without a place");
+        // Details off but place known: place and condition, and the
+        // foot row invents no humidity or wind.
+        let no_details = WeatherStrings { humidity: String::new(), wind: String::new(), ..hero_strings() };
+        let c = hero(&no_details, 1.0);
         assert!(inside(&c));
-        assert!(!c.marks.iter().any(|m| matches!(m.kind, MarkKind::Icon { name: "map-pin", .. })), "no pin without a place");
-        assert!(text_bounds(&c, "26° / 16°").bounds().0 > c.size.0 / 2.0);
-        // Range unknown but place known: pin and place, no invented range.
-        let ranged = WeatherStrings { range: String::new(), ..hero_strings() };
-        let c = hero(&ranged, 1.0);
-        assert!(inside(&c));
-        assert!(c.marks.iter().any(|m| matches!(m.kind, MarkKind::Icon { name: "map-pin", .. })));
-        // Unavailable weather: the dash and the words, nothing invented.
-        let gone = WeatherStrings { temp: "—".into(), condition: "Weather unavailable".into(), place: String::new(), details: String::new(), range: String::new(), days: Vec::new(), ..hero_strings() };
+        assert!(!c.marks.iter().any(|m| matches!(m.kind, MarkKind::Icon { name: "droplet" | "wind", .. })), "no detail glyphs without details");
+        assert!(text_bounds(&c, "Jakarta").bounds().1 < text_bounds(&c, "Partly cloudy").bounds().1, "place still over condition");
+        // Unavailable weather: the dash and the words in sentence
+        // case, nothing invented.
+        let gone = WeatherStrings { temp: "—".into(), condition: "Weather unavailable".into(), place: String::new(), humidity: String::new(), wind: String::new(), days: Vec::new(), ..hero_strings() };
         let c = hero(&gone, 1.0);
         assert!(inside(&c));
-        assert!(text_bounds(&c, "WEATHER UNAVAILABLE").bounds().1 > text_bounds(&c, "—").bounds().3 - 1.0);
+        assert!((text_bounds(&c, "Weather unavailable").bounds().1 - weather::PAD_Y).abs() < 0.01, "the words at the pane's top");
+        assert!(!c.marks.iter().any(|m| matches!(m.kind, MarkKind::Icon { name: "droplet" | "wind" | "map-pin", .. })), "nothing invented");
+    }
+
+    #[test]
+    fn rect_corners_bounds_include_the_stroke_and_shift_like_a_rect() {
+        // A filled per-corner rect bounds to its box; radii never reach it.
+        let filled = Mark::new(MarkKind::RectCorners { x: 10.0, y: 20.0, w: 100.0, h: 38.0, corners: [19.0, 8.0, 8.0, 19.0], width: 0.0 }, InkRole::Accent);
+        assert_eq!(filled.bounds(), (10.0, 20.0, 110.0, 58.0), "a fill bounds to its box");
+        // An outline grows by half its stroke on every side, like a Rect.
+        let outlined = Mark::new(MarkKind::RectCorners { x: 10.0, y: 20.0, w: 100.0, h: 38.0, corners: [19.0, 8.0, 8.0, 19.0], width: 1.5 }, InkRole::Fg);
+        assert_eq!(outlined.bounds(), (9.25, 19.25, 110.75, 58.75), "the stroke reaches half its width out");
+        // Shifting moves the box and keeps the per-corner radii untouched.
+        let mut moved = outlined.clone();
+        moved.shift(5.0, -3.0);
+        assert_eq!(moved.bounds(), (14.25, 16.25, 115.75, 55.75), "an outlined segment shifts by the box");
+        assert!(matches!(&moved.kind, MarkKind::RectCorners { corners, .. } if *corners == [19.0, 8.0, 8.0, 19.0]), "radii ride along");
+        let mut moved_fill = filled;
+        moved_fill.shift(-10.0, -20.0);
+        assert_eq!(moved_fill.bounds(), (0.0, 0.0, 100.0, 38.0), "a fill shifts to the origin");
+        // A composition of segments normalizes by the same bounds.
+        let comp = Composition::of(vec![outlined]);
+        assert_eq!(comp.size, (101.5, 39.5), "the stroke counts in the size");
     }
 }

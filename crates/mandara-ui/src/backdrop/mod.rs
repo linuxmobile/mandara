@@ -270,6 +270,9 @@ struct Driver {
     /// wallpaper needs to know about screens off / battery).
     watching_idle: bool,
     watching_power: bool,
+    /// The shared productivity model is observed (once a To-Do & Notes
+    /// card is placed, so its edits repaint the card).
+    watching_tasks: bool,
     /// Transition surfaces that failed in a row (none after
     /// [`overlay::FAILURES_BEFORE_OFF`]).
     overlay_failures: u32,
@@ -322,7 +325,7 @@ pub fn init_on(layer: CanvasLayer, fallback: impl FnOnce(&mut App) + 'static, cx
         fallback(cx);
         return;
     }
-    let driver = Rc::new(RefCell::new(Driver { tx, waker, outputs: Vec::new(), last: None, watching_idle: false, watching_power: false, overlay_failures: 0 }));
+    let driver = Rc::new(RefCell::new(Driver { tx, waker, outputs: Vec::new(), last: None, watching_idle: false, watching_power: false, watching_tasks: false, overlay_failures: 0 }));
     cx.set_global(GlobalBackdrop(driver));
     crate::plugins::diagnostics::set_software_wallpaper(true);
 
@@ -469,6 +472,9 @@ pub(crate) fn refresh(cx: &mut App) {
     if !scene.video_play.is_empty() || !scene.live.is_empty() || scene_has_video(&scene, &outputs) {
         watch_power(&driver, cx);
     }
+    if scene.widgets.items.iter().any(|w| matches!(w.kind, mandara_config::desktop_widgets::WidgetKind::Tasks(_))) {
+        watch_tasks(&driver, cx);
+    }
     // Live scenes pause where the desktop can't be seen, like videos.
     crate::wallpaper_playback::refresh(cx);
     let mut d = driver.borrow_mut();
@@ -503,6 +509,17 @@ fn watch_power(driver: &Rc<RefCell<Driver>>, cx: &mut App) {
         cx.observe(&p, |_, cx| refresh(cx)).detach();
         driver.borrow_mut().watching_power = true;
     }
+}
+
+/// Observes the shared productivity model (from the first To-Do & Notes
+/// card on; without one, nothing watches it for the desktop).
+fn watch_tasks(driver: &Rc<RefCell<Driver>>, cx: &mut App) {
+    if driver.borrow().watching_tasks {
+        return;
+    }
+    let Some(entity) = cx.try_global::<crate::productivity::GlobalProductivity>().map(|g| g.0.clone()) else { return };
+    cx.observe(&entity, |_, cx| refresh(cx)).detach();
+    driver.borrow_mut().watching_tasks = true;
 }
 
 /// Outputs whose video wallpaper may play now: none unless one shows a
@@ -677,6 +694,9 @@ fn widget_data(items: &[mandara_config::desktop_widgets::DesktopWidget], cfg: &m
             d.palette = theme_palette(cx);
         }
     }
+    if has(|k| matches!(k, K::Stats(_))) {
+        d.stats = Some(stats_data());
+    }
     // Only while the Screen time plugin records: otherwise the widget says
     // it's off (and how to turn it on) instead of showing stale days.
     if let Some(days) = items.iter().find_map(|w| if let K::ScreenTime(s) = &w.kind { Some(s.days) } else { None })
@@ -691,9 +711,87 @@ fn widget_data(items: &[mandara_config::desktop_widgets::DesktopWidget], cfg: &m
     if has(|k| matches!(k, K::Glance(_))) {
         d.glance = Some(crate::desktop_info::glance(cfg, prayer_on, cx));
     }
+    if has(|k| matches!(k, K::Tasks(_))) {
+        tasks_data(&mut d, items, cfg.motion.reduced(mandara_core::spring::system_reduced_motion()), cx);
+    }
     feeds_data(&mut d, items, outputs, cx);
     crate::desktop_media::retain_asked(cx);
     d
+}
+
+/// The system stats tiles' readings: the shared session sample (see
+/// [`widgets::stats_snapshot`]), re-read at most every
+/// [`widgets::STATS_SAMPLE_EVERY`] and only while a stats tile is
+/// placed. The reads are tiny `/proc` + sysfs reads on this thread,
+/// as the machine card's already are.
+fn stats_data() -> widgets::StatsInfo {
+    widgets::stats_snapshot(Instant::now())
+}
+
+/// Longest task or note title the scene carries, characters: the
+/// painter fits it to the row either way, so a longer one only costs
+/// memory and repaint hashing.
+const SNAPSHOT_TITLE_CHARS: usize = 200;
+
+/// Each To-Do & Notes card's snapshot from the shared productivity
+/// model: the counts of the list it shows (its own, else every list —
+/// as the to-do plugin's bar counter resolves a name), that list's
+/// tasks in the panel's order (open first, newest first, completed
+/// after them when shown; every list in order for "all"), and the
+/// recent notes with their topic colours. Bounded to the rows range's
+/// most, titles truncated; nothing is fabricated — empty here is empty
+/// in the model.
+fn tasks_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_widgets::DesktopWidget], reduce_motion: bool, cx: &mut App) {
+    use mandara_config::desktop_widgets::WidgetKind as K;
+    use mandara_config::widget_kinds::ranges as kr;
+    use crate::todo_lists::{Filter, SortOrder};
+    let Some(entity) = cx.try_global::<crate::productivity::GlobalProductivity>().map(|g| g.0.clone()) else { return };
+    let cap = kr::TASKS_ROWS.1 as usize;
+    let title = |s: &str| s.chars().take(SNAPSHOT_TITLE_CHARS).collect::<String>();
+    let palette = mandara_core::theme_entity(cx).read(cx).target().clone();
+    let rgb = |c: mandara_theme::Color| {
+        let [r, g, b, _] = c.to_rgba8();
+        (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b)
+    };
+    let p = entity.read(cx);
+    for w in items {
+        let K::Tasks(tw) = &w.kind else { continue };
+        let filter = p.book.filter_for(&tw.list).unwrap_or(Filter::All);
+        let (open, done) = p.book.counts(filter);
+        let ordered: Vec<&crate::productivity::Todo> = match filter {
+            Filter::List(id) => p.book.tasks(id, SortOrder::Newest).into_iter().filter(|t| !t.done || tw.show_completed).collect(),
+            Filter::All => {
+                let mut v: Vec<&crate::productivity::Todo> = Vec::new();
+                for pass in [false, true] {
+                    if pass && !tw.show_completed {
+                        break;
+                    }
+                    for l in &p.book.lists {
+                        v.extend(p.book.tasks(l.id, SortOrder::Newest).into_iter().filter(|t| t.done == pass));
+                    }
+                }
+                v
+            }
+        };
+        let tasks = ordered.iter().take(cap).map(|t| widgets::TaskItem { id: t.id, title: title(&t.text), done: t.done }).collect();
+        let notes = p
+            .notes
+            .notes
+            .iter()
+            .filter(|n| !n.text.trim().is_empty())
+            .take(cap)
+            .map(|n| widgets::NoteItem {
+                id: n.id,
+                title: title(&n.title()),
+                color: p.notes.topic(n.topic).map(|t| rgb(crate::plugins::todo::color_of(&palette, &t.color))),
+            })
+            .collect();
+        // A tab click's morph, unless motion is reduced (then the switch
+        // is instant): the painter settles it by the switch instant, and
+        // the render paths wake per frame only while it runs.
+        let morph = widgets::task_morph(&w.id, chrono::Local::now().timestamp_millis()).filter(|_| !reduce_motion);
+        d.tasks.insert(w.id.clone(), widgets::TasksInfo { done, total: open + done, tasks, notes, morph });
+    }
 }
 
 /// The fetched feeds (GitHub, rates, AI usage): each widget's last
@@ -2508,7 +2606,7 @@ fn depth_clock(host: &mut Host, out: &mut Out, scene: &Scene, text: &mut TextPai
             out.painted.halo = Some(k);
         }
     }
-    let k = key((geo.digits, &frame.lines, ink.fg.to_rgba8(), cfg.clock_style, &frame.fonts, l.size, l.line_h));
+    let k = key((geo.digits, &frame.lines, ink.fg.to_rgba8(), ink.accent.to_rgba8(), cfg.clock_style, &frame.fonts, l.size, l.line_h));
     if out.painted.digits != Some(k) && !geo.digits.is_empty() && host.paint(id, DIGITS, Place::Rect(geo.digits), None, false, true, |pm| paint::paint_digits(pm, text, geo, &input))? {
         out.painted.digits = Some(k);
     }

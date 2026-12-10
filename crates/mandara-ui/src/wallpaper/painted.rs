@@ -26,9 +26,6 @@ const SECS_PER_MINUTE: i64 = 60;
 const MS_PER_SECOND: i64 = 1000;
 /// Milliseconds in one minute (clock / date wake remainder).
 const MS_PER_MINUTE: i64 = SECS_PER_MINUTE * MS_PER_SECOND;
-/// Soft upper bound on how long we wait between frame wakes when the
-/// spinning vinyl is on the GPUI wallpaper.
-const ANIM_FRAME: Duration = Duration::from_millis(33);
 
 /// One widget's picture on the GPUI wallpaper.
 struct Layer {
@@ -52,7 +49,7 @@ impl Host {
 
     /// Positions every painted widget on this output. Behind-subject widgets
     /// come first (under the depth cut-out), then front ones. Also returns
-    /// when to wake again (minute boundary, second, animation).
+    /// when to wake again (minute boundary, second).
     pub(super) fn elements(
         &mut self,
         cfg: &ShellConfig,
@@ -80,7 +77,6 @@ impl Host {
         let now = chrono::Local::now();
         let minute = now.timestamp().div_euclid(SECS_PER_MINUTE);
         let second = now.timestamp();
-        let anim_frame = now.timestamp_millis().div_euclid(ANIM_FRAME.as_millis() as i64);
         let on_output: Vec<_> = scene.items.iter().filter(|w| w.place.shows_on(&names)).cloned().collect();
         let mut retired = Vec::new();
         self.layers.retain(|id, layer| {
@@ -93,9 +89,9 @@ impl Host {
         let text = self.painter.get_or_insert_with(TextPainter::new);
         text.set_arabic_font(&fonts.arabic);
         for w in &on_output {
-            let tick = layer_tick(w, &scene, minute, second, anim_frame);
+            let tick = layer_tick(w, &scene, minute, second, now.timestamp_millis());
             let k = cache_key((
-                (content_key(w), widgets::data_key(w, &scene), tick),
+                (content_key(w), widgets::data_key(w, &scene, now.timestamp_millis()), tick),
                 (primary.to_rgba8(), scene.surface.to_rgba8(), scene.on_surface.to_rgba8(), &fonts, lang, physical),
                 (scene.h24, scene.rtl, scene.week_start, scene.units.is_imperial(), &scene.weather),
             ));
@@ -160,17 +156,17 @@ fn cache_key(parts: impl std::hash::Hash) -> u64 {
 }
 
 /// When this widget's painted pixels must change on the GPUI path (one
-/// image holds both the software canvas's static and live planes).
-fn layer_tick(w: &mandara_config::desktop_widgets::DesktopWidget, scene: &widgets::WidgetScene, minute: i64, second: i64, anim_frame: i64) -> u64 {
+/// image holds both the software canvas's static and live planes). A tab
+/// morph ticks per frame bucket while it runs, then falls back to the
+/// minute like every other card; the system stats tiles tick per
+/// sample bucket while they show.
+fn layer_tick(w: &mandara_config::desktop_widgets::DesktopWidget, scene: &widgets::WidgetScene, minute: i64, second: i64, now_ms: i64) -> u64 {
+    if let Some(frame) = widgets::tasks_morph_frame(w, scene, now_ms) {
+        return cache_key(frame);
+    }
     match &w.kind {
         WidgetKind::Clock(c) if widgets::ticks_seconds(c) => cache_key(second),
-        WidgetKind::Media(m)
-            if m.layout == mandara_config::desktop_widgets::MediaLayout::Vinyl
-                && m.spin
-                && scene.data.media.as_ref().is_some_and(|info| info.playing) =>
-        {
-            cache_key(anim_frame)
-        }
+        WidgetKind::Stats(_) => cache_key(now_ms.div_euclid(widgets::STATS_SAMPLE_MS)),
         _ => cache_key(minute),
     }
 }
@@ -207,11 +203,15 @@ fn wake_after(scene: &widgets::WidgetScene) -> Option<Duration> {
     {
         push(&mut soon, Duration::from_millis(until_ms(MS_PER_SECOND)));
     }
-    // Animation only while this output's desktop is visible.
+    // A tab morph re-renders per frame for its few hundred ms, then never.
     if desktop_seen
-        && scene.items.iter().any(|w| matches!(&w.kind, WidgetKind::Media(m) if m.layout == mandara_config::desktop_widgets::MediaLayout::Vinyl && m.spin && scene.data.media.as_ref().is_some_and(|info| info.playing)))
+        && scene.items.iter().any(|w| widgets::tasks_morph_frame(w, scene, now.timestamp_millis()).is_some())
     {
-        push(&mut soon, ANIM_FRAME);
+        push(&mut soon, Duration::from_millis(widgets::productivity::TAB_FRAME_MS as u64));
+    }
+    // The system stats tiles re-read on their sample bucket, only while seen.
+    if desktop_seen && scene.items.iter().any(|w| matches!(w.kind, WidgetKind::Stats(_))) {
+        push(&mut soon, Duration::from_millis(until_ms(widgets::STATS_SAMPLE_MS)));
     }
     soon
 }
@@ -259,6 +259,21 @@ mod tests {
         };
         let wake = wake_after(&scene).expect("wake");
         assert!(wake <= Duration::from_millis(MS_PER_SECOND as u64), "{wake:?}");
+    }
+
+    #[test]
+    fn wake_after_asks_for_a_sample_tick_while_stats_tiles_show() {
+        use mandara_config::desktop_widgets::StatsWidget;
+        let stats = DesktopWidget { kind: WidgetKind::Stats(StatsWidget::default()), ..Default::default() };
+        let scene = widgets::WidgetScene {
+            items: vec![stats.clone()],
+            visible: vec!["DP-1".into()],
+            ..Default::default()
+        };
+        let wake = wake_after(&scene).expect("wake");
+        assert!(wake <= Duration::from_millis(widgets::STATS_SAMPLE_MS as u64), "{wake:?}");
+        let hidden = widgets::WidgetScene { items: vec![stats], ..Default::default() };
+        assert!(wake_after(&hidden).is_none(), "nor while the desktop is hidden");
     }
 
     #[test]

@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn only_gallery_scenes_get_sample_media_and_events() {
-        use mandara_config::desktop_widgets::{DateWidget, MediaWidget};
+        use mandara_config::desktop_widgets::{DateWidget, MediaWidget, TasksWidget};
         let palette = mandara_theme::engine::default_palette(true);
         let media = DesktopWidget { kind: WidgetKind::Media(MediaWidget::default()), ..Default::default() };
         let scene = sample_scene(&media, &palette, 540);
@@ -203,6 +203,11 @@ mod tests {
         let date = DesktopWidget { kind: WidgetKind::Date(DateWidget::default()), ..Default::default() };
         assert_eq!(sample_scene(&date, &palette, 540).data.events.len(), 1);
         assert!(WidgetScene::default().data.events.is_empty());
+        let tasks = DesktopWidget { id: "tasks-1".into(), kind: WidgetKind::Tasks(TasksWidget::default()), ..Default::default() };
+        let scene = sample_scene(&tasks, &palette, 540);
+        let sample = scene.data.tasks.get("tasks-1").expect("the gallery card gets its sample");
+        assert_eq!((sample.done, sample.total, sample.tasks.len(), sample.notes.len()), (1, 3, 3, 2));
+        assert!(WidgetScene::default().data.tasks.is_empty(), "live scenes never get sample tasks");
     }
 
     #[test]

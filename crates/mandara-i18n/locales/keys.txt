@@ -1023,6 +1023,7 @@ Buttons apps attach, like Reply or Open
 Buttons in panels, the sidebar, the main menu and Studio, and the round icon buttons. Filled buttons stay the main action in every design
 Buttons straight on the bar, or on a tray of the dock's classic or liquid glass
 Buy me a coffee on Ko-fi
+Buy milk
 By choosing an empty password, your stored passwords will not be safely encrypted. They will be accessible by anyone with access to your files (preview)
 By name
 Bytes · MB/s
@@ -1052,6 +1053,7 @@ Calculator
 Calculators float
 Calendar
 Calendar card
+Call the bank
 Calls (headset)
 Camera
 Camera check interval
@@ -2390,7 +2392,6 @@ Feeds · Reading
 Feeds · Refreshing
 Feeds · Sidebar card
 Feels
-Feels like {temp}
 Felucca drift
 Fetch
 Fetch every calendar again now
@@ -2851,7 +2852,6 @@ Grid
 Grid columns
 Grid icon size
 Grid shows app icons while browsing and while you type plain words; prefixed searches stay a list
-Grooves
 Group
 Group capsules
 Group results
@@ -2887,7 +2887,6 @@ Header bar
 Header position
 Header size
 Heading above the password field; {user} inserts your name (empty uses your display name)
-Headline
 Headphones
 Heads up
 Headset
@@ -3101,7 +3100,6 @@ How windows open, close, move and switch workspaces; written only to Mandara's d
 Hue shift
 Humidity
 Humidity rose
-Humidity {n}%
 Hybrid
 Hyper
 Hyprland
@@ -3639,6 +3637,7 @@ List exited and created containers below the running ones
 List mice, keyboards and headsets that report a battery
 List minimized windows too (switching restores them)
 List name
+List name or id (empty: all lists)
 List plugins with origin and enablement
 List the configured translation provider's languages
 List the motion presets, how each feels and which one is in use
@@ -4367,6 +4366,7 @@ No Plymouth
 No QR code found in that area
 No Steam Workshop folders found.
 No Studio look named {name}.
+No To-Do & Notes widget {id}
 No VPN named "{name}"
 No VPNs yet
 No Wallhaven results
@@ -4584,6 +4584,7 @@ No supported filesystems found
 No surah or ayah {reference} (try 2, 2:255, 2:255-260 or al-baqara)
 No system generations found
 No system update is running
+No task {id}
 No tasks yet
 No terminal found — choose one in Studio → Applications
 No terminal found — set one in Studio → Plugins → Updates
@@ -5250,6 +5251,7 @@ Play, pause, skip and seek media
 Playback speed for this surface; zero applies transitions instantly
 Playback speed of the menu; zero opens and closes it at once
 Playback state, levels, preset and sleep timer
+Player card
 Playful springs that swing past and back
 Playful, bright cursors in bold colors
 Playing
@@ -5397,6 +5399,7 @@ Procedural wallpapers and seamless video loops, made on your machine in any size
 Process hunter
 Processes
 Processor
+Processor, memory and battery as three tiles
 Productive
 Productivity
 Profile
@@ -5617,7 +5620,6 @@ Record a region
 Record a window
 Record history
 Record images
-Record player
 Record region
 Record screen
 Record screen time
@@ -5919,7 +5921,7 @@ Room for the latest notification before it trails off
 Room for the network's name before it trails off
 Rose
 Rose Gold
-Rose evening glass: headline clock, media card and glass pills.
+Rose evening glass: stacked clock, media card and glass pills.
 Rosé Pine
 Rotates every hue of the palette
 Rotation
@@ -6384,6 +6386,7 @@ Shell text language
 Shelves and their items (and closed shelves you can restore)
 Shift
 Shifts every token's lightness
+Shopping list
 Short break
 Short break length
 Short sounds from your sound theme for the events below
@@ -6680,6 +6683,7 @@ Square dots
 Squircle
 Stack
 Stacked
+Stacked digits
 Stacking
 Stacks
 Stacks & Trash
@@ -6917,6 +6921,7 @@ System process
 System services
 System sound
 System sound, the microphone or both (mixed into one track)
+System stats
 System tools
 System tray
 System units · changes ask for your password
@@ -7133,6 +7138,7 @@ The bar's main menu
 The bar, the lock screen and prayer times all follow the clock, so they show the wrong time there.
 The battery is nearly empty. Plug in the charger to cancel.
 The battery reading turns coral at or below this charge
+The battery tile shows only on a machine with a battery.
 The battery's percentage beside its icon
 The bell and its badge, or the latest notification's app and summary with the count (anyone looking at your screen can read it)
 The big clock on the lock screen
@@ -7191,8 +7197,8 @@ The contract (WIT)
 The corner family of cards in panels, the sidebar and Studio; Corner roundness still sets their size
 The corner family of cards; Corner roundness still sets their size
 The cover as a screen of dots
+The cover beside the track and its buttons
 The cover cut to a new shape for every track
-The cover on a turning record
 The current NixOS system generation could not be identified.
 The current recipe (style, seed, palette and every parameter)
 The current time, in milliseconds since the Unix epoch.
@@ -7680,6 +7686,7 @@ Thumbnails and Wallhaven previews; they rebuild on demand.
 Thumbnails and post pictures, decoded at the size they're shown; off loads text only
 Thunderstorm
 Thunderstorms around. Better stay in.
+Tick and delete tasks on the card, or click a note to open it. Adding happens in the panel, with the card's +.
 Ticks
 Tide
 Tile
@@ -7724,7 +7731,10 @@ To get
 To start Mandara with Aqueous, add {command} to Aqueous's own startup settings.
 To start Mandara with COSMIC, add {command} in COSMIC Settings → Applications → Startup applications.
 To start Mandara with labwc, add the line “{command} &” to ~/.config/labwc/autostart.
+To-Do & Notes
+To-Do {done}/{total}
 To-do
+To-dos aren't available
 Today
 Today · stays on this computer
 Today's events disappear once they end
@@ -7807,6 +7817,7 @@ Trigger size
 Trim is unavailable for this filesystem or mount.
 Trim unused blocks
 Trimming unused blocks…
+Trip ideas
 True OLED onyx with precious warm gold and emerald speculars.
 Trust a device (it may connect by itself and is auto-connected)
 Trusted
@@ -7885,7 +7896,6 @@ Turn the wallpaper slideshow on or off, or set its interval (minutes, or 30m, 2h
 Turning on and off
 Turning on and off, including automatically
 Turning the launcher on, dimming the screen, the keyboard and how apps start
-Turns while playing
 Twelve
 Twelve looks, each with its own controls. Previews use your palette and seed.
 Twenty past {hour}
@@ -8274,6 +8284,7 @@ Warning before the action
 Wash strength
 Washi tape
 Watches your sites and services and tells you when one goes down
+Water the plants
 Watercolour bleed from the lines
 Wave at night, Lotus in daylight.
 Wave detail
@@ -8622,6 +8633,7 @@ Your tailnet: this device, exit node and peers with their paths
 Your templates
 Your theme's colours; a click copies one
 Your time in each app shows up here as you use them
+Your to-do list and recent notes: tick, delete and open one where it sits
 Your translation appears here
 Your wallpaper, an image of your choice or a solid color
 Your wallpaper, frosted, behind the side bars; lower the opacity to see it

@@ -15,7 +15,7 @@ use mandara_services::desktop_feeds::{ContributionDay, DayTokens, Rates};
 use mandara_services::prayer::Prayer;
 use mandara_theme::MandaraPalette;
 
-use super::super::{Feed, FetchInfo, GlanceInfo, PrayerInfo, ScreenInfo, WidgetScene, feeds};
+use super::super::{Feed, FetchInfo, GlanceInfo, NoteItem, PrayerInfo, ScreenInfo, StatsInfo, TaskItem, TasksInfo, WidgetScene, feeds};
 
 /// The sample machine: the sandbox's demo identity and plausible parts.
 const USER: &str = "demo";
@@ -79,16 +79,19 @@ pub(super) fn prepare(widget: &mut DesktopWidget) {
 
 /// Whether a widget's preview shows sample data (Studio labels it).
 pub fn has_sample(kind: &WidgetKind) -> bool {
-    matches!(kind, WidgetKind::Fetch(_) | WidgetKind::ScreenTime(_) | WidgetKind::Prayer(_) | WidgetKind::Glance(_) | WidgetKind::Github(_) | WidgetKind::Currency(_) | WidgetKind::AiUsage(_))
+    matches!(kind, WidgetKind::Fetch(_) | WidgetKind::Stats(_) | WidgetKind::ScreenTime(_) | WidgetKind::Prayer(_) | WidgetKind::Glance(_) | WidgetKind::Github(_) | WidgetKind::Currency(_) | WidgetKind::AiUsage(_) | WidgetKind::Tasks(_))
 }
 
 /// Fills `scene` with the example `widget` shows. A feed that still needs
 /// setting up (no GitHub user, fetching off) keeps its empty state, so a
 /// preview of your own widget shows what it will really say.
-pub fn populate(scene: &mut WidgetScene, widget: &DesktopWidget, _palette: Option<&MandaraPalette>, _picture_px: u32) {
+pub fn populate(scene: &mut WidgetScene, widget: &DesktopWidget, palette: Option<&MandaraPalette>, _picture_px: u32) {
     let d = &mut scene.data;
     match &widget.kind {
         WidgetKind::Fetch(_) => d.fetch = Some(fetch()),
+        // The mockup's readings: a quiet processor, a fifth of the
+        // memory, a battery a little over half.
+        WidgetKind::Stats(_) => d.stats = Some(StatsInfo { cpu: Some(0.01), mem: Some(0.20), battery: Some(58) }),
         WidgetKind::ScreenTime(s) => d.screen = Some(screen(count(s.days, ranges::SCREEN_DAYS) as usize)),
         WidgetKind::Prayer(_) => d.prayer = Some(prayer()),
         WidgetKind::Glance(_) => d.glance = Some(GlanceInfo { icon: "bell", text: tf("{count} unread notifications", &[("count", &UNREAD)]).to_string(), action: None }),
@@ -101,7 +104,35 @@ pub fn populate(scene: &mut WidgetScene, widget: &DesktopWidget, _palette: Optio
         WidgetKind::AiUsage(a) if a.read_logs => {
             d.ai_usage.insert(widget.id.clone(), ready(tokens()));
         }
+        WidgetKind::Tasks(_) => {
+            d.tasks.insert(widget.id.clone(), sample_tasks(palette));
+        }
         _ => {}
+    }
+}
+
+/// The sample to-do and notes list a gallery picture shows: three tasks
+/// (one done) and two notes, in the theme's primary as the first note's
+/// topic colour when a palette is at hand. Labelled preview data only;
+/// a live scene never gets it.
+fn sample_tasks(palette: Option<&MandaraPalette>) -> TasksInfo {
+    let rgb = |c: mandara_theme::Color| {
+        let [r, g, b, _] = c.to_rgba8();
+        (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b)
+    };
+    TasksInfo {
+        done: 1,
+        total: 3,
+        tasks: vec![
+            TaskItem { id: 1, title: t("Buy milk").into(), done: false },
+            TaskItem { id: 2, title: t("Call the bank").into(), done: false },
+            TaskItem { id: 3, title: t("Water the plants").into(), done: true },
+        ],
+        notes: vec![
+            NoteItem { id: 1, title: t("Shopping list").into(), color: palette.map(|p| rgb(p.primary)) },
+            NoteItem { id: 2, title: t("Trip ideas").into(), color: None },
+        ],
+        morph: None,
     }
 }
 
@@ -181,17 +212,19 @@ fn tokens() -> std::collections::BTreeMap<chrono::NaiveDate, DayTokens> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mandara_config::desktop_widgets::{AiUsageWidget, CurrencyWidget, FetchWidget, GithubWidget, GlanceWidget, PrayerWidget, ScreenTimeWidget, SearchWidget};
+    use mandara_config::desktop_widgets::{AiUsageWidget, CurrencyWidget, FetchWidget, GithubWidget, GlanceWidget, PrayerWidget, ScreenTimeWidget, SearchWidget, StatsWidget, TasksWidget};
 
-    fn kinds() -> [WidgetKind; 7] {
+    fn kinds() -> [WidgetKind; 9] {
         [
             WidgetKind::Fetch(FetchWidget::default()),
+            WidgetKind::Stats(StatsWidget::default()),
             WidgetKind::ScreenTime(ScreenTimeWidget::default()),
             WidgetKind::Prayer(PrayerWidget::default()),
             WidgetKind::Glance(GlanceWidget::default()),
             WidgetKind::Github(GithubWidget::default()),
             WidgetKind::Currency(CurrencyWidget::default()),
             WidgetKind::AiUsage(AiUsageWidget::default()),
+            WidgetKind::Tasks(TasksWidget::default()),
         ]
     }
 
@@ -216,6 +249,10 @@ mod tests {
         assert!(r.rates.values().all(|v| *v > 0.0) && r.rates.contains_key("EGP"));
         let t = tokens();
         assert!(t.get(&Local::now().date_naive()).is_some_and(|d| d.total() > 0));
+        let tasks = sample_tasks(None);
+        assert_eq!((tasks.done, tasks.total, tasks.tasks.len(), tasks.notes.len()), (1, 3, 3, 2));
+        assert!(tasks.tasks.iter().all(|task| !task.title.trim().is_empty()) && tasks.tasks.iter().any(|task| task.done) && tasks.tasks.iter().any(|task| !task.done), "sample tasks show both states");
+        assert!(tasks.notes.iter().all(|note| !note.title.trim().is_empty()));
     }
 
     #[test]
@@ -228,12 +265,12 @@ mod tests {
             let mut scene = WidgetScene::default();
             populate(&mut scene, &widget, Some(&palette), 400);
             let d = &scene.data;
-            let filled = d.fetch.is_some() || d.screen.is_some() || d.prayer.is_some() || d.glance.is_some() || !d.github.is_empty() || !d.rates.is_empty() || !d.ai_usage.is_empty();
+            let filled = d.fetch.is_some() || d.stats.is_some() || d.screen.is_some() || d.prayer.is_some() || d.glance.is_some() || !d.github.is_empty() || !d.rates.is_empty() || !d.ai_usage.is_empty() || !d.tasks.is_empty();
             assert!(filled, "{:?} has no sample", widget.kind.id());
         }
         assert!(!has_sample(&WidgetKind::Search(SearchWidget::default())));
         let live = WidgetScene::default().data;
-        assert!(live.fetch.is_none() && live.screen.is_none() && live.prayer.is_none() && live.glance.is_none() && live.github.is_empty());
+        assert!(live.fetch.is_none() && live.stats.is_none() && live.screen.is_none() && live.prayer.is_none() && live.glance.is_none() && live.github.is_empty() && live.tasks.is_empty());
     }
 
     /// Paints every info kind's gallery picture with the real painters, in
@@ -262,7 +299,10 @@ mod tests {
                 }
                 assert!(x1 > x0 && y1 > y0, "{name}: empty thumbnail");
                 let fill = ((x1 - x0) as f32 / size.0 as f32).max((y1 - y0) as f32 / size.1 as f32);
-                assert!(fill > 0.75, "{name}: fills only {fill:.2} of its tile");
+                // The stats tiles are a wide, short row: in a squarer
+                // tile they fill its width's share, not three quarters.
+                let least = if name == "stats" { 0.3 } else { 0.75 };
+                assert!(fill > least, "{name}: fills only {fill:.2} of its tile");
                 if let Some(dir) = std::env::var_os("MANDARA_INFO_PREVIEW_DUMP") {
                     let dir = std::path::PathBuf::from(dir);
                     std::fs::create_dir_all(&dir).unwrap();

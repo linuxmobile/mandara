@@ -4,7 +4,7 @@
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 use chrono::{DateTime, Local, NaiveTime, Timelike as _};
-use mandara_config::desktop_widgets::{FetchLayout, FetchWidget, GlanceWidget, PrayerLayout, PrayerWidget, ScreenTimeWidget, SearchWidget};
+use mandara_config::desktop_widgets::{FetchLayout, FetchWidget, GlanceWidget, PlateShape, PrayerLayout, PrayerWidget, ScreenTimeWidget, SearchWidget, StatsMeasure, StatsWidget, Tone};
 use mandara_config::widget_kinds::{count, ranges};
 use mandara_core::shape::Shape;
 use mandara_i18n::tk;
@@ -14,7 +14,7 @@ use super::frame::shape_of;
 use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
 use super::lingo::Lingo;
 use super::empty::{self, Empty};
-use super::{FetchInfo, GlanceInfo, PrayerInfo, ScreenInfo};
+use super::{FetchInfo, GlanceInfo, PrayerInfo, ScreenInfo, StatsInfo};
 
 /// Reference sizes.
 const TEXT: f32 = 17.0;
@@ -60,6 +60,23 @@ const SWATCHES: usize = 8;
 const MINUTES_PER_DAY: f32 = 1440.0;
 const SECS_PER_MINUTE: i64 = 60;
 const MINUTES_PER_HOUR: i64 = 60;
+
+/// The system stats tiles: one rounded tile per picked measure (like
+/// the countdown's tiles), reference px. The badge is a scalloped
+/// cookie, the one shape for all three tiles; the percent is the
+/// countdown dates' big black number, a little larger.
+const STATS_TILE_W: f32 = 190.0;
+const STATS_TILE_H: f32 = 168.0;
+const STATS_TILE_GAP: f32 = 12.0;
+const STATS_TILE_RADIUS: f32 = 28.0;
+const STATS_TILE_PAD: f32 = 20.0;
+const STATS_BADGE: f32 = 40.0;
+/// The badge glyph as a share of the badge.
+const STATS_BADGE_GLYPH: f32 = 0.55;
+const STATS_PERCENT: f32 = 48.0;
+const STATS_LABEL: f32 = 16.0;
+const STATS_LABEL_TRACKING: f32 = 0.14;
+const STATS_INNER_GAP: f32 = 6.0;
 
 /// `9 h 2 min` / `14 min` for a span of minutes.
 fn span(minutes: i64, l: &Lingo) -> String {
@@ -214,6 +231,74 @@ pub fn fetch(w: &FetchWidget, f: &FetchInfo, palette: &[(String, u32)], l: &Ling
             let (x0, _, x1, _) = mk.bounds();
             mk.shift(width - x1 - x0, 0.0);
         }
+    }
+    Composition::of(marks)
+}
+
+/// Processor, memory and battery as a group of tiles. One tile per
+/// picked measure that has a reading, in a row in picked order
+/// (mirrored right to left): each tile is a tonal card with its glyph
+/// in a scalloped cookie badge at the reading-end top corner and its
+/// percent big at the reading-start foot over its name. A measure with
+/// no reading leaves no tile (no battery on a desktop, no CPU on the
+/// first sample); with none at all the composition is empty.
+pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, k: f32, m: &mut dyn Measure) -> Composition {
+    let px = |v: f32| v * k;
+    // (icon, percent as written, label key) per measure with a reading.
+    // The battery is an integer percent, written whole (its fraction
+    // would floor a hair under through the shared percent formatter);
+    // the fractions go through it, in the widget's digits.
+    let shown: Vec<(&'static str, String, &'static str)> = w
+        .measures()
+        .iter()
+        .filter_map(|&measure| match measure {
+            StatsMeasure::Cpu => s.cpu.map(|f| ("cpu", super::progress::percent(f, l), tk("CPU"))),
+            StatsMeasure::Memory => s.mem.map(|f| ("memory", super::progress::percent(f, l), tk("RAM"))),
+            StatsMeasure::Battery => s.battery.map(|b| ("battery", l.digits(format!("{b}%")), tk("Battery"))),
+        })
+        .collect();
+    let n = shown.len();
+    if n == 0 {
+        return Composition::default();
+    }
+    let (tw, th, gap, pad) = (px(STATS_TILE_W), px(STATS_TILE_H), px(STATS_TILE_GAP), px(STATS_TILE_PAD));
+    let role = w.look.font;
+    // Automatic keeps the ink that reads on the tonal tiles; a chosen
+    // colour puts their text on the foreground ink instead (the
+    // countdown tiles' rule).
+    let ink = if w.look.tone == Tone::Auto { InkRole::OnContainer } else { InkRole::Fg };
+    // One fixed shape for every badge: a kind of thing, one shape.
+    let shape = shape_of(PlateShape::Cookie, &w.look, k);
+    let badge = px(STATS_BADGE);
+    let glyph = badge * STATS_BADGE_GLYPH;
+    let label_style = tracked(style(role, px(STATS_LABEL), face::BOLD), STATS_LABEL_TRACKING);
+    let mut marks = Vec::new();
+    for (i, (icon, percent, label_key)) in shown.iter().enumerate() {
+        let col = if l.rtl { n - 1 - i } else { i };
+        let x = col as f32 * (tw + gap);
+        marks.push(Mark::new(MarkKind::Rect { x, y: 0.0, w: tw, h: th, radius: px(STATS_TILE_RADIUS).min(th / 2.0), width: 0.0 }, InkRole::Container));
+        // The badge at the reading-end corner, its glyph centred in it:
+        // a light pastel fill (from the accent) with dark ink on paper.
+        let bx = if l.rtl { x + pad } else { x + tw - pad - badge };
+        marks.push(Mark::new(MarkKind::Shaped { x: bx, y: pad, w: badge, h: badge, shape, width: 0.0 }, InkRole::Pastel(0)));
+        marks.push(Mark::new(MarkKind::Icon { name: *icon, x: bx + (badge - glyph) / 2.0, y: pad + (badge - glyph) / 2.0, size: glyph }, InkRole::OnPaper));
+        // The percent over its name at the reading-start foot, shrunk
+        // until the percent fits the tile's padded width.
+        let mut pct_style = style(role, px(STATS_PERCENT), face::BLACK);
+        let (mut bw, mut bh) = m.measure(percent, &pct_style);
+        let avail = tw - 2.0 * pad;
+        if bw > avail && avail > 0.0 {
+            pct_style.size *= avail / bw;
+            let fitted = m.measure(percent, &pct_style);
+            bw = fitted.0;
+            bh = fitted.1;
+        }
+        let label = caps(&l.word(label_key));
+        let (lw, lh) = m.measure(&label, &label_style);
+        let start_x = |wid: f32| if l.rtl { x + tw - pad - wid } else { x + pad };
+        let label_y = th - pad - lh;
+        marks.push(Mark::new(MarkKind::Text { text: percent.clone(), style: pct_style, x: start_x(bw), y: label_y - px(STATS_INNER_GAP) - bh, w: bw, h: bh }, ink));
+        marks.push(Mark::new(MarkKind::Text { text: label, style: label_style.clone(), x: start_x(lw), y: label_y, w: lw, h: lh }, ink).dim(face::DIM));
     }
     Composition::of(marks)
 }
@@ -565,5 +650,79 @@ mod tests {
         let c = screen_time(&ScreenTimeWidget::default(), Some(&quiet), &l(), 1.0, &mut Fixed);
         assert!(!texts(&c).iter().any(|t| t.contains("0 min")), "no zero total on an empty day");
         assert_eq!(prayer_off().setup.as_deref(), Some("plugins/prayer-times"));
+    }
+
+    fn tile_rects(c: &Composition) -> Vec<(f32, f32, f32, f32)> {
+        c.marks
+            .iter()
+            .filter(|mk| mk.ink == InkRole::Container && matches!(mk.kind, MarkKind::Rect { width: 0.0, .. }))
+            .map(|mk| mk.bounds())
+            .collect()
+    }
+
+    fn icon_names(c: &Composition) -> Vec<&'static str> {
+        c.marks.iter().filter_map(|mk| match &mk.kind { MarkKind::Icon { name, .. } => Some(*name), _ => None }).collect()
+    }
+
+    #[test]
+    fn stats_tiles_lay_out_their_readings_in_a_row() {
+        let s = StatsInfo { cpu: Some(0.01), mem: Some(0.20), battery: Some(58) };
+        for k in [1.0, 2.0] {
+            let c = stats(&StatsWidget::default(), &s, &l(), k, &mut Fixed);
+            assert_eq!(tile_rects(&c).len(), 3, "k={k}: three tiles");
+            let rects = tile_rects(&c);
+            assert!(rects[0].2 < rects[1].0 && rects[1].2 < rects[2].0, "k={k}: increasing x: {rects:?}");
+            assert!(rects.iter().all(|r| (r.1 - rects[0].1).abs() < 0.01), "k={k}: one row");
+            for wanted in ["1%", "20%", "58%", "CPU", "RAM", "BATTERY"] {
+                assert!(texts(&c).iter().any(|t| t == wanted), "k={k}: {wanted} in {:?}", texts(&c));
+            }
+            assert_eq!(icon_names(&c), ["cpu", "memory", "battery"], "k={k}");
+            let badges: Vec<&Mark> = c.marks.iter().filter(|mk| matches!(mk.kind, MarkKind::Shaped { .. })).collect();
+            assert_eq!(badges.len(), 3, "k={k}: a badge per tile");
+            assert!(badges.iter().all(|b| b.ink == InkRole::Pastel(0)), "k={k}: pastel badges");
+            // Every mark is finite and inside the composition.
+            assert!(c.size.0 > 0.0 && c.size.1 > 0.0, "k={k}: {:?}", c.size);
+            for mk in &c.marks {
+                let b = mk.bounds();
+                assert!(b.iter().all(|v| v.is_finite()), "k={k}: {mk:?}");
+                assert!(b.0 >= -0.01 && b.1 >= -0.01 && b.2 <= c.size.0 + 0.01 && b.3 <= c.size.1 + 0.01, "k={k}: {mk:?}");
+            }
+            // The badge sits at the reading-end (right, in English) and
+            // its glyph inside it.
+            let cpu_icon = c.marks.iter().find(|mk| matches!(&mk.kind, MarkKind::Icon { name: "cpu", .. })).expect("the cpu glyph");
+            let (ic0, _, ic1, _) = cpu_icon.bounds();
+            let tile = rects[0];
+            assert!(ic0 > (tile.0 + tile.2) / 2.0 && ic1 <= tile.2 + 0.01, "k={k}: badge at the tile's end: {ic0}..{ic1} in {tile:?}");
+        }
+        // A picked subset shows only its tile.
+        let one = StatsWidget { tiles: vec![StatsMeasure::Memory], ..Default::default() };
+        let c = stats(&one, &s, &l(), 1.0, &mut Fixed);
+        assert_eq!(tile_rects(&c).len(), 1);
+        assert_eq!(texts(&c), ["20%", "RAM"]);
+        assert_eq!(icon_names(&c), ["memory"]);
+        // No reading, no tile: a desktop has no battery, the first
+        // sample has no CPU, and with nothing read the group is empty.
+        let desk = stats(&StatsWidget::default(), &StatsInfo { battery: None, ..s }, &l(), 1.0, &mut Fixed);
+        assert_eq!(tile_rects(&desk).len(), 2);
+        assert!(!texts(&desk).iter().any(|t| t == "BATTERY"));
+        let first = stats(&StatsWidget::default(), &StatsInfo { cpu: None, ..s }, &l(), 1.0, &mut Fixed);
+        assert!(!texts(&first).iter().any(|t| t == "CPU"), "no faked first CPU percent: {:?}", texts(&first));
+        let none = stats(&StatsWidget::default(), &StatsInfo::default(), &l(), 1.0, &mut Fixed);
+        assert_eq!(none.size, (0.0, 0.0));
+        assert!(none.marks.is_empty());
+        // Right to left the row mirrors and each badge flips to the
+        // tile's end (its left).
+        let rtl = Lingo::of(&Default::default(), true);
+        let c = stats(&StatsWidget::default(), &s, &rtl, 1.0, &mut Fixed);
+        let rects = tile_rects(&c);
+        assert!(rects[0].0 > rects[2].0, "rtl: the first tile leads from the right: {rects:?}");
+        let cpu_tile = rects.iter().copied().reduce(|a, b| if a.0 > b.0 { a } else { b }).expect("the cpu tile");
+        let cpu_icon = c.marks.iter().find(|mk| matches!(&mk.kind, MarkKind::Icon { name: "cpu", .. })).expect("the cpu glyph");
+        let (_, _, ic1, _) = cpu_icon.bounds();
+        assert!(ic1 < (cpu_tile.0 + cpu_tile.2) / 2.0, "rtl: the badge flipped to the tile's left end: {ic1} in {cpu_tile:?}");
+        for mk in &c.marks {
+            let b = mk.bounds();
+            assert!(b.0 >= -0.01 && b.1 >= -0.01 && b.2 <= c.size.0 + 0.01 && b.3 <= c.size.1 + 0.01, "rtl: {mk:?}");
+        }
     }
 }

@@ -302,7 +302,7 @@ divider lines, and expressive controls.
   software painters, above a gallery that adds a clock (live
   thumbnails). Look-alike widgets share one tile: the clocks
   are _Analog_ (classic,
-  cookie, orbit, hands over numerals) and _Digital_ (clock, headline, ring,
+  cookie, orbit, hands over numerals) and _Digital_ (clock, stacked digits, ring,
   time in a shape, dot matrix, pixel, digit boxes, slanted HUD, word
   clock, split-flap, glass tube, binary), plus the depth clock in its
   classic form. A tile adds the
@@ -318,9 +318,11 @@ divider lines, and expressive controls.
   at a time, each springing in as you switch. **Back** or Esc returns to
   the list where you left it. The arrows step to the neighbouring widget
   without coming back here first. A clock's **Shape and frame** face
-  shapes the dial itself (its shape, marks and hands), and widgets that
-  draw their own face, like clocks, media players and search fields, no
-  longer offer a plate, outline or chrome drawn around them. You set its depth
+  shapes the dial itself (its shape, marks and hands). Widgets that draw
+  their own face or tiles, like clocks, countdowns, media players and
+  search fields, no longer offer a plate, outline or chrome drawn around
+  them; for the rest, **Shape and frame** starts with the plate itself,
+  so picking a shape shows it at once. You set its depth
   (behind the subject or in front), anchor, offsets, size, opacity and
   displays there, and its own settings: clock style, seconds, numerals,
   weather; font, colours (automatic, text, accent or a

@@ -5,7 +5,7 @@
 //! Each widget owns two planes of its output's canvas, sized to what it
 //! draws: a *static* plane (repainted when its content key changes — the
 //! minute for clocks) and a *live* plane for what changes in between
-//! (seconds, a spinning record). Widgets set `behind` sit between the
+//! (seconds, a moving progress line). Widgets set `behind` sit between the
 //! wallpaper and the depth subject, the others above it.
 //!
 //! Nothing here runs without enabled widgets: an empty list adds no plane
@@ -29,6 +29,7 @@ pub mod layout;
 pub mod lingo;
 pub mod media_view;
 pub mod passive;
+pub mod productivity;
 pub mod progress;
 pub mod sky;
 pub mod skyview;
@@ -36,7 +37,9 @@ pub mod texts;
 pub mod weather_cards;
 pub mod weather_more;
 
+use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Datelike as _, Local, Timelike as _};
@@ -62,6 +65,12 @@ pub const PLANE_BASE: usize = super::video::FILL_PLANE + 1;
 const TICK_SLACK: Duration = Duration::from_millis(15);
 const MS_PER_SECOND: i64 = 1000;
 const MS_PER_MINUTE: i64 = 60_000;
+/// How often the system stats tiles re-read the machine (glanceable, not
+/// a monitor; the mini stats bar reads on the same beat). The repaint
+/// bucket is this long in epoch milliseconds, so a settled tile repaints
+/// when its bucket rolls over and never wakes the renderer in between.
+pub(crate) const STATS_SAMPLE_EVERY: Duration = Duration::from_secs(2);
+pub(crate) const STATS_SAMPLE_MS: i64 = 2_000;
 /// Share of a widget the subject may cover before the widget is drawn in
 /// front of it instead of behind.
 const HIDDEN_BEHIND_COVERAGE: f32 = 0.6;
@@ -137,6 +146,9 @@ pub struct WidgetData {
     /// What plays (while a player is loaded and a media widget shows).
     pub media: Option<MediaInfo>,
     pub fetch: Option<FetchInfo>,
+    /// Processor, memory and battery for the system stats tiles, sampled
+    /// at most every [`STATS_SAMPLE_EVERY`] while one is placed.
+    pub stats: Option<StatsInfo>,
     pub screen: Option<ScreenInfo>,
     pub prayer: Option<PrayerInfo>,
     pub glance: Option<GlanceInfo>,
@@ -148,6 +160,149 @@ pub struct WidgetData {
             >,
         >,
     >,
+    /// Each To-Do & Notes card's snapshot, by widget id: its list's
+    /// counts and shown tasks, and the recent notes.
+    pub tasks: std::collections::BTreeMap<String, TasksInfo>,
+}
+
+/// One task a To-Do & Notes card shows (its stable id, title and state).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TaskItem {
+    pub id: u64,
+    pub title: String,
+    pub done: bool,
+}
+
+/// One note a To-Do & Notes card shows: its stable id (the `Read`
+/// reference), title and its topic's colour (`0xRRGGBB`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NoteItem {
+    pub id: u64,
+    pub title: String,
+    pub color: Option<u32>,
+}
+
+/// What one To-Do & Notes card shows: how much of its list is done, the
+/// tasks to paint (open first, completed after them when shown) and the
+/// recent notes, newest first — already capped and truncated by the
+/// fill, so painting only lays it out.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TasksInfo {
+    pub done: usize,
+    pub total: usize,
+    pub tasks: Vec<TaskItem>,
+    pub notes: Vec<NoteItem>,
+    /// A tab switch still morphing when this snapshot was filled (the
+    /// tab it came from and the switch instant, Unix ms). `None` paints
+    /// the settled tabs: previews, the gallery and restarts never morph.
+    pub morph: Option<TabMorph>,
+}
+
+/// One tab switch of a To-Do & Notes card, for its header morph: the tab
+/// it came from (`from_notes`: Notes, else To-Do) toward the widget's
+/// current tab, switched at `started_ms` (Unix ms).
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct TabMorph {
+    pub from_notes: bool,
+    pub started_ms: i64,
+}
+
+/// Tab switches in flight, by widget id, recorded when a click switches
+/// a card's tab ([`crate::desktop_actions`]) and read when the scene
+/// fills that card's snapshot. Session-only and pruned on expiry, so a
+/// restart settles instantly and nothing is persisted: the tab itself
+/// stays on the widget in config.
+fn task_morphs() -> &'static Mutex<HashMap<String, TabMorph>> {
+    static MORPHS: OnceLock<Mutex<HashMap<String, TabMorph>>> = OnceLock::new();
+    MORPHS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Remembers a tab switch of `widget` (from `from_notes`) at `started_ms`
+/// (Unix ms), dropping switches that have already settled.
+pub fn note_task_tab_switch(widget: &str, from_notes: bool, started_ms: i64) {
+    let mut morphs = task_morphs().lock().unwrap_or_else(|e| e.into_inner());
+    morphs.retain(|_, m| productivity::morph_active(m, started_ms));
+    morphs.insert(widget.into(), TabMorph { from_notes, started_ms });
+}
+
+/// The tab switch of `widget` still morphing at `now_ms` (Unix ms), if
+/// any; an expired one is forgotten.
+pub(crate) fn task_morph(widget: &str, now_ms: i64) -> Option<TabMorph> {
+    let mut morphs = task_morphs().lock().unwrap_or_else(|e| e.into_inner());
+    let morph = morphs.get(widget).copied()?;
+    if productivity::morph_active(&morph, now_ms) { Some(morph) } else { morphs.remove(widget); None }
+}
+
+/// The system stats tiles' session sample, kept between scene fills
+/// (mirroring [`task_morphs`]): the last readings, when they were taken
+/// and the CPU counters they were differenced against. One entry, never
+/// persisted, so a restart starts with no CPU tile until its second
+/// sample (never a faked `0%`).
+#[derive(Debug, Default)]
+struct StatsCache {
+    sampled_at: Option<Instant>,
+    prev_cpu: Option<crate::widgets::system::CpuTimes>,
+    readings: StatsInfo,
+}
+
+fn stats_cache() -> &'static Mutex<StatsCache> {
+    static CACHE: OnceLock<Mutex<StatsCache>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(StatsCache::default()))
+}
+
+impl StatsCache {
+    /// Whether a fresh read is due at `now` (no sample yet, or the last
+    /// one is at least [`STATS_SAMPLE_EVERY`] old).
+    fn due(&self, now: Instant) -> bool {
+        self.sampled_at.is_none_or(|t| now.saturating_duration_since(t) >= STATS_SAMPLE_EVERY)
+    }
+
+    /// Folds one fresh read into the readings: CPU is the busy fraction
+    /// since the previous read (`None` on the first, with nothing to
+    /// difference against); a failed CPU read keeps the previous
+    /// counters, so the next good read still differences over its whole
+    /// gap. Pure given its inputs, so the interval logic is testable
+    /// without `/proc`.
+    fn refresh(&mut self, now: Instant, cpu: Option<crate::widgets::system::CpuTimes>, mem: Option<f32>, battery: Option<u8>) -> StatsInfo {
+        let cpu_pct = match (self.prev_cpu, cpu) {
+            (Some(prev), Some(cur)) => Some(crate::widgets::system::cpu_usage(prev, cur)),
+            _ => None,
+        };
+        if cpu.is_some() {
+            self.prev_cpu = cpu;
+        }
+        self.readings = StatsInfo { cpu: cpu_pct, mem, battery };
+        self.sampled_at = Some(now);
+        self.readings
+    }
+}
+
+/// The system stats readings at `now`: the cached sample while it is
+/// younger than [`STATS_SAMPLE_EVERY`], else a fresh tiny `/proc` +
+/// sysfs read (the machine card already reads system info on the thread
+/// that fills the scene, and nothing reads while no stats tile is
+/// placed).
+pub(crate) fn stats_snapshot(now: Instant) -> StatsInfo {
+    let mut cache = stats_cache().lock().unwrap_or_else(|e| e.into_inner());
+    if !cache.due(now) {
+        return cache.readings;
+    }
+    let cpu = crate::widgets::system::read_cpu_times();
+    let mem = crate::widgets::system::read_mem_usage();
+    let battery = crate::widgets::battery::read_battery().map(|b| b.percent);
+    cache.refresh(now, cpu, mem, battery)
+}
+
+/// The frame bucket of `w`'s tab morph at `now_ms` (Unix ms) while it
+/// runs, else `None`: repaint keys and wake scheduling name the bucket,
+/// so a morphing card repaints per frame and a settled one never wakes
+/// (`None` again — one last settled repaint, then idle).
+pub(crate) fn tasks_morph_frame(w: &DesktopWidget, scene: &WidgetScene, now_ms: i64) -> Option<i64> {
+    if !matches!(w.kind, WidgetKind::Tasks(_)) {
+        return None;
+    }
+    let morph = scene.data.tasks.get(&w.id)?.morph?;
+    productivity::morph_active(&morph, now_ms).then(|| now_ms.div_euclid(productivity::TAB_FRAME_MS))
 }
 
 /// Something fetched for a widget: what came, why it didn't, or that it's
@@ -181,6 +336,18 @@ pub struct FetchInfo {
     pub shell: String,
     pub screen: String,
     pub logo: Option<layout::Picture>,
+}
+
+/// The system stats tiles' readings: processor and memory as fractions
+/// (`0..1`, as the mini stats bar samples them) and the battery charge
+/// as a percent. `None` is a reading that isn't there yet (the first
+/// CPU sample has no previous to difference against) or isn't there at
+/// all (no battery); the tile is then left out rather than faked.
+#[derive(Copy, Clone, Debug, Default, PartialEq)]
+pub struct StatsInfo {
+    pub cpu: Option<f32>,
+    pub mem: Option<f32>,
+    pub battery: Option<u8>,
 }
 
 /// Screen time: day names with their totals (today last, flagged) and
@@ -387,25 +554,17 @@ impl WidgetScene {
 
 }
 
-/// Frames per second of an animated widget at `now` (the spinning vinyl).
-fn animation_fps(w: &DesktopWidget, scene: &WidgetScene, _now: &DateTime<Local>) -> Option<u32> {
-    match &w.kind {
-        WidgetKind::Media(mw) if mw.layout == mandara_config::desktop_widgets::MediaLayout::Vinyl && mw.spin && scene.data.media.as_ref().is_some_and(|m| m.playing) =>
-        {
-            Some(media_view::VINYL_FPS)
-        }
-        _ => None,
-    }
-}
-
 /// The toggles a widget shows (its own list, else four common ones).
 pub fn toggle_ids(w: &mandara_config::desktop_widgets::TogglesWidget) -> Vec<String> {
     if w.toggles.is_empty() { ["wifi", "bluetooth", "dnd", "night-light"].map(String::from).to_vec() } else { w.toggles.clone() }
 }
 
 
-/// What else `w` shows from the scene (the forecast, the cities), hashed.
-pub(crate) fn data_key(w: &DesktopWidget, scene: &WidgetScene) -> u64 {
+/// What else `w` shows from the scene (the forecast, the cities), hashed
+/// at `now_ms` (Unix ms): the system stats tiles fold their sample
+/// bucket in, so a settled tile repaints when its bucket rolls over
+/// (the tab-morph bucket's twin, on the sample beat instead of frames).
+pub(crate) fn data_key(w: &DesktopWidget, scene: &WidgetScene, now_ms: i64) -> u64 {
     match &w.kind {
         WidgetKind::Weather(_) => cache_key::debug(&scene.forecast),
         WidgetKind::WorldClock(_) => key(&scene.world_cities),
@@ -417,21 +576,25 @@ pub(crate) fn data_key(w: &DesktopWidget, scene: &WidgetScene) -> u64 {
         WidgetKind::Sliders(_) => cache_key::debug(&scene.data.levels),
         WidgetKind::Palette(_) => cache_key::debug(&scene.data.palette),
         WidgetKind::Fetch(_) => cache_key::debug(&(&scene.data.fetch,&scene.data.palette)),
+        WidgetKind::Stats(_) => key((cache_key::debug(&scene.data.stats), now_ms.div_euclid(STATS_SAMPLE_MS))),
         WidgetKind::ScreenTime(_) => cache_key::debug(&scene.data.screen),
         WidgetKind::Prayer(_) => cache_key::debug(&scene.data.prayer),
         WidgetKind::Glance(_) => cache_key::debug(&(&scene.data.glance,&scene.weather)),
         WidgetKind::Github(_) => cache_key::debug(&scene.data.github.get(&w.id)),
         WidgetKind::Currency(_) => cache_key::debug(&scene.data.rates.get(&w.id)),
         WidgetKind::AiUsage(_) => cache_key::debug(&scene.data.ai_usage.get(&w.id)),
+        WidgetKind::Tasks(_) => cache_key::debug(&scene.data.tasks.get(&w.id)),
         // The track, the art and the lyrics; not the moving position.
         WidgetKind::Media(_) => cache_key::debug(&scene.data.media.as_ref().map(|m| (&m.title, &m.artist, m.playing, &m.art, &m.lyrics, m.lyrics_loading, m.length_ms, m.live))),
         _ => 0,
     }
 }
 
-/// A clock face that shows seconds (its live plane redraws each second).
+/// A clock face that shows seconds (its live plane redraws each second):
+/// the analog dial's hands and the small live superscript of the
+/// classic and stacked-digits faces.
 pub(crate) fn ticks_seconds(c: &ClockWidget) -> bool {
-    c.seconds && c.face == ClockFace::Analog
+    c.seconds && matches!(c.face, ClockFace::Analog | ClockFace::Classic | ClockFace::Headline)
 }
 
 /// One widget's planes on one output.
@@ -642,8 +805,9 @@ pub fn clock_strings(now: &DateTime<Local>, c: &ClockWidget, h24: bool, weather:
         0 => HALF_DAY,
         v => v,
     };
-    // These faces' hours balance better as two digits.
-    let padded = matches!(c.face, ClockFace::DotMatrix | ClockFace::Pixel | ClockFace::Boxes | ClockFace::Numerals);
+    // These faces' hours balance better as two digits (the stacked
+    // headline's two rows want the same width at every morning hour).
+    let padded = matches!(c.face, ClockFace::DotMatrix | ClockFace::Pixel | ClockFace::Boxes | ClockFace::Numerals | ClockFace::Headline);
     let hours = if h24 { format!("{h:02}") } else if padded { format!("{h12:02}") } else { h12.to_string() };
     let minutes = format!("{m:02}");
     let date = now.date_naive();
@@ -805,6 +969,11 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, now: &D
                 None => (empty::layout(&info::fetch_waiting(), f.look.font, &l, k, &mut m), 0.0),
             }
         }
+        WidgetKind::Stats(sw) => {
+            let empty = StatsInfo::default();
+            let s = scene.data.stats.as_ref().unwrap_or(&empty);
+            (info::stats(sw, s, &Lingo::of(&sw.locale, scene.rtl), k, &mut m), 0.0)
+        }
         WidgetKind::ScreenTime(st) => (info::screen_time(st, scene.data.screen.as_ref(), &Lingo::of(&st.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::Prayer(p) => {
             let l = Lingo::of_plugin(&p.locale, scene.rtl, plugin);
@@ -822,6 +991,7 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, now: &D
         WidgetKind::Github(gw) => (feeds::github(gw, &w.id, scene.data.github.get(&w.id).unwrap_or(&Feed::default()), &Lingo::of(&gw.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::Currency(cw) => (feeds::currency(cw, &w.id, scene.data.rates.get(&w.id).unwrap_or(&Feed::default()), &Lingo::of(&cw.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::AiUsage(aw) => (feeds::ai_usage(aw, &w.id, scene.data.ai_usage.get(&w.id).unwrap_or(&Feed::default()), &Lingo::of(&aw.locale, scene.rtl), k, &mut m), 0.0),
+        WidgetKind::Tasks(tw) => (productivity::tasks(tw, scene.data.tasks.get(&w.id), &Lingo::of(&tw.locale, scene.rtl), k, now.timestamp_millis(), &mut m), 0.0),
         WidgetKind::Card(_) => return None,
     };
     // A widget that paints its own face already is its own container: the
@@ -967,12 +1137,16 @@ pub fn step_static(host: &mut impl Planes, ws: &mut OutWidgets, o: &OutputCx<'_>
             WidgetKind::Clock(_) | WidgetKind::Weather(_) | WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Date(_) | WidgetKind::Sky(_) | WidgetKind::Prayer(_) | WidgetKind::Glance(_) => minute,
             _ => 0,
         };
+        // A tab morph repaints per frame bucket until it settles (then
+        // the bucket is gone and the settled card paints once more).
+        let morph_tick = tasks_morph_frame(w, scene, now.timestamp_millis());
         let skey = key((
             (cfg, tick, o.physical, o.scale120, wallpaper_key),
             (scene.on_surface.to_rgba8(), scene.surface.to_rgba8(), o.primary.to_rgba8(), o.fonts, &scene.weather),
             (scene.h24, scene.rtl, mandara_i18n::language()),
             (cache_key::debug(&scene.units),scene.week_start),
-            data_key(w, scene),
+            data_key(w, scene, now.timestamp_millis()),
+            morph_tick,
         ));
         if st.static_key == Some(skey) {
             // Same pixels: has the widget moved?
@@ -1069,20 +1243,16 @@ fn push_layers(layers: &mut Layers, st: &State, a: Option<usize>, b: Option<usiz
     }
 }
 
-/// The live content's tick: the second (seconds clocks) or the frame.
+/// The live content's tick: the second (seconds clocks, progress lines).
 fn live_tick_key(w: &DesktopWidget, scene: &WidgetScene, now: &DateTime<Local>) -> u64 {
     match &w.kind {
-        WidgetKind::Media(_) if animation_fps(w, scene, now).is_some() => {
-            let fps = i64::from(animation_fps(w, scene, now).unwrap_or(1).max(1));
-            key(("frame", now.timestamp_millis() * fps / MS_PER_SECOND))
-        }
         // Paused: the position stays.
         WidgetKind::Media(_) if !scene.data.media.as_ref().is_some_and(|m| m.playing) => key(("paused", scene.data.media.as_ref().map(|m| m.position_ms))),
         _ => key(("second", now.timestamp())),
     }
 }
 
-// ── Live pass (seconds, animation frames) ────────────────────────────────
+// ── Live pass (seconds) ──────────────────────────────────────────────────
 
 /// Repaints the live planes that are due on output `o`. Returns whether
 /// anything was painted (the caller commits).
@@ -1105,10 +1275,6 @@ pub fn step_live(host: &mut impl Planes, ws: &mut OutWidgets, o: &OutputCx<'_>, 
             WidgetKind::Clock(_) | WidgetKind::Media(_) => {
                 let k = live_tick_key(w, scene, &now);
                 if st.live_key == Some(k) {
-                    continue;
-                }
-                // Animations wait for the compositor to take the last frame.
-                if animation_fps(w, scene, &now).is_some() && !host.frame_ready(o.id) {
                     continue;
                 }
                 let Some(laid) = lay_out(w, o, scene, &now, text) else { continue;
@@ -1154,14 +1320,16 @@ pub fn next_wake(_ws: &OutWidgets, o_names: &[&str], scene: &WidgetScene, now: D
             WidgetKind::Weather(_) if w.enabled && visible => soon(until(MS_PER_MINUTE)),
             // Their times and the day count change with the minute.
             WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Date(_) | WidgetKind::Sky(_) | WidgetKind::Prayer(_) | WidgetKind::Glance(_) => soon(until(MS_PER_MINUTE)),
-            WidgetKind::Media(_) if visible && animation_fps(w, scene, &now).is_some() => {
-                let fps = i64::from(animation_fps(w, scene, &now).unwrap_or(1).max(1));
-                soon(until(MS_PER_SECOND / fps));
-            }
-            WidgetKind::Media(_) if visible && scene.data.media.as_ref().is_some_and(|m| m.playing) =>
+            // The other faces' progress lines move each second; the player
+            // card has nothing that moves, so it never asks.
+            WidgetKind::Media(mw) if visible && mw.layout != mandara_config::desktop_widgets::MediaLayout::Vinyl && scene.data.media.as_ref().is_some_and(|m| m.playing) =>
             {
                 soon(until(MS_PER_SECOND))
             }
+            // A tab morph runs for a few hundred ms of frames, then never.
+            WidgetKind::Tasks(_) if visible && tasks_morph_frame(w, scene, ms).is_some() => soon(until(productivity::TAB_FRAME_MS)),
+            // The stats tiles re-read on their sample bucket, only while seen.
+            WidgetKind::Stats(_) if visible => soon(until(STATS_SAMPLE_MS)),
             _ => {}
         }
     }
@@ -1432,6 +1600,13 @@ mod tests {
         let day = clock_strings(&now, &ClockWidget { ring_progress: mandara_config::desktop_widgets::RingProgress::Day, ..c.clone() }, false, None, false, 0);
         assert_eq!(day.percent, "0%");
         assert_eq!(h24.percent, "15%");
+        // The stacked headline's hours are two digits even at nine in
+        // the morning, so its two rows always balance.
+        let morning = Local.with_ymd_and_hms(2026, 8, 22, 9, 5, 0).unwrap();
+        let stacked = clock_strings(&morning, &ClockWidget { face: ClockFace::Headline, ..Default::default() }, false, None, false, 0);
+        assert_eq!((stacked.hours.as_str(), stacked.minutes.as_str()), ("09", "05"));
+        let plain = clock_strings(&morning, &c, false, None, false, 0);
+        assert_eq!(plain.hours, "9", "unpadded faces keep their one-digit hour");
     }
 
     /// A compositor stand-in: which planes exist, which are mapped, the
@@ -1717,6 +1892,42 @@ mod tests {
         assert!(ws.states.is_empty());
     }
     #[test]
+    fn tab_morph_registry_and_frame_bucket_expire() {
+        use mandara_config::desktop_widgets::TasksWidget;
+        let started = 1_000_000;
+        note_task_tab_switch("morph-test-card", false, started);
+        assert_eq!(task_morph("morph-test-card", started), Some(TabMorph { from_notes: false, started_ms: started }), "running at the switch instant");
+        assert!(task_morph("morph-test-card", started + productivity::TAB_MORPH_MS - 1).is_some(), "still running just before the end");
+        assert_eq!(task_morph("morph-test-card", started + productivity::TAB_MORPH_MS), None, "settled at the end, and forgotten");
+        // The frame bucket follows the same life: present while morphing.
+        let w = DesktopWidget { id: "morph-test-card".into(), kind: WidgetKind::Tasks(TasksWidget::default()), ..Default::default() };
+        let mut s = scene(vec![w.clone()]);
+        s.data.tasks.insert(w.id.clone(), TasksInfo { morph: Some(TabMorph { from_notes: false, started_ms: started }), ..Default::default() });
+        assert_eq!(tasks_morph_frame(&w, &s, started), Some(started.div_euclid(productivity::TAB_FRAME_MS)), "a bucket at the switch");
+        assert_eq!(tasks_morph_frame(&w, &s, started + productivity::TAB_MORPH_MS), None, "no bucket once settled");
+        assert_eq!(tasks_morph_frame(&DesktopWidget::default(), &s, started), None, "only a tasks card morphs");
+    }
+
+    #[test]
+    fn a_running_tab_morph_wakes_per_frame_and_a_settled_one_never() {
+        use chrono::TimeZone as _;
+        use mandara_config::desktop_widgets::TasksWidget;
+        let started_ms = 3_000_000;
+        let w = DesktopWidget { id: "morph-wake-card".into(), kind: WidgetKind::Tasks(TasksWidget::default()), ..Default::default() };
+        let mut s = scene(vec![w.clone()]);
+        s.data.tasks.insert(w.id.clone(), TasksInfo { morph: Some(TabMorph { from_notes: false, started_ms }), ..Default::default() });
+        let widgets = OutWidgets::default();
+        let at = Instant::now();
+        let during = Local.timestamp_millis_opt(started_ms + 100).single().expect("a time");
+        let wake = next_wake(&widgets, &["DP-1"], &s, during, at).expect("a morph asks for frame wakes");
+        assert!(wake <= Duration::from_millis(productivity::TAB_FRAME_MS as u64) + TICK_SLACK, "wakes within a frame: {wake:?}");
+        let after = Local.timestamp_millis_opt(started_ms + productivity::TAB_MORPH_MS + 1000).single().expect("a time");
+        assert!(next_wake(&widgets, &["DP-1"], &s, after, at).is_none(), "a settled card never wakes the renderer");
+        s.visible.clear();
+        assert!(next_wake(&widgets, &["DP-1"], &s, during, at).is_none(), "nor does a hidden desktop morph");
+    }
+
+    #[test]
     fn a_minute_only_clock_schedules_updates_only_on_an_unlocked_visible_desktop() {
         let clock = DesktopWidget { kind: WidgetKind::Clock(Default::default()), ..Default::default() };
         let mut scene = scene(vec![clock]);
@@ -1726,6 +1937,40 @@ mod tests {
             scene.set_visibility(&outputs, off, locked, |_| visible);
             assert_eq!(next_wake(&OutWidgets::default(), &["DP-1"], &scene, now, at).is_some(), ticks);
         }
+    }
+
+    #[test]
+    fn stats_cache_cpu_needs_two_reads_and_reuses_within_the_interval() {
+        use crate::widgets::system::CpuTimes;
+        let t0 = Instant::now();
+        let mut cache = StatsCache::default();
+        assert!(cache.due(t0), "nothing sampled yet: due");
+        let first = cache.refresh(t0, Some(CpuTimes { busy: 200, total: 1_000 }), Some(0.5), Some(80));
+        assert_eq!(first.cpu, None, "the first sample has no previous to difference against (never a faked 0%)");
+        assert_eq!((first.mem, first.battery), (Some(0.5), Some(80)));
+        assert!(!cache.due(t0 + Duration::from_millis(1_000)), "inside the interval the cached readings stand");
+        assert!(cache.due(t0 + STATS_SAMPLE_EVERY), "due again on the sample beat");
+        // A quarter of the next thousand jiffies busy: 250 / 1000.
+        let second = cache.refresh(t0 + STATS_SAMPLE_EVERY, Some(CpuTimes { busy: 450, total: 2_000 }), Some(0.6), None);
+        assert!((second.cpu.expect("a second read differences") - 0.25).abs() < 1e-6);
+        assert_eq!(second.mem, Some(0.6));
+        assert_eq!(second.battery, None, "a machine with no battery reads as none, not a number");
+        assert!(!cache.due(t0 + STATS_SAMPLE_EVERY + Duration::from_millis(1_000)));
+    }
+
+    #[test]
+    fn stats_tiles_wake_on_the_sample_bucket_only_while_seen() {
+        use chrono::TimeZone as _;
+        use mandara_config::desktop_widgets::StatsWidget;
+        let w = DesktopWidget { id: "stats-1".into(), kind: WidgetKind::Stats(StatsWidget::default()), ..Default::default() };
+        let mut s = scene(vec![w]);
+        let widgets = OutWidgets::default();
+        let at = Instant::now();
+        let during = Local.timestamp_millis_opt(3_000_100).single().expect("a time");
+        let wake = next_wake(&widgets, &["DP-1"], &s, during, at).expect("a seen stats tile asks for sample wakes");
+        assert!(wake <= Duration::from_millis(STATS_SAMPLE_MS as u64) + TICK_SLACK, "wakes within a sample bucket: {wake:?}");
+        s.visible.clear();
+        assert!(next_wake(&widgets, &["DP-1"], &s, during, at).is_none(), "nor does a hidden desktop sample");
     }
 
 }

@@ -390,6 +390,10 @@ mod tests {
         assert!(!ticks_seconds(&cfg));
         if let WidgetKind::Clock(c) = &mut cfg.items[0].kind { c.face = ClockFace::Analog; }
         assert!(ticks_seconds(&cfg));
+        if let WidgetKind::Clock(c) = &mut cfg.items[0].kind { c.face = ClockFace::Classic; }
+        assert!(ticks_seconds(&cfg), "the classic face's live seconds ticks too");
+        if let WidgetKind::Clock(c) = &mut cfg.items[0].kind { c.face = ClockFace::Headline; }
+        assert!(ticks_seconds(&cfg), "the stacked headline's live seconds tick too");
         cfg.items[0].enabled = false;
         assert!(!ticks_seconds(&cfg));
     }

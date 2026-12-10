@@ -52,10 +52,12 @@ const PASTEL_L: f32 = 0.9;
 const PASTEL_C: f32 = 0.07;
 /// Hue of the paper's faint warmth, degrees.
 const PAPER_HUE: f32 = 85.0;
-/// How far a tonal container leans from the surface toward the accent, in
-/// the light and the dark theme (Material 3's primary container).
-const CONTAINER_TINT_LIGHT: f32 = 0.45;
-const CONTAINER_TINT_DARK: f32 = 0.35;
+/// Surface lightness above which a palette is a light theme (its surface
+/// sits near white, a dark theme's near black).
+const LIGHT_SURFACE_L: f32 = 0.5;
+/// How much darker than the surface a dark theme's always-dark pane sits:
+/// a step of tone below the container beside it, never a pale flip.
+const DARK_PANE_L_SCALE: f32 = 0.55;
 
 /// The resolved colours of one widget.
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -73,10 +75,14 @@ pub struct Inks {
     pub drop: Color,
     /// The theme's text colour (on shapes filled like the plate).
     pub on_plate: Color,
-    /// A tonal container (the surface tinted toward the primary) and its
-    /// content colour.
+    /// A tonal container: the bar's surface tone, and its content colour.
     pub container: Color,
     pub on_container: Color,
+    /// The always-dark pane tone (the text colour in a light theme, the
+    /// surface darkened in a dark one) and the light ink written on it,
+    /// so a two-tone card keeps its dark half dark in both themes.
+    pub dark: Color,
+    pub on_dark: Color,
 }
 
 impl Inks {
@@ -93,6 +99,8 @@ impl Inks {
             InkRole::OnPlate => self.on_plate,
             InkRole::Container => self.container,
             InkRole::OnContainer => self.on_container,
+            InkRole::Dark => self.dark,
+            InkRole::OnDark => self.on_dark,
             InkRole::AccentAlt(turn) => Color::oklch(self.accent.lightness(), self.accent.chroma(), self.accent.hue() + f32::from(turn)).gamut_mapped(),
             InkRole::OnAccentAlt(turn) => on_accent(Color::oklch(self.accent.lightness(), self.accent.chroma(), self.accent.hue() + f32::from(turn))),
             InkRole::Pastel(turn) => {
@@ -104,7 +112,7 @@ impl Inks {
 
     /// Every role in one colour (the flat shadow / glow passes).
     fn flat(color: Color, accent: Color) -> Self {
-        Inks { fg: color, accent, on_accent: color, shadow: color, plate: color, outline: color, chrome: color, drop: color, on_plate: color, container: color, on_container: color }
+        Inks { fg: color, accent, on_accent: color, shadow: color, plate: color, outline: color, chrome: color, drop: color, on_plate: color, container: color, on_container: color, dark: color, on_dark: color }
     }
 }
 
@@ -157,10 +165,19 @@ pub fn inks(look: &Look, auto: &Ink, on_surface: Color, surface: Color) -> Inks 
     // dark of the shadow effect.
     let drop_auto = if look.shadow == ShadowKind::Hard { fg } else { Color::oklch(0.08, 0.0, 0.0) };
     let drop = pick(look.shadow_tone, &look.shadow_color, drop_auto);
-    // A tonal container: the surface tinted toward the accent (stronger in
-    // the light theme, where a small tint already reads).
-    let container = surface.mix(acc, if surface.lightness() > 0.5 { CONTAINER_TINT_LIGHT } else { CONTAINER_TINT_DARK }).gamut_mapped();
-    Inks { fg, accent: acc, on_accent, shadow, plate: surface, outline, chrome, drop, on_plate: on_surface, container, on_container: on_surface }
+    // A tonal container: the bar's own surface tone, untinted. Principal
+    // surfaces (a clock's dial, a tile face) sit on the bar colour; the
+    // accent is for the small marks on them, not for filling them.
+    let container = surface;
+    // The always-dark pane: the text colour (near black) on a light
+    // surface, the surface darkened on a dark one — dark in both themes,
+    // with the light tone as its ink either way.
+    let (dark, on_dark) = if surface.lightness() > LIGHT_SURFACE_L {
+        (on_surface, surface)
+    } else {
+        (Color::oklch(surface.lightness() * DARK_PANE_L_SCALE, surface.chroma(), surface.hue()).gamut_mapped(), on_surface)
+    };
+    Inks { fg, accent: acc, on_accent, shadow, plate: surface, outline, chrome, drop, on_plate: on_surface, container, on_container: on_surface, dark, on_dark }
 }
 
 /// The font family of a role (`fonts.custom` holds the widget's own).
@@ -261,7 +278,7 @@ pub fn paint(pm: &mut PixmapMut<'_>, text: &mut TextPainter, comp: &Composition,
     // Shapes on paper or a plate don't cast their own shadow: only what
     // stands on the desktop does.
     let casts = |m: &Mark| {
-        !matches!(m.ink, InkRole::OnAccent | InkRole::OnAccentAlt(_) | InkRole::OnPaper | InkRole::OnPlate)
+        !matches!(m.ink, InkRole::OnAccent | InkRole::OnAccentAlt(_) | InkRole::OnPaper | InkRole::OnPlate | InkRole::OnDark)
     };
     let drops = |m: &&&Mark| casts(m) && m.casts;
     if let Some(d) = st.drop {
@@ -427,6 +444,10 @@ fn draw(pm: &mut PixmapMut<'_>, text: &mut TextPainter, m: &Mark, (dx, dy): (f32
         }
         MarkKind::Rect { x, y, w, h, radius, width } => {
             let path = lp::rounded_rect(x + dx, y + dy, *w, *h, *radius);
+            if *width > 0.0 { lp::stroke(pm, &path, &solid(color, alpha), *width) } else { lp::fill(pm, &path, &solid(color, alpha)) }
+        }
+        MarkKind::RectCorners { x, y, w, h, corners, width } => {
+            let path = lp::rounded_rect_corners(x + dx, y + dy, *w, *h, *corners);
             if *width > 0.0 { lp::stroke(pm, &path, &solid(color, alpha), *width) } else { lp::fill(pm, &path, &solid(color, alpha)) }
         }
         MarkKind::Wave { x, y, w, amp, waves, width } => {

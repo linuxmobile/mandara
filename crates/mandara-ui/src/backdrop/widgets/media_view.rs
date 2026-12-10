@@ -1,13 +1,11 @@
-//! What plays, painted on the desktop: a turning record, a pocket player
-//! with an LCD, the cover cut to a shape per track, a tall side pill, a
-//! halftone cover, and synced lyrics. Shown only while a player is loaded;
-//! the record turns and the progress moves only while music plays and the
-//! desktop shows.
-
-use std::f32::consts::TAU;
+//! What plays, painted on the desktop: a player card with the cover beside
+//! the track, a pocket player with an LCD, the cover cut to a shape per
+//! track, a tall side pill, a halftone cover, and synced lyrics. Shown
+//! only while a player is loaded; the other faces' progress lines move
+//! only while music plays and the desktop shows.
 
 use chrono::{DateTime, Local};
-use mandara_config::desktop_widgets::{MediaLayout, MediaWidget, PlateShape};
+use mandara_config::desktop_widgets::{MediaLayout, MediaWidget, PlateShape, Tone};
 use mandara_config::widget_kinds::{count, ranges, within};
 use mandara_core::shape::Shape;
 use mandara_i18n::tk;
@@ -18,10 +16,6 @@ use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, Picture,
 use super::lingo::Lingo;
 use super::MediaInfo;
 
-/// Frames per second of the turning record.
-pub const VINYL_FPS: u32 = 20;
-/// Degrees per second of a record at 33⅓ rpm.
-const RPM_DEG_PER_S: f32 = 200.0;
 /// Reference sizes and proportions.
 const TITLE: f32 = 22.0;
 const ARTIST: f32 = 16.0;
@@ -32,12 +26,6 @@ const TEXT_W: f32 = 260.0;
 const BUTTON: f32 = 40.0;
 const BUTTON_GAP: f32 = 10.0;
 const PROGRESS_H: f32 = 4.0;
-const LABEL_SIZE: f32 = 0.36;
-const SPINDLE: f32 = 0.025;
-const GROOVE_ALPHA: f32 = 0.22;
-const SHEEN_ALPHA: f32 = 0.12;
-/// The record's vinyl: near black, faintly warm.
-const VINYL: (f32, f32, f32) = (0.16, 0.01, 60.0);
 const LCD_PAD: f32 = 14.0;
 const LCD_H: f32 = 0.42;
 const BODY_ASPECT: f32 = 1.3;
@@ -48,7 +36,27 @@ const LYRIC_W: f32 = 520.0;
 const LYRIC_DIM: f32 = 0.42;
 const TRACK_ALPHA: f32 = 0.22;
 const TRACKING: f32 = 0.08;
-const MS_PER_S: f32 = 1000.0;
+/// The player card's corners: Material 3 Expressive's extra-large shape.
+const CARD_RADIUS: f32 = 28.0;
+/// The cover pane's width as a share of the card's height (the mockup's proportions).
+const COVER_SHARE: f32 = 0.68;
+/// Padding inside the player card's right pane.
+const CARD_PAD: f32 = 24.0;
+/// The titles' width in the right pane; the transport row is narrower.
+const CARD_TEXT_W: f32 = 260.0;
+/// The play/pause badge, larger than the side buttons' hit boxes.
+const BADGE: f32 = 64.0;
+/// The badge's scallops: lobes and depth, a clear gear-like cookie.
+const BADGE_LOBES: u32 = 12;
+const BADGE_DEPTH: f32 = 0.16;
+/// Glyph sizes: the plain side icons, the badge's glyph, the corner icon.
+const SIDE_ICON: f32 = 26.0;
+const BADGE_ICON: f32 = 30.0;
+const EXT_ICON: f32 = 20.0;
+/// Air kept between the fitted title and the corner icon.
+const EXT_GAP: f32 = 12.0;
+/// The no-art glyph as a share of the cover pane's width.
+const FALLBACK_ICON_SHARE: f32 = 0.4;
 /// One-bit dither threshold matrix (Bayer 4 × 4).
 const BAYER: [[u8; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 const BAYER_LEVELS: f32 = 16.0;
@@ -77,8 +85,28 @@ fn transport(x: f32, y: f32, k: f32, playing: bool, marks: &mut Vec<Mark>, hits:
     }
 }
 
-/// Title and artist lines from `(x, y)`, `w` wide; returns the height.
-fn titles(m: &MediaInfo, w: &MediaWidget, x: f32, y: f32, width: f32, k: f32, marks: &mut Vec<Mark>, meas: &mut dyn Measure) -> f32 {
+/// The player card's transport, centred on `cx` at `y`: plain
+/// previous/next glyphs and the play/pause glyph in a scalloped accent
+/// badge. Hit boxes stay at least `BUTTON` px however small the glyphs
+/// are, and the row runs left to right in every language, as on a device.
+fn card_transport(cx: f32, y: f32, k: f32, playing: bool, ink: InkRole, marks: &mut Vec<Mark>, hits: &mut Vec<Hit>) {
+    let (side, badge, gap) = (BUTTON * k, BADGE * k, BUTTON_GAP * k);
+    let x = cx - (2.0 * side + badge + 2.0 * gap) / 2.0;
+    let side_y = y + (badge - side) / 2.0;
+    let glyph = SIDE_ICON * k;
+    for (icon, verb, hx) in [("previous", "previous", x), ("next", "next", x + side + gap + badge + gap)] {
+        marks.push(Mark::new(MarkKind::Icon { name: icon, x: hx + (side - glyph) / 2.0, y: side_y + (side - glyph) / 2.0, size: glyph }, ink).flat());
+        hits.push(Hit { rect: (hx, side_y, side, side), action: Action::Media(verb.into()) });
+    }
+    let bx = x + side + gap;
+    marks.push(Mark::new(MarkKind::Shaped { x: bx, y, w: badge, h: badge, shape: Shape::Cookie { lobes: BADGE_LOBES, depth: BADGE_DEPTH }, width: 0.0 }, InkRole::Accent).flat());
+    let big = BADGE_ICON * k;
+    marks.push(Mark::new(MarkKind::Icon { name: if playing { "pause" } else { "play" }, x: bx + (badge - big) / 2.0, y: y + (badge - big) / 2.0, size: big }, InkRole::OnAccent).flat());
+    hits.push(Hit { rect: (bx, y, badge, badge), action: Action::Media("play-pause".into()) });
+}
+
+/// Title and artist lines from `(x, y)`, `w` wide, in `ink`; returns the height.
+fn titles(m: &MediaInfo, w: &MediaWidget, x: f32, y: f32, width: f32, k: f32, ink: InkRole, marks: &mut Vec<Mark>, meas: &mut dyn Measure) -> f32 {
     let ts = style(w.look.font, TITLE * k, face::SEMIBOLD);
     let as_ = style(w.look.font, ARTIST * k, face::MEDIUM);
     let title = fit(&m.title, &ts, width, meas);
@@ -86,8 +114,8 @@ fn titles(m: &MediaInfo, w: &MediaWidget, x: f32, y: f32, width: f32, k: f32, ma
     let rtl = reads_rtl(&m.title).unwrap_or(false);
     let (tw, th) = meas.measure(&title, &ts);
     let (aw, ah) = meas.measure(&artist, &as_);
-    marks.push(Mark::new(MarkKind::Text { text: title, style: ts, x: if rtl { x + width - tw } else { x }, y, w: tw, h: th }, InkRole::Fg));
-    marks.push(Mark::new(MarkKind::Text { text: artist, style: as_, x: if reads_rtl(&m.artist).unwrap_or(rtl) { x + width - aw } else { x }, y: y + th + TITLE_GAP * k, w: aw, h: ah }, InkRole::Fg).dim(face::DIM));
+    marks.push(Mark::new(MarkKind::Text { text: title, style: ts, x: if rtl { x + width - tw } else { x }, y, w: tw, h: th }, ink));
+    marks.push(Mark::new(MarkKind::Text { text: artist, style: as_, x: if reads_rtl(&m.artist).unwrap_or(rtl) { x + width - aw } else { x }, y: y + th + TITLE_GAP * k, w: aw, h: ah }, ink).dim(face::DIM));
     th + TITLE_GAP * k + ah
 }
 
@@ -121,33 +149,58 @@ pub fn media(w: &MediaWidget, m: Option<&MediaInfo>, now: &DateTime<Local>, l: &
     let s = within(w.size, ranges::MEDIA_SIZE_PX, ranges::MEDIA_SIZE_DEFAULT_PX) * k;
     let mut marks = Vec::new();
     let mut hits = Vec::new();
+    // The whole-widget panel click (none for the player card: its body
+    // opens nothing; only its corner icon and buttons act).
+    let mut panel_hit = Some((0.0, 0.0, s, s));
     match w.layout {
         MediaLayout::Vinyl => {
-            let c = (s / 2.0, s / 2.0);
-            let rgb = {
-                let [r, g, b, _] = mandara_theme::Color::oklch(VINYL.0, VINYL.1, VINYL.2).to_rgba8();
-                (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b)
-            };
-            marks.push(Mark::new(MarkKind::Disc { c, r: s / 2.0 }, InkRole::Rgb(rgb)));
-            let label = s * LABEL_SIZE;
-            for i in 0..count(w.grooves, ranges::GROOVES) {
-                let r = label / 2.0 + (s / 2.0 - label / 2.0) * (i as f32 + 0.5) / w.grooves.max(1) as f32;
-                marks.push(Mark::new(MarkKind::Arc { c, r, width: 1.0, start: 0.0, sweep: TAU }, InkRole::Paper).dim(GROOVE_ALPHA * 0.5));
+            // One wide card: the cover full-bleed to a straight seam, the
+            // track and its buttons on the dark pane. `tone` chosen by
+            // the user puts the pane's text on the foreground ink instead
+            // (the world-clock rule); the fills stay.
+            let ink = if w.look.tone == Tone::Auto { InkRole::OnDark } else { InkRole::Fg };
+            let pad = CARD_PAD * k;
+            let badge = BADGE * k;
+            let row_w = if w.controls { (2.0 * BUTTON + BADGE + 2.0 * BUTTON_GAP) * k } else { 0.0 };
+            let content_w = (CARD_TEXT_W * k).max(row_w);
+            let fit_w = content_w - (EXT_ICON + EXT_GAP) * k;
+            // Measured into a scratch vec so the card can grow to fit the stack.
+            let mut scratch = Vec::new();
+            let titles_h = titles(m, w, 0.0, 0.0, fit_w, k, ink, &mut scratch, meas);
+            let stack_h = 2.0 * pad + titles_h + if w.controls { GAP * k + badge } else { 0.0 };
+            let card_h = s.max(stack_h);
+            let cover_w = COVER_SHARE * card_h;
+            let radius = CARD_RADIUS * k;
+            let pane_w = 2.0 * pad + content_w;
+            let card_w = cover_w + pane_w;
+            panel_hit = None;
+            // The cover sits at the reading-start side (right in RTL).
+            let (pane_x, cover_x) = if l.rtl { (0.0, pane_w) } else { (cover_w, 0.0) };
+            let seam = if l.rtl { pane_w } else { cover_w };
+            marks.push(Mark::new(MarkKind::Rect { x: 0.0, y: 0.0, w: card_w, h: card_h, radius, width: 0.0 }, InkRole::Dark).flat());
+            // The cover box reaches `radius` past the seam (the clip rounds
+            // all four corners); the right pane over it, with a square
+            // filler at the seam, leaves the seam straight.
+            let cover_box_x = if l.rtl { seam - radius } else { 0.0 };
+            match m.art.as_ref() {
+                Some(p) => marks.push(Mark::new(MarkKind::Image { x: cover_box_x, y: 0.0, w: cover_w + radius, h: card_h, pic: p.clone(), shape: Shape::Rect { radius }, turn: 0.0 }, InkRole::Fg).flat()),
+                None => {
+                    marks.push(Mark::new(MarkKind::Shaped { x: cover_box_x, y: 0.0, w: cover_w + radius, h: card_h, shape: Shape::Rect { radius }, width: 0.0 }, InkRole::Container).flat());
+                    let icon = cover_w * FALLBACK_ICON_SHARE;
+                    marks.push(Mark::new(MarkKind::Icon { name: "music", x: cover_x + (cover_w - icon) / 2.0, y: (card_h - icon) / 2.0, size: icon }, InkRole::OnContainer).flat());
+                }
             }
-            marks.push(Mark::new(MarkKind::Arc { c, r: s * 0.36, width: s * 0.1, start: -2.4, sweep: 0.9 }, InkRole::Paper).dim(SHEEN_ALPHA));
-            let turn = if w.spin && m.playing { (now.timestamp_millis() % 1_000_000) as f32 / MS_PER_S * RPM_DEG_PER_S % 360.0 } else { 0.0 };
-            let mut label_marks = Vec::new();
-            cover(m.art.as_ref(), c.0 - label / 2.0, c.1 - label / 2.0, label, Shape::Circle, turn, &mut label_marks);
-            for mk in label_marks {
-                // The label turns with the record (its own plane).
-                marks.push(if w.spin && m.playing { mk.live() } else { mk });
-            }
-            marks.push(Mark::new(MarkKind::Disc { c, r: s * SPINDLE }, InkRole::Rgb(rgb)).live());
-            let tx = s + GAP * k;
-            let h = titles(m, w, tx, s * 0.2, TEXT_W * k, k, &mut marks, meas);
-            progress(m, now, tx, s * 0.2 + h + GAP * k / 2.0, TEXT_W * k, k, InkRole::Accent, &mut marks);
+            marks.push(Mark::new(MarkKind::Rect { x: pane_x, y: 0.0, w: pane_w, h: card_h, radius, width: 0.0 }, InkRole::Dark).flat());
+            let filler_x = if l.rtl { seam - radius } else { seam };
+            marks.push(Mark::new(MarkKind::Rect { x: filler_x, y: 0.0, w: radius, h: card_h, radius: 0.0, width: 0.0 }, InkRole::Dark).flat());
+            titles(m, w, pane_x + pad, pad, fit_w, k, ink, &mut marks, meas);
+            let ext = EXT_ICON * k;
+            let ext_x = if l.rtl { pane_x + pad } else { pane_x + pane_w - pad - ext };
+            marks.push(Mark::new(MarkKind::Icon { name: "external", x: ext_x, y: pad, size: ext }, ink).dim(face::DIM).flat());
+            let hit = BUTTON * k;
+            hits.push(Hit { rect: (ext_x + ext / 2.0 - hit / 2.0, pad + ext / 2.0 - hit / 2.0, hit, hit), action: Action::Panel(crate::plugins::media::ID.into()) });
             if w.controls {
-                transport(tx, s * 0.2 + h + GAP * k, k, m.playing, &mut marks, &mut hits, InkRole::Accent, InkRole::OnAccent, InkRole::Fg);
+                card_transport(pane_x + pane_w / 2.0, card_h - pad - badge, k, m.playing, ink, &mut marks, &mut hits);
             }
         }
         MediaLayout::Device => {
@@ -186,7 +239,7 @@ pub fn media(w: &MediaWidget, m: Option<&MediaInfo>, now: &DateTime<Local>, l: &
             let pick = shapes[(super::key(&m.title) % shapes.len() as u64) as usize];
             let shape = shape_of(pick, &w.look, k);
             cover(m.art.as_ref(), 0.0, 0.0, s, shape, 0.0, &mut marks);
-            let h = titles(m, w, 0.0, s + GAP * k, s, k, &mut marks, meas);
+            let h = titles(m, w, 0.0, s + GAP * k, s, k, InkRole::Fg, &mut marks, meas);
             progress(m, now, 0.0, s + GAP * k * 1.5 + h, s, k, InkRole::Accent, &mut marks);
             if w.controls {
                 let b = BUTTON * k;
@@ -218,14 +271,16 @@ pub fn media(w: &MediaWidget, m: Option<&MediaInfo>, now: &DateTime<Local>, l: &
             } else {
                 cover(None, 0.0, 0.0, s, Shape::Circle, 0.0, &mut marks);
             }
-            let h = titles(m, w, 0.0, s + GAP * k, s.max(TEXT_W * k), k, &mut marks, meas);
+            let h = titles(m, w, 0.0, s + GAP * k, s.max(TEXT_W * k), k, InkRole::Fg, &mut marks, meas);
             progress(m, now, 0.0, s + GAP * k * 1.5 + h, s, k, InkRole::Accent, &mut marks);
         }
         MediaLayout::Lyrics => lyrics(w, m, now, l, k, &mut marks, meas),
     }
-    hits.push(Hit { rect: (0.0, 0.0, s, s), action: Action::Panel(crate::plugins::media::ID.into()) });
-    // Buttons win over the cover's panel click.
-    hits.rotate_right(1);
+    if let Some(rect) = panel_hit {
+        hits.push(Hit { rect, action: Action::Panel(crate::plugins::media::ID.into()) });
+        // Buttons win over the cover's panel click.
+        hits.rotate_right(1);
+    }
     Composition::with_hits(marks, hits)
 }
 
@@ -338,7 +393,75 @@ mod tests {
         assert!(texts(&device(&track)).iter().any(|t| t == "1:05"));
         let shown = texts(&device(&live));
         assert!(shown.iter().any(|t| t == "LIVE") && !shown.iter().any(|t| t == "1:05"), "{shown:?}");
-        let rects = |m: &MediaInfo| media(&MediaWidget { layout: MediaLayout::Vinyl, ..Default::default() }, Some(m), &now, &l, 1.0, &mut Fixed).marks.iter().filter(|mk| matches!(mk.kind, MarkKind::Rect { .. })).count();
-        assert!(rects(&live) < rects(&track), "no progress track when live");
+        // The player card draws no progress line at all, live or not, and
+        // nothing in it moves between repaints.
+        let vinyl = |m: &MediaInfo| media(&MediaWidget { layout: MediaLayout::Vinyl, ..Default::default() }, Some(m), &now, &l, 1.0, &mut Fixed);
+        for m in [&track, &live] {
+            let c = vinyl(m);
+            assert!(!c.marks.iter().any(|mk| matches!(&mk.kind, MarkKind::Rect { h, .. } if (*h - PROGRESS_H).abs() < 1e-3)), "no progress line");
+            assert!(c.marks.iter().all(|mk| !mk.live), "nothing moves per second");
+        }
+    }
+
+    /// The player card: cover to a straight seam, titles and transport on
+    /// the dark pane, a working corner icon, no progress line.
+    #[test]
+    fn the_player_card_is_a_seamed_cover_and_transport_card() {
+        let now = Local.with_ymd_and_hms(2026, 3, 1, 14, 0, 0).unwrap();
+        let l = Lingo::of(&Default::default(), false);
+        let pic = Picture { key: 3, pixmap: std::sync::Arc::new(tiny_skia::Pixmap::new(16, 16).unwrap()) };
+        let m = MediaInfo { title: "Corniche".into(), artist: "Demo".into(), playing: true, position_ms: 10_000, at_ms: now.timestamp_millis(), rate: 1.0, length_ms: 60_000, live: false, art: Some(pic), lyrics: Vec::new(), lyrics_loading: false };
+        let card = |w: &MediaWidget, m: &MediaInfo| media(w, Some(m), &now, &l, 1.0, &mut Fixed);
+        let w = MediaWidget { layout: MediaLayout::Vinyl, ..Default::default() };
+        let c = card(&w, &m);
+        let cover_w = COVER_SHARE * 220.0;
+        assert!((c.size.1 - 220.0).abs() < 1e-3 && c.size.0 > c.size.1, "{:?}", c.size);
+        // The cover box reaches one corner radius past the seam.
+        assert!(c.marks.iter().any(|mk| matches!(&mk.kind, MarkKind::Image { x: 0.0, w, shape: Shape::Rect { radius }, .. } if (*w - (cover_w + CARD_RADIUS)).abs() < 1e-3 && (*radius - CARD_RADIUS).abs() < 1e-3)), "cover extends past the seam");
+        // Dark fills, with the square filler that keeps the seam straight.
+        assert!(c.marks.iter().any(|mk| mk.ink == InkRole::Dark && matches!(&mk.kind, MarkKind::Rect { x: 0.0, y: 0.0, width: 0.0, .. })));
+        assert!(c.marks.iter().any(|mk| mk.ink == InkRole::Dark && matches!(&mk.kind, MarkKind::Rect { x, w, radius: 0.0, .. } if (*x - cover_w).abs() < 1e-3 && (*w - CARD_RADIUS).abs() < 1e-3)), "square filler at the seam");
+        // Titles inside the right pane, in the on-dark ink.
+        for text in ["Corniche", "Demo"] {
+            assert!(c.marks.iter().any(|mk| mk.ink == InkRole::OnDark && matches!(&mk.kind, MarkKind::Text { text: t, x, w, .. } if t == text && *x >= cover_w && *x + *w <= c.size.0)), "{text}");
+        }
+        // The badge is the accent cookie holding the state glyph.
+        assert!(c.marks.iter().any(|mk| mk.ink == InkRole::Accent && matches!(&mk.kind, MarkKind::Shaped { w, h, shape: Shape::Cookie { lobes: BADGE_LOBES, depth }, width: 0.0, .. } if (*w - BADGE).abs() < 1e-3 && (*h - BADGE).abs() < 1e-3 && (*depth - BADGE_DEPTH).abs() < 1e-3)), "scalloped accent badge");
+        let glyph = |c: &Composition| c.marks.iter().find_map(|mk| match &mk.kind { MarkKind::Icon { name, .. } if *name == "play" || *name == "pause" => Some(*name), _ => None });
+        assert_eq!(glyph(&c), Some("pause"));
+        let paused = MediaInfo { playing: false, ..m.clone() };
+        assert_eq!(glyph(&card(&w, &paused)), Some("play"));
+        // Three transport hits, at least a button each.
+        for verb in ["previous", "play-pause", "next"] {
+            assert!(c.hits.iter().any(|h| h.action == Action::Media(verb.into()) && h.rect.2 >= BUTTON - 1e-3 && h.rect.3 >= BUTTON - 1e-3), "{verb}");
+        }
+        assert!(c.marks.iter().all(|mk| !mk.live), "nothing moves per second");
+        // The corner icon opens the media panel where it is clicked.
+        let (ex, ey) = c.marks.iter().find_map(|mk| match &mk.kind { MarkKind::Icon { name, x, y, size, .. } if *name == "external" => Some((x + size / 2.0, y + size / 2.0)), _ => None }).expect("external icon");
+        assert_eq!(c.hit((ex, ey)), Some(&Action::Panel(crate::plugins::media::ID.into())));
+        // The card body itself opens nothing.
+        assert_eq!(c.hit((cover_w / 2.0, c.size.1 / 2.0)), None, "cover click does nothing");
+        assert_eq!(c.hit((cover_w + 2.0, 2.0)), None, "pane click does nothing");
+        // Buttons off: no transport marks or hits, titles still show.
+        let off = MediaWidget { controls: false, ..w.clone() };
+        let c2 = card(&off, &m);
+        assert!(!c2.hits.iter().any(|h| matches!(h.action, Action::Media(_))));
+        assert!(!c2.marks.iter().any(|mk| matches!(&mk.kind, MarkKind::Icon { name, .. } if ["previous", "play", "pause", "next"].contains(name))));
+        assert!(c2.marks.iter().any(|mk| matches!(&mk.kind, MarkKind::Text { text, .. } if text == "Corniche")));
+        // No art: the container pane with its note, no image.
+        let noart = MediaInfo { art: None, ..m.clone() };
+        let c3 = card(&w, &noart);
+        assert!(!c3.marks.iter().any(|mk| matches!(mk.kind, MarkKind::Image { .. })));
+        assert!(c3.marks.iter().any(|mk| mk.ink == InkRole::Container && matches!(mk.kind, MarkKind::Shaped { .. })));
+        assert!(c3.marks.iter().any(|mk| mk.ink == InkRole::OnContainer && matches!(&mk.kind, MarkKind::Icon { name: "music", .. })));
+        // Tiny size: the card grows to fit its stack, cover following.
+        let tiny = MediaWidget { size: 80.0, ..w.clone() };
+        let c4 = card(&tiny, &m);
+        assert!(c4.size.1 > 80.0, "grows to fit: {:?}", c4.size);
+        let image_w = c4.marks.iter().find_map(|mk| match &mk.kind { MarkKind::Image { w, .. } => Some(*w), _ => None }).expect("cover");
+        assert!((image_w - (COVER_SHARE * c4.size.1 + CARD_RADIUS)).abs() < 1e-3, "cover follows the grown height");
+        // Large size: the card is that tall.
+        let big = MediaWidget { size: 600.0, ..w.clone() };
+        assert!((card(&big, &m).size.1 - 600.0).abs() < 1e-3);
     }
 }

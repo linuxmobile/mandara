@@ -25,6 +25,29 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   a World clock header with a round + button that opens its settings in
   Studio, where you add, remove and reorder the cities and choose how
   many show (up to eight at once).
+- **Your processor, memory and battery as tiles.** A new desktop widget
+  shows them as three rounded tiles, the percent big with its name
+  under it. Pick which tiles show in Studio. A tile with no reading,
+  like a battery on a desktop, is left out.
+- **The classic clock is two rows of giant interlocked digits.** The
+  hours sit over the minutes with no colon between them, neighbours
+  tucked a little into each other and the two rows overlapping, each
+  digit taking one of two tones in a checkerboard. Nothing sits behind
+  the digits but a soft shadow, and the small seconds or AM/PM at the
+  top corner still shows when you ask for it.
+- **The headline clock is stacked digits now.** Its hours sit over its
+  minutes as huge woven bare digits, in two tones with no colon and
+  no date. The small mark at the top corner is the live seconds when
+  you ask for them, or AM/PM on a 12-hour clock.
+- **Your to-dos and notes have a desktop card.** One dark card carries
+  your to-do list and your recent notes behind two tabs: tick a task or
+  delete it where it sits, click a note to open it, and use the card's
+  + to add in its panel. You pick which list it shows and how many rows.
+- **The record player is a player card now.** The desktop music widget
+  that sat on a turning record is one wide card: the cover fills one
+  side to a straight seam, and the track, its buttons and a small arrow
+  to the media panel sit on the other. It no longer turns or shows a
+  progress line, so its Turns and Grooves settings are gone.
 - **Studio's settings wear Material 3 Expressive.** Pages open with a tonal
   glyph seat and a large Unbounded title, settings groups are soft tonal
   cards without divider lines, and switches, filter chips, buttons, tabs and
@@ -212,12 +235,14 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   sits under it as a percent. Studio gains a switch for that percent line
   and a choice of the hour or the day, and every widget's plate can now be
   a stadium too.
-- **The weather widget is a Material 3 Expressive card.** A large
-  temperature sits beside its sky icon over the tracked condition, a
-  divider, the feels-like temperature, humidity and wind, and a footer
-  with the place and today's high and low. The forecast days still sit
-  under it when you ask for them, and every other weather layout and
-  setting stays as it was.
+- **The weather widget is a Material 3 Expressive card.** The large
+  temperature and its sky icon sit in a pale pane beside a dark one
+  holding the place, the condition, and the humidity and wind. Every
+  other weather layout stays as it was.
+- **The week strip is a card.** This week sits on a large rounded card
+  under an accent pill with the month and year, and today is marked on
+  a small accent tile. The marker shape and event dots still work as
+  before, and every other calendar stays as it was.
 
 ### Fixed
 

@@ -92,7 +92,7 @@ fn components_line(look: &LookDef) -> String {
 fn blurb(look: &LookDef) -> String {
     let key = match look.id {
         "corniche-dusk" => {
-            tk("Rose evening glass: headline clock, media card and glass pills.")
+            tk("Rose evening glass: stacked clock, media card and glass pills.")
         }
         "pharos-ink" => {
             tk("Monochrome ink: a hairline bar dense with stats, a minimal clock and a calendar.")

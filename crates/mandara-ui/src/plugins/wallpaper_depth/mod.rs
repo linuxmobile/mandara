@@ -234,10 +234,8 @@ mod tests {
 
     #[test]
     fn places_the_clock_where_a_hill_rises_into_it() {
-        // A hill on the right rising to 45 % of the height. (The classic
-        // depth clock's one wide line meets the coverage target sooner
-        // than the removed stacked face did, so start the hill far
-        // enough right that the spot is still clearly over it.)
+        // A hill on the right rising to 45 % of the height, far enough
+        // right that the spot is still clearly over it.
         let alpha = GrayImage::from_fn(320, 180, |x, y| image::Luma([if x > 190 && y > 81 { 255 } else { 0 }]));
         let w = WallpaperConfig::default();
         let (x, y, cover) = suggest_clock(&alpha, &w).expect("a spot");

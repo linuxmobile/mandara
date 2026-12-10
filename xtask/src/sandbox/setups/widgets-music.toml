@@ -1,4 +1,4 @@
-# README widgets "What's playing": a turning record, a pocket player, a
+# README widgets "What's playing": a player card, a pocket player, a
 # cover cut to a flower, a side pill and a dot-matrix clock.
 # `cargo xtask sandbox up --config xtask/src/sandbox/setups/widgets-music.toml --size 2880x1620 --scale 2`,
 # then the wallpaper once:

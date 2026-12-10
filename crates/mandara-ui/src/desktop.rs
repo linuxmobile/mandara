@@ -21,8 +21,14 @@ use mandara_core::ToGpui;
 use mandara_services::spectrum::BANDS;
 use mandara_theme::Color;
 
+use crate::backdrop::widgets::layout::face::{CLASSIC_DIGIT_STEP, CLASSIC_LINE};
+use crate::bidi::Bidi as _;
 use crate::fonts::{Fonts, tabular_nums};
 use crate::icons::icon;
+
+/// Advance of one tabular digit, em (the depth clock's digits are tabular,
+/// so every digit steps the same; faces vary a little around this).
+const DIGIT_ADVANCE_EM: f32 = 0.6;
 
 // ── Layout ───────────────────────────────────────────────────────────────
 
@@ -84,22 +90,27 @@ fn shift_into(a: f32, b: f32, lo: f32, hi: f32) -> f32 {
 /// The clock where its config puts it (may reach past the edges).
 fn placed(w: f32, h: f32, cfg: &WallpaperConfig) -> ClockLayout {
     let base = h * cfg.clock_scale.clamp(0.3, 3.0);
-    let (size, line_h, lines) = (0.14 * base, 0.14 * base * 1.05, 1);
-    let block_h = line_h * lines as f32;
+    let (size, line_h, lines) = (0.14 * base, 0.14 * base * 1.05, 2);
+    // Two rows stepped by CLASSIC_LINE (the widget Classic face's
+    // interlock): the block is one line plus the second row's offset.
+    let block_h = line_h * (1.0 + CLASSIC_LINE);
     let center = (cfg.clock_x.clamp(0.0, 1.0) * w, cfg.clock_y.clamp(0.0, 1.0) * h);
     let k = (base / 1080.0).clamp(0.55, 2.2);
-    let ring_r = if lines == 2 { block_h * 0.62 } else { size * 1.35 };
+    let ring_r = block_h * 0.62;
     ClockLayout { center, size, line_h, lines, block_h, ring_r, pill_top: center.1 + block_h / 2.0 + 18.0 * k, k }
 }
 
-/// The digits' box `(x0, y0, x1, y1)` in logical pixels (approximate
-/// widths: tabular digits are ~0.6 em).
+/// The digits' box `(x0, y0, x1, y1)` in logical pixels. The widest row is
+/// two tabular digits stepped by [`CLASSIC_DIGIT_STEP`] (the minutes row,
+/// always two digits), so the box follows the stacked block.
 pub fn digit_box(l: &ClockLayout, _style: ClockStyle) -> (f32, f32, f32, f32) {
-    let half_w = l.size * 1.4;
+    let half_w = l.size * DIGIT_ADVANCE_EM * (1.0 + CLASSIC_DIGIT_STEP) / 2.0;
     (l.center.0 - half_w, l.center.1 - l.block_h / 2.0, l.center.0 + half_w, l.center.1 + l.block_h / 2.0)
 }
 
-/// The clock's lines for `now`.
+/// The clock's lines for `now`: hours over minutes, with no colon. The
+/// hour format is unchanged (24-hour zero-padded, 12-hour unpadded) and
+/// the minutes are zero-padded.
 pub fn clock_lines(now: &NaiveDateTime, _style: ClockStyle, h24: bool) -> Vec<String> {
     let hour = if h24 {
         format!("{:02}", now.hour())
@@ -109,7 +120,7 @@ pub fn clock_lines(now: &NaiveDateTime, _style: ClockStyle, h24: bool) -> Vec<St
         h.to_string()
     };
     let minute = format!("{:02}", now.minute());
-    vec![format!("{hour}:{minute}")]
+    vec![hour, minute]
 }
 
 // ── Ink ──────────────────────────────────────────────────────────────────
@@ -165,6 +176,21 @@ pub fn ink_for(tone: Option<Color>, primary: Color) -> Ink {
             accent: primary.with_lightness(primary.lightness().clamp(0.38, 0.5)),
             light,
         }
+    }
+}
+
+impl Ink {
+    /// Tone of the digit at (`row`, `col`) of the stacked clock: a
+    /// checkerboard by place. Even places take `fg`, sampled against the
+    /// wallpaper behind the clock; odd places take `accent`, the theme
+    /// primary already clamped in [`ink_for`] to a lightness that reads on
+    /// that backdrop (pale over dark, mid over bright), so both tones stay
+    /// on the readable side of either wallpaper tone and the halo's
+    /// opposite glow keeps an edge behind each. (The widget Classic face's
+    /// always-dark/always-pale pair would vanish on a matching photo here,
+    /// and `halo` is a translucent glow, not a digit colour.)
+    pub fn digit_at(self, row: usize, col: usize) -> Color {
+        if (row + col).is_multiple_of(2) { self.fg } else { self.accent }
     }
 }
 
@@ -268,7 +294,8 @@ pub fn element(f: ClockFrame) -> (AnyElement, Option<AnyElement>) {
     let ClockFrame { layout: l, lines, style: _, ink, date, bands, ring, fonts, width } = f;
     let (cx0, cy0) = l.center;
     let family: SharedString = fonts.display.clone();
-    let weight = FontWeight::LIGHT;
+    // The heavy stacked digits (EXTRA_BOLD = the painters' HEAVY weight).
+    let weight = FontWeight::EXTRA_BOLD;
     let box_w = width * 0.9;
     let accent = ink.accent;
     let ring_el = (ring > 0.01).then(|| {
@@ -338,7 +365,22 @@ pub fn element(f: ClockFrame) -> (AnyElement, Option<AnyElement>) {
                 .line_height(px(l.line_h))
                 .text_color(ink.fg.hsla())
                 .whitespace_nowrap()
-                .children(lines.into_iter().map(|s| div().child(s))),
+                // Stacked rows of single digits, stepped tight by a
+                // negative margin (GPUI text has no letter spacing) and
+                // pulled together by CLASSIC_LINE, toned by place. Digits
+                // stay left to right in every language.
+                .children(lines.into_iter().enumerate().map(|(row, line)| {
+                    let digits = line.chars().enumerate().map(|(col, ch)| {
+                        div()
+                            .text_color(ink.digit_at(row, col).hsla())
+                            .when(col > 0, |d| d.ml(px(-l.size * DIGIT_ADVANCE_EM * (1.0 - CLASSIC_DIGIT_STEP))))
+                            .child(ch.to_string())
+                    });
+                    div()
+                        .ltr_row()
+                        .when(row > 0, |r| r.mt(px(-l.line_h * (1.0 - CLASSIC_LINE))))
+                        .children(digits)
+                })),
         )
         .into_any_element();
     let pill = date.map(|d| {
@@ -410,10 +452,10 @@ mod tests {
     #[test]
     fn clock_lines_follow_style_and_hour_cycle() {
         let t = NaiveDate::from_ymd_opt(2026, 10, 27).unwrap().and_hms_opt(21, 5, 0).unwrap();
-        assert_eq!(clock_lines(&t, ClockStyle::Classic, false), ["9:05"]);
-        assert_eq!(clock_lines(&t, ClockStyle::Classic, true), ["21:05"]);
+        assert_eq!(clock_lines(&t, ClockStyle::Classic, false), ["9", "05"]);
+        assert_eq!(clock_lines(&t, ClockStyle::Classic, true), ["21", "05"]);
         let midnight = t.date().and_hms_opt(0, 30, 0).unwrap();
-        assert_eq!(clock_lines(&midnight, ClockStyle::Classic, false), ["12:30"]);
+        assert_eq!(clock_lines(&midnight, ClockStyle::Classic, false), ["12", "30"]);
     }
 
     #[test]
@@ -425,7 +467,7 @@ mod tests {
         let big = layout(1920.0, 1080.0, &WallpaperConfig { clock_scale: 2.0, ..cfg.clone() });
         assert!((big.size / l.size - 2.0).abs() < 1e-4);
         let classic = layout(1920.0, 1080.0, &WallpaperConfig { clock_style: ClockStyle::Classic, ..cfg });
-        assert_eq!(classic.lines, 1);
+        assert_eq!(classic.lines, 2);
     }
 
     #[test]
@@ -449,6 +491,34 @@ mod tests {
         let low = WallpaperConfig { clock_y: 1.0, show_date: true, ..WallpaperConfig::default() };
         let l = layout(1920.0, 1080.0, &low);
         assert!((pill_box(&l).3 - 1080.0).abs() < 1e-3, "{:?}", pill_box(&l));
+    }
+
+    #[test]
+    fn the_stacked_block_is_two_tight_rows() {
+        let cfg = WallpaperConfig::default();
+        let l = layout(1920.0, 1080.0, &cfg);
+        assert_eq!(l.lines, 2);
+        assert!((l.block_h - l.line_h * (1.0 + CLASSIC_LINE)).abs() < 1e-3, "{}", l.block_h);
+        assert!(l.block_h > l.line_h * 1.5, "two rows in the block");
+        let (x0, y0, x1, y1) = digit_box(&l, cfg.clock_style);
+        let want_half = l.size * DIGIT_ADVANCE_EM * (1.0 + CLASSIC_DIGIT_STEP) / 2.0;
+        assert!(((x1 - x0) / 2.0 - want_half).abs() < 1e-3, "{x0}..{x1}");
+        assert!((y1 - y0 - l.block_h).abs() < 1e-3);
+        assert!(x1 - x0 < l.size * 2.8, "narrower than the old one-line box");
+        // The pill sits under the stacked block.
+        assert!(l.pill_top > y1);
+        assert!((l.pill_top - (l.center.1 + l.block_h / 2.0 + 18.0 * l.k)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn digit_tones_checkerboard_by_place_in_both_regions() {
+        let primary = Color::oklch(0.6, 0.15, 200.0);
+        for ink in [ink_for(Some(Color::oklch(0.25, 0.05, 250.0)), primary), ink_for(Some(Color::oklch(0.9, 0.03, 80.0)), primary)] {
+            assert_eq!(ink.digit_at(0, 0), ink.fg);
+            assert_eq!(ink.digit_at(0, 1), ink.accent);
+            assert_eq!(ink.digit_at(1, 0), ink.accent);
+            assert_eq!(ink.digit_at(1, 1), ink.fg);
+        }
     }
 
     #[test]

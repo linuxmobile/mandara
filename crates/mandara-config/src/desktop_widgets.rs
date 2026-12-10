@@ -339,6 +339,7 @@ pub enum WidgetKind {
     /// Removed `monitor` reads as the machine card.
     #[serde(alias = "monitor")]
     Fetch(FetchWidget),
+    Stats(StatsWidget),
     ScreenTime(ScreenTimeWidget),
     Prayer(PrayerWidget),
     Search(SearchWidget),
@@ -348,6 +349,10 @@ pub enum WidgetKind {
     Github(GithubWidget),
     Currency(CurrencyWidget),
     AiUsage(AiUsageWidget),
+    /// The to-do list and recent notes on one card. Named `tasks`, not
+    /// `todo`: the removed `todo` / `note` / `notebook` spellings above
+    /// still read as the calendar card, and this kind must not steal them.
+    Tasks(TasksWidget),
     /// An interactive card (media, calendar, a plugin's widget, …) on its
     /// own small layer surface, drawn by the shell's card host: `card`
     /// names it, `options` holds its settings.
@@ -380,6 +385,7 @@ impl WidgetKind {
             WidgetKind::Palette(_) => "palette",
             WidgetKind::Media(_) => "media",
             WidgetKind::Fetch(_) => "fetch",
+            WidgetKind::Stats(_) => "stats",
             WidgetKind::ScreenTime(_) => "screen-time",
             WidgetKind::Prayer(_) => "prayer",
             WidgetKind::Search(_) => "search",
@@ -387,6 +393,7 @@ impl WidgetKind {
             WidgetKind::Github(_) => "github",
             WidgetKind::Currency(_) => "currency",
             WidgetKind::AiUsage(_) => "ai-usage",
+            WidgetKind::Tasks(_) => "tasks",
             WidgetKind::Card(_) => "card",
         }
     }
@@ -412,6 +419,7 @@ impl WidgetKind {
             WidgetKind::Palette(x) => Some(&x.look),
             WidgetKind::Media(x) => Some(&x.look),
             WidgetKind::Fetch(x) => Some(&x.look),
+            WidgetKind::Stats(x) => Some(&x.look),
             WidgetKind::ScreenTime(x) => Some(&x.look),
             WidgetKind::Prayer(x) => Some(&x.look),
             WidgetKind::Search(x) => Some(&x.look),
@@ -419,6 +427,7 @@ impl WidgetKind {
             WidgetKind::Github(x) => Some(&x.look),
             WidgetKind::Currency(x) => Some(&x.look),
             WidgetKind::AiUsage(x) => Some(&x.look),
+            WidgetKind::Tasks(x) => Some(&x.look),
             WidgetKind::Card(_) => None,
         }
     }
@@ -438,6 +447,7 @@ impl WidgetKind {
             WidgetKind::Palette(x) => Some(&mut x.look),
             WidgetKind::Media(x) => Some(&mut x.look),
             WidgetKind::Fetch(x) => Some(&mut x.look),
+            WidgetKind::Stats(x) => Some(&mut x.look),
             WidgetKind::ScreenTime(x) => Some(&mut x.look),
             WidgetKind::Prayer(x) => Some(&mut x.look),
             WidgetKind::Search(x) => Some(&mut x.look),
@@ -445,6 +455,7 @@ impl WidgetKind {
             WidgetKind::Github(x) => Some(&mut x.look),
             WidgetKind::Currency(x) => Some(&mut x.look),
             WidgetKind::AiUsage(x) => Some(&mut x.look),
+            WidgetKind::Tasks(x) => Some(&mut x.look),
             WidgetKind::Card(_) => None,
         }
     }
@@ -465,6 +476,7 @@ impl WidgetKind {
             WidgetKind::Palette(x) => Some(&x.locale),
             WidgetKind::Media(x) => Some(&x.locale),
             WidgetKind::Fetch(x) => Some(&x.locale),
+            WidgetKind::Stats(x) => Some(&x.locale),
             WidgetKind::ScreenTime(x) => Some(&x.locale),
             WidgetKind::Prayer(x) => Some(&x.locale),
             WidgetKind::Search(x) => Some(&x.locale),
@@ -472,6 +484,7 @@ impl WidgetKind {
             WidgetKind::Github(x) => Some(&x.locale),
             WidgetKind::Currency(x) => Some(&x.locale),
             WidgetKind::AiUsage(x) => Some(&x.locale),
+            WidgetKind::Tasks(x) => Some(&x.locale),
             WidgetKind::Card(_) => None,
         }
     }
@@ -491,6 +504,7 @@ impl WidgetKind {
             WidgetKind::Palette(x) => Some(&mut x.locale),
             WidgetKind::Media(x) => Some(&mut x.locale),
             WidgetKind::Fetch(x) => Some(&mut x.locale),
+            WidgetKind::Stats(x) => Some(&mut x.locale),
             WidgetKind::ScreenTime(x) => Some(&mut x.locale),
             WidgetKind::Prayer(x) => Some(&mut x.locale),
             WidgetKind::Search(x) => Some(&mut x.locale),
@@ -498,6 +512,7 @@ impl WidgetKind {
             WidgetKind::Github(x) => Some(&mut x.locale),
             WidgetKind::Currency(x) => Some(&mut x.locale),
             WidgetKind::AiUsage(x) => Some(&mut x.locale),
+            WidgetKind::Tasks(x) => Some(&mut x.locale),
             WidgetKind::Card(_) => None,
         }
     }
@@ -514,7 +529,11 @@ impl WidgetKind {
             WidgetKind::Sky(_) => plugin_ids::SKY,
             WidgetKind::Profile(_) | WidgetKind::Shortcuts(_) | WidgetKind::Toggles(_) | WidgetKind::Sliders(_) | WidgetKind::Palette(_) => plugin_ids::IDENTITY,
             WidgetKind::Media(_) => plugin_ids::NOW_PLAYING,
-            WidgetKind::Fetch(_) | WidgetKind::ScreenTime(_) | WidgetKind::Prayer(_) | WidgetKind::Search(_) | WidgetKind::Glance(_) | WidgetKind::Github(_) | WidgetKind::Currency(_) | WidgetKind::AiUsage(_) => plugin_ids::INFO,
+            WidgetKind::Fetch(_) | WidgetKind::Stats(_) | WidgetKind::ScreenTime(_) | WidgetKind::Prayer(_) | WidgetKind::Search(_) | WidgetKind::Glance(_) | WidgetKind::Github(_) | WidgetKind::Currency(_) | WidgetKind::AiUsage(_) => plugin_ids::INFO,
+            // Owned by the to-do plugin (opt-in): the gallery tile and the
+            // widget itself appear only while it is on. The notes it also
+            // shows live in the same shared productivity model.
+            WidgetKind::Tasks(_) => plugin_ids::TODO,
             WidgetKind::Card(c) => crate::desktop_cards::card_plugin(&c.card),
         }
     }
@@ -532,7 +551,10 @@ pub mod plugin_ids {
     pub const SKY: &str = "desktop-sky";
     pub const IDENTITY: &str = "desktop-identity";
     pub const INFO: &str = "desktop-info";
-    /// Every one of them.
+    /// The to-do plugin, which owns the [`super::WidgetKind::Tasks`] card.
+    /// Not a `desktop-*` plugin, so it is not in [`ALL`].
+    pub const TODO: &str = "todo";
+    /// Every desktop widget plugin of them.
     pub const ALL: [&str; 9] = [CLOCKS, NOW_PLAYING, CALENDAR, WEATHER, WORLD_CLOCK, COUNTDOWN, SKY, IDENTITY, INFO];
 }
 
@@ -543,7 +565,7 @@ pub struct WeatherWidget {
     pub layout: WeatherLayout,
     /// The place name.
     pub location: bool,
-    /// Feels like, humidity and wind.
+    /// Humidity and wind (the hero card's foot row).
     pub details: bool,
     /// Days of forecast under it (0 = none).
     pub days: u32,
@@ -565,8 +587,8 @@ pub struct WeatherWidget {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum WeatherLayout {
-    /// A big temperature beside the condition's icon, the condition and
-    /// place under it.
+    /// A two-pane card: the temperature and its icon in one tone, the
+    /// place, condition, humidity and wind in the other.
     #[default]
     Hero,
     /// One line: icon, temperature, condition.
@@ -1047,13 +1069,14 @@ impl Default for TextOptions {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ClockFace {
-    /// Depth clock: one light `HH:MM` line. The removed `arabic` and
-    /// depth-`stacked` spellings read as Classic, so an older config
-    /// still loads.
+    /// Depth clock: the hour over the minute as huge stacked digits in
+    /// two tones. The removed `arabic` and depth-`stacked` spellings
+    /// read as Classic, so an older config still loads.
     #[default]
     #[serde(alias = "arabic", alias = "stacked")]
     Classic,
-    /// One line: `12:35 AM — 09/04`.
+    /// Stacked digits: the hours over the minutes as huge woven
+    /// digits with no colon and no date, on the widget's plate.
     Headline,
     /// Circular progress (minute of the hour or of the day) with the time
     /// inside and `Weekday · Month Day` below.
@@ -1854,5 +1877,56 @@ mod tests {
         let saved = toml::to_string(&WorldClockWidget { max_cities: 2, ..WorldClockWidget::default() }).expect("it saves");
         let back: WorldClockWidget = toml::from_str(&saved).expect("and reads back");
         assert_eq!(back.max_cities(), 2);
+    }
+
+    #[test]
+    fn the_tasks_card_reads_its_tab_rows_and_list_and_keeps_the_old_todo_spelling() {
+        // `kind = "todo"` is the removed spelling and still reads as the
+        // calendar card; the card itself is `tasks`.
+        let old: DesktopWidgetsConfig = toml::from_str("[[items]]\nid = \"old\"\nkind = \"todo\"\n").unwrap();
+        assert!(matches!(&old.items[0].kind, WidgetKind::Date(_)), "todo -> date, as before");
+        let w: DesktopWidget = toml::from_str("id = \"tasks-1\"\nkind = \"tasks\"\nrows = 3\nlist = \"Work\"\nshow_completed = false\ntab = \"notes\"\n").expect("a tasks card parses");
+        let WidgetKind::Tasks(t) = &w.kind else { panic!("a tasks card") };
+        assert_eq!((t.rows(), t.list.as_str(), t.show_completed, t.tab), (3, "Work", false, TasksTab::Notes));
+        assert_eq!(w.kind.id(), "tasks");
+        assert_eq!(w.kind.plugin(), "todo");
+        // A card written with no keys of its own takes the defaults, and
+        // the rows cap clamps.
+        let plain: DesktopWidget = toml::from_str("id = \"tasks-2\"\nkind = \"tasks\"\n").unwrap();
+        let WidgetKind::Tasks(t) = &plain.kind else { panic!("a tasks card") };
+        assert_eq!((t.rows(), t.tab, t.show_completed), (6, TasksTab::Todo, true));
+        assert_eq!(TasksWidget { rows: 99, ..Default::default() }.rows(), 10);
+        assert_eq!(TasksWidget { rows: 0, ..Default::default() }.rows(), 1);
+        let text = toml::to_string(&w).unwrap();
+        assert!(text.contains("kind = \"tasks\"") && text.contains("tab = \"notes\""), "{text}");
+        assert_eq!(toml::from_str::<DesktopWidget>(&text).unwrap(), w, "round-trips");
+    }
+
+    #[test]
+    fn stats_tiles_dedupe_default_to_the_trio_and_round_trip() {
+        // The default is all three tiles; an empty pick (a stripped or
+        // hand-edited config) still shows the trio, and repeats draw once.
+        assert_eq!(StatsWidget::default().measures(), [StatsMeasure::Cpu, StatsMeasure::Memory, StatsMeasure::Battery]);
+        assert_eq!(StatsWidget { tiles: Vec::new(), ..Default::default() }.measures(), StatsMeasure::ALL.to_vec());
+        assert_eq!(StatsWidget { tiles: vec![StatsMeasure::Battery, StatsMeasure::Battery, StatsMeasure::Cpu], ..Default::default() }.measures(), [StatsMeasure::Battery, StatsMeasure::Cpu]);
+        // Toggling keeps the canonical order.
+        let mut picked = vec![StatsMeasure::Battery];
+        StatsMeasure::Cpu.toggle_in(&mut picked);
+        assert_eq!(picked, [StatsMeasure::Cpu, StatsMeasure::Battery]);
+        StatsMeasure::Cpu.toggle_in(&mut picked);
+        assert_eq!(picked, [StatsMeasure::Battery]);
+        // The `stats` tag, owned by Desktop info, reads its tiles.
+        let w: DesktopWidget = toml::from_str("id = \"stats-1\"\nkind = \"stats\"\ntiles = [\"memory\"]\n").expect("a stats widget parses");
+        let WidgetKind::Stats(s) = &w.kind else { panic!("a stats widget") };
+        assert_eq!(s.measures(), [StatsMeasure::Memory]);
+        assert_eq!(w.kind.id(), "stats");
+        assert_eq!(w.kind.plugin(), "desktop-info");
+        assert!(w.kind.look().is_some() && w.kind.locale().is_some(), "its look and locale settings apply");
+        let plain: DesktopWidget = toml::from_str("id = \"stats-2\"\nkind = \"stats\"\n").unwrap();
+        let WidgetKind::Stats(p) = &plain.kind else { panic!("a stats widget") };
+        assert_eq!(p.measures(), StatsMeasure::ALL.to_vec(), "a hand-written stats widget shows the trio");
+        let text = toml::to_string(&w).unwrap();
+        assert!(text.contains("kind = \"stats\"") && text.contains("\"memory\""), "{text}");
+        assert_eq!(toml::from_str::<DesktopWidget>(&text).unwrap(), w, "round-trips");
     }
 }

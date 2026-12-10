@@ -46,6 +46,27 @@ pub fn rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
     pb.finish()
 }
 
+/// A rounded rectangle with a radius per corner, clockwise from the
+/// top-left. Each radius clamps to half the smaller side, so neighbouring
+/// corners along an edge never overlap.
+pub fn rounded_rect_corners(x: f32, y: f32, w: f32, h: f32, corners: [f32; 4]) -> Option<Path> {
+    let max_r = (w.min(h) / 2.0).max(0.0);
+    let [tl, tr, br, bl] = corners.map(|r| r.clamp(0.0, max_r));
+    const K: f32 = 0.552_284_8;
+    let mut pb = PathBuilder::new();
+    pb.move_to(x + tl, y);
+    pb.line_to(x + w - tr, y);
+    pb.cubic_to(x + w - tr + tr * K, y, x + w, y + tr - tr * K, x + w, y + tr);
+    pb.line_to(x + w, y + h - br);
+    pb.cubic_to(x + w, y + h - br + br * K, x + w - br + br * K, y + h, x + w - br, y + h);
+    pb.line_to(x + bl, y + h);
+    pb.cubic_to(x + bl - bl * K, y + h, x, y + h - bl + bl * K, x, y + h - bl);
+    pb.line_to(x, y + tl);
+    pb.cubic_to(x, y + tl - tl * K, x + tl - tl * K, y, x + tl, y);
+    pb.close();
+    pb.finish()
+}
+
 /// A circle path (the radius is at least 0.1 px, so it always exists).
 pub fn circle(cx: f32, cy: f32, r: f32) -> Option<Path> {
     PathBuilder::from_circle(cx, cy, r.max(0.1))
@@ -668,6 +689,22 @@ mod tests {
         let p = rounded_rect(0.0, 0.0, 100.0, 50.0, 25.0).unwrap();
         let b = p.bounds();
         assert!((b.width() - 100.0).abs() < 0.01 && (b.height() - 50.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn rounded_rect_corners_rounds_each_corner_on_its_own() {
+        // Only the top-left is rounded: its pixel stays clear while the
+        // square corners (top-right, bottom-left) are painted.
+        let p = rounded_rect_corners(0.0, 0.0, 20.0, 10.0, [5.0, 0.0, 0.0, 0.0]).unwrap();
+        let b = p.bounds();
+        assert!((b.width() - 20.0).abs() < 0.01 && (b.height() - 10.0).abs() < 0.01, "the box is unchanged");
+        let mut pm = tiny_skia::Pixmap::new(20, 10).unwrap();
+        fill(&mut pm.as_mut(), &Some(p), &solid(Color::hex("#ffffff"), 1.0));
+        assert_eq!(pm.pixel(0, 0).map(|c| c.alpha()), Some(0), "the rounded corner is clear");
+        assert_eq!(pm.pixel(19, 0).map(|c| c.alpha()), Some(255), "the square top-right is painted");
+        assert_eq!(pm.pixel(0, 9).map(|c| c.alpha()), Some(255), "the square bottom-left is painted");
+        // Radii past half the smaller side clamp instead of crossing.
+        assert!(rounded_rect_corners(0.0, 0.0, 10.0, 4.0, [50.0, 50.0, 50.0, 50.0]).is_some());
     }
 
     #[test]

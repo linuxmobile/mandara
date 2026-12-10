@@ -26,7 +26,7 @@ pub fn run(widget: &str, action: Action, cx: &mut App) {
 }
 
 /// Runs `action`; the error says why it couldn't.
-pub fn perform(_widget: &str, action: &Action, cx: &mut App) -> Result<(), String> {
+pub fn perform(widget: &str, action: &Action, cx: &mut App) -> Result<(), String> {
     match action {
         Action::Launch(id) => crate::plugins::app_installer::open_app(id, cx)?,
         Action::Open(target) => open(target, cx),
@@ -52,6 +52,9 @@ pub fn perform(_widget: &str, action: &Action, cx: &mut App) -> Result<(), Strin
         Action::Read(plugin, _) => open_panel(plugin, cx),
         Action::Refresh => crate::desktop_feeds::refresh(cx),
         Action::Studio(target) => crate::state::open_studio_at(Some(target.clone()), cx),
+        Action::TaskToggle(id) => toggle_task(*id, cx)?,
+        Action::TaskDelete(id) => delete_task(*id, cx)?,
+        Action::TaskTab(notes) => set_tasks_tab(widget, *notes, cx)?,
     }
     Ok(())
 }
@@ -59,6 +62,74 @@ pub fn perform(_widget: &str, action: &Action, cx: &mut App) -> Result<(), Strin
 fn open_panel(id: &str, cx: &mut App) {
     let id = id.to_string();
     shell(cx).update(cx, |s, cx| s.set_panel(Some(id), cx));
+}
+
+/// The shared to-do and notes model, when this process has one.
+fn productivity(cx: &App) -> Result<gpui::Entity<crate::productivity::Productivity>, String> {
+    cx.try_global::<crate::productivity::GlobalProductivity>()
+        .map(|g| g.0.clone())
+        .ok_or_else(|| t("To-dos aren't available").to_string())
+}
+
+/// Ticks or unticks a task, the way the to-do panel's checkbox does
+/// ([`crate::productivity::Productivity::set_done`]).
+fn toggle_task(id: u64, cx: &mut App) -> Result<(), String> {
+    let entity = productivity(cx)?;
+    let done = entity
+        .read(cx)
+        .book
+        .todos
+        .iter()
+        .find(|task| task.id == id)
+        .map(|task| task.done)
+        .ok_or_else(|| tf("No task {id}", &[("id", &id.to_string())]).to_string())?;
+    entity.update(cx, |p, cx| {
+        p.set_done(id, !done, cx);
+    });
+    crate::backdrop::refresh(cx);
+    Ok(())
+}
+
+/// Deletes a task. The to-do panel's row `×` deletes the moment it is
+/// clicked, with no confirmation (only deleting a whole list asks), so
+/// the card's `×` is the same verb, not a silent shortcut around one.
+fn delete_task(id: u64, cx: &mut App) -> Result<(), String> {
+    let entity = productivity(cx)?;
+    let removed = entity.update(cx, |p, cx| p.remove_todo(id, cx));
+    if !removed {
+        return Err(tf("No task {id}", &[("id", &id.to_string())]).to_string());
+    }
+    crate::backdrop::refresh(cx);
+    Ok(())
+}
+
+/// Switches a To-Do & Notes card's tab. The tab lives on the widget
+/// itself, so the switch persists across restarts and Studio's Tab
+/// choice edits the same field; the config write repaints the card.
+fn set_tasks_tab(widget: &str, notes: bool, cx: &mut App) -> Result<(), String> {
+    use mandara_config::desktop_widgets::{TasksTab, WidgetKind};
+    let mut switched = false;
+    let mut previous: Option<TasksTab> = None;
+    update_config(cx, |c| {
+        if let Some(w) = c.desktop.widgets.get_mut(widget)
+            && let WidgetKind::Tasks(x) = &mut w.kind
+        {
+            previous = Some(x.tab);
+            x.tab = if notes { TasksTab::Notes } else { TasksTab::Todo };
+            switched = true;
+        }
+    });
+    if !switched {
+        return Err(tf("No To-Do & Notes widget {id}", &[("id", &widget)]).to_string());
+    }
+    // The header morphs from the tab it leaves (a click only ever lands
+    // here from the other segment, but a press can name the showing tab:
+    // then nothing morphs). The fill drops this under reduced motion.
+    if let Some(from) = previous.filter(|from| *from != if notes { TasksTab::Notes } else { TasksTab::Todo }) {
+        crate::backdrop::widgets::note_task_tab_switch(widget, from == TasksTab::Notes, chrono::Local::now().timestamp_millis());
+    }
+    crate::backdrop::refresh(cx);
+    Ok(())
 }
 
 /// Opens a folder, file or web address with its default app; the Trash

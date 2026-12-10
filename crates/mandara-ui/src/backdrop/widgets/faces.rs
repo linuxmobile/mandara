@@ -115,8 +115,8 @@ pub fn shape_face(c: &ClockWidget, s: &ClockStrings, k: f32, m: &mut dyn Measure
     let centre = (side / 2.0, side / 2.0);
     let turn = if c.face_options.spin { (s.hour * MINUTES as u32 + s.minute) as f32 * SHAPE_SPIN_DEG } else { 0.0 };
     let pts: Vec<(f32, f32)> = shape.outline(side, side).into_iter().map(|p| rotate(p, centre, turn)).collect();
-    let mut marks = vec![Mark::new(MarkKind::Poly { pts }, InkRole::Accent)];
-    marks.push(centred(s.time.clone(), style(c.look.font, px(SHAPE_TIME), face::BOLD), centre, m, InkRole::OnAccent));
+    let mut marks = vec![Mark::new(MarkKind::Poly { pts }, InkRole::Container)];
+    marks.push(centred(s.time.clone(), style(c.look.font, px(SHAPE_TIME), face::BOLD), centre, m, InkRole::OnContainer));
     if c.date {
         let ds = style(c.look.font, px(SHAPE_DATE), face::MEDIUM);
         let date = format!("{}{}{}", s.weekday, face::SEPARATOR, s.day_month);

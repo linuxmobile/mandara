@@ -17,6 +17,7 @@ use mandara_core::shm_canvas::{Rect, SCALE_DENOMINATOR, snap};
 use mandara_theme::Color;
 use tiny_skia::{FillRule, FilterQuality, Paint, PathBuilder, Pixmap, PixmapMut, PixmapPaint, Transform};
 
+use crate::backdrop::widgets::layout::face::{CLASSIC_DIGIT_STEP, CLASSIC_LINE, HEAVY};
 use crate::desktop::{self, ClockLayout, DateLine, Ink};
 use crate::lock::paint::{self as lp, Font, TextPainter};
 
@@ -339,6 +340,17 @@ enum PillItem {
     Gap(f32),
 }
 
+/// One digit of the stacked clock block.
+#[derive(Clone, Debug, PartialEq)]
+struct DigitMark {
+    text: String,
+    /// Top-left, physical px, absolute.
+    x: f32,
+    y: f32,
+    row: usize,
+    col: usize,
+}
+
 /// Where each clock-layer plane goes (physical px, snapped to the grid).
 #[derive(Clone, Debug, PartialEq)]
 pub struct DecorGeometry {
@@ -351,8 +363,8 @@ pub struct DecorGeometry {
     /// Where the halo is still visible (for the depth cut-out).
     pub halo_visible: Rect,
     pub digits: Rect,
-    /// Each line's text origin (top-left, physical, absolute).
-    lines: Vec<(f32, f32)>,
+    /// Each digit's place in the stacked block, for tone parity.
+    digit_marks: Vec<DigitMark>,
     pub pill: Option<Rect>,
     pill_items: Vec<PillItem>,
     pill_box: (f32, f32, f32, f32),
@@ -414,8 +426,9 @@ fn sfnt_default_weight(data: &[u8], index: u32) -> Option<u16> {
     })
 }
 
+/// The stacked digits: the display face at the heavy weight, tabular.
 fn digit_font<'a>(_style: ClockStyle, fonts: &'a FontNames, size: f32, text: &mut TextPainter) -> Font<'a> {
-    let (family, weight) = (fonts.display.as_str(), 300);
+    let (family, weight) = (fonts.display.as_str(), HEAVY);
     Font { family, size, weight: shown_weight(text, family, weight), tabular: true, tracking: 0.0 }
 }
 
@@ -440,16 +453,39 @@ impl DecorGeometry {
         let halo_visible = around(HALO_VISIBLE_SIGMAS);
         let halo_buffer = (halo.w.div_ceil(HALO_DOWNSCALE).max(1), halo.h.div_ceil(HALO_DOWNSCALE).max(1));
 
-        // Digits, one centred line each.
+        // Digits: each measured on its own and stepped by
+        // CLASSIC_DIGIT_STEP of the previous digit's width (the widget
+        // Classic face's interlock), rows stepped by CLASSIC_LINE of the
+        // line height and centred as a block.
         let font = digit_font(input.cfg.clock_style, input.fonts, px(l.size), text);
         let block_top = cy - px(l.block_h) / 2.0;
-        let mut lines = Vec::new();
+        let mut digit_marks: Vec<DigitMark> = Vec::new();
         let mut max_w: f32 = 0.0;
-        for (i, line) in input.lines.iter().enumerate() {
-            let (w, lh) = text.measure(line, &font);
-            let top = block_top + i as f32 * px(l.line_h) + (px(l.line_h) - lh) / 2.0;
-            lines.push((cx - w / 2.0, top));
-            max_w = max_w.max(w);
+        for (row, line) in input.lines.iter().enumerate() {
+            let measured: Vec<(String, f32, f32)> = line
+                .chars()
+                .map(|ch| {
+                    let digit = ch.to_string();
+                    let (w, h) = text.measure(&digit, &font);
+                    (digit, w, h)
+                })
+                .collect();
+            let row_h = measured.iter().map(|(_, _, h)| *h).fold(0.0, f32::max);
+            let row_h = if measured.is_empty() { text.measure("0", &font).1 } else { row_h };
+            let row_w: f32 = measured
+                .iter()
+                .enumerate()
+                .map(|(col, (_, w, _))| if col + 1 < measured.len() { w * CLASSIC_DIGIT_STEP } else { *w })
+                .sum();
+            max_w = max_w.max(row_w);
+            let top = block_top + row as f32 * px(l.line_h) * CLASSIC_LINE + (px(l.line_h) - row_h) / 2.0;
+            let mut x = cx - row_w / 2.0;
+            let count = measured.len();
+            for (col, (digit, w, _)) in measured.into_iter().enumerate() {
+                let step = if col + 1 < count { w * CLASSIC_DIGIT_STEP } else { w };
+                digit_marks.push(DigitMark { text: digit, x, y: top, row, col });
+                x += step;
+            }
         }
         let (pad, vpad) = (px(l.size * DIGIT_PAD_EM), px(l.size * DIGIT_PAD_V_EM));
         let digits = snap(Rect::from_edges(cx - max_w / 2.0 - pad, block_top - vpad, cx + max_w / 2.0 + pad, block_top + px(l.block_h) + vpad), g).intersect(&output);
@@ -504,7 +540,7 @@ impl DecorGeometry {
         let reach = px(l.ring_r * (1.0 + RING_AMP) + RING_WAVE_WIDTH + AA_MARGIN);
         let ring = snap(Rect::from_edges(cx - reach, cy - reach, cx + reach, cy + reach), g).intersect(&output);
 
-        Self { layout: l, scale: s, output, halo, halo_buffer, halo_visible, digits, lines, pill, pill_items, pill_box, ring }
+        Self { layout: l, scale: s, output, halo, halo_buffer, halo_visible, digits, digit_marks, pill, pill_items, pill_box, ring }
     }
 
     /// The pill's box as fractions of the output (coverage queries).
@@ -601,12 +637,13 @@ pub fn paint_halo(pm: &mut PixmapMut<'_>, geo: &DecorGeometry, ink: &Ink) {
     }
 }
 
-/// The clock digits into the digits plane.
+/// The clock digits into the digits plane: one mark per digit, toned in
+/// checkerboard by place ([`Ink::digit_at`]).
 pub fn paint_digits(pm: &mut PixmapMut<'_>, text: &mut TextPainter, geo: &DecorGeometry, input: &DecorInput<'_>) {
     let font = digit_font(input.cfg.clock_style, input.fonts, geo.layout.size * geo.scale, text);
     let (ox, oy) = (geo.digits.x as f32, geo.digits.y as f32);
-    for (line, (x, y)) in input.lines.iter().zip(&geo.lines) {
-        text.draw(pm, line, &font, x - ox, y - oy, input.ink.fg, 1.0);
+    for mark in &geo.digit_marks {
+        text.draw(pm, &mark.text, &font, mark.x - ox, mark.y - oy, input.ink.digit_at(mark.row, mark.col), 1.0);
     }
 }
 
@@ -822,10 +859,14 @@ mod tests {
         assert!(geo.halo_buffer.0 * HALO_DOWNSCALE >= geo.halo.w);
         let p = geo.pill.unwrap();
         assert!(p.y > geo.digits.y && (p.x + p.w as i32 / 2 - 1920).abs() < 8, "pill centred under the clock: {p:?}");
-        // The digits plane paints something.
+        // The digits plane paints something: one mark per digit of the
+        // two stacked rows, in the checkerboard's two tones.
+        assert_eq!(geo.digit_marks.len(), 4);
         let mut pm = Pixmap::new(geo.digits.w, geo.digits.h).unwrap();
         paint_digits(&mut pm.as_mut(), &mut text, &geo, &input);
         assert!(pm.data().as_chunks::<4>().0.iter().any(|p| p[3] > 200));
+        let tones: std::collections::HashSet<[u8; 3]> = pm.data().as_chunks::<4>().0.iter().filter(|p| p[3] > 200).map(|p| [p[0], p[1], p[2]]).collect();
+        assert!(tones.len() >= 2, "checkerboard tones: {tones:?}");
         let mut pill = Pixmap::new(p.w, p.h).unwrap();
         paint_pill(&mut pill.as_mut(), &mut text, &geo, &input);
         assert!(pill.data().as_chunks::<4>().0.iter().any(|p| p[3] > 0));

@@ -282,7 +282,7 @@ pub const LOOKS: [LookDef; 19] = [
     LookDef {
         id: "corniche-dusk",
         name: "Corniche Dusk",
-        blurb: "Rose evening glass: headline clock, media card and glass pills.",
+        blurb: "Rose evening glass: stacked clock, media card and glass pills.",
         seed: (0.72, 0.13, 8.0),
         variant: SchemeVariant::Vibrant,
         bar: plain(BarLayout::FloatingPills, BarPosition::Top, false, 0.92),

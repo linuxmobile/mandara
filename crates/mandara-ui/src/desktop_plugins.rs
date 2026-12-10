@@ -18,8 +18,8 @@ use gpui::App;
 use mandara_config::ShellConfig;
 use mandara_config::desktop_cards::{self as dc, CALENDAR, NOW_PLAYING};
 use mandara_config::desktop_widgets::{
-    AnalogOptions, Anchor, ClockFace, ClockWidget, CountdownMeasure, CountdownWidget, DateStyle, DesktopWidget, DialMarks, FontRole, HandStyle, Plate, PlateShape, SecondsStyle, ShadowKind, Tone, Look, MediaLayout, MediaWidget,
-    FetchWidget, FetchLayout, ScreenTimeWidget, PrayerWidget, PrayerLayout, SearchWidget, GlanceWidget, GithubWidget, CurrencyWidget, AiUsageWidget, ProfileWidget, ShortcutsWidget, TileLayout, TogglesWidget, SlidersWidget, PaletteWidget, DateLayout,
+    AnalogOptions, Anchor, ClockFace, ClockWidget, CountdownMeasure, CountdownWidget, DateStyle, DesktopWidget, DialMarks, Effect, FontRole, HandStyle, Plate, PlateShape, SecondsStyle, ShadowKind, Tone, Look, MediaLayout, MediaWidget,
+    FetchWidget, FetchLayout, StatsWidget, ScreenTimeWidget, PrayerWidget, PrayerLayout, SearchWidget, GlanceWidget, GithubWidget, CurrencyWidget, AiUsageWidget, TasksWidget, ProfileWidget, ShortcutsWidget, TileLayout, TogglesWidget, SlidersWidget, PaletteWidget, DateLayout,
     DateWidget, SkyLayout, SkyWidget, WeatherLayout, WeatherWidget, WidgetKind, WorldClockWidget, plugin_ids as ids,
 };
 use mandara_i18n::tk;
@@ -60,7 +60,7 @@ pub fn label(w: &DesktopWidget) -> (&'static str, &'static str) {
             DateLayout::MoonCalendar => (tk("Moon calendar"), "calendar"),
         },
         WidgetKind::Media(m) => match m.layout {
-            MediaLayout::Vinyl => (tk("Record player"), "music"),
+            MediaLayout::Vinyl => (tk("Player card"), "music"),
             MediaLayout::Device => (tk("Pocket player"), "music"),
             MediaLayout::Shaped => (tk("Shaped cover"), "music"),
             MediaLayout::SidePill => (tk("Side pill"), "music"),
@@ -68,6 +68,7 @@ pub fn label(w: &DesktopWidget) -> (&'static str, &'static str) {
             MediaLayout::Lyrics => (tk("Lyrics"), "music"),
         },
         WidgetKind::Fetch(_) => (tk("Machine card"), "monitor"),
+        WidgetKind::Stats(_) => (tk("System stats"), "gauge"),
         WidgetKind::ScreenTime(_) => (tk("Screen time"), "timer"),
         WidgetKind::Prayer(_) => (tk("Prayer times"), "crescent"),
         WidgetKind::Search(_) => (tk("Search field"), "search"),
@@ -75,6 +76,7 @@ pub fn label(w: &DesktopWidget) -> (&'static str, &'static str) {
         WidgetKind::Github(_) => (tk("GitHub contributions"), "grid"),
         WidgetKind::Currency(_) => (tk("Exchange rates"), "globe"),
         WidgetKind::AiUsage(_) => (tk("AI usage"), "sparkles"),
+        WidgetKind::Tasks(_) => (tk("To-Do & Notes"), "list-check"),
         WidgetKind::Profile(_) => (tk("Profile card"), "user"),
         WidgetKind::Shortcuts(s) if s.folders => (tk("Folders"), "folder"),
         WidgetKind::Shortcuts(_) => (tk("Shortcuts"), "grid"),
@@ -98,7 +100,7 @@ pub fn label(w: &DesktopWidget) -> (&'static str, &'static str) {
 pub fn face_label(f: ClockFace) -> &'static str {
     match f {
         ClockFace::Classic => tk("Depth · classic"),
-        ClockFace::Headline => tk("Headline"),
+        ClockFace::Headline => tk("Stacked digits"),
         ClockFace::Ring => tk("Ring"),
         ClockFace::Minimal => tk("Minimal"),
         ClockFace::Analog => tk("Analog"),
@@ -143,7 +145,7 @@ pub fn register(r: &mut PluginRegistry) {
             tk("Digital"),
             vec![
                 face(ClockFace::Minimal, tk("Clock")),
-                face(ClockFace::Headline, tk("Headline")),
+                face(ClockFace::Headline, tk("Stacked digits")),
                 face(ClockFace::Ring, tk("Ring")),
                 face(ClockFace::Shape, tk("Time in a shape")),
                 face(ClockFace::DotMatrix, tk("Dot matrix")),
@@ -162,7 +164,7 @@ pub fn register(r: &mut PluginRegistry) {
     r.desktop_widget(DesktopWidgetType::new(ids::NOW_PLAYING, "card", tk("Now playing"), tk("Shown while a player is active"), "music", || vec![dc::new_card(NOW_PLAYING, Anchor::Center)]).in_menu());
 
     let media: [(&str, &'static str, &'static str, MediaLayout, bool); 6] = [
-        ("vinyl", tk("Record player"), tk("The cover on a turning record"), MediaLayout::Vinyl, true),
+        ("vinyl", tk("Player card"), tk("The cover beside the track and its buttons"), MediaLayout::Vinyl, true),
         ("device", tk("Pocket player"), tk("A little player with an LCD and buttons"), MediaLayout::Device, false),
         ("shaped", tk("Shaped cover"), tk("The cover cut to a new shape for every track"), MediaLayout::Shaped, false),
         ("side-pill", tk("Side pill"), tk("A tall pill with the track down its side"), MediaLayout::SidePill, false),
@@ -175,8 +177,9 @@ pub fn register(r: &mut PluginRegistry) {
     }
 
     plugin(r, ids::INFO, tk("Desktop info"), tk("Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates and AI usage"));
-    let info: [(&str, &'static str, &'static str, &'static str, fn() -> WidgetKind, bool); 10] = [
+    let info: [(&str, &'static str, &'static str, &'static str, fn() -> WidgetKind, bool); 11] = [
         ("fetch", tk("Machine card"), tk("System, kernel, processor, graphics, memory, uptime, like a terminal fetch"), "monitor", || WidgetKind::Fetch(FetchWidget::default()), true),
+        ("stats", tk("System stats"), tk("Processor, memory and battery as three tiles"), "gauge", || WidgetKind::Stats(StatsWidget::default()), true),
         ("fetch-grid", tk("Machine tiles"), tk("The same as a grid of tiles"), "monitor", || WidgetKind::Fetch(FetchWidget { layout: FetchLayout::Grid, logo: false, colors: false, ..FetchWidget::default() }), false),
         ("screen-time", tk("Screen time"), tk("Today's total, the last days and your top apps (needs the Screen time plugin)"), "timer", || WidgetKind::ScreenTime(ScreenTimeWidget::default()), false),
         ("prayer", tk("Prayer times"), tk("The next prayer and the time to it (needs the Prayer times plugin)"), "crescent", || WidgetKind::Prayer(PrayerWidget::default()), false),
@@ -206,7 +209,10 @@ pub fn register(r: &mut PluginRegistry) {
     ] {
         r.desktop_widget(DesktopWidgetType::new(ids::CALENDAR, id, name, tk("Painted on the desktop, with your events"), "calendar", move || {
             let look = if plate { Look { plate: Plate::Solid, plate_radius: DATE_RADIUS_PX, ..Look::default() } } else { Look::default() };
-            one(WidgetKind::Date(DateWidget { layout, look, ..DateWidget::default() }))
+            // The week strip's card tiles today on a rounded square out
+            // of the box; the marker choice still drives it afterwards.
+            let marker = if layout == DateLayout::Week { PlateShape::Squircle } else { DateWidget::default().marker };
+            one(WidgetKind::Date(DateWidget { layout, look, marker, ..DateWidget::default() }))
         }));
     }
 
@@ -260,6 +266,12 @@ pub fn register(r: &mut PluginRegistry) {
 
     plugin(r, ids::COUNTDOWN, tk("Countdown"), tk("Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four"));
     r.desktop_widget(DesktopWidgetType::new(ids::COUNTDOWN, "days", tk("Countdown"), tk("Days until (or since) a date"), "timer", || one(WidgetKind::Countdown(countdown_tiles()))).in_menu());
+
+    // The to-do plugin's card (opt-in, like the plugin itself): its kind
+    // is registered under the plugin that owns its data, so the gallery
+    // tile and the widget appear only while that plugin is on. A cheap
+    // table entry only — no task or note is read until a card is placed.
+    r.desktop_widget(DesktopWidgetType::new(crate::plugins::todo::ID, "tasks", tk("To-Do & Notes"), tk("Your to-do list and recent notes: tick, delete and open one where it sits"), "list-check", || one(WidgetKind::Tasks(TasksWidget::default()))).in_menu());
 }
 
 /// A new clock with `face`, styled as the face is meant to be seen.
@@ -304,6 +316,24 @@ pub fn clock_preset(face: ClockFace) -> ClockWidget {
             c.look.plate_shape = PlateShape::Stadium;
             c.look.plate_padding = MINIMAL_PADDING_PX;
         }
+        ClockFace::Classic => {
+            // The bare interlocked digits: no plate behind them, only
+            // the soft shadow that lifts them off the wallpaper. (The
+            // depth branch above already leaves the plate off; say it
+            // here so the face's own look stays legible.)
+            c.look.plate = Plate::None;
+            c.look.effect = Effect::Shadow;
+        }
+        ClockFace::Headline => {
+            // Bare stacked digits, like the Classic arm above: no
+            // plate behind them, only the soft shadow that lifts them
+            // off the wallpaper (the effect pass shadows every mark).
+            // A plate stays available in Studio's Shape face for
+            // anyone who wants the card; the preset simply doesn't
+            // put one behind the digits.
+            c.look.plate = Plate::None;
+            c.look.effect = Effect::Shadow;
+        }
         ClockFace::Boxes | ClockFace::Pixel | ClockFace::DotMatrix => c.look.font = FontRole::Mono,
         ClockFace::Hud => {
             c.look.shadow = ShadowKind::Hard;
@@ -322,21 +352,14 @@ pub fn clock_preset(face: ClockFace) -> ClockWidget {
 pub fn weather_preset(layout: WeatherLayout) -> WeatherWidget {
     let mut w = WeatherWidget { layout, ..WeatherWidget::default() };
     if layout == WeatherLayout::Hero {
-        // M3E: the hero weather is one tonal card — a solid squircle plate
-        // with generous corners and padding around the temperature hero,
-        // with no forecast columns under it (they stay one slider away).
-        w.look.plate = Plate::Solid;
-        w.look.plate_shape = PlateShape::Squircle;
-        w.look.plate_radius = WEATHER_CARD_RADIUS_PX;
-        w.look.plate_padding = WEATHER_CARD_PADDING_PX;
+        // M3E: the hero weather paints its own two-pane card, so no
+        // plate sits behind it.
+        w.look.plate = Plate::None;
         w.days = 0;
     }
     w
 }
 
-/// A new weather card's corners and padding (M3E's extra-large shape), reference px.
-const WEATHER_CARD_RADIUS_PX: f32 = 28.0;
-const WEATHER_CARD_PADDING_PX: f32 = 24.0;
 /// A new clock card's corners and padding (M3E's extra-large shape), reference px.
 const CLOCK_CARD_RADIUS_PX: f32 = 28.0;
 const CLOCK_CARD_PADDING_PX: f32 = 22.0;

@@ -1,6 +1,6 @@
 # `cargo xtask sandbox up --config hero --size 2880x1620 --scale 1.5`: the
 # README hero shot — the edge-frame bar with rounded screen corners, a
-# headline clock, the month and the agenda, over sculpted glass ribbons
+# stacked-digits clock, the month and the agenda, over sculpted glass ribbons
 # in dark and light mode. Everything else keeps the shell's defaults.
 #
 # The shot needs its two wallpapers once (the generator is on in this

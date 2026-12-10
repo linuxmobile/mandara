@@ -23,15 +23,13 @@ pub fn weather(w: &WeatherWidget, scene: &WidgetScene, now: &DateTime<Local>) ->
         return WeatherStrings { icon: "cloud", temp: "—".into(), condition: l.word(tk("Weather unavailable")), rtl: l.rtl, ..WeatherStrings::default() };
     };
     let deg = |c: f32| l.digits(scene.units.format_degrees(c));
-    let details = w.details.then(|| {
+    let humidity = if w.details { l.digits(format!("{}%", f.humidity)) } else { String::new() };
+    let wind = if w.details {
         let (speed, unit) = scene.units.speed(f.wind);
-        [
-            mandara_i18n::fill(&l.word(tk("Feels like {temp}")), &[("temp", &deg(f.feels_like))]),
-            mandara_i18n::fill(&l.word(tk("Humidity {n}%")), &[("n", &l.digits(f.humidity.to_string()))]),
-            l.digits(format!("{} {unit}", speed.round() as i32)),
-        ]
-        .join(DOT)
-    });
+        l.digits(format!("{} {unit}", speed.round() as i32))
+    } else {
+        String::new()
+    };
     let today = f.timezone.map_or_else(|| now.date_naive(), |tz| now.with_timezone(&tz).date_naive());
     let days = f
         .days
@@ -43,15 +41,12 @@ pub fn weather(w: &WeatherWidget, scene: &WidgetScene, now: &DateTime<Local>) ->
     let today_range = f.days.iter().find(|(date, ..)| *date == today).map(|(_, _, min, max)| (*min, *max));
     WeatherStrings {
         today: today_range,
-        range: today_range
-            .filter(|(lo, hi)| lo.is_finite() && hi.is_finite() && lo <= hi)
-            .map(|(lo, hi)| format!("{} / {}", deg(hi), deg(lo)))
-            .unwrap_or_default(),
         icon: f.icon,
         temp: deg(f.temp),
         condition: l.word(&f.condition),
         place: if w.location { f.place.clone() } else { String::new() },
-        details: details.unwrap_or_default(),
+        humidity,
+        wind,
         days,
         rtl: l.rtl,
     }
@@ -296,10 +291,14 @@ mod tests {
         let w = WeatherWidget { locale: mandara_config::desktop_widgets::TextOptions { language: "ar".into(), ..Default::default() }, ..Default::default() };
         let s = weather(&w, &scene, &now);
         assert!(s.rtl && s.temp.starts_with('2'), "{}", s.temp);
-        assert_eq!(s.range, "26° / 19°", "today's high and low, in the widget's digits");
+        assert!(s.humidity.ends_with('%') && !s.humidity.is_empty(), "humidity as a bare value: {}", s.humidity);
+        assert!(s.wind.contains("km/h"), "wind in the scene's units: {}", s.wind);
         assert_eq!(s.days.len(), w.days().min(4) as usize);
+        let off = WeatherWidget { details: false, ..Default::default() };
+        let hidden = weather(&off, &scene, &now);
+        assert!(hidden.humidity.is_empty() && hidden.wind.is_empty(), "details off invents no humidity or wind");
         let none = weather(&WeatherWidget::default(), &WidgetScene::default(), &now);
-        assert!(none.days.is_empty() && none.place.is_empty() && none.range.is_empty());
+        assert!(none.days.is_empty() && none.place.is_empty() && none.humidity.is_empty() && none.wind.is_empty());
     }
 
     #[test]

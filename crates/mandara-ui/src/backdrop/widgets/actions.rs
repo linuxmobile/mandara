@@ -37,6 +37,12 @@ pub enum Action {
     /// Open Studio on a page (`desktop/widgets/<id>`, `plugins/<id>`): an
     /// empty widget's "Set up in Studio" button.
     Studio(String),
+    /// Tick or untick a task on a To-Do & Notes card (its stable id).
+    TaskToggle(u64),
+    /// Delete a task on a To-Do & Notes card (its stable id).
+    TaskDelete(u64),
+    /// Switch a To-Do & Notes card's tab: `true` shows the notes.
+    TaskTab(bool),
 }
 
 impl fmt::Display for Action {
@@ -54,6 +60,9 @@ impl fmt::Display for Action {
             Action::Read(p, r) => write!(f, "read:{p}:{r}"),
             Action::Refresh => f.write_str("refresh"),
             Action::Studio(target) => write!(f, "studio:{target}"),
+            Action::TaskToggle(id) => write!(f, "task-toggle:{id}"),
+            Action::TaskDelete(id) => write!(f, "task-delete:{id}"),
+            Action::TaskTab(notes) => write!(f, "task-tab:{}", if *notes { "notes" } else { "todo" }),
         }
     }
 }
@@ -87,6 +96,13 @@ impl std::str::FromStr for Action {
             }
             "refresh" => Action::Refresh,
             "studio" => Action::Studio(need(arg)?),
+            "task-toggle" => Action::TaskToggle(need(arg)?.parse().map_err(|_| format!("task-toggle needs a task id ({arg:?})"))?),
+            "task-delete" => Action::TaskDelete(need(arg)?.parse().map_err(|_| format!("task-delete needs a task id ({arg:?})"))?),
+            "task-tab" => match need(arg)?.as_str() {
+                "todo" => Action::TaskTab(false),
+                "notes" => Action::TaskTab(true),
+                other => return Err(format!("task-tab takes todo or notes ({other:?})")),
+            },
             other => return Err(format!("unknown action {other:?}")),
         })
     }
@@ -111,11 +127,16 @@ mod tests {
             Action::Read("prayer".into(), "2:255".into()),
             Action::Refresh,
             Action::Studio("desktop/widgets/github-1".into()),
+            Action::TaskToggle(42),
+            Action::TaskDelete(7),
+            Action::TaskTab(false),
+            Action::TaskTab(true),
         ];
         for a in all {
             assert_eq!(a.to_string().parse::<Action>(), Ok(a.clone()), "{a}");
         }
         assert!("toggle".parse::<Action>().is_err() && "dance".parse::<Action>().is_err());
+        assert!("task-toggle".parse::<Action>().is_err() && "task-toggle:x".parse::<Action>().is_err() && "task-delete:".parse::<Action>().is_err() && "task-tab:later".parse::<Action>().is_err() && "task-tab".parse::<Action>().is_err());
         assert!("read:prayer".parse::<Action>().is_err() && "read".parse::<Action>().is_err() && "read::2:255".parse::<Action>().is_err());
     }
 }
