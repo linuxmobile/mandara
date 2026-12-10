@@ -301,7 +301,7 @@ mod tests {
                 let fill = ((x1 - x0) as f32 / size.0 as f32).max((y1 - y0) as f32 / size.1 as f32);
                 // The stats tiles are a wide, short row: in a squarer
                 // tile they fill its width's share, not three quarters.
-                let least = if name == "stats" { 0.3 } else { 0.75 };
+                let least = if *name == "stats" { 0.3 } else { 0.75 };
                 assert!(fill > least, "{name}: fills only {fill:.2} of its tile");
                 if let Some(dir) = std::env::var_os("MANDARA_INFO_PREVIEW_DUMP") {
                     let dir = std::path::PathBuf::from(dir);

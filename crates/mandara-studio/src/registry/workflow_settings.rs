@@ -188,7 +188,7 @@ pub fn entries() -> Vec<Setting> {
         // Dock (Studio → Dock lays these out by group, with the pinned
         // apps and stacks editors in between).
         s(Dock, DOCK_LAYOUT, "/dock/position", tk("Position on screen"), tk("Screen edge the dock sits on (a side bar's edge is taken: the dock moves to the bottom there)"), Choice(DOCK_POSITIONS)),
-        s(Dock, DOCK_LAYOUT, "/dock/media_chip", tk("Now-playing chip"), tk("Album art, title and play / pause at the dock's end while music plays"), Toggle),
+        s(Dock, DOCK_LAYOUT, "/dock/media_chip", tk("Now-playing chip"), tk("Album art and transport in a pill at the dock's end while music plays"), Toggle),
         s(Dock, DOCK_LAYOUT, "/dock/alignment", tk("Alignment"), tk("Where along the edge"), Choice(ALIGNMENTS)),
         s(Dock, DOCK_LAYOUT, "/dock/icon_size", tk("Size"), tk("Resting icon size (56 px by default)"), span(dock_ranges::ICON_SIZE, " px")),
         s(Dock, DOCK_LAYOUT, "/dock/magnification", tk("Magnification"), tk("Icons swell as the pointer passes (spring-animated)"), Toggle),

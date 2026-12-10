@@ -1,9 +1,11 @@
-//! Media plugin (MPRIS2): now-playing in the bar and an artwork-themed
-//! island panel (surface tint, glow,
-//! accents, scrubber and play button derived from the album-art palette in
-//! OKLCH, crossfading between tracks), a blurred art backdrop, a live audio
-//! spectrum visualizer fed by `mandara_services::spectrum`, a draggable seek
-//! scrubber and transport controls; a compact sidebar card.
+//! Media plugin (MPRIS2): now-playing in the bar and an island panel on a
+//! plain surface (accents derived from the album-art palette in OKLCH,
+//! crossfading between tracks): square art, the track's identity and time,
+//! a big flat play seat, and Material 3 Expressive's wavy progress
+//! indicator made seekable, flanked by previous / next; a compact sidebar
+//! card. The bar item and the dock chip share one mini pill whose bottom
+//! carries the live audio visualizer wave (fed by
+//! `mandara_services::spectrum`) in the theme accent.
 //!
 //! Performance notes: every view shares one [`Snap`] of the player (cloned
 //! from the hub only when it changes, with its display strings prepared
@@ -22,7 +24,7 @@ use std::time::{Duration, Instant};
 use gpui::{
     AnyElement, AnyWindowHandle, App, FontWeight, ImageSource, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, ObjectFit, ParentElement, RenderImage, SharedString, StatefulInteractiveElement, Styled, StyledImage as _, Window, canvas,
-    div, img, linear_color_stop, linear_gradient, prelude::FluentBuilder as _, px, size,
+    div, img, point, prelude::FluentBuilder as _, px, size,
 };
 use image::imageops::FilterType;
 use mandara_core::{ToGpui, oklab_gradient};
@@ -45,7 +47,6 @@ use super::panel_fx::{
     wash,
 };
 use crate::bidi::{Bidi as _, ltr_isolate};
-use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
 use crate::hub::hub;
 use crate::icons::icon;
@@ -96,25 +97,66 @@ const LEVEL_MIN_PX: f32 = 3.0;
 /// Level glyph bands: low, mid and high thirds of the spectrum.
 const LEVEL_BANDS: usize = 3;
 
-/// Characters kept of the title in the bar chip and of the player name.
+/// Characters kept of the title in the bar pill and of the player name.
 const CHIP_TITLE_CHARS: usize = 34;
 const PLAYER_NAME_CHARS: usize = 24;
-/// Bar chip: gap, icon size and title width cap.
-const CHIP_GAP_PX: f32 = 7.0;
-const CHIP_ICON_PX: f32 = 13.0;
-const CHIP_TITLE_MAX_W_PX: f32 = 260.0;
+/// The mini now-playing pill (the bar item and the dock chip): shares of
+/// the pill's thickness — end padding, the round art, a transport button's
+/// hit side, the glyph inside it, the gap from the art to the transport
+/// and between the buttons — plus the transport's hover / pressed wash
+/// alphas and the optional bar title's width cap.
+const MINI_PAD_FRAC: f32 = 0.09;
+pub(crate) const MINI_ART_FRAC: f32 = 0.82;
+const MINI_BTN_FRAC: f32 = 0.78;
+const MINI_GLYPH_FRAC: f32 = 0.5;
+const MINI_GAP_FRAC: f32 = 0.12;
+const MINI_BTN_GAP_FRAC: f32 = 0.08;
+const MINI_HOVER_ALPHA: f32 = 0.14;
+const MINI_PRESS_ALPHA: f32 = 0.24;
+const MINI_TITLE_MAX_W_PX: f32 = 150.0;
+/// The pill's bottom wave: the live audio visualizer as a filled band
+/// under the art and transport (the reference pill's wave). Columns it is
+/// resampled to, its perceptual curve (the panel wave's), how high a full
+/// level rises as a share of the thickness, the silent resting band's
+/// share, the echo layer behind the front one (height scale, sample
+/// shift, alpha), the front layer's alpha, and the polyline step.
+const WAVE_COLS: usize = 96;
+/// The pill wave's own smoothing (`pill_wave_smoothing`, Studio → Plugins
+/// → Media → Bar item): its default is far calmer than the panel's, so the
+/// pill wave drifts like water instead of jumping with every transient.
+const WAVE_SMOOTHING_DEFAULT: f32 = 0.8;
+const WAVE_SMOOTHING_MAX: f32 = 0.95;
+const WAVE_GAMMA: f32 = 0.8;
+const WAVE_MAX_FRAC: f32 = 0.36;
+const WAVE_REST_FRAC: f32 = 0.06;
+const WAVE_ECHO_SCALE: f32 = 1.18;
+const WAVE_ECHO_SHIFT: f32 = 2.0;
+const WAVE_BACK_ALPHA: f32 = 0.22;
+/// The front wave's alpha — solid accent (like the panel's wavy line and
+/// the flat play buttons), so it reads as the theme accent, not a muted
+/// tint of it. The front layer is one solid fill, not gradient slices: at
+/// bar size, slices read as bars.
+const WAVE_FRONT_ALPHA: f32 = 0.95;
+const WAVE_STEP_PX: f32 = 2.0;
+/// Frame for the pill's smoothing (the visualizer's factors are per frame
+/// at this rate, rescaled by the real interval).
+const WAVE_REFERENCE_HZ: f32 = 60.0;
+/// The compact pill's width in pill thicknesses (art, transport and their
+/// gaps, no air): the dock sizes its media slot from it, so the bar and
+/// the dock stay one shape at any size.
+pub(crate) const MINI_PILL_ASPECT: f32 = MINI_PAD_FRAC * 2.0 + MINI_ART_FRAC + MINI_GAP_FRAC + MINI_BTN_FRAC * 3.0 + MINI_BTN_GAP_FRAC * 2.0;
+/// The bar pill's stretch (`[plugins.settings.media] bar_pill_stretch`):
+/// extra air between its art and its transport, in pill thicknesses, so
+/// the bar pill takes the dock pill's long proportions (default) or packs
+/// compact (0).
+const BAR_PILL_STRETCH_DEFAULT: f32 = 0.9;
+const BAR_PILL_STRETCH_MAX: f32 = 1.5;
 
-/// The hero's artwork (decoded at this size), its radius, the card's
-/// padding and the gap between the art and the text column.
+/// The hero's artwork (decoded at this size), its radius, and the gap
+/// between the art and the text column.
 const ART: f32 = 128.0;
 const ART_RADIUS_PX: f32 = 16.0;
-const CARD_PAD: f32 = tokens::MD;
 const HERO_GAP_PX: f32 = tokens::MD;
-/// Outer radius of the panel's tonal cards.
-const CARD_RADIUS_PX: f32 = 22.0;
-/// Art glow (blur, spread, y offset), kept inside the hero card's padding
-/// so the card's rounded clip never cuts it into a hard edge.
-const ART_GLOW: (f32, f32, f32) = (14.0, -2.0, 5.0);
 /// Gap between the lines of the hero's text column.
 const INFO_TEXT_GAP_PX: f32 = tokens::XS;
 /// Track title: size, line height for Latin / Arabic script, and lines kept.
@@ -135,10 +177,8 @@ const VIZ_H: f32 = 32.0;
 const VIZ_RADIUS_PX: f32 = 16.0;
 const VIZ_PAD_X_PX: f32 = tokens::SM;
 
-/// Scrubber row (the seek row inside the control cluster): track height /
-/// knob size (compact, full), label gap, knob headroom, knob colours and
-/// glows.
-const SCRUB_H: f32 = 40.0;
+/// Scrubber row: track height / knob size (compact, full), label gap,
+/// knob headroom, knob colours and glows.
 const TRACK_H_PX: (f32, f32) = (6.0, 8.0);
 const KNOB_PX: (f32, f32) = (14.0, 18.0);
 const SCRUB_LABEL_GAP_PX: (f32, f32) = (3.0, 4.0);
@@ -149,9 +189,24 @@ const KNOB_DARK: (f32, f32) = (0.97, 0.01);
 const KNOB_LIGHT_L: f32 = 0.99;
 const KNOB_GLOW: (f32, f32) = (0.5, 8.0);
 const KNOB_SHADOW: (f32, f32, f32) = (0.2, 3.0, 1.0);
-/// The times' line height over the label size, so the seek row fits
-/// [`SCRUB_H`] exactly.
+/// The times' line height over the label size.
 const TIME_LINE_EXTRA_PX: f32 = 2.0;
+/// The panel's curvy seek line (the wavy progress indicator): its height,
+/// its stroke (a thick rope, as in the reference indicator), the sine
+/// cycles across the whole track width (the played portion shows its
+/// share of them), the wave's amplitude as a share of its stroke, the
+/// track's thickness and the stop dot's diameter as shares of the stroke,
+/// the gap share of the width after the wave, and the progress values
+/// where the wave's amplitude flattens toward the ends.
+const CURVY_LINE_H: f32 = 32.0;
+const CURVY_STROKE_PX: f32 = 6.0;
+const CURVY_WAVE_CYCLES: f32 = 7.0;
+const CURVY_AMP_STROKES: f32 = 0.85;
+const CURVY_TRACK_FRAC: f32 = 0.5;
+const CURVY_DOT_FRAC: f32 = 0.85;
+const CURVY_GAP_FRAC: f32 = 0.04;
+const CURVY_FLAT: (f32, f32) = (0.1, 0.95);
+const CURVY_FLAT_EASE: f32 = 0.05;
 /// Shown instead of the remaining time when the length is unknown.
 const UNKNOWN_TIME: &str = "--:--";
 /// The live dot's size, and its gap to "Live", as a share of the text size.
@@ -167,20 +222,14 @@ const DISABLED_ALPHA: f32 = 0.3;
 const DISABLED_FILL_ALPHA: f32 = 0.45;
 const BUTTON_HOVER_ALPHA: f32 = 0.08;
 const TRANSPORT_GAP_SCALE: f32 = 0.32;
-const PLAY_GLOW_BLUR_SCALE: f32 = 0.36;
-const PLAY_GLOW_SPREAD_PX: f32 = -2.0;
-const PLAY_GLOW_DY_SCALE: f32 = 0.1;
-const PLAY_HOVER_OPACITY: f32 = 0.9;
+/// The panel hero's play seat side, and the sidebar play button's.
 const PLAY_PANEL_PX: f32 = 56.0;
+/// The hero play seat's corner share of its side (a rounded square seat,
+/// not a pill).
+const PLAY_SEAT_RADIUS_FRAC: f32 = 0.28;
 const PLAY_SIDEBAR_PX: f32 = 40.0;
-/// The transport row's height (the play button's side) and the gap under
-/// the seek row.
-const TRANSPORT_H: f32 = PLAY_PANEL_PX;
+/// The gap around the panel's curvy row.
 const CONTROL_GAP: f32 = tokens::SM;
-/// Light / dark ink choices on the play button (OKLCH L, C).
-const INK_LIGHT: (f32, f32) = (0.99, 0.0);
-const INK_DARK: (f32, f32) = (0.17, 0.02);
-
 /// Empty state: the glyph seat (side, radius, glyph), the gap between its
 /// parts, the gap above the title, the hint's width cap and leading.
 const EMPTY_SEAT_PX: f32 = 64.0;
@@ -191,14 +240,6 @@ const EMPTY_TITLE_GAP_PX: f32 = 8.0;
 const EMPTY_HINT_MAX_W_PX: f32 = 260.0;
 const EMPTY_HINT_LEADING: f32 = 1.5;
 
-/// Backdrop: blurred art alpha `(dark, light)`, the bottom settle
-/// gradient's alpha, the attached-panel seam extent and grain.
-const BACKDROP_ALPHA: (f32, f32) = (0.42, 0.34);
-const SETTLE_ALPHA: f32 = 0.7;
-const SEAM_STOP: f32 = 0.3;
-/// Gradient angle pointing up (attached bottom bars).
-const ANGLE_UP_DEG: f32 = 0.0;
-
 /// Sidebar card: art size / radius, the grouped control block's padding,
 /// and how far the card's tonal fill leans toward the art tint (top,
 /// bottom).
@@ -208,14 +249,15 @@ const SIDE_GROUP_PAD_PX: f32 = tokens::SM;
 const SIDE_GROUP_RADIUS_PX: f32 = tokens::MD;
 const SIDE_TINT: (f32, f32) = (0.55, 0.4);
 
-/// The hero card: art plus its padding, fixed so every track state is the
+/// The hero row: as tall as the art, fixed so every track state is the
 /// same height.
-const HERO_H: f32 = ART + CARD_PAD * 2.0;
-/// The control cluster: padding, the seek row, a gap and the transport.
-const CONTROLS_H: f32 = CARD_PAD * 2.0 + SCRUB_H + CONTROL_GAP + TRANSPORT_H;
+const HERO_H: f32 = ART;
+/// The curvy row: as tall as its side buttons (the line itself is
+/// [`CURVY_LINE_H`], centred between them).
+const CURVY_H: f32 = PLAY_PANEL_PX * SIDE_BUTTON_SCALE;
 /// The playing panel without lyrics: every row has a fixed height (the
 /// title clamps to [`TITLE_MAX_LINES`], the hero is the art box).
-const PLAYING_H: f32 = PAD * 2.0 + HEAD_H + HEAD_GAP + HERO_H + BLOCK_GAP + VIZ_H + BLOCK_GAP + CONTROLS_H;
+const PLAYING_H: f32 = PAD * 2.0 + HEAD_H + HEAD_GAP + HERO_H + BLOCK_GAP + CURVY_H;
 const EMPTY_H: f32 = 216.0;
 /// Panel size changes smaller than this are ignored (no relayout jitter).
 const SIZE_EPSILON_PX: f32 = 0.5;
@@ -525,23 +567,18 @@ impl IdleRelease {
     }
 }
 
-/// Per-panel art state: the art-theme crossfade and the decoded cover +
-/// blurred backdrop (current + fading-out previous).
+/// Per-panel art state: the art-theme crossfade and the decoded cover.
 struct Fx {
     from: Option<ArtTheme>,
     to: Option<ArtTheme>,
     since: Instant,
     jobs: jobs::Latest<ArtRequest>,
     cover: Option<Arc<RenderImage>>,
-    backdrop: Option<Arc<RenderImage>>,
-    previous: Option<Arc<RenderImage>>,
-    backdrop_since: Instant,
 }
 
 impl Fx {
     fn new() -> Self {
-        let now = Instant::now();
-        Self { from: None, to: None, since: now, jobs: jobs::Latest::default(), cover: None, backdrop: None, previous: None, backdrop_since: now }
+        Self { from: None, to: None, since: Instant::now(), jobs: jobs::Latest::default(), cover: None }
     }
 
     /// The displayed theme, easing toward `target`; `true` while animating.
@@ -560,47 +597,26 @@ impl Fx {
         (shown, t < 1.0)
     }
 
-    /// Frees every decoded image (panel closed); the next open re-decodes.
+    /// Frees the decoded cover (panel closed); the next open re-decodes.
     fn release(&mut self, window: &mut Window) {
-        drop_images(window, [self.cover.take(), self.backdrop.take(), self.previous.take()].into_iter().flatten());
+        drop_images(window, self.cover.take());
         self.jobs.clear();
         self.from = None;
         self.to = None;
     }
 }
 
-/// What [`backdrop`] hands the panel for this frame.
-struct Backdrop {
-    cover: Option<Arc<RenderImage>>,
-    current: Option<Arc<RenderImage>>,
-    current_t: f32,
-    previous: Option<Arc<RenderImage>>,
-    previous_t: f32,
-    fading: bool,
-}
-
-/// Keeps the cover and blurred backdrop in step with `path`: new art is
-/// decoded once in the background (the old cover stays until it lands)
-/// and the backdrop crossfades.
-fn backdrop(fx: &Rc<RefCell<Fx>>, path: Option<&Path>, window: &mut Window, cx: &mut App) -> Backdrop {
+/// The panel cover for `path`: new art is decoded once in the background
+/// (the old cover stays until it lands); no art frees the old cover.
+fn panel_cover(fx: &Rc<RefCell<Fx>>, path: Option<&Path>, window: &mut Window, cx: &mut App) -> Option<Arc<RenderImage>> {
     {
         let mut f = fx.borrow_mut();
-        if request_art(&mut f.jobs, path, device_px(ART, window), true) && path.is_none() {
-            let gone = [f.previous.take(), f.cover.take()];
-            drop_images(window, gone.into_iter().flatten());
-            f.previous = f.backdrop.take();
-            f.backdrop_since = Instant::now();
+        if request_art(&mut f.jobs, path, device_px(ART, window), false) && path.is_none() {
+            drop_images(window, f.cover.take());
         }
     }
     start_art(fx, window.current_view(), window, cx);
-    let mut f = fx.borrow_mut();
-    let t = ease(f.backdrop_since.elapsed().as_secs_f32() / FADE.as_secs_f32());
-    if t >= 1.0
-        && let Some(old) = f.previous.take()
-    {
-        let _ = window.drop_image(old);
-    }
-    Backdrop { cover: f.cover.clone(), current: f.backdrop.clone(), current_t: t, previous: f.previous.clone(), previous_t: 1.0 - t, fading: t < 1.0 }
+    fx.borrow().cover.clone()
 }
 
 /// The physical draw size belongs to the request, so a scale change reloads the cover.
@@ -631,11 +647,8 @@ impl ArtTarget for Fx {
     fn jobs(&mut self) -> &mut jobs::Latest<ArtRequest> { &mut self.jobs }
 
     fn receive(&mut self, images: ArtImages, window: &mut Window) {
-        let gone = [self.previous.take(), std::mem::replace(&mut self.cover, images.cover)];
+        let gone = [std::mem::replace(&mut self.cover, images.cover), images.backdrop];
         drop_images(window, gone.into_iter().flatten());
-        self.previous = self.backdrop.take();
-        self.backdrop = images.backdrop;
-        self.backdrop_since = Instant::now();
     }
 }
 
@@ -841,24 +854,37 @@ fn script_text(label: &Label, arabic_font: &SharedString) -> gpui::Div {
     if label.arabic { el.font_family(arabic_font.clone()).truncate() } else { el }
 }
 
-/// A tonal Material Expressive card: a flat palette fill with the current
-/// card design's corners, elevation and rim (no gradient sheen). Its
-/// content is inset, so the card doesn't clip it (a glow keeps its soft edge).
-fn tonal_card(fill: Color, palette: &MandaraPalette) -> gpui::Div {
-    div().card_surface(crate::style::radius(CARD_RADIUS_PX), Fill(fill, None), rim(palette), palette)
-}
-
-/// The panel's one hero: the artwork beside the track's identity, in a
-/// tonal card as tall as the art whatever the metadata.
+/// The panel's one hero, plain (the end4 player card's shape): the square
+/// artwork beside the track's identity and its time, with the big play
+/// seat at the end. No card, no backdrop — the row is as tall as the art
+/// whatever the metadata.
 fn hero(snap: &Snap, cover: Option<Arc<RenderImage>>, m: &ArtTheme, palette: &MandaraPalette, arabic: &SharedString) -> impl IntoElement {
     let rtl_title = snap.title.arabic;
-    tonal_card(palette.surface_container_low, palette)
-        .p(px(CARD_PAD))
+    let state = &snap.state;
+    let seat = PLAY_PANEL_PX;
+    let time_row = if state.is_live() {
+        live_label(text::BODY_S, palette)
+    } else {
+        let now = Instant::now();
+        let elapsed = format_duration(state.position_now(now).as_secs());
+        let length = state.length.map_or_else(|| UNKNOWN_TIME.to_string(), |len| format_duration(len.as_secs()));
+        div()
+            .ltr_row()
+            .items_center()
+            .gap(px(ALBUM_GAP_PX))
+            .font_features(tabular_nums())
+            .text_size(px(text::BODY_S))
+            .text_color(palette.on_surface_variant.hsla())
+            .child(ltr_isolate(&elapsed))
+            .child(div().child("/"))
+            .child(ltr_isolate(&length))
+            .into_any_element()
+    };
+    div()
         .row()
         .items_center()
         .gap(px(HERO_GAP_PX))
-        // A tight glow that fades out well inside the card padding.
-        .child(div().rounded(px(crate::style::radius(ART_RADIUS_PX))).shadow(vec![glow(m.glow, ART_GLOW.0, ART_GLOW.1, ART_GLOW.2)]).child(art(cover, ART, crate::style::radius(ART_RADIUS_PX), m)))
+        .child(art(cover, ART, crate::style::radius(ART_RADIUS_PX), m))
         .child(
             div()
                 .flex_1()
@@ -887,7 +913,24 @@ fn hero(snap: &Snap, cover: Option<Arc<RenderImage>>, m: &ArtTheme, palette: &Ma
                             .child(icon("disk", ALBUM_ICON_PX, palette.on_surface_variant.with_alpha(ALBUM_ICON_ALPHA)))
                             .child(script_text(&snap.album, arabic).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate()),
                     )
-                }),
+                })
+                .child(time_row),
+        )
+        .child(
+            div()
+                .id("media-play")
+                .size(px(seat))
+                .flex_none()
+                .rounded(px(crate::style::radius(seat * PLAY_SEAT_RADIUS_FRAC)))
+                // The M3E filled button: flat accent, no gradient or glow.
+                .bg(palette.primary.hsla())
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .hover(move |s| s.bg(palette.primary.mix(palette.on_primary, BUTTON_HOVER_ALPHA).hsla()))
+                .child(icon(if snap.playing() { "pause" } else { "play" }, seat * PLAY_ICON_SCALE, palette.on_primary))
+                .on_click(|_, _, cx| send(cx, MediaCommand::PlayPause)),
         )
 }
 
@@ -1025,6 +1068,134 @@ fn scrubber(
         .into_any_element()
 }
 
+/// The panel's curvy row: previous, the curvy seek line, next. The line is
+/// Material 3 Expressive's wavy progress indicator made seekable — the
+/// played portion a sine wave in the theme accent (flattened near empty
+/// and full), then a gap, the straight track and its stop dot — click or
+/// drag seeks, sent on release. It shows position, not levels: the
+/// visualizer wave lives in the bar and dock pills.
+fn curvy_row(state: &MediaState, palette: &MandaraPalette, drag: Rc<ScrubState>) -> AnyElement {
+    let now = Instant::now();
+    let length = state.length;
+    let seekable = state.can_seek && length.is_some();
+    let frac = if length.is_some() { drag.drag.get().filter(|_| seekable).unwrap_or_else(|| state.progress(now)) } else { 0.0 };
+    let accent = palette.primary;
+    let track = wash(WASH_STRONG, palette);
+    let bounds = drag.clone();
+    let pick = {
+        let drag = drag.clone();
+        move |x: gpui::Pixels| drag.fraction(x)
+    };
+    let (pick_down, pick_move, pick_up, pick_out) = (pick.clone(), pick.clone(), pick.clone(), pick);
+    let (d_down, d_move, d_up, d_out) = (drag.clone(), drag.clone(), drag.clone(), drag);
+    let commit = move |t: f32, cx: &mut App| {
+        if let (Some(len), true) = (length, seekable) {
+            send(cx, MediaCommand::SeekTo(len.mul_f32(t)));
+        }
+    };
+    let side = PLAY_PANEL_PX * SIDE_BUTTON_SCALE;
+    div()
+        .row()
+        .items_center()
+        .gap(px(CONTROL_GAP))
+        .child(transport_button("media-prev", "previous", side, state.can_go_previous, palette, MediaCommand::Previous))
+        .child(
+            div()
+                .id("media-curvy")
+                .relative()
+                .flex_1()
+                .min_w(px(0.0))
+                .h(px(CURVY_LINE_H))
+                .flex()
+                .items_center()
+                .when(seekable, |el| el.cursor_pointer())
+                .child(
+                    canvas(
+                        move |b, _, _| bounds.bounds.set(b),
+                        move |b, _, window, _| {
+                            let (x0, y0) = (f32::from(b.origin.x), f32::from(b.origin.y));
+                            let (w, h) = (f32::from(b.size.width), f32::from(b.size.height));
+                            if w <= 0.0 || h <= 0.0 {
+                                return;
+                            }
+                            // The wavy indicator, drawn for a track this wide:
+                            // the shared wavelength (a share of the height)
+                            // is too long here — one partial cycle reads as a
+                            // dip, not a wave — so cycles count across the
+                            // width instead. Amplitude flattens near empty
+                            // and full, as Material's does.
+                            let stroke = CURVY_STROKE_PX;
+                            let cy = y0 + h / 2.0;
+                            let ease = |v: f32| v.clamp(0.0, 1.0);
+                            let amp = stroke * CURVY_AMP_STROKES * ease((frac - CURVY_FLAT.0) / CURVY_FLAT_EASE) * ease((CURVY_FLAT.1 - frac) / CURVY_FLAT_EASE);
+                            let end_x = x0 + w * frac;
+                            if frac > 0.0 && end_x > x0 {
+                                let steps = ((end_x - x0) / WAVE_STEP_PX).ceil().max(1.0) as usize;
+                                let mut pb = gpui::PathBuilder::stroke(px(stroke));
+                                for i in 0..=steps {
+                                    let x = x0 + (end_x - x0) * i as f32 / steps as f32;
+                                    let y = cy + amp * (std::f32::consts::TAU * CURVY_WAVE_CYCLES * (x - x0) / w).sin();
+                                    let p = point(px(x), px(y));
+                                    if i == 0 { pb.move_to(p) } else { pb.line_to(p) }
+                                }
+                                if let Ok(path) = pb.build() {
+                                    window.paint_path(path, accent.hsla());
+                                }
+                                // Round caps (the stroke builder has none):
+                                // a disc of the stroke's diameter at each end.
+                                let r = stroke / 2.0;
+                                for ex in [x0, end_x] {
+                                    let ey = cy + amp * (std::f32::consts::TAU * CURVY_WAVE_CYCLES * (ex - x0) / w).sin();
+                                    let cap = gpui::Bounds::new(point(px(ex - r), px(ey - r)), size(px(stroke), px(stroke)));
+                                    window.paint_quad(gpui::fill(cap, accent.hsla()).corner_radii(px(r)));
+                                }
+                            }
+                            if frac < CURVY_FLAT.1 {
+                                let tx = if frac > 0.0 { end_x + w * CURVY_GAP_FRAC } else { x0 };
+                                if tx < x0 + w {
+                                    let th = stroke * CURVY_TRACK_FRAC;
+                                    let track_bounds = gpui::Bounds::new(point(px(tx), px(cy - th / 2.0)), size(px(x0 + w - tx), px(th)));
+                                    window.paint_quad(gpui::fill(track_bounds, track.hsla()).corner_radii(px(th / 2.0)));
+                                    let d = stroke * CURVY_DOT_FRAC;
+                                    let r = d / 2.0;
+                                    let dot = gpui::Bounds::new(point(px(x0 + w - d), px(cy - r)), size(px(d), px(d)));
+                                    window.paint_quad(gpui::fill(dot, accent.hsla()).corner_radii(px(r)));
+                                }
+                            }
+                        },
+                    )
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full(),
+                )
+                .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, window, _| {
+                    if seekable {
+                        d_down.drag.set(Some(pick_down(e.position.x)));
+                        window.refresh();
+                    }
+                })
+                .on_mouse_move(move |e: &MouseMoveEvent, window, _| {
+                    if d_move.drag.get().is_some() && e.pressed_button == Some(MouseButton::Left) {
+                        d_move.drag.set(Some(pick_move(e.position.x)));
+                        window.refresh();
+                    }
+                })
+                .on_mouse_up(MouseButton::Left, move |e: &MouseUpEvent, _, cx| {
+                    if d_up.drag.take().is_some() {
+                        commit(pick_up(e.position.x), cx);
+                    }
+                })
+                .on_mouse_up_out(MouseButton::Left, move |e: &MouseUpEvent, _, cx| {
+                    if d_out.drag.take().is_some() {
+                        commit(pick_out(e.position.x), cx);
+                    }
+                }),
+        )
+        .child(transport_button("media-next", "next", side, state.can_go_next, palette, MediaCommand::Next))
+        .into_any_element()
+}
+
 /// "Live" with a coral dot, in place of a live stream's progress and times
 /// (the media panel, the sidebar and the now-playing card).
 pub(crate) fn live_label(size: f32, palette: &MandaraPalette) -> AnyElement {
@@ -1070,18 +1241,14 @@ fn transport_button(id: &'static str, icon_name: &'static str, side: f32, enable
 /// Which transport row (their element ids must differ).
 #[derive(Copy, Clone)]
 pub(crate) enum Transport {
-    Panel,
     Sidebar,
     /// The desktop now-playing card.
     Card,
 }
 
-pub(crate) fn transport(which: Transport, state: &MediaState, m: &ArtTheme, palette: &MandaraPalette, big: f32) -> impl IntoElement {
+pub(crate) fn transport(which: Transport, state: &MediaState, palette: &MandaraPalette, big: f32) -> impl IntoElement {
     let playing = state.status == PlaybackStatus::Playing;
-    let mid = m.a.mix(m.b, 0.5);
-    let fg = mid.best_on(Color::oklch(INK_LIGHT.0, INK_LIGHT.1, 0.0), Color::oklch(INK_DARK.0, INK_DARK.1, mid.hue()));
     let (prev_id, play_id, next_id) = match which {
-        Transport::Panel => ("media-prev", "media-play", "media-next"),
         Transport::Sidebar => ("media-prev-s", "media-play-s", "media-next-s"),
         Transport::Card => ("media-prev-c", "media-play-c", "media-next-c"),
     };
@@ -1098,17 +1265,304 @@ pub(crate) fn transport(which: Transport, state: &MediaState, m: &ArtTheme, pale
                 .size(px(big))
                 .flex_none()
                 .rounded_full()
-                .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, m.a, m.b))
-                .shadow(vec![glow(m.glow, big * PLAY_GLOW_BLUR_SCALE, PLAY_GLOW_SPREAD_PX, big * PLAY_GLOW_DY_SCALE)])
+                // The M3E filled button: flat accent, no gradient or glow.
+                .bg(palette.primary.hsla())
                 .flex()
                 .items_center()
                 .justify_center()
                 .cursor_pointer()
-                .hover(|s| s.opacity(PLAY_HOVER_OPACITY))
-                .child(icon(if playing { "pause" } else { "play" }, big * PLAY_ICON_SCALE, fg))
+                .hover(move |s| s.bg(palette.primary.mix(palette.on_primary, BUTTON_HOVER_ALPHA).hsla()))
+                .child(icon(if playing { "pause" } else { "play" }, big * PLAY_ICON_SCALE, palette.on_primary))
                 .on_click(|_, _, cx| send(cx, MediaCommand::PlayPause)),
         )
         .child(transport_button(next_id, "next", big * SIDE_BUTTON_SCALE, state.can_go_next, palette, MediaCommand::Next))
+}
+
+// ── The mini now-playing pill ─────────────────────────────────────────────
+//
+// One compact pill for the bar item and the dock chip: the round artwork
+// at the start, the transport at the end, on a plain tonal fill (no
+// artwork backdrop — the art and the accent wave carry the colour, like
+// the panel's liquid-wave strip). The bar adds its optional title between
+// the art and the transport; the dock leaves the air to a spacer. The
+// transport buttons own their clicks: they stop every press from reaching
+// the bar chip (which opens the panel) or the dock tile (which toggles
+// playback and drags).
+
+/// The pill's plain fill and the ink that reads on it.
+fn mini_tones(palette: &MandaraPalette) -> (Color, Color) {
+    (palette.surface_container_high, palette.on_surface)
+}
+
+/// One mini transport glyph: borderless, with a state-layer wash on hover
+/// and press, dimmed when the player can't do it.
+fn mini_button(id: &'static str, glyph: &'static str, side: f32, enabled: bool, ink: Color, command: MediaCommand) -> impl IntoElement {
+    let fg = if enabled { ink } else { ink.with_alpha(DISABLED_ALPHA) };
+    div()
+        .id(id)
+        .size(px(side))
+        .flex_none()
+        .rounded_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .when(enabled, |el| {
+            el.cursor_pointer()
+                .hover(move |s| s.bg(ink.with_alpha(MINI_HOVER_ALPHA).hsla()))
+                .active(move |s| s.bg(ink.with_alpha(MINI_PRESS_ALPHA).hsla()))
+        })
+        .child(icon(glyph, side * MINI_GLYPH_FRAC, fg))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+        .on_mouse_up(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            if enabled {
+                send(cx, command.clone());
+            }
+        })
+}
+
+/// Previous, play / pause, next in physical order at `side` a button.
+fn mini_transport(state: &MediaState, ink: Color, side: f32, gap: f32, ids: (&'static str, &'static str, &'static str)) -> impl IntoElement {
+    let playing = state.status == PlaybackStatus::Playing;
+    div()
+        .ltr_row()
+        .items_center()
+        .gap(px(gap))
+        .child(mini_button(ids.0, "previous", side, state.can_go_previous, ink, MediaCommand::Previous))
+        .child(mini_button(ids.1, if playing { "pause" } else { "play" }, side, true, ink, MediaCommand::PlayPause))
+        .child(mini_button(ids.2, "next", side, state.can_go_next, ink, MediaCommand::Next))
+}
+
+/// What the mini pill's wave is drawn from: the live spectrum bands
+/// (`None` = paused / silent / no capture) and the pill wave's own
+/// smoothing (Studio → Audio & media → Visualizer), read by the caller.
+#[derive(Copy, Clone)]
+pub(crate) struct MiniLevels {
+    pub bands: Option<[f32; mandara_services::spectrum::BANDS]>,
+    pub smoothing: f32,
+}
+
+/// `[plugins.settings.media] pill_wave_smoothing`, clamped to the
+/// visualizer's range: how calmly the pill wave follows the music.
+pub(crate) fn mini_wave_smoothing(cx: &App) -> f32 {
+    crate::state::config(cx)
+        .read(cx)
+        .snapshot()
+        .plugins
+        .setting::<f64>(ID, "pill_wave_smoothing", f64::from(WAVE_SMOOTHING_DEFAULT))
+        .clamp(0.0, f64::from(WAVE_SMOOTHING_MAX)) as f32
+}
+
+/// `[plugins.settings.media] bar_pill_stretch`, clamped: how long the bar
+/// pill stretches between its art and its transport (in pill thicknesses;
+/// 0 packs it compact).
+fn bar_pill_stretch(cx: &App) -> f32 {
+    crate::state::config(cx)
+        .read(cx)
+        .snapshot()
+        .plugins
+        .setting::<f64>(ID, "bar_pill_stretch", f64::from(BAR_PILL_STRETCH_DEFAULT))
+        .clamp(0.0, f64::from(BAR_PILL_STRETCH_MAX)) as f32
+}
+
+/// The pill wave's smoothed levels between frames (its own state, so the
+/// bar and dock pills never fight the panel visualizer's).
+struct MiniWaveLive {
+    levels: Vec<f32>,
+    scratch: Vec<f32>,
+    last: Option<Instant>,
+}
+
+thread_local! {
+    static MINI_WAVE: RefCell<MiniWaveLive> = const { RefCell::new(MiniWaveLive { levels: Vec::new(), scratch: Vec::new(), last: None }) };
+}
+
+/// `bands` resampled to the wave's columns and smoothed with the real
+/// frame interval (empty while silent — the resting baseline, never
+/// fake motion).
+fn mini_wave_levels(wave: &MiniLevels) -> Vec<f32> {
+    MINI_WAVE.with(|live| {
+        let mut live = live.borrow_mut();
+        let MiniWaveLive { levels, scratch, last } = &mut *live;
+        match &wave.bands {
+            None => {
+                levels.clear();
+                *last = None;
+            }
+            Some(bands) => {
+                let now = Instant::now();
+                let dt = last.map_or(1.0 / WAVE_REFERENCE_HZ, |t| now.saturating_duration_since(t).as_secs_f32());
+                *last = Some(now);
+                super::visualizer::resample_into(bands, WAVE_COLS, scratch);
+                super::visualizer::smooth_dt(levels, scratch, wave.smoothing, dt);
+            }
+        }
+        levels.clone()
+    })
+}
+
+/// Smooth sample of `levels` at fractional index `x`: the panel wave's
+/// Catmull-Rom spline through the levels, so the pill wave curves like
+/// water instead of joining the columns with straight segments.
+fn mini_wave_at(levels: &[f32], x: f32) -> f32 {
+    if levels.is_empty() {
+        0.0
+    } else {
+        super::visualizer::spline(levels, x)
+    }
+}
+
+/// The wave band's top edge at `x_frac` across the pill: `(y, level)`,
+/// the level after the perceptual curve.
+fn mini_wave_top(levels: &[f32], x_frac: f32, shift: f32, scale: f32, y0: f32, h: f32) -> (f32, f32) {
+    let rest = h * WAVE_REST_FRAC;
+    let rise = h * WAVE_MAX_FRAC * scale;
+    let at = if levels.is_empty() { 0.0 } else { x_frac * (levels.len() - 1) as f32 + shift };
+    let v = mini_wave_at(levels, at).powf(WAVE_GAMMA);
+    (y0 + h - rest - (rise - rest).max(0.0) * v, v)
+}
+
+/// The pill's bottom wave, live: a filled band along the pill's end whose
+/// top edge follows the audio levels — an echo layer behind the front
+/// one, both solid fills in the artwork's accents, layered under the art
+/// and transport on the plain fill. Silence (no bands) draws the thin
+/// resting band.
+fn mini_waves(wave: &MiniLevels, accent: Color) -> AnyElement {
+    let levels = mini_wave_levels(wave);
+    let front = accent.with_alpha(WAVE_FRONT_ALPHA);
+    let back = accent.with_alpha(WAVE_BACK_ALPHA);
+    canvas(move |_, _, _| {}, move |b, _, window, _| {
+        let (x0, y0) = (f32::from(b.origin.x), f32::from(b.origin.y));
+        let (w, h) = (f32::from(b.size.width), f32::from(b.size.height));
+        if w <= 0.0 || h <= 0.0 {
+            return;
+        }
+        let mut layer = |scale: f32, shift: f32, color: Color| {
+            let steps = (w / WAVE_STEP_PX).ceil().max(1.0) as usize;
+            let mut pb = gpui::PathBuilder::fill();
+            for i in 0..=steps {
+                let xf = i as f32 / steps as f32;
+                let (y, _) = mini_wave_top(&levels, xf, shift, scale, y0, h);
+                let p = point(px(x0 + w * xf), px(y));
+                if i == 0 { pb.move_to(p) } else { pb.line_to(p) }
+            }
+            pb.line_to(point(px(x0 + w), px(y0 + h)));
+            pb.line_to(point(px(x0), px(y0 + h)));
+            pb.close();
+            if let Ok(path) = pb.build() {
+                window.paint_path(path, color.hsla());
+            }
+        };
+        if !levels.is_empty() {
+            layer(WAVE_ECHO_SCALE, WAVE_ECHO_SHIFT, back);
+        }
+        layer(1.0, 0.0, front);
+    })
+    .absolute()
+    .inset_0()
+    .into_any_element()
+}
+
+/// The horizontal mini pill, `cross` thick: round art, an optional title,
+/// then the transport. `width` fixes the pill (the dock's slot, its air
+/// going to a flexible spacer before the transport); without it the
+/// pill is as wide as its content plus `spacer` of fixed air (the bar,
+/// stretched — its width still grows for the optional title).
+pub(crate) fn mini_pill(
+    state: &MediaState,
+    cover: Option<Arc<RenderImage>>,
+    m: &ArtTheme,
+    palette: &MandaraPalette,
+    cross: f32,
+    width: Option<f32>,
+    title: Option<SharedString>,
+    ids: (&'static str, &'static str, &'static str),
+    wave: &MiniLevels,
+    spacer: Option<f32>,
+) -> AnyElement {
+    let (fill, ink) = mini_tones(palette);
+    let pad = cross * MINI_PAD_FRAC;
+    let art_side = cross * MINI_ART_FRAC;
+    let btn = cross * MINI_BTN_FRAC;
+    div()
+        .h(px(cross))
+        .when_some(width, |el, w| el.w(px(w)))
+        .rounded_full()
+        .overflow_hidden()
+        .bg(fill.hsla())
+        .shadow(rim(palette))
+        .relative()
+        .flex()
+        .items_center()
+        .px(px(pad))
+        .gap(px(cross * MINI_GAP_FRAC))
+        .child(mini_waves(wave, palette.primary))
+        .child(art(cover, art_side, art_side / 2.0, m))
+        .when_some(title, |el, title| {
+            el.child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .max_w(px(MINI_TITLE_MAX_W_PX))
+                    .truncate()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(ink.hsla())
+                    .child(title),
+            )
+        })
+        .when(width.is_some(), |el| el.child(div().flex_1().min_w(px(0.0))))
+        .when_some(spacer, |el, w| el.child(div().w(px(w)).flex_none()))
+        .child(mini_transport(state, ink, btn, cross * MINI_BTN_GAP_FRAC, ids))
+        .into_any_element()
+}
+
+/// The mini pill down a side bar: the same pill stood on end — round art
+/// over the transport, `cross` wide.
+pub(crate) fn mini_pill_column(
+    state: &MediaState,
+    cover: Option<Arc<RenderImage>>,
+    m: &ArtTheme,
+    palette: &MandaraPalette,
+    cross: f32,
+    ids: (&'static str, &'static str, &'static str),
+    wave: &MiniLevels,
+) -> AnyElement {
+    let (fill, ink) = mini_tones(palette);
+    let pad = cross * MINI_PAD_FRAC;
+    let art_side = cross * MINI_ART_FRAC;
+    let btn = cross - pad * 2.0;
+    let playing = state.status == PlaybackStatus::Playing;
+    div()
+        .w(px(cross))
+        .rounded_full()
+        .overflow_hidden()
+        .bg(fill.hsla())
+        .shadow(rim(palette))
+        .relative()
+        .flex()
+        .flex_col()
+        .items_center()
+        .p(px(pad))
+        .gap(px(cross * MINI_BTN_GAP_FRAC))
+        .child(mini_waves(wave, palette.primary))
+        .child(art(cover, art_side, art_side / 2.0, m))
+        .child(mini_button(ids.0, "previous", btn, state.can_go_previous, ink, MediaCommand::Previous))
+        .child(mini_button(ids.1, if playing { "pause" } else { "play" }, btn, true, ink, MediaCommand::PlayPause))
+        .child(mini_button(ids.2, "next", btn, state.can_go_next, ink, MediaCommand::Next))
+        .into_any_element()
+}
+
+/// The bar pill's thickness: the room across the bar's chips, beside a
+/// side bar the side bar's own room, so the pill fills its chip exactly.
+fn bar_pill_cross(cfg: &mandara_config::ShellConfig, vertical: bool) -> f32 {
+    let m = if vertical && !cfg.bar.position.is_vertical() {
+        crate::bar::side::metrics(cfg, false, 1.0)
+    } else {
+        crate::bar::layout::Metrics::of(cfg, 1.0)
+    };
+    (m.height - 2.0 * m.chip_inset()).max(1.0)
 }
 
 fn empty(p: &PanelCx, palette: &MandaraPalette, idle_player: Option<&str>) -> AnyElement {
@@ -1328,11 +1782,6 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, drag: R
         }
         set_size(&size_cell, panel_height(PanelState::Track, lyrics_rows));
         let shape = PanelShape::of(cx);
-        let (attached, bottom_bar) = {
-            let cfg = crate::state::config(cx).read(cx).get();
-            (cfg.bar_layout().is_attached() && !crate::bar::vertical(cx), cfg.bar.position == mandara_config::BarPosition::Bottom)
-        };
-        let surface = crate::shell::frame_color(palette);
 
         let (m, theme_moving) = fx.borrow_mut().theme(ArtTheme::of(state, palette));
         let fonts = crate::fonts::fonts(cx);
@@ -1342,10 +1791,10 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, drag: R
         } else {
             (None, false)
         };
-        let art = backdrop(&fx, state.art_path.as_deref(), window, cx);
+        let cover = panel_cover(&fx, state.art_path.as_deref(), window, cx);
         let bands = SpectrumTap::bands(&tap, visible && (playing || audio_active), cx);
         if visible {
-            let frame = if bands.is_some() || theme_moving || art.fading || lyrics_moving || drag.drag.get().is_some() {
+            let frame = if bands.is_some() || theme_moving || lyrics_moving || drag.drag.get().is_some() {
                 LIVE_FRAME
             } else if playing {
                 // Waiting for sound (or no capture): poll gently, tick time.
@@ -1356,28 +1805,12 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, drag: R
             redraw_in(frame, window, cx);
         }
 
-        let art_alpha = alpha(BACKDROP_ALPHA, palette) * p.progress();
-        let backdrop_layer = |image: Arc<RenderImage>, a: f32| {
-            layer(shape).opacity(a).child(shape.clip(img(ImageSource::Render(image)).size_full().object_fit(ObjectFit::Cover)))
-        };
-        // Attached panels blend into the bar: fade the tint in from the
-        // frame colour along the bar-side edge so there is no seam.
-        let seam = attached.then(|| {
-            let angle = if bottom_bar { ANGLE_UP_DEG } else { ANGLE_DOWN_DEG };
-            layer(shape).bg(linear_gradient(angle, linear_color_stop(surface.hsla(), 0.0), linear_color_stop(surface.with_alpha(0.0).hsla(), SEAM_STOP)))
-        });
-        let ring_art = art.cover.clone().map(ImageSource::Render);
         shape
             .clip(div().size_full().relative().overflow_hidden())
-            // 1 · art-tinted surface gradient
-            .child(layer(shape).bg(oklab_gradient(ANGLE_DOWN_DEG, m.bg_top, m.bg_bottom)))
-            // 2 · blurred artwork colour field (crossfading between tracks)
-            .when_some(art.previous.filter(|_| art.previous_t > 0.0), |el, image| el.child(backdrop_layer(image, art_alpha * art.previous_t)))
-            .when_some(art.current, |el, image| el.child(backdrop_layer(image, art_alpha * art.current_t)))
-            // 3 · settle the colour field toward the tint at the bottom
-            .child(layer(shape).bg(oklab_gradient(ANGLE_DOWN_DEG, m.bg_bottom.with_alpha(0.0), m.bg_bottom.with_alpha(SETTLE_ALPHA))))
-            .when_some(seam, |el, s| el.child(s))
-            // 4 · anti-banding grain
+            // 1 · plain surface (no artwork backdrop: the art and the
+            // accent wave carry the colour)
+            .child(layer(shape).bg(palette.surface_container_low.hsla()))
+            // 2 · anti-banding grain
             .child(shape.clip(img(ImageSource::Render(mandara_core::material::grain_image())).absolute().top_0().left_0().size_full().object_fit(ObjectFit::Fill)))
             .child(
                 div()
@@ -1388,22 +1821,10 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, drag: R
                     .flex_col()
                     .child(reveal(&p, 0, head(&snap, bands.as_ref().map(|b| &b[..]), &m, palette)))
                     .child(div().h(px(HEAD_GAP)))
-                    .child(reveal(&p, 1, hero(&snap, art.cover, &m, palette, &fonts.arabic)))
+                    .child(reveal(&p, 1, hero(&snap, cover, &m, palette, &fonts.arabic)))
                     .when_some(lyrics_el, |el, lyr| el.child(div().h(px(LYRICS_GAP))).child(reveal(&p, 2, lyr)))
                     .child(div().h(px(BLOCK_GAP)))
-                    .child(reveal(&p, 2, spectrum_strip(bands.as_ref().map_or(&[][..], |b| &b[..]), ring_art, m.a, m.b, palette, cx)))
-                    .child(div().h(px(BLOCK_GAP)))
-                    .child(reveal(
-                        &p,
-                        3,
-                        tonal_card(palette.surface_container_low, palette)
-                            .p(px(CARD_PAD))
-                            .flex()
-                            .flex_col()
-                            .gap(px(CONTROL_GAP))
-                            .child(div().h(px(SCRUB_H)).child(scrubber("media-progress", state, &m, palette, drag.clone(), &labels, false)))
-                            .child(div().h(px(TRANSPORT_H)).flex().items_center().justify_center().child(transport(Transport::Panel, state, &m, palette, PLAY_PANEL_PX))),
-                    )),
+                    .child(reveal(&p, 3, div().h(px(CURVY_H)).child(curvy_row(state, palette, drag.clone())))),
             )
             .into_any_element()
     }
@@ -1411,28 +1832,61 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, drag: R
 
 pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, tk("Media"), tk("MPRIS now playing and controls"), Some(Zone::Center)), |window, cx, panel_cx| {
+        // The bar pill's own cover, decoded at the pill's art size like the
+        // sidebar card's, and its spectrum tap for the wave (capture runs
+        // only while the pill is playing, like the panel's).
+        let bar_cover = Rc::new(RefCell::new(CoverSlot::default()));
+        let bar_tap = Rc::new(RefCell::new(SpectrumTap::default()));
         let bar = domain_view(Domains::MEDIA,
             None,
-            |palette, _, cx| {
-                let Some(snap) = playing_snapshot(cx) else { return div().into_any_element() };
-                let playing = snap.playing();
-                // `[plugins.settings.media]`: the track beside the icon, and
-                // whether a paused player keeps its bar item.
-                let (title, keep_paused) = {
-                    let settings = &crate::state::config(cx).read(cx).get().plugins;
-                    (settings.setting(ID, "bar_title", true), !settings.setting(ID, "hide_when_paused", false))
+            move |palette, window, cx| {
+                // `[plugins.settings.media]`: the title inside the pill, and
+                // whether a paused player keeps its bar item. The pill's
+                // thickness is the chip's room across the bar.
+                let vertical = crate::bar::vertical(cx);
+                let (title, keep_paused, cross) = {
+                    let store = crate::state::config(cx);
+                    let read = store.read(cx);
+                    let cfg = read.get();
+                    let settings = &cfg.plugins;
+                    (
+                        settings.setting(ID, "bar_title", false),
+                        !settings.setting(ID, "hide_when_paused", false),
+                        bar_pill_cross(cfg, vertical),
+                    )
                 };
-                if !playing && !keep_paused {
+                let smoothing = mini_wave_smoothing(cx);
+                let stretch = bar_pill_stretch(cx);
+                let art_side = cross * MINI_ART_FRAC;
+                let Some(snap) = playing_snapshot(cx) else {
+                    SpectrumTap::bands(&bar_tap, false, cx);
+                    CoverSlot::get(&bar_cover, None, art_side, window, cx);
+                    return div().into_any_element();
+                };
+                if !snap.playing() && !keep_paused {
+                    SpectrumTap::bands(&bar_tap, false, cx);
+                    CoverSlot::get(&bar_cover, None, art_side, window, cx);
                     return div().into_any_element();
                 }
+                // The wave ticks only while something is actually playing
+                // (live bands at frame rate, otherwise polling for capture).
+                let playing = snap.playing();
+                let bands = SpectrumTap::bands(&bar_tap, playing, cx);
+                if playing {
+                    redraw_in(if bands.is_some() { LIVE_FRAME } else { PLAYING_FRAME }, window, cx);
+                }
+                let wave = MiniLevels { bands, smoothing };
                 let m = ArtTheme::of(&snap.state, palette);
-                div()
-                    .row()
-                    .items_center()
-                    .gap(px(CHIP_GAP_PX))
-                    .child(icon(if playing { "music" } else { "pause" }, crate::style::bar_icon(CHIP_ICON_PX), if playing { m.a } else { palette.on_surface_variant }))
-                    .when(title, |el| el.child(div().max_w(px(CHIP_TITLE_MAX_W_PX)).truncate().text_color(palette.on_surface_variant.hsla()).child(snap.chip_title.clone())))
-                    .into_any_element()
+                let cover = CoverSlot::get(&bar_cover, snap.state.art_path.as_deref(), art_side, window, cx);
+                let ids = ("media-bar-prev", "media-bar-play", "media-bar-next");
+                if vertical {
+                    mini_pill_column(&snap.state, cover, &m, palette, cross, ids, &wave)
+                } else {
+                    // Stretched to the dock pill's long proportions: fixed
+                    // air before the transport, the pill's width still
+                    // growing for the optional title.
+                    mini_pill(&snap.state, cover, &m, palette, cross, None, title.then(|| snap.chip_title.clone()), ids, &wave, Some(cross * stretch))
+                }
             },
             window,
             cx,
@@ -1507,7 +1961,7 @@ pub fn register(r: &mut PluginRegistry) {
                             .flex_col()
                             .gap(px(tokens::SM))
                             .child(scrubber("media-progress-s", state, &m, palette, side_drag.clone(), &side_labels, true))
-                            .child(transport(Transport::Sidebar, state, &m, palette, PLAY_SIDEBAR_PX)),
+                            .child(transport(Transport::Sidebar, state, palette, PLAY_SIDEBAR_PX)),
                     )
                     .into_any_element()
             },
@@ -1695,6 +2149,34 @@ mod tests {
         assert_eq!(ArtTheme::cached(&[], &p), ArtTheme::from_seeds(&[], &p));
         let light = mandara_theme::catalog::find(mandara_theme::DEFAULT_THEME).unwrap().palette(false);
         assert_eq!(ArtTheme::cached(&[], &light), ArtTheme::from_seeds(&[], &light), "a palette change recomputes");
+    }
+
+    #[test]
+    fn the_mini_pill_fits_its_thickness() {
+        // The end padding and the round art exactly fill the thickness, so
+        // the art is a circle inset by the padding in both orientations.
+        const { assert!((MINI_PAD_FRAC * 2.0 + MINI_ART_FRAC - 1.0).abs() < 1e-6) };
+        // The compact pill's width is its parts in a row; the dock adds air.
+        const PARTS: f32 = MINI_PAD_FRAC * 2.0 + MINI_ART_FRAC + MINI_GAP_FRAC + MINI_BTN_FRAC * 3.0 + MINI_BTN_GAP_FRAC * 2.0;
+        const { assert!((MINI_PILL_ASPECT - PARTS).abs() < 1e-6) };
+        const { assert!(MINI_PILL_ASPECT > 3.0, "art plus three transport buttons") };
+    }
+
+    #[test]
+    fn the_pill_wave_curves_through_its_levels() {
+        // Silence and a single level have no curve to draw wrong.
+        assert_eq!(mini_wave_at(&[], 3.0), 0.0);
+        assert!((mini_wave_at(&[0.7], 5.0) - 0.7).abs() < 1e-6);
+        // The spline passes through its control points...
+        let levels = [0.0, 1.0, 0.0, 0.5];
+        for (i, v) in levels.iter().enumerate() {
+            assert!((mini_wave_at(&levels, i as f32) - v).abs() < 1e-5, "through point {i}");
+        }
+        // ...and stays in range between them (no overshoot past silence).
+        for k in 0..30 {
+            let y = mini_wave_at(&levels, k as f32 * 0.1);
+            assert!((0.0..=1.0).contains(&y), "in range at {k}: {y}");
+        }
     }
 
     #[test]

@@ -176,17 +176,16 @@ const SEPARATOR_PX: f32 = 1.0;
 /// Glyph size inside launcher / Applications / trash tiles (freestanding,
 /// so the glyph fills most of the slot).
 const GLYPH_FRAC: f32 = 0.86;
-/// The media chip along a bottom dock, in icon slots (art, two text lines,
-/// the play button).
-const MEDIA_CHIP_SLOTS: f32 = 4.6;
-/// Media chip: inner gap, title / artist text sizes, play button share of
-/// the chip's height and its glyph share.
-const MEDIA_GAP_PX: f32 = 8.0;
-const MEDIA_TITLE_PX: f32 = text::BODY_S;
-const MEDIA_ARTIST_PX: f32 = text::LABEL;
-const MEDIA_PLAY_FRAC: f32 = 0.62;
+/// The media chip along a bottom dock, in icon slots: the mini pill's own
+/// aspect (art, transport and their gaps) plus this many slots of air
+/// between the art and the transport, as the reference pill breathes.
+const MEDIA_SPACER_SLOTS: f32 = 0.38;
+const MEDIA_CHIP_SLOTS: f32 = crate::plugins::media::MINI_PILL_ASPECT + MEDIA_SPACER_SLOTS;
+/// Media chip in a side dock (a square tile): the play disc's share of the
+/// tile and its glyph share.
+const MEDIA_PLAY_FRAC: f32 = 0.52;
 const MEDIA_PLAY_GLYPH: f32 = 0.5;
-/// Inset of the chip's art and text inside its tonal seat.
+/// Inset of the side-dock tile's round art inside its tonal seat.
 const MEDIA_PAD_PX: f32 = 4.0;
 pub(crate) const TILE_RADIUS_FRAC: f32 = 0.3;
 /// Stack tiles: the newest file's size over the folder, folder alpha.
@@ -695,6 +694,8 @@ pub struct DockView {
     surface: (f32, f32),
     /// The media chip's album art, decoded at the dock's icon size.
     media_cover: Rc<std::cell::RefCell<crate::plugins::media::CoverSlot>>,
+    /// The media pill wave's spectrum tap (capture only while playing).
+    media_tap: Rc<std::cell::RefCell<crate::plugins::panel_fx::SpectrumTap>>,
     /// Last seen [`atlas::generation`] — redraw when a background bake finishes.
     atlas_gen: u64,
 }
@@ -806,6 +807,7 @@ impl DockView {
             glass: (0.0, 0.0, 0.0, 0.0),
             surface: (0.0, 0.0),
             media_cover: Rc::default(),
+            media_tap: Rc::default(),
             atlas_gen: atlas::generation(),
         }
     }
@@ -1397,7 +1399,7 @@ impl Render for DockView {
         }
 
         // Magnification targets and slot lengths.
-        // The media chip is wider along a bottom dock (art, title, play).
+        // The media chip is wider along a bottom dock (the mini pill).
         let media_len = if horizontal { base * MEDIA_CHIP_SLOTS } else { base };
         let slot = |kind: &Kind| match kind {
             Kind::Separator => cfg.spacing * 2.0 + SEPARATOR_PX,
@@ -1502,6 +1504,14 @@ impl Render for DockView {
         let shape = crate::icon_shape::current(cx);
         let trash_full = cfg.trash && stacks::trash_count(cx) > 0;
         let media_cover = self.media_cover.clone();
+        // The media pill's live wave: capture only while music plays and
+        // the dock is shown (the tap's watchdog drops capture when renders
+        // stop, e.g. while the dock is auto-hidden).
+        let media_playing = crate::hub::hub(cx).read(cx).media.as_ref().is_some_and(|m| m.status == mandara_services::PlaybackStatus::Playing);
+        let media_wave = crate::plugins::media::MiniLevels {
+            bands: crate::plugins::panel_fx::SpectrumTap::bands(&self.media_tap, media_playing && shown > 0.5, cx),
+            smoothing: crate::plugins::media::mini_wave_smoothing(cx),
+        };
         // A new order slides every icon over from where it was drawn.
         let reflow = std::mem::take(&mut self.reflow) && !instant_items;
         for (idx, (it, f)) in list.iter().zip(frames.iter_mut()).enumerate() {
@@ -1605,7 +1615,7 @@ impl Render for DockView {
                 },
                 Kind::Minimized(_) => minimized_tile(&it.icon_id, shape, tile_px, decode_px, &palette, cfg.auto_squircle),
                 Kind::Installing(_) => install_tile(failed.as_ref(), tile_px, &palette, accent),
-                Kind::Media => media_chip(&media_cover, rect.2.max(rect.3), rect.2.min(rect.3), &palette, window, cx),
+                Kind::Media => media_chip(&media_cover, rect.2.max(rect.3), rect.2.min(rect.3), &palette, &media_wave, window, cx),
                 _ => shaped_app_icon(&it.icon_id, shape, tile_px, decode_px, &palette, cfg.auto_squircle),
             };
             let tile_radius = crate::style::radius(tile_px * TILE_RADIUS_FRAC);
@@ -1820,7 +1830,8 @@ impl Render for DockView {
                 }
             }
         }
-        if moving || bouncing {
+        if moving || bouncing || (media_playing && shown > 0.5) {
+            // The media pill's wave keeps framing while music plays shown.
             window.request_animation_frame();
         } else {
             self.clock.idle();
@@ -2163,58 +2174,43 @@ fn install_tile(job: Option<&model::InstallSlot>, size_px: f32, palette: &Mandar
         .into_any_element()
 }
 
-/// The now-playing chip: album art, title / artist and a play / pause
-/// button (a square of art over a play glyph in a side dock). Clicking the
-/// chip toggles playback.
-fn media_chip(cover: &Rc<std::cell::RefCell<crate::plugins::media::CoverSlot>>, w: f32, h: f32, palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> gpui::AnyElement {
-    use crate::plugins::media::{ArtTheme, CoverSlot, art};
+/// The now-playing chip: the media mini pill along a bottom dock (round
+/// art, previous / play / pause / next); in a side dock a square tile —
+/// round art over a play disc. Clicking the chip toggles playback; the
+/// pill's own buttons stop their presses from reaching the tile.
+fn media_chip(cover: &Rc<std::cell::RefCell<crate::plugins::media::CoverSlot>>, w: f32, h: f32, palette: &MandaraPalette, wave: &crate::plugins::media::MiniLevels, window: &mut Window, cx: &mut App) -> gpui::AnyElement {
+    use crate::plugins::media::{ArtTheme, CoverSlot, MINI_ART_FRAC, art, mini_pill};
     let state = crate::hub::hub(cx).read(cx).media.clone().unwrap_or_default();
-    let image = CoverSlot::get(cover, state.art_path.as_deref(), h, window, cx);
+    let vertical = w <= h + 1.0;
+    let inner = (h - MEDIA_PAD_PX * 2.0).max(0.0);
+    let art_side = if vertical { inner } else { h * MINI_ART_FRAC };
+    let image = CoverSlot::get(cover, state.art_path.as_deref(), art_side, window, cx);
     let m = ArtTheme::of(&state, palette);
+    if !vertical {
+        return mini_pill(&state, image, &m, palette, h, Some(w), None, ("dock-media-prev", "dock-media-play", "dock-media-next"), wave, None);
+    }
     let radius = crate::style::radius(h * TILE_RADIUS_FRAC);
     let playing = state.status == mandara_services::PlaybackStatus::Playing;
     let glyph = if playing { "pause" } else { "play" };
-    let inner = (h - MEDIA_PAD_PX * 2.0).max(0.0);
-    // The chip is one tonal card on the dock: art, text and the transport
-    // in a rounded seat, so it reads as a group rather than loose icons.
-    let chip = div().w(px(w)).h(px(h)).rounded(px(radius)).bg(palette.surface_container_high.hsla()).flex().items_center().p(px(MEDIA_PAD_PX)).gap(px(MEDIA_GAP_PX));
-    if w <= h + 1.0 {
-        let play = inner * MEDIA_PLAY_FRAC;
-        return chip
-            .relative()
-            .child(art(image, inner, radius, &m))
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(div().size(px(play)).rounded_full().bg(palette.primary.hsla()).flex().items_center().justify_center().child(icon(glyph, play * MEDIA_PLAY_GLYPH, palette.on_primary))),
-            )
-            .into_any_element();
-    }
     let play = inner * MEDIA_PLAY_FRAC;
-    chip.child(art(image, inner, radius, &m))
+    div()
+        .w(px(w))
+        .h(px(h))
+        .rounded(px(radius))
+        .bg(palette.surface_container_high.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .relative()
+        .child(art(image, inner, inner / 2.0, &m))
         .child(
             div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .child(div().text_size(px(MEDIA_TITLE_PX)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).truncate().child(SharedString::from(state.title.clone())))
-                .child(div().text_size(px(MEDIA_ARTIST_PX)).text_color(palette.on_surface_variant.hsla()).truncate().child(SharedString::from(state.artist.clone()))),
-        )
-        .child(
-            div()
-                .size(px(play))
-                .flex_none()
-                .rounded_full()
-                .bg(palette.primary.hsla())
+                .absolute()
+                .inset_0()
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(icon(glyph, play * MEDIA_PLAY_GLYPH, palette.on_primary)),
+                .child(div().size(px(play)).rounded_full().bg(palette.primary.hsla()).flex().items_center().justify_center().child(icon(glyph, play * MEDIA_PLAY_GLYPH, palette.on_primary))),
         )
         .into_any_element()
 }

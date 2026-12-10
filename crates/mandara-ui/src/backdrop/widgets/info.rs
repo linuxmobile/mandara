@@ -281,7 +281,7 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, k: f32, m: &mut dyn Meas
         // a light pastel fill (from the accent) with dark ink on paper.
         let bx = if l.rtl { x + pad } else { x + tw - pad - badge };
         marks.push(Mark::new(MarkKind::Shaped { x: bx, y: pad, w: badge, h: badge, shape, width: 0.0 }, InkRole::Pastel(0)));
-        marks.push(Mark::new(MarkKind::Icon { name: *icon, x: bx + (badge - glyph) / 2.0, y: pad + (badge - glyph) / 2.0, size: glyph }, InkRole::OnPaper));
+        marks.push(Mark::new(MarkKind::Icon { name: icon, x: bx + (badge - glyph) / 2.0, y: pad + (badge - glyph) / 2.0, size: glyph }, InkRole::OnPaper));
         // The percent over its name at the reading-start foot, shrunk
         // until the percent fits the tile's padded width.
         let mut pct_style = style(role, px(STATS_PERCENT), face::BLACK);
@@ -684,7 +684,7 @@ mod tests {
             assert!(c.size.0 > 0.0 && c.size.1 > 0.0, "k={k}: {:?}", c.size);
             for mk in &c.marks {
                 let b = mk.bounds();
-                assert!(b.iter().all(|v| v.is_finite()), "k={k}: {mk:?}");
+                assert!([b.0, b.1, b.2, b.3].iter().all(|v| v.is_finite()), "k={k}: {mk:?}");
                 assert!(b.0 >= -0.01 && b.1 >= -0.01 && b.2 <= c.size.0 + 0.01 && b.3 <= c.size.1 + 0.01, "k={k}: {mk:?}");
             }
             // The badge sits at the reading-end (right, in English) and

@@ -248,11 +248,11 @@ impl Render for NowPlayingView {
                     .map(|el| if live {
                         // "Live" in place of the times; the transport stays centred.
                         el.child(div().flex_1().flex().when(rtl, |el| el.justify_end()).child(crate::plugins::media::live_label(s(TIME_PX), &palette)))
-                            .child(transport(Transport::Card, &state, &m, &palette, s(PLAY_PX)))
+                            .child(transport(Transport::Card, &state, &palette, s(PLAY_PX)))
                             .child(div().flex_1())
                     } else {
                         el.child(time(state.position_now(now)))
-                            .child(transport(Transport::Card, &state, &m, &palette, s(PLAY_PX)))
+                            .child(transport(Transport::Card, &state, &palette, s(PLAY_PX)))
                             .child(time(length))
                     }),
             );

@@ -21,6 +21,14 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   their content into calm tonal cards without divider lines, seat their
   icons, use connected pill groups and name every state in words as well as
   colour. Every setting, action and shortcut is kept.
+- **The bar and dock now-playing items are one compact pill.** Round album
+  art and previous, play / pause and next transport sit on a single plain
+  pill in the bar and at the dock's end, with a smooth wave of the live
+  spectrum in the theme accent along its bottom. The opened player is
+  plain too: square art, the track's time, a big flat play seat, and
+  Material 3's wavy progress line as its seek bar. The bar item has
+  its own settings in Studio — its title, how long it stretches, and how
+  calmly its wave follows the music.
 - **The world clock is a calm list on a tonal card.** Its cities sit under
   a World clock header with a round + button that opens its settings in
   Studio, where you add, remove and reorder the cities and choose how

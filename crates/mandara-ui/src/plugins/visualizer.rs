@@ -190,8 +190,10 @@ pub fn smooth_dt(state: &mut Vec<f32>, next: &[f32], smoothing: f32, dt: f32) {
     }
 }
 
-/// Catmull-Rom sample of `values` at fractional index `x`.
-fn spline(values: &[f32], x: f32) -> f32 {
+/// Catmull-Rom sample of `values` at fractional index `x` (a smooth curve
+/// through the values, clamped to `0..=1`; the mini pill wave samples its
+/// levels through the same curve as the panel wave).
+pub(crate) fn spline(values: &[f32], x: f32) -> f32 {
     let n = values.len();
     if n == 0 {
         return 0.0;

@@ -456,8 +456,8 @@ Agenda events
 Agenda length
 Agent worker activity and installed model files
 Airy
+Album art and transport in a pill at the dock's end while music plays
 Album art, a wavy progress line and synced lyrics on the desktop while music plays
-Album art, title and play / pause at the dock's end while music plays
 Album art, title, a wavy progress line, controls and synced lyrics; shown while music plays
 Album ring
 Ali Al-Hudhaify
@@ -836,8 +836,10 @@ Bar date format
 Bar essentials
 Bar grain
 Bar icons relative to their designed size
+Bar item
 Bar items light up softly under the pointer
 Bar label
+Bar pill stretch
 Bar position
 Bar presets
 Bar radius
@@ -3015,6 +3017,7 @@ How an icon calls you when its app has an urgent window or a critical notificati
 How app icons are drawn
 How apps, files and commands are found
 How big the hot spot in each corner is
+How calmly the bar and dock pill wave follows the music; higher settles more slowly
 How cards stand off their panel: tonal, raised on a shadow or outlined
 How cards stand off their panel; panels and popups keep Shadows and Panel edges
 How chips and choices between options look
@@ -3032,6 +3035,7 @@ How long an unpinned side bar waits after the pointer leaves before it slides aw
 How long each typed letter stays a shape before morphing into a dot
 How long hover-opened panels, the launcher and the session menu wait after the pointer leaves
 How long popups stay
+How long the bar pill stretches between the art and the transport
 How long the bar stays after the pointer leaves
 How long the fade after each change takes
 How long the pointer must rest in the corner
@@ -5198,6 +5202,7 @@ Pictures
 Pictures, text and data kept by closed shelves are removed oldest first beyond this; what open shelves hold is never removed without asking
 Pill
 Pill labels
+Pill wave smoothing
 Pills
 Pin a plugin's panel open in the bar: outside clicks, focus changes and the launcher leave it open (its chip, Esc or panel close still close it). A floating panel docks back pinned
 Pin a side bar (it stays and windows tile beside it) or let it slide away until the pointer touches its edge
@@ -7482,7 +7487,7 @@ The time range of top-rated posts and searches
 The top GitHub results are already installed. Narrow the search to see others.
 The top bar and the side bars become one frame with curved corners. The bar is drawn as the edge frame while they're joined; its own style comes back when they're separate
 The track that is playing
-The track's title beside the music icon; off shows the icon alone
+The track's title inside the bar pill; off shows only the art and transport
 The tray
 The tray service is not running
 The unit is masked

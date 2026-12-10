@@ -1024,8 +1024,9 @@ fn build() -> Vec<Setting> {
         sd(Plugins, tk("App installer"), "/plugins/settings/app-installer/notify", tk("Notify when done"), tk("A notification when an install finishes in the background or from the command line"), Toggle, Value::from(true)),
         sd(Plugins, tk("Media"), "/plugins/settings/media/lyrics", tk("Synced lyrics"), tk("Time-synced lyrics from lrclib.net in the media panel (fetched only while it is open)"), Toggle, Value::from(true)),
         sd(Plugins, tk("Media"), "/plugins/settings/media/lyrics_rows", tk("Lyrics rows"), tk("Lines of lyrics shown around the one being sung"), slider(3.0, 9.0, 2.0, ""), Value::from(5)),
-        sd(Plugins, tk("Media"), "/plugins/settings/media/bar_title", tk("Track in the bar"), tk("The track's title beside the music icon; off shows the icon alone"), Toggle, Value::from(true)),
-        sd(Plugins, tk("Media"), "/plugins/settings/media/hide_when_paused", tk("Hide when paused"), tk("The bar item goes away while nothing is playing"), Toggle, Value::from(false)),
+        sd(Plugins, tk("Bar item"), "/plugins/settings/media/bar_title", tk("Track in the bar"), tk("The track's title inside the bar pill; off shows only the art and transport"), Toggle, Value::from(false)),
+        sd(Plugins, tk("Bar item"), "/plugins/settings/media/hide_when_paused", tk("Hide when paused"), tk("The bar item goes away while nothing is playing"), Toggle, Value::from(false)),
+        sd(Plugins, tk("Bar item"), "/plugins/settings/media/bar_pill_stretch", tk("Bar pill stretch"), tk("How long the bar pill stretches between the art and the transport"), slider(0.0, 1.5, 0.05, ""), Value::from(0.9)),
         // Bar items: what each shows.
         sd(Plugins, tk("Workspaces"), "/plugins/settings/workspaces/labels", tk("Pill labels"), tk("What each tag or workspace pill says"), Choice(WORKSPACE_LABELS), Value::from("auto")),
         sd(Plugins, tk("Workspaces"), "/plugins/settings/workspaces/app_icons", tk("App icons"), tk("The icons of the apps on each tag or workspace"), Toggle, Value::from(true)),
@@ -1231,6 +1232,7 @@ fn build() -> Vec<Setting> {
         sd(Audio, tk("Visualizer"), "/plugins/settings/media/visualizer_style", tk("Visualizer style"), tk("How the media panel draws the live audio spectrum"), Choice(const { &[("bars", tk("Mirrored bars")), ("wave", tk("Liquid wave")), ("ring", tk("Album ring"))] }), Value::from("bars")),
         sd(Audio, tk("Visualizer"), "/plugins/settings/media/visualizer_bars", tk("Number of bars"), tk("How many bars or dots the spectrum uses"), slider(8.0, 64.0, 2.0, ""), Value::from(32)),
         sd(Audio, tk("Visualizer"), "/plugins/settings/media/visualizer_smoothing", tk("Smoothing"), tk("Higher values fall back more slowly for a calmer motion"), slider(0.0, 0.95, 0.05, ""), Value::from(0.35)),
+        sd(Plugins, tk("Bar item"), "/plugins/settings/media/pill_wave_smoothing", tk("Pill wave smoothing"), tk("How calmly the bar and dock pill wave follows the music; higher settles more slowly"), slider(0.0, 0.95, 0.05, ""), Value::from(0.8)),
         // App themes (cross-app sync)
         s(Templates, tk("App themes"), "/integrations/ghostty", "Ghostty", tk("Terminal colors follow the theme"), Toggle),
         s(Templates, tk("App themes"), "/integrations/gtk4", tk("GTK 3 / 4 & libadwaita"), tk("Local GTK styles also reach Celluloid and Rufin Flatpaks. In Rufin, choose System for both theme and accent. Personal CSS is backed up and restored."), Toggle),

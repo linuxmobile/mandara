@@ -179,8 +179,9 @@ chips reuse the shell's CPU and memory sampler: while a Numbers or
 Sparkline chip is drawn on a bar that shows, the sampler runs at the
 chip's own refresh; when the bar slides away or the chip goes, it falls
 back to the panel's _Refresh every_ within a few samples. The Icon look
-doesn't redraw on samples at all. Media, Audio and Power already show
-their track, volume and charge beside the icon (`bar_title`, `bar_level`,
+doesn't redraw on samples at all. Media is a compact pill of artwork and
+transport (its title inside the pill with `bar_title`); Audio and Power
+show their volume and charge beside the icon (`bar_level`,
 `bar_percent`).
 
 ## Icon themes

@@ -1995,9 +1995,9 @@
   {
     "path": "/plugins/settings/media/bar_title",
     "section": "Plugins",
-    "group": "Media",
+    "group": "Bar item",
     "label": "Track in the bar",
-    "help": "The track's title beside the music icon; off shows the icon alone",
+    "help": "The track's title inside the bar pill; off shows only the art and transport",
     "kind": "bool",
     "minimum": null,
     "maximum": null,
@@ -2006,12 +2006,23 @@
   {
     "path": "/plugins/settings/media/hide_when_paused",
     "section": "Plugins",
-    "group": "Media",
+    "group": "Bar item",
     "label": "Hide when paused",
     "help": "The bar item goes away while nothing is playing",
     "kind": "bool",
     "minimum": null,
     "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/media/bar_pill_stretch",
+    "section": "Plugins",
+    "group": "Bar item",
+    "label": "Bar pill stretch",
+    "help": "How long the bar pill stretches between the art and the transport",
+    "kind": "number",
+    "minimum": 0.0,
+    "maximum": 1.5,
     "values": []
   },
   {
@@ -3347,6 +3358,17 @@
     "group": "Visualizer",
     "label": "Smoothing",
     "help": "Higher values fall back more slowly for a calmer motion",
+    "kind": "number",
+    "minimum": 0.0,
+    "maximum": 0.95,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/media/pill_wave_smoothing",
+    "section": "Plugins",
+    "group": "Bar item",
+    "label": "Pill wave smoothing",
+    "help": "How calmly the bar and dock pill wave follows the music; higher settles more slowly",
     "kind": "number",
     "minimum": 0.0,
     "maximum": 0.95,
@@ -9018,7 +9040,7 @@
     "section": "Dock",
     "group": "Layout",
     "label": "Now-playing chip",
-    "help": "Album art, title and play / pause at the dock's end while music plays",
+    "help": "Album art and transport in a pill at the dock's end while music plays",
     "kind": "bool",
     "minimum": null,
     "maximum": null,
