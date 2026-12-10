@@ -60,7 +60,7 @@ use crate::apps::App as DesktopApp;
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::text;
-use crate::plugins::panel_fx::{alpha, glow, readable, rim};
+use crate::plugins::panel_fx::{glow, readable, rim};
 use crate::state::{config, shell, update_config};
 use crate::windows::Windows;
 
@@ -133,19 +133,6 @@ const GLOW_H_PX: f32 = 3.0;
 /// wallpapers without a blurred halo.
 const INDICATOR_FOCUSED_ALPHA: f32 = 0.92;
 const INDICATOR_RUNNING_ALPHA: f32 = 0.92;
-/// The tonal seat under every slot, as an `on_surface` state layer
-/// `(dark, light)`: a quiet one for pinned apps, stronger while running,
-/// and the one strong tone (`primary_container`) for the focused app.
-const SEAT_IDLE: (f32, f32) = (0.06, 0.05);
-const SEAT_RUNNING: (f32, f32) = (0.16, 0.12);
-const SEAT_GLYPH: (f32, f32) = (0.10, 0.08);
-const SEAT_FOCUSED_ALPHA: f32 = 0.85;
-/// The ring on a focused app's seat, so the mark reads even under an opaque icon.
-const SEAT_RING_ALPHA: f32 = 0.55;
-/// How far a seat reaches past its icon into the slot's gap, as a share of
-/// the dock's spacing: enough to read around an opaque icon, never enough
-/// to grow the dock or the hit target.
-const SEAT_REACH_FRAC: f32 = 0.25;
 /// The Highlight hover's plate: its margin round the icon (a share of the
 /// dock's padding, within bounds, logical px) and its alpha `(dark, light)`.
 const HIGHLIGHT_PAD_FRAC: f32 = 0.5;
@@ -1588,43 +1575,8 @@ impl Render for DockView {
             if dragging.as_deref() == Some(it.key.as_str()) {
                 opacity *= if removing { REMOVE_ALPHA } else { DRAG_ALPHA };
             }
-            // The designed seat under the icon: a quiet tonal plate, stronger
-            // while running, and the one strong tone for the focused app. It
-            // stays inside the slot, so the dock never grows.
-            if !removing && shown > 0.0 && it.kind != Kind::Media {
-                let fill = if focused {
-                    palette.primary_container.with_alpha(SEAT_FOCUSED_ALPHA)
-                } else if running {
-                    palette.on_surface.with_alpha(alpha(SEAT_RUNNING, &palette))
-                } else if it.is_app() {
-                    palette.on_surface.with_alpha(alpha(SEAT_IDLE, &palette))
-                } else {
-                    palette.on_surface.with_alpha(alpha(SEAT_GLYPH, &palette))
-                };
-                // Reach only across the dock's axis: a seat never overlaps a
-                // neighbour's icon (magnified icons do), and the indicator
-                // draws over it.
-                let reach = cfg.spacing * SEAT_REACH_FRAC;
-                let (x, y, w, h) = match cfg.position {
-                    DockPosition::Bottom => snap((rect.0, rect.1 - reach, rect.2, rect.3 + reach * 2.0), scale),
-                    DockPosition::Left | DockPosition::Right => snap((rect.0 - reach, rect.1, rect.2 + reach * 2.0, rect.3), scale),
-                };
-                // Concentric with the icon's own corners.
-                let r = crate::style::radius(w.min(h) * TILE_RADIUS_FRAC);
-                children.push(
-                    div()
-                        .absolute()
-                        .left(px(x))
-                        .top(px(y))
-                        .w(px(w))
-                        .h(px(h))
-                        .rounded(px(r))
-                        .bg(fill.hsla())
-                        .when(focused, |el| el.border_1().border_color(palette.primary.with_alpha(SEAT_RING_ALPHA).hsla()))
-                        .opacity(opacity * shown.max(0.0))
-                        .into_any_element(),
-                );
-            }
+            // No plate behind the icon: freestanding icons sit directly on
+            // the glass, and running / focused state is the indicator's job.
             // A launch Ripple: a ring spreading from under the icon.
             if let Some((reach, ring_alpha)) = f.ring.filter(|_| shown > 0.0) {
                 let ring = rect.2.min(rect.3) * reach;

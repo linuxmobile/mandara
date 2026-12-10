@@ -213,6 +213,10 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **Dock icons sit directly on the glass again.** Every dock icon drew a
+  faint tonal plate behind it, which showed as a dark translucent square
+  behind icons with transparent corners. The plate is gone: icons stand
+  on their own on the dock's glass, as the dock guide describes.
 - **Round desktop clocks are their proper size again.** The Hands over
   numerals, Ring and Orbit clocks drew a round plate sized to their corner
   to corner diagonal, so they loomed far bigger on the desktop than in
