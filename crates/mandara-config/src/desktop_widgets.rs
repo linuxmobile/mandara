@@ -84,15 +84,13 @@ pub mod ranges {
     /// Analog hands' width, reference px.
     pub const HAND_WIDTH_PX: (f32, f32) = (2.0, 24.0);
     pub const HAND_WIDTH_DEFAULT_PX: f32 = 5.0;
-    /// Dot-matrix: brightness of the unlit dots.
-    pub const UNLIT: (f32, f32) = (0.0, 0.5);
-    pub const UNLIT_DEFAULT: f32 = 0.12;
-    /// HUD face: slant, degrees.
-    pub const SLANT_DEG: (f32, f32) = (-30.0, 30.0);
+    /// HUD face: forward slant, degrees (expressive emphasis, kept
+    /// readable: past about twenty degrees the digits themselves suffer).
+    pub const SLANT_DEG: (f32, f32) = (0.0, 20.0);
     pub const SLANT_DEFAULT_DEG: f32 = 12.0;
     /// Numerals face: the giant numerals' strength.
     pub const NUMERALS: (f32, f32) = (0.05, 1.0);
-    pub const NUMERALS_DEFAULT: f32 = 0.22;
+    pub const NUMERALS_DEFAULT: f32 = 0.35;
 }
 
 /// The `[desktop.widgets]` defaults this build ships (see
@@ -1076,7 +1074,10 @@ pub enum ClockFace {
     #[serde(alias = "arabic", alias = "stacked")]
     Classic,
     /// Stacked digits: the hours over the minutes as huge woven
-    /// digits with no colon and no date, on the widget's plate.
+    /// digits with no colon and no date, on the widget's plate. The
+    /// removed `word`, `split-flap`, `nixie` and `binary` spellings
+    /// read as Headline, so an older config still loads.
+    #[serde(alias = "word", alias = "split-flap", alias = "nixie", alias = "binary")]
     Headline,
     /// Circular progress (minute of the hour or of the day) with the time
     /// inside and `Weekday · Month Day` below.
@@ -1090,35 +1091,28 @@ pub enum ClockFace {
     Minimal,
     /// A dial with hands: hour marks (dots, ticks or numbers), optional
     /// seconds, the date under it (or in Material 3 Expressive pills with
-    /// the weather).
+    /// the weather). The removed `orbit` spelling reads as Analog, so an
+    /// older config still loads.
+    #[serde(alias = "orbit")]
     Analog,
     /// The time centred in one big expressive shape.
     Shape,
-    /// The time in lit dots of a dot-matrix display.
+    /// The time as round tonal dots on the widget's plate. The removed
+    /// `pixel` spelling (square 3 × 5 pixels) reads as DotMatrix, so an
+    /// older config still loads.
+    #[serde(alias = "pixel")]
     DotMatrix,
-    /// The time in square pixels, with a small date line.
-    Pixel,
-    /// Each digit in its own box, AM / PM chips and a week strip.
+    /// Each digit in its own connected tile, with AM / PM chips.
     Boxes,
     /// Heavy slanted time over a hard shadow, the part of the day, the
     /// weekday and the moon beside it.
     Hud,
     /// Analog hands over the hour and minute as giant numerals.
     Numerals,
-    /// Hour and minute as bodies orbiting on two rings.
-    Orbit,
-    /// Time written in words, with the exact time below.
-    Word,
-    /// Four mechanical split-flap digit cards.
-    SplitFlap,
-    /// Numerals inside outlined glass tubes.
-    Nixie,
-    /// Binary-coded decimal columns with their decimal readout.
-    Binary,
 }
 
 impl ClockFace {
-    pub const ALL: [ClockFace; 16] = [
+    pub const ALL: [ClockFace; 10] = [
         Self::Classic,
         Self::Headline,
         Self::Ring,
@@ -1126,15 +1120,9 @@ impl ClockFace {
         Self::Analog,
         Self::Shape,
         Self::DotMatrix,
-        Self::Pixel,
         Self::Boxes,
         Self::Hud,
         Self::Numerals,
-        Self::Orbit,
-        Self::Word,
-        Self::SplitFlap,
-        Self::Nixie,
-        Self::Binary,
     ];
 
     /// The depth clock's own faces (drawn by its dedicated planes).
@@ -1145,25 +1133,22 @@ impl ClockFace {
         }
     }
 
-    /// This face draws its own complete shape (a dial, rings, digit boxes,
-    /// split-flaps…), so a container plate, outline or chrome drawn around
-    /// the whole widget only duplicates it: frame settings don't apply.
-    /// Text faces (Headline, Word, Pixel) draw no container of their own.
+    /// This face draws its own complete shape (a dial, rings, digit
+    /// tiles), so a container plate, outline or chrome drawn around the
+    /// whole widget only duplicates it: frame settings don't apply.
+    /// Text faces (Headline, Minimal, DotMatrix) draw no container of
+    /// their own: Minimal's stack takes the generic plate (its stadium
+    /// preset) and DotMatrix's dots sit on the generic plate, so frame
+    /// settings apply to both.
     pub fn own_face(self) -> bool {
         matches!(
             self,
             ClockFace::Ring
-                | ClockFace::Minimal
                 | ClockFace::Analog
                 | ClockFace::Shape
-                | ClockFace::DotMatrix
                 | ClockFace::Boxes
                 | ClockFace::Hud
                 | ClockFace::Numerals
-                | ClockFace::Orbit
-                | ClockFace::SplitFlap
-                | ClockFace::Nixie
-                | ClockFace::Binary
         )
     }
 
@@ -1183,15 +1168,9 @@ impl ClockFace {
             ClockFace::Analog => "analog",
             ClockFace::Shape => "shape",
             ClockFace::DotMatrix => "dot-matrix",
-            ClockFace::Pixel => "pixel",
             ClockFace::Boxes => "boxes",
             ClockFace::Hud => "hud",
             ClockFace::Numerals => "numerals",
-            ClockFace::Orbit => "orbit",
-            ClockFace::Word => "word",
-            ClockFace::SplitFlap => "split-flap",
-            ClockFace::Nixie => "nixie",
-            ClockFace::Binary => "binary",
         }
     }
 }
@@ -1235,7 +1214,7 @@ pub struct ClockWidget {
     pub locale: TextOptions,
     /// Analog and numerals faces: the dial and the hands.
     pub analog: AnalogOptions,
-    /// The faces' own shapes and sizes (shape, dots, boxes, slant, …).
+    /// The faces' own shapes and sizes (shape, slant, …).
     pub face_options: FaceOptions,
 }
 
@@ -1365,52 +1344,44 @@ impl AnalogOptions {
     pub fn hand_width(&self) -> f32 {
         self.hand_width.clamp(ranges::HAND_WIDTH_PX.0, ranges::HAND_WIDTH_PX.1)
     }
+
+    /// The dial's turn, clamped to a full turn either way.
+    pub fn dial_turn(&self) -> f32 {
+        self.dial_turn.clamp(ranges::ANGLE_DEG.0, ranges::ANGLE_DEG.1)
+    }
 }
 
 /// The other faces' own shapes and sizes.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct FaceOptions {
-    /// Shape face: the shape the time sits in, and whether it turns a
-    /// little every minute.
+    /// Shape face: the shape the time sits in. It stays in one
+    /// orientation, so the time always sits inside it.
     pub shape: PlateShape,
-    pub spin: bool,
-    /// Dot-matrix face: square dots, and how bright the unlit ones are.
-    pub square_dots: bool,
-    pub unlit: f32,
-    /// Boxes face: each box's shape, and the week strip under them.
-    pub box_shape: PlateShape,
-    pub week_strip: bool,
     /// HUD face: the slant (degrees), and the moon beside the time.
     pub slant: f32,
     pub moon: bool,
     /// Numerals face: how strong the giant numerals are.
     pub numerals: f32,
-    /// Orbit face: the hour numbers around the rings.
-    pub labels: bool,
+    /// Stacked-digits faces (Classic, Headline): the time in one row
+    /// (hours, an accent colon, minutes) instead of hours over
+    /// minutes. Older configs omit it and stay vertical.
+    pub horizontal: bool,
 }
 
 impl Default for FaceOptions {
     fn default() -> Self {
         Self {
             shape: PlateShape::Cookie,
-            spin: false,
-            square_dots: false,
-            unlit: ranges::UNLIT_DEFAULT,
-            box_shape: PlateShape::Rect,
-            week_strip: true,
             slant: ranges::SLANT_DEFAULT_DEG,
             moon: true,
             numerals: ranges::NUMERALS_DEFAULT,
-            labels: true,
+            horizontal: false,
         }
     }
 }
 
 impl FaceOptions {
-    pub fn unlit(&self) -> f32 {
-        self.unlit.clamp(ranges::UNLIT.0, ranges::UNLIT.1)
-    }
     pub fn slant(&self) -> f32 {
         self.slant.clamp(ranges::SLANT_DEG.0, ranges::SLANT_DEG.1)
     }
@@ -1680,6 +1651,16 @@ mod tests {
         assert!(c.percent, "a clock written before the percent line shows it, as a new one does");
         let day: ClockWidget = toml::from_str("face = \"minimal\"\nring_progress = \"day\"\n").unwrap();
         assert_eq!((day.face, day.ring_progress, day.percent), (ClockFace::Minimal, RingProgress::Day, true));
+        // The shape clock's removed turn-every-minute key is ignored,
+        // and the shape it was written with still loads.
+        let shaped: ClockWidget = toml::from_str("face = \"shape\"\n[face_options]\nshape = \"flower\"\nspin = true\n").unwrap();
+        assert_eq!(shaped.face_options.shape, PlateShape::Flower);
+        assert!(!shaped.face_options.horizontal, "omitted orientation stays vertical, as older configs were written");
+        let row: ClockWidget = toml::from_str("face = \"headline\"\n[face_options]\nhorizontal = true\n").unwrap();
+        assert!(row.face_options.horizontal, "the stacked faces' horizontal row loads");
+        let written = toml::to_string(&row).unwrap();
+        let back: ClockWidget = toml::from_str(&written).unwrap();
+        assert_eq!(back, row, "the horizontal choice round-trips:\n{written}");
         assert!(w.items[0].enabled && w.items[0].place.anchor == Anchor::BottomLeft && w.items[0].place.scale == 1.0);
         let WidgetKind::Fetch(m) = &w.items[1].kind else { panic!() };
         assert!(m.logo && m.colors, "a hand-written fetch fills in its defaults");
@@ -1703,6 +1684,12 @@ mod tests {
             "[[items]]\nid = \"h\"\nkind = \"clock\"\nface = \"stacked\"\n",
             "[[items]]\nid = \"i\"\nkind = \"clock\"\nface = \"template\"\n",
             "[[items]]\nid = \"j\"\nkind = \"card\"\ncard = \"wave\"\n",
+            "[[items]]\nid = \"k\"\nkind = \"clock\"\nface = \"pixel\"\n",
+            "[[items]]\nid = \"l\"\nkind = \"clock\"\nface = \"orbit\"\n",
+            "[[items]]\nid = \"m\"\nkind = \"clock\"\nface = \"word\"\n",
+            "[[items]]\nid = \"n\"\nkind = \"clock\"\nface = \"split-flap\"\n",
+            "[[items]]\nid = \"o\"\nkind = \"clock\"\nface = \"nixie\"\n",
+            "[[items]]\nid = \"p\"\nkind = \"clock\"\nface = \"binary\"\n",
         ))
         .unwrap();
         assert!(matches!(&w.items[0].kind, WidgetKind::Fetch(_)), "monitor -> fetch");
@@ -1714,15 +1701,41 @@ mod tests {
         assert!(matches!(&w.items[6].kind, WidgetKind::Clock(c) if c.face == ClockFace::Minimal), "day-block -> minimal");
         assert!(matches!(&w.items[7].kind, WidgetKind::Clock(c) if c.face == ClockFace::Classic), "depth stacked -> depth classic");
         assert!(matches!(&w.items[8].kind, WidgetKind::Clock(c) if c.face == ClockFace::Minimal), "template -> minimal");
+        assert!(matches!(&w.items[10].kind, WidgetKind::Clock(c) if c.face == ClockFace::DotMatrix), "pixel -> dot-matrix");
+        assert!(matches!(&w.items[11].kind, WidgetKind::Clock(c) if c.face == ClockFace::Analog), "orbit -> analog");
+        for (index, gone) in [(12, "word"), (13, "split-flap"), (14, "nixie"), (15, "binary")] {
+            assert!(
+                matches!(&w.items[index].kind, WidgetKind::Clock(c) if c.face == ClockFace::Headline),
+                "{gone} -> headline (stacked digits)"
+            );
+        }
         w.normalize();
         assert!(matches!(&w.items[9].kind, WidgetKind::Card(c) if c.card == crate::desktop_cards::NOW_PLAYING), "wave card -> now-playing card");
         // Saving writes the kept spellings, never the removed ones.
         let text = toml::to_string(&w).unwrap();
-        for gone in ["\"monitor\"", "\"day-block\"", "\"template\""] {
+        for gone in ["\"monitor\"", "\"day-block\"", "\"template\"", "\"orbit\""] {
             assert!(!text.contains(gone), "{gone} in:\n{text}");
         }
+        assert!(!text.contains("face = \"pixel\""), "pixel saves as dot-matrix:\n{text}");
         assert!(!text.contains("face = \"stacked\""), "depth stacked saves as classic:\n{text}");
         assert!(text.contains("face = \"classic\""), "{text}");
+        for gone in ["word", "split-flap", "nixie", "binary"] {
+            assert!(!text.contains(&format!("face = \"{gone}\"")), "{gone} saves as headline:\n{text}");
+        }
+        assert!(text.contains("face = \"headline\""), "{text}");
+    }
+
+    #[test]
+    fn dial_turn_and_slant_clamp_to_their_ranges() {
+        // A hand-written dial turn past a full turn clamps instead of
+        // spinning the painter's points with it.
+        assert_eq!(AnalogOptions { dial_turn: 720.0, ..AnalogOptions::default() }.dial_turn(), ranges::ANGLE_DEG.1);
+        assert_eq!(AnalogOptions { dial_turn: -720.0, ..AnalogOptions::default() }.dial_turn(), ranges::ANGLE_DEG.0);
+        assert_eq!(AnalogOptions { dial_turn: 45.0, ..AnalogOptions::default() }.dial_turn(), 45.0);
+        // The HUD slants forward only, and only as far as stays readable.
+        assert_eq!(FaceOptions { slant: -5.0, ..FaceOptions::default() }.slant(), ranges::SLANT_DEG.0);
+        assert_eq!(FaceOptions { slant: 45.0, ..FaceOptions::default() }.slant(), ranges::SLANT_DEG.1);
+        assert_eq!(FaceOptions { slant: 12.0, ..FaceOptions::default() }.slant(), 12.0);
     }
 
     #[test]

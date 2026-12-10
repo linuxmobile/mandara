@@ -6211,7 +6211,6 @@
 "Blade" = "Лезвие"
 "Bluetooth isn't available" = "Bluetooth недоступен"
 "Box" = "Рамка"
-"Box shape" = "Форма ячеек"
 "Bubble" = "Пузырь"
 "Caption" = "Подпись"
 "Chamfer" = "Скошенные углы"
@@ -6263,14 +6262,12 @@
 "Numbers" = "Цифры"
 "Numerals strength" = "Яркость цифр"
 "Optional, e.g. SYS.CLOCK // الساعة" = "Необязательно, например SYS.CLOCK // الساعة"
-"Orbit" = "Орбита"
 "Outline" = "Контур"
 "Outline colour" = "Цвет контура"
 "Paper" = "Бумага"
 "Pentagon" = "Пятиугольник"
 "Petals" = "Лепестки"
 "Pick a plate or an outline to see the shape." = "Выберите подложку или контур, чтобы увидеть форму."
-"Pixel" = "Пиксели"
 "Polaroid" = "Полароид"
 "Progress" = "Прогресс"
 "Rectangle" = "Прямоугольник"
@@ -6287,7 +6284,6 @@
 "Slanted HUD" = "Наклонный HUD"
 "Soft" = "Мягкая"
 "Sound isn't available" = "Звук недоступен"
-"Square dots" = "Квадратные точки"
 "Squircle" = "Сквиркл"
 "Stacked digits" = "Цифры столбиком"
 "Stacked digits in a thin frame with a header" = "Цифры столбиком в тонкой рамке с заголовком"
@@ -6297,12 +6293,10 @@
 "Ticks" = "Риски"
 "Time in a shape" = "Время в фигуре"
 "Torn paper" = "Рваная бумага"
-"Turn every minute" = "Поворачивать каждую минуту"
 "Turn the dial" = "Повернуть циферблат"
 "Under the dial" = "Под циферблатом"
 "Unknown level {name}" = "Неизвестный уровень {name}"
 "Unknown toggle {name}" = "Неизвестный переключатель {name}"
-"Unlit dots" = "Погашенные точки"
 "Waning crescent" = "Убывающий серп"
 "Waning gibbous" = "Убывающая луна"
 "Washi tape" = "Васи-лента"
@@ -7856,29 +7850,11 @@
 "{count} unread" = "Не прочитано: {count}"
 
 
-"Binary clock" = "Двоичные часы"
-
 "Copies its appearance and position. Later desktop edits do not change this screen." = "Копирует вид и положение. Последующие изменения рабочего стола не меняют этот экран."
 
 "Copy from desktop" = "Скопировать с рабочего стола"
 
 "Date ticket" = "Билет с датой"
-
-"Eight" = "Восемь"
-
-"Eleven" = "Одиннадцать"
-
-"Five" = "Пять"
-
-"Five past {hour}" = "{hour} — пять"
-
-"Five to {hour}" = "Без пяти {hour}"
-
-"Four" = "Четыре"
-
-"Glass tube clock" = "Часы со стеклянными колбами"
-
-"Half past {hour}" = "{hour} — тридцать"
 
 "Humidity rose" = "Роза влажности"
 
@@ -7888,10 +7864,6 @@
 
 "Moon calendar" = "Лунный календарь"
 
-"Nine" = "Девять"
-
-"One" = "Час"
-
 "Perpetual calendar" = "Вечный календарь"
 
 "Plasma's secure locker controls this screen. Custom lock widgets are available with Mandara's native locker on supported compositors." = "Этим экраном управляет безопасная блокировка Plasma. Свои виджеты блокировки доступны со встроенным экраном блокировки Mandara на поддерживаемых композиторах."
@@ -7900,49 +7872,15 @@
 
 "Public weather location" = "Общедоступное место для погоды"
 
-"Quarter past {hour}" = "{hour} — пятнадцать"
-
-"Quarter to {hour}" = "Без четверти {hour}"
-
-"Seven" = "Семь"
-
-"Six" = "Шесть"
-
-"Split-flap clock" = "Перекидные часы"
-
-"Ten" = "Десять"
-
-"Ten past {hour}" = "{hour} — десять"
-
-"Ten to {hour}" = "Без десяти {hour}"
-
 "The location you add here is public and allows weather requests on this screen. Studio previews do not contact the weather service." = "Добавленное здесь место общедоступно и разрешает запросы погоды на этом экране. Предпросмотр Studio не обращается к погодному сервису."
 
 "Thermometer" = "Термометр"
-
-"Three" = "Три"
-
-"Twelve" = "Двенадцать"
-
-"Twenty past {hour}" = "{hour} — двадцать"
-
-"Twenty to {hour}" = "Без двадцати {hour}"
-
-"Twenty-five past {hour}" = "{hour} — двадцать пять"
-
-"Twenty-five to {hour}" = "Без двадцати пяти {hour}"
-
-"Two" = "Два"
 
 "Use this location publicly" = "Использовать это место публично"
 
 "Weather ribbon" = "Лента погоды"
 
 "Widgets" = "Виджеты"
-
-"Word clock" = "Часы словами"
-
-"{hour} o'clock" = "Ровно {hour}"
 
 "Icon theme {theme} is installed" = "Тема значков {theme} установлена"
 
@@ -9354,7 +9292,7 @@
 "A dark outline round the bar's items, panels, the launcher, the dock, notifications and cards; 0 keeps the hairline" = "Тёмный контур вокруг элементов панели, панелей, лаунчера, дока, уведомлений и карточек; 0 оставляет тонкую линию"
 "A full-width bottom taskbar: the launcher and your apps centred, a stacked clock on the right" = "Панель задач внизу во всю ширину: лаунчер и ваши приложения по центру, часы в два ряда справа"
 "A macOS-style desktop: a slim menu bar on top, a magnifying dock below and a Spotlight-style search." = "Рабочий стол в стиле macOS: тонкая строка меню сверху, увеличивающий док снизу и поиск в стиле Spotlight."
-"A tram line of flower stops along the top and down the left, a split-flap clock and the music card." = "Трамвайная линия с цветочными остановками вдоль верха и вниз по левому краю, перекидные часы и музыкальная карточка."
+"A tram line of flower stops along the top and down the left, stacked digits and the music card." = "Трамвайная линия с цветочными остановками вдоль верха и вниз по левому краю, цифры столбиком и музыкальная карточка."
 "Add a look from a file (checked strictly; nothing in it is run)" = "Добавить стиль из файла (строгая проверка; ничего из него не запускается)"
 "Amber light: a lantern of scalloped buttons hanging from the top and a ring clock in the middle." = "Янтарный свет: фонарь из фигурных кнопок, свисающий сверху, и кольцевые часы посередине."
 "Apply a look, built-in or yours (your setup is saved first so it can be restored)" = "Применить стиль, встроенный или ваш (ваши настройки сначала сохраняются, чтобы их можно было вернуть)"
@@ -9375,8 +9313,8 @@
 "Ink outlines" = "Чернильные контуры"
 "List the one-click looks: the built-in ones and yours" = "Список стилей в один клик: встроенные и ваши"
 "Mandara Looks" = "Стили Mandara"
-"No bar, only islands: rows of connected tiles floating under the top edge, an orbit clock, music and a calendar." = "Без панели, только острова: ряды связанных плиток парят под верхним краем, орбитальные часы, музыка и календарь."
-"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and a word clock." = "Ничего лишнего: одна крошечная капсула, скрытая, пока вы не коснётесь верхнего края, горячие углы и часы из слов."
+"No bar, only islands: rows of connected tiles floating under the top edge, a ring clock, music and a calendar." = "Без панели, только острова: ряды связанных плиток парят под верхним краем, кольцевые часы, музыка и календарь."
+"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and stacked digits." = "Ничего лишнего: одна крошечная капсула, скрытая, пока вы не коснётесь верхнего края, горячие углы и цифры столбиком."
 "One click sets the bar, its own desktop widgets, colors, fonts and roundness together; your own widgets and bar items stay. Change anything and it is kept as a look of your own. Your setup is saved first, so you can always go back. Looks never change your wallpaper." = "Один клик задаёт сразу панель, её собственные виджеты рабочего стола, цвета, шрифты и скругление; ваши собственные виджеты и элементы панели остаются. Измените что угодно — и это сохранится как ваш собственный стиль. Ваши настройки сначала сохраняются, так что всегда можно вернуться. Стили никогда не меняют обои."
 "Only a wide rail of flower buttons in a coral screen frame, giant numerals and a calendar." = "Только широкая боковая полоса цветочных кнопок в коралловой рамке экрана, огромные цифры и календарь."
 "Paper and ink for focused work: the productive bar at the bottom with tasks, notes and a focus timer." = "Бумага и чернила для сосредоточенной работы: продуктивная панель внизу с задачами, заметками и таймером фокуса."
@@ -10389,12 +10327,12 @@
 "Do what a click on a desktop widget does: flip a toggle, control the media, open a shortcut…" = "Сделайте то, что делает клик по виджету рабочего стола: переключите переключатель, управляйте медиа, откройте ярлык…"
 "Each one is its own small surface, created only while it shows." = "Каждая — это собственная маленькая поверхность, создаваемая лишь пока она видна."
 "Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock." = "Expressive: весь экран в рамке, круглые кнопки, гребешковая рейка и минималистичные часы."
-"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, orbits, and the depth clock behind the wallpaper's subject" = "Главные часы на рабочем столе: аналоговые и печенье-циферблаты, точечная матрица, коробки с цифрами, наклонный HUD, орбиты и часы глубины за объектом обоев"
+"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the depth clock behind the wallpaper's subject" = "Главные часы на рабочем столе: аналоговые и печенье-циферблаты, точечная матрица, коробки с цифрами, наклонный HUD и часы глубины за объектом обоев"
 "Midnight violet: a side bar framing the screen, a minimal clock and a calendar." = "Полуночный фиолетовый: боковая панель, обрамляющая экран, минималистичные часы и календарь."
 "Monochrome ink: a hairline bar dense with stats, a minimal clock and a calendar." = "Монохромные чернила: волосяная панель, плотная статистикой, минималистичные часы и календарь."
 "Open sea: one tiny pill clock in the middle." = "Открытое море: одни крошечные часы-пилюля в центре."
 "Rose evening glass: stacked clock, media card and glass pills." = "Розовое вечернее стекло: часы столбиком, медиа-карточка и стеклянные пилюли."
-"Terminal green: a monospace status line of stat blocks and a pixel clock." = "Терминальный зелёный: моноширинная статус-строка из блоков статистики и пиксельные часы."
+"Terminal green: a monospace status line of stat blocks and a dot-matrix clock." = "Терминальный зелёный: моноширинная статус-строка из блоков статистики и часы с точечной матрицей."
 "Three floating docks along the bottom like a bridge's arches and an analog clock." = "Три парящих дока внизу, как арки моста, и аналоговые часы."
 "Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates and AI usage" = "Ваша машина одним взглядом, экранное время, следующая молитва, поле поиска, ваш год на GitHub, курсы валют и использование ИИ"
 "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…" = "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…"

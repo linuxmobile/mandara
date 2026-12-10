@@ -1,4 +1,4 @@
-# README widgets "Your language": a dot-matrix clock, an orbit clock, a
+# README widgets "Your language": a dot-matrix clock, an analog clock, a
 # month calendar, the weather in words, a countdown and a date tile on a
 # scalloped plate, all in Arabic, over desert dunes.
 # `cargo xtask sandbox up --config xtask/src/sandbox/setups/widgets-arabic.toml --size 2880x1620 --scale 2`,
@@ -33,9 +33,9 @@ y = 0.08
 depth = "front"
 
 [[desktop.widgets.items]]
-id = "ar-orbit"
+id = "ar-dial"
 kind = "clock"
-face = "orbit"
+face = "analog"
 date = false
 seconds = false
 

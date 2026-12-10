@@ -755,7 +755,6 @@
 "Bottom-right corner, or two fingers" = "گوشهٔ پایین راست، یا دو انگشت"
 "Bounce for attention" = "جهش برای جلب توجه"
 "Box" = "جعبه"
-"Box shape" = "شکل جعبه"
 "Break every" = "استراحت هر"
 "Break's over" = "استراحت تمام شد"
 "BreezeX cursors recolored in the Rosé Pine palette" = "نشانگرهای BreezeX با پالت رنگ Rosé Pine بازرنگ‌شده"
@@ -3664,7 +3663,6 @@
 "Optional: clean up leftovers" = "اختیاری: پاک‌سازی باقی‌مانده‌ها"
 "Options" = "گزینه‌ها"
 "Or right-click the desktop and choose Edit desktop" = "یا روی میز کار کلیک راست کنید و «ویرایش میز کار» را انتخاب کنید"
-"Orbit" = "مدار"
 "Order" = "ترتیب"
 "Order inside each list (open tasks stay above done ones)" = "ترتیب درون هر فهرست (کارهای باز بالای کارهای انجام‌شده می‌مانند)"
 "Order of results without a search" = "ترتیب نتایج بدون جستجو"
@@ -3839,7 +3837,6 @@
 "Pinned, running and recent apps, stacks and the Trash on a glass strip at the screen edge. Right-click an icon for its windows and Options; drag icons to reorder, or away from the dock to remove them." = "برنامه‌های سنجاق‌شده، در حال اجرا و اخیر، پشته‌ها و سطل زباله روی نواری شیشه‌ای در لبهٔ صفحه. برای دیدن پنجره‌ها و گزینه‌های هر نماد روی آن کلیک راست کنید؛ نمادها را برای تغییر ترتیب بکشید، یا برای حذف، آن‌ها را از داک بیرون بکشید."
 "Pipe each capture (PNG on stdin) to a command, e.g. satty -f -" = "ارسال هر تصویر (PNG روی stdin) به یک فرمان، مثلاً satty -f -"
 "PipeWire (pipewire-pulse) or PulseAudio must be running: {error}" = "PipeWire (pipewire-pulse) یا PulseAudio باید در حال اجرا باشد: {error}"
-"Pixel" = "پیکسل"
 "Pixel size next to the selection" = "اندازهٔ پیکسلی کنار ناحیهٔ انتخاب"
 "Place" = "مکان"
 "Place clock" = "قرار دادن ساعت"
@@ -4883,7 +4880,6 @@
 "Speed test size" = "حجم آزمون سرعت"
 "Split toward the pointer" = "تقسیم به سمت نشانگر"
 "Springs" = "فنرها"
-"Square dots" = "نقطه‌های مربعی"
 "Squircle" = "مربع‌دایره"
 "Stack" = "پشته"
 "Stacked" = "روی هم"
@@ -5530,7 +5526,6 @@
 "Turn a plugin off; it stops everything it runs" = "خاموش کردن یک افزونه؛ هر چیزی که اجرا می‌کند متوقف می‌شود"
 "Turn a plugin on (a removed Mandara plugin is restored)" = "روشن کردن یک افزونه (افزونهٔ حذف‌شدهٔ Mandara بازگردانی می‌شود)"
 "Turn a slideshow option on or off" = "روشن یا خاموش کردن یک گزینهٔ نمایش اسلاید"
-"Turn every minute" = "چرخش هر دقیقه"
 "Turn it on below, or toggle it from quick settings" = "آن را در پایین روشن کنید یا از تنظیمات سریع تغییرش دهید"
 "Turn it on to connect your devices" = "برای اتصال دستگاه‌هایتان آن را روشن کنید"
 "Turn it on to fade, lock, turn the screens off and sleep after the times below. Leave it off if hypridle or swayidle handles this." = "آن را روشن کنید تا پس از زمان‌های زیر، صفحه‌ها کم‌نور، قفل و خاموش شوند و سیستم به خواب برود. اگر hypridle یا swayidle این کار را انجام می‌دهد، آن را خاموش بگذارید."
@@ -5646,7 +5641,6 @@
 "Unknown state" = "وضعیت ناشناخته"
 "Unknown style {style}; see `wallgen styles`" = "سبک ناشناخته {style}؛ `wallgen styles` را ببینید"
 "Unknown toggle {name}" = "کلید ناشناخته {name}"
-"Unlit dots" = "نقطه‌های خاموش"
 "Unload" = "تخلیه از حافظه"
 "Unload a model from memory now, or every model with all" = "تخلیهٔ فوری یک مدل از حافظه، یا همهٔ مدل‌ها با all"
 "Unloaded every model" = "همهٔ مدل‌ها از حافظه تخلیه شدند"
@@ -7612,29 +7606,11 @@
 "{count} unread" = "{count} خوانده‌نشده"
 
 
-"Binary clock" = "ساعت دودویی"
-
 "Copies its appearance and position. Later desktop edits do not change this screen." = "ظاهر و جایگاه آن را کپی می‌کند. ویرایش‌های بعدی میزکار این صفحه را تغییر نمی‌دهند."
 
 "Copy from desktop" = "کپی از میزکار"
 
 "Date ticket" = "بلیط تاریخ"
-
-"Eight" = "هشت"
-
-"Eleven" = "یازده"
-
-"Five" = "پنج"
-
-"Five past {hour}" = "{hour} و پنج دقیقه"
-
-"Five to {hour}" = "پنج دقیقه به {hour}"
-
-"Four" = "چهار"
-
-"Glass tube clock" = "ساعت لوله شیشه‌ای"
-
-"Half past {hour}" = "{hour} و نیم"
 
 "Humidity rose" = "گل رطوبت"
 
@@ -7644,10 +7620,6 @@
 
 "Moon calendar" = "تقویم ماه"
 
-"Nine" = "نه"
-
-"One" = "یک"
-
 "Perpetual calendar" = "تقویم دائمی"
 
 "Plasma's secure locker controls this screen. Custom lock widgets are available with Mandara's native locker on supported compositors." = "قفل امن پلاسما این صفحه را کنترل می‌کند. ویجت‌های سفارشی قفل با قفل بومی ماندارا روی کامپوزیتورهای پشتیبانی‌شده در دسترس‌اند."
@@ -7656,49 +7628,15 @@
 
 "Public weather location" = "مکان عمومی آب‌وهوا"
 
-"Quarter past {hour}" = "{hour} و ربع"
-
-"Quarter to {hour}" = "یک ربع به {hour}"
-
-"Seven" = "هفت"
-
-"Six" = "شش"
-
-"Split-flap clock" = "ساعت ورقه‌ای"
-
-"Ten" = "ده"
-
-"Ten past {hour}" = "{hour} و ده دقیقه"
-
-"Ten to {hour}" = "ده دقیقه به {hour}"
-
 "The location you add here is public and allows weather requests on this screen. Studio previews do not contact the weather service." = "مکانی که اینجا اضافه می‌کنید عمومی است و اجازه درخواست آب‌وهوا در این صفحه را می‌دهد. پیش‌نمایش‌های استودیو به سرویس آب‌وهوا متصل نمی‌شوند."
 
 "Thermometer" = "دماسنج"
-
-"Three" = "سه"
-
-"Twelve" = "دوازده"
-
-"Twenty past {hour}" = "{hour} و بیست دقیقه"
-
-"Twenty to {hour}" = "بیست دقیقه به {hour}"
-
-"Twenty-five past {hour}" = "{hour} و بیست‌وپنج دقیقه"
-
-"Twenty-five to {hour}" = "بیست‌وپنج دقیقه به {hour}"
-
-"Two" = "دو"
 
 "Use this location publicly" = "استفاده عمومی از این مکان"
 
 "Weather ribbon" = "نوار آب‌وهوا"
 
 "Widgets" = "ویجت‌ها"
-
-"Word clock" = "ساعت نوشتاری"
-
-"{hour} o'clock" = "{hour} دقیق"
 
 "Icon theme {theme} is installed" = "پوستهٔ آیکون {theme} نصب است"
 
@@ -9111,7 +9049,7 @@
 "A dark outline round the bar's items, panels, the launcher, the dock, notifications and cards; 0 keeps the hairline" = "خط دوری تیره دور اجزای نوار، پنل‌ها، اجراگر، داک، اعلان‌ها و کارت‌ها؛ 0 خط مویی را نگه می‌دارد"
 "A full-width bottom taskbar: the launcher and your apps centred, a stacked clock on the right" = "نوار وظیفهٔ پایین به پهنای کامل: اجراگر و برنامه‌های شما در وسط، ساعتی دوطبقه در راست"
 "A macOS-style desktop: a slim menu bar on top, a magnifying dock below and a Spotlight-style search." = "میز کاری به سبک macOS: نوار منوی باریک در بالا، داک بزرگ‌نما در پایین و جست‌وجویی به سبک Spotlight."
-"A tram line of flower stops along the top and down the left, a split-flap clock and the music card." = "خط ترامی با ایستگاه‌های گل در امتداد بالا و پایینِ سمت چپ، ساعت ورقه‌ای و کارت موسیقی."
+"A tram line of flower stops along the top and down the left, stacked digits and the music card." = "خط ترامی با ایستگاه‌های گل در امتداد بالا و پایینِ سمت چپ، ارقام روی هم و کارت موسیقی."
 "Add a look from a file (checked strictly; nothing in it is run)" = "افزودن ظاهر از یک فایل (با دقت بررسی می‌شود؛ هیچ چیز درونش اجرا نمی‌شود)"
 "Amber light: a lantern of scalloped buttons hanging from the top and a ring clock in the middle." = "نور کهربایی: فانوسی از دکمه‌های لبه‌کنگره‌ای آویخته از بالا و ساعتی حلقه‌ای در وسط."
 "Apply a look, built-in or yours (your setup is saved first so it can be restored)" = "اعمال یک ظاهر، داخلی یا از آن خودتان (چیدمان فعلی شما ابتدا ذخیره می‌شود تا بتوان آن را بازگرداند)"
@@ -9132,8 +9070,8 @@
 "Ink outlines" = "خط‌های جوهری"
 "List the one-click looks: the built-in ones and yours" = "فهرست ظاهرهای یک‌کلیکی: داخلی‌ها و مال شما"
 "Mandara Looks" = "ظاهرهای Mandara"
-"No bar, only islands: rows of connected tiles floating under the top edge, an orbit clock, music and a calendar." = "بدون نوار، فقط جزیره: ردیف‌هایی از کاشی‌های به‌هم‌پیوسته شناور زیر لبهٔ بالا، ساعت مداری، موسیقی و تقویم."
-"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and a word clock." = "هیچ چیز سر راه نیست: یک قرصی کوچک که تا لمس لبهٔ بالا پنهان می‌ماند، گوشه‌های فعال و ساعت کلمه‌ای."
+"No bar, only islands: rows of connected tiles floating under the top edge, a ring clock, music and a calendar." = "بدون نوار، فقط جزیره: ردیف‌هایی از کاشی‌های به‌هم‌پیوسته شناور زیر لبهٔ بالا، ساعت حلقه‌ای، موسیقی و تقویم."
+"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and stacked digits." = "هیچ چیز سر راه نیست: یک قرصی کوچک که تا لمس لبهٔ بالا پنهان می‌ماند، گوشه‌های فعال و ارقام روی هم."
 "One click sets the bar, its own desktop widgets, colors, fonts and roundness together; your own widgets and bar items stay. Change anything and it is kept as a look of your own. Your setup is saved first, so you can always go back. Looks never change your wallpaper." = "یک کلیک نوار، ابزارک‌های میز کار مخصوص آن، رنگ‌ها، قلم‌ها و گردی گوشه‌ها را با هم تنظیم می‌کند؛ ابزارک‌ها و اجزای نوار خودتان می‌مانند. هر چیزی را تغییر دهید، به‌عنوان ظاهری از آن خودتان نگه داشته می‌شود. ابتدا چیدمان خودتان ذخیره می‌شود تا همیشه بتوانید برگردید. ظاهرها هرگز تصویر زمینهٔ شما را تغییر نمی‌دهند."
 "Only a wide rail of flower buttons in a coral screen frame, giant numerals and a calendar." = "فقط یک نوار کناری پهن از دکمه‌های گل در قاب صفحهٔ مرجانی، ارقام غول‌پیکر و تقویم."
 "Paper and ink for focused work: the productive bar at the bottom with tasks, notes and a focus timer." = "کاغذ و جوهر برای کار متمرکز: نوار پربازده در پایین با کارها، یادداشت‌ها و زمان‌سنج تمرکز."
@@ -10149,12 +10087,12 @@
 "Do what a click on a desktop widget does: flip a toggle, control the media, open a shortcut…" = "کاری را بکنید که کلیک روی یک ویجت میزکار می‌کند: یک کلید را عوض کنید، رسانه را کنترل کنید، میانبر را باز کنید…"
 "Each one is its own small surface, created only while it shows." = "هر کدام سطح کوچک خودش است که فقط هنگام نمایش ساخته می‌شود."
 "Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock." = "بیانی: کل صفحه قاب‌گرفته، دکمه‌های گرد، یک ریل دالبری و یک ساعت مینیمال."
-"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, orbits, and the depth clock behind the wallpaper's subject" = "ساعت‌های شاخص روی میزکار: صفحه‌های آنالوگ و کوکی، ماتریس نقطه‌ای، جعبه‌های رقم، یک HUD کج، مدارها و ساعت عمق پشت سوژه کاغذدیواری"
+"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the depth clock behind the wallpaper's subject" = "ساعت‌های شاخص روی میزکار: صفحه‌های آنالوگ و کوکی، ماتریس نقطه‌ای، جعبه‌های رقم، یک HUD کج و ساعت عمق پشت سوژه کاغذدیواری"
 "Midnight violet: a side bar framing the screen, a minimal clock and a calendar." = "بنفش نیمه‌شب: یک نوار کناری که صفحه را قاب می‌گیرد، یک ساعت مینیمال و یک تقویم."
 "Monochrome ink: a hairline bar dense with stats, a minimal clock and a calendar." = "جوهر تک‌رنگ: یک نوار مو‌باریک پر از آمار، یک ساعت مینیمال و یک تقویم."
 "Open sea: one tiny pill clock in the middle." = "دریای آزاد: یک ساعت کپسولی کوچک در وسط."
 "Rose evening glass: stacked clock, media card and glass pills." = "شیشه صورتی غروب: ساعت روی هم، کارت رسانه و کپسول‌های شیشه‌ای."
-"Terminal green: a monospace status line of stat blocks and a pixel clock." = "سبز ترمینال: یک خط وضعیت تک‌فاصله از بلوک‌های آماری و یک ساعت پیکسلی."
+"Terminal green: a monospace status line of stat blocks and a dot-matrix clock." = "سبز ترمینال: یک خط وضعیت تک‌فاصله از بلوک‌های آماری و یک ساعت ماتریس نقطه‌ای."
 "Three floating docks along the bottom like a bridge's arches and an analog clock." = "سه داک شناور در پایین، مانند طاق‌های یک پل، و یک ساعت آنالوگ."
 "Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates and AI usage" = "دستگاه شما در یک نگاه، زمان صفحه، نماز بعدی، یک فیلد جستجو، سال GitHub شما، نرخ ارز و مصرف هوش مصنوعی"
 "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…" = "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…"

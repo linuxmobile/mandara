@@ -554,7 +554,7 @@ mod tests {
         analog.analog.date_style = DateStyle::Pill;
         cfg.desktop.widgets.items[0] = DesktopWidget { kind: WidgetKind::Clock(analog), ..Default::default() };
         assert!(PluginServices::wanted(&r, &cfg).weather);
-        if let WidgetKind::Clock(clock) = &mut cfg.desktop.widgets.items[0].kind { clock.face = ClockFace::Word; }
+        if let WidgetKind::Clock(clock) = &mut cfg.desktop.widgets.items[0].kind { clock.face = ClockFace::Headline; }
         assert!(!PluginServices::wanted(&r, &cfg).weather);
         cfg.desktop.widgets.items[0] = DesktopWidget { kind: WidgetKind::Weather(WeatherWidget::default()), ..Default::default() };
         cfg.weather.enabled = false;

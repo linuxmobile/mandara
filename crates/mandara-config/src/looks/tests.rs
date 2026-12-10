@@ -383,7 +383,7 @@ fn an_older_look_config_is_read_safely() {
     old.looks.active = night.id.into();
     old.desktop.widgets.migrated = true;
     let mut items = night.widgets();
-    items.push(DesktopWidget { id: "clock-9".into(), kind: WidgetKind::Clock(ClockWidget { face: ClockFace::Binary, ..Default::default() }), ..Default::default() });
+    items.push(DesktopWidget { id: "clock-9".into(), kind: WidgetKind::Clock(ClockWidget { face: ClockFace::Ring, ..Default::default() }), ..Default::default() });
     old.desktop.widgets.items = items;
     let wave = find("anfushi-wave").unwrap();
     let next = wave.apply(&old, LookOptions::default());

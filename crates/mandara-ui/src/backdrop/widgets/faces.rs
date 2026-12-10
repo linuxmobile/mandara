@@ -1,7 +1,7 @@
 //! The clock faces added after the first ten: the time in a shape,
-//! dot-matrix and pixel digits, a digit per box, a slanted HUD, hands over
-//! giant numerals and an orbit — plus the configurable analog dial
-//! (scalloped, dotted, numbered, blade hands).
+//! dot-matrix digits, a digit per tile, a slanted HUD and hands over
+//! giant numerals — plus the configurable analog dial (scalloped,
+//! dotted, numbered, blade hands).
 //!
 //! Like [`super::layout`], every function returns marks in physical px for
 //! `k` physical px per reference px; only seconds go to the live plane.
@@ -9,7 +9,7 @@
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 use mandara_config::desktop_widgets::{AnalogOptions, ClockWidget, DateStyle, DialMarks, FontRole, HandStyle, PlateShape, SecondsStyle, Tone};
-use mandara_core::shape::{Shape, rotate};
+use mandara_core::shape::rotate;
 
 use super::frame::shape_of;
 use super::layout::{ClockStrings, InkRole, Mark, MarkKind, Measure, caps, face, style, tracked};
@@ -18,13 +18,18 @@ use super::layout::{ClockStrings, InkRole, Mark, MarkKind, Measure, caps, face, 
 mod size {
     pub const SHAPE_BOX: f32 = 300.0;
     pub const SHAPE_TIME: f32 = 84.0;
+    /// The widest the hero time may be, fraction of the shape's side:
+    /// lobed shapes pull in at the edges, so the time shrinks to fit
+    /// inside the shape instead of spilling over its rim.
+    pub const SHAPE_TIME_MAX_FRAC: f32 = 0.68;
     pub const SHAPE_DATE: f32 = 22.0;
     pub const SHAPE_DATE_GAP: f32 = 16.0;
-    /// Degrees the spinning shape turns per minute.
-    pub const SHAPE_SPIN_DEG: f32 = 6.0;
-    pub const DOT_PITCH: f32 = 15.0;
-    pub const DOT_RADIUS: f32 = 0.42;
-    pub const PIXEL: f32 = 22.0;
+    pub const DOT_PITCH: f32 = 18.0;
+    pub const DOT_RADIUS: f32 = 0.44;
+    /// Opacity of an unlit dot: a faint tonal tile in the accent, so the
+    /// whole 5 × 7 field reads as one textured hero on the plate without
+    /// competing with the lit dots.
+    pub const UNLIT_ALPHA: f32 = 0.16;
     pub const GLYPH_GAP: f32 = 1.0;
     pub const MATRIX_DATE: f32 = 15.0;
     pub const MATRIX_DATE_GAP: f32 = 18.0;
@@ -35,14 +40,16 @@ mod size {
     pub const BOX_PAIR_GAP: f32 = 30.0;
     pub const BOX_DIGIT: f32 = 92.0;
     pub const BOX_RIM: f32 = 2.0;
-    pub const BOX_RIM_ALPHA: f32 = 0.22;
+    /// Connected digit tiles: the outer corners of each hour/minute pair
+    /// take Material 3 Expressive's extra-large shape (28 px), the corners
+    /// between paired tiles a small radius, so each pair reads as one
+    /// grouped shape.
+    pub const BOX_OUTER_RADIUS: f32 = 28.0;
+    pub const BOX_INNER_RADIUS: f32 = 8.0;
     pub const CHIP: f32 = 15.0;
     pub const CHIP_PAD_X: f32 = 9.0;
     pub const CHIP_PAD_Y: f32 = 3.0;
     pub const CHIP_GAP: f32 = 6.0;
-    pub const WEEK: f32 = 15.0;
-    pub const WEEK_CELL: f32 = 34.0;
-    pub const WEEK_GAP: f32 = 16.0;
     pub const HUD_TIME: f32 = 150.0;
     pub const HUD_META_SMALL: f32 = 18.0;
     pub const HUD_META_DAY: f32 = 40.0;
@@ -52,16 +59,6 @@ mod size {
     pub const HUD_TRACKING: f32 = 0.15;
     pub const NUMERALS_SIZE: f32 = 250.0;
     pub const NUMERALS_R: f32 = 150.0;
-    pub const ORBIT_INNER: f32 = 86.0;
-    pub const ORBIT_OUTER: f32 = 150.0;
-    pub const ORBIT_RING_W: f32 = 2.0;
-    pub const ORBIT_RING_ALPHA: f32 = 0.28;
-    pub const ORBIT_HOUR: f32 = 15.0;
-    pub const ORBIT_MINUTE: f32 = 10.0;
-    pub const ORBIT_SUN: f32 = 44.0;
-    pub const ORBIT_TIME: f32 = 22.0;
-    pub const ORBIT_LABEL: f32 = 15.0;
-    pub const ORBIT_LABEL_GAP: f32 = 18.0;
     pub const MOON_DARK_ALPHA: f32 = 0.2;
 }
 
@@ -70,9 +67,6 @@ const MOON_STEPS: usize = 32;
 /// Hours on a dial; minutes per hour.
 const HOURS: usize = 12;
 const MINUTES: f32 = 60.0;
-/// Days in a week.
-const WEEK_DAYS: usize = 7;
-
 fn at(c: (f32, f32), turn: f32, reach: f32) -> (f32, f32) {
     let a = turn * TAU - FRAC_PI_2;
     (c.0 + reach * a.cos(), c.1 + reach * a.sin())
@@ -105,28 +99,38 @@ pub fn moon(c: (f32, f32), r: f32, phase: f32, lit: InkRole) -> Vec<Mark> {
 
 // ── Shape ────────────────────────────────────────────────────────────────
 
-/// The time centred in a filled shape (turning a step every minute when
-/// `spin` is on), the date under it.
+/// The time centred in one filled expressive shape, the date under
+/// it. The shape stays in one orientation and the hero time shrinks
+/// to fit inside it, so the time never spills over a lobe. Automatic
+/// ink is the container pair ([`InkRole::OnContainer`] on
+/// [`InkRole::Container`]); a chosen colour puts the time on the
+/// foreground ink instead, as on the filled analog dial.
 pub fn shape_face(c: &ClockWidget, s: &ClockStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
     use size::*;
     let px = |v: f32| v * k;
     let side = px(SHAPE_BOX);
     let shape = shape_of(c.face_options.shape, &c.look, k);
     let centre = (side / 2.0, side / 2.0);
-    let turn = if c.face_options.spin { (s.hour * MINUTES as u32 + s.minute) as f32 * SHAPE_SPIN_DEG } else { 0.0 };
-    let pts: Vec<(f32, f32)> = shape.outline(side, side).into_iter().map(|p| rotate(p, centre, turn)).collect();
+    let pts = shape.outline(side, side);
     let mut marks = vec![Mark::new(MarkKind::Poly { pts }, InkRole::Container)];
-    marks.push(centred(s.time.clone(), style(c.look.font, px(SHAPE_TIME), face::BOLD), centre, m, InkRole::OnContainer));
+    let mut ts = style(c.look.font, px(SHAPE_TIME), face::BOLD);
+    let (tw, _) = m.measure(&s.time, &ts);
+    let max_w = side * SHAPE_TIME_MAX_FRAC;
+    if tw > max_w {
+        ts.size *= max_w / tw;
+    }
+    let ink = if c.look.tone == Tone::Auto { InkRole::OnContainer } else { InkRole::Fg };
+    marks.push(centred(s.time.clone(), ts, centre, m, ink));
     if c.date {
         let ds = style(c.look.font, px(SHAPE_DATE), face::MEDIUM);
-        let date = format!("{}{}{}", s.weekday, face::SEPARATOR, s.day_month);
+        let date = if s.day_month.is_empty() { s.weekday.clone() } else { format!("{}{}{}", s.weekday, face::SEPARATOR, s.day_month) };
         let (dw, dh) = m.measure(&date, &ds);
         marks.push(Mark::new(MarkKind::Text { text: date, style: ds, x: (side - dw) / 2.0, y: side + px(SHAPE_DATE_GAP), w: dw, h: dh }, InkRole::Fg).dim(face::DIM));
     }
     marks
 }
 
-// ── Dot matrix and pixels ────────────────────────────────────────────────
+// ── Dot matrix ───────────────────────────────────────────────────────────
 
 /// 5 × 7 dot-matrix digits, row by row, `1` lit.
 fn dot_glyph(ch: char) -> Option<&'static [&'static str]> {
@@ -146,60 +150,38 @@ fn dot_glyph(ch: char) -> Option<&'static [&'static str]> {
     })
 }
 
-/// 3 × 5 pixel digits.
-fn pixel_glyph(ch: char) -> Option<&'static [&'static str]> {
-    Some(match ch {
-        '0' => &["111", "101", "101", "101", "111"],
-        '1' => &["010", "110", "010", "010", "111"],
-        '2' => &["111", "001", "111", "100", "111"],
-        '3' => &["111", "001", "111", "001", "111"],
-        '4' => &["101", "101", "111", "001", "001"],
-        '5' => &["111", "100", "111", "001", "111"],
-        '6' => &["111", "100", "111", "101", "111"],
-        '7' => &["111", "001", "010", "010", "010"],
-        '8' => &["111", "101", "111", "101", "111"],
-        '9' => &["111", "101", "111", "001", "111"],
-        ':' => &["0", "1", "0", "1", "0"],
-        _ => return None,
-    })
-}
-
-/// The time as dots (`dots`: round dot-matrix, else square pixels), lit
-/// dots in the ink and unlit ones faint; the date in small caps under it.
-pub fn matrix_face(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, dots: bool, m: &mut dyn Measure) -> Vec<Mark> {
+/// The time as round dots on the widget's plate: lit discs in the
+/// foreground ink (the colon in the accent), unlit ones as faint tonal
+/// accent tiles, and the date in small caps under it. The face draws no
+/// container of its own, so the generic plate is its tonal containment.
+pub fn matrix_face(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, m: &mut dyn Measure) -> Vec<Mark> {
     use size::*;
     let px = |v: f32| v * k;
-    let pitch = if dots { px(DOT_PITCH) } else { px(PIXEL) };
-    let square = !dots || c.face_options.square_dots;
-    let unlit = if dots { c.face_options.unlit() } else { 0.0 };
+    let pitch = px(DOT_PITCH);
     let mut marks = Vec::new();
     let mut x = 0.0;
     // Digits stay left to right (a time), whatever the language.
     let text = format!("{}:{}", s.hours, s.minutes);
     for ch in text.chars() {
-        let Some(rows) = (if dots { dot_glyph(ch) } else { pixel_glyph(ch) }) else { continue };
+        let Some(rows) = dot_glyph(ch) else { continue };
         let colon = ch == ':';
         for (r, row) in rows.iter().enumerate() {
             for (col, bit) in row.chars().enumerate() {
                 let lit = bit == '1';
-                if !lit && unlit <= 0.0 {
-                    continue;
-                }
                 let (cx, cy) = (x + (col as f32 + 0.5) * pitch, (r as f32 + 0.5) * pitch);
-                let kind = if square {
-                    let side = if dots { pitch * DOT_RADIUS * 2.0 } else { pitch };
-                    MarkKind::Rect { x: cx - side / 2.0, y: cy - side / 2.0, w: side, h: side, radius: 0.0, width: 0.0 }
+                let kind = MarkKind::Disc { c: (cx, cy), r: pitch * DOT_RADIUS };
+                let (ink, opacity) = if lit {
+                    if colon { (InkRole::Accent, 1.0) } else { (InkRole::Fg, 1.0) }
                 } else {
-                    MarkKind::Disc { c: (cx, cy), r: pitch * DOT_RADIUS }
+                    (InkRole::Accent, UNLIT_ALPHA)
                 };
-                let ink = if colon { InkRole::Accent } else { InkRole::Fg };
-                marks.push(Mark::new(kind, ink).dim(if lit { if colon { face::DIM } else { 1.0 } } else { unlit }));
+                marks.push(Mark::new(kind, ink).dim(opacity));
             }
         }
         x += (rows[0].len() as f32 + GLYPH_GAP) * pitch;
     }
     let width = x - GLYPH_GAP * pitch;
-    let height = if dots { 7.0 } else { 5.0 } * pitch;
+    let height = 7.0 * pitch;
     if c.date {
         let ds = tracked(style(FontRole::Mono, px(MATRIX_DATE), face::MEDIUM), MATRIX_TRACKING);
         let date = caps(&format!("{}{}{}", s.weekday, face::SEPARATOR, s.day_month));
@@ -212,17 +194,14 @@ pub fn matrix_face(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, dots: 
 
 // ── Boxes ────────────────────────────────────────────────────────────────
 
-/// Each digit in its own box, an AM / PM pair of chips and a week strip.
+/// Each digit in its own connected tile, an AM / PM pair of chips under
+/// them. The hour pair and the minute pair are each one grouped shape:
+/// big expressive corners on the pair's outside, small corners between
+/// its tiles, no rim line around the fill.
 pub fn boxes_face(c: &ClockWidget, s: &ClockStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
     use size::*;
     let px = |v: f32| v * k;
     let role = c.look.font;
-    let shape = shape_of(c.face_options.box_shape, &c.look, k);
-    let shape = match shape {
-        // Boxes are small: their corners follow the box, not the plate.
-        Shape::Rect { radius } => Shape::Rect { radius: radius.min(px(BOX_W) / 4.0) },
-        s => s,
-    };
     let (bw, bh) = (px(BOX_W), px(BOX_H));
     let ds = style(role, px(BOX_DIGIT), face::BOLD);
     let mut marks = Vec::new();
@@ -234,22 +213,27 @@ pub fn boxes_face(c: &ClockWidget, s: &ClockStrings, k: f32, m: &mut dyn Measure
             marks.push(Mark::new(MarkKind::Disc { c: (x - px(BOX_PAIR_GAP) / 2.0 + px(BOX_GAP) / 2.0, bh * 0.36), r: px(BOX_RIM) * 2.0 }, InkRole::Accent).flat());
             marks.push(Mark::new(MarkKind::Disc { c: (x - px(BOX_PAIR_GAP) / 2.0 + px(BOX_GAP) / 2.0, bh * 0.64), r: px(BOX_RIM) * 2.0 }, InkRole::Accent).flat());
         }
-        marks.push(Mark::new(MarkKind::Shaped { x, y: 0.0, w: bw, h: bh, shape, width: 0.0 }, InkRole::Plate));
-        marks.push(Mark::new(MarkKind::Shaped { x, y: 0.0, w: bw, h: bh, shape, width: px(BOX_RIM) }, InkRole::OnPlate).dim(BOX_RIM_ALPHA));
+        // Corners clockwise from the top-left. The first tile of a pair
+        // takes the big radius on its left, the second on its right; the
+        // corners facing each other inside the pair stay small.
+        let (outer, inner) = (px(BOX_OUTER_RADIUS), px(BOX_INNER_RADIUS));
+        let corners = if i.is_multiple_of(2) { [outer, inner, inner, outer] } else { [inner, outer, outer, inner] };
+        marks.push(Mark::new(MarkKind::RectCorners { x, y: 0.0, w: bw, h: bh, corners, width: 0.0 }, InkRole::Plate));
         marks.push(centred(d.to_string(), ds.clone(), (x + bw / 2.0, bh / 2.0), m, InkRole::OnPlate));
         x += bw + px(BOX_GAP);
     }
     let width = x - px(BOX_GAP);
-    let mut y = bh;
+    let y = bh;
     if s.meridiem.is_some() {
-        y += px(CHIP_GAP) * 2.0;
+        let y = y + px(CHIP_GAP) * 2.0;
         let cs = style(role, px(CHIP), face::SEMIBOLD);
         let pm = s.hour >= HOURS as u32;
         let chips: Vec<(String, bool)> = s.meridiem_pair.iter().cloned().zip([!pm, pm]).collect();
         let sizes: Vec<(f32, f32)> = chips.iter().map(|(t, _)| m.measure(t, &cs)).collect();
         let total: f32 = sizes.iter().map(|(w, _)| w + 2.0 * px(CHIP_PAD_X)).sum::<f32>() + px(CHIP_GAP);
-        let mut cx = width - total;
-        let chip_h = sizes.iter().map(|(_, h)| *h).fold(0.0, f32::max) + 2.0 * px(CHIP_PAD_Y);
+        // The chips trail the time: at the end edge in reading order
+        // (right to left, that edge is the left).
+        let mut cx = if s.rtl { 0.0 } else { width - total };
         for ((t, on), (tw, th)) in chips.into_iter().zip(sizes) {
             let (w, h) = (tw + 2.0 * px(CHIP_PAD_X), th + 2.0 * px(CHIP_PAD_Y));
             let pill = MarkKind::Rect { x: cx, y, w, h, radius: h / 2.0, width: if on { 0.0 } else { px(BOX_RIM) / 2.0 } };
@@ -257,38 +241,7 @@ pub fn boxes_face(c: &ClockWidget, s: &ClockStrings, k: f32, m: &mut dyn Measure
             marks.push(Mark::new(MarkKind::Text { text: t, style: cs.clone(), x: cx + px(CHIP_PAD_X), y: y + px(CHIP_PAD_Y), w: tw, h: th }, if on { InkRole::OnAccent } else { InkRole::Fg }).dim(if on { 1.0 } else { face::DIM }));
             cx += w + px(CHIP_GAP);
         }
-        y += chip_h;
     }
-    if c.face_options.week_strip && s.week.len() == WEEK_DAYS {
-        y += px(WEEK_GAP);
-        marks.extend(week_strip(&s.week, s.rtl, style(role, px(WEEK), face::SEMIBOLD), width, y, k, m));
-    }
-    marks
-}
-
-/// The boxes clock's week strip at `y`, `width` wide: today's label on an
-/// accent pill sized to the label. The row is a whole cell tall plus a
-/// little room under it, so a frame round the clock never touches the pill.
-fn week_strip(week: &[(String, bool)], rtl: bool, ws: super::layout::TextStyle, width: f32, y: f32, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
-    use size::*;
-    let px = |v: f32| v * k;
-    let labels: Vec<(String, bool, (f32, f32))> = week.iter().map(|(l, t)| (caps(l), *t, m.measure(&caps(l), &ws))).collect();
-    let text_h = labels.iter().map(|l| l.2.1).fold(0.0, f32::max);
-    let pill_h = px(WEEK_CELL).max(text_h + 2.0 * px(CHIP_PAD_Y));
-    let cell = (width / WEEK_DAYS as f32).min(px(WEEK_CELL) * 1.6);
-    let x0 = (width - cell * WEEK_DAYS as f32) / 2.0;
-    let mut marks = Vec::new();
-    let order: Vec<&(String, bool, (f32, f32))> = if rtl { labels.iter().rev().collect() } else { labels.iter().collect() };
-    for (i, (label, today, (tw, _))) in order.into_iter().enumerate() {
-        let c0 = (x0 + cell * (i as f32 + 0.5), y + pill_h / 2.0);
-        if *today {
-            let pw = pill_h.max(tw + 2.0 * px(CHIP_PAD_X));
-            marks.push(Mark::new(MarkKind::Rect { x: c0.0 - pw / 2.0, y, w: pw, h: pill_h, radius: pill_h / 2.0, width: 0.0 }, InkRole::Accent).flat());
-        }
-        marks.push(centred(label.clone(), ws.clone(), c0, m, if *today { InkRole::OnAccent } else { InkRole::Fg }).dim(if *today { 1.0 } else { face::DIM }).flat());
-    }
-    // Room under the row (invisible), part of the clock's size.
-    marks.push(Mark::new(MarkKind::Rect { x: 0.0, y: y + pill_h, w: width, h: px(WEEK_GAP) / 2.0, radius: 0.0, width: 0.0 }, InkRole::Fg).dim(0.0));
     marks
 }
 
@@ -562,12 +515,12 @@ fn date_pills(c: &ClockWidget, s: &ClockStrings, k: f32, r: f32, align: f32, rol
 fn dial_marks(c: &ClockWidget, o: &AnalogOptions, s: &ClockStrings, k: f32, centre: (f32, f32), r: f32, role: FontRole, m: &mut dyn Measure) -> Vec<Mark> {
     let px = |v: f32| v * k;
     let mut marks = Vec::new();
-    let plain = o.dial == PlateShape::Circle && !o.dial_fill && o.dial_turn == 0.0;
+    let plain = o.dial == PlateShape::Circle && !o.dial_fill && o.dial_turn() == 0.0;
     if plain {
         marks.push(Mark::new(MarkKind::Arc { c: centre, r: r - px(dial::RIM_W) / 2.0, width: px(dial::RIM_W), start: 0.0, sweep: TAU }, InkRole::Fg).dim(dial::RIM_ALPHA));
     } else {
         let shape = shape_of(o.dial, &c.look, k);
-        let pts: Vec<(f32, f32)> = shape.outline(2.0 * r, 2.0 * r).into_iter().map(|p| rotate(p, centre, o.dial_turn)).collect();
+        let pts: Vec<(f32, f32)> = shape.outline(2.0 * r, 2.0 * r).into_iter().map(|p| rotate(p, centre, o.dial_turn())).collect();
         if o.dial_fill {
             marks.push(Mark::new(MarkKind::Poly { pts }, InkRole::Container));
         } else {
@@ -617,9 +570,12 @@ fn dial_marks(c: &ClockWidget, o: &AnalogOptions, s: &ClockStrings, k: f32, cent
     marks
 }
 
-// ── Numerals and orbit ───────────────────────────────────────────────────
+// ── Numerals ─────────────────────────────────────────────────────────────
 
-/// Analog hands over the hour and the minute written as giant numerals.
+/// Analog hands over the hour and the minute written as giant numerals:
+/// the numerals are the hero (their strength is the face's own setting),
+/// and the hands are two-tone like the analog dial's — the hour in the
+/// foreground ink, the minute in the accent, round a foreground pin.
 pub fn numerals_face(c: &ClockWidget, s: &ClockStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
     use size::*;
     let px = |v: f32| v * k;
@@ -640,34 +596,8 @@ pub fn numerals_face(c: &ClockWidget, s: &ClockStrings, k: f32, m: &mut dyn Meas
     let hour_turn = ((s.hour % HOURS as u32) as f32 + s.minute as f32 / MINUTES) / HOURS as f32;
     let mw = px(o.hand_width());
     marks.push(hand(centre, hour_turn, r * dial::HOUR_REACH, mw * dial::HOUR_TO_MINUTE_W, o.hour_hand, InkRole::Fg));
-    marks.push(hand(centre, minute_turn, r * dial::MINUTE_REACH, mw, if o.hour_hand == HandStyle::Hollow { HandStyle::Hollow } else { HandStyle::Classic }, InkRole::Fg));
-    marks.push(Mark::new(MarkKind::Disc { c: centre, r: px(dial::CAP) }, InkRole::Accent));
-    marks
-}
-
-/// The hour and the minute as bodies on two rings round a small sun.
-pub fn orbit_face(c: &ClockWidget, s: &ClockStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
-    use size::*;
-    let px = |v: f32| v * k;
-    let (ri, ro) = (px(ORBIT_INNER), px(ORBIT_OUTER));
-    let pad = if c.face_options.labels { px(ORBIT_LABEL_GAP) + px(ORBIT_LABEL) } else { px(ORBIT_HOUR) };
-    let centre = (ro + pad, ro + pad);
-    let mut marks = Vec::new();
-    for rr in [ri, ro] {
-        marks.push(Mark::new(MarkKind::Arc { c: centre, r: rr, width: px(ORBIT_RING_W), start: 0.0, sweep: TAU }, InkRole::Fg).dim(ORBIT_RING_ALPHA));
-    }
-    marks.push(Mark::new(MarkKind::Disc { c: centre, r: px(ORBIT_SUN) }, InkRole::Accent).dim(face::DIM));
-    let hour_turn = ((s.hour % HOURS as u32) as f32 + s.minute as f32 / MINUTES) / HOURS as f32;
-    let minute_turn = s.minute as f32 / MINUTES;
-    marks.push(Mark::new(MarkKind::Disc { c: at(centre, hour_turn, ri), r: px(ORBIT_HOUR) }, InkRole::Accent));
-    marks.push(Mark::new(MarkKind::Disc { c: at(centre, minute_turn, ro), r: px(ORBIT_MINUTE) }, InkRole::Fg));
-    marks.push(centred(s.time.clone(), style(c.look.font, px(ORBIT_TIME), face::SEMIBOLD), centre, m, InkRole::OnAccent));
-    if c.face_options.labels {
-        for (i, n) in s.hour_numbers.iter().enumerate() {
-            let turn = i as f32 / 4.0;
-            marks.push(centred(n.clone(), style(c.look.font, px(ORBIT_LABEL), face::MEDIUM), at(centre, turn, ro + px(ORBIT_LABEL_GAP)), m, InkRole::Fg).dim(face::DIM));
-        }
-    }
+    marks.push(hand(centre, minute_turn, r * dial::MINUTE_REACH, mw, if o.hour_hand == HandStyle::Hollow { HandStyle::Hollow } else { HandStyle::Classic }, InkRole::Accent));
+    marks.push(Mark::new(MarkKind::Disc { c: centre, r: px(dial::CAP) }, InkRole::Fg));
     marks
 }
 
@@ -683,9 +613,6 @@ mod tests {
             let d = dot_glyph(ch).unwrap();
             assert_eq!(d.len(), 7, "{ch}");
             assert!(d.iter().all(|r| r.len() == d[0].len()), "{ch}");
-            let p = pixel_glyph(ch).unwrap();
-            assert_eq!(p.len(), 5, "{ch}");
-            assert!(p.iter().all(|r| r.len() == p[0].len()), "{ch}");
         }
     }
 
@@ -702,19 +629,57 @@ mod tests {
 
     #[test]
     fn every_new_face_lays_out_inside_its_box() {
-        for face in [ClockFace::Shape, ClockFace::DotMatrix, ClockFace::Pixel, ClockFace::Boxes, ClockFace::Hud, ClockFace::Numerals, ClockFace::Orbit, ClockFace::Analog] {
+        for face in [ClockFace::Shape, ClockFace::DotMatrix, ClockFace::Boxes, ClockFace::Hud, ClockFace::Numerals, ClockFace::Analog] {
             for date_style in [DateStyle::Bubble, DateStyle::Pill] {
-                let mut c = ClockWidget { face, seconds: true, ..ClockWidget::default() };
-                c.analog.marks = DialMarks::Numbers;
-                c.analog.date_style = date_style;
-                let comp = super::super::layout::clock(&c, &strings(), 1.0, 0.0, false, &mut Fixed);
-                assert!(comp.size.0 > 50.0 && comp.size.1 > 50.0, "{face:?}: {:?}", comp.size);
-                for m in &comp.marks {
-                    let b = m.bounds();
-                    assert!(b.0 >= -0.01 && b.1 >= -0.01 && b.2 <= comp.size.0 + 0.01 && b.3 <= comp.size.1 + 0.01, "{face:?} {date_style:?}: {m:?}");
+                for k in [1.0, 2.0] {
+                    let mut c = ClockWidget { face, seconds: true, ..ClockWidget::default() };
+                    c.analog.marks = DialMarks::Numbers;
+                    c.analog.date_style = date_style;
+                    let comp = super::super::layout::clock(&c, &strings(), k, 0.0, false, &mut Fixed);
+                    assert!(comp.size.0 > 50.0 && comp.size.1 > 50.0, "{face:?} k={k}: {:?}", comp.size);
+                    for m in &comp.marks {
+                        let b = m.bounds();
+                        assert!(b.0 >= -0.01 && b.1 >= -0.01 && b.2 <= comp.size.0 + 0.01 && b.3 <= comp.size.1 + 0.01, "{face:?} {date_style:?} k={k}: {m:?}");
+                    }
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_shape_face_fits_its_hero_time_inside_the_shape() {
+        use mandara_config::desktop_widgets::PlateShape;
+        for shape in [PlateShape::Cookie, PlateShape::Flower, PlateShape::Pentagon, PlateShape::Circle] {
+            for k in [1.0, 2.0] {
+                let mut c = ClockWidget { face: ClockFace::Shape, ..ClockWidget::default() };
+                c.face_options.shape = shape;
+                for rtl in [false, true] {
+                    let s = ClockStrings { rtl, ..strings() };
+                    let marks = shape_face(&c, &s, k, &mut Fixed);
+                    // The filled shape first, in the container tone.
+                    assert!(matches!(marks[0].kind, MarkKind::Poly { .. }) && marks[0].ink == InkRole::Container, "{shape:?} k={k}");
+                    let time = marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "12:35")).expect("the hero time");
+                    let tb = time.bounds();
+                    let side = size::SHAPE_BOX * k;
+                    assert!(tb.2 - tb.0 <= side * size::SHAPE_TIME_MAX_FRAC * 1.01 + 1.0, "{shape:?} k={k} rtl={rtl}: time {tb:?} wider than its shape");
+                    assert_eq!(time.ink, InkRole::OnContainer, "automatic ink on the container");
+                    assert!(!time.live, "no seconds plane");
+                }
+            }
+        }
+        // A chosen colour reaches the time; the date under the shape
+        // follows its toggle and never leaves a trailing separator.
+        let mut chosen = ClockWidget { face: ClockFace::Shape, ..ClockWidget::default() };
+        chosen.look.tone = Tone::Accent;
+        let marks = shape_face(&chosen, &strings(), 1.0, &mut Fixed);
+        assert_eq!(marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "12:35")).unwrap().ink, InkRole::Fg);
+        let no_month = ClockStrings { day_month: String::new(), ..strings() };
+        let marks = shape_face(&chosen, &no_month, 1.0, &mut Fixed);
+        assert!(marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "Saturday")), "weekday alone");
+        assert!(!marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text.ends_with(face::SEPARATOR.trim_end()))), "no trailing separator");
+        let no_date = ClockWidget { date: false, ..chosen.clone() };
+        let marks = shape_face(&no_date, &strings(), 1.0, &mut Fixed);
+        assert!(!marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text.contains("Saturday"))), "no date when off");
     }
 
     #[test]
@@ -762,7 +727,7 @@ mod tests {
         }
         // The round faces in particular: never wider than their art by
         // more than the card's padding and growth, in either dimension.
-        for face in [ClockFace::Numerals, ClockFace::Ring, ClockFace::Orbit] {
+        for face in [ClockFace::Numerals, ClockFace::Ring] {
             let c = crate::desktop_plugins::clock_preset(face);
             let bare = ClockWidget::with_face(face);
             let framed = super::super::layout::with_plate(super::super::layout::clock(&c, &strings(), 1.0, 0.0, false, &mut Fixed), &c.look, 1.0, 0.0, &mut Fixed);
@@ -772,26 +737,73 @@ mod tests {
     }
 
     #[test]
-    fn the_week_strip_sits_inside_the_boxes_clock_frame() {
-        use mandara_config::desktop_widgets::{Look, Plate};
+    fn the_digit_tiles_are_connected_tonal_tiles_without_a_rim_or_week_row() {
         let c = ClockWidget { face: ClockFace::Boxes, ..ClockWidget::default() };
-        for k in [0.5, 1.0, 2.5] {
-            for (padding, radius, outline) in [(0.0, 64.0, 2.0), (6.0, 24.0, 0.0), (24.0, 0.0, 4.0)] {
-                let look = Look { plate: Plate::Solid, plate_padding: padding, plate_radius: radius, outline_width: outline, ..Look::default() };
-                let comp = super::super::layout::with_plate(super::super::layout::clock(&c, &strings(), k, 0.0, false, &mut Fixed), &look, k, 0.0, &mut Fixed);
-                let plate = comp.marks.iter().find_map(|m| match m.kind {
-                    MarkKind::Plate { x, y, w, h, .. } => Some((x, y, w, h)),
+        for k in [1.0, 2.0] {
+            let comp = super::super::layout::clock(&c, &strings(), k, 0.0, false, &mut Fixed);
+            let tiles: Vec<([f32; 4], InkRole)> = comp
+                .marks
+                .iter()
+                .filter_map(|m| match &m.kind {
+                    MarkKind::RectCorners { corners, width: 0.0, .. } => Some((*corners, m.ink)),
                     _ => None,
-                });
-                let (px0, py0, pw, ph) = plate.expect("a plate");
-                // The corners cut `r (1 − 1/√2)` in: the strip keeps clear.
-                let r = (radius * k).min(pw.min(ph) / 2.0);
-                let inset = r * (1.0 - std::f32::consts::FRAC_1_SQRT_2);
-                for m in comp.marks.iter().filter(|m| m.opacity > 0.0 && !matches!(m.kind, MarkKind::Plate { .. } | MarkKind::Shaped { .. })) {
-                    let b = m.bounds();
-                    assert!(b.0 >= px0 + inset - 0.01 && b.2 <= px0 + pw - inset + 0.01, "k={k} pad={padding}: {m:?} sticks out sideways");
-                    assert!(b.3 <= py0 + ph - inset + 0.01, "k={k} pad={padding} r={radius}: {m:?} runs into the frame's bottom");
-                }
+                })
+                .collect();
+            assert_eq!(tiles.len(), 4, "k={k}: four digit tiles");
+            let (outer, inner) = (size::BOX_OUTER_RADIUS * k, size::BOX_INNER_RADIUS * k);
+            assert_eq!(tiles[0].0, [outer, inner, inner, outer], "k={k}: hour pair opens left");
+            assert_eq!(tiles[1].0, [inner, outer, outer, inner], "k={k}: hour pair opens right");
+            assert_eq!(tiles[2].0, [outer, inner, inner, outer], "k={k}: minute pair opens left");
+            assert_eq!(tiles[3].0, [inner, outer, outer, inner], "k={k}: minute pair opens right");
+            assert!(tiles.iter().all(|t| t.1 == InkRole::Plate), "k={k}: tonal tiles");
+            assert!(!comp.marks.iter().any(|m| matches!(m.kind, MarkKind::Shaped { .. })), "k={k}: no rim outline round the fill");
+            let texts: Vec<&str> = comp
+                .marks
+                .iter()
+                .filter_map(|m| match &m.kind {
+                    MarkKind::Text { text, .. } => Some(text.as_str()),
+                    _ => None,
+                })
+                .collect();
+            assert!(texts.iter().all(|t| matches!(*t, "1" | "2" | "3" | "5" | "AM" | "PM")), "k={k}: digits and meridiem chips only, no week row: {texts:?}");
+            for m in &comp.marks {
+                let b = m.bounds();
+                assert!(b.0 >= -0.01 && b.1 >= -0.01 && b.2 <= comp.size.0 + 0.01 && b.3 <= comp.size.1 + 0.01, "k={k}: {m:?}");
+            }
+        }
+        // The meridiem chips trail the time: at the right in left-to-right
+        // text, at the left when the text reads right to left.
+        let chip_x = |rtl: bool| {
+            let s = ClockStrings { rtl, ..strings() };
+            let comp = super::super::layout::clock(&c, &s, 1.0, 0.0, rtl, &mut Fixed);
+            comp.marks
+                .iter()
+                .find_map(|m| match &m.kind {
+                    MarkKind::Rect { x, width: 0.0, .. } => Some(*x),
+                    _ => None,
+                })
+                .expect("the selected meridiem pill")
+        };
+        assert!(chip_x(false) > 0.0, "ltr chips trail at the end");
+        assert!(chip_x(true).abs() < 0.01, "rtl chips trail at the left");
+    }
+
+    #[test]
+    fn the_dot_matrix_is_round_tonal_dots() {
+        let c = ClockWidget { face: ClockFace::DotMatrix, ..ClockWidget::default() };
+        for k in [1.0, 2.0] {
+            let comp = super::super::layout::clock(&c, &strings(), k, 0.0, false, &mut Fixed);
+            assert!(!comp.marks.iter().any(|m| matches!(m.kind, MarkKind::Rect { .. } | MarkKind::Shaped { .. })), "k={k}: no square pixels");
+            let discs: Vec<&Mark> = comp.marks.iter().filter(|m| matches!(m.kind, MarkKind::Disc { .. })).collect();
+            assert!(!discs.is_empty(), "k={k}: dots");
+            let r = size::DOT_PITCH * size::DOT_RADIUS * k;
+            assert!(discs.iter().all(|m| matches!(&m.kind, MarkKind::Disc { r: dr, .. } if (*dr - r).abs() < 0.01)), "k={k}: every dot one round size");
+            assert!(discs.iter().any(|m| m.ink == InkRole::Fg && m.opacity == 1.0), "k={k}: lit digits in the foreground ink");
+            assert!(discs.iter().any(|m| m.ink == InkRole::Accent && m.opacity == 1.0), "k={k}: the colon in the accent");
+            assert!(discs.iter().any(|m| m.ink == InkRole::Accent && (m.opacity - size::UNLIT_ALPHA).abs() < 0.01), "k={k}: unlit dots are faint tonal tiles");
+            for m in &comp.marks {
+                let b = m.bounds();
+                assert!(b.1 >= -0.01 && b.2 <= comp.size.0 + 0.01 && b.3 <= comp.size.1 + 0.01, "k={k}: {m:?}");
             }
         }
     }
@@ -859,5 +871,45 @@ mod tests {
         auto.look.tone = Tone::Auto;
         assert_eq!(dial_ink(&auto), InkRole::OnContainer);
         assert!(hands(&auto).iter().all(|ink| *ink == InkRole::OnContainer));
+    }
+
+    #[test]
+    fn the_numerals_clock_keeps_its_numerals_hero_and_two_tone_hands() {
+        let c = ClockWidget { face: ClockFace::Numerals, ..ClockWidget::default() };
+        let marks = numerals_face(&c, &strings(), 1.0, &mut Fixed);
+        // The strength setting reaches both giant numerals.
+        let strength = c.face_options.numerals();
+        let shown: Vec<f32> = marks.iter().filter(|m| matches!(m.kind, MarkKind::Text { .. })).map(|m| m.opacity).collect();
+        assert_eq!(shown, [strength, strength]);
+        // Two-tone hands like the analog dial's: the hour in the
+        // foreground ink, the minute in the accent, round a foreground pin.
+        let hands: Vec<InkRole> = marks.iter().filter(|m| matches!(m.kind, MarkKind::Line { .. })).map(|m| m.ink).collect();
+        assert_eq!(hands, [InkRole::Fg, InkRole::Accent]);
+        assert!(marks.iter().any(|m| matches!(m.kind, MarkKind::Disc { .. }) && m.ink == InkRole::Fg));
+        // A stronger setting draws stronger numerals.
+        let mut bold = c.clone();
+        bold.face_options.numerals = 0.9;
+        let marks = numerals_face(&bold, &strings(), 1.0, &mut Fixed);
+        assert!(marks.iter().filter(|m| matches!(m.kind, MarkKind::Text { .. })).all(|m| m.opacity == 0.9));
+    }
+
+    #[test]
+    fn both_seconds_styles_and_a_wild_dial_turn_stay_finite() {
+        for seconds_style in [SecondsStyle::Hand, SecondsStyle::Dot] {
+            let mut c = ClockWidget { face: ClockFace::Analog, seconds: true, ..ClockWidget::default() };
+            c.analog.seconds_style = seconds_style;
+            // A hand-written turn far past a full turn clamps, so the
+            // dial's points stay finite.
+            c.analog.dial_turn = 720.0;
+            let marks = analog_face(&c, &strings(), 1.0, FontRole::Widgets, 0.0, &mut Fixed);
+            assert!(marks.iter().any(|m| m.live && m.ink == InkRole::Accent), "{seconds_style:?}");
+            assert!(
+                marks.iter().all(|m| {
+                    let b = m.bounds();
+                    b.0.is_finite() && b.1.is_finite() && b.2.is_finite() && b.3.is_finite()
+                }),
+                "{seconds_style:?}"
+            );
+        }
     }
 }

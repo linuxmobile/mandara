@@ -1306,9 +1306,10 @@ impl StudioView {
                     if c.seconds {
                         rows.push(choice_row(t("Seconds as"), id, "secstyle", a.seconds_style, &SECONDS_STYLES, analog_set(|a, v| a.seconds_style = v), p, cx));
                     }
-                    if c.date {
-                        rows.push(choice_row(t("Date style"), id, "datestyle", a.date_style, &DATE_STYLES, analog_set(|a, v| a.date_style = v), p, cx));
-                    }
+                    // Always offered: the pill style is also how the
+                    // weather shows without the date, so hiding the
+                    // choice with the date off would strand that path.
+                    rows.push(choice_row(t("Date style"), id, "datestyle", a.date_style, &DATE_STYLES, analog_set(|a, v| a.date_style = v), p, cx));
                 }
                 rows.push(choice_row(t("Hands"), id, "hands", a.hour_hand, &HANDS, analog_set(|a, v| a.hour_hand = v), p, cx));
                 rows.push(row(p, t("Hand width"), slider(id, "handw", a.hand_width, ranges::HAND_WIDTH_PX, 0.5, " px", analog_set(|a, v| a.hand_width = v), p)));
@@ -1321,21 +1322,11 @@ impl StudioView {
             }
             ClockFace::Shape => {
                 rows.push(choice_row(t("Shape"), id, "fshape", f.shape, &SHAPES, face_set(|f, v| f.shape = v), p, cx));
-                rows.push(row(p, t("Turn every minute"), toggle(id, "spin", f.spin, face_set(|f, v| f.spin = v), p, cx)));
-            }
-            ClockFace::DotMatrix => {
-                rows.push(row(p, t("Square dots"), toggle(id, "sqdots", f.square_dots, face_set(|f, v| f.square_dots = v), p, cx)));
-                rows.push(row(p, t("Unlit dots"), slider(id, "unlit", f.unlit, ranges::UNLIT, 0.01, "", face_set(|f, v| f.unlit = v), p)));
-            }
-            ClockFace::Boxes => {
-                rows.push(choice_row(t("Box shape"), id, "bshape", f.box_shape, &SHAPES, face_set(|f, v| f.box_shape = v), p, cx));
-                rows.push(row(p, t("Week strip"), toggle(id, "week", f.week_strip, face_set(|f, v| f.week_strip = v), p, cx)));
             }
             ClockFace::Hud => {
                 rows.push(row(p, t("Slant"), slider(id, "slant", f.slant, ranges::SLANT_DEG, 1.0, "°", face_set(|f, v| f.slant = v), p)));
                 rows.push(row(p, t("Moon"), toggle(id, "moon", f.moon, face_set(|f, v| f.moon = v), p, cx)));
             }
-            ClockFace::Orbit => rows.push(row(p, t("Hour numbers"), toggle(id, "labels", f.labels, face_set(|f, v| f.labels = v), p, cx))),
             _ => {}
         }
         rows
@@ -1345,7 +1336,7 @@ impl StudioView {
     /// isn't drawn by the dial itself, whether they carry one.
     fn face_content_rows(&mut self, id: &str, c: &dw::ClockWidget, p: &MandaraPalette, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut rows = Vec::new();
-        if matches!(c.face, ClockFace::Shape | ClockFace::DotMatrix | ClockFace::Pixel | ClockFace::Hud | ClockFace::Minimal) {
+        if matches!(c.face, ClockFace::Shape | ClockFace::Ring | ClockFace::DotMatrix | ClockFace::Hud | ClockFace::Minimal) {
             rows.push(row(p, t("Date"), toggle(id, "date", c.date, clock_set(|c, v| c.date = v), p, cx)));
         }
         rows
@@ -1445,7 +1436,17 @@ impl StudioView {
                 if matches!(c.face, ClockFace::Analog | ClockFace::Classic | ClockFace::Headline) {
                     rows.push(row(p, t("Seconds"), toggle(&id, "seconds", c.seconds, clock_set(|c, v| c.seconds = v), p, cx)));
                 }
-                if c.face == ClockFace::Analog {
+                // Only Headline is offered the row/column choice:
+                // Classic in this editor is the depth clock (its
+                // live planes stay vertical), so a control there
+                // would promise a layout nothing here can show.
+                if c.face == ClockFace::Headline {
+                    rows.push(choice_row(t("Layout"), &id, "orientation", c.face_options.horizontal, &[(false, tk("Vertical")), (true, tk("Horizontal"))], face_set(|f, v| f.horizontal = v), p, cx));
+                }
+                // Only the dot and tick marks take quarter numbers from
+                // this setting; with no marks, or all twelve numbers,
+                // it would switch nothing.
+                if c.face == ClockFace::Analog && matches!(c.analog.marks, dw::DialMarks::Dots | dw::DialMarks::Ticks) {
                     rows.push(row(p, t("Hour numbers"), toggle(&id, "dial-numbers", c.dial_numbers, clock_set(|c, v| c.dial_numbers = v), p, cx)));
                 }
                 if c.face == ClockFace::Ring {
@@ -1517,9 +1518,7 @@ impl StudioView {
                     Rc::new(move |w, on| {
                         if let WidgetKind::Stats(x) = &mut w.kind {
                             let mut picked = x.measures();
-                            if on && !picked.contains(&measure) {
-                                measure.toggle_in(&mut picked);
-                            } else if !on && picked.contains(&measure) {
+                            if on != picked.contains(&measure) {
                                 measure.toggle_in(&mut picked);
                             }
                             // The last tile on screen stays on: an empty
@@ -1932,8 +1931,11 @@ impl StudioView {
             rows.push(row(p, t("Custom colour"), div().w(px(TRACK_W_PX)).child(f).into_any_element()));
         }
         // A palette widget's swatches are fixed data colours: the accent
-        // reaches nothing in it, so it isn't offered.
-        if !matches!(kind, WidgetKind::Palette(_)) {
+        // reaches nothing in it, so it isn't offered. The shape clock is
+        // one tonal container and its ink: no mark takes an accent
+        // colour either, so it isn't offered there.
+        let shape_clock = matches!(kind, WidgetKind::Clock(c) if c.face == ClockFace::Shape);
+        if !matches!(kind, WidgetKind::Palette(_)) && !shape_clock {
             rows.push(choice_row(t("Accent"), id, "accent", look.accent, &TONES, look_set(|l, v| l.accent = v), p, cx));
             if look.accent == Tone::Custom {
                 let f = self.list_field(format!("dw-accent-{id}"), &look.custom_accent, "#4fd1c5 / oklch(0.78 0.12 190)", Rc::new(edit_field(id, |w, v| {

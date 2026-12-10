@@ -755,7 +755,6 @@
 "Bottom-right corner, or two fingers" = "নিচে-ডানের কোণ, অথবা দুই আঙুল"
 "Bounce for attention" = "মনোযোগ আকর্ষণে লাফান"
 "Box" = "বাক্স"
-"Box shape" = "বাক্সের আকৃতি"
 "Break every" = "বিরতি প্রতি"
 "Break's over" = "বিরতি শেষ"
 "BreezeX cursors recolored in the Rosé Pine palette" = "Rosé Pine প্যালেটে নতুন রঙে রাঙানো BreezeX কার্সার"
@@ -3664,7 +3663,6 @@
 "Optional: clean up leftovers" = "ঐচ্ছিক: অবশিষ্ট ফাইল পরিষ্কার করুন"
 "Options" = "বিকল্প"
 "Or right-click the desktop and choose Edit desktop" = "অথবা ডেস্কটপে ডান-ক্লিক করে “ডেস্কটপ সম্পাদনা করুন” বেছে নিন"
-"Orbit" = "কক্ষপথ"
 "Order" = "ক্রম"
 "Order inside each list (open tasks stay above done ones)" = "প্রতিটি তালিকার ভেতরের ক্রম (খোলা কাজগুলো সম্পন্নগুলোর উপরে থাকে)"
 "Order of results without a search" = "অনুসন্ধান ছাড়া ফলাফলের ক্রম"
@@ -3839,7 +3837,6 @@
 "Pinned, running and recent apps, stacks and the Trash on a glass strip at the screen edge. Right-click an icon for its windows and Options; drag icons to reorder, or away from the dock to remove them." = "স্ক্রিনের প্রান্তে একটি কাচের ফালিতে পিন করা, চলমান ও সাম্প্রতিক অ্যাপ, স্ট্যাক এবং ট্র্যাশ। কোনো আইকনের উইন্ডো ও বিকল্প দেখতে সেটিতে ডান-ক্লিক করুন; ক্রম বদলাতে আইকন টেনে আনুন, অথবা সরাতে ডক থেকে দূরে টেনে নিন।"
 "Pipe each capture (PNG on stdin) to a command, e.g. satty -f -" = "প্রতিটি ক্যাপচার (stdin-এ PNG) একটি কমান্ডে পাঠান, যেমন satty -f -"
 "PipeWire (pipewire-pulse) or PulseAudio must be running: {error}" = "PipeWire (pipewire-pulse) বা PulseAudio চালু থাকতে হবে: {error}"
-"Pixel" = "পিক্সেল"
 "Pixel size next to the selection" = "নির্বাচনের পাশে পিক্সেলে আকার"
 "Place" = "স্থান"
 "Place clock" = "ঘড়ি বসান"
@@ -4883,7 +4880,6 @@
 "Speed test size" = "গতি পরীক্ষার আকার"
 "Split toward the pointer" = "পয়েন্টারের দিকে ভাগ করুন"
 "Springs" = "স্প্রিং"
-"Square dots" = "বর্গাকার বিন্দু"
 "Squircle" = "স্কুইরকেল"
 "Stack" = "স্ট্যাক"
 "Stacked" = "স্তূপাকার"
@@ -5530,7 +5526,6 @@
 "Turn a plugin off; it stops everything it runs" = "একটি প্লাগইন বন্ধ করুন; এটি যা কিছু চালায় সব থেমে যায়"
 "Turn a plugin on (a removed Mandara plugin is restored)" = "একটি প্লাগইন চালু করুন (সরানো Mandara প্লাগইন পুনরুদ্ধার হয়)"
 "Turn a slideshow option on or off" = "স্লাইডশোর একটি বিকল্প চালু বা বন্ধ করুন"
-"Turn every minute" = "প্রতি মিনিটে ঘোরে"
 "Turn it on below, or toggle it from quick settings" = "নিচে এটি চালু করুন, অথবা দ্রুত সেটিংস থেকে টগল করুন"
 "Turn it on to connect your devices" = "আপনার ডিভাইস সংযোগ করতে এটি চালু করুন"
 "Turn it on to fade, lock, turn the screens off and sleep after the times below. Leave it off if hypridle or swayidle handles this." = "নিচের সময়গুলো পরে ম্লান, লক, স্ক্রিন বন্ধ ও স্লিপ করতে এটি চালু করুন। hypridle বা swayidle এটি সামলালে বন্ধ রাখুন।"
@@ -5646,7 +5641,6 @@
 "Unknown state" = "অজানা অবস্থা"
 "Unknown style {style}; see `wallgen styles`" = "অজানা স্টাইল {style}; `wallgen styles` দেখুন"
 "Unknown toggle {name}" = "অজানা টগল {name}"
-"Unlit dots" = "নেভানো বিন্দু"
 "Unload" = "আনলোড করুন"
 "Unload a model from memory now, or every model with all" = "এখনই মেমরি থেকে একটি মডেল আনলোড করুন, অথবা all দিয়ে সব মডেল"
 "Unloaded every model" = "সব মডেল আনলোড করা হয়েছে"
@@ -7612,29 +7606,11 @@
 "{count} unread" = "{count}টি অপঠিত"
 
 
-"Binary clock" = "বাইনারি ঘড়ি"
-
 "Copies its appearance and position. Later desktop edits do not change this screen." = "এর চেহারা ও অবস্থান কপি করে। পরে ডেস্কটপে করা পরিবর্তন এই স্ক্রিন বদলায় না।"
 
 "Copy from desktop" = "ডেস্কটপ থেকে কপি করুন"
 
 "Date ticket" = "তারিখের টিকিট"
-
-"Eight" = "আট"
-
-"Eleven" = "এগারো"
-
-"Five" = "পাঁচ"
-
-"Five past {hour}" = "{hour}টা পাঁচ"
-
-"Five to {hour}" = "{hour}টা বাজতে পাঁচ মিনিট"
-
-"Four" = "চার"
-
-"Glass tube clock" = "কাচের নলের ঘড়ি"
-
-"Half past {hour}" = "{hour}টা ত্রিশ"
 
 "Humidity rose" = "আর্দ্রতার ফুল"
 
@@ -7644,10 +7620,6 @@
 
 "Moon calendar" = "চাঁদের ক্যালেন্ডার"
 
-"Nine" = "নয়"
-
-"One" = "এক"
-
 "Perpetual calendar" = "চিরস্থায়ী ক্যালেন্ডার"
 
 "Plasma's secure locker controls this screen. Custom lock widgets are available with Mandara's native locker on supported compositors." = "এই স্ক্রিনটি Plasma-এর নিরাপদ লকার দ্বারা নিয়ন্ত্রিত হয়। সমর্থিত কম্পোজিটরে Mandara-এর নিজস্ব লকারের সঙ্গে কাস্টম লক উইজেট ব্যবহার করা যায়।"
@@ -7656,49 +7628,15 @@
 
 "Public weather location" = "আবহাওয়ার সর্বজনীন স্থান"
 
-"Quarter past {hour}" = "{hour}টা পনেরো"
-
-"Quarter to {hour}" = "{hour}টা বাজতে পনেরো মিনিট"
-
-"Seven" = "সাত"
-
-"Six" = "ছয়"
-
-"Split-flap clock" = "পাতা উল্টানো ঘড়ি"
-
-"Ten" = "দশ"
-
-"Ten past {hour}" = "{hour}টা দশ"
-
-"Ten to {hour}" = "{hour}টা বাজতে দশ মিনিট"
-
 "The location you add here is public and allows weather requests on this screen. Studio previews do not contact the weather service." = "এখানে যোগ করা স্থান সর্বজনীন এবং এই স্ক্রিনে আবহাওয়ার অনুরোধ করার অনুমতি দেয়। Studio-এর প্রিভিউ আবহাওয়া পরিষেবায় যোগাযোগ করে না।"
 
 "Thermometer" = "থার্মোমিটার"
-
-"Three" = "তিন"
-
-"Twelve" = "বারো"
-
-"Twenty past {hour}" = "{hour}টা কুড়ি"
-
-"Twenty to {hour}" = "{hour}টা বাজতে কুড়ি মিনিট"
-
-"Twenty-five past {hour}" = "{hour}টা পঁচিশ"
-
-"Twenty-five to {hour}" = "{hour}টা বাজতে পঁচিশ মিনিট"
-
-"Two" = "দুই"
 
 "Use this location publicly" = "এই স্থান সর্বজনীনভাবে ব্যবহার করুন"
 
 "Weather ribbon" = "আবহাওয়ার ফিতা"
 
 "Widgets" = "উইজেট"
-
-"Word clock" = "কথায় লেখা ঘড়ি"
-
-"{hour} o'clock" = "ঠিক {hour}টা"
 
 "Icon theme {theme} is installed" = "{theme} আইকন থিম ইনস্টল করা আছে"
 
@@ -9112,7 +9050,7 @@
 "A dark outline round the bar's items, panels, the launcher, the dock, notifications and cards; 0 keeps the hairline" = "বারের আইটেম, প্যানেল, লঞ্চার, ডক, বিজ্ঞপ্তি ও কার্ডের চারপাশে গাঢ় আউটলাইন; 0 সরু রেখা রাখে"
 "A full-width bottom taskbar: the launcher and your apps centred, a stacked clock on the right" = "পুরো চওড়া নিচের টাস্কবার: লঞ্চার ও আপনার অ্যাপ মাঝখানে, ডানে স্তরে সাজানো ঘড়ি"
 "A macOS-style desktop: a slim menu bar on top, a magnifying dock below and a Spotlight-style search." = "macOS-এর মতো ডেস্কটপ: ওপরে সরু মেনু বার, নিচে বড় করা ডক এবং Spotlight-এর মতো অনুসন্ধান।"
-"A tram line of flower stops along the top and down the left, a split-flap clock and the music card." = "ওপর বরাবর ও বাঁ দিক দিয়ে নিচে ফুলের স্টপের একটি ট্রাম লাইন, স্প্লিট-ফ্ল্যাপ ঘড়ি আর সংগীত কার্ড।"
+"A tram line of flower stops along the top and down the left, stacked digits and the music card." = "ওপর বরাবর ও বাঁ দিক দিয়ে নিচে ফুলের স্টপের একটি ট্রাম লাইন, স্তূপাকার অঙ্ক আর সংগীত কার্ড।"
 "Add a look from a file (checked strictly; nothing in it is run)" = "ফাইল থেকে একটি লুক যোগ করুন (কড়াভাবে যাচাই হয়; এর কিছুই চালানো হয় না)"
 "Amber light: a lantern of scalloped buttons hanging from the top and a ring clock in the middle." = "অ্যাম্বার আলো: ওপর থেকে ঝোলানো ঢেউখেলানো বোতামের লণ্ঠন আর মাঝখানে রিং ঘড়ি।"
 "Apply a look, built-in or yours (your setup is saved first so it can be restored)" = "একটি লুক প্রয়োগ করুন, বিল্ট-ইন বা আপনার নিজের (আপনার সেটআপ আগে সংরক্ষিত হয় যাতে পুনরুদ্ধার করা যায়)"
@@ -9133,8 +9071,8 @@
 "Ink outlines" = "কালির আউটলাইন"
 "List the one-click looks: the built-in ones and yours" = "এক-ক্লিকের লুকগুলোর তালিকা দেখান: বিল্ট-ইন ও আপনার নিজের"
 "Mandara Looks" = "Mandara স্টাইল"
-"No bar, only islands: rows of connected tiles floating under the top edge, an orbit clock, music and a calendar." = "বার নেই, শুধু আইল্যান্ড: ওপরের কিনারার নিচে ভাসমান যুক্ত টাইলের সারি, অরবিট ঘড়ি, সংগীত আর ক্যালেন্ডার।"
-"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and a word clock." = "কিছুই পথে নেই: ওপরের কিনারা ছোঁয়া পর্যন্ত লুকিয়ে থাকা একটি ছোট্ট পিল, হট কর্নার আর শব্দ ঘড়ি।"
+"No bar, only islands: rows of connected tiles floating under the top edge, a ring clock, music and a calendar." = "বার নেই, শুধু আইল্যান্ড: ওপরের কিনারার নিচে ভাসমান যুক্ত টাইলের সারি, রিং ঘড়ি, সংগীত আর ক্যালেন্ডার।"
+"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and stacked digits." = "কিছুই পথে নেই: ওপরের কিনারা ছোঁয়া পর্যন্ত লুকিয়ে থাকা একটি ছোট্ট পিল, হট কর্নার আর স্তূপাকার অঙ্ক।"
 "One click sets the bar, its own desktop widgets, colors, fonts and roundness together; your own widgets and bar items stay. Change anything and it is kept as a look of your own. Your setup is saved first, so you can always go back. Looks never change your wallpaper." = "এক ক্লিকে বার, তার নিজস্ব ডেস্কটপ উইজেট, রং, ফন্ট ও গোলাকারতা একসঙ্গে সেট হয়; আপনার নিজের উইজেট ও বার আইটেম থেকে যায়। কিছু বদলালে তা আপনার নিজের লুক হিসেবে রাখা হয়। আপনার নিজের সেটআপ আগে সংরক্ষিত হয়, তাই আপনি সবসময় ফিরে যেতে পারেন। স্টাইল কখনো আপনার ওয়ালপেপার বদলায় না।"
 "Only a wide rail of flower buttons in a coral screen frame, giant numerals and a calendar." = "প্রবাল রঙের স্ক্রিন ফ্রেমে শুধু ফুলের বোতামের একটি চওড়া রেল, বিশাল সংখ্যা আর ক্যালেন্ডার।"
 "Paper and ink for focused work: the productive bar at the bottom with tasks, notes and a focus timer." = "মনোযোগী কাজের জন্য কাগজ আর কালি: নিচে কাজ, নোট ও ফোকাস টাইমারসহ কর্মব্যস্ত বার।"
@@ -10150,12 +10088,12 @@
 "Do what a click on a desktop widget does: flip a toggle, control the media, open a shortcut…" = "ডেস্কটপ উইজেটে ক্লিক যা করে তাই করুন: টগল উল্টান, মিডিয়া নিয়ন্ত্রণ করুন, শর্টকাট খুলুন…"
 "Each one is its own small surface, created only while it shows." = "প্রতিটি নিজস্ব ছোট পৃষ্ঠ, কেবল দেখানো হলেই তৈরি হয়।"
 "Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock." = "অভিব্যক্তিময়: পুরো পর্দা ফ্রেম করা, গোল বোতাম, একটি স্ক্যালপ রেল ও একটি মিনিমাল ঘড়ি।"
-"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, orbits, and the depth clock behind the wallpaper's subject" = "ডেস্কটপে প্রধান ঘড়ি: অ্যানালগ ও কুকি ডায়াল, ডট ম্যাট্রিক্স, অঙ্কের বাক্স, একটি বাঁকা HUD, কক্ষপথ এবং ওয়ালপেপারের বিষয়ের পেছনে ডেপথ ঘড়ি"
+"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the depth clock behind the wallpaper's subject" = "ডেস্কটপে প্রধান ঘড়ি: অ্যানালগ ও কুকি ডায়াল, ডট ম্যাট্রিক্স, অঙ্কের বাক্স, একটি বাঁকা HUD এবং ওয়ালপেপারের বিষয়ের পেছনে ডেপথ ঘড়ি"
 "Midnight violet: a side bar framing the screen, a minimal clock and a calendar." = "মধ্যরাতের বেগুনি: পর্দা ফ্রেম করা একটি সাইড বার, একটি মিনিমাল ঘড়ি ও একটি ক্যালেন্ডার।"
 "Monochrome ink: a hairline bar dense with stats, a minimal clock and a calendar." = "একরঙা কালি: পরিসংখ্যানে ঘন একটি হেয়ারলাইন বার, একটি মিনিমাল ঘড়ি ও একটি ক্যালেন্ডার।"
 "Open sea: one tiny pill clock in the middle." = "খোলা সমুদ্র: মাঝখানে একটি ছোট পিল ঘড়ি।"
 "Rose evening glass: stacked clock, media card and glass pills." = "গোলাপি সান্ধ্য কাচ: স্তূপাকার ঘড়ি, মিডিয়া কার্ড ও কাচের পিল।"
-"Terminal green: a monospace status line of stat blocks and a pixel clock." = "টার্মিনাল সবুজ: পরিসংখ্যান ব্লকের মনোস্পেস স্ট্যাটাস লাইন ও একটি পিক্সেল ঘড়ি।"
+"Terminal green: a monospace status line of stat blocks and a dot-matrix clock." = "টার্মিনাল সবুজ: পরিসংখ্যান ব্লকের মনোস্পেস স্ট্যাটাস লাইন ও একটি পিক্সেল ঘড়ি।"
 "Three floating docks along the bottom like a bridge's arches and an analog clock." = "নিচে ভাসমান তিনটি ডক যেন সেতুর খিলান ও একটি অ্যানালগ ঘড়ি।"
 "Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates and AI usage" = "এক নজরে আপনার মেশিন, স্ক্রিন সময়, পরের নামাজ, একটি অনুসন্ধান ক্ষেত্র, আপনার GitHub বছর, বিনিময় হার ও AI ব্যবহার"
 "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…" = "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…"

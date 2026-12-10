@@ -6212,7 +6212,6 @@
 "Blade" = "ब्लेड"
 "Bluetooth isn't available" = "ब्लूटूथ उपलब्ध नहीं है"
 "Box" = "बॉक्स"
-"Box shape" = "बॉक्स का आकार"
 "Bubble" = "बुलबुला"
 "Caption" = "कैप्शन"
 "Chamfer" = "कटे कोने"
@@ -6264,14 +6263,12 @@
 "Numbers" = "अंक"
 "Numerals strength" = "अंकों की गहराई"
 "Optional, e.g. SYS.CLOCK // الساعة" = "वैकल्पिक, जैसे SYS.CLOCK // الساعة"
-"Orbit" = "कक्षा"
 "Outline" = "रूपरेखा"
 "Outline colour" = "रूपरेखा का रंग"
 "Paper" = "कागज़"
 "Pentagon" = "पंचभुज"
 "Petals" = "पंखुड़ियाँ"
 "Pick a plate or an outline to see the shape." = "आकार देखने के लिए प्लेट या रूपरेखा चुनें।"
-"Pixel" = "पिक्सेल"
 "Polaroid" = "पोलरॉइड"
 "Progress" = "प्रगति"
 "Rectangle" = "आयत"
@@ -6288,7 +6285,6 @@
 "Slanted HUD" = "तिरछा HUD"
 "Soft" = "मुलायम"
 "Sound isn't available" = "ध्वनि उपलब्ध नहीं है"
-"Square dots" = "चौकोर बिंदु"
 "Squircle" = "स्क्वर्कल"
 "Stacked digits" = "स्टैक्ड अंक"
 "Stacked digits in a thin frame with a header" = "शीर्षक के साथ पतले फ़्रेम में स्टैक्ड अंक"
@@ -6298,12 +6294,10 @@
 "Ticks" = "निशान"
 "Time in a shape" = "आकार में समय"
 "Torn paper" = "फटा कागज़"
-"Turn every minute" = "हर मिनट घुमाएँ"
 "Turn the dial" = "डायल घुमाएँ"
 "Under the dial" = "डायल के नीचे"
 "Unknown level {name}" = "अज्ञात स्तर {name}"
 "Unknown toggle {name}" = "अज्ञात टॉगल {name}"
-"Unlit dots" = "बुझे बिंदु"
 "Waning crescent" = "घटता अर्धचंद्र"
 "Waning gibbous" = "घटता उन्नतोदर चंद्र"
 "Washi tape" = "वाशी टेप"
@@ -7857,29 +7851,11 @@
 "{count} unread" = "{count} अपठित"
 
 
-"Binary clock" = "बाइनरी घड़ी"
-
 "Copies its appearance and position. Later desktop edits do not change this screen." = "इसका रूप और स्थान कॉपी करता है। बाद में डेस्कटॉप पर किए बदलाव इस स्क्रीन को नहीं बदलते।"
 
 "Copy from desktop" = "डेस्कटॉप से कॉपी करें"
 
 "Date ticket" = "तारीख का टिकट"
-
-"Eight" = "आठ"
-
-"Eleven" = "ग्यारह"
-
-"Five" = "पाँच"
-
-"Five past {hour}" = "{hour} बजकर पाँच मिनट"
-
-"Five to {hour}" = "{hour} बजने में पाँच मिनट"
-
-"Four" = "चार"
-
-"Glass tube clock" = "काँच की नली वाली घड़ी"
-
-"Half past {hour}" = "{hour} बजकर तीस मिनट"
 
 "Humidity rose" = "नमी का फूल"
 
@@ -7889,10 +7865,6 @@
 
 "Moon calendar" = "चंद्र कैलेंडर"
 
-"Nine" = "नौ"
-
-"One" = "एक"
-
 "Perpetual calendar" = "स्थायी कैलेंडर"
 
 "Plasma's secure locker controls this screen. Custom lock widgets are available with Mandara's native locker on supported compositors." = "इस स्क्रीन को Plasma का सुरक्षित लॉकर नियंत्रित करता है। कस्टम लॉक विजेट समर्थित कंपोज़िटर पर Mandara के मूल लॉकर के साथ उपलब्ध हैं।"
@@ -7901,49 +7873,15 @@
 
 "Public weather location" = "मौसम का सार्वजनिक स्थान"
 
-"Quarter past {hour}" = "{hour} बजकर पंद्रह मिनट"
-
-"Quarter to {hour}" = "{hour} बजने में पंद्रह मिनट"
-
-"Seven" = "सात"
-
-"Six" = "छह"
-
-"Split-flap clock" = "पलटते पत्तों वाली घड़ी"
-
-"Ten" = "दस"
-
-"Ten past {hour}" = "{hour} बजकर दस मिनट"
-
-"Ten to {hour}" = "{hour} बजने में दस मिनट"
-
 "The location you add here is public and allows weather requests on this screen. Studio previews do not contact the weather service." = "यहाँ जोड़ा गया स्थान सार्वजनिक है और इस स्क्रीन पर मौसम के अनुरोध की अनुमति देता है। Studio के पूर्वावलोकन मौसम सेवा से संपर्क नहीं करते।"
 
 "Thermometer" = "थर्मामीटर"
-
-"Three" = "तीन"
-
-"Twelve" = "बारह"
-
-"Twenty past {hour}" = "{hour} बजकर बीस मिनट"
-
-"Twenty to {hour}" = "{hour} बजने में बीस मिनट"
-
-"Twenty-five past {hour}" = "{hour} बजकर पच्चीस मिनट"
-
-"Twenty-five to {hour}" = "{hour} बजने में पच्चीस मिनट"
-
-"Two" = "दो"
 
 "Use this location publicly" = "यह स्थान सार्वजनिक रूप से इस्तेमाल करें"
 
 "Weather ribbon" = "मौसम की पट्टी"
 
 "Widgets" = "विजेट"
-
-"Word clock" = "शब्दों वाली घड़ी"
-
-"{hour} o'clock" = "ठीक {hour} बजे"
 
 "Icon theme {theme} is installed" = "आइकन थीम {theme} इंस्टॉल है"
 
@@ -9357,7 +9295,7 @@
 "A dark outline round the bar's items, panels, the launcher, the dock, notifications and cards; 0 keeps the hairline" = "बार के आइटम, पैनल, लॉन्चर, डॉक, सूचनाओं और कार्ड के चारों ओर गहरी रूपरेखा; 0 पतली रेखा रखता है"
 "A full-width bottom taskbar: the launcher and your apps centred, a stacked clock on the right" = "पूरी चौड़ाई वाला निचला टास्कबार: लॉन्चर और आपके ऐप्स बीच में, दाईं ओर परतदार घड़ी"
 "A macOS-style desktop: a slim menu bar on top, a magnifying dock below and a Spotlight-style search." = "macOS जैसा डेस्कटॉप: ऊपर पतला मेनू बार, नीचे बड़ा करने वाला डॉक और Spotlight जैसी खोज।"
-"A tram line of flower stops along the top and down the left, a split-flap clock and the music card." = "ऊपर और बाईं ओर नीचे तक फूलों के स्टॉप वाली ट्राम लाइन, स्प्लिट-फ़्लैप घड़ी और संगीत कार्ड।"
+"A tram line of flower stops along the top and down the left, stacked digits and the music card." = "ऊपर और बाईं ओर नीचे तक फूलों के स्टॉप वाली ट्राम लाइन, स्टैक्ड अंक और संगीत कार्ड।"
 "Add a look from a file (checked strictly; nothing in it is run)" = "फ़ाइल से लुक जोड़ें (सख्ती से जांचा जाता है; इसमें कुछ भी चलाया नहीं जाता)"
 "Amber light: a lantern of scalloped buttons hanging from the top and a ring clock in the middle." = "अंबर रोशनी: ऊपर से लटकती लहरदार बटनों की लालटेन और बीच में रिंग घड़ी।"
 "Apply a look, built-in or yours (your setup is saved first so it can be restored)" = "एक लुक लागू करें, बिल्ट-इन या आपका अपना (आपका सेटअप पहले सहेजा जाता है ताकि उसे वापस लाया जा सके)"
@@ -9378,8 +9316,8 @@
 "Ink outlines" = "स्याही की रूपरेखाएं"
 "List the one-click looks: the built-in ones and yours" = "एक-क्लिक लुक की सूची: बिल्ट-इन और आपके"
 "Mandara Looks" = "Mandara लुक"
-"No bar, only islands: rows of connected tiles floating under the top edge, an orbit clock, music and a calendar." = "बार नहीं, सिर्फ़ आइलैंड: ऊपरी किनारे के नीचे तैरती जुड़ी टाइलों की पंक्तियां, ऑर्बिट घड़ी, संगीत और कैलेंडर।"
-"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and a word clock." = "कुछ भी रास्ते में नहीं: एक छोटी पिल जो ऊपरी किनारा छूने तक छिपी रहती है, हॉट कॉर्नर और शब्द घड़ी।"
+"No bar, only islands: rows of connected tiles floating under the top edge, a ring clock, music and a calendar." = "बार नहीं, सिर्फ़ आइलैंड: ऊपरी किनारे के नीचे तैरती जुड़ी टाइलों की पंक्तियां, वलय घड़ी, संगीत और कैलेंडर।"
+"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and stacked digits." = "कुछ भी रास्ते में नहीं: एक छोटी पिल जो ऊपरी किनारा छूने तक छिपी रहती है, हॉट कॉर्नर और स्टैक्ड अंक।"
 "One click sets the bar, its own desktop widgets, colors, fonts and roundness together; your own widgets and bar items stay. Change anything and it is kept as a look of your own. Your setup is saved first, so you can always go back. Looks never change your wallpaper." = "एक क्लिक बार, उसके अपने डेस्कटॉप विजेट, रंग, फ़ॉन्ट और गोलाई एक साथ सेट करता है; आपके अपने विजेट और बार आइटम बने रहते हैं। कुछ भी बदलें तो वह आपके अपने लुक के रूप में रखा जाता है। आपका सेटअप पहले सहेजा जाता है, ताकि आप कभी भी लौट सकें। लुक आपका वॉलपेपर कभी नहीं बदलते।"
 "Only a wide rail of flower buttons in a coral screen frame, giant numerals and a calendar." = "मूंगे रंग के स्क्रीन फ़्रेम में फूल बटनों की सिर्फ़ एक चौड़ी रेल, विशाल अंक और कैलेंडर।"
 "Paper and ink for focused work: the productive bar at the bottom with tasks, notes and a focus timer." = "एकाग्र काम के लिए कागज़ और स्याही: नीचे कार्यों, नोट्स और फ़ोकस टाइमर के साथ उत्पादक बार।"
@@ -10392,12 +10330,12 @@
 "Do what a click on a desktop widget does: flip a toggle, control the media, open a shortcut…" = "वह करें जो डेस्कटॉप विजेट पर क्लिक करता है: टॉगल पलटें, मीडिया नियंत्रित करें, शॉर्टकट खोलें…"
 "Each one is its own small surface, created only while it shows." = "प्रत्येक अपनी छोटी सतह है, जो केवल दिखाई देने पर बनती है।"
 "Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock." = "अभिव्यंजक: पूरी स्क्रीन फ्रेम की हुई, गोल बटन, एक स्कैलप रेल और एक मिनिमल घड़ी।"
-"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, orbits, and the depth clock behind the wallpaper's subject" = "डेस्कटॉप पर प्रमुख घड़ियाँ: एनालॉग और कुकी डायल, डॉट मैट्रिक्स, अंक बॉक्स, एक तिरछा HUD, कक्षाएँ और वॉलपेपर के विषय के पीछे डेप्थ घड़ी"
+"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the depth clock behind the wallpaper's subject" = "डेस्कटॉप पर प्रमुख घड़ियाँ: एनालॉग और कुकी डायल, डॉट मैट्रिक्स, अंक बॉक्स, एक तिरछा HUD और वॉलपेपर के विषय के पीछे डेप्थ घड़ी"
 "Midnight violet: a side bar framing the screen, a minimal clock and a calendar." = "आधी रात का बैंगनी: स्क्रीन को फ्रेम करता एक साइड बार, एक मिनिमल घड़ी और एक कैलेंडर।"
 "Monochrome ink: a hairline bar dense with stats, a minimal clock and a calendar." = "एकवर्णी स्याही: आँकड़ों से भरी पतली बार, एक मिनिमल घड़ी और एक कैलेंडर।"
 "Open sea: one tiny pill clock in the middle." = "खुला समुद्र: बीच में एक छोटी पिल घड़ी।"
 "Rose evening glass: stacked clock, media card and glass pills." = "गुलाबी शाम का शीशा: स्टैक्ड घड़ी, मीडिया कार्ड और शीशे की पिल।"
-"Terminal green: a monospace status line of stat blocks and a pixel clock." = "टर्मिनल हरा: आँकड़ा ब्लॉकों की मोनोस्पेस स्थिति पंक्ति और एक पिक्सेल घड़ी।"
+"Terminal green: a monospace status line of stat blocks and a dot-matrix clock." = "टर्मिनल हरा: आँकड़ा ब्लॉकों की मोनोस्पेस स्थिति पंक्ति और एक पिक्सेल घड़ी।"
 "Three floating docks along the bottom like a bridge's arches and an analog clock." = "नीचे तैरते तीन डॉक जैसे पुल के मेहराब और एक एनालॉग घड़ी।"
 "Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates and AI usage" = "एक नज़र में आपकी मशीन, स्क्रीन समय, अगली नमाज़, खोज फ़ील्ड, आपका GitHub वर्ष, विनिमय दरें और AI उपयोग"
 "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…" = "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…"

@@ -1,7 +1,7 @@
 //! Which text controls affect a widget's current layout.
 
 use crate::desktop_widgets::{
-    Chrome, ClockFace, DateLayout, Look, Plate, PrayerLayout, SkyLayout, WeatherLayout, WidgetKind,
+    Chrome, ClockFace, DateLayout, DateStyle, Look, Plate, PrayerLayout, SkyLayout, WeatherLayout, WidgetKind,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,10 +47,10 @@ impl WidgetKind {
 
 impl TextControls for WidgetKind {
     fn has_calendar(&self) -> bool {
-        // The word clock writes the time in words and the stacked
-        // headline shows no date at all, so neither has a calendar
-        // control to offer.
-        matches!(self,Self::Clock(clock) if !matches!(clock.face, ClockFace::Word | ClockFace::Headline))
+        // The stacked headline and hands-over-numerals show no date at
+        // all, and the digit tiles show no calendar line (only AM / PM
+        // chips), so none of them has a calendar control to offer.
+        matches!(self,Self::Clock(clock) if !matches!(clock.face, ClockFace::Headline | ClockFace::Boxes | ClockFace::Numerals))
             || matches!(self, Self::Countdown(_))
     }
     fn alignment(&self) -> Alignment {
@@ -66,7 +66,10 @@ impl TextControls for WidgetKind {
         }
         let content = match self {
             Self::Clock(clock) => {
-                matches!(clock.face, ClockFace::Minimal | ClockFace::DotMatrix | ClockFace::Pixel) || (clock.face == ClockFace::Analog && clock.date)
+                // The analog pill row aligns even with the date off,
+                // when it carries the weather alone.
+                matches!(clock.face, ClockFace::Minimal | ClockFace::DotMatrix)
+                    || (clock.face == ClockFace::Analog && (clock.date || (clock.analog.date_style == DateStyle::Pill && clock.weather)))
             }
             Self::Weather(weather) => weather.layout == WeatherLayout::Sentence,
             Self::Glance(_) => true,
@@ -105,32 +108,54 @@ mod tests {
     };
     #[test]
     fn time_only_faces_do_not_offer_a_calendar_that_they_cannot_show() {
-        let word = WidgetKind::Clock(ClockWidget {
-            face: ClockFace::Word,
-            ..Default::default()
-        });
-        assert!(!word.has_calendar());
         let stacked = WidgetKind::Clock(ClockWidget {
             face: ClockFace::Headline,
             ..Default::default()
         });
         assert!(!stacked.has_calendar(), "the stacked headline shows no calendar date");
         assert!(
+            !WidgetKind::Clock(ClockWidget {
+                face: ClockFace::Boxes,
+                ..Default::default()
+            })
+            .has_calendar(),
+            "the digit tiles show no calendar line"
+        );
+        assert!(
+            !WidgetKind::Clock(ClockWidget {
+                face: ClockFace::Numerals,
+                ..Default::default()
+            })
+            .has_calendar(),
+            "the hands-over-numerals clock shows no date"
+        );
+        assert!(
             WidgetKind::Clock(ClockWidget {
-                face: ClockFace::SplitFlap,
+                face: ClockFace::Ring,
                 ..Default::default()
             })
             .has_calendar()
         );
         assert!(WidgetKind::Countdown(Default::default()).has_calendar());
     }
+
+    #[test]
+    fn the_minimal_clock_takes_the_generic_plate() {
+        // Minimal is a text stack, not a shape of its own: the generic
+        // plate (its stadium preset) is its container, so frame settings
+        // apply and the plate is actually drawn.
+        assert!(!WidgetKind::Clock(ClockWidget { face: ClockFace::Minimal, ..Default::default() }).paints_own_face());
+        assert!(WidgetKind::Clock(ClockWidget { face: ClockFace::Ring, ..Default::default() }).paints_own_face());
+        assert!(WidgetKind::Clock(ClockWidget { face: ClockFace::Shape, ..Default::default() }).paints_own_face());
+    }
+
     #[test]
     fn fixed_layouts_explain_alignment_until_an_alignable_header_is_added() {
         assert_eq!(
             WidgetKind::Date(DateWidget::default()).alignment(),
             Alignment::Fixed
         );
-        for face in [ClockFace::Minimal, ClockFace::Pixel] {
+        for face in [ClockFace::Minimal, ClockFace::DotMatrix] {
             assert_eq!(
                 WidgetKind::Clock(ClockWidget {
                     face,
@@ -141,6 +166,13 @@ mod tests {
             );
         }
         assert!(WidgetKind::Clock(ClockWidget::default()).has_foreground());
+        // The analog clock aligns its date line, and its pill row when
+        // the row carries the weather alone; with neither, nothing moves.
+        let mut analog = ClockWidget { face: ClockFace::Analog, date: false, weather: true, ..Default::default() };
+        analog.analog.date_style = DateStyle::Pill;
+        assert_eq!(WidgetKind::Clock(analog.clone()).alignment(), Alignment::Content, "the weather pill aligns");
+        analog.analog.date_style = DateStyle::Under;
+        assert_eq!(WidgetKind::Clock(analog).alignment(), Alignment::Fixed, "no date and no pill: nothing to align");
     }
 
     #[test]

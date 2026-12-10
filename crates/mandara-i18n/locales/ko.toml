@@ -755,7 +755,6 @@
 "Bottom-right corner, or two fingers" = "오른쪽 아래 모서리 또는 두 손가락"
 "Bounce for attention" = "주의를 끌도록 튀어 오르기"
 "Box" = "상자"
-"Box shape" = "상자 모양"
 "Break every" = "휴식 간격"
 "Break's over" = "휴식이 끝났습니다"
 "BreezeX cursors recolored in the Rosé Pine palette" = "Rosé Pine 팔레트로 다시 색칠한 BreezeX 커서"
@@ -3664,7 +3663,6 @@
 "Optional: clean up leftovers" = "선택 사항: 남은 파일 정리"
 "Options" = "옵션"
 "Or right-click the desktop and choose Edit desktop" = "또는 데스크톱을 오른쪽 클릭하고 데스크톱 편집을 선택하세요"
-"Orbit" = "궤도"
 "Order" = "순서"
 "Order inside each list (open tasks stay above done ones)" = "각 목록 안의 순서(미완료 작업이 완료된 작업 위에 유지됨)"
 "Order of results without a search" = "검색어가 없을 때 결과 순서"
@@ -3839,7 +3837,6 @@
 "Pinned, running and recent apps, stacks and the Trash on a glass strip at the screen edge. Right-click an icon for its windows and Options; drag icons to reorder, or away from the dock to remove them." = "고정된 앱, 실행 중인 앱, 최근 앱, 스택, 휴지통이 화면 가장자리의 글래스 막대에 표시됩니다. 아이콘을 오른쪽 클릭하면 창과 옵션이 나타나며, 아이콘을 드래그해 순서를 바꾸거나 Dock 밖으로 끌어 제거할 수 있습니다."
 "Pipe each capture (PNG on stdin) to a command, e.g. satty -f -" = "각 캡처(stdin으로 PNG)를 명령으로 전달(예: satty -f -)"
 "PipeWire (pipewire-pulse) or PulseAudio must be running: {error}" = "PipeWire(pipewire-pulse) 또는 PulseAudio가 실행 중이어야 합니다: {error}"
-"Pixel" = "픽셀"
 "Pixel size next to the selection" = "선택 영역 옆에 픽셀 크기 표시"
 "Place" = "장소"
 "Place clock" = "시계 배치"
@@ -4883,7 +4880,6 @@
 "Speed test size" = "속도 테스트 크기"
 "Split toward the pointer" = "포인터 방향으로 분할"
 "Springs" = "스프링"
-"Square dots" = "사각형 점"
 "Squircle" = "스쿼클"
 "Stack" = "스택"
 "Stacked" = "쌓기"
@@ -5530,7 +5526,6 @@
 "Turn a plugin off; it stops everything it runs" = "플러그인 끄기. 플러그인이 실행하는 모든 것이 중지됩니다"
 "Turn a plugin on (a removed Mandara plugin is restored)" = "플러그인 켜기(제거된 Mandara 플러그인은 복원됨)"
 "Turn a slideshow option on or off" = "슬라이드쇼 옵션 켜기/끄기"
-"Turn every minute" = "매분 회전"
 "Turn it on below, or toggle it from quick settings" = "아래에서 켜거나 빠른 설정에서 전환하세요"
 "Turn it on to connect your devices" = "기기를 연결하려면 켜세요"
 "Turn it on to fade, lock, turn the screens off and sleep after the times below. Leave it off if hypridle or swayidle handles this." = "켜면 아래 시간이 지난 후 화면을 어둡게 하고, 잠그고, 화면을 끄고, 잠자기 상태로 전환합니다. hypridle이나 swayidle이 이 작업을 처리한다면 꺼 두세요."
@@ -5646,7 +5641,6 @@
 "Unknown state" = "알 수 없는 상태"
 "Unknown style {style}; see `wallgen styles`" = "알 수 없는 스타일 {style}입니다. `wallgen styles`를 참조하세요"
 "Unknown toggle {name}" = "알 수 없는 토글 {name}"
-"Unlit dots" = "꺼진 점"
 "Unload" = "언로드"
 "Unload a model from memory now, or every model with all" = "지금 메모리에서 모델을 언로드하거나 all로 모든 모델을 언로드합니다"
 "Unloaded every model" = "모든 모델을 언로드했습니다"
@@ -7611,29 +7605,11 @@
 "{count} unread" = "읽지 않음 {count}개"
 
 
-"Binary clock" = "이진 시계"
-
 "Copies its appearance and position. Later desktop edits do not change this screen." = "모양과 위치를 복사합니다. 이후 바탕 화면을 수정해도 이 화면은 바뀌지 않습니다."
 
 "Copy from desktop" = "바탕 화면에서 복사"
 
 "Date ticket" = "날짜 티켓"
-
-"Eight" = "여덟"
-
-"Eleven" = "열한"
-
-"Five" = "다섯"
-
-"Five past {hour}" = "{hour} 시 오 분"
-
-"Five to {hour}" = "{hour} 시 오 분 전"
-
-"Four" = "네"
-
-"Glass tube clock" = "유리관 시계"
-
-"Half past {hour}" = "{hour} 시 반"
 
 "Humidity rose" = "습도 꽃"
 
@@ -7643,10 +7619,6 @@
 
 "Moon calendar" = "달 위상 달력"
 
-"Nine" = "아홉"
-
-"One" = "한"
-
 "Perpetual calendar" = "만년 달력"
 
 "Plasma's secure locker controls this screen. Custom lock widgets are available with Mandara's native locker on supported compositors." = "이 화면은 Plasma의 보안 잠금 화면이 관리합니다. 지원되는 컴포지터에서 Mandara의 기본 잠금 화면을 사용하면 사용자 지정 잠금 위젯을 배치할 수 있습니다."
@@ -7655,49 +7627,15 @@
 
 "Public weather location" = "공개 날씨 위치"
 
-"Quarter past {hour}" = "{hour} 시 십오 분"
-
-"Quarter to {hour}" = "{hour} 시 십오 분 전"
-
-"Seven" = "일곱"
-
-"Six" = "여섯"
-
-"Split-flap clock" = "플립 시계"
-
-"Ten" = "열"
-
-"Ten past {hour}" = "{hour} 시 십 분"
-
-"Ten to {hour}" = "{hour} 시 십 분 전"
-
 "The location you add here is public and allows weather requests on this screen. Studio previews do not contact the weather service." = "여기에 추가한 위치는 공개되며 이 화면에서 날씨 정보를 요청할 수 있게 됩니다. Studio 미리보기는 날씨 서비스에 연결하지 않습니다."
 
 "Thermometer" = "온도계"
-
-"Three" = "세"
-
-"Twelve" = "열두"
-
-"Twenty past {hour}" = "{hour} 시 이십 분"
-
-"Twenty to {hour}" = "{hour} 시 이십 분 전"
-
-"Twenty-five past {hour}" = "{hour} 시 이십오 분"
-
-"Twenty-five to {hour}" = "{hour} 시 이십오 분 전"
-
-"Two" = "두"
 
 "Use this location publicly" = "이 위치를 공개하여 사용"
 
 "Weather ribbon" = "날씨 리본"
 
 "Widgets" = "위젯"
-
-"Word clock" = "글자 시계"
-
-"{hour} o'clock" = "{hour} 시 정각"
 
 "Icon theme {theme} is installed" = "아이콘 테마 {theme}이(가) 설치되어 있습니다"
 
@@ -9110,7 +9048,7 @@
 "A dark outline round the bar's items, panels, the launcher, the dock, notifications and cards; 0 keeps the hairline" = "바 항목, 패널, 런처, Dock, 알림, 카드 둘레의 어두운 외곽선. 0이면 가는 선 유지"
 "A full-width bottom taskbar: the launcher and your apps centred, a stacked clock on the right" = "전체 너비 하단 작업 표시줄: 런처와 앱은 가운데, 오른쪽에 두 줄 시계"
 "A macOS-style desktop: a slim menu bar on top, a magnifying dock below and a Spotlight-style search." = "macOS 스타일 데스크톱: 위쪽의 얇은 메뉴 막대, 아래쪽의 확대되는 Dock, Spotlight 스타일 검색."
-"A tram line of flower stops along the top and down the left, a split-flap clock and the music card." = "위쪽을 따라 왼쪽 아래로 이어지는 꽃 정류장 트램 노선, 플립 시계, 음악 카드."
+"A tram line of flower stops along the top and down the left, stacked digits and the music card." = "위쪽을 따라 왼쪽 아래로 이어지는 꽃 정류장 트램 노선, 쌓인 숫자, 음악 카드."
 "Add a look from a file (checked strictly; nothing in it is run)" = "파일에서 룩 추가 (엄격하게 검사하며, 안의 어떤 것도 실행하지 않음)"
 "Amber light: a lantern of scalloped buttons hanging from the top and a ring clock in the middle." = "호박색 불빛: 위에서 매달린 물결무늬 버튼 랜턴과 가운데의 링 시계."
 "Apply a look, built-in or yours (your setup is saved first so it can be restored)" = "룩 적용, 내장 또는 내 룩 (복원할 수 있도록 현재 설정을 먼저 저장함)"
@@ -9131,8 +9069,8 @@
 "Ink outlines" = "잉크 외곽선"
 "List the one-click looks: the built-in ones and yours" = "원클릭 룩 목록: 내장 룩과 내 룩"
 "Mandara Looks" = "Mandara 룩"
-"No bar, only islands: rows of connected tiles floating under the top edge, an orbit clock, music and a calendar." = "바 없이 아일랜드만: 위쪽 가장자리 아래에 떠 있는 연결된 타일 줄, 궤도 시계, 음악, 캘린더."
-"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and a word clock." = "거슬리는 것 없이: 위쪽 가장자리에 닿을 때까지 숨는 작은 알약 하나, 핫 코너, 단어 시계."
+"No bar, only islands: rows of connected tiles floating under the top edge, a ring clock, music and a calendar." = "바 없이 아일랜드만: 위쪽 가장자리 아래에 떠 있는 연결된 타일 줄, 링 시계, 음악, 캘린더."
+"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and stacked digits." = "거슬리는 것 없이: 위쪽 가장자리에 닿을 때까지 숨는 작은 알약 하나, 핫 코너, 쌓인 숫자."
 "One click sets the bar, its own desktop widgets, colors, fonts and roundness together; your own widgets and bar items stay. Change anything and it is kept as a look of your own. Your setup is saved first, so you can always go back. Looks never change your wallpaper." = "클릭 한 번으로 바와 그 전용 데스크톱 위젯, 색상, 글꼴, 둥글기를 함께 설정합니다. 내 위젯과 바 항목은 그대로 남습니다. 무엇이든 바꾸면 내 룩으로 보관됩니다. 현재 설정은 먼저 저장되므로 언제든 되돌릴 수 있습니다. 룩은 배경화면을 바꾸지 않습니다."
 "Only a wide rail of flower buttons in a coral screen frame, giant numerals and a calendar." = "산호색 화면 테두리 안의 넓은 꽃 버튼 레일만, 거대한 숫자, 캘린더."
 "Paper and ink for focused work: the productive bar at the bottom with tasks, notes and a focus timer." = "집중 작업을 위한 종이와 잉크: 할 일, 메모, 집중 타이머가 있는 하단 생산적 바."
@@ -10148,12 +10086,12 @@
 "Do what a click on a desktop widget does: flip a toggle, control the media, open a shortcut…" = "데스크톱 위젯 클릭이 하는 일을 합니다: 토글 전환, 미디어 제어, 바로 가기 열기…"
 "Each one is its own small surface, created only while it shows." = "각각은 표시되는 동안만 만들어지는 자체 작은 표면입니다."
 "Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock." = "Expressive: 전체 화면 액자, 둥근 버튼, 스캘럽 레일, 미니멀 시계입니다."
-"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, orbits, and the depth clock behind the wallpaper's subject" = "데스크톱의 주인공 시계: 아날로그와 쿠키 다이얼, 도트 매트릭스, 숫자 상자, 기울어진 HUD, 궤도, 그리고 배경화면 주제 뒤의 깊이 시계입니다"
+"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the depth clock behind the wallpaper's subject" = "데스크톱의 주인공 시계: 아날로그와 쿠키 다이얼, 도트 매트릭스, 숫자 상자, 기울어진 HUD, 그리고 배경화면 주제 뒤의 깊이 시계입니다"
 "Midnight violet: a side bar framing the screen, a minimal clock and a calendar." = "한밤의 보라: 화면을 액자로 두르는 사이드 바, 미니멀 시계와 달력입니다."
 "Monochrome ink: a hairline bar dense with stats, a minimal clock and a calendar." = "모노크롬 잉크: 통계로 꽉 찬 헤어라인 바, 미니멀 시계와 달력입니다."
 "Open sea: one tiny pill clock in the middle." = "열린 바다: 가운데 작은 약 모양 시계 하나입니다."
 "Rose evening glass: stacked clock, media card and glass pills." = "저녁 장미 유리: 쌓인 시계, 미디어 카드와 유리 알약입니다."
-"Terminal green: a monospace status line of stat blocks and a pixel clock." = "터미널 그린: 통계 블록의 고정폭 상태 줄과 픽셀 시계입니다."
+"Terminal green: a monospace status line of stat blocks and a dot-matrix clock." = "터미널 그린: 통계 블록의 고정폭 상태 줄과 픽셀 시계입니다."
 "Three floating docks along the bottom like a bridge's arches and an analog clock." = "다리 아치처럼 아래에 떠 있는 세 개의 독과 아날로그 시계입니다."
 "Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates and AI usage" = "한눈에 보는 내 머신, 화면 시간, 다음 기도, 검색 필드, 내 GitHub 연도, 환율, AI 사용량입니다"
 "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…" = "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…"

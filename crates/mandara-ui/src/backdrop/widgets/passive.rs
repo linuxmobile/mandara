@@ -386,7 +386,7 @@ mod tests {
     #[test]
     fn hidden_seconds_do_not_keep_static_faces_ticking() {
         use mandara_config::desktop_widgets::{ClockFace, ClockWidget, DesktopWidget, WidgetKind};
-        let mut cfg = Widgets { items: vec![DesktopWidget { kind: WidgetKind::Clock(ClockWidget { face: ClockFace::Nixie, seconds: true, ..Default::default() }), ..Default::default() }], ..Default::default() };
+        let mut cfg = Widgets { items: vec![DesktopWidget { kind: WidgetKind::Clock(ClockWidget { face: ClockFace::Ring, seconds: true, ..Default::default() }), ..Default::default() }], ..Default::default() };
         assert!(!ticks_seconds(&cfg));
         if let WidgetKind::Clock(c) = &mut cfg.items[0].kind { c.face = ClockFace::Analog; }
         assert!(ticks_seconds(&cfg));

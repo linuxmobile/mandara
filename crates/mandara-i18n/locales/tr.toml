@@ -6211,7 +6211,6 @@
 "Blade" = "Bıçak"
 "Bluetooth isn't available" = "Bluetooth kullanılamıyor"
 "Box" = "Kutu"
-"Box shape" = "Kutu şekli"
 "Bubble" = "Balon"
 "Caption" = "Alt yazı"
 "Chamfer" = "Pahlı"
@@ -6263,14 +6262,12 @@
 "Numbers" = "Rakamlar"
 "Numerals strength" = "Rakam yoğunluğu"
 "Optional, e.g. SYS.CLOCK // الساعة" = "İsteğe bağlı, ör. SYS.CLOCK // الساعة"
-"Orbit" = "Yörünge"
 "Outline" = "Kenarlık"
 "Outline colour" = "Kenarlık rengi"
 "Paper" = "Kâğıt"
 "Pentagon" = "Beşgen"
 "Petals" = "Taç yaprakları"
 "Pick a plate or an outline to see the shape." = "Şekli görmek için bir plaka ya da kenarlık seçin."
-"Pixel" = "Piksel"
 "Polaroid" = "Polaroid"
 "Progress" = "İlerleme"
 "Rectangle" = "Dikdörtgen"
@@ -6287,7 +6284,6 @@
 "Slanted HUD" = "Eğik HUD"
 "Soft" = "Yumuşak"
 "Sound isn't available" = "Ses kullanılamıyor"
-"Square dots" = "Kare noktalar"
 "Squircle" = "Yuvarlak kare"
 "Stacked digits" = "Yığılmış rakamlar"
 "Stacked digits in a thin frame with a header" = "Başlıklı ince bir çerçevede yığılmış rakamlar"
@@ -6297,12 +6293,10 @@
 "Ticks" = "Çentikler"
 "Time in a shape" = "Şekil içinde saat"
 "Torn paper" = "Yırtık kâğıt"
-"Turn every minute" = "Her dakika döndür"
 "Turn the dial" = "Kadranı döndür"
 "Under the dial" = "Kadranın altında"
 "Unknown level {name}" = "Bilinmeyen seviye {name}"
 "Unknown toggle {name}" = "Bilinmeyen anahtar {name}"
-"Unlit dots" = "Sönük noktalar"
 "Waning crescent" = "Azalan hilal"
 "Waning gibbous" = "Azalan şişkin ay"
 "Washi tape" = "Washi bant"
@@ -7856,29 +7850,11 @@
 "{count} unread" = "{count} okunmamış"
 
 
-"Binary clock" = "İkili saat"
-
 "Copies its appearance and position. Later desktop edits do not change this screen." = "Görünümünü ve konumunu kopyalar. Masaüstünde sonradan yapılan değişiklikler bu ekranı değiştirmez."
 
 "Copy from desktop" = "Masaüstünden kopyala"
 
 "Date ticket" = "Tarih bileti"
-
-"Eight" = "Sekiz"
-
-"Eleven" = "On bir"
-
-"Five" = "Beş"
-
-"Five past {hour}" = "{hour} beş geçiyor"
-
-"Five to {hour}" = "{hour} beş var"
-
-"Four" = "Dört"
-
-"Glass tube clock" = "Cam tüplü saat"
-
-"Half past {hour}" = "{hour} buçuk"
 
 "Humidity rose" = "Nem gülü"
 
@@ -7888,10 +7864,6 @@
 
 "Moon calendar" = "Ay takvimi"
 
-"Nine" = "Dokuz"
-
-"One" = "Bir"
-
 "Perpetual calendar" = "Sürekli takvim"
 
 "Plasma's secure locker controls this screen. Custom lock widgets are available with Mandara's native locker on supported compositors." = "Bu ekranı Plasma’nın güvenli kilidi yönetir. Özel kilit araçları, desteklenen birleştiricilerde Mandara’nın yerel kilidiyle kullanılabilir."
@@ -7900,49 +7872,15 @@
 
 "Public weather location" = "Herkese açık hava durumu konumu"
 
-"Quarter past {hour}" = "{hour} çeyrek geçiyor"
-
-"Quarter to {hour}" = "{hour} çeyrek var"
-
-"Seven" = "Yedi"
-
-"Six" = "Altı"
-
-"Split-flap clock" = "Yapraklı saat"
-
-"Ten" = "On"
-
-"Ten past {hour}" = "{hour} on geçiyor"
-
-"Ten to {hour}" = "{hour} on var"
-
 "The location you add here is public and allows weather requests on this screen. Studio previews do not contact the weather service." = "Buraya eklediğiniz konum herkese açıktır ve bu ekranda hava durumu isteğine izin verir. Studio önizlemeleri hava durumu servisine bağlanmaz."
 
 "Thermometer" = "Termometre"
-
-"Three" = "Üç"
-
-"Twelve" = "On iki"
-
-"Twenty past {hour}" = "{hour} yirmi geçiyor"
-
-"Twenty to {hour}" = "{hour} yirmi var"
-
-"Twenty-five past {hour}" = "{hour} yirmi beş geçiyor"
-
-"Twenty-five to {hour}" = "{hour} yirmi beş var"
-
-"Two" = "İki"
 
 "Use this location publicly" = "Bu konumu herkese açık kullan"
 
 "Weather ribbon" = "Hava durumu şeridi"
 
 "Widgets" = "Araçlar"
-
-"Word clock" = "Yazılı saat"
-
-"{hour} o'clock" = "Tam {hour}"
 
 "Icon theme {theme} is installed" = "{theme} simge teması kurulu"
 
@@ -9354,7 +9292,7 @@
 "A dark outline round the bar's items, panels, the launcher, the dock, notifications and cards; 0 keeps the hairline" = "Çubuk öğeleri, paneller, başlatıcı, dock, bildirimler ve kartlar çevresinde koyu bir kenarlık; 0 ince çizgiyi korur"
 "A full-width bottom taskbar: the launcher and your apps centred, a stacked clock on the right" = "Tam genişlikte alt görev çubuğu: başlatıcı ve uygulamaların ortada, sağda üst üste saat"
 "A macOS-style desktop: a slim menu bar on top, a magnifying dock below and a Spotlight-style search." = "macOS tarzı bir masaüstü: üstte ince bir menü çubuğu, altta büyüten bir dock ve Spotlight tarzı arama."
-"A tram line of flower stops along the top and down the left, a split-flap clock and the music card." = "Üst boyunca ve sol kenardan aşağı çiçek duraklı bir tramvay hattı, kartlı saat ve müzik kartı."
+"A tram line of flower stops along the top and down the left, stacked digits and the music card." = "Üst boyunca ve sol kenardan aşağı çiçek duraklı bir tramvay hattı, yığılmış rakamlar ve müzik kartı."
 "Add a look from a file (checked strictly; nothing in it is run)" = "Dosyadan görünüm ekle (sıkı denetlenir; içindeki hiçbir şey çalıştırılmaz)"
 "Amber light: a lantern of scalloped buttons hanging from the top and a ring clock in the middle." = "Kehribar ışık: üstten sarkan dalgalı düğmelerden bir fener ve ortada halka saat."
 "Apply a look, built-in or yours (your setup is saved first so it can be restored)" = "Bir görünüm uygula, yerleşik ya da senin (geri yükleyebilmen için önce ayarların kaydedilir)"
@@ -9375,8 +9313,8 @@
 "Ink outlines" = "Mürekkep hatları"
 "List the one-click looks: the built-in ones and yours" = "Tek tıklık görünümleri listele: yerleşikler ve seninkiler"
 "Mandara Looks" = "Mandara görünümleri"
-"No bar, only islands: rows of connected tiles floating under the top edge, an orbit clock, music and a calendar." = "Çubuk yok, yalnızca adalar: üst kenarın altında yüzen birbirine bağlı karo sıraları, yörünge saati, müzik ve takvim."
-"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and a word clock." = "Hiçbir şey yolda değil: üst kenara dokunana dek gizlenen minicik bir hap, etkin köşeler ve kelime saati."
+"No bar, only islands: rows of connected tiles floating under the top edge, a ring clock, music and a calendar." = "Çubuk yok, yalnızca adalar: üst kenarın altında yüzen birbirine bağlı karo sıraları, halka saati, müzik ve takvim."
+"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and stacked digits." = "Hiçbir şey yolda değil: üst kenara dokunana dek gizlenen minicik bir hap, etkin köşeler ve yığılmış rakamlar."
 "One click sets the bar, its own desktop widgets, colors, fonts and roundness together; your own widgets and bar items stay. Change anything and it is kept as a look of your own. Your setup is saved first, so you can always go back. Looks never change your wallpaper." = "Tek tıkla çubuk, onun kendi masaüstü bileşenleri, renkler, yazı tipleri ve yuvarlaklık birlikte ayarlanır; kendi bileşenlerin ve çubuk öğelerin kalır. Bir şeyi değiştirirsen kendi görünümün olarak saklanır. Kendi ayarların önce kaydedilir, her zaman geri dönebilirsin. Görünümler duvar kağıdını asla değiştirmez."
 "Only a wide rail of flower buttons in a coral screen frame, giant numerals and a calendar." = "Mercan rengi bir ekran çerçevesinde yalnızca geniş bir çiçek düğmeleri rayı, dev rakamlar ve bir takvim."
 "Paper and ink for focused work: the productive bar at the bottom with tasks, notes and a focus timer." = "Odaklı çalışma için kağıt ve mürekkep: altta görevler, notlar ve odak zamanlayıcısıyla üretken çubuk."
@@ -10389,12 +10327,12 @@
 "Do what a click on a desktop widget does: flip a toggle, control the media, open a shortcut…" = "Masaüstü widgetına tıklamanın yaptığını yapın: bir geçişi çevirin, medyayı denetleyin, bir kısayolu açın…"
 "Each one is its own small surface, created only while it shows." = "Her biri yalnızca görünürken oluşturulan kendi küçük yüzeyidir."
 "Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock." = "Expressive: tüm ekran çerçeveli, yuvarlak düğmeler, taraklı bir ray ve minimal bir saat."
-"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, orbits, and the depth clock behind the wallpaper's subject" = "Masaüstündeki başrol saatleri: analog ve kurabiye kadranları, nokta matrisi, rakam kutuları, eğik bir HUD, yörüngeler ve duvar kâğıdının konusunun arkasındaki derinlik saati"
+"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the depth clock behind the wallpaper's subject" = "Masaüstündeki başrol saatleri: analog ve kurabiye kadranları, nokta matrisi, rakam kutuları, eğik bir HUD ve duvar kâğıdının konusunun arkasındaki derinlik saati"
 "Midnight violet: a side bar framing the screen, a minimal clock and a calendar." = "Gece yarısı moru: ekranı çerçeveleyen bir yan çubuk, minimal bir saat ve takvim."
 "Monochrome ink: a hairline bar dense with stats, a minimal clock and a calendar." = "Tek renk mürekkep: istatistiklerle yoğun bir kıl çizgisi çubuğu, minimal bir saat ve takvim."
 "Open sea: one tiny pill clock in the middle." = "Açık deniz: ortada tek küçük hap saat."
 "Rose evening glass: stacked clock, media card and glass pills." = "Akşam gülü camı: üst üste saat, medya kartı ve cam haplar."
-"Terminal green: a monospace status line of stat blocks and a pixel clock." = "Terminal yeşili: istatistik bloklarından tek aralıklı bir durum satırı ve piksel saat."
+"Terminal green: a monospace status line of stat blocks and a dot-matrix clock." = "Terminal yeşili: istatistik bloklarından tek aralıklı bir durum satırı ve piksel saat."
 "Three floating docks along the bottom like a bridge's arches and an analog clock." = "Altta bir köprünün kemerleri gibi yüzen üç dock ve analog saat."
 "Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates and AI usage" = "Makineniz bir bakışta, ekran süresi, sonraki namaz, arama alanı, GitHub yılınız, döviz kurları ve YZ kullanımı"
 "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…" = "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…"

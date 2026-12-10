@@ -302,10 +302,9 @@ divider lines, and expressive controls.
   software painters, above a gallery that adds a clock (live
   thumbnails). Look-alike widgets share one tile: the clocks
   are _Analog_ (classic,
-  cookie, orbit, hands over numerals) and _Digital_ (clock, stacked digits, ring,
-  time in a shape, dot matrix, pixel, digit boxes, slanted HUD, word
-  clock, split-flap, glass tube, binary), plus the depth clock in its
-  classic form. A tile adds the
+  cookie, hands over numerals) and _Digital_ (clock, stacked digits, ring,
+  time in a shape, dot matrix, digit boxes, slanted HUD), plus the depth
+  clock in its classic form. A tile adds the
   family's first style, and the widget's **Style** row (a small picture
   of each) switches it to another one in place: it keeps its spot, size
   and displays and the colours, font and digits you chose, unless the

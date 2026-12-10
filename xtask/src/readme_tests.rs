@@ -20,7 +20,7 @@ fn the_readme_keeps_its_images_badges_and_gallery_layout() {
     }
     // Includes source URLs, alt text, scheme variants, cell widths and tag order.
     // Update only when a deliberate visual change has been reviewed.
-    assert_eq!(format!("{:x}", Sha256::digest(tags.join("\n"))), "a27da731f225a5ee8ff5b2acebb8073eb576cdfb5c03261e39f73ea1154417fe");
+    assert_eq!(format!("{:x}", Sha256::digest(tags.join("\n"))), "f6ac78c150b7193ceea77e6eb84fd509dc90224734570fa57cc6d2c264886a1d");
 }
 
 fn section<'a>(source: &'a str, heading: &str) -> &'a str {

@@ -47,6 +47,24 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   minutes as huge woven bare digits, in two tones with no colon and
   no date. The small mark at the top corner is the live seconds when
   you ask for them, or AM/PM on a 12-hour clock.
+- **The pill, ring and shape clocks are tonal heroes now.** The minimal
+  clock sits on its stadium plate at last, huge time over a quiet
+  percent line. The ring clock is a filled disc with a thick wavy
+  progress line round its time, and its date can be turned off. Time
+  in a shape stays in one shape and shrinks its time to fit inside it,
+  so the turn-every-minute setting is gone.
+- **The dot-matrix and digit-box clocks are calmer now.** The square pixel
+  clock is gone, and a clock saved with it shows the dot-matrix clock
+  instead. The dot clock's round dots now sit on its tonal plate, and the
+  digit boxes are connected tiles with no rim line and no week strip under
+  them, just the AM/PM chips. The Square dots, Unlit dots, Box shape and
+  Week strip settings went with the old looks.
+- **The orbit clock is gone, and the slanted HUD and numerals clocks
+  are calmer.** The orbit clock's rings buried the time in decoration,
+  so a clock that was one now shows as the analog dial. The slanted
+  HUD clock lost its hard offset shadow for a soft one, and the
+  hands-over-numerals clock shows its giant numerals stronger, with
+  two-tone hands like the dial's.
 - **Your to-dos and notes have a desktop card.** One dark card carries
   your to-do list and your recent notes behind two tabs: tick a task or
   delete it where it sits, click a note to open it, and use the card's
@@ -478,6 +496,9 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Removed
 
+- **The word, split-flap, glass-tube and binary clocks are gone.** Saved
+  widgets that used them now show as stacked digits, so the time stays
+  readable at a glance in every language.
 - **Six plugins leave the shell.** Jannah, the Qur'an, Hadith, Radio, Sudoku
   and 2048 are gone, with their panels, sidebar cards, desktop widgets,
   settings, bundled data and downloads. Prayer times keeps its times, its own

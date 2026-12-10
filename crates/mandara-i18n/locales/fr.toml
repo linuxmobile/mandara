@@ -6212,7 +6212,6 @@
 "Blade" = "Lame"
 "Bluetooth isn't available" = "Le Bluetooth n'est pas disponible"
 "Box" = "Cadre"
-"Box shape" = "Forme des cases"
 "Bubble" = "Bulle"
 "Caption" = "Légende"
 "Chamfer" = "Chanfrein"
@@ -6264,14 +6263,12 @@
 "Numbers" = "Chiffres"
 "Numerals strength" = "Intensité des chiffres"
 "Optional, e.g. SYS.CLOCK // الساعة" = "Facultatif, p. ex. SYS.CLOCK // الساعة"
-"Orbit" = "Orbite"
 "Outline" = "Contour"
 "Outline colour" = "Couleur du contour"
 "Paper" = "Papier"
 "Pentagon" = "Pentagone"
 "Petals" = "Pétales"
 "Pick a plate or an outline to see the shape." = "Choisissez une plaque ou un contour pour voir la forme."
-"Pixel" = "Pixel"
 "Polaroid" = "Polaroid"
 "Progress" = "Progression"
 "Rectangle" = "Rectangle"
@@ -6288,7 +6285,6 @@
 "Slanted HUD" = "HUD incliné"
 "Soft" = "Douce"
 "Sound isn't available" = "Le son n'est pas disponible"
-"Square dots" = "Points carrés"
 "Squircle" = "Squircle"
 "Stacked digits" = "Chiffres empilés"
 "Stacked digits in a thin frame with a header" = "Chiffres empilés dans un cadre fin avec un en-tête"
@@ -6298,12 +6294,10 @@
 "Ticks" = "Traits"
 "Time in a shape" = "L'heure dans une forme"
 "Torn paper" = "Papier déchiré"
-"Turn every minute" = "Tourner chaque minute"
 "Turn the dial" = "Tourner le cadran"
 "Under the dial" = "Sous le cadran"
 "Unknown level {name}" = "Niveau inconnu {name}"
 "Unknown toggle {name}" = "Interrupteur inconnu {name}"
-"Unlit dots" = "Points éteints"
 "Waning crescent" = "Dernier croissant"
 "Waning gibbous" = "Gibbeuse décroissante"
 "Washi tape" = "Washi tape"
@@ -7857,29 +7851,11 @@
 "{count} unread" = "{count} non lus"
 
 
-"Binary clock" = "Horloge binaire"
-
 "Copies its appearance and position. Later desktop edits do not change this screen." = "Copie son apparence et sa position. Les modifications ultérieures du bureau ne changent pas cet écran."
 
 "Copy from desktop" = "Copier depuis le bureau"
 
 "Date ticket" = "Billet de date"
-
-"Eight" = "Huit heures"
-
-"Eleven" = "Onze heures"
-
-"Five" = "Cinq heures"
-
-"Five past {hour}" = "{hour} cinq"
-
-"Five to {hour}" = "{hour} moins cinq"
-
-"Four" = "Quatre heures"
-
-"Glass tube clock" = "Horloge à tubes de verre"
-
-"Half past {hour}" = "{hour} et demie"
 
 "Humidity rose" = "Rosace d’humidité"
 
@@ -7889,10 +7865,6 @@
 
 "Moon calendar" = "Calendrier lunaire"
 
-"Nine" = "Neuf heures"
-
-"One" = "Une heure"
-
 "Perpetual calendar" = "Calendrier perpétuel"
 
 "Plasma's secure locker controls this screen. Custom lock widgets are available with Mandara's native locker on supported compositors." = "Le verrouillage sécurisé de Plasma contrôle cet écran. Les widgets de verrouillage personnalisés sont disponibles avec le verrouillage natif de Mandara sur les compositeurs compatibles."
@@ -7901,49 +7873,15 @@
 
 "Public weather location" = "Lieu météo public"
 
-"Quarter past {hour}" = "{hour} et quart"
-
-"Quarter to {hour}" = "{hour} moins le quart"
-
-"Seven" = "Sept heures"
-
-"Six" = "Six heures"
-
-"Split-flap clock" = "Horloge à palettes"
-
-"Ten" = "Dix heures"
-
-"Ten past {hour}" = "{hour} dix"
-
-"Ten to {hour}" = "{hour} moins dix"
-
 "The location you add here is public and allows weather requests on this screen. Studio previews do not contact the weather service." = "Le lieu ajouté ici est public et autorise les requêtes météo sur cet écran. Les aperçus de Studio ne contactent pas le service météo."
 
 "Thermometer" = "Thermomètre"
-
-"Three" = "Trois heures"
-
-"Twelve" = "Douze heures"
-
-"Twenty past {hour}" = "{hour} vingt"
-
-"Twenty to {hour}" = "{hour} moins vingt"
-
-"Twenty-five past {hour}" = "{hour} vingt-cinq"
-
-"Twenty-five to {hour}" = "{hour} moins vingt-cinq"
-
-"Two" = "Deux heures"
 
 "Use this location publicly" = "Utiliser ce lieu publiquement"
 
 "Weather ribbon" = "Ruban météo"
 
 "Widgets" = "Widgets"
-
-"Word clock" = "Horloge en lettres"
-
-"{hour} o'clock" = "{hour} pile"
 
 "Icon theme {theme} is installed" = "Le thème d’icônes {theme} est installé"
 
@@ -9355,7 +9293,7 @@
 "A dark outline round the bar's items, panels, the launcher, the dock, notifications and cards; 0 keeps the hairline" = "Un contour sombre autour des éléments de la barre, des panneaux, du lanceur, du dock, des notifications et des cartes ; 0 garde le filet fin"
 "A full-width bottom taskbar: the launcher and your apps centred, a stacked clock on the right" = "Une barre des tâches pleine largeur en bas : le lanceur et vos applications au centre, une horloge empilée à droite"
 "A macOS-style desktop: a slim menu bar on top, a magnifying dock below and a Spotlight-style search." = "Un bureau façon macOS : une fine barre de menus en haut, un dock grossissant en bas et une recherche façon Spotlight."
-"A tram line of flower stops along the top and down the left, a split-flap clock and the music card." = "Une ligne de tram aux arrêts fleuris le long du haut et du côté gauche, une horloge à palettes et la carte musique."
+"A tram line of flower stops along the top and down the left, stacked digits and the music card." = "Une ligne de tram aux arrêts fleuris le long du haut et du côté gauche, des chiffres empilés et la carte musique."
 "Add a look from a file (checked strictly; nothing in it is run)" = "Ajouter un style depuis un fichier (vérifié strictement ; rien n'y est exécuté)"
 "Amber light: a lantern of scalloped buttons hanging from the top and a ring clock in the middle." = "Lumière ambrée : une lanterne de boutons festonnés suspendue en haut et une horloge en anneau au milieu."
 "Apply a look, built-in or yours (your setup is saved first so it can be restored)" = "Appliquer un style, intégré ou le vôtre (votre configuration est enregistrée d'abord pour pouvoir la restaurer)"
@@ -9376,8 +9314,8 @@
 "Ink outlines" = "Contours à l'encre"
 "List the one-click looks: the built-in ones and yours" = "Lister les styles en un clic : les intégrés et les vôtres"
 "Mandara Looks" = "Styles Mandara"
-"No bar, only islands: rows of connected tiles floating under the top edge, an orbit clock, music and a calendar." = "Pas de barre, seulement des îlots : des rangées de tuiles reliées flottant sous le bord supérieur, une horloge orbitale, la musique et un calendrier."
-"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and a word clock." = "Rien qui gêne : une minuscule pastille cachée jusqu'à ce que vous touchiez le bord supérieur, des coins actifs et une horloge en mots."
+"No bar, only islands: rows of connected tiles floating under the top edge, a ring clock, music and a calendar." = "Pas de barre, seulement des îlots : des rangées de tuiles reliées flottant sous le bord supérieur, une horloge à anneau, la musique et un calendrier."
+"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and stacked digits." = "Rien qui gêne : une minuscule pastille cachée jusqu'à ce que vous touchiez le bord supérieur, des coins actifs et des chiffres empilés."
 "One click sets the bar, its own desktop widgets, colors, fonts and roundness together; your own widgets and bar items stay. Change anything and it is kept as a look of your own. Your setup is saved first, so you can always go back. Looks never change your wallpaper." = "Un clic règle ensemble la barre, ses propres widgets du bureau, les couleurs, les polices et l'arrondi ; vos propres widgets et éléments de barre restent. Modifiez quoi que ce soit et c'est conservé comme votre propre style. Votre configuration est enregistrée d'abord : vous pouvez toujours revenir. Les styles ne changent jamais votre fond d'écran."
 "Only a wide rail of flower buttons in a coral screen frame, giant numerals and a calendar." = "Seulement un large rail de boutons fleurs dans un cadre d'écran corail, des chiffres géants et un calendrier."
 "Paper and ink for focused work: the productive bar at the bottom with tasks, notes and a focus timer." = "Papier et encre pour le travail concentré : la barre productive en bas avec tâches, notes et minuteur de concentration."
@@ -10390,12 +10328,12 @@
 "Do what a click on a desktop widget does: flip a toggle, control the media, open a shortcut…" = "Faites ce que fait un clic sur un widget de bureau : basculer un interrupteur, contrôler le média, ouvrir un raccourci…"
 "Each one is its own small surface, created only while it shows." = "Chacune est sa propre petite surface, créée seulement tant qu’elle s’affiche."
 "Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock." = "Expressive : tout l’écran encadré, des boutons ronds, un rail festonné et une horloge minimaliste."
-"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, orbits, and the depth clock behind the wallpaper's subject" = "Grandes horloges de bureau : cadrans analogiques et en biscuit, matrice de points, boîtes de chiffres, un HUD incliné, des orbites et l’horloge de profondeur derrière le sujet du fond d’écran"
+"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the depth clock behind the wallpaper's subject" = "Grandes horloges de bureau : cadrans analogiques et en biscuit, matrice de points, boîtes de chiffres, un HUD incliné et l’horloge de profondeur derrière le sujet du fond d’écran"
 "Midnight violet: a side bar framing the screen, a minimal clock and a calendar." = "Violet minuit : une barre latérale qui encadre l’écran, une horloge minimaliste et un calendrier."
 "Monochrome ink: a hairline bar dense with stats, a minimal clock and a calendar." = "Encre monochrome : une barre capillaire dense de statistiques, une horloge minimaliste et un calendrier."
 "Open sea: one tiny pill clock in the middle." = "Pleine mer : une minuscule horloge en pilule au centre."
 "Rose evening glass: stacked clock, media card and glass pills." = "Verre rose du soir : horloge empilée, carte média et pilules en verre."
-"Terminal green: a monospace status line of stat blocks and a pixel clock." = "Vert terminal : une ligne d’état en chasse fixe de blocs de statistiques et une horloge pixel."
+"Terminal green: a monospace status line of stat blocks and a dot-matrix clock." = "Vert terminal : une ligne d’état en chasse fixe de blocs de statistiques et une horloge matrice de points."
 "Three floating docks along the bottom like a bridge's arches and an analog clock." = "Trois docks flottants en bas comme les arches d’un pont et une horloge analogique."
 "Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates and AI usage" = "Votre machine en un coup d’œil, temps d’écran, la prochaine prière, un champ de recherche, votre année GitHub, les taux de change et l’usage de l’IA"
 "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…" = "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…"

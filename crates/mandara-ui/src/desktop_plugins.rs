@@ -18,7 +18,7 @@ use gpui::App;
 use mandara_config::ShellConfig;
 use mandara_config::desktop_cards::{self as dc, CALENDAR, NOW_PLAYING};
 use mandara_config::desktop_widgets::{
-    AnalogOptions, Anchor, ClockFace, ClockWidget, CountdownMeasure, CountdownWidget, DateStyle, DesktopWidget, DialMarks, Effect, FontRole, HandStyle, Plate, PlateShape, SecondsStyle, ShadowKind, Tone, Look, MediaLayout, MediaWidget,
+    AnalogOptions, Anchor, ClockFace, ClockWidget, CountdownMeasure, CountdownWidget, DateStyle, DesktopWidget, DialMarks, Effect, FontRole, HandStyle, Plate, PlateShape, SecondsStyle, ShadowKind, Look, MediaLayout, MediaWidget,
     FetchWidget, FetchLayout, StatsWidget, ScreenTimeWidget, PrayerWidget, PrayerLayout, SearchWidget, GlanceWidget, GithubWidget, CurrencyWidget, AiUsageWidget, TasksWidget, ProfileWidget, ShortcutsWidget, TileLayout, TogglesWidget, SlidersWidget, PaletteWidget, DateLayout,
     DateWidget, SkyLayout, SkyWidget, WeatherLayout, WeatherWidget, WidgetKind, WorldClockWidget, plugin_ids as ids,
 };
@@ -106,15 +106,9 @@ pub fn face_label(f: ClockFace) -> &'static str {
         ClockFace::Analog => tk("Analog"),
         ClockFace::Shape => tk("Time in a shape"),
         ClockFace::DotMatrix => tk("Dot matrix"),
-        ClockFace::Pixel => tk("Pixel"),
         ClockFace::Boxes => tk("Digit boxes"),
         ClockFace::Hud => tk("Slanted HUD"),
         ClockFace::Numerals => tk("Hands over numerals"),
-        ClockFace::Orbit => tk("Orbit"),
-        ClockFace::Word => tk("Word clock"),
-        ClockFace::SplitFlap => tk("Split-flap clock"),
-        ClockFace::Nixie => tk("Glass tube clock"),
-        ClockFace::Binary => tk("Binary clock"),
     }
 }
 
@@ -124,7 +118,7 @@ fn plugin(r: &mut PluginRegistry, id: &str, name: &'static str, description: &'s
 
 /// Registers the desktop widget plugins and the kinds they offer.
 pub fn register(r: &mut PluginRegistry) {
-    plugin(r, ids::CLOCKS, tk("Desktop clocks"), tk("Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, orbits, and the depth clock behind the wallpaper's subject"));
+    plugin(r, ids::CLOCKS, tk("Desktop clocks"), tk("Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the depth clock behind the wallpaper's subject"));
     // One entry per family; a placed widget switches between the family's
     // styles in Studio. Each family's id is its first style's (and each
     // style's id the kind it used to be), so the old ids still add the same
@@ -138,7 +132,7 @@ pub fn register(r: &mut PluginRegistry) {
     // The depth clock (Classic) behind the wallpaper's subject is not a
     // gallery family; it stays the wallpaper's own clock.
     r.desktop_widget(
-        family(tk("Analog"), vec![face(ClockFace::Analog, tk("Dial card")), look("cookie", tk("Cookie"), cookie_clock), face(ClockFace::Orbit, tk("Orbit")), face(ClockFace::Numerals, tk("Hands over numerals"))]).in_menu(),
+        family(tk("Analog"), vec![face(ClockFace::Analog, tk("Dial card")), look("cookie", tk("Cookie"), cookie_clock), face(ClockFace::Numerals, tk("Hands over numerals"))]).in_menu(),
     );
     r.desktop_widget(
         family(
@@ -149,13 +143,8 @@ pub fn register(r: &mut PluginRegistry) {
                 face(ClockFace::Ring, tk("Ring")),
                 face(ClockFace::Shape, tk("Time in a shape")),
                 face(ClockFace::DotMatrix, tk("Dot matrix")),
-                face(ClockFace::Pixel, tk("Pixel")),
                 face(ClockFace::Boxes, tk("Digit boxes")),
                 face(ClockFace::Hud, tk("Slanted HUD")),
-                face(ClockFace::Word, tk("Word clock")),
-                face(ClockFace::SplitFlap, tk("Split-flap clock")),
-                face(ClockFace::Nixie, tk("Glass tube clock")),
-                face(ClockFace::Binary, tk("Binary clock")),
             ],
         )
         .in_menu(),
@@ -283,8 +272,8 @@ pub fn clock_preset(face: ClockFace) -> ClockWidget {
     if face.depth_style().is_none() {
         c.look.plate = Plate::Solid;
         // Even a round face keeps the squircle card: its art already fills
-        // a square box (the ring, the orbit's rings, the numerals round
-        // their dial), and a circle plate is grown to that box's diagonal,
+        // a square box (the ring and the numerals round their dial), and a
+        // circle plate is grown to that box's diagonal,
         // which would make the plate over 40% wider than the face itself.
         c.look.plate_shape = PlateShape::Squircle;
         c.look.plate_radius = CLOCK_CARD_RADIUS_PX;
@@ -334,13 +323,22 @@ pub fn clock_preset(face: ClockFace) -> ClockWidget {
             c.look.plate = Plate::None;
             c.look.effect = Effect::Shadow;
         }
-        ClockFace::Boxes | ClockFace::Pixel | ClockFace::DotMatrix => c.look.font = FontRole::Mono,
+        ClockFace::Shape => {
+            // The filled shape is its own tonal container, like the
+            // analog dial: no generic plate behind it (and none sampling
+            // the date under it against the surface instead of the
+            // wallpaper it sits on).
+            c.look.plate = Plate::None;
+        }
+        ClockFace::Boxes | ClockFace::DotMatrix => c.look.font = FontRole::Mono,
         ClockFace::Hud => {
-            c.look.shadow = ShadowKind::Hard;
-            c.look.shadow_tone = Tone::Accent;
-            c.look.shadow_x = HUD_SHADOW_PX;
-            c.look.shadow_y = HUD_SHADOW_PX;
-            c.look.shadow_opacity = 1.0;
+            // Bare slanted type, like the Classic and Headline arms:
+            // no plate behind it, no hard offset shadow — only the soft
+            // shadow that lifts the time off the wallpaper. The slant
+            // itself (the face's own setting) is the expression.
+            c.look.plate = Plate::None;
+            c.look.effect = Effect::Shadow;
+            c.look.shadow = ShadowKind::None;
         }
         _ => {}
     }
@@ -372,8 +370,6 @@ const LINK_COLUMNS: u32 = 3;
 const DATE_RADIUS_PX: f32 = 28.0;
 /// Plate padding of the simple pill clock, reference px.
 const MINIMAL_PADDING_PX: f32 = 26.0;
-/// The HUD clock's hard shadow offset.
-const HUD_SHADOW_PX: f32 = 6.0;
 /// The cookie analog clock: its lobes and their depth.
 const COOKIE_LOBES: u32 = 14;
 const COOKIE_DEPTH: f32 = 0.07;
@@ -490,6 +486,7 @@ pub fn restyle(kind: &WidgetKind, from: &WidgetKind, to: &WidgetKind) -> WidgetK
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mandara_config::desktop_widgets::Tone;
 
     #[test]
     fn every_widget_kind_comes_from_a_registered_plugin() {
@@ -581,13 +578,14 @@ mod tests {
         let mut w = placed(WidgetKind::Clock(c));
         let s = style_of(&w, &r).expect("a family");
         assert_eq!((s.family.styles[s.current].id.as_str(), s.exact), ("cookie", false));
-        // To the orbit: its face and dial, the user's colour and font kept.
-        let orbit = s.family.styles.iter().position(|x| x.id == "orbit").expect("orbit");
+        // To the numerals clock: its face and dial, the user's colour
+        // and font kept.
+        let numerals = s.family.styles.iter().position(|x| x.id == "numerals").expect("numerals");
         let place = w.place.clone();
-        w.kind = restyle(&w.kind, &s.presets[s.current], &s.presets[orbit]);
+        w.kind = restyle(&w.kind, &s.presets[s.current], &s.presets[numerals]);
         assert_eq!(w.place, place);
         let WidgetKind::Clock(c) = &w.kind else { panic!("a clock") };
-        assert_eq!((c.face, c.analog.dial, c.look.tone, c.look.font), (ClockFace::Orbit, PlateShape::Circle, Tone::Accent, FontRole::Display));
+        assert_eq!((c.face, c.analog.dial, c.look.tone, c.look.font), (ClockFace::Numerals, PlateShape::Circle, Tone::Accent, FontRole::Display));
         // A font the style sets wins over the user's.
         let digital = style_of(&placed(WidgetKind::Clock(ClockWidget { look: Look { font: FontRole::Display, ..Look::default() }, ..clock_preset(ClockFace::Minimal) })), &r).expect("a family");
         let dots = digital.family.styles.iter().position(|x| x.id == "dot-matrix").expect("dot matrix");
@@ -599,16 +597,14 @@ mod tests {
 
     /// One widget of every gallery entry that became a style (#23), as
     /// v0.7.0 wrote them: `(widget id, its TOML, family, style)`.
-    const OLD_ENTRIES: [(&str, &str, &str, &str); 11] = [
+    const OLD_ENTRIES: [(&str, &str, &str, &str); 9] = [
         ("analog", "kind = \"clock\"\nface = \"analog\"", "analog", "analog"),
         ("cookie", "kind = \"clock\"\nface = \"analog\"\n[desktop.widgets.items.analog]\ndial = \"cookie\"\ndial_fill = true\nmarks = \"dots\"\nhour_hand = \"fill\"\nseconds_style = \"dot\"\ndate_style = \"bubble\"\n[desktop.widgets.items.look]\nplate_lobes = 14\nplate_depth = 0.07", "analog", "cookie"),
-        ("orbit", "kind = \"clock\"\nface = \"orbit\"", "analog", "orbit"),
         ("numerals", "kind = \"clock\"\nface = \"numerals\"", "analog", "numerals"),
         ("minimal", "kind = \"clock\"\nface = \"minimal\"", "minimal", "minimal"),
         ("ring", "kind = \"clock\"\nface = \"ring\"\nring_progress = \"day\"", "minimal", "ring"),
         ("shape", "kind = \"clock\"\nface = \"shape\"", "minimal", "shape"),
         ("dot-matrix", "kind = \"clock\"\nface = \"dot-matrix\"\n[desktop.widgets.items.look]\nfont = \"mono\"", "minimal", "dot-matrix"),
-        ("pixel", "kind = \"clock\"\nface = \"pixel\"\n[desktop.widgets.items.look]\nfont = \"mono\"", "minimal", "pixel"),
         ("boxes", "kind = \"clock\"\nface = \"boxes\"\n[desktop.widgets.items.look]\nfont = \"mono\"", "minimal", "boxes"),
         ("hud", "kind = \"clock\"\nface = \"hud\"\n[desktop.widgets.items.look]\nshadow = \"hard\"\nshadow_tone = \"accent\"\nshadow_x = 6.0\nshadow_y = 6.0\nshadow_opacity = 1.0", "minimal", "hud"),
     ];
@@ -660,6 +656,22 @@ mod tests {
                 None => assert_eq!(family, "", "{id}"),
             }
         }
+    }
+
+    #[test]
+    fn the_removed_pixel_face_loads_as_the_dot_matrix_style() {
+        // `face = "pixel"` is the removed square-pixel twin: it reads as
+        // DotMatrix (the serde alias) and finds that style, so a desktop
+        // saved with it keeps its place and shows the dot face.
+        let mut r = PluginRegistry::default();
+        register(&mut r);
+        let text = "[desktop.widgets]\nmigrated = true\n\n[[desktop.widgets.items]]\nid = \"pixel\"\nkind = \"clock\"\nface = \"pixel\"\n";
+        let cfg: ShellConfig = toml::from_str(text).expect("an old pixel widget parses");
+        let w = &cfg.desktop.widgets.items[0];
+        assert!(matches!(&w.kind, WidgetKind::Clock(c) if c.face == ClockFace::DotMatrix));
+        let s = style_of(w, &r).expect("the digital family");
+        assert_eq!(s.family.styles[s.current].id, "dot-matrix");
+        assert!(r.make_desktop_widgets("desktop-clocks/pixel").is_none(), "the pixel style itself is gone");
     }
 
     #[test]

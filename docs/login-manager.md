@@ -367,14 +367,14 @@ through the existing administrator flow. Nothing is added during
 installation.
 
 The same widget schema is used by the desktop, Mandara Login and the
-native lock screen. This minimal `greeter.toml` example adds a word clock:
+native lock screen. This minimal `greeter.toml` example adds a stacked-digits clock:
 
 ```toml
 # Public login widgets
 [[widgets.items]]
-id = "welcome-word"
+id = "welcome-clock"
 kind = "clock"
-face = "word"
+face = "headline"
 
 [widgets.items.place]
 anchor = "top-left"

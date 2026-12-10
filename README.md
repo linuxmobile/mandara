@@ -105,7 +105,7 @@ your desktop. You can edit notes and tick off tasks where they sit.
 | **Settings**    | Live in Mandara Studio (`mandara studio`), with 33 pages of settings saved to `~/.config/mandara/config.toml`; [thirteen colour launcher icons](docs/configuration.md#launcher-button-artwork) |
 | **Automation**  | JSON replies through `mandara msg`; the full catalog in `mandara commands --json`                                                                                                              |
 | **Plugins**     | 79 built in, plus third-party Rust plugins in sandboxed WebAssembly                                                                                                                            |
-| **Widgets**     | Mechanical, word and binary clocks, calendars and weather dials; passive widgets also work on lock and login screens                                                                           |
+| **Widgets**     | Hero clocks, calendars and weather dials; passive widgets also work on lock and login screens                                                                                                   |
 | **Languages**   | 21 languages, including right-to-left Arabic, Persian and Urdu                                                                                                                                 |
 | **License**     | GPL-3.0-or-later                                                                                                                                                                               |
 
@@ -266,7 +266,7 @@ want, or add third-party ones.
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/screenshots/widgets-sky.webp" alt="A sky dashboard over the sea at golden hour: the sun's arc with sunrise and sunset rising over the horizon, a clock, a weather disc, the next hours as a temperature curve, tonight's moon and a day-and-night globe" width="100%"/><br/><sub><b>The sky</b>: the sun's arc, the moon, the globe and the weather, as one dashboard.</sub></td>
-<td width="50%" valign="top"><img src="docs/screenshots/widgets-arabic.webp" alt="Widgets in Arabic over desert dunes: a dot-matrix clock, an orbit clock, a month calendar, the weather in words, a countdown and a date tile on a scalloped plate" width="100%"/><br/><sub><b>Your language</b>: day and month names in Arabic.</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/widgets-arabic.webp" alt="Widgets in Arabic over desert dunes: a dot-matrix clock, an analog clock, a month calendar, the weather in words, a countdown and a date tile on a scalloped plate" width="100%"/><br/><sub><b>Your language</b>: day and month names in Arabic.</sub></td>
 </tr>
 </table>
 

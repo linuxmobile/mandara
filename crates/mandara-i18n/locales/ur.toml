@@ -755,7 +755,6 @@
 "Bottom-right corner, or two fingers" = "نیچے دایاں کونا، یا دو انگلیاں"
 "Bounce for attention" = "توجہ کے لیے اچھلیں"
 "Box" = "باکس"
-"Box shape" = "باکس کی شکل"
 "Break every" = "وقفہ ہر"
 "Break's over" = "وقفہ ختم"
 "BreezeX cursors recolored in the Rosé Pine palette" = "Rosé Pine پیلیٹ میں دوبارہ رنگے گئے BreezeX کرسرز"
@@ -3664,7 +3663,6 @@
 "Optional: clean up leftovers" = "اختیاری: بچی ہوئی فائلیں صاف کریں"
 "Options" = "اختیارات"
 "Or right-click the desktop and choose Edit desktop" = "یا ڈیسک ٹاپ پر رائٹ کلک کر کے «ڈیسک ٹاپ میں ترمیم کریں» چنیں"
-"Orbit" = "مدار"
 "Order" = "ترتیب"
 "Order inside each list (open tasks stay above done ones)" = "ہر فہرست کے اندر ترتیب (کھلے کام مکمل شدہ سے اوپر رہتے ہیں)"
 "Order of results without a search" = "بغیر تلاش کے نتائج کی ترتیب"
@@ -3839,7 +3837,6 @@
 "Pinned, running and recent apps, stacks and the Trash on a glass strip at the screen edge. Right-click an icon for its windows and Options; drag icons to reorder, or away from the dock to remove them." = "اسکرین کے کنارے پر شیشے کی پٹی پر پِن شدہ، چلتی اور حالیہ ایپس، اسٹیکس اور ردی کی ٹوکری۔ ونڈوز اور اختیارات کے لیے آئیکن پر رائٹ کلک کریں؛ ترتیب بدلنے کے لیے آئیکنز کھینچیں، یا ہٹانے کے لیے ڈاک سے دور لے جائیں۔"
 "Pipe each capture (PNG on stdin) to a command, e.g. satty -f -" = "ہر کیپچر (stdin پر PNG) کسی کمانڈ کو بھیجیں، مثلاً satty -f -"
 "PipeWire (pipewire-pulse) or PulseAudio must be running: {error}" = "PipeWire (pipewire-pulse) یا PulseAudio کا چلنا ضروری ہے: {error}"
-"Pixel" = "پکسل"
 "Pixel size next to the selection" = "انتخاب کے ساتھ پکسل سائز"
 "Place" = "جگہ"
 "Place clock" = "گھڑی رکھیں"
@@ -4883,7 +4880,6 @@
 "Speed test size" = "اسپیڈ ٹیسٹ کا سائز"
 "Split toward the pointer" = "پوائنٹر کی طرف تقسیم کریں"
 "Springs" = "اسپرنگز"
-"Square dots" = "مربع نقطے"
 "Squircle" = "اسکوئرکل"
 "Stack" = "اسٹیک"
 "Stacked" = "تہہ دار"
@@ -5530,7 +5526,6 @@
 "Turn a plugin off; it stops everything it runs" = "پلگ اِن آف کریں؛ یہ اپنی چلائی ہوئی ہر چیز روک دیتا ہے"
 "Turn a plugin on (a removed Mandara plugin is restored)" = "پلگ اِن آن کریں (ہٹایا گیا Mandara پلگ اِن بحال ہو جاتا ہے)"
 "Turn a slideshow option on or off" = "سلائیڈ شو کا کوئی اختیار آن یا آف کریں"
-"Turn every minute" = "ہر منٹ گھومے"
 "Turn it on below, or toggle it from quick settings" = "اسے نیچے آن کریں، یا فوری ترتیبات سے ٹوگل کریں"
 "Turn it on to connect your devices" = "اپنی ڈیوائسز جوڑنے کے لیے اسے آن کریں"
 "Turn it on to fade, lock, turn the screens off and sleep after the times below. Leave it off if hypridle or swayidle handles this." = "نیچے دیے گئے اوقات کے بعد دھندلانے، لاک کرنے، اسکرینز بند کرنے اور سلیپ کے لیے اسے آن کریں۔ اگر hypridle یا swayidle یہ کام کرتا ہے تو آف رہنے دیں۔"
@@ -5646,7 +5641,6 @@
 "Unknown state" = "نامعلوم حالت"
 "Unknown style {style}; see `wallgen styles`" = "نامعلوم انداز {style}؛ `wallgen styles` دیکھیں"
 "Unknown toggle {name}" = "نامعلوم ٹوگل {name}"
-"Unlit dots" = "بجھے نقطے"
 "Unload" = "اَن لوڈ کریں"
 "Unload a model from memory now, or every model with all" = "ماڈل کو ابھی میموری سے اَن لوڈ کریں، یا all سے ہر ماڈل"
 "Unloaded every model" = "ہر ماڈل اَن لوڈ ہو گیا"
@@ -7612,29 +7606,11 @@
 "{count} unread" = "{count} غیر مطالعہ شدہ"
 
 
-"Binary clock" = "ثنائی گھڑی"
-
 "Copies its appearance and position. Later desktop edits do not change this screen." = "اس کی شکل اور جگہ نقل کرتا ہے۔ بعد میں ڈیسک ٹاپ پر کی گئی تبدیلیاں اس اسکرین کو نہیں بدلیں گی۔"
 
 "Copy from desktop" = "ڈیسک ٹاپ سے نقل کریں"
 
 "Date ticket" = "تاریخ کا ٹکٹ"
-
-"Eight" = "آٹھ"
-
-"Eleven" = "گیارہ"
-
-"Five" = "پانچ"
-
-"Five past {hour}" = "{hour} بج کر پانچ منٹ"
-
-"Five to {hour}" = "{hour} بجنے میں پانچ منٹ"
-
-"Four" = "چار"
-
-"Glass tube clock" = "شیشے کی نلیوں والی گھڑی"
-
-"Half past {hour}" = "{hour} بج کر تیس منٹ"
 
 "Humidity rose" = "نمی کا گلاب"
 
@@ -7644,10 +7620,6 @@
 
 "Moon calendar" = "چاند کا کیلنڈر"
 
-"Nine" = "نو"
-
-"One" = "ایک"
-
 "Perpetual calendar" = "دائمی کیلنڈر"
 
 "Plasma's secure locker controls this screen. Custom lock widgets are available with Mandara's native locker on supported compositors." = "اس اسکرین کو پلازما کا محفوظ لاکر کنٹرول کرتا ہے۔ حسب ضرورت لاک ویجٹس معاون کمپوزیٹرز پر منڈارا کے مقامی لاکر کے ساتھ دستیاب ہیں۔"
@@ -7656,49 +7628,15 @@
 
 "Public weather location" = "موسم کا عوامی مقام"
 
-"Quarter past {hour}" = "سوا {hour}"
-
-"Quarter to {hour}" = "پونے {hour}"
-
-"Seven" = "سات"
-
-"Six" = "چھ"
-
-"Split-flap clock" = "پلٹنے والی تختیوں کی گھڑی"
-
-"Ten" = "دس"
-
-"Ten past {hour}" = "{hour} بج کر دس منٹ"
-
-"Ten to {hour}" = "{hour} بجنے میں دس منٹ"
-
 "The location you add here is public and allows weather requests on this screen. Studio previews do not contact the weather service." = "یہاں شامل کیا گیا مقام عوامی ہے اور اس اسکرین پر موسم کی درخواستوں کی اجازت دیتا ہے۔ اسٹوڈیو کے پیش منظر موسم کی سروس سے رابطہ نہیں کرتے۔"
 
 "Thermometer" = "تھرمامیٹر"
-
-"Three" = "تین"
-
-"Twelve" = "بارہ"
-
-"Twenty past {hour}" = "{hour} بج کر بیس منٹ"
-
-"Twenty to {hour}" = "{hour} بجنے میں بیس منٹ"
-
-"Twenty-five past {hour}" = "{hour} بج کر پچیس منٹ"
-
-"Twenty-five to {hour}" = "{hour} بجنے میں پچیس منٹ"
-
-"Two" = "دو"
 
 "Use this location publicly" = "اس مقام کو عوامی طور پر استعمال کریں"
 
 "Weather ribbon" = "موسم کی پٹی"
 
 "Widgets" = "ویجٹس"
-
-"Word clock" = "لفظوں والی گھڑی"
-
-"{hour} o'clock" = "پورے {hour} بجے"
 
 "Icon theme {theme} is installed" = "آئیکن تھیم {theme} نصب ہے"
 
@@ -9111,7 +9049,7 @@
 "A dark outline round the bar's items, panels, the launcher, the dock, notifications and cards; 0 keeps the hairline" = "بار کے آئٹمز، پینلز، لانچر، ڈاک، اطلاعات اور کارڈز کے گرد گہری آؤٹ لائن؛ 0 باریک لکیر برقرار رکھتا ہے"
 "A full-width bottom taskbar: the launcher and your apps centred, a stacked clock on the right" = "پوری چوڑائی کا نچلا ٹاسک بار: لانچر اور آپ کی ایپس درمیان میں، دائیں جانب تہہ دار گھڑی"
 "A macOS-style desktop: a slim menu bar on top, a magnifying dock below and a Spotlight-style search." = "macOS طرز کا ڈیسک ٹاپ: اوپر پتلا مینو بار، نیچے بڑا کرنے والا ڈاک اور Spotlight طرز کی تلاش۔"
-"A tram line of flower stops along the top and down the left, a split-flap clock and the music card." = "اوپر اور بائیں جانب نیچے تک پھولوں کے اسٹاپس والی ٹرام لائن، پلٹنے والی تختیوں کی گھڑی اور موسیقی کارڈ۔"
+"A tram line of flower stops along the top and down the left, stacked digits and the music card." = "اوپر اور بائیں جانب نیچے تک پھولوں کے اسٹاپس والی ٹرام لائن، اوپر تلے ہندسے اور موسیقی کارڈ۔"
 "Add a look from a file (checked strictly; nothing in it is run)" = "فائل سے لُک شامل کریں (سختی سے جانچی جاتی ہے؛ اس میں کچھ بھی چلایا نہیں جاتا)"
 "Amber light: a lantern of scalloped buttons hanging from the top and a ring clock in the middle." = "کہربائی روشنی: اوپر سے لٹکتی کنگورے دار بٹنوں کی لالٹین اور درمیان میں رِنگ گھڑی۔"
 "Apply a look, built-in or yours (your setup is saved first so it can be restored)" = "کوئی لُک لاگو کریں، بلٹ اِن یا اپنا (آپ کا سیٹ اپ پہلے محفوظ کیا جاتا ہے تاکہ بحال ہو سکے)"
@@ -9132,8 +9070,8 @@
 "Ink outlines" = "سیاہی کی آؤٹ لائنز"
 "List the one-click looks: the built-in ones and yours" = "ایک کلک والے لُکس دکھائیں: بلٹ اِن اور آپ کے اپنے"
 "Mandara Looks" = "Mandara لُکس"
-"No bar, only islands: rows of connected tiles floating under the top edge, an orbit clock, music and a calendar." = "کوئی بار نہیں، صرف آئی لینڈز: اوپری کنارے کے نیچے تیرتی جڑی ہوئی ٹائلز کی قطاریں، مداری گھڑی، موسیقی اور کیلنڈر۔"
-"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and a word clock." = "راستے میں کچھ نہیں: ایک ننھی گولی نما جو اوپری کنارے کو چھونے تک چھپی رہتی ہے، ہاٹ کارنرز اور الفاظ والی گھڑی۔"
+"No bar, only islands: rows of connected tiles floating under the top edge, a ring clock, music and a calendar." = "کوئی بار نہیں، صرف آئی لینڈز: اوپری کنارے کے نیچے تیرتی جڑی ہوئی ٹائلز کی قطاریں، رِنگ گھڑی، موسیقی اور کیلنڈر۔"
+"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and stacked digits." = "راستے میں کچھ نہیں: ایک ننھی گولی نما جو اوپری کنارے کو چھونے تک چھپی رہتی ہے، ہاٹ کارنرز اور اوپر تلے ہندسے۔"
 "One click sets the bar, its own desktop widgets, colors, fonts and roundness together; your own widgets and bar items stay. Change anything and it is kept as a look of your own. Your setup is saved first, so you can always go back. Looks never change your wallpaper." = "ایک کلک میں بار، اس کے اپنے ڈیسک ٹاپ ویجیٹس، رنگ، فونٹس اور گولائی ایک ساتھ سیٹ ہو جاتے ہیں؛ آپ کے اپنے ویجیٹس اور بار آئٹمز رہتے ہیں۔ کچھ بھی بدلیں تو وہ آپ کے اپنے لُک کے طور پر رکھ لیا جاتا ہے۔ آپ کا اپنا سیٹ اپ پہلے محفوظ ہوتا ہے، اس لیے آپ ہمیشہ واپس جا سکتے ہیں۔ لُکس کبھی آپ کا وال پیپر نہیں بدلتے۔"
 "Only a wide rail of flower buttons in a coral screen frame, giant numerals and a calendar." = "مرجانی اسکرین فریم میں صرف پھولوں کے بٹنوں کی چوڑی ریل، بہت بڑے ہندسے اور کیلنڈر۔"
 "Paper and ink for focused work: the productive bar at the bottom with tasks, notes and a focus timer." = "توجہ والے کام کے لیے کاغذ اور سیاہی: نیچے کاموں، نوٹس اور فوکس ٹائمر کے ساتھ نتیجہ خیز بار۔"
@@ -10149,12 +10087,12 @@
 "Do what a click on a desktop widget does: flip a toggle, control the media, open a shortcut…" = "وہ کریں جو ڈیسک ٹاپ ویجٹ پر کلک کرتا ہے: ٹوگل پلٹیں، میڈیا کنٹرول کریں، شارٹ کٹ کھولیں…"
 "Each one is its own small surface, created only while it shows." = "ہر ایک اپنی چھوٹی سطح ہے، جو صرف دکھائی دینے پر بنتی ہے۔"
 "Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock." = "اظہاراتی: پوری اسکرین فریم شدہ، گول بٹن، ایک کنگرہ دار ریل اور ایک سادہ گھڑی۔"
-"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, orbits, and the depth clock behind the wallpaper's subject" = "ڈیسک ٹاپ پر نمایاں گھڑیاں: ینالاگ اور کوکی ڈائل، نقطہ میٹرکس، ہندسوں کے خانے، ایک جھکی ہوئی HUD، مدار اور وال پیپر کے موضوع کے پیچھے گہرائی والی گھڑی"
+"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the depth clock behind the wallpaper's subject" = "ڈیسک ٹاپ پر نمایاں گھڑیاں: ینالاگ اور کوکی ڈائل، نقطہ میٹرکس، ہندسوں کے خانے، ایک جھکی ہوئی HUD اور وال پیپر کے موضوع کے پیچھے گہرائی والی گھڑی"
 "Midnight violet: a side bar framing the screen, a minimal clock and a calendar." = "نصف شب جامنی: ایک سائیڈ بار جو اسکرین کو فریم کرتا ہے، ایک سادہ گھڑی اور ایک کیلنڈر۔"
 "Monochrome ink: a hairline bar dense with stats, a minimal clock and a calendar." = "یک رنگی سیاہی: اعدادوشمار سے بھری باریک بار، ایک سادہ گھڑی اور ایک کیلنڈر۔"
 "Open sea: one tiny pill clock in the middle." = "کھلا سمندر: درمیان میں ایک چھوٹی سی گولی نما گھڑی۔"
 "Rose evening glass: stacked clock, media card and glass pills." = "شام کا گلابی شیشہ: تہہ دار گھڑی، میڈیا کارڈ اور شیشے کی گولیاں۔"
-"Terminal green: a monospace status line of stat blocks and a pixel clock." = "ٹرمینل سبز: شماریاتی بلاکس کی یک فاصلہ حیثیت لائن اور ایک پکسل گھڑی۔"
+"Terminal green: a monospace status line of stat blocks and a dot-matrix clock." = "ٹرمینل سبز: شماریاتی بلاکس کی یک فاصلہ حیثیت لائن اور ایک ڈاٹ میٹرکس گھڑی۔"
 "Three floating docks along the bottom like a bridge's arches and an analog clock." = "نیچے تیرتے تین ڈاکس جیسے پل کے محراب اور ایک ینالاگ گھڑی۔"
 "Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates and AI usage" = "آپ کی مشین ایک نظر میں، اسکرین وقت، اگلی نماز، ایک تلاش خانہ، آپ کا GitHub سال، شرح مبادلہ اور AI استعمال"
 "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…" = "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…"

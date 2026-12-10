@@ -269,7 +269,7 @@ A tonal field with an underline that thickens in the accent colour
 A tonal surface with a soft rim of light
 A top hit, then results under headings by kind: Applications, Actions & settings, Files…
 A topographic map with tinted terrain
-A tram line of flower stops along the top and down the left, a split-flap clock and the music card.
+A tram line of flower stops along the top and down the left, stacked digits and the music card.
 A trap or a timeout stops only that plugin, until it is reloaded
 A variation of my recipe
 A video wallpaper keeps its current frame while windows hide the desktop
@@ -880,7 +880,6 @@ Between focus sessions
 Between the others
 Between the sides
 Bigger images aren't recorded
-Binary clock
 Bind Alt+Tab
 Bitrate
 Bits · Mb/s
@@ -951,7 +950,6 @@ Bounce for attention
 Bounce only while music plays
 Bouncy
 Box
-Box shape
 Break every
 Break's over
 Breath period
@@ -2159,12 +2157,10 @@ Effect
 Effect strength
 Effects
 Egyptian
-Eight
 Eject
 Eldritch
 Elevated
 Elevation tint
-Eleven
 Emerald
 Emoji
 Emoji in plain searches
@@ -2494,9 +2490,6 @@ Fit
 Fit & effects
 Fit the buttons
 Fits in
-Five
-Five past {hour}
-Five to {hour}
 Fix the errors in the plan first.
 Fixed
 Fixed schedule: end of the night
@@ -2672,7 +2665,6 @@ Formats
 Formats, tonal ramp and WCAG contrast of a color
 Found
 Found by: {evidence}
-Four
 Frame rate
 Frame rate limit
 Frame thickness
@@ -2816,7 +2808,6 @@ Glass pill
 Glass pills
 Glass pills and island: their corners. Edge frame: the hover chips, and the frame's ends when it floats
 Glass rim
-Glass tube clock
 Glitch
 Global
 Gloss
@@ -2869,7 +2860,6 @@ Hairline
 Hairline and micro pill only
 Hairline style only
 Hairlines between apps, recent apps and the right side
-Half past {hour}
 Halftone
 Halftone cover
 Halftone dots
@@ -2906,7 +2896,7 @@ Height of each cell in the bar's task light
 Height on the screen
 Height when attached
 Helper
-Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, orbits, and the depth clock behind the wallpaper's subject
+Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the depth clock behind the wallpaper's subject
 Hibernate
 Hidden
 Hidden apps
@@ -4347,7 +4337,6 @@ Night light state, schedule and next change (JSON)
 Night light uses wlr-gamma-control, which MangoWM, Hyprland and Sway offer. Niri doesn't implement it yet; there, use its own settings or a tool built for it.
 Night light: on (warm now and follow the schedule), off, toggle until the next change, or auto (drop the toggle)
 Night temperature
-Nine
 Niri
 Niri, Umbriel
 NixOS
@@ -4395,7 +4384,7 @@ No apps match “{query}”
 No articles yet
 No audio server
 No bar, just rows of connected tiles under the top edge
-No bar, only islands: rows of connected tiles floating under the top edge, an orbit clock, music and a calendar.
+No bar, only islands: rows of connected tiles floating under the top edge, a ring clock, music and a calendar.
 No battery
 No blur
 No boot entry chosen
@@ -4681,7 +4670,7 @@ Nothing here matches “{query}”
 Nothing here matches “{query}”.
 Nothing here yet
 Nothing in that drop can be kept
-Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and a word clock.
+Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and stacked digits.
 Nothing in this session starts these yet: turn on “Mandara starts these at login”, or start them from your compositor config.
 Nothing in your compositor config fights Mandara
 Nothing installed by Mandara yet
@@ -4819,7 +4808,6 @@ On-Screen Displays
 On-screen displays
 Once per login, when KeePassXC is running with a locked database, Mandara's dialog asks for its password
 Once per session
-One
 One app's screen time over the last seven days
 One button per app
 One centered island that morphs
@@ -4989,7 +4977,6 @@ Options as pills on one soft track
 Or right-click the desktop and choose Edit desktop
 Or type a site's address in the launcher and choose Subscribe in Feeds.
 Orange
-Orbit
 Order
 Order inside each list (open tasks stay above done ones)
 Order of results without a search
@@ -5225,7 +5212,6 @@ Pinned, it stays and windows tile beside it; unpinned, it slides away and comes 
 Pinned, running and recent apps, stacks and the Trash on a glass strip at the screen edge. Right-click an icon for its windows and Options; drag icons to reorder, or away from the dock to remove them.
 Pipe each capture (PNG on stdin) to a command, e.g. satty -f -
 PipeWire (pipewire-pulse) or PulseAudio must be running: {error}
-Pixel
 Pixel icons in the style of Windows 98 Second Edition
 Pixel size next to the selection
 Place
@@ -5463,8 +5449,6 @@ Qibla
 Qt (qt5ct / qt6ct)
 Qt 5 / 6 (qt6ct, qt5ct)
 Quality
-Quarter past {hour}
-Quarter to {hour}
 Queried once when the panel opens; must answer with the address as plain text
 Queued
 Queues a Mandara command, the same ones as mandara msg.
@@ -6326,7 +6310,6 @@ Settings in Studio
 Settings:        mandara studio
 Settings: {title}
 Setup
-Seven
 Sha'ban
 Shaded
 Shadow
@@ -6542,7 +6525,6 @@ Silk sheen
 Silk threads drifting along a flow field
 Simulate
 Since the link came up
-Six
 Size
 Size & placement
 Size badge
@@ -6676,7 +6658,6 @@ Splash
 Split horizontally
 Split toward the pointer
 Split vertically
-Split-flap clock
 Spoiler
 Spoilers
 Spring feel
@@ -6684,7 +6665,6 @@ Springs
 Springs, speed and reduced motion
 Square
 Square buttons, round toggles and fine outlines
-Square dots
 Squircle
 Stack
 Stacked
@@ -6999,14 +6979,11 @@ Temperatures shown
 Template document
 Template sources
 Templates
-Ten
-Ten past {hour}
 Ten rounded steps
 Ten rounded steps that fill one after another
-Ten to {hour}
 Terminal
 Terminal colors follow the theme
-Terminal green: a monospace status line of stat blocks and a pixel clock.
+Terminal green: a monospace status line of stat blocks and a dot-matrix clock.
 Terminals
 Terrain scale
 Tertiary
@@ -7681,7 +7658,6 @@ This week {used} of {budget} ({percent}%)
 This workspace only
 Those presets also set matching window animations in your compositor's Mandara drop-in
 Thread fade
-Three
 Three floating docks along the bottom like a bridge's arches and an analog clock.
 Three floating docks of squircle tiles spanning the bottom like a bridge's arches
 Threshold for peripherals (per-device overrides in config.toml under [power.device_thresholds])
@@ -7850,7 +7826,6 @@ Turn Mandara's idle stages (fade, lock, screens off, sleep) on or off
 Turn a plugin off; it stops everything it runs
 Turn a plugin on (a removed Mandara plugin is restored)
 Turn a slideshow option on or off
-Turn every minute
 Turn it on below, or toggle it from quick settings
 Turn it on to connect your devices
 Turn it on to fade, lock, turn the screens off and sleep after the times below. Leave it off if hypridle or swayidle handles this.
@@ -7901,14 +7876,8 @@ Turn the wallpaper slideshow on or off, or set its interval (minutes, or 30m, 2h
 Turning on and off
 Turning on and off, including automatically
 Turning the launcher on, dimming the screen, the keyboard and how apps start
-Twelve
 Twelve looks, each with its own controls. Previews use your palette and seed.
-Twenty past {hour}
-Twenty to {hour}
-Twenty-five past {hour}
-Twenty-five to {hour}
 Twilight angles
-Two
 Two fingers
 Two-factor codes (TOTP / HOTP) stored in your keyring
 Two-tone hands
@@ -8015,7 +7984,6 @@ Unknown state
 Unknown style {style}; see `wallgen styles`
 Unknown target {target}; expected menu, splash or limine
 Unknown toggle {name}
-Unlit dots
 Unload
 Unload a model from memory now, or every model with all
 Unloaded every model
@@ -8488,7 +8456,6 @@ With your approval each time: backs up and changes the boot menu and splash file
 With your password through Mandara Login (not autologin). Each keyring's password must be your login password.
 Without your own Reddit app, Mandara reads Reddit's public feeds: one request a minute, and no scores, comment counts or reply threads.
 Won't join automatically
-Word clock
 Working day ends
 Working day starts
 Working out the plan with your system…
@@ -9381,7 +9348,6 @@ your default
 {hours} h ago
 {hours} h {minutes} min
 {hours}h {minutes}m
-{hour} o'clock
 {h} h {m} min
 {h}h {m}m
 {id} isn't a backup (see `boot status`)

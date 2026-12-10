@@ -755,7 +755,6 @@
 "Bottom-right corner, or two fingers" = "Sudut kanan bawah, atau dua jari"
 "Bounce for attention" = "Memantul untuk minta perhatian"
 "Box" = "Kotak"
-"Box shape" = "Bentuk kotak"
 "Break every" = "Istirahat setiap"
 "Break's over" = "Istirahat selesai"
 "BreezeX cursors recolored in the Rosé Pine palette" = "Kursor BreezeX dengan warna palet Rosé Pine"
@@ -3663,7 +3662,6 @@
 "Optional: clean up leftovers" = "Opsional: bersihkan sisa-sisa"
 "Options" = "Opsi"
 "Or right-click the desktop and choose Edit desktop" = "Atau klik kanan desktop lalu pilih Edit desktop"
-"Orbit" = "Orbit"
 "Order" = "Urutan"
 "Order inside each list (open tasks stay above done ones)" = "Urutan di dalam tiap daftar (tugas terbuka tetap di atas yang selesai)"
 "Order of results without a search" = "Urutan hasil tanpa pencarian"
@@ -3838,7 +3836,6 @@
 "Pinned, running and recent apps, stacks and the Trash on a glass strip at the screen edge. Right-click an icon for its windows and Options; drag icons to reorder, or away from the dock to remove them." = "Aplikasi yang disematkan, berjalan, dan terbaru, tumpukan, serta Tempat Sampah pada strip kaca di tepi layar. Klik kanan ikon untuk jendelanya dan Opsi; seret ikon untuk mengubah urutan, atau seret keluar dari dok untuk menghapusnya."
 "Pipe each capture (PNG on stdin) to a command, e.g. satty -f -" = "Salurkan tiap tangkapan (PNG di stdin) ke sebuah perintah, mis. satty -f -"
 "PipeWire (pipewire-pulse) or PulseAudio must be running: {error}" = "PipeWire (pipewire-pulse) atau PulseAudio harus berjalan: {error}"
-"Pixel" = "Piksel"
 "Pixel size next to the selection" = "Ukuran piksel di samping pilihan"
 "Place" = "Tempat"
 "Place clock" = "Letakkan jam"
@@ -4882,7 +4879,6 @@
 "Speed test size" = "Ukuran uji kecepatan"
 "Split toward the pointer" = "Bagi ke arah penunjuk"
 "Springs" = "Pegas"
-"Square dots" = "Titik persegi"
 "Squircle" = "Squircle"
 "Stack" = "Tumpukan"
 "Stacked" = "Bertumpuk"
@@ -5529,7 +5525,6 @@
 "Turn a plugin off; it stops everything it runs" = "Nonaktifkan plugin; semua yang dijalankannya berhenti"
 "Turn a plugin on (a removed Mandara plugin is restored)" = "Aktifkan plugin (plugin Mandara yang dihapus akan dipulihkan)"
 "Turn a slideshow option on or off" = "Aktifkan atau nonaktifkan opsi tayangan slide"
-"Turn every minute" = "Putar setiap menit"
 "Turn it on below, or toggle it from quick settings" = "Aktifkan di bawah, atau alihkan dari pengaturan cepat"
 "Turn it on to connect your devices" = "Aktifkan untuk menghubungkan perangkat Anda"
 "Turn it on to fade, lock, turn the screens off and sleep after the times below. Leave it off if hypridle or swayidle handles this." = "Aktifkan untuk meredupkan, mengunci, mematikan layar, dan tidur setelah waktu di bawah. Biarkan nonaktif jika hypridle atau swayidle sudah menanganinya."
@@ -5645,7 +5640,6 @@
 "Unknown state" = "Status tidak dikenal"
 "Unknown style {style}; see `wallgen styles`" = "Gaya {style} tidak dikenal; lihat `wallgen styles`"
 "Unknown toggle {name}" = "Sakelar {name} tidak dikenal"
-"Unlit dots" = "Titik padam"
 "Unload" = "Bongkar"
 "Unload a model from memory now, or every model with all" = "Bongkar model dari memori sekarang, atau semua model dengan all"
 "Unloaded every model" = "Semua model dibongkar"
@@ -7612,29 +7606,11 @@
 "{count} unread" = "{count} belum dibaca"
 
 
-"Binary clock" = "Jam biner"
-
 "Copies its appearance and position. Later desktop edits do not change this screen." = "Menyalin tampilan dan posisinya. Perubahan desktop setelahnya tidak mengubah layar ini."
 
 "Copy from desktop" = "Salin dari desktop"
 
 "Date ticket" = "Tiket tanggal"
-
-"Eight" = "Delapan"
-
-"Eleven" = "Sebelas"
-
-"Five" = "Lima"
-
-"Five past {hour}" = "{hour} lewat lima"
-
-"Five to {hour}" = "{hour} kurang lima"
-
-"Four" = "Empat"
-
-"Glass tube clock" = "Jam tabung kaca"
-
-"Half past {hour}" = "{hour} lewat tiga puluh"
 
 "Humidity rose" = "Bunga kelembapan"
 
@@ -7644,10 +7620,6 @@
 
 "Moon calendar" = "Kalender bulan"
 
-"Nine" = "Sembilan"
-
-"One" = "Satu"
-
 "Perpetual calendar" = "Kalender abadi"
 
 "Plasma's secure locker controls this screen. Custom lock widgets are available with Mandara's native locker on supported compositors." = "Pengunci aman Plasma mengendalikan layar ini. Widget kunci khusus tersedia dengan pengunci asli Mandara pada kompositor yang didukung."
@@ -7656,49 +7628,15 @@
 
 "Public weather location" = "Lokasi cuaca publik"
 
-"Quarter past {hour}" = "{hour} lewat seperempat"
-
-"Quarter to {hour}" = "{hour} kurang seperempat"
-
-"Seven" = "Tujuh"
-
-"Six" = "Enam"
-
-"Split-flap clock" = "Jam papan lipat"
-
-"Ten" = "Sepuluh"
-
-"Ten past {hour}" = "{hour} lewat sepuluh"
-
-"Ten to {hour}" = "{hour} kurang sepuluh"
-
 "The location you add here is public and allows weather requests on this screen. Studio previews do not contact the weather service." = "Lokasi yang ditambahkan di sini bersifat publik dan mengizinkan permintaan cuaca pada layar ini. Pratinjau Studio tidak menghubungi layanan cuaca."
 
 "Thermometer" = "Termometer"
-
-"Three" = "Tiga"
-
-"Twelve" = "Dua belas"
-
-"Twenty past {hour}" = "{hour} lewat dua puluh"
-
-"Twenty to {hour}" = "{hour} kurang dua puluh"
-
-"Twenty-five past {hour}" = "{hour} lewat dua puluh lima"
-
-"Twenty-five to {hour}" = "{hour} kurang dua puluh lima"
-
-"Two" = "Dua"
 
 "Use this location publicly" = "Gunakan lokasi ini secara publik"
 
 "Weather ribbon" = "Pita cuaca"
 
 "Widgets" = "Widget"
-
-"Word clock" = "Jam kata"
-
-"{hour} o'clock" = "Tepat {hour}"
 
 "Icon theme {theme} is installed" = "Tema ikon {theme} terpasang"
 
@@ -9111,7 +9049,7 @@
 "A dark outline round the bar's items, panels, the launcher, the dock, notifications and cards; 0 keeps the hairline" = "Garis tepi gelap di sekitar item bilah, panel, peluncur, dok, notifikasi, dan kartu; 0 mempertahankan garis tipis"
 "A full-width bottom taskbar: the launcher and your apps centred, a stacked clock on the right" = "Bilah tugas bawah selebar layar: peluncur dan aplikasi Anda di tengah, jam bertumpuk di kanan"
 "A macOS-style desktop: a slim menu bar on top, a magnifying dock below and a Spotlight-style search." = "Desktop bergaya macOS: bilah menu ramping di atas, dok yang membesar di bawah, dan pencarian bergaya Spotlight."
-"A tram line of flower stops along the top and down the left, a split-flap clock and the music card." = "Jalur trem berhalte bunga di sepanjang atas dan turun di kiri, jam split-flap, dan kartu musik."
+"A tram line of flower stops along the top and down the left, stacked digits and the music card." = "Jalur trem berhalte bunga di sepanjang atas dan turun di kiri, angka bertumpuk, dan kartu musik."
 "Add a look from a file (checked strictly; nothing in it is run)" = "Tambahkan gaya dari file (diperiksa ketat; tidak ada isinya yang dijalankan)"
 "Amber light: a lantern of scalloped buttons hanging from the top and a ring clock in the middle." = "Cahaya kuning sawo: lentera tombol berlekuk yang menggantung dari atas dan jam cincin di tengah."
 "Apply a look, built-in or yours (your setup is saved first so it can be restored)" = "Terapkan gaya, bawaan atau milik Anda (pengaturan Anda disimpan dulu agar dapat dipulihkan)"
@@ -9132,8 +9070,8 @@
 "Ink outlines" = "Garis tinta"
 "List the one-click looks: the built-in ones and yours" = "Tampilkan gaya sekali klik: bawaan dan milik Anda"
 "Mandara Looks" = "Gaya Mandara"
-"No bar, only islands: rows of connected tiles floating under the top edge, an orbit clock, music and a calendar." = "Tanpa bilah, hanya island: deretan ubin tersambung melayang di bawah tepi atas, jam orbit, musik, dan kalender."
-"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and a word clock." = "Tak ada yang menghalangi: satu pil mungil yang bersembunyi sampai Anda menyentuh tepi atas, sudut aktif, dan jam kata."
+"No bar, only islands: rows of connected tiles floating under the top edge, a ring clock, music and a calendar." = "Tanpa bilah, hanya island: deretan ubin tersambung melayang di bawah tepi atas, jam cincin, musik, dan kalender."
+"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and stacked digits." = "Tak ada yang menghalangi: satu pil mungil yang bersembunyi sampai Anda menyentuh tepi atas, sudut aktif, dan angka bertumpuk."
 "One click sets the bar, its own desktop widgets, colors, fonts and roundness together; your own widgets and bar items stay. Change anything and it is kept as a look of your own. Your setup is saved first, so you can always go back. Looks never change your wallpaper." = "Satu klik mengatur bilah, widget desktop miliknya, warna, font, dan kebulatan sekaligus; widget dan item bilah milik Anda tetap ada. Ubah apa saja dan hasilnya disimpan sebagai gaya Anda sendiri. Pengaturan Anda disimpan lebih dulu, jadi Anda selalu bisa kembali. Gaya tidak pernah mengubah wallpaper Anda."
 "Only a wide rail of flower buttons in a coral screen frame, giant numerals and a calendar." = "Hanya rel lebar berisi tombol bunga dalam bingkai layar koral, angka raksasa, dan kalender."
 "Paper and ink for focused work: the productive bar at the bottom with tasks, notes and a focus timer." = "Kertas dan tinta untuk kerja fokus: bilah produktif di bawah dengan tugas, catatan, dan pengatur waktu fokus."
@@ -10149,12 +10087,12 @@
 "Do what a click on a desktop widget does: flip a toggle, control the media, open a shortcut…" = "Lakukan apa yang dilakukan klik pada widget desktop: membalik sakelar, mengontrol media, membuka pintasan…"
 "Each one is its own small surface, created only while it shows." = "Masing-masing adalah permukaannya sendiri yang kecil, dibuat hanya selagi terlihat."
 "Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock." = "Ekspresif: seluruh layar berbingkai, tombol bulat, rel bergelombang, dan jam minimalis."
-"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, orbits, and the depth clock behind the wallpaper's subject" = "Jam utama di desktop: dial analog dan kue, matriks titik, kotak digit, HUD miring, orbit, dan jam kedalaman di belakang subjek wallpaper"
+"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the depth clock behind the wallpaper's subject" = "Jam utama di desktop: dial analog dan kue, matriks titik, kotak digit, HUD miring dan jam kedalaman di belakang subjek wallpaper"
 "Midnight violet: a side bar framing the screen, a minimal clock and a calendar." = "Ungu tengah malam: bilah sisi yang membingkai layar, jam minimalis, dan kalender."
 "Monochrome ink: a hairline bar dense with stats, a minimal clock and a calendar." = "Tinta monokrom: bilah rambut padat statistik, jam minimalis, dan kalender."
 "Open sea: one tiny pill clock in the middle." = "Laut terbuka: jam pil kecil di tengah."
 "Rose evening glass: stacked clock, media card and glass pills." = "Kaca senja mawar: jam bertumpuk, kartu media, dan pil kaca."
-"Terminal green: a monospace status line of stat blocks and a pixel clock." = "Hijau terminal: garis status monospace dari blok statistik dan jam piksel."
+"Terminal green: a monospace status line of stat blocks and a dot-matrix clock." = "Hijau terminal: garis status monospace dari blok statistik dan jam piksel."
 "Three floating docks along the bottom like a bridge's arches and an analog clock." = "Tiga dock mengambang di bawah seperti lengkungan jembatan dan jam analog."
 "Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates and AI usage" = "Mesin Anda sekilas, waktu layar, doa berikutnya, bidang pencarian, tahun GitHub Anda, nilai tukar, dan penggunaan AI"
 "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…" = "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…"

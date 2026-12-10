@@ -6206,7 +6206,6 @@
 "Blade" = "刀形"
 "Bluetooth isn't available" = "蓝牙不可用"
 "Box" = "方框"
-"Box shape" = "方框形状"
 "Bubble" = "气泡"
 "Caption" = "说明文字"
 "Chamfer" = "切角"
@@ -6258,14 +6257,12 @@
 "Numbers" = "数字"
 "Numerals strength" = "数字浓度"
 "Optional, e.g. SYS.CLOCK // الساعة" = "可选，例如 SYS.CLOCK // الساعة"
-"Orbit" = "轨道"
 "Outline" = "描边"
 "Outline colour" = "描边颜色"
 "Paper" = "纸张"
 "Pentagon" = "五边形"
 "Petals" = "花瓣"
 "Pick a plate or an outline to see the shape." = "选择底板或描边以查看形状。"
-"Pixel" = "像素"
 "Polaroid" = "拍立得"
 "Progress" = "进度"
 "Rectangle" = "矩形"
@@ -6282,7 +6279,6 @@
 "Slanted HUD" = "倾斜 HUD"
 "Soft" = "柔和"
 "Sound isn't available" = "声音不可用"
-"Square dots" = "方形点"
 "Squircle" = "超椭圆"
 "Stacked digits" = "堆叠数字"
 "Stacked digits in a thin frame with a header" = "带标题细框中的堆叠数字"
@@ -6292,12 +6288,10 @@
 "Ticks" = "刻度线"
 "Time in a shape" = "形状中的时间"
 "Torn paper" = "撕纸边"
-"Turn every minute" = "每分钟转动"
 "Turn the dial" = "旋转表盘"
 "Under the dial" = "表盘下方"
 "Unknown level {name}" = "未知的级别 {name}"
 "Unknown toggle {name}" = "未知的开关 {name}"
-"Unlit dots" = "未亮点"
 "Waning crescent" = "残月"
 "Waning gibbous" = "亏凸月"
 "Washi tape" = "和纸胶带"
@@ -7851,29 +7845,11 @@
 "{count} unread" = "{count} 条未读"
 
 
-"Binary clock" = "二进制时钟"
-
 "Copies its appearance and position. Later desktop edits do not change this screen." = "复制其外观和位置。之后对桌面的修改不会改变此屏幕。"
 
 "Copy from desktop" = "从桌面复制"
 
 "Date ticket" = "日期票卡"
-
-"Eight" = "八"
-
-"Eleven" = "十一"
-
-"Five" = "五"
-
-"Five past {hour}" = "{hour}点五分"
-
-"Five to {hour}" = "差五分{hour}点"
-
-"Four" = "四"
-
-"Glass tube clock" = "玻璃管时钟"
-
-"Half past {hour}" = "{hour}点半"
 
 "Humidity rose" = "湿度玫瑰"
 
@@ -7883,10 +7859,6 @@
 
 "Moon calendar" = "月相日历"
 
-"Nine" = "九"
-
-"One" = "一"
-
 "Perpetual calendar" = "万年历"
 
 "Plasma's secure locker controls this screen. Custom lock widgets are available with Mandara's native locker on supported compositors." = "此屏幕由 Plasma 的安全锁屏程序控制。自定义锁屏组件可在受支持合成器上配合 Mandara 的原生锁屏程序使用。"
@@ -7895,49 +7867,15 @@
 
 "Public weather location" = "公开天气位置"
 
-"Quarter past {hour}" = "{hour}点一刻"
-
-"Quarter to {hour}" = "差一刻{hour}点"
-
-"Seven" = "七"
-
-"Six" = "六"
-
-"Split-flap clock" = "翻牌时钟"
-
-"Ten" = "十"
-
-"Ten past {hour}" = "{hour}点十分"
-
-"Ten to {hour}" = "差十分{hour}点"
-
 "The location you add here is public and allows weather requests on this screen. Studio previews do not contact the weather service." = "在此添加的位置是公开的，并允许此屏幕请求天气数据。Studio 预览不会连接天气服务。"
 
 "Thermometer" = "温度计"
-
-"Three" = "三"
-
-"Twelve" = "十二"
-
-"Twenty past {hour}" = "{hour}点二十分"
-
-"Twenty to {hour}" = "差二十分{hour}点"
-
-"Twenty-five past {hour}" = "{hour}点二十五分"
-
-"Twenty-five to {hour}" = "差二十五分{hour}点"
-
-"Two" = "二"
 
 "Use this location publicly" = "公开使用此位置"
 
 "Weather ribbon" = "天气条带"
 
 "Widgets" = "组件"
-
-"Word clock" = "文字时钟"
-
-"{hour} o'clock" = "{hour}点整"
 
 "Icon theme {theme} is installed" = "图标主题 {theme} 已安装"
 
@@ -9350,7 +9288,7 @@
 "A dark outline round the bar's items, panels, the launcher, the dock, notifications and cards; 0 keeps the hairline" = "在状态栏项目、面板、启动器、停靠栏、通知和卡片周围加深色描边；0 保留细线"
 "A full-width bottom taskbar: the launcher and your apps centred, a stacked clock on the right" = "通栏底部任务栏：启动器和你的应用居中，右侧为叠放式时钟"
 "A macOS-style desktop: a slim menu bar on top, a magnifying dock below and a Spotlight-style search." = "macOS 风格桌面：顶部细菜单栏，底部放大停靠栏，以及 Spotlight 风格的搜索。"
-"A tram line of flower stops along the top and down the left, a split-flap clock and the music card." = "沿顶部并向左侧延伸的一条花朵站点电车线、翻牌时钟和音乐卡片。"
+"A tram line of flower stops along the top and down the left, stacked digits and the music card." = "沿顶部并向左侧延伸的一条花朵站点电车线、堆叠数字和音乐卡片。"
 "Add a look from a file (checked strictly; nothing in it is run)" = "从文件添加外观（严格检查；其中任何内容都不会运行）"
 "Amber light: a lantern of scalloped buttons hanging from the top and a ring clock in the middle." = "琥珀之光：从顶部垂挂的扇贝形按钮灯笼，中间是环形时钟。"
 "Apply a look, built-in or yours (your setup is saved first so it can be restored)" = "应用外观，内置的或你自己的（会先保存你的设置，以便恢复）"
@@ -9371,8 +9309,8 @@
 "Ink outlines" = "墨线描边"
 "List the one-click looks: the built-in ones and yours" = "列出一键外观：内置的和你自己的"
 "Mandara Looks" = "Mandara 外观"
-"No bar, only islands: rows of connected tiles floating under the top edge, an orbit clock, music and a calendar." = "没有状态栏，只有岛屿：在顶边下方漂浮的一排排相连方块、轨道时钟、音乐和日历。"
-"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and a word clock." = "毫无阻碍：一个小胶囊，直到你触碰顶边才出现，还有热角和文字时钟。"
+"No bar, only islands: rows of connected tiles floating under the top edge, a ring clock, music and a calendar." = "没有状态栏，只有岛屿：在顶边下方漂浮的一排排相连方块、圆环时钟、音乐和日历。"
+"Nothing in the way: one tiny pill that hides until you touch the top edge, hot corners and stacked digits." = "毫无阻碍：一个小胶囊，直到你触碰顶边才出现，还有热角和堆叠数字。"
 "One click sets the bar, its own desktop widgets, colors, fonts and roundness together; your own widgets and bar items stay. Change anything and it is kept as a look of your own. Your setup is saved first, so you can always go back. Looks never change your wallpaper." = "一键同时设置状态栏、它自带的桌面小组件、颜色、字体和圆角；你自己的小组件和状态栏项目会保留。任何改动都会保存为你自己的外观。会先保存你的设置，随时可以恢复。外观绝不会更改你的壁纸。"
 "Only a wide rail of flower buttons in a coral screen frame, giant numerals and a calendar." = "珊瑚色屏幕边框中只有一条宽大的花朵按钮侧栏，巨大的数字和日历。"
 "Paper and ink for focused work: the productive bar at the bottom with tasks, notes and a focus timer." = "专注工作的纸与墨：底部的高效状态栏，带任务、笔记和专注计时器。"
@@ -10385,12 +10323,12 @@
 "Do what a click on a desktop widget does: flip a toggle, control the media, open a shortcut…" = "做桌面小组件点击能做的事：切换开关、控制媒体、打开快捷方式…"
 "Each one is its own small surface, created only while it shows." = "每张都是独立的小表面，仅在显示时创建。"
 "Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock." = "Expressive：整个屏幕带边框、圆形按钮、扇形边导轨和极简时钟。"
-"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, orbits, and the depth clock behind the wallpaper's subject" = "桌面主角时钟：模拟与饼干表盘、点阵、数字盒、倾斜 HUD、轨道，以及壁纸主体后方的景深时钟"
+"Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the depth clock behind the wallpaper's subject" = "桌面主角时钟：模拟与饼干表盘、点阵、数字盒、倾斜 HUD，以及壁纸主体后方的景深时钟"
 "Midnight violet: a side bar framing the screen, a minimal clock and a calendar." = "午夜紫：框住屏幕的侧边栏、极简时钟和日历。"
 "Monochrome ink: a hairline bar dense with stats, a minimal clock and a calendar." = "单色墨：密集统计的发丝栏、极简时钟和日历。"
 "Open sea: one tiny pill clock in the middle." = "开阔海：中间一座小小的胶囊时钟。"
 "Rose evening glass: stacked clock, media card and glass pills." = "晚霞玫瑰玻璃：堆叠时钟、媒体卡和玻璃胶囊。"
-"Terminal green: a monospace status line of stat blocks and a pixel clock." = "终端绿：由统计块组成的等宽状态行和像素时钟。"
+"Terminal green: a monospace status line of stat blocks and a dot-matrix clock." = "终端绿：由统计块组成的等宽状态行和点阵时钟。"
 "Three floating docks along the bottom like a bridge's arches and an analog clock." = "底部三座浮动坞，如桥梁拱门，还有一座模拟时钟。"
 "Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates and AI usage" = "一览你的机器、屏幕时间、下一次祈祷、搜索框、你的 GitHub 年份、汇率和 AI 用量"
 "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…" = "toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…"

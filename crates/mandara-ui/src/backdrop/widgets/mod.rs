@@ -14,7 +14,6 @@
 
 mod cache_key;
 pub mod actions;
-pub mod clock_cards;
 pub mod date_cards;
 pub mod datecal;
 pub mod draw;
@@ -807,7 +806,7 @@ pub fn clock_strings(now: &DateTime<Local>, c: &ClockWidget, h24: bool, weather:
     };
     // These faces' hours balance better as two digits (the stacked
     // headline's two rows want the same width at every morning hour).
-    let padded = matches!(c.face, ClockFace::DotMatrix | ClockFace::Pixel | ClockFace::Boxes | ClockFace::Numerals | ClockFace::Headline);
+    let padded = matches!(c.face, ClockFace::DotMatrix | ClockFace::Boxes | ClockFace::Numerals | ClockFace::Headline);
     let hours = if h24 { format!("{h:02}") } else if padded { format!("{h12:02}") } else { h12.to_string() };
     let minutes = format!("{m:02}");
     let date = now.date_naive();

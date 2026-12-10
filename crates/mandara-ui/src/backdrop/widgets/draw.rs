@@ -354,7 +354,10 @@ fn draw(pm: &mut PixmapMut<'_>, text: &mut TextPainter, m: &Mark, (dx, dy): (f32
     match &m.kind {
         MarkKind::Text { text: s, style, x, y, .. } => {
             let font = Font { family: family(fonts, style.role), size: style.size, weight: style.weight, tabular: true, tracking: style.tracking };
-            text.draw(pm, s, &font, x + dx, y + dy, color, alpha);
+            // `trim_top` (the stacked digits' top leading) lifts the
+            // glyphs above the mark's top; every pass through this
+            // `draw` — main, shadow and glow alike — follows them.
+            text.draw(pm, s, &font, x + dx, y + dy - m.trim_top, color, alpha);
         }
         MarkKind::SlantText { text: s, style, x, y, w, h, slant } => {
             // Shaped upright into a scratch line, then sheared into place.
@@ -636,5 +639,53 @@ mod tests {
         assert!(a(14, 20) < 255 && a(11, 20) > 0, "spread past the edge");
         assert!(a(20, 20) > 200, "the middle stays solid");
         assert_eq!(d[3], 0, "far corner untouched");
+    }
+
+    #[test]
+    fn flagged_text_marks_paint_trim_top_above_their_mark() {
+        // The stacked digits' paint-time trim: a flagged mark's
+        // glyphs land `trim_top` above an unflagged mark at the same
+        // place, x unchanged — and every pass (main, the directional
+        // shadow, the glow) reaches the glyphs through this one arm.
+        let names = FontNames::new("Inter", "Inter", "Inter", "Inter");
+        let white = Color::hex("#ffffff");
+        let style = Style { fonts: names.for_look(None), inks: Inks::flat(white, white), opacity: 1.0, effect: Effect::None, strength: 1.0, k: 1.0, drop: None };
+        let digit = |trim_top: f32| {
+            Mark::new(
+                MarkKind::Text {
+                    text: "0".into(),
+                    style: TextStyle { role: FontRole::Widgets, size: 40.0, weight: 700, tracking: 0.0 },
+                    x: 10.0,
+                    y: 30.0,
+                    w: 24.0,
+                    h: 50.0,
+                },
+                InkRole::Fg,
+            )
+            .trim_top(trim_top)
+        };
+        let mut text = TextPainter::new();
+        let mut painted = |mark: &Mark| {
+            let mut pm = Pixmap::new(120, 90).unwrap();
+            paint(&mut pm.as_mut(), &mut text, &Composition { marks: vec![mark.clone()], ..Composition::default() }, None, (0.0, 0.0), &style);
+            let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0u32, 0u32);
+            for y in 0..pm.height() {
+                for x in 0..pm.width() {
+                    if pm.pixel(x, y).is_some_and(|p| p.alpha() > 0) {
+                        x0 = x0.min(x);
+                        y0 = y0.min(y);
+                        x1 = x1.max(x);
+                        y1 = y1.max(y);
+                    }
+                }
+            }
+            assert!(x0 <= x1, "the digit painted somewhere");
+            (x0, y0, x1, y1)
+        };
+        let plain = painted(&digit(0.0));
+        let flagged = painted(&digit(12.0));
+        assert_eq!(flagged.0, plain.0, "x unchanged: {flagged:?} vs {plain:?}");
+        assert_eq!(plain.1 - flagged.1, 12, "glyphs lifted by the trim: {flagged:?} vs {plain:?}");
+        assert_eq!(plain.3 - flagged.3, 12, "the whole glyph lifts: {flagged:?} vs {plain:?}");
     }
 }

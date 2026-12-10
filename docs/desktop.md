@@ -157,15 +157,14 @@ Apply sets the icons for Mandara's launcher, dock, and tray, and for your deskto
 
 ## Desktop widgets
 
-Ten new designs join the existing widget families:
+Six new designs join the existing widget families:
 
-| Family                   | Designs                                                      |
-| ------------------------ | ------------------------------------------------------------ |
-| Desktop clocks → Digital | Word clock, Split-flap clock, Glass tube clock, Binary clock |
-| Calendar card            | Date ticket, Perpetual calendar, Moon calendar               |
-| Desktop weather          | Weather ribbon, Thermometer, Humidity rose                   |
+| Family          | Designs                                        |
+| --------------- | ---------------------------------------------- |
+| Calendar card   | Date ticket, Perpetual calendar, Moon calendar |
+| Desktop weather | Weather ribbon, Thermometer, Humidity rose     |
 
-The word clock gives the nearest five-minute phrase with the exact time underneath. Binary columns encode the four displayed decimal digits. The moon calendar follows the civil month, including leap years, and calculates each day's phase. The thermometer uses today's reported range. When weather is missing it shows an unavailable state instead of a sample reading.
+The moon calendar follows the civil month, including leap years, and calculates each day's phase. The thermometer uses today's reported range. When weather is missing it shows an unavailable state instead of a sample reading.
 
 Add widgets in **Studio → Desktop → Widgets → Add a widget**. Clock families have a **Style** choice. Weather and date widgets have a **Layout** choice. Size, colour, font, plate, and placement use the same editor as the existing widgets. Eligible kinds can also go on the [login and lock screens](lock-and-login.md#widgets-on-login-and-lock-screens).
 
@@ -176,18 +175,18 @@ Add widgets in **Studio → Desktop → Widgets → Add a widget**. Clock famili
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="screenshots/widgets-sky.webp" alt="The sun's arc over the sea at golden hour, a clock, a weather disc, an hourly temperature curve, the moon and a day-and-night globe" width="100%"/><br/><sub><b>Sky and weather</b>: the sun's arc, the moon, a globe, a disc and an hourly curve</sub></td>
-<td width="50%" valign="top"><img src="screenshots/widgets-you.webp" alt="Digit boxes with a week strip, the year in dots, a profile card on a squircle with a hard shadow, wavy gauges, app shortcuts, quick toggles, a volume slider and the palette" width="100%"/><br/><sub><b>You and your shortcuts</b>: a profile card, toggles, sliders and the palette</sub></td>
+<td width="50%" valign="top"><img src="screenshots/widgets-you.webp" alt="Digit tiles, the year in dots, a profile card on a squircle with a hard shadow, wavy gauges, app shortcuts, quick toggles, a volume slider and the palette" width="100%"/><br/><sub><b>You and your shortcuts</b>: a profile card, toggles, sliders and the palette</sub></td>
 </tr>
 <tr>
-<td colspan="2" align="center"><img src="screenshots/widgets-arabic.webp" alt="A dot-matrix clock, an orbit clock, a month calendar, the weather in words, a countdown and a date tile on a scalloped plate, all in Arabic" width="100%"/><br/><sub><b>Language</b>: Arabic day and month names, reading right to left</sub></td>
+<td colspan="2" align="center"><img src="screenshots/widgets-arabic.webp" alt="A dot-matrix clock, an analog clock, a month calendar, the weather in words, a countdown and a date tile on a scalloped plate, all in Arabic" width="100%"/><br/><sub><b>Language</b>: Arabic day and month names, reading right to left</sub></td>
 </tr>
 </table>
 
 ### What you can put on the desktop
 
-Hero clocks come in stacked-digits, ring, minimal, and analog dial forms (a scalloped dial with dot hour marks, capsule hands and, in the pill date style, the date and weather under it), with an optional seconds hand. The minimal clock is a simple stadium pill: the date over a huge time, with how much of the hour or day has passed under it. You can turn that percent line off in Studio. There is weather as an expressive two-tone card (the temperature and its icon in one pane, the place, the condition, humidity and wind in the other), a world clock as a tonal card listing your cities with their times (click its + to choose them in Studio), and a countdown you build from tiles: minutes left today in a scalloped badge, days to the weekend, to next month and to next year, or your own date. Show one tile, two side by side, or all four in a grid. It is the same widget either way. You pick which measures it shows in Studio.
+Hero clocks come in stacked-digits, ring, minimal, and analog dial forms (a scalloped dial with dot hour marks, capsule hands and, in the pill date style, the date and weather under it), with an optional seconds hand. The ring clock is a tonal disc with a thick wavy progress line round the time inside it. The minimal clock is a simple stadium pill: the date over a huge time, with how much of the hour or day has passed under it as a small accent line. You can turn that percent line off in Studio. There is weather as an expressive two-tone card (the temperature and its icon in one pane, the place, the condition, humidity and wind in the other), a world clock as a tonal card listing your cities with their times (click its + to choose them in Studio), and a countdown you build from tiles: minutes left today in a scalloped badge, days to the weekend, to next month and to next year, or your own date. Show one tile, two side by side, or all four in a grid. It is the same widget either way. You pick which measures it shows in Studio.
 
-More clock faces are sold in Studio's gallery under one tile per family, Analog and Digital, plus the depth clock, each with a **Style** choice. The faces are the time in a shape, dot-matrix and pixel digits, a digit in each box, a slanted HUD, hands over giant numerals, and an orbit. The depth clock's classic face is two stacked rows of giant digits with no colon: the hours over the minutes, each digit tucked into the next and the rows overlapping, the digits in two tones in a checkerboard and nothing behind them but a soft shadow. Seconds or AM/PM sit small at the top corner. The Digital family's stacked-digits clock puts the same woven rows on a tonal plate, in the foreground and accent tones, with the small seconds or AM/PM at its top corner and no date.
+More clock faces are sold in Studio's gallery under one tile per family, Analog and Digital, plus the depth clock, each with a **Style** choice. The faces are the time in a shape, dot-matrix digits on a tonal plate, a digit in each connected tile, a slanted HUD, and hands over giant numerals. The depth clock's classic face is two stacked rows of giant digits with no colon: the hours over the minutes, each digit tucked into the next and the rows overlapping, the digits in two tones in a checkerboard and nothing behind them but a soft shadow. Seconds or AM/PM sit small at the top corner. The Digital family's stacked-digits clock puts the same woven rows bare on the wallpaper, in the foreground and accent tones, with the small seconds or AM/PM at its top corner and no date.
 
 Beyond clocks, you can place painted month, agenda, and date-tile calendars and a week strip on its own rounded card, its month in a pill and today on a small accent tile; the sun on its arc; the moon's phase; a day-and-night globe; weather as a sentence, a disc, or an hourly chart; a profile card; app and folder shortcuts; quick toggles whose tiles change shape when switched; volume and brightness sliders; the theme's palette; what plays on a player card; a pocket player; a shaped or halftone cover, a side pill, or lyrics; a machine card; a system stats group (your processor, memory and battery as tiles you pick); screen time; prayer times; a search field; an "at a glance" line; your GitHub contribution year; exchange rates; Claude Code's token use; and a dark to-do and notes card, with a tab for each: tick and delete tasks where they sit, click a note to open it, and use its + to add in the panel.
 

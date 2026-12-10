@@ -126,6 +126,10 @@ pub struct Mark {
     pub opacity: f32,
     /// Drawn in the widget's live plane.
     pub live: bool,
+    /// Painted this far above the mark's top, composition px (0 = at
+    /// the top): the stacked digits' top-leading trim. Bounds are
+    /// unaffected; only the painter reads it, for `Text` marks.
+    pub trim_top: f32,
     /// Casts the widget's directional shadow (small print doesn't: a hard
     /// shadow under it reads as doubled text).
     pub casts: bool,
@@ -133,7 +137,7 @@ pub struct Mark {
 
 impl Mark {
     pub fn new(kind: MarkKind, ink: InkRole) -> Self {
-        Self { kind, ink, opacity: 1.0, live: false, casts: true }
+        Self { kind, ink, opacity: 1.0, live: false, trim_top: 0.0, casts: true }
     }
 
     /// Casts no directional shadow.
@@ -149,6 +153,12 @@ impl Mark {
 
     pub fn live(mut self) -> Self {
         self.live = true;
+        self
+    }
+
+    /// Paints this mark `trim_top` px above its top (see the field).
+    pub fn trim_top(mut self, trim_top: f32) -> Self {
+        self.trim_top = trim_top;
         self
     }
 
@@ -374,10 +384,16 @@ pub(crate) mod face {
     pub const CLASSIC_DIGITS: f32 = 230.0;
     /// Minutes row top, fraction of the hours line height: below 1 the
     /// two rows' boxes overlap, so the stacked glyphs interlock.
+    /// Unchanged by the empty-channel pass: at 0.74 the row separation
+    /// (0.74 × the ≥1.25 em measured line) already clears the 0.72 em
+    /// cap by a wide channel, so only the digit step needed loosening.
     pub const CLASSIC_LINE: f32 = 0.74;
     /// Step between neighbouring Classic digits, fraction of the first
-    /// digit's measured width: below 1 the pair overlaps a little.
-    pub const CLASSIC_DIGIT_STEP: f32 = 0.85;
+    /// digit's measured width: below 1 the boxes still tuck, but the
+    /// ink now clears with a thin empty channel between neighbours —
+    /// at the old 0.85 the depth planes' ink cropped slightly into
+    /// its neighbour, and the painted face shares the metric.
+    pub const CLASSIC_DIGIT_STEP: f32 = 0.88;
     pub const CLASSIC_SMALL: f32 = 46.0;
     pub const CLASSIC_GAP: f32 = 14.0;
     pub const CLASSIC_SMALL_DROP: f32 = 0.18;
@@ -385,24 +401,89 @@ pub(crate) mod face {
     /// hero's size; the black weight carries the heavy sans of the
     /// face it replaces.
     pub const HEADLINE_DIGITS: f32 = 208.0;
-    /// Minutes row top, fraction of the hours line height: tighter
-    /// than Classic's [`CLASSIC_LINE`] by enough that the glyphs
-    /// themselves overlap — the line boxes carry leading the glyphs
-    /// don't need, so a boxes-only overlap still leaves a visible
-    /// gap between the rows (seen in the sandbox at 0.68).
-    pub const HEADLINE_LINE: f32 = 0.46;
+    /// Minutes row top, fraction of the hours line height. The
+    /// measured line is at least 1.25 em (the painter's floor), so
+    /// 0.60 separates the rows by ≈0.75 em against a ≈0.72 em cap:
+    /// a thin empty channel (≈0.03 em, about 6 ref px at this size)
+    /// between the rows' ink, while the trimmed boxes (cap plus
+    /// cushion, ≈0.80 em) still overlap and tuck. The old 0.46
+    /// separated by only ≈0.58 em, so flat feet and tops cropped
+    /// into the row behind.
+    pub const HEADLINE_LINE: f32 = 0.60;
     /// Step between neighbouring stacked digits, fraction of a
-    /// digit's measured width: tighter than Classic's
-    /// [`CLASSIC_DIGIT_STEP`], so the front digit's ink covers —
-    /// crops — its neighbour's behind it, as in the reference face.
-    pub const HEADLINE_DIGIT_STEP: f32 = 0.68;
+    /// digit's measured width. Wide digits' ink is roughly
+    /// 0.85–0.90 of their advance, so 0.87 overlaps the boxes
+    /// firmly (the reference's nestled block) while the curved
+    /// sides — whose extremes sit at differing heights — keep a
+    /// thin empty channel at the closest approach, instead of the
+    /// old 0.68, whose ink overlapped by about a quarter of a
+    /// digit and cropped flat into its neighbour.
+    pub const HEADLINE_DIGIT_STEP: f32 = 0.87;
     pub const HEADLINE_SMALL: f32 = 42.0;
     pub const HEADLINE_GAP: f32 = 12.0;
     pub const HEADLINE_SMALL_DROP: f32 = 0.18;
+    /// Stacked-digits ink height, fraction of the digit font size:
+    /// digits are cap-height glyphs (about 0.72em in the widget faces,
+    /// Arabic-Indic digits a little less, which only leaves the box
+    /// roomier), while a measured line box is 1.25em of ascent,
+    /// descent and leading the glyphs do not fill.
+    pub const STACKED_DIGIT_CAP_FRAC: f32 = 0.72;
+    /// Share of the non-ink leading (line height minus cap) that sits
+    /// above the glyphs: the painter centres ascent+descent in the
+    /// line box, so digit ink starts roughly half the leading below a
+    /// mark's top in every widget face (measured true share
+    /// 0.47–0.54 across Unbounded, Google Sans Flex and Inter).
+    /// Staying below the smallest true share keeps the ink at least
+    /// 0.05 of the leading below the trimmed box's top in every face.
+    /// A stacked digit mark carries this inset as its paint-time
+    /// `trim_top` (a layout-only shift would be undone by
+    /// [`super::Composition::normalize`]) and is cap plus
+    /// [`STACKED_DIGIT_BOTTOM_CUSHION_FRAC`] tall, so no leading —
+    /// top or bottom — stays inside its box.
+    pub const STACKED_DIGIT_TOP_INSET_FRAC: f32 = 0.42;
+    /// Share of the non-ink leading kept below the cap in a stacked
+    /// digit mark's box: with the painted offset above, the ink's
+    /// foot sits this share plus the offset minus the face's true
+    /// inset share above the box's foot — at least 0.03 of the
+    /// leading (the largest true share, 0.54) in every face, so the
+    /// bottom row's ink cannot clip at the plane's edge either. The
+    /// earlier bottom-only trim used 0.55 of the leading here, which
+    /// left a smaller margin at the foot.
+    pub const STACKED_DIGIT_BOTTOM_CUSHION_FRAC: f32 = 0.15;
+    /// Horizontal stacked digits: the step from the last hour
+    /// digit's left edge to the first minute digit's, fraction of
+    /// the last hour digit's measured width. Wider than the digit
+    /// step, so the accent colon sits in an empty break that keeps
+    /// a channel clear of both groups' ink.
+    pub const STACKED_GROUP_BREAK_FRAC: f32 = 1.55;
+    /// Horizontal colon dot radius, fraction of the digit size:
+    /// about a digit stroke wide, and small against the break's
+    /// box gap (≈0.55 × a digit width), so it touches neither side.
+    pub const STACKED_COLON_DOT_FRAC: f32 = 0.06;
+    /// The horizontal colon's upper dot centre, fraction of the
+    /// cap below the ink top; the lower dot mirrors it, so the
+    /// pair stays centred on the digits' midline.
+    pub const STACKED_COLON_UPPER_FRAC: f32 = 0.32;
+    /// Estimated distance from a trimmed digit box's top to its
+    /// ink top, fraction of the leading: the midpoint of the
+    /// measured true inset shares (0.47–0.54, see
+    /// [`STACKED_DIGIT_TOP_INSET_FRAC`]) less the 0.42 share the
+    /// trim already accounts for. Only the colon dots anchor to
+    /// it; the digits themselves are painted, not placed by it.
+    pub const STACKED_DIGIT_INK_TOP_FRAC: f32 = 0.085;
     pub const RING_R: f32 = 140.0;
-    pub const RING_W: f32 = 7.0;
+    /// The progress arc's thickness, reference px: Material 3
+    /// Expressive's chunky circular indicator, not a hairline.
+    pub const RING_W: f32 = 14.0;
     pub const RING_TRACK_ALPHA: f32 = 0.2;
-    pub const RING_TIME: f32 = 70.0;
+    /// Waves of the wavy progress line per full turn (Material 3
+    /// Expressive's wavy circular indicator), and how far it swings,
+    /// fraction of its own thickness.
+    pub const RING_WAVES: f32 = 18.0;
+    pub const RING_WAVE_AMP_FRAC: f32 = 0.35;
+    /// Points per full turn of the wavy progress line.
+    pub const RING_STEPS_PER_TURN: f32 = 180.0;
+    pub const RING_TIME: f32 = 76.0;
     pub const RING_DATE: f32 = 24.0;
     pub const RING_DATE_GAP: f32 = 26.0;
     pub const MIN_TIME: f32 = 168.0;
@@ -610,14 +691,21 @@ struct StackedDigits {
     /// Draw every even digit before every odd one, so the odd tone
     /// weaves over its even neighbours where the glyphs overlap.
     weave: bool,
+    /// One row (hours, colon, minutes) instead of hours over minutes.
+    horizontal: bool,
 }
 
 /// Hours over minutes as one measured mark per digit, stepped tight
 /// so the pair interlocks, the rows overlapped by `spec.line`, each
-/// row shifted within the wider block by `align`. The digits are
-/// Western and read left to right in both directions (as the old
-/// single-run lines did); only the superscript beside the hours
-/// (live seconds, else the AM/PM marker) flips side in RTL.
+/// row shifted within the wider block by `align` — or, when
+/// `spec.horizontal`, in one row: hours, an accent colon (two discs
+/// in a wider break, so HH:MM still reads as a time and not a
+/// four-digit number), minutes, with tones continuing by place
+/// along the row and `align` a no-op (one row is its own block).
+/// The digits are Western and read left to right in both
+/// directions (as the old single-run lines did); only the
+/// superscript beside the hours (live seconds, else the AM/PM
+/// marker) flips side in RTL.
 fn stacked_digits(c: &ClockWidget, s: &ClockStrings, align: f32, rtl: bool, m: &mut dyn Measure, spec: &StackedDigits) -> Vec<Mark> {
     let digit_row = |text: &str, row: usize, m: &mut dyn Measure| -> (Vec<Mark>, f32, f32) {
         let count = text.chars().count();
@@ -638,15 +726,74 @@ fn stacked_digits(c: &ClockWidget, s: &ClockStrings, align: f32, rtl: bool, m: &
         (marks, x, height)
     };
     let (mut h_marks, hw, hh) = digit_row(&s.hours, 0, m);
-    let (mut m_marks, mw, _) = digit_row(&s.minutes, 1, m);
-    let top = hh * spec.line;
-    let block_w = hw.max(mw);
-    for mark in &mut h_marks {
-        mark.shift((block_w - hw) * align, 0.0);
+    // Vertical: minutes are the second row, so their places start
+    // odd. Horizontal: one row, so their places continue from the
+    // hours' — the parity passes the hour count instead.
+    let minutes_row = if spec.horizontal { s.hours.chars().count() % 2 } else { 1 };
+    let (mut m_marks, mw, _) = digit_row(&s.minutes, minutes_row, m);
+    // Trim the digit marks' boxes to their ink, at the top as well
+    // as the bottom: each mark moves up by the estimated top inset
+    // and carries that inset as `trim_top`, so the painter draws it
+    // one more inset up — after `normalize` adds the inset back
+    // (the hours' shifted top is the composition's minimum), the
+    // glyphs sit one inset above their old places, at the box's
+    // top, while `hh` still sets the row separation. The box is
+    // cap plus the bottom cushion tall, keeping the bottom row's
+    // ink inside its mark (and off the plane's edge).
+    let cap = spec.digits.size * face::STACKED_DIGIT_CAP_FRAC;
+    let leading = if hh > cap { hh - cap } else { 0.0 };
+    let inset = leading * face::STACKED_DIGIT_TOP_INSET_FRAC;
+    let ink_h = (cap + leading * face::STACKED_DIGIT_BOTTOM_CUSHION_FRAC).min(hh);
+    for mark in h_marks.iter_mut().chain(m_marks.iter_mut()) {
+        if let MarkKind::Text { y, h, .. } = &mut mark.kind {
+            *y -= inset;
+            *h = ink_h;
+        }
+        mark.trim_top = inset;
     }
-    for mark in &mut m_marks {
-        mark.shift((block_w - mw) * align, top);
-    }
+    // The colon's two discs (horizontal only), drawn after the
+    // digits: no overlap remains to weave over, and the accent
+    // dots read as the time's own punctuation.
+    let mut colon: Vec<Mark> = Vec::new();
+    let block_w = if spec.horizontal {
+        // One row: the minutes follow the hours past a wider break
+        // (see [`face::STACKED_GROUP_BREAK_FRAC`]); `align` has no
+        // wider block to shift the single row within.
+        let last_hour_w = match h_marks.last().map(|mark| &mark.kind) {
+            Some(MarkKind::Text { w, .. }) => *w,
+            _ => 0.0,
+        };
+        let minutes_x = if h_marks.is_empty() || m_marks.is_empty() {
+            hw
+        } else {
+            hw - last_hour_w + last_hour_w * face::STACKED_GROUP_BREAK_FRAC
+        };
+        if !h_marks.is_empty() && !m_marks.is_empty() {
+            // Centred in the break between the two groups' boxes:
+            // the break's box gap (≈0.55 × a digit width) minus the
+            // dots' diameter leaves an empty channel on both sides.
+            let cx = (hw + minutes_x) / 2.0;
+            let r = spec.digits.size * face::STACKED_COLON_DOT_FRAC;
+            let ink_top = -inset + leading * face::STACKED_DIGIT_INK_TOP_FRAC;
+            for frac in [face::STACKED_COLON_UPPER_FRAC, 1.0 - face::STACKED_COLON_UPPER_FRAC] {
+                colon.push(Mark::new(MarkKind::Disc { c: (cx, ink_top + cap * frac), r }, InkRole::Accent));
+            }
+        }
+        for mark in &mut m_marks {
+            mark.shift(minutes_x, 0.0);
+        }
+        minutes_x + mw
+    } else {
+        let top = hh * spec.line;
+        let block_w = hw.max(mw);
+        for mark in &mut h_marks {
+            mark.shift((block_w - hw) * align, 0.0);
+        }
+        for mark in &mut m_marks {
+            mark.shift((block_w - mw) * align, top);
+        }
+        block_w
+    };
     let rows = vec![h_marks, m_marks];
     let mut marks = Vec::new();
     if spec.weave {
@@ -662,6 +809,7 @@ fn stacked_digits(c: &ClockWidget, s: &ClockStrings, align: f32, rtl: bool, m: &
     } else {
         marks.extend(rows.into_iter().flatten());
     }
+    marks.extend(colon);
     // Seconds (live) or the AM/PM marker beside the hours.
     let sup = if c.seconds { Some((s.seconds.clone(), true)) } else { s.meridiem.clone().map(|t| (t, false)) };
     if let Some((text, live)) = sup {
@@ -669,7 +817,16 @@ fn stacked_digits(c: &ClockWidget, s: &ClockStrings, align: f32, rtl: bool, m: &
         // Seconds keep a fixed box (tabular digits): "00" wide.
         let w = if live { m.measure("00", &spec.small).0.max(w) } else { w };
         let x = if rtl { -spec.gap - w } else { block_w + spec.gap };
-        let mut mark = Mark::new(MarkKind::Text { text, style: spec.small.clone(), x, y: hh * spec.small_drop, w, h }, InkRole::Accent);
+        // The superscript is not trimmed, but its place must follow
+        // the digits' painted shift: `normalize` adds one inset back
+        // to every mark (the digits' shifted top is the minimum),
+        // so it moves up two insets here to land one inset above its
+        // old place — the same shift the digits' paint takes, glyphs
+        // keeping their relative places. Its bounds move with its
+        // paint, so a live seconds plane stays aligned. (The inset
+        // is below the superscript's drop in these faces, so its box
+        // still starts below the hours' trimmed top.)
+        let mut mark = Mark::new(MarkKind::Text { text, style: spec.small.clone(), x, y: hh * spec.small_drop - 2.0 * inset, w, h }, InkRole::Accent);
         mark.live = live;
         marks.push(mark);
     }
@@ -701,12 +858,14 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
                 even: dark,
                 odd: InkRole::Pastel(0),
                 weave: false,
+                horizontal: c.face_options.horizontal,
             }));
         }
         ClockFace::Headline => {
             // Bare stacked digits (no plate in the preset): the hours
-            // over the minutes, no colon, no date, woven tighter than
-            // Classic so each digit crops the neighbour behind it.
+            // over the minutes with no colon (or, horizontal, one
+            // row with an accent colon), no date, woven so the odd
+            // tone lies over its even neighbours.
             // Even places take the foreground ink and odd places (and
             // the superscript) the accent: unframed, both automatic
             // colours are sampled against the wallpaper behind the
@@ -723,16 +882,19 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
                 even: InkRole::Fg,
                 odd: InkRole::Accent,
                 weave: true,
+                horizontal: c.face_options.horizontal,
             }));
         }
         ClockFace::Ring => {
             let (r, w) = (px(RING_R), px(RING_W));
-            marks.extend(ring_face(s, k, role, (r + w, r + w), r, w, c.ring_progress, m));
+            marks.extend(ring_face(c, s, k, role, (r + w, r + w), r, w, m));
         }
         ClockFace::Minimal => {
-            // Simple: the date over a huge time, the percent under it,
-            // centred as one stack (the plate makes the pill). An
-            // explicit alignment still moves the stack within its box.
+            // The tonal pill: the date over a huge black time, the
+            // percent under it as one quiet accent line, centred as one
+            // stack (the generic plate — the preset's stadium — makes
+            // the pill). An explicit alignment still moves the stack
+            // within its box.
             let align = if c.look.align == mandara_config::desktop_widgets::Align::Auto {
                 0.5
             } else {
@@ -748,51 +910,75 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
                 };
                 lines.push(line(vec![Run { opacity: DIM, ..run(date, ds, InkRole::Fg) }], 0.0, 0.0, rtl, m));
             }
-            lines.push(line(vec![run(&s.time, style(role, px(MIN_TIME), BOLD), InkRole::Fg)], 0.0, 0.0, rtl, m));
+            lines.push(line(vec![run(&s.time, style(role, px(MIN_TIME), BLACK), InkRole::Fg)], 0.0, 0.0, rtl, m));
             if c.percent {
-                let ps = tracked(style(role, px(MIN_PERCENT), SEMIBOLD), MIN_TRACKING);
-                lines.push(line(vec![run(&s.percent, ps, InkRole::Accent)], 0.0, 0.0, rtl, m));
+                // The one accent moment in the pill, kept quiet: the
+                // date's size but a lighter weight, dimmed like it.
+                let ps = tracked(style(role, px(MIN_PERCENT), MEDIUM), MIN_TRACKING);
+                lines.push(line(vec![Run { opacity: DIM, ..run(&s.percent, ps, InkRole::Accent) }], 0.0, 0.0, rtl, m));
             }
             marks.extend(stack(lines, px(MIN_GAP * MIN_TIME), align));
         }
         ClockFace::Analog => marks.extend(super::faces::analog_face(c, s, k, role, align, m)),
         ClockFace::Shape => marks.extend(super::faces::shape_face(c, s, k, m)),
-        ClockFace::DotMatrix => marks.extend(super::faces::matrix_face(c, s, k, align, true, m)),
-        ClockFace::Pixel => marks.extend(super::faces::matrix_face(c, s, k, align, false, m)),
+        ClockFace::DotMatrix => marks.extend(super::faces::matrix_face(c, s, k, align, m)),
         ClockFace::Boxes => marks.extend(super::faces::boxes_face(c, s, k, m)),
         ClockFace::Hud => marks.extend(super::faces::hud_face(c, s, k, rtl, m)),
         ClockFace::Numerals => marks.extend(super::faces::numerals_face(c, s, k, m)),
-        ClockFace::Orbit => marks.extend(super::faces::orbit_face(c, s, k, m)),
-        ClockFace::Word | ClockFace::SplitFlap | ClockFace::Nixie | ClockFace::Binary => {
-            marks.extend(super::clock_cards::clock(c, s, k, m))
-        }
     }
     let mut comp = Composition { marks, ..Composition::default() };
     comp.normalize();
     comp
 }
 
-/// The ring face: track, progress arc, time inside, date below.
+/// The ring face: a tonal disc (the theme's surface container) holding
+/// a faint track, the hour's or day's progress as a thick wavy accent
+/// line (Material 3 Expressive's wavy circular indicator) and the hero
+/// time inside, with the date under the disc when it is on. Automatic
+/// ink on the disc is the container pair ([`InkRole::OnContainer`]); a
+/// chosen colour puts the time on the foreground ink instead, as on the
+/// filled analog dial. The disc is [`InkRole::Container`], the same
+/// tone the preset's plate samples automatic ink against, so time,
+/// track and progress read on it in both themes.
 #[allow(clippy::too_many_arguments)]
-pub fn ring_face(s: &ClockStrings, k: f32, role: FontRole, c: (f32, f32), r: f32, w: f32, progress: RingProgress, m: &mut dyn Measure) -> Vec<Mark> {
+pub fn ring_face(c: &ClockWidget, s: &ClockStrings, k: f32, role: FontRole, centre: (f32, f32), r: f32, w: f32, m: &mut dyn Measure) -> Vec<Mark> {
     use face::*;
     let px = |v: f32| v * k;
-    let frac = match progress {
+    let frac = match c.ring_progress {
         RingProgress::Hour => s.hour_fraction,
         RingProgress::Day => s.day_fraction,
     }
     .clamp(0.0, 1.0);
-    let mut marks = vec![Mark::new(MarkKind::Arc { c, r, width: w, start: -FRAC_PI_2, sweep: TAU }, InkRole::Fg).dim(RING_TRACK_ALPHA)];
+    let mut marks = vec![Mark::new(MarkKind::Disc { c: centre, r: r + w }, InkRole::Container).flat()];
+    marks.push(Mark::new(MarkKind::Arc { c: centre, r, width: w, start: -FRAC_PI_2, sweep: TAU }, InkRole::OnContainer).dim(RING_TRACK_ALPHA));
     if frac > 0.0 {
-        marks.push(Mark::new(MarkKind::Arc { c, r, width: w, start: -FRAC_PI_2, sweep: TAU * frac }, InkRole::Accent));
+        // The wavy progress: points round the circle from 12 o'clock,
+        // the radius swinging a little as the angle advances, so the
+        // line waves along its own path. Round caps and joins (the
+        // stroke painter's) keep its ends soft.
+        let sweep = TAU * frac;
+        let steps = ((sweep / TAU * RING_STEPS_PER_TURN).ceil() as usize).max(8);
+        let amp = w * RING_WAVE_AMP_FRAC;
+        let pts: Vec<(f32, f32)> = (0..=steps)
+            .map(|i| {
+                let travelled = sweep * i as f32 / steps as f32;
+                let a = -FRAC_PI_2 + travelled;
+                let rr = r + amp * (travelled * RING_WAVES).sin();
+                (centre.0 + rr * a.cos(), centre.1 + rr * a.sin())
+            })
+            .collect();
+        marks.push(Mark::new(MarkKind::Polyline { pts, width: w }, InkRole::Accent));
     }
-    let ts = style(role, px(RING_TIME), SEMIBOLD);
+    let ink = if c.look.tone == Tone::Auto { InkRole::OnContainer } else { InkRole::Fg };
+    let ts = style(role, px(RING_TIME), BOLD);
     let (tw, th) = m.measure(&s.time, &ts);
-    marks.push(Mark::new(MarkKind::Text { text: s.time.clone(), style: ts, x: c.0 - tw / 2.0, y: c.1 - th / 2.0, w: tw, h: th }, InkRole::Fg));
-    let ds = style(role, px(RING_DATE), MEDIUM);
-    let date = if s.day_month.is_empty() { s.weekday.clone() } else { format!("{}{SEPARATOR}{}", s.weekday, s.day_month) };
-    let (dw, dh) = m.measure(&date, &ds);
-    marks.push(Mark::new(MarkKind::Text { text: date, style: ds, x: c.0 - dw / 2.0, y: c.1 + r + w + px(RING_DATE_GAP), w: dw, h: dh }, InkRole::Fg).dim(DIM));
+    marks.push(Mark::new(MarkKind::Text { text: s.time.clone(), style: ts, x: centre.0 - tw / 2.0, y: centre.1 - th / 2.0, w: tw, h: th }, ink));
+    if c.date {
+        let ds = style(role, px(RING_DATE), MEDIUM);
+        let date = if s.day_month.is_empty() { s.weekday.clone() } else { format!("{}{SEPARATOR}{}", s.weekday, s.day_month) };
+        let (dw, dh) = m.measure(&date, &ds);
+        marks.push(Mark::new(MarkKind::Text { text: date, style: ds, x: centre.0 - dw / 2.0, y: centre.1 + r + w + px(RING_DATE_GAP), w: dw, h: dh }, InkRole::Fg).dim(DIM));
+    }
     marks
 }
 
@@ -1502,7 +1688,19 @@ pub(crate) mod tests {
             let ys: Vec<f32> = c.marks.iter().map(|m| m.bounds().1).collect();
             assert!(ys[0] < ys[1] && ys[1] < ys[2], "rtl={rtl}: {ys:?}");
             assert_eq!(c.marks[2].ink, InkRole::Accent, "the percent is the accent");
+            assert_eq!(c.marks[2].opacity, face::DIM, "the percent is the quiet line");
+            // The time is the one hero: the black weight at the huge size.
+            let time = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "12:35")).expect("the time");
+            assert!(matches!(&time.kind, MarkKind::Text { style, .. } if style.weight == face::BLACK && style.size == face::MIN_TIME), "hero time: {:?}", time.kind);
+            assert_eq!(time.ink, InkRole::Fg, "the time takes the foreground ink on the pill");
         }
+        // The preset's stadium plate is drawn around the stack in the
+        // real layout (Minimal takes the generic plate now): framed by
+        // `lay_out`, not suppressed as an own face.
+        let preset = crate::desktop_plugins::clock_preset(ClockFace::Minimal);
+        assert!(!preset.face.own_face(), "minimal is no own face");
+        let framed = with_plate(clock(&preset, &strings(), 1.0, 0.0, false, &mut Fixed), &preset.look, 1.0, 0.0, &mut Fixed);
+        assert!(framed.marks.iter().any(|m| matches!(m.kind, MarkKind::Plate { shape: Shape::Stadium, .. })), "the stadium pill is drawn");
         // No percent line / no date line: the stack shrinks to what's on.
         let no_percent = ClockWidget { face: ClockFace::Minimal, percent: false, ..Default::default() };
         assert_eq!(texts(&clock(&no_percent, &strings(), 1.0, 0.0, false, &mut Fixed)), ["Sat · 22 August", "12:35"]);
@@ -1526,13 +1724,21 @@ pub(crate) mod tests {
     #[test]
     fn the_classic_clock_stacks_interlocked_digits_in_two_tones() {
         use mandara_config::desktop_widgets::Look;
-        // Fixed at k=1: a digit is 0.6 * 230 wide and 1.2 * 230 tall.
+        // Fixed at k=1: a digit is 0.6 * 230 wide and 1.2 * 230 tall
+        // measured, but its mark's box is trimmed to its ink: cap
+        // plus the bottom cushion tall, painted one top inset up.
         let digit_w = 230.0 * 0.6;
         let line_h = 230.0 * 1.2;
+        let cap = 230.0 * face::STACKED_DIGIT_CAP_FRAC;
+        let leading = line_h - cap;
+        let inset = leading * face::STACKED_DIGIT_TOP_INSET_FRAC;
+        let ink_h = cap + leading * face::STACKED_DIGIT_BOTTOM_CUSHION_FRAC;
+        // The bottom-only trim's box (18a5f830: cap + its 0.55 inset).
+        let prev_ink_h = cap + leading * 0.55;
         let plain = widget(ClockFace::Classic);
         let s = ClockStrings { hours: "10".into(), minutes: "22".into(), meridiem: None, ..strings() };
         let c = clock(&plain, &s, 1.0, 0.0, false, &mut Fixed);
-        let marks: Vec<(&String, InkRole, (f32, f32, f32, f32))> = c
+        let marks: Vec<(&String, InkRole, (f32, f32, f32, f32), f32)> = c
             .marks
             .iter()
             .map(|m| {
@@ -1540,23 +1746,49 @@ pub(crate) mod tests {
                     MarkKind::Text { text, .. } => (text, m.bounds()),
                     _ => panic!("digits only: {:?}", m.kind),
                 };
-                (text, m.ink, b)
+                (text, m.ink, b, m.trim_top)
             })
             .collect();
         // One mark per digit, its text its own, in reading order.
-        assert_eq!(marks.iter().map(|(t, _, _)| t.as_str()).collect::<Vec<_>>(), ["1", "0", "2", "2"]);
+        assert_eq!(marks.iter().map(|(t, _, _, _)| t.as_str()).collect::<Vec<_>>(), ["1", "0", "2", "2"]);
         // The checkerboard: dark, pale, pale, dark by place.
-        assert_eq!(marks.iter().map(|(_, ink, _)| *ink).collect::<Vec<_>>(), [InkRole::Dark, InkRole::Pastel(0), InkRole::Pastel(0), InkRole::Dark]);
-        // The step overlaps: the second digit starts inside the first's
-        // width, and the block is the steps plus the last full width.
+        assert_eq!(marks.iter().map(|(_, ink, _, _)| *ink).collect::<Vec<_>>(), [InkRole::Dark, InkRole::Pastel(0), InkRole::Pastel(0), InkRole::Dark]);
+        // The step tucks: the second digit starts inside the first's
+        // box width (the boxes overlap, the ink clears between
+        // curved neighbours), and the block is the steps plus the
+        // last full width.
         let step = digit_w * face::CLASSIC_DIGIT_STEP;
         assert!((marks[1].2.0 - step).abs() < 0.01, "step: {:?}", marks[1].2);
         assert!((c.size.0 - (step + digit_w)).abs() < 0.01, "block width: {:?}", c.size);
-        assert!(marks[1].2.0 < marks[0].2.2, "digits overlap horizontally");
+        assert!(marks[1].2.0 < marks[0].2.2, "digit boxes tuck horizontally");
         // The rows overlap: the minutes top sits above the hours bottom.
+        // The separation is still measured from the full line height,
+        // but each digit box is only cap+cushion tall and every digit
+        // carries the top inset as its paint trim, so the whole
+        // composition is the ink height — the box hugs the ink at the
+        // top too instead of two full line boxes. Post-normalize the
+        // minutes top is the row separation itself: both rows moved
+        // up one inset before `normalize`, which adds that inset
+        // back, and the paint trim then lifts the glyphs one inset
+        // above their marks (draw tops `y - trim_top` keep the same
+        // separation, `-inset` and `top - inset`).
         let top = line_h * face::CLASSIC_LINE;
+        assert!((marks[0].2.1).abs() < 0.01, "hours top at the box top: {:?}", marks[0].2);
         assert!((marks[2].2.1 - top).abs() < 0.01, "minutes top: {:?}", marks[2].2);
-        assert!(marks[2].2.1 < marks[0].2.3 && marks[2].2.1 > marks[0].2.1, "rows overlap: {:?}", marks.iter().map(|m| m.2).collect::<Vec<_>>());
+        assert!(marks.iter().all(|m| (m.3 - inset).abs() < 0.01), "every digit carries the top inset: {:?}", marks.iter().map(|m| m.3).collect::<Vec<_>>());
+        assert!(((marks[2].2.1 - marks[2].3) - (marks[0].2.1 - marks[0].3) - top).abs() < 0.01, "painted rows keep their separation: {:?}", marks.iter().map(|m| (m.2.1, m.3)).collect::<Vec<_>>());
+        assert!(marks.iter().all(|(_, _, b, _)| (b.3 - b.1 - ink_h).abs() < 0.01), "digit boxes trimmed to ink: {:?}", marks.iter().map(|m| m.2).collect::<Vec<_>>());
+        assert!((c.size.1 - (top + ink_h)).abs() < 0.01, "trimmed height: {:?}", c.size);
+        assert!(c.size.1 < top + prev_ink_h, "shorter than the bottom-only trim: {:?} vs {}", c.size, top + prev_ink_h);
+        assert!(c.size.1 < line_h * (1.0 + face::CLASSIC_LINE), "shorter than the line-box stack: {:?}", c.size);
+        // Classic's ink boxes clear each other (the glyphs interlock
+        // only at the headline's tighter line): minutes ink starts
+        // below the hours ink ends, by exactly `top - ink_h`, and
+        // the painted ink channel (row separation less the cap) is
+        // a positive empty gap, not a crop.
+        assert!(marks[2].2.1 > marks[0].2.3, "ink boxes clear: {:?}", marks.iter().map(|m| m.2).collect::<Vec<_>>());
+        let ink_channel = (marks[2].2.1 - marks[2].3) - (marks[0].2.1 - marks[0].3 + cap);
+        assert!((ink_channel - (top - cap)).abs() < 0.01 && ink_channel > 0.0, "painted ink channel: {ink_channel}");
         assert!(inside(&c));
         // At k=2 and right to left everything still fits, the digit
         // order is unchanged, and the superscript flips to the left.
@@ -1576,6 +1808,14 @@ pub(crate) mod tests {
         assert_eq!(sup.ink, InkRole::Accent);
         assert!(!sup.live);
         assert!(sup.bounds().0 < rtl.marks[0].bounds().0, "rtl superscript leads: {:?} vs {:?}", sup.bounds(), rtl.marks[0].bounds());
+        // The superscript is untrimmed but follows the digits' paint
+        // shift: post-normalize its top is its drop less one inset
+        // (at k=2), still below the hours' top and clear of the foot.
+        assert_eq!(sup.trim_top, 0.0, "the superscript carries no trim");
+        assert!(rtl.marks[..4].iter().all(|m| (m.trim_top - inset * 2.0).abs() < 0.01), "digits trimmed at k=2: {:?}", rtl.marks[..4].iter().map(|m| m.trim_top).collect::<Vec<_>>());
+        let sup_top = line_h * 2.0 * face::CLASSIC_SMALL_DROP - inset * 2.0;
+        assert!((sup.bounds().1 - sup_top).abs() < 0.01, "superscript top follows the trim: {:?} vs {sup_top}", sup.bounds());
+        assert!(sup.bounds().3 < rtl.size.1, "superscript clear of the trimmed foot: {:?} vs {:?}", sup.bounds(), rtl.size);
         // A one-digit hour (12-hour mornings) does not move the block:
         // the minutes row is already the wider one.
         let nine = ClockStrings { hours: "9".into(), ..s.clone() };
@@ -1602,6 +1842,13 @@ pub(crate) mod tests {
         assert_eq!(text, "07");
         assert!((w - 46.0 * 0.6 * 2.0).abs() < 0.01, "the fixed \"00\" box: {w}");
         assert!(live[0].bounds().0 >= step + digit_w, "seconds beside the block: {:?}", live[0].bounds());
+        // The live seconds are untrimmed and follow the digits' shift.
+        assert_eq!(live[0].trim_top, 0.0, "seconds beside the digits carry no trim");
+        assert!((live[0].bounds().1 - (line_h * face::CLASSIC_SMALL_DROP - inset)).abs() < 0.01, "seconds top follows the trim: {:?}", live[0].bounds());
+        assert!(secs.marks.iter().filter(|m| !m.live).all(|m| (m.trim_top - inset).abs() < 0.01), "digits trimmed beside live seconds");
+        // The live plane's bounds stay inside the trimmed box.
+        let lb = secs.bounds(true).expect("live seconds bounds");
+        assert!(lb.0 >= 0.0 && lb.1 >= 0.0 && lb.2 <= secs.size.0 + 0.01 && lb.3 <= secs.size.1 + 0.01, "live plane inside the box: {lb:?} vs {:?}", secs.size);
         assert!(!secs.marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "AM")), "no meridiem beside seconds");
         // A chosen colour takes the even places onto the foreground ink
         // (the two-tone faces' rule); the pale places keep the accent's
@@ -1616,13 +1863,21 @@ pub(crate) mod tests {
     #[test]
     fn the_stacked_headline_clock_weaves_two_tones_without_a_colon_or_date() {
         use mandara_config::desktop_widgets::Look;
-        // Fixed at k=1: a digit is 0.6 * 208 wide and 1.2 * 208 tall.
+        // Fixed at k=1: a digit is 0.6 * 208 wide and 1.2 * 208 tall
+        // measured, but its mark's box is trimmed to its ink: cap
+        // plus the bottom cushion tall, painted one top inset up.
         let digit_w = 208.0 * 0.6;
         let line_h = 208.0 * 1.2;
+        let cap = 208.0 * face::STACKED_DIGIT_CAP_FRAC;
+        let leading = line_h - cap;
+        let inset = leading * face::STACKED_DIGIT_TOP_INSET_FRAC;
+        let ink_h = cap + leading * face::STACKED_DIGIT_BOTTOM_CUSHION_FRAC;
+        // The bottom-only trim's box (18a5f830: cap + its 0.55 inset).
+        let prev_ink_h = cap + leading * 0.55;
         let plain = widget(ClockFace::Headline);
         let s = ClockStrings { hours: "10".into(), minutes: "23".into(), meridiem: None, ..strings() };
         let c = clock(&plain, &s, 1.0, 0.0, false, &mut Fixed);
-        let texts: Vec<(&String, InkRole, (f32, f32, f32, f32))> = c
+        let texts: Vec<(&String, InkRole, (f32, f32, f32, f32), f32)> = c
             .marks
             .iter()
             .map(|m| {
@@ -1630,33 +1885,56 @@ pub(crate) mod tests {
                     MarkKind::Text { text, .. } => (text, m.bounds()),
                     _ => panic!("digits only: {:?}", m.kind),
                 };
-                (text, m.ink, b)
+                (text, m.ink, b, m.trim_top)
             })
             .collect();
         // Exactly the four digits, in the woven draw order: the even
         // places first (`1` over `3`), then the odd places (`0`, `2`),
-        // so the accent tone lies over its foreground neighbours where
-        // the glyphs overlap. No colon, no date, no percent anywhere.
-        assert_eq!(texts.iter().map(|(t, _, _)| t.as_str()).collect::<Vec<_>>(), ["1", "3", "0", "2"], "woven order: {:?}", texts);
-        assert_eq!(texts.iter().map(|(_, ink, _)| *ink).collect::<Vec<_>>(), [InkRole::Fg, InkRole::Fg, InkRole::Accent, InkRole::Accent], "checkerboard by place");
-        for (text, _, _) in &texts {
+        // so the accent tone is drawn over its foreground neighbours
+        // (the glyphs themselves now clear each other, below). No
+        // colon, no date, no percent anywhere.
+        assert_eq!(texts.iter().map(|(t, _, _, _)| t.as_str()).collect::<Vec<_>>(), ["1", "3", "0", "2"], "woven order: {:?}", texts);
+        assert_eq!(texts.iter().map(|(_, ink, _, _)| *ink).collect::<Vec<_>>(), [InkRole::Fg, InkRole::Fg, InkRole::Accent, InkRole::Accent], "checkerboard by place");
+        for (text, _, _, _) in &texts {
             assert_eq!(text.chars().count(), 1, "one mark per digit: {text:?}");
             assert!(!text.contains(':') && !text.contains('/') && !text.contains('%'), "no colon, date or percent: {text:?}");
         }
         // The black digits at the headline size.
         assert!(c.marks.iter().all(|m| matches!(&m.kind, MarkKind::Text { style, .. } if style.size == face::HEADLINE_DIGITS && style.weight == face::BLACK)), "heavy stacked digits: {:?}", c.marks);
         assert!(c.marks.iter().all(|m| m.casts), "per-digit marks cast the preset's soft shadow");
-        // The interlock: neighbours stepped inside the first digit's
-        // width, and the minutes row's top above the hours' bottom.
-        let one = texts.iter().find(|(t, _, _)| t.as_str() == "1").expect("the hour tens").2;
-        let zero = texts.iter().find(|(t, _, _)| t.as_str() == "0").expect("the hour units").2;
-        let two = texts.iter().find(|(t, _, _)| t.as_str() == "2").expect("the minute tens").2;
+        // The tuck: neighbours stepped inside the first digit's box
+        // width, and the minutes row's box top still above the
+        // hours' box bottom — the boxes overlap, the ink does not.
+        let one = texts.iter().find(|(t, _, _, _)| t.as_str() == "1").expect("the hour tens").2;
+        let zero = texts.iter().find(|(t, _, _, _)| t.as_str() == "0").expect("the hour units").2;
+        let two = texts.iter().find(|(t, _, _, _)| t.as_str() == "2").expect("the minute tens").2;
         let step = digit_w * face::HEADLINE_DIGIT_STEP;
         assert!((zero.0 - step).abs() < 0.01, "digit step: {zero:?}");
         assert!(zero.0 < one.2, "neighbours tuck into each other");
         let top = line_h * face::HEADLINE_LINE;
+        assert!((one.1).abs() < 0.01, "hours top at the box top: {one:?}");
         assert!((two.1 - top).abs() < 0.01, "minutes top: {two:?}");
-        assert!(two.1 < one.3 && two.1 > one.1, "rows overlap: {one:?} {two:?}");
+        // Each digit carries the top inset as its paint trim and its
+        // box is cap+cushion tall (not the full line height), so the
+        // composition is the ink height: post-normalize the minutes
+        // top is the row separation (the uniform pre-normalize shift
+        // is added back), and the painted draw tops keep it too.
+        assert!(texts.iter().all(|t| (t.3 - inset).abs() < 0.01), "every digit carries the top inset: {:?}", texts.iter().map(|t| t.3).collect::<Vec<_>>());
+        let two_trim = texts.iter().find(|(t, _, _, _)| t.as_str() == "2").expect("the minute tens").3;
+        assert!(((two.1 - two_trim) - (one.1 - inset) - top).abs() < 0.01, "painted rows keep their separation: {two:?} trim {two_trim}");
+        assert!(texts.iter().all(|(_, _, b, _)| (b.3 - b.1 - ink_h).abs() < 0.01), "digit boxes trimmed to ink: {:?}", texts.iter().map(|t| t.2).collect::<Vec<_>>());
+        assert!((c.size.1 - (top + ink_h)).abs() < 0.01, "trimmed height: {:?}", c.size);
+        assert!(c.size.1 < top + prev_ink_h, "shorter than the bottom-only trim: {:?} vs {}", c.size, top + prev_ink_h);
+        assert!(c.size.1 < line_h * (1.0 + face::HEADLINE_LINE), "shorter than the line-box stack: {:?}", c.size);
+        assert!(two.1 < one.3 && two.1 > one.1, "boxes overlap: {one:?} {two:?}");
+        // The empty channel: the painted ink (draw top plus the
+        // cap) clears between the rows by exactly the separation
+        // less the cap. In this Fixed model the line is 1.2 em, so
+        // the model channel is 0; the painter's 1.25 em floor makes
+        // the real one ≈0.03 em (see [`face::HEADLINE_LINE`]).
+        let one_trim = texts.iter().find(|(t, _, _, _)| t.as_str() == "1").expect("the hour tens").3;
+        let ink_channel = (two.1 - two_trim) - (one.1 - one_trim + cap);
+        assert!((ink_channel - (top - cap)).abs() < 0.01 && ink_channel >= -0.01, "painted ink channel: {ink_channel}");
         assert!(inside(&c));
         // A chosen colour and a custom one both reach the even digits
         // through the foreground ink, as on Classic; the odd places
@@ -1699,6 +1977,13 @@ pub(crate) mod tests {
         assert!(!sup.live);
         let first_digit = rtl.marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "1")).expect("the first digit");
         assert!(sup.bounds().0 < first_digit.bounds().0, "rtl superscript leads: {:?} vs {:?}", sup.bounds(), first_digit.bounds());
+        // Untrimmed, but following the digits' paint shift: its top
+        // is its drop less one inset (at k=2), clear of the foot.
+        assert_eq!(sup.trim_top, 0.0, "the superscript carries no trim");
+        assert!(rtl.marks[..4].iter().all(|m| (m.trim_top - inset * 2.0).abs() < 0.01), "digits trimmed at k=2: {:?}", rtl.marks[..4].iter().map(|m| m.trim_top).collect::<Vec<_>>());
+        let sup_top = line_h * 2.0 * face::HEADLINE_SMALL_DROP - inset * 2.0;
+        assert!((sup.bounds().1 - sup_top).abs() < 0.01, "superscript top follows the trim: {:?} vs {sup_top}", sup.bounds());
+        assert!(sup.bounds().3 < rtl.size.1, "superscript clear of the trimmed foot: {:?} vs {:?}", sup.bounds(), rtl.size);
         // Seconds, when on, keep their live fixed box beside the hours
         // and take the superscript's place, in the accent.
         let ticking = ClockWidget { face: ClockFace::Headline, seconds: true, ..Default::default() };
@@ -1714,7 +1999,13 @@ pub(crate) mod tests {
         };
         assert_eq!(text, "07");
         assert!((w - face::HEADLINE_SMALL * 0.6 * 2.0).abs() < 0.01, "the fixed \"00\" box: {w}");
+        assert_eq!(live[0].trim_top, 0.0, "seconds beside the digits carry no trim");
+        assert!((live[0].bounds().1 - (line_h * face::HEADLINE_SMALL_DROP - inset)).abs() < 0.01, "seconds top follows the trim: {:?}", live[0].bounds());
+        assert!(secs.marks.iter().filter(|m| !m.live).all(|m| (m.trim_top - inset).abs() < 0.01), "digits trimmed beside live seconds");
         assert!(!secs.marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "AM")), "no meridiem beside seconds");
+        // The live plane's bounds stay inside the trimmed box.
+        let lb = secs.bounds(true).expect("live seconds bounds");
+        assert!(lb.0 >= 0.0 && lb.1 >= 0.0 && lb.2 <= secs.size.0 + 0.01 && lb.3 <= secs.size.1 + 0.01, "live plane inside the box: {lb:?} vs {:?}", secs.size);
         // Without seconds on a 12-hour clock the superscript is the
         // meridiem and static; on a 24-hour clock there is none.
         let am = clock(&plain, &rtl_strings, 1.0, 0.0, false, &mut Fixed);
@@ -1722,6 +2013,134 @@ pub(crate) mod tests {
         assert_eq!(am.marks.len(), 5, "four digits and the meridiem");
         assert_eq!(c.marks.len(), 4, "24-hour, no seconds: digits only");
         assert!(c.bounds(true).is_none());
+    }
+
+    #[test]
+    fn the_stacked_clocks_lay_out_in_one_row_when_horizontal() {
+        use mandara_config::desktop_widgets::FaceOptions;
+        // Both stacked faces, one row: hours, accent colon discs,
+        // minutes. Fixed at k=1 (and inside-bounds at k=2 below).
+        for (face_kind, size, step_frac, gap_px, small_drop, small_px) in [
+            (ClockFace::Headline, face::HEADLINE_DIGITS, face::HEADLINE_DIGIT_STEP, face::HEADLINE_GAP, face::HEADLINE_SMALL_DROP, face::HEADLINE_SMALL),
+            (ClockFace::Classic, face::CLASSIC_DIGITS, face::CLASSIC_DIGIT_STEP, face::CLASSIC_GAP, face::CLASSIC_SMALL_DROP, face::CLASSIC_SMALL),
+        ] {
+            let plain = ClockWidget { face: face_kind, face_options: FaceOptions { horizontal: true, ..Default::default() }, ..Default::default() };
+            let s = ClockStrings { hours: "10".into(), minutes: "23".into(), meridiem: None, ..strings() };
+            let digit_w = size * 0.6;
+            let line_h = size * 1.2;
+            let cap = size * face::STACKED_DIGIT_CAP_FRAC;
+            let leading = line_h - cap;
+            let inset = leading * face::STACKED_DIGIT_TOP_INSET_FRAC;
+            let ink_h = cap + leading * face::STACKED_DIGIT_BOTTOM_CUSHION_FRAC;
+            let step = digit_w * step_frac;
+            let hours_w = step + digit_w;
+            let minutes_x = step + digit_w * face::STACKED_GROUP_BREAK_FRAC;
+            let block_w = minutes_x + step + digit_w;
+            let c = clock(&plain, &s, 1.0, 0.0, false, &mut Fixed);
+            let mut digits: Vec<(&String, InkRole, (f32, f32, f32, f32), f32)> = c
+                .marks
+                .iter()
+                .filter_map(|m| match &m.kind {
+                    MarkKind::Text { text, x, y, w, h, .. } => Some((text, m.ink, (*x, *y, x + w, y + h), m.trim_top)),
+                    _ => None,
+                })
+                .collect();
+            digits.sort_by(|a, b| a.2.0.partial_cmp(&b.2.0).expect("finite"));
+            // Hours then minutes, left to right, tones continuing
+            // by place along the row.
+            assert_eq!(digits.iter().map(|(t, _, _, _)| t.as_str()).collect::<Vec<_>>(), ["1", "0", "2", "3"], "{face_kind:?}");
+            let want_inks = match face_kind {
+                ClockFace::Headline => [InkRole::Fg, InkRole::Accent, InkRole::Fg, InkRole::Accent],
+                _ => [InkRole::Dark, InkRole::Pastel(0), InkRole::Dark, InkRole::Pastel(0)],
+            };
+            assert_eq!(digits.iter().map(|(_, ink, _, _)| *ink).collect::<Vec<_>>(), want_inks, "{face_kind:?}");
+            // One row: every digit at the same top, trimmed to ink.
+            for (_, _, b, trim) in &digits {
+                assert!(b.1.abs() < 0.01 && (b.3 - b.1 - ink_h).abs() < 0.01 && (*trim - inset).abs() < 0.01, "{face_kind:?}: {b:?} trim {trim}");
+            }
+            // Within each group the boxes tuck by the step; between
+            // the groups the wider break stands clear of both boxes.
+            assert!((digits[0].2.0).abs() < 0.01 && (digits[1].2.0 - step).abs() < 0.01, "{face_kind:?}: {:?}", digits.iter().map(|d| d.2).collect::<Vec<_>>());
+            assert!((digits[2].2.0 - minutes_x).abs() < 0.01 && (digits[3].2.0 - (minutes_x + step)).abs() < 0.01, "{face_kind:?}: {:?}", digits.iter().map(|d| d.2).collect::<Vec<_>>());
+            assert!(digits[1].2.0 < digits[0].2.2 && digits[3].2.0 < digits[2].2.2, "{face_kind:?}: boxes tuck within groups");
+            assert!(digits[2].2.0 > digits[1].2.2, "{face_kind:?}: break between groups");
+            // Height is one ink row; width is the whole row.
+            assert!((c.size.0 - block_w).abs() < 0.01 && (c.size.1 - ink_h).abs() < 0.01, "{face_kind:?}: {:?}", c.size);
+            assert!(inside(&c), "{face_kind:?}");
+            // The colon: two accent discs centred in the break,
+            // clear of both neighbouring boxes, mirrored on the
+            // digits' midline.
+            let discs: Vec<(InkRole, f32, f32, f32)> = c
+                .marks
+                .iter()
+                .filter_map(|m| match &m.kind {
+                    MarkKind::Disc { c: (x, y), r } => Some((m.ink, *x, *y, *r)),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(discs.len(), 2, "{face_kind:?}: one colon");
+            let r = size * face::STACKED_COLON_DOT_FRAC;
+            let cx = (hours_w + minutes_x) / 2.0;
+            for (i, (ink, x, y, rr)) in discs.iter().enumerate() {
+                let frac = if i == 0 { face::STACKED_COLON_UPPER_FRAC } else { 1.0 - face::STACKED_COLON_UPPER_FRAC };
+                let want_y = leading * face::STACKED_DIGIT_INK_TOP_FRAC + cap * frac;
+                assert_eq!(*ink, InkRole::Accent, "{face_kind:?}");
+                assert!((x - cx).abs() < 0.01 && (y - want_y).abs() < 0.01 && (rr - r).abs() < 0.01, "{face_kind:?}: disc {i} at ({x}, {y}) r {rr}");
+                assert!(*x - *rr > digits[1].2.2 && *x + *rr < digits[2].2.0, "{face_kind:?}: disc {i} clears both groups");
+            }
+            // Alignment has no wider block to shift the one row in.
+            let end = clock(&plain, &s, 1.0, 1.0, false, &mut Fixed);
+            for (a, b) in c.marks.iter().zip(&end.marks) {
+                let (ba, bb) = (a.bounds(), b.bounds());
+                assert!((ba.0 - bb.0).abs() < 0.01 && (ba.1 - bb.1).abs() < 0.01 && (ba.2 - bb.2).abs() < 0.01 && (ba.3 - bb.3).abs() < 0.01, "{face_kind:?}: align no-op");
+            }
+            // At k=2 the row still fits on one line.
+            let big = clock(&plain, &s, 2.0, 0.0, false, &mut Fixed);
+            assert!(inside(&big), "{face_kind:?} k=2: {:?}", big.size);
+            let big_tops: Vec<f32> = big.marks.iter().filter_map(|m| match &m.kind { MarkKind::Text { y, .. } => Some(*y), _ => None }).collect();
+            assert!(big_tops.iter().all(|y| y.abs() < 0.01), "{face_kind:?} k=2 tops: {big_tops:?}");
+            // The superscript (meridiem here) sits past the row's
+            // end at the usual drop; in RTL it flips to the row's
+            // start while the digits keep reading left to right.
+            let sup_w = small_px * 0.6 * 2.0;
+            let am_strings = ClockStrings { meridiem: Some("AM".into()), ..s.clone() };
+            let am = clock(&plain, &am_strings, 1.0, 0.0, false, &mut Fixed);
+            let sup = am.marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "AM")).expect("the meridiem");
+            assert!((sup.bounds().0 - (block_w + gap_px)).abs() < 0.01, "{face_kind:?}: superscript past the row: {:?}", sup.bounds());
+            assert!((sup.bounds().1 - (line_h * small_drop - inset)).abs() < 0.01, "{face_kind:?}: superscript drop: {:?}", sup.bounds());
+            assert!((am.size.0 - (block_w + gap_px + sup_w)).abs() < 0.01, "{face_kind:?}: {:?}", am.size);
+            assert!(inside(&am), "{face_kind:?}");
+            let rtl = clock(&plain, &am_strings, 1.0, 0.0, true, &mut Fixed);
+            let rtl_sup = rtl.marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "AM")).expect("the meridiem");
+            assert!(rtl_sup.bounds().0.abs() < 0.01, "{face_kind:?} rtl superscript leads at the row's start: {:?}", rtl_sup.bounds());
+            // The digit texts in position order prove LTR.
+            let mut by_x: Vec<(f32, &str)> = rtl
+                .marks
+                .iter()
+                .filter_map(|m| match &m.kind {
+                    MarkKind::Text { text, x, .. } if text.len() == 1 => Some((*x, text.as_str())),
+                    _ => None,
+                })
+                .collect();
+            by_x.sort_by(|a, b| a.0.partial_cmp(&b.0).expect("finite"));
+            let rtl_digits: Vec<&str> = by_x.iter().map(|(_, t)| *t).collect();
+            assert_eq!(rtl_digits, ["1", "0", "2", "3"], "{face_kind:?} rtl digits stay left to right");
+            assert!(inside(&rtl), "{face_kind:?} rtl");
+            // Live seconds keep their fixed box past the row's end.
+            let ticking = ClockWidget { seconds: true, ..plain.clone() };
+            let secs = clock(&ticking, &ClockStrings { seconds: "07".into(), ..am_strings.clone() }, 1.0, 0.0, false, &mut Fixed);
+            assert!(inside(&secs), "{face_kind:?} seconds");
+            let live: Vec<&Mark> = secs.marks.iter().filter(|m| m.live).collect();
+            assert_eq!(live.len(), 1, "{face_kind:?}: only the seconds plane is live");
+            let (text, w) = match &live[0].kind {
+                MarkKind::Text { text, w, .. } => (text.as_str(), *w),
+                _ => panic!("seconds text"),
+            };
+            assert_eq!(text, "07", "{face_kind:?}");
+            assert!((w - sup_w).abs() < 0.01, "{face_kind:?}: fixed \"00\" box: {w}");
+            assert!((live[0].bounds().0 - (block_w + gap_px)).abs() < 0.01, "{face_kind:?}: seconds past the row: {:?}", live[0].bounds());
+            assert!((live[0].bounds().1 - (line_h * small_drop - inset)).abs() < 0.01, "{face_kind:?}: seconds drop: {:?}", live[0].bounds());
+        }
     }
 
     #[test]
@@ -1833,24 +2252,56 @@ pub(crate) mod tests {
 
     #[test]
     fn ring_arc_follows_the_progress() {
-        let marks = ring_face(&strings(), 1.0, FontRole::Display, (150.0, 150.0), 140.0, 7.0, RingProgress::Hour, &mut Fixed);
-        let arcs: Vec<(f32, f32)> = marks.iter().filter_map(|m| match m.kind {
-            MarkKind::Arc { start, sweep, .. } => Some((start, sweep)),
-            _ => None,
-        }).collect();
-        assert_eq!(arcs.len(), 2, "track and progress");
-        assert!((arcs[0].1 - TAU).abs() < 1e-5);
-        assert!((arcs[1].0 + FRAC_PI_2).abs() < 1e-5, "from 12 o'clock");
-        assert!((arcs[1].1 - TAU * 0.25).abs() < 1e-5, "a quarter past");
-        let day = ring_face(&strings(), 1.0, FontRole::Display, (150.0, 150.0), 140.0, 7.0, RingProgress::Day, &mut Fixed);
-        assert!(day.iter().any(|m| matches!(m.kind, MarkKind::Arc { sweep, .. } if (sweep - TAU * 0.5).abs() < 1e-5)));
-        let none = ring_face(&ClockStrings { hour_fraction: 0.0, ..strings() }, 1.0, FontRole::Display, (150.0, 150.0), 140.0, 7.0, RingProgress::Hour, &mut Fixed);
-        assert_eq!(none.iter().filter(|m| matches!(m.kind, MarkKind::Arc { .. })).count(), 1, "no zero-length arc");
-        // The time is centred in the ring, the date below it.
-        let time = marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "12:35")).unwrap().bounds();
-        assert!(((time.0 + time.2) / 2.0 - 150.0).abs() < 1e-3 && ((time.1 + time.3) / 2.0 - 150.0).abs() < 1e-3);
+        // Centre (154, 154), radius 140, thickness 14: the disc fills
+        // centre ± (r + w).
+        let hour = ClockWidget { face: ClockFace::Ring, ring_progress: RingProgress::Hour, ..Default::default() };
+        let marks = ring_face(&hour, &strings(), 1.0, FontRole::Display, (154.0, 154.0), 140.0, 14.0, &mut Fixed);
+        // The tonal disc first, then the faint full track.
+        assert!(matches!(marks[0].kind, MarkKind::Disc { r, .. } if (r - 154.0).abs() < 1e-3) && marks[0].ink == InkRole::Container, "the container disc: {:?}", marks[0]);
+        assert!(!marks[0].casts, "the disc casts no shadow of its own");
+        assert_eq!(marks.iter().filter(|m| matches!(m.kind, MarkKind::Arc { .. })).count(), 1, "one track arc");
+        assert!(marks.iter().any(|m| matches!(m.kind, MarkKind::Arc { start, sweep, .. } if (start + FRAC_PI_2).abs() < 1e-5 && (sweep - TAU).abs() < 1e-5) && m.ink == InkRole::OnContainer), "the full track on the disc");
+        // The progress is the wavy accent line: from 12 o'clock, a
+        // quarter of the way round at hour_fraction 0.25, its radius
+        // swinging by the wave's amplitude along the way.
+        let wave = marks.iter().find(|m| matches!(m.kind, MarkKind::Polyline { .. })).expect("the wavy progress");
+        assert_eq!(wave.ink, InkRole::Accent);
+        let MarkKind::Polyline { pts, width } = &wave.kind else { panic!("the wave") };
+        assert_eq!(*width, 14.0);
+        let first = pts.first().copied().expect("the wave's start");
+        assert!((first.0 - 154.0).abs() < 1e-3 && (first.1 - 14.0).abs() < 1e-3, "from 12 o'clock at radius r: {first:?}");
+        let last = pts.last().copied().expect("the wave's end");
+        assert!((last.0 - 294.0).abs() < 1e-3 && (last.1 - 154.0).abs() < 1e-3, "a quarter past, back on the circle: {last:?}");
+        let radii: Vec<f32> = pts.iter().map(|p| ((p.0 - 154.0).powi(2) + (p.1 - 154.0).powi(2)).sqrt()).collect();
+        let amp = 14.0 * face::RING_WAVE_AMP_FRAC;
+        assert!(radii.iter().all(|r| (*r - 140.0).abs() <= amp + 1e-3), "the wave swings within its amplitude: {radii:?}");
+        assert!(radii.iter().any(|r| (*r - 140.0).abs() > amp * 0.9), "the wave actually waves");
+        for (prog, frac) in [(RingProgress::Hour, 0.25), (RingProgress::Day, 0.5)] {
+            let w = ClockWidget { face: ClockFace::Ring, ring_progress: prog, ..Default::default() };
+            let m = ring_face(&w, &strings(), 1.0, FontRole::Display, (154.0, 154.0), 140.0, 14.0, &mut Fixed);
+            let ends: Vec<(f32, f32)> = m.iter().filter_map(|mk| match &mk.kind { MarkKind::Polyline { pts, .. } => pts.last().copied(), _ => None }).collect();
+            assert_eq!(ends.len(), 1, "{prog:?}");
+            let want = -FRAC_PI_2 + TAU * frac;
+            assert!((ends[0].0 - (154.0 + 140.0 * want.cos())).abs() < 0.05 && (ends[0].1 - (154.0 + 140.0 * want.sin())).abs() < 0.05, "{prog:?}: {:?}", ends[0]);
+        }
+        let none = ring_face(&hour, &ClockStrings { hour_fraction: 0.0, ..strings() }, 1.0, FontRole::Display, (154.0, 154.0), 140.0, 14.0, &mut Fixed);
+        assert!(!none.iter().any(|m| matches!(m.kind, MarkKind::Polyline { .. })), "no zero-length wave");
+        // The time is the hero centred in the disc, in the container
+        // ink; a chosen colour puts it on the foreground ink.
+        let time = marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "12:35")).unwrap();
+        let tb = time.bounds();
+        assert!(((tb.0 + tb.2) / 2.0 - 154.0).abs() < 1e-3 && ((tb.1 + tb.3) / 2.0 - 154.0).abs() < 1e-3, "centred: {tb:?}");
+        assert_eq!(time.ink, InkRole::OnContainer);
+        let chosen = ClockWidget { look: mandara_config::desktop_widgets::Look { tone: Tone::Accent, ..Default::default() }, ..hour.clone() };
+        let picked = ring_face(&chosen, &strings(), 1.0, FontRole::Display, (154.0, 154.0), 140.0, 14.0, &mut Fixed);
+        assert_eq!(picked.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "12:35")).unwrap().ink, InkRole::Fg, "a chosen colour reaches the time");
+        assert!(picked.iter().any(|m| matches!(m.kind, MarkKind::Polyline { .. }) && m.ink == InkRole::Accent), "and the accent still reaches the wave");
+        // The date sits under the disc, and only when it is on.
         let date = marks.last().unwrap().bounds();
-        assert!(date.1 > 150.0 + 140.0);
+        assert!(date.1 > 154.0 + 140.0 + 14.0, "below the disc: {date:?}");
+        let no_date = ClockWidget { date: false, ..hour.clone() };
+        let bare = ring_face(&no_date, &strings(), 1.0, FontRole::Display, (154.0, 154.0), 140.0, 14.0, &mut Fixed);
+        assert!(!bare.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text.contains("Saturday"))), "no date when the date is off");
     }
 
     /// One unit per character.
