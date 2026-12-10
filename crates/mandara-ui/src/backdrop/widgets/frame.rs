@@ -69,6 +69,7 @@ pub fn shape_of(kind: PlateShape, look: &Look, k: f32) -> Shape {
         PlateShape::Flower => Shape::Flower { petals: lobes(look.plate_lobes), depth: look.plate_depth() },
         PlateShape::Pentagon => Shape::Polygon { sides: PENTAGON, radius },
         PlateShape::Chamfer => Shape::Chamfer { cut: look.plate_chamfer() * k },
+        PlateShape::Stadium => Shape::Stadium,
         PlateShape::Skew => Shape::Skew { degrees: look.plate_skew(), radius },
         PlateShape::Deckle => Shape::Deckle { depth: look.plate_depth() / 4.0, seed: DECKLE_SEED },
     }
@@ -100,6 +101,15 @@ pub fn grown((w, h): (f32, f32), kind: PlateShape, look: &Look, pad: f32, k: f32
         PlateShape::Chamfer => {
             let c = look.plate_chamfer() * k;
             (w + c, h + c)
+        }
+        // A stadium's caps cut `r (1 − 1/√2)` in at the corners, with
+        // `r` half the shorter side of the grown box: solving
+        // `pad + e/2 = (short + e) / 2 · (1 − 1/√2)` for the growth `e`
+        // keeps the content's corners inside the caps.
+        PlateShape::Stadium => {
+            let bite = 1.0 - std::f32::consts::FRAC_1_SQRT_2;
+            let extra = ((w.min(h) * bite - 2.0 * pad) / (1.0 - bite)).max(0.0);
+            (w + extra, h + extra)
         }
         // The lean eats into the width at the top and the bottom.
         PlateShape::Skew => (w + h * look.plate_skew().to_radians().tan().abs(), h),
@@ -142,8 +152,9 @@ pub fn frame(mut comp: Composition, look: &Look, k: f32, align: f32, m: &mut dyn
     let (x0, y0) = (-side - gx, -top);
     let (w, h) = (gw, ch + top + bottom);
     let shape = shape_of(kind, look, k);
-    // A note already paints its own paper. Attach the same tape used by
-    // framed cards to that paper, rather than to an invisible padded frame.
+    // Content that already paints its own paper (a plate mark of its own):
+    // attach the tape to that paper, rather than to an invisible padded
+    // frame.
     let paper = (look.chrome == Chrome::Tape && look.plate == Plate::None).then(|| comp.marks.iter().find_map(|mark| match mark.kind {
         MarkKind::Plate { x, y, w, h, shape, .. } if mark.opacity > 0.0 => Some((x, y, w, h, shape)),
         _ => None,
@@ -285,28 +296,20 @@ mod tests {
     }
 
     #[test]
-    fn notes_and_todo_lists_attach_the_same_tape_to_their_visible_paper() {
-        use mandara_config::desktop_widgets::{NoteSheet, NoteWidget, TodoWidget};
-        use super::super::{lingo::Lingo, productive};
+    fn tape_chrome_attaches_to_the_same_corners_of_a_plate() {
         for scale in [1.0, 1.5, 2.0] {
             for header in ["", "Notes"] {
-                let look = Look { chrome: Chrome::Tape, header: header.into(), plate_padding: 40.0, ..Look::default() };
-                let note = NoteWidget { sheet: NoteSheet::Paper, look: look.clone(), ..Default::default() };
-                let todo = TodoWidget { look: Look { plate: Plate::Solid, ..look.clone() }, ..Default::default() };
-                let lingo = Lingo::of(&note.locale, false);
-                let compositions = [(productive::note(&note, &[], &lingo, scale, &mut Fixed), &note.look), (productive::todo(&todo, &[], &[], &lingo, scale, &mut Fixed), &todo.look)];
-                for (content, look) in compositions {
-                    let framed = frame(content, look, scale, 0.0, &mut Fixed);
-                    let (x, y, w) = framed.marks.iter().find_map(|mark| match mark.kind {
-                        MarkKind::Plate { x, y, w, .. } => Some((x, y, w)), _ => None,
-                    }).unwrap();
-                    let strips: Vec<_> = framed.marks.iter().filter(|m| m.ink == InkRole::Chrome && matches!(m.kind, MarkKind::Poly { .. })).collect();
-                    assert_eq!(strips.len(), 2);
-                    for (strip, corner_x) in strips.iter().zip([x, x + w]) {
-                        let b = strip.bounds();
-                        assert!(((b.0 + b.2) / 2.0 - corner_x).abs() < 0.01);
-                        assert!(((b.1 + b.3) / 2.0 - y).abs() < 0.01, "tape meets the paper, including a separate header");
-                    }
+                let look = Look { chrome: Chrome::Tape, plate: Plate::Solid, header: header.into(), plate_padding: 40.0, ..Look::default() };
+                let framed = frame(content(), &look, scale, 0.0, &mut Fixed);
+                let (x, y, w) = framed.marks.iter().find_map(|mark| match mark.kind {
+                    MarkKind::Plate { x, y, w, .. } => Some((x, y, w)), _ => None,
+                }).unwrap();
+                let strips: Vec<_> = framed.marks.iter().filter(|m| m.ink == InkRole::Chrome && matches!(m.kind, MarkKind::Poly { .. })).collect();
+                assert_eq!(strips.len(), 2);
+                for (strip, corner_x) in strips.iter().zip([x, x + w]) {
+                    let b = strip.bounds();
+                    assert!(((b.0 + b.2) / 2.0 - corner_x).abs() < 0.01);
+                    assert!(((b.1 + b.3) / 2.0 - y).abs() < 0.01, "tape meets the plate, including a separate header");
                 }
             }
         }
@@ -339,6 +342,26 @@ mod tests {
         let b = c.marks[1].bounds();
         for p in [(b.0, b.1), (b.2, b.1), (b.0, b.3), (b.2, b.3)] {
             assert!(((p.0 - cx).powi(2) + (p.1 - cy).powi(2)).sqrt() <= r + 0.01, "{p:?}");
+        }
+    }
+
+    #[test]
+    fn a_stadium_plate_holds_the_whole_content_at_any_padding() {
+        for padding in [0.0, 24.0] {
+            let look = Look { plate: Plate::Solid, plate_shape: PlateShape::Stadium, plate_padding: padding, ..Look::default() };
+            let c = frame(content(), &look, 1.0, 0.0, &mut Fixed);
+            let MarkKind::Plate { x, y, w, h, shape, .. } = c.marks[0].kind.clone() else { panic!() };
+            assert_eq!(shape, Shape::Stadium);
+            assert!(w > h, "a wide content makes a wide stadium: {w} × {h}");
+            // Every content corner is inside the stadium (the caps are
+            // semicircles of half the plate's height at its ends).
+            let r = h / 2.0;
+            let caps = [(x + r, y + r), (x + w - r, y + r)];
+            let b = c.marks[1].bounds();
+            for p in [(b.0, b.1), (b.2, b.1), (b.0, b.3), (b.2, b.3)] {
+                let inside = caps.iter().any(|c| (p.0 - c.0).powi(2) + (p.1 - c.1).powi(2) <= r * r + 0.01) || (p.0 >= caps[0].0 && p.0 <= caps[1].0 && p.1 >= y && p.1 <= y + h);
+                assert!(inside, "pad={padding}: {p:?} outside the caps {caps:?} r={r}");
+            }
         }
     }
 

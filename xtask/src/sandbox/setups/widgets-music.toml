@@ -1,6 +1,5 @@
 # README widgets "What's playing": a turning record, a pocket player, a
-# cover cut to a flower, a side pill, an LED meter, a dot-matrix clock and
-# the desk cat.
+# cover cut to a flower, a side pill and a dot-matrix clock.
 # `cargo xtask sandbox up --config xtask/src/sandbox/setups/widgets-music.toml --size 2880x1620 --scale 2`,
 # then the wallpaper once:
 #   sandbox msg wallgen generate mesh --palette montaza-twilight --seed 0x30 --size 2880x1620 --format png --no-apply
@@ -80,31 +79,6 @@ x = -0.03
 y = 0.08
 depth = "front"
 
-[[desktop.widgets.items]]
-id = "music-led"
-kind = "visualizer"
-shape = "led"
-bars = 28
-length = 520.0
-height = 120.0
-
-[desktop.widgets.items.place]
-anchor = "bottom-left"
-x = 0.06
-y = -0.1
-depth = "front"
-
-[[desktop.widgets.items]]
-id = "music-cat"
-kind = "pet"
-size = 170.0
-
-[desktop.widgets.items.place]
-anchor = "bottom-right"
-x = -0.17
-y = -0.1
-depth = "front"
-
 [dock]
 pinned = [
   "org.mandara.demo.files",
@@ -120,8 +94,6 @@ enabled = [
   "dock",
   "desktop-clocks",
   "desktop-now-playing",
-  "desktop-visualizers",
-  "desktop-fun",
   "wallpaper-generator",
 ]
 

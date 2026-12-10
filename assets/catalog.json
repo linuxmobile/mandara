@@ -410,33 +410,6 @@
     "scene": "desktop-clocks.jpg"
   },
   {
-    "id": "desktop-monitor",
-    "name": "System monitor",
-    "palette": "obsidian",
-    "motif": "bars",
-    "angle": -6,
-    "panel": null,
-    "scene": "desktop-monitor.jpg"
-  },
-  {
-    "id": "desktop-decorations",
-    "name": "Desktop decorations",
-    "palette": "twilight",
-    "motif": "waves",
-    "angle": 4,
-    "panel": null,
-    "scene": "desktop-decorations.jpg"
-  },
-  {
-    "id": "desktop-visualizers",
-    "name": "Desktop visualizers",
-    "palette": "twilight",
-    "motif": "sound",
-    "angle": -4,
-    "panel": null,
-    "scene": "desktop-visualizers.jpg"
-  },
-  {
     "id": "desktop-now-playing",
     "name": "Now playing card",
     "palette": "twilight",
@@ -482,15 +455,6 @@
     "scene": "desktop-countdown.jpg"
   },
   {
-    "id": "desktop-productivity",
-    "name": "Desktop productivity",
-    "palette": "corniche",
-    "motif": "tiles",
-    "angle": 4,
-    "panel": null,
-    "scene": "desktop-productivity.jpg"
-  },
-  {
     "id": "desktop-sky",
     "name": "Desktop sky",
     "palette": "twilight",
@@ -507,15 +471,6 @@
     "angle": 4,
     "panel": null,
     "scene": "desktop-identity.jpg"
-  },
-  {
-    "id": "desktop-fun",
-    "name": "Desktop fun",
-    "palette": "corniche",
-    "motif": "aurora",
-    "angle": 4,
-    "panel": null,
-    "scene": "desktop-fun.jpg"
   },
   {
     "id": "desktop-info",

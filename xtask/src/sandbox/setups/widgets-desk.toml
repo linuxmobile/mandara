@@ -1,8 +1,7 @@
-# README widgets "Your day": a cookie-dial clock, a quote, the month, a taped
-# to-do list on torn paper, a sticky note, the focus timer and the agenda.
+# README widgets "Your day": a cookie-dial clock, the month and the agenda.
 # `cargo xtask sandbox up --config xtask/src/sandbox/setups/widgets-desk.toml --size 2880x1620 --scale 2`,
-# then the demo content of `config.hero.toml` (to-dos, the "Weekend plans"
-# note, ~/Documents/demo.ics), the wallpaper once:
+# then the demo content of `config.hero.toml` (~/Documents/demo.ics), the
+# wallpaper once:
 #   sandbox msg wallgen generate mesh --palette kanagawa --seed 0x22 --size 2880x1620 --format png --no-apply
 # Wait for `sandbox msg wallgen status` to report no running job before restarting.
 #   sandbox shell restart   (the shell loads the wallpaper, which didn't exist yet when it started)
@@ -34,17 +33,6 @@ scale = 1.05
 depth = "front"
 
 [[desktop.widgets.items]]
-id = "desk-quote"
-kind = "quote"
-width = 560.0
-
-[desktop.widgets.items.place]
-anchor = "top"
-x = 0.0
-y = 0.1
-depth = "front"
-
-[[desktop.widgets.items]]
 id = "desk-month"
 kind = "date"
 layout = "month"
@@ -57,61 +45,6 @@ plate_opacity = 0.9
 anchor = "top-right"
 x = -0.05
 y = 0.07
-depth = "front"
-
-[[desktop.widgets.items]]
-id = "desk-todo"
-kind = "todo"
-rows = 5
-show_done = true
-title = true
-add_row = true
-width = 380.0
-
-[desktop.widgets.items.look]
-plate = "solid"
-plate_shape = "deckle"
-plate_opacity = 0.96
-chrome = "tape"
-shadow = "soft"
-
-[desktop.widgets.items.place]
-anchor = "bottom-left"
-x = 0.06
-y = -0.13
-rotation = -2.0
-depth = "front"
-
-[[desktop.widgets.items]]
-id = "desk-note"
-kind = "note"
-note = "Weekend plans"
-lines = 5
-sheet = "pastel"
-ruling = "ruled"
-width = 330.0
-
-[desktop.widgets.items.look]
-shadow = "soft"
-
-[desktop.widgets.items.place]
-anchor = "bottom"
-x = -0.03
-y = -0.15
-rotation = 3.0
-depth = "front"
-
-[[desktop.widgets.items]]
-id = "desk-focus"
-kind = "pomodoro"
-style = "ring"
-controls = true
-size = 250.0
-
-[desktop.widgets.items.place]
-anchor = "bottom"
-x = 0.17
-y = -0.17
 depth = "front"
 
 [[desktop.widgets.items]]
@@ -144,7 +77,6 @@ enabled = [
   "dock",
   "todo",
   "notes",
-  "desktop-productivity",
   "desktop-calendar",
   "desktop-clocks",
   "wallpaper-generator",

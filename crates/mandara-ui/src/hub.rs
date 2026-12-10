@@ -539,7 +539,7 @@ mod tests {
     /// Weather demand follows enabled desktop views as well as the global and plugin switches.
     #[test]
     fn desktop_weather_alone_keeps_the_forecast_service_running() {
-        use mandara_config::desktop_widgets::{ClockFace, ClockWidget, DesktopWidget, WeatherWidget, WidgetKind};
+        use mandara_config::desktop_widgets::{ClockFace, ClockWidget, DateStyle, DesktopWidget, WeatherWidget, WidgetKind};
         let r = registry();
         let mut cfg = ShellConfig::default();
         cfg.wallpaper.desktop_clock = false;
@@ -550,7 +550,9 @@ mod tests {
         assert!(PluginServices::wanted(&r, &cfg).weather);
         cfg.desktop.widgets.items[0].enabled = false;
         assert!(!PluginServices::wanted(&r, &cfg).weather);
-        cfg.desktop.widgets.items[0] = DesktopWidget { kind: WidgetKind::Clock(ClockWidget { face: ClockFace::DayBlock, weather: true, ..Default::default() }), ..Default::default() };
+        let mut analog = ClockWidget { face: ClockFace::Analog, weather: true, ..Default::default() };
+        analog.analog.date_style = DateStyle::Pill;
+        cfg.desktop.widgets.items[0] = DesktopWidget { kind: WidgetKind::Clock(analog), ..Default::default() };
         assert!(PluginServices::wanted(&r, &cfg).weather);
         if let WidgetKind::Clock(clock) = &mut cfg.desktop.widgets.items[0].kind { clock.face = ClockFace::Word; }
         assert!(!PluginServices::wanted(&r, &cfg).weather);

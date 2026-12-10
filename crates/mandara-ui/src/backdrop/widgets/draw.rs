@@ -52,6 +52,10 @@ const PASTEL_L: f32 = 0.9;
 const PASTEL_C: f32 = 0.07;
 /// Hue of the paper's faint warmth, degrees.
 const PAPER_HUE: f32 = 85.0;
+/// How far a tonal container leans from the surface toward the accent, in
+/// the light and the dark theme (Material 3's primary container).
+const CONTAINER_TINT_LIGHT: f32 = 0.45;
+const CONTAINER_TINT_DARK: f32 = 0.35;
 
 /// The resolved colours of one widget.
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -69,6 +73,10 @@ pub struct Inks {
     pub drop: Color,
     /// The theme's text colour (on shapes filled like the plate).
     pub on_plate: Color,
+    /// A tonal container (the surface tinted toward the primary) and its
+    /// content colour.
+    pub container: Color,
+    pub on_container: Color,
 }
 
 impl Inks {
@@ -83,6 +91,10 @@ impl Inks {
             InkRole::Paper => paper(),
             InkRole::OnPaper => Color::oklch(ON_PAPER_L, ON_PAPER_C, PAPER_HUE),
             InkRole::OnPlate => self.on_plate,
+            InkRole::Container => self.container,
+            InkRole::OnContainer => self.on_container,
+            InkRole::AccentAlt(turn) => Color::oklch(self.accent.lightness(), self.accent.chroma(), self.accent.hue() + f32::from(turn)).gamut_mapped(),
+            InkRole::OnAccentAlt(turn) => on_accent(Color::oklch(self.accent.lightness(), self.accent.chroma(), self.accent.hue() + f32::from(turn))),
             InkRole::Pastel(turn) => {
                 Color::oklch(PASTEL_L, PASTEL_C, self.accent.hue() + f32::from(turn))
             }
@@ -92,7 +104,7 @@ impl Inks {
 
     /// Every role in one colour (the flat shadow / glow passes).
     fn flat(color: Color, accent: Color) -> Self {
-        Inks { fg: color, accent, on_accent: color, shadow: color, plate: color, outline: color, chrome: color, drop: color, on_plate: color }
+        Inks { fg: color, accent, on_accent: color, shadow: color, plate: color, outline: color, chrome: color, drop: color, on_plate: color, container: color, on_container: color }
     }
 }
 
@@ -119,6 +131,12 @@ pub fn parse_color(s: &str) -> Option<Color> {
     Some(Color::oklch(l.clamp(0.0, 1.0), c.max(0.0), h))
 }
 
+/// The ink that reads on `acc` (dark on a light accent, light on a dark
+/// one), tinted with the accent's own hue.
+fn on_accent(acc: Color) -> Color {
+    if acc.lightness() > ON_ACCENT_SWITCH { Color::oklch(ON_ACCENT_DARK, acc.chroma() * 0.3, acc.hue()) } else { Color::oklch(ON_ACCENT_LIGHT, acc.chroma() * 0.2, acc.hue()) }
+}
+
 /// Colours for `look` over a backdrop that gave `auto` (light ink over
 /// dark wallpaper and vice versa, or over the plate when it has one);
 /// `surface` is the theme's surface (the plate's colour).
@@ -131,7 +149,7 @@ pub fn inks(look: &Look, auto: &Ink, on_surface: Color, surface: Color) -> Inks 
     };
     let fg = pick(look.tone, &look.custom_color, auto.fg);
     let acc = pick(look.accent, &look.custom_accent, auto.accent);
-    let on_accent = if acc.lightness() > ON_ACCENT_SWITCH { Color::oklch(ON_ACCENT_DARK, acc.chroma() * 0.3, acc.hue()) } else { Color::oklch(ON_ACCENT_LIGHT, acc.chroma() * 0.2, acc.hue()) };
+    let on_accent = on_accent(acc);
     let shadow = if fg.lightness() > 0.5 { Color::oklch(0.08, 0.0, 0.0) } else { Color::oklch(0.98, 0.0, 0.0) };
     let outline = pick(look.outline_tone, &look.outline_color, fg);
     let chrome = pick(look.chrome_tone, &look.chrome_color, acc);
@@ -139,7 +157,10 @@ pub fn inks(look: &Look, auto: &Ink, on_surface: Color, surface: Color) -> Inks 
     // dark of the shadow effect.
     let drop_auto = if look.shadow == ShadowKind::Hard { fg } else { Color::oklch(0.08, 0.0, 0.0) };
     let drop = pick(look.shadow_tone, &look.shadow_color, drop_auto);
-    Inks { fg, accent: acc, on_accent, shadow, plate: surface, outline, chrome, drop, on_plate: on_surface }
+    // A tonal container: the surface tinted toward the accent (stronger in
+    // the light theme, where a small tint already reads).
+    let container = surface.mix(acc, if surface.lightness() > 0.5 { CONTAINER_TINT_LIGHT } else { CONTAINER_TINT_DARK }).gamut_mapped();
+    Inks { fg, accent: acc, on_accent, shadow, plate: surface, outline, chrome, drop, on_plate: on_surface, container, on_container: on_surface }
 }
 
 /// The font family of a role (`fonts.custom` holds the widget's own).
@@ -240,7 +261,7 @@ pub fn paint(pm: &mut PixmapMut<'_>, text: &mut TextPainter, comp: &Composition,
     // Shapes on paper or a plate don't cast their own shadow: only what
     // stands on the desktop does.
     let casts = |m: &Mark| {
-        !matches!(m.ink, InkRole::OnAccent | InkRole::OnPaper | InkRole::OnPlate)
+        !matches!(m.ink, InkRole::OnAccent | InkRole::OnAccentAlt(_) | InkRole::OnPaper | InkRole::OnPlate)
     };
     let drops = |m: &&&Mark| casts(m) && m.casts;
     if let Some(d) = st.drop {

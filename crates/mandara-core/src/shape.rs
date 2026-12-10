@@ -33,6 +33,9 @@ pub enum Shape {
     Polygon { sides: u32, radius: f32 },
     /// A rectangle with its corners cut off at 45° by `cut`.
     Chamfer { cut: f32 },
+    /// A stadium (capsule): fully rounded ends, the corner radius half
+    /// the shorter side.
+    Stadium,
     /// A parallelogram leaning by `degrees` (positive leans right),
     /// corners rounded by `radius`.
     Skew { degrees: f32, radius: f32 },
@@ -112,6 +115,7 @@ impl Shape {
                 let c = cut.clamp(0.0, w.min(h) / 2.0);
                 vec![(c, 0.0), (w - c, 0.0), (w, c), (w, h - c), (w - c, h), (c, h), (0.0, h - c), (0.0, c)]
             }
+            Shape::Stadium => rounded_polygon(&[(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)], w.min(h) / 2.0),
             Shape::Skew { degrees, radius } => {
                 let lean = h * degrees.clamp(-MAX_SKEW_DEG, MAX_SKEW_DEG).to_radians().tan();
                 // Kept inside the box: the slant eats into the width.
@@ -275,7 +279,7 @@ mod tests {
         pts.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, p| (b.0.min(p.0), b.1.min(p.1), b.2.max(p.0), b.3.max(p.1)))
     }
 
-    const ALL: [Shape; 9] = [
+    const ALL: [Shape; 10] = [
         Shape::Rect { radius: 12.0 },
         Shape::Circle,
         Shape::Squircle,
@@ -283,6 +287,7 @@ mod tests {
         Shape::Flower { petals: 6, depth: 0.2 },
         Shape::Polygon { sides: 5, radius: 8.0 },
         Shape::Chamfer { cut: 10.0 },
+        Shape::Stadium,
         Shape::Skew { degrees: -12.0, radius: 4.0 },
         Shape::Deckle { depth: 0.04, seed: 7 },
     ];
@@ -323,6 +328,11 @@ mod tests {
         let ch = Shape::Chamfer { cut: 6.0 }.outline(50.0, 50.0);
         assert_eq!(ch[0], (6.0, 0.0));
         assert_eq!(Shape::SQUARE.outline(5.0, 5.0), vec![(0.0, 0.0), (5.0, 0.0), (5.0, 5.0), (0.0, 5.0)]);
+        // A stadium's ends are semicircles of half the shorter side.
+        let pts = Shape::Stadium.outline(200.0, 80.0);
+        assert!(pts.iter().all(|p| p.0 >= 0.0 && p.0 <= 200.0 && p.1 >= 0.0 && p.1 <= 80.0), "{pts:?}");
+        assert!(pts.iter().any(|p| (dist(*p, (40.0, 40.0)) - 40.0).abs() < 0.05), "the left cap is a semicircle");
+        assert!(pts.iter().any(|p| (dist(*p, (160.0, 40.0)) - 40.0).abs() < 0.05), "the right cap is a semicircle");
     }
 
     #[test]

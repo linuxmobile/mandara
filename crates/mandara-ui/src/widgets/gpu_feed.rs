@@ -1,6 +1,6 @@
-//! The shell's one GPU sampler. The resources panel, the `system
-//! resources` command and the desktop system monitor all read their GPUs
-//! from here, so a device is read (and `nvidia-smi` run) once per
+//! The shell's one GPU sampler. The resources panel and the `system
+//! resources` command read their GPUs from here, so a device is read
+//! (and `nvidia-smi` run) once per
 //! [`FRESH`] however many of them show, and they always agree.
 //!
 //! Nothing here polls: a reading is taken only when a caller asks for one
@@ -17,7 +17,6 @@ use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use mandara_config::desktop_widgets::MonitorRow;
 use mandara_i18n::tk;
 
 use super::sensors::{self, Gpu, GpuVendor};
@@ -211,17 +210,6 @@ pub enum GpuStat {
 impl GpuStat {
     pub const ALL: [GpuStat; 4] = [GpuStat::Load, GpuStat::Vram, GpuStat::Temp, GpuStat::Power];
 
-    /// The GPU reading a system monitor row shows (`None`: not a GPU row).
-    pub fn of_row(r: MonitorRow) -> Option<Self> {
-        match r {
-            MonitorRow::Gpu => Some(GpuStat::Load),
-            MonitorRow::Vram => Some(GpuStat::Vram),
-            MonitorRow::GpuTemp => Some(GpuStat::Temp),
-            MonitorRow::GpuPower => Some(GpuStat::Power),
-            _ => None,
-        }
-    }
-
     /// Whether `g` reports this reading.
     pub fn of(self, g: &Gpu) -> bool {
         match self {
@@ -288,12 +276,6 @@ impl GpuCaps {
             GpuStat::Temp => self.temp,
             GpuStat::Power => self.power,
         }
-    }
-
-    /// Whether a system monitor row can show here (rows that aren't GPU
-    /// readings always can; with no probe yet, nothing is locked).
-    pub fn row(caps: Option<Self>, r: MonitorRow) -> Support {
-        GpuStat::of_row(r).zip(caps).map_or(Support::Yes, |(s, c)| c.get(s))
     }
 
     /// Any GPU reading at all.
@@ -415,11 +397,6 @@ mod tests {
         let caps = GpuCaps::of(&amd, false);
         assert!(caps.load.available() && caps.temp.available() && caps.power.available());
         assert_eq!(caps.vram, Support::NotReported);
-        assert_eq!(GpuCaps::row(Some(caps), MonitorRow::Vram), Support::NotReported);
-        assert_eq!(GpuCaps::row(Some(GpuCaps::of(&[], false)), MonitorRow::Cpu), Support::Yes, "not a GPU reading");
-        assert_eq!(GpuCaps::row(None, MonitorRow::Gpu), Support::Yes, "unknown yet: not locked");
-        assert_eq!(MonitorRow::ALL.iter().filter(|r| GpuStat::of_row(**r).is_some()).count(), 4);
-        assert!(MonitorRow::ALL.iter().all(|r| r.is_gpu() == GpuStat::of_row(*r).is_some()));
         for s in [Support::NoGpu, Support::NeedsNvidiaSmi, Support::NotReported] {
             assert!(s.reason().is_some() && s.short_reason().is_some());
         }

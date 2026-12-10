@@ -354,8 +354,8 @@ fn portable_widget(mut w: DesktopWidget) -> DesktopWidget {
 /// Widget kinds a Look may carry (no images, no personal data).
 fn portable_kind(kind: &WidgetKind) -> bool {
     match kind {
-        WidgetKind::Clock(_) | WidgetKind::Monitor(_) | WidgetKind::Visualizer(_) | WidgetKind::Date(_) | WidgetKind::Progress(_) | WidgetKind::Decoration(_) => true,
-        WidgetKind::Card(c) => [crate::desktop_cards::NOW_PLAYING, crate::desktop_cards::CALENDAR, crate::desktop_cards::WAVE, crate::desktop_cards::FRAMED_BARS, crate::desktop_cards::MIRRORED_BARS].contains(&c.card.as_str()),
+        WidgetKind::Clock(_) | WidgetKind::Date(_) => true,
+        WidgetKind::Card(c) => [crate::desktop_cards::NOW_PLAYING, crate::desktop_cards::CALENDAR].contains(&c.card.as_str()),
         _ => false,
     }
 }

@@ -132,9 +132,9 @@ fn widget_font_selection_borrows_the_scene_and_custom_family_without_allocating(
 
 #[test]
 fn unchanged_widget_traversal_allocates_only_its_returned_layer_order() {
-    use mandara_config::desktop_widgets::{DesktopWidget,WidgetKind,Decoration,DecorShape,Insets};
+    use mandara_config::desktop_widgets::{DesktopWidget,WidgetKind,DateWidget,Insets};
     use mandara_core::shm_canvas::{Planes,Place,Rect};
-    use mandara_ui::backdrop::{paint::FontNames,widgets::{self,WidgetScene,OutWidgets,OutputCx,Shared}};
+    use mandara_ui::backdrop::{paint::FontNames,widgets::{self,WidgetScene,OutWidgets,OutputCx}};
     struct CachedPlanes { paints:usize }
     impl Planes for CachedPlanes {
         fn paint(&mut self,_:u32,_:usize,_:Place,_:Option<Rect>,_:bool,_:bool,_:impl FnOnce(&mut tiny_skia::PixmapMut<'_>))->anyhow::Result<bool> { self.paints += 1;Ok(true) }
@@ -145,13 +145,13 @@ fn unchanged_widget_traversal_allocates_only_its_returned_layer_order() {
         fn frame_ready(&self,_:u32)->bool { true }
         fn move_plane(&mut self,_:u32,_:usize,_:Rect)->bool { true }
     }
-    let widget = DesktopWidget { id:"disc".into(),kind:WidgetKind::Decoration(Decoration { shape:DecorShape::Disc,..Default::default() }),..Default::default() };
+    let widget = DesktopWidget { id:"date".into(),kind:WidgetKind::Date(DateWidget::default()),..Default::default() };
     let scene = WidgetScene { items:vec![widget],visible:vec!["DP-1".into()],..Default::default() };
     let fonts = FontNames::default();let names = ["DP-1"];
     let output = OutputCx { id:1,names:&names,logical:(1920.0,1080.0),physical:(1920,1080),scale120:120,tone:None,primary:mandara_theme::Color::hex("#0088ff"),fonts:&fonts,depth:false,subject:None,safe:Insets::default() };
     let mut planes = CachedPlanes { paints:0 };let mut state = OutWidgets::default();
-    let mut text = mandara_ui::lock::paint::TextPainter::new();let shared = Shared::default();let now = chrono::Local::now();
-    widgets::step_static(&mut planes,&mut state,&output,&scene,&shared,&mut text,now,0).unwrap();
+    let mut text = mandara_ui::lock::paint::TextPainter::new();let now = chrono::Local::now();
+    widgets::step_static(&mut planes,&mut state,&output,&scene,&mut text,now,0).unwrap();
     let paints = planes.paints;
     let former_traversal = allocations(|| { for _ in 0..CONSTRUCTIONS {
         let shown:Vec<_> = scene.items.iter().enumerate().filter(|(_,widget)|widget.enabled).collect();
@@ -159,7 +159,7 @@ fn unchanged_widget_traversal_allocates_only_its_returned_layer_order() {
         black_box(shown);
     } });
     let current = allocations(|| { for _ in 0..CONSTRUCTIONS {
-        black_box(widgets::step_static(&mut planes,&mut state,&output,&scene,&shared,&mut text,now,0).unwrap());
+        black_box(widgets::step_static(&mut planes,&mut state,&output,&scene,&mut text,now,0).unwrap());
     } });
     assert_eq!(planes.paints,paints,"unchanged widgets must not repaint");
     assert!(former_traversal.0 >= CONSTRUCTIONS * 2);

@@ -1,5 +1,5 @@
-//! Interactive desktop cards and the GPU audio visualizers on small
-//! surfaces, as [`crate::desktop_widgets`] items of kind `card`:
+//! Interactive desktop cards on small surfaces, as
+//! [`crate::desktop_widgets`] items of kind `card`:
 //!
 //! ```toml
 //! [[desktop.widgets.items]]
@@ -20,10 +20,7 @@
 //! Bottom layer, sized to the piece (never the whole output), created only
 //! while it is visible and destroyed when it hides. Placement is the shared
 //! [`Placement`] (anchor, offset as fractions of the display, displays,
-//! scale, opacity); the full-width strips (wave, mirrored bars) use only the
-//! anchor's top / bottom edge.
-//!
-//! `[visualizers]` holds the pacing every GPU visualizer shares.
+//! scale, opacity).
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -34,11 +31,8 @@ use crate::surfaces::Span;
 /// Card ids (`card = "…"`).
 pub const NOW_PLAYING: &str = "now-playing";
 pub const CALENDAR: &str = "calendar";
-pub const WAVE: &str = "wave";
-pub const FRAMED_BARS: &str = "framed-bars";
-pub const MIRRORED_BARS: &str = "mirrored-bars";
 /// Every card the shell's card host draws.
-pub const ALL: [&str; 5] = [NOW_PLAYING, CALENDAR, WAVE, FRAMED_BARS, MIRRORED_BARS];
+pub const ALL: [&str; 2] = [NOW_PLAYING, CALENDAR];
 
 /// Bounds of every numeric option (logical px unless noted).
 pub mod ranges {
@@ -50,20 +44,6 @@ pub mod ranges {
     pub const LYRIC_LINES: Span = Span::new(0.0, 4.0, 1.0);
     /// Seconds a stopped / closed player's card lingers before it fades out.
     pub const CARD_GRACE_S: Span = Span::new(0.0, 60.0, 1.0);
-    /// Height of the glowing wave.
-    pub const WAVE_HEIGHT: Span = Span::new(40.0, 320.0, 4.0);
-    /// Height of the mirrored strip.
-    pub const STRIP_HEIGHT: Span = Span::new(24.0, 200.0, 2.0);
-    /// The framed bar box.
-    pub const BOX_WIDTH: Span = Span::new(160.0, 720.0, 4.0);
-    pub const BOX_HEIGHT: Span = Span::new(60.0, 360.0, 4.0);
-    pub const BARS: Span = Span::new(8.0, 96.0, 1.0);
-    /// Frames per second while audio plays.
-    pub const FPS: Span = Span::new(15.0, 60.0, 1.0);
-    /// Seconds of silence after which a visualizer stops sampling and drawing.
-    pub const SILENCE_S: Span = Span::new(1.0, 60.0, 1.0);
-    /// Opacity of a visualizer's fill (0–1).
-    pub const OPACITY: Span = Span::new(0.1, 1.0, 0.05);
     /// A plugin's desktop widget.
     pub const PLUGIN_CARD_WIDTH: Span = Span::new(120.0, 720.0, 4.0);
     pub const PLUGIN_CARD_HEIGHT: Span = Span::new(60.0, 640.0, 4.0);
@@ -75,15 +55,6 @@ pub mod defaults {
     pub const CALENDAR_WIDTH_PX: f32 = 300.0;
     pub const LYRIC_LINES: u32 = 3;
     pub const CARD_GRACE_S: u32 = 8;
-    pub const WAVE_HEIGHT_PX: f32 = 140.0;
-    pub const STRIP_HEIGHT_PX: f32 = 56.0;
-    pub const BOX_WIDTH_PX: f32 = 360.0;
-    pub const BOX_HEIGHT_PX: f32 = 150.0;
-    pub const BOX_BARS: u32 = 24;
-    pub const STRIP_BARS: u32 = 64;
-    pub const FPS: u32 = 30;
-    pub const SILENCE_S: u32 = 5;
-    pub const OPACITY: f32 = 0.85;
     /// Offset of a new card from its anchored corner (fraction of the
     /// display's width / height).
     pub const CARD_OFFSET: (f32, f32) = (0.03, 0.05);
@@ -151,116 +122,6 @@ impl CalendarOptions {
     }
 }
 
-/// `card = "wave"`: a filled, smoothed spectrum curve along the screen
-/// edge of the placement's anchor, accent gradient with a soft glow.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct WaveOptions {
-    pub height: f32,
-    /// Soft glow above the curve.
-    pub glow: bool,
-    pub opacity: f32,
-}
-
-impl Default for WaveOptions {
-    fn default() -> Self {
-        Self { height: defaults::WAVE_HEIGHT_PX, glow: true, opacity: defaults::OPACITY }
-    }
-}
-
-impl WaveOptions {
-    pub fn height(&self) -> f32 {
-        ranges::WAVE_HEIGHT.clamp(self.height, defaults::WAVE_HEIGHT_PX)
-    }
-    pub fn opacity(&self) -> f32 {
-        ranges::OPACITY.clamp(self.opacity, defaults::OPACITY)
-    }
-}
-
-/// `card = "framed-bars"`: a bordered box of bars, like a hardware
-/// spectrum display.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct FramedBarsOptions {
-    pub width: f32,
-    pub height: f32,
-    pub bars: u32,
-    pub opacity: f32,
-}
-
-impl Default for FramedBarsOptions {
-    fn default() -> Self {
-        Self { width: defaults::BOX_WIDTH_PX, height: defaults::BOX_HEIGHT_PX, bars: defaults::BOX_BARS, opacity: defaults::OPACITY }
-    }
-}
-
-impl FramedBarsOptions {
-    pub fn size(&self) -> (f32, f32) {
-        (ranges::BOX_WIDTH.clamp(self.width, defaults::BOX_WIDTH_PX), ranges::BOX_HEIGHT.clamp(self.height, defaults::BOX_HEIGHT_PX))
-    }
-    pub fn bars(&self) -> u32 {
-        count(self.bars, ranges::BARS, defaults::BOX_BARS)
-    }
-    pub fn opacity(&self) -> f32 {
-        ranges::OPACITY.clamp(self.opacity, defaults::OPACITY)
-    }
-}
-
-/// `card = "mirrored-bars"`: a full-width strip of bars mirrored around
-/// its middle line, along the anchor's screen edge.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct MirroredBarsOptions {
-    pub height: f32,
-    pub bars: u32,
-    pub opacity: f32,
-}
-
-impl Default for MirroredBarsOptions {
-    fn default() -> Self {
-        Self { height: defaults::STRIP_HEIGHT_PX, bars: defaults::STRIP_BARS, opacity: defaults::OPACITY }
-    }
-}
-
-impl MirroredBarsOptions {
-    pub fn height(&self) -> f32 {
-        ranges::STRIP_HEIGHT.clamp(self.height, defaults::STRIP_HEIGHT_PX)
-    }
-    pub fn bars(&self) -> u32 {
-        count(self.bars, ranges::BARS, defaults::STRIP_BARS)
-    }
-    pub fn opacity(&self) -> f32 {
-        ranges::OPACITY.clamp(self.opacity, defaults::OPACITY)
-    }
-}
-
-/// `[visualizers]`: the pacing every GPU visualizer card shares.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct VisualizersConfig {
-    /// Frames per second while audio plays (15–60).
-    pub fps: u32,
-    /// Seconds of silence before sampling and drawing stop.
-    pub silence_s: u32,
-}
-
-impl Default for VisualizersConfig {
-    fn default() -> Self {
-        Self { fps: defaults::FPS, silence_s: defaults::SILENCE_S }
-    }
-}
-
-impl VisualizersConfig {
-    /// Time between frames while playing.
-    pub fn frame_interval(&self) -> std::time::Duration {
-        std::time::Duration::from_secs_f32(1.0 / count(self.fps, ranges::FPS, defaults::FPS) as f32)
-    }
-
-    pub fn silence(&self) -> std::time::Duration {
-        std::time::Duration::from_secs(count(self.silence_s, ranges::SILENCE_S, defaults::SILENCE_S) as u64)
-    }
-}
-
 /// The typed options of a card (defaults for missing / invalid keys).
 pub fn options<T: DeserializeOwned + Default>(card: &CardWidget) -> T {
     let table: toml::Table = card.options.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
@@ -291,16 +152,12 @@ pub fn new_card(card: &str, anchor: Anchor) -> DesktopWidget {
     match card {
         NOW_PLAYING => set_options(&mut c, &NowPlayingOptions::default()),
         CALENDAR => set_options(&mut c, &CalendarOptions::default()),
-        WAVE => set_options(&mut c, &WaveOptions::default()),
-        FRAMED_BARS => set_options(&mut c, &FramedBarsOptions::default()),
-        MIRRORED_BARS => set_options(&mut c, &MirroredBarsOptions::default()),
         _ => {}
     }
-    let strip = matches!(card, WAVE | MIRRORED_BARS);
     DesktopWidget {
         id: String::new(),
         enabled: true,
-        place: Placement { anchor, x: if strip { 0.0 } else { inward(fx, dx) }, y: if strip { 0.0 } else { inward(fy, dy) }, ..Placement::default() },
+        place: Placement { anchor, x: inward(fx, dx), y: inward(fy, dy), ..Placement::default() },
         kind: WidgetKind::Card(c),
     }
 }
@@ -350,7 +207,6 @@ pub fn card_plugin(card: &str) -> &str {
     match card {
         NOW_PLAYING => plugin_ids::NOW_PLAYING,
         CALENDAR => plugin_ids::CALENDAR,
-        WAVE | FRAMED_BARS | MIRRORED_BARS => plugin_ids::VISUALIZERS,
         other => parse_plugin_card(other).map_or("", |(p, _)| p),
     }
 }
@@ -447,14 +303,5 @@ mod tests {
         assert_eq!(enabled_cards(&w).count(), 1);
         set_card(&mut w, CALENDAR, None);
         assert_eq!(enabled_cards(&w).count(), 0);
-        assert!(strip_on_top(Anchor::Top) && !strip_on_top(Anchor::Bottom));
-    }
-
-    #[test]
-    fn pacing_is_clamped() {
-        let mut v = VisualizersConfig { fps: 500, ..Default::default() };
-        assert!((v.frame_interval().as_secs_f32() - 1.0 / 60.0).abs() < 1e-4);
-        v.fps = 1;
-        assert!((v.frame_interval().as_secs_f32() - 1.0 / 15.0).abs() < 1e-4);
     }
 }

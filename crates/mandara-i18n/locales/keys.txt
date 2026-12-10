@@ -1,7 +1,6 @@
  +{count} more
 "English" = "Translation" pairs, one file per language
 "{value}" isn't a duration like 30m, 2h or 1h30m
-#{n} of {total}
 %-d %B
 %-d %B %Y
 %-d %b
@@ -18,12 +17,10 @@
 +{n} more (mandara msg progress list)
 +{n} virtual
 --by-mandara
---collection needs a collection
 --delay [seconds]: count down first (default: the Countdown setting)
 --demo shows the lock screen as a harmless preview
 --empty to delete the items instead of keeping them restorable
 --every 6h, --mode, --keep N, --video, --apply
---grade needs sahih, hasan or daif
 --index needs a number
 --level takes a number from 0 to 100
 --purge-data (leftovers to the Trash), --dry-run, --confirm-default (allow removing a default app)
@@ -34,7 +31,6 @@
 -1 is slowest, 1 fastest
 -999 to 999
 .deb, .rpm, .pkg.tar.zst, .apk and .xbps through your package manager, always after its own preview and your password
-/s
 0 hides the glass, leaving the icons
 0 shows every app
 06:59
@@ -45,7 +41,6 @@
 1 = top (default: bottom)
 1 app
 1 day
-1 hour
 1 plugin
 1 plugin folder checked
 1 plugin update
@@ -55,7 +50,6 @@
 1 star
 1 thing to look at
 1 update
-1 when left out: another at random; negative: that many back through what was shown
 1-100
 100% CPU
 100% GPU
@@ -65,13 +59,11 @@
 12-hour
 12-hour clock: 09:05 instead of 9:05
 12:00
-15 minutes
 16-bit pixel art icons
 16-bit style pixel icons in dark and light variants
 1600×900 cover on top of the detail modal
 17:00
 180°
-1½ hours
 2.4 GHz (range)
 2.4 GHz reaches farther and every device; 5 GHz is faster nearby
 22:00
@@ -81,13 +73,9 @@
 24-hour clock
 256×256 rounded-square tile for Studio
 270°
-2:25, quran-2:25 or bukhari-3245
-2:255, 2:255-257, 2:255- (to the surah's end), 36 or yaseen
 2K
 2K (1440p)
-30 minutes
 3D
-45 minutes
 4K
 5 GHz (speed)
 5-hour window
@@ -104,12 +92,7 @@
 A + at the end of the tab strip makes a tab in place
 A .tar.gz of your plugin folder, named after its id.
 A 1 px accent line along the hairline's inner edge
-A Breath of Life
-A Hint button that fills in one cell (hints are counted)
 A NixOS action through Mandara's password dialog: update|rebuild <switch|boot|test|build>, rollback, switch-to <n>, clean keep <n>, clean older-than <days>
-A Question of Power
-A Room of One's Own
-A Vindication of the Rights of Woman
 A Windows 11-style desktop: a centred taskbar with your apps, a stacked clock, notifications in the corner and no dock.
 A backup source must be a folder outside the backup repository.
 A badge on apps with two or more windows (when no notifications are unread)
@@ -120,7 +103,6 @@ A big clock, your picture over a glass field, everything floating on the backdro
 A blocky game-style title screen for your boot menu
 A bold abstract wallpaper and a minimal centred menu
 A bottom bar, panels spring upward
-A box of segmented bars, like a hardware spectrum display
 A brief pill when volume, brightness, keyboard layout and more change
 A bright, macOS-inspired desktop look with matching icons
 A broader grant overlaps this access. Review that grant and the native details first.
@@ -128,7 +110,6 @@ A bundled Mandara icon by name, such as sun or timer
 A card for the sidebar, or none.
 A cel-shaded comic desktop: thick ink outlines, hard shadows, halftone shading, bold colour and bouncy motion.
 A centred glass search bar in the style of macOS Spotlight; grouped results open under it as you type
-A charger's saddle is an exalted throne, the best companions are books alone.
 A clean blue gradient with rounded selection and coloured OS icons
 A clear night. Look up, the stars are out.
 A clear sky. A good day to be outside.
@@ -139,18 +120,15 @@ A connection named "{name}" already exists
 A connection's IPv4 method, addresses, gateway and DNS
 A container using this much CPU (percent of one core) is highlighted
 A continued shortcut ends before its next line.
-A continuous wave has no gaps between bars.
 A control desk with end-side navigation, cyan highlights and squared controls.
 A count on apps with two or more windows
 A custom shortcut already uses this key. Edit that shortcut instead.
 A custom shortcut overrides this default. Edit the custom shortcut instead.
 A cut-corner chassis, bright edges and compact controls.
-A daily reminder of the final home
 A day's events, ISO week and Hijri date as JSON
 A dense status line along the bottom: stat blocks, live meters and rates in monospace
 A design-first Wayland desktop shell, written entirely in Rust.
 A device battery this low turns amber; Power → peripheral alerts sets when it turns coral
-A digit removes its pencil marks from the cells it sees
 A distinct alert sound
 A dock on the screen edge, a centered grid, or separate cards floating in the middle of the screen
 A dot per window
@@ -160,7 +138,6 @@ A drive plugged in or removed
 A faceted, lit triangle mesh
 A faint wash, the raised tone of cards, or a tint of the accent
 A fan shows this many of the newest files; its top row opens the folder in your file manager
-A few extra rak'ahs each day quietly build you a home.
 A filesystem this full turns amber
 A filesystem this full turns coral
 A filtered Btrfs balance releases empty block groups
@@ -179,20 +156,14 @@ A floating card under the bar, the panels' gap away from it.
 A floating island of large squircle tiles at the bottom
 A folder
 A folder in /usr/share/sounds; empty follows your GTK setting
-A folder of pictures (empty: ~/Pictures)
 A folder, or the wallpapers you picked into the playlist
 A folding Completed group under each list
 A freedesktop sound theme: a folder with index.theme and stereo/ sounds, or an archive of one. Only sounds, index.theme and licence files are kept; nothing in it runs.
 A full-length slab
 A full-width bottom taskbar: the launcher and your apps centred, a stacked clock on the right
-A full-width strip of bars mirrored round its middle
 A fully rounded field with an accent ring while you type
-A gentle daily reminder of Paradise: a verse or hadith, its meaning and one good step for today (opt-in)
 A gentle notification once an app has had this much of your day.
-A gentle wave along the fill that flows while you drag
 A glowing gradient switch and each place's own check boxes
-A good head and a good heart are always a formidable combination.
-A grain of poetry suffices to season a century.
 A green retro terminal with a scanline glow
 A hairline around floating panels
 A hairline edge around each capsule
@@ -202,32 +173,21 @@ A label above the icon under the pointer
 A label: size, bold and tone style it
 A lantern of scalloped accent buttons and tonal tiles hanging from the top edge
 A launch counts half as much after this many days
-A library of the hadith collections, downloaded on demand, with a hadith of the day, a reader, search and bookmarks (opt-in)
 A light drizzle. A hood will do.
-A line under the greeting (optional)
 A list needs a name
-A list's name (empty: every list)
-A little cat, soap bubbles, a photo frame and stickers on the desktop
 A little closer to home
 A little player with an LCD and buttons
 A little room to think
 A live wallpaper render request is required.
 A locked account can't sign in until it's unlocked.
-A look ahead: only today's step can be marked done
 A look for Studio
 A macOS-style desktop: a slim menu bar on top, a magnifying dock below and a Spotlight-style search.
 A macOS-style dock: pinned, running and recent apps, stacks and the Trash, with magnification and auto-hide
-A man does not attain everything that he desires; the winds convey whither the ships do not list.
-A man who dares to waste one hour of time has not discovered the value of life.
 A manual configuration needs an address
 A mark between neighbouring bar items
-A moment while the collection is read
 A new procedural wallpaper from the generator
 A newer release is ready. Your settings and on / off state are kept.
 A node with an action was clicked; receives that action.
-A note from Notes on a pastel sheet
-A note on white paper held up with washi tape
-A note's title (empty: the latest)
 A notice when the battery is full or reaches its charge limit
 A notification after this much screen time in a day (0 = off)
 A notification after window and screen captures
@@ -245,9 +205,6 @@ A page of a community's posts as JSON
 A password is set.
 A pastel spinner with a matching password prompt
 A permission this version of Mandara doesn't know; it has no effect
-A picture file (PNG with a transparent background looks best)
-A picture in a white print border, a little crooked
-A pilgrimage done well and sincerely has a reward beyond measure.
 A pill per group
 A pill per item
 A pill with a label that sends its action
@@ -263,7 +220,6 @@ A public repository with this topic (About → Topics).
 A quick back-and-forth of the pointer, or of something you drag, over the desktop, the bar, panels or a shelf opens a new shelf there. Wayland only lets Mandara see the pointer over its own surfaces, so a shake over an app's window does nothing
 A quick beam sweeps across, lighting each row in turn
 A quiet clock over one outlined card with the user, password and session, in midnight navy and citrine
-A quiet notification when the song changes
 A quiet writing desk with generous margins and mixed corners.
 A quote isn't closed
 A random effect plays each time
@@ -275,10 +231,8 @@ A round knob on the end of the fill that stretches into a pill while you hold it
 A rounded field with an accent edge while you type
 A rounded surface around its children
 A rounded track with the fill over it
-A saying that changes every day, or your own
 A second ring outside the border; 0 hides it
 A second, stronger warning
-A sense of humour is a sense of proportion.
 A shortcut has too many arguments or an oversized value.
 A shortcut sequence can contain at most four keys.
 A shortcut value cannot contain a null character.
@@ -297,7 +251,6 @@ A slim bar of items
 A slim bar of plugin icons and pills on the left and right edges; panels pour out sideways. They replace the widget sidebar on their edges
 A slim bar on the left edge; panels open sideways
 A small pill, or the dock's own glass and grain
-A smoothed spectrum along the screen edge, with a soft glow; only while music plays
 A soft halo under the lines
 A soft shadow under separate side bars
 A soft shadow under the bar
@@ -305,9 +258,7 @@ A soft tick as the brightness moves
 A soft tick as the volume moves
 A strip of key hints under the results
 A tab needs a name
-A talent is formed in stillness, a character in the world's torrent.
 A tall pill with the track down its side
-A task needs text after its list name.
 A thin border round the whole display, joined to a side bar or a flush edge frame or hairline; it reserves no space of its own
 A thin line along a popup's edge shows the time left
 A thin specular highlight around the glass
@@ -336,7 +287,6 @@ A “Mandara” color scheme in ~/.config/wezterm/colors
 A “Mandara” editor theme
 A “mandara” btop theme
 AI Shell Agent
-AI rendering of the meaning
 AI usage
 AM
 API key
@@ -345,25 +295,19 @@ APPS
 AUR helper
 AUR packages
 AUR packages are for Arch Linux
-AYAH FOR {date}
-AYAH OF THE DAY
 Abdul Basit Abdul Samad
 Abdulrashid Sufi
 Aborted
 About
-About Jannah
-About the library
 Above 1 makes the colours behind a window richer
 Above fullscreen windows
 Above or below the results
 Absolute folder paths, separated by commas. The backup repository itself is excluded.
 Abu Bakr Ash-Shatri
-Abu Dawud
 Abyssal Mediterranean blue, sea-glass turquoise and sun-warmed limestone.
 Acceleration
 Accent
 Accent color
-Accent colour
 Accent folders
 Accent gradient
 Accent line
@@ -380,7 +324,6 @@ Account type
 Accounts aren't available
 Accounts in the keyring (issuer, label, type — never secrets); may prompt to unlock
 AccountsService isn't running (accounts-daemon)
-Act sincerely and steadily
 Action
 Action buttons
 Action level
@@ -394,8 +337,6 @@ Activate a tray item (its primary action)
 Active
 Active now
 Active window
-Ada Lovelace
-Adam
 Adapter state and devices
 Adaptive
 Adaptive sync
@@ -416,17 +357,13 @@ Add a header to use text settings with this layout.
 Add a hook
 Add a layout to manage them here; the first one is the default.
 Add a layout: search “arabic”, “german”, “dvorak”…
-Add a line
 Add a look from a file (checked strictly; nothing in it is run)
 Add a match
 Add a rule for an app: mute, silent, no-history, allow-dnd, low, critical
 Add a shortcut
 Add a sidebar tab (--icon name)
 Add a site and its feed is found for you. Order, folders and colours here are how the panel shows them.
-Add a station by its stream address; Mandara listens for a moment to check it plays
-Add a task
 Add a task; a leading #List files it there (the list is created if missing)
-Add a task…
 Add a task… (#list to file it)
 Add a user
 Add a widget
@@ -453,7 +390,6 @@ Add include
 Add item
 Add link
 Add one from an otpauth:// link or a QR code
-Add or remove a favourite station
 Add owner/name repositories in Studio → Plugins → CI status
 Add rule
 Add skill
@@ -465,7 +401,6 @@ Add the command {name} to {dir}
 Add the first person who will use this computer.
 Add the launcher
 Add the subscriptions of an OPML file (from another feed reader)
-Add the sunnah prayers
 Add the “{name}” plugin to the bar (Studio → Bars → Bar) to see the indicator there; on-screen displays work either way.
 Add to PATH as {name}
 Add to PATH by default
@@ -499,7 +434,6 @@ Adding to your apps…
 Adding…
 Address
 Address, e.g. 192.168.1.20/24
-Addresses with a user name or password aren't supported
 Adds a window rule (edit or remove it below)
 Adhan at prayer times
 Adjusts mid-tones at night (1 = unchanged)
@@ -511,8 +445,6 @@ Administrators can install software, change system settings and manage other use
 Administrators: {n}
 Advanced or scoped grant; inspect its native details below.
 Adwaita-style icons with many extra app icons; no longer maintained
-Aeneid, Book V
-Aesop
 After an automatic lock, moving the mouse or pressing a key within this time unlocks without a password (0 = always ask)
 After app themes are written
 After installing
@@ -520,22 +452,15 @@ After several sessions
 After the last change
 After the start group
 Afternoon
-Afternoon greeting
 Agenda events
 Agenda length
 Agent worker activity and installed model files
-Ah, make the most of what we yet may spend, before we too into the Dust descend.
 Airy
-Al-Mutanabbi
-Albert Einstein
 Album art, a wavy progress line and synced lyrics on the desktop while music plays
 Album art, title and play / pause at the dock's end while music plays
 Album art, title, a wavy progress line, controls and synced lyrics; shown while music plays
 Album ring
-Alexander Pope
-Alexandria line
 Ali Al-Hudhaify
-Alice's Adventures in Wonderland
 Align to the launcher button
 Alignment
 Alignment applies to the header in this layout.
@@ -545,7 +470,6 @@ All articles
 All caught up
 All cleanup items
 All clear
-All collections
 All day
 All defaults
 All devices
@@ -556,14 +480,12 @@ All good
 All good — checked {when} with {compositor}
 All interfaces
 All lists
-All men by nature desire to know.
 All plugins
 All processes
 All sound
 All sound muted
 All systems up
 All time
-All topics
 All types
 All windows
 All your files and the system's
@@ -605,7 +527,6 @@ Alt+Tab and screen time
 Alt+Tab runs `mandara msg switcher next`, Alt+Shift+Tab `switcher prev`
 Alt-Tab window switcher: next / prev open it or move the selection (releasing Alt switches); commit, cancel; open stays until Enter; demo previews without grabbing the keyboard
 AltGr
-Although the world is full of suffering, it is full also of the overcoming of it.
 Always
 Always above other windows
 Always available
@@ -621,7 +542,6 @@ Amplitude
 An API key is saved for this server
 An AUR package didn't build
 An AUR package didn't build. The log shows why; it often needs a fix from its maintainer. Nothing else was changed by this step.
-An Essay on Criticism
 An HOTP link needs a counter
 An absolute path on this computer or a mounted backup drive. Initialize a new repository from the Backups panel.
 An action is still running
@@ -646,18 +566,9 @@ An island per group
 An outline that thickens while focused, with the hint floating into it
 An outlined track whose small thumb grows and shows a check when on
 An update is already running
-An-Nawawi's Forty
-Analects 1.1
-Analects 13.17
-Analects 15.23
-Analects 2.11
-Analects 2.15
-Analects 7.21
-Analects 9.27
 Analog
 Analog clock
 Anchor
-Angle
 Animate opening applications
 Animated current conditions, hourly and 5-day forecast
 Animated loaders from the most popular Plymouth collection
@@ -666,25 +577,18 @@ Animation
 Animation presets
 Animation speed
 Animations
-Anne Frank
 Announce new drives
 Anonymous: public repositories, 60 requests an hour
 Another application already uses this shortcut. Choose a different key.
 Another compositor shortcut already uses this key. Edit that shortcut or choose a different key.
 Another notification daemon (e.g. mako) is running. Mandara takes over app notifications as soon as it exits.
 Another program is using the package manager. Wait for it to finish (or close it), then try again.
-Another translation in your language, by its identifier (`mandara msg quran editions` lists them); empty uses the default. Arabic shows no translation
 Answer a notification that offers an inline reply
 Answered in {ms} ms
 Anti-banding dither
-Antoine de Saint-Exupéry
-Anton Chekhov
 Any
-Any grade
-Any picture, cut out with a white border
 Any screen edge; panels open toward the middle (sideways from a side bar)
 Any window
-Anyone can hold the helm when the sea is calm.
 AnythingLLM manages the token limit in its workspace settings
 App
 App (desktop id), e.g. steam
@@ -782,22 +686,14 @@ Aqueous settings stay in its own files in ~/.config/aqueous
 Arabic
 Arabic font
 Arabic news
-Arabic proverb
 Arabic script
-Arabic size
-Arabic text
 Arabic text recognition
-Arabic with or without diacritics, words of the meaning, or a reference like bukhari 1
-Arabic without diacritics, words of the meaning, or 2:255
-Arc gauges for the temperatures and the fan
 Arc height
 Arcade
 Arch Linux news
 Arch Linux news · {date}
-Arch and today's step
 Arch news
 Arch news request failed: {error}
-Arch only
 Architecture
 Archive checksum verified.
 Archive: a portable app unpacked into your home folder. No password needed.
@@ -812,16 +708,11 @@ Argument <{name}> must be between {minimum} and {maximum}
 Argument <{name}> must be one of: {choices}
 Argument <{name}> must be {kind}, got {value}
 Arguments
-Aristotle
 Arithmetic error
 Arrangement
-Arrow of God
-Art and live dot
-Art, live dot and title
 Articles per feed
 Articles you already have show at once; new ones follow.
 As
-As a solid rock is not shaken by the wind, wise people falter not amidst blame and praise.
 As tall as its buttons, or as tall as the panel beside it with the buttons spread evenly over it
 Ask a window to close
 Ask applications to leave decorations to Umbriel; they read this when they connect
@@ -858,15 +749,12 @@ Attach a release asset
 Attached at the bar's edge, in the zone holding the bar's launcher button: grow out of the button
 Attachment
 Attention
-Attention is the rarest and purest form of generosity.
 Audio
 Audio & Media
 Audio and microphone
-Audio held ahead of what you hear: longer rides out a shaky connection, shorter starts sooner
 Audio ring
 Audio server unavailable
 Audio streaming
-Audio visualizers on the desktop: bars, a mirrored strip, a wave or a ring, even behind the wallpaper's subject
 Aurora
 Authenticate
 Authentication dialogs
@@ -902,25 +790,16 @@ Avatar shape
 Awaiting PR
 Awake while media plays
 Away · the clock waits
-Ayah of the day
-Ayah under an arch
-Ayah {ayah} of {ayahs} · Juz {juz}
 Ayah {surah}:{ayah} is damaged
 A–Z
 A–Z, most used first, or grouped by category
 B
-BEGIN YOUR KHATM
 BIOS (legacy)
-BOOKMARKS
-BOOKS
 BREAKS TODAY
-BUFFERING
 Back
 Back to before this
 Back to daylight at {time}
 Back to today
-Back to your place
-Back to {name}
 Back up
 Back up now
 Backed up to {folder}
@@ -969,9 +848,7 @@ Bar, dock, launcher and popups
 Bare icons
 Bare icons, every item on its own pill, or each group on one island
 Bars
-Bars that move with the sound in the now-playing card
 Base currency
-Batt.
 Batteries
 Battery
 Battery alert thresholds, the battery summary and a pending critical action (JSON)
@@ -984,33 +861,22 @@ Battery health, cycles, rate and time estimates (JSON)
 Battery level
 Battery low
 Battery warning at
-Be easy in your dealings
-Be just with those in your care
-Be merciful to every creature
-Be patient in hardship
 Be the first: publish yours by tagging the repository mandara-plugin (see PLUGINS.md).
 Beacon
 Beacon (centred search bar)
 Beacon search bar
 Beam: a quick sideways sweep
 Before the end group
-Begin
-Begin at the beginning, and go on till you come to the end: then stop.
 Behaviour
 Behind Fit and Center (hex)
 Behind the subject
 Bell and badge
 Below the hardware floor, dimming is software-based
 Below this, notifications go straight to the history
-Benjamin Franklin
 Beside the ring
-Bessie Head
-Best
-Best {time}
 Between focus sessions
 Between the others
 Between the sides
-Bhagavad Gita
 Bigger images aren't recorded
 Binary clock
 Bind Alt+Tab
@@ -1021,7 +887,6 @@ Black overlay on the selected workspace preview (MangoWM 0.19+)
 Black overlay on unselected workspace previews (MangoWM 0.19+)
 Black rounded corners drawn over the desktop
 Blade
-Blaise Pascal
 Blank other displays
 Blend size
 Blob size
@@ -1053,32 +918,21 @@ Blur saturation
 Blur size
 Blur stays under transparency
 Blur the windows behind panels
-Board size
 Bokeh
 Bold
 Bold ink, paper panels and playful rounded controls.
-Bold palace red: a framed spectrum box, an Arabic clock and calligraphy.
+Bold palace red: a classic clock behind the subject.
 Bold, italic and links in notification text
-Book {book}, hadith {n}
-Book {n}
-Bookmark
-Bookmark a hadith, or remove its bookmark
-Bookmark an ayah
-Bookmark removed
-Bookmarked
-Bookmarks
 Boot
 Boot look
 Boot menu
 Booted
 Booted: {n}
-Border
 Border grab area
 Border width
 Both
 Both Shift keys
 Both buttons together click the middle one (MangoWM, Niri, Sway, River)
-Both: picked at random from the verses and hadith together
 Bottom
 Bottom center
 Bottom edge
@@ -1099,9 +953,7 @@ Box shape
 Break every
 Break's over
 Breath period
-Breathes, blinks, sleeps at night, bobs to music, purrs when clicked
 BreezeX cursors recolored in the Rosé Pine palette
-Brevity is the sister of talent.
 Bright and polished, with long login and logout cues
 Bright brightness
 Bright spice colours: one island of big squircle tiles at the bottom and a clock of boxes.
@@ -1133,8 +985,6 @@ Brutalist soft
 Btrfs filesystem
 Btrfs scrub validates data and metadata
 Bubble
-Bubbles
-Buffer
 Bugs and ideas on GitHub
 Build
 Build and boot it next time; the running system stays
@@ -1158,7 +1008,6 @@ Built-in encoder
 Built-in encoder width
 Built-in ids can't be overridden: a plugin whose id matches a built-in plugin is skipped.
 Built-in plugin · off
-Bukhari
 Bundled, your distro's logo, any icon from your theme, or your own image
 Burst
 Burst centre
@@ -1180,11 +1029,7 @@ Bytes · MB/s
 CCD {n}
 CI status
 CITIES
-COLLECTIONS
-COMING NEXT
-CONNECTING
 CONTAINER
-CONTINUE READING
 CONTRAST · WCAG 2
 COSMIC has no standalone configuration checker. Its settings are managed in COSMIC Settings, and Mandara writes nothing there.
 COSMIC sets its own window animations
@@ -1193,7 +1038,6 @@ CPU
 CPU and memory
 CPU graph
 CPU scaling driver
-CPU temp
 CPU, memory and disk usage
 CPU, memory, GPUs, temperatures, disks and uptime
 CPU, memory, network, temperature and battery as compact numbers
@@ -1208,7 +1052,6 @@ Calculator
 Calculators float
 Calendar
 Calendar card
-Call, visit and forgive your relatives; never let the bond break.
 Calls (headset)
 Camera
 Camera check interval
@@ -1225,7 +1068,6 @@ Can't open {file}
 Can't open {path}: {error}
 Can't reach systemd
 Can't read {path}: {error}
-Can't read {reference}: try `bukhari 1` or `muslim 2699a`
 Can't stop now
 Cancel
 Cancel Mandara's active storage operation or review
@@ -1234,9 +1076,7 @@ Cancel download
 Cancelled
 Cancelled — nothing was changed.
 Cancelling…
-Candide
 Capacity
-Capitals
 Capped at a full pill; follows Themes → Corner roundness
 Caps Lock
 Caps Lock is on
@@ -1269,8 +1109,6 @@ Cards & visualizers
 Cards keep clear of the bar's edge automatically.
 Cards show bigger thumbnails and flair, compact fits more posts and the grid puts pictures first; the panel's layout button switches too
 Cards side by side, wrapping onto more rows when they don't fit, or one above the other, wrapping into more columns
-Care for an orphan
-Cargo Cult Science
 Carousel
 Carousel: how much bigger the middle wallpaper is
 Cascade
@@ -1319,7 +1157,6 @@ Change wallpapers only between two times of day, or always (off)
 Change wallpaper…
 Change your cursor until you pick one
 Change your icons until you pick a theme
-Change your station
 Changed display settings come back unless you press Keep within this time
 Changed plugins get a fresh instance; removed ones are unloaded
 Changes
@@ -1333,8 +1170,6 @@ Changes volumes and devices (PipeWire / PulseAudio)
 Changing {name} needs membership in the video group
 Channels
 Channels · {channel}
-Chapter II
-Character
 Characters per second while a key is held
 Charge at which the action above runs
 Charge history
@@ -1350,15 +1185,11 @@ Charger unplugged
 Charging
 Charging rate
 Charging — critical action cancelled
-Charles Darwin
-Charles Dickens
-Charlotte Brontë
 Chassis
 Chat
 Chat with local AI servers, with Ollama model and memory controls
 Check KDE Connect while the phone panel is open
 Check again
-Check box
 Check every
 Check every package source now (read-only)
 Check everything now and answer with the results (JSON)
@@ -1384,12 +1215,10 @@ Checked {span} ago
 Checking
 Checking Tailscale…
 Checking data and metadata…
-Checking every surah and saving
 Checking for updates…
 Checking large saved text entries
 Checking packages
 Checking repository…
-Checking the files
 Checking the plugin…
 Checking the release signature…
 Checking which codecs your graphics card encodes…
@@ -1400,17 +1229,14 @@ Checking…
 Checks
 Checks with GRUB's, Limine's and Plymouth's own tools before anything is replaced, and rolls back if a step fails
 Chemistry
-Cherish your children
 Children side by side, gap apart
 Children stacked, gap apart
-Chinua Achebe
 Chip design
 Chip in the bar
 Chip refresh every
 Chips and choices
 Chips for text, links, Markdown, code, CSS, colors, images and files above the list
 Choices between a few options in Studio and in panels, and filter chips
-Choose Qur'an, hadith or both in Studio
 Choose a .conf or .ovpn file first
 Choose a Studio Look in Themes → Studio first.
 Choose a boot entry for this item in Studio → Power & idle
@@ -1448,7 +1274,6 @@ Choose at most 32 source folders, using absolute paths.
 Choose displays
 Choose mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc or cosmic (default: detected). Missing compositors can be installed after asking. KWin requires an existing Plasma installation.
 Choose matching login and lock designs in Studio.
-Choose one ayah to copy as an image
 Choose shared, sockets, devices or filesystems.
 Choose source folders in Studio before starting a backup.
 Choose the apps that follow your palette. Managed files are backed up and restored when you switch them off; imported setup commands follow their own undo instructions.
@@ -1463,26 +1288,20 @@ Choreography
 Chromatic glass pill, opaque surface card, crisp outline or minimal underline
 Chrome
 Chrome Halo
-Cicero
 Circle
-Circles
 Circular app icons with macOS Mojave style folders
-Citation copied
 Cities
 Cities around the world with daylight and a meeting planner
 Cities in the bar
-Cities, comma separated (empty: your World clock cities)
+City name or time zone, e.g. Tokyo or Europe/Lisbon
 City or place name
-Clarice Lispector
 Classic
 Classic (window cards)
-Classic analog
 Classic glass
 Classic glass, or liquid glass: a translucent body with a bright top edge, light gathered inside its edges and a soft lens across the top
 Classic list
 Classic: one surface with the search field and results. Beacon: a centred search bar with results under it once you type
 Classic: profile cards above the battery card. Modern: the battery first with a large charge ring and a charge graph, one profile switch, and the technical details folded away
-Classical
 Claude Code today
 Claude Code's tokens today and this week, read from its local logs once you switch it on
 Clean
@@ -1499,7 +1318,6 @@ Clear at startup
 Clear copied codes after
 Clear done
 Clear finished
-Clear notes automatically
 Clear rule
 Clear the current chat and start a new server session
 Clear them
@@ -1524,11 +1342,9 @@ Click or drag
 Click or scroll to set them
 Click the Stash bar item, or the shelf's icon in the tray, to bring them back
 Click the bin again to remove this account
-Click the game on the desktop to play it with the keyboard; click anywhere else to give the keyboard back. Its rules are in Studio → Plugins.
 Click through empty space
 Click to end and put everything back
 Click to pick · arrows nudge a pixel · scroll zooms · Esc cancels
-Click to write one.
 Clicking a popup runs its default action
 Clicks between bar items reach the window below (no main menu on right-click there)
 Client id
@@ -1547,9 +1363,8 @@ Clock formats, calendars, location and weather
 Clock size
 Clock style
 Clocks & time
-Clocks, weather, a system monitor, decorations and more on the wallpaper — behind its subject or in front. Each kind comes from a plugin; nothing runs until you add one.
-Clocks, weather, gauges and more, right on your wallpaper
-Clockwise
+Clocks, weather and more on the wallpaper — behind its subject or in front. Each kind comes from a plugin; nothing runs until you add one.
+Clocks, weather and more, right on your wallpaper
 Clone or init one in your project folders
 Close
 Close delay
@@ -1573,11 +1388,7 @@ Code copied · clears in {n} s
 Codec
 Collapse all
 Collecting 10-second averages…
-Collection
 Collection name
-Collections
-Collections the Hadith plugin downloads from hadith-api (public domain)
-Collections the daily hadith is picked from (Bukhari and Muslim keep it sahih)
 Color
 Color picker
 Color picker preview
@@ -1597,12 +1408,10 @@ Colour must be a tone (primary, secondary, tertiary, success, warning, urgent) o
 Colour row
 Colourful tiles
 Colours from your wallpaper, a big stacked clock and a tonal card with a scalloped avatar, chips and tonal buttons
-Colours of the art drawn for each station
 Colours, light and dark, shapes and app themes
 Column
 Columns
 Columns & outputs
-Come, seek, for search is the foundation of fortune: every success depends upon focusing the heart.
 Comic
 Comic burst
 Coming up
@@ -1633,7 +1442,6 @@ Compile a local shell command without executing it
 Compiled in {time} ms
 Compiled once to native code, cached in {path}
 Compiling locally…
-Complete image copied
 Completed ({count})
 Completed successfully
 Component missing
@@ -1662,7 +1470,6 @@ Config, compositor integration, app themes, fonts, plugin folders and downloadab
 Configuration file
 Configured calendars and their load errors
 Confine pointer
-Confine thyself to the present.
 Confirm
 Confirm before clearing
 Confirm before installing
@@ -1673,7 +1480,6 @@ Confirm the install on screen
 Confirm uninstall
 Confirm ×{count}
 Confirm: install anyway
-Confucius
 Connect
 Connect a VPN (the last one used when no name is given)
 Connect a device by name or address
@@ -1713,10 +1519,7 @@ Content trails its surface and settles a beat later
 Context kept
 Context menu
 Continue
-Continue at {reference}
-Continue reading
 Continue this thread
-Continue where you left off
 Continuous
 Contour lines
 Contours
@@ -1725,15 +1528,12 @@ Control desk
 Control external monitors
 Control the focus timer
 Controller
-Conversations with Maya Angelou
 Cookie
 Cooler, quieter, longer
 Copied
 Copied images and screenshots
 Copied text and images appear here
 Copied the report of PID {pid}
-Copied with its meaning
-Copied with its reference
 Copied {address}
 Copied {path}
 Copied {text}
@@ -1746,13 +1546,9 @@ Copies marked secret by password managers are never recorded
 Copies restored to {path}
 Copy
 Copy (right-click pastes)
-Copy a hadith and its design as a complete PNG image
 Copy a history entry back (by id), optionally pasting it
-Copy a reminder and its design as a complete PNG image
 Copy a topic's notes (or all) into a folder as .md files
-Copy an ayah and its design as a complete PNG image
 Copy as
-Copy as image
 Copy dropped picture files
 Copy everything
 Copy from desktop
@@ -1767,7 +1563,6 @@ Copy the first matching account's code (cleared from the clipboard after the tim
 Copy the id under the app's name into Studio → Plugins → Reddit → Client id.
 Copy the wallpaper
 Copy to clipboard
-Copy with meaning
 Copy {file} ({size}) to {dir}
 Copying MangoWM's system configuration would change its include paths. Create your user configuration manually before running setup.
 Copying…
@@ -1787,7 +1582,6 @@ Corniche night
 Corniche tide
 Corniche waves
 Cosmic neon green and cyan on deep indigo (light variant derived).
-Could not copy the image: {error}
 Could not create a temporary download folder.
 Could not create {path}: {error}
 Could not download it: {error}
@@ -1832,12 +1626,9 @@ Could not update PATH: {error}. Add {line} to your shell profile.
 Could not verify this binary: {reason}. Mandara was not installed. Check your connection and try again.
 Could not write {path}: {error}
 Couldn't change the microphone: {error}
-Couldn't connect to {host}
 Couldn't create {path}: {error}
-Couldn't download {collection}
 Couldn't download {language}: {error}
 Couldn't fetch the picture: {error}
-Couldn't find the server {host}
 Couldn't import the look: {error}
 Couldn't install
 Couldn't install {app}
@@ -1874,17 +1665,12 @@ Couldn't unmute the microphone: {error}
 Couldn't verify the community store policy. Try again later.
 Couldn't write Mandara's fontconfig drop-in at {path} ({reason}).
 Couldn't write {path}: {error}
-Count mistakes
 Count the days since
-Count the digits that aren't the solution's
 Countdown
 Countdown line
 Counted on this computer only (~/.local/state/mandara)
-Counter-clockwise
 Counts the tokens in ~/.claude/projects on this computer. Nothing leaves it.
-Courage is resistance to fear, mastery of fear—not absence of fear.
 Cover
-Cover shape
 Covered spoilers stay blurred, and spoiler text stays masked, until you reveal them
 Crash reports
 Crashes aren't being collected
@@ -1913,7 +1699,6 @@ Critical battery at
 Critical notifications
 Critical notifications still pop up while do not disturb is on
 Critical only
-Crop shape
 Ctrl
 Ctrl+Enter to send · Enter for a new line
 Ctrl+Shift
@@ -1963,12 +1748,10 @@ Cycles
 DIMM {n}
 DNS
 DNS servers, e.g. 1.1.1.1, 9.9.9.9 (empty = automatic)
-Da'if
 Daily limits per app
 Daily reminder
 Daily screen time reached
 Damping
-Dante Alighieri
 Dark
 Dark appearance
 Dark colorful
@@ -1987,6 +1770,7 @@ Dashed path
 Database password
 Date
 Date added
+Date and weather pills
 Date in the bar
 Date language
 Date modified
@@ -1999,9 +1783,6 @@ Dawn
 Day
 Day and night globe
 Day and night where they are right now, your place and the moon
-Day block
-Day numeral
-Day ring
 Day temperature
 Day {n}
 Daylight
@@ -2015,19 +1796,15 @@ Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday
 Days to add when your local moon sighting differs from the calculation
 Days until
 Days until (or since) a date
-Days until a date that matters, large on the desktop, in the calendar you choose
 Dead
-Dealing a {level} puzzle…
 Debug in terminal
 Decide per wallpaper what stands in front of the clock
 Decide what each app can reach
 Decimals
 Deck
 Decoration
-Decorations & fun
-Deeds
 Deep focus
-Deep green: a giant stacked clock behind the subject and a dock media chip.
+Deep green: a giant classic clock behind the subject and a dock media chip.
 Deep ink and holographic light: a luminous ring around a light clock, and a machined sign-in module on the right with a pill button
 Deep midnight navy with pale citrine, soft lavender and mint.
 DeepL Free
@@ -2051,14 +1828,12 @@ Defaults restored — your old setup is in {folder}
 Defocus
 Degrees east
 Degrees north
-Dehlawi
 Del
 Delay
 Delete
 Delete / reclaim disk space
 Delete a VPN profile
 Delete a collection (its entries stay in the history)
-Delete a collection's files (or all of them); it isn't downloaded again on its own
 Delete a downloaded model
 Delete a list; its tasks move to the Inbox unless `delete` is given
 Delete a note (and its file)
@@ -2069,7 +1844,6 @@ Delete a task
 Delete a topic; its notes move to the default topic unless `delete` is given
 Delete collection
 Delete completed tasks (every list, or one)
-Delete every downloaded collection from this computer; nothing is downloaded again on its own
 Delete files
 Delete notes too
 Delete one of your looks (built-in looks can't be deleted)
@@ -2100,9 +1874,7 @@ Depth
 Depth clock
 Depth effect
 Depth model
-Depth · Arabic
 Depth · classic
-Depth · stacked
 Describe the active theme
 Describe what you want; the agent turns it into Mandara commands
 Description
@@ -2114,22 +1886,17 @@ Design a wallpaper, then generate it at full size. Every file remembers its reci
 Design capacity
 Designed theme
 Designed themes
-Desk cat
 Desktop
-Desktop cards & visualizers
+Desktop cards
 Desktop clocks
-Desktop decorations
 Desktop follows
-Desktop fun
 Desktop ids listed first, in this order (Ctrl+P in the launcher pins too)
 Desktop ids never listed
 Desktop info
 Desktop menu
-Desktop productivity
 Desktop shortcuts and you
 Desktop sky
 Desktop toolkits
-Desktop visualizers
 Desktop weather
 Desktop widgets
 Desktop world clock
@@ -2152,21 +1919,16 @@ Device removed
 Devices
 Devices you add to your tailnet appear here
 Devices · {online} of {total} online
-Dhammapada
 Dhu al-Hijjah
 Dhu al-Qadah
 Dhuhr
 Diagonal band
 Dial
+Dial card
 Dialogs
-Diameter
-Diary, 1944
-Diary, 1953
 Different wallpaper on each display
 Digit boxes
 Digital
-Digits that clash with their row, column or box turn red
-Diligence is the mother of good fortune.
 Dim
 Dim behind panels
 Dim brightness
@@ -2180,7 +1942,6 @@ Dimmest brightness while the task light breathes, from 0 to 1
 Dip
 Direct access to files in your home folder
 Direct rendering and GPU access
-Directory results
 Disable
 Disable a unit and reload systemd
 Disable an app template and undo its managed changes
@@ -2198,12 +1959,9 @@ Disconnected
 Disconnected {name}
 Disconnecting…
 Discord
-Discourses I.15
-Discourses III.23
 Discover
 Discover, install and manage plugins
 Discrete
-Disk
 Disk full at
 Disk usage every
 Disk warning at
@@ -2223,33 +1981,21 @@ Distance from the middle to the items; it grows on its own when many items need 
 Distance from the screen edge (floating styles and the floating frame)
 Distant coast
 Distro logo
-Divan
-Divided text
-Diwan
-Do not be desirous to have things done quickly; do not look at small advantages.
-Do not betray those in your care
-Do not carry tales
 Do not disturb
 Do not disturb every day between the times below
 Do not disturb is on
 Do not disturb on / off / toggle, optionally for a while (30m, 2h, 1h30m)
 Do not disturb state, server status and counts
 Do not disturb until {time}
-Do not take anything that is not yours with an oath, not even a twig.
-Do what a click on a desktop widget does: tick a to-do, flip a toggle, start the timer, open a shortcut…
+Do what a click on a desktop widget does: flip a toggle, control the media, open a shortcut…
 Dock
 Dock items: pinned, running and recent apps with their windows, stacks
 Dock material
 Dock settings…
 Docker and Podman containers: status, live usage, logs and controls
-Doctor Brodie's Report
 Doesn't match
 Doesn't parse: {error}
-Dokkodo
-Don Quixote I.46
-Don Quixote II.10
 Done
-Done today
 Done, but {compositor} still reports the problem.
 Done. Fontconfig aliases are in place.
 Done. Fontconfig was restored to its previous state.
@@ -2267,8 +2013,6 @@ Download a catalog boot theme, check its pinned SHA-256 and prepare it in Mandar
 Download a catalog cursor theme from its GitHub release, verify its SHA-256 and install it to ~/.local/share/icons
 Download a catalog icon theme from its project's GitHub release, verify its SHA-256 and install it to ~/.local/share/icons
 Download a catalog sound theme from its upstream release, verify its SHA-256 and install it to ~/.local/share/sounds
-Download a collection (Arabic and the meaning in your language), all of them, or (with none) your chosen ones; returns at once, see `hadith status`
-Download a collection on Home first
 Download a model by id, or all of them
 Download all required models
 Download every subscription again now
@@ -2278,37 +2022,24 @@ Download full update
 Download it now (27 MB, checksum-verified); picking Model also downloads it. Studio → Maintenance lists and removes it
 Download speed
 Download speed test
-Download the Qur'an and the meaning in your language now (or load them); waits until done
 Download the adhan now (it downloads on its own when you turn it on)
 Download the depth model (27 MB, checksum-verified) for the model mode
-Download the library in the Hadith panel to read a hadith a day
-Download · {size}
 Downloadable models (OCR, wallpaper depth) and whether they're installed
-Downloaded Qur'an
 Downloaded adhan
-Downloaded collections
 Downloaded from speed.cloudflare.com only when you press Run test
 Downloaded on demand
-Downloaded on their own when the plugin is on: bukhari, muslim, abudawud, tirmidhi, nasai, ibnmajah, malik, nawawi, qudsi, dehlawi
 Downloaded once
-Downloaded recitations stay available offline. Abdulrashid Sufi downloads a complete surah before playing its ayahs.
 Downloaded {count} times
 Downloaded:
 Downloaded: sharing stopped
 Downloading
 Downloading Mandara…
-Downloading in the Hadith panel
 Downloading languages for the new version…
 Downloading models {percent}%
-Downloading the Qur'an
 Downloading the adhan: {error}
 Downloading the adhan… {percent}%
 Downloading the full update ({size})…
-Downloading the meaning · {pct}%
-Downloading the recitation · {pct}%
-Downloading the recitation…
 Downloading the smart update ({size})…
-Downloading {collection}
 Downloading {file}: {error}
 Downloading {language}…
 Downloading {language}… {size}
@@ -2363,7 +2094,6 @@ Drop-down panels
 Drop-down panels and plugin cards
 Drop: fall in and bounce
 Drops in from above and lands with an elastic bounce
-Drops of water hollow out a stone.
 Dry run
 Dry run (MANDARA_UNINSTALL_DRY_RUN): nothing will be removed or moved.
 Dry run: nothing changed. {app} would be removed and {count} items moved to the Trash.
@@ -2380,25 +2110,18 @@ Dwindle
 Dynamic island
 E
 E-mail
-EARLIER
-EVIDENCE
 Each app runs in app-mandara-<app>.scope: tracked resources, survives shell restarts
 Each character pops in as a random shape then morphs into a dot, stays a shape, or uses plain dots
+Each city is a name or an IANA time zone. Names it can't find are skipped.
 Each group of bar items sits on a soft capsule of its own
 Each new one replaces the current wallpaper
 Each note is a Markdown file, each topic a folder in here — point it at a synced folder or an Obsidian vault (empty: Mandara's data folder)
-Each one is its own small surface, created only while it shows; visualizers listen only while music plays and stop after a moment of silence.
+Each one is its own small surface, created only while it shows.
 Each preset sets the spring and how content enters; adjust either below
 Each repair is safe: your compositor config only ever gets one include line, with a backup.
 Each sets the launcher's style, layout and placement together; change any setting below afterwards.
 Each shelf's view button switches between them
-Each station remembers its own volume
 Each surface
-Each walk to the mosque, morning or evening, is a welcome being prepared.
-Ease someone's hardship
-Eastern Arabic (١٢٣)
-Eastern Arabic numerals
-Easy
 Edge
 Edge catchers
 Edge dock
@@ -2435,13 +2158,10 @@ Egyptian
 Eight
 Eject
 Eldritch
-Electronic
 Elevated
 Elevation tint
 Eleven
 Emerald
-Emily Dickinson
-Emma
 Emoji
 Emoji in plain searches
 Emoji prefix
@@ -2458,7 +2178,6 @@ Empty uses this computer's name
 Empty uses your wallpaper folder
 Empty: on the Wallpaper tab, hover a wallpaper and press + to add it.
 Empty: the built-in sentence
-Empty: the usual greeting
 Emptying the Trash
 Emptying the Trash deletes {n} items for good; run `mandara msg dock trash empty --yes` to confirm
 Enable
@@ -2478,7 +2197,6 @@ Enabled automatically
 Enabled {unit}
 Enabled. It loads when its bar item, panel or sidebar card is first shown.
 Enabling…
-Enchiridion 5
 Encoding PNG failed: {error}
 Encoding the loop… {percent}%
 Encoding the screenshot failed: {error}
@@ -2493,7 +2211,6 @@ Ending…
 Energy now
 Engine
 Engine unreachable
-English
 Enjoying Mandara?
 Enrol the changed Limine config
 Enter
@@ -2515,7 +2232,6 @@ Enter some text to translate
 Enter the PIN
 Enter the passkey
 Enter the passphrase
-Enter the stream's address
 Enter this code on {device}, then press Enter on it.
 Enter unlocks · Esc cancels
 Entrance
@@ -2524,22 +2240,14 @@ Entries kept
 Entries kept (pinned ones don't count)
 Entries matching every word: text, kind, language, host, app or collection
 Entries of one kind, optionally matching a search
-Epictetus
-Epistles I.2
-Erase
 Esc
 Esc cancels and releases the agent
 Escape key
-Essays I.39
-Essays in Idleness 98
 Essentials
 Estimating…
 Ethernet
-Even a drink of water for a thirsty animal is seen and rewarded.
-Even monkeys fall from trees.
 Even when closing the lid doesn't suspend (docked, external monitor)
 Evening
-Evening greeting
 Evening over Stanley Bridge: coral, apricot and lavender over a plum sea.
 Event dots
 Event hooks: every event with its rules (JSON)
@@ -2557,22 +2265,15 @@ Every bar item sits on a capsule of its own, in any bar style
 Every check with its state, latency, uptime and last result (JSON)
 Every city on the world clock with its time, offsets and daylight
 Every city's time when it is HH:MM here today (meeting planner)
-Every collection: download state, size, progress and whether it is chosen
 Every corner rounded alike
-Every day
-Every day is a journey, and the journey itself is home.
-Every day is a new beginning
 Every display
 Every display gets its own wallpaper from the slideshow; off, they all change together
 Every display is off
 Every display that can dim, with its brightness in percent
 Every edit in Studio, newest first. Undo one, or go back to before it.
 Every entry's name beside its icon, or a narrow icon-only column
-Every fast you keep is remembered at a gate of its own.
 Every folder Mandara found, with what it made of it: start here when a plugin doesn't show up.
-Every hour
 Every keyboard shortcut, Mandara's and your compositor's, in one searchable sheet
-Every kindness to your children counts, down to a shared date.
 Every monitor
 Every on-screen display kind and whether it is on
 Every opening shows the first tab instead of the one you used last
@@ -2581,7 +2282,6 @@ Every output and app is silent; your own mutes are kept
 Every page of Studio, by group
 Every prayer time today, the next one lit
 Every shortcut: chord, keys, action, description, group and source file (JSON)
-Every step you take toward learning is a step on an easy road.
 Every system package Mandara needs is already part of this system.
 Every task with its progress, elapsed time, ETA and status (JSON)
 Every variable of the style, then tone, light, texture and layout. The preview follows as you drag.
@@ -2596,7 +2296,6 @@ Everyday info
 Everyday use: their own files and settings.
 Everyone
 Everything
-Everything comes in time to him who knows how to wait.
 Everything is up to date
 Everything looks healthy
 Everything rises like a swell, lists rolling in wave after wave
@@ -2631,7 +2330,6 @@ Expected on, off or toggle
 Expected on, off or toggle, not {value}
 Expected on, off, toggle or a number of minutes
 Expected {want} surahs, got {got}
-Expert
 Explicit sync
 Export
 Export, import & support
@@ -2641,7 +2339,7 @@ Exporting app themes
 Exports
 Exposure
 Expressive
-Expressive: the whole screen framed, round buttons, a scalloped rail and a day-block clock over a glowing wave.
+Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock.
 Extend
 External brightness
 External monitor brightness is off
@@ -2676,20 +2374,13 @@ Failed-unit alert
 Fair
 Faith
 Fajr
-Fall down seven times, get up eight.
 Families
 Family
-Family and kin
 Fan
-Fast
-Fast for His sake
 Faster blur on static backgrounds
 Favorites
 Favourite entities
-Favourites
-Fear is inevitable, I have to accept that, but I cannot allow it to paralyze me.
 Featured
-Feed and visit
 Feed icons and thumbnails come with the feed. Pictures inside articles load from their websites only when you allow them
 Feeds
 Feeds older than this refresh when you open the panel; the Refresh button fetches all of them at once
@@ -2700,9 +2391,7 @@ Feeds · Refreshing
 Feeds · Sidebar card
 Feels
 Feels like {temp}
-Feet, what do I need them for if I have wings to fly.
 Felucca drift
-Ferdowsi
 Fetch
 Fetch every calendar again now
 Fetch forecasts from Open-Meteo (off: no weather requests at all)
@@ -2745,7 +2434,6 @@ Filesystem maintenance
 Fill
 Fill color
 Fill mode
-Fill quiet moments with His remembrance; it is a treasure kept for you.
 Fill style
 Fill the screen
 Fill under the curve
@@ -2758,7 +2446,6 @@ Filter by name
 Filter packages…
 Find
 Find Steam Workshop folders
-Find a surah by name or number…
 Find a window by title or app; Enter focuses it
 Find communities
 Find coordinates
@@ -2785,7 +2472,6 @@ Fine-tune your Studio Look
 Finger count
 Finish logging in in your browser
 Finished
-Fire tries gold, misfortune tries brave men.
 Firefox / Zen
 Firefox would start as:
 Fireplace
@@ -2798,12 +2484,9 @@ First check after
 First day in calendars
 First display
 First frame only
-First line beside the rest
 First match wins: when the same id is in several folders, the one higher in this list is used and the others are skipped.
 First quarter
-First say to yourself what you would be; and then do what you have to do.
 First shape
-First {shown} of {n} matches
 Fit
 Fit & effects
 Fit the buttons
@@ -2875,7 +2558,6 @@ Flush with the screen edge, or floating clear of the edges and the bar (sidebar 
 Focus
 Focus / cycle windows
 Focus a window (by id from `window list`)
-Focus and break lengths are the Pomodoro plugin's settings.
 Focus and close windows
 Focus and cycle its windows, or minimize and restore
 Focus follows the pointer
@@ -2883,7 +2565,6 @@ Focus next window
 Focus running window
 Focus session {count} done
 Focus the running window, or always start another instance. Shift+Enter or Ctrl+Enter always launches; desktop actions always launch
-Focus timer
 Focus timer with breaks and session tracking
 Focus {direction}
 Focused app
@@ -2897,7 +2578,6 @@ Focused workspace dim
 Fog
 Fog out there. Take it slow.
 Fold repeats
-Fold the chain of narrators
 Folder
 Folder (empty for none)
 Folder (empty: Generated in your wallpaper folder)
@@ -2926,7 +2606,6 @@ Follow the shell
 Follow theme
 Follow units
 Follow your desktop
-Following the Equator
 Following your desktop ({theme})
 Follows Studio → Motion
 Follows the desktop's transition (Fit & effects)
@@ -2961,7 +2640,6 @@ For the Ring style
 For the Sketch transition
 For the chips that show the device's name
 For the chips that show the network's name
-For the things we have to learn before we can do, we learn by doing.
 For windows whose app id doesn't name their app (games, web apps): * matches anything, e.g. steam_app_* → steam.
 For you only needs no password; for everyone, Flatpak asks for it
 For your desk
@@ -2971,7 +2649,6 @@ Force kill ×{count}
 Force tiled state
 Force-killed {count} × {name}
 Forest
-Forever
 Forget
 Forget a saved network
 Forget after
@@ -2988,23 +2665,16 @@ Forget…
 Forgot {name}
 Format
 Format copied when a color is picked
-Format, bitrate and buffer health in the now-playing card
 Formats
 Formats, tonal ramp and WCAG contrast of a color
-Forty Hadith Qudsi
 Found
 Found by: {evidence}
 Four
-Frame
 Frame rate
 Frame rate limit
 Frame thickness
 Frame timing
-Framed HUD
-Framed bars
 Frames per second
-Francis Bacon
-Frankenstein
 Frappé
 Free
 Free and open: plugins are GitHub repositories tagged mandara-plugin. They run sandboxed — no files, network or system access unless they ask for commands.
@@ -3022,21 +2692,17 @@ Frequency
 Frequently and recently used results come first
 Fresh releases and the plugins you added yourself
 Fri
-Frida Kahlo
 Friday
 Friday and Saturday
-Friendship is always a sweet responsibility, never an opportunity.
 From
 From GitHub
 From a package or your folders
-From api.alquran.cloud: the Tanzil Project's text, copied exactly
 From its button or edge
 From nothing to a plugin in your bar. Run these in a terminal; the last step copies it straight into your development folder.
 From the centre
 From the installer's own records.
 From the language
 From the pointer
-From the public-domain hadith-api collection, via jsDelivr
 From your playlist ({count})
 From your system
 From your wallpaper
@@ -3072,25 +2738,16 @@ GNOME Keyring prompts
 GPU
 GPU Screen Recorder isn't installed
 GPU busy
-GPU power
-GPU temp
-GPU {n}
-GPU {n} power
-GPU {n} temp
 GRAPHICS
 GRUB's menu is hidden on this system (GRUB_TIMEOUT_STYLE=hidden or GRUB_TIMEOUT=0): the theme shows when you hold Shift or press Esc while it starts.
 GTK
 GTK & gsettings
 GTK 3 / 4 & libadwaita
 GTK 3 / 4 settings.ini and the GNOME interface font keys
-Gabriel García Márquez
-Gabriela Mistral
 Gallery
 Games
 Games and videos keep their true colours
-Games you install in Steam show up here
 Gamma
-Gap
 Gap between a floating side panel and the screen edges and bar
 Gap between icons
 Gap between neighbouring bar items
@@ -3108,8 +2765,6 @@ Gaps to screen edges
 Gaps, corner radius and border width in one click; fine-tune them under Window look.
 Gateway
 Gateway, e.g. 192.168.1.1
-Gauges
-Gave up after {n} tries: {why}
 General
 General and fixed fonts when qt5ct or qt6ct is already set up
 Generate
@@ -3130,12 +2785,9 @@ Generations to keep
 Generator
 Gentle
 Gentle 20-20-20 reminders to rest your eyes
-Geometric set
-George Eliot
 Get
 Get · {size}
 Getting it ready…
-Getting the Qur'an ready…
 Ghostline
 Git isn't installed
 Git repositories
@@ -3148,7 +2800,6 @@ GitHub sent something unexpected: {error}
 GitHub's limit for anonymous requests was reached. Try again in {seconds} s.
 GitHub's rate limit was reached; checking again in {minutes} min
 Give an app your own icon (theme icon name or image path; empty restores it)
-Give generously
 Give one display its own wallpaper (clear = follow the main one)
 Give one side bar a bar style's item look (shapes, colour and inset), or none for the shared side bar look
 Give the bar a style preset's look (your items stay), or none for the plain bar
@@ -3156,9 +2807,6 @@ Give the edge to the new setting
 Give the file's full path
 Give the item a name
 Give the profile a name
-Give the station a name
-Give time to those who owe you, and let go when you can.
-Give, and give again, in every good cause you can reach.
 Glass
 Glass menu
 Glass opacity
@@ -3173,21 +2821,15 @@ Gloss
 Glossy detailed icons based on Faenza, made for dark themes
 Glossy liquid blobs melting together
 Glow
-Glowing wave
-Glyph and today's reference
-Glyph only
-Go back to the reminder shown before
 Go back to the wallpaper shown before
 Go to {place} {n}
 Good
 Good afternoon
 Good evening
 Good morning
-Good night
 Google Authenticator export codes aren't supported yet; export accounts one by one
 Google's Material Design product sounds as a desktop theme
 Grace period after the pointer leaves
-Graded
 Gradient angle
 Gradient group tabs
 Grain
@@ -3200,9 +2842,7 @@ Graphics
 Graphics acceleration
 Graphics devices
 Graphite and ice-white hairlines: a wireframe sign-in panel on the left with live readouts, a terminal password line and a ruler clock, in cold cyan
-Great works are performed not by strength, but perseverance.
 Green
-Greet everyone with peace; love grows from it, and faith with love.
 Greeting
 Gregorian
 Grey
@@ -3221,22 +2861,10 @@ Group tab bar
 Group tab height
 Grow
 Gruvbox
-Guard what you say and keep your desires within what is lawful.
-Gulistan II
-Gulistan III
 H {high}  L {low}
 H.264 plays everywhere; HEVC and AV1 are smaller at the same quality
-HADITH OF THE DAY
 HISTORY
-HLS streams aren't supported yet
 HTTP {code}
-Hadith
-Hadith library
-Hadith library removed · {size} freed
-Hadith of the day
-Hadith of the day from
-Hadith: Sahih al-Bukhari and Sahih Muslim from the public-domain hadith-api collection, with its translations.
-Hafez
 Hairline
 Hairline and micro pill only
 Hairline style only
@@ -3245,8 +2873,6 @@ Half past {hour}
 Halftone
 Halftone cover
 Halftone dots
-Hamlet I.3
-Hamlet II.2
 Hanafi
 Hand
 Hand width
@@ -3258,13 +2884,6 @@ Hands over numerals
 Hangs from the top edge with curved shoulders
 Hard
 Hard disk
-Hasan
-Hatred does not cease by hatred at any time: hatred ceases by love, this is an old rule.
-He who has begun has half done. Dare to be wise; begin!
-He who is too busy doing good finds no time to be good.
-He who knows other men is discerning; he who knows himself is intelligent.
-He who overcomes others is strong; he who overcomes himself is mighty.
-He who receives a benefit with gratitude, repays the first installment of it.
 Header
 Header bar
 Header position
@@ -3274,7 +2893,6 @@ Headline
 Headphones
 Heads up
 Headset
-Healing of Souls
 Health
 Health & repair: mandara studio maintenance
 Health checks
@@ -3282,18 +2900,14 @@ Health checks, downloads, caches and backups
 Heap & buffers
 Hear about desktop changes
 Heavier springs move more slowly
-Heavy
 Heavy and unhurried: surfaces glide in on a slant, content trailing like a sail
 Height
 Height in the center
 Height of each cell in the bar's task light
 Height on the screen
 Height when attached
-Helen Keller
 Helper
-Henry David Thoreau
-Heraclitus
-Hero clocks on the desktop: analog and cookie dials, stacked cards, dot matrix, digit boxes, a slanted HUD, your own text lines, orbits, day and year progress, and the depth clock behind the wallpaper's subject
+Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, orbits, and the depth clock behind the wallpaper's subject
 Hibernate
 Hidden
 Hidden apps
@@ -3316,7 +2930,6 @@ Hide on touch
 Hide other desktops' entries
 Hide steps
 Hide system accounts ({n})
-Hide the chain of narrators
 Hide when charged
 Hide when empty
 Hide when idle
@@ -3333,18 +2946,9 @@ Higher settles with less bounce
 Higher values fall back more slowly for a calmer motion
 Highest frame rate a video wallpaper plays at; lower uses less power
 Highlight
-Highlight row, column and box
-Highlight the same digits
 Highlighted in each city's local time on the meeting planner
-Hijri
 Hijri date adjustment
-Hijri date in Arabic
-Hijri dates
 Hillshade
-Hint
-Hint ({count})
-Hints
-His mercy is wider than any sin; never lose hope, and keep trying.
 History
 History is empty
 History paused
@@ -3354,7 +2958,6 @@ Hold reminders while a fullscreen window (a game, a video) has focus
 Hold the right button, move toward an item and let go to pick it in one motion
 Hold time
 Hold to confirm
-Hold to sincere faith in the One God; it is the root of every good.
 Hold {ms} ms to log out, restart or shut down
 Hollow
 Home
@@ -3366,13 +2969,10 @@ Home Manager
 Home cards and action tiles in the main menu wear faint geometric patterns
 Home folder
 Homepage
-Honour your parents
 Hook ran — see recent runs
 Hook time limit
 Hooks
 Hooks aren't set up yet
-Hope in His mercy
-Horace
 Horizon height
 Horizontal
 Horizontal inset of the outer groups
@@ -3425,13 +3025,8 @@ How dark the bar's shadow is
 How far a history card travels before it is dismissed
 How far back the clock sits in the picture: low lets everything but the far background pass in front, high only the nearest things
 How far the icon under the pointer rises with the Lift hover
-How far you have read through a hadith collection
-How fast a long title scrolls in the bar (it stays still with reduced motion)
 How fast the dock slides in and out
 How images that don't match the screen are placed
-How large the hadith are set
-How large the reader sets the Arabic
-How large the verses and hadith are set
 How long a key is held before it repeats
 How long a panel's result message (stopped, copied, failed…) stays up
 How long a slideshow change takes
@@ -3442,7 +3037,6 @@ How long hover-opened panels, the launcher and the session menu wait after the p
 How long popups stay
 How long the bar stays after the pointer leaves
 How long the fade after each change takes
-How long the panel's sleep timer runs before the radio fades out
 How long the pointer must rest in the corner
 How long the pointer must rest on an edge first
 How long the pointer rests on an icon before its name shows; then it follows the pointer at once
@@ -3463,7 +3057,6 @@ How many recent apps
 How many recent log lines the logs view loads
 How many windows are listed
 How meters and progress bars are drawn
-How much of it has passed
 How much of the screen edge the notch spans
 How much of your OpenCode Go plan is spent, with reset countdowns
 How often CPU, memory, temperatures and the busiest apps are sampled (the bar rings too)
@@ -3476,8 +3069,6 @@ How often subscriptions are downloaded again
 How often the Numbers, Sparkline and Chart chips update while the bar shows them
 How often the background refresh runs; feeds that failed wait longer before trying again
 How often the container list updates while the panel is closed (the open panel refreshes every 2 s)
-How often the desktop widgets show a new verse or hadith; the panel and sidebar show a fresh one each time they open
-How often the hadith of the day changes, the same everywhere
 How often the process table is sampled while the panel is open
 How often the unit list is reloaded while the panel is open
 How often to look for updates while the chip is in the bar
@@ -3506,16 +3097,13 @@ How the warning appears
 How thick the outline's strokes are
 How to publish a plugin
 How visible the grain is; it always stays subtle
-How well said the aged farmer to his son, O light of my eyes, thou wilt not reap save that which thou hast sown.
 How wide each item is across the side bar
 How wide each side bar is
 How windows open, close, move and switch workspaces; written only to Mandara's drop-in, never to your own config
-However hard it is, do not be the one who breaks the bond.
 Hue shift
 Humidity
 Humidity rose
 Humidity {n}%
-Hurry, hurry has no blessings.
 Hybrid
 Hyper
 Hyprland
@@ -3523,24 +3111,12 @@ Hyprland and Umbriel only
 Hyprland layout & groups
 Hyprland only
 Hyprland, Niri and Umbriel switch it per fullscreen window; MangoWM and Sway treat it as on
-I am no bird; and no net ensnares me; I am a free human being with an independent will.
-I am not sick. I am broken. But I am happy to be alive as long as I can paint.
-I did this today
-I do not wish them to have power over men; but over themselves.
-I learned that courage was not the absence of fear, but the triumph over it.
-I must live little by little, it's no good living everything at once.
-I would have written a shorter letter, but I did not have the time.
-I'm not afraid of storms, for I'm learning how to sail my ship.
 IANA name, e.g. Africa/Cairo
 INTERFACES
 IP & DNS
 IP address lookup
 ISNA
 ISO week numbers beside each calendar row
-Ibn Hazm
-Ibn Khaldun
-Ibn Majah
-Ibn Sina
 Ice
 Icon
 Icon and count
@@ -3577,25 +3153,10 @@ Idle stages, battery, the session menu and hooks
 Idle state: idle time, inhibitors, power source and the stages to come (JSON)
 Idle · hidden from the bar
 Idle — no inference worker
-If I have seen further it is by standing on the shoulders of Giants.
-If a man keeps cherishing his old knowledge, so as continually to be acquiring new, he may be a teacher of others.
-If it is not right, do not do it: if it is not true, do not say it.
-If people are placed in your hands, serve them sincerely and fairly.
-If thou covetest riches, ask not but for contentment, which is an immense treasure.
 If you added Mandara to PATH, open a new terminal before running these commands.
-If you are irritated by every rub, how will your mirror be polished?
-If you are wholly perplexed and in straits, have patience, for patience is the key to joy.
-If you have a garden and a library, you have everything you need.
-If you know the enemy and know yourself, you need not fear the result of a hundred battles.
-If you lose a little one, your patient grief is not forgotten.
-If you shed tears when you miss the sun, you also miss the stars.
-If you shut your door to all errors truth will be shut out.
-If you sing of beauty though alone in the heart of the desert you will have an audience.
-If you venture in pursuit of glory, don't be satisfied with less than the stars.
 Ignore lists are matched locally and stay on this computer.
 Ignored players
 Illegal instruction
-Illness, loss and long nights are not wasted when met with patience.
 Image
 Image ({mime})
 Image copying cancelled
@@ -3605,7 +3166,6 @@ Images
 Images and videos in the wallpaper folder (optionally filtered)
 Images here (and one level of sub-folders) appear in the picker
 Images in your wallpaper folder; Enter sets one
-Imagination is more important than knowledge.
 Imperial
 Imperial (°F, mph)
 Import
@@ -3634,7 +3194,6 @@ In the slideshow playlist: click to remove
 In the store
 In this folder
 In use
-In your language, the hadith meanings are AI renderings of the meaning, not published translations.
 In {minutes} min
 In {n} days
 Inactive: this edge is in use
@@ -3648,7 +3207,6 @@ Included with Mandara, no download needed
 Index (see calendar sources) or name
 Index lines
 Indicators
-Inferno XXVI
 Initial target language code; choose from the provider's language list in the panel
 Initialize a new encrypted backup repository
 Initialize repository
@@ -3751,8 +3309,6 @@ Interface
 Interface font
 Interface weight
 Internet
-Internet radio: curated stations by genre, your own stations and favourites, with live now-playing
-Interview, 1929
 Invalid PID
 Invalid character {char} in the secret
 Invalid declarations are skipped with a warning; see Validate below.
@@ -3767,13 +3323,9 @@ Invalid value
 Invalid value {value} for {property}
 Invoke a notification action
 Irregularity
-Is it not pleasant to learn with a constant perseverance and application?
 Is the engine running? Mandara retries automatically
-Isaac Newton
-Isabel Allende
 Isha
 Islamic daily prayer times and countdown (opt-in)
-Islamic day numbers under each day and the Hijri month in the clock panel's calendar (Prayer times' adjustment applies)
 Island
 It appears in Marketplace, ranked by stars. Archives up to {mb} MB; paths, links and the id are checked on install.
 It asks for these. Each stays off until you switch it on, and you can switch it off again at any time.
@@ -3786,25 +3338,17 @@ It can read and change your files
 It can talk to other apps and services directly
 It can use your SSH or GPG keys
 It can't be stopped now: packages are being installed
-It comes from your daily collections once one is downloaded
 It crashes or runs past its time budget: {error}
 It draws the wallpaper's subject over the desktop clock; switch the depth effect off in Studio → Wallpaper instead
 It fails to start: {error}
 It holds Mandara Studio, the settings and the session actions
 It holds {count} items. Closed shelves can be brought back with Restore until the cache limit clears them.
 It installs Linux apps (AppImages and portable Linux builds), which FreeBSD can't run without Linux emulation
-It is in general the unexplored that attracts us.
-It is in the character of growth that we should learn from both pleasant and unpleasant experiences.
-It is not enough to know, we must also apply; it is not enough to will, we must also do.
-It is not that we have a short space of time, but that we waste much of it.
-It is only with the heart that one can see rightly; what is essential is invisible to the eye.
 It is the on-screen way to lock, log out, restart and shut down
 It lists crashes from systemd-coredump, which FreeBSD doesn't have; FreeBSD writes core files instead
 It lost its connection to the compositor ({error}). Turn night light off and on again to retry.
-It moves only while the desktop shows, a few frames a second.
 It never
 It opens apps and runs Mandara's commands, including the one that turns plugins back on
-It plays: {details}
 It poses as Mandara's built-in {plugin} plugin
 It reads Linux's socket tables in /proc/net, which FreeBSD doesn't have; sockstat(1) lists FreeBSD's
 It runs commands without being asked ({command})
@@ -3822,9 +3366,7 @@ Item spacing
 Item style
 Items
 Its items, shape and look. Drag plugins into its groups below.
-Its name (optional)
 Its own speed
-Its people
 Its view breaks a limit: {error}
 JPEG
 JPEG quality
@@ -3832,17 +3374,7 @@ JSON create, delete or maintenance request to review
 JSON inspect request containing a current mount
 JSON pointer, e.g. /bar/height
 JSON value
-JUZ
-Jami' at-Tirmidhi
-Jane Austen
-Jane Eyre
-Jannah
-Jannah quote
-Jannah verse
-Japanese proverb
-Jazz
 Job {id} has no file left to move to the Trash
-Johann Wolfgang von Goethe
 Join
 Join a hidden network
 Join a saved network automatically, or not
@@ -3857,16 +3389,11 @@ Joined side bars share the bar's material, so the frame reads as one piece
 Joined to the bar, as one piece with it
 Joining {name}…
 Joins automatically
-Jorge Luis Borges
-José Martí
 Journal lines
 Jumada al-Akhirah
 Jumada al-Ula
 Junction
-Just the arch, or the arch with today's step
 Just the essentials, nothing else
-Just the glyph, or the glyph with today's reference
-Juz {n}
 KB
 KDE
 KDE / Plasma
@@ -3881,7 +3408,6 @@ KWin shortcuts must be saved through its shortcut service.
 KWin's active shortcuts changed. Refresh the list and try again.
 KWin: Mandara doesn’t start with Plasma yet. Run `mandara setup --compositor kwin --autostart` to add its startup entry, or start `mandara` yourself after logging in.
 KWin: startup entry {path}
-Kahlil Gibran
 Kanagawa
 Karachi
 KeePassXC
@@ -3899,10 +3425,8 @@ Keep an app in the dock (desktop id or name)
 Keep at least one level on, or switch off the widget.
 Keep awake
 Keep awake for an hour
-Keep away from
 Keep both
 Keep copies from closed apps
-Keep going
 Keep history
 Keep holding to confirm
 Keep in Dock
@@ -3913,7 +3437,6 @@ Keep low-urgency ones
 Keep my component designs when changing looks
 Keep old articles for
 Keep passive (idle) tray icons in the bar; they're always listed in the tray panel
-Keep playing
 Keep split direction
 Keep the catcher
 Keep the computer awake for N minutes (0 stops; no number = until turned off)
@@ -3932,19 +3455,15 @@ Keep the wallpaper while a fullscreen app is open
 Keep the wallpaper while running on battery
 Keep these display settings? Reverting in {seconds} s
 Keep this shortcut value on one line without a comment.
-Keep ticked tasks
-Keep ties of kinship
 Keep toolbar
 Keep up to {count} communities
 Keep windows clear of the dock
-Keep your tongue
 Keeps Mandara running if anything ever takes it down. Turn off to let it stay stopped after a crash or kill
 Keeps a history of what you copy
 Keeps daily totals in Mandara's state folder
 Keeps the bar and its panels above fullscreen apps; applies after a shell restart
 Keeps your feeds and saved articles in Mandara's state folder
 Keeps your shelves in Mandara's state folder and what you drop on them in its cache
-Keeps your stations and favourites in Mandara's state folder
 Kept
 Kept awake
 Kept awake for an hour
@@ -3975,19 +3494,11 @@ Keypad {key}
 Keyring
 Keyring prompter status; demo previews the unlock dialog; close cancels it
 Keyrings & passwords
-Khatm complete
-Khatm progress
-Khufu's Wisdom
-Kids
 Killed {name} ({pid})
 Kind
 Knots
-Knowledge is like water and air: it is every citizen's right to enjoy it for free.
 Kufic calligraphy
 LAST 7 DAYS
-LAYERS
-LED meter
-LIVE
 LUKS passphrase (visible in the process list — prefer the panel)
 Labels
 Landscape
@@ -3995,7 +3506,6 @@ Language
 Language, backups, health and version
 Language, keyrings and the basics
 Languages
-Lao Tzu
 Laptop panels use the brightness keys. For external monitors, turn on DDC/CI in the monitor's own menu.
 Laptops with a lit keyboard
 Large
@@ -4004,7 +3514,6 @@ Large icon set in the Gruvbox palette, with dark and light variants
 Large icons, or rows with each app's description
 Large leading top and trailing bottom corners, small ones between
 Larger screens are scaled down to fit; smaller ones keep their size
-Largest
 Largest image
 Largest text
 Last quarter
@@ -4017,7 +3526,6 @@ Latest GitHub Actions runs of the watched repositories
 Latest archlinux.org news headline (fetched only while the panel is open)
 Latest notification
 Latest screenshot
-Latest: {app}, {when}
 Latin text recognition
 Latin · English, Español, Français
 Latitude
@@ -4040,9 +3548,7 @@ Layout designer
 Layout, plugins and the look of every bar
 Lead color
 Leading zero
-Lean on Him rather than charms and omens, and walk on without fear.
 Learning & life
-Learning without thought is labour lost; thought without learning is perilous.
 Leave a faint copy of the lines over the wallpaper afterwards
 Leave empty for the toplist, e.g. "nature 4k"
 Leave empty to follow the desktop's icon theme
@@ -4052,7 +3558,6 @@ Leave snipping and keep the toolbar · Esc
 Leave the bar while the battery is plugged in and not charging, full or held at its charge limit: nothing is moving, so only a battery worth watching shows
 Leave the bar while there is nothing to show; the moon of Do not disturb keeps its bell
 Leave the edge free
-Leave undone whatever you hesitate to do.
 Leave workspace overview
 Left
 Left (vertical)
@@ -4071,45 +3576,15 @@ Left-handed
 Legacy display access can expose other applications
 Length
 Length of a focus session
-Leo Tolstoy
 Let Studio follow the shell's appearance again
 Let apps choose
-Let go of pride
-Let right deeds be thy motive, not the fruit which comes from them.
-Let the thought of meeting your Lord keep you steady and kind.
 Let them choose at first login
-Let us cultivate our garden.
-Let us dream of evanescence, and linger in the beautiful foolishness of things.
 Let your eyes relax: blink slowly and soften your gaze
-Let your life lightly dance on the edges of Time like dew on the tip of a leaf.
-Let your love for the Qur'an grow; that love is itself a way.
-Let your neighbours feel safe from your words and your hands.
-Let your word be true, even when it costs you something.
-Letter spacing
-Letter to Joë Bousquet, 1942
-Letter to Robert Hooke, 1676
-Letter to T. W. Higginson, 1872
-Letter to her brother, 1894
-Letter to his sister, 1836
-Letter to his son, 1930
-Letter, 1889
-Letters from the Black Sea
-Letters to Friends IX.4
-Letters to Lucilius, 1
-Letters to Lucilius, 13
 Letters, digits, - and _; used for the home folder
 Letting go of Alt switches; off, Enter or a click does
 Letting go of a new selection captures it (resizing or moving one never does)
-Level
-Level meter
-Levels
-Lewis Carroll
 Libraries & fonts (shared files)
-Library
 LibreTranslate
-Life is like riding a bicycle. To keep your balance you must keep moving.
-Life is not in bits and pieces. It is a magnificent, rhythmic, pulsating symphony.
-Life is not what one lived, but what one remembers and how one remembers it in order to recount it.
 Lift
 Light
 Light & dark
@@ -4128,7 +3603,6 @@ Light theme folder
 Light theme wallpaper
 Light wallpaper
 Light, natural and pleasant: a few physical sounds over freedesktop
-Lighten a burden, cover a fault, help a brother or sister through.
 Lighthouse sweep
 Lightness
 Limestone
@@ -4140,14 +3614,10 @@ Limited mode shows comments as one list, without scores or replies' structure
 Line
 Line colour
 Line density
-Line gap
 Line thickness
 Line weight
-Line width
 Line {line}
 Line {line} (found by name)
-Line {n}
-Lined paper
 Lines
 Lines of code, CSS and Markdown shown in a row (0 = one line)
 Lines of lyrics shown around the one being sung
@@ -4172,7 +3642,6 @@ List mice, keyboards and headsets that report a battery
 List minimized windows too (switching restores them)
 List name
 List plugins with origin and enablement
-List stations, all or of one shelf
 List the configured translation provider's languages
 List the motion presets, how each feels and which one is in use
 List the one-click looks: the built-in ones and yours
@@ -4189,12 +3658,8 @@ Lists running processes and ends the ones you choose
 Lists ten popular open-source cursor themes and downloads the ones you pick from their authors' GitHub releases, checked against a pinned checksum
 Lists, focuses and closes windows (foreign-toplevel)
 Lists, tiles and cards arrive one after another instead of all at once
-Little Feet
-Little Women
-Little feet of children, two tiny suffering jewels, how can people pass and not see you!
 Live
 Live CPU and memory of running containers (JSON)
-Live CPU, GPU, memory, temperatures, disk and network on the desktop, as a column or ring gauges
 Live audio
 Live preview
 Live previews
@@ -4204,8 +3669,6 @@ Live wallpaper access is not available to this plugin.
 Live wallpaper request as JSON
 Live wallpapers need the running shell.
 Live window previews or app icons
-Living to Tell the Tale
-Lo-fi & chill
 Load
 Load a generated wallpaper's recipe as the current one
 Load a model into memory to warm it up (kept for 10 minutes)
@@ -4229,7 +3692,6 @@ Loading menu…
 Loading more posts…
 Loading previews…
 Loading preview…
-Loading the meaning…
 Loading units…
 Loading…
 Loads an exported file; your current settings are backed up first (Maintenance → Backups).
@@ -4240,7 +3702,6 @@ Local AI Agent models are not installed
 Local GTK styles also reach Celluloid and Rufin Flatpaks. In Rufin, choose System for both theme and accent. Personal CSS is backed up and restored.
 Local Git repositories with branch, ahead / behind, changes and last commit (most recent first)
 Local IP addresses by interface
-Local commands, on demand
 Local snapshot folder
 Local snapshot source
 Local time
@@ -4286,7 +3747,6 @@ Login & Lock Screens
 Login screen
 Login screen kept; switch any time in Studio → Login & Lock Screens → Login → Login manager.
 Logo
-Long Walk to Freedom
 Long break
 Long break every
 Long break length
@@ -4298,12 +3758,8 @@ Look
 Look & Feel
 Look & feel
 Look again
-Look at another reminder without changing the one shown (negative: the ones shown before)
 Look at something 6 metres away
 Look at something 6 metres away for {n} seconds
-Look at the ayah of another day (days after today, or before it when negative) without moving your place
-Look at the hadith a few days (or hours) after today's, or before it when negative, without marking anything read
-Look at the step of a day after today (before it when negative) without marking anything
 Look far away
 Look for this app as a Flatpak (Flathub) or an AppImage instead.
 Look into every folder inside it (otherwise one level, like the picker)
@@ -4311,7 +3767,6 @@ Look only
 Look up the coordinates of the configured place name and use the best match
 Look up the place name above
 Look up the public IP address (one request to the configured endpoint)
-Look within. Within is the fountain of good, and it will ever bubble up, if thou wilt ever dig.
 Looking at /proc/net
 Looking at how this machine boots…
 Looking for Ollama…
@@ -4330,9 +3785,6 @@ Looks text up in your locales/ catalog; labels in views are translated automatic
 Lossless
 Lossless, smallest
 Lossy, smallest
-Louisa May Alcott
-Love is so powerful, it's like unseen flowers under your feet as you walk.
-Love what you recite
 Loved by Mandara users: third-party plugins that run sandboxed
 Low
 Low battery
@@ -4366,7 +3818,6 @@ Macchiato
 Macchiato Dark
 Machine card
 Machine tiles
-Madani
 Made by Mandara
 Made by Mandara and built into the shell, so they update with it. Turn on what you want; turn off or remove what you don't (core plugins stay on).
 Made into a splash with a proper password prompt, a GRUB theme and a Limine wallpaper, drawn sharp at your screen's size. SVGs that load files or run scripts are refused.
@@ -4393,7 +3844,6 @@ Make a device the default output
 Make a list (--color tone|hue:<deg>, --icon name)
 Make a topic (a folder; --color tone|hue:<deg>, --icon name)
 Make a window fullscreen or restore it
-Make an accepted Hajj
 Make an app the default for a category (edits only those keys of mimeapps.list)
 Make an installed cursor theme (and optionally a size) the cursor, live; `none` returns to your compositor's own
 Make an installed icon theme Mandara's and the desktop's (GTK, Qt / KDE), live; `none` goes back to the desktop's own
@@ -4407,9 +3857,7 @@ Make tabs, name them, give them an icon and put any widget on any of them. The o
 Make the current recipe a random one (of one style when given)
 Make the wallpaper first: {command}
 Make your own wallpapers and video loops on this machine: twelve styles, any palette, every detail adjustable, up to 8K. A plugin in the store; turn it on to design here.
-Makki
 Malicious
-Malik
 Manage
 Manage KWin in Plasma System Settings. Its window shortcuts are also editable in Keyboard shortcuts → Compositor.
 Manage compositor drop-in
@@ -4503,11 +3951,8 @@ MangoWM, Niri, Umbriel, Sway, River
 Manifest: id, name, zone, permissions, settings
 Manual
 Manual downloads:
-Marcus Aurelius
 Margin
-Marie Curie
 Mark Flatpak, Snap, AppImage and your own apps
-Mark Twain
 Mark a task complete
 Mark a task failed (posts a notification)
 Mark a task finished (posts a notification)
@@ -4520,17 +3965,12 @@ Mark every article of a feed read, or of every feed when no address is given
 Mark every article of every feed read
 Mark every crash as seen (clears the bar badge)
 Mark read when opened
-Mark today's step done
 Markdown
 Markdown notes in topics, saved as .md files
 Marker shape
 Marketplace
 Marketplace installs and plugins you copy in by hand: off until you turn them on.
 Marketplace plugins update with a small binary patch when there is one; their settings and on / off state are kept. Mandara's own plugins update with Mandara.
-Mary Shelley
-Mary Wollstonecraft
-Masnavi I
-Masnavi III
 Mass
 Master
 Master area
@@ -4553,46 +3993,27 @@ Material You
 Material You seed colors extracted from an image (default: the wallpaper)
 Material You variant used for wallpaper themes
 Material You: a full tonal palette generated from the wallpaper, re-derived whenever it changes
-Matsuo Bashō
+Max cities
 Maximize
 Maximize or restore a window
 Maximized to edges
-Maxims and Reflections
 Maximum generated tokens; the server owns its model and hardware limits
 Maximum height
 Maximum width
-May Allah accept it from you
-May Allah accept it from you. That makes {n}.
-Maya Angelou
-Meaning in English
-Meanings
-Meanings of the Qur'an: {translator}, from Tanzil through api.alquran.cloud, downloaded once and kept on this computer.
-Measure for Measure I.4
 Measuring…
 Media
 Media & capture
 Media & system
-Media keys and controls
 Media players
 Media remote control
-Meditations VII.29
-Meditations VII.59
-Meditations VII.67
-Meditations X.16
-Meditations XII.17
 Medium
-Meet each prayer at its hour, dawn and afternoon most of all.
 Meeting planner
 Memory
 Memory profile
-Men are disturbed not by things, but by the views which they take of things.
-Mencius
-Mencius IV.2.12
 Menu
 Menu entries
 Menu resolution
 Mercury
-Mercy
 Merge
 Meridian
 Meridian draws a hairline underline instead of a box.
@@ -4600,14 +4021,11 @@ Meridian has no profile picture.
 Mesh gradient
 Message to send
 Messages
-Metaphysics, Book I
-Meters
 Meters for disks, temperatures, batteries and processes, and Studio's progress bars
 Method
 Metric
 Metric (°C, km/h)
 Mic mute
-Michel de Montaigne
 Micro pill
 Microphone
 Microphone in use
@@ -4621,12 +4039,9 @@ Middle of the edge
 Middle-click command
 Middle-click emulation
 Middle-click on empty bar space
-Middlemarch
 Midnight card
 Midnight sun
-Midnight violet: a side bar framing the screen, a greeting, calendar and bars.
-Mighty is he who has knowledge.
-Miguel de Cervantes
+Midnight violet: a side bar framing the screen, a minimal clock and a calendar.
 Mini stats
 Minimal
 Minimal flat icons with soft pastel colors
@@ -4641,9 +4056,11 @@ Minimized windows
 Minimizing
 Minimum brightness
 Minutes before events without their own alarm
-Minutes each
+Minutes left
+Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four
 Minutes of active work between longer breaks (0 = no long breaks)
 Minutes of active work between short breaks; time away from the keyboard doesn't count
+Minutes tile shape
 Minutes without input after which time no longer counts
 Minutes, or with m, h or d (up to a week)
 Mirror left to right
@@ -4654,7 +4071,6 @@ Missing argument #{position}
 Missing file
 Missing {fonts} — another Nerd Font or JetBrains Mono is substituted until you Download
 Missing {fonts} — fallbacks in use
-Mistakes: {count}
 Mix matching copies into every search
 Mix matching emoji into every search
 Mix matching files into every search
@@ -4663,7 +4079,6 @@ Mix matching windows into every search
 Mixes each side bar's accent into its background
 Mixes the theme accent into the bar's background
 Mixes the theme accent into the glass
-Miyamoto Musashi
 Mocha
 Mocha Dark
 Mocha Lavender
@@ -4694,7 +4109,7 @@ Monitor brightness over DDC/CI uses Linux's i2c-dev, which FreeBSD doesn't have
 Mono
 Mono Dark panel
 Monochrome
-Monochrome ink: a hairline bar dense with stats, a greeting and a calendar.
+Monochrome ink: a hairline bar dense with stats, a minimal clock and a calendar.
 Monochrome symbolic icons tint with the theme
 Monocle
 Monospace
@@ -4704,7 +4119,6 @@ Montaza Twilight
 Montaza twilight
 Month
 Month and weekday names: auto follows the interface, or a locale such as en_GB, ar_EG, de_DE
-Month bar
 Monthly window
 Moon
 Moon calendar
@@ -4718,8 +4132,6 @@ More wallpapers
 More widgets
 More windows wrap onto further rows
 Morning
-Morning greeting
-Morning reminder
 Morph from the bar
 Most apps
 Most entries kept in collections; they survive clears like pinned ones
@@ -4757,7 +4169,6 @@ Move right
 Move tasks to Inbox
 Move the bar to the bottom
 Move the bar to the top
-Move the branch, the stone, the broken glass: small kindness, great reward.
 Move the desktop clock to where the wallpaper's subject rises into it
 Move the desktop clock to where the wallpaper's subject tucks into it
 Move the dock to the bottom
@@ -4776,30 +4187,23 @@ Move window to {place} {n}
 Move window {direction}
 Move your subscriptions between feed readers as an OPML file. Importing adds feeds you don't follow yet, with their folders.
 Moves here from the other edge
-Moves with the music
 Moving clouds, rain and stars (off with reduced motion)
 Moving shapes stretch along their travel and round off at rest
 Moving to the Trash…
 Muhammad Ayyub
 Muharram
-Muqaddimah
-Murasaki Shikibu
 Music
-Music & visualizers
 Music or video playing over MPRIS holds back screen-off and sleep, never the lock
 Music, screenshots, color and ambient sound
-Muslim
 Mute
 Mute all
 Mute all sound
 Mute all sound: every output and app at once; off restores your own mutes
 Mute mic
 Mute or unmute one app stream
-Mute or unmute the radio
 Mute the microphone
 Mute the recorded microphone
 Muted
-Muwatta Malik
 My command
 My recipe, new layout
 N
@@ -4812,7 +4216,6 @@ NSFW
 NSFW posts
 NVMe {n}
 NW
-Naguib Mahfouz
 Name
 Name (empty uses the feed's own)
 Name (optional)
@@ -4836,10 +4239,7 @@ Names
 Names and codes
 Names beside fan items and under grid icons
 Names beside the icons
-Names in Arabic
-Narrated by {narrator}
 Narrow the search to see more community plugins.
-Nasa'i
 Native
 Native filesystem maintenance is available on Linux.
 Native permission details
@@ -4848,7 +4248,6 @@ Native views
 Natural scrolling
 Navigation corners
 Navigation row height
-Nawawi
 Nearby
 Nearby Wi-Fi networks
 Nearly full at
@@ -4861,23 +4260,18 @@ Needs attention
 Needs no system access beyond drawing its own view
 Needs nvidia-smi
 Needs pacman-contrib
-Needs the Hadith plugin; today's hadith, its rotation and the meaning follow its settings.
-Needs the Jannah plugin; today's reminder, its rotation and the meaning follow its settings.
 Needs the Prayer times plugin; times follow its settings.
-Needs the Qur'an plugin; the ayah of the day and your khatm follow it, the meaning its translation setting.
 Needs the Screen time plugin.
 Needs the Weather plugin's location
 Needs the commands permission
 Needs your password
 Needs {count} packages
 Neither GNOME Keyring's nor KWallet's PAM module is installed.
-Nelson Mandela
 Network
 Network & Bluetooth
 Network & Bluetooth settings float
 Network access
 Network devices with addresses, gateway, DNS and MAC
-Network graph
 Network name
 Network speed
 Network, sound, power and upkeep, one click away
@@ -4891,17 +4285,13 @@ Neutral app icons drawn in one consistent rounded shape
 Neutral specks, or specks in the hue of the theme's surfaces
 Never
 Never blur behind this window
-Never cut family ties
 Never dim a screen below this
 Never follow these players
-Never harm your neighbour
 Never list an app in the launcher
-Never pass words between people to set them against each other.
 Never record
 Never record from
 Never report
 Never signed in
-Never swear falsely
 Never touches your kernel command line, GRUB itself, shim or any signed file
 New
 New & updated
@@ -4911,15 +4301,12 @@ New chat
 New collection
 New columns' share of the screen width
 New command
-New game
-New hadith
 New icons grow in, removed ones shrink out and the others slide over, also when you reorder them
 New keyring
 New layout (shuffle the seed)
 New moon
 New name
 New password
-New reminder
 New shelf
 New shelf height
 New shelf view
@@ -4934,13 +4321,11 @@ New windows become master
 New-tab button
 Newest
 Newest first
-News
 News & ideas
 News headlines
 News unavailable
 Next
 Next boot
-Next favourite station
 Next theme
 Next to the edge
 Next track
@@ -4949,14 +4334,11 @@ Next wallpaper at {time} · {count} in the rotation
 Next wallpaper {when}
 Next wallpaper: due now (shortly after the shell starts)
 Next window (Alt+Tab)
-Next: {name}
-Nicomachean Ethics, Book II
 Night
 Night Citrine
 Night and Day.
 Night bay
 Night dimming
-Night greeting
 Night light
 Night light can't warm your screen
 Night light schedule: sunset to sunrise, fixed times, or always
@@ -4980,14 +4362,12 @@ No DDC/CI monitors answered
 No Docker or Podman socket found
 No Flatpak apps found
 No GPU
-No Longer at Ease
 No Mandara command given
 No Mandara plugin `{id}`; see `mandara msg plugins list`
 No Mandara release is published yet
 No Plymouth
 No QR code found in that area
 No Steam Workshop folders found.
-No Steam games found
 No Studio look named {name}.
 No VPN named "{name}"
 No VPNs yet
@@ -5016,7 +4396,6 @@ No bar, just rows of connected tiles under the top edge
 No bar, only islands: rows of connected tiles floating under the top edge, an orbit clock, music and a calendar.
 No battery
 No blur
-No bookmarks yet
 No boot entry chosen
 No boot theme was found in it (a GRUB theme.txt, a Plymouth .plymouth file or a rEFInd theme.conf)
 No boxes: your name and password ride on one hairline across a calm dawn field, over enormous whisper-thin numerals; light or dark
@@ -5024,6 +4403,7 @@ No calendar “{name}”
 No calendars yet: add one in Studio → Date, time & location
 No changes while the screen is locked or off
 No changes yet
+No cities of its own: it follows your World clock cities. Add one below to use your own list.
 No cities yet
 No city or zone matches {query}
 No city or zone matches “{query}”
@@ -5032,8 +4412,6 @@ No clipboard collection {id}
 No clipboard collection {name}
 No clipboard entry {id}
 No closed shelf to restore
-No collection {name}
-No collection {name}; see `hadith collections`
 No colors yet
 No comments yet
 No compositor configuration was found at {path}.
@@ -5068,7 +4446,6 @@ No environment variables or arguments
 No exit node matches {query}
 No external monitor answers DDC/CI
 No failed units
-No favourites yet
 No feed found at this address
 No feeds yet
 No feeds yet. Add one above or pick from the starter feeds below.
@@ -5080,7 +4457,6 @@ No folder to write into
 No fonts match
 No frames yet — the shell only draws while something changes. Open a panel to see it work.
 No graphics card found
-No hadith {reference} in {collection}
 No hotspot has been set up yet
 No icon theme found there (a folder with an index.theme)
 No icon theme is selected; standard fallbacks are in use
@@ -5107,7 +4483,6 @@ No load data
 No local network: connect to Wi-Fi or Ethernet first
 No log output yet
 No login manager is enabled
-No longer talk at all about the kind of man that a good man ought to be, but be such.
 No longer trusted
 No lyrics for this song
 No lyrics found
@@ -5120,8 +4495,6 @@ No model in memory: Load one below to warm it up
 No model named {model}
 No models installed
 No more community plugins on GitHub yet. Be the first to publish one.
-No moves left
-No need to hurry. No need to sparkle. No need to be anybody but oneself.
 No network access
 No network devices
 No network interfaces with traffic
@@ -5130,8 +4503,6 @@ No networks found
 No news
 No note matches “{query}”
 No notes yet
-No notes yet. Press + to jot something down.
-No one is useless in this world who lightens the burden of it for any one else.
 No other device to switch to
 No other devices yet
 No output devices
@@ -5144,9 +4515,7 @@ No package matches “{query}”
 No packages were added. Add them later with: {command}
 No password prompt available
 No password prompt is available: make sure polkit (pkexec) is installed and Mandara's polkit agent is running.
-No path {key}
 No permission to talk to your monitors
-No pictures in {folder}
 No place found for “{name}”
 No plugin file yet
 No plugin named {plugin}
@@ -5200,8 +4569,6 @@ No sound for "{event}" in {theme}
 No sound server (PulseAudio / PipeWire) found
 No sound theme found there (no index.theme or stereo folder with sounds)
 No stack named “{name}” (see `mandara msg dock stack list`)
-No station matches
-No station matches {query}
 No subprocesses
 No such app
 No such battery
@@ -5217,18 +4584,14 @@ No supported compositor detected ({compositors})
 No supported compositor is installed ({compositors}).
 No supported compositor is running.
 No supported filesystems found
-No surah matches
-No surah or ayah {reference}
 No surah or ayah {reference} (try 2, 2:255, 2:255-260 or al-baqara)
 No system generations found
 No system update is running
-No task {id}
 No tasks yet
 No terminal found — choose one in Studio → Applications
 No terminal found — set one in Studio → Plugins → Updates
 No text found in the selection
 No theme matches
-No thing great is created suddenly, any more than a bunch of grapes or a fig.
 No third-party plugins yet
 No timer
 No tray item matching "{query}"
@@ -5237,7 +4600,6 @@ No unit matches “{query}”
 No units here
 No unread articles here.
 No upcoming events
-No verse or hadith {reference} in Jannah
 No visible volumes
 No volume matching "{query}"
 No wallpaper yet
@@ -5252,7 +4614,6 @@ No workflow runs yet
 No {what} to change here
 Node fields
 None
-None of those collections is downloaded
 Nord
 Normal
 Normal and critical
@@ -5278,12 +4639,10 @@ Not available here
 Not charging
 Not checked yet
 Not connected
-Not downloaded yet: open the Hadith panel
 Not enough arguments; usage: {usage}
 Not enough disk space
 Not enough space in {dir}.
 Not exported yet — Ghostty, GTK, Qt, Zed and btop follow Mandara once exported
-Not found
 Not found: check the name, and that your token can see it
 Not found: check the name; private repositories need the gh CLI signed in or GITHUB_TOKEN
 Not installed
@@ -5306,12 +4665,9 @@ Not-running opacity
 Notch
 Notch style only
 Notch width
-Note
-Notebook tabs
 Notes
 Notes (every topic, or one), most recently edited first
 Notes folder
-Notes on the Analytical Engine
 Nothing
 Nothing coming up
 Nothing copied yet
@@ -5319,7 +4675,6 @@ Nothing else is removed.
 Nothing else on GitHub right now. Publish yours with the mandara-plugin topic to list it here.
 Nothing from the file runs while installing, and no password is needed
 Nothing generated yet. Your wallpapers appear here.
-Nothing great was ever achieved without enthusiasm.
 Nothing here matches “{query}”
 Nothing here matches “{query}”.
 Nothing here yet
@@ -5333,7 +4688,6 @@ Nothing is listening on port {port}
 Nothing is looked up until you press Locate me (the location service also refreshes at startup)
 Nothing is playing
 Nothing is running
-Nothing is so painful to the human mind as a great and sudden change.
 Nothing is using your microphone, camera or screen
 Nothing kept in the dock yet: add apps, or right-click a running app's icon → Options → Keep in Dock.
 Nothing learnt yet: open a few apps from the launcher
@@ -5350,19 +4704,13 @@ Nothing saved yet
 Nothing scheduled
 Nothing starts at login
 Nothing to add
-Nothing to bookmark
 Nothing to do
 Nothing to keep: the text is empty
-Nothing to pick from yet: download Sahih al-Bukhari or Sahih Muslim (`hadith download`)
-Nothing to read
-Nothing to recite
 Nothing to retire
 Nothing to run
-Nothing to search yet
 Nothing to set up
 Nothing to show
 Nothing to watch yet
-Nothing was changed; your files are as they were
 Nothing was installed
 Nothing was installed ({reasons})
 Nothing yet today
@@ -5392,7 +4740,6 @@ Now playing
 Now playing card
 Now-playing chip
 Now-playing information
-Now-playing notifications
 Nudge the current recipe into a variation (amount 0–1, default from the settings)
 Num Lock
 Num Lock on at login
@@ -5404,7 +4751,6 @@ Numbers
 Numbers, dates and language
 Numerals
 Numerals strength
-OFF AIR
 OK
 OP
 OS
@@ -5412,7 +4758,6 @@ OSD
 OUTPUT
 Obsidian
 Ocean
-Of Studies
 Of shell sounds only
 Off
 Off and out of your bar and sidebar. Restore one to bring it back where it was.
@@ -5436,19 +4781,10 @@ Off: the clock keeps its own time
 Off: the compositor's own config decides at the next start
 Off: your wallpaper stays until you change it
 Offer to move it to the Trash
-Offers itself to media keys and controls over MPRIS
 Office
 Offline
 Offline mode
 Offline mode is on (Studio → Privacy)
-Offline mode is on (Studio → Privacy): the Qur'an downloads once it's off
-Offline mode is on and the Qur'an isn't downloaded yet
-Offline mode is on and this recitation isn't downloaded yet
-Offline mode is on: nothing is downloaded
-Offline mode is on: nothing is downloaded until you turn it off (Studio → Privacy)
-Offline mode is on: the Arabic only
-Offline mode is on: the Qur'an downloads once you're online
-Okakura Kakuzō
 Old cache files
 Old generations cleaned up
 Oldest complete turns leave the in-memory transcript at this limit; AnythingLLM manages context on its server
@@ -5459,17 +4795,11 @@ Ollama isn't reachable
 Ollama isn't reachable at {url} ({error})
 Ollama {version} · nothing loaded
 Ollama {version} · {count} loaded
-Omar Khayyam
 On
 On (Stash is off)
 On Arch-based systems it may also be in the AUR.
-On Benefits, Book II
-On Medicine
 On NixOS, install Mandara through your flake.
 On NixOS, use `updates nixos update`
-On Oscar Wilde
-On Providence
-On a click
 On battery
 On battery — the battery timeouts apply
 On for {time}
@@ -5477,8 +4807,6 @@ On for {time} · started by screen sharing
 On mains power
 On mains power · {profile}
 On mains power — the mains timeouts apply
-On the Shortness of Life
-On the Statue of Liberty
 On the desktop (later ones on top)
 On this system
 On this tab
@@ -5499,8 +4827,6 @@ One click sets the bar, its own desktop widgets, colors, fonts and roundness tog
 One continuous track with a short grip inside the end of the fill
 One dot
 One entry per app
-One good deed for today, with its check and your week
-One half of the world cannot understand the pleasures of the other.
 One island
 One light line, stacked hours over minutes, or a small clock
 One line
@@ -5508,15 +4834,13 @@ One line of body text in popups
 One line of flower stops running along the top and down the left edge
 One line per result
 One lookup with the method above; IP lookups send your address to ipapi.co
-One never notices what has been done; one can only see what remains to be done.
 One note's full Markdown text
 One notification for what is new, at most every 30 minutes, and never while the panel is open
 One of choices: plain strings or { value, label } tables
 One of your settings as JSON: the user's value, or the declared default.
 One outlined group with fine dividers; the chosen option is tinted
-One path with its evidence
-One quiet notification each morning with today's reminder
 One switch for talks and screen sharing: quiet, awake and tidy
+One tile, two side by side, or all four — the same countdown widget, showing the measures you pick.
 One tiny pill at the top
 One-bit dither
 Online
@@ -5537,7 +4861,6 @@ Only in {desktops}
 Only on this display
 Only sounds you cause (volume, screenshots) and battery alerts play
 Only split bars have gaps: glass pills, island, micro pill and notch
-Only stations you added can be removed
 Only tags and workspaces with windows (plus the one you are on)
 Only that an app has it open, never what it sees.
 Only that an app is sharing or recording it, never the picture.
@@ -5570,10 +4893,8 @@ Open Studio
 Open Studio to download the required models
 Open a community or a post in the Reddit panel
 Open a copied image in your image editor (`[clipboard] image_command`)
-Open a hadith in the panel's reader and return it
 Open a new shelf (in the middle of the focused output, or at x y)
 Open a terminal running the update command (all sources with updates, or one)
-Open a verse or hadith in the Jannah panel and return it
 Open a volume in the file manager (mounting it first if needed)
 Open animation
 Open articles in
@@ -5585,22 +4906,19 @@ Open in Mandara Studio
 Open in Studio
 Open in editor
 Open in terminal
-Open in the reader
 Open link
 Open maximized
 Open notes as preview
 Open on hover
 Open or close the main menu
 Open or close the shortcuts cheatsheet (bind this to a key yourself)
-Open sea: a full-width glowing wave, a katakana accent and one tiny pill.
+Open sea: one tiny pill clock in the middle.
 Open settings
 Open shelves hold {size}, over Stash's cache limit. Remove items or raise the limit.
 Open something on your phone, no cable or app needed
 Open tasks the bar item counts: every list, or one list's name
 Open terminal
 Open that setting
-Open the Jannah panel
-Open the Qur'an panel
 Open the annotation editor instead of saving at once
 Open the app picker over the dock to add apps by searching
 Open the app you want to exclude, then come back here
@@ -5612,8 +4930,6 @@ Open the drives panel to mount or safely remove it
 Open the eyedropper; replies with the picked color's formats (or an error if cancelled)
 Open the folder afterwards
 Open the panel after picking
-Open the panel to download the Qur'an
-Open the reader at a surah or ayah and return its text and meaning
 Open the shortcuts cheatsheet
 Open the sidebar on a tab
 Open the tray panel (an item's menu, or the overview)
@@ -5641,14 +4957,11 @@ Opened {path}
 Opened {terminal}: {command}
 Opening an article marks it read; you can always mark it unread again
 Opening apps
-Opening the Qur'an…
 Opening the article…
 Opening the keyring…
 Opening the post…
 Opening your feeds…
 Opening your keyring…
-Opening your stations…
-Opening {collection}…
 Opening {url}
 Opening…
 Opens drives and folders from Mandara; empty uses your default
@@ -5664,8 +4977,6 @@ Opt-in
 Opt-in: a fresh wallpaper every few hours. Missed runs never pile up; older files are cleaned up.
 Opt-in: push the Families above to fontconfig, GTK, Qt, KDE and browsers. Off restores what Mandara changed
 Optical drive
-Optimism
-Optimism is the faith that leads to achievement; nothing can be done without hope.
 Optimized blur
 Option
 Optional
@@ -5675,7 +4986,6 @@ Optional. Without it Mandara reads Reddit's public feeds in limited mode (one re
 Optional: clean up leftovers
 Options
 Options as pills on one soft track
-Opus streams aren't supported yet
 Or right-click the desktop and choose Edit desktop
 Or type a site's address in the launcher and choose Subscribe in Feeds.
 Orange
@@ -5689,8 +4999,6 @@ Other Wi-Fi networks listed in the panel
 Other settings
 Other workspaces dim
 Other xkb options
-Our Mutual Friend
-Our doubts are traitors, and make us lose the good we oft might win, by fearing to attempt.
 Out-of-focus lights at different depths
 Outer corners of the sidebar and the power dock
 Outer ring width
@@ -5712,16 +5020,13 @@ Overlay
 Override
 Override the unit for wind
 Overview
-Ovid
 Own systemd scope per app
 Owned by another user
 PAIRED
 PAM is not available on this system (libpam.so.0 not found)
-PAUSED
 PID of the crashed process
 PID {pid}
 PID {pid} is no longer running
-PID {pid} · {command}
 PIN
 PINNED
 PM
@@ -5792,11 +5097,6 @@ Paste (right-click copies)
 Paste after copying
 Paste an API key
 Paste an API key without spaces or line breaks
-Pastel
-Paths
-Patience is man's refuge in times of despair, and his armor against misfortunes.
-Patience is the key to relief.
-Patience when a child dies
 Pause
 Pause 1 h
 Pause behind windows
@@ -5811,11 +5111,8 @@ Pause or resume recording
 Pause or resume recording screen time
 Pause or resume recording what you copy
 Pause recording
-Pause the radio
-Pause the recitation
 Pause while locked
 Paused
-Paused at {reference} · {reciter}
 Paused while a fullscreen app is open
 Paused while on battery
 Paused while the screen is locked
@@ -5825,17 +5122,12 @@ Paused: offline mode is on
 Paused: {reason}
 Pausing…
 Peak size of the icon under the pointer
-Peek at the coming days' ayahs
-Peek at the coming days' hadith
-Peek at the coming days' steps
-Peek at the next ayahs
 Peek on workspace switch
 Pen
 Pending package updates from pacman, the AUR, APT, DNF, Zypper, XBPS, apk and Flatpak, installed with live progress; NixOS generations
 Pending updates by source (the last check; runs one if there is none)
 Pentagon
 People
-People around you
 People who use this computer
 People, sign-in, lock and privacy
 Per-app notification rules, in order
@@ -5843,11 +5135,11 @@ Per-app output
 Per-app rules
 Per-app sound needs PulseAudio or PipeWire; FreeBSD's own sound system has one volume per device
 Per-tag layouts
+Percent shows
+Percent under the time
 Percentage in the bar
-Perfect your wudu
 Performance
 Performance limited: {reason}
-Period
 Peripheral batteries
 Peripheral low at
 Permanently remove only files in the last reviewed cleanup manifest
@@ -5869,7 +5161,6 @@ Phone
 Phone Connect
 Phonebook access
 Phones and laptops can join this network; they use this computer's connection.
-Photo frame
 Pick
 Pick Command as the action first
 Pick Microphone or Both under Sound first
@@ -5877,14 +5168,11 @@ Pick System sound or Both under Sound first
 Pick a cursor theme folder or an archive (.tar.gz, .tar.xz, .tar.zst, .tar.bz2 or .zip)
 Pick a different effect every time the wallpaper changes (keeps your chosen transition when this is off)
 Pick a grain style first
-Pick a level
 Pick a network below
-Pick a picture for the sticker
 Pick a pixel anywhere on screen — it lands here
 Pick a plate or an outline to see the shape.
 Pick a random image from your wallpaper folder
 Pick a random image or video from the wallpaper folder
-Pick a station below, or press play
 Pick a tag, then its layout, master share and scroller width. Tags without a rule keep MangoWM's default.
 Pick a theme archive
 Pick a theme folder
@@ -5911,7 +5199,6 @@ Picture shape
 Picture-in-picture floats on every workspace
 Picture: {alt}
 Pictures
-Pictures from a folder, a new one every so often
 Pictures, text and data kept by closed shelves are removed oldest first beyond this; what open shelves hold is never removed without asking
 Pill
 Pill labels
@@ -5947,32 +5234,22 @@ Place name
 Place the clock
 Placed by the interface language: left, or right for right-to-left languages.
 Placeholder
-Placeholders: {HH} {mm} {ss} {ampm} {time} {weekday} {wd} {day} {month} {mon} {MM} {year} {greeting} {daypart} {hijri}
 Placement
-Plain
 Plasma's secure locker controls this screen. Custom lock widgets are available with Mandara's native locker on supported compositors.
 Plate
 Plate corners
 Plate opacity
 Plate padding
 Platform driver
-Plato
 Play
 Play / pause
-Play 2048 right on the desktop: click it, then use the arrows or drag
-Play 2048: a new game, moves, undo and the board
-Play Sudoku right on the desktop: click it, then type or tap
-Play Sudoku: a new game, the board, digits, notes, hints and undo
 Play a shell sound even while sounds are off
 Play a shell sound if sounds and that event are on (or any theme sound name)
 Play a sound for
-Play a station (by id or name), or the usual one
-Play from here
 Play live wallpapers from folders you choose for it, with a renderer installed on your computer
 Play music or video in any MPRIS player
 Play one event's sound from a theme (the active one by default), even while sounds are off; answers with its length and level outline
 Play or pause
-Play or pause the radio
 Play the adhan now (to hear it; it must be downloaded)
 Play, pause, skip and seek media
 Playback speed for this surface; zero applies transitions instantly
@@ -5985,7 +5262,6 @@ Playlist
 Plays each sound from your theme at the volume above (even while shell sounds are off). Your own files: `[sounds.files]` in config.toml.
 Plays every animation faster or slower with the same feel
 Plays the call to prayer at each of the five prayers, with a notification to stop it; silent during do not disturb and presentations. The recording (about 1.8 MB, public domain, from Wikimedia Commons) is downloaded once when you turn this on
-Plays the stream (PipeWire / PulseAudio)
 Plays the style faster or slower
 Plays until you pause it
 Please confirm
@@ -6023,8 +5299,6 @@ Polaroid
 Polkit agent status; demo previews the authentication dialog; close cancels it
 Poll the OpenCode Go meters now
 Pomodoro
-Poor Richard's Almanack
-Pop
 Pop a plugin's panel out of the bar into a floating card you can drag anywhere on the output its panel is open on (else the focused one): at x y when given (logical px from the output's top-left), else where it last floated there. A floating card moves to x y
 Pop up for
 Popular feeds by topic, each checked to download and read correctly on {date}.
@@ -6068,8 +5342,6 @@ Power profiles, battery health and charge history
 Power saver
 Power saver / balanced / performance
 Power saver at low battery
-Practice is the best of all instructors.
-Pray on time
 Prayer times
 Prayer times list
 Prebuilt releases require Linux on an x86_64 or aarch64 CPU, or FreeBSD on x86_64.
@@ -6081,7 +5353,6 @@ Prepare and review a cleanup preview first.
 Prepares themes and your image in Mandara's cache folder
 Preparing local commands…
 Preparing the cleanup preview…
-Preparing the complete image…
 Preparing the plan…
 Preparing the share…
 Preparing…
@@ -6095,12 +5366,9 @@ Press Check now to look for updates
 Press Enter to close
 Press Refresh to try again
 Press keys…
-Press play for your usual station
-Press play to listen
 Press, drag and release
 Preview
 Preview after download
-Preview files…
 Preview generated file
 Preview lines
 Preview size
@@ -6115,10 +5383,8 @@ Previewing {preset}: {feel}
 Previews per row
 Previews use sample data.
 Previous
-Previous favourite station
 Previous track
 Previous window
-Pride, even a grain of it, stands in the way; choose humility.
 Primary
 Print the live configuration
 Printing
@@ -6159,10 +5425,7 @@ Progress design
 Progress reported by an app's notifications, on its icon
 Project
 Projects
-Prostration
-Proverbs are the palm-oil with which words are eaten.
 Provider
-Provincial Letters XVI
 PrtSc
 Public IP copied
 Public IP service
@@ -6170,9 +5433,7 @@ Public IP unavailable
 Public IP…
 Public decorations only. Notes, messages, account data and widget actions stay out of sign-in screens.
 Public weather location
-Publilius Syrus
 Publish to the marketplace
-Pudd'nhead Wilson
 Pull one with: ollama pull llama3.2
 Pulled into place with one crisp tick past and back
 Pulse
@@ -6193,7 +5454,6 @@ Put the bar on a screen edge
 Put the dock on the overlay layer
 Put the picked color on the clipboard right away
 Puts one page back to its defaults. Click twice to confirm; Undo is under Recent changes.
-Puzzles to play in the bar or right on the desktop
 Pywal-style colors.json and userChrome.css in ~/.cache/mandara/themes/firefox (see the README)
 Qaitbay Citadel
 Qibla
@@ -6202,7 +5462,6 @@ Qt 5 / 6 (qt6ct, qt5ct)
 Quality
 Quarter past {hour}
 Quarter to {hour}
-Qudsi
 Queried once when the panel opens; must answer with the address as plain text
 Queued
 Queues a Mandara command, the same ones as mandara msg.
@@ -6226,29 +5485,12 @@ Quit Mandara
 Quit Mandara Shell
 Quit the compositor
 Quit the compositor to log out
-Quotation mark
-Quote
-Quote card
-Quotes
-Qur'an
-Qur'an and hadith
-Qur'an recitation
 RAM
 RECENT
-RECONNECTING · {n}
-RPM
 RSS, Atom or JSON feed address
 RTL
 Rabi al-Awwal
 Rabi al-Thani
-Rabindranath Tagore
-Radial
-Radio
-Radio icon
-Radio look
-Radio playback
-Radio stations
-Radio · {shelf}
 Radius
 Rail
 Rail height
@@ -6264,7 +5506,6 @@ Raised cards cast no shadow while Shadows is off under Fine-tune
 Raised on a soft shadow
 Raised on a soft shadow that lifts on hover and settles as you press
 Rajab
-Ralph Waldo Emerson
 Ramadan
 Raml Tram
 Random
@@ -6273,10 +5514,8 @@ Random wallpaper
 Rank by use
 Ranking
 Rarely needed, e.g. pc105
-Rasselas
 Rates by ExchangeRate-API · {date}
 Rates in bytes (MB/s) or bits (Mb/s)
-Rather than love, than money, than fame, give me truth.
 Raw compositor dispatch (MangoWM function, Hyprland dispatcher, Niri or Umbriel action, Sway or River command)
 Ray detail
 Re-derive the theme (Material You) from each wallpaper you pick
@@ -6290,17 +5529,14 @@ Read an installed app's native sandbox grants
 Read files inside folders you choose for it
 Read it, build it, fork it
 Read local snapshots
-Read more
 Read on the website
 Read the configured Home Assistant favourites
 Read the exact reviewed paths in bounded pages
 Read the folder again
 Read the text in an image file (PP-OCRv5; auto, latin or arabic)
 Read the text you copied, when you use it
-Read the whole Qur'an with its meaning, listen to it recited, keep your place and your khatm (opt-in)
 Read your home while the panel is open; actions also refresh its state
 Read-only
-Reading
 Reading Bluetooth…
 Reading IP settings…
 Reading VPNs…
@@ -6315,12 +5551,9 @@ Reading drives…
 Reading filesystems…
 Reading generations…
 Reading history…
-Reading it from this computer
 Reading local snapshots…
-Reading maketh a full man; conference a ready man; and writing an exact man.
 Reading network devices…
 Reading power state…
-Reading progress
 Reading saved networks…
 Reading sockets…
 Reading tailscale status
@@ -6353,7 +5586,6 @@ Ready
 Ready to present
 Ready, with a warning
 Ready. Opening Mandara’s installer…
-Real kindness seeks no return; what return can the world make to rain clouds?
 Reapply preset
 Rebuild
 Rebuild GRUB's menu, checked before it replaces the old one
@@ -6377,10 +5609,6 @@ Recent shell frame timings with p50 / p95 / p99 (build time and frame interval)
 Recent view builds: solid bars show CPU build time; full bars include the interval since the previous build on that surface.
 Recently used apps listed under the pinned ones before you type
 Recitation cancelled
-Recite an ayah, a range or a whole surah (the reader follows along)
-Reciter
-Reciting
-Reciting {reference} · {reciter}
 Reclaim completely empty data and metadata block groups. Existing files, snapshot contents and redundancy profiles stay intact.
 Reclaim empty chunks
 Reclaiming empty Btrfs chunks…
@@ -6389,8 +5617,6 @@ Recolour a topic
 Recommended · default
 Reconnect trusted devices
 Reconnect trusted devices when Bluetooth turns on
-Reconnect when a stream drops
-Reconnection attempts
 Record
 Record a region
 Record a window
@@ -6421,10 +5647,8 @@ Reddit didn't accept your app just now, so Mandara is reading its public feeds: 
 Reddit replied with HTTP {status}
 Reddit sent a reply Mandara could not read
 Reddit's reply was too large
-Redo
 Redraw interval p50
 Reduce motion
-References and links follow sunnah.com. Muwatta Malik is numbered as in the dataset and links to its book.
 Refraction
 Refresh
 Refresh Bluetooth state without restarting the shell
@@ -6463,18 +5687,15 @@ Relief
 Reload config
 Reload languages
 Reload the config
-Remember Allah often
 Remember floating panels
 Remember the last search
 Remember the layout per window
 Remember the region
 Remember what you open
-Remember you will stand before Him
 Remind me
 Remind me later
 Reminder
 Reminders
-Reminders from
 Reminders paused
 Remix
 Remix: load its recipe
@@ -6483,18 +5704,15 @@ Removal is permanent. Close affected apps first; caches may need to download aga
 Remove
 Remove (only what Mandara installed)
 Remove a Mandara plugin: off, out of the bar and sidebar, listed under Removed
-Remove a bookmark
 Remove a calendar by index or name
 Remove a city from the world clock
 Remove a community from your list
 Remove a cursor theme Mandara installed (never one from a package or your own folders)
 Remove a paired device
 Remove a rule by its position (from 1)
-Remove a saved verse or hadith
 Remove a sound theme Mandara installed (never one from a package or your own folders)
 Remove a subscription (its saved history stays until you subscribe again)
 Remove a task from the bar and the panel
-Remove all
 Remove an account (by id from `authenticator list`) from the keyring
 Remove an app from the dock
 Remove an article from your saved ones
@@ -6510,16 +5728,11 @@ Remove from bar ({zone})
 Remove from shelf
 Remove from sidebar
 Remove from the playlist
-Remove harm from the road
 Remove key
 Remove line
 Remove one entry
-Remove one of your stations
 Remove photo
 Remove snapshot…
-Remove the downloaded text, meanings and cached recitations
-Remove the last line
-Remove the text, the meanings and the cached recitations; the panel offers to download them again
 Remove themes it didn't install
 Remove themes it didn't install, or touch your settings while it is off
 Remove this color
@@ -6533,7 +5746,6 @@ Removed in this version
 Removed line {line} of {file}. Backup: {backup}
 Removed {count} reviewed files
 Removed {plugin}
-Removed · {size} freed
 Removes {home} and everything in it
 Removing
 Removing reviewed files…
@@ -6553,7 +5765,6 @@ Render the desktop canvas (wallpaper, clock, subject) to a PNG
 Rendering at full size…
 Reopen a closed shelf with its items (the last one closed by default)
 Reopen with what you typed last (selected, so typing replaces it)
-Reorder
 Repair
 Repair all
 Repeat delay
@@ -6570,7 +5781,6 @@ Report an issue
 Report written to {file} (personal values redacted) — attach it to your bug report
 Repositories
 Repository details are missing IDs required by the store policy.
-Republic, Book II
 Request failed: {error}
 Required
 Required NixOS update tools or polkit are not installed.
@@ -6632,8 +5842,6 @@ Results for “{query}”
 Results for “{words}”
 Resume
 Resume a paused container
-Resume a paused recitation where it stopped
-Resume on login
 Resume reminders after a pause
 Resumed {count} containers
 Resumed {name}
@@ -6667,7 +5875,6 @@ Reviewed file cleanup is available on Linux.
 Reviewing filesystem action…
 Review…
 Rich text
-Richard Feynman
 Ridge layers
 Right
 Right (vertical)
@@ -6694,8 +5901,6 @@ Rim width
 Ring
 Ring shows
 Ring size
-Ring starts at
-Ring width
 Ring, ping or change pairing for a device
 Rings and numbers
 Rings, one icon, labelled numbers or a small live graph beside each number; a click opens the panel either way
@@ -6710,7 +5915,6 @@ River was started with a configuration command. Its computed shortcuts must be e
 River {version} runs window management in a separate program and no longer has the river-control and river-status protocols, so Mandara can't show or switch its tags, send its binds or follow its windows. Mandara works with River's classic line (0.3, packaged as river-classic).
 River's config is your init program, which Mandara never edits: Mandara sends River its colours, rules, input settings and keys when the shell starts and on every change. To start Mandara with River, add this line to your init: {line}
 River's init controls startup; add or remove Mandara there
-Rock
 Roll back
 Roll back to the previous generation now?
 Rolled back to the previous generation
@@ -6718,10 +5922,9 @@ Room around the icons
 Room for the device's name before it trails off
 Room for the latest notification before it trails off
 Room for the network's name before it trails off
-Room for the title in the bar
 Rose
 Rose Gold
-Rose evening glass: headline clock, system monitor, media card and glass pills.
+Rose evening glass: headline clock, media card and glass pills.
 Rosé Pine
 Rotates every hue of the palette
 Rotation
@@ -6748,13 +5951,8 @@ Row
 Rows
 Rows shown before the list scrolls
 Royal indigo dusk over the palace gardens, coral sky and an amber lighthouse.
-Rubaiyat
 Ruggedness
-Rule
 Rule under the header
-Ruled
-Ruled to-do list
-Rumi
 Run
 Run Mandara's interface commands (open panels, control media and volume, post notifications)
 Run a command a third-party plugin offers (its [[commands]]), for shortcuts, hooks and agents
@@ -6801,27 +5999,18 @@ S
 SD card
 SE
 SKIPPED TODAY
-SLEEP TIMER
 SSH agent
-STEP FOR {date}
 STORAGE
-SURAH {n}
 SVG, PNG, JPEG or WebP
 SW
-Saadi
 Safar
 Safely remove
 Safely remove a drive: unmount and lock its volumes, then eject or power it off
-Sahih
-Sahih Muslim
-Sahih al-Bukhari
 Same as items
 Same as the bar
 Same as the desktop
 Same fontconfig aliases browsers use for page text on Linux
 Same time
-Samuel Johnson
-Sand and Foam
 Sand dunes lit by a low sun
 Sandbox data
 Sandboxed
@@ -6834,7 +6023,6 @@ Saturation
 Saturday
 Saturday and Sunday
 Save
-Save a verse or hadith
 Save an article to read it later
 Save articles to read them later; they stay even after they leave their feed.
 Save as new Look
@@ -6879,7 +6067,6 @@ Saved. Restart this app for the new permissions to take effect.
 Saves captures to ~/Pictures/Screenshots
 Saves the history in Mandara's data folder
 Saves the wallpapers you pick in Mandara's data folder
-Saves your game and best scores in Mandara's state folder
 Saves your notes in Mandara's data folder
 Saves your tasks in Mandara's data folder
 Saving shortcuts…
@@ -6907,9 +6094,6 @@ Scheduled: switch to dark at this time
 Scheduled: switch to light at this time
 Science
 Science & space
-Score
-Score in the bar
-Score {score}
 Scores and comment counts need your own Reddit app (Studio → Plugins → Reddit)
 Scratchpad windows
 Screen
@@ -6964,14 +6148,11 @@ Scroller column width
 Scrolling
 Scrolling between and around the bar's items switches workspace or changes the volume
 Scrolling strip direction for scroll_all / scroll_occupied (MangoWM 0.19+)
-Scrolling title
 Scrub checks data and metadata. Redundant good copies can repair damaged copies; it does not free disk space.
 Sea glass
 Seamless AV1 loop at {size}
 Search
 Search & results
-Search Arabic or meaning…
-Search Arabic, meaning or reference…
 Search Wallhaven
 Search accounts…
 Search actions and settings
@@ -6994,7 +6175,6 @@ Search every note
 Search field
 Search files
 Search fonts, or type any name
-Search for something: words in Arabic or in your language
 Search icon themes…
 Search installed apps
 Search languages
@@ -7003,19 +6183,11 @@ Search models or workspaces
 Search places by name (Open-Meteo geocoding)
 Search plugins…
 Search providers
-Search radio-browser.info for “{q}”
-Search radio-browser.info from the panel; nothing is sent until you search
 Search settings
 Search shortcuts
 Search shortcuts…
-Search stations, shelves, countries…
 Search text, kinds, collections…
-Search the Arabic (without diacritics) and the meaning; every word must match
 Search the community for “{query}”
-Search the downloaded collections: Arabic without diacritics, the meaning or a reference; filter by collection and grade
-Search the library
-Search the verses and hadith (Arabic without diacritics, or the meaning)
-Search the whole Qur'an
 Search themes…
 Search this community
 Search to find more languages
@@ -7031,10 +6203,8 @@ Searches wallhaven.cc and downloads the wallpapers you pick
 Searching GitHub…
 Searching Wallhaven…
 Searching for devices…
-Searching the directory…
 Searching — new devices appear below; Pair shows a code to compare.
 Searching…
-Second line
 Second shape
 Secondary
 Secondary action of a tray item (middle-click)
@@ -7067,14 +6237,9 @@ See your open windows
 See your wallpapers
 See your workspaces
 Seed
-Seeing Allah
-Seek forgiveness daily
-Seek knowledge
-Seek not the paths of the ancients; seek that which the ancients sought.
 Seek to a position in seconds
 Segmentation fault
 Segmented
-Segments
 Select a region to capture
 Select a screen region with a QR code and add the account it holds
 Select a shortcut to edit its values.
@@ -7098,14 +6263,11 @@ Send one app stream to another output
 Send text to a paired, connected device
 Send the clipboard, a screenshot or a file to your phone with a QR code
 Send to
-Seneca
 Sensor
 Sensor {n}
 Sensors listed before the list folds
 Sent to KeePassXC. It can't confirm the result without its Secret Service integration; if it's still locked, KeePassXC shows its own unlock screen.
 Sentence
-Sentences, 358
-Sentences, 439
 Separate buttons close together; the chosen one fills and rounds fully
 Separate side bars: a glass pill per group, one island, or a slab along the whole edge
 Separate up to 24 entity ids with spaces; empty shows the first available entities
@@ -7138,7 +6300,6 @@ Set the folders to search in Studio → Plugins → Git repositories
 Set the interface language (auto or an ISO code: en, ar, es, fr, de, tr, ru, hi, zh, ja)
 Set the media player's own volume in percent (0-100)
 Set the night colour temperature in kelvin (1000–10000)
-Set the radio's volume (0–100)
 Set the screen brightness in percent
 Set the shared location by coordinates
 Set the slideshow order
@@ -7165,8 +6326,6 @@ Settings: {title}
 Setup
 Seven
 Sha'ban
-Shade every cell holding the selected cell's digit
-Shade the cells the selected cell sees
 Shaded
 Shadow
 Shadow across
@@ -7186,8 +6345,6 @@ Shadow under floating panels and floating side panels
 Shadowed
 Shadows
 Shafi'i
-Shah Waliullah's Forty
-Shahnameh
 Shake to open a shelf
 Shape
 Shape and frame
@@ -7208,7 +6365,6 @@ Share the newest screenshot
 Share this computer's connection over Wi-Fi
 Share to phone
 Share what the clipboard holds: text, an image or a copied file (JSON with the link)
-Share your food with the needy and sit a while with the sick.
 Shared
 Shared IPC
 Shared from Mandara
@@ -7218,8 +6374,6 @@ Sharing as {name}
 Sharing stopped
 Shatter
 Shawwal
-Sheet
-Sheet colour
 Shelf
 Shell
 Shell memory by category: heap, file-mapped, shared, GPU, caches and plugins
@@ -7232,9 +6386,7 @@ Shell sounds
 Shell status
 Shell surfaces
 Shell text language
-Shelves
 Shelves and their items (and closed shelves you can restore)
-Shelves shown: news, talk, pop, rock, jazz, classical, electronic, chill, ambient, world, arabic, quran, kids
 Shift
 Shifts every token's lightness
 Short break
@@ -7255,7 +6407,6 @@ Show a badge on the chip when units have failed
 Show a colour temperature for a few seconds (default 3, at most 10)
 Show a custom on-screen display (scripts, plugins)
 Show a filter in the clipboard panel (all, pinned, a kind or a collection), with an optional search
-Show a fresh reminder at random (every surface follows)
 Show a sample low or critical battery alert (nothing else happens)
 Show again
 Show all {count} apps
@@ -7266,7 +6417,6 @@ Show available devices
 Show clearly-labelled demo accounts instead of the keyring (on/off)
 Show code
 Show completed
-Show conflicts
 Show desktop widgets
 Show events
 Show file
@@ -7311,21 +6461,17 @@ Show system partitions
 Show the bar on the left edge
 Show the bar on the right edge
 Show the brightness beside the bar icon
-Show the chain of narrators
 Show the confirmation card for AppImages, Flatpaks and portable apps too (native packages always ask)
 Show the date
 Show the dock
 Show the hidden bar briefly when you change workspace or tag
 Show the last app-theme export and any setup errors
-Show the meaning
 Show the minutes left next to the playing indicator
 Show the next slideshow wallpaper now
 Show the next wallpaper each time Mandara starts
 Show the power profile, or switch to one (polkit may ask)
-Show the radio to media keys, the media panel and other apps' controls
 Show the rendered Markdown first; the pencil switches to the editor
 Show the shortcuts overlay
-Show the time played; it runs only while the game is open or its desktop widget has the keyboard
 Show the upload rate next to download in the bar chip
 Show the value
 Show the volume display
@@ -7378,7 +6524,6 @@ Sidebar tabs
 Sidebar width
 Sidebars
 Sidebars & hover
-Sideways text
 Sign in without a password when the computer starts.
 Signal strength
 Signed in just now
@@ -7392,8 +6537,6 @@ Silhouette of your profile picture and its accent rim
 Silk flow
 Silk sheen
 Silk threads drifting along a flow field
-Simone Weil
-Simplify, simplify.
 Simulate
 Since the link came up
 Six
@@ -7411,9 +6554,7 @@ Sketch
 Sketch transition
 Skill
 Skills
-Skills are acquired only through the repetition of actions.
 Skip
-Skip and reset buttons
 Skip passwords
 Skip the current or next break; the clock starts over
 Skip to the next image now
@@ -7429,13 +6570,11 @@ Slash commands
 Sleep
 Sleep after
 Sleep means
-Sleep timer
 Sleep timer in the bar
 Slices
 Slices shear sideways with a colour split, then settle
 Slices: slanted strips around a big preview (Omarchy-style). Carousel: floating cards
 Slide
-Slide and merge the tiles to reach 2048, in the bar and on the desktop
 Slide the bar away; touch its edge to bring it back
 Slider design
 Slider handle
@@ -7448,12 +6587,9 @@ Slideshow
 Slideshow transition
 Slow
 Slow and silky, with no bounce
-Slow and steady wins the race.
 Slowest build
 Small
-Small good deeds, done sincerely and kept up, are the most beloved.
 Small, crisp corners
-Smallest
 Smallest exact file
 Smart update unavailable ({reason}); using the full download
 Smart update: {patch} instead of {full}
@@ -7470,7 +6606,6 @@ Snow
 Snow is falling. Wrap up warm.
 Snug
 So a see-through bar or dock still shows the blur
-Soap bubbles drifting up while the desktop shows
 Soft
 Soft and round: a big thumb, circular check boxes, filled radio buttons
 Soft color fields blending into one another
@@ -7487,8 +6622,6 @@ Solid
 Solid color
 Solid pill
 Solid-state drive
-Solved in {time}
-Solved!
 Some clouds, some sun. Easy weather.
 Some compositor shortcuts cannot be resolved safely. Edit them in their source configuration first.
 Some folders
@@ -7497,7 +6630,6 @@ Something went wrong while installing. The details say what.
 Somewhere in your config
 Soothing pastel cursors in the Catppuccin flavors and accents
 Soothing pastel flavours, from the dark Mocha to the light Latte
-Sor Juana Inés de la Cruz
 Sort by
 Sort by hot, new, top or rising
 Sort posts by
@@ -7527,12 +6659,9 @@ Space inside the window frame.
 Space only
 Spacing
 Sparkline
-Speak the truth
 Speakers
 Speckle
-Spectrum bars
 Specular rim
-Speech, 1997
 Speed
 Speed and efficiency
 Speed rays
@@ -7547,7 +6676,6 @@ Split vertically
 Split-flap clock
 Spoiler
 Spoilers
-Spread salam
 Spring feel
 Springs
 Springs, speed and reduced motion
@@ -7557,11 +6685,11 @@ Square dots
 Squircle
 Stack
 Stacked
-Stacked card
 Stacking
 Stacks
 Stacks & Trash
 Stacks on the dock's right side: list, add or remove a folder
+Stadium
 Stalled
 Stand up, stretch and rest your eyes for {n} minutes
 Standard
@@ -7592,7 +6720,6 @@ Start recording
 Start the Docker or Podman service (for Podman: systemctl --user enable --now podman.socket)
 Start the ambient mix
 Start the next phase automatically
-Start the usual station when Mandara starts
 Start when sharing the screen
 Start where the last region was
 Start with a lowercase letter or an underscore
@@ -7625,23 +6752,13 @@ Stash · Summoning
 Stash's state: shelves, items, shake and edge catchers
 State
 State and unit-file state of one unit
-Station
-Station art
-Station directory
-Station name
-Stations
-Stations shown per directory search
 Status
 Status icons and menus of background apps
 Status text
 Stay awake while media plays
-Stay humble
 Stays for
-Step by step walk the thousand-mile road.
 Step must be a number
 Step {n} of {total}
-Sticker
-Sticky note
 Stiffness
 Still image
 Still locked: the password or key file may be wrong. Try again, or unlock in KeePassXC's window.
@@ -7649,7 +6766,6 @@ Stop
 Stop a running container
 Stop a unit
 Stop after N minutes (fading out), or `off`
-Stop after silence
 Stop after the first download
 Stop all
 Stop an app from starting at login (Hidden=true, nothing is deleted)
@@ -7666,9 +6782,6 @@ Stop sharing?
 Stop the adhan
 Stop the current AI reply
 Stop the hotspot
-Stop the radio after N minutes (fading out), or `off`
-Stop the radio and release everything
-Stop the recitation
 Stop the running system update (only while it is refreshing, downloading or building)
 Stop the wallpaper being generated
 Stop unlocking keyrings at login?
@@ -7689,21 +6802,12 @@ Storage
 Storage & backups
 Storage service unavailable
 Store passwords unencrypted?
-Stray Birds 130
-Stray Birds 134
-Stray Birds 184
-Stray Birds 57
-Stray Birds 6
-Stream addresses start with http:// or https://
-Stream details
-Streams the stations you play; searches radio-browser.info only when you ask
 Strength
 Strength of glass edge highlights
 Strength of the glass edge highlight and shade
 Strength of the highlight and shade
 Strength of the liquid glass's edge highlights
 Stretch
-Stripes
 Strong
 Studio
 Studio design
@@ -7715,7 +6819,6 @@ Studio look id (see studio look list)
 Studio runs as its own process, so its usage is measured separately and never counted in the shell figures above.
 Studio shows them in your plugin's settings modal
 Studio → Plugins → OpenCode Go
-Study
 Style
 Styles
 Subject first, then the background
@@ -7726,17 +6829,12 @@ Subscribe to an ICS calendar (https / webcal URL, .ics file or folder)
 Subscribed to {feed}
 Subtle
 Success
-Sudoku
 Sun
-Sun Tzu
 Sun arc
 Sun glitter
 Sun height
 Sun position
 Sun size
-Sunan Abu Dawud
-Sunan Ibn Majah
-Sunan an-Nasa'i
 Sunday
 Sunrise
 Sunrise in {time}
@@ -7746,23 +6844,18 @@ Sunset to sunrise
 Sunset to sunrise at your location (Date, time & location, else the weather location), fixed times, or always while on
 Super
 Super+Space
-Superscript
 Support report
 Supported by:
 Supported interface languages
 Supports pacman, AUR helpers, APT, DNF, Zypper, XBPS, apk and Flatpak
 Surah {n} has {got} ayahs, expected {want}
 Surah {n} is out of order
-Surah {n} · {count} ayahs
-Surahs
 Surface
 Surface colour
 Surface transitions
 Surprise me
 Suspend
 Suspend, then hibernate
-Swahili proverb
-Swap
 Swap the left and right buttons
 Swatch shape
 Sway has no window animations
@@ -7818,14 +6911,11 @@ System & shortcuts
 System access
 System accounts
 System accounts are managed by your distribution
-System bars
 System clock
 System connection
 System default
 System folders come from $XDG_DATA_DIRS: distribution packages create them, and they're opt-in and read-only.
 System fonts
-System gauges
-System meters
 System monitor
 System packages
 System process
@@ -7839,13 +6929,11 @@ System, kernel, processor, graphics, memory, uptime, like a terminal fetch
 TB
 TCP
 TEMPERATURES
-TODAY'S STEP
 TONAL RAMP · OKLCH
 TOP APPS
 TOP APPS TODAY
 Tab
 Tab name
-Tab shape
 Tab: results · ↑↓: select · Enter: paste
 Tabbed
 Tablet
@@ -7857,7 +6945,6 @@ Tag {id}
 Tags
 Tags / workspaces per monitor
 Tags / workspaces with their apps
-Taha Hussein
 Tailscale
 Tailscale is busy with another change
 Tailscale isn't installed
@@ -7870,32 +6957,18 @@ Take a plugin's card off a tab
 Take a screenshot
 Take a short break — {minutes} minutes.
 Take an entry out of a collection
-Take an orphan under your wing and you will be close to the Prophet ﷺ.
-Take back your last move
 Take screenshot
 Takes effect the next time you log in or restart. Your current session isn't touched.
 Taking a short break
-Talk
 Talk to the {plugin} plugin
 Tallest it grows; fewer rows show when this is low
 Tallest panel, as a share of the screen height the bar leaves free
 Tallest the floating card grows
-Tanzil Uthmani text
-Tanzil Uthmani text · the meaning couldn't be downloaded
-Tanzil Uthmani text · {translator}
-Tao Te Ching 33
-Tao Te Ching 36
-Tao Te Ching 64
-Tap an ayah in the reader and bookmark it to keep it here
 Tap and drag
-Tap the heart on a verse or hadith to keep it here
-Tap the heart on any station to keep it here
-Tap the ribbon on a hadith to keep it here
 Tap to click
 Tap, then slide to drag
 Tape angle
 Tape colour
-Taped note
 Target language code
 Task progress
 Taskbar
@@ -7904,7 +6977,6 @@ Tasks grouped into lists, for the sidebar and bar
 Tasks in the panel
 Tasks in the sidebar card
 Tasks listed at most
-Tasks on lined paper with square boxes
 Tasks, notes, focus timers and sign-in codes
 Taut
 Teal Dark
@@ -7913,7 +6985,6 @@ Technical details
 Technology
 Telemetry
 Tell me about config problems
-Tell me what company thou keepest, and I'll tell thee what thou art.
 Tell me when charged
 Tell the app it is tiled, even when floating
 Tell this device which blocks are unused. This does not remove files or increase filesystem free space.
@@ -7930,23 +7001,17 @@ Ten rounded steps that fill one after another
 Ten to {hour}
 Terminal
 Terminal colors follow the theme
-Terminal green: a monospace status line of stat blocks, a pixel clock and a system monitor column.
+Terminal green: a monospace status line of stat blocks and a pixel clock.
 Terminals
 Terrain scale
 Tertiary
 Test
 Test a display arrangement from JSON, keeping unrelated changes made since the draft
-Test a stream address and add it as your station
-Test and add
-Test and save
-Test bench
 Test load
 Testing the new generation until you restart
 Testing…
 Testing… {percent}%
 Text
-Text and shapes
-Text and shapes on the desktop: lines of type, vertical poems, discs, stripes, waves and frames
 Text colour
 Text contains (optional)
 Text contrast {ratio}:1
@@ -7959,7 +7024,6 @@ Text fields
 Text fields in Studio and the shell, and the search boxes in panels
 Text goes to this provider once you stop typing
 Text is sent once you stop typing for this long; Enter pastes the translation into the window you came from
-Text lines
 Text recognition
 Text recognition failed: {error}
 Text recognition models aren't installed yet ({models}) — download them in Studio → Maintenance
@@ -7970,33 +7034,26 @@ Text size of the note editor
 Text to send
 Text to translate
 Text translation
-Text under it
 Text weight
 Text width
-Text with placeholders
 Text, an image or a file
 Texture
 Tgmix
-That address is too long
 That didn't work — try again
-That doesn't look like a web address
 That doesn't look like an e-mail address
 That entry is not an image
 That file includes personal values ({keys}); turn on “Redact personal values” before sharing it.
 That folder is no longer approved for this plugin.
-That hadith isn't in the collection
 That isn't a download link
 That isn't a valid https:// address
 That isn't an archive Mandara can read (.tar.gz, .tar.xz, .tar.zst, .tar.bz2 or .zip)
 That local time does not exist today
 That made {compositor} report more problems, so it was undone.
-That station isn't in your list
 That theme is already in your sounds folder
 That user no longer exists
 That widget is already on this tab
 That widget is not on this tab
 That's Mandara itself — use Studio → Performance → Quit
-The 114 surahs: names, meaning, Makki or Madani and ayah counts
 The AI connection closed before the reply finished
 The AI response exceeded its size limit
 The AI server could not complete this reply
@@ -8007,61 +7064,34 @@ The AI server returned too many models
 The API key cannot be used in a request
 The AUR answered with an error: {error}
 The AUR couldn't be reached: {error}
-The Analytical Engine weaves algebraical patterns just as the Jacquard-loom weaves flowers and leaves.
 The App Installer plugin is off: turn it on in Studio → Plugins
 The Applications folder is off (Studio → Dock → Applications folder)
 The Applications folder: open or close its grid of apps
-The Arabic and the meanings are shown exactly as the dataset gives them, with its grades and graders. Where your language has no translation of a collection, the English one is shown and labelled.
-The Art of War III
 The Bluetooth icon with how many devices are connected, or the connected device's name (and its battery)
-The Book of Five Rings
-The Book of Tea
 The Btrfs default subvolume could not be read.
 The Btrfs snapshot list is incomplete or invalid.
 The COSMIC desktop's set, from Pop!_OS
-The Cardinals
 The Dracula emblem with spinning coloured stripes
 The Dracula palette's purple and pink on deep night
 The Flatpak permission data is invalid or too large.
-The Gardener 45
-The Hare and the Tortoise
 The Inbox can be renamed but not deleted
-The Little Prince
 The Lua configuration has a tokenization error.
 The Mediterranean horizon with waves and sun glitter
-The Narrow Road to the Interior
 The Nerd Fonts archive had no CaskaydiaCove Mono faces
 The OPML file
 The OpenCode Go meters, as last polled
 The Plymouth theme's folder and its .plymouth file have different names
-The Pomodoro timer; click to start or pause
-The Prophet
-The Prophet's sayings ﷺ, collection by collection
 The QR code isn't a 2FA (otpauth://) code
-The Qur'an is downloaded
-The Qur'an is still downloading; try again in a moment (`quran status`)
-The Qur'an isn't downloaded
-The Qur'an isn't downloaded yet
-The Qur'an isn't loaded
-The Qur'an plugin stopped
-The Qur'an service sent no verses
 The Qur'an service's index is incomplete
 The Qur'an service's index is out of order
 The Qur'an text is damaged
 The Qur'an text is incomplete: {surahs} surahs and {ayahs} ayahs
-The Qur'an was removed; run `quran download`
-The Qur'an's downloads are removed ({size})
-The Qur'an's text is the Tanzil Project's Uthmani text, copied exactly.
 The SVG has no usable size
-The Sum of Our Days
-The Tale of Genji
-The Tanzil text and its meaning, for the Qur'an plugin (api.alquran.cloud)
 The Trash: count its items, or empty it (asks for --yes)
 The XCursor theme name, e.g. Bibata-Modern-Ice; pick one from the gallery above
 The XDG folder is disabled or not configured on this system.
 The accounts on this computer and their pictures
 The active keyboard layout; click to switch
-The address has no server name
 The adhan for {prayer} is playing
 The adhan is playing
 The adhan isn't downloaded
@@ -8085,7 +7115,6 @@ The article's link
 The audio server is unavailable
 The audio server isn't reachable
 The authentication helper is not available
-The ayah of the day with its meaning
 The backup history contains an invalid snapshot.
 The backup history is too large to display.
 The backup operation did not finish.
@@ -8098,8 +7127,6 @@ The bar isn't at the bottom, so the dock rises from the screen edge
 The bar isn't at the top, so the dock hangs from the screen edge
 The bar item
 The bar item goes away while nothing is playing
-The bar item shows the clock while you play
-The bar item shows your score while you play
 The bar item, or none for no bar item.
 The bar item, panel and sidebar card re-render: no restart
 The bar itself stands on this edge, so a side bar can't. The sidebar slides out beside it.
@@ -8112,7 +7139,6 @@ The bar, the lock screen and prayer times all follow the clock, so they show the
 The battery is nearly empty. Plug in the charger to cancel.
 The battery reading turns coral at or below this charge
 The battery's percentage beside its icon
-The beginning is the most important part of any work.
 The bell and its badge, or the latest notification's app and summary with the count (anyone looking at your screen can read it)
 The big clock on the lock screen
 The boot menu and the splash before your desktop: themes from their authors or your own image. Every change shows its plan first, is backed up and can be restored.
@@ -8141,7 +7167,6 @@ The clipboard thread failed
 The clock keeps its own time now
 The clock now sets itself from internet time servers
 The clock's time zone, network time, and the shared location's time zone
-The collections come from the hadith-api dataset, released into the public domain (the Unlicense). Each one is downloaded when you ask for it, checked, and kept on this computer in ~/.local/share/mandara/hadith.
 The colour its items light up and wash with
 The command has too many arguments
 The command holds a character no program accepts
@@ -8167,7 +7192,6 @@ The compositor's environment is too large to inspect.
 The compositor's launch arguments are too large to inspect.
 The compositor's shortcut checker could not run. No files were changed.
 The connection icon, or a chip with the network's name and / or its Wi-Fi signal
-The connection to the station dropped
 The contract (WIT)
 The corner family of cards in panels, the sidebar and Studio; Corner roundness still sets their size
 The corner family of cards; Corner roundness still sets their size
@@ -8202,11 +7226,8 @@ The dock holds the bottom edge; popups there stay cards
 The dock isn't showing
 The dock sits on this edge
 The download did not match the signed release. Nothing was installed; please try again.
-The download didn't finish
-The download didn't finish; open the panel to try again
 The download didn't get through. Check your connection.
 The download doesn't match its pinned checksum, so it wasn't installed
-The download failed: {error} (`quran download` tries again)
 The download has no cursor theme at {folder}
 The download has no icon theme at {folder}
 The download has no sound theme at {folder}
@@ -8219,7 +7240,6 @@ The drive is busy — close files and apps that use it
 The drop had no links
 The edge drawer with quick settings and cards
 The edge opposite the sidebar · MangoWM and Hyprland
-The end of the Qur'an. May Allah accept your reading.
 The endpoint did not answer with an IP address: {reply}
 The engine refused ({status}): {error}
 The entries of a collection, optionally matching a search
@@ -8242,7 +7262,6 @@ The fill drawn as a gentle wave, flat when nearly empty or full
 The fill, a small gap, an upright handle, then the rest of the track ending in a dot
 The fill, a small gap, then the track ending in a dot
 The first matching rule decides. Patterns are case-insensitive regular expressions; plain words match anywhere. Also from the command line: `mandara msg notifications rules add silent Spotify`.
-The first principle is that you must not fool yourself, and you are the easiest person to fool.
 The floating panels with their output, position and size, and every remembered position
 The focused wallpaper's name under the picker
 The focused window
@@ -8250,14 +7269,8 @@ The full article is on its website.
 The full coredumpctl report of a crash (with a stack trace when the core is stored)
 The generator's curated palettes
 The generator's styles with their parameters
-The great man is the one who does not lose his child's heart.
-The greatest thing in the world is to know how to belong to oneself.
 The grid always opens in the middle
-The hadith of the day (or the hour), the same as every surface shows
-The hadith of the day couldn't be picked
-The hadith of the day is on its way
 The hairline and the micro pill keep a fine inset
-The heart
 The hint strip under the toolbar
 The hotspot's name, password and Wi-Fi QR payload
 The hour
@@ -8269,7 +7282,6 @@ The icon under the pointer rises a little or gets a soft plate behind it, on a s
 The icons of the apps on each tag or workspace
 The idle manager is not running
 The image can't be read: {error}
-The image design could not be prepared
 The image is larger than the clipboard limit
 The image is larger than {size}
 The input recorded as the microphone
@@ -8278,19 +7290,15 @@ The interface language as an ISO 639-1 code; right-to-left for ar.
 The interface's
 The island keeps its groups together
 The job ended without a result
-The journey of a thousand li commenced with a single step.
 The keyring is locked
-The knowledge of anything, since all things have causes, is not acquired or complete unless it is known by its causes.
 The laptop panel and external monitors move together
 The last log lines of a container
-The last one played
 The latest releases in plain words. Run mandara changelog to see every release in a terminal.
 The launcher opens when the pointer rests here
 The left bar's own icon colour, or the bar's
 The left bar's own icon shape, or the shared one
 The left bar's own item shape, or the bar's
 The left bar's own items: bare icons, pills or islands, or the shared item style
-The less reason someone has, the more he fancies himself the most rational and most discerning of all.
 The link has no account name
 The link has no secret
 The link stops working after this long
@@ -8307,10 +7315,6 @@ The main menu is see-through glass with solid cards on it
 The main menu opens from the bar only
 The managed compositor file has changed. Run Config doctor before editing shortcuts.
 The mark under apps with windows; apps asking for attention turn it coral
-The meaning couldn't be loaded
-The meaning in your language
-The meaning in your language under the Arabic (English where the collection has none in yours). Off: Arabic only
-The meaning in your language under the Arabic; the Qur'an's is downloaded once from Tanzil (api.alquran.cloud). Off: Arabic only
 The meaning {edition} is incomplete
 The menu a right-click on empty desktop opens: a ring of icons around the pointer, or the classic list.
 The menu has its most custom items
@@ -8334,11 +7338,9 @@ The newest articles kept for each feed; saved articles are kept on top of these
 The newest one saved
 The next prayer and the time to it (needs the Prayer times plugin)
 The next prayer and time remaining
-The number puzzle with notes, hints and undo, in the bar and on the desktop
 The old image breaks into shards that fall away
 The old image burns away along a glowing edge
 The old image rips along a jagged seam and peels away
-The old pond: a frog jumps in — the sound of the water.
 The oldest go first
 The outline is drawn first, then the image fills in
 The package manager asks for a restart
@@ -8353,8 +7355,6 @@ The password dialog was cancelled, so the AUR packages weren't installed.
 The password is empty
 The password needs 8–63 characters
 The passwords don't match
-The past resembles the future more than water resembles water.
-The paths to Jannah, by group
 The percentage next to level bars
 The picture arrived empty
 The picture behind everything, and how it changes
@@ -8379,7 +7379,6 @@ The provider returned no translation
 The public IP endpoint must be an http(s) URL
 The reader
 The reader shows a clean copy of the article, without scripts, frames or trackers
-The reader shows the Prophet's words first; the chain opens with a tap
 The ready-made launcher looks (Classic, Grid, Beacon) and which one is applied
 The recitation download is incomplete or is not an MP3 file
 The recitation needs the downloaded Qur'an index
@@ -8404,14 +7403,11 @@ The right bar's own icon colour, or the bar's
 The right bar's own icon shape, or the shared one
 The right bar's own item shape, or the bar's
 The right bar's own items: bare icons, pills or islands, or the shared item style
-The roots below the earth claim no rewards for making the branches fruitful.
-The roots of education are bitter, but the fruit is sweet.
 The running compositor changed. Refresh the list and try again.
 The running compositor could not be identified safely.
 The running job (progress, time), the last result and the schedule
 The running kernel was replaced
 The running or last system update: phase, progress, recent log lines and summary
-The sages were not ashamed to find themselves convinced; for they knew, being wise, that their knowledge was not infinite.
 The same as a grid of tiles
 The same message from the same app replaces the earlier one with a ×2 badge
 The same six designs as the login screen, with an independent selection
@@ -8436,7 +7432,6 @@ The server redirected to an address that is not valid
 The server redirected too many times
 The server redirected without saying where
 The server rejected the API key
-The server's answer couldn't be read
 The server's response was too large
 The service did not reply
 The service is not running
@@ -8467,39 +7462,17 @@ The signed release has no unique checksum for this archive.
 The slideshow playlist is empty
 The slideshow's settings, source size, next change and pause
 The snapshot destination already exists.
-The soft overcomes the hard; and the weak the strong.
 The sound server closed the stream
 The sound theme catalog (licence, installed, active), other installed themes, and the active theme's sound for each event
 The source and snapshot folder must belong to the selected Btrfs mount.
 The speed test server sent no data
 The speed test stopped
-The station answered with error {code}
-The station didn't answer in time
-The station directory didn't answer: {error}
-The station ended the stream
-The station is full or down right now
-The station redirected too many times
-The station refused to play here (it may be limited to its own country)
-The station sent no audio
-The station stopped sending audio
-The station's address moved without saying where
-The station's address no longer works
-The station's audio couldn't be decoded
-The station's playlist is empty
-The station's playlist points at another playlist
-The stream has no audio
-The stream is damaged
 The sun doesn't rise today
 The sun doesn't set today
 The sun on its path, sunrise, sunset and what comes next
 The sun's arc from sunrise to sunset, tonight's moon and a globe lit where the sun is now, worked out for your location
-The surah index
 The system bus is not available
 The terminal, file manager and browser Mandara launches
-The text and the meaning in your language, about {size} MB, kept on this computer
-The text: Tanzil's Uthmani script
-The theme colour the tiles ripen toward
-The theme colour your digits and highlights use
 The theme has too many files
 The theme holds more files than a sound theme should
 The theme is too large
@@ -8510,7 +7483,6 @@ The top GitHub results are already installed. Narrow the search to see others.
 The top bar and the side bars become one frame with curved corners. The bar is drawn as the edge frame while they're joined; its own style comes back when they're separate
 The track that is playing
 The track's title beside the music icon; off shows the icon alone
-The translations available in your language (for Studio's translation setting)
 The tray
 The tray service is not running
 The unit is masked
@@ -8522,7 +7494,6 @@ The update stopped
 The update stopped with an error. The log shows what the package manager said.
 The upright line between a slider's fill and its track; None shows the fill alone
 The uptime monitor stopped
-The verse or hadith on screen now and today's step
 The visualizer listens through PulseAudio or PipeWire; start one to use it
 The volume beside the speaker icon
 The volume, brightness and mixer sliders in the main menu, panels and the sidebar
@@ -8536,13 +7507,11 @@ The window list is not available
 The window switcher is not open
 The window switcher is turned off (Studio → Window switcher)
 The world clock holds up to {n} cities
-The world is like a Mask dancing. If you want to see it well, you do not stand in one place.
 The {corner} corner has no action
 The {language} language pack was downloaded but couldn't be loaded
 The × on a popup only hides it; it stays in the history
 Their button and mark turn coral
 Their files stay in {home}
-Their old age is an open door; serve them with love while you can.
 Theme
 Theme accent
 Theme crossfade
@@ -8556,7 +7525,6 @@ Theme: {name}
 Themes
 Themes & looks…
 Themes, session actions, plugins, Studio pages, commands and skills
-Then {collection}
 There is already a collection called {name}
 There is no app permission change to undo.
 There is no default keyring; create one in your keyring app
@@ -8564,32 +7532,23 @@ There is no display named {name}
 There is no rule {n}
 There is no text to send
 There is no text to share
-There is nothing either good or bad, but thinking makes it so.
 There isn't enough free disk space. Free some space, then try again.
 There isn't enough free space on this disk.
-Thermals
 Thermometer
 These are logical file sizes. Snapshots, hard links and shared blocks can keep some space in use.
 These displays do not support power control
 These files go back to how they were before (files you edited since keep your edits; only Mandara's lines are reverted), and the menu or initramfs is rebuilt.
 These files move to the Trash:
 These values would change the structure of the shortcut configuration.
-They can because they think they can.
 They'll be asked to choose a password the first time they sign in.
 They'll choose a new password at their next login.
 Thickness
 Thickness of the glass edge highlight
 Thickness of the hairline and the micro pill
-Thin
-Things Fall Apart
-Things to avoid
-Think lightly of yourself and deeply of the world.
-Think of all the beauty still left around you and be happy.
 Third shape
 Third-party
 Third-party plugins
 Third-party plugins already installed from the marketplace or your plugin folders
-Thiruvalluvar
 This AppImage's runtime isn't a valid program
 This Aqueous entry needs to be edited in its source configuration.
 This Flatpak file doesn't name an app
@@ -8598,10 +7557,8 @@ This Lua configuration is too complex to inspect safely. Edit its shortcuts in y
 This OPML file is too large
 This OPML file lists no feeds
 This SVG loads other files or runs scripts, so it can't be used at boot
-This above all: to thine own self be true.
 This account has no password.
 This address is a web page without a feed; find its RSS or Atom link
-This address is a web page, not an audio stream
 This app doesn't share a menu with the shell
 This app has no command to run
 This app is already installed
@@ -8641,8 +7598,6 @@ This download is too large
 This driver doesn't report per-process GPU memory.
 This edge has a Stash catcher
 This entity cannot run that action right now
-This entry is no longer available
-This entry is too large to copy as one image
 This executable path cannot be used in a desktop entry
 This feed already has 200 saved articles
 This feed could not be read
@@ -8695,7 +7650,6 @@ This request is too large
 This restarts the computer; repeat as `session reboot-to {target} confirm`
 This rule matches nothing yet — set any match
 This server manages model loading and memory use.
-This server sends its stream in a way Mandara can't play yet
 This session
 This shortcut field cannot contain a comma.
 This shortcut is computed by the compositor configuration. Edit its source expression in your editor.
@@ -8706,7 +7660,6 @@ This side bar is the rail of the {preset} preset. It changes with the preset.
 This sign-in method needs more than a password
 This site offers several feeds:
 This snapshot is active, protected or changed. Refresh before removing it.
-This station uses a format Mandara can't play
 This style uses Compact height
 This system is image-based: Mandara installs into your home folder, and the installer adds only the system packages it lacks.
 This system is image-based: it updates with {command}, which Mandara leaves to it
@@ -8725,7 +7678,7 @@ This workspace only
 Those presets also set matching window animations in your compositor's Mandara drop-in
 Thread fade
 Three
-Three floating docks along the bottom like a bridge's arches, an analog clock and mirrored bars.
+Three floating docks along the bottom like a bridge's arches and an analog clock.
 Three floating docks of squircle tiles spanning the bottom like a bridge's arches
 Threshold for peripherals (per-device overrides in config.toml under [power.device_thresholds])
 Through do not disturb
@@ -8744,8 +7697,6 @@ Tile shape
 Tile size
 Tile surface
 Tiles per row in the grid style
-Tiles per side for a new game (a game in play keeps its size)
-Tiles slide and pop (they jump with reduced motion)
 Tiling layout
 Tilt
 Time between forecast updates
@@ -8755,8 +7706,6 @@ Time for a longer break
 Time for an eye break
 Time format
 Time in a shape
-Time in the bar
-Time is like a sword; if you don't cut it, it'll cut you.
 Time span of the battery charge sparkline
 Time spent in each app shows up here
 Time to focus for {minutes} minutes.
@@ -8766,49 +7715,30 @@ Time to stand up, stretch and rest your eyes
 Time to the next break, the next long break, today's counts and the rhythm (JSON)
 Time zone
 Time zone set to {zone}
-Time, 1953
 Time, date and calendar
 Time-synced lyrics from lrclib.net in the media panel (fetched only while it is open)
 Timeouts
 Timer
 Tint
 Tint the header
-Tirmidhi
-Tirukkural 100
-Tirukkural 211
 Title
-Title (optional)
 Title bar height
 Title contains (optional)
-Title width
 Title, e.g. Picture-in-Picture
 Titles
 Titles on group tabs
-To beautify life is to give it an object.
-To err is human, to forgive divine.
 To get
-To live is so startling, it leaves but little room for other occupations.
 To start Mandara with Aqueous, add {command} to Aqueous's own startup settings.
 To start Mandara with COSMIC, add {command} in COSMIC Settings → Applications → Startup applications.
 To start Mandara with labwc, add the line “{command} &” to ~/.config/labwc/autostart.
-To use bitter words, when kind words are at hand, is like picking unripe fruit when the ripe fruit is there.
 To-do
-To-do list
 Today
 Today · stays on this computer
-Today's ayah in calligraphy under an arch, with its meaning
 Today's events disappear once they end
-Today's hadith in Amiri with its meaning and reference
 Today's prayer times
 Today's range next to the temperature
-Today's reminder
 Today's screen time per app
-Today's step
-Today's step and this week's done days
-Today's step · done
 Today's total, the last days and your top apps (needs the Screen time plugin)
-Today's verse or hadith in calligraphy under an arch, with its meaning
-Today's verse or hadith in the quote card's style
 Toggle a home control or run a scene, script or button
 Toggle design
 Toggle floating
@@ -8858,10 +7788,8 @@ Top-right corner
 Topic name
 Topics in order, with their folders and note counts
 Torn paper
-Torquato Tasso
 Total and streak
 Touchpad
-Toward the middle
 Trace trap
 Track in the bar
 Tracking is paused
@@ -8882,35 +7810,27 @@ Trash information is missing or invalid. Inspect the item before cleaning it.
 Trash item
 Tray
 Tray items (role, status, icons, menus)
-Tries before giving up on a station that dropped
 Trigger size
 Trim is unavailable for this filesystem or mount.
 Trim unused blocks
 Trimming unused blocks…
 True OLED onyx with precious warm gold and emerald speculars.
 Trust a device (it may connect by itself and is auto-connected)
-Trust in your Lord
 Trusted
 Trusted devices connect without asking and reconnect automatically
 Try All types or another filter
 Try a name, image, compose project or ID
 Try a name, part of a command line or a PID
-Try a number, a name or its meaning
 Try a port number or a process name
 Try a shell command…
 Try again
-Try again, waiting a little longer each time
 Try another name or repository
 Try another sort or community
 Try another source, or show hidden and helper entries.
 Try another word or another filter.
 Try another word or filter
-Try another word or shelf
 Try another word, or look in the community marketplace.
-Try fewer or other words
 Try it
-Try other words or another theme
-Try other words, another collection or any grade
 Try part of a unit name or its description
 Trying again at {time}
 Trying again without the optional packages: {packages}
@@ -8921,7 +7841,6 @@ Turn Mandara's idle stages (fade, lock, screens off, sleep) on or off
 Turn a plugin off; it stops everything it runs
 Turn a plugin on (a removed Mandara plugin is restored)
 Turn a slideshow option on or off
-Turn back to Him
 Turn every minute
 Turn it on below, or toggle it from quick settings
 Turn it on to connect your devices
@@ -8952,7 +7871,6 @@ Turn on names first
 Turn on the depth effect first
 Turn on this side bar first
 Turn on while an app shares your screen, and off again when sharing stops
-Turn on {name}
 Turn on {plugin}
 Turn on “Control external monitors” below.
 Turn presentation mode off and put everything back as it was
@@ -8971,7 +7889,6 @@ Turn the opt-in schedule on or off, or show it; flags: --every 6h, --mode random
 Turn the screens off
 Turn the screens off after this much idle time on the lock screen, even while a video keeps the session awake (0 = never)
 Turn the wallpaper slideshow on or off, or set its interval (minutes, or 30m, 2h, 1d)
-Turn to Him morning and evening with a sincere plea for forgiveness.
 Turning on and off
 Turning on and off, including automatically
 Turning the launcher on, dimming the screen, the keyboard and how apps start
@@ -8986,11 +7903,11 @@ Twilight angles
 Two
 Two fingers
 Two-factor codes (TOTP / HOTP) stored in your keyring
+Two-tone hands
 Type ! in the launcher to preview local shell commands
 Type /trigger and your words in the launcher. Actions: url:<address with {query}> opens the browser, mandara:<command> runs a Mandara command (see `mandara commands`), exec:<shell command> runs a program; {query} is replaced by what you typed.
 Type a database password in Mandara's dialog
 Type a natural language shell command…
-Type a word in Arabic or in your language
 Type the PIN for {device} (often 0000 or 1234, or shown on its screen).
 Type the program to run
 Type the six-digit code shown on {device}.
@@ -9024,7 +7941,6 @@ Ultrawide (3440 × 1440)
 Umbriel reads your config.toml after Mandara's file, so a value you set there wins. Each workspace keeps its own layout; the bar's layout pill switches it.
 Umm al-Qura
 Unavailable
-Uncommitted
 Under each running app
 Under its button
 Under the dial
@@ -9043,7 +7959,6 @@ Unexpected answer from tailscale: {error}
 Unexpected answer from the AUR: {error}
 Unexpected answer from the Qur'an service: {error}
 Unexpected argument {value}
-Unexpected hadith file: {error}
 Unexpected reply from the engine: {error}
 Unexpected weather data: {error}
 Unfocused opacity
@@ -9071,7 +7986,6 @@ Unknown effect "{effect}"
 Unknown event
 Unknown filter {filter}
 Unknown format {format}: use lossless, webp, png or jpeg
-Unknown grade {grade}: use sahih, hasan or daif
 Unknown kind {kind}
 Unknown language {code}: use follow or one of {codes}
 Unknown layer {name}
@@ -9086,7 +8000,6 @@ Unknown phone action
 Unknown preset
 Unknown profile “{profile}” (available: {names})
 Unknown session action
-Unknown shelf {name}
 Unknown size {size}: use display, 1080p, 1440p, 4k, 5k, 8k, uw1440, portrait4k or WIDTHxHEIGHT
 Unknown sound device {name}
 Unknown source `{source}`
@@ -9136,7 +8049,6 @@ Unpin an entry
 Unpinned entries are forgotten when Mandara starts
 Unpinned entries are forgotten when the session locks
 Unpinned entries older than this are dropped (0 = never)
-Unpushed
 Unread
 Unread count
 Unread notification count on the app's icon
@@ -9181,7 +8093,6 @@ Upload
 Upload in the bar
 Upper third
 Upright
-Upright Latin letters
 Uptime
 Uptime monitor
 Urgency
@@ -9199,7 +8110,6 @@ Use a community name like r/linux, or a Reddit post address
 Use a post id or a Reddit post address
 Use a server address without a password, query or fragment
 Use a supported Aqueous action: spawn, launch, set_layout or builtin, followed by a colon and its value.
-Use a sweet tongue, courtesy, and gentleness, and thou mayst manage to guide an elephant with a hair.
 Use an API key
 Use an absolute path: {path}
 Use an http:// or https:// feed address without a password
@@ -9249,7 +8159,6 @@ Uses your GPU
 Uses your location from Studio → Date, time & location. Nothing is fetched from the network.
 Uses your sound theme (Studio → Audio & media → Sounds)
 Using the GITHUB_TOKEN variable
-Usual station
 Usually 6500 K (untinted)
 Usually silent
 Utilities
@@ -9262,7 +8171,6 @@ VPN {name} connected
 VPN {name} disconnected
 VPNs shown
 VRAM
-VRAM {n}
 Valid. The shell isn't running, so its load state is unknown.
 Valid. Turn it on in Installed to load it.
 Validate
@@ -9272,10 +8180,6 @@ Values are saved in [plugins.settings.<id>] in config.toml
 Variations
 Verify / resume
 Verifying the download…
-Verse 5
-Verse 81
-Verse under an arch
-Verses and hadith are shown exactly as in their sources. When in doubt, check a reference with a scholar or a printed edition.
 Version
 Version {version}
 Version {version} available
@@ -9287,10 +8191,8 @@ Vertical
 Vertical deck
 Vertical grid
 Vertical offset
-Vertical poem
 Vertical scroller
 Vertical tile
-Very little indeed is necessary for living a happy life.
 Vesktop / Vencord
 Vesper
 Vibrant
@@ -9304,9 +8206,6 @@ Videos play in your browser
 View as
 Views
 Vignette
-Villancico a Catarina
-Virgil
-Virginia Woolf
 Virtual
 Visible accounts
 Visible on every tag / workspace (pinned)
@@ -9316,9 +8215,7 @@ Visualizer
 Visualizer preview
 Visualizer style
 Visualizing sound from apps and games
-Vivid
 Voltage
-Voltaire
 Volume
 Volume and brightness
 Volume and microphone
@@ -9327,7 +8224,6 @@ Volume control floats
 Volume down
 Volume in the bar
 Volume keys, the bar's scroll and `audio volume up / down`
-Volume per station
 Volume step
 Volume up
 Volume, brightness and the other pop-up indicators
@@ -9350,16 +8246,11 @@ Waiting for the model…
 Waiting for you
 Waiting for your password…
 Waiting to discharge
-Waiting…
 Wake up on a timer
-Walden
 Walk around, drink some water and rest your eyes
-Walk gently and think little of yourself; the humble are honoured there.
-Walk to the mosque
 Wallhaven
 Wallhaven returned something that isn't an image
 Wallhaven search failed: {error}
-Wallhaven · {resolution}
 Wallpaper
 Wallpaper change
 Wallpaper colors
@@ -9375,7 +8266,6 @@ Wallpapers prefix
 Wallpapers, generated art, online galleries and cursor themes
 Waning crescent
 Waning gibbous
-War and Peace X.16
 Warm
 Warm from
 Warm now
@@ -9389,24 +8279,16 @@ Warn when a mouse, keyboard or headset runs low
 Warning
 Warning before the action
 Wash strength
-Wash with care, then pray two rak'ahs with your whole heart.
 Washi tape
 Watches your sites and services and tells you when one goes down
 Watercolour bleed from the lines
-Wave
 Wave at night, Lotus in daylight.
 Wave detail
 Waves
 Waviness
 Wavy
-Wavy gauges
-Wavy ring
-Wavy week
 Waxing crescent
 Waxing gibbous
-We come nearest to the great when we are great in humility.
-We must have perseverance and above all confidence in ourselves.
-We suffer more often in imagination than in reality.
 Weak
 Weather
 Weather & sky
@@ -9436,18 +8318,13 @@ Weekend
 Weekly budget
 Weekly window
 Weeks
-Weight
 Weight of bar text; items keep their own emphasis
 Weight of body text across the shell
-Well done is better than well said.
-Were the diver to think on the jaws of the shark, he would never lay hands on the precious pearl.
 Western (123)
 What Mandara can see
 What a middle click between and around the bar's items does
-What a new game deals; the game's New button can pick another
 What changed between two NixOS generations (packages and closure size)
 What clicking an entry does
-What do we live for, if it is not to make life less difficult to each other?
 What each edge holds
 What each recorder can do on this computer
 What each tag or workspace pill says
@@ -9455,46 +8332,34 @@ What happens
 What happens (needs your password)
 What happens to the file you installed from
 What is coming (empty: New Year)
-What is downloaded and loaded, its size, the khatm and the recitation
-What is downloaded, what is downloading and how far, and any errors
 What is open: panel, sidebar, launcher, power menu, wallpaper picker; whether the launcher opens on hover
 What is shared: link, kind, name, time left and downloads (JSON)
 What it does
-What it is like
 What it touches
-What keeps from it
 What one unit of your currency buys (fetched twice a day once you switch it on)
 What opens when you right-click the bar between and around its items
-What plays: station, title, format, buffer, volume
 What pressing Esc during snipping does
 What says a recording is running when the Screenshot chip isn't in the bar: a small pill with the time, pause and stop, the chip showing itself in the bar until the recording ends, or nothing
 What scripts can show
 What the Overview hot corner and compositor overview toggle open. Workspace modes need MangoWM 0.19+
 What the Sketch transition draws its lines in
 What the bar item shows
-What the bar item shows while a station plays
 What the bar shows for this layout, e.g. EN or ع
 What the idle stage, the critical battery action and the session menu's Sleep do
 What the launcher has learnt
 What the launcher searches, how results look and how they are ranked
 What the launcher shows for a query (apps, settings, commands, slash commands, skills)
-What the play button starts when no station is chosen yet
 What the record shortcut and `record start` capture
 What the shell uses, live
-What you do not want done to yourself, do not do to others.
 What's in {version}
 What's new
-Whatever has happened, sincere repentance opens the way again.
 When
 When Bluetooth turns on, at login and after sleep
-When I walk along with two others, they may serve me as my teachers.
 When a window covers it
 When a window overlaps
 When an event defines alarms, remind at those times instead
 When clicked
 When idle
-When in doubt, check a hadith with a scholar or a printed edition.
-When in doubt, tell the truth.
 When it overflows
 When it's on
 When nearly empty
@@ -9505,8 +8370,6 @@ When the app you copied from quits, its last copy can still be pasted
 When the gh CLI is signed in, use its token for private repositories and higher rate limits (else GITHUB_TOKEN)
 When the monitors of a saved profile are connected, switch to it
 When the outer ring of widgets appears
-When the year becomes cold, then we know how the pine and the cypress are the last to lose their leaves.
-When there is a big tree small ones climb on its back to reach the sun.
 When to change
 When windows cover it
 When your compositor config or the compositor changed, the Config doctor checks it once at start-up and sends one notification about new problems
@@ -9543,13 +8406,10 @@ While a fullscreen app is focused
 While an app starts, its icon bounces, pulses or sends out ripples (Dock → Animate opening applications switches it off)
 While one of them is focused, colours stay true (photo and video editing).
 While sharing the screen
-While we are postponing, life speeds by.
 White
 White noise
 Who installed an app, the exact removal command and its leftovers (changes nothing)
 Who is using your microphone, camera and screen
-Whoever strives, succeeds.
-Whoever you are responsible for, never deceive or neglect them.
 Whole output
 Whose sound is recorded as system sound
 Wi-Fi
@@ -9574,7 +8434,6 @@ Width of the password input field
 Width of the screen frame's border
 Width when attached
 Wiggle
-William Shakespeare
 Wind
 Wind ripples
 Wind speed
@@ -9615,7 +8474,6 @@ Wired
 Wired and Wi-Fi adapters appear here.
 Wired connection
 With Apply to apps: GTK's sound theme (gsettings and existing settings.ini files) and KDE's kdeglobals. Turning the plugin off puts them back.
-With its chain of narrators
 With my image as the wallpaper
 With the anchor
 With your approval each time: backs up and changes the boot menu and splash files, then runs the bootloader's and initramfs tools
@@ -9623,14 +8481,10 @@ With your password through Mandara Login (not autologin). Each keyring's passwor
 Without your own Reddit app, Mandara reads Reddit's public feeds: one request a minute, and no scores, comment counts or reply threads.
 Won't join automatically
 Word clock
-Word count
-Words by a Brushwood Gate
-Work is love made visible.
 Working day ends
 Working day starts
 Working out the plan with your system…
 Working…
-Works and Days
 Works in the background
 Workspace not found
 Workspace overview
@@ -9644,12 +8498,9 @@ Workspace overview · occupied
 Workspace overview · scroll all
 Workspace overview · scroll occupied
 Workspaces
-World
 World clock
 World clock row
 World news
-Worship
-Worship Him alone
 Would remove {path}
 Write Mandara's GRUB settings file
 Write a look (built-in or yours) to a small portable file
@@ -9657,7 +8508,6 @@ Write a message…
 Write a plugin in Rust
 Write a reply…
 Write in Markdown…
-Write it on your heart that every day is the best day in the year.
 Write or paste a template document. Use content for an inline template, or input_path for a file. Set enabled = true to apply it. Save with Ctrl+Enter.
 Write rules, binds and colors to ~/.config/mandara/generated
 Write the current display arrangement to the compositor drop-in so it survives restarts
@@ -9666,7 +8516,6 @@ Write the settings to a file (changes = only values that differ from the default
 Writes Mandara.colors and selects it in Plasma (kdeglobals); open apps reload
 Writes a mandara scheme and points qt6ct / qt5ct at it so Qt apps use Mandara colours
 Writes to Mandara's log, tagged with your plugin's id.
-Writing is nothing more than a guided dream.
 Writing {file} and reloading {compositor} on every change.
 Written to Mandara's {compositor} drop-in; “Your config” keeps your own setting.
 Wrong passphrase
@@ -9674,43 +8523,31 @@ Wrong password
 YYYY-MM-DD (empty: next New Year)
 Yaru
 Yasser Al-Dossary
-Ye were not made to live like unto brutes, but for pursuit of virtue and of knowledge.
 Year
-Year in dots
 Yellow
 Yes
 Yes, remove it anyway
 Yesterday
-Yoshida Kenkō
 You
 You already follow this feed
-You already have this station
 You can switch it off again here or in Plugins at any time.
 You can't delete the account you're signed in with
 You can't lock the account you're signed in with.
-You can't use up creativity. The more you use, the more you have.
-You cannot speak of ocean to a well-frog.
 You changed {files} since Mandara did, so they stay as you set them.
 You copy a new plugin.wasm, plugin.toml or translation into the folder
-You could not step twice into the same river.
 You declare [[settings]] in plugin.toml
-You give but little when you give of your possessions. It is when you give of yourself that you truly give.
-You have the most stations Mandara keeps; remove one first
 You have {version}
-You made 2048!
 You'll be asked for an administrator password. Every file is backed up first, and Restore on this page puts it back.
 You'll be asked once, by the system, before anything changes
 You're all caught up
 You're logged out
 You're offline
-You're presenting
 Your GitHub user name
 Your Home Assistant address, including a reverse proxy path if needed
 Your LibreTranslate server, including a reverse proxy path if needed
 Your Limine config's hash is enrolled, so it is enrolled again after the change.
 Your Reddit user name
 Your River init doesn't start Mandara. Mandara never edits it: add this line to it yourself: {line}
-Your Steam games as covers; a click starts one
 Your UPower is too old to change the charge limit
 Your Wayland desktop. Let’s get it ready.
 Your World clock cities, or a list of its own
@@ -9720,8 +8557,6 @@ Your avatar above the password field
 Your backup archive
 Your backups will appear here
 Your bind wins; Mandara leaves this chord out of its drop-in
-Your bookmarked ayahs, newest first
-Your bookmarked hadith, newest first
 Your boot
 Your boot entries are managed by limine-entry-tool: Mandara changes only the look options above them, and the tool keeps them.
 Your clipboard collections and how many entries each holds
@@ -9738,6 +8573,7 @@ Your config
 Your contribution calendar (fetched from github.com once you switch it on)
 Your current spring and choreography. Point at a preset to preview it; replay after adjusting the controls.
 Your cursor
+Your date
 Your desktop's
 Your desktop's icons
 Your desktop's: {theme}
@@ -9746,10 +8582,8 @@ Your devices, within reach
 Your distribution's colours and emblem on a dark, rounded menu
 Your dock's apps, or any apps and links, as tiles
 Your feeds
-Your first favourite
 Your graphics card can't encode this with GPU Screen Recorder
 Your graphics card doesn't report this
-Your hadith library
 Your home favourites, sensors and scenes
 Your home folder
 Your home folder is unavailable.
@@ -9761,16 +8595,14 @@ Your image as the GRUB theme
 Your image as the splash
 Your image in the Limine menu
 Your init maps {chord}, which Mandara binds too: Mandara leaves yours and skips its own.
-Your installed Steam games, the most recently played first.
 Your kernel command line has no splash option, so the splash won't show until you add it. Mandara never edits the kernel command line.
 Your keyring may ask you to unlock it
 Your keys
-Your khatm as a ring, with the surah you're reading and a click to continue
 Your latest changes are not saved yet ({error}).
 Your local repositories at a glance: branch, uncommitted changes, unpushed commits
 Your location
 Your logo or picture at boot
-Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates, AI usage and your games
+Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates and AI usage
 Your marketplace plugins are current
 Your name for this device (empty: its own name)
 Your names & icons
@@ -9786,9 +8618,6 @@ Your picture is ~/.face or your account picture.
 Your picture, name, user@host, uptime and a status
 Your pinned and running apps in the bar
 Your plugin provides these
-Your quotes: text — author | next one (empty: built-in sayings)
-Your recent notes as tabs on the screen's edge
-Your saved verses and hadith, newest first
 Your session starts these (systemd's xdg-autostart).
 Your session's units
 Your settings couldn't be saved
@@ -9798,20 +8627,15 @@ Your status (empty: Online / Do not disturb)
 Your subscriptions with their folders and unread counts
 Your system's location service (GeoClue) couldn't find you. Many Linux systems ship it without a lookup service. Choose IP lookup, or type your city and press Find.
 Your tailnet: this device, exit node and peers with their paths
-Your tasks; click one to tick it
 Your templates
-Your text (“ / ” starts a new line or column)
 Your theme's colours; a click copies one
 Your time in each app shows up here as you use them
-Your to-dos, a sticky note, the focus timer, a quote and notebook tabs on the desktop; tick tasks and run the timer right there
 Your translation appears here
 Your wallpaper, an image of your choice or a solid color
 Your wallpaper, frosted, behind the side bars; lower the opacity to see it
 Your web browser
 Your words in the field (optional)
 Yours
-Zhuangzi
-Zhuangzi 17
 Zoom
 [recipe|random|variation|reseed|<style>] [--size ID|WxH] [--format lossless|webp|png|jpeg] [--palette ID|theme|#hex,…] [--seed N] [--light|--dark] [--apply|--no-apply] [--video [--seconds N] [--fps N]] [--detach]
 `all` also forgets pinned and collected entries
@@ -9823,26 +8647,17 @@ Zoom
 `{key}` worked with your previous version, but {compositor} {version} no longer accepts it: it was probably renamed or removed in this update.
 a .mandara-look.toml file
 a Mandara or icon-theme icon name
-a board size 3–6 for new, a direction for move
 a closed shelf's id (see `stash list`)
-a collection id (bukhari, muslim, abudawud, tirmidhi, nasai, ibnmajah, malik, nawawi, qudsi, dehlawi) or all
-a collection id or all
 a cursor theme: import it under Themes → Cursors
 a folder (with folder)
 a folder, a .tar.* / .zip archive, or an https:// link
 a folder, or clear
 a fullscreen window is focused
 a generated wallpaper
-a level for new, a cell (row,column) for select, a digit for digit and note
-a path key from `jannah paths`
-a reference: bukhari 1, muslim 2699a
-a reference: bukhari 1, muslim 2699a, abudawud 4031
 a section (home, themes, templates, wallpaper, desktop, typography, motion, bars, dock, launcher, window-switcher, notifications, on-screen-displays, displays, audio, network, power, input, keyboard-shortcuts, date, applications, users, login-screen, lock-appearance, privacy, plugins, compositor, ai-shell-agent, general, profiles, performance, maintenance, about), bars/<bar|sidebars|panels|edges>, desktop/<widgets|cards|context-menu>, power/<part>, plugins/<id>[/settings] or plugins/<installed|marketplace|local>
 a shelf id (default: the newest shelf)
 a shelf id, last (default) or all
 a style id from `wallgen styles`
-a surah (2, al-baqara) or an ayah (2:255), or a range (2:255-257)
-a verse or hadith reference
 a wallpaper (with add / remove)
 about {time} left
 absolute file paths, then --yes (skip the confirmation), --no-path-shim, --dry-run
@@ -9851,16 +8666,12 @@ account id
 action key (default: "default")
 activating
 active
-add or remove
 after
 all (default), system, aur or flatpak
-all sahih
 all, pinned, a kind (code, color, …) or a collection id or name
 already recording
 also paste with Ctrl+V
 an archive or folder path, or an https:// link
-an ayah, such as 2:255
-an ayah: 2:255 or al-baqara:255
 an excluded app is focused
 an exported settings file
 another architecture
@@ -9925,16 +8736,11 @@ coredumpctl isn't installed, so systemd-coredump isn't collecting crashes
 coredumpctl printed something unexpected: {error}
 could not capture the screen: {error}
 countdown cancelled
-crash in the last 7 days
-crash in the last 7 days · new
-crashes in the last 7 days
-crashes in the last 7 days · {count} new
 created {span} ago
 cursor size in px, e.g. 24, 32, 48
 d
 database name or path (unlock)
 deactivating
-deal this puzzle again (new only)
 defaults to the running one
 desktop id
 desktop id or app name
@@ -9995,11 +8801,9 @@ fps
 front
 function / dispatcher / action name, then its arguments
 geoclue or ip (default: the configured mode)
-graded
 greetd greeter
 greetd isn't packaged for FreeBSD: build and install it from source first (Mandara's login manager guide has the steps), then apply
 h
-haiku, 1686
 has an unclosed group
 hci0, hci1… or auto
 healthy
@@ -10013,22 +8817,17 @@ how long
 how long, e.g. 45m or 2h
 how long, in minutes
 how many (default 50)
-how many ahead (1 when left out; negative looks back)
 how many days ahead (1 when left out; negative looks back)
 how many lines (default from Studio)
 how many recent lines
 how to go through the wallpapers
-http(s) stream or playlist address
 https://… a link to a .tar.gz, .tar.xz or .zip
 https://… link to a .tar.gz, .tar.xz or .zip
-https://… stream, .pls or .m3u address
 icon name or image path
 id must be a number (see `clipboard list`)
 id must be a number (see `window list`)
 image file
 image, or AV1 video (.webm, .mkv, .ivf)
-in Diogenes Laërtius
-in Plato's Cratylus
 in {span}
 in {time}
 inactive
@@ -10059,8 +8858,6 @@ kdeglobals General font keys
 keep yours
 kernel {kernel}
 key=value pairs, or a TOML recipe
-khatm
-khatm {n}
 labwc has no standalone configuration checker. Theme colours use a private headless check.
 labwc has no window animations to set
 labwc keeps its settings in ~/.config/labwc. Mandara follows its workspaces, windows and outputs over Wayland protocols. Edit native bindings in Keyboard shortcuts → Compositor. To start Mandara with labwc, add “mandara &” to ~/.config/labwc/autostart.
@@ -10122,7 +8919,6 @@ new name
 new name (rest of the line)
 new position, 0 = first
 newer generation
-news, talk, pop, rock, jazz, classical, electronic, chill, ambient, world, arabic, quran, kids or other
 no
 no address
 no commits yet
@@ -10150,11 +8946,6 @@ notification, notification-critical, volume-change, device-added, login, lock…
 now
 of one core · avg {average}% · {cores} cores
 of the last {count} frames
-of this hour
-of this month
-of this week
-of this year
-of today
 of {cores} cores
 of {design} Wh
 of {limit} daily limit
@@ -10227,8 +9018,6 @@ primary, secondary, tertiary, success, warning, urgent or hue:<0-359>
 process ID
 profile name
 profile to switch to
-quoted by Eve Curie
-quoted in Bahgory (2008)
 r/name, a community address or a post address
 recorder not initialised
 redact replaces locations, keys and accounts
@@ -10252,7 +9041,6 @@ sampling…
 scheme style
 score hidden
 screen edge
-screen time today
 search text (rest of the line)
 search text, e.g. wallpaper or /g rust
 search text, optionally with --index N and --dry-run
@@ -10264,11 +9052,8 @@ settings
 short or long (default: the one due, else short)
 slash command /{trigger}: unknown action {action} (use url:, mandara: or exec:)
 source:app template id
-start at boot or login
 start: screen, region or window; screen: a display name; mic: on, off or toggle
 starting
-station id or name
-station name (else the server's)
 status or empty
 stays loaded
 steps
@@ -10333,8 +9118,8 @@ title
 today or all
 today, +N / -N days or YYYY-MM-DD
 today, next, prev, +N / -N days, YYYY-MM or YYYY-MM-DD
-todo:<id>, toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, pomodoro, next, search…
 toggle
+toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…
 top edge, logical px from the output's top
 top-level section, e.g. bar, launcher, compositor
 topic name (one word) or id
@@ -10402,10 +9187,7 @@ widget id (config get /desktop/widgets/items)
 widgets
 wifi, bluetooth, dnd, night-light, keep-awake, dark, mute
 window id
-words in Arabic or in your language
-words in Arabic or in your language, or a reference
 words to look for
-words, then optionally --collection <id> and --grade sahih|hasan|daif
 workspace
 wpa_supplicant didn't add the network
 wpa_supplicant isn't running, or its control socket isn't open to you (ctrl_interface_group in wpa_supplicant.conf)
@@ -10431,16 +9213,12 @@ your default
 {app} wasn't installed
 {app} · minimized
 {app}: daily limit reached
-{author}, {work}
 {bytes} / 8192 bytes
 {call} ms per call, {init} ms for init
 {changed} of {count} changed
 {city} is already on the clock
 {city} is not on the clock
 {codecs} · {formats} · up to {fps} fps · {sound} · {pause}
-{collection} couldn't be opened
-{collection} isn't downloaded
-{collection} isn't downloaded: run `hadith download {id}`
 {command} failed ({status})
 {compositor} (installed)
 {compositor} ({package}) arrives with the next boot; pick it on your login screen then.
@@ -10461,7 +9239,6 @@ your default
 {count} answering slowly
 {count} apps
 {count} apps crashed
-{count} apps, clearer boundaries
 {count} areas
 {count} available commands
 {count} changed
@@ -10528,10 +9305,8 @@ your default
 {count} variants
 {count} wallpapers · {folder}
 {count} wallpapers, shown in the slideshow's order
-{count} words
 {days} d ago
 {days} d {hours} h
-{days} d {hours} h left
 {days}d {hours}h
 {device} battery low
 {device} connected
@@ -10546,7 +9321,6 @@ your default
 {device} wants to pair with this computer.
 {device} wants to use: {service}.
 {done} of {total}
-{done} of {total} MB
 {done} of {total} files
 {downloaded} instead of {full}
 {download} file · {installed} installed
@@ -10560,11 +9334,6 @@ your default
 {d} d {h} h
 {edge}: the edge catcher is paused
 {edge}: {reason}
-{edition} doesn't line up with the Arabic
-{edition} has Arabic for {got} hadith, expected {expected}
-{edition} has {got} entries, expected {expected}
-{edition} is out of order
-{engine} · {running} running of {total}
 {event} in {minutes} min
 {event} now
 {expression} · Enter copies
@@ -10598,15 +9367,10 @@ your default
 {gpu}% GPU / {cpu}% CPU
 {group} (continued)
 {helper} needs your password for sudo to install the AUR packages it built. sudo asks separately: the system update's approval can't be passed on to it.
-{host} closed the connection
-{host} didn't answer
-{host} has an invalid security certificate
 {host} has no address
 {host} isn't one of the catalog's pinned releases, so Mandara can't vouch for what it sends. Install it anyway?
-{host} refused the connection
 {hours} h ago
 {hours} h {minutes} min
-{hours} h {minutes} min left
 {hours}h {minutes}m
 {hour} o'clock
 {h} h {m} min
@@ -10629,7 +9393,6 @@ your default
 {matches} of {total} match
 {minutes} min
 {minutes} min ago
-{minutes} min left
 {minutes}m
 {min} min {sec} s
 {model} ({file}) failed its checksum: got {got}, expected {expected}
@@ -10656,43 +9419,32 @@ your default
 {name} · on the desktop
 {n} accounts · {backend}
 {n} apps
-{n} ayahs
-{n} ayahs · showing the first {shown}
-{n} books
-{n} collections from hadith-api (public domain)
 {n} conflicts, e.g. {first}
 {n} connected
+{n} day to weekend
+{n} day to {month}
+{n} day to {year}
 {n} days
 {n} days ago
+{n} days to weekend
+{n} days to {month}
+{n} days to {year}
 {n} devices
-{n} favourites
 {n} finished
 {n} found
-{n} from radio-browser.info
-{n} good steps this week
-{n} hadith
 {n} items
 {n} items · right-click copies
 {n} items · right-click pastes
-{n} kHz
-{n} kbit/s
-{n} khatms completed
 {n} lines
-{n} matches
 {n} min
-{n} more in collections that aren't downloaded
 {n} need attention
 {n} notifications
-{n} of 30 this khatm
 {n} of {max}
-{n} of {total}
 {n} open
-{n} paths
 {n} plugin folders checked
 {n} plugins
 {n} processes
 {n} processes · {apps} apps
-{n} read
 {n} running
 {n} sec
 {n} settings · changes apply live
@@ -10700,14 +9452,11 @@ your default
 {n} shortcuts
 {n} shortcuts · Mandara and {compositor}
 {n} streams
-{n} surahs
 {n} theme files in {folder}
 {n} things to look at
 {n} unread
-{n} verses
 {n} waiting
 {n} windows
-{n} · {name} · {count} ayahs
 {n}d
 {n}h
 {n}m
@@ -10744,7 +9493,6 @@ your default
 {percent}% left — plug in soon
 {percent}% left — this is a test
 {percent}% of today left
-{percent}% · charging
 {percent}% — you can unplug the charger
 {phase} · {manager}
 {place} is in {zone} ({offset}), but your clock uses {system} ({system_offset})
@@ -10768,7 +9516,6 @@ your default
 {program} is no longer running
 {program} timed out
 {program} was interrupted
-{read} of {total} read
 {reason}. Choose which one keeps the edge in Studio → Plugins → Stash.
 {reason}. Install it, or choose another recorder in Studio → Plugins → Screenshot
 {recorder} stopped unexpectedly
@@ -10850,10 +9597,8 @@ your default
 ~/.local/share/mandara/notes
 ~/Downloads/office.conf or .ovpn
 ~/Pictures/Screenshots · off = clipboard only
-٠١٢٣ instead of 0123 in the clock panel and its calendar
 “/” slash commands
 “=” calculate
-“Add a task” row
 “Clear all” asks once more
 “{change}” would use an edge where Stash catches drags. Which one keeps the edge?
 “{code}” isn't a currency code

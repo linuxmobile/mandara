@@ -1,9 +1,9 @@
 //! Widgets fed from outside the shell: GitHub's contribution calendar and
-//! exchange rates (online, off until switched on), Claude Code's token use
-//! (local logs, off until switched on) and your Steam games shelf.
+//! exchange rates (online, off until switched on) and Claude Code's token
+//! use (local logs, off until switched on).
 
 use chrono::{Datelike as _, Local, NaiveDate};
-use mandara_config::desktop_widgets::{AiUsageWidget, CurrencyWidget, GamesWidget, GithubWidget};
+use mandara_config::desktop_widgets::{AiUsageWidget, CurrencyWidget, GithubWidget};
 use mandara_config::widget_kinds::{count, ranges, within};
 use mandara_core::shape::Shape;
 use mandara_i18n::tk;
@@ -11,10 +11,10 @@ use mandara_services::desktop_feeds::{ContributionDay, DayTokens, Rates};
 
 use super::actions::Action;
 use super::frame::shape_of;
-use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, Picture, caps, face, fit, style, tracked};
+use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
 use super::lingo::Lingo;
 use super::empty::{self, Empty, Hint};
-use super::{Feed, GameItem};
+use super::Feed;
 
 /// Reference sizes.
 const CELL: f32 = 12.0;
@@ -31,9 +31,6 @@ const BAR_W: f32 = 20.0;
 const BAR_H: f32 = 90.0;
 const BAR_GAP: f32 = 8.0;
 const METER_H: f32 = 8.0;
-pub const COVER_W: f32 = 96.0;
-const COVER_RATIO: f32 = 1.5;
-const COVER_GAP: f32 = 12.0;
 const TRACKING: f32 = 0.1;
 /// Strength of each contribution level (0 = empty).
 const LEVEL_ALPHA: [f32; 5] = [0.1, 0.35, 0.55, 0.78, 1.0];
@@ -215,53 +212,6 @@ pub fn ai_usage(w: &AiUsageWidget, id: &str, feed: &Feed<std::collections::BTree
     Composition::of(marks)
 }
 
-/// Your Steam games as a shelf of covers; a click starts one.
-pub fn games(w: &GamesWidget, feed: &Feed<Vec<GameItem>>, l: &Lingo, k: f32, m: &mut dyn Measure) -> Composition {
-    let px = |v: f32| v * k;
-    let list = feed.value.as_deref().unwrap_or_default();
-    if list.is_empty() {
-        let e = if feed.loading { Empty::new("dice", tk("Games"), tk("Loading…")) } else { Empty::new("dice", tk("No Steam games found"), tk("Games you install in Steam show up here")) };
-        return empty::layout(&e, w.look.font, l, k, m);
-    }
-    let (cw, ch) = (px(COVER_W), px(COVER_W) * COVER_RATIO);
-    let shape = match shape_of(w.cover, &w.look, k) {
-        Shape::Rect { radius } => Shape::Rect { radius: radius.min(cw / 6.0) },
-        s => s,
-    };
-    let ns = style(w.look.font, px(SMALL), face::MEDIUM);
-    let mut marks = Vec::new();
-    let mut hits = Vec::new();
-    let shown: Vec<&GameItem> = list.iter().take(count(w.count, ranges::GAMES) as usize).collect();
-    let n = shown.len();
-    for (i, g) in shown.into_iter().enumerate() {
-        let col = if l.rtl { n - 1 - i } else { i };
-        let x = col as f32 * (cw + px(COVER_GAP));
-        cover(g.cover.as_ref(), x, cw, ch, shape, &g.name, &mut marks, &ns, m);
-        let mut h = ch;
-        if w.names {
-            let name = fit(&g.name, &ns, cw, m);
-            let (nw, nh) = m.measure(&name, &ns);
-            marks.push(Mark::new(MarkKind::Text { text: name, style: ns.clone(), x: x + (cw - nw) / 2.0, y: ch + px(GAP) / 2.0, w: nw, h: nh }, InkRole::Fg).dim(face::DIM));
-            h += px(GAP) / 2.0 + nh;
-        }
-        hits.push(Hit { rect: (x, 0.0, cw, h), action: Action::Open(format!("steam://rungameid/{}", g.appid)) });
-    }
-    Composition::with_hits(marks, hits)
-}
-
-/// A game's cover, or its name on a plain card when Steam has none.
-fn cover(pic: Option<&Picture>, x: f32, w: f32, h: f32, shape: Shape, name: &str, marks: &mut Vec<Mark>, st: &super::layout::TextStyle, m: &mut dyn Measure) {
-    match pic {
-        Some(p) => marks.push(Mark::new(MarkKind::Image { x, y: 0.0, w, h, pic: p.clone(), shape, turn: 0.0 }, InkRole::Fg)),
-        None => {
-            marks.push(Mark::new(MarkKind::Shaped { x, y: 0.0, w, h, shape, width: 0.0 }, InkRole::Plate));
-            let t = fit(name, st, w * 0.9, m);
-            let (tw, th) = m.measure(&t, st);
-            marks.push(Mark::new(MarkKind::Text { text: t, style: st.clone(), x: x + (w - tw) / 2.0, y: (h - th) / 2.0, w: tw, h: th }, InkRole::OnPlate));
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::layout::tests::Fixed;
@@ -292,9 +242,6 @@ mod tests {
         let usage: std::collections::BTreeMap<NaiveDate, DayTokens> = [(today, DayTokens { input: 10, output: 20, cache: 1_000_000 })].into_iter().collect();
         let c = ai_usage(&AiUsageWidget { read_logs: true, budget_millions: 10.0, ..Default::default() }, "ai-1", &Feed { value: Some(usage), error: None, loading: false }, &l(), 1.0, &mut Fixed);
         assert!(c.size.1 > 100.0);
-        let g = vec![GameItem { appid: 570, name: "Dota 2".into(), cover: None }];
-        let c = games(&GamesWidget::default(), &Feed { value: Some(g), error: None, loading: false }, &l(), 1.0, &mut Fixed);
-        assert_eq!(c.hits[0].action, Action::Open("steam://rungameid/570".into()));
     }
 
     #[test]
@@ -314,8 +261,5 @@ mod tests {
         let failed = currency(&on, "c", &Feed { value: None, error: Some("timed out".into()), loading: false }, &l(), 1.0, &mut Fixed);
         assert!(says(&failed, "timed out") && says(&failed, "Couldn't load it"));
         assert_eq!(failed.hits.last().map(|h| &h.action), Some(&Action::Refresh));
-        // No games: an explanation, nothing to set up.
-        let none = games(&GamesWidget::default(), &Feed::default(), &l(), 1.0, &mut Fixed);
-        assert!(none.hits.is_empty() && says(&none, "No Steam games found"));
     }
 }

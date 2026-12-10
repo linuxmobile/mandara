@@ -37,7 +37,7 @@ For a visual tour, try the [Look previews on the website](https://thehamdiz.gith
 
 | Page                                               | What is in it                                                                                                                                                           |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Plugins](plugins.md)                              | The built-in plugins (84 built-in plugins in the current catalog), the plugin system, and the marketplace. The [authoring guide](../PLUGINS.md) covers writing your own |
+| [Plugins](plugins.md)                              | The built-in plugins (79 built-in plugins in the current catalog), the plugin system, and the marketplace. The [authoring guide](../PLUGINS.md) covers writing your own |
 | [Scripting, automation and agents](agent-ready.md) | Driving Mandara from scripts and AI agents, with hooks and skills                                                                                                       |
 | [Commands](commands.md)                            | The command tour, grouped by area                                                                                                                                       |
 | [Configuration](configuration.md)                  | Every setting, organised by Studio page                                                                                                                                 |

@@ -97,14 +97,7 @@ pub fn thumbnail(widget: &DesktopWidget, size: (u32, u32), fonts: &FontNames, pa
     let names: [&str; 0] = [];
     let output = OutputCx { id: 0, names: &names, logical: (size.0 as f32, size.1 as f32), physical: size, scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: Some(&tone), primary: palette.primary, fonts, depth: false, subject: None, safe: Default::default() };
     let now = Local::now();
-    let fitted_layout = |laid| {
-        if matches!(widget.kind, WidgetKind::Visualizer(_)) {
-            laid
-        } else {
-            visible_layout(laid)
-        }
-    };
-    let laid = fitted_layout(super::lay_out(&widget, &output, &scene, None, &now, text)?);
+    let laid = visible_layout(super::lay_out(&widget, &output, &scene, &now, text)?);
     let bounds = (laid.outer.2, laid.outer.3);
     let fit = scale_for(size, bounds)?;
     let mut canvas = Pixmap::new(size.0, size.1)?;
@@ -112,57 +105,18 @@ pub fn thumbnail(widget: &DesktopWidget, size: (u32, u32), fonts: &FontNames, pa
     // This virtual height changes vector/text scale only; it allocates no
         // full-display bitmap. The actual image remains exactly `size`.
         let fitted = OutputCx { physical: (size.0, (size.1 as f32 * fit).ceil().max(1.0) as u32), ..output };
-        let mut laid = fitted_layout(super::lay_out(&widget, &fitted, &scene, None, &now, text)?);
+        let mut laid = visible_layout(super::lay_out(&widget, &fitted, &scene, &now, text)?);
         let (x, y) = ((size.0 as f32 - laid.outer.2) / 2.0, (size.1 as f32 - laid.outer.3) / 2.0);
         laid.origin = (x + (laid.outer.2 - laid.comp.size.0) / 2.0, y + (laid.outer.3 - laid.comp.size.1) / 2.0);
         laid.outer.0 = x;
         laid.outer.1 = y;
-        super::compose_laid(&mut canvas.as_mut(), &widget, &output, &scene, &laid, text,
-        &super::preview_bands(),
-    );
+        super::compose_laid(&mut canvas.as_mut(), &widget, &output, &scene, &laid, text);
     super::straight(canvas)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn visualizer_gallery_pictures_include_the_shared_frame() {
-        use mandara_config::desktop_widgets::{Chrome, Look, PlaneVisualizer, Plate};
-        let mut text = TextPainter::new();
-        let mut widget = DesktopWidget {
-            kind: WidgetKind::Visualizer(PlaneVisualizer::default()),
-            ..Default::default()
-        };
-        let palette = mandara_theme::engine::default_palette(true);
-        let plain = thumbnail(
-            &widget,
-            (264, 198),
-            &FontNames::default(),
-            &palette,
-            &mut text,
-        )
-        .unwrap();
-        if let Some(look) = widget.kind.look_mut() {
-            *look = Look {
-                header: "Spectrum".into(),
-                plate: Plate::Glass,
-                chrome: Chrome::Window,
-                ..Default::default()
-            };
-        }
-        let framed = thumbnail(
-            &widget,
-            (264, 198),
-            &FontNames::default(),
-            &palette,
-            &mut text,
-        )
-        .unwrap();
-        assert_ne!(plain.as_raw(), framed.as_raw());
-        assert!(framed.pixels().any(|pixel| pixel[3] > 0));
-    }
 
     #[test]
     fn fitting_keeps_both_dimensions_in_view_and_rejects_empty_content() {

@@ -1,7 +1,7 @@
 //! Labelled examples for the Desktop info widgets: the machine card, screen
-//! time, prayer times, at a glance, GitHub, exchange rates, AI usage and
-//! games. Studio's gallery pictures and its arrangement preview use them;
-//! live desktop scenes never do.
+//! time, prayer times, at a glance, GitHub, exchange rates and AI usage.
+//! Studio's gallery pictures and its arrangement preview use them; live
+//! desktop scenes never do.
 //!
 //! Everything here is a constant or arithmetic on today's date: nothing
 //! reads the machine, a log, a store or the network, so painting a preview
@@ -14,9 +14,8 @@ use mandara_i18n::{t, tf};
 use mandara_services::desktop_feeds::{ContributionDay, DayTokens, Rates};
 use mandara_services::prayer::Prayer;
 use mandara_theme::MandaraPalette;
-use tiny_skia::{Pixmap, PixmapPaint, Transform};
 
-use super::super::{Feed, FetchInfo, GameItem, GlanceInfo, PrayerInfo, ScreenInfo, WidgetScene, feeds};
+use super::super::{Feed, FetchInfo, GlanceInfo, PrayerInfo, ScreenInfo, WidgetScene, feeds};
 
 /// The sample machine: the sandbox's demo identity and plausible parts.
 const USER: &str = "demo";
@@ -56,15 +55,6 @@ const TOKENS_M: [f64; 14] = [0.8, 1.6, 2.1, 0.0, 1.2, 2.9, 1.7, 2.4, 1.1, 3.2, 2
 const MILLION: f64 = 1_000_000.0;
 const OUTPUT_SHARE: f64 = 0.08;
 const INPUT_SHARE: f64 = 0.04;
-/// Example games: real titles, plain covers in the theme's colours.
-const GAMES: [(u32, &str); 4] = [(504_230, "Celeste"), (1_145_360, "Hades"), (620, "Portal 2"), (413_150, "Stardew Valley")];
-const COVER_RATIO: f32 = 1.5;
-const COVER_MIN_PX: u32 = 16;
-const COVER_MAX_PX: u32 = 256;
-/// A cover is this share of the picture's long side.
-const COVER_SHARE: u32 = 5;
-/// The glyph on a cover, as a share of its width.
-const COVER_GLYPH: f32 = 0.5;
 /// The search field's width in a gallery picture, reference px: the
 /// default 520 would shrink its words to a few pixels in a tile.
 const SEARCH_PREVIEW_W: f32 = 320.0;
@@ -89,14 +79,13 @@ pub(super) fn prepare(widget: &mut DesktopWidget) {
 
 /// Whether a widget's preview shows sample data (Studio labels it).
 pub fn has_sample(kind: &WidgetKind) -> bool {
-    matches!(kind, WidgetKind::Fetch(_) | WidgetKind::ScreenTime(_) | WidgetKind::Prayer(_) | WidgetKind::Glance(_) | WidgetKind::Github(_) | WidgetKind::Currency(_) | WidgetKind::AiUsage(_) | WidgetKind::Games(_))
+    matches!(kind, WidgetKind::Fetch(_) | WidgetKind::ScreenTime(_) | WidgetKind::Prayer(_) | WidgetKind::Glance(_) | WidgetKind::Github(_) | WidgetKind::Currency(_) | WidgetKind::AiUsage(_))
 }
 
 /// Fills `scene` with the example `widget` shows. A feed that still needs
 /// setting up (no GitHub user, fetching off) keeps its empty state, so a
-/// preview of your own widget shows what it will really say. `palette`
-/// colours the game covers (none: covers are plain cards with the name).
-pub fn populate(scene: &mut WidgetScene, widget: &DesktopWidget, palette: Option<&MandaraPalette>, picture_px: u32) {
+/// preview of your own widget shows what it will really say.
+pub fn populate(scene: &mut WidgetScene, widget: &DesktopWidget, _palette: Option<&MandaraPalette>, _picture_px: u32) {
     let d = &mut scene.data;
     match &widget.kind {
         WidgetKind::Fetch(_) => d.fetch = Some(fetch()),
@@ -112,7 +101,6 @@ pub fn populate(scene: &mut WidgetScene, widget: &DesktopWidget, palette: Option
         WidgetKind::AiUsage(a) if a.read_logs => {
             d.ai_usage.insert(widget.id.clone(), ready(tokens()));
         }
-        WidgetKind::Games(g) => d.games = ready(games(count(g.count, ranges::GAMES) as usize, palette, picture_px)),
         _ => {}
     }
 }
@@ -190,34 +178,12 @@ fn tokens() -> std::collections::BTreeMap<chrono::NaiveDate, DayTokens> {
     }).collect()
 }
 
-/// `n` example games; with a palette, each gets a cover of its own colour.
-fn games(n: usize, palette: Option<&MandaraPalette>, picture_px: u32) -> Vec<GameItem> {
-    let w = (picture_px / COVER_SHARE).clamp(COVER_MIN_PX, COVER_MAX_PX);
-    let h = (w as f32 * COVER_RATIO).round() as u32;
-    GAMES.iter().take(n).enumerate().map(|(i, (appid, name))| {
-        let cover = palette.and_then(|p| {
-            let bg = [p.primary, p.secondary, p.tertiary, p.accent_gradient_end][i % 4];
-            // The theme's text or surface colour, whichever stands out more.
-            let fg = if (bg.lightness() - p.on_surface.lightness()).abs() > (bg.lightness() - p.surface_base.lightness()).abs() { p.on_surface } else { p.surface_base };
-            let mut pm = Pixmap::new(w, h)?;
-            let [r, g, b, a] = bg.to_rgba8();
-            pm.fill(tiny_skia::Color::from_rgba8(r, g, b, a));
-            let glyph = (w as f32 * COVER_GLYPH) as u32;
-            if let Some(icon) = crate::backdrop::paint::icon_pixmap("dice", glyph, fg) {
-                pm.draw_pixmap(((w - glyph) / 2) as i32, ((h - glyph) / 2) as i32, icon.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
-            }
-            Some(super::super::layout::Picture { key: super::super::key((bg.to_rgba8(), fg.to_rgba8(), w, i)), pixmap: std::sync::Arc::new(pm) })
-        });
-        GameItem { appid: *appid, name: (*name).into(), cover }
-    }).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mandara_config::desktop_widgets::{AiUsageWidget, CurrencyWidget, FetchWidget, GamesWidget, GithubWidget, GlanceWidget, PrayerWidget, ScreenTimeWidget, SearchWidget};
+    use mandara_config::desktop_widgets::{AiUsageWidget, CurrencyWidget, FetchWidget, GithubWidget, GlanceWidget, PrayerWidget, ScreenTimeWidget, SearchWidget};
 
-    fn kinds() -> [WidgetKind; 8] {
+    fn kinds() -> [WidgetKind; 7] {
         [
             WidgetKind::Fetch(FetchWidget::default()),
             WidgetKind::ScreenTime(ScreenTimeWidget::default()),
@@ -226,7 +192,6 @@ mod tests {
             WidgetKind::Github(GithubWidget::default()),
             WidgetKind::Currency(CurrencyWidget::default()),
             WidgetKind::AiUsage(AiUsageWidget::default()),
-            WidgetKind::Games(GamesWidget::default()),
         ]
     }
 
@@ -263,14 +228,12 @@ mod tests {
             let mut scene = WidgetScene::default();
             populate(&mut scene, &widget, Some(&palette), 400);
             let d = &scene.data;
-            let filled = d.fetch.is_some() || d.screen.is_some() || d.prayer.is_some() || d.glance.is_some() || !d.github.is_empty() || !d.rates.is_empty() || !d.ai_usage.is_empty() || d.games.value.is_some();
+            let filled = d.fetch.is_some() || d.screen.is_some() || d.prayer.is_some() || d.glance.is_some() || !d.github.is_empty() || !d.rates.is_empty() || !d.ai_usage.is_empty();
             assert!(filled, "{:?} has no sample", widget.kind.id());
         }
-        let games = games(4, Some(&palette), 400);
-        assert!(games.iter().all(|g| g.cover.as_ref().is_some_and(|c| c.pixmap.width() == 400 / COVER_SHARE)));
         assert!(!has_sample(&WidgetKind::Search(SearchWidget::default())));
         let live = WidgetScene::default().data;
-        assert!(live.fetch.is_none() && live.screen.is_none() && live.prayer.is_none() && live.glance.is_none() && live.github.is_empty() && live.games.value.is_none());
+        assert!(live.fetch.is_none() && live.screen.is_none() && live.prayer.is_none() && live.glance.is_none() && live.github.is_empty());
     }
 
     /// Paints every info kind's gallery picture with the real painters, in

@@ -214,7 +214,7 @@ Grouped by Studio page. Keys are config paths (`table.key`).
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Themes     | **looks** — six one-click looks and _Restore my look_ (`looks.*`, see [Looks](#looks)); light / dark / automatic and its schedule (`theme.*`), palette tuning (`theme.adjustments`), theme crossfade (`theme.transition_ms`), icons (`appearance.*`), corner roundness, shadows, borders, backdrop dim; under **Components**, the **slider design** of the thick volume, brightness and mixer sliders (`style.slider_design` = `classic`, the default: the fill, a small gap, an upright handle in the accent, another gap and the rest of the track ending in a stop dot, with Material Expressive corners (a wide cap away from the handle, a soft edge facing it) and a handle standing proud of the track; `continuous`: one track with a short grip inside the fill's end; `pill`: a round knob on the fill's end that stretches into a pill while held; `wavy`: the classic layout with a gentle wave along the fill that flows only while you drag; `segmented`: ten rounded steps that fill in turn; thin sliders always keep the classic look); the other **component designs**, each `classic` by default: `style.button_design` (`classic`, `square`, `expressive`, `cut`, `elevated`), `style.toggle_design` (`classic`, `material`, `expressive`, `round`), `style.input_design` (`classic`, `filled`, `outlined`, `pill`), `style.chip_design` (`classic`, `material`, `connected`), `style.progress_design` (`classic`, `material`, `wavy`, `segmented`; bars, meters and progress rings, always at their classic size), `style.surface_corners` (`rounded`, `asymmetric`, `square`, `squircle`, `cut`; `style.radius_scale` still sets the size; squircle and cut cards clip their contents to the rounded rectangle inside their shape) and `style.card_style` (`tonal`, `raised` — no shadow while `style.shadows` is off —, `outlined`); the Components **presets** write these and `style.slider_design` together (`looks.keep_components`: picking a look keeps your designs instead of applying the look's); and the **slider handle** (`style.slider_handle` = `line`: the upright handle between a slider's fill and its track, with a small gap on each side and a stop dot at the track's end, or the grip of the continuous design; `none`: the fill's rounded end alone; the pill and segmented designs ignore it) (`style.*`); the theme; **other apps** — the app theming switches, all off by default (`integrations.*`, see [App theming](#app-theming-integrations)); **cursor** (the opt-in `cursors` plugin) — theme, size, hide while typing / when idle, Hyprland's software cursor and hide on touch (`compositor.input.cursor.theme`, `.size`, `.hide_when_typing`, `.hide_after_secs`, `.no_hardware_cursors`, `.hide_on_touch`; themes Mandara downloaded are listed in `~/.local/share/mandara/cursor-themes.json`) |
 | Wallpaper  | folder, picker style / size / focus / names, fill and colour, transitions, random transition each change (`wallpaper.random_transition`), crossfade (`wallpaper.crossfade_ms`), light / dark and per-display variants, depth effect (`wallpaper.depth_effect`) and how its subject is found: `wallpaper.depth.mode` (`hand-tuned` or `model`), `auto_split`, `split` (0.05–0.95, model mode) (`wallpaper.*`); video wallpapers: pause behind windows / on battery, frame-rate limit, first frame only (`wallpaper.video.*`, see [Video wallpapers](#video-wallpapers)); the slideshow (`wallpaper.slideshow.*`, see [Wallpaper slideshow](#wallpaper-slideshow))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Desktop    | clocks (24 faces, including depth, analog, word, split-flap, glass-tube and binary), system monitor, gauges, meters and thermals, weather, world clock, countdown, progress, to-do, sticky note, focus timer, quote, notebook tabs, calendars, sun / moon / globe, profile, shortcuts, toggles, sliders, palette, desk cat, bubbles, photo frame, sticker, six media layouts, machine card, screen time, prayer times, search, at a glance, GitHub, exchange rates, AI usage, games, decorations, plane visualizer, per-widget plate shape, outline, shadow, header, frame, rotation and mirror, alignment, font, numerals, calendar and language, show / hide them all (`desktop.widgets.*`, see [Desktop widgets](#desktop-widgets)); desktop cards and visualizers (`cards.*`, `visualizers.*`); the right-click menu: ring or list, items and their order, custom programs, size, labels, gesture, glass and animation (`desktop.menu.*`, see [Desktop menu](#desktop-menu))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Desktop    | clocks (including depth, analog, word, split-flap, glass-tube and binary), weather, world clock, countdown, calendars, sun / moon / globe, profile, shortcuts, toggles, sliders, palette, six media layouts, machine card, screen time, prayer times, search, at a glance, GitHub, exchange rates, AI usage, per-widget plate shape, outline, shadow, header, frame, rotation and mirror, alignment, font, numerals, calendar and language, show / hide them all (`desktop.widgets.*`, see [Desktop widgets](#desktop-widgets)); desktop cards (`cards.*`); the right-click menu: ring or list, items and their order, custom programs, size, labels, gesture, glass and animation (`desktop.menu.*`, see [Desktop menu](#desktop-menu))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Typography | interface / display / Arabic / monospace fonts, text scale, weight (`typography.*`); opt-in **system font sync** (`typography.sync.enabled` plus `fontconfig` / `gtk` / `qt` / `kde` / `browsers`) pushes those families to the desktop and restores Mandara's writes when turned off                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Motion     | stiffness, damping, mass, animation speed, reduce motion (`motion.*`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
@@ -426,7 +426,7 @@ text remains public on the login or lock screen. See the
 | `look.effect`, `look.effect_strength`                 | `none`, `shadow`, `glow`; strength 0.1 … 2 (1 = as designed)                                                                                                                                                                                                                                                                                     |
 | `look.align`                                          | `auto` (with the anchor; decorations centre), `start`, `center`, `end`                                                                                                                                                                                                                                                                           |
 | `look.plate`                                          | `none`, `glass` (theme surface at `look.plate_opacity`, 0.05 … 1, with a specular rim) or `solid`; `look.plate_radius` (0 … 64) and `look.plate_padding` (0 … 96), reference px. On a plate, `auto` colours read against the plate.                                                                                                              |
-| `look.plate_shape`                                    | `rect` (corners from `plate_radius`), `circle`, `squircle`, `cookie` and `flower` (`plate_lobes` 3 … 24, `plate_depth` 0.02 … 0.3), `pentagon`, `chamfer` (`plate_chamfer` 0 … 64), `skew` (`plate_skew` −30 … 30 degrees), `deckle` (torn paper). The same shapes serve check boxes, cells, covers and markers where a kind has a shape option. |
+| `look.plate_shape`                                    | `rect` (corners from `plate_radius`), `circle`, `squircle`, `cookie` and `flower` (`plate_lobes` 3 … 24, `plate_depth` 0.02 … 0.3), `pentagon`, `chamfer` (`plate_chamfer` 0 … 64), `stadium` (a capsule with fully rounded ends), `skew` (`plate_skew` −30 … 30 degrees), `deckle` (torn paper). The same shapes serve check boxes, cells, covers and markers where a kind has a shape option. |
 | `look.outline_width`, `outline_tone`, `outline_color` | an outline round the plate (0 … 12 reference px), `auto` / `on-surface` / `accent` / `custom`                                                                                                                                                                                                                                                    |
 | `look.shadow`                                         | `none`, `soft` or `hard` (a solid offset copy, the sticker look); `shadow_x`, `shadow_y` (−40 … 40), `shadow_blur` (0 … 60), `shadow_opacity` (0 … 1), `shadow_tone` / `shadow_color`                                                                                                                                                            |
 | `look.header`, `header_size`, `header_rule`           | a title line over the widget, its size and a rule under it                                                                                                                                                                                                                                                                                       |
@@ -438,58 +438,39 @@ text remains public on the login or lock screen. See the
 On split-flap, Nixie and binary clocks, **No date** removes the whole date
 caption. The word clock shows only time, so Studio locks its calendar control
 with an explanation.
-Notes keep their paper's automatic ink until you choose a text colour. Monitor
-gauges combine dotted and wavy rings. Continuous audio waves lock the gap
-control because they have no separate bars.
 
 `[desktop.widgets] version` records the defaults a list was written for. A
 list from before version 1 (no numerals, calendar or widgets font yet) is
 upgraded once (Western digits, the display face through `widgets`). Every kind comes from a first-party plugin
-(`desktop-clocks`, `desktop-monitor`, `desktop-decorations`,
-`desktop-visualizers`, `desktop-now-playing`, `desktop-calendar`,
+(`desktop-clocks`, `desktop-now-playing`, `desktop-calendar`,
 `desktop-weather`, `desktop-world-clock`, `desktop-countdown`,
-`desktop-productivity`, `desktop-sky`, `desktop-identity`, `desktop-fun`,
-`desktop-info`). A widget whose plugin is off isn't drawn.
+`desktop-sky`, `desktop-identity`, `desktop-info`). A widget whose plugin is off isn't drawn.
 
 Kinds:
 
-- **`clock`** — `face`: `superscript`, `headline`, `day-block`, `ring`,
-  `greeting`, `day-numeral`, `minimal`, `analog`, or the depth clock's own
-  `stacked` / `classic` (with its glow, date pill and audio
-  ring; the first enabled one is drawn). `seconds` (superscript and
-  analog: only that small plane redraws each second, and only while the
+- **`clock`** — `face`: `headline`, `ring`,
+  `minimal`, `analog`, or the depth clock's own
+  `classic` (with its glow, date pill and audio
+  ring; the first enabled one is drawn). `seconds` (analog:
+  only that small plane redraws each second, and only while the
   desktop is visible), `date`, `weather` (needs the weather plugin and a
-  location), `audio_ring` (depth faces), `ring_progress` = `hour` / `day`,
-  `dial_numbers` (analog). Other clocks redraw once a minute.
-  More faces: `stack` (a stacked card), `shape` (the time in
+  location), `audio_ring` (depth face), `ring_progress` = `hour` / `day`
+  (the ring face's arc, and the minimal clock's percent), `percent`
+  (minimal: how much of the hour or day has passed, under the time),
+  `dial_numbers` (analog). Other clocks redraw once a minute. The
+  `minimal` clock is a simple pill: the date over a huge time, with that
+  percent under it. Its plate is a stadium by default, sized by the
+  stack inside it. Turn `percent` off for just the date and the time.
+  More faces: `shape` (the time in
   `face_options.shape`, which can `spin` a little each minute),
   `dot-matrix` and `pixel` (`square_dots`, `unlit` dots), `boxes` (a digit
   in each `box_shape`, `week_strip`), `hud` (`slant`, `moon`, the part of
-  the day), `numerals` (hands over giant numerals), `orbit`, and
-  `template`: `lines` you write, each `{ text, size, weight, opacity,
-  accent, caps }`, with `{HH}`, `{H}`, `{hh}`, `{h}`, `{mm}`, `{ss}`,
-  `{ampm}`, `{time}`, `{weekday}`, `{wd}`, `{day}`, `{dd}`, `{month}`,
-  `{mon}`, `{MM}`, `{year}`, `{greeting}` and `{daypart}`. The
+  the day), `numerals` (hands over giant numerals), and `orbit`. The
   analog dial takes `analog = { dial, dial_fill, marks (none / dots /
   ticks / numbers), hour_hand (classic / fill / hollow), hand_width,
-  seconds_style (hand / dot), date_style (under / bubble / box),
-  dial_turn }`; the greeting clock takes your own `phrases` and a
-  `subtitle`.
-- **`progress`** — `period` (`hour`, `day`, `week`, `month`, `year`),
-  `style` (`ring`, `wavy-ring`, `bar`, `dots`), `label` (what's left),
-  `thickness`.
-- **`todo`**, **`note`**, **`pomodoro`**, **`quote`**, **`notebook`**
-  (`desktop-productivity`; read from the To-do, Notes and Pomodoro
-  plugins) — to-do: `list` (a list's name, empty = all), `rows`,
-  `show_done`, `checkbox` (a shape), `ruled`, `title`, `add_row`, `width`,
-  `text_size`; a click on a task ticks it. Note: `note` (a title, empty =
-  the latest), `sheet` (`theme`, `pastel`, `paper`, `custom` with
-  `sheet_color`), `ruling` (`plain`, `ruled`, `grid`, `dots`), `lines`,
-  `word_count`. Pomodoro: `style` (`ring`, `dots`), `controls`, `size`;
-  a click starts or pauses it. Quote: `quotes` (`text — author`; empty =
-  152 built-in sayings, each checked against its source and shown with its
-  work when it fits), `every` (`day`, `hour`, `click`), `mark`. Notebook:
-  `tabs`, `tab_shape`.
+  seconds_style (hand / dot), date_style (under / bubble / box / pill),
+  dial_turn, two_tone_hands }` (the `pill` date style writes the date and,
+  when weather is on and known, the weather in pills under the dial).
 - **`date`** — `layout` (`month`, `week`, `agenda`, `tile`), `marker`
   (today's shape), `week_numbers`, `event_dots`, `rows` (agenda). Events
   come from `[calendar]`.
@@ -509,19 +490,13 @@ Kinds:
   `labels`. Sliders: `levels` (`volume`, `brightness`), `vertical`,
   `length`, `thickness`; click or scroll to set. Palette: `swatch`,
   `labels`, `columns`; a click copies the colour.
-- **`pet`**, **`bubbles`**, **`photo`**, **`sticker`** (`desktop-fun`) —
-  the desk cat (`size`, `name`; 12 fps while seen, 2 fps asleep at night,
-  a click pokes it), bubbles (`count`, `min_size`, `max_size`, `speed`,
-  `width`, `height`; 24 fps while seen), a photo frame (`folder`,
-  `minutes`, `crop`, `width`, `height`; a click shows the next) and a
-  sticker (`image`, `size`, `border`: a die-cut outline).
 - **`media`** — `layout` (`vinyl`, `device`, `shaped`, `side-pill`,
   `halftone`, `lyrics`), `size`, `spin` and `grooves` (vinyl), `shapes`
   (the shaped cover's shapes), `dot_pitch` and `dither` (halftone),
   `lines` (lyrics), `controls`. Only while a player is loaded; the record
   turns only while music plays and the desktop shows.
 - **`fetch`**, **`screen-time`**, **`prayer`**, **`search`**, **`glance`**,
-  **`github`**, **`currency`**, **`ai-usage`**, **`games`**
+  **`github`**, **`currency`**, **`ai-usage`**
   (`desktop-info`) — the machine card (`layout` = `terminal`, `rows`,
   `grid`; `logo`, `colors`), screen time (`days`, `apps`; needs the Screen
   time plugin), prayer times (`layout` = `ring`, `list`;
@@ -532,48 +507,34 @@ Kinds:
   `decimals`, `online` (default `false`; from open.er-api.com). AI usage:
   `read_logs` (default `false`; Claude Code's logs in `~/.claude/projects`,
   never sent anywhere), `days`, `budget_millions` (a weekly meter, 0 =
-  none). Games: `count`, `cover` (a shape), `names`; installed Steam
-  games, a click starts one. Network answers are cached in
+  none). Network answers are cached in
   `~/.cache/mandara/desktop-feeds/` (GitHub for six hours, rates for
   twelve) and nothing is fetched while the desktop is covered or locked.
-- **`monitor`** also takes `style` = `meters`, `bars` or `thermals`, with
-  `ring_width`, `wavy`, `dotted`, `start_angle` and `segments`; the
-  **`visualizer`** takes `shape` = `led` (segmented LED meter) and the
-  **`decoration`** `shape` = `tape`.
-- **`monitor`** — `style` = `column` or `gauges` (ring gauges for the
-  readings that are a share, the rest listed under them); `rows` in order
-  (`cpu`, `cpu-graph`, `gpu`, `vram`, `memory`, `swap`, `gpu-power`,
-  `cpu-temp`, `gpu-temp`, `fan`, `battery`, `disk`, `download`, `upload`,
-  `net-graph`; every one but `vram` and `swap` by default; rows the machine
-  can't read are hidden, and the GPU rows show one line per GPU when there
-  are several), `interval_s` (1 … 60, default
-  2), `width` (reference px), `title`. Sampling runs only while a monitor
-  shows on a visible display (not covered by a fullscreen / tiled window,
-  not locked, screens on) and only reads the shown rows; only the values
-  plane redraws. The GPU readings (AMD and Intel from sysfs, NVIDIA from
-  `nvidia-smi`) come from the same sampler as the resources panel, so a
-  card is read once however many of them show.
 - **`weather`** — `layout` = `hero` or `compact`, `location`, `details`
-  (feels like, humidity, wind), `days` (0 … 7 days ahead). From the
-  Weather plugin's forecast; redrawn when it changes.
-- **`world-clock`** — `cities` (names or IANA zones; empty = the World
-  clock plugin's), `offsets` (hours ahead or behind, tomorrow / yesterday),
-  `horizontal`. Redrawn once a minute.
-- **`countdown`** — `title`, `date` (`YYYY-MM-DD`; empty = the next New
-  Year's Day), `show_date`, `count_up` (days since, after the date).
-- **`decoration`** — `shape`: `text` (`text`, `vertical` top-to-bottom
-  columns right to left, `size`, `weight`, `tracking`), `disc`, `circle`,
-  `stripes`, `waves`, `rule`, `frame` (`width`, `height`, `stroke`,
-  `count`); `rotation` in degrees. Drawn once.
-- **`visualizer`** — `shape`: `bars`, `mirrored`, `wave`, `radial`;
-  `bars`, `length` (radial: diameter), `height`, `angle`, `gap`, `fps`
-  (15 … 60, default 30), `silence_s` (freeze and stop listening after this
-  much silence; music starting again resumes it). Listens to the spectrum
-  only while a player is playing and the desktop is visible; its plane is
-  sized to the shape.
-- **`card`** — an interactive card or GPU visualizer on its own small
+  (feels like, humidity, wind), `days` (0 … 7 days ahead). The `hero` card
+  puts the temperature and its icon over the tracked condition, a divider,
+  the details, and a footer with the place and today's high and low;
+  `days` adds the forecast columns under it. From the Weather plugin's
+  forecast; redrawn when it changes.
+- **`world-clock`** — a tonal card with a **World clock** header: its +
+  button opens the widget's Studio settings. `cities` (names or IANA
+  zones, in the order they show; empty = the World clock plugin's; names
+  it cannot find are skipped), `max_cities` (1 … 8, default 4: how many
+  of the list show, in order), `offsets` (hours ahead or behind,
+  tomorrow / yesterday), `horizontal` (the cities side by side under the
+  header instead of one under another). Redrawn once a minute.
+- **`countdown`** — `tiles`: the measures shown, one tile each, from
+  `minutes` (minutes left today, in a scalloped badge whose shape is
+  `badge_shape`), `week` (days to the weekend), `month` (days to the
+  first of next month), `year` (days to the next New Year's Day) and
+  `date` (your own date). Pick one tile, two side by side, or all four
+  period tiles in a grid; it is the same widget either way. A countdown
+  saved before `tiles` existed shows its single `date` tile. The date
+  tile keeps `title`, `date` (`YYYY-MM-DD`; empty = the next New Year's
+  Day), `show_date` and `count_up` (days since, after the date).
+- **`card`** — an interactive card on its own small
   surface (`card`, `options`), drawn by the shell's card host. See
-  [Desktop cards and visualizers](#desktop-cards-and-visualizers).
+  [Desktop cards](#desktop-cards).
 
 The depth clock that predates widgets (`[wallpaper] desktop_clock`,
 `clock_style`, `clock_x` / `clock_y` / `clock_scale`, `show_date`,
@@ -585,7 +546,7 @@ is the source. Those `[wallpaper]` keys are rewritten from it on load.
 [[desktop.widgets.items]]
 id = "clock-1"
 kind = "clock"
-face = "day-block"
+face = "minimal"
 [desktop.widgets.items.place]
 anchor = "top-right"
 x = -0.06
@@ -720,13 +681,12 @@ that missed runs while the machine was off runs once, shortly after the
 shell starts. It never runs in a burst. Turning it on starts the clock. The
 first wallpaper comes one interval later.
 
-## Desktop cards and visualizers
+## Desktop cards
 
 Items of kind `card` (model: `crates/mandara-config/src/desktop_cards.rs`)
 are interactive. Each one is its **own small layer surface** on the Bottom
 layer (`mandara-desktop`). It is sized to the card, never a full-screen one.
-The pointer passes through everywhere outside the card (visualizers take no
-input at all). A surface exists only while its card shows. It is destroyed
+The pointer passes through everywhere outside the card. A surface exists only while its card shows. It is destroyed
 when the card hides. `place.*` works as for every widget (anchor, offset,
 displays, scale, opacity). Cards keep clear of the bar's reserved edge.
 Right-to-left languages mirror the anchor.
@@ -735,32 +695,15 @@ Right-to-left languages mirror the anchor.
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `now-playing`          | album art (decoded at its display size), title, artist, a wavy progress line, previous / play / next, synced lyric lines with the current one glowing. Only while a player is loaded; fades out `grace_s` after it stops. Redraws once a second while playing. | `width` (280–520), `lyric_lines` (0–4), `squiggle`, `grace_s` (0–60, default 8)               |
 | `calendar`             | this month, today highlighted, previous / next / Today, the next `[calendar]` event. Redraws at midnight and when calendars reload.                                                                                                                            | `width` (240–420), `agenda`                                                                   |
-| `wave`                 | a smoothed, mirrored spectrum filling a strip along the anchor's top or bottom edge, accent gradient with a soft glow                                                                                                                                          | `height` (40–320), `glow`, `opacity`                                                          |
-| `framed-bars`          | a bordered glass box of segmented bars with falling peak caps                                                                                                                                                                                                  | `width`, `height`, `bars` (8–96), `opacity`                                                   |
-| `mirrored-bars`        | a full-width strip of bars mirrored round its middle                                                                                                                                                                                                           | `height` (24–200), `bars`, `opacity`                                                          |
 | `plugin:<id>/<widget>` | a third-party plugin's desktop widget, drawn by its `desktop-widget` export on a glass card ([PLUGINS.md](../PLUGINS.md#desktop-widgets))                                                                                                                      | `width` (120–720), `height` (60–640), `numerals`, `calendar`, `language` (told to the plugin) |
-
-`[visualizers]` paces the three visualizers with two keys. `fps` is 15–60,
-default 30. A timer asks for the next frame. The display's refresh never
-drives them. `silence_s` is 1–60, default 5.
-
-They subscribe to the spectrum while a player is _playing_. They also
-subscribe while any unmuted app or game sends audio to a live output sink.
-After `silence_s` of silence, they drop the subscription and stop drawing
-(zero CPU). While playback remains active, a new sound or track wakes them.
-They listen again for 1 s every 30 s (a quiet intro or game menu). A quiet
-subscription is only checked four times a second. It is never drawn at the
-frame rate. Once playback stops, their surface is destroyed after the same
-window.
 
 ```toml
 [[desktop.widgets.items]]
 id = "card-1"
 kind = "card"
-card = "wave"
+card = "now-playing"
 [desktop.widgets.items.options]
-height = 160
-glow = true
+width = 360
 [desktop.widgets.items.place]
 anchor = "bottom"
 ```
@@ -1157,20 +1100,20 @@ vertical positions that were never recorded.
 
 | id                | Look                                                                                                                                                                            | Components     |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `corniche-dusk`   | rose glass pills, headline clock, system monitor, now-playing card                                                                                                              | Classic        |
-| `pharos-ink`      | monochrome hairline bar with mini stats, greeting clock, calendar card                                                                                                          | Minimal        |
-| `montaza-crimson` | red island bar, framed spectrum box, Arabic clock, vertical calligraphy                                                                                                         | Expressive     |
-| `qaitbay-forest`  | green edge frame, giant stacked clock behind the subject, dock now-playing chip                                                                                                 | Material You   |
-| `anfushi-wave`    | ocean micro pill, full-width glowing wave, katakana accent                                                                                                                      | Expressive     |
-| `night-frame`     | violet side bar with screen frame, greeting, calendar card, mirrored bars                                                                                                       | Brutalist soft |
+| `corniche-dusk`   | rose glass pills, headline clock, now-playing card                                                                                                              | Classic        |
+| `pharos-ink`      | monochrome hairline bar with mini stats, clock, calendar card                                                                                                          | Minimal        |
+| `montaza-crimson` | red island bar, Arabic clock                                                                                                         | Expressive     |
+| `qaitbay-forest`  | green edge frame, giant depth clock behind the subject, dock now-playing chip                                                                                                 | Material You   |
+| `anfushi-wave`    | ocean micro pill                                                                                                                      | Expressive     |
+| `night-frame`     | violet side bar with screen frame, calendar card                                                                                                       | Brutalist soft |
 | `redmond`         | a Windows 11-style desktop: the _Taskbar_ style (launcher and apps centred, stacked clock), notifications bottom right, the launcher's drawer from the bottom, no dock, light   | Minimal        |
 | `cupertino`       | a macOS-style desktop: a slim top menu bar (launcher, focused app, status items, clock), the magnifying dock, a Spotlight-style search (Beacon), notifications top right, light | Classic        |
-| `corniche-frame`  | the _Expressive_ style in a framed screen, day-block clock, glowing wave                                                                                                        | Expressive     |
+| `corniche-frame`  | the _Expressive_ style in a framed screen                                                                                                        | Expressive     |
 | `raml-line`       | the _Raml Tram_ style, split-flap clock, now-playing card                                                                                                                       | Material You   |
 | `lighthouse-rail` | the _Rail_ style only, giant numerals, calendar card                                                                                                                            | Expressive     |
-| `phosphor`        | the _System monitor_ style in monospace, pixel clock, system monitor column                                                                                                     | Brutalist soft |
+| `phosphor`        | the _System monitor_ style in monospace, pixel clock                                                                                                     | Brutalist soft |
 | `pharos-lantern`  | the _Pharos Beam_ style, ring clock                                                                                                                                             | Expressive     |
-| `stanley-arches`  | the _Stanley Bridge_ style, analog clock, mirrored bars                                                                                                                         | Material You   |
+| `stanley-arches`  | the _Stanley Bridge_ style, analog clock                                                                                                                         | Material You   |
 | `souk-tiles`      | the _Tile dock_ style, a clock of boxes, light                                                                                                                                  | Classic        |
 | `sea-glass`       | the _Segmented_ style (no bar, only islands), orbit clock, music and calendar cards                                                                                             | Expressive     |
 | `library-desk`    | the _Productive_ bar at the bottom (tasks, notes, focus timer), minimal clock, calendar, light                                                                                  | Minimal        |
@@ -1226,8 +1169,7 @@ look file carries no assets. It carries nothing personal. Its colours are
 a seed, a built-in theme or the _wallpaper colors_ flag. The importer's own
 wallpaper drives it. A wallpaper path is never written. It carries no file
 paths, commands, output names, pinned apps, plugin settings or credentials.
-It carries only portable desktop widgets. Those are clocks, monitors,
-decorations, visualizers, dates, progress and the built-in cards, on every
+It carries only portable desktop widgets. Those are clocks, dates and the built-in cards, on every
 display.
 
 On import, a file is refused in several cases. It is refused when it is

@@ -16,11 +16,6 @@ pub struct RasterEffects {
 }
 
 impl RasterEffects {
-    pub(in crate::backdrop::widgets) fn cached_bytes(&self) -> usize {
-        self.source.as_ref().map_or(0, |image| image.data().len())
-            + self.mask.as_ref().map_or(0, |image| image.data().len())
-            + self.line.capacity() * std::mem::size_of::<[u32; 4]>()
-    }
     pub fn paint(
         &mut self,
         target: &mut PixmapMut<'_>,

@@ -1,5 +1,5 @@
-//! The feeds behind the GitHub, exchange rate, AI usage and games
-//! widgets, fetched off the UI thread and cached: network answers on disk
+//! The feeds behind the GitHub, exchange rate and AI usage widgets,
+//! fetched off the UI thread and cached: network answers on disk
 //! too (a restart doesn't ask again), each kept for its time to live.
 //! Nothing is asked for while no such widget is placed, or while the
 //! desktop can't be seen.
@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use chrono::NaiveDate;
 use gpui::{App, Global};
-use mandara_services::desktop_feeds::{self as feeds, ContributionDay, DayTokens, Rates, SteamGame};
+use mandara_services::desktop_feeds::{self as feeds, ContributionDay, DayTokens, Rates};
 
 use crate::backdrop::widgets::Feed;
 
@@ -18,7 +18,6 @@ use crate::backdrop::widgets::Feed;
 const GITHUB_TTL: Duration = Duration::from_secs(6 * 3600);
 const RATES_TTL: Duration = Duration::from_secs(12 * 3600);
 const AI_TTL: Duration = Duration::from_secs(300);
-const GAMES_TTL: Duration = Duration::from_secs(600);
 /// After a failure, wait this long before asking again.
 const RETRY: Duration = Duration::from_secs(900);
 
@@ -52,7 +51,6 @@ struct Feeds {
     rates: HashMap<String, Entry<Rates>>,
     ai: Entry<BTreeMap<NaiveDate, DayTokens>>,
     ai_cache: Arc<Mutex<feeds::UsageCache>>,
-    games: Entry<Vec<SteamGame>>,
 }
 
 impl Global for Feeds {}
@@ -195,16 +193,6 @@ pub fn ai_usage(days: u32, fetch: bool, cx: &mut App) -> Feed<BTreeMap<NaiveDate
     state(cx).ai.feed()
 }
 
-/// Installed Steam games, most recently played first.
-pub fn games(fetch: bool, cx: &mut App) -> Feed<Vec<SteamGame>> {
-    let s = state(cx);
-    if fetch && s.games.due(GAMES_TTL) {
-        s.games.loading = true;
-        spawn(cx, || Ok(feeds::steam_games()), |f, r| finish(&mut f.games, r));
-    }
-    state(cx).games.feed()
-}
-
 /// Forgets what every feed fetched, so the next look asks again (a
 /// widget's Refresh).
 pub fn refresh(cx: &mut App) {
@@ -216,6 +204,5 @@ pub fn refresh(cx: &mut App) {
         e.at = None;
     }
     s.ai.at = None;
-    s.games.at = None;
     crate::backdrop::refresh(cx);
 }

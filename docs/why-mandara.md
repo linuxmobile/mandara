@@ -8,7 +8,7 @@ There's no QML, JavaScript runtime, Python, or shell-script glue. It's one GPU-r
 
 Mandara stays light: plugin data loads lazily, workers stay bounded, and caches are released explicitly. See the [measurements and current resource limits](performance.md) and this build's line count/hashes in the [build fingerprint](building.md#build-fingerprint).
 
-- 100 % Rust in one binary, with 84 built-in plugins. Third-party plugins run in sandboxed WebAssembly from a GitHub marketplace or a folder.
+- 100 % Rust in one binary, with 79 built-in plugins. Third-party plugins run in sandboxed WebAssembly from a GitHub marketplace or a folder.
 - All ten compositors above, first-class, non-destructively configured.
 - Complete: bar, dock, launcher, notifications, lock screen, login manager, wallpaper engine, sound mixer, and a drag-and-drop app installer/uninstaller.
 - Built-in [wallpaper generator](wallpapers.md#wallpaper-generator): twelve styles, up to 8K, smallest lossless files, seamless video loops, pure Rust.

@@ -1,6 +1,6 @@
-//! Pictures for the painted desktop widgets: app icons, your avatar,
-//! photos and stickers, decoded off the UI thread at the size they are
-//! drawn and kept while a widget shows them.
+//! Pictures for the painted desktop widgets: app icons, your avatar and
+//! media art, decoded off the UI thread at the size they are drawn and
+//! kept while a widget shows them.
 //!
 //! The wallpaper canvas paints from [`crate::backdrop::widgets::WidgetData`];
 //! a picture that isn't decoded yet is left out of the scene and the scene
@@ -9,7 +9,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use gpui::{App, Global};
 
@@ -18,16 +17,10 @@ use crate::backdrop::widgets::layout::Picture;
 /// Pictures larger than this many px on their longest side are never
 /// decoded (a widget is never that big).
 const MAX_EDGE_PX: u32 = 2048;
-/// Folders of pictures are listed again this often while shown.
-const FOLDER_TTL: Duration = Duration::from_secs(300);
-/// Picture files a photo frame shows.
-const PICTURE_EXTENSIONS: [&str; 5] = ["png", "jpg", "jpeg", "webp", "svg"];
-
 #[derive(Default)]
 struct Pictures {
     ready: HashMap<(PathBuf, u32), Option<Picture>>,
     loading: HashSet<(PathBuf, u32)>,
-    folders: HashMap<PathBuf, (Instant, Vec<PathBuf>)>,
     /// Installed apps: desktop id → (name, icon file).
     apps: Option<Arc<HashMap<String, (String, Option<PathBuf>)>>>,
     apps_loading: bool,
@@ -81,23 +74,6 @@ pub fn retain_asked(cx: &mut App) {
     let s = cx.global_mut::<Pictures>();
     let asked = std::mem::take(&mut s.asked);
     s.ready.retain(|k, _| asked.contains(k));
-}
-
-/// Picture files in `folder`, sorted by name (listed again every few
-/// minutes).
-pub fn folder_pictures(folder: &Path, cx: &mut App) -> Vec<PathBuf> {
-    let s = state(cx);
-    if let Some((at, list)) = s.folders.get(folder)
-        && at.elapsed() < FOLDER_TTL
-    {
-        return list.clone();
-    }
-    let mut list: Vec<PathBuf> = std::fs::read_dir(folder)
-        .map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|e| PICTURE_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))).collect())
-        .unwrap_or_default();
-    list.sort();
-    s.folders.insert(folder.to_path_buf(), (Instant::now(), list.clone()));
-    list
 }
 
 /// The installed apps (desktop id → name, icon file), once listed; the

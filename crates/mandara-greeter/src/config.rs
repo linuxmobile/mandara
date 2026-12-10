@@ -1582,7 +1582,7 @@ mod tests {
         assert!(cfg.widgets.weather.is_none());
         assert!(matches!(&cfg.widgets.items[0].kind, mandara_config::desktop_widgets::WidgetKind::Clock(c) if c.face == mandara_config::desktop_widgets::ClockFace::Word));
         let mut private = cfg;
-        private.widgets.items.push(mandara_config::desktop_widgets::DesktopWidget { kind: mandara_config::desktop_widgets::WidgetKind::Note(Default::default()), ..Default::default() });
+        private.widgets.items.push(mandara_config::desktop_widgets::DesktopWidget { kind: mandara_config::desktop_widgets::WidgetKind::Media(Default::default()), ..Default::default() });
         let parsed = GreeterConfig::parse(&private.to_toml()).unwrap();
         assert_eq!(parsed.widgets.items.len(), 1);
     }

@@ -1,40 +1,34 @@
 //! Studio → Themes: the live preview, the looks gallery, the theme gallery
 //! (`themes_page.rs`), the Cursors and Icons tabs (`cursor_page.rs`, `icons_page.rs`)
-//! and the color / style settings, plus the desktop cards / GPU
-//! visualizers.
+//! and the color / style settings, plus the desktop cards.
 //!
 //! * **Looks** — the built-in one-click looks (`mandara_config::looks`):
 //!   bar or bar style preset, desktop widgets and cards, an HCT palette
 //!   generated from an OKLCH seed, typography and the radius / opacity
 //!   scale; then your own (`looks_yours.rs`). Each tile is a live mock
-//!   drawn from the look's own palette (a handful of quads; only a text
-//!   decoration is painted, once, and cached). Previews are the default.
-//!   Applying one from your own setup first saves that setup as the
-//!   "Before looks" profile; "Restore my look" brings it back (and the
-//!   Profiles page's undo history covers every step).
-//! * **Desktop cards & visualizers** — the five card kinds of
+//!   drawn from the look's own palette (a handful of quads). Previews are
+//!   the default. Applying one from your own setup first saves that setup
+//!   as the "Before looks" profile; "Restore my look" brings it back (and
+//!   the Profiles page's undo history covers every step).
+//! * **Desktop cards** — the card kinds of
 //!   `mandara_config::desktop_cards`, each on its own small surface; turn
-//!   one on and pick where it sits (shown on Studio → Desktop → Cards &
-//!   visualizers; they are items of the widgets' shared list).
+//!   one on and pick where it sits (shown on Studio → Desktop → Cards;
+//!   they are items of the widgets' shared list).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::hash::{Hash as _, Hasher as _};
-use std::sync::Arc;
 
-use gpui::{AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, RenderImage, SharedString, StatefulInteractiveElement, Styled, StyledImage as _, div, img, prelude::FluentBuilder as _, px};
-use mandara_config::desktop_cards::{self as dc, CALENDAR, FRAMED_BARS, MIRRORED_BARS, NOW_PLAYING, WAVE};
-use mandara_config::desktop_widgets::{Anchor, ClockFace, Placement, WidgetKind, ranges};
-use mandara_config::looks::{self, LOOKS, LookDef, LookOptions, LookVisualizer};
+use gpui::{AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder as _, px};
+use mandara_config::desktop_cards::{self as dc, CALENDAR, NOW_PLAYING};
+use mandara_config::desktop_widgets::Anchor;
+use mandara_config::looks::{self, LOOKS, LookDef, LookOptions};
 use mandara_config::user_looks::UserLook;
 use mandara_config::{BarLayout, BarPosition, ShellConfig};
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk, tr};
 use mandara_theme::MandaraPalette;
-use mandara_ui::backdrop::paint::FontNames;
 use mandara_ui::bidi::Bidi as _;
 use mandara_ui::icons::icon;
-use mandara_ui::lock::paint::TextPainter;
 use mandara_ui::state::update_config;
 
 use std::rc::Rc;
@@ -65,29 +59,16 @@ const THUMB_MICRO_W_PX: f32 = 36.0;
 const THUMB_CLOCK_PX: f32 = 20.0;
 const THUMB_CARD: (f32, f32) = (62.0, 22.0);
 const THUMB_CALENDAR_PX: f32 = 34.0;
-const THUMB_MONITOR: (f32, f32) = (26.0, 3.0);
-const THUMB_WAVE_BARS: usize = 36;
-const THUMB_WAVE_H_PX: f32 = 16.0;
-const THUMB_BOX: (f32, f32) = (46.0, 26.0);
 const THUMB_INSET_PX: f32 = 8.0;
-const THUMB_DECOR_PX: f32 = 9.0;
-/// The decoration strip on the tile's end edge (logical px) and the
-/// density it is painted at.
-const THUMB_DECOR_STRIP_W_PX: f32 = 22.0;
-const THUMB_DECOR_DENSITY: f32 = 2.0;
 /// Background: how much of the accent tints the mock's sky.
 const SKY_TINT: f32 = 0.35;
-const WAVE_SHAPE: [f32; 8] = [0.3, 0.55, 0.9, 0.7, 1.0, 0.6, 0.8, 0.4];
 /// A look card's palette dots.
 const LOOK_DOT_PX: f32 = DIM_10_PX;
 
 /// The card kinds offered, with their label and description.
-const CARDS: [(&str, &str, &str); 5] = [
+const CARDS: [(&str, &str, &str); 2] = [
     (NOW_PLAYING, tk("Now playing"), tk("Album art, title, a wavy progress line, controls and synced lyrics; shown while music plays")),
     (CALENDAR, tk("Calendar"), tk("This month with today marked, month paging and your next event")),
-    (WAVE, tk("Glowing wave"), tk("A smoothed spectrum along the screen edge, with a soft glow; only while music plays")),
-    (FRAMED_BARS, tk("Framed bars"), tk("A box of segmented bars, like a hardware spectrum display")),
-    (MIRRORED_BARS, tk("Mirrored bars"), tk("A full-width strip of bars mirrored round its middle")),
 ];
 const CARD_ANCHORS: [(Anchor, &str); 9] = [
     (Anchor::TopLeft, tk("Top left")),
@@ -100,7 +81,6 @@ const CARD_ANCHORS: [(Anchor, &str); 9] = [
     (Anchor::Bottom, tk("Bottom")),
     (Anchor::BottomRight, tk("Bottom right")),
 ];
-const STRIP_ANCHORS: [(Anchor, &str); 2] = [(Anchor::Top, tk("Top edge")), (Anchor::Bottom, tk("Bottom edge"))];
 
 /// A look's blurb in the interface language (the English text lives in
 /// `mandara_config::looks`; these mark it for translation).
@@ -112,31 +92,31 @@ fn components_line(look: &LookDef) -> String {
 fn blurb(look: &LookDef) -> String {
     let key = match look.id {
         "corniche-dusk" => {
-            tk("Rose evening glass: headline clock, system monitor, media card and glass pills.")
+            tk("Rose evening glass: headline clock, media card and glass pills.")
         }
         "pharos-ink" => {
-            tk("Monochrome ink: a hairline bar dense with stats, a greeting and a calendar.")
+            tk("Monochrome ink: a hairline bar dense with stats, a minimal clock and a calendar.")
         }
         "montaza-crimson" => {
-            tk("Bold palace red: a framed spectrum box, an Arabic clock and calligraphy.")
+            tk("Bold palace red: a classic clock behind the subject.")
         }
         "qaitbay-forest" => {
-            tk("Deep green: a giant stacked clock behind the subject and a dock media chip.")
+            tk("Deep green: a giant classic clock behind the subject and a dock media chip.")
         }
         "anfushi-wave" => {
-            tk("Open sea: a full-width glowing wave, a katakana accent and one tiny pill.")
+            tk("Open sea: one tiny pill clock in the middle.")
         }
         "night-frame" => {
-            tk("Midnight violet: a side bar framing the screen, a greeting, calendar and bars.")
+            tk("Midnight violet: a side bar framing the screen, a minimal clock and a calendar.")
         }
         "redmond" => tk("A Windows 11-style desktop: a centred taskbar with your apps, a stacked clock, notifications in the corner and no dock."),
         "cupertino" => tk("A macOS-style desktop: a slim menu bar on top, a magnifying dock below and a Spotlight-style search."),
-        "corniche-frame" => tk("Expressive: the whole screen framed, round buttons, a scalloped rail and a day-block clock over a glowing wave."),
+        "corniche-frame" => tk("Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock."),
         "raml-line" => tk("A tram line of flower stops along the top and down the left, a split-flap clock and the music card."),
         "lighthouse-rail" => tk("Only a wide rail of flower buttons in a coral screen frame, giant numerals and a calendar."),
-        "phosphor" => tk("Terminal green: a monospace status line of stat blocks, a pixel clock and a system monitor column."),
+        "phosphor" => tk("Terminal green: a monospace status line of stat blocks and a pixel clock."),
         "pharos-lantern" => tk("Amber light: a lantern of scalloped buttons hanging from the top and a ring clock in the middle."),
-        "stanley-arches" => tk("Three floating docks along the bottom like a bridge's arches, an analog clock and mirrored bars."),
+        "stanley-arches" => tk("Three floating docks along the bottom like a bridge's arches and an analog clock."),
         "souk-tiles" => tk("Bright spice colours: one island of big squircle tiles at the bottom and a clock of boxes."),
         "sea-glass" => tk("No bar, only islands: rows of connected tiles floating under the top edge, an orbit clock, music and a calendar."),
         "library-desk" => tk("Paper and ink for focused work: the productive bar at the bottom with tasks, notes and a focus timer."),
@@ -151,45 +131,6 @@ thread_local! {
     /// Each look's palette (dark), generated from its seed the first time
     /// its card shows.
     static PALETTES: RefCell<Vec<Option<MandaraPalette>>> = const { RefCell::new(Vec::new()) };
-    /// Each look's decoration as the desktop paints it (Arabic joined and
-    /// turned, kana upright), keyed by look, fonts and colour; and the
-    /// painter that drew them.
-    static DECORATIONS: RefCell<DecorationCache> = RefCell::new((None, HashMap::new()));
-}
-
-/// The painter and the decoration images it drew, by key.
-type DecorationCache = (Option<TextPainter>, HashMap<u64, Arc<RenderImage>>);
-
-/// The look's text decoration drawn by the shell's own painters, sized for
-/// the tile's end-edge strip.
-fn decoration_image(look: &LookDef, lp: &MandaraPalette, cfg: &ShellConfig) -> Option<Arc<RenderImage>> {
-    let mut w = look.widgets().into_iter().find(|w| matches!(w.kind, WidgetKind::Decoration(_)))?;
-    let WidgetKind::Decoration(d) = &w.kind else { return None;
-    };
-    let size = ((THUMB_DECOR_STRIP_W_PX * THUMB_DECOR_DENSITY) as u32, (THUMB_H_PX * THUMB_DECOR_DENSITY) as u32);
-    // The tile's text size on a frame `size.1` tall.
-    let scale = THUMB_DECOR_PX * THUMB_DECOR_DENSITY / (d.size.max(1.0) * size.1 as f32 / ranges::REFERENCE_HEIGHT_PX);
-    // Same edge as on the desktop, so the sideways turn matches.
-    w.place = Placement { anchor: w.place.anchor, scale, opacity: w.place.opacity, ..Placement::default() };
-    let t = &cfg.typography;
-    let fonts = FontNames::new(look.ui_font, look.display_font, &t.arabic_font, &t.mono_font);
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    (look.id, &fonts, lp.primary.to_rgba8(), format!("{w:?}")).hash(&mut h);
-    let key = h.finish();
-    DECORATIONS.with(|cache| {
-        let mut cache = cache.borrow_mut();
-        let (painter, images) = &mut *cache;
-        if let Some(i) = images.get(&key) {
-            return Some(i.clone());
-        }
-        let text = painter.get_or_insert_with(TextPainter::new);
-        text.set_arabic_font(&t.arabic_font);
-        let rgba = mandara_ui::backdrop::widgets::thumbnail(&w, size, &fonts, lp.primary, text)?;
-        text.release_glyphs();
-        let image = mandara_ui::backdrop::widgets::render_image(rgba);
-        images.insert(key, image.clone());
-        Some(image)
-    })
 }
 
 /// One of your Looks' palette: its own colour source when it changed the
@@ -294,9 +235,8 @@ fn look_palette(i: usize) -> MandaraPalette {
     })
 }
 
-/// A cheap live mock of a look, drawn with its own palette (its text
-/// decoration painted like the desktop's).
-fn thumbnail(look: &LookDef, lp: &MandaraPalette, cfg: &ShellConfig) -> AnyElement {
+/// A cheap live mock of a look, drawn with its own palette.
+fn thumbnail(look: &LookDef, lp: &MandaraPalette) -> AnyElement {
     let bar_fill = lp.surface_container_high.hsla();
     let accent = lp.primary.hsla();
     let side = look.position().is_vertical();
@@ -346,34 +286,13 @@ fn thumbnail(look: &LookDef, lp: &MandaraPalette, cfg: &ShellConfig) -> AnyEleme
     }
     let left0 = if side { THUMB_SIDE_PX + THUMB_INSET_PX } else { THUMB_INSET_PX };
     // The clock.
-    if let Some((face, anchor)) = look.clock {
-        let text: SharedString = match face {
-            ClockFace::Stacked => "12\n45".into(),
-            ClockFace::Greeting => "Hello".into(),
-            _ => "12:45".into(),
-        };
+    if let Some((_, anchor)) = look.clock {
+        let text: SharedString = "12:45".into();
         let (fx, fy) = anchor.fraction();
         let el = div().absolute().text_size(px(THUMB_CLOCK_PX)).font_weight(FontWeight::BOLD).text_color(lp.on_surface.with_alpha(if look.depth { ALPHA_75 } else { 1.0 }).hsla()).child(text);
         let el = if fx < 0.25 { el.left(px(left0)) } else if fx > 0.75 { el.right(px(THUMB_INSET_PX)) } else { el.left_0().right_0().row().justify_center() };
         let el = if fy < 0.25 { el.top(px(THUMB_INSET_PX * 2.0)) } else if fy > 0.75 { el.bottom(px(THUMB_INSET_PX)) } else { el.top(px(THUMB_H_PX / 2.0 - THUMB_CLOCK_PX)) };
         root = root.child(el);
-    }
-    if look.monitor.is_some() {
-        root = root.child(
-            div()
-                .absolute()
-                .left(px(left0))
-                .top(px(THUMB_H_PX / 2.0))
-                .row()
-                .flex_col()
-                .gap(px(THUMB_MONITOR.1))
-                .children((0..4).map(|i| {
-                    div().w(px(THUMB_MONITOR.0 - i as f32 * 4.0)).h(px(THUMB_MONITOR.1)).rounded_full().bg(lp.on_surface.with_alpha(ALPHA_50).hsla())
-                })),
-        );
-    }
-    if let Some(image) = decoration_image(look, lp, cfg) {
-        root = root.child(img(image).absolute().top_0().right(px(THUMB_INSET_PX)).w(px(THUMB_DECOR_STRIP_W_PX)).h(px(THUMB_H_PX)).object_fit(gpui::ObjectFit::Fill));
     }
     if look.now_playing.is_some() {
         root = root.child(div().absolute().left(px(left0)).bottom(px(THUMB_INSET_PX)).w(px(THUMB_CARD.0)).h(px(THUMB_CARD.1)).rounded(px(RADIUS_6_PX)).bg(lp.surface_container.hsla()).p(px(SPACE_3_PX)).row().gap(px(SPACE_3_PX)).child(div().size(px(THUMB_CARD.1 - SPACE_3_PX * 2.0)).rounded(px(RADIUS_3_PX)).bg(accent)));
@@ -381,17 +300,6 @@ fn thumbnail(look: &LookDef, lp: &MandaraPalette, cfg: &ShellConfig) -> AnyEleme
     if look.calendar.is_some() {
         root = root.child(div().absolute().right(px(THUMB_INSET_PX)).top(px(THUMB_INSET_PX * 2.0)).size(px(THUMB_CALENDAR_PX)).rounded(px(RADIUS_6_PX)).bg(lp.surface_container.hsla()).p(px(SPACE_4_PX)).child(div().size(px(SPACE_6_PX)).rounded_full().bg(accent)));
     }
-    let bars = |n: usize, h: f32| (0..n).map(move |i| WAVE_SHAPE[i % WAVE_SHAPE.len()] * h);
-    root = match look.visualizer {
-        LookVisualizer::None => root,
-        LookVisualizer::Wave => root.child(div().absolute().left_0().right_0().bottom_0().h(px(THUMB_WAVE_H_PX)).ltr_row().items_end().children(bars(THUMB_WAVE_BARS, THUMB_WAVE_H_PX).map(|h| {
-                    div().flex_1().h(px(h)).bg(lp.primary.with_alpha(ALPHA_75).hsla())
-                }))),
-        LookVisualizer::Mirrored => root.child(div().absolute().left(px(left0)).right(px(THUMB_FRAME_PX * 2.0)).bottom(px(THUMB_FRAME_PX * 2.0)).h(px(THUMB_WAVE_H_PX)).ltr_row().items_center().gap(px(1.0)).children(bars(THUMB_WAVE_BARS, THUMB_WAVE_H_PX).map(|h| div().flex_1().h(px(h)).rounded_full().bg(accent)))),
-        LookVisualizer::Framed => root.child(
-            div().absolute().left(px(left0)).bottom(px(THUMB_INSET_PX)).w(px(THUMB_BOX.0)).h(px(THUMB_BOX.1)).rounded(px(RADIUS_4_PX)).border_1().border_color(lp.on_surface.with_alpha(ALPHA_30).hsla()).p(px(SPACE_3_PX)).ltr_row().items_end().gap(px(1.0)).children(bars(8, THUMB_BOX.1 - SPACE_3_PX * 2.0).map(|h| div().flex_1().h(px(h)).bg(accent))),
-        ),
-    };
     root.into_any_element()
 }
 
@@ -567,17 +475,16 @@ impl StudioView {
     fn looks_list(&self, cfg: &ShellConfig, p: &MandaraPalette, yours: &[UserLook]) -> AnyElement {
         let active = cfg.looks.active.as_str();
         let keep = cfg.looks.keep_components;
-        let snapshot = std::sync::Arc::new(cfg.clone());
         let own = yours.iter().enumerate().filter_map(|(i, mine)| {
             let parent = mine.parent()?;
             let view = user_view(mine, parent);
             let lp = user_palette(mine);
-            let (cfg, tip_palette, apply) = (snapshot.clone(), lp.clone(), mine.clone());
+            let (tip_palette, apply) = (lp.clone(), mine.clone());
             let line = format!("{} · {}", t("Yours"), tf("From {look}", &[("look", &parent.name)]));
             Some(
                 swatch_list::row(("look-row-yours", i), &lp, mine.name.clone().into(), Some(parent.display_font.into()), line, mine.id == active, p)
                     .tooltip(swatch_list::preview_tip(p, move || {
-                    div().w(px(swatch_list::TIP_MOCK_W_PX)).child(thumbnail(&view, &tip_palette, &cfg)).into_any_element()
+                    div().w(px(swatch_list::TIP_MOCK_W_PX)).child(thumbnail(&view, &tip_palette)).into_any_element()
                 }))
                     .on_click(move |_: &ClickEvent, _, cx| super::looks_yours::apply(&apply, cx))
                     .into_any_element(),
@@ -585,13 +492,12 @@ impl StudioView {
         });
         let rows = LOOKS.iter().enumerate().map(|(i, look)| {
             let lp = look_palette(i);
-            let cfg = snapshot.clone();
             let tip_palette = lp.clone();
             // Its line says which component designs it brings along.
             let line = if keep { blurb(look) } else { format!("{} · {}", components_line(look), blurb(look)) };
             swatch_list::row(("look-row", i), &lp, look.name.into(), Some(look.display_font.into()), line, look.id == active, p)
                 .tooltip(swatch_list::preview_tip(p, move || {
-                div().w(px(swatch_list::TIP_MOCK_W_PX)).child(thumbnail(look, &tip_palette, &cfg)).into_any_element()
+                div().w(px(swatch_list::TIP_MOCK_W_PX)).child(thumbnail(look, &tip_palette)).into_any_element()
             }))
                 .on_click(move |_: &ClickEvent, _, cx| apply_look(look, cx))
                 .into_any_element()
@@ -619,7 +525,7 @@ impl StudioView {
         for (i, look) in LOOKS.iter().enumerate() {
             let on = look.id == active;
             // Off screen, a card is its frame and words only: its palette,
-            // mock, decoration and display face come when it scrolls in.
+            // mock and display face come when it scrolls in.
             let key = look.id;
             let lp = shown(key).then(|| look_palette(i));
             let dot = |c: mandara_theme::Color| div().size(px(LOOK_DOT_PX)).rounded_full().bg(c.hsla());
@@ -649,7 +555,7 @@ impl StudioView {
                     .bg(if on { p.primary_container.hsla() } else { p.surface_container_low.hsla() })
                     .hover(|s| s.bg(p.surface_container_high.hsla()))
                     .child(match &lp {
-                        Some(lp) => thumbnail(look, lp, cfg),
+                        Some(lp) => thumbnail(look, lp),
                         None => placeholder(p),
                     })
                     .child(visibility_probe(key.to_string()))
@@ -708,7 +614,7 @@ impl StudioView {
                     .bg(if on { p.primary_container.hsla() } else { p.surface_container_low.hsla() })
                     .hover(|s| s.bg(p.surface_container_high.hsla()))
                     .child(match &lp {
-                        Some(lp) => thumbnail(look, lp, cfg),
+                        Some(lp) => thumbnail(look, lp),
                         None => placeholder(p),
                     })
                     .child(visibility_probe(key))
@@ -749,13 +655,10 @@ impl StudioView {
             let placed = cfg.desktop.widgets.items.iter().find(|w| dc::as_card(w).is_some_and(|c| c.card == card_id));
             let on = placed.is_some_and(|w| w.enabled);
             let anchor = placed.map(|w| w.place.anchor);
-            let strip = matches!(card_id, WAVE | MIRRORED_BARS);
             let default_anchor = match card_id {
                 CALENDAR => Anchor::TopRight,
-                WAVE | MIRRORED_BARS => Anchor::Bottom,
                 _ => Anchor::BottomLeft,
             };
-            let anchors: &[(Anchor, &str)] = if strip { &STRIP_ANCHORS } else { &CARD_ANCHORS };
             let toggle = chip(SharedString::from(format!("card-{card_id}")), if on { t("On") } else { t("Off") }, on, p).on_click(move |_, _, cx| {
                 update_config(cx, move |c| {
                     dc::set_card(&mut c.desktop.widgets, card_id, (!on).then_some(anchor.unwrap_or(default_anchor)))
@@ -763,7 +666,7 @@ impl StudioView {
             });
             let mut chips = div().row().flex_wrap().gap(px(SPACE_6_PX));
             if on {
-                for (a, label) in anchors.iter().copied() {
+                for (a, label) in CARD_ANCHORS.iter().copied() {
                     chips = chips.child(chip(SharedString::from(format!("card-{card_id}-{a:?}")), tr(label), anchor == Some(a), p).on_click(move |_, _, cx| {
                         update_config(cx, move |c| {
                                 dc::set_card(&mut c.desktop.widgets, card_id, Some(a))
@@ -787,7 +690,7 @@ impl StudioView {
             div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Cards keep clear of the bar's edge automatically."))
         });
         super::launcher_page::page_section(
-            section_head(t("Desktop cards & visualizers"), t("Each one is its own small surface, created only while it shows; visualizers listen only while music plays and stop after a moment of silence."), vec![], display, p),
+            section_head(t("Desktop cards"), t("Each one is its own small surface, created only while it shows."), vec![], display, p),
             [card(p).child(list).children(side_note).into_any_element()],
         )
     }

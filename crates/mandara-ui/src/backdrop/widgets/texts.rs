@@ -1,12 +1,12 @@
 //! The texts of the weather, world clock and countdown widgets at a moment,
 //! in each widget's language, digits and calendar ([`super::lingo`]).
 
-use chrono::{DateTime, Datelike as _, Local, NaiveDate, Offset as _, Utc};
-use mandara_config::desktop_widgets::{CountdownWidget, WeatherWidget, WorldClockWidget, ranges};
-use mandara_i18n::tk;
+use chrono::{DateTime, Datelike as _, Local, NaiveDate, Offset as _, Timelike as _, Utc, Weekday};
+use mandara_config::desktop_widgets::{CountdownMeasure, CountdownWidget, WeatherWidget, WorldClockWidget};
+use mandara_i18n::{fill, tk};
 use mandara_services::world_clock as wc;
 
-use super::layout::{CityLine, CountdownStrings, WeatherStrings};
+use super::layout::{CityLine, CountdownStrings, CountdownTileStrings, WeatherStrings};
 use super::lingo::{self, Lingo};
 use super::{Forecast, WidgetScene};
 
@@ -40,8 +40,13 @@ pub fn weather(w: &WeatherWidget, scene: &WidgetScene, now: &DateTime<Local>) ->
         .take(w.days() as usize)
         .map(|(d, icon, min, max)| (l.date(d, "%a"), *icon, format!("{} {}", deg(*max), deg(*min))))
         .collect();
+    let today_range = f.days.iter().find(|(date, ..)| *date == today).map(|(_, _, min, max)| (*min, *max));
     WeatherStrings {
-        today: f.days.iter().find(|(date, ..)| *date == today).map(|(_, _, min, max)| (*min, *max)),
+        today: today_range,
+        range: today_range
+            .filter(|(lo, hi)| lo.is_finite() && hi.is_finite() && lo <= hi)
+            .map(|(lo, hi)| format!("{} / {}", deg(hi), deg(lo)))
+            .unwrap_or_default(),
         icon: f.icon,
         temp: deg(f.temp),
         condition: l.word(&f.condition),
@@ -66,7 +71,14 @@ fn offset(l: &Lingo, seconds: i32) -> String {
     l.digits(text)
 }
 
-/// The world clock's cities at `now`.
+/// The world clock card's title, in the widget's language.
+pub fn world_title(w: &WorldClockWidget, scene: &WidgetScene) -> String {
+    Lingo::of(&w.locale, scene.rtl).word(tk("World clock"))
+}
+
+/// The world clock's cities at `now`: the first [`WorldClockWidget::max_cities`]
+/// that resolve (unknown and repeated names are skipped, so a typo'd city
+/// never takes a slot from a real one).
 pub fn cities(w: &WorldClockWidget, scene: &WidgetScene, now: &DateTime<Local>) -> Vec<CityLine> {
     let l = Lingo::of(&w.locale, scene.rtl);
     let entries = if w.cities.is_empty() { &scene.world_cities } else { &w.cities };
@@ -81,7 +93,7 @@ pub fn cities(w: &WorldClockWidget, scene: &WidgetScene, now: &DateTime<Local>) 
             seen.push(p.key.clone());
             fresh
         })
-        .take(ranges::WORLD_CLOCK_CITIES)
+        .take(w.max_cities())
         .map(|p| {
             let there = utc.with_timezone(&p.tz);
             let shift = there.offset().fix().local_minus_utc() - here;
@@ -111,24 +123,73 @@ pub fn countdown_target(c: &CountdownWidget, today: NaiveDate) -> NaiveDate {
     NaiveDate::parse_from_str(c.date.trim(), "%Y-%m-%d").ok().unwrap_or_else(|| NaiveDate::from_ymd_opt(today.year() + 1, 1, 1).unwrap_or(today))
 }
 
-/// The countdown's texts at `now`.
+/// Minutes in a day.
+const MINUTES_PER_DAY: u32 = 24 * 60;
+/// Saturday, the weekend's first day in the `Week` tile's phrase.
+const WEEKEND_START: Weekday = Weekday::Sat;
+
+/// `"{n} days to <place>"` with its singular twin.
+fn days_to(l: &Lingo, days: i64, day: &'static str, days_key: &'static str, place: &str) -> String {
+    let key = if days == 1 { day } else { days_key };
+    let place = place.to_string();
+    fill(&l.word(key), &[("n", &l.digits(days.abs().to_string())), ("month", &place), ("year", &place)])
+}
+
+/// The countdown's tiles at `now`: one per chosen measure.
 pub fn countdown(c: &CountdownWidget, scene: &WidgetScene, now: &DateTime<Local>) -> CountdownStrings {
     let l = Lingo::of(&c.locale, scene.rtl);
     let today = now.date_naive();
-    let target = countdown_target(c, today);
-    let days = (target - today).num_days();
-    let (label, count) = match days {
-        0 => (l.word(tk("Today")), String::new()),
-        d if d > 0 => (l.word(tk("Days until")), l.digits(d.to_string())),
-        d if c.count_up => (l.word(tk("Days since")), l.digits((-d).to_string())),
-        _ => (l.word(tk("Today")), String::new()),
-    };
-    let title = match c.title.trim() {
-        "" if c.date.trim().is_empty() => l.word(tk("New Year")),
-        t => t.to_string(),
-    };
-    let date = if c.show_date { lingo::dated(&l, &target, tk("%-d %B %Y")) } else { String::new() };
-    CountdownStrings { label, count, title, date, rtl: l.rtl }
+    let tiles = c.measures().iter().map(|&measure| tile(c, &l, measure, today, now)).collect();
+    CountdownStrings { tiles, rtl: l.rtl }
+}
+
+/// One tile's texts at `now`.
+fn tile(c: &CountdownWidget, l: &Lingo, measure: CountdownMeasure, today: NaiveDate, now: &DateTime<Local>) -> CountdownTileStrings {
+    match measure {
+        CountdownMeasure::Minutes => {
+            let left = MINUTES_PER_DAY - (now.hour() * 60 + now.minute());
+            CountdownTileStrings { measure, label: l.word(tk("Minutes left")), big: l.digits(left.to_string()), value: String::new(), sub: String::new() }
+        }
+        CountdownMeasure::Week => {
+            let dow = today.weekday().num_days_from_monday();
+            let sat = WEEKEND_START.num_days_from_monday();
+            let value = if dow >= sat {
+                l.word(tk("Weekend"))
+            } else {
+                days_to(l, (sat - dow) as i64, tk("{n} day to weekend"), tk("{n} days to weekend"), "")
+            };
+            CountdownTileStrings { measure, label: l.word(tk("Week")), big: String::new(), value, sub: String::new() }
+        }
+        CountdownMeasure::Month => {
+            let next = NaiveDate::from_ymd_opt(today.year() + 1, 1, 1).filter(|_| today.month() == 12).or_else(|| NaiveDate::from_ymd_opt(today.year(), today.month() + 1, 1)).unwrap_or(today);
+            let days = (next - today).num_days();
+            let month = l.date(&next, "%B");
+            let value = days_to(l, days, tk("{n} day to {month}"), tk("{n} days to {month}"), &month);
+            CountdownTileStrings { measure, label: l.word(tk("Month")), big: String::new(), value, sub: String::new() }
+        }
+        CountdownMeasure::Year => {
+            let next = NaiveDate::from_ymd_opt(today.year() + 1, 1, 1).unwrap_or(today);
+            let days = (next - today).num_days();
+            let value = days_to(l, days, tk("{n} day to {year}"), tk("{n} days to {year}"), &l.digits(next.year().to_string()));
+            CountdownTileStrings { measure, label: l.word(tk("Year")), big: String::new(), value, sub: String::new() }
+        }
+        CountdownMeasure::Date => {
+            let target = countdown_target(c, today);
+            let days = (target - today).num_days();
+            let (value, big) = match days {
+                0 => (l.word(tk("Today")), String::new()),
+                d if d > 0 => (l.word(tk("Days until")), l.digits(d.to_string())),
+                d if c.count_up => (l.word(tk("Days since")), l.digits((-d).to_string())),
+                _ => (l.word(tk("Today")), String::new()),
+            };
+            let label = match c.title.trim() {
+                "" if c.date.trim().is_empty() => l.word(tk("New Year")),
+                t => t.to_string(),
+            };
+            let sub = if c.show_date { lingo::dated(l, &target, tk("%-d %B %Y")) } else { String::new() };
+            CountdownTileStrings { measure, label, big, value, sub }
+        }
+    }
 }
 
 /// A forecast for previews and Studio's gallery: an example, never shown
@@ -187,14 +248,45 @@ mod tests {
     fn countdowns_count_to_the_date_and_past_it() {
         let scene = WidgetScene::default();
         let c = CountdownWidget { date: "2026-12-25".into(), title: "Holiday".into(), ..Default::default() };
-        let s = countdown(&c, &scene, &at(2026, 12, 20));
-        assert_eq!((s.count.as_str(), s.title.as_str()), ("5", "Holiday"));
-        assert_eq!(countdown(&c, &scene, &at(2026, 12, 25)).count, "", "on the day: today");
-        assert_eq!(countdown(&c, &scene, &at(2026, 12, 27)).count, "2", "then days since");
+        let date_tile = |w: &CountdownWidget, now: &DateTime<Local>| countdown(w, &scene, now).tiles.into_iter().find(|t| t.measure == CountdownMeasure::Date).expect("the date tile");
+        let s = date_tile(&c, &at(2026, 12, 20));
+        assert_eq!((s.big.as_str(), s.label.as_str(), s.value.as_str()), ("5", "Holiday", "Days until"));
+        assert_eq!(date_tile(&c, &at(2026, 12, 25)).big, "", "on the day: today");
+        assert_eq!(date_tile(&c, &at(2026, 12, 27)).big, "2", "then days since");
         let off = CountdownWidget { count_up: false, ..c };
-        assert_eq!(countdown(&off, &scene, &at(2026, 12, 27)).count, "");
+        assert_eq!(date_tile(&off, &at(2026, 12, 27)).big, "");
         // No date: the next New Year.
         assert_eq!(countdown_target(&CountdownWidget::default(), NaiveDate::from_ymd_opt(2026, 3, 1).expect("date")), NaiveDate::from_ymd_opt(2027, 1, 1).expect("date"));
+        // No tiles picked (as saved before tiles existed): the date tile alone.
+        assert_eq!(countdown(&CountdownWidget::default(), &scene, &at(2026, 12, 20)).tiles.len(), 1);
+    }
+
+    #[test]
+    fn period_tiles_count_what_is_left_of_the_day_week_month_and_year() {
+        fn value_at(c: &CountdownWidget, scene: &WidgetScene, measure: CountdownMeasure, now: &DateTime<Local>) -> String {
+            countdown(c, scene, now).tiles.iter().find(|t| t.measure == measure).expect("the tile").value.clone()
+        }
+        let scene = WidgetScene { rtl: false, ..Default::default() };
+        let c = CountdownWidget { tiles: CountdownMeasure::ALL.to_vec(), ..Default::default() };
+        // Monday 7 December 2026, at noon (the `at` helper).
+        let monday = countdown(&c, &scene, &at(2026, 12, 7)).tiles;
+        let get = |m: CountdownMeasure| monday.iter().find(|t| t.measure == m).expect("the tile").clone();
+        assert_eq!(get(CountdownMeasure::Minutes).big, "720", "noon: half the day left");
+        assert_eq!(get(CountdownMeasure::Week).value, "5 days to weekend");
+        assert_eq!(get(CountdownMeasure::Month).value, "25 days to January");
+        assert_eq!(get(CountdownMeasure::Year).value, "25 days to 2027");
+        // Friday: one day to the weekend, singular.
+        assert_eq!(value_at(&c, &scene, CountdownMeasure::Week, &at(2026, 12, 11)), "1 day to weekend");
+        // Saturday and Sunday: the weekend itself.
+        assert_eq!(value_at(&c, &scene, CountdownMeasure::Week, &at(2026, 12, 12)), "Weekend");
+        assert_eq!(value_at(&c, &scene, CountdownMeasure::Week, &at(2026, 12, 13)), "Weekend");
+        // The last day of the month and of the year: one day to go.
+        assert_eq!(value_at(&c, &scene, CountdownMeasure::Month, &at(2026, 12, 31)), "1 day to January");
+        assert_eq!(value_at(&c, &scene, CountdownMeasure::Year, &at(2026, 12, 31)), "1 day to 2027");
+        // Every picked measure shows exactly once, in the picked order.
+        let picked = CountdownWidget { tiles: vec![CountdownMeasure::Year, CountdownMeasure::Minutes], ..Default::default() };
+        let shown: Vec<CountdownMeasure> = countdown(&picked, &scene, &at(2026, 12, 7)).tiles.iter().map(|t| t.measure).collect();
+        assert_eq!(shown, [CountdownMeasure::Year, CountdownMeasure::Minutes]);
     }
 
     #[test]
@@ -203,10 +295,11 @@ mod tests {
         let scene = WidgetScene { forecast: Some(sample_forecast(now.date_naive())), ..WidgetScene::default() };
         let w = WeatherWidget { locale: mandara_config::desktop_widgets::TextOptions { language: "ar".into(), ..Default::default() }, ..Default::default() };
         let s = weather(&w, &scene, &now);
-        assert!(s.rtl && s.temp.starts_with('٢'), "{}", s.temp);
+        assert!(s.rtl && s.temp.starts_with('2'), "{}", s.temp);
+        assert_eq!(s.range, "26° / 19°", "today's high and low, in the widget's digits");
         assert_eq!(s.days.len(), w.days().min(4) as usize);
         let none = weather(&WeatherWidget::default(), &WidgetScene::default(), &now);
-        assert!(none.days.is_empty() && none.place.is_empty());
+        assert!(none.days.is_empty() && none.place.is_empty() && none.range.is_empty());
     }
 
     #[test]
@@ -215,5 +308,18 @@ mod tests {
         let list = cities(&WorldClockWidget::default(), &scene, &Local::now());
         assert_eq!(list.len(), 1, "unknown and repeated cities are left out");
         assert_eq!(list[0].time.len(), 5);
+    }
+
+    #[test]
+    fn world_clock_shows_only_the_first_max_cities() {
+        let many = ["Tokyo", "London", "New York", "Sydney", "Paris", "Berlin"];
+        let scene = WidgetScene { world_cities: many.iter().map(|s| s.to_string()).collect(), ..Default::default() };
+        let now = Local::now();
+        let capped = WorldClockWidget { max_cities: 2, ..WorldClockWidget::default() };
+        let list = cities(&capped, &scene, &now);
+        assert_eq!(list.iter().map(|c| c.name.clone()).collect::<Vec<_>>(), ["Tokyo", "London"], "the cap keeps list order");
+        // A cap of zero clamps to one city, never an empty card by accident.
+        let zero = WorldClockWidget { max_cities: 0, ..WorldClockWidget::default() };
+        assert_eq!(cities(&zero, &scene, &now).len(), 1);
     }
 }

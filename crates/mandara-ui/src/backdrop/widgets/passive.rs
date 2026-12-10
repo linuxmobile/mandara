@@ -29,7 +29,7 @@ const MAX_PENDING: usize = 2;
 
 /// Wake at second boundaries only when a displayed clock writes seconds.
 pub fn ticks_seconds(cfg: &Widgets) -> bool {
-    cfg.items.iter().any(|w| w.enabled && matches!(&w.kind, mandara_config::desktop_widgets::WidgetKind::Clock(c) if super::ticks_seconds(c) || (c.face == mandara_config::desktop_widgets::ClockFace::Template && c.lines.iter().any(|line| line.text.contains("{ss}")))))
+    cfg.items.iter().any(|w| w.enabled && matches!(&w.kind, mandara_config::desktop_widgets::WidgetKind::Clock(c) if super::ticks_seconds(c)))
 }
 
 /// Use the collection’s fastest displayed clock boundary as its paint key.
@@ -261,7 +261,7 @@ fn paint(spec: &PaintSpec, size: (u32, u32), text: &mut TextPainter) -> Option<P
     let output = OutputCx { id: 0, names: &names, logical: (size.0 as f32, size.1 as f32), physical: size, scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: Some(&tone), primary: spec.palette.primary, fonts: &spec.fonts, depth: false, subject: None, safe: Default::default() };
     let now = Local::now();
     for widget in cfg.items.iter().filter(|w| w.enabled) {
-        super::compose(&mut canvas.as_mut(), widget, &output, &scene, None, text, &now, &[]);
+        super::compose(&mut canvas.as_mut(), widget, &output, &scene, text, &now);
     }
     Some(canvas)
 }
@@ -325,18 +325,25 @@ mod tests {
 
     #[test]
     fn forecasts_require_a_visible_weather_view_and_public_consent() {
-        use mandara_config::desktop_widgets::{ClockFace, ClockWidget, DesktopWidget, WeatherWidget, WidgetKind};
+        use mandara_config::desktop_widgets::{ClockFace, ClockWidget, DateStyle, DesktopWidget, WeatherWidget, WidgetKind};
         let mut cfg = Widgets { weather: Some(mandara_config::preauth::PublicWeather { latitude: 31.2, longitude: 29.9, place: "Demo".into() }), ..Default::default() };
+        // No clock face draws the weather except the analog dial's pill
+        // row (its default date style is not the pill).
         for face in ClockFace::ALL {
             cfg.items = vec![DesktopWidget { kind: WidgetKind::Clock(ClockWidget { face, weather: true, ..Default::default() }), ..Default::default() }];
-            assert_eq!(weather_query(&cfg, true).is_some(), face == ClockFace::DayBlock, "{face:?}");
+            assert!(weather_query(&cfg, true).is_none(), "{face:?}");
             assert!(weather_query(&cfg, false).is_none());
         }
         cfg.items = vec![DesktopWidget { kind: WidgetKind::Weather(WeatherWidget::default()), ..Default::default() }];
         assert!(weather_query(&cfg, true).is_some());
         cfg.items[0].enabled = false;
         assert!(weather_query(&cfg, true).is_none());
-        cfg.items[0] = DesktopWidget { kind: WidgetKind::Clock(ClockWidget { face: ClockFace::DayBlock, weather: false, ..Default::default() }), ..Default::default() };
+        // The analog pill row: weather with the pill, none without it.
+        let mut clock = ClockWidget { face: ClockFace::Analog, weather: true, ..Default::default() };
+        clock.analog.date_style = DateStyle::Pill;
+        cfg.items[0] = DesktopWidget { kind: WidgetKind::Clock(clock), ..Default::default() };
+        assert!(weather_query(&cfg, true).is_some());
+        if let WidgetKind::Clock(c) = &mut cfg.items[0].kind { c.weather = false; }
         assert!(weather_query(&cfg, true).is_none());
         cfg.weather = None;
         assert!(weather_query(&cfg, true).is_none());
@@ -399,7 +406,7 @@ mod tests {
         let cities = super::super::texts::cities(&explicit, &scene, &now);
         assert_eq!(cities.len(), 1);
         assert_eq!(cities[0].name, "Tokyo");
-        assert!(scene.data.todos.is_empty() && scene.data.notes.is_empty() && scene.data.events.is_empty());
+        assert!(scene.data.events.is_empty());
     }
 
     #[test]

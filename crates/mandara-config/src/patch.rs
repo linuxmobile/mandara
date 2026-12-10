@@ -250,7 +250,7 @@ fn at<'a>(mut value: &'a mut Value, path: &[Part]) -> Result<Option<&'a mut Valu
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::desktop_widgets::{DesktopWidget, MonitorWidget, WidgetKind};
+    use crate::desktop_widgets::{DesktopWidget, WeatherWidget, WidgetKind};
 
     #[test]
     fn renaming_a_profile_preserves_concurrent_output_edits() {
@@ -327,8 +327,8 @@ mod tests {
     fn widget_edits_do_not_restore_stale_display_preferences() {
         let mut base = ShellConfig::default();
         base.desktop.widgets.items.push(DesktopWidget {
-            id: "monitor-1".into(),
-            kind: WidgetKind::Monitor(MonitorWidget::default()),
+            id: "weather-1".into(),
+            kind: WidgetKind::Weather(WeatherWidget::default()),
             ..Default::default()
         });
         let mut studio = base.clone();

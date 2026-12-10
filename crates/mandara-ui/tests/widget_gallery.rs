@@ -54,10 +54,10 @@ fn export_widget_previews() {
 
 /// Gallery previews must fill useful bounds and retain antialiased edges at each tested density.
 #[test]
-fn calendar_media_sky_and_visualizer_tiles_are_fitted_and_antialiased() {
+fn calendar_media_and_sky_tiles_are_fitted_and_antialiased() {
     let mut registry = PluginRegistry::default();
     mandara_ui::desktop_plugins::register(&mut registry);
-    let plugins = [plugin_ids::CALENDAR, plugin_ids::NOW_PLAYING, plugin_ids::SKY, plugin_ids::VISUALIZERS];
+    let plugins = [plugin_ids::CALENDAR, plugin_ids::NOW_PLAYING, plugin_ids::SKY];
     let mut cases = Vec::new();
     for family in registry.desktop_widgets().iter().filter(|kind| plugins.contains(&kind.plugin.as_str())) {
         let widgets = (family.make)();
@@ -65,7 +65,7 @@ fn calendar_media_sky_and_visualizer_tiles_are_fitted_and_antialiased() {
             cases.push((family.key().replace('/', "-"), widget.clone()));
         }
     }
-    assert!(cases.len() >= 14);
+    assert!(cases.len() >= 12);
     let fonts = mandara_ui::backdrop::paint::FontNames::new("Inter", "Inter", "Cairo", "JetBrains Mono");
     let mut text = mandara_ui::lock::paint::TextPainter::new();
     for dark in [false, true] {

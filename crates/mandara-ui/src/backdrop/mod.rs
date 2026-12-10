@@ -128,7 +128,6 @@ const RELEASE_CUT_PIXELS: bool = true;
 /// Shortest crossfade honoured, ms.
 const MIN_TRANSITION_MS: u64 = 1;
 /// Gap between the preview's two system samples (rates need a delta).
-const PREVIEW_SAMPLE_GAP: Duration = Duration::from_millis(250);
 /// Region around the clock (in em / block heights) sampled for its ink.
 const TONE_HALF_W_EM: f32 = 1.3;
 const TONE_HALF_H_BLOCK: f32 = 0.6;
@@ -227,8 +226,6 @@ impl Scene {
 
 enum Msg {
     Scene(Box<Scene>),
-    Edit(String, widgets::actions::Action),
-    TextEditing(bool),
     /// The transition surface of output `.0`'s change `.1` played to its
     /// end, or could not open.
     Overlay(u32, u64, overlay::Reply),
@@ -251,8 +248,6 @@ enum Event {
     Boxes(Vec<OutputBoxes>),
     /// A click (or a scroll step) on a widget's clickable area.
     Widget(String, widgets::actions::Action),
-    Edit(String, widgets::actions::Action, crate::desktop_text::placement::Placement),
-    FinishText,
     /// The renderer could not start; the shell falls back to GPUI.
     Failed(String),
     /// Play a transition on a GPU surface ([`overlay`]).
@@ -343,11 +338,9 @@ pub fn init_on(layer: CanvasLayer, fallback: impl FnOnce(&mut App) + 'static, cx
                 }
                 Event::Menu(output, x, y, size) => {
                     // In a split bar's gaps it may be the bar's main menu.
-                    crate::desktop_text::after_save(cx, move |cx| {
-                        if let Err(output) = crate::bar::gaps::route(output, (x, y), size, cx) {
-                            crate::desktop_menu::open_pressed(&output, (x, y), size, cx);
-                        }
-                    });
+                    if let Err(output) = crate::bar::gaps::route(output, (x, y), size, cx) {
+                        crate::desktop_menu::open_pressed(&output, (x, y), size, cx);
+                    }
                 }
                 Event::MenuDrag(output, x, y, released) => {
                     if released {
@@ -359,10 +352,8 @@ pub fn init_on(layer: CanvasLayer, fallback: impl FnOnce(&mut App) + 'static, cx
                 Event::Shake(output, x, y) => crate::plugins::stash::shake_at(&output, (x, y), cx),
                 Event::Boxes(boxes) => crate::desktop_edit::on_boxes(boxes, cx),
                 Event::Widget(id, action) => {
-                    crate::desktop_text::after_save(cx, move |cx| crate::desktop_actions::run(&id, action, cx));
+                    crate::desktop_actions::run(&id, action, cx);
                 }
-                Event::Edit(id, action, placement) => crate::desktop_text::open(id, action, placement, cx),
-                Event::FinishText => { crate::desktop_text::finish(cx); }
                 Event::Overlay(req) => overlay::open(*req, overlay_reply, cx),
                 Event::OverlayCancel(out, serial) => overlay::close(out, Some(serial), cx),
                 Event::OverlaySwapped(out, serial) => overlay::swapped(out, serial, cx),
@@ -410,10 +401,6 @@ pub fn init_on(layer: CanvasLayer, fallback: impl FnOnce(&mut App) + 'static, cx
     // Calendar events (the calendar widgets).
     if let Some(store) = crate::calendar::store(cx) {
         cx.observe(&store, |_, cx| refresh(cx)).detach();
-    }
-    // To-dos, notes and the focus timer (their desktop widgets).
-    if let Some(p) = cx.try_global::<crate::productivity::GlobalProductivity>().map(|g| g.0.clone()) {
-        cx.observe(&p, |_, cx| refresh(cx)).detach();
     }
     // Video wallpapers stop while the session is locked (a channel wait:
     // no cost until a lock happens).
@@ -492,23 +479,6 @@ pub(crate) fn refresh(cx: &mut App) {
     d.last = Some(scene.clone());
     if d.tx.send(Msg::Scene(Box::new(scene))).is_ok() {
         d.waker.wake();
-    }
-}
-
-/// Locate a widget only when its text is requested; idle rendering keeps
-/// no additional geometry table or editor window.
-pub(crate) fn edit_widget(widget: &str, action: widgets::actions::Action, cx: &App) -> Result<(), String> {
-    let missing = || mandara_i18n::tf("No desktop widget {id}", &[("id", &widget)]);
-    let driver = cx.try_global::<GlobalBackdrop>().ok_or_else(missing)?.0.borrow();
-    driver.tx.send(Msg::Edit(widget.to_owned(), action)).map_err(|_| missing())?;
-    driver.waker.wake();
-    Ok(())
-}
-
-pub(crate) fn text_editing(active: bool, cx: &App) {
-    if let Some(driver) = cx.try_global::<GlobalBackdrop>() {
-        let driver = driver.0.borrow();
-        if driver.tx.send(Msg::TextEditing(active)).is_ok() { driver.waker.wake(); }
     }
 }
 
@@ -683,16 +653,8 @@ pub(crate) fn widget_scene(cfg: &mandara_config::ShellConfig, outputs: &[String]
     ws.data = widget_data(&ws.items, cfg, outputs, cx);
     let screens_off = crate::powerctl::idle::manager(cx).is_some_and(|m| m.read(cx).screens_off());
     ws.set_visibility(outputs, screens_off, crate::lock::is_locked(), |output| crate::wallpaper::desktop_visible(output, cx));
-    if ws.any_visualizer() || ws.items.iter().any(|w| matches!(w.kind, WidgetKind::Pet(_))) {
-        ws.music = crate::wallpaper::music_playing(cx);
-        ws.audio = crate::wallpaper::audio_playing(cx);
-    }
     ws
 }
-
-/// Most notes the scene carries, and the characters of each one's text.
-const SCENE_NOTES: usize = 24;
-const NOTE_BODY_CHARS: usize = 1200;
 
 /// What the widget collection's kinds show, read only for the kinds
 /// placed.
@@ -706,41 +668,6 @@ fn widget_data(items: &[mandara_config::desktop_widgets::DesktopWidget], cfg: &m
     }
     if has(|k| matches!(k, K::Date(_))) {
         d.events = calendar_events(cfg, cx);
-    }
-    // Profile, fetch, glance and the rest must not wait on the notebook /
-    // to-do store: an early return here left those widgets with no data
-    // (and fetch with no layout at all) while Studio's preview still showed
-    // sample content (#268).
-    if let Some(p) = cx.try_global::<crate::productivity::GlobalProductivity>().map(|g| g.0.clone()) {
-        let p = p.read(cx);
-        if has(|k| matches!(k, K::Todo(_))) {
-            let mut todos: Vec<widgets::TodoItem> = p.book.todos.iter().map(|t| widgets::TodoItem { id: t.id, text: t.text.clone(), done: t.done, list: t.list }).collect();
-            // Open tasks first, newest first within each.
-            todos.sort_by_key(|t| t.done);
-            d.todos = todos;
-            d.lists = p.book.lists.iter().map(|l| (l.id, l.name.clone())).collect();
-        }
-        if has(|k| matches!(k, K::Note(_) | K::Notebook(_))) {
-            d.notes = p.notes.notes.iter().filter(|n| !n.text.trim().is_empty()).take(SCENE_NOTES).map(|n| widgets::NoteItem { title: n.title(), body: n.preview().chars().take(NOTE_BODY_CHARS).collect() }).collect();
-        }
-        if has(|k| matches!(k, K::Pomodoro(_))) {
-            let t = &p.pomodoro;
-            let now_ms = chrono::Local::now().timestamp_millis();
-            let phase = match t.phase {
-                crate::productivity::Phase::Focus => mandara_i18n::tk("Focus"),
-                crate::productivity::Phase::ShortBreak => mandara_i18n::tk("Short break"),
-                crate::productivity::Phase::LongBreak => mandara_i18n::tk("Long break"),
-            };
-            let ms = |d: Duration| i64::try_from(d.as_millis()).unwrap_or(i64::MAX);
-            // Rounded to whole seconds so a scene rebuilt mid-second compares equal.
-            let ends = t.running().then(|| (now_ms + ms(t.left())).div_euclid(SECOND_MS) * SECOND_MS);
-            d.pomodoro = Some(widgets::PomodoroState { phase, ends_ms: ends, paused_ms: ms(t.paused_left), length_ms: ms(t.length), running: t.running(), completed: t.completed, long_every: crate::productivity::PomodoroRules::from_config(cx).long_every });
-        }
-    }
-    if let Some(turns) = cx.try_global::<crate::desktop_actions::Turns>() {
-        let ours = turns.0.iter().filter(|(id, _)| items.iter().any(|w| &w.id == *id));
-        d.turns = ours.clone().map(|(k, v)| (k.clone(), v.0)).collect();
-        d.poked = ours.map(|(k, v)| (k.clone(), v.1)).collect();
     }
     identity_data(&mut d, items, cfg, cx);
     media_data(&mut d, items, cx);
@@ -769,13 +696,13 @@ fn widget_data(items: &[mandara_config::desktop_widgets::DesktopWidget], cfg: &m
     d
 }
 
-/// The fetched feeds (GitHub, rates, AI usage, games): each widget's last
+/// The fetched feeds (GitHub, rates, AI usage): each widget's last
 /// answer, and a new fetch only while the desktop can be seen and the
 /// widget may ask (its online or log switch on).
 fn feeds_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_widgets::DesktopWidget], outputs: &[String], cx: &mut App) {
     use mandara_config::desktop_widgets::WidgetKind as K;
     use mandara_config::widget_kinds::{count, ranges};
-    let feeds = items.iter().filter(|w| matches!(w.kind, K::Github(_) | K::Currency(_) | K::AiUsage(_) | K::Games(_)));
+    let feeds = items.iter().filter(|w| matches!(w.kind, K::Github(_) | K::Currency(_) | K::AiUsage(_)));
     let mut feeds = feeds.peekable();
     if feeds.peek().is_none() {
         return;
@@ -794,17 +721,6 @@ fn feeds_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_widg
             K::AiUsage(a) if a.read_logs => {
                 let f = crate::desktop_feeds::ai_usage(count(a.days, ranges::AI_DAYS).max(widgets::feeds::WEEK_DAYS), seen, cx);
                 d.ai_usage.insert(w.id.clone(), f);
-            }
-            K::Games(g) => {
-                let f = crate::desktop_feeds::games(seen, cx);
-                let edge = (widgets::feeds::COVER_W * w.place.scale() * PICTURE_DENSITY).round().max(1.0) as u32;
-                let list = f.value.as_ref().map(|list| {
-                    list.iter()
-                        .take(count(g.count, ranges::GAMES) as usize)
-                        .map(|s| widgets::GameItem { appid: s.appid, name: s.name.clone(), cover: s.cover.as_deref().and_then(|p| crate::desktop_media::picture(p, edge, cx)) })
-                        .collect()
-                });
-                d.games = widgets::Feed { value: list, error: f.error, loading: f.loading };
             }
             _ => {}
         }
@@ -903,26 +819,6 @@ fn identity_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_w
                 d.levels = ["volume", "brightness"].into_iter().filter_map(|t| crate::desktop_actions::level(t, cx).map(|v| (t.to_string(), v))).collect();
             }
             K::Palette(_) if d.palette.is_empty() => d.palette = theme_palette(cx),
-            K::Photo(p) => {
-                let folder = if p.folder.trim().is_empty() { dirs::picture_dir().unwrap_or_default() } else { mandara_config::paths::expand_tilde(p.folder.trim()) };
-                let list = crate::desktop_media::folder_pictures(&folder, cx);
-                if !list.is_empty() {
-                    let minutes = u64::from(p.minutes.clamp(mandara_config::widget_kinds::ranges::PHOTO_MINUTES.0, mandara_config::widget_kinds::ranges::PHOTO_MINUTES.1));
-                    let slot = chrono::Local::now().timestamp().max(0) as u64 / (minutes * SECS_PER_MINUTE);
-                    let turn = u64::from(d.turns.get(&w.id).copied().unwrap_or(0));
-                    let path = list[((slot + turn) % list.len() as u64) as usize].clone();
-                    let size = p.width.max(p.height) * w.place.scale();
-                    if let Some(pic) = crate::desktop_media::picture(&path, edge(size, 1.0), cx) {
-                        d.pictures.insert(w.id.clone(), pic);
-                    }
-                }
-            }
-            K::Sticker(st) if !st.image.trim().is_empty() => {
-                let path = mandara_config::paths::expand_tilde(st.image.trim());
-                if let Some(pic) = crate::desktop_media::picture(&path, edge(st.size, w.place.scale()), cx) {
-                    d.pictures.insert(w.id.clone(), pic);
-                }
-            }
             _ => {}
         }
     }
@@ -958,10 +854,7 @@ fn palette_colors(p: &mandara_theme::MandaraPalette) -> Vec<(String, u32)> {
 /// Reference sizes of the avatar and app icons the identity widgets draw.
 const PROFILE_AVATAR_PX: f32 = 96.0;
 const TILE_ICON_PX: f32 = 48.0;
-const SECS_PER_MINUTE: u64 = 60;
 
-/// Milliseconds in a second.
-const SECOND_MS: i64 = 1000;
 /// Days of events the calendar widgets look ahead (the month grid's
 /// remaining weeks).
 const EVENT_DAYS: i64 = 42;
@@ -1201,7 +1094,6 @@ impl Out {
 }
 
 struct Renderer {
-    text_editing: bool,
     scene: Option<Scene>,
     outs: Vec<Out>,
     text: Option<TextPainter>,
@@ -1216,8 +1108,6 @@ struct Renderer {
     reported: Option<Vec<String>>,
     /// Widget geometry last posted in edit mode.
     boxes: Option<Vec<OutputBoxes>>,
-    /// Desktop widget services (system monitor sampler, spectrum).
-    wshared: widgets::Shared,
     /// Playing video wallpapers, and what each output last painted of one.
     videos: video::Videos,
     video_states: HashMap<u32, video::OutVideo>,
@@ -1244,7 +1134,6 @@ fn run(layer: CanvasLayer, rx: mpsc::Receiver<Msg>, waker: Arc<Waker>, events: a
     tracing::info!("wallpaper: software renderer (alpha modifier: {}, viewporter: {})", host.supports_alpha(), host.supports_viewport());
     let (jobs_tx, jobs_rx) = mpsc::channel();
     let mut r = Renderer {
-        text_editing: false,
         scene: None,
         outs: Vec::new(),
         text: None,
@@ -1257,7 +1146,6 @@ fn run(layer: CanvasLayer, rx: mpsc::Receiver<Msg>, waker: Arc<Waker>, events: a
         tap_tried: None,
         reported: None,
         boxes: None,
-        wshared: widgets::Shared::default(),
         videos: video::Videos::default(),
         video_states: HashMap::new(),
         events: events.clone(),
@@ -1275,12 +1163,6 @@ fn run(layer: CanvasLayer, rx: mpsc::Receiver<Msg>, waker: Arc<Waker>, events: a
                     r.scene = Some(*s);
                     new_scene = true;
                 }
-                Ok(Msg::Edit(widget, action)) => {
-                    if !r.report_edit(&widget, &action, None, &events) {
-                        tracing::warn!(widget, "desktop widget is not painted on a connected output");
-                    }
-                }
-                Ok(Msg::TextEditing(active)) => r.text_editing = active,
                 Ok(Msg::Overlay(out, serial, reply)) => r.on_overlay(out, serial, reply, &mut host),
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => return Ok(()),
@@ -1350,17 +1232,6 @@ fn niri_backdrop_host() -> Option<Host> {
 }
 
 impl Renderer {
-    fn report_edit(&self, widget: &str, action: &widgets::actions::Action, output: Option<&str>, events: &async_channel::Sender<Event>) -> bool {
-        let Some((out, bounds, geom)) = self.outs.iter().filter(|out| output.is_none_or(|name| out.name == name)).find_map(|out| Some((out, out.widgets.bounds(widget)?, out.geom?))) else { return false };
-        let k = mandara_core::shm_canvas::SCALE_DENOMINATOR as f32 / geom.scale120.max(1) as f32;
-        let placement = crate::desktop_text::placement::Placement {
-            output: out.name.clone(),
-            bounds: [bounds.x as f32 * k, bounds.y as f32 * k, bounds.w as f32 * k, bounds.h as f32 * k],
-            output_size: (geom.logical.0 as f32, geom.logical.1 as f32),
-        };
-        events.send_blocking(Event::Edit(widget.to_owned(), action.clone(), placement)).is_ok()
-    }
-
     /// Right-clicks on the desktop go to the shell; left clicks and scroll
     /// steps on a widget's clickable area run its action (scrolling over a
     /// level nudges it); other buttons do nothing.
@@ -1381,7 +1252,6 @@ impl Renderer {
                     let Some(geom) = out.geom else { continue };
                     let k = geom.scale120 as f32 / SCALE_DENOMINATOR as f32;
                     let Some((id, action)) = out.widgets.hit((p.x as f32 * k, p.y as f32 * k)) else {
-                        if p.button == BTN_LEFT && self.text_editing { let _ = events.send_blocking(Event::FinishText); }
                         continue;
                     };
                     let action = match (p.button, action) {
@@ -1389,11 +1259,7 @@ impl Renderer {
                         (b, Action::Level(what, _) | Action::Step(what, _)) => Action::Step(what, if b == SCROLL_UP { 1 } else { -1 }),
                         _ => continue,
                     };
-                    if action.edits_text() {
-                        self.report_edit(&id, &action, Some(&out.name), events);
-                    } else {
-                        let _ = events.send_blocking(Event::Widget(id, action));
-                    }
+                    let _ = events.send_blocking(Event::Widget(id, action));
                 }
                 _ => {}
             }
@@ -1505,7 +1371,7 @@ impl Renderer {
         crate::plugins::diagnostics::set_desktop_widgets_mapped(mapped);
         self.step_video(host, &scene, now);
         self.step_ring(host, &scene, now);
-        if !scene.widgets.items.is_empty() || self.wshared.sampler.is_some() || self.wshared.listening() {
+        if !scene.widgets.items.is_empty() {
             self.step_widgets(host, &scene, now);
         }
     }
@@ -1592,7 +1458,7 @@ impl Renderer {
             host.set_base(id, None);
             clear_niri_backdrop(&mut self.backdrop, &mut self.backdrop_pending, id);
             let text = text_painter(&mut self.text, &mut self.arabic_font, scene);
-            decor(host, &mut self.outs[i], scene, text, self.viewport, &self.wshared)?;
+            decor(host, &mut self.outs[i], scene, text, self.viewport)?;
             host.commit(id, false)?;
             return Ok(());
         };
@@ -1615,7 +1481,7 @@ impl Renderer {
             tracing::warn!("wallpaper transition on {}: no end reported; showing the new wallpaper", out.name);
             let ring_bands = Vec::new();
             let text = text_painter(&mut self.text, &mut self.arabic_font, scene);
-            let mut cx = BakeCx { text, viewport: self.viewport, wshared: &self.wshared, ring_bands: &ring_bands };
+            let mut cx = BakeCx { text, viewport: self.viewport, ring_bands: &ring_bands };
             settle_pending(host, &mut self.outs[i], scene, self.alpha, &mut cx, &self.events, &mut self.backdrop, &mut self.backdrop_pending)?;
         }
         let out = &mut self.outs[i];
@@ -1642,7 +1508,7 @@ impl Renderer {
         }
         self.step_transition(host, i, now)?;
         let text = text_painter(&mut self.text, &mut self.arabic_font, scene);
-        decor(host, &mut self.outs[i], scene, text, self.viewport, &self.wshared)?;
+        decor(host, &mut self.outs[i], scene, text, self.viewport)?;
         // The planes hold the pixels; the next repaint is a minute away.
         text.release_glyphs();
         let (tx, waker) = (&self.jobs_tx, &self.waker);
@@ -1680,7 +1546,7 @@ impl Renderer {
         };
         let ring_bands = Vec::new();
         let text = text_painter(&mut self.text, &mut self.arabic_font, scene);
-        let mut cx = BakeCx { text, viewport: self.viewport, wshared: &self.wshared, ring_bands: &ring_bands };
+        let mut cx = BakeCx { text, viewport: self.viewport, ring_bands: &ring_bands };
         match show(host, &mut self.outs[i], p.want, p.bg, p.cut, scene, self.alpha, &mut cx, plan, &self.events, &mut self.backdrop, &mut self.backdrop_pending) {
             Ok(()) if reply == overlay::Reply::Done => self.outs[i].swapped = Some(serial),
             Ok(()) => {}
@@ -1741,7 +1607,7 @@ impl Renderer {
                 };
                 let ring_bands = self.tap.as_ref().filter(|t| t.is_active()).map(|t| t.bands().to_vec()).unwrap_or_default();
                 let text = text_painter(&mut self.text, &mut self.arabic_font, scene);
-                let mut cx = BakeCx { text, viewport: self.viewport, wshared: &self.wshared, ring_bands: &ring_bands };
+                let mut cx = BakeCx { text, viewport: self.viewport, ring_bands: &ring_bands };
                 let kind = self.outs[i].play_transition.take().unwrap_or(scene.wallpaper.transition);
                 self.outs[i].last_transition = Some(kind);
                 if let Err(err) = show(host, &mut self.outs[i], want, bg, cut, scene, self.alpha, &mut cx, Plan::Auto { prepared, kind }, &self.events, &mut self.backdrop, &mut self.backdrop_pending) {
@@ -1780,12 +1646,9 @@ impl Renderer {
         }
     }
 
-    /// Desktop widgets: starts / stops their services and repaints their
-    /// live planes (seconds, readings, visualizer frames) where due.
+    /// Desktop widgets: repaints their live planes (seconds, animation
+    /// frames) where due.
     fn step_widgets(&mut self, host: &mut Host, scene: &Scene, now: Instant) {
-        let names: Vec<Vec<String>> = self.outs.iter().filter(|o| o.geom.is_some()).map(|o| o.aliases.clone()).collect();
-        let refs: Vec<Vec<&str>> = names.iter().map(|n| n.iter().map(String::as_str).collect()).collect();
-        widgets::step_services(&mut self.wshared, &scene.widgets, &refs, now);
         if scene.widgets.items.is_empty() {
             return;
         }
@@ -1809,9 +1672,9 @@ impl Renderer {
                 safe: scene.safe_for(&out.aliases).scaled(geom.scale120 as f32 / mandara_core::shm_canvas::SCALE_DENOMINATOR as f32),
             };
             let started = Instant::now();
-            match widgets::step_live(host, &mut out.widgets, &o, &scene.widgets, &self.wshared, text, clock, now) {
+            match widgets::step_live(host, &mut out.widgets, &o, &scene.widgets, text, clock, now) {
                 Ok(true) => {
-                    // What one live frame (seconds, readings, an animation)
+                    // What one live frame (seconds, an animation)
                     // costs: `diagnostics frames` → `desktop_live_ms`.
                     crate::plugins::diagnostics::record_desktop_live(started.elapsed());
                     let _ = host.commit(out.id, true);
@@ -1915,7 +1778,7 @@ impl Renderer {
             }
             if !scene.widgets.items.is_empty() && out.geom.is_some() {
                 let names: Vec<&str> = out.aliases.iter().map(String::as_str).collect();
-                if let Some(d) = widgets::next_wake(&out.widgets, &names, &scene.widgets, &self.wshared, chrono::Local::now(), now) {
+                if let Some(d) = widgets::next_wake(&out.widgets, &names, &scene.widgets, chrono::Local::now(), now) {
                     at(d);
                 }
             }
@@ -2019,7 +1882,6 @@ struct BakeCx<'a> {
     text: &'a mut TextPainter,
     /// The halo plane is scaled up by the compositor (`wp_viewporter`).
     viewport: bool,
-    wshared: &'a widgets::Shared,
     /// Live audio levels for the ring (empty while silent).
     ring_bands: &'a [f32],
 }
@@ -2396,7 +2258,7 @@ fn reveal(kind: WallpaperTransition, e: f32, g: Geom, rtl: bool) -> View {
 /// Widgets-tab items need only the output's geometry: they paint even when
 /// the wallpaper slot is not ready yet (still loading, failed, or no image
 /// at all). The depth clock and subject cut-out still wait for a slot.
-fn decor(host: &mut Host, out: &mut Out, scene: &Scene, text: &mut TextPainter, viewport: bool, wshared: &widgets::Shared) -> anyhow::Result<()> {
+fn decor(host: &mut Host, out: &mut Out, scene: &Scene, text: &mut TextPainter, viewport: bool) -> anyhow::Result<()> {
     let id = out.id;
     let cfg = &scene.wallpaper;
     let has_widgets = !scene.widgets.items.is_empty();
@@ -2439,7 +2301,7 @@ fn decor(host: &mut Host, out: &mut Out, scene: &Scene, text: &mut TextPainter, 
         let subject = slot.and_then(|s| s.cut.as_deref()).map(|c| &c.map);
         let wallpaper_key = key(slot.map(|s| &s.want.path));
         let o = output_cx(out, scene, geom, &names, tone, subject);
-        widgets::step_static(host, &mut out.widgets, &o, &scene.widgets, wshared, text, chrono::Local::now(), wallpaper_key)?
+        widgets::step_static(host, &mut out.widgets, &o, &scene.widgets, text, chrono::Local::now(), wallpaper_key)?
     };
 
     // Layer 3: the live slot's subject over the clock layer and the widgets
@@ -2711,7 +2573,7 @@ fn bake(pm: &mut tiny_skia::PixmapMut<'_>, out: &Out, slot: &Slot, scene: &Scene
     if !plan_pill && let Some((p, r)) = &pill {
         paint::compose(pm, p, *r, 1.0);
     }
-    let behind = if has_widgets { widgets::compose_side(pm, &o, &scene.widgets, cx.wshared, cx.text, &now, true) } else { Rect::default() };
+    let behind = if has_widgets { widgets::compose_side(pm, &o, &scene.widgets, cx.text, &now, true) } else { Rect::default() };
     let plan = subject_plan(clock.as_ref().map(|c| &c.geo), cfg, cut, behind, geom);
     let mut drew_cut = false;
     if let Some(c) = cut.filter(|c| c.pixmap.is_some())
@@ -2726,7 +2588,7 @@ fn bake(pm: &mut tiny_skia::PixmapMut<'_>, out: &Out, slot: &Slot, scene: &Scene
         paint::compose(pm, p, *r, 1.0);
     }
     if has_widgets {
-        widgets::compose_side(pm, &o, &scene.widgets, cx.wshared, cx.text, &now, false);
+        widgets::compose_side(pm, &o, &scene.widgets, cx.text, &now, false);
     }
     Some(drew_cut)
 }
@@ -2811,24 +2673,9 @@ pub fn render_preview(input: &desktop::PreviewInput) -> Result<serde_json::Value
     let now = chrono::Local::now();
     let names: [&str; 0] = [];
     let o = widgets::OutputCx { id: 0, names: &names, logical: (lw, lh), physical: (pw, ph), scale120, tone: Some(&bg.tone), primary: input.primary, fonts: &fonts, depth, subject: None, safe: Insets::default() };
-    let sampler = ws.items.iter().any(|w| matches!(w.kind, mandara_config::desktop_widgets::WidgetKind::Monitor(_))).then(|| {
-        let mut s = widgets::sysmon::Sampler::waiting();
-        let mut wants = widgets::sysmon::Wants::default();
-        for w in &ws.items {
-            if let mandara_config::desktop_widgets::WidgetKind::Monitor(m) = &w.kind {
-                wants.add(&m.rows);
-            }
-        }
-        // Two samples: rates and CPU load need a delta.
-        s.sample(wants, Instant::now());
-        std::thread::sleep(PREVIEW_SAMPLE_GAP);
-        s.sample(wants, Instant::now());
-        s
-    });
-    let bands = widgets::preview_bands();
     let compose_widgets = |canvas: &mut tiny_skia::Pixmap, text: &mut TextPainter, behind: bool| {
         for w in ws.items.iter().filter(|w| (w.place.depth == mandara_config::desktop_widgets::Depth::Behind && depth) == behind) {
-            widgets::compose(&mut canvas.as_mut(), w, &o, ws, sampler.as_ref(), text, &now, &bands);
+            widgets::compose(&mut canvas.as_mut(), w, &o, ws, text, &now);
         }
     };
     let mut limit = 1.0;

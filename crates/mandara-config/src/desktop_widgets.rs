@@ -1,7 +1,7 @@
 //! Desktop widgets (`[desktop.widgets]`): things drawn on the wallpaper
-//! layer — hero clocks, a system monitor column, static decorations and an
-//! audio visualizer that can sit *behind* the wallpaper's subject — plus
-//! interactive cards hosted on small layer surfaces.
+//! layer — hero clocks, weather, calendars and cards that can sit
+//! *behind* the wallpaper's subject — plus interactive cards hosted on
+//! small layer surfaces.
 //!
 //! The model is shared by every kind of desktop widget so Studio's
 //! "Desktop widgets" gallery can add, remove and arrange them in one place:
@@ -21,7 +21,7 @@
 //! [[desktop.widgets.items]]
 //! id = "clock-1"
 //! kind = "clock"
-//! face = "day-block"
+//! face = "minimal"
 //! [desktop.widgets.items.place]
 //! anchor = "top-left"
 //! x = 0.04
@@ -58,49 +58,8 @@ pub mod ranges {
     pub const OPACITY: (f32, f32) = (0.0, 1.0);
     /// Height every widget is designed for; sizes are reference pixels at it.
     pub const REFERENCE_HEIGHT_PX: f32 = 1080.0;
-    /// System monitor refresh, seconds.
-    pub const MONITOR_INTERVAL_S: (u32, u32) = (1, 60);
-    pub const MONITOR_INTERVAL_DEFAULT_S: u32 = 2;
-    /// System monitor column width, reference px.
-    pub const MONITOR_WIDTH_PX: (f32, f32) = (160.0, 520.0);
-    pub const MONITOR_WIDTH_DEFAULT_PX: f32 = 260.0;
-    /// Visualizer frame cap, frames per second.
-    pub const VISUALIZER_FPS: (u32, u32) = (15, 60);
-    pub const VISUALIZER_FPS_DEFAULT: u32 = 30;
-    /// Seconds of silence after which the visualizer freezes and stops
-    /// listening.
-    pub const VISUALIZER_SILENCE_S: (u32, u32) = (1, 30);
-    pub const VISUALIZER_SILENCE_DEFAULT_S: u32 = 4;
-    /// Visualizer bars / spikes.
-    pub const VISUALIZER_BARS: (u32, u32) = (8, 96);
-    pub const VISUALIZER_BARS_DEFAULT: u32 = 40;
-    /// Visualizer length along its line (bars, wave) or radius (radial),
-    /// reference px.
-    pub const VISUALIZER_LENGTH_PX: (f32, f32) = (40.0, 2400.0);
-    pub const VISUALIZER_LENGTH_DEFAULT_PX: f32 = 520.0;
-    /// Tallest bar / wave swing, reference px.
-    pub const VISUALIZER_HEIGHT_PX: (f32, f32) = (8.0, 600.0);
-    pub const VISUALIZER_HEIGHT_DEFAULT_PX: f32 = 90.0;
-    /// Gap between bars, fraction of a bar slot.
-    pub const VISUALIZER_GAP: (f32, f32) = (0.0, 0.9);
-    pub const VISUALIZER_GAP_DEFAULT: f32 = 0.35;
     /// Rotation, degrees.
     pub const ANGLE_DEG: (f32, f32) = (-180.0, 180.0);
-    /// Decoration text size and shape extent, reference px.
-    pub const TEXT_SIZE_PX: (f32, f32) = (6.0, 640.0);
-    pub const TEXT_SIZE_DEFAULT_PX: f32 = 48.0;
-    pub const SHAPE_SIZE_PX: (f32, f32) = (2.0, 2400.0);
-    pub const SHAPE_SIZE_DEFAULT_PX: f32 = 180.0;
-    pub const STROKE_PX: (f32, f32) = (0.5, 40.0);
-    pub const STROKE_DEFAULT_PX: f32 = 2.0;
-    /// Stripes / waves in a block.
-    pub const REPEAT: (u32, u32) = (1, 40);
-    pub const REPEAT_DEFAULT: u32 = 5;
-    /// Letter spacing, em.
-    pub const TRACKING_EM: (f32, f32) = (-0.2, 1.5);
-    /// Font weight (CSS scale).
-    pub const WEIGHT: (u16, u16) = (100, 900);
-    pub const WEIGHT_DEFAULT: u16 = 400;
     /// Shadow / glow strength (1 = as designed).
     pub const EFFECT_STRENGTH: (f32, f32) = (0.1, 2.0);
     pub const EFFECT_STRENGTH_DEFAULT: f32 = 1.0;
@@ -112,8 +71,13 @@ pub mod ranges {
     pub const PLATE_RADIUS_DEFAULT_PX: f32 = 24.0;
     pub const PLATE_PADDING_PX: (f32, f32) = (0.0, 96.0);
     pub const PLATE_PADDING_DEFAULT_PX: f32 = 24.0;
-    /// World clock: most cities on one widget.
+    /// World clock: most cities one widget can ever show.
     pub const WORLD_CLOCK_CITIES: usize = 8;
+    /// World clock: how many of its cities show (the user-facing cap,
+    /// between one and [`WORLD_CLOCK_CITIES`]).
+    pub const WORLD_CLOCK_MAX_CITIES: (u32, u32) = (1, WORLD_CLOCK_CITIES as u32);
+    /// World clock: cities shown by default.
+    pub const WORLD_CLOCK_MAX_CITIES_DEFAULT: u32 = 4;
     /// Weather: forecast days shown.
     pub const WEATHER_DAYS: (u32, u32) = (0, 7);
     pub const WEATHER_DAYS_DEFAULT: u32 = 4;
@@ -123,29 +87,12 @@ pub mod ranges {
     /// Dot-matrix: brightness of the unlit dots.
     pub const UNLIT: (f32, f32) = (0.0, 0.5);
     pub const UNLIT_DEFAULT: f32 = 0.12;
-    /// Stack face: gap between hours and minutes (fraction of a line).
-    pub const LINE_GAP: (f32, f32) = (-0.4, 0.6);
-    pub const LINE_GAP_DEFAULT: f32 = -0.18;
     /// HUD face: slant, degrees.
     pub const SLANT_DEG: (f32, f32) = (-30.0, 30.0);
     pub const SLANT_DEFAULT_DEG: f32 = 12.0;
     /// Numerals face: the giant numerals' strength.
     pub const NUMERALS: (f32, f32) = (0.05, 1.0);
     pub const NUMERALS_DEFAULT: f32 = 0.22;
-    /// Template face: a new line's size, and most lines.
-    pub const TEMPLATE_SIZE_DEFAULT_PX: f32 = 32.0;
-    pub const TEMPLATE_LINES: usize = 6;
-    /// Progress: ring / bar thickness, reference px.
-    pub const PROGRESS_THICKNESS_PX: (f32, f32) = (2.0, 40.0);
-    pub const PROGRESS_THICKNESS_DEFAULT_PX: f32 = 12.0;
-    /// Monitor gauges: ring width (reference px), where the ring starts
-    /// (degrees from the top; the gauges leave a gap at the bottom), and
-    /// meter segments.
-    pub const RING_WIDTH_PX: (f32, f32) = (1.0, 24.0);
-    pub const RING_WIDTH_DEFAULT_PX: f32 = 6.5;
-    pub const START_ANGLE_DEFAULT_DEG: f32 = -135.0;
-    pub const SEGMENTS: (u32, u32) = (3, 40);
-    pub const SEGMENTS_DEFAULT: u32 = 10;
 }
 
 /// The `[desktop.widgets]` defaults this build ships (see
@@ -366,19 +313,17 @@ pub enum Depth {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum WidgetKind {
+    /// Removed kinds (`progress`, `decoration`) read as a clock, so a
+    /// saved widget of one loads as the minimal clock face.
+    #[serde(alias = "progress", alias = "decoration")]
     Clock(ClockWidget),
-    Monitor(MonitorWidget),
-    Decoration(Decoration),
-    Visualizer(PlaneVisualizer),
     Weather(WeatherWidget),
     WorldClock(WorldClockWidget),
+    /// Removed `pomodoro` reads as the countdown (the timer that stayed).
+    #[serde(alias = "pomodoro")]
     Countdown(CountdownWidget),
-    Progress(ProgressWidget),
-    Todo(TodoWidget),
-    Note(NoteWidget),
-    Pomodoro(PomodoroWidget),
-    Quote(QuoteWidget),
-    Notebook(NotebookWidget),
+    /// Removed `todo`, `note` and `notebook` read as the calendar card.
+    #[serde(alias = "todo", alias = "note", alias = "notebook")]
     Date(DateWidget),
     Sky(SkyWidget),
     Profile(ProfileWidget),
@@ -386,20 +331,23 @@ pub enum WidgetKind {
     Toggles(TogglesWidget),
     Sliders(SlidersWidget),
     Palette(PaletteWidget),
-    Pet(PetWidget),
-    Bubbles(BubblesWidget),
-    Photo(PhotoWidget),
-    Sticker(StickerWidget),
+    /// Removed `visualizer`, `pet`, `bubbles`, `photo`, `sticker` and
+    /// `games` read as the media widget (a cover where they showed
+    /// pictures or motion).
+    #[serde(alias = "visualizer", alias = "pet", alias = "bubbles", alias = "photo", alias = "sticker", alias = "games")]
     Media(MediaWidget),
+    /// Removed `monitor` reads as the machine card.
+    #[serde(alias = "monitor")]
     Fetch(FetchWidget),
     ScreenTime(ScreenTimeWidget),
     Prayer(PrayerWidget),
     Search(SearchWidget),
+    /// Removed `quote` reads as the at-a-glance card.
+    #[serde(alias = "quote")]
     Glance(GlanceWidget),
     Github(GithubWidget),
     Currency(CurrencyWidget),
     AiUsage(AiUsageWidget),
-    Games(GamesWidget),
     /// An interactive card (media, calendar, a plugin's widget, …) on its
     /// own small layer surface, drawn by the shell's card host: `card`
     /// names it, `options` holds its settings.
@@ -420,18 +368,9 @@ impl WidgetKind {
     pub fn id(&self) -> &'static str {
         match self {
             WidgetKind::Clock(_) => "clock",
-            WidgetKind::Monitor(_) => "monitor",
-            WidgetKind::Decoration(_) => "decoration",
-            WidgetKind::Visualizer(_) => "visualizer",
             WidgetKind::Weather(_) => "weather",
             WidgetKind::WorldClock(_) => "world-clock",
             WidgetKind::Countdown(_) => "countdown",
-            WidgetKind::Progress(_) => "progress",
-            WidgetKind::Todo(_) => "todo",
-                        WidgetKind::Note(_) => "note",
-                        WidgetKind::Pomodoro(_) => "pomodoro",
-                        WidgetKind::Quote(_) => "quote",
-                        WidgetKind::Notebook(_) => "notebook",
             WidgetKind::Date(_) => "date",
             WidgetKind::Sky(_) => "sky",
             WidgetKind::Profile(_) => "profile",
@@ -439,10 +378,6 @@ impl WidgetKind {
             WidgetKind::Toggles(_) => "toggles",
             WidgetKind::Sliders(_) => "sliders",
             WidgetKind::Palette(_) => "palette",
-            WidgetKind::Pet(_) => "pet",
-            WidgetKind::Bubbles(_) => "bubbles",
-            WidgetKind::Photo(_) => "photo",
-            WidgetKind::Sticker(_) => "sticker",
             WidgetKind::Media(_) => "media",
             WidgetKind::Fetch(_) => "fetch",
             WidgetKind::ScreenTime(_) => "screen-time",
@@ -452,8 +387,7 @@ impl WidgetKind {
             WidgetKind::Github(_) => "github",
             WidgetKind::Currency(_) => "currency",
             WidgetKind::AiUsage(_) => "ai-usage",
-            WidgetKind::Games(_) => "games",
-                        WidgetKind::Card(_) => "card",
+            WidgetKind::Card(_) => "card",
         }
     }
 
@@ -466,18 +400,9 @@ impl WidgetKind {
     pub fn look(&self) -> Option<&Look> {
         match self {
             WidgetKind::Clock(c) => Some(&c.look),
-            WidgetKind::Monitor(m) => Some(&m.look),
-            WidgetKind::Decoration(d) => Some(&d.look),
-            WidgetKind::Visualizer(v) => Some(&v.look),
             WidgetKind::Weather(w) => Some(&w.look),
             WidgetKind::WorldClock(w) => Some(&w.look),
             WidgetKind::Countdown(c) => Some(&c.look),
-            WidgetKind::Progress(p) => Some(&p.look),
-            WidgetKind::Todo(x) => Some(&x.look),
-            WidgetKind::Note(x) => Some(&x.look),
-            WidgetKind::Pomodoro(x) => Some(&x.look),
-            WidgetKind::Quote(x) => Some(&x.look),
-            WidgetKind::Notebook(x) => Some(&x.look),
             WidgetKind::Date(x) => Some(&x.look),
             WidgetKind::Sky(x) => Some(&x.look),
             WidgetKind::Profile(x) => Some(&x.look),
@@ -485,10 +410,6 @@ impl WidgetKind {
             WidgetKind::Toggles(x) => Some(&x.look),
             WidgetKind::Sliders(x) => Some(&x.look),
             WidgetKind::Palette(x) => Some(&x.look),
-            WidgetKind::Pet(x) => Some(&x.look),
-            WidgetKind::Bubbles(x) => Some(&x.look),
-            WidgetKind::Photo(x) => Some(&x.look),
-            WidgetKind::Sticker(x) => Some(&x.look),
             WidgetKind::Media(x) => Some(&x.look),
             WidgetKind::Fetch(x) => Some(&x.look),
             WidgetKind::ScreenTime(x) => Some(&x.look),
@@ -498,7 +419,6 @@ impl WidgetKind {
             WidgetKind::Github(x) => Some(&x.look),
             WidgetKind::Currency(x) => Some(&x.look),
             WidgetKind::AiUsage(x) => Some(&x.look),
-            WidgetKind::Games(x) => Some(&x.look),
             WidgetKind::Card(_) => None,
         }
     }
@@ -506,18 +426,9 @@ impl WidgetKind {
     pub fn look_mut(&mut self) -> Option<&mut Look> {
         match self {
             WidgetKind::Clock(c) => Some(&mut c.look),
-            WidgetKind::Monitor(m) => Some(&mut m.look),
-            WidgetKind::Decoration(d) => Some(&mut d.look),
-            WidgetKind::Visualizer(v) => Some(&mut v.look),
             WidgetKind::Weather(w) => Some(&mut w.look),
             WidgetKind::WorldClock(w) => Some(&mut w.look),
             WidgetKind::Countdown(c) => Some(&mut c.look),
-            WidgetKind::Progress(p) => Some(&mut p.look),
-            WidgetKind::Todo(x) => Some(&mut x.look),
-            WidgetKind::Note(x) => Some(&mut x.look),
-            WidgetKind::Pomodoro(x) => Some(&mut x.look),
-            WidgetKind::Quote(x) => Some(&mut x.look),
-            WidgetKind::Notebook(x) => Some(&mut x.look),
             WidgetKind::Date(x) => Some(&mut x.look),
             WidgetKind::Sky(x) => Some(&mut x.look),
             WidgetKind::Profile(x) => Some(&mut x.look),
@@ -525,10 +436,6 @@ impl WidgetKind {
             WidgetKind::Toggles(x) => Some(&mut x.look),
             WidgetKind::Sliders(x) => Some(&mut x.look),
             WidgetKind::Palette(x) => Some(&mut x.look),
-            WidgetKind::Pet(x) => Some(&mut x.look),
-            WidgetKind::Bubbles(x) => Some(&mut x.look),
-            WidgetKind::Photo(x) => Some(&mut x.look),
-            WidgetKind::Sticker(x) => Some(&mut x.look),
             WidgetKind::Media(x) => Some(&mut x.look),
             WidgetKind::Fetch(x) => Some(&mut x.look),
             WidgetKind::ScreenTime(x) => Some(&mut x.look),
@@ -538,7 +445,6 @@ impl WidgetKind {
             WidgetKind::Github(x) => Some(&mut x.look),
             WidgetKind::Currency(x) => Some(&mut x.look),
             WidgetKind::AiUsage(x) => Some(&mut x.look),
-            WidgetKind::Games(x) => Some(&mut x.look),
             WidgetKind::Card(_) => None,
         }
     }
@@ -547,16 +453,9 @@ impl WidgetKind {
     pub fn locale(&self) -> Option<&TextOptions> {
         match self {
             WidgetKind::Clock(c) => Some(&c.locale),
-            WidgetKind::Monitor(m) => Some(&m.locale),
             WidgetKind::Weather(w) => Some(&w.locale),
             WidgetKind::WorldClock(w) => Some(&w.locale),
             WidgetKind::Countdown(c) => Some(&c.locale),
-            WidgetKind::Progress(p) => Some(&p.locale),
-            WidgetKind::Todo(x) => Some(&x.locale),
-            WidgetKind::Note(x) => Some(&x.locale),
-            WidgetKind::Pomodoro(x) => Some(&x.locale),
-            WidgetKind::Quote(x) => Some(&x.locale),
-            WidgetKind::Notebook(x) => Some(&x.locale),
             WidgetKind::Date(x) => Some(&x.locale),
             WidgetKind::Sky(x) => Some(&x.locale),
             WidgetKind::Profile(x) => Some(&x.locale),
@@ -564,7 +463,6 @@ impl WidgetKind {
             WidgetKind::Toggles(x) => Some(&x.locale),
             WidgetKind::Sliders(x) => Some(&x.locale),
             WidgetKind::Palette(x) => Some(&x.locale),
-            WidgetKind::Pet(x) => Some(&x.locale),
             WidgetKind::Media(x) => Some(&x.locale),
             WidgetKind::Fetch(x) => Some(&x.locale),
             WidgetKind::ScreenTime(x) => Some(&x.locale),
@@ -574,24 +472,16 @@ impl WidgetKind {
             WidgetKind::Github(x) => Some(&x.locale),
             WidgetKind::Currency(x) => Some(&x.locale),
             WidgetKind::AiUsage(x) => Some(&x.locale),
-            WidgetKind::Games(x) => Some(&x.locale),
-            WidgetKind::Decoration(_) | WidgetKind::Visualizer(_) | WidgetKind::Bubbles(_) | WidgetKind::Photo(_) | WidgetKind::Sticker(_) | WidgetKind::Card(_) => None,
+            WidgetKind::Card(_) => None,
         }
     }
 
     pub fn locale_mut(&mut self) -> Option<&mut TextOptions> {
         match self {
             WidgetKind::Clock(c) => Some(&mut c.locale),
-            WidgetKind::Monitor(m) => Some(&mut m.locale),
             WidgetKind::Weather(w) => Some(&mut w.locale),
             WidgetKind::WorldClock(w) => Some(&mut w.locale),
             WidgetKind::Countdown(c) => Some(&mut c.locale),
-            WidgetKind::Progress(p) => Some(&mut p.locale),
-            WidgetKind::Todo(x) => Some(&mut x.locale),
-            WidgetKind::Note(x) => Some(&mut x.locale),
-            WidgetKind::Pomodoro(x) => Some(&mut x.locale),
-            WidgetKind::Quote(x) => Some(&mut x.locale),
-            WidgetKind::Notebook(x) => Some(&mut x.locale),
             WidgetKind::Date(x) => Some(&mut x.locale),
             WidgetKind::Sky(x) => Some(&mut x.locale),
             WidgetKind::Profile(x) => Some(&mut x.locale),
@@ -599,7 +489,6 @@ impl WidgetKind {
             WidgetKind::Toggles(x) => Some(&mut x.locale),
             WidgetKind::Sliders(x) => Some(&mut x.locale),
             WidgetKind::Palette(x) => Some(&mut x.locale),
-            WidgetKind::Pet(x) => Some(&mut x.locale),
             WidgetKind::Media(x) => Some(&mut x.locale),
             WidgetKind::Fetch(x) => Some(&mut x.locale),
             WidgetKind::ScreenTime(x) => Some(&mut x.locale),
@@ -609,8 +498,7 @@ impl WidgetKind {
             WidgetKind::Github(x) => Some(&mut x.locale),
             WidgetKind::Currency(x) => Some(&mut x.locale),
             WidgetKind::AiUsage(x) => Some(&mut x.locale),
-            WidgetKind::Games(x) => Some(&mut x.locale),
-            WidgetKind::Decoration(_) | WidgetKind::Visualizer(_) | WidgetKind::Bubbles(_) | WidgetKind::Photo(_) | WidgetKind::Sticker(_) | WidgetKind::Card(_) => None,
+            WidgetKind::Card(_) => None,
         }
     }
 
@@ -618,20 +506,15 @@ impl WidgetKind {
     /// [`crate::desktop_cards::card_plugin`] for cards).
     pub fn plugin(&self) -> &str {
         match self {
-            WidgetKind::Clock(_) | WidgetKind::Progress(_) => plugin_ids::CLOCKS,
-            WidgetKind::Monitor(_) => plugin_ids::MONITOR,
-            WidgetKind::Decoration(_) => plugin_ids::DECORATIONS,
-            WidgetKind::Visualizer(_) => plugin_ids::VISUALIZERS,
+            WidgetKind::Clock(_) => plugin_ids::CLOCKS,
             WidgetKind::Weather(_) => plugin_ids::WEATHER,
             WidgetKind::WorldClock(_) => plugin_ids::WORLD_CLOCK,
             WidgetKind::Countdown(_) => plugin_ids::COUNTDOWN,
-            WidgetKind::Todo(_) | WidgetKind::Note(_) | WidgetKind::Pomodoro(_) | WidgetKind::Quote(_) | WidgetKind::Notebook(_) => plugin_ids::PRODUCTIVITY,
             WidgetKind::Date(_) => plugin_ids::CALENDAR,
             WidgetKind::Sky(_) => plugin_ids::SKY,
             WidgetKind::Profile(_) | WidgetKind::Shortcuts(_) | WidgetKind::Toggles(_) | WidgetKind::Sliders(_) | WidgetKind::Palette(_) => plugin_ids::IDENTITY,
-            WidgetKind::Pet(_) | WidgetKind::Bubbles(_) | WidgetKind::Photo(_) | WidgetKind::Sticker(_) => plugin_ids::FUN,
             WidgetKind::Media(_) => plugin_ids::NOW_PLAYING,
-            WidgetKind::Fetch(_) | WidgetKind::ScreenTime(_) | WidgetKind::Prayer(_) | WidgetKind::Search(_) | WidgetKind::Glance(_) | WidgetKind::Github(_) | WidgetKind::Currency(_) | WidgetKind::AiUsage(_) | WidgetKind::Games(_) => plugin_ids::INFO,
+            WidgetKind::Fetch(_) | WidgetKind::ScreenTime(_) | WidgetKind::Prayer(_) | WidgetKind::Search(_) | WidgetKind::Glance(_) | WidgetKind::Github(_) | WidgetKind::Currency(_) | WidgetKind::AiUsage(_) => plugin_ids::INFO,
             WidgetKind::Card(c) => crate::desktop_cards::card_plugin(&c.card),
         }
     }
@@ -641,21 +524,16 @@ impl WidgetKind {
 /// widget whose plugin is switched off isn't drawn (it stays in the list).
 pub mod plugin_ids {
     pub const CLOCKS: &str = "desktop-clocks";
-    pub const MONITOR: &str = "desktop-monitor";
-    pub const DECORATIONS: &str = "desktop-decorations";
-    pub const VISUALIZERS: &str = "desktop-visualizers";
     pub const NOW_PLAYING: &str = "desktop-now-playing";
     pub const CALENDAR: &str = "desktop-calendar";
     pub const WEATHER: &str = "desktop-weather";
     pub const WORLD_CLOCK: &str = "desktop-world-clock";
     pub const COUNTDOWN: &str = "desktop-countdown";
-    pub const PRODUCTIVITY: &str = "desktop-productivity";
     pub const SKY: &str = "desktop-sky";
     pub const IDENTITY: &str = "desktop-identity";
-    pub const FUN: &str = "desktop-fun";
     pub const INFO: &str = "desktop-info";
     /// Every one of them.
-    pub const ALL: [&str; 14] = [CLOCKS, MONITOR, DECORATIONS, VISUALIZERS, NOW_PLAYING, CALENDAR, WEATHER, WORLD_CLOCK, COUNTDOWN, PRODUCTIVITY, SKY, IDENTITY, FUN, INFO];
+    pub const ALL: [&str; 9] = [CLOCKS, NOW_PLAYING, CALENDAR, WEATHER, WORLD_CLOCK, COUNTDOWN, SKY, IDENTITY, INFO];
 }
 
 /// The current weather, painted (needs the weather plugin and a location).
@@ -738,6 +616,10 @@ pub struct WorldClockWidget {
     /// Cities or IANA time zones (`Tokyo`, `America/New_York`); empty =
     /// the World clock plugin's cities.
     pub cities: Vec<String>,
+    /// How many of them show, in list order (1 … 8, default 4); the rest
+    /// stay in the list for when the cap grows. A config from before this
+    /// setting existed reads as the default.
+    pub max_cities: u32,
     /// Hours ahead or behind here, and "tomorrow" / "yesterday".
     pub offsets: bool,
     /// Side by side instead of one under another.
@@ -748,14 +630,61 @@ pub struct WorldClockWidget {
 
 impl Default for WorldClockWidget {
     fn default() -> Self {
-        Self { cities: Vec::new(), offsets: true, horizontal: false, look: Look::default(), locale: TextOptions::default() }
+        Self { cities: Vec::new(), max_cities: ranges::WORLD_CLOCK_MAX_CITIES_DEFAULT, offsets: true, horizontal: false, look: Look::default(), locale: TextOptions::default() }
     }
 }
 
-/// Days until (or since) a date.
+impl WorldClockWidget {
+    /// [`Self::max_cities`] clamped to its range: how many cities show.
+    pub fn max_cities(&self) -> usize {
+        self.max_cities.clamp(ranges::WORLD_CLOCK_MAX_CITIES.0, ranges::WORLD_CLOCK_MAX_CITIES.1) as usize
+    }
+}
+
+/// One tile of the countdown, in the order tiles are laid out.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CountdownMeasure {
+    /// Minutes left today, in a scalloped badge.
+    Minutes,
+    /// Days to the weekend.
+    Week,
+    /// Days to the first of next month.
+    Month,
+    /// Days to the next New Year's Day.
+    Year,
+    /// Days until (or since) [`CountdownWidget::date`].
+    #[default]
+    Date,
+}
+
+impl CountdownMeasure {
+    pub const ALL: [CountdownMeasure; 5] = [Self::Minutes, Self::Week, Self::Month, Self::Year, Self::Date];
+
+    /// Switches `self` in `tiles` on or off, keeping the display order.
+    pub fn toggle_in(self, tiles: &mut Vec<CountdownMeasure>) {
+        if let Some(i) = tiles.iter().position(|r| *r == self) {
+            tiles.remove(i);
+        } else {
+            tiles.push(self);
+            tiles.sort_by_key(|r| Self::ALL.iter().position(|a| a == r));
+        }
+    }
+}
+
+/// Days until (or since) a date, and the time left in the day, the week,
+/// the month and the year — one widget made of tiles: the user picks
+/// which measures show (one tile, two side by side, or the four-tile
+/// grid), never a different kind of widget.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CountdownWidget {
+    /// The measures shown, one tile each (empty = the single
+    /// [`CountdownMeasure::Date`] tile, as every countdown saved before
+    /// tiles existed showed).
+    pub tiles: Vec<CountdownMeasure>,
+    /// The shape of the minutes-left badge.
+    pub badge_shape: PlateShape,
     /// What is coming (empty = "New Year" when counting to it).
     pub title: String,
     /// `YYYY-MM-DD` (empty = the next New Year's Day).
@@ -771,7 +700,26 @@ pub struct CountdownWidget {
 
 impl Default for CountdownWidget {
     fn default() -> Self {
-        Self { title: String::new(), date: String::new(), show_date: true, count_up: true, look: Look::default(), locale: TextOptions::default() }
+        Self { tiles: Vec::new(), badge_shape: PlateShape::Cookie, title: String::new(), date: String::new(), show_date: true, count_up: true, look: Look::default(), locale: TextOptions::default() }
+    }
+}
+
+impl CountdownWidget {
+    /// The tiles to draw: [`Self::tiles`] with repeats dropped, or the
+    /// single date tile of a countdown saved before tiles existed.
+    pub fn measures(&self) -> Vec<CountdownMeasure> {
+        let mut out: Vec<CountdownMeasure> = Vec::new();
+        for m in &self.tiles {
+            if !out.contains(m) {
+                out.push(*m);
+            }
+        }
+        if out.is_empty() { vec![CountdownMeasure::Date] } else { out }
+    }
+
+    /// Whether the countdown to [`Self::date`] shows as a tile.
+    pub fn shows_date(&self) -> bool {
+        self.measures().contains(&CountdownMeasure::Date)
     }
 }
 
@@ -1094,41 +1042,33 @@ impl Default for TextOptions {
 
 // ── Clock ────────────────────────────────────────────────────────────────
 
-/// Clock layouts. The first three are the depth clock that predates
-/// desktop widgets (with its glow, date pill and audio ring); one of them
-/// is drawn at a time, the first enabled.
+/// Clock layouts. The first is the depth clock that predates desktop
+/// widgets (with its glow, date pill and audio ring).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ClockFace {
-    /// Depth clock: hours over minutes, large and bold.
+    /// Depth clock: one light `HH:MM` line. The removed `arabic` and
+    /// depth-`stacked` spellings read as Classic, so an older config
+    /// still loads.
     #[default]
-    Stacked,
-    /// Depth clock: one light `HH:MM` line. The removed `arabic` spelling
-    /// reads as Classic, so an older config still loads.
-    #[serde(alias = "arabic")]
+    #[serde(alias = "arabic", alias = "stacked")]
     Classic,
-    /// Giant hours over minutes with small seconds (or AM/PM) beside them.
-    Superscript,
     /// One line: `12:35 AM — 09/04`.
     Headline,
-    /// Weather and temperature, a slanted rule, the weekday in heavy type,
-    /// the time in a slanted solid box and a small date line.
-    DayBlock,
     /// Circular progress (minute of the hour or of the day) with the time
     /// inside and `Weekday · Month Day` below.
     Ring,
-    /// A vertical column between thin rules: greeting, weekday, date, time.
-    Greeting,
-    /// A giant day numeral with the month's name across it.
-    DayNumeral,
-    /// `23:23` over `Sunday · August 23`, the weekday in the accent.
+    /// A simple pill: the date over a huge time, with how much of the
+    /// hour (or the day) has passed under it (see
+    /// [`ClockWidget::percent`]). The removed `superscript`, `day-block`,
+    /// `greeting`, `day-numeral`, `stack` and `template` spellings read
+    /// as Minimal, so an older config still loads.
+    #[serde(alias = "superscript", alias = "day-block", alias = "greeting", alias = "day-numeral", alias = "stack", alias = "template")]
     Minimal,
-    /// A dial with hands: hour ticks, optional numbers and a seconds hand,
-    /// the date under it.
+    /// A dial with hands: hour marks (dots, ticks or numbers), optional
+    /// seconds, the date under it (or in Material 3 Expressive pills with
+    /// the weather).
     Analog,
-    /// Hours over minutes in huge numerals, the date under them (a card
-    /// clock on a plate).
-    Stack,
     /// The time centred in one big expressive shape.
     Shape,
     /// The time in lit dots of a dot-matrix display.
@@ -1140,9 +1080,6 @@ pub enum ClockFace {
     /// Heavy slanted time over a hard shadow, the part of the day, the
     /// weekday and the moon beside it.
     Hud,
-    /// Lines you write yourself from the time and date (`{HH}:{mm}`,
-    /// `{weekday}`, …), each with its own size.
-    Template,
     /// Analog hands over the hour and minute as giant numerals.
     Numerals,
     /// Hour and minute as bodies orbiting on two rings.
@@ -1158,24 +1095,17 @@ pub enum ClockFace {
 }
 
 impl ClockFace {
-    pub const ALL: [ClockFace; 23] = [
-        Self::Stacked,
+    pub const ALL: [ClockFace; 16] = [
         Self::Classic,
-        Self::Superscript,
         Self::Headline,
-        Self::DayBlock,
         Self::Ring,
-        Self::Greeting,
-        Self::DayNumeral,
         Self::Minimal,
         Self::Analog,
-        Self::Stack,
         Self::Shape,
         Self::DotMatrix,
         Self::Pixel,
         Self::Boxes,
         Self::Hud,
-        Self::Template,
         Self::Numerals,
         Self::Orbit,
         Self::Word,
@@ -1187,7 +1117,6 @@ impl ClockFace {
     /// The depth clock's own faces (drawn by its dedicated planes).
     pub fn depth_style(self) -> Option<ClockStyle> {
         match self {
-            ClockFace::Stacked => Some(ClockStyle::Stacked),
             ClockFace::Classic => Some(ClockStyle::Classic),
             _ => None,
         }
@@ -1195,7 +1124,6 @@ impl ClockFace {
 
     pub fn from_depth_style(s: ClockStyle) -> Self {
         match s {
-            ClockStyle::Stacked => ClockFace::Stacked,
             ClockStyle::Classic => ClockFace::Classic,
         }
     }
@@ -1203,23 +1131,16 @@ impl ClockFace {
     /// Stable id, as in TOML.
     pub fn id(self) -> &'static str {
         match self {
-            ClockFace::Stacked => "stacked",
             ClockFace::Classic => "classic",
-            ClockFace::Superscript => "superscript",
             ClockFace::Headline => "headline",
-            ClockFace::DayBlock => "day-block",
             ClockFace::Ring => "ring",
-            ClockFace::Greeting => "greeting",
-            ClockFace::DayNumeral => "day-numeral",
             ClockFace::Minimal => "minimal",
             ClockFace::Analog => "analog",
-            ClockFace::Stack => "stack",
             ClockFace::Shape => "shape",
             ClockFace::DotMatrix => "dot-matrix",
             ClockFace::Pixel => "pixel",
             ClockFace::Boxes => "boxes",
             ClockFace::Hud => "hud",
-            ClockFace::Template => "template",
             ClockFace::Numerals => "numerals",
             ClockFace::Orbit => "orbit",
             ClockFace::Word => "word",
@@ -1230,7 +1151,8 @@ impl ClockFace {
     }
 }
 
-/// What the ring face's arc measures.
+/// What the ring face's arc measures, and what the minimal face's
+/// percent line is a percent of.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum RingProgress {
@@ -1250,8 +1172,12 @@ pub struct ClockWidget {
     /// Seconds (faces that show them; only that small plane redraws each
     /// second, and only while the desktop is visible).
     pub seconds: bool,
-    /// The date line (and, for the depth faces, the date pill).
+    /// The date line (and, for the depth faces, the date pill). The
+    /// minimal face puts it over the time.
     pub date: bool,
+    /// Minimal face: how much of the hour (or day, per `ring_progress`)
+    /// has passed, as a percent under the time.
+    pub percent: bool,
     /// Current weather where the face has room for it (needs the weather
     /// plugin and a location).
     pub weather: bool,
@@ -1266,12 +1192,6 @@ pub struct ClockWidget {
     pub analog: AnalogOptions,
     /// The faces' own shapes and sizes (shape, dots, boxes, slant, …).
     pub face_options: FaceOptions,
-    /// Template face: its lines.
-    pub lines: Vec<TemplateLine>,
-    /// Greeting face: your own greeting for the morning, afternoon,
-    /// evening and night (empty = the built-in one) and a line under it.
-    pub phrases: Vec<String>,
-    pub subtitle: String,
 }
 
 impl Default for ClockWidget {
@@ -1281,6 +1201,7 @@ impl Default for ClockWidget {
             look: Look::default(),
             seconds: false,
             date: true,
+            percent: true,
             weather: true,
             audio_ring: false,
             ring_progress: RingProgress::Hour,
@@ -1288,17 +1209,15 @@ impl Default for ClockWidget {
             locale: TextOptions::default(),
             analog: AnalogOptions::default(),
             face_options: FaceOptions::default(),
-            lines: TemplateLine::defaults(),
-            phrases: Vec::new(),
-            subtitle: String::new(),
         }
     }
 }
 
 impl ClockWidget {
-    /// Only the day-block face displays the optional weather caption.
+    /// Only the analog clock's pill row displays the optional weather
+    /// caption.
     pub fn shows_weather(&self) -> bool {
-        self.weather && self.face == ClockFace::DayBlock
+        self.weather && self.face == ClockFace::Analog && self.analog.date_style == DateStyle::Pill
     }
 
     /// A new clock with `face`.
@@ -1355,6 +1274,9 @@ pub enum DateStyle {
     Bubble,
     /// The day in a small box on the dial.
     Box,
+    /// Material 3 Expressive pills under the dial: the date, and the
+    /// weather beside it when it is on and known.
+    Pill,
 }
 
 /// The analog and numerals faces' dial and hands.
@@ -1363,7 +1285,7 @@ pub enum DateStyle {
 pub struct AnalogOptions {
     /// The dial's outline (a scalloped cookie, a flower, …).
     pub dial: PlateShape,
-    /// The dial filled with the plate's colour (else only its rim).
+    /// The dial filled with the tonal container colour (else only its rim).
     pub dial_fill: bool,
     pub marks: DialMarks,
     pub hour_hand: HandStyle,
@@ -1373,6 +1295,9 @@ pub struct AnalogOptions {
     pub date_style: DateStyle,
     /// Turns the dial's shape, degrees.
     pub dial_turn: f32,
+    /// The minute hand in the accent colour (Material 3 Expressive's
+    /// two-tone hands: the hour in the strong ink, the minute lighter).
+    pub two_tone_hands: bool,
 }
 
 impl Default for AnalogOptions {
@@ -1386,6 +1311,7 @@ impl Default for AnalogOptions {
             seconds_style: SecondsStyle::Hand,
             date_style: DateStyle::Under,
             dial_turn: 0.0,
+            two_tone_hands: false,
         }
     }
 }
@@ -1407,9 +1333,6 @@ pub struct FaceOptions {
     /// Dot-matrix face: square dots, and how bright the unlit ones are.
     pub square_dots: bool,
     pub unlit: f32,
-    /// Stack face: the gap between hours and minutes, fraction of the
-    /// digits' height.
-    pub line_gap: f32,
     /// Boxes face: each box's shape, and the week strip under them.
     pub box_shape: PlateShape,
     pub week_strip: bool,
@@ -1420,8 +1343,6 @@ pub struct FaceOptions {
     pub numerals: f32,
     /// Orbit face: the hour numbers around the rings.
     pub labels: bool,
-    /// Template face: the first line beside the others, a rule between.
-    pub divider: bool,
 }
 
 impl Default for FaceOptions {
@@ -1431,14 +1352,12 @@ impl Default for FaceOptions {
             spin: false,
             square_dots: false,
             unlit: ranges::UNLIT_DEFAULT,
-            line_gap: ranges::LINE_GAP_DEFAULT,
             box_shape: PlateShape::Rect,
             week_strip: true,
             slant: ranges::SLANT_DEFAULT_DEG,
             moon: true,
             numerals: ranges::NUMERALS_DEFAULT,
             labels: true,
-            divider: false,
         }
     }
 }
@@ -1446,9 +1365,6 @@ impl Default for FaceOptions {
 impl FaceOptions {
     pub fn unlit(&self) -> f32 {
         self.unlit.clamp(ranges::UNLIT.0, ranges::UNLIT.1)
-    }
-    pub fn line_gap(&self) -> f32 {
-        self.line_gap.clamp(ranges::LINE_GAP.0, ranges::LINE_GAP.1)
     }
     pub fn slant(&self) -> f32 {
         self.slant.clamp(ranges::SLANT_DEG.0, ranges::SLANT_DEG.1)
@@ -1458,441 +1374,8 @@ impl FaceOptions {
     }
 }
 
-/// One line of the template face.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct TemplateLine {
-    /// Text with placeholders: `{HH}` `{H}` `{hh}` `{h}` `{mm}` `{ss}`
-    /// `{ampm}` `{time}` `{weekday}` `{wd}` `{day}` `{dd}` `{month}` `{mon}`
-    /// `{MM}` `{year}` `{greeting}` `{daypart}`.
-    pub text: String,
-    /// Size, reference px.
-    pub size: f32,
-    pub weight: u16,
-    pub opacity: f32,
-    /// In the accent colour.
-    pub accent: bool,
-    /// Upper case.
-    pub caps: bool,
-}
-
-impl Default for TemplateLine {
-    fn default() -> Self {
-        Self { text: String::new(), size: ranges::TEMPLATE_SIZE_DEFAULT_PX, weight: ranges::WEIGHT_DEFAULT, opacity: 1.0, accent: false, caps: false }
-    }
-}
-
-impl TemplateLine {
-    /// The lines a new template clock starts with.
-    pub fn defaults() -> Vec<TemplateLine> {
-        vec![
-            TemplateLine { text: "{weekday}".into(), size: 30.0, weight: 300, opacity: 0.8, caps: true, ..Default::default() },
-            TemplateLine { text: "{day} {month}".into(), size: 22.0, weight: 500, accent: true, ..Default::default() },
-            TemplateLine { text: "{time}".into(), size: 120.0, weight: 200, ..Default::default() },
-        ]
-    }
-
-    pub fn size(&self) -> f32 {
-        self.size.clamp(ranges::TEXT_SIZE_PX.0, ranges::TEXT_SIZE_PX.1)
-    }
-    pub fn weight(&self) -> u16 {
-        self.weight.clamp(ranges::WEIGHT.0, ranges::WEIGHT.1)
-    }
-    pub fn opacity(&self) -> f32 {
-        self.opacity.clamp(ranges::OPACITY.0, ranges::OPACITY.1)
-    }
-}
-
-// ── Progress ─────────────────────────────────────────────────────────────
-
-/// The period a progress widget measures.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Period {
-    Hour,
-    #[default]
-    Day,
-    Week,
-    Month,
-    Year,
-}
-
-/// How a progress widget draws.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum ProgressStyle {
-    #[default]
-    Ring,
-    /// A ring with a gentle wave.
-    WavyRing,
-    Bar,
-    /// One dot per day (hour, for the day) in a grid, the past filled.
-    Dots,
-}
-
-/// How much of today (this week, month or year) has passed.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ProgressWidget {
-    pub period: Period,
-    pub style: ProgressStyle,
-    /// `62 % of today · 9 h 2 min left` under it.
-    pub label: bool,
-    /// Line width (rings, bars), reference px.
-    pub thickness: f32,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for ProgressWidget {
-    fn default() -> Self {
-        Self { period: Period::Day, style: ProgressStyle::Ring, label: true, thickness: ranges::PROGRESS_THICKNESS_DEFAULT_PX, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
-impl ProgressWidget {
-    pub fn thickness(&self) -> f32 {
-        self.thickness.clamp(ranges::PROGRESS_THICKNESS_PX.0, ranges::PROGRESS_THICKNESS_PX.1)
-    }
-}
-
-// ── System monitor ───────────────────────────────────────────────────────
-
-/// One reading of the system monitor column. Each is an option the user
-/// switches on or off; the GPU readings show one line per GPU when there
-/// are several, and none at all on a machine without one.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum MonitorRow {
-    Cpu,
-    /// CPU load history graph.
-    CpuGraph,
-    /// GPU load.
-    Gpu,
-    /// Video memory used / total.
-    Vram,
-    Memory,
-    /// Swap used / total (hidden without swap).
-    Swap,
-    GpuPower,
-    CpuTemp,
-    GpuTemp,
-    Fan,
-    Battery,
-    /// Root filesystem used / total with a thin bar.
-    Disk,
-    Download,
-    Upload,
-    /// Download / upload history graph.
-    NetGraph,
-}
-
-impl MonitorRow {
-    /// Every reading, in display order.
-    pub const ALL: [MonitorRow; 15] = [
-        Self::Cpu,
-        Self::CpuGraph,
-        Self::Gpu,
-        Self::Vram,
-        Self::Memory,
-        Self::Swap,
-        Self::GpuPower,
-        Self::CpuTemp,
-        Self::GpuTemp,
-        Self::Fan,
-        Self::Battery,
-        Self::Disk,
-        Self::Download,
-        Self::Upload,
-        Self::NetGraph,
-    ];
-
-    /// The rows a new monitor (or one whose config names none) shows:
-    /// every reading but VRAM and swap, which came later and stay opt-in
-    /// so existing monitors look the same. The GPU rows only show where a
-    /// GPU reports them.
-    pub const DEFAULT: [MonitorRow; 13] = [
-        Self::Cpu,
-        Self::CpuGraph,
-        Self::Gpu,
-        Self::Memory,
-        Self::GpuPower,
-        Self::CpuTemp,
-        Self::GpuTemp,
-        Self::Fan,
-        Self::Battery,
-        Self::Disk,
-        Self::Download,
-        Self::Upload,
-        Self::NetGraph,
-    ];
-
-    /// A reading of the GPU (locked where no GPU reports it).
-    pub fn is_gpu(self) -> bool {
-        matches!(self, Self::Gpu | Self::Vram | Self::GpuPower | Self::GpuTemp)
-    }
-
-    /// Switches `self` in `rows` on or off, keeping the display order.
-    pub fn toggle_in(self, rows: &mut Vec<MonitorRow>) {
-        if let Some(i) = rows.iter().position(|r| *r == self) {
-            rows.remove(i);
-        } else {
-            rows.push(self);
-            rows.sort_by_key(|r| Self::ALL.iter().position(|a| a == r));
-        }
-    }
-}
-
-/// A conky-style column of readings.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct MonitorWidget {
-    /// Rows shown, top to bottom.
-    pub rows: Vec<MonitorRow>,
-    /// Seconds between readings (sampling runs only while the widget shows).
-    pub interval_s: u32,
-    /// Column width, reference px.
-    pub width: f32,
-    /// Section title above the rows (empty = none).
-    pub title: String,
-    pub style: MonitorStyle,
-    /// Gauges: ring width (reference px), a wavy ring, a ring of dots, and
-    /// where the ring starts (degrees from the top).
-    pub ring_width: f32,
-    pub wavy: bool,
-    pub dotted: bool,
-    pub start_angle: f32,
-    /// Meters: segments per meter.
-    pub segments: u32,
-    pub look: Look,
-    /// Digits (and the language of the labels).
-    pub locale: TextOptions,
-}
-
-/// How the system monitor shows its readings.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum MonitorStyle {
-    /// A column of labelled values, bars and graphs.
-    #[default]
-    Column,
-    /// Ring gauges for the readings that are a share (CPU, GPU, memory,
-    /// disk, battery), the others listed under them.
-    Gauges,
-    /// Segmented meters (like a battery's cells) for the shares.
-    Meters,
-    /// Tall bars side by side for the shares.
-    Bars,
-    /// Arc gauges with ticks for the temperatures and the fan.
-    Thermals,
-}
-
-impl Default for MonitorWidget {
-    fn default() -> Self {
-        Self {
-            rows: MonitorRow::DEFAULT.to_vec(),
-            interval_s: ranges::MONITOR_INTERVAL_DEFAULT_S,
-            width: ranges::MONITOR_WIDTH_DEFAULT_PX,
-            title: String::new(),
-            style: MonitorStyle::Column,
-            ring_width: ranges::RING_WIDTH_DEFAULT_PX,
-            wavy: false,
-            dotted: false,
-            start_angle: ranges::START_ANGLE_DEFAULT_DEG,
-            segments: ranges::SEGMENTS_DEFAULT,
-            look: Look::default(),
-            locale: TextOptions::default(),
-        }
-    }
-}
-
-impl MonitorWidget {
-    pub fn ring_width(&self) -> f32 {
-        self.ring_width.clamp(ranges::RING_WIDTH_PX.0, ranges::RING_WIDTH_PX.1)
-    }
-    pub fn segments(&self) -> u32 {
-        self.segments.clamp(ranges::SEGMENTS.0, ranges::SEGMENTS.1)
-    }
-
-    pub fn interval_s(&self) -> u32 {
-        self.interval_s.clamp(ranges::MONITOR_INTERVAL_S.0, ranges::MONITOR_INTERVAL_S.1)
-    }
-}
-
-// ── Decorations ──────────────────────────────────────────────────────────
-
-/// What a decoration draws.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum DecorShape {
-    /// `text`, horizontal or vertical.
-    #[default]
-    Text,
-    /// A filled circle.
-    Disc,
-    /// A circle outline.
-    Circle,
-    /// Parallel bars in a block.
-    Stripes,
-    /// Parallel wavy lines.
-    Waves,
-    /// One straight line.
-    Rule,
-    /// A rectangular frame.
-    Frame,
-    /// A strip of washi tape (`count` stripes, torn ends).
-    Tape,
-}
-
-/// A static decoration (drawn once).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Decoration {
-    pub shape: DecorShape,
-    pub text: String,
-    /// Text runs top to bottom, columns from right to left: CJK and kana
-    /// stand upright one character under the other; joined and
-    /// right-to-left scripts (Arabic, Hebrew, …) and Latin keep their
-    /// shaped line, turned a quarter (see [`Self::sideways`]).
-    pub vertical: bool,
-    /// Vertical text: which way the turned runs face.
-    pub sideways: Sideways,
-    /// Vertical text: Latin letters and digits stand upright too, one under
-    /// another, instead of turning with the line.
-    pub upright_latin: bool,
-    /// Text size, reference px.
-    pub size: f32,
-    pub weight: u16,
-    /// Letter spacing, em.
-    pub tracking: f32,
-    /// Shape extent, reference px.
-    pub width: f32,
-    pub height: f32,
-    /// Line width of outlines, rules, stripes and waves, reference px.
-    pub stroke: f32,
-    /// Stripes / waves in the block.
-    pub count: u32,
-    /// Rotation, degrees clockwise.
-    pub rotation: f32,
-    pub look: Look,
-}
-
-impl Default for Decoration {
-    fn default() -> Self {
-        Self {
-            shape: DecorShape::Text,
-            text: String::new(),
-            vertical: false,
-            sideways: Sideways::default(),
-            upright_latin: false,
-            size: ranges::TEXT_SIZE_DEFAULT_PX,
-            weight: ranges::WEIGHT_DEFAULT,
-            tracking: 0.0,
-            width: ranges::SHAPE_SIZE_DEFAULT_PX,
-            height: ranges::SHAPE_SIZE_DEFAULT_PX,
-            stroke: ranges::STROKE_DEFAULT_PX,
-            count: ranges::REPEAT_DEFAULT,
-            rotation: 0.0,
-            look: Look::default(),
-        }
-    }
-}
-
-/// How vertical text turns the runs that don't stand upright.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Sideways {
-    /// The letters' baseline faces the middle of the screen: clockwise on
-    /// the right half (and in the middle), counter-clockwise on the left.
-    #[default]
-    Auto,
-    /// A quarter turn clockwise (Latin reads top to bottom).
-    Clockwise,
-    /// A quarter turn counter-clockwise (Latin reads bottom to top).
-    CounterClockwise,
-}
-
-impl Sideways {
-    /// Whether runs turn clockwise for a widget placed at `place`.
-    pub fn clockwise(self, place: &Placement) -> bool {
-        match self {
-            Sideways::Clockwise => true,
-            Sideways::CounterClockwise => false,
-            Sideways::Auto => place.anchor.fraction().0 + place.x.clamp(ranges::OFFSET.0, ranges::OFFSET.1) >= HALF,
-        }
-    }
-}
-
 /// The middle of the display, as a fraction.
 const HALF: f32 = 0.5;
-
-// ── Plane visualizer ─────────────────────────────────────────────────────
-
-/// Visualizer shapes.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum VisualizerShape {
-    /// Bars rising from a line (rotate it to follow something in the art).
-    #[default]
-    Bars,
-    /// Bars growing both ways from the line.
-    Mirrored,
-    /// A filled wave strip.
-    Wave,
-    /// Spikes around a circle.
-    Radial,
-    /// Bars of stacked square segments, like an LED meter: the accent,
-    /// then amber, then coral near the top.
-    Led,
-}
-
-/// An audio visualizer painted on the wallpaper layer (it can sit behind
-/// the subject). Listens only while music plays and the desktop shows;
-/// freezes and stops listening after `silence_s` of silence.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct PlaneVisualizer {
-    pub shape: VisualizerShape,
-    pub bars: u32,
-    /// Length of the line (bars, wave) or the inner radius (radial),
-    /// reference px.
-    pub length: f32,
-    /// Tallest bar / swing, reference px.
-    pub height: f32,
-    /// Rotation of the line, degrees clockwise.
-    pub angle: f32,
-    /// Gap between bars, fraction of a slot.
-    pub gap: f32,
-    pub fps: u32,
-    pub silence_s: u32,
-    pub look: Look,
-}
-
-impl Default for PlaneVisualizer {
-    fn default() -> Self {
-        Self {
-            shape: VisualizerShape::Bars,
-            bars: ranges::VISUALIZER_BARS_DEFAULT,
-            length: ranges::VISUALIZER_LENGTH_DEFAULT_PX,
-            height: ranges::VISUALIZER_HEIGHT_DEFAULT_PX,
-            angle: 0.0,
-            gap: ranges::VISUALIZER_GAP_DEFAULT,
-            fps: ranges::VISUALIZER_FPS_DEFAULT,
-            silence_s: ranges::VISUALIZER_SILENCE_DEFAULT_S,
-            look: Look { tone: Tone::Accent, ..Look::default() },
-        }
-    }
-}
-
-impl PlaneVisualizer {
-    pub fn fps(&self) -> u32 {
-        self.fps.clamp(ranges::VISUALIZER_FPS.0, ranges::VISUALIZER_FPS.1)
-    }
-
-    pub fn bars(&self) -> u32 {
-        self.bars.clamp(ranges::VISUALIZER_BARS.0, ranges::VISUALIZER_BARS.1)
-    }
-}
 
 // ── List helpers ─────────────────────────────────────────────────────────
 
@@ -1983,8 +1466,18 @@ impl DesktopWidgetsConfig {
         })
     }
 
-    /// Repairs hand edits: unique, non-empty ids.
+    /// Repairs hand edits: unique, non-empty ids, and the removed
+    /// visualizer cards (`wave`, `framed-bars`, `mirrored-bars`) become
+    /// the now-playing card where they sat.
     pub fn normalize(&mut self) {
+        for item in &mut self.items {
+            if let WidgetKind::Card(c) = &mut item.kind
+                && matches!(c.card.as_str(), "wave" | "framed-bars" | "mirrored-bars")
+            {
+                c.card = crate::desktop_cards::NOW_PLAYING.into();
+                c.options.clear();
+            }
+        }
         let mut seen = std::collections::HashSet::new();
         for i in 0..self.items.len() {
             let id = self.items[i].id.trim().to_string();
@@ -2003,50 +1496,6 @@ impl DesktopWidgetsConfig {
             } else {
                 self.items[i].id = id;
             }
-        }
-    }
-}
-
-// ── Presets ──────────────────────────────────────────────────────────────
-
-/// Decoration presets offered by Studio's gallery (original designs).
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
-pub enum Preset {
-    /// One Arabic calligraphic line: "الإسكندرية · المندرة".
-    AlexandriaLine,
-    /// A vertical poem block — placeholder text to replace with yours.
-    VerticalPoem,
-    /// A soft accent disc, a hairline rule and a stripe block.
-    Geometric,
-}
-
-/// Text of [`Preset::VerticalPoem`] until you write your own ("your poem
-/// here", in three columns).
-pub const POEM_PLACEHOLDER: &str = "ここに\nあなたの\n詩を";
-/// Text of [`Preset::AlexandriaLine`].
-pub const ALEXANDRIA_LINE: &str = "الإسكندرية · المندرة";
-
-impl Preset {
-    pub const ALL: [Preset; 3] = [Preset::AlexandriaLine, Preset::VerticalPoem, Preset::Geometric];
-
-    /// The widgets the preset adds (ids are given by [`DesktopWidgetsConfig::add`]).
-    pub fn widgets(self) -> Vec<DesktopWidget> {
-        let place = |anchor: Anchor, x: f32, y: f32, opacity: f32| Placement { anchor, x, y, opacity, ..Placement::default() };
-        let deco = |d: Decoration, place: Placement| DesktopWidget { place, kind: WidgetKind::Decoration(d), ..DesktopWidget::default() };
-        match self {
-            Preset::AlexandriaLine => vec![deco(
-                Decoration { text: ALEXANDRIA_LINE.into(), size: 76.0, weight: 700, look: Look { font: FontRole::Arabic, effect: Effect::Shadow, ..Look::default() }, ..Decoration::default() },
-                place(Anchor::Bottom, 0.0, -0.1, 0.92),
-            )],
-            Preset::VerticalPoem => vec![deco(
-                Decoration { text: POEM_PLACEHOLDER.into(), vertical: true, size: 58.0, weight: 500, look: Look { tone: Tone::Accent, ..Look::default() }, ..Decoration::default() },
-                place(Anchor::Right, -0.08, 0.0, 0.85),
-            )],
-            Preset::Geometric => vec![
-                deco(Decoration { shape: DecorShape::Disc, width: 380.0, look: Look { tone: Tone::Accent, ..Look::default() }, ..Decoration::default() }, place(Anchor::TopRight, -0.12, 0.1, 0.32)),
-                deco(Decoration { shape: DecorShape::Rule, width: 520.0, stroke: 1.5, ..Decoration::default() }, place(Anchor::Right, -0.06, 0.12, 0.6)),
-                deco(Decoration { shape: DecorShape::Stripes, width: 200.0, height: 110.0, count: 6, ..Decoration::default() }, place(Anchor::BottomRight, -0.08, -0.12, 0.45)),
-            ],
         }
     }
 }
@@ -2102,10 +1551,8 @@ pub fn upgrade(w: &mut DesktopWidgetsConfig) -> bool {
         return false;
     }
     for item in &mut w.items {
-        match &mut item.kind {
-            WidgetKind::Clock(c) => c.locale.numerals = Numerals::Western,
-            WidgetKind::Monitor(m) => m.locale.numerals = Numerals::Western,
-            _ => {}
+        if let WidgetKind::Clock(c) = &mut item.kind {
+            c.locale.numerals = Numerals::Western;
         }
         if let Some(look) = item.kind.look_mut()
             && look.font == FontRole::Display
@@ -2168,59 +1615,69 @@ mod tests {
     #[test]
     fn widgets_round_trip_through_toml() {
         let mut cfg = DesktopWidgetsConfig::default();
-        cfg.add(DesktopWidget { kind: WidgetKind::Clock(ClockWidget { face: ClockFace::DayBlock, ..Default::default() }), ..Default::default() });
-        cfg.add(DesktopWidget { kind: WidgetKind::Monitor(MonitorWidget::default()), place: Placement { anchor: Anchor::TopRight, x: -0.02, ..Default::default() }, ..Default::default() });
-        cfg.add(DesktopWidget { kind: WidgetKind::Decoration(Decoration { text: "المندرة".into(), vertical: true, ..Default::default() }), ..Default::default() });
-        cfg.add(DesktopWidget { kind: WidgetKind::Visualizer(PlaneVisualizer { angle: -30.0, ..Default::default() }), ..Default::default() });
+        cfg.add(DesktopWidget { kind: WidgetKind::Clock(ClockWidget { face: ClockFace::Minimal, ..Default::default() }), ..Default::default() });
+        cfg.add(DesktopWidget { kind: WidgetKind::Fetch(FetchWidget::default()), place: Placement { anchor: Anchor::TopRight, x: -0.02, ..Default::default() }, ..Default::default() });
+        cfg.add(DesktopWidget { kind: WidgetKind::Weather(WeatherWidget::default()), ..Default::default() });
+        cfg.add(DesktopWidget { kind: WidgetKind::Media(MediaWidget::default()), ..Default::default() });
         cfg.add(DesktopWidget { kind: WidgetKind::Card(CardWidget { card: "media".into(), ..Default::default() }), ..Default::default() });
         let text = toml::to_string(&cfg).unwrap();
-        assert!(text.contains("kind = \"day-block\"") || text.contains("face = \"day-block\""), "{text}");
+        assert!(text.contains("face = \"minimal\""), "{text}");
         let back: DesktopWidgetsConfig = toml::from_str(&text).unwrap();
         assert_eq!(back, cfg);
-        assert_eq!(cfg.items.iter().map(|w| w.id.as_str()).collect::<Vec<_>>(), ["clock-1", "monitor-1", "decoration-1", "visualizer-1", "card-1"]);
+        assert_eq!(cfg.items.iter().map(|w| w.id.as_str()).collect::<Vec<_>>(), ["clock-1", "fetch-1", "weather-1", "media-1", "card-1"]);
     }
 
     #[test]
     fn hand_written_widgets_fill_in_defaults() {
-        let w: DesktopWidgetsConfig = toml::from_str("[[items]]\nkind = \"clock\"\nface = \"ring\"\n[items.place]\nanchor = \"bottom-left\"\n\n[[items]]\nkind = \"monitor\"\nrows = [\"cpu\", \"disk\"]\n").unwrap();
+        let w: DesktopWidgetsConfig = toml::from_str("[[items]]\nkind = \"clock\"\nface = \"ring\"\n[items.place]\nanchor = \"bottom-left\"\n\n[[items]]\nkind = \"fetch\"\n").unwrap();
         let WidgetKind::Clock(c) = &w.items[0].kind else { panic!() };
         assert_eq!(c.face, ClockFace::Ring);
+        assert!(c.percent, "a clock written before the percent line shows it, as a new one does");
+        let day: ClockWidget = toml::from_str("face = \"minimal\"\nring_progress = \"day\"\n").unwrap();
+        assert_eq!((day.face, day.ring_progress, day.percent), (ClockFace::Minimal, RingProgress::Day, true));
         assert!(w.items[0].enabled && w.items[0].place.anchor == Anchor::BottomLeft && w.items[0].place.scale == 1.0);
-        let WidgetKind::Monitor(m) = &w.items[1].kind else { panic!() };
-        assert_eq!(m.rows, [MonitorRow::Cpu, MonitorRow::Disk]);
-        assert_eq!(m.interval_s(), ranges::MONITOR_INTERVAL_DEFAULT_S);
+        let WidgetKind::Fetch(m) = &w.items[1].kind else { panic!() };
+        assert!(m.logo && m.colors, "a hand-written fetch fills in its defaults");
         let mut w = w;
         w.normalize();
-        assert_eq!((w.items[0].id.as_str(), w.items[1].id.as_str()), ("clock-1", "monitor-2"));
+        assert_eq!((w.items[0].id.as_str(), w.items[1].id.as_str()), ("clock-1", "fetch-2"));
     }
 
     #[test]
-    fn monitor_options_keep_their_defaults_and_round_trip() {
-        // A monitor saved before VRAM and swap existed shows what it did.
-        let m = MonitorWidget::default();
-        assert_eq!(m.rows, MonitorRow::DEFAULT);
-        assert!(!m.rows.contains(&MonitorRow::Vram) && !m.rows.contains(&MonitorRow::Swap), "the new readings are opt-in");
-        assert!([MonitorRow::Cpu, MonitorRow::Memory, MonitorRow::Gpu, MonitorRow::GpuTemp, MonitorRow::GpuPower, MonitorRow::CpuTemp, MonitorRow::Disk, MonitorRow::Download, MonitorRow::Upload, MonitorRow::Battery].iter().all(|r| m.rows.contains(r)));
-        assert!(MonitorRow::DEFAULT.iter().all(|r| MonitorRow::ALL.contains(r)));
-        let old: MonitorWidget = toml::from_str("style = \"gauges\"\n").unwrap();
-        assert_eq!(old.rows, MonitorRow::DEFAULT, "no rows key: the old defaults");
-        let listed: MonitorWidget = toml::from_str("rows = [\"cpu\", \"gpu-temp\"]\n").unwrap();
-        assert_eq!(listed.rows, [MonitorRow::Cpu, MonitorRow::GpuTemp], "an old list loads unchanged");
-        // Every option survives a save and load.
-        let all = MonitorWidget { rows: MonitorRow::ALL.to_vec(), ..MonitorWidget::default() };
-        let text = toml::to_string(&all).unwrap();
-        assert!(text.contains("\"vram\"") && text.contains("\"swap\""));
-        assert_eq!(toml::from_str::<MonitorWidget>(&text).unwrap(), all);
-        let one = MonitorWidget { rows: vec![MonitorRow::Vram], ..MonitorWidget::default() };
-        assert_eq!(toml::from_str::<MonitorWidget>(&toml::to_string(&one).unwrap()).unwrap(), one);
-        // Toggling keeps the display order.
-        let mut rows = vec![MonitorRow::Cpu, MonitorRow::Disk];
-        MonitorRow::Vram.toggle_in(&mut rows);
-        MonitorRow::Swap.toggle_in(&mut rows);
-        assert_eq!(rows, [MonitorRow::Cpu, MonitorRow::Vram, MonitorRow::Swap, MonitorRow::Disk]);
-        MonitorRow::Cpu.toggle_in(&mut rows);
-        assert_eq!(rows, [MonitorRow::Vram, MonitorRow::Swap, MonitorRow::Disk]);
-        assert_eq!(MonitorRow::ALL.iter().filter(|r| r.is_gpu()).count(), 4);
+    fn removed_kinds_and_faces_load_as_their_kept_replacements() {
+        // Kinds that were removed read as the kept kind they alias to;
+        // their own keys are ignored and the widget keeps its place.
+        let mut w: DesktopWidgetsConfig = toml::from_str(concat!(
+            "[[items]]\nid = \"a\"\nkind = \"monitor\"\nrows = [\"cpu\"]\n",
+            "[[items]]\nid = \"b\"\nkind = \"progress\"\nperiod = \"week\"\nstyle = \"bar\"\n",
+            "[[items]]\nid = \"c\"\nkind = \"visualizer\"\nshape = \"radial\"\n",
+            "[[items]]\nid = \"d\"\nkind = \"todo\"\nrows = 3\n",
+            "[[items]]\nid = \"e\"\nkind = \"pomodoro\"\n",
+            "[[items]]\nid = \"f\"\nkind = \"games\"\ncount = 4\n",
+            "[[items]]\nid = \"g\"\nkind = \"clock\"\nface = \"day-block\"\n",
+            "[[items]]\nid = \"h\"\nkind = \"clock\"\nface = \"stacked\"\n",
+            "[[items]]\nid = \"i\"\nkind = \"clock\"\nface = \"template\"\n",
+            "[[items]]\nid = \"j\"\nkind = \"card\"\ncard = \"wave\"\n",
+        ))
+        .unwrap();
+        assert!(matches!(&w.items[0].kind, WidgetKind::Fetch(_)), "monitor -> fetch");
+        assert!(matches!(&w.items[1].kind, WidgetKind::Clock(c) if c.face == ClockFace::Minimal), "progress -> minimal clock");
+        assert!(matches!(&w.items[2].kind, WidgetKind::Media(_)), "visualizer -> media");
+        assert!(matches!(&w.items[3].kind, WidgetKind::Date(_)), "todo -> date");
+        assert!(matches!(&w.items[4].kind, WidgetKind::Countdown(_)), "pomodoro -> countdown");
+        assert!(matches!(&w.items[5].kind, WidgetKind::Media(_)), "games -> media");
+        assert!(matches!(&w.items[6].kind, WidgetKind::Clock(c) if c.face == ClockFace::Minimal), "day-block -> minimal");
+        assert!(matches!(&w.items[7].kind, WidgetKind::Clock(c) if c.face == ClockFace::Classic), "depth stacked -> depth classic");
+        assert!(matches!(&w.items[8].kind, WidgetKind::Clock(c) if c.face == ClockFace::Minimal), "template -> minimal");
+        w.normalize();
+        assert!(matches!(&w.items[9].kind, WidgetKind::Card(c) if c.card == crate::desktop_cards::NOW_PLAYING), "wave card -> now-playing card");
+        // Saving writes the kept spellings, never the removed ones.
+        let text = toml::to_string(&w).unwrap();
+        for gone in ["\"monitor\"", "\"day-block\"", "\"template\""] {
+            assert!(!text.contains(gone), "{gone} in:\n{text}");
+        }
+        assert!(!text.contains("face = \"stacked\""), "depth stacked saves as classic:\n{text}");
+        assert!(text.contains("face = \"classic\""), "{text}");
     }
 
     #[test]
@@ -2258,14 +1715,14 @@ mod tests {
     #[test]
     fn migration_keeps_existing_widgets_and_runs_once() {
         let mut cfg = ShellConfig::default();
-        cfg.desktop.widgets.add(DesktopWidget { kind: WidgetKind::Monitor(MonitorWidget::default()), ..Default::default() });
+        cfg.desktop.widgets.add(DesktopWidget { kind: WidgetKind::Weather(WeatherWidget::default()), ..Default::default() });
         assert!(migrate_depth_clock(&mut cfg));
         assert_eq!(cfg.desktop.widgets.items.len(), 2);
         assert_eq!(cfg.desktop.widgets.items[0].id, DEPTH_CLOCK_ID);
         assert!(!migrate_depth_clock(&mut cfg));
         assert_eq!(cfg.desktop.widgets.items.len(), 2);
-        // The depth faces have their own planes; the monitor is painted.
-        assert_eq!(cfg.desktop.widgets.painted().map(|w| w.kind.id()).collect::<Vec<_>>(), ["monitor"]);
+        // The depth faces have their own planes; the weather is painted.
+        assert_eq!(cfg.desktop.widgets.painted().map(|w| w.kind.id()).collect::<Vec<_>>(), ["weather"]);
         assert_eq!(cfg.desktop.widgets.depth_clock().map(|(w, _)| w.id.as_str()), Some(DEPTH_CLOCK_ID));
     }
 
@@ -2319,10 +1776,31 @@ mod tests {
         let first = ws.get(&first).unwrap();
         assert_eq!(first.place.depth, Depth::Front, "a fresh widget is never hidden behind the subject");
         assert_eq!(first.place.anchor, Anchor::Center);
-        let second = ws.add_new(DesktopWidget { kind: WidgetKind::Monitor(MonitorWidget::default()), ..DesktopWidget::default() }).unwrap();
+        let second = ws.add_new(DesktopWidget { kind: WidgetKind::Weather(WeatherWidget::default()), ..DesktopWidget::default() }).unwrap();
         let second = ws.get(&second).unwrap();
         assert_eq!(second.place.anchor, FREE_ANCHORS[0], "the centre is taken: the first free corner");
         assert_eq!((second.place.x, second.place.y), FREE_ANCHORS[0].inset());
+    }
+
+    #[test]
+    fn a_countdown_saved_before_tiles_still_counts_to_its_date() {
+        // No `tiles` or `badge_shape` key: the old single-date countdown.
+        let old: CountdownWidget = toml::from_str("title = \"Holiday\"\ndate = \"2026-12-25\"\n").unwrap();
+        assert_eq!(old.measures(), [CountdownMeasure::Date]);
+        assert!(old.shows_date());
+        assert_eq!(old.badge_shape, PlateShape::Cookie);
+        // The tiles survive a save and load, in display order.
+        let tiles = CountdownWidget { tiles: vec![CountdownMeasure::Minutes, CountdownMeasure::Week, CountdownMeasure::Month, CountdownMeasure::Year], badge_shape: PlateShape::Flower, ..Default::default() };
+        let text = toml::to_string(&tiles).unwrap();
+        assert!(text.contains("\"minutes\"") && text.contains("\"year\"") && text.contains("\"flower\""), "{text}");
+        assert_eq!(toml::from_str::<CountdownWidget>(&text).unwrap(), tiles);
+        // Repeats in a hand-edited list draw once.
+        let repeated = CountdownWidget { tiles: vec![CountdownMeasure::Week, CountdownMeasure::Week], ..Default::default() };
+        assert_eq!(repeated.measures(), [CountdownMeasure::Week]);
+        // Toggling keeps the canonical order.
+        let mut picked = vec![CountdownMeasure::Year];
+        CountdownMeasure::Minutes.toggle_in(&mut picked);
+        assert_eq!(picked, [CountdownMeasure::Minutes, CountdownMeasure::Year]);
     }
 
     #[test]
@@ -2331,11 +1809,28 @@ mod tests {
         let clock = || DesktopWidget { kind: WidgetKind::Clock(ClockWidget::default()), ..DesktopWidget::default() };
         let a = ws.add(clock()).unwrap();
         let b = ws.add(clock()).unwrap();
-        let c = ws.add(DesktopWidget { kind: WidgetKind::Monitor(MonitorWidget::default()), ..DesktopWidget::default() }).unwrap();
+        let c = ws.add(DesktopWidget { kind: WidgetKind::Weather(WeatherWidget::default()), ..DesktopWidget::default() }).unwrap();
         let d = ws.add(clock()).unwrap();
         assert_eq!(ws.duplicates(), vec![b.clone(), d.clone()]);
         assert_eq!(ws.remove_duplicates(), 2);
         assert_eq!(ws.items.iter().map(|w| w.id.clone()).collect::<Vec<_>>(), vec![a, c], "the first of each stays");
         assert!(ws.duplicates().is_empty());
+    }
+
+    #[test]
+    fn world_clock_max_cities_defaults_and_clamps() {
+        // A widget written before `max_cities` existed reads as the default.
+        let old: DesktopWidget = toml::from_str("id = \"wc-1\"\nkind = \"world-clock\"\ncities = [\"Tokyo\"]\n").expect("an old world clock parses");
+        let WidgetKind::WorldClock(w) = &old.kind else { panic!("a world clock") };
+        assert_eq!(w.cities, ["Tokyo"]);
+        assert_eq!(w.max_cities(), ranges::WORLD_CLOCK_MAX_CITIES_DEFAULT as usize);
+        for (given, shown) in [(0, 1), (2, 2), (4, 4), (8, 8), (99, 8)] {
+            let w = WorldClockWidget { max_cities: given, ..WorldClockWidget::default() };
+            assert_eq!(w.max_cities(), shown, "max_cities = {given}");
+        }
+        // And it round-trips through TOML.
+        let saved = toml::to_string(&WorldClockWidget { max_cities: 2, ..WorldClockWidget::default() }).expect("it saves");
+        let back: WorldClockWidget = toml::from_str(&saved).expect("and reads back");
+        assert_eq!(back.max_cities(), 2);
     }
 }

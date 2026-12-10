@@ -67,6 +67,8 @@ pub enum PlateShape {
     Pentagon,
     /// Corners cut at 45°.
     Chamfer,
+    /// A stadium (capsule): fully rounded ends.
+    Stadium,
     /// A slanted parallelogram.
     Skew,
     /// Torn paper edges.
@@ -74,7 +76,7 @@ pub enum PlateShape {
 }
 
 impl PlateShape {
-    pub const ALL: [PlateShape; 9] = [Self::Rect, Self::Circle, Self::Squircle, Self::Cookie, Self::Flower, Self::Pentagon, Self::Chamfer, Self::Skew, Self::Deckle];
+    pub const ALL: [PlateShape; 10] = [Self::Rect, Self::Circle, Self::Squircle, Self::Cookie, Self::Flower, Self::Pentagon, Self::Chamfer, Self::Stadium, Self::Skew, Self::Deckle];
 }
 
 /// A shadow cast by the whole widget (plate and marks).

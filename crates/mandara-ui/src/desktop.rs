@@ -84,10 +84,7 @@ fn shift_into(a: f32, b: f32, lo: f32, hi: f32) -> f32 {
 /// The clock where its config puts it (may reach past the edges).
 fn placed(w: f32, h: f32, cfg: &WallpaperConfig) -> ClockLayout {
     let base = h * cfg.clock_scale.clamp(0.3, 3.0);
-    let (size, line_h, lines) = match cfg.clock_style {
-        ClockStyle::Stacked => (0.19 * base, 0.19 * base * 0.84, 2),
-        ClockStyle::Classic => (0.14 * base, 0.14 * base * 1.05, 1),
-    };
+    let (size, line_h, lines) = (0.14 * base, 0.14 * base * 1.05, 1);
     let block_h = line_h * lines as f32;
     let center = (cfg.clock_x.clamp(0.0, 1.0) * w, cfg.clock_y.clamp(0.0, 1.0) * h);
     let k = (base / 1080.0).clamp(0.55, 2.2);
@@ -97,29 +94,22 @@ fn placed(w: f32, h: f32, cfg: &WallpaperConfig) -> ClockLayout {
 
 /// The digits' box `(x0, y0, x1, y1)` in logical pixels (approximate
 /// widths: tabular digits are ~0.6 em).
-pub fn digit_box(l: &ClockLayout, style: ClockStyle) -> (f32, f32, f32, f32) {
-    let half_w = l.size * match style {
-        ClockStyle::Stacked => 0.62,
-        ClockStyle::Classic => 1.4,
-    };
+pub fn digit_box(l: &ClockLayout, _style: ClockStyle) -> (f32, f32, f32, f32) {
+    let half_w = l.size * 1.4;
     (l.center.0 - half_w, l.center.1 - l.block_h / 2.0, l.center.0 + half_w, l.center.1 + l.block_h / 2.0)
 }
 
 /// The clock's lines for `now`.
-pub fn clock_lines(now: &NaiveDateTime, style: ClockStyle, h24: bool) -> Vec<String> {
+pub fn clock_lines(now: &NaiveDateTime, _style: ClockStyle, h24: bool) -> Vec<String> {
     let hour = if h24 {
         format!("{:02}", now.hour())
     } else {
         let h = now.hour() % 12;
         let h = if h == 0 { 12 } else { h };
-        // Stacked digits balance better as two.
-        if style == ClockStyle::Stacked { format!("{h:02}") } else { h.to_string() }
+        h.to_string()
     };
     let minute = format!("{:02}", now.minute());
-    match style {
-        ClockStyle::Stacked => vec![hour, minute],
-        ClockStyle::Classic => vec![format!("{hour}:{minute}")],
-    }
+    vec![format!("{hour}:{minute}")]
 }
 
 // ── Ink ──────────────────────────────────────────────────────────────────
@@ -275,13 +265,10 @@ pub fn pill_box(l: &ClockLayout) -> (f32, f32, f32, f32) {
 /// and the date pill as a separate full-output layer so the caller can lift
 /// it above the subject when the subject would hide it.
 pub fn element(f: ClockFrame) -> (AnyElement, Option<AnyElement>) {
-    let ClockFrame { layout: l, lines, style, ink, date, bands, ring, fonts, width } = f;
+    let ClockFrame { layout: l, lines, style: _, ink, date, bands, ring, fonts, width } = f;
     let (cx0, cy0) = l.center;
     let family: SharedString = fonts.display.clone();
-    let weight = match style {
-        ClockStyle::Stacked => FontWeight::BOLD,
-        ClockStyle::Classic => FontWeight::LIGHT,
-    };
+    let weight = FontWeight::LIGHT;
     let box_w = width * 0.9;
     let accent = ink.accent;
     let ring_el = (ring > 0.01).then(|| {
@@ -423,7 +410,6 @@ mod tests {
     #[test]
     fn clock_lines_follow_style_and_hour_cycle() {
         let t = NaiveDate::from_ymd_opt(2026, 10, 27).unwrap().and_hms_opt(21, 5, 0).unwrap();
-        assert_eq!(clock_lines(&t, ClockStyle::Stacked, true), ["21", "05"]);
         assert_eq!(clock_lines(&t, ClockStyle::Classic, false), ["9:05"]);
         assert_eq!(clock_lines(&t, ClockStyle::Classic, true), ["21:05"]);
         let midnight = t.date().and_hms_opt(0, 30, 0).unwrap();

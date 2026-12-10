@@ -1,8 +1,6 @@
-//! Settings of the desktop widget kinds added with the widget collection:
-//! productivity (to-do list, sticky note, focus timer, quote, notebook
-//! tabs) and the rest, each a [`crate::desktop_widgets::WidgetKind`]
-//! variant with the shared [`Look`] and, where it writes words or numbers,
-//! [`TextOptions`].
+//! Settings of the desktop widget kinds added with the widget collection,
+//! each a [`crate::desktop_widgets::WidgetKind`] variant with the shared
+//! [`Look`] and, where it writes words or numbers, [`TextOptions`].
 
 use serde::{Deserialize, Serialize};
 
@@ -11,26 +9,6 @@ use crate::desktop_widgets::{Look, PlateShape, TextOptions};
 /// Bounds and defaults (reference px at a 1080 px tall display unless
 /// noted).
 pub mod ranges {
-    /// Rows a list shows at most.
-    pub const ROWS: (u32, u32) = (1, 16);
-    pub const TODO_ROWS_DEFAULT: u32 = 7;
-    pub const NOTE_LINES_DEFAULT: u32 = 8;
-    /// Width of a list or note, reference px.
-    pub const WIDTH_PX: (f32, f32) = (160.0, 900.0);
-    pub const TODO_WIDTH_DEFAULT_PX: f32 = 340.0;
-    pub const NOTE_WIDTH_DEFAULT_PX: f32 = 300.0;
-    pub const QUOTE_WIDTH_DEFAULT_PX: f32 = 520.0;
-    /// Text size of lists, notes and quotes, reference px.
-    pub const TEXT_PX: (f32, f32) = (10.0, 64.0);
-    pub const TODO_TEXT_DEFAULT_PX: f32 = 19.0;
-    pub const NOTE_TEXT_DEFAULT_PX: f32 = 19.0;
-    pub const QUOTE_TEXT_DEFAULT_PX: f32 = 30.0;
-    /// Notebook tabs shown.
-    pub const TABS: (u32, u32) = (1, 10);
-    pub const TABS_DEFAULT: u32 = 5;
-    /// The focus timer's ring diameter, reference px.
-    pub const TIMER_SIZE_PX: (f32, f32) = (120.0, 520.0);
-    pub const TIMER_SIZE_DEFAULT_PX: f32 = 240.0;
     /// Agenda rows.
     pub const AGENDA_ROWS: (u32, u32) = (1, 8);
     pub const AGENDA_ROWS_DEFAULT: u32 = 4;
@@ -56,30 +34,6 @@ pub mod ranges {
     pub const SLIDER_LENGTH_DEFAULT_PX: f32 = 180.0;
     pub const SLIDER_THICKNESS_PX: (f32, f32) = (12.0, 90.0);
     pub const SLIDER_THICKNESS_DEFAULT_PX: f32 = 44.0;
-    /// The pet's size, reference px.
-    pub const PET_SIZE_PX: (f32, f32) = (60.0, 400.0);
-    pub const PET_SIZE_DEFAULT_PX: f32 = 140.0;
-    /// Bubbles: how many, their size range, rise speed (reference px per
-    /// second) and the area they float in.
-    pub const BUBBLES: (u32, u32) = (3, 40);
-    pub const BUBBLES_DEFAULT: u32 = 14;
-    pub const BUBBLE_PX: (f32, f32) = (8.0, 200.0);
-    pub const BUBBLE_MIN_DEFAULT_PX: f32 = 18.0;
-    pub const BUBBLE_MAX_DEFAULT_PX: f32 = 70.0;
-    pub const BUBBLE_SPEED: (f32, f32) = (5.0, 120.0);
-    pub const BUBBLE_SPEED_DEFAULT: f32 = 24.0;
-    pub const BUBBLES_WIDTH_DEFAULT_PX: f32 = 520.0;
-    pub const BUBBLES_HEIGHT_DEFAULT_PX: f32 = 700.0;
-    pub const AREA_PX: (f32, f32) = (100.0, 2400.0);
-    /// Photo frame: minutes per picture and its size.
-    pub const PHOTO_MINUTES: (u32, u32) = (1, 1440);
-    pub const PHOTO_MINUTES_DEFAULT: u32 = 30;
-    pub const PHOTO_W_DEFAULT_PX: f32 = 320.0;
-    pub const PHOTO_H_DEFAULT_PX: f32 = 240.0;
-    /// Sticker: size and its cut-out border, reference px.
-    pub const STICKER_SIZE_DEFAULT_PX: f32 = 220.0;
-    pub const STICKER_BORDER_PX: (f32, f32) = (0.0, 20.0);
-    pub const STICKER_BORDER_DEFAULT_PX: f32 = 6.0;
     /// Media widgets: the cover's size, the record's grooves, the halftone
     /// dot pitch and the lyric lines.
     pub const MEDIA_SIZE_PX: (f32, f32) = (80.0, 600.0);
@@ -96,6 +50,7 @@ pub mod ranges {
     pub const SCREEN_APPS: (u32, u32) = (0, 8);
     pub const SCREEN_APPS_DEFAULT: u32 = 3;
     /// The search field's width, reference px.
+    pub const WIDTH_PX: (f32, f32) = (160.0, 900.0);
     pub const SEARCH_W_DEFAULT_PX: f32 = 520.0;
     /// GitHub: weeks of the calendar.
     pub const WEEKS: (u32, u32) = (4, 53);
@@ -107,189 +62,6 @@ pub mod ranges {
     pub const AI_DAYS: (u32, u32) = (1, 30);
     pub const AI_DAYS_DEFAULT: u32 = 7;
     pub const AI_BUDGET_M: (f32, f32) = (0.0, 2_000.0);
-    /// Games: covers on the shelf.
-    pub const GAMES: (u32, u32) = (1, 12);
-    pub const GAMES_DEFAULT: u32 = 5;
-}
-
-/// A to-do checklist from the To-do plugin's lists; a click ticks a task.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct TodoWidget {
-    /// A list's name (empty = every list).
-    pub list: String,
-    /// Most rows shown.
-    pub rows: u32,
-    /// Ticked tasks stay in the list, struck through.
-    pub show_done: bool,
-    pub checkbox: PlateShape,
-    /// Rules under every row, like lined paper.
-    pub ruled: bool,
-    /// The list's name and the open count above it.
-    pub title: bool,
-    /// A last row that adds a task directly on the desktop.
-    pub add_row: bool,
-    pub width: f32,
-    pub text_size: f32,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for TodoWidget {
-    fn default() -> Self {
-        Self {
-            list: String::new(),
-            rows: ranges::TODO_ROWS_DEFAULT,
-            show_done: true,
-            checkbox: PlateShape::Squircle,
-            ruled: false,
-            title: true,
-            add_row: true,
-            width: ranges::TODO_WIDTH_DEFAULT_PX,
-            text_size: ranges::TODO_TEXT_DEFAULT_PX,
-            look: Look::default(),
-            locale: TextOptions::default(),
-        }
-    }
-}
-
-/// The paper a sticky note is written on.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum NoteSheet {
-    /// The widget's plate (or nothing).
-    Theme,
-    /// A pastel of the theme's accent.
-    #[default]
-    Pastel,
-    /// White paper.
-    Paper,
-    /// `sheet_color`.
-    Custom,
-}
-
-/// Lines on a note.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum NoteRuling {
-    #[default]
-    Plain,
-    Ruled,
-    Grid,
-    Dots,
-}
-
-/// A note from the Notes plugin on the desktop; a click opens it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct NoteWidget {
-    /// The note's title (empty = the most recently edited).
-    pub note: String,
-    pub lines: u32,
-    pub sheet: NoteSheet,
-    pub sheet_color: String,
-    pub ruling: NoteRuling,
-    /// The word count in a corner.
-    pub word_count: bool,
-    pub width: f32,
-    pub text_size: f32,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for NoteWidget {
-    fn default() -> Self {
-        Self {
-            note: String::new(),
-            lines: ranges::NOTE_LINES_DEFAULT,
-            sheet: NoteSheet::Pastel,
-            sheet_color: String::new(),
-            ruling: NoteRuling::Ruled,
-            word_count: false,
-            width: ranges::NOTE_WIDTH_DEFAULT_PX,
-            text_size: ranges::NOTE_TEXT_DEFAULT_PX,
-            look: Look::default(),
-            locale: TextOptions::default(),
-        }
-    }
-}
-
-/// How the focus timer draws.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum TimerStyle {
-    #[default]
-    Ring,
-    /// The time over a row of dots, one per focus session of the set.
-    Dots,
-}
-
-/// The Pomodoro focus timer; a click starts or pauses it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct PomodoroWidget {
-    pub style: TimerStyle,
-    /// Skip and reset buttons under it.
-    pub controls: bool,
-    pub size: f32,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for PomodoroWidget {
-    fn default() -> Self {
-        Self { style: TimerStyle::Ring, controls: true, size: ranges::TIMER_SIZE_DEFAULT_PX, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
-/// How often the quote changes.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum QuoteEvery {
-    #[default]
-    Day,
-    Hour,
-    /// Only when clicked.
-    Click,
-}
-
-/// A quote card: your own quotes, or a few built-in sayings.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct QuoteWidget {
-    /// One per entry, `text — author` (empty = the built-in sayings).
-    pub quotes: Vec<String>,
-    pub every: QuoteEvery,
-    /// Large opening quotation mark.
-    pub mark: bool,
-    pub width: f32,
-    pub text_size: f32,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for QuoteWidget {
-    fn default() -> Self {
-        Self { quotes: Vec::new(), every: QuoteEvery::Day, mark: true, width: ranges::QUOTE_WIDTH_DEFAULT_PX, text_size: ranges::QUOTE_TEXT_DEFAULT_PX, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
-/// Vertical notebook tabs: your recent notes as tabs on a screen edge; a
-/// click opens one.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct NotebookWidget {
-    pub tabs: u32,
-    /// The tabs' shape.
-    pub tab_shape: PlateShape,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for NotebookWidget {
-    fn default() -> Self {
-        Self { tabs: ranges::TABS_DEFAULT, tab_shape: PlateShape::Rect, look: Look::default(), locale: TextOptions::default() }
-    }
 }
 
 /// `v` inside `(lo, hi)`, or `fallback` when it isn't a number.
@@ -511,92 +283,6 @@ pub struct PaletteWidget {
 impl Default for PaletteWidget {
     fn default() -> Self {
         Self { swatch: PlateShape::Circle, labels: true, columns: ranges::PALETTE_COLUMNS_DEFAULT, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
-// ── Fun ──────────────────────────────────────────────────────────────────
-
-/// A little cat on the desktop that breathes, blinks, sleeps at night,
-/// bobs along to music and purrs when you click it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct PetWidget {
-    pub size: f32,
-    /// Its name, shown when you click it (empty = none).
-    pub name: String,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for PetWidget {
-    fn default() -> Self {
-        Self { size: ranges::PET_SIZE_DEFAULT_PX, name: String::new(), look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
-/// Soap bubbles drifting up while the desktop shows.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct BubblesWidget {
-    pub count: u32,
-    /// Smallest and largest bubble, reference px.
-    pub min_size: f32,
-    pub max_size: f32,
-    /// Rise speed, reference px per second.
-    pub speed: f32,
-    pub width: f32,
-    pub height: f32,
-    pub look: Look,
-}
-
-impl Default for BubblesWidget {
-    fn default() -> Self {
-        Self {
-            count: ranges::BUBBLES_DEFAULT,
-            min_size: ranges::BUBBLE_MIN_DEFAULT_PX,
-            max_size: ranges::BUBBLE_MAX_DEFAULT_PX,
-            speed: ranges::BUBBLE_SPEED_DEFAULT,
-            width: ranges::BUBBLES_WIDTH_DEFAULT_PX,
-            height: ranges::BUBBLES_HEIGHT_DEFAULT_PX,
-            look: Look::default(),
-        }
-    }
-}
-
-/// Pictures from a folder, one at a time.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct PhotoWidget {
-    /// A folder of pictures (empty = ~/Pictures).
-    pub folder: String,
-    /// Minutes each picture stays (a click shows the next).
-    pub minutes: u32,
-    pub crop: PlateShape,
-    pub width: f32,
-    pub height: f32,
-    pub look: Look,
-}
-
-impl Default for PhotoWidget {
-    fn default() -> Self {
-        Self { folder: String::new(), minutes: ranges::PHOTO_MINUTES_DEFAULT, crop: PlateShape::Rect, width: ranges::PHOTO_W_DEFAULT_PX, height: ranges::PHOTO_H_DEFAULT_PX, look: Look::default() }
-    }
-}
-
-/// Any picture as a sticker, cut out with an outline round it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct StickerWidget {
-    pub image: String,
-    pub size: f32,
-    /// The white cut-out border round its shape, reference px.
-    pub border: f32,
-    pub look: Look,
-}
-
-impl Default for StickerWidget {
-    fn default() -> Self {
-        Self { image: String::new(), size: ranges::STICKER_SIZE_DEFAULT_PX, border: ranges::STICKER_BORDER_DEFAULT_PX, look: Look::default() }
     }
 }
 
@@ -838,23 +524,5 @@ pub struct AiUsageWidget {
 impl Default for AiUsageWidget {
     fn default() -> Self {
         Self { read_logs: false, days: ranges::AI_DAYS_DEFAULT, budget_millions: 0.0, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
-/// Your installed Steam games as a shelf of covers; a click starts one.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct GamesWidget {
-    pub count: u32,
-    pub cover: PlateShape,
-    /// The names under the covers.
-    pub names: bool,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for GamesWidget {
-    fn default() -> Self {
-        Self { count: ranges::GAMES_DEFAULT, cover: PlateShape::Rect, names: true, look: Look::default(), locale: TextOptions::default() }
     }
 }

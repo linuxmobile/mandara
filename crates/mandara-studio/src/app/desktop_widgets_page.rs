@@ -29,8 +29,7 @@ use gpui::{
 use mandara_config::ShellConfig;
 use mandara_config::desktop_cards::{self as dc, PluginCardOptions};
 use mandara_config::desktop_widgets::{
-    self as dw, Align, Anchor, Calendar, Chrome, ClockFace, DecorShape, Decoration, Depth, DesktopWidget, DesktopWidgetsConfig, Effect, FontRole, MonitorRow, MonitorStyle, Numerals, Placement, PlaneVisualizer, Plate, PlateShape,
-    RingProgress, ShadowKind, Sideways, TextOptions, Tone, VisualizerShape, WeatherLayout, WidgetKind, ranges,
+    self as dw, Align, Anchor, Calendar, Chrome, ClockFace, Depth, DesktopWidget, DesktopWidgetsConfig, Effect, FontRole, Numerals, Placement, Plate, PlateShape, RingProgress, ShadowKind, TextOptions, Tone, WeatherLayout, WidgetKind, ranges,
 };
 use mandara_config::widget_kinds::ranges as kr;
 use mandara_config::widget_settings::{Alignment, TextControls as _};
@@ -42,11 +41,9 @@ use mandara_theme::MandaraPalette;
 use mandara_ui::backdrop::paint::FontNames;
 use mandara_ui::backdrop::widgets::{PreviewLayer, render_image};
 use mandara_ui::bidi::Bidi as _;
-use mandara_ui::desktop_plugins::{self as dp, face_label, vis_label};
+use mandara_ui::desktop_plugins::{self as dp, face_label};
 use mandara_ui::lock::paint::TextPainter;
 use mandara_ui::state::update_config;
-
-use mandara_ui::widgets::gpu_feed::GpuCaps;
 
 use super::StudioView;
 use super::choice::{ChoiceItem, WIDGET_CHOICE, placed};
@@ -66,11 +63,13 @@ const PREVIEW_DENSITY: f32 = 2.0;
 /// Gallery tiles: an even grid of identical tiles (the picture's aspect,
 /// two clamped lines of name), and the display they are rendered on (the
 /// widget is shown at a scale that fills the tile).
-const TILE_GRID: CardGrid = CardGrid { min_w: 180.0, max_w: 240.0, gap: SPACE_10_PX };
+const TILE_GRID: CardGrid = CardGrid { min_w: 180.0, max_w: 240.0, gap: SPACE_12_PX };
 const TILE_ASPECT: f32 = 3.0 / 4.0;
-const TILE_PAD_PX: f32 = SPACE_6_PX;
+const TILE_PAD_PX: f32 = SPACE_8_PX;
 const TILE_LABEL_LINES: usize = 2;
-const TILE_LABEL_H_PX: f32 = LEADING_16_PX * TILE_LABEL_LINES as f32;
+/// The name is label-large (14 px) at its 19 px leading.
+const TILE_LABEL_SIZE_PX: f32 = TEXT_14_PX;
+const TILE_LABEL_H_PX: f32 = LEADING_19_PX * TILE_LABEL_LINES as f32;
 /// Bound unusual display scales while retaining at least 2× raster density.
 const TILE_MAX_DENSITY: f32 = 4.0;
 /// A style's picture in a widget's Style row (the same rendering, smaller).
@@ -89,7 +88,6 @@ const ROW_LABEL_W_PX: f32 = DIM_150_PX;
 const TRACK_W_PX: f32 = DIM_220_PX;
 /// Seconds per minute: clocks in the preview are repainted with the minute.
 const SECS_PER_MINUTE: i64 = 60;
-
 /// One widget's picture on the preview, and the key it was painted for.
 struct Layer {
     key: u64,
@@ -179,33 +177,10 @@ fn add(cx: &mut gpui::App, widgets: Vec<DesktopWidget>) -> Option<String> {
 
 // ── Labels ───────────────────────────────────────────────────────────────
 
-fn row_label(r: MonitorRow) -> &'static str {
-    mandara_ui::backdrop::widgets::sysmon::row_label(r)
-}
-
-fn shape_label(s: DecorShape) -> &'static str {
-    match s {
-        DecorShape::Text => tk("Text"),
-        DecorShape::Disc => tk("Disc"),
-        DecorShape::Circle => tk("Circle"),
-        DecorShape::Stripes => tk("Stripes"),
-        DecorShape::Waves => tk("Waves"),
-        DecorShape::Rule => tk("Rule"),
-        DecorShape::Frame => tk("Frame"),
-        DecorShape::Tape => tk("Washi tape"),
-    }
-}
-
 /// A widget's name in the list.
 fn widget_label(w: &DesktopWidget, cx: &gpui::App) -> String {
     match &w.kind {
         WidgetKind::Clock(c) => tr(face_label(c.face)),
-        WidgetKind::Decoration(d) if d.shape == DecorShape::Text => {
-            let first: String = d.text.lines().next().unwrap_or_default().chars().take(ranges::REPEAT_DEFAULT as usize * 3).collect();
-            if first.is_empty() { tr(shape_label(d.shape)) } else { first }
-        }
-        WidgetKind::Decoration(d) => tr(shape_label(d.shape)),
-        WidgetKind::Visualizer(v) => tr(vis_label(v.shape)),
         // A plugin's widget: its kind's name.
         WidgetKind::Card(c) if dc::parse_plugin_card(&c.card).is_some() => {
             let (plugin, id) = dc::parse_plugin_card(&c.card).unwrap_or_default();
@@ -222,7 +197,7 @@ const FONTS: [(FontRole, &str); 6] =
 const EFFECTS: [(Effect, &str); 3] = [(Effect::None, tk("None")), (Effect::Shadow, tk("Shadow")), (Effect::Glow, tk("Glow"))];
 const ALIGNS: [(Align, &str); 4] = [(Align::Auto, tk("With the anchor")), (Align::Start, tk("Start")), (Align::Center, tk("Centre")), (Align::End, tk("End"))];
 const PLATES: [(Plate, &str); 3] = [(Plate::None, tk("None")), (Plate::Glass, tk("Glass")), (Plate::Solid, tk("Solid"))];
-const SHAPES: [(PlateShape, &str); 9] = [
+const SHAPES: [(PlateShape, &str); 10] = [
     (PlateShape::Rect, tk("Rectangle")),
     (PlateShape::Circle, tk("Circle")),
     (PlateShape::Squircle, tk("Squircle")),
@@ -230,25 +205,18 @@ const SHAPES: [(PlateShape, &str); 9] = [
     (PlateShape::Flower, tk("Flower")),
     (PlateShape::Pentagon, tk("Pentagon")),
     (PlateShape::Chamfer, tk("Chamfer")),
+    (PlateShape::Stadium, tk("Stadium")),
     (PlateShape::Skew, tk("Slanted")),
     (PlateShape::Deckle, tk("Torn paper")),
 ];
-const PERIODS: [(dw::Period, &str); 5] = [(dw::Period::Hour, tk("Hour")), (dw::Period::Day, tk("Day")), (dw::Period::Week, tk("Week")), (dw::Period::Month, tk("Month")), (dw::Period::Year, tk("Year"))];
-const PROGRESS_STYLES: [(dw::ProgressStyle, &str); 4] = [(dw::ProgressStyle::Ring, tk("Ring")), (dw::ProgressStyle::WavyRing, tk("Wavy ring")), (dw::ProgressStyle::Bar, tk("Bar")), (dw::ProgressStyle::Dots, tk("Dots"))];
 const DIAL_MARKS: [(dw::DialMarks, &str); 4] = [(dw::DialMarks::None, tk("None")), (dw::DialMarks::Dots, tk("Dots")), (dw::DialMarks::Ticks, tk("Ticks")), (dw::DialMarks::Numbers, tk("Numbers"))];
 const HANDS: [(dw::HandStyle, &str); 3] = [(dw::HandStyle::Classic, tk("Classic")), (dw::HandStyle::Fill, tk("Blade")), (dw::HandStyle::Hollow, tk("Hollow"))];
 const SECONDS_STYLES: [(dw::SecondsStyle, &str); 2] = [(dw::SecondsStyle::Hand, tk("Hand")), (dw::SecondsStyle::Dot, tk("Dot"))];
-const DATE_STYLES: [(dw::DateStyle, &str); 3] = [(dw::DateStyle::Under, tk("Under the dial")), (dw::DateStyle::Bubble, tk("Bubble")), (dw::DateStyle::Box, tk("Box"))];
-/// Weights offered for a template line.
-const LINE_WEIGHTS: [(u16, &str); 5] = [(200, tk("Thin")), (300, tk("Light")), (400, tk("Regular")), (600, tk("Semibold")), (800, tk("Heavy"))];
-/// Size range of a template line's text, reference px.
-const LINE_SIZE_PX: (f32, f32) = (10.0, 240.0);
+const DATE_STYLES: [(dw::DateStyle, &str); 4] = [(dw::DateStyle::Under, tk("Under the dial")), (dw::DateStyle::Bubble, tk("Bubble")), (dw::DateStyle::Box, tk("Box")), (dw::DateStyle::Pill, tk("Date and weather pills"))];
 const SHADOWS: [(ShadowKind, &str); 3] = [(ShadowKind::None, tk("None")), (ShadowKind::Soft, tk("Soft")), (ShadowKind::Hard, tk("Hard"))];
 const CHROMES: [(Chrome, &str); 4] = [(Chrome::None, tk("None")), (Chrome::Window, tk("Window")), (Chrome::Tape, tk("Washi tape")), (Chrome::Polaroid, tk("Polaroid"))];
 const NUMERALS: [(Numerals, &str); 2] = [(Numerals::Auto, tk("From the language")), (Numerals::Western, tk("Western (123)"))];
 const CALENDARS: [(Calendar, &str); 2] = [(Calendar::Gregorian, tk("Gregorian")), (Calendar::None, tk("No date"))];
-/// Which way vertical text turns its sideways runs (Arabic, Latin, …).
-const SIDEWAYS: [(Sideways, &str); 3] = [(Sideways::Auto, tk("Toward the middle")), (Sideways::Clockwise, tk("Clockwise")), (Sideways::CounterClockwise, tk("Counter-clockwise"))];
 
 // ── Page ─────────────────────────────────────────────────────────────────
 
@@ -294,7 +262,7 @@ impl StudioView {
         // Arrange them on the desktop itself (also: right-click the desktop → Edit desktop).
         let edit_here = button("widgets-edit-on-desktop", "pencil", t("Edit on desktop"), true, p).on_click(|_, _, cx| mandara_ui::desktop_edit::enter(cx)).tooltip(tip(t("Or right-click the desktop and choose Edit desktop"), p));
         let hero = page_section(
-            section_head(t("Desktop widgets"), t("Clocks, weather, a system monitor, decorations and more on the wallpaper — behind its subject or in front. Each kind comes from a plugin; nothing runs until you add one."), vec![edit_here.into_any_element()], display.clone(), p),
+            section_head(t("Desktop widgets"), t("Clocks, weather and more on the wallpaper — behind its subject or in front. Each kind comes from a plugin; nothing runs until you add one."), vec![edit_here.into_any_element()], display.clone(), p),
             [card(p)
                 .child(div().row().flex_wrap().cross_start().gap(px(SPACE_18_PX)).child(preview).child(div().flex_1().min_w(px(LIST_MIN_W_PX)).child(list)))
                 .child(div().row().items_center().gap(px(SPACE_8_PX)).child(mandara_ui::icons::icon("pointer", ICON_12_PX, p.on_surface_variant)).child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Or right-click the desktop and choose Edit desktop")))))
@@ -476,7 +444,7 @@ impl StudioView {
         let fonts = fonts(cx);
         // Tiles that tell the time are painted again with the minute.
         let timed = widgets.iter().any(|w| {
-            matches!(w.kind, WidgetKind::Clock(_) | WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Progress(_) | WidgetKind::Date(_) | WidgetKind::Sky(_))
+            matches!(w.kind, WidgetKind::Clock(_) | WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Date(_) | WidgetKind::Sky(_))
         });
         let minute = timed.then(|| chrono::Local::now().timestamp().div_euclid(SECS_PER_MINUTE));
         let k = key((tile, size, primary.to_rgba8(), p.on_primary.to_rgba8(), p.on_surface.to_rgba8(), p.surface_dim.to_rgba8(), p.surface_container.to_rgba8(), &fonts, mandara_i18n::language(), minute));
@@ -510,7 +478,7 @@ impl StudioView {
     /// lines of name in every language) on an even grid.
     fn widgets_gallery(&mut self, cfg: &ShellConfig, p: &MandaraPalette, display: &SharedString, cx: &mut Context<Self>) -> AnyElement {
         let fit = super::grid::fit(self.page.column_w, TILE_GRID);
-        let pic_w = (fit.card_w - 2.0 * (TILE_PAD_PX + BORDER_2_PX)).max(0.0);
+        let pic_w = (fit.card_w - 2.0 * TILE_PAD_PX).max(0.0);
         let pic_h = (pic_w * TILE_ASPECT).floor();
         let kinds: Vec<DesktopWidgetType> = cx.try_global::<PluginRegistry>().map(|r| r.enabled_desktop_widgets(&cfg.plugins).cloned().collect()).unwrap_or_default();
         let has_depth = cfg.desktop.widgets.items.iter().any(|w| matches!(&w.kind, WidgetKind::Clock(c) if c.face.depth_style().is_some()));
@@ -537,17 +505,19 @@ impl StudioView {
             let el = div()
                 .id(SharedString::from(format!("dw-add-{}", t.key())))
                 .w_full()
-                .h(px(2.0 * (TILE_PAD_PX + BORDER_2_PX) + pic_h + SPACE_6_PX + TILE_LABEL_H_PX))
+                .h(px(2.0 * TILE_PAD_PX + pic_h + SPACE_8_PX + TILE_LABEL_H_PX))
                 .p(px(TILE_PAD_PX))
                 .clip_rounded()
-                .rounded(px(RADIUS_16_PX))
-                .bg(p.surface_container.hsla())
-                .border_2()
-                .border_color(if on_desktop { p.primary.with_alpha(ALPHA_55).hsla() } else { p.outline.with_alpha(ALPHA_12).hsla() })
-                .hover(|s| s.border_color(p.primary.with_alpha(ALPHA_55).hsla()))
+                .rounded(px(SHAPE_XL_PX))
+                // Containment by tone, not a hairline: the tile lifts one
+                // surface step on hover and tightens its corners while
+                // pressed, like every M3E pressable.
+                .bg(if on_desktop { p.primary_container.hsla() } else { p.surface_container_low.hsla() })
+                .when(!on_desktop, |el| el.hover(|s| s.bg(p.surface_container_high.hsla())))
+                .active(|s| s.rounded(px(SHAPE_MD_PX)))
                 .row()
                 .flex_col()
-                .gap(px(SPACE_6_PX))
+                .gap(px(SPACE_8_PX))
                 .cursor_pointer()
                 .child(
                     div()
@@ -555,7 +525,8 @@ impl StudioView {
                         .w(px(pic_w))
                         .h(px(pic_h))
                         .relative()
-                        .rounded(px(RADIUS_11_PX))
+                        // Concentric with the tile: its radius less the padding.
+                        .rounded(px(mandara_ui::style::concentric(SHAPE_XL_PX, TILE_PAD_PX)))
                         .overflow_hidden()
                         .bg(p.surface_dim.hsla())
                         .row()
@@ -569,17 +540,38 @@ impl StudioView {
                         .when(tile.is_none(), |el| {
                             el.child(mandara_ui::icons::icon(glyph, ICON_26_PX, p.primary))
                         })
+                        // Pictures painted from sample data say so, on the
+                        // picture so the name keeps the whole label width.
+                        .when(example, |el| {
+                            el.child(
+                                div()
+                                    .absolute()
+                                    .bottom(px(SPACE_4_PX))
+                                    .inset_start(px(SPACE_4_PX))
+                                    .h(px(DIM_18_PX))
+                                    .px(px(SPACE_6_PX))
+                                    .rounded_full()
+                                    .row()
+                                    .items_center()
+                                    .bg(p.surface_container_high.hsla())
+                                    .text_color(p.on_surface_variant.hsla())
+                                    .text_size(px(TEXT_10_PX))
+                                    .child(mandara_i18n::t("Preview")),
+                            )
+                        })
                         .when(on_desktop, |el| {
                             el.child(
                                 div()
                                     .absolute()
                                     .top(px(SPACE_4_PX))
                                     .inset_end(px(SPACE_4_PX))
-                                    .size(px(DIM_18_PX))
+                                    .h(px(DIM_20_PX))
+                                    .px(px(SPACE_4_PX))
                                     .rounded_full()
                                     .row()
                                     .items_center()
                                     .justify_center()
+                                    .gap(px(SPACE_4_PX))
                                     .bg(p.primary.hsla())
                                     .child(mandara_ui::icons::icon("check", ICON_11_PX, p.on_primary)),
                             )
@@ -593,18 +585,11 @@ impl StudioView {
                         .overflow_hidden()
                         .row()
                         .cross_start()
-                        .gap(px(SPACE_4_PX))
                         .child(div().flex_1().min_w_0()
-                            .text_size(px(TEXT_12_PX)).line_height(px(LEADING_16_PX))
+                            .text_size(px(TILE_LABEL_SIZE_PX)).line_height(px(LEADING_19_PX))
                             .line_clamp(TILE_LABEL_LINES)
                             .text_color(if on_desktop { p.primary.hsla() } else { p.on_surface.hsla() })
-                            .child(mandara_ui::bidi::paragraph(if on_desktop { tf("{name} · on the desktop", &[("name", &label)]) } else { label })))
-                        .when(example, |el| {
-                            el.child(div().flex_none()
-                            .px(px(SPACE_4_PX)).rounded_full().bg(p.surface_dim.hsla())
-                            .text_color(p.on_surface.hsla()).text_size(px(TEXT_10_PX))
-                            .line_height(px(LEADING_16_PX)).child(mandara_i18n::t("Preview")))
-                        }),
+                            .child(mandara_ui::bidi::paragraph(if on_desktop { tf("{name} · on the desktop", &[("name", &label)]) } else { label }))),
                 )
                 .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                     let id = match &existing {
@@ -622,24 +607,64 @@ impl StudioView {
             }
         }
         let full = cfg.desktop.widgets.items.len() >= ranges::MAX_WIDGETS;
-        let groups = groups.into_iter().map(|(name, tiles)| {
+        // No widget kind at all (every desktop widget plugin is off): a
+        // designed empty state, not a blank page under the header.
+        let groups = if groups.is_empty() {
+            vec![empty_state(p)]
+        } else {
+            groups
+                .into_iter()
+                .map(|(name, tiles)| {
+                    let count = tiles.len();
+                    div()
+                        .row()
+                        .flex_col()
+                        .gap(px(SPACE_10_PX))
+                        .child(
+                            div()
+                                .px(px(SPACE_4_PX))
+                                .row()
+                                .items_center()
+                                .gap(px(SPACE_8_PX))
+                                .child(div().text_size(px(M3_EYEBROW_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(mandara_ui::bidi::paragraph(name)))
+                                .child(crate::app::expressive::badge(count.to_string(), p.surface_container_high, p.on_surface_variant)),
+                        )
+                        .child(fit.render(tiles))
+                        .into_any_element()
+                })
+                .collect()
+        };
+        // Full: an attention banner above the gallery, not a vanished title.
+        let full_note = full.then(|| {
             div()
+                .rounded(px(SHAPE_LG_PX))
+                .bg(p.urgent_coral.with_alpha(ALPHA_12).hsla())
+                .px(px(SPACE_16_PX))
+                .py(px(SPACE_12_PX))
                 .row()
-                .flex_col()
-                .gap(px(SPACE_8_PX))
-                .child(div().px(px(SPACE_4_PX)).text_size(px(TEXT_12_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(name))
-                .child(fit.render(tiles))
+                .items_center()
+                .gap(px(SPACE_10_PX))
+                .child(mandara_ui::icons::icon("info", ICON_15_PX, p.urgent_coral))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .text_size(px(TEXT_12_5_PX))
+                        .line_height(px(LEADING_17_PX))
+                        .text_color(p.on_surface.hsla())
+                        .child(mandara_ui::bidi::paragraph(t("The list is full — remove a widget to add another"))),
+                )
                 .into_any_element()
         });
         page_section(
             section_head(
-                if full { t("The list is full — remove a widget to add another") } else { t("Add a widget") },
+                t("Add a widget"),
                 format!("{} {}", t("Widget kinds come from plugins: switch them on or off in Studio → Plugins (Desktop widgets)."), t("Previews use sample data.")),
                 vec![],
                 display.clone(),
                 p,
             ),
-            groups,
+            full_note.into_iter().chain(groups),
         )
     }
 
@@ -909,6 +934,9 @@ impl StudioView {
                 }
                 rows.push(choice_row(t("Hands"), id, "hands", a.hour_hand, &HANDS, analog_set(|a, v| a.hour_hand = v), p, cx));
                 rows.push(row(p, t("Hand width"), slider(id, "handw", a.hand_width, ranges::HAND_WIDTH_PX, 0.5, " px", analog_set(|a, v| a.hand_width = v), p)));
+                if c.face == ClockFace::Analog {
+                    rows.push(row(p, t("Two-tone hands"), toggle(id, "twotone", a.two_tone_hands, analog_set(|a, v| a.two_tone_hands = v), p, cx)));
+                }
                 if c.face == ClockFace::Numerals {
                     rows.push(row(p, t("Numerals strength"), slider(id, "numerals", f.numerals, ranges::NUMERALS, 0.05, "", face_set(|f, v| f.numerals = v), p)));
                 }
@@ -921,7 +949,6 @@ impl StudioView {
                 rows.push(row(p, t("Square dots"), toggle(id, "sqdots", f.square_dots, face_set(|f, v| f.square_dots = v), p, cx)));
                 rows.push(row(p, t("Unlit dots"), slider(id, "unlit", f.unlit, ranges::UNLIT, 0.01, "", face_set(|f, v| f.unlit = v), p)));
             }
-            ClockFace::Stack => rows.push(row(p, t("Line gap"), slider(id, "gap", f.line_gap, ranges::LINE_GAP, 0.01, "", face_set(|f, v| f.line_gap = v), p))),
             ClockFace::Boxes => {
                 rows.push(choice_row(t("Box shape"), id, "bshape", f.box_shape, &SHAPES, face_set(|f, v| f.box_shape = v), p, cx));
                 rows.push(row(p, t("Week strip"), toggle(id, "week", f.week_strip, face_set(|f, v| f.week_strip = v), p, cx)));
@@ -931,70 +958,9 @@ impl StudioView {
                 rows.push(row(p, t("Moon"), toggle(id, "moon", f.moon, face_set(|f, v| f.moon = v), p, cx)));
             }
             ClockFace::Orbit => rows.push(row(p, t("Hour numbers"), toggle(id, "labels", f.labels, face_set(|f, v| f.labels = v), p, cx))),
-            ClockFace::Template => {
-                rows.push(row(p, t("First line beside the rest"), toggle(id, "divider", f.divider, face_set(|f, v| f.divider = v), p, cx)));
-                rows.push(hint(t("Placeholders: {HH} {mm} {ss} {ampm} {time} {weekday} {wd} {day} {month} {mon} {MM} {year} {greeting} {daypart} {hijri}"), p));
-                for (i, l) in c.lines.iter().enumerate() {
-                    let field = self.list_field(format!("dw-line-{id}-{i}"), &l.text, tk("Text with placeholders"), Rc::new(edit_field(id, move |w, v| {
-                            if let WidgetKind::Clock(c) = &mut w.kind && let Some(l) = c.lines.get_mut(i) { l.text = v }
-                        })), cx);
-                    rows.push(row(p, &tf("Line {n}", &[("n", &(i + 1))]), div().w(px(TRACK_W_PX)).child(field).into_any_element()));
-                    rows.push(row(p, t("Size"), slider(&format!("{id}-{i}"), "lsize", l.size, LINE_SIZE_PX, 1.0, " px", line_set(i, |l, v| l.size = v), p)));
-                    rows.push(choice_row(t("Weight"), &format!("{id}-{i}"), "lweight", l.weight, &LINE_WEIGHTS, line_set(i, |l, v| l.weight = v), p, cx));
-                    rows.push(row(p, t("Opacity"), slider(&format!("{id}-{i}"), "lop", l.opacity, ranges::OPACITY, 0.05, "", line_set(i, |l, v| l.opacity = v), p)));
-                    rows.push(row(p, t("Accent colour"), toggle(&format!("{id}-{i}"), "lacc", l.accent, line_set(i, |l, v| l.accent = v), p, cx)));
-                    rows.push(row(p, t("Capitals"), toggle(&format!("{id}-{i}"), "lcaps", l.caps, line_set(i, |l, v| l.caps = v), p, cx)));
-                }
-                let wid = id.to_string();
-                let can_add = c.lines.len() < ranges::TEMPLATE_LINES;
-                let can_remove = c.lines.len() > 1;
-                let wid2 = wid.clone();
-                rows.push(
-                    div()
-                        .row()
-                        .gap(px(SPACE_8_PX))
-                        .when(can_add, |el| {
-                            el.child(button(format!("dw-line-add-{id}"), "plus", t("Add a line"), false, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                                edit(cx, &wid, |w| {
-                                    if let WidgetKind::Clock(c) = &mut w.kind {
-                                        c.lines.push(dw::TemplateLine { text: "{time}".into(), ..dw::TemplateLine::default() });
-                                    }
-                                })
-                            })))
-                        })
-                        .when(can_remove, |el| {
-                            el.child(button(format!("dw-line-remove-{id}"), "minus", t("Remove the last line"), false, p).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                                edit(cx, &wid2, |w| {
-                                    if let WidgetKind::Clock(c) = &mut w.kind {
-                                        c.lines.pop();
-                                    }
-                                })
-                            })))
-                        })
-                        .into_any_element(),
-                );
-            }
-            ClockFace::Greeting => {
-                for (i, label) in [tk("Morning greeting"), tk("Afternoon greeting"), tk("Evening greeting"), tk("Night greeting")].into_iter().enumerate() {
-                    let current = c.phrases.get(i).cloned().unwrap_or_default();
-                    let field = self.list_field(format!("dw-phrase-{id}-{i}"), &current, tk("Empty: the usual greeting"), Rc::new(edit_field(id, move |w, v| {
-                        if let WidgetKind::Clock(c) = &mut w.kind {
-                            if c.phrases.len() <= i {
-                                c.phrases.resize(i + 1, String::new());
-                            }
-                            c.phrases[i] = v;
-                        }
-                    })), cx);
-                    rows.push(row(p, &tr(label), div().w(px(TRACK_W_PX)).child(field).into_any_element()));
-                }
-                let field = self.list_field(format!("dw-subtitle-{id}"), &c.subtitle, tk("A line under the greeting (optional)"), Rc::new(edit_field(id, |w, v| {
-                        if let WidgetKind::Clock(c) = &mut w.kind { c.subtitle = v }
-                    })), cx);
-                rows.push(row(p, t("Second line"), div().w(px(TRACK_W_PX)).child(field).into_any_element()));
-            }
             _ => {}
         }
-        if matches!(c.face, ClockFace::Stack | ClockFace::Shape | ClockFace::DotMatrix | ClockFace::Pixel | ClockFace::Hud) {
+        if matches!(c.face, ClockFace::Shape | ClockFace::DotMatrix | ClockFace::Pixel | ClockFace::Hud | ClockFace::Minimal) {
             rows.push(row(p, t("Date"), toggle(id, "date", c.date, clock_set(|c, v| c.date = v), p, cx)));
         }
         rows
@@ -1079,12 +1045,9 @@ impl StudioView {
         let mut rows: Vec<AnyElement> = Vec::new();
         match &w.kind {
             WidgetKind::Clock(c) => {
-                // The depth clock's faces are its styles.
-                if c.face.depth_style().is_some() {
-                    let faces: Vec<(ClockFace, &'static str)> = [ClockFace::Stacked, ClockFace::Classic].iter().map(|f| (*f, face_label(*f))).collect();
-                    rows.push(choice_row(t("Style"), &id, "face", c.face, &faces, clock_set(|c, v| c.face = v), p, cx));
-                }
-                if matches!(c.face, ClockFace::Superscript | ClockFace::Analog) {
+                // The depth clock's only face is Classic now, so there is
+                // no face choice to offer for it.
+                if c.face == ClockFace::Analog {
                     rows.push(row(p, t("Seconds"), toggle(&id, "seconds", c.seconds, clock_set(|c, v| c.seconds = v), p, cx)));
                 }
                 if c.face == ClockFace::Analog {
@@ -1093,74 +1056,22 @@ impl StudioView {
                 if c.face == ClockFace::Ring {
                     rows.push(choice_row(t("Ring shows"), &id, "ring", c.ring_progress, &[(RingProgress::Hour, tk("The hour")), (RingProgress::Day, tk("The day"))], clock_set(|c, v| c.ring_progress = v), p, cx));
                 }
+                if c.face == ClockFace::Minimal {
+                    rows.push(row(p, t("Percent under the time"), toggle(&id, "percent", c.percent, clock_set(|c, v| c.percent = v), p, cx)));
+                    if c.percent {
+                        rows.push(choice_row(t("Percent shows"), &id, "percentof", c.ring_progress, &[(RingProgress::Hour, tk("The hour")), (RingProgress::Day, tk("The day"))], clock_set(|c, v| c.ring_progress = v), p, cx));
+                    }
+                }
                 if c.face.depth_style().is_some() || c.face == ClockFace::Analog {
                     rows.push(row(p, if c.face == ClockFace::Analog { t("Date") } else { t("Date pill") }, toggle(&id, "date", c.date, clock_set(|c, v| c.date = v), p, cx)));
                 }
                 if c.face.depth_style().is_some() {
                     rows.push(row(p, t("Audio ring"), toggle(&id, "ring-audio", c.audio_ring, clock_set(|c, v| c.audio_ring = v), p, cx)));
                 }
-                if c.face.depth_style().is_some() || c.face == ClockFace::DayBlock {
+                if c.face.depth_style().is_some() {
                     rows.push(row(p, t("Weather"), toggle(&id, "weather", c.weather, clock_set(|c, v| c.weather = v), p, cx)));
                 }
                 rows.extend(self.face_rows(&id, c, p, cx));
-            }
-            WidgetKind::Progress(pw) => {
-                rows.push(choice_row(t("Period"), &id, "period", pw.period, &PERIODS, progress_set(|w, v| w.period = v), p, cx));
-                rows.push(choice_row(t("Shape"), &id, "pstyle", pw.style, &PROGRESS_STYLES, progress_set(|w, v| w.style = v), p, cx));
-                rows.push(row(p, t("Line width"), slider(&id, "pthick", pw.thickness, ranges::PROGRESS_THICKNESS_PX, 1.0, " px", progress_set(|w, v| w.thickness = v), p)));
-                rows.push(row(p, t("Text under it"), toggle(&id, "plabel", pw.label, progress_set(|w, v| w.label = v), p, cx)));
-            }
-            WidgetKind::Todo(x) => {
-                let list = self.list_field(format!("dw-tlist-{id}"), &x.list, tk("A list's name (empty: every list)"), Rc::new(edit_field(&id, |w, v| {
-                        if let WidgetKind::Todo(x) = &mut w.kind { x.list = v }
-                    })), cx);
-                rows.push(row(p, t("List"), div().w(px(TRACK_W_PX)).child(list).into_any_element()));
-                rows.push(row(p, t("Rows"), slider(&id, "trows", x.rows as f32, rng(kr::ROWS), 1.0, "", todo_set(|x, v: f32| x.rows = as_count(v)), p)));
-                rows.push(row(p, t("Width"), slider(&id, "twidth", x.width, kr::WIDTH_PX, 4.0, " px", todo_set(|x, v| x.width = v), p)));
-                rows.push(row(p, t("Text size"), slider(&id, "ttext", x.text_size, kr::TEXT_PX, 1.0, " px", todo_set(|x, v| x.text_size = v), p)));
-                rows.push(choice_row(t("Check box"), &id, "tbox", x.checkbox, &SHAPES, todo_set(|x, v| x.checkbox = v), p, cx));
-                rows.push(row(p, t("Keep ticked tasks"), toggle(&id, "tdone", x.show_done, todo_set(|x, v| x.show_done = v), p, cx)));
-                rows.push(row(p, t("Lined paper"), toggle(&id, "truled", x.ruled, todo_set(|x, v| x.ruled = v), p, cx)));
-                rows.push(row(p, t("Title"), toggle(&id, "ttitle", x.title, todo_set(|x, v| x.title = v), p, cx)));
-                rows.push(row(p, t("“Add a task” row"), toggle(&id, "tadd", x.add_row, todo_set(|x, v| x.add_row = v), p, cx)));
-            }
-            WidgetKind::Note(x) => {
-                let note = self.list_field(format!("dw-note-{id}"), &x.note, tk("A note's title (empty: the latest)"), Rc::new(edit_field(&id, |w, v| {
-                        if let WidgetKind::Note(x) = &mut w.kind { x.note = v }
-                    })), cx);
-                rows.push(row(p, t("Note"), div().w(px(TRACK_W_PX)).child(note).into_any_element()));
-                rows.push(choice_row(t("Sheet"), &id, "nsheet", x.sheet, &[(dw::NoteSheet::Theme, tk("Plate")), (dw::NoteSheet::Pastel, tk("Pastel")), (dw::NoteSheet::Paper, tk("Paper")), (dw::NoteSheet::Custom, tk("Custom"))], note_set(|x, v| x.sheet = v), p, cx));
-                if x.sheet == dw::NoteSheet::Custom {
-                    let f = self.list_field(format!("dw-nsheet-{id}"), &x.sheet_color, "#ffe08a", Rc::new(edit_field(&id, |w, v| {
-                            if let WidgetKind::Note(x) = &mut w.kind { x.sheet_color = v }
-                        })), cx);
-                    rows.push(row(p, t("Sheet colour"), div().w(px(TRACK_W_PX)).child(f).into_any_element()));
-                }
-                rows.push(choice_row(t("Lines"), &id, "nruling", x.ruling, &[(dw::NoteRuling::Plain, tk("Plain")), (dw::NoteRuling::Ruled, tk("Ruled")), (dw::NoteRuling::Grid, tk("Grid")), (dw::NoteRuling::Dots, tk("Dots"))], note_set(|x, v| x.ruling = v), p, cx));
-                rows.push(row(p, t("Rows"), slider(&id, "nrows", x.lines as f32, rng(kr::ROWS), 1.0, "", note_set(|x, v: f32| x.lines = as_count(v)), p)));
-                rows.push(row(p, t("Width"), slider(&id, "nwidth", x.width, kr::WIDTH_PX, 4.0, " px", note_set(|x, v| x.width = v), p)));
-                rows.push(row(p, t("Text size"), slider(&id, "ntext", x.text_size, kr::TEXT_PX, 1.0, " px", note_set(|x, v| x.text_size = v), p)));
-                rows.push(row(p, t("Word count"), toggle(&id, "nwords", x.word_count, note_set(|x, v| x.word_count = v), p, cx)));
-            }
-            WidgetKind::Pomodoro(x) => {
-                rows.push(choice_row(t("Style"), &id, "pstyle2", x.style, &[(dw::TimerStyle::Ring, tk("Ring")), (dw::TimerStyle::Dots, tk("Dots"))], timer_set(|x, v| x.style = v), p, cx));
-                rows.push(row(p, t("Size"), slider(&id, "psize", x.size, kr::TIMER_SIZE_PX, 4.0, " px", timer_set(|x, v| x.size = v), p)));
-                rows.push(row(p, t("Skip and reset buttons"), toggle(&id, "pctl", x.controls, timer_set(|x, v| x.controls = v), p, cx)));
-                rows.push(hint(t("Focus and break lengths are the Pomodoro plugin's settings."), p));
-            }
-            WidgetKind::Quote(x) => {
-                let quotes = self.list_field(format!("dw-quotes-{id}"), &x.quotes.join(" | "), tk("Your quotes: text — author | next one (empty: built-in sayings)"), Rc::new(edit_field(&id, |w, v| {
-                        if let WidgetKind::Quote(x) = &mut w.kind { x.quotes = v.split('|').map(str::trim).filter(|q| !q.is_empty()).map(String::from).collect() }
-                    })), cx);
-                rows.push(row(p, t("Quotes"), div().w(px(TRACK_W_PX)).child(quotes).into_any_element()));
-                rows.push(choice_row(t("Changes"), &id, "qevery", x.every, &[(dw::QuoteEvery::Day, tk("Every day")), (dw::QuoteEvery::Hour, tk("Every hour")), (dw::QuoteEvery::Click, tk("On a click"))], quote_set(|x, v| x.every = v), p, cx));
-                rows.push(row(p, t("Quotation mark"), toggle(&id, "qmark", x.mark, quote_set(|x, v| x.mark = v), p, cx)));
-                rows.push(row(p, t("Width"), slider(&id, "qwidth", x.width, kr::WIDTH_PX, 4.0, " px", quote_set(|x, v| x.width = v), p)));
-                rows.push(row(p, t("Text size"), slider(&id, "qtext", x.text_size, kr::TEXT_PX, 1.0, " px", quote_set(|x, v| x.text_size = v), p)));
-            }
-            WidgetKind::Notebook(x) => {
-                rows.push(row(p, t("Tabs"), slider(&id, "ntabs", x.tabs as f32, rng(kr::TABS), 1.0, "", notebook_set(|x, v: f32| x.tabs = as_count(v)), p)));
-                rows.push(choice_row(t("Tab shape"), &id, "ntshape", x.tab_shape, &SHAPES, notebook_set(|x, v| x.tab_shape = v), p, cx));
             }
             WidgetKind::Media(x) => {
                 rows.push(choice_row(t("Layout"), &id, "mlayout", x.layout, &[(dw::MediaLayout::Vinyl, tk("Record")), (dw::MediaLayout::Device, tk("Pocket player")), (dw::MediaLayout::Shaped, tk("Shaped cover")), (dw::MediaLayout::SidePill, tk("Side pill")), (dw::MediaLayout::Halftone, tk("Halftone")), (dw::MediaLayout::Lyrics, tk("Lyrics"))], media_set(|x, v| x.layout = v), p, cx));
@@ -1253,12 +1164,6 @@ impl StudioView {
                 rows.push(row(p, t("Days"), slider(&id, "aidays", x.days as f32, rng(kr::AI_DAYS), 1.0, "", ai_set(|x, v: f32| x.days = as_count(v)), p)));
                 rows.push(row(p, t("Weekly budget"), slider(&id, "aibudget", x.budget_millions, kr::AI_BUDGET_M, 5.0, " M", ai_set(|x, v| x.budget_millions = v), p)));
             }
-            WidgetKind::Games(x) => {
-                rows.push(row(p, t("Games"), slider(&id, "gcount", x.count as f32, rng(kr::GAMES), 1.0, "", games_set(|x, v: f32| x.count = as_count(v)), p)));
-                rows.push(choice_row(t("Cover shape"), &id, "gcover", x.cover, &SHAPES, games_set(|x, v| x.cover = v), p, cx));
-                rows.push(row(p, t("Names"), toggle(&id, "gnames", x.names, games_set(|x, v| x.names = v), p, cx)));
-                rows.push(hint(t("Your installed Steam games, the most recently played first."), p));
-            }
             WidgetKind::Profile(x) => {
                 rows.push(choice_row(t("Picture shape"), &id, "pavatar", x.avatar, &SHAPES, profile_set(|x, v| x.avatar = v), p, cx));
                 rows.push(row(p, t("user@host"), toggle(&id, "plogin", x.login, profile_set(|x, v| x.login = v), p, cx)));
@@ -1326,125 +1231,6 @@ impl StudioView {
                 rows.push(choice_row(t("Swatch shape"), &id, "pswatch", x.swatch, &SHAPES, palette_set(|x, v| x.swatch = v), p, cx));
                 rows.push(row(p, t("Columns"), slider(&id, "pcols", x.columns as f32, rng(kr::COLUMNS), 1.0, "", palette_set(|x, v: f32| x.columns = as_count(v)), p)));
                 rows.push(row(p, t("Names and codes"), toggle(&id, "plabels", x.labels, palette_set(|x, v| x.labels = v), p, cx)));
-            }
-            WidgetKind::Pet(x) => {
-                let f = self.list_field(format!("dw-petname-{id}"), &x.name, tk("Its name (optional)"), Rc::new(edit_field(&id, |w, v| {
-                        if let WidgetKind::Pet(x) = &mut w.kind { x.name = v }
-                    })), cx);
-                rows.push(row(p, t("Name"), div().w(px(TRACK_W_PX)).child(f).into_any_element()));
-                rows.push(row(p, t("Size"), slider(&id, "petsize", x.size, kr::PET_SIZE_PX, 2.0, " px", pet_set(|x, v| x.size = v), p)));
-                rows.push(hint(t("It moves only while the desktop shows, a few frames a second."), p));
-            }
-            WidgetKind::Bubbles(x) => {
-                rows.push(row(p, t("Bubbles"), slider(&id, "bcount", x.count as f32, rng(kr::BUBBLES), 1.0, "", bubbles_set(|x, v: f32| x.count = as_count(v)), p)));
-                rows.push(row(p, t("Smallest"), slider(&id, "bmin", x.min_size, kr::BUBBLE_PX, 1.0, " px", bubbles_set(|x, v| x.min_size = v), p)));
-                rows.push(row(p, t("Largest"), slider(&id, "bmax", x.max_size, kr::BUBBLE_PX, 1.0, " px", bubbles_set(|x, v| x.max_size = v), p)));
-                rows.push(row(p, t("Speed"), slider(&id, "bspeed", x.speed, kr::BUBBLE_SPEED, 1.0, "", bubbles_set(|x, v| x.speed = v), p)));
-                rows.push(row(p, t("Width"), slider(&id, "bw", x.width, kr::AREA_PX, 4.0, " px", bubbles_set(|x, v| x.width = v), p)));
-                rows.push(row(p, t("Height"), slider(&id, "bh", x.height, kr::AREA_PX, 4.0, " px", bubbles_set(|x, v| x.height = v), p)));
-            }
-            WidgetKind::Photo(x) => {
-                let f = self.list_field(format!("dw-pfolder-{id}"), &x.folder, tk("A folder of pictures (empty: ~/Pictures)"), Rc::new(edit_field(&id, |w, v| {
-                        if let WidgetKind::Photo(x) = &mut w.kind { x.folder = v }
-                    })), cx);
-                rows.push(row(p, t("Folder"), div().w(px(TRACK_W_PX)).child(f).into_any_element()));
-                rows.push(row(p, t("Minutes each"), slider(&id, "pmin", x.minutes as f32, rng(kr::PHOTO_MINUTES), 1.0, " min", photo_set(|x, v: f32| x.minutes = as_count(v)), p)));
-                rows.push(choice_row(t("Crop shape"), &id, "pcrop", x.crop, &SHAPES, photo_set(|x, v| x.crop = v), p, cx));
-                rows.push(row(p, t("Width"), slider(&id, "pw2", x.width, kr::AREA_PX, 4.0, " px", photo_set(|x, v| x.width = v), p)));
-                rows.push(row(p, t("Height"), slider(&id, "ph2", x.height, kr::AREA_PX, 4.0, " px", photo_set(|x, v| x.height = v), p)));
-            }
-            WidgetKind::Sticker(x) => {
-                let f = self.list_field(format!("dw-simage-{id}"), &x.image, tk("A picture file (PNG with a transparent background looks best)"), Rc::new(edit_field(&id, |w, v| {
-                        if let WidgetKind::Sticker(x) = &mut w.kind { x.image = v }
-                    })), cx);
-                rows.push(row(p, t("Picture"), div().w(px(TRACK_W_PX)).child(f).into_any_element()));
-                rows.push(row(p, t("Size"), slider(&id, "ssz", x.size, kr::AREA_PX, 4.0, " px", sticker_set(|x, v| x.size = v), p)));
-                rows.push(row(p, t("Border"), slider(&id, "sbord", x.border, kr::STICKER_BORDER_PX, 0.5, " px", sticker_set(|x, v| x.border = v), p)));
-            }
-            WidgetKind::Monitor(m) => {
-                let set = |f: fn(&mut mandara_config::desktop_widgets::MonitorWidget, f32)| -> Set<f32> { Rc::new(move |w, v| {
-                            if let WidgetKind::Monitor(m) = &mut w.kind { f(m, v)
-                            }
-                        }) };
-                if m.style == MonitorStyle::Gauges {
-                    rows.push(row(p, t("Ring width"), slider(&id, "mring", m.ring_width, ranges::RING_WIDTH_PX, 0.5, " px", monitor_set(|m, v| m.ring_width = v), p)));
-                    rows.push(row(p, t("Wavy ring"), toggle(&id, "mwavy", m.wavy, monitor_set(|m, v| m.wavy = v), p, cx)));
-                    rows.push(row(p, t("Dotted ring"), toggle(&id, "mdots", m.dotted, monitor_set(|m, v| m.dotted = v), p, cx)));
-                    rows.push(row(p, t("Ring starts at"), slider(&id, "mstart", m.start_angle, ranges::ANGLE_DEG, 1.0, "°", monitor_set(|m, v| m.start_angle = v), p)));
-                }
-                if m.style == MonitorStyle::Meters {
-                    rows.push(row(p, t("Segments"), slider(&id, "msegs", m.segments as f32, (ranges::SEGMENTS.0 as f32, ranges::SEGMENTS.1 as f32), 1.0, "", monitor_set(|m, v: f32| m.segments = as_count(v)), p)));
-                }
-                rows.push(row(p, t("Readings"), monitor_rows(&id, &m.rows, p, cx)));
-                rows.push(row(p, t("Refresh"), slider(&id, "interval", m.interval_s as f32, (ranges::MONITOR_INTERVAL_S.0 as f32, ranges::MONITOR_INTERVAL_S.1 as f32), 1.0, " s", set(|m, v| m.interval_s = v as u32), p)));
-                rows.push(row(p, t("Width"), slider(&id, "width", m.width, ranges::MONITOR_WIDTH_PX, 2.0, " px", set(|m, v| m.width = v), p)));
-                let title = self.list_field(format!("dw-title-{id}"), &m.title, tk("Title (optional)"), Rc::new(edit_field(&id, |w, v| {
-                        if let WidgetKind::Monitor(m) = &mut w.kind { m.title = v }
-                    })), cx);
-                rows.push(row(p, t("Title"), div().w(px(TRACK_W_PX)).child(title).into_any_element()));
-            }
-            WidgetKind::Decoration(d) => {
-                let shapes: Vec<(DecorShape, &'static str)> = [DecorShape::Text, DecorShape::Disc, DecorShape::Circle, DecorShape::Stripes, DecorShape::Waves, DecorShape::Rule, DecorShape::Frame, DecorShape::Tape].iter().map(|s| (*s, shape_label(*s))).collect();
-                rows.push(choice_row(t("Shape"), &id, "shape", d.shape, &shapes, Rc::new(|w, v| {
-                        if let WidgetKind::Decoration(d) = &mut w.kind { d.shape = v }
-                    }), p, cx));
-                let set = |f: fn(&mut Decoration, f32)| -> Set<f32> { Rc::new(move |w, v| {
-                        if let WidgetKind::Decoration(d) = &mut w.kind { f(d, v)
-                        }
-                    }) };
-                if d.shape == DecorShape::Text {
-                    let text = self.list_field(format!("dw-text-{id}"), &d.text.replace('\n', " / "), tk("Your text (“ / ” starts a new line or column)"), Rc::new(edit_field(&id, |w, v| {
-                            if let WidgetKind::Decoration(d) = &mut w.kind { d.text = v.split(" / ").collect::<Vec<_>>().join("\n") }
-                        })), cx);
-                    rows.push(row(p, t("Text"), div().w(px(DIM_320_PX)).child(text).into_any_element()));
-                    rows.push(row(p, t("Vertical"), toggle(&id, "vertical", d.vertical, Rc::new(|w, v| {
-                                if let WidgetKind::Decoration(d) = &mut w.kind { d.vertical = v }
-                            }), p, cx)));
-                    if d.vertical {
-                        rows.push(choice_row(t("Sideways text"), &id, "sideways", d.sideways, &SIDEWAYS, Rc::new(|w, v| {
-                                if let WidgetKind::Decoration(d) = &mut w.kind { d.sideways = v }
-                            }), p, cx));
-                        rows.push(row(p, t("Upright Latin letters"), toggle(&id, "upright-latin", d.upright_latin, Rc::new(|w, v| {
-                                    if let WidgetKind::Decoration(d) = &mut w.kind { d.upright_latin = v }
-                                }), p, cx)));
-                    }
-                    rows.push(row(p, t("Text size"), slider(&id, "size", d.size, ranges::TEXT_SIZE_PX, 1.0, " px", set(|d, v| d.size = v), p)));
-                    rows.push(row(p, t("Weight"), slider(&id, "weight", d.weight as f32, (ranges::WEIGHT.0 as f32, ranges::WEIGHT.1 as f32), 100.0, "", set(|d, v| d.weight = v as u16), p)));
-                    rows.push(row(p, t("Letter spacing"), slider(&id, "tracking", d.tracking, ranges::TRACKING_EM, 0.01, " em", set(|d, v| d.tracking = v), p)));
-                } else {
-                    rows.push(row(p, t("Width"), slider(&id, "w", d.width, ranges::SHAPE_SIZE_PX, 2.0, " px", set(|d, v| d.width = v), p)));
-                    if matches!(d.shape, DecorShape::Stripes | DecorShape::Waves | DecorShape::Frame | DecorShape::Tape) {
-                        rows.push(row(p, t("Height"), slider(&id, "h", d.height, ranges::SHAPE_SIZE_PX, 2.0, " px", set(|d, v| d.height = v), p)));
-                    }
-                    if matches!(d.shape, DecorShape::Stripes | DecorShape::Waves | DecorShape::Tape) {
-                        rows.push(row(p, t("Lines"), slider(&id, "count", d.count as f32, (ranges::REPEAT.0 as f32, ranges::REPEAT.1 as f32), 1.0, "", set(|d, v| d.count = v as u32), p)));
-                    }
-                    if matches!(d.shape, DecorShape::Circle | DecorShape::Waves | DecorShape::Rule | DecorShape::Frame | DecorShape::Tape) {
-                        rows.push(row(p, t("Line width"), slider(&id, "stroke", d.stroke, ranges::STROKE_PX, 0.5, " px", set(|d, v| d.stroke = v), p)));
-                    }
-                }
-                rows.push(row(p, t("Rotation"), slider(&id, "rot", d.rotation, ranges::ANGLE_DEG, 1.0, "°", set(|d, v| d.rotation = v), p)));
-            }
-            WidgetKind::Visualizer(v) => {
-                let shapes: Vec<(VisualizerShape, &'static str)> = [VisualizerShape::Bars, VisualizerShape::Mirrored, VisualizerShape::Wave, VisualizerShape::Radial, VisualizerShape::Led].iter().map(|s| (*s, vis_label(*s))).collect();
-                rows.push(choice_row(t("Shape"), &id, "vshape", v.shape, &shapes, Rc::new(|w, x| {
-                        if let WidgetKind::Visualizer(v) = &mut w.kind { v.shape = x }
-                    }), p, cx));
-                let set = |f: fn(&mut PlaneVisualizer, f32)| -> Set<f32> { Rc::new(move |w, x| {
-                        if let WidgetKind::Visualizer(v) = &mut w.kind { f(v, x)
-                        }
-                    }) };
-                rows.push(row(p, t("Number of bars"), slider(&id, "bars", v.bars as f32, (ranges::VISUALIZER_BARS.0 as f32, ranges::VISUALIZER_BARS.1 as f32), 1.0, "", set(|v, x| v.bars = x as u32), p)));
-                rows.push(row(p, if v.shape == VisualizerShape::Radial { t("Diameter") } else { t("Length") }, slider(&id, "len", v.length, ranges::VISUALIZER_LENGTH_PX, 2.0, " px", set(|v, x| v.length = x), p)));
-                rows.push(row(p, t("Height"), slider(&id, "vh", v.height, ranges::VISUALIZER_HEIGHT_PX, 1.0, " px", set(|v, x| v.height = x), p)));
-                rows.push(row(p, t("Angle"), slider(&id, "angle", v.angle, ranges::ANGLE_DEG, 1.0, "°", set(|v, x| v.angle = x), p)));
-                if v.shape == VisualizerShape::Wave {
-                    rows.push(locked_control(t("Gap"),t("A continuous wave has no gaps between bars."),p));
-                } else {
-                    rows.push(row(p, t("Gap"), slider(&id, "gap", v.gap, ranges::VISUALIZER_GAP, 0.05, "", set(|v, x| v.gap = x), p)));
-                }
-                rows.push(row(p, t("Frame rate"), slider(&id, "fps", v.fps as f32, (ranges::VISUALIZER_FPS.0 as f32, ranges::VISUALIZER_FPS.1 as f32), 1.0, " fps", set(|v, x| v.fps = x as u32), p)));
-                rows.push(row(p, t("Stop after silence"), slider(&id, "silence", v.silence_s as f32, (ranges::VISUALIZER_SILENCE_S.0 as f32, ranges::VISUALIZER_SILENCE_S.1 as f32), 1.0, " s", set(|v, x| v.silence_s = x as u32), p)));
             }
             WidgetKind::Weather(ww) => {
                 rows.push(choice_row(t("Layout"), &id, "wlayout", ww.layout, &[(WeatherLayout::Hero, tk("Large")), (WeatherLayout::Compact, tk("One line")), (WeatherLayout::Sentence, tk("Sentence")), (WeatherLayout::Disc, tk("Disc")), (WeatherLayout::Hourly, tk("Hourly curve")), (WeatherLayout::Ribbon, tk("Weather ribbon")), (WeatherLayout::Thermometer, tk("Thermometer")), (WeatherLayout::HumidityRose, tk("Humidity rose"))], Rc::new(|w, v| {
@@ -1520,32 +1306,122 @@ impl StudioView {
                 rows.push(hint(t("Uses your location from Studio → Date, time & location. Nothing is fetched from the network."), p));
             }
             WidgetKind::WorldClock(wc) => {
-                let cities = self.list_field(format!("dw-cities-{id}"), &wc.cities.join(", "), tk("Cities, comma separated (empty: your World clock cities)"), Rc::new(edit_field(&id, |w, v| {
-                        if let WidgetKind::WorldClock(x) = &mut w.kind { x.cities = v.split(',').map(str::trim).filter(|s| !s.is_empty()).map(String::from).collect() }
-                    })), cx);
-                rows.push(row(p, t("Cities"), div().w(px(DIM_320_PX)).child(cities).into_any_element()));
-                rows.push(row(p, t("Hours ahead or behind"), toggle(&id, "woffsets", wc.offsets, Rc::new(|w, v| {
-                            if let WidgetKind::WorldClock(x) = &mut w.kind { x.offsets = v }
-                        }), p, cx)));
-                rows.push(row(p, t("Side by side"), toggle(&id, "wrow", wc.horizontal, Rc::new(|w, v| {
-                            if let WidgetKind::WorldClock(x) = &mut w.kind { x.horizontal = v }
-                        }), p, cx)));
+                // Its own cities, in the order they show: edit a name, move
+                // it up or down, or remove it. Empty: the World clock
+                // plugin's cities.
+                if wc.cities.is_empty() {
+                    rows.push(hint(t("No cities of its own: it follows your World clock cities. Add one below to use your own list."), p));
+                }
+                for (i, city) in wc.cities.iter().enumerate() {
+                    let field = self.list_field(format!("dw-city-{id}-{i}"), city, tk("City name or time zone, e.g. Tokyo or Europe/Lisbon"), Rc::new(edit_field(&id, move |w, v| {
+                            if let WidgetKind::WorldClock(x) = &mut w.kind && x.cities.len() > i { x.cities[i] = v.trim().to_string(); }
+                        })), cx);
+                    let total = wc.cities.len();
+                    let controls = div()
+                        .row()
+                        .items_center()
+                        .gap(px(SPACE_6_PX))
+                        .child(div().flex_1().min_w(px(0.0)).child(field).into_any_element())
+                        .child(city_button(CityMove::Up, &id, i, total, p, cx))
+                        .child(city_button(CityMove::Down, &id, i, total, p, cx))
+                        .child(city_button(CityMove::Remove, &id, i, total, p, cx))
+                        .into_any_element();
+                    rows.push(row(p, if i == 0 { t("Cities") } else { "" }, controls));
+                }
+                let add = self.list_field(format!("dw-city-add-{id}"), "", tk("City name or time zone, e.g. Tokyo or Europe/Lisbon"), Rc::new(|_: &mut ShellConfig, _: String| {}), cx);
+                let (wid, add_field) = (id.clone(), add.clone());
+                let add_button = div()
+                    .id(SharedString::from(format!("dw-city-add-btn-{id}")))
+                    .h(px(DIM_34_PX))
+                    .px(px(SPACE_14_PX))
+                    .flex_none()
+                    .rounded_full()
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_6_PX))
+                    .cursor_pointer()
+                    .bg(p.primary.with_alpha(ALPHA_14).hsla())
+                    .text_color(p.primary.hsla())
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(mandara_ui::icons::icon("plus", ICON_14_PX, p.primary))
+                    .child(t("Add"))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        let value = add_field.read(cx).value.clone();
+                        this.list_fields.retain(|k, _| !k.starts_with(&format!("dw-city-{wid}-")));
+                        edit(cx, &wid, move |w| {
+                            if let WidgetKind::WorldClock(x) = &mut w.kind { add_city(&mut x.cities, &value); }
+                        });
+                        add_field.update(cx, |f, _| f.set(""));
+                    }))
+                    .into_any_element();
+                let add_row = div()
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_6_PX))
+                    .child(div().flex_1().min_w(px(0.0)).child(add).into_any_element())
+                    .child(add_button)
+                    .into_any_element();
+                rows.push(row(p, t("Add"), add_row));
+                rows.push(row(p, t("Max cities"), slider(&id, "wmax", wc.max_cities() as f32, rng(ranges::WORLD_CLOCK_MAX_CITIES), 1.0, "", world_set(|x, v: f32| x.max_cities = as_count(v)), p)));
+                rows.push(hint(t("Each city is a name or an IANA time zone. Names it can't find are skipped."), p));
+                rows.push(row(p, t("Hours ahead or behind"), toggle(&id, "woffsets", wc.offsets, world_set(|x, v| x.offsets = v), p, cx)));
+                rows.push(row(p, t("Side by side"), toggle(&id, "wrow", wc.horizontal, world_set(|x, v| x.horizontal = v), p, cx)));
             }
             WidgetKind::Countdown(c) => {
-                let title = self.list_field(format!("dw-ctitle-{id}"), &c.title, tk("What is coming (empty: New Year)"), Rc::new(edit_field(&id, |w, v| {
-                        if let WidgetKind::Countdown(x) = &mut w.kind { x.title = v }
-                    })), cx);
-                rows.push(row(p, t("Title"), div().w(px(TRACK_W_PX)).child(title).into_any_element()));
-                let date = self.list_field(format!("dw-cdate-{id}"), &c.date, tk("YYYY-MM-DD (empty: next New Year)"), Rc::new(edit_field(&id, |w, v| {
-                        if let WidgetKind::Countdown(x) = &mut w.kind { x.date = v.trim().to_string() }
-                    })), cx);
-                rows.push(row(p, t("Date"), div().w(px(TRACK_W_PX)).child(date).into_any_element()));
-                rows.push(row(p, t("Show the date"), toggle(&id, "cshow", c.show_date, Rc::new(|w, v| {
-                            if let WidgetKind::Countdown(x) = &mut w.kind { x.show_date = v }
-                        }), p, cx)));
-                rows.push(row(p, t("Count the days since"), toggle(&id, "cup", c.count_up, Rc::new(|w, v| {
-                            if let WidgetKind::Countdown(x) = &mut w.kind { x.count_up = v }
-                        }), p, cx)));
+                // One widget, its tiles picked here: one tile, two side
+                // by side, or the four-tile grid.
+                let shown = c.measures();
+                let tile_set = |measure: dw::CountdownMeasure| -> Set<bool> {
+                    Rc::new(move |w, on| {
+                        if let WidgetKind::Countdown(x) = &mut w.kind {
+                            let mut picked = x.measures();
+                            if on {
+                                if !picked.contains(&measure) {
+                                    picked.push(measure);
+                                    picked.sort_by_key(|m| dw::CountdownMeasure::ALL.iter().position(|a| a == m));
+                                }
+                            } else {
+                                picked.retain(|m| *m != measure);
+                            }
+                            // The last tile on screen stays on: an empty
+                            // countdown would be no widget at all.
+                            if !picked.is_empty() {
+                                x.tiles = picked;
+                            }
+                        }
+                    })
+                };
+                for (measure, label, key) in [
+                    (dw::CountdownMeasure::Minutes, tk("Minutes left"), "ct-minutes"),
+                    (dw::CountdownMeasure::Week, tk("Week"), "ct-week"),
+                    (dw::CountdownMeasure::Month, tk("Month"), "ct-month"),
+                    (dw::CountdownMeasure::Year, tk("Year"), "ct-year"),
+                    (dw::CountdownMeasure::Date, tk("Your date"), "ct-date"),
+                ] {
+                    rows.push(row(p, t(label), toggle(&id, key, shown.contains(&measure), tile_set(measure), p, cx)));
+                }
+                if shown.contains(&dw::CountdownMeasure::Minutes) {
+                    rows.push(choice_row(t("Minutes tile shape"), &id, "cbadge", c.badge_shape, &SHAPES, Rc::new(|w, v| {
+                                if let WidgetKind::Countdown(x) = &mut w.kind { x.badge_shape = v }
+                            }), p, cx));
+                }
+                rows.push(hint(t("One tile, two side by side, or all four — the same countdown widget, showing the measures you pick."), p));
+                if shown.contains(&dw::CountdownMeasure::Date) {
+                    let title = self.list_field(format!("dw-ctitle-{id}"), &c.title, tk("What is coming (empty: New Year)"), Rc::new(edit_field(&id, |w, v| {
+                            if let WidgetKind::Countdown(x) = &mut w.kind { x.title = v }
+                        })), cx);
+                    rows.push(row(p, t("Title"), div().w(px(TRACK_W_PX)).child(title).into_any_element()));
+                    let date = self.list_field(format!("dw-cdate-{id}"), &c.date, tk("YYYY-MM-DD (empty: next New Year)"), Rc::new(edit_field(&id, |w, v| {
+                            if let WidgetKind::Countdown(x) = &mut w.kind { x.date = v.trim().to_string() }
+                        })), cx);
+                    rows.push(row(p, t("Date"), div().w(px(TRACK_W_PX)).child(date).into_any_element()));
+                    rows.push(row(p, t("Show the date"), toggle(&id, "cshow", c.show_date, Rc::new(|w, v| {
+                                if let WidgetKind::Countdown(x) = &mut w.kind { x.show_date = v }
+                            }), p, cx)));
+                    rows.push(row(p, t("Count the days since"), toggle(&id, "cup", c.count_up, Rc::new(|w, v| {
+                                if let WidgetKind::Countdown(x) = &mut w.kind { x.count_up = v }
+                            }), p, cx)));
+                }
             }
             WidgetKind::Card(c) if dc::parse_plugin_card(&c.card).is_some() => {
                 let opts: PluginCardOptions = dc::options(c);
@@ -1709,6 +1585,39 @@ fn hint(text: &str, p: &MandaraPalette) -> AnyElement {
     div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(text)).into_any_element()
 }
 
+/// The gallery with nothing to offer: a tonal shape seat, one sentence and
+/// where to bring widget kinds back.
+fn empty_state(p: &MandaraPalette) -> AnyElement {
+    div()
+        .rounded(px(SHAPE_XL_PX))
+        .bg(p.surface_container_low.hsla())
+        .p(px(SPACE_24_PX))
+        .row()
+        .flex_col()
+        .items_center()
+        .gap(px(SPACE_10_PX))
+        .child(
+            div()
+                .size(px(DIM_56_PX))
+                .rounded(px(SHAPE_LG_PX))
+                .bg(p.primary_container.hsla())
+                .row()
+                .items_center()
+                .justify_center()
+                .child(mandara_ui::icons::icon("grid", ICON_24_PX, p.primary)),
+        )
+        .child(div().text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(t("No widgets yet.")))
+        .child(
+            div()
+                .max_w(px(DIM_420_PX))
+                .text_size(px(M3_BODY_PX))
+                .line_height(px(M3_BODY_LEADING_PX))
+                .text_color(p.on_surface_variant.hsla())
+                .child(mandara_ui::bidi::paragraph(t("Widget kinds come from plugins: switch them on or off in Studio → Plugins (Desktop widgets)."))),
+        )
+        .into_any_element()
+}
+
 fn clock_set<T: 'static>(f: fn(&mut mandara_config::desktop_widgets::ClockWidget, T)) -> Set<T> {
     Rc::new(move |w, v| {
         if let WidgetKind::Clock(c) = &mut w.kind {
@@ -1731,7 +1640,83 @@ macro_rules! kind_setter {
     )*};
 }
 
-kind_setter!(media_set: Media(dw::MediaWidget), fetch_set: Fetch(dw::FetchWidget), screen_set: ScreenTime(dw::ScreenTimeWidget), prayer_set: Prayer(dw::PrayerWidget), search_set: Search(dw::SearchWidget), glance_set: Glance(dw::GlanceWidget), monitor_set: Monitor(dw::MonitorWidget), profile_set: Profile(dw::ProfileWidget), tiles_set: Shortcuts(dw::ShortcutsWidget), toggles_set: Toggles(dw::TogglesWidget), sliders_set: Sliders(dw::SlidersWidget), palette_set: Palette(dw::PaletteWidget), pet_set: Pet(dw::PetWidget), bubbles_set: Bubbles(dw::BubblesWidget), photo_set: Photo(dw::PhotoWidget), sticker_set: Sticker(dw::StickerWidget), weather_set: Weather(dw::WeatherWidget), date_set: Date(dw::DateWidget), sky_set: Sky(dw::SkyWidget), todo_set: Todo(dw::TodoWidget), note_set: Note(dw::NoteWidget), timer_set: Pomodoro(dw::PomodoroWidget), quote_set: Quote(dw::QuoteWidget), notebook_set: Notebook(dw::NotebookWidget), github_set: Github(dw::GithubWidget), currency_set: Currency(dw::CurrencyWidget), ai_set: AiUsage(dw::AiUsageWidget), games_set: Games(dw::GamesWidget));
+kind_setter!(media_set: Media(dw::MediaWidget), fetch_set: Fetch(dw::FetchWidget), screen_set: ScreenTime(dw::ScreenTimeWidget), prayer_set: Prayer(dw::PrayerWidget), search_set: Search(dw::SearchWidget), glance_set: Glance(dw::GlanceWidget), profile_set: Profile(dw::ProfileWidget), tiles_set: Shortcuts(dw::ShortcutsWidget), toggles_set: Toggles(dw::TogglesWidget), sliders_set: Sliders(dw::SlidersWidget), palette_set: Palette(dw::PaletteWidget), weather_set: Weather(dw::WeatherWidget), date_set: Date(dw::DateWidget), sky_set: Sky(dw::SkyWidget), github_set: Github(dw::GithubWidget), currency_set: Currency(dw::CurrencyWidget), ai_set: AiUsage(dw::AiUsageWidget), world_set: WorldClock(dw::WorldClockWidget));
+
+/// What a world clock city row's buttons do.
+#[derive(Copy, Clone)]
+enum CityMove {
+    Up,
+    Down,
+    Remove,
+}
+
+/// Adds `raw` (trimmed) to `cities` unless it is empty or already there.
+/// Returns whether it added.
+fn add_city(cities: &mut Vec<String>, raw: &str) -> bool {
+    let city = raw.trim();
+    if city.is_empty() || cities.iter().any(|c| c.eq_ignore_ascii_case(city)) {
+        return false;
+    }
+    cities.push(city.to_string());
+    true
+}
+
+/// Moves city `i` one step toward the start (`up`) or the end of `cities`.
+fn move_city(cities: &mut [String], i: usize, up: bool) {
+    let Some(j) = (if up { i.checked_sub(1) } else { i.checked_add(1) }) else { return };
+    if j < cities.len() && i < cities.len() {
+        cities.swap(i, j);
+    }
+}
+
+/// Removes city `i` from `cities`, if there is one.
+fn remove_city(cities: &mut Vec<String>, i: usize) {
+    if i < cities.len() {
+        cities.remove(i);
+    }
+}
+
+/// One small round button on a city row: move the city up or down, or
+/// remove it. Structural edits drop the row fields' cached entities, so
+/// every field re-reads the city now at its index.
+fn city_button(kind: CityMove, widget_id: &str, index: usize, total: usize, p: &MandaraPalette, cx: &mut Context<StudioView>) -> AnyElement {
+    let (icon_name, enabled) = match kind {
+        CityMove::Up => ("chevron-up", index > 0),
+        CityMove::Down => ("chevron-down", index + 1 < total),
+        CityMove::Remove => ("trash", true),
+    };
+    let wid = widget_id.to_string();
+    let what = match kind {
+        CityMove::Up => "up",
+        CityMove::Down => "down",
+        CityMove::Remove => "remove",
+    };
+    div()
+        .id(SharedString::from(format!("dw-city-{what}-{widget_id}-{index}")))
+        .size(px(DIM_28_PX))
+        .flex_none()
+        .rounded_full()
+        .row()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .hover(|s| s.bg(p.surface_container_high.hsla()))
+        .when(!enabled, |el| el.opacity(DISABLED_OPACITY))
+        .child(mandara_ui::icons::icon(icon_name, ICON_14_PX, p.on_surface_variant))
+        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+            this.list_fields.retain(|k, _| !k.starts_with(&format!("dw-city-{wid}-")));
+            edit(cx, &wid, move |w| {
+                if let WidgetKind::WorldClock(x) = &mut w.kind {
+                    match kind {
+                        CityMove::Up => move_city(&mut x.cities, index, true),
+                        CityMove::Down => move_city(&mut x.cities, index, false),
+                        CityMove::Remove => remove_city(&mut x.cities, index),
+                    }
+                }
+            });
+        }))
+        .into_any_element()
+}
 
 /// A count slider's setter (the slider works in `f32`).
 /// Adds or removes `level` from a sliders widget's list (empty = both).
@@ -1756,14 +1741,6 @@ fn as_count(v: f32) -> u32 {
     v.round().max(0.0) as u32
 }
 
-fn progress_set<T: 'static>(f: fn(&mut dw::ProgressWidget, T)) -> Set<T> {
-    Rc::new(move |w, v| {
-        if let WidgetKind::Progress(x) = &mut w.kind {
-            f(x, v)
-        }
-    })
-}
-
 fn face_set<T: 'static>(f: fn(&mut dw::FaceOptions, T)) -> Set<T> {
     Rc::new(move |w, v| {
         if let WidgetKind::Clock(c) = &mut w.kind {
@@ -1776,17 +1753,6 @@ fn analog_set<T: 'static>(f: fn(&mut dw::AnalogOptions, T)) -> Set<T> {
     Rc::new(move |w, v| {
         if let WidgetKind::Clock(c) = &mut w.kind {
             f(&mut c.analog, v)
-        }
-    })
-}
-
-/// Edits template line `i` of a clock.
-fn line_set<T: 'static>(i: usize, f: fn(&mut dw::TemplateLine, T)) -> Set<T> {
-    Rc::new(move |w, v| {
-        if let WidgetKind::Clock(c) = &mut w.kind
-            && let Some(l) = c.lines.get_mut(i)
-        {
-            f(l, v)
         }
     })
 }
@@ -2082,81 +2048,6 @@ fn displays(id: &str, current: &[String], cfg: &ShellConfig, p: &MandaraPalette,
     div().row().flex_wrap().gap(px(SPACE_4_PX)).children(chips).into_any_element()
 }
 
-/// What this machine's GPUs can show, probed once off the UI thread (sysfs
-/// and whether `nvidia-smi` is installed; nothing is run). `None` until the
-/// probe lands; the page redraws then.
-struct GpuProbe(Option<GpuCaps>);
-/// A locked reading's chip.
-const LOCKED_ALPHA: f32 = ALPHA_50;
-impl gpui::Global for GpuProbe {}
-
-fn gpu_caps(cx: &mut Context<StudioView>) -> Option<GpuCaps> {
-    if let Some(probe) = cx.try_global::<GpuProbe>() {
-        return probe.0;
-    }
-    cx.set_global(GpuProbe(None));
-    let task = cx.background_executor().spawn(async { GpuCaps::probe() });
-    cx.spawn(async move |this, cx| {
-        let caps = task.await;
-        let _ = this.update(cx, |_, cx| {
-            cx.set_global(GpuProbe(Some(caps)));
-            cx.notify();
-        });
-    })
-    .detach();
-    None
-}
-
-/// One chip per reading, switched on or off; the GPU readings this machine
-/// can't show are locked, with the reason under the chips.
-fn monitor_rows(id: &str, rows: &[MonitorRow], p: &MandaraPalette, cx: &mut Context<StudioView>) -> AnyElement {
-    let caps = gpu_caps(cx);
-    let mut reasons: Vec<&'static str> = Vec::new();
-    let chips: Vec<AnyElement> = MonitorRow::ALL
-        .into_iter()
-        .map(|r| {
-            let support = GpuCaps::row(caps, r);
-            let locked = !support.available();
-            if let Some(why) = support.reason().filter(|w| !reasons.contains(w)) {
-                reasons.push(why);
-            }
-            let on = rows.contains(&r) && !locked;
-            let id = id.to_string();
-            div()
-                .id(SharedString::from(format!("dw-r-{r:?}-{id}")))
-                .px(px(SPACE_10_PX))
-                .h(px(DIM_28_PX))
-                .rounded_full()
-                .row()
-                .items_center()
-                .gap(px(SPACE_4_PX))
-                .text_size(px(TEXT_12_PX))
-                .when(on, |el| {
-                    el.bg(p.primary.hsla()).text_color(p.on_primary.hsla())
-                })
-                .when(!on, |el| {
-                    el.bg(p.surface_container_high.hsla()).text_color(p.on_surface_variant.hsla())
-                })
-                .when(locked, |el| {
-                    el.opacity(LOCKED_ALPHA).child(mandara_ui::icons::icon("lock", ICON_12_PX, p.on_surface_variant))
-                })
-                .child(tr(row_label(r)).to_string())
-                .when(!locked, |el| {
-                    el.cursor_pointer().on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                        edit(cx, &id, move |w| {
-                            if let WidgetKind::Monitor(m) = &mut w.kind {
-                                r.toggle_in(&mut m.rows);
-                            }
-                        });
-                    }))
-                })
-                .into_any_element()
-        })
-        .collect();
-    let notes = reasons.into_iter().map(|why| hint(&tr(why), p));
-    div().flex().flex_col().gap(px(SPACE_6_PX)).child(div().row().flex_wrap().gap(px(SPACE_4_PX)).children(chips)).children(notes).into_any_element()
-}
-
 /// Fit the painter’s visible bounds and render at the display’s pixel density.
 fn tile_pixels(logical: (f32, f32), density: f32) -> (u32, u32) {
     let density = if density.is_finite() { density.clamp(PREVIEW_DENSITY, TILE_MAX_DENSITY) } else { PREVIEW_DENSITY };
@@ -2184,5 +2075,23 @@ mod controls_tests {
         assert!(!super::level_locked(&[], "volume"));
         assert!(super::level_locked(&["volume".into()], "volume"));
         assert!(!super::level_locked(&["volume".into()], "brightness"));
+    }
+
+    #[test]
+    fn world_clock_cities_add_move_and_remove_in_list_order() {
+        let mut cities: Vec<String> = Vec::new();
+        assert!(super::add_city(&mut cities, " Tokyo "));
+        assert!(super::add_city(&mut cities, "London"));
+        assert!(!super::add_city(&mut cities, "tokyo"), "a repeat is not added twice");
+        assert!(!super::add_city(&mut cities, "  "), "nor is an empty name");
+        assert_eq!(cities, ["Tokyo", "London"]);
+        super::move_city(&mut cities, 1, true);
+        assert_eq!(cities, ["London", "Tokyo"]);
+        super::move_city(&mut cities, 0, true);
+        super::move_city(&mut cities, 9, false);
+        assert_eq!(cities, ["London", "Tokyo"], "moves at the ends do nothing");
+        super::remove_city(&mut cities, 0);
+        super::remove_city(&mut cities, 9);
+        assert_eq!(cities, ["Tokyo"]);
     }
 }

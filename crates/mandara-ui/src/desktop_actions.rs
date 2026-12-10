@@ -4,13 +4,11 @@
 //! does the same from the command line.
 //!
 //! Every action goes through the service the rest of the shell uses for it
-//! (the to-do book, the focus timer, the network and Bluetooth actors, the
-//! audio server, logind's backlight), so a click on the desktop and a click
-//! in a panel are the same thing.
+//! (the network and Bluetooth actors, the audio server, logind's
+//! backlight), so a click on the desktop and a click in a panel are the
+//! same thing.
 
-use std::collections::HashMap;
-
-use gpui::{App, Global};
+use gpui::App;
 use mandara_i18n::{t, tf};
 use mandara_services::{BluetoothCommand, NetworkCommand, NotificationCommand};
 
@@ -20,13 +18,6 @@ use crate::state::{config, shell, update_config};
 /// Volume and brightness change this much per scroll step.
 const LEVEL_STEP: f32 = 0.05;
 
-/// Per-widget turns of its "next" (another photo, another quote, a poke)
-/// and when it was last asked for (Unix ms): runtime only, never written
-/// to the config.
-#[derive(Default)]
-pub struct Turns(pub HashMap<String, (u32, i64)>);
-impl Global for Turns {}
-
 /// Runs `action` for the widget `widget` (posted by the canvas).
 pub fn run(widget: &str, action: Action, cx: &mut App) {
     if let Err(err) = perform(widget, &action, cx) {
@@ -35,18 +26,8 @@ pub fn run(widget: &str, action: Action, cx: &mut App) {
 }
 
 /// Runs `action`; the error says why it couldn't.
-pub fn perform(widget: &str, action: &Action, cx: &mut App) -> Result<(), String> {
-    if let Some(panel) = fallback_panel(action, crate::backdrop::running(cx)) { open_panel(panel, cx); return Ok(()); }
+pub fn perform(_widget: &str, action: &Action, cx: &mut App) -> Result<(), String> {
     match action {
-        Action::Todo(id) => {
-            let p = crate::productivity::productivity(cx);
-            let done = p.read(cx).book.todos.iter().find(|t| t.id == *id).map(|t| t.done).ok_or_else(|| tf("No task {id}", &[("id", id)]))?;
-            p.update(cx, |p, cx| p.set_done(*id, !done, cx));
-        }
-        Action::TodoEdit(_) | Action::TodoAdd | Action::Note(_) => crate::backdrop::edit_widget(widget, action.clone(), cx)?,
-        Action::Pomodoro => crate::productivity::productivity(cx).update(cx, |p, cx| p.toggle(cx)),
-        Action::PomodoroSkip => crate::productivity::productivity(cx).update(cx, |p, cx| p.skip(cx)),
-        Action::PomodoroReset => crate::productivity::productivity(cx).update(cx, |p, cx| p.reset(cx)),
         Action::Launch(id) => crate::plugins::app_installer::open_app(id, cx)?,
         Action::Open(target) => open(target, cx),
         Action::Toggle(what) => toggle(what, cx)?,
@@ -67,14 +48,6 @@ pub fn perform(widget: &str, action: &Action, cx: &mut App) -> Result<(), String
             let now = level(what, cx).ok_or_else(|| tf("No {what} to change here", &[("what", what)]))?;
             set_level(what, (now + LEVEL_STEP * *d as f32).clamp(0.0, 1.0), cx)?;
         }
-        Action::Next => {
-            if !cx.has_global::<Turns>() {
-                cx.set_global(Turns::default());
-            }
-            let t = cx.global_mut::<Turns>().0.entry(widget.to_string()).or_default();
-            *t = (t.0 + 1, chrono::Local::now().timestamp_millis());
-            crate::backdrop::refresh(cx);
-        }
         Action::Panel(id) => open_panel(id, cx),
         Action::Read(plugin, _) => open_panel(plugin, cx),
         Action::Refresh => crate::desktop_feeds::refresh(cx),
@@ -82,13 +55,6 @@ pub fn perform(widget: &str, action: &Action, cx: &mut App) -> Result<(), String
     }
     Ok(())
 }
-
-/// Commands remain usable through plugin panels when no software canvas exists.
-fn fallback_panel(action: &Action, backdrop: bool) -> Option<&'static str> {
-    if backdrop { return None; }
-    match action { Action::TodoAdd => Some(crate::plugins::todo::ID), Action::Note(_) => Some(crate::plugins::notes::ID), _ => None }
-}
-
 
 fn open_panel(id: &str, cx: &mut App) {
     let id = id.to_string();
@@ -186,15 +152,3 @@ fn set_level(what: &str, v: f32, cx: &mut App) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(test)]
-mod routing_tests {
-    use super::*;
-    #[test]
-    fn only_add_and_note_actions_fall_back_when_the_canvas_is_unavailable() {
-        assert_eq!(fallback_panel(&Action::TodoAdd, false), Some(crate::plugins::todo::ID));
-        assert_eq!(fallback_panel(&Action::Note("Existing".into()), false), Some(crate::plugins::notes::ID));
-        assert_eq!(fallback_panel(&Action::TodoEdit(1), false), None);
-        assert_eq!(fallback_panel(&Action::TodoAdd, true), None);
-        assert_eq!(fallback_panel(&Action::Note(String::new()), true), None);
-    }
-}

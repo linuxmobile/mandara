@@ -1,14 +1,14 @@
 //! Data for the desktop widgets that read beyond the shell: GitHub's
 //! public contribution calendar and exchange rates (network, only when a
-//! widget asks and you switched it on), your Steam library and Claude
-//! Code's local usage logs (files on this computer, read on request).
+//! widget asks and you switched it on) and Claude Code's local usage logs
+//! (files on this computer, read on request).
 //!
 //! Everything here is blocking and runs on a background thread; the
 //! caller caches results (on disk for the network ones) and asks again
 //! only after their time to live.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use chrono::{DateTime, Local, NaiveDate};
@@ -134,20 +134,10 @@ pub fn parse_rates(json: &str) -> Result<Rates, String> {
     Ok(Rates { base: r.base_code, rates: r.rates, updated: r.time_last_update_unix })
 }
 
-// ── Steam ────────────────────────────────────────────────────────────────
+// ── Steam libraries ──────────────────────────────────────────────────────
 
-/// An installed Steam game.
-#[derive(Clone, Debug, PartialEq)]
-pub struct SteamGame {
-    pub appid: u32,
-    pub name: String,
-    /// Unix seconds (0 = never).
-    pub last_played: i64,
-    /// Its library cover (portrait), when Steam cached one.
-    pub cover: Option<PathBuf>,
-}
-
-/// `"key"  "value"` pairs of a Valve KeyValues text (nesting flattened).
+/// `"key"  "value"` pairs of a Valve KeyValues text (nesting flattened),
+/// for [`crate::steam_libraries`].
 pub(crate) fn kv_pairs(text: &str) -> Vec<(String, String)> {
     fn quoted(text: &str) -> Option<(String, &str)> {
         let mut chars = text.trim_start().strip_prefix('"')?.char_indices();
@@ -177,56 +167,6 @@ pub(crate) fn kv_pairs(text: &str) -> Vec<(String, String)> {
         }
     }
     out
-}
-
-/// Steam's own folder (the native install, else the Flatpak).
-fn steam_root() -> Option<PathBuf> {
-    let home = dirs::home_dir()?;
-    [home.join(".local/share/Steam"), home.join(".steam/steam"), home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam")].into_iter().find(|p| p.join("steamapps").is_dir())
-}
-
-/// Tools, runtimes and redistributables, not games.
-fn is_tool(name: &str) -> bool {
-    let n = name.to_ascii_lowercase();
-    ["steam linux runtime", "proton", "steamworks common", "steamvr"].iter().any(|t| n.starts_with(t))
-}
-
-/// Installed games, most recently played first.
-pub fn steam_games() -> Vec<SteamGame> {
-    let Some(root) = steam_root() else { return Vec::new() };
-    let libraries = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")).map(|t| kv_pairs(&t).into_iter().filter(|(k, _)| k == "path").map(|(_, v)| PathBuf::from(v)).collect::<Vec<_>>()).unwrap_or_default();
-    let mut seen = HashSet::new();
-    let mut games = Vec::new();
-    for lib in std::iter::once(root.clone()).chain(libraries) {
-        let Ok(dir) = std::fs::read_dir(lib.join("steamapps")) else { continue };
-        for e in dir.flatten() {
-            let name = e.file_name().to_string_lossy().to_string();
-            if !(name.starts_with("appmanifest_") && name.ends_with(".acf")) {
-                continue;
-            }
-            let Ok(text) = std::fs::read_to_string(e.path()) else { continue };
-            if let Some(g) = parse_manifest(&text, &root)
-                && seen.insert(g.appid)
-                && !is_tool(&g.name)
-            {
-                games.push(g);
-            }
-        }
-    }
-    games.sort_by(|a, b| b.last_played.cmp(&a.last_played).then(a.name.cmp(&b.name)));
-    games
-}
-
-/// A game from its `appmanifest_*.acf`, its cover under `root`.
-pub fn parse_manifest(text: &str, root: &Path) -> Option<SteamGame> {
-    let kv = kv_pairs(text);
-    let get = |k: &str| kv.iter().find(|(key, _)| key.eq_ignore_ascii_case(k)).map(|(_, v)| v.clone());
-    let appid: u32 = get("appid")?.parse().ok()?;
-    let name = get("name")?;
-    let last_played = get("LastPlayed").and_then(|v| v.parse().ok()).unwrap_or(0);
-    let cache = root.join("appcache/librarycache");
-    let cover = [cache.join(appid.to_string()).join("library_600x900.jpg"), cache.join(format!("{appid}_library_600x900.jpg"))].into_iter().find(|p| p.is_file());
-    Some(SteamGame { appid, name, last_played, cover })
 }
 
 // ── Claude Code usage ────────────────────────────────────────────────────
@@ -375,14 +315,6 @@ mod tests {
         assert_eq!(r.rates.get("EGP"), Some(&48.7));
         assert!(parse_rates(r#"{"result":"error","base_code":"X","time_last_update_unix":0,"rates":{}}"#).is_err());
         assert!(valid_currency("egp") && !valid_currency("EURO") && !valid_currency("U$D"));
-    }
-
-    #[test]
-    fn steam_manifests_read() {
-        let acf = "\"AppState\"\n{\n\t\"appid\"\t\t\"570\"\n\t\"name\"\t\t\"Dota 2\"\n\t\"LastPlayed\"\t\t\"1700000000\"\n}\n";
-        let g = parse_manifest(acf, Path::new("/nonexistent")).unwrap();
-        assert_eq!((g.appid, g.name.as_str(), g.last_played, g.cover), (570, "Dota 2", 1_700_000_000, None));
-        assert!(is_tool("Proton 9.0") && !is_tool("Portal 2"));
     }
 
     #[test]

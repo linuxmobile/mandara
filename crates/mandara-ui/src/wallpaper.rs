@@ -1067,7 +1067,7 @@ impl WallpaperView {
     ///
     /// When `tap_owned` is true, `bands` is this frame's shared spectrum and
     /// this method must not call [`SpectrumTap::bands`] again (a `false`
-    /// request would clear a visualizer subscription). The ring only uses
+    /// request would clear the shared subscription). The ring only uses
     /// those bands while its own `want` is true.
     fn clock_layer(
         &mut self,
@@ -1162,15 +1162,11 @@ impl Render for WallpaperView {
                     crate::desktop_edit::active(cx),
                     crate::desktop_plugins::enabled(mandara_config::desktop_widgets::plugin_ids::CLOCKS, &cfg, cx),
                 );
-            // Own the tap once when both the depth clock and painted widgets
-            // may listen; otherwise let clock_layer open it for the ring alone.
-            let spectrum = if show_clock || paint_widgets {
-                let want_vis = paint_widgets
-                    && cfg.desktop.widgets.painted().any(|w| matches!(w.kind, mandara_config::desktop_widgets::WidgetKind::Visualizer(_)))
-                    && Self::audio_playing(cx)
-                    && self.desktop_visible(cx);
-                let keep_ring = show_clock && cfg.wallpaper.audio_ring && Self::audio_playing(cx) && self.desktop_visible(cx);
-                crate::plugins::panel_fx::SpectrumTap::bands(&self.tap, want_vis || keep_ring, cx)
+            // Own the tap once when the depth clock's ring may listen;
+            // otherwise let clock_layer open it for the ring alone.
+            let spectrum = if show_clock {
+                let keep_ring = cfg.wallpaper.audio_ring && Self::audio_playing(cx) && self.desktop_visible(cx);
+                crate::plugins::panel_fx::SpectrumTap::bands(&self.tap, keep_ring, cx)
             } else {
                 None
             };
@@ -1184,10 +1180,9 @@ impl Render for WallpaperView {
                 let vp = window.viewport_size();
                 let (vw, vh) = (f32::from(vp.width).max(1.0), f32::from(vp.height).max(1.0));
                 let scale = window.scale_factor();
-                let bands = spectrum.map(|b| b.to_vec()).unwrap_or_default();
                 let primary = mandara_core::frame_palette(window, cx).primary;
                 let (behind_widgets, front_widgets, wake) =
-                    self.painted.elements(&cfg, self.monitor.as_deref(), (vw, vh), scale, primary, &bands, window, cx);
+                    self.painted.elements(&cfg, self.monitor.as_deref(), (vw, vh), scale, primary, window, cx);
                 if let Some(delay) = wake {
                     crate::plugins::panel_fx::redraw_in(delay, window, cx);
                 }
@@ -1290,14 +1285,9 @@ impl Render for WallpaperView {
             && cfg.desktop.widgets.painted().any(|w| w.place.depth == mandara_config::desktop_widgets::Depth::Behind);
         let request = if covers && (clock || behind_widget) { crate::depth::Request::of(&cfg.wallpaper) } else { None };
         self.sync_cutout(request, cx);
-        // One SpectrumTap request per frame: the audio ring and painted
-        // visualizers share it; a lone `false` would clear the other.
-        let want_vis = cfg.desktop.widgets.painted().any(|w| matches!(w.kind, mandara_config::desktop_widgets::WidgetKind::Visualizer(_)))
-            && Self::audio_playing(cx)
-            && self.desktop_visible(cx);
+        // One SpectrumTap request per frame for the audio ring.
         let keep_ring = cfg.wallpaper.audio_ring && Self::audio_playing(cx) && self.desktop_visible(cx);
-        let spectrum = crate::plugins::panel_fx::SpectrumTap::bands(&self.tap, want_vis || keep_ring, cx);
-        let bands = spectrum.map(|b| b.to_vec()).unwrap_or_default();
+        let spectrum = crate::plugins::panel_fx::SpectrumTap::bands(&self.tap, keep_ring, cx);
         let (clock_el, pill_el) = match clock.then(|| self.clock_layer(&cfg, spectrum, true, window, cx)) {
             Some((c, p)) => (Some(c), p),
             None => (None, None),
@@ -1357,7 +1347,7 @@ impl Render for WallpaperView {
         // Studio → Desktop → Widgets items: the software canvas paints them
         // when it is running; this GPUI layer must when it is the desktop.
         let primary = mandara_core::frame_palette(window, cx).primary;
-        let (behind_widgets, front_widgets, wake) = self.painted.elements(&cfg, self.monitor.as_deref(), (vw, vh), scale, primary, &bands, window, cx);
+        let (behind_widgets, front_widgets, wake) = self.painted.elements(&cfg, self.monitor.as_deref(), (vw, vh), scale, primary, window, cx);
         if let Some(delay) = wake {
             crate::plugins::panel_fx::redraw_in(delay, window, cx);
         }
@@ -1418,15 +1408,13 @@ impl WallpaperView {
         let Some(output) = self.monitor.clone() else { return };
         let vp = window.viewport_size();
         let size = Some((f32::from(vp.width), f32::from(vp.height)));
-        crate::desktop_text::after_save(cx, move |cx| {
-            if let Err(output) = crate::bar::gaps::route(output, at, size, cx) {
-                if held {
-                    crate::desktop_menu::open_pressed(&output, at, size, cx);
-                } else {
-                    crate::desktop_menu::open_sized(&output, at, size, cx);
-                }
+        if let Err(output) = crate::bar::gaps::route(output, at, size, cx) {
+            if held {
+                crate::desktop_menu::open_pressed(&output, at, size, cx);
+            } else {
+                crate::desktop_menu::open_sized(&output, at, size, cx);
             }
-        });
+        }
     }
 }
 
@@ -2979,7 +2967,7 @@ mod tests {
         let mut cfg = mandara_config::ShellConfig::default();
         cfg.wallpaper.enabled = true;
         cfg.wallpaper.desktop_clock = true;
-        let mut clock = DesktopWidget { kind: WidgetKind::Clock(ClockWidget::with_face(mandara_config::desktop_widgets::ClockFace::Stacked)), ..Default::default() };
+        let mut clock = DesktopWidget { kind: WidgetKind::Clock(ClockWidget::with_face(mandara_config::desktop_widgets::ClockFace::Classic)), ..Default::default() };
         clock.place.displays = vec!["DP-1".into()];
         cfg.desktop.widgets.items = vec![clock];
         assert!(clock_visible(&cfg, Some("dp-1"), false, true));

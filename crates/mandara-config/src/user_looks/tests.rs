@@ -139,7 +139,7 @@ fn import_refuses_what_a_look_cannot_hold() {
         ("an unknown key in a section", file("[settings.bar]\nnot_a_setting = 3\n")),
         ("a value that doesn't fit", file("[settings.bar]\nposition = \"diagonal\"\n")),
         ("unset outside", file("unset = [\"plugins.enabled\"]\n")),
-        ("a photo widget", file("[[widgets]]\nid = \"photo-1\"\nkind = \"photo\"\n")),
+        ("a media widget", file("[[widgets]]\nid = \"media-1\"\nkind = \"media\"\n")),
         ("a widget on one display", file("[[widgets]]\nid = \"clock-1\"\nkind = \"clock\"\n[widgets.place]\ndisplays = [\"DP-1\"]\n")),
         ("oversized", file(&format!("author = \"{}\"\n", "a".repeat(MAX_FILE_BYTES)))),
     ];
@@ -165,10 +165,10 @@ fn export_leaves_out_anything_personal() {
     look.settings.insert("plugins".into(), Value::Table(plugins));
     look.widgets = Some(vec![
         DesktopWidget { kind: WidgetKind::Clock(ClockWidget::default()), place: Placement { displays: vec!["HDMI-A-1".into()], anchor: Anchor::Top, ..Default::default() }, ..Default::default() },
-        DesktopWidget { kind: WidgetKind::Photo(Default::default()), ..Default::default() },
+        DesktopWidget { kind: WidgetKind::Media(Default::default()), ..Default::default() },
     ]);
     let text = look.to_text().unwrap();
-    for leak in ["/home/me", "DP-1", "HDMI-A-1", "photo", "plugins"] {
+    for leak in ["/home/me", "DP-1", "HDMI-A-1", "media", "plugins"] {
         assert!(!text.contains(leak), "{leak} leaked:\n{text}");
     }
     let back = parse(&text).expect("an export always imports");

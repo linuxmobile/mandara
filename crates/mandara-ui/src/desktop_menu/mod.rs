@@ -150,10 +150,6 @@ pub enum Action {
     /// Shows the widget on one output only (`None`: on every one).
     ShowOn(String, Option<String>),
     WidgetSettings,
-    /// Opens a system monitor's list of readings.
-    Readings(String),
-    /// Switches one reading of a system monitor on or off.
-    ToggleReading(String, mandara_config::desktop_widgets::MonitorRow),
     /// A custom item: its program and arguments, run directly.
     Custom(Vec<String>),
 }
@@ -316,25 +312,21 @@ pub enum AddCategory {
     Clocks,
     Media,
     System,
-    Productivity,
     Weather,
-    Decorations,
     Faith,
     More,
 }
 
 impl AddCategory {
-    pub const ALL: [AddCategory; 8] = [AddCategory::Clocks, AddCategory::Media, AddCategory::System, AddCategory::Productivity, AddCategory::Weather, AddCategory::Decorations, AddCategory::Faith, AddCategory::More];
+    pub const ALL: [AddCategory; 6] = [AddCategory::Clocks, AddCategory::Media, AddCategory::System, AddCategory::Weather, AddCategory::Faith, AddCategory::More];
 
     /// The shelf of a plugin's widgets (third-party ones: More).
     pub fn of(plugin: &str) -> Self {
         match plugin {
             "desktop-clocks" | "desktop-world-clock" | "desktop-countdown" | "desktop-calendar" => AddCategory::Clocks,
-            "desktop-now-playing" | "desktop-visualizers" => AddCategory::Media,
-            "desktop-monitor" | "desktop-info" | "desktop-identity" => AddCategory::System,
-            "desktop-productivity" => AddCategory::Productivity,
+            "desktop-now-playing" => AddCategory::Media,
+            "desktop-info" | "desktop-identity" => AddCategory::System,
             "desktop-weather" | "desktop-sky" => AddCategory::Weather,
-            "desktop-decorations" | "desktop-fun" => AddCategory::Decorations,
             "prayer-times" => AddCategory::Faith,
             _ => AddCategory::More,
         }
@@ -344,11 +336,9 @@ impl AddCategory {
     pub fn title(self) -> &'static str {
         match self {
             AddCategory::Clocks => tk("Clocks & time"),
-            AddCategory::Media => tk("Music & visualizers"),
+            AddCategory::Media => tk("Music"),
             AddCategory::System => tk("System & shortcuts"),
-            AddCategory::Productivity => tk("Productivity"),
             AddCategory::Weather => tk("Weather & sky"),
-            AddCategory::Decorations => tk("Decorations & fun"),
             AddCategory::Faith => tk("Faith"),
             AddCategory::More => tk("More widgets"),
         }
@@ -360,9 +350,7 @@ impl AddCategory {
             AddCategory::Clocks => "clock",
             AddCategory::Media => "music",
             AddCategory::System => "cpu",
-            AddCategory::Productivity => "list-check",
             AddCategory::Weather => "cloud-sun",
-            AddCategory::Decorations => "brush",
             AddCategory::Faith => "crescent",
             AddCategory::More => "package",
         }
@@ -376,7 +364,6 @@ pub fn widget_menu_icon(t: &mandara_plugins::DesktopWidgetType) -> &'static str 
     match (t.plugin.as_str(), t.id.as_str()) {
         ("desktop-clocks", "minimal") => "clock-digital",
         ("desktop-now-playing", "vinyl") => "vinyl",
-        ("desktop-monitor", "column") => "cpu",
         ("desktop-info", "glance") => "info",
         ("desktop-countdown", "days") => "hourglass",
         _ => icon_named(&t.icon),
@@ -631,7 +618,7 @@ pub fn run(action: &Action, output: &str, at: (f32, f32), size: (f32, f32), cx: 
             })
             .detach();
         }
-        Action::AddMenu | Action::AddShelf(_) | Action::Remove(_) | Action::Duplicate(_) | Action::Hide(_) | Action::ShowOn(..) | Action::WidgetSettings | Action::Readings(_) | Action::ToggleReading(..) => {}
+        Action::AddMenu | Action::AddShelf(_) | Action::Remove(_) | Action::Duplicate(_) | Action::Hide(_) | Action::ShowOn(..) | Action::WidgetSettings => {}
     }
 }
 

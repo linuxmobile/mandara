@@ -3,7 +3,7 @@
 //! The wallpaper canvas takes the pointer; a left click (or a scroll step)
 //! on a widget's clickable area is posted to the shell as an [`Action`],
 //! which [`crate::desktop_actions`] runs. Every action also has a text form
-//! (`toggle:wifi`, `todo:42`, `media:next`) so `mandara msg desktop
+//! (`toggle:wifi`, `media:next`) so `mandara msg desktop
 //! widgets press <widget> <action>` does exactly what the click does.
 
 use std::fmt;
@@ -11,18 +11,6 @@ use std::fmt;
 /// A widget action.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
-    /// Check or uncheck a to-do.
-    Todo(u64),
-    /// Edit a task directly on its desktop widget.
-    TodoEdit(u64),
-    /// Add a task directly on its desktop widget.
-    TodoAdd,
-    /// Edit a desktop note (by title).
-    Note(String),
-    /// Start or pause the focus timer; skip the phase; reset it.
-    Pomodoro,
-    PomodoroSkip,
-    PomodoroReset,
     /// Launch an application (desktop id).
     Launch(String),
     /// Open a folder, file or web address.
@@ -40,37 +28,20 @@ pub enum Action {
     Level(String, f32),
     /// Nudge `volume` or `brightness` up (+1) or down (−1) a step.
     Step(String, i32),
-    /// The widget's own "next" (another photo, another quote) or a poke
-    /// (the desk pet).
-    Next,
     /// Open a plugin's panel.
     Panel(String),
     /// Open one item in a plugin's reader: the plugin and its reference.
     Read(String, String),
-    /// Fetch the widget's feed again now (rates, GitHub, AI usage, games).
+    /// Fetch the widget's feed again now (rates, GitHub, AI usage).
     Refresh,
     /// Open Studio on a page (`desktop/widgets/<id>`, `plugins/<id>`): an
     /// empty widget's "Set up in Studio" button.
     Studio(String),
 }
 
-impl Action {
-    pub fn edits_text(&self) -> bool {
-        matches!(self, Self::TodoEdit(_) | Self::TodoAdd | Self::Note(_))
-    }
-}
-
 impl fmt::Display for Action {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Action::Todo(id) => write!(f, "todo:{id}"),
-            Action::TodoEdit(id) => write!(f, "todo-edit:{id}"),
-            Action::TodoAdd => f.write_str("todo-add"),
-            Action::Note(t) if t.is_empty() => f.write_str("note"),
-            Action::Note(t) => write!(f, "note:{t}"),
-            Action::Pomodoro => f.write_str("pomodoro"),
-            Action::PomodoroSkip => f.write_str("pomodoro-skip"),
-            Action::PomodoroReset => f.write_str("pomodoro-reset"),
             Action::Launch(id) => write!(f, "launch:{id}"),
             Action::Open(p) => write!(f, "open:{p}"),
             Action::Toggle(t) => write!(f, "toggle:{t}"),
@@ -79,7 +50,6 @@ impl fmt::Display for Action {
             Action::Search => f.write_str("search"),
             Action::Level(w, v) => write!(f, "level:{w}:{v}"),
             Action::Step(w, d) => write!(f, "step:{w}:{d}"),
-            Action::Next => f.write_str("next"),
             Action::Panel(p) => write!(f, "panel:{p}"),
             Action::Read(p, r) => write!(f, "read:{p}:{r}"),
             Action::Refresh => f.write_str("refresh"),
@@ -96,13 +66,6 @@ impl std::str::FromStr for Action {
         let (verb, arg) = s.split_once(':').map_or((s, ""), |(v, a)| (v, a));
         let need = |a: &str| if a.is_empty() { Err(format!("{verb} needs an argument ({verb}:…)")) } else { Ok(a.to_string()) };
         Ok(match verb {
-            "todo" => Action::Todo(arg.parse().map_err(|_| format!("not a to-do id: {arg:?}"))?),
-            "todo-edit" => Action::TodoEdit(arg.parse().map_err(|_| format!("not a to-do id: {arg:?}"))?),
-            "todo-add" => Action::TodoAdd,
-            "note" => Action::Note(arg.to_string()),
-            "pomodoro" => Action::Pomodoro,
-            "pomodoro-skip" => Action::PomodoroSkip,
-            "pomodoro-reset" => Action::PomodoroReset,
             "launch" => Action::Launch(need(arg)?),
             "open" => Action::Open(need(arg)?),
             "toggle" => Action::Toggle(need(arg)?),
@@ -117,7 +80,6 @@ impl std::str::FromStr for Action {
                     Action::Step(what.to_string(), v.parse::<i32>().map_err(|e| e.to_string())?.signum())
                 }
             }
-            "next" => Action::Next,
             "panel" => Action::Panel(need(arg)?),
             "read" => {
                 let (plugin, reference) = need(arg)?.split_once(':').map(|(p, r)| (p.to_string(), r.to_string())).filter(|(p, r)| !p.is_empty() && !r.is_empty()).ok_or_else(|| "read:<plugin>:<reference>".to_string())?;
@@ -137,14 +99,6 @@ mod tests {
     #[test]
     fn actions_round_trip_through_text() {
         let all = [
-            Action::Todo(42),
-            Action::TodoEdit(42),
-            Action::TodoAdd,
-            Action::Note(String::new()),
-            Action::Note("Ideas".into()),
-            Action::Pomodoro,
-            Action::PomodoroSkip,
-            Action::PomodoroReset,
             Action::Launch("firefox.desktop".into()),
             Action::Open("https://example.org/a:b".into()),
             Action::Toggle("wifi".into()),
@@ -153,7 +107,6 @@ mod tests {
             Action::Search,
             Action::Level("volume".into(), 0.5),
             Action::Step("brightness".into(), -1),
-            Action::Next,
             Action::Panel("prayer".into()),
             Action::Read("prayer".into(), "2:255".into()),
             Action::Refresh,

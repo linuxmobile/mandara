@@ -1,7 +1,7 @@
 //! Which text controls affect a widget's current layout.
 
 use crate::desktop_widgets::{
-    Chrome, ClockFace, DateLayout, DecorShape, Look, Plate, SkyLayout, WeatherLayout, WidgetKind,
+    Chrome, ClockFace, DateLayout, Look, Plate, SkyLayout, WeatherLayout, WidgetKind,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,28 +30,13 @@ impl TextControls for WidgetKind {
     fn alignment(&self) -> Alignment {
         let content = match self {
             Self::Clock(clock) => {
-                matches!(
-                    clock.face,
-                    ClockFace::Superscript
-                        | ClockFace::Greeting
-                        | ClockFace::DayBlock
-                        | ClockFace::DayNumeral
-                        | ClockFace::Minimal
-                        | ClockFace::Stack
-                        | ClockFace::DotMatrix
-                        | ClockFace::Pixel
-                        | ClockFace::Template
-                ) || (clock.face == ClockFace::Analog && clock.date)
+                matches!(clock.face, ClockFace::Minimal | ClockFace::DotMatrix | ClockFace::Pixel) || (clock.face == ClockFace::Analog && clock.date)
             }
-            Self::Decoration(decoration) => decoration.shape == DecorShape::Text,
             Self::Weather(weather) => matches!(
                 weather.layout,
                 WeatherLayout::Hero | WeatherLayout::Sentence
             ),
-            Self::Countdown(_)
-            | Self::Quote(_)
-            | Self::Glance(_) => true,
-            Self::Progress(progress) => progress.label,
+            Self::Countdown(_) | Self::Glance(_) => true,
             Self::Date(date) => date.layout == DateLayout::Tile,
             Self::Sky(sky) => sky.layout == SkyLayout::Moon && sky.labels,
             _ => false,
@@ -66,16 +51,11 @@ impl TextControls for WidgetKind {
     }
 
     fn has_foreground(&self) -> bool {
-        !matches!(self, Self::Visualizer(_)) || self.has_text()
+        true
     }
 
     fn has_text(&self) -> bool {
-        let content = match self {
-            Self::Visualizer(_) | Self::Bubbles(_) => false,
-            Self::Decoration(decoration) => decoration.shape == DecorShape::Text,
-            Self::Card(_) => false,
-            _ => true,
-        };
+        let content = !matches!(self, Self::Card(_));
         content
             || self.look().is_some_and(|look| {
                 !look.header.trim().is_empty()
@@ -87,7 +67,7 @@ impl TextControls for WidgetKind {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::desktop_widgets::{ClockWidget, DateWidget, PlaneVisualizer};
+    use crate::desktop_widgets::{ClockWidget, DateWidget};
     #[test]
     fn time_only_faces_do_not_offer_a_calendar_that_they_cannot_show() {
         let word = WidgetKind::Clock(ClockWidget {
@@ -106,20 +86,11 @@ mod tests {
     }
     #[test]
     fn fixed_layouts_explain_alignment_until_an_alignable_header_is_added() {
-        let mut visualizer = WidgetKind::Visualizer(PlaneVisualizer::default());
-        assert_eq!(visualizer.alignment(), Alignment::Fixed);
-        assert!(!visualizer.has_text());
-        assert!(!visualizer.has_foreground());
-        visualizer.look_mut().unwrap().header = "Audio".into();
-        assert_eq!(visualizer.alignment(), Alignment::Header);
-        assert!(visualizer.has_text());
-        assert!(visualizer.has_foreground());
-        assert!(WidgetKind::Bubbles(Default::default()).has_foreground());
         assert_eq!(
             WidgetKind::Date(DateWidget::default()).alignment(),
             Alignment::Fixed
         );
-        for face in [ClockFace::Greeting, ClockFace::DayNumeral] {
+        for face in [ClockFace::Minimal, ClockFace::Pixel] {
             assert_eq!(
                 WidgetKind::Clock(ClockWidget {
                     face,
@@ -129,5 +100,6 @@ mod tests {
                 Alignment::Content
             );
         }
+        assert!(WidgetKind::Clock(ClockWidget::default()).has_foreground());
     }
 }

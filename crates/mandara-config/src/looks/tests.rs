@@ -100,13 +100,13 @@ fn apply_then_restore_round_trips() {
     assert_eq!(night.bar.position, BarPosition::Left);
     assert!(night.bar.screen_frame);
     let on: Vec<&str> = cards::enabled_cards(&night.desktop.widgets).map(|(_, c)| c.card.as_str()).collect();
-    assert_eq!(on, [CALENDAR, MIRRORED_BARS]);
+    assert_eq!(on, [CALENDAR]);
     // A second look keeps the first snapshot.
     assert!(before_snapshot(&night, "later").is_none());
     let wave = find("anfushi-wave").unwrap().apply(&night, LookOptions::default());
     assert_eq!(wave.bar.layout, BarLayout::Micro);
     let on: Vec<&str> = cards::enabled_cards(&wave.desktop.widgets).map(|(_, c)| c.card.as_str()).collect();
-    assert_eq!(on, [WAVE]);
+    assert!(on.is_empty(), "anfushi-wave adds no card, only its clock: {on:?}");
     let back = restore(&wave, &before).unwrap();
     assert_eq!(back, mine, "restoring brings the exact setup back");
     assert!(back.looks.active.is_empty());

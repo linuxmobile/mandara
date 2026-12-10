@@ -21,6 +21,10 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   their content into calm tonal cards without divider lines, seat their
   icons, use connected pill groups and name every state in words as well as
   colour. Every setting, action and shortcut is kept.
+- **The world clock is a calm list on a tonal card.** Its cities sit under
+  a World clock header with a round + button that opens its settings in
+  Studio, where you add, remove and reorder the cities and choose how
+  many show (up to eight at once).
 - **Studio's settings wear Material 3 Expressive.** Pages open with a tonal
   glyph seat and a large Unbounded title, settings groups are soft tonal
   cards without divider lines, and switches, filter chips, buttons, tabs and
@@ -173,9 +177,47 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   (outer ring width and drag opacity beside the gaps and border width, blur
   and shadow detail beside the blur and shadow switches) instead of a card of
   their own, and they only show under Umbriel's tab.
+- **The Add a widget gallery wears Material 3 Expressive.** Widget tiles are
+  tonal cards that tighten their corners when pressed, group headers carry a
+  count, and a clear banner says when the widget list is full.
+- **Fewer, clearer widget choices.** Look-alike widgets now share one tile in
+  Studio's Add a widget gallery: Headline joins Digital, Greeting and Day
+  numeral join the new Day family, and Thermals joins System monitor. Each
+  family's **Style** row still offers every design.
+- **Desktop clocks read as Material 3 Expressive cards.** Each clock sits in a
+  tonal shape (a card, or a dial for round faces), the time is the emphasized
+  hero with an accent rule under it, and the date is a tracked supporting
+  label.
+- **The analog clock is a Material 3 Expressive dial card.** Its dial is a
+  scalloped tonal shape with dot hour marks, its hands are capsules round a
+  pinned centre with the minute hand in the accent colour, and the date and
+  weather sit in pills under it. Studio gains a two-tone hands switch and a
+  date-and-weather pill style.
+- **The countdown is one widget made of tiles.** Minutes left today sit in a
+  scalloped badge beside rounded cards counting the days to the weekend,
+  to next month and to next year, each in its own tone from your theme.
+  Show one tile, two side by side, or all four in a grid, and pick which
+  measures it shows in Studio; your own date can be a tile too. A countdown
+  placed before this change keeps counting to its date.
+- **The minimal clock is a simple pill.** The date sits over a huge time in
+  a stadium-shaped tonal pill, and how much of the hour or day has passed
+  sits under it as a percent. Studio gains a switch for that percent line
+  and a choice of the hour or the day, and every widget's plate can now be
+  a stadium too.
+- **The weather widget is a Material 3 Expressive card.** A large
+  temperature sits beside its sky icon over the tracked condition, a
+  divider, the feels-like temperature, humidity and wind, and a footer
+  with the place and today's high and low. The forecast days still sit
+  under it when you ask for them, and every other weather layout and
+  setting stays as it was.
 
 ### Fixed
 
+- **Round desktop clocks are their proper size again.** The Hands over
+  numerals, Ring and Orbit clocks drew a round plate sized to their corner
+  to corner diagonal, so they loomed far bigger on the desktop than in
+  Studio's gallery. They now sit in the same card shape as the other
+  clocks, at the size the face itself was drawn at.
 - **A notification no longer restarts the shell.** Showing a toast — the one a
   finished screenshot posts, for example — could panic the shell and bring it
   back a moment later; notifications now render without that stall, so taking
@@ -308,6 +350,12 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   CPU behind them.
 
 ### Changed
+
+- **Some desktop widgets are gone.** The system monitor, decorations,
+  visualizers, fun and productivity desktop widgets, and the stacked,
+  progress, day and text clock families, have been removed. Widgets you had
+  placed are replaced with the nearest kept widget, and Looks that used the
+  removed ones have been remapped to kept widgets.
 
 - **Themes is down to what changes your look.** The Studio and Components
   tabs are gone: Material Expressive is the only design. The Ink controls

@@ -185,28 +185,26 @@ Add widgets in **Studio → Desktop → Widgets → Add a widget**. Clock famili
 
 ### What you can put on the desktop
 
-Hero clocks come in superscript, headline, day block, ring, greeting, giant day numeral, minimal, and analog dial forms, with an optional seconds hand. The system monitor is a column with live graphs or a set of ring gauges for CPU, memory, swap, every GPU's load, video memory, temperature and power, disk, network, and battery. Each reading is yours to switch on or off, also from its right-click menu in Edit desktop. There is weather with the days ahead, a world clock, and a countdown to a date.
+Hero clocks come in headline, ring, minimal, and analog dial forms (a scalloped dial with dot hour marks, capsule hands and, in the pill date style, the date and weather under it), with an optional seconds hand. The minimal clock is a simple stadium pill: the date over a huge time, with how much of the hour or day has passed under it. You can turn that percent line off in Studio. There is weather as an expressive card (the temperature and its icon over the tracked condition, the details, and the place with today's high and low), the days ahead under it when asked for, a world clock as a tonal card listing your cities with their times (click its + to choose them in Studio), and a countdown you build from tiles: minutes left today in a scalloped badge, days to the weekend, to next month and to next year, or your own date. Show one tile, two side by side, or all four in a grid. It is the same widget either way. You pick which measures it shows in Studio.
 
-Decorations include discs, stripes, waves, and frames, plus vertical text where kana and CJK stand upright and Arabic and Latin keep their joined line turned toward the screen's middle. An audio visualizer can sit behind the wallpaper's subject.
+More clock faces are sold in Studio's gallery under one tile per family, Analog and Digital, plus the depth clock, each with a **Style** choice. The faces are the time in a shape, dot-matrix and pixel digits, a digit in each box, a slanted HUD, hands over giant numerals, and an orbit.
 
-Nine more clock faces are sold in Studio's gallery under one tile per family, Stacked, Analog, Digital, and Text, each with a **Style** choice. The faces are a stacked card, the time in a shape, dot-matrix and pixel digits, a digit in each box, a slanted HUD, hands over giant numerals, an orbit, and text lines you write from placeholders.
+Beyond clocks, you can place painted month, week, agenda, and date-tile calendars; the sun on its arc; the moon's phase; a day-and-night globe; weather as a sentence, a disc, or an hourly chart; a profile card; app and folder shortcuts; quick toggles whose tiles change shape when switched; volume and brightness sliders; the theme's palette; what plays on a turning record; a pocket player; a shaped or halftone cover, a side pill, or lyrics; a machine card; screen time; prayer times; a search field; an "at a glance" line; your GitHub contribution year; exchange rates; and Claude Code's token use.
 
-Beyond clocks, you can place day, week, month, and year progress; a to-do list you tick on the desktop; a sticky note; the focus timer; a quote card; notebook tabs; painted month, week, agenda, and date-tile calendars; the sun on its arc; the moon's phase; a day-and-night globe; weather as a sentence, a disc, or an hourly chart; a profile card; app and folder shortcuts; quick toggles whose tiles change shape when switched; volume and brightness sliders; the theme's palette; a desk cat; bubbles; a photo frame; stickers; what plays on a turning record; a pocket player; a shaped or halftone cover, a side pill, or lyrics; an LED meter; system meters, bars, and thermals; a machine card; screen time; prayer times; a search field; an "at a glance" line; your GitHub contribution year; exchange rates; Claude Code's token use; and your Steam games.
+Clicks work on the desktop itself. You can toggle, open, copy, and play right where the widget sits, and `mandara msg desktop widgets press <id> <action>` does the same from a script.
 
-Clicks work on the desktop itself. You can tick, toggle, start, open, copy, and play right where the widget sits, and `mandara msg desktop widgets press <id> <action>` does the same from a script.
-
-Clocks and calendars redraw once a minute. Only the cat, the bubbles, a playing record, and a seconds hand animate, and only while the desktop is in sight. GitHub contributions and exchange rates go online only once you switch that on. The AI usage widget reads its logs only once you allow it.
+Clocks and calendars redraw once a minute. Only a playing record and a seconds hand animate, and only while the desktop is in sight. GitHub contributions and exchange rates go online only once you switch that on. The AI usage widget reads its logs only once you allow it.
 
 A widget that still needs setting up, with no GitHub user for example, fetching off, or its plugin off, shows its icon and a short line saying why. Where a setting fixes it, a **Set up in Studio** button opens exactly that setting. A widget with nothing to show yet does the same. Studio's gallery shows each widget with sample data, marked Preview.
 
 ### Shapes and frames
 
-Every painted widget can sit on a circle, a squircle, a scalloped cookie, a flower, a pentagon, chamfered corners, a slanted card, or torn paper. Add an outline, a soft or hard directional shadow, and a header line. Frames include a classic window title bar, washi tape, and a polaroid. Any widget can be turned and mirrored.
+Every painted widget can sit on a circle, a squircle, a scalloped cookie, a flower, a pentagon, chamfered corners, a stadium pill, a slanted card, or torn paper. Add an outline, a soft or hard directional shadow, and a header line. Frames include a classic window title bar, washi tape, and a polaroid. Any widget can be turned and mirrored.
 
 The same shapes are offered wherever a widget draws a check box, a cell, a cover, or a marker, so a widget can look like the original you have in mind. Studio → Desktop → Widgets → Shape and frame holds these choices.
 
 <p align="center">
-  <img src="screenshots/studio-widget-shape.webp" alt="Studio → Desktop → Widgets: a widget's look with plate, shape (rectangle, circle, squircle, cookie, flower, pentagon, chamfer, slanted, torn paper), outline, hard or soft shadow, chrome and header" width="100%"/>
+  <img src="screenshots/studio-widget-shape.webp" alt="Studio → Desktop → Widgets: a widget's look with plate, shape (rectangle, circle, squircle, cookie, flower, pentagon, chamfer, stadium, slanted, torn paper), outline, hard or soft shadow, chrome and header" width="100%"/>
   <br/>
   <sub>Studio → Desktop → Widgets: the plate, <b>Shape and frame</b>, outline, shadow, chrome and header of one widget.</sub>
 </p>
@@ -223,11 +221,11 @@ With weather enabled, a desktop weather widget keeps its forecast active even wi
 
 ### Widgets are plugins
 
-Each widget kind comes from a first-party plugin under Studio → Plugins → Desktop widgets: Desktop clocks, System monitor, Desktop decorations, Desktop visualizers, Now playing card, Calendar card, Desktop weather, Desktop world clock, Countdown, Desktop productivity, Desktop sky, Desktop shortcuts and you, Desktop fun, and Desktop info. Switching a plugin off hides its widgets without removing them, and takes it out of the Add widget menus. Third-party WebAssembly plugins can offer desktop widgets too ([PLUGINS.md](../PLUGINS.md#desktop-widgets)).
+Each widget kind comes from a first-party plugin under Studio → Plugins → Desktop widgets: Desktop clocks, Now playing card, Calendar card, Desktop weather, Desktop world clock, Countdown, Desktop sky, Desktop shortcuts and you, and Desktop info. Switching a plugin off hides its widgets without removing them, and takes it out of the Add widget menus. Third-party WebAssembly plugins can offer desktop widgets too ([PLUGINS.md](../PLUGINS.md#desktop-widgets)).
 
 Two widget kinds sit on their own tiny surfaces, which exist only while shown: a now-playing card with art, wavy progress, and synced lyrics, and a calendar card.
 
-Visualizers draw a glowing wave along a screen edge, framed bars, or a mirrored strip. They listen only while music plays, and drop to zero CPU after a few seconds of silence. Every widget stays fully on screen and clear of the bar at any resolution. Widgets are drawn in software into small shared-memory layers, so they use no video memory. They redraw only when they change, nothing runs until you add one, and a removed widget's layer is freed at once. Moving a widget only moves its layer. It is painted again once, where you drop it.
+Every widget stays fully on screen and clear of the bar at any resolution. Widgets are drawn in software into small shared-memory layers, so they use no video memory. They redraw only when they change, nothing runs until you add one, and a removed widget's layer is freed at once. Moving a widget only moves its layer. It is painted again once, where you drop it.
 
 ### Gallery previews
 
@@ -242,12 +240,12 @@ The widget gallery fits each preview to its card and renders at your display's p
 
 ### Right-click the desktop
 
-Right-clicking the desktop opens a ring menu: icon buttons on a ring of chromatic glass that blooms out of the click. The ring holds Edit desktop and Add widget, show or hide widgets, change or skip the wallpaper, Themes & looks, display settings, a terminal, a screenshot, and Studio. Add widget offers a few widgets from every desktop widget plugin that is on: clocks, day progress, the system monitor or gauges, a decoration, a visualizer, the record player, a machine card, a search field, an "at a glance" line, the sun's arc, a profile card, shortcuts, quick toggles, the desk cat, a photo frame, weather, a world clock, a to-do list, a sticky note, the focus timer, a quote, a countdown, the now-playing and calendar cards, and any third-party plugin's widgets. Studio has the rest.
+Right-clicking the desktop opens a ring menu: icon buttons on a ring of chromatic glass that blooms out of the click. The ring holds Edit desktop and Add widget, show or hide widgets, change or skip the wallpaper, Themes & looks, display settings, a terminal, a screenshot, and Studio. Add widget offers a few widgets from every desktop widget plugin that is on: clocks, the record player, a machine card, a search field, an "at a glance" line, the sun's arc, a profile card, shortcuts, quick toggles, weather, a world clock, a countdown, the now-playing and calendar cards, and any third-party plugin's widgets. Studio has the rest.
 
 A few controls shape how the rings behave:
 
 - **Point, or flick.** A glowing arc follows the pointer round the ring, and the middle names the item, with its keybind. Click to pick it. Or hold the right button, move toward an item, and let go. One motion, no aiming. A plain right-click leaves the ring open. Arrow keys, Tab, and Home / End turn the selection. Enter picks, Esc closes. Click the middle or anywhere outside to close, and right-click elsewhere to move the ring.
-- **Add widget** opens an outer ring of glass pearls next to its item: its shelves (Clocks & time, Music & visualizers, System & shortcuts, Productivity, Weather & sky, Decorations & fun, Faith, More widgets; a shelf of one widget is that widget). Pointing at a shelf opens its widgets as the next ring out, every widget with an icon of its own. With ten widgets or fewer, they sit on one ring. Flick through the levels in one motion and let go on a widget. The middle, or Esc, goes back one level. Near a screen edge or corner the rings move in, or turn, so every item stays on screen on every display and scale, mirrored in right-to-left languages. The classic list keeps one flyout, with a hairline between shelves.
+- **Add widget** opens an outer ring of glass pearls next to its item: its shelves (Clocks & time, Music, System & shortcuts, Weather & sky, Faith, More widgets; a shelf of one widget is that widget). Pointing at a shelf opens its widgets as the next ring out, every widget with an icon of its own. With ten widgets or fewer, they sit on one ring. Flick through the levels in one motion and let go on a widget. The middle, or Esc, goes back one level. Near a screen edge or corner the rings move in, or turn, so every item stays on screen on every display and scale, mirrored in right-to-left languages. The classic list keeps one flyout, with a hairline between shelves.
 - **Motion** follows Studio → Motion (speed, feel, reduced motion, where a short fade replaces the bloom) unless you give the ring its own speed.
 - **Studio → Desktop → Context menu** picks the ring or the classic list, which items show and in which order, and programs of your own (a name, an icon, and a command, run directly, never through a shell). It also sets the ring's size, its items' size, where labels go (in the middle, beside the ring, always), how it opens (click, press-drag-release, or both), when Add widget opens, the glass opacity, and the animation, with a live preview.
 
@@ -260,16 +258,6 @@ With more than one monitor, the same menu keeps a widget on this display only, o
 A floating toolbar holds Add widget, Undo, Open in Studio, and Done. New widgets start in front of the wallpaper's subject and on a free spot, so they show the moment you add them. Nothing of edit mode stays in memory once you are done. The same widgets live in Studio → Desktop → Widgets with a live preview. Tiles already on the desktop are ticked there, and Remove duplicates clears exact copies.
 
 A now-playing chip can also ride at the end of the dock.
-
-### Editing notes and tasks on the desktop
-
-Write directly on the desktop. Click a to-do's words to edit them, its checkbox to change completion, or **Add a task** to create one. Click a sticky note or a notebook tab to edit the full Markdown note at that widget. **Done** saves. Enter saves a task, and Ctrl+Enter saves a multiline note. Escape or the close button cancels, and clicking elsewhere saves before leaving. The editor uses the same lists and Markdown files as the plugins, so changes appear in every surface. Conflicting edits and failed saves keep your draft visible instead of overwriting newer text.
-
-Taped notes attach their corner strips to the note's own sheet, using the same frame decoration as the to-do list. A separate header stays above the paper without moving the strips away from it.
-
-The editor stays open while the save finishes. File writes, note renames, and task JSON writes run in the background, and a disk error leaves the draft ready to retry. A note whose text saved before its filename or index failed keeps the same id on retry. A list tag alone, such as `#Work`, needs task text after it. Unreadable files stay read-only while their drafts remain available, and other notes stay usable. Recovery scans wait for save capacity and check Notes plugin drafts against the recovered file. An unchanged file lets the plugin draft retry. A change found by that scan stays a conflict. For a draft in the desktop editor, make the file readable and press **Done** again.
-
-Changing the notes folder waits for pending saves, and retained conflicts are available when you return. Desktop note saves compare the file with the text the editor opened. Notes plugin body saves compare it with the text the panel showed when you started typing, or with Mandara's own last save of that note, so quick edits still save in order. If another program changed or removed the file in the meantime, that note is not saved. The panel keeps your text and says it changed elsewhere, other notes still save, and your next edit replaces the outside version on purpose, or recreates the note if its file was removed. Recovery scans check retained baselines separately. None of this locks out another editor. A save can still replace an edit made in the instant between its comparison and its write.
 
 ## Every value is a setting
 

@@ -7,11 +7,11 @@
 //! Every size is a *reference* pixel at a 1080 px tall display (the
 //! `REF_*` consts) multiplied by `k` (physical px per reference px). Marks
 //! flagged `live` go to the widget's second plane, the only one redrawn
-//! between minutes (seconds, system readings).
+//! between minutes (seconds, a spinning record).
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
-use mandara_config::desktop_widgets::{ClockFace, ClockWidget, DecorShape, Decoration, FontRole, MonitorRow, MonitorWidget, RingProgress};
+use mandara_config::desktop_widgets::{ClockFace, ClockWidget, CountdownMeasure, CountdownWidget, FontRole, RingProgress};
 use mandara_core::shape::Shape;
 
 /// What a text mark is set in.
@@ -49,6 +49,18 @@ pub enum InkRole {
     OnPaper,
     /// The theme's text colour, on shapes filled with the plate's colour.
     OnPlate,
+    /// A tonal container: the surface tinted toward the theme's primary
+    /// (Material 3's primary container), for hero shapes such as a filled
+    /// dial.
+    Container,
+    /// Text and marks on [`InkRole::Container`].
+    OnContainer,
+    /// The accent with its hue turned by this many degrees, at the
+    /// accent's own lightness and chroma — a second saturated tone
+    /// harmonised with the theme (a countdown's year tile).
+    AccentAlt(u16),
+    /// Text and marks on [`InkRole::AccentAlt`].
+    OnAccentAlt(u16),
     /// A colour of its own (`0xRRGGBB`): palette swatches, tiles.
     Rgb(u32),
     /// A light pastel of the accent, its hue turned by this many degrees
@@ -307,13 +319,14 @@ pub struct ClockStrings {
     pub numeric_date: String,
     /// `22 August`.
     pub day_month: String,
-    /// `Good night`.
-    pub greeting: String,
     /// `(icon, temperature)` when weather is on and known.
     pub weather: Option<(&'static str, String)>,
     /// Fraction of the hour / of the day gone.
     pub hour_fraction: f32,
     pub day_fraction: f32,
+    /// How much of the hour (or the day, per `ring_progress`) has gone,
+    /// as a percent (`62%`) in the clock's digits.
+    pub percent: String,
     /// The clock's text reads right to left.
     pub rtl: bool,
     /// The time as numbers (the analog hands).
@@ -339,86 +352,39 @@ pub struct ClockStrings {
     pub week: Vec<(String, bool)>,
 }
 
-impl ClockStrings {
-    /// The value of a template token (`HH`, `weekday`, …).
-    pub fn token(&self, token: &str) -> Option<String> {
-        let h12 = self.all_hours[(self.hour % 12) as usize].clone();
-        Some(match token {
-            "HH" => self.hours.clone(),
-            "H" => match self.hours.trim_start_matches('0') {
-                "" => self.hours.chars().last().map(String::from).unwrap_or_default(),
-                t => t.to_string(),
-            },
-            "hh" => format!("{h12:0>2}"),
-            "h" => h12,
-            "mm" => self.minutes.clone(),
-            "ss" => self.seconds.clone(),
-            "ampm" => self.meridiem_pair[usize::from(self.hour >= 12)].clone(),
-            "time" => self.time.clone(),
-            "weekday" => self.weekday.clone(),
-            "wd" => self.weekday_short.clone(),
-            "day" => self.day.clone(),
-            "dd" => format!("{:0>2}", self.day),
-            "month" => self.month.clone(),
-            "mon" => self.month_short.clone(),
-            "MM" => self.month_number.clone(),
-            "year" => self.year.clone(),
-            "greeting" => self.greeting.clone(),
-            "daypart" => self.day_part.clone(),
-            _ => return None,
-        })
-    }
-}
-
 /// What joins two parts of a line (`Sunday · 1 November`).
 pub use self::face::SEPARATOR;
 
 /// Reference sizes of the faces (px at a 1080 px tall display).
 pub(super) mod face {
-    pub const SUPER_DIGITS: f32 = 230.0;
-    pub const SUPER_LINE: f32 = 0.8;
-    pub const SUPER_SMALL: f32 = 46.0;
-    pub const SUPER_GAP: f32 = 14.0;
-    pub const SUPER_SMALL_DROP: f32 = 0.18;
+    pub const CLASSIC_DIGITS: f32 = 230.0;
+    pub const CLASSIC_LINE: f32 = 0.8;
+    pub const CLASSIC_SMALL: f32 = 46.0;
+    pub const CLASSIC_GAP: f32 = 14.0;
+    pub const CLASSIC_SMALL_DROP: f32 = 0.18;
     pub const HEADLINE_TIME: f32 = 104.0;
     pub const HEADLINE_SMALL: f32 = 36.0;
     pub const HEADLINE_GAP: f32 = 18.0;
-    pub const DAY_WEEKDAY: f32 = 92.0;
-    pub const DAY_ICON: f32 = 46.0;
-    pub const DAY_TEMP: f32 = 42.0;
-    pub const DAY_GAP: f32 = 18.0;
-    pub const DAY_DIVIDER_W: f32 = 3.0;
-    pub const DAY_SLANT: f32 = 0.3;
-    pub const DAY_TIME: f32 = 50.0;
-    pub const DAY_BOX_PAD_X: f32 = 22.0;
-    pub const DAY_BOX_PAD_Y: f32 = 6.0;
-    pub const DAY_DATE: f32 = 20.0;
-    pub const DAY_ROW_GAP: f32 = 12.0;
     pub const RING_R: f32 = 140.0;
     pub const RING_W: f32 = 7.0;
     pub const RING_TRACK_ALPHA: f32 = 0.2;
     pub const RING_TIME: f32 = 70.0;
     pub const RING_DATE: f32 = 24.0;
     pub const RING_DATE_GAP: f32 = 26.0;
-    pub const GREET_SMALL: f32 = 22.0;
-    pub const GREET_DAY: f32 = 78.0;
-    pub const GREET_TIME: f32 = 44.0;
-    pub const GREET_GAP: f32 = 14.0;
-    pub const GREET_RULE_GAP: f32 = 30.0;
-    pub const GREET_RULE_W: f32 = 1.5;
-    pub const GREET_TRACKING: f32 = 0.32;
-    pub const NUMERAL: f32 = 330.0;
-    pub const NUMERAL_MONTH: f32 = 76.0;
-    pub const NUMERAL_MONTH_AT: f32 = 0.56;
-    pub const NUMERAL_TIME: f32 = 30.0;
-    pub const NUMERAL_TRACKING: f32 = 0.28;
-    pub const NUMERAL_ALPHA: f32 = 0.92;
-    pub const MIN_TIME: f32 = 128.0;
-    pub const MIN_DATE: f32 = 28.0;
-    pub const MIN_GAP: f32 = 4.0;
+    pub const MIN_TIME: f32 = 168.0;
+    pub const MIN_DATE: f32 = 24.0;
+    /// The percent under the time, the same size as the date over it.
+    pub const MIN_PERCENT: f32 = 24.0;
+    /// Gap between the stack's lines, fraction of the time's size
+    /// (negative: the big digits' line boxes carry leading the glyphs
+    /// don't need, as on the classic face, so the pill stays wide
+    /// and short instead of growing a tall oval).
+    pub const MIN_GAP: f32 = -0.12;
+    /// Letter spacing of the supporting date lines, em.
+    pub const MIN_TRACKING: f32 = 0.06;
+    pub const HEADLINE_TRACKING: f32 = 0.08;
     pub const DIM: f32 = 0.72;
     pub const SEPARATOR: &str = " · ";
-    pub const DASH: &str = " — ";
     /// Weights.
     pub const HEAVY: u16 = 800;
     pub const BLACK: u16 = 900;
@@ -427,7 +393,6 @@ pub(super) mod face {
     pub const MEDIUM: u16 = 500;
     pub const REGULAR: u16 = 400;
     pub const LIGHT: u16 = 300;
-    pub const THIN: u16 = 200;
 }
 
 /// One horizontal run of a line.
@@ -600,11 +565,11 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
     let px = |v: f32| v * k;
     let mut marks = Vec::new();
     match c.face {
-        ClockFace::Superscript | ClockFace::Stacked | ClockFace::Classic => {
-            let digits = style(role, px(SUPER_DIGITS), HEAVY);
+        ClockFace::Classic => {
+            let digits = style(role, px(CLASSIC_DIGITS), HEAVY);
             let (mut h_marks, (hw, hh)) = line(vec![run(&s.hours, digits.clone(), InkRole::Fg)], 0.0, 0.0, false, m);
             let (mut m_marks, (mw, _)) = line(vec![run(&s.minutes, digits, InkRole::Fg)], 0.0, 0.0, false, m);
-            let top = hh * SUPER_LINE;
+            let top = hh * CLASSIC_LINE;
             let block_w = hw.max(mw);
             for mark in &mut h_marks {
                 mark.shift((block_w - hw) * align, 0.0);
@@ -612,7 +577,7 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
             for mark in &mut m_marks {
                 mark.shift((block_w - mw) * align, top);
             }
-            let small = style(role, px(SUPER_SMALL), SEMIBOLD);
+            let small = style(role, px(CLASSIC_SMALL), SEMIBOLD);
             // Seconds (live) or the AM/PM marker beside the hours.
             let sup = if c.seconds { Some((s.seconds.clone(), true)) } else { s.meridiem.clone().map(|t| (t, false)) };
             marks.extend(h_marks);
@@ -621,144 +586,63 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
                 let (w, h) = m.measure(&text, &small);
                 // Seconds keep a fixed box (tabular digits): "00" wide.
                 let w = if live { m.measure("00", &small).0.max(w) } else { w };
-                let x = if rtl { -px(SUPER_GAP) - w } else { block_w + px(SUPER_GAP) };
-                let mut mark = Mark::new(MarkKind::Text { text, style: small, x, y: hh * SUPER_SMALL_DROP, w, h }, InkRole::Accent);
+                let x = if rtl { -px(CLASSIC_GAP) - w } else { block_w + px(CLASSIC_GAP) };
+                let mut mark = Mark::new(MarkKind::Text { text, style: small, x, y: hh * CLASSIC_SMALL_DROP, w, h }, InkRole::Accent);
                 mark.live = live;
                 marks.push(mark);
             }
         }
         ClockFace::Headline => {
-            let big = style(role, px(HEADLINE_TIME), SEMIBOLD);
-            let light = style(role, px(HEADLINE_TIME), THIN);
-            let small = style(role, px(HEADLINE_SMALL), MEDIUM);
-            let mut runs = vec![Run { gap: px(HEADLINE_GAP) / 2.0, ..run(&s.time, big, InkRole::Fg) }];
+            // M3E: the time is the hero (emphasized), the meridiem and date
+            // are supporting labels, not the same size as the hero.
+            let big = style(role, px(HEADLINE_TIME), BOLD);
+            let small = tracked(style(role, px(HEADLINE_SMALL), MEDIUM), HEADLINE_TRACKING);
+            let mut runs = vec![run(&s.time, big, InkRole::Fg)];
             if let Some(mer) = &s.meridiem {
-                runs.push(Run { gap: 0.0, ..run(mer, small, InkRole::Accent) });
+                runs.push(Run { gap: px(HEADLINE_GAP) / 3.0, ..run(mer, small.clone(), InkRole::Accent) });
             }
             if !s.numeric_date.is_empty() {
-                runs.push(Run { opacity: DIM, ..run(DASH, light.clone(), InkRole::Fg) });
-                runs.push(run(&s.numeric_date, light, InkRole::Fg));
+                runs.push(run(SEPARATOR.trim(), small.clone(), InkRole::Accent));
+                runs.push(Run { gap: px(HEADLINE_GAP), opacity: DIM, ..run(&s.numeric_date, small.clone(), InkRole::Fg) });
             }
             marks.extend(line(runs, 0.0, 0.0, rtl, m).0);
-        }
-        ClockFace::DayBlock => {
-            let weekday = style(role, px(DAY_WEEKDAY), BLACK);
-            let (wd_w, wd_h) = m.measure(&caps(&s.weekday), &weekday);
-            let mut x = 0.0;
-            let mut row1 = Vec::new();
-            if let Some((icon, temp)) = &s.weather {
-                let icon_size = px(DAY_ICON);
-                row1.push(Mark::new(MarkKind::Icon { name: icon, x, y: (wd_h - icon_size) / 2.0, size: icon_size }, InkRole::Fg));
-                x += icon_size + px(DAY_GAP) / 2.0;
-                let ts = style(role, px(DAY_TEMP), MEDIUM);
-                let (tw, th) = m.measure(temp, &ts);
-                row1.push(Mark::new(MarkKind::Text { text: temp.clone(), style: ts, x, y: (wd_h - th) / 2.0, w: tw, h: th }, InkRole::Fg));
-                x += tw + px(DAY_GAP);
-                // The slanted divider.
-                let lean = wd_h * DAY_SLANT;
-                row1.push(Mark::new(MarkKind::Line { a: (x, wd_h * 0.92), b: (x + lean, wd_h * 0.08), width: px(DAY_DIVIDER_W) }, InkRole::Accent));
-                x += lean + px(DAY_GAP);
-            }
-            row1.push(Mark::new(MarkKind::Text { text: caps(&s.weekday), style: weekday, x, y: 0.0, w: wd_w, h: wd_h }, InkRole::Fg));
-            let row1_w = x + wd_w;
-            // The time in a slanted solid box.
-            let ts = style(role, px(DAY_TIME), BOLD);
-            let (tw, th) = m.measure(&s.time, &ts);
-            let (bw, bh) = (tw + 2.0 * px(DAY_BOX_PAD_X), th + 2.0 * px(DAY_BOX_PAD_Y));
-            let top = wd_h + px(DAY_ROW_GAP);
-            let box_x = (row1_w - bw).max(0.0) * align;
-            let (box_pts, _) = skewed_box(box_x, top, bw, bh, DAY_SLANT);
-            let mut row2 = vec![Mark::new(MarkKind::Poly { pts: box_pts }, InkRole::Accent)];
-            row2.push(Mark::new(MarkKind::Text { text: s.time.clone(), style: ts, x: box_x + (bw - tw) / 2.0, y: top + (bh - th) / 2.0, w: tw, h: th }, InkRole::OnAccent));
-            if !s.day_month.is_empty() {
-                let ds = tracked(style(role, px(DAY_DATE), MEDIUM), GREET_TRACKING / 2.0);
-                // Day and month as designed; both calendars when asked.
-                let date = caps(&if s.day_month.contains(SEPARATOR) { s.day_month.clone() } else { format!("{} {}", s.day, s.month) });
-                let (dw, dh) = m.measure(&date, &ds);
-                let dy = top + bh + px(DAY_ROW_GAP);
-                row2.push(Mark::new(MarkKind::Text { text: date, style: ds, x: (row1_w.max(bw) - dw) * align, y: dy, w: dw, h: dh }, InkRole::Fg).dim(DIM));
-            }
-            if rtl {
-                // Mirror the first row so the weekday leads from the right.
-                let w = row1_w;
-                for mk in &mut row1 {
-                    let (x0, _, x1, _) = mk.bounds();
-                    mk.shift(w - x1 - x0, 0.0);
-                }
-            }
-            marks.extend(row1);
-            marks.extend(row2);
         }
         ClockFace::Ring => {
             let (r, w) = (px(RING_R), px(RING_W));
             marks.extend(ring_face(s, k, role, (r + w, r + w), r, w, c.ring_progress, m));
         }
-        ClockFace::Greeting => {
-            let align = if c.look.align == mandara_config::desktop_widgets::Align::Auto {
-                0.5
-            } else {
-                align
-            };
-            let small = tracked(style(role, px(GREET_SMALL), SEMIBOLD), GREET_TRACKING);
-            let lines: Vec<_> = [
-                line(vec![run(caps(&s.greeting), small.clone(), InkRole::Accent)], 0.0, 0.0, rtl, m),
-                line(vec![Run { opacity: DIM, ..run(c.subtitle.trim(), style(role, px(GREET_SMALL), MEDIUM), InkRole::Fg) }], 0.0, 0.0, rtl, m),
-                line(vec![run(caps(&s.weekday_short), style(role, px(GREET_DAY), HEAVY), InkRole::Fg)], 0.0, 0.0, rtl, m),
-                line(vec![run(caps(&s.day_month), small, InkRole::Fg)], 0.0, 0.0, rtl, m),
-                line(vec![run(&s.time, style(role, px(GREET_TIME), LIGHT), InkRole::Fg)], 0.0, 0.0, rtl, m),
-            ]
-            .into_iter()
-            .filter(|(marks, _)| !marks.is_empty())
-            .collect();
-            let col_w = lines.iter().map(|(_, s)| s.0).fold(0.0, f32::max);
-            let col_h: f32 = lines.iter().map(|(_, s)| s.1).sum::<f32>() + px(GREET_GAP) * (lines.len() as f32 - 1.0);
-            let mut col = stack(lines, px(GREET_GAP), align);
-            let rule_x = px(GREET_RULE_GAP);
-            for mk in &mut col {
-                mk.shift(rule_x, 0.0);
-            }
-            let rw = px(GREET_RULE_W);
-            marks.push(Mark::new(MarkKind::Line { a: (rw / 2.0, 0.0), b: (rw / 2.0, col_h), width: rw }, InkRole::Fg).dim(DIM));
-            let right = rule_x * 2.0 + col_w - rw / 2.0;
-            marks.push(Mark::new(MarkKind::Line { a: (right, 0.0), b: (right, col_h), width: rw }, InkRole::Fg).dim(DIM));
-            marks.extend(col);
-        }
-        ClockFace::DayNumeral => {
-            let align = if c.look.align == mandara_config::desktop_widgets::Align::Auto {
-                0.5
-            } else {
-                align
-            };
-            let big = style(role, px(NUMERAL), BLACK);
-            let (nw, nh) = m.measure(&s.day, &big);
-            let ms = tracked(style(role, px(NUMERAL_MONTH), LIGHT), NUMERAL_TRACKING);
-            let month = caps(&s.month);
-            let (mw, mh) = m.measure(&month, &ms);
-            let w = nw.max(mw);
-            marks.push(Mark::new(MarkKind::Text { text: s.day.clone(), style: big, x: (w - nw) * align, y: 0.0, w: nw, h: nh }, InkRole::Fg).dim(NUMERAL_ALPHA));
-            marks.push(Mark::new(MarkKind::Text { text: month, style: ms, x: (w - mw) * align, y: nh * NUMERAL_MONTH_AT - mh / 2.0, w: mw, h: mh }, InkRole::Accent));
-            let ts = tracked(style(role, px(NUMERAL_TIME), MEDIUM), NUMERAL_TRACKING / 2.0);
-            let (tw, th) = m.measure(&s.time, &ts);
-            marks.push(Mark::new(MarkKind::Text { text: s.time.clone(), style: ts, x: (w - tw) * align, y: nh, w: tw, h: th }, InkRole::Fg).dim(DIM));
-        }
         ClockFace::Minimal => {
-            let time = line(vec![run(&s.time, style(role, px(MIN_TIME), LIGHT), InkRole::Fg)], 0.0, 0.0, rtl, m);
-            let ds = style(role, px(MIN_DATE), REGULAR);
-            let mut runs = vec![run(&s.weekday, TextStyle { weight: SEMIBOLD, ..ds.clone() }, InkRole::Accent)];
-            if !s.day_month.is_empty() {
-                runs.push(Run { opacity: DIM, ..run(format!("{SEPARATOR}{}", s.day_month), ds, InkRole::Fg) });
+            // Simple: the date over a huge time, the percent under it,
+            // centred as one stack (the plate makes the pill). An
+            // explicit alignment still moves the stack within its box.
+            let align = if c.look.align == mandara_config::desktop_widgets::Align::Auto {
+                0.5
+            } else {
+                align
+            };
+            let mut lines = Vec::new();
+            if c.date {
+                let ds = tracked(style(role, px(MIN_DATE), MEDIUM), MIN_TRACKING);
+                let date = if s.day_month.is_empty() {
+                    s.weekday_short.clone()
+                } else {
+                    format!("{}{SEPARATOR}{}", s.weekday_short, s.day_month)
+                };
+                lines.push(line(vec![Run { opacity: DIM, ..run(date, ds, InkRole::Fg) }], 0.0, 0.0, rtl, m));
             }
-            let date = line(runs, 0.0, 0.0, rtl, m);
-            marks.extend(stack(vec![time, date], px(MIN_GAP), align));
+            lines.push(line(vec![run(&s.time, style(role, px(MIN_TIME), BOLD), InkRole::Fg)], 0.0, 0.0, rtl, m));
+            if c.percent {
+                let ps = tracked(style(role, px(MIN_PERCENT), SEMIBOLD), MIN_TRACKING);
+                lines.push(line(vec![run(&s.percent, ps, InkRole::Accent)], 0.0, 0.0, rtl, m));
+            }
+            marks.extend(stack(lines, px(MIN_GAP * MIN_TIME), align));
         }
         ClockFace::Analog => marks.extend(super::faces::analog_face(c, s, k, role, align, m)),
-        ClockFace::Stack => marks.extend(super::faces::stack_face(c, s, k, align, rtl, m)),
         ClockFace::Shape => marks.extend(super::faces::shape_face(c, s, k, m)),
         ClockFace::DotMatrix => marks.extend(super::faces::matrix_face(c, s, k, align, true, m)),
         ClockFace::Pixel => marks.extend(super::faces::matrix_face(c, s, k, align, false, m)),
         ClockFace::Boxes => marks.extend(super::faces::boxes_face(c, s, k, m)),
         ClockFace::Hud => marks.extend(super::faces::hud_face(c, s, k, rtl, m)),
-        ClockFace::Template => marks.extend(super::faces::template_face(c, s, k, align, rtl, m)),
         ClockFace::Numerals => marks.extend(super::faces::numerals_face(c, s, k, m)),
         ClockFace::Orbit => marks.extend(super::faces::orbit_face(c, s, k, m)),
         ClockFace::Word | ClockFace::SplitFlap | ClockFace::Nixie | ClockFace::Binary => {
@@ -794,415 +678,12 @@ pub fn ring_face(s: &ClockStrings, k: f32, role: FontRole, c: (f32, f32), r: f32
     marks
 }
 
-/// A parallelogram `w × h` at `(x, y)` leaning right by `slant` (run per
-/// rise); returns its corners (clockwise from top-left) and the lean.
-pub fn skewed_box(x: f32, y: f32, w: f32, h: f32, slant: f32) -> (Vec<(f32, f32)>, f32) {
-    let lean = h * slant;
-    (vec![(x + lean, y), (x + w + lean, y), (x + w, y + h), (x, y + h)], lean)
-}
-
-// ── System monitor ───────────────────────────────────────────────────────
-
-/// One row's texts, formatted per sample.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct MonitorLine {
-    pub row: Option<MonitorRow>,
-    pub label: String,
-    pub value: String,
-    /// A thin bar under the row (0..=1).
-    pub bar: Option<f32>,
-    /// The reading as a share (0..=1) when it is one (a gauge shows it).
-    pub share: Option<f32>,
-    /// A sparkline (and an optional second series) instead of a value.
-    pub graph: Option<(Vec<f32>, Option<Vec<f32>>)>,
-    /// A temperature or the fan as a part of its usual range (0..=1), for
-    /// the thermal arcs.
-    pub level: Option<f32>,
-    /// A shorter label for tight spots (`RAM` for Memory).
-    pub short: Option<String>,
-}
-
-mod monitor {
-    pub const TEXT: f32 = 17.0;
-    pub const TITLE: f32 = 13.0;
-    pub const ROW_GAP: f32 = 9.0;
-    pub const BAR_H: f32 = 3.0;
-    pub const BAR_GAP: f32 = 5.0;
-    pub const GRAPH_H: f32 = 34.0;
-    pub const GRAPH_W: f32 = 1.5;
-    pub const TITLE_GAP: f32 = 12.0;
-    pub const TRACKING: f32 = 0.06;
-    pub const TITLE_TRACKING: f32 = 0.3;
-    pub const LABEL_ALPHA: f32 = 0.66;
-    pub const TRACK_ALPHA: f32 = 0.18;
-    pub const WEIGHT: u16 = 500;
-}
-
-/// The monitor column. Labels and the title are static; values, bars and
-/// graphs are live.
-pub fn monitor(w: &MonitorWidget, lines: &[MonitorLine], k: f32, rtl: bool, m: &mut dyn Measure) -> Composition {
-    use monitor::*;
-    let px = |v: f32| v * k;
-    let role = w.look.font;
-    let width = px(w.width.clamp(mandara_config::desktop_widgets::ranges::MONITOR_WIDTH_PX.0, mandara_config::desktop_widgets::ranges::MONITOR_WIDTH_PX.1));
-    let text = tracked(style(role, px(TEXT), WEIGHT), TRACKING);
-    let mut marks = Vec::new();
-    let mut y = 0.0;
-    let (_, line_h) = m.measure("0", &text);
-    for l in lines {
-        if let Some((a, b)) = &l.graph {
-            let h = px(GRAPH_H);
-            marks.push(Mark::new(MarkKind::Graph { x: 0.0, y, w: width, h, values: a.clone(), width: px(GRAPH_W) }, InkRole::Accent).live());
-            if let Some(b) = b {
-                marks.push(Mark::new(MarkKind::Graph { x: 0.0, y, w: width, h, values: b.clone(), width: px(GRAPH_W) }, InkRole::Fg).dim(LABEL_ALPHA).live());
-            }
-            y += h + px(ROW_GAP);
-            continue;
-        }
-        let (lw, lh) = m.measure(&l.label, &text);
-        let (vw, vh) = m.measure(&l.value, &text);
-        let (lx, vx) = if rtl { (width - lw, 0.0) } else { (0.0, width - vw) };
-        marks.push(Mark::new(MarkKind::Text { text: l.label.clone(), style: text.clone(), x: lx, y, w: lw, h: lh }, InkRole::Fg).dim(LABEL_ALPHA));
-        marks.push(Mark::new(MarkKind::Text { text: l.value.clone(), style: text.clone(), x: vx, y, w: vw, h: vh }, InkRole::Fg).live());
-        y += line_h;
-        if let Some(f) = l.bar {
-            let bh = px(BAR_H);
-            let by = y + px(BAR_GAP) - px(ROW_GAP) / 2.0;
-            marks.push(Mark::new(MarkKind::Rect { x: 0.0, y: by, w: width, h: bh, radius: bh / 2.0, width: 0.0 }, InkRole::Fg).dim(TRACK_ALPHA).live());
-            let fw = width * f.clamp(0.0, 1.0);
-            if fw > 0.0 {
-                let x = if rtl { width - fw } else { 0.0 };
-                marks.push(Mark::new(MarkKind::Rect { x, y: by, w: fw, h: bh, radius: bh / 2.0, width: 0.0 }, InkRole::Accent).live());
-            }
-            y += px(BAR_GAP) + bh;
-        }
-        y += px(ROW_GAP);
-    }
-    // A fixed box: the full width, whatever the values measure.
-    marks.push(Mark::new(MarkKind::Rect { x: 0.0, y: 0.0, w: width, h: (y - px(ROW_GAP)).max(0.0), radius: 0.0, width: 0.0 }, InkRole::Fg).dim(0.0));
-    let mut comp = Composition { marks, ..Composition::default() };
-    comp.normalize();
-    monitor_title(comp, w, k, rtl, m)
-}
-
-/// The same title above every monitor layout, outside its live readings.
-pub(super) fn monitor_title(
-    mut comp: Composition,
-    w: &MonitorWidget,
-    k: f32,
-    rtl: bool,
-    m: &mut dyn Measure,
-) -> Composition {
-    if w.title.trim().is_empty() {
-        return comp;
-    }
-    let ts = tracked(
-        style(w.look.font, monitor::TITLE * k, face::BOLD),
-        monitor::TITLE_TRACKING,
-    );
-    let title = caps(w.title.trim());
-    let (tw, th) = m.measure(&title, &ts);
-    let width = comp.size.0.max(
-        w.width.clamp(
-            mandara_config::desktop_widgets::ranges::MONITOR_WIDTH_PX.0,
-            mandara_config::desktop_widgets::ranges::MONITOR_WIDTH_PX.1,
-        ) * k,
-    );
-    comp.shift(0.0, th + monitor::TITLE_GAP * k);
-    let align = w.look.align.fraction(if rtl { 1.0 } else { 0.0 }, rtl);
-    comp.marks.push(Mark::new(
-        MarkKind::Text {
-            text: title,
-            style: ts,
-            x: (width - tw) * align,
-            y: 0.0,
-            w: tw,
-            h: th,
-        },
-        InkRole::Accent,
-    ));
-    comp.normalize();
-    comp
-}
-
-// ── Decorations ──────────────────────────────────────────────────────────
-
-/// Gap between vertical text columns, em.
-const VERTICAL_COLUMN_GAP_EM: f32 = 0.35;
-/// Vertical text advance per character, em (CJK ideographs are square).
-const VERTICAL_ADVANCE_EM: f32 = 1.08;
-/// Wave amplitude as a fraction of the gap between lines.
-const WAVE_AMP: f32 = 0.28;
-/// Periods per wave line, per 100 reference px of width.
-const WAVE_PERIODS_PER_100PX: f32 = 0.9;
-/// Gap between stripes, fraction of a stripe slot.
-const STRIPE_GAP: f32 = 0.45;
-/// Washi tape: its opacity, the depth of the torn teeth (of its height)
-/// and the stripes' lean.
-const TAPE_ALPHA: f32 = 0.62;
-const TAPE_TOOTH: f32 = 0.12;
-const TAPE_LEAN: f32 = 0.35;
-
-/// A decoration (unrotated: the painter rotates the plane's content).
-/// `clockwise`: which way vertical text turns its sideways runs.
-pub fn decoration(d: &Decoration, k: f32, clockwise: bool, align: f32, m: &mut dyn Measure) -> Composition {
-    let px = |v: f32| v * k;
-    let r = mandara_config::desktop_widgets::ranges::SHAPE_SIZE_PX;
-    let (w, h) = (px(d.width.clamp(r.0, r.1)), px(d.height.clamp(r.0, r.1)));
-    let sr = mandara_config::desktop_widgets::ranges::STROKE_PX;
-    let stroke = px(d.stroke.clamp(sr.0, sr.1));
-    let rr = mandara_config::desktop_widgets::ranges::REPEAT;
-    let count = d.count.clamp(rr.0, rr.1) as usize;
-    let mut marks = Vec::new();
-    match d.shape {
-        DecorShape::Text => {
-            let tr = mandara_config::desktop_widgets::ranges::TEXT_SIZE_PX;
-            let size = px(d.size.clamp(tr.0, tr.1));
-            let wr = mandara_config::desktop_widgets::ranges::WEIGHT;
-            let ts = TextStyle { role: d.look.font, size, weight: d.weight.clamp(wr.0, wr.1), tracking: d.tracking };
-            if d.vertical {
-                marks.extend(vertical_text(&d.text, &ts, Vertical { clockwise, upright_latin: d.upright_latin }, m));
-            } else {
-                let lines: Vec<_> = d.text.lines().map(|l| line(vec![run(l, ts.clone(), InkRole::Fg)], 0.0, 0.0, false, m)).collect();
-                marks.extend(stack(lines, 0.0, align));
-            }
-        }
-        DecorShape::Disc => marks.push(Mark::new(MarkKind::Disc { c: (w / 2.0, w / 2.0), r: w / 2.0 }, InkRole::Fg)),
-        DecorShape::Circle => marks.push(Mark::new(MarkKind::Arc { c: (w / 2.0, w / 2.0), r: (w - stroke) / 2.0, width: stroke, start: 0.0, sweep: TAU }, InkRole::Fg)),
-        DecorShape::Stripes => {
-            let slot = h / count as f32;
-            let bar = slot * (1.0 - STRIPE_GAP);
-            for i in 0..count {
-                marks.push(Mark::new(MarkKind::Rect { x: 0.0, y: i as f32 * slot, w, h: bar, radius: 0.0, width: 0.0 }, InkRole::Fg));
-            }
-        }
-        DecorShape::Waves => {
-            let slot = h / count as f32;
-            let amp = slot * WAVE_AMP;
-            let waves = (d.width / 100.0 * WAVE_PERIODS_PER_100PX).max(0.5);
-            for i in 0..count {
-                marks.push(Mark::new(MarkKind::Wave { x: 0.0, y: (i as f32 + 0.5) * slot, w, amp, waves, width: stroke }, InkRole::Fg));
-            }
-        }
-        DecorShape::Rule => marks.push(Mark::new(MarkKind::Line { a: (0.0, stroke / 2.0), b: (w, stroke / 2.0), width: stroke }, InkRole::Fg)),
-        DecorShape::Frame => marks.push(Mark::new(MarkKind::Rect { x: stroke / 2.0, y: stroke / 2.0, w: w - stroke, h: h - stroke, radius: 0.0, width: stroke }, InkRole::Fg)),
-        DecorShape::Tape => {
-            // A translucent strip with torn ends and diagonal stripes.
-            let tooth = (h * TAPE_TOOTH).max(stroke);
-            let mut pts = vec![(0.0, 0.0), (w, 0.0)];
-            let teeth = (h / tooth).round().max(2.0) as usize;
-            for i in 1..=teeth {
-                pts.push((if i % 2 == 1 { w - tooth } else { w }, h * i as f32 / teeth as f32));
-            }
-            pts.push((0.0, h));
-            for i in (1..teeth).rev() {
-                pts.push((if i % 2 == 1 { tooth } else { 0.0 }, h * i as f32 / teeth as f32));
-            }
-            marks.push(Mark::new(MarkKind::Poly { pts }, InkRole::Accent).dim(TAPE_ALPHA));
-            let n = d.count.max(1);
-            for i in 1..=n {
-                let x = w * i as f32 / (n + 1) as f32;
-                marks.push(Mark::new(MarkKind::Line { a: (x - h * TAPE_LEAN, h), b: (x + h * TAPE_LEAN, 0.0), width: stroke }, InkRole::Paper).dim(TAPE_ALPHA / 2.0));
-            }
-        }
-    }
-    let mut comp = Composition { marks, ..Composition::default() };
-    comp.normalize();
-    comp
-}
-
-/// How vertical text treats the runs that don't stand upright.
-#[derive(Copy, Clone, Debug, PartialEq)]
-pub struct Vertical {
-    /// Sideways runs turn clockwise (else counter-clockwise).
-    pub clockwise: bool,
-    /// Latin letters and digits stand upright like CJK.
-    pub upright_latin: bool,
-}
-
-/// Code points that stand upright in vertical text (Unicode's
-/// `Vertical_Orientation=U` blocks): Hangul Jamo, the CJK radicals through
-/// Yi (kana, bopomofo, CJK symbols and punctuation, ideographs), Hangul
-/// syllables, CJK compatibility ideographs and forms, full-width forms,
-/// and the supplementary ideograph planes.
-const UPRIGHT_RANGES: [std::ops::RangeInclusive<char>; 7] = [
-    '\u{1100}'..='\u{11FF}',
-    '\u{2E80}'..='\u{A4CF}',
-    '\u{AC00}'..='\u{D7AF}',
-    '\u{F900}'..='\u{FAFF}',
-    '\u{FE30}'..='\u{FE4F}',
-    '\u{FF00}'..='\u{FFEF}',
-    '\u{20000}'..='\u{3FFFF}',
-];
-
-/// Whether `c` stands upright (`Some(true)`), turns with its line
-/// (`Some(false)`), or follows its neighbours (`None`: spaces,
-/// punctuation, symbols).
-fn stands_upright(c: char, upright_latin: bool) -> Option<bool> {
-    if UPRIGHT_RANGES.iter().any(|r| r.contains(&c)) {
-        Some(true)
-    } else if crate::bidi::is_rtl_char(c) {
-        // Arabic, Hebrew, Syriac, …: joined / right-to-left, never stacked.
-        Some(false)
-    } else if c.is_alphanumeric() {
-        Some(upright_latin && (c.is_ascii_alphanumeric() || c.is_alphabetic() && (c as u32) < LATIN_END))
-    } else {
-        None
-    }
-}
-
-/// End of the Latin blocks (Basic Latin … Latin Extended-B, IPA).
-const LATIN_END: u32 = 0x0300;
-
-/// Splits a line into runs that stand upright or turn: neutral characters
-/// join the run before them (the first run when they lead); a line of
-/// neutrals only stands upright.
-fn vertical_runs(line: &str, upright_latin: bool) -> Vec<(bool, String)> {
-    let first = line.chars().find_map(|c| stands_upright(c, upright_latin)).unwrap_or(true);
-    let mut runs: Vec<(bool, String)> = Vec::new();
-    for c in line.chars() {
-        let up = stands_upright(c, upright_latin).unwrap_or_else(|| runs.last().map_or(first, |r| r.0));
-        match runs.last_mut() {
-            Some(r) if r.0 == up => r.1.push(c),
-            _ => runs.push((up, c.to_string())),
-        }
-    }
-    runs
-}
-
-/// Top-to-bottom text, each line of the text a column, columns from right
-/// to left (East Asian vertical writing). CJK and kana stand upright, one
-/// character under the other; every other run keeps its shaped line —
-/// Arabic letters stay joined — turned a quarter as `v` says.
-pub fn vertical_text(text: &str, ts: &TextStyle, v: Vertical, m: &mut dyn Measure) -> Vec<Mark> {
-    let advance = ts.size * (VERTICAL_ADVANCE_EM + ts.tracking);
-    // Room above and below a turned run, like an upright character's.
-    let pad = ts.size * (VERTICAL_ADVANCE_EM - 1.0) / 2.0;
-    let gap = ts.size * VERTICAL_COLUMN_GAP_EM;
-    // Each column's marks, laid out around x = 0, and its width.
-    let mut columns: Vec<(Vec<Mark>, f32)> = Vec::new();
-    for col in text.lines() {
-        let mut marks = Vec::new();
-        let mut width = ts.size;
-        let mut y = 0.0;
-        for (upright, run) in vertical_runs(col, v.upright_latin) {
-            if upright {
-                for ch in run.chars().filter(|c| !c.is_whitespace() || *c == '\u{3000}') {
-                    let s = ch.to_string();
-                    let (w, h) = m.measure(&s, ts);
-                    marks.push(Mark::new(MarkKind::Text { text: s, style: ts.clone(), x: -w / 2.0, y: y + (advance - h) / 2.0, w, h }, InkRole::Fg));
-                    y += advance;
-                }
-                continue;
-            }
-            let run = run.trim();
-            if run.is_empty() {
-                continue;
-            }
-            let (len, thick) = m.measure(run, ts);
-            width = width.max(thick);
-            marks.push(Mark::new(MarkKind::SideText { text: run.to_string(), style: ts.clone(), x: -thick / 2.0, y: y + pad, w: thick, h: len, clockwise: v.clockwise }, InkRole::Fg));
-            y += len + 2.0 * pad;
-        }
-        columns.push((marks, width));
-    }
-    // Rightmost column first.
-    let mut out = Vec::new();
-    let mut right: f32 = columns.iter().map(|(_, w)| w + gap).sum::<f32>() - gap;
-    for (marks, w) in columns {
-        let cx = right - w / 2.0;
-        for mut mk in marks {
-            mk.shift(cx, 0.0);
-            out.push(mk);
-        }
-        right -= w + gap;
-    }
-    out
-}
-
 // ── Plate ────────────────────────────────────────────────────────────────
 
 /// Puts `look`'s plate, outline, header and chrome around `comp` (see
 /// [`super::frame`]).
 pub fn with_plate(comp: Composition, look: &mandara_config::desktop_widgets::Look, k: f32, align: f32, m: &mut dyn Measure) -> Composition {
     super::frame::frame(comp, look, k, align, m)
-}
-
-// ── Gauges ───────────────────────────────────────────────────────────────
-
-mod gauge {
-    pub const R: f32 = 38.0;
-    pub const W: f32 = 6.5;
-    pub const GAP: f32 = 22.0;
-    pub const VALUE: f32 = 19.0;
-    pub const LABEL: f32 = 13.0;
-    pub const LABEL_GAP: f32 = 8.0;
-    pub const ROW_GAP: f32 = 18.0;
-    pub const TRACK_ALPHA: f32 = 0.18;
-    pub const LABEL_ALPHA: f32 = 0.7;
-    pub const TRACKING: f32 = 0.12;
-    /// Where the arc starts (a gap at the bottom): fraction of a turn.
-    pub const SWEEP_TURN: f32 = 0.75;
-    /// A quarter turn, degrees (angles from the top to angles from 3
-    /// o'clock).
-    pub const QUARTER_DEG: f32 = 90.0;
-}
-
-/// The monitor as ring gauges (the readings that are a share), the other
-/// rows as a column under them.
-pub fn monitor_gauges(w: &MonitorWidget, lines: &[MonitorLine], k: f32, rtl: bool, m: &mut dyn Measure) -> Composition {
-    use gauge::*;
-    let px = |v: f32| v * k;
-    let role = w.look.font;
-    let (shares, rest): (Vec<&MonitorLine>, Vec<&MonitorLine>) = lines.iter().partition(|l| l.share.is_some());
-    let width = px(w.width.clamp(mandara_config::desktop_widgets::ranges::MONITOR_WIDTH_PX.0, mandara_config::desktop_widgets::ranges::MONITOR_WIDTH_PX.1));
-    let cell = 2.0 * px(R) + px(GAP);
-    let per_row = ((width + px(GAP)) / cell).floor().max(1.0) as usize;
-    let mut marks = Vec::new();
-    let vs = style(role, px(VALUE), face::SEMIBOLD);
-    let ls = tracked(style(role, px(LABEL), face::MEDIUM), TRACKING);
-    let mut y = 0.0;
-    for row in shares.chunks(per_row) {
-        let mut row_h: f32 = 0.0;
-        for (i, l) in row.iter().enumerate() {
-            let slot = if rtl { row.len() - 1 - i } else { i };
-            let c = (px(R) + slot as f32 * cell, y + px(R));
-            // Degrees from the top, clockwise; the default leaves the gap
-            // at the bottom where it always was.
-            let start = (w.start_angle - QUARTER_DEG).to_radians();
-            let sweep = SWEEP_TURN * TAU;
-            let rw = px(w.ring_width());
-            let ring_style = super::monitor_more::RingStyle { wavy: w.wavy, dotted: w.dotted };
-            marks.extend(super::monitor_more::ring(c, px(R), rw, start, sweep, ring_style, InkRole::Fg).into_iter().map(|m| m.dim(TRACK_ALPHA)));
-            let f = l.share.unwrap_or(0.0).clamp(0.0, 1.0);
-            if f > 0.0 {
-                marks.extend(super::monitor_more::ring(c, px(R), rw, start, sweep * f, ring_style, InkRole::Accent).into_iter().map(Mark::live));
-            }
-            // The live plane always covers the whole ring.
-            marks.push(Mark::new(MarkKind::Arc { c, r: px(R), width: rw + px(W), start: 0.0, sweep: TAU }, InkRole::Fg).dim(0.0).live());
-            let (vw, vh) = m.measure(&l.value, &vs);
-            marks.push(Mark::new(MarkKind::Text { text: l.value.clone(), style: vs.clone(), x: c.0 - vw / 2.0, y: c.1 - vh / 2.0, w: vw, h: vh }, InkRole::Fg).live());
-            let small = tracked(style(role, px(super::monitor_more::LABEL_SMALL), face::MEDIUM), TRACKING);
-            let (label, st) = super::monitor_more::slot_label(&l.label, l.short.as_deref(), cell - px(super::monitor_more::LABEL_SPACE), &ls, &small, m);
-            let (lw, lh) = m.measure(&label, &st);
-            let ly = y + 2.0 * px(R) + px(LABEL_GAP);
-            marks.push(Mark::new(MarkKind::Text { text: label, style: st, x: c.0 - lw / 2.0, y: ly, w: lw, h: lh }, InkRole::Fg).dim(LABEL_ALPHA));
-            row_h = row_h.max(ly + lh - y);
-        }
-        y += row_h + px(ROW_GAP);
-    }
-    if !rest.is_empty() {
-        let column = MonitorWidget { title: String::new(), ..w.clone() };
-        let rest: Vec<MonitorLine> = rest.into_iter().cloned().collect();
-        let col = monitor(&column, &rest, k, rtl, m);
-        for mut mk in col.marks {
-            mk.shift(0.0, y);
-            marks.push(mk);
-        }
-    }
-    let mut comp = Composition { marks, ..Composition::default() };
-    comp.normalize();
-    monitor_title(comp, w, k, rtl, m)
 }
 
 // ── Weather ──────────────────────────────────────────────────────────────
@@ -1219,18 +700,35 @@ pub struct WeatherStrings {
     pub place: String,
     /// `Feels like 25° · Humidity 60% · 12 km/h`, empty when hidden.
     pub details: String,
+    /// Today's range as written (`26° / 16°`, high first), empty when the
+    /// forecast carries no range for its current date.
+    pub range: String,
     /// Forecast days: weekday, icon, `27° / 18°`.
     pub days: Vec<(String, &'static str, String)>,
     pub rtl: bool,
 }
 
 mod weather {
-    pub const ICON: f32 = 76.0;
-    pub const TEMP: f32 = 84.0;
-    pub const CONDITION: f32 = 26.0;
+    pub const ICON: f32 = 84.0;
+    pub const TEMP: f32 = 96.0;
+    pub const CONDITION: f32 = 24.0;
+    /// Letter spacing of the tracked condition label, em.
+    pub const CONDITION_TRACKING: f32 = 0.14;
     pub const SMALL: f32 = 17.0;
     pub const GAP: f32 = 18.0;
-    pub const LINE_GAP: f32 = 4.0;
+    /// Least room between the hero temperature and its icon.
+    pub const HERO_GAP: f32 = 24.0;
+    /// Air between the card's sections (hero to condition, details to footer).
+    pub const SECTION_GAP: f32 = 16.0;
+    /// Air either side of the divider rule.
+    pub const RULE_GAP: f32 = 14.0;
+    /// Footer text (place and range) and its pin.
+    pub const FOOTER: f32 = 18.0;
+    pub const FOOTER_ICON: f32 = 20.0;
+    /// Pin to place, reference px.
+    pub const FOOTER_GAP: f32 = 8.0;
+    /// Least room between the place and the range at the footer's ends.
+    pub const FOOTER_RANGE_GAP: f32 = 20.0;
     pub const DAYS_GAP: f32 = 22.0;
     pub const DAY_ICON: f32 = 30.0;
     pub const DAY_GAP: f32 = 26.0;
@@ -1240,6 +738,8 @@ mod weather {
     pub const COMPACT_ICON: f32 = 40.0;
     pub const COMPACT_TEMP: f32 = 40.0;
     pub const COMPACT_TEXT: f32 = 22.0;
+    /// Letter spacing of the forecast day labels, em.
+    pub const DAY_TRACKING: f32 = 0.12;
 }
 
 /// The weather widget.
@@ -1274,54 +774,104 @@ pub fn weather_widget(w: &mandara_config::desktop_widgets::WeatherWidget, s: &We
         // Drawn from the whole forecast by `super::weather_more`.
         WeatherLayout::Sentence | WeatherLayout::Disc | WeatherLayout::Hourly | WeatherLayout::Ribbon | WeatherLayout::Thermometer | WeatherLayout::HumidityRose => {}
         WeatherLayout::Hero => {
+            // The Material 3 Expressive card: the temperature and its icon
+            // spread across the hero row, the condition tracked under them,
+            // a rule, the measured details, and the place and today's
+            // range at the footer's two ends. Missing parts (no place, no
+            // details, no range) simply leave their line out. The plate
+            // behind it (the preset's, or the user's own shape) is drawn
+            // by `with_plate`.
             let icon = px(ICON);
-            let ts = style(role, px(TEMP), face::LIGHT);
-            let head = line(vec![run(&s.temp, ts, InkRole::Fg)], 0.0, 0.0, s.rtl, m);
-            let mut text_lines = vec![head, line(vec![run(&s.condition, style(role, px(CONDITION), face::MEDIUM), InkRole::Fg)], 0.0, 0.0, s.rtl, m)];
-            let small = style(role, px(SMALL), face::REGULAR);
-            for t in [&s.place, &s.details] {
-                if !t.is_empty() {
-                    text_lines.push(line(vec![Run { opacity: face::DIM, ..run(t.as_str(), small.clone(), InkRole::Fg) }], 0.0, 0.0, s.rtl, m));
+            let ts = style(role, px(TEMP), face::BOLD);
+            let (tw, th) = if s.temp.is_empty() { (0.0, 0.0) } else { m.measure(&s.temp, &ts) };
+            let cs = tracked(style(role, px(CONDITION), face::BOLD), CONDITION_TRACKING);
+            let cond = caps(&s.condition);
+            let (cw, ch) = if cond.is_empty() { (0.0, 0.0) } else { m.measure(&cond, &cs) };
+            let ds = style(role, px(SMALL), face::REGULAR);
+            let (dw, dh) = if s.details.is_empty() { (0.0, 0.0) } else { m.measure(&s.details, &ds) };
+            let fs = style(role, px(FOOTER), face::MEDIUM);
+            let (pw, ph) = if s.place.is_empty() { (0.0, 0.0) } else { m.measure(&s.place, &fs) };
+            let rs = style(role, px(FOOTER), face::BOLD);
+            let (rw, rh) = if s.range.is_empty() { (0.0, 0.0) } else { m.measure(&s.range, &rs) };
+            let pin = px(FOOTER_ICON);
+            let place_w = if s.place.is_empty() { 0.0 } else { pin + px(FOOTER_GAP) + pw };
+            let has_range = !s.range.is_empty();
+            let footer_w = place_w + if !s.place.is_empty() && has_range { px(FOOTER_RANGE_GAP) } else { 0.0 } + rw;
+            let footer_h = if s.place.is_empty() && !has_range { 0.0 } else { ph.max(rh).max(pin) };
+            // The days ahead, when asked for, as columns under the card.
+            let mut cols = Vec::new();
+            for (day, ic, range) in &s.days {
+                let ks = tracked(style(role, px(SMALL), face::SEMIBOLD), DAY_TRACKING);
+                let d = caps(day);
+                let (kw, kh) = m.measure(&d, &ks);
+                let (vw, vh) = m.measure(range, &ds);
+                let col_w = kw.max(vw).max(px(DAY_ICON));
+                let mut col = vec![Mark::new(MarkKind::Text { text: d, style: ks, x: (col_w - kw) / 2.0, y: 0.0, w: kw, h: kh }, InkRole::Fg).dim(face::DIM)];
+                let iy = kh + px(DAY_ROW_GAP);
+                col.push(Mark::new(MarkKind::Icon { name: ic, x: (col_w - px(DAY_ICON)) / 2.0, y: iy, size: px(DAY_ICON) }, InkRole::Accent));
+                col.push(Mark::new(MarkKind::Text { text: range.clone(), style: ds.clone(), x: (col_w - vw) / 2.0, y: iy + px(DAY_ICON) + px(DAY_ROW_GAP), w: vw, h: vh }, InkRole::Fg));
+                cols.push((col, col_w));
+            }
+            let days_w = if cols.is_empty() { 0.0 } else { cols.iter().map(|(_, w)| *w).sum::<f32>() + px(DAY_GAP) * (cols.len() as f32 - 1.0) };
+            let hero_w = tw + px(HERO_GAP) + icon;
+            let width = [hero_w, cw, dw, footer_w, days_w].into_iter().fold(0.0, f32::max);
+            // The reading-start edge of a `w`-wide row at the full width.
+            let start = |w: f32| if s.rtl { width - w } else { 0.0 };
+            let mut y = 0.0;
+            // Hero row: the temperature at the start, its icon at the end
+            // (the row mirrors in right-to-left text).
+            let hero_h = th.max(icon);
+            if !s.temp.is_empty() {
+                marks.push(Mark::new(MarkKind::Text { text: s.temp.clone(), style: ts, x: start(tw), y: (hero_h - th) / 2.0, w: tw, h: th }, InkRole::Fg));
+            }
+            marks.push(Mark::new(MarkKind::Icon { name: s.icon, x: if s.rtl { 0.0 } else { width - icon }, y: (hero_h - icon) / 2.0, size: icon }, InkRole::Accent));
+            y += hero_h;
+            if !cond.is_empty() {
+                y += px(SECTION_GAP);
+                marks.push(Mark::new(MarkKind::Text { text: cond, style: cs, x: start(cw), y, w: cw, h: ch }, InkRole::Accent));
+                y += ch;
+            }
+            let has_details = !s.details.is_empty();
+            let has_footer = footer_h > 0.0;
+            if has_details || has_footer {
+                y += px(RULE_GAP);
+                marks.push(Mark::new(MarkKind::Line { a: (0.0, y), b: (width, y), width: px(RULE_W) }, InkRole::Fg).dim(RULE_ALPHA));
+                y += px(RULE_GAP);
+                if has_details {
+                    marks.push(Mark::new(MarkKind::Text { text: s.details.clone(), style: ds, x: start(dw), y, w: dw, h: dh }, InkRole::Fg).dim(face::DIM));
+                    y += dh;
+                }
+                if has_footer {
+                    if has_details {
+                        y += px(SECTION_GAP);
+                    }
+                    if !s.place.is_empty() {
+                        let pin_x = if s.rtl { width - pin } else { 0.0 };
+                        let text_x = if s.rtl { width - pin - px(FOOTER_GAP) - pw } else { pin + px(FOOTER_GAP) };
+                        marks.push(Mark::new(MarkKind::Icon { name: "map-pin", x: pin_x, y: y + (footer_h - pin) / 2.0, size: pin }, InkRole::Accent));
+                        marks.push(Mark::new(MarkKind::Text { text: s.place.clone(), style: fs, x: text_x, y: y + (footer_h - ph) / 2.0, w: pw, h: ph }, InkRole::Fg));
+                    }
+                    if has_range {
+                        marks.push(Mark::new(MarkKind::Text { text: s.range.clone(), style: rs, x: if s.rtl { 0.0 } else { width - rw }, y: y + (footer_h - rh) / 2.0, w: rw, h: rh }, InkRole::Fg));
+                    }
+                    y += footer_h;
                 }
             }
-            let block_w = text_lines.iter().map(|(_, s)| s.0).fold(0.0, f32::max);
-            let block_h: f32 = text_lines.iter().map(|(_, s)| s.1).sum::<f32>() + px(LINE_GAP) * (text_lines.len() as f32 - 1.0);
-            let text_align = if s.rtl { 1.0 } else { 0.0 };
-            let mut block = stack(text_lines, px(LINE_GAP), text_align);
-            let (icon_x, text_x) = if s.rtl { (block_w + px(GAP), 0.0) } else { (0.0, icon + px(GAP)) };
-            for mk in &mut block {
-                mk.shift(text_x, 0.0);
-            }
-            marks.push(Mark::new(MarkKind::Icon { name: s.icon, x: icon_x, y: (block_h - icon).max(0.0) / 2.0, size: icon }, InkRole::Accent));
-            marks.extend(block);
-            let top_w = icon + px(GAP) + block_w;
-            if !s.days.is_empty() {
-                let y0 = block_h.max(icon) + px(DAYS_GAP);
-                marks.push(Mark::new(MarkKind::Line { a: (0.0, y0 - px(DAYS_GAP) / 2.0), b: (top_w, y0 - px(DAYS_GAP) / 2.0), width: px(RULE_W) }, InkRole::Fg).dim(RULE_ALPHA));
-                let mut cols = Vec::new();
-                for (day, ic, range) in &s.days {
-                    let ds = tracked(style(role, px(SMALL), face::SEMIBOLD), gauge::TRACKING);
-                    let d = caps(day);
-                    let (dw, dh) = m.measure(&d, &ds);
-                    let (rw, rh) = m.measure(range, &small);
-                    let cw = dw.max(rw).max(px(DAY_ICON));
-                    let mut col = vec![Mark::new(MarkKind::Text { text: d, style: ds, x: (cw - dw) / 2.0, y: 0.0, w: dw, h: dh }, InkRole::Fg).dim(face::DIM)];
-                    let iy = dh + px(DAY_ROW_GAP);
-                    col.push(Mark::new(MarkKind::Icon { name: ic, x: (cw - px(DAY_ICON)) / 2.0, y: iy, size: px(DAY_ICON) }, InkRole::Accent));
-                    col.push(Mark::new(MarkKind::Text { text: range.clone(), style: small.clone(), x: (cw - rw) / 2.0, y: iy + px(DAY_ICON) + px(DAY_ROW_GAP), w: rw, h: rh }, InkRole::Fg));
-                    cols.push((col, cw));
+            if !cols.is_empty() {
+                y += px(DAYS_GAP);
+                if has_footer {
+                    marks.push(Mark::new(MarkKind::Line { a: (0.0, y - px(DAYS_GAP) / 2.0), b: (width, y - px(DAYS_GAP) / 2.0), width: px(RULE_W) }, InkRole::Fg).dim(RULE_ALPHA));
                 }
-                let total: f32 = cols.iter().map(|(_, w)| w).sum::<f32>() + px(DAY_GAP) * (cols.len() as f32 - 1.0);
-                let mut x = (top_w - total).max(0.0) * align;
+                let mut x = (width - days_w).max(0.0) * align;
                 if s.rtl {
                     cols.reverse();
                 }
-                for (col, cw) in cols {
+                for (col, col_w) in cols {
                     for mut mk in col {
-                        mk.shift(x, y0);
+                        mk.shift(x, y);
                         marks.push(mk);
                     }
-                    x += cw + px(DAY_GAP);
+                    x += col_w + px(DAY_GAP);
                 }
             }
         }
@@ -1345,126 +895,336 @@ pub struct CityLine {
 }
 
 mod world {
-    pub const NAME: f32 = 20.0;
-    pub const TIME: f32 = 30.0;
-    pub const NOTE: f32 = 14.0;
-    pub const ROW_GAP: f32 = 14.0;
-    pub const COL_GAP: f32 = 34.0;
-    pub const NAME_GAP: f32 = 28.0;
+    /// The card's title.
+    pub const TITLE: f32 = 20.0;
+    /// A city name in a row.
+    pub const CITY: f32 = 19.0;
+    /// A city's time.
+    pub const TIME: f32 = 23.0;
+    /// The offset note under a city.
+    pub const NOTE: f32 = 13.0;
+    /// A row-mode city's name, over its time.
+    pub const LABEL: f32 = 15.0;
+    /// Air between the card's edge and everything inside it.
+    pub const PAD: f32 = 20.0;
+    /// The card's corners: Material 3 Expressive's large shape.
+    pub const RADIUS: f32 = 28.0;
+    /// The header's round add button.
+    pub const BUTTON: f32 = 36.0;
+    /// The button's plus glyph.
+    pub const BUTTON_ICON: f32 = 18.0;
+    pub const HEADER_GAP: f32 = 16.0;
+    pub const TITLE_BUTTON_GAP: f32 = 16.0;
+    /// Least air between a city and its time.
+    pub const NAME_TIME_GAP: f32 = 32.0;
+    pub const ROW_GAP: f32 = 12.0;
+    pub const COL_GAP: f32 = 32.0;
     pub const NOTE_GAP: f32 = 2.0;
-    pub const DOT: f32 = 4.0;
-    pub const DOT_GAP: f32 = 10.0;
-    pub const NIGHT_ALPHA: f32 = 0.45;
     pub const TRACKING: f32 = 0.08;
 }
 
-/// The world clock: a column (or a row) of cities.
-pub fn world_clock(w: &mandara_config::desktop_widgets::WorldClockWidget, cities: &[CityLine], k: f32, rtl: bool, m: &mut dyn Measure) -> Composition {
+/// Measured sizes of one city in the card (physical px; a note's width
+/// and height are 0 when it has none).
+struct Measured {
+    name_w: f32,
+    name_h: f32,
+    time_w: f32,
+    time_h: f32,
+    note_w: f32,
+    note_h: f32,
+}
+
+impl Measured {
+    /// The height of the name over its note.
+    fn block_h(&self, k: f32) -> f32 {
+        self.name_h + if self.note_h > 0.0 { self.note_h + world::NOTE_GAP * k } else { 0.0 }
+    }
+}
+
+/// The world clock: a tonal card holding a header — its title at the start
+/// and a round add button at the end — over one row per city (the column),
+/// the city at the start and its time at the end, or one column per city
+/// under the header (the row). Divider-less, grouped by spacing. At most
+/// [`mandara_config::desktop_widgets::WorldClockWidget::max_cities`]
+/// cities show, in list order. The card is filled with the plate colour
+/// and written in the ink on it, so it reads in light and dark alike
+/// whatever the wallpaper behind it is. The button opens this widget's
+/// Studio settings, where its cities are edited: the same place an empty
+/// widget's setup button goes. With no id (a gallery picture) it does
+/// nothing.
+pub fn world_clock(w: &mandara_config::desktop_widgets::WorldClockWidget, id: &str, title: &str, cities: &[CityLine], k: f32, rtl: bool, m: &mut dyn Measure) -> Composition {
     use world::*;
     let px = |v: f32| v * k;
     let role = w.look.font;
-    let ns = style(role, px(NAME), face::MEDIUM);
-    let ts = style(role, px(TIME), face::SEMIBOLD);
-    let es = tracked(style(role, px(NOTE), face::MEDIUM), TRACKING);
-    let mut marks = Vec::new();
+    let shown: Vec<&CityLine> = cities.iter().take(w.max_cities()).collect();
+    let title_style = style(role, px(TITLE), face::SEMIBOLD);
+    let city_style = style(role, px(CITY), face::MEDIUM);
+    let time_style = style(role, px(TIME), face::SEMIBOLD);
+    let note_style = style(role, px(NOTE), face::MEDIUM);
+    let label_style = tracked(style(role, px(LABEL), face::SEMIBOLD), TRACKING);
+    let (title_w, title_h) = m.measure(title, &title_style);
+    let header_h = title_h.max(px(BUTTON));
+    let header_w = title_w + px(TITLE_BUTTON_GAP) + px(BUTTON);
+    // Measure every city first: the card is as wide as its widest row (or
+    // the sum of its columns), and at least as wide as its header.
+    let measured: Vec<Measured> = shown
+        .iter()
+        .map(|c| {
+            let (name_w, name_h) = if w.horizontal { m.measure(&caps(&c.name), &label_style) } else { m.measure(&c.name, &city_style) };
+            let (time_w, time_h) = m.measure(&c.time, &time_style);
+            let (note_w, note_h) = if c.note.is_empty() { (0.0, 0.0) } else { m.measure(&c.note, &note_style) };
+            Measured { name_w, name_h, time_w, time_h, note_w, note_h }
+        })
+        .collect();
+    let (body_w, body_h) = if w.horizontal {
+        let width: f32 = measured.iter().map(|r| r.name_w.max(r.time_w).max(r.note_w)).sum();
+        let gaps = px(COL_GAP) * measured.len().saturating_sub(1) as f32;
+        let height = measured.iter().map(|r| r.name_h + px(NOTE_GAP) + r.time_h + if r.note_h > 0.0 { px(NOTE_GAP) + r.note_h } else { 0.0 }).fold(0.0, f32::max);
+        (width + gaps, height)
+    } else {
+        let width = measured.iter().map(|r| r.name_w.max(r.note_w) + px(NAME_TIME_GAP) + r.time_w).fold(0.0, f32::max);
+        let height: f32 = measured.iter().map(|r| r.time_h.max(r.block_h(k))).sum::<f32>() + px(ROW_GAP) * measured.len().saturating_sub(1) as f32;
+        (width, height)
+    };
+    let pad = px(PAD);
+    let content_w = header_w.max(body_w);
+    let card_w = 2.0 * pad + content_w;
+    let card_h = 2.0 * pad + header_h + if shown.is_empty() { 0.0 } else { px(HEADER_GAP) + body_h };
+    let right = pad + content_w;
+    let start_x = |width: f32| if rtl { right - width } else { pad };
+    let end_x = |width: f32| if rtl { pad } else { right - width };
+    let mut marks = vec![Mark::new(MarkKind::Rect { x: 0.0, y: 0.0, w: card_w, h: card_h, radius: px(RADIUS), width: 0.0 }, InkRole::Plate).flat()];
+    // The header: the title at the start, the add button at the end.
+    let button = px(BUTTON);
+    let button_x = end_x(button);
+    let button_y = pad + (header_h - button) / 2.0;
+    marks.push(Mark::new(MarkKind::Text { text: title.to_string(), style: title_style, x: start_x(title_w), y: pad + (header_h - title_h) / 2.0, w: title_w, h: title_h }, InkRole::OnPlate));
+    marks.push(Mark::new(MarkKind::Disc { c: (button_x + button / 2.0, button_y + button / 2.0), r: button / 2.0 }, InkRole::Accent).flat());
+    let icon = px(BUTTON_ICON);
+    marks.push(Mark::new(MarkKind::Icon { name: "plus", x: button_x + (button - icon) / 2.0, y: button_y + (button - icon) / 2.0, size: icon }, InkRole::OnAccent).flat());
+    let mut hits = Vec::new();
+    if !id.is_empty() {
+        hits.push(Hit { rect: (button_x, button_y, button, button), action: super::actions::Action::Studio(format!("desktop/widgets/{id}")) });
+    }
+    // The cities, under the header.
+    let mut y = pad + header_h + px(HEADER_GAP);
     if w.horizontal {
-        let mut x = 0.0;
-        let cols: Vec<&CityLine> = if rtl { cities.iter().rev().collect() } else { cities.iter().collect() };
-        for c in cols {
+        // Columns in reading order (the first city at the start).
+        let mut columns: Vec<(usize, &CityLine, &Measured)> = shown
+            .iter()
+            .zip(&measured)
+            .enumerate()
+            .map(|(i, (c, r))| (if rtl { shown.len() - 1 - i } else { i }, *c, r))
+            .collect();
+        columns.sort_by_key(|(slot, _, _)| *slot);
+        let mut x = pad;
+        for (_, c, r) in columns {
+            let col_w = r.name_w.max(r.time_w).max(r.note_w);
             let name = caps(&c.name);
-            let (nw, nh) = m.measure(&name, &es);
-            let (tw, th) = m.measure(&c.time, &ts);
-            let (ew, eh) = m.measure(&c.note, &es);
-            let cw = nw.max(tw).max(ew);
-            marks.push(Mark::new(MarkKind::Text { text: name, style: es.clone(), x: x + (cw - nw) / 2.0, y: 0.0, w: nw, h: nh }, InkRole::Accent));
-            marks.push(Mark::new(MarkKind::Text { text: c.time.clone(), style: ts.clone(), x: x + (cw - tw) / 2.0, y: nh + px(NOTE_GAP), w: tw, h: th }, InkRole::Fg).dim(if c.night { face::DIM } else { 1.0 }));
-            if !c.note.is_empty() {
-                marks.push(Mark::new(MarkKind::Text { text: c.note.clone(), style: es.clone(), x: x + (cw - ew) / 2.0, y: nh + th + 2.0 * px(NOTE_GAP), w: ew, h: eh }, InkRole::Fg).dim(face::DIM));
+            marks.push(Mark::new(MarkKind::Text { text: name, style: label_style.clone(), x: x + (col_w - r.name_w) / 2.0, y, w: r.name_w, h: r.name_h }, InkRole::OnPlate).dim(face::DIM));
+            marks.push(Mark::new(MarkKind::Text { text: c.time.clone(), style: time_style.clone(), x: x + (col_w - r.time_w) / 2.0, y: y + r.name_h + px(NOTE_GAP), w: r.time_w, h: r.time_h }, InkRole::OnPlate).dim(if c.night { face::DIM } else { 1.0 }));
+            if r.note_h > 0.0 {
+                marks.push(Mark::new(MarkKind::Text { text: c.note.clone(), style: note_style.clone(), x: x + (col_w - r.note_w) / 2.0, y: y + r.name_h + r.time_h + 2.0 * px(NOTE_GAP), w: r.note_w, h: r.note_h }, InkRole::OnPlate).dim(face::DIM));
             }
-            x += cw + px(COL_GAP);
+            x += col_w + px(COL_GAP);
         }
     } else {
-        let rows: Vec<(f32, f32, f32)> = cities.iter().map(|c| {
-                (m.measure(&c.name, &ns).0, m.measure(&c.time, &ts).0, m.measure(&c.note, &es).0)
-            }).collect();
-        let name_w = rows.iter().map(|r| r.0.max(r.2)).fold(0.0, f32::max) + px(DOT) * 2.0 + px(DOT_GAP);
-        let time_w = rows.iter().map(|r| r.1).fold(0.0, f32::max);
-        let width = name_w + px(NAME_GAP) + time_w;
-        let mut y = 0.0;
-        for (c, (nw, tw, ew)) in cities.iter().zip(rows) {
-            let (_, th) = m.measure(&c.time, &ts);
-            let (_, nh) = m.measure(&c.name, &ns);
-            let (_, eh) = m.measure(&c.note, &es);
-            let dot_x = if rtl { width - px(DOT) } else { px(DOT) };
-            let text_x = |w: f32| {
-                if rtl { width - 2.0 * px(DOT) - px(DOT_GAP) - w } else { 2.0 * px(DOT) + px(DOT_GAP)
-                }
-            };
-            let time_x = if rtl { 0.0 } else { width - tw };
-            let name_y = if c.note.is_empty() { y + (th - nh) / 2.0 } else { y };
-            marks.push(Mark::new(MarkKind::Disc { c: (dot_x, name_y + nh / 2.0), r: px(DOT) }, InkRole::Accent).dim(if c.night { NIGHT_ALPHA } else { 1.0 }));
-            marks.push(Mark::new(MarkKind::Text { text: c.name.clone(), style: ns.clone(), x: text_x(nw), y: name_y, w: nw, h: nh }, InkRole::Fg));
-            if !c.note.is_empty() {
-                marks.push(Mark::new(MarkKind::Text { text: c.note.clone(), style: es.clone(), x: text_x(ew), y: name_y + nh + px(NOTE_GAP), w: ew, h: eh }, InkRole::Fg).dim(face::DIM));
+        for (c, r) in shown.iter().zip(&measured) {
+            let row_h = r.time_h.max(r.block_h(k));
+            let block_h = r.block_h(k);
+            let name_y = y + (row_h - block_h) / 2.0;
+            marks.push(Mark::new(MarkKind::Text { text: c.name.clone(), style: city_style.clone(), x: start_x(r.name_w), y: name_y, w: r.name_w, h: r.name_h }, InkRole::OnPlate));
+            if r.note_h > 0.0 {
+                marks.push(Mark::new(MarkKind::Text { text: c.note.clone(), style: note_style.clone(), x: start_x(r.note_w), y: name_y + r.name_h + px(NOTE_GAP), w: r.note_w, h: r.note_h }, InkRole::OnPlate).dim(face::DIM));
             }
-            marks.push(Mark::new(MarkKind::Text { text: c.time.clone(), style: ts.clone(), x: time_x, y, w: tw, h: th }, InkRole::Fg).dim(if c.night { face::DIM } else { 1.0 }));
-            y += th.max(nh + if c.note.is_empty() { 0.0 } else { eh + px(NOTE_GAP) }) + px(ROW_GAP);
+            marks.push(Mark::new(MarkKind::Text { text: c.time.clone(), style: time_style.clone(), x: end_x(r.time_w), y: y + (row_h - r.time_h) / 2.0, w: r.time_w, h: r.time_h }, InkRole::OnPlate).dim(if c.night { face::DIM } else { 1.0 }));
+            y += row_h + px(ROW_GAP);
         }
     }
-    let mut comp = Composition { marks, ..Composition::default() };
-    comp.normalize();
-    comp
+    Composition::with_hits(marks, hits)
 }
 
 // ── Countdown ────────────────────────────────────────────────────────────
 
-/// The countdown's texts.
+/// One countdown tile's texts.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CountdownTileStrings {
+    pub measure: CountdownMeasure,
+    /// The small top label (`WEEK`, or the date tile's title).
+    pub label: String,
+    /// The big number (the minutes badge, the date count; empty on the
+    /// day itself, when `value` takes its place).
+    pub big: String,
+    /// The card's value phrase (`4 days to weekend`), or the date
+    /// tile's `Days until` under its count.
+    pub value: String,
+    /// The date tile's secondary line (the target date, empty when
+    /// hidden).
+    pub sub: String,
+}
+
+/// The countdown's texts: one tile per chosen measure.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CountdownStrings {
-    /// `DAYS UNTIL`, `DAYS SINCE` or `TODAY`.
-    pub label: String,
-    /// The count (empty on the day itself).
-    pub count: String,
-    pub title: String,
-    /// The target date, empty when hidden.
-    pub date: String,
+    pub tiles: Vec<CountdownTileStrings>,
     pub rtl: bool,
 }
 
 mod countdown {
-    pub const LABEL: f32 = 18.0;
-    pub const COUNT: f32 = 150.0;
-    pub const TITLE: f32 = 30.0;
-    pub const DATE: f32 = 18.0;
-    pub const GAP: f32 = 6.0;
-    pub const TRACKING: f32 = 0.3;
-    pub const COUNT_LINE: f32 = 0.86;
+    /// One tile, reference px: wide enough for a value phrase on two
+    /// lines, tall enough for a label over a big number.
+    pub const TILE_W: f32 = 200.0;
+    pub const TILE_H: f32 = 168.0;
+    /// Gap between tiles.
+    pub const TILE_GAP: f32 = 12.0;
+    /// The cards' corners: Material 3's extra-large shape.
+    pub const TILE_RADIUS: f32 = 28.0;
+    /// Text padding inside a tile.
+    pub const PAD_X: f32 = 20.0;
+    pub const PAD_Y: f32 = 18.0;
+    /// The small labels at a tile's top (and under the minutes number).
+    pub const LABEL: f32 = 17.0;
+    pub const LABEL_TRACKING: f32 = 0.18;
+    /// A card's value phrase.
+    pub const VALUE: f32 = 23.0;
+    /// The big numbers: minutes left, and the date count.
+    pub const BIG_MINUTES: f32 = 62.0;
+    pub const BIG_DATE: f32 = 44.0;
+    /// The date tile's `Days until` and its target date.
+    pub const DATE_VALUE: f32 = 20.0;
+    pub const SUB: f32 = 17.0;
+    /// Gap between a tile's stacked lines.
+    pub const INNER_GAP: f32 = 8.0;
+    /// How far the year tile's hue turns from the accent, degrees: the
+    /// same lightness and chroma in a neighbouring hue, so the grid has
+    /// a second saturated tone without leaving the theme.
+    pub const YEAR_HUE_TURN: u16 = 130;
 }
 
-/// The countdown: a label, the count large, the title and the date.
-pub fn countdown(c: &mandara_config::desktop_widgets::CountdownWidget, s: &CountdownStrings, k: f32, align: f32, m: &mut dyn Measure) -> Composition {
+/// The countdown as a group of tiles: one tile alone, two side by side,
+/// or a grid — the same widget, showing the measures the user picked.
+pub fn countdown(c: &CountdownWidget, s: &CountdownStrings, k: f32, _align: f32, m: &mut dyn Measure) -> Composition {
+    use countdown::*;
+    let px = |v: f32| v * k;
+    let cols = match s.tiles.len() {
+        0 | 1 => 1,
+        2 => 2,
+        3 | 4 => 2,
+        _ => 3,
+    };
+    let rows = s.tiles.len().div_ceil(cols).max(1);
+    let (tw, th, gap) = (px(TILE_W), px(TILE_H), px(TILE_GAP));
+    let mut marks = Vec::new();
+    for (i, tile) in s.tiles.iter().enumerate() {
+        let (mut col, row) = (i % cols, i / cols);
+        if s.rtl {
+            col = cols - 1 - col;
+        }
+        let at = (col as f32 * (tw + gap), row as f32 * (th + gap));
+        countdown_tile(c, tile, k, at, (tw, th), s.rtl, m, &mut marks);
+    }
+    let mut comp = Composition { marks, ..Composition::default() };
+    comp.size = (cols as f32 * tw + (cols - 1) as f32 * gap, rows as f32 * th + (rows - 1) as f32 * gap);
+    comp.normalize();
+    comp
+}
+
+/// A text style shrunk until `text` fits `avail`, with its measured size.
+fn fitted(text: &str, mut s: TextStyle, avail: f32, m: &mut dyn Measure) -> (TextStyle, (f32, f32)) {
+    let (w, h) = m.measure(text, &s);
+    if avail > 0.0 && w > avail && s.size > 0.0 {
+        s.size *= avail / w;
+        let size = m.measure(text, &s);
+        (s, size)
+    } else {
+        (s, (w, h))
+    }
+}
+
+/// Where a line of `w` starts inside a tile at `x` (at its end, reading
+/// right to left).
+fn tile_start(x: f32, tw: f32, w: f32, rtl: bool, k: f32) -> f32 {
+    if rtl { x + tw - countdown::PAD_X * k - w } else { x + countdown::PAD_X * k }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn countdown_tile(c: &CountdownWidget, t: &CountdownTileStrings, k: f32, (x, y): (f32, f32), (tw, th): (f32, f32), rtl: bool, m: &mut dyn Measure, out: &mut Vec<Mark>) {
     use countdown::*;
     let px = |v: f32| v * k;
     let role = c.look.font;
-    let mut lines = vec![line(vec![run(caps(&s.label), tracked(style(role, px(LABEL), face::BOLD), TRACKING), InkRole::Accent)], 0.0, 0.0, s.rtl, m)];
-    if !s.count.is_empty() {
-        let (mut marks, (w, h)) = line(vec![run(&s.count, style(role, px(COUNT), face::BLACK), InkRole::Fg)], 0.0, 0.0, s.rtl, m);
-        // Big digits carry a tall line box: tighten it under them.
-        let h = h * COUNT_LINE;
-        for mk in &mut marks {
-            mk.shift(0.0, -(h / COUNT_LINE - h) / 2.0);
+    let label_style = tracked(style(role, px(LABEL), face::BOLD), LABEL_TRACKING);
+    match t.measure {
+        CountdownMeasure::Minutes => {
+            // The scalloped badge: the big number centred in it, its
+            // label under the number.
+            let shape = super::frame::shape_of(c.badge_shape, &c.look, k);
+            out.push(Mark::new(MarkKind::Shaped { x, y, w: tw, h: th, shape, width: 0.0 }, InkRole::Container));
+            let (big_style, (bw, bh)) = fitted(&t.big, style(role, px(BIG_MINUTES), face::BLACK), tw - 2.0 * px(PAD_X), m);
+            let label = caps(&t.label);
+            // The badge narrows above and below its middle, where the
+            // label sits: keep it well inside the widest part.
+            let (label_style, (lw, lh)) = fitted(&label, label_style, tw * 0.62, m);
+            let total = bh + px(INNER_GAP) + lh;
+            let top = y + (th - total) / 2.0;
+            out.push(Mark::new(MarkKind::Text { text: t.big.clone(), style: big_style, x: x + (tw - bw) / 2.0, y: top, w: bw, h: bh }, InkRole::OnContainer));
+            out.push(Mark::new(MarkKind::Text { text: label, style: label_style, x: x + (tw - lw) / 2.0, y: top + bh + px(INNER_GAP), w: lw, h: lh }, InkRole::OnContainer).dim(face::DIM));
         }
-        lines.push((marks, (w, h)));
+        CountdownMeasure::Week | CountdownMeasure::Month | CountdownMeasure::Year => {
+            let (fill, ink) = if t.measure == CountdownMeasure::Year {
+                (InkRole::AccentAlt(YEAR_HUE_TURN), InkRole::OnAccentAlt(YEAR_HUE_TURN))
+            } else {
+                (InkRole::Accent, InkRole::OnAccent)
+            };
+            out.push(Mark::new(MarkKind::Rect { x, y, w: tw, h: th, radius: px(TILE_RADIUS).min(th / 2.0), width: 0.0 }, fill));
+            let label = caps(&t.label);
+            let (lw, lh) = m.measure(&label, &label_style);
+            out.push(Mark::new(MarkKind::Text { text: label, style: label_style, x: tile_start(x, tw, lw, rtl, k), y: y + px(PAD_Y), w: lw, h: lh }, ink).dim(face::DIM));
+            // The value phrase sits in the card's lower half, wrapped.
+            let value_style = style(role, px(VALUE), face::SEMIBOLD);
+            let lines = wrap(&t.value, &value_style, tw - 2.0 * px(PAD_X), 2, m);
+            let (_, line_h) = m.measure(" ", &value_style);
+            let block_h = lines.len() as f32 * line_h + (lines.len().saturating_sub(1) as f32) * px(INNER_GAP);
+            let mut ly = y + th - px(PAD_Y) - block_h;
+            for line_text in lines {
+                let fitted_text = fit(&line_text, &value_style, tw - 2.0 * px(PAD_X), m);
+                let (lw2, lh2) = m.measure(&fitted_text, &value_style);
+                out.push(Mark::new(MarkKind::Text { text: fitted_text, style: value_style.clone(), x: tile_start(x, tw, lw2, rtl, k), y: ly, w: lw2, h: lh2 }, ink));
+                ly += lh2 + px(INNER_GAP);
+            }
+        }
+        CountdownMeasure::Date => {
+            out.push(Mark::new(MarkKind::Rect { x, y, w: tw, h: th, radius: px(TILE_RADIUS).min(th / 2.0), width: 0.0 }, InkRole::Container));
+            let ink = InkRole::OnContainer;
+            let mut ly = y + px(PAD_Y);
+            if !t.label.is_empty() {
+                let label = caps(&t.label);
+                let (lw, lh) = m.measure(&label, &label_style);
+                out.push(Mark::new(MarkKind::Text { text: label, style: label_style, x: tile_start(x, tw, lw, rtl, k), y: ly, w: lw, h: lh }, ink).dim(face::DIM));
+                ly += lh + px(INNER_GAP);
+            }
+            // On the day itself there is no count: `Today` takes the
+            // big line's place.
+            let big_text = if t.big.is_empty() { &t.value } else { &t.big };
+            if !big_text.is_empty() {
+                let (big_style, (bw, bh)) = fitted(big_text, style(role, px(BIG_DATE), face::BLACK), tw - 2.0 * px(PAD_X), m);
+                out.push(Mark::new(MarkKind::Text { text: big_text.clone(), style: big_style, x: tile_start(x, tw, bw, rtl, k), y: ly, w: bw, h: bh }, ink));
+                ly += bh + px(INNER_GAP);
+            }
+            if !t.big.is_empty() && !t.value.is_empty() {
+                let value_style = style(role, px(DATE_VALUE), face::SEMIBOLD);
+                let text = fit(&t.value, &value_style, tw - 2.0 * px(PAD_X), m);
+                let (vw, vh) = m.measure(&text, &value_style);
+                out.push(Mark::new(MarkKind::Text { text, style: value_style, x: tile_start(x, tw, vw, rtl, k), y: ly, w: vw, h: vh }, ink).dim(face::DIM));
+                ly += vh + px(INNER_GAP);
+            }
+            if !t.sub.is_empty() {
+                let sub_style = style(role, px(SUB), face::MEDIUM);
+                let text = fit(&t.sub, &sub_style, tw - 2.0 * px(PAD_X), m);
+                let (sw, sh) = m.measure(&text, &sub_style);
+                out.push(Mark::new(MarkKind::Text { text, style: sub_style, x: tile_start(x, tw, sw, rtl, k), y: ly, w: sw, h: sh }, ink).dim(face::DIM * face::DIM));
+            }
+        }
     }
-    if !s.title.is_empty() {
-        lines.push(line(vec![run(&s.title, style(role, px(TITLE), face::SEMIBOLD), InkRole::Fg)], 0.0, 0.0, s.rtl, m));
-    }
-    if !s.date.is_empty() {
-        lines.push(line(vec![Run { opacity: face::DIM, ..run(&s.date, style(role, px(DATE), face::MEDIUM), InkRole::Fg) }], 0.0, 0.0, s.rtl, m));
-    }
-    let mut comp = Composition { marks: stack(lines, px(GAP), align), ..Composition::default() };
-    comp.normalize();
-    comp
 }
 
 #[cfg(test)]
@@ -1493,10 +1253,10 @@ pub(crate) mod tests {
             month: "August".into(),
             numeric_date: "22/08".into(),
             day_month: "22 August".into(),
-            greeting: "Good night".into(),
             weather: Some(("sun", "23°".into())),
             hour_fraction: 0.25,
             day_fraction: 0.5,
+            percent: "25%".into(),
             rtl: false,
             hour: 0,
             minute: 35,
@@ -1524,22 +1284,118 @@ pub(crate) mod tests {
         })
     }
 
+    fn tile_strings(measure: CountdownMeasure, rtl: bool) -> CountdownStrings {
+        let tile = CountdownTileStrings {
+            measure,
+            label: match measure {
+                CountdownMeasure::Minutes => "Minutes left".into(),
+                CountdownMeasure::Week => "Week".into(),
+                CountdownMeasure::Month => "Month".into(),
+                CountdownMeasure::Year => "Year".into(),
+                CountdownMeasure::Date => "Holiday".into(),
+            },
+            big: match measure {
+                CountdownMeasure::Minutes => "573".into(),
+                CountdownMeasure::Date => "5".into(),
+                _ => String::new(),
+            },
+            value: match measure {
+                CountdownMeasure::Week => "4 days to weekend".into(),
+                CountdownMeasure::Month => "23 days to June".into(),
+                CountdownMeasure::Year => "237 days to 2027".into(),
+                CountdownMeasure::Date => "Days until".into(),
+                CountdownMeasure::Minutes => String::new(),
+            },
+            sub: if measure == CountdownMeasure::Date { "25 Dec 2026".into() } else { String::new() },
+        };
+        CountdownStrings { tiles: vec![tile], rtl }
+    }
+
     #[test]
-    fn greeting_and_day_numeral_follow_explicit_alignment_and_keep_their_auto_layout() {
-        use mandara_config::desktop_widgets::Align;
-        for face in [ClockFace::Greeting, ClockFace::DayNumeral] {
-            let mut widget = widget(face);
-            let auto = clock(&widget, &strings(), 1.0, 0.0, false, &mut Fixed);
-            assert_eq!(
-                auto,
-                clock(&widget, &strings(), 1.0, 1.0, false, &mut Fixed)
-            );
-            widget.look.align = Align::Start;
-            let start = clock(&widget, &strings(), 1.0, 0.0, false, &mut Fixed);
-            widget.look.align = Align::End;
-            let end = clock(&widget, &strings(), 1.0, 1.0, false, &mut Fixed);
-            assert_ne!(start, end, "{face:?}");
-            assert!(inside(&start) && inside(&end));
+    fn countdown_tiles_lay_out_one_two_and_four_inside_their_box() {
+        let all = [CountdownMeasure::Minutes, CountdownMeasure::Week, CountdownMeasure::Month, CountdownMeasure::Year];
+        let strings = |measures: &[CountdownMeasure], rtl: bool| CountdownStrings {
+            tiles: measures.iter().map(|&m| tile_strings(m, rtl).tiles.into_iter().next().expect("a tile")).collect(),
+            rtl,
+        };
+        let widget = |tiles: Vec<CountdownMeasure>| CountdownWidget { tiles, ..Default::default() };
+        // One tile, two side by side, and the 2×2 grid.
+        let one = countdown(&widget(vec![CountdownMeasure::Week]), &strings(&all[1..2], false), 2.0, 0.0, &mut Fixed);
+        assert!(inside(&one) && one.size.0 > 0.0 && one.size.1 > 0.0, "one tile: {:?}", one.size);
+        assert!(one.size.0 > 100.0, "one tile is one tile wide: {:?}", one.size);
+        let two = countdown(&widget(all[1..3].to_vec()), &strings(&all[1..3], false), 1.0, 0.0, &mut Fixed);
+        assert!(inside(&two) && two.size.0 > two.size.1, "two tiles form a row: {:?}", two.size);
+        let four = countdown(&widget(all.to_vec()), &strings(&all, false), 1.0, 0.0, &mut Fixed);
+        assert!(inside(&four), "four tiles inside the grid");
+        assert_eq!(four.size.0, two.size.0, "two in a row and the grid are one width: {:?} vs {:?}", four.size, two.size);
+        assert!(four.size.1 > two.size.1, "the grid adds its second row: {:?} vs {:?}", four.size, two.size);
+        assert_eq!(four.marks.iter().filter(|mk| matches!(mk.kind, MarkKind::Shaped { .. })).count(), 1, "only the minutes badge is shaped");
+        assert_eq!(four.marks.iter().filter(|mk| matches!(mk.kind, MarkKind::Rect { width: 0.0, .. })).count(), 3, "the other three are cards");
+        // The minutes tile: a filled badge with its number and label.
+        let flower = countdown(&widget(vec![CountdownMeasure::Minutes]), &strings(&all[0..1], false), 1.0, 0.0, &mut Fixed);
+        assert!(flower.marks.iter().any(|mk| matches!(&mk.kind, MarkKind::Text { text, .. } if text == "573")));
+        assert!(flower.marks.iter().any(|mk| matches!(&mk.kind, MarkKind::Text { text, .. } if text == "MINUTES LEFT")));
+        // The date tile: its count, `Days until` and date all inside.
+        let date = countdown(&widget(vec![CountdownMeasure::Date]), &strings(&[CountdownMeasure::Date], false), 1.0, 0.0, &mut Fixed);
+        assert!(inside(&date));
+        for wanted in ["HOLIDAY", "5", "Days until", "25 Dec 2026"] {
+            assert!(date.marks.iter().any(|mk| matches!(&mk.kind, MarkKind::Text { text, .. } if text == wanted)), "{wanted}");
+        }
+        // Right to left: the grid mirrors (the first tile starts at the
+        // right) and everything still fits.
+        let rtl = countdown(&widget(all.to_vec()), &strings(&all, true), 1.0, 0.0, &mut Fixed);
+        assert!(inside(&rtl), "rtl grid inside its box");
+        let badge = rtl.marks.iter().find(|mk| matches!(mk.kind, MarkKind::Shaped { .. })).expect("the badge");
+        assert!(badge.bounds().0 > rtl.size.0 / 2.0, "the first tile leads in rtl: {:?}", badge.bounds());
+        // A value phrase wraps onto a second line inside its card.
+        let long = CountdownStrings { tiles: vec![CountdownTileStrings { measure: CountdownMeasure::Week, label: "Week".into(), value: "4 days to the weekend".into(), ..Default::default() }], rtl: false };
+        let wrapped = countdown(&widget(vec![CountdownMeasure::Week]), &long, 1.0, 0.0, &mut Fixed);
+        assert!(inside(&wrapped));
+        assert_eq!(wrapped.marks.iter().filter(|mk| matches!(mk.kind, MarkKind::Text { .. })).count(), 3, "label plus two wrapped lines: {:?}", wrapped.marks.iter().filter_map(|mk| match &mk.kind { MarkKind::Text { text, .. } => Some(text.clone()), _ => None }).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn the_minimal_clock_is_a_centered_date_time_percent_stack() {
+        use mandara_config::desktop_widgets::{Look, Plate, PlateShape};
+        let texts = |c: &Composition| {
+            c.marks.iter().filter_map(|m| match &m.kind {
+                MarkKind::Text { text, .. } => Some(text.clone()),
+                _ => None,
+            }).collect::<Vec<_>>()
+        };
+        let plain = widget(ClockFace::Minimal);
+        for rtl in [false, true] {
+            let s = ClockStrings { rtl, ..strings() };
+            let c = clock(&plain, &s, 1.0, 0.0, rtl, &mut Fixed);
+            assert_eq!(texts(&c), ["Sat · 22 August", "12:35", "25%"], "rtl={rtl}");
+            assert!(inside(&c), "rtl={rtl}");
+            // Centred (align Auto), whatever anchor alignment was passed.
+            for m in &c.marks {
+                let b = m.bounds();
+                assert!(((b.0 + b.2) / 2.0 - c.size.0 / 2.0).abs() < 0.01, "rtl={rtl}: {m:?}");
+            }
+            // Date over time over percent.
+            let ys: Vec<f32> = c.marks.iter().map(|m| m.bounds().1).collect();
+            assert!(ys[0] < ys[1] && ys[1] < ys[2], "rtl={rtl}: {ys:?}");
+            assert_eq!(c.marks[2].ink, InkRole::Accent, "the percent is the accent");
+        }
+        // No percent line / no date line: the stack shrinks to what's on.
+        let no_percent = ClockWidget { face: ClockFace::Minimal, percent: false, ..Default::default() };
+        assert_eq!(texts(&clock(&no_percent, &strings(), 1.0, 0.0, false, &mut Fixed)), ["Sat · 22 August", "12:35"]);
+        let no_date = ClockWidget { face: ClockFace::Minimal, date: false, ..Default::default() };
+        assert_eq!(texts(&clock(&no_date, &strings(), 1.0, 0.0, false, &mut Fixed)), ["12:35", "25%"]);
+        // On its stadium plate (the preset's look) every mark stays
+        // inside the pill, at any scale.
+        for k in [0.5, 1.0, 2.5] {
+            let look = Look { plate: Plate::Solid, plate_shape: PlateShape::Stadium, plate_padding: 26.0, ..Look::default() };
+            let comp = with_plate(clock(&plain, &strings(), k, 0.0, false, &mut Fixed), &look, k, 0.0, &mut Fixed);
+            let plate = comp.marks.iter().find(|m| matches!(m.kind, MarkKind::Plate { shape: Shape::Stadium, .. })).expect("a stadium plate");
+            assert_eq!(plate.ink, InkRole::Plate);
+            assert!(comp.size.0 > comp.size.1, "k={k}: a wide pill, got {:?}", comp.size);
+            for m in comp.marks.iter().filter(|m| !matches!(m.kind, MarkKind::Plate { .. })) {
+                let b = m.bounds();
+                assert!(b.0 >= -0.01 && b.1 >= -0.01 && b.2 <= comp.size.0 + 0.01 && b.3 <= comp.size.1 + 0.01, "k={k}: {m:?}");
+            }
         }
     }
 
@@ -1555,40 +1411,99 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
-    fn superscript_seconds_go_to_a_fixed_live_plane() {
-        let c = clock(&ClockWidget { face: ClockFace::Superscript, seconds: true, ..Default::default() }, &strings(), 1.0, 0.0, false, &mut Fixed);
-        let live = c.bounds(true).expect("seconds");
-        let fixed = c.bounds(false).unwrap();
-        assert!(live.0 >= fixed.0 + face::SUPER_DIGITS * 1.2 - 0.01, "beside the two-digit hours");
-        assert!(live.1 < face::SUPER_DIGITS * face::SUPER_LINE, "next to the hours, not the minutes");
-        let other = clock(&ClockWidget { face: ClockFace::Superscript, seconds: true, ..Default::default() }, &ClockStrings { seconds: "1".into(), ..strings() }, 1.0, 0.0, false, &mut Fixed);
-        assert_eq!(other.bounds(true).map(|b| b.2 - b.0), Some(live.2 - live.0), "the seconds box never jitters");
-        // Without seconds the AM/PM marker takes the spot, statically.
-        let ampm = clock(&widget(ClockFace::Superscript), &strings(), 1.0, 0.0, false, &mut Fixed);
-        assert!(ampm.marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "AM")));
+    fn city_lines() -> Vec<CityLine> {
+        [
+            ("New York", "10:42", "+2 h", false),
+            ("London", "08:30", "", false),
+            ("Tokyo", "18:35", "+9 h", true),
+            ("Sydney", "14:48", "Tomorrow", false),
+        ]
+        .iter()
+        .map(|(name, time, note, night)| CityLine { name: name.to_string(), time: time.to_string(), note: note.to_string(), night: *night })
+        .collect()
+    }
+
+    fn world_widget(max_cities: u32, horizontal: bool) -> mandara_config::desktop_widgets::WorldClockWidget {
+        mandara_config::desktop_widgets::WorldClockWidget { max_cities, horizontal, ..Default::default() }
+    }
+
+    /// `(text, x, y)` of every text mark, in paint order.
+    fn texts_of(c: &Composition) -> Vec<(String, f32, f32)> {
+        c.marks
+            .iter()
+            .filter_map(|m| match &m.kind {
+                MarkKind::Text { text, x, y, .. } => Some((text.clone(), *x, *y)),
+                _ => None,
+            })
+            .collect()
     }
 
     #[test]
-    fn skewed_box_leans_by_its_slant() {
-        let (pts, lean) = skewed_box(10.0, 20.0, 100.0, 40.0, 0.3);
-        assert!((lean - 12.0).abs() < 1e-5);
-        assert_eq!(pts[0], (22.0, 20.0));
-        assert_eq!(pts[2], (110.0, 60.0));
-        // Opposite sides stay parallel and as wide as the box.
-        assert!(((pts[1].0 - pts[0].0) - (pts[2].0 - pts[3].0)).abs() < 1e-5);
-        let c = clock(&widget(ClockFace::DayBlock), &strings(), 1.0, 0.0, false, &mut Fixed);
-        let boxed = c.marks.iter().find_map(|m| match &m.kind {
-            MarkKind::Poly { pts } => Some(pts.clone()),
-            _ => None,
-        });
-        let pts = boxed.expect("the time box");
-        let on_accent = c.marks.iter().find(|m| m.ink == InkRole::OnAccent).expect("time on the box");
-        let (tx0, ty0, tx1, ty1) = on_accent.bounds();
-        assert!(tx0 >= pts[3].0 && tx1 <= pts[1].0 && ty0 >= pts[0].1 && ty1 <= pts[2].1, "time inside its box");
-        // No weather: no icon and no divider.
-        let plain = clock(&widget(ClockFace::DayBlock), &ClockStrings { weather: None, ..strings() }, 1.0, 0.0, false, &mut Fixed);
-        assert!(!plain.marks.iter().any(|m| matches!(m.kind, MarkKind::Icon { .. } | MarkKind::Line { .. })));
+    fn world_clock_card_holds_its_header_plus_button_and_rows() {
+        for count in 1..=4 {
+            for rtl in [false, true] {
+                let c = world_clock(&world_widget(8, false), "world-clock-1", "World clock", &city_lines()[..count], 1.0, rtl, &mut Fixed);
+                // The first mark is the card itself, exactly the box.
+                let (x0, y0, x1, y1) = c.marks[0].bounds();
+                assert_eq!((x0, y0, x1, y1), (0.0, 0.0, c.size.0, c.size.1), "card = box ({count} cities, rtl={rtl})");
+                assert!(matches!(&c.marks[0].kind, MarkKind::Rect { width: 0.0, .. }) && c.marks[0].ink == InkRole::Plate, "a filled tonal card");
+                assert!(inside(&c), "everything inside the card ({count} cities, rtl={rtl})");
+                let texts = texts_of(&c);
+                assert!(texts.iter().any(|(t, _, _)| t == "World clock"), "the header title");
+                assert!(c.marks.iter().any(|m| matches!(&m.kind, MarkKind::Icon { name: "plus", .. }) && m.ink == InkRole::OnAccent), "the plus glyph on the button");
+                assert_eq!(c.hits.len(), 1, "the button is the one hit");
+                assert_eq!(c.hits[0].action, super::super::actions::Action::Studio("desktop/widgets/world-clock-1".into()));
+                let (hx, hy, hw, hh) = c.hits[0].rect;
+                assert!(hx >= 0.0 && hy >= 0.0 && hx + hw <= c.size.0 && hy + hh <= c.size.1, "the button sits in the card");
+                // Cities start-aligned, times end-aligned, in both directions.
+                let (_, name_x, _) = texts.iter().find(|(t, _, _)| t == "New York").expect("the first city");
+                let (_, time_x, _) = texts.iter().find(|(t, _, _)| t == "10:42").expect("its time");
+                if rtl {
+                    assert!(name_x > time_x, "rtl: the city is at the right, the time at the left");
+                } else {
+                    assert!(name_x < time_x, "the city is at the left, the time at the right");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn world_clock_respects_its_max_cities() {
+        let c = world_clock(&world_widget(2, false), "world-clock-1", "World clock", &city_lines(), 1.0, false, &mut Fixed);
+        let texts = texts_of(&c);
+        assert!(texts.iter().any(|(t, _, _)| t == "London"), "the second city shows");
+        assert!(!texts.iter().any(|(t, _, _)| t == "Tokyo" || t == "18:35"), "the rest stay hidden under the cap");
+        // A cap of zero clamps to one city.
+        let c = world_clock(&world_widget(0, false), "world-clock-1", "World clock", &city_lines(), 1.0, false, &mut Fixed);
+        let texts = texts_of(&c);
+        assert!(!texts.iter().any(|(t, _, _)| t == "London"), "only one city at the clamped cap");
+    }
+
+    #[test]
+    fn world_clock_row_mode_lays_cities_side_by_side_in_reading_order() {
+        // The x of a given city's time, in list order (first … last).
+        let xs = |rtl: bool| {
+            let c = world_clock(&world_widget(8, true), "world-clock-1", "World clock", &city_lines(), 1.0, rtl, &mut Fixed);
+            assert!(inside(&c), "rtl={rtl}");
+            let texts = texts_of(&c);
+            ["10:42", "08:30", "18:35", "14:48"].iter().map(|time| texts.iter().find(|(t, _, _)| t == time).map(|(_, x, _)| *x).expect("each time")).collect::<Vec<_>>()
+        };
+        let ltr = xs(false);
+        assert!(ltr.windows(2).all(|w| w[0] < w[1]), "left to right: {ltr:?}");
+        let rtl = xs(true);
+        assert!(rtl.windows(2).all(|w| w[0] > w[1]), "the first city at the right in rtl: {rtl:?}");
+    }
+
+    #[test]
+    fn world_clock_with_no_cities_still_draws_its_card_header() {
+        let c = world_clock(&world_widget(4, false), "world-clock-1", "World clock", &[], 1.0, false, &mut Fixed);
+        assert!(c.size.0 > 0.0 && c.size.1 > 0.0);
+        assert!(inside(&c));
+        assert!(texts_of(&c).iter().any(|(t, _, _)| t == "World clock"), "the title invites setting it up");
+        assert_eq!(c.hits.len(), 1, "and its add button still works");
+        // Without an id (a gallery picture) there is no button action.
+        let c = world_clock(&world_widget(4, false), "", "World clock", &city_lines(), 1.0, false, &mut Fixed);
+        assert!(c.hits.is_empty());
     }
 
     #[test]
@@ -1611,97 +1526,6 @@ pub(crate) mod tests {
         assert!(((time.0 + time.2) / 2.0 - 150.0).abs() < 1e-3 && ((time.1 + time.3) / 2.0 - 150.0).abs() < 1e-3);
         let date = marks.last().unwrap().bounds();
         assert!(date.1 > 150.0 + 140.0);
-    }
-
-    #[test]
-    fn vertical_text_runs_down_in_right_to_left_columns() {
-        let ts = TextStyle { role: FontRole::Display, size: 40.0, weight: 400, tracking: 0.0 };
-        let marks = vertical_text("一二三\n四五", &ts, Vertical { clockwise: true, upright_latin: false }, &mut Fixed);
-        assert_eq!(marks.len(), 5);
-        let pos: Vec<(f32, f32)> = marks.iter().map(|m| {
-            let b = m.bounds();
-            ((b.0 + b.2) / 2.0, b.1)
-        }).collect();
-        // First column on the right, characters going down.
-        assert!(pos[0].0 > pos[3].0, "first line is the rightmost column");
-        assert!((pos[0].0 - pos[1].0).abs() < 1e-4 && pos[1].1 > pos[0].1 && pos[2].1 > pos[1].1);
-        assert!((pos[1].1 - pos[0].1 - 40.0 * VERTICAL_ADVANCE_EM).abs() < 1e-3);
-    }
-
-    #[test]
-    fn vertical_arabic_keeps_its_letters_joined_on_one_turned_line() {
-        let ts = TextStyle { role: FontRole::Arabic, size: 40.0, weight: 400, tracking: 0.0 };
-        let cw = Vertical { clockwise: true, upright_latin: false };
-        // Arabic is never stacked letter by letter: one shaped, turned run.
-        let marks = vertical_text("المندرة", &ts, cw, &mut Fixed);
-        assert_eq!(marks.len(), 1, "{marks:?}");
-        let MarkKind::SideText { text, w, h, clockwise, .. } = &marks[0].kind else { panic!("{marks:?}") };
-        assert_eq!(text, "المندرة");
-        assert!(*clockwise);
-        // Turned: as tall as the line is long, as wide as it is high.
-        assert!((h - 7.0 * 0.6 * 40.0).abs() < 1e-3 && (w - 1.2 * 40.0).abs() < 1e-3, "{w} × {h}");
-        // Spaces and the middle dot stay inside the run (one line).
-        let line = vertical_text("الإسكندرية · المندرة", &ts, cw, &mut Fixed);
-        assert_eq!(line.len(), 1);
-        // Hebrew too; the turn follows the setting.
-        let he = vertical_text("שלום", &ts, Vertical { clockwise: false, ..cw }, &mut Fixed);
-        assert!(matches!(&he[0].kind, MarkKind::SideText { clockwise: false, .. }));
-        // Mixed: kana stand upright, the Latin word turns, in reading order.
-        let mixed = vertical_text("マンダラ Mandara", &ts, cw, &mut Fixed);
-        let kinds: Vec<bool> = mixed.iter().map(|m| matches!(m.kind, MarkKind::SideText { .. })).collect();
-        assert_eq!(kinds, [false, false, false, false, true]);
-        assert!(mixed[4].bounds().1 > mixed[3].bounds().1, "the turned word comes after the kana");
-        // Latin capitals may stand upright when asked.
-        let up = vertical_text("MANDARA", &ts, Vertical { upright_latin: true, ..cw }, &mut Fixed);
-        assert_eq!(up.len(), 7);
-        assert!(up.iter().all(|m| matches!(m.kind, MarkKind::Text { .. })));
-        // Arabic never stands upright, even then.
-        assert_eq!(vertical_text("المندرة", &ts, Vertical { upright_latin: true, ..cw }, &mut Fixed).len(), 1);
-    }
-
-    #[test]
-    fn greeting_sits_between_two_rules() {
-        let c = clock(&widget(ClockFace::Greeting), &strings(), 1.0, 0.5, false, &mut Fixed);
-        let rules: Vec<f32> = c.marks.iter().filter_map(|m| match m.kind {
-            MarkKind::Line { a, b, .. } if (a.0 - b.0).abs() < 1e-5 => Some(a.0),
-            _ => None,
-        }).collect();
-        assert_eq!(rules.len(), 2);
-        let texts = c.marks.iter().filter(|m| matches!(m.kind, MarkKind::Text { .. }));
-        for t in texts {
-            let b = t.bounds();
-            assert!(b.0 > rules[0] && b.2 < rules[1], "text between the rules");
-        }
-        assert!(c.marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "GOOD NIGHT")));
-    }
-
-    #[test]
-    fn monitor_values_are_live_and_the_box_is_fixed() {
-        let w = MonitorWidget::default();
-        let row = |label: &str, value: &str| MonitorLine { label: label.into(), value: value.into(), ..Default::default() };
-        let lines = vec![row("CPU", "4%"), MonitorLine { bar: Some(0.5), ..row("Disk", "1 / 2 TB") }, MonitorLine { graph: Some((vec![0.1, 0.5], Some(vec![0.2]))), ..Default::default() }];
-        let a = monitor(&w, &lines, 1.0, false, &mut Fixed);
-        let b = monitor(&w, &[row("CPU", "100%"), MonitorLine { bar: Some(0.9), ..row("Disk", "1.9 / 2 TB") }, lines[2].clone()], 1.0, false, &mut Fixed);
-        assert_eq!(a.size, b.size, "values never resize the widget");
-        assert!((a.size.0 - w.width).abs() < 1e-3);
-        let label = a.marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "CPU")).unwrap();
-        assert!(!label.live);
-        let value = a.marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "4%")).unwrap();
-        assert!(value.live && (value.bounds().2 - w.width).abs() < 1e-3, "right-aligned value");
-        assert_eq!(a.marks.iter().filter(|m| matches!(m.kind, MarkKind::Graph { .. })).count(), 2);
-    }
-
-    #[test]
-    fn decorations_fill_their_extent() {
-        let stripes = decoration(&Decoration { shape: DecorShape::Stripes, width: 200.0, height: 100.0, count: 4, ..Default::default() }, 1.0, true, 0.5, &mut Fixed);
-        assert_eq!(stripes.marks.len(), 4);
-        assert!((stripes.size.0 - 200.0).abs() < 1e-3 && stripes.size.1 < 100.0 && stripes.size.1 > 80.0);
-        let disc = decoration(&Decoration { shape: DecorShape::Disc, width: 120.0, ..Default::default() }, 2.0, true, 0.5, &mut Fixed);
-        assert_eq!(disc.size, (240.0, 240.0));
-        let waves = decoration(&Decoration { shape: DecorShape::Waves, count: 3, ..Default::default() }, 1.0, true, 0.5, &mut Fixed);
-        assert_eq!(waves.marks.len(), 3);
-        let text = decoration(&Decoration { text: "المندرة".into(), ..Default::default() }, 1.0, true, 0.5, &mut Fixed);
-        assert_eq!(text.marks.len(), 1);
     }
 
     /// One unit per character.
@@ -1741,5 +1565,108 @@ pub(crate) mod tests {
         let one = fit(word, &unit(), 5.0, &mut Fixed);
         assert!(one.ends_with('…'));
         assert!(!word[one.trim_end_matches('…').len()..].starts_with(mark), "{one:?}");
+    }
+
+    fn hero_strings() -> WeatherStrings {
+        WeatherStrings {
+            today: Some((16.0, 26.0)),
+            icon: "cloud-sun",
+            temp: "24°".into(),
+            condition: "Partly cloudy".into(),
+            place: "London".into(),
+            details: "Feels like 25° · Humidity 58%".into(),
+            range: "26° / 16°".into(),
+            days: vec![("Mon".into(), "sun", "27° / 18°".into())],
+            rtl: false,
+        }
+    }
+
+    fn hero(s: &WeatherStrings, k: f32) -> Composition {
+        weather_widget(&mandara_config::desktop_widgets::WeatherWidget::default(), s, k, 0.0, &mut Fixed)
+    }
+
+    fn text_bounds<'a>(c: &'a Composition, text: &str) -> &'a Mark {
+        c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text: t, .. } if t == text)).unwrap_or_else(|| panic!("{text:?} is written"))
+    }
+
+    #[test]
+    fn the_hero_weather_card_lays_out_inside_its_box() {
+        for rtl in [false, true] {
+            for k in [1.0, 2.0] {
+                let c = hero(&WeatherStrings { rtl, ..hero_strings() }, k);
+                assert!(c.size.0 > 0.0 && c.size.1 > 0.0, "rtl={rtl} k={k}");
+                assert!(inside(&c), "rtl={rtl} k={k}: {:?}", c.size);
+            }
+        }
+    }
+
+    #[test]
+    fn the_hero_weather_card_orders_its_lines() {
+        let c = hero(&hero_strings(), 1.0);
+        let temp = text_bounds(&c, "24°").bounds();
+        let icon = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Icon { name, .. } if *name == "cloud-sun")).expect("the condition icon");
+        // The hero row: temperature at the start, its icon at the end.
+        assert!(icon.bounds().0 > temp.0 && (icon.bounds().1 - temp.1).abs() < temp.3 - temp.1, "hero row: {temp:?} {icon:?}");
+        assert_eq!(icon.ink, InkRole::Accent);
+        // The condition, tracked capitals in bold under the hero.
+        let cond = text_bounds(&c, "PARTLY CLOUDY");
+        let (cb, cstyle) = (cond.bounds(), match &cond.kind { MarkKind::Text { style, .. } => style.clone(), _ => unreachable!() });
+        assert!(cb.1 >= temp.3, "condition under the temperature");
+        assert!(cstyle.tracking > 0.0 && cstyle.weight == face::BOLD, "tracked bold label: {cstyle:?}");
+        // A rule between the condition and the details.
+        let details = text_bounds(&c, "Feels like 25° · Humidity 58%").bounds();
+        let rule = c.marks.iter().find_map(|m| match m.kind { MarkKind::Line { a, .. } => Some(a.1), _ => None }).expect("the divider");
+        assert!(rule > cb.3 && rule < details.1, "rule between condition and details: {rule} in {cb:?}..{details:?}");
+        // The footer: pin and place at the start, today's range at the end.
+        let pin = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Icon { name, .. } if *name == "map-pin")).expect("the place pin");
+        let place = text_bounds(&c, "London").bounds();
+        let range = text_bounds(&c, "26° / 16°").bounds();
+        assert!(pin.bounds().2 <= place.0 && place.1 >= details.3, "pin and place under the details");
+        assert!((place.0 - pin.bounds().0).abs() < place.2 - place.0, "place beside its pin");
+        assert!(range.0 > place.2 && range.1 >= details.3, "range at the footer's other end");
+        // The days ahead sit under the footer.
+        assert!(text_bounds(&c, "MON").bounds().1 > range.3);
+    }
+
+    #[test]
+    fn the_hero_weather_card_mirrors_in_right_to_left() {
+        let c = hero(&WeatherStrings { rtl: true, ..hero_strings() }, 1.0);
+        let temp = text_bounds(&c, "24°").bounds();
+        let icon = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Icon { name, .. } if *name == "cloud-sun")).unwrap();
+        // Temperature at the start (right), its icon at the end (left).
+        assert!(temp.2 > c.size.0 / 2.0 && icon.bounds().0 < c.size.0 / 2.0, "hero row mirrors: {temp:?} {icon:?}");
+        // Footer: pin and place lead from the right, the range trails at the left.
+        let pin = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Icon { name, .. } if *name == "map-pin")).unwrap();
+        let place = text_bounds(&c, "London").bounds();
+        let range = text_bounds(&c, "26° / 16°").bounds();
+        assert!(pin.bounds().0 >= place.2, "pin at the reading start");
+        assert!(range.2 < place.0, "range at the footer's end");
+        assert!(text_bounds(&c, "PARTLY CLOUDY").bounds().2 > c.size.0 / 2.0, "condition starts at the right");
+    }
+
+    #[test]
+    fn missing_weather_parts_leave_their_lines_out() {
+        // No place, details, range or days: hero and condition only, no rule.
+        let bare = WeatherStrings { place: String::new(), details: String::new(), range: String::new(), days: Vec::new(), ..hero_strings() };
+        let c = hero(&bare, 1.0);
+        assert!(inside(&c));
+        assert_eq!(c.marks.len(), 3, "temperature, icon, condition: {:?}", c.marks.iter().map(|m| &m.kind).collect::<Vec<_>>());
+        assert!(!c.marks.iter().any(|m| matches!(m.kind, MarkKind::Line { .. } | MarkKind::Icon { name: "map-pin", .. })));
+        // Place hidden but range known: the range still closes the footer.
+        let placed = WeatherStrings { place: String::new(), ..hero_strings() };
+        let c = hero(&placed, 1.0);
+        assert!(inside(&c));
+        assert!(!c.marks.iter().any(|m| matches!(m.kind, MarkKind::Icon { name: "map-pin", .. })), "no pin without a place");
+        assert!(text_bounds(&c, "26° / 16°").bounds().0 > c.size.0 / 2.0);
+        // Range unknown but place known: pin and place, no invented range.
+        let ranged = WeatherStrings { range: String::new(), ..hero_strings() };
+        let c = hero(&ranged, 1.0);
+        assert!(inside(&c));
+        assert!(c.marks.iter().any(|m| matches!(m.kind, MarkKind::Icon { name: "map-pin", .. })));
+        // Unavailable weather: the dash and the words, nothing invented.
+        let gone = WeatherStrings { temp: "—".into(), condition: "Weather unavailable".into(), place: String::new(), details: String::new(), range: String::new(), days: Vec::new(), ..hero_strings() };
+        let c = hero(&gone, 1.0);
+        assert!(inside(&c));
+        assert!(text_bounds(&c, "WEATHER UNAVAILABLE").bounds().1 > text_bounds(&c, "—").bounds().3 - 1.0);
     }
 }

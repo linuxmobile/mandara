@@ -1,5 +1,5 @@
-//! Desktop cards and GPU visualizers, each on its **own small layer
-//! surface** on the Bottom layer (`mandara-desktop`), sized to the piece.
+//! Desktop cards, each on its **own small layer surface** on the Bottom
+//! layer (`mandara-desktop`), sized to the piece.
 //!
 //! Resource rules (they are what makes these affordable):
 //!
@@ -7,13 +7,10 @@
 //!   of kind `card`, see [`mandara_config::desktop_cards`]);
 //! * a surface is created only while its card is *visible* and destroyed
 //!   when it hides: the now-playing card while a player is active (plus a
-//!   grace period after it stops), a visualizer while music plays (plus
-//!   the silence window), the calendar whenever it is placed;
+//!   grace period after it stops), the calendar whenever it is placed;
 //! * surfaces are as small as the card (a full-output GPUI surface costs
 //!   ~130 MiB of VRAM at 4K; a 2560 × 140 strip a few MiB) and take input
-//!   only on the card itself (visualizers take none);
-//! * visualizers sample the spectrum only while audio plays and stop
-//!   drawing after the configured silence (see [`visualizer`]).
+//!   only on the card itself.
 //!
 //! The host reconciles the open surfaces with the config, the outputs and
 //! the media state whenever one of them changes (and once more when a
@@ -21,7 +18,6 @@
 
 pub mod calendar_card;
 pub mod now_playing;
-pub mod visualizer;
 
 use std::time::{Duration, Instant};
 
@@ -31,7 +27,7 @@ use gpui::{
     WindowOptions, point, px, size,
 };
 use mandara_config::ShellConfig;
-use mandara_config::desktop_cards::{self as dc, CALENDAR, FRAMED_BARS, MIRRORED_BARS, NOW_PLAYING, WAVE};
+use mandara_config::desktop_cards::{self as dc, CALENDAR, NOW_PLAYING};
 use mandara_config::desktop_widgets::{DesktopWidget, Placement};
 use mandara_core::SurfaceRole;
 use mandara_services::PlaybackStatus;
@@ -52,10 +48,6 @@ pub const SHADOW_PAD_PX: f32 = 14.0;
 pub struct MediaPresence {
     /// A player is loaded (playing or paused).
     pub active: bool,
-    pub playing: bool,
-    /// At least one unmuted non-MPRIS playback stream (e.g. a Steam game or
-    /// browser tab) is actively outputting sound.
-    pub audio: bool,
 }
 
 impl MediaPresence {
@@ -65,14 +57,7 @@ impl MediaPresence {
         let m = h.media.as_ref();
         Self {
             active: m.is_some_and(|m| m.status != PlaybackStatus::Stopped),
-            playing: m.is_some_and(|m| m.status == PlaybackStatus::Playing),
-            audio: h.audio.playback_active && !h.audio.all_muted,
         }
-    }
-
-    /// True whenever an MPRIS player OR another desktop sound stream is active.
-    pub fn audio_playing(self) -> bool {
-        self.playing || self.audio
     }
 }
 
@@ -82,8 +67,6 @@ pub struct MediaClock {
     pub seen: MediaPresence,
     /// No active player since then.
     pub inactive_since: Option<Instant>,
-    /// Neither media nor audio playing since then.
-    pub quiet_since: Option<Instant>,
 }
 
 impl MediaClock {
@@ -94,17 +77,12 @@ impl MediaClock {
         } else if self.seen.active && self.inactive_since.is_none() {
             self.inactive_since = Some(now);
         }
-        if state.audio_playing() {
-            self.quiet_since = None;
-        } else if self.seen.audio_playing() && self.quiet_since.is_none() {
-            self.quiet_since = Some(now);
-        }
         self.seen = state;
     }
 }
 
 /// Whether a card is visible now, and when that may next change.
-pub fn visible(card: &str, widget: &DesktopWidget, clock: &MediaClock, cfg: &ShellConfig, now: Instant) -> (bool, Option<Instant>) {
+pub fn visible(card: &str, widget: &DesktopWidget, clock: &MediaClock, _cfg: &ShellConfig, now: Instant) -> (bool, Option<Instant>) {
     let within = |since: Option<Instant>, keep: Duration| match since {
         None => (true, None),
         Some(t) if now < t + keep => (true, Some(t + keep)),
@@ -119,12 +97,6 @@ pub fn visible(card: &str, widget: &DesktopWidget, clock: &MediaClock, cfg: &She
             }
             within(clock.inactive_since, opts.grace())
         }
-        WAVE | FRAMED_BARS | MIRRORED_BARS => {
-            if !clock.seen.audio_playing() && clock.quiet_since.is_none() {
-                return (false, None);
-            }
-            within(clock.quiet_since, cfg.visualizers.silence())
-        }
         _ => (true, None),
     }
 }
@@ -134,28 +106,17 @@ fn card_opts<T: serde::de::DeserializeOwned + Default>(w: &DesktopWidget) -> T {
 }
 
 /// A card's own size (logical px, without the shadow pad) on an `output`.
-pub fn card_size(card: &str, widget: &DesktopWidget, output: (f32, f32)) -> (f32, f32) {
+pub fn card_size(card: &str, widget: &DesktopWidget, _output: (f32, f32)) -> (f32, f32) {
     let k = widget.place.scale();
     match card {
         NOW_PLAYING => now_playing::card_size(&card_opts(widget), k),
         CALENDAR => calendar_card::card_size(&card_opts(widget), k),
-        WAVE => (output.0, card_opts::<dc::WaveOptions>(widget).height() * k),
-        MIRRORED_BARS => (output.0, card_opts::<dc::MirroredBarsOptions>(widget).height() * k),
-        FRAMED_BARS => {
-            let (w, h) = card_opts::<dc::FramedBarsOptions>(widget).size();
-            (w * k, h * k)
-        }
         c if dc::parse_plugin_card(c).is_some() => {
             let (w, h) = card_opts::<dc::PluginCardOptions>(widget).size();
             (w * k, h * k)
         }
         _ => (0.0, 0.0),
     }
-}
-
-/// Strips run edge to edge and carry no shadow.
-fn is_strip(card: &str) -> bool {
-    matches!(card, WAVE | MIRRORED_BARS)
 }
 
 /// The output area a card may use: the output less the bar's reserved
@@ -187,21 +148,15 @@ pub fn usable_area(cfg: &ShellConfig, monitor: &str, output: (f32, f32)) -> Boun
 
 /// The surface rect of a card on an output (logical px, output-relative),
 /// including its shadow pad.
-pub fn surface_rect(card: &str, place: &Placement, area: Bounds<Pixels>, card_size: (f32, f32), rtl: bool) -> Bounds<Pixels> {
+pub fn surface_rect(_card: &str, place: &Placement, area: Bounds<Pixels>, card_size: (f32, f32), rtl: bool) -> Bounds<Pixels> {
     let (ax, ay, aw, ah) = (f32::from(area.origin.x), f32::from(area.origin.y), f32::from(area.size.width), f32::from(area.size.height));
-    if is_strip(card) {
-        let h = card_size.1.min(ah);
-        let y = if dc::strip_on_top(place.anchor) { ay } else { ay + ah - h };
-        return Bounds { origin: point(px(ax), px(y)), size: size(px(aw), px(h)) };
-    }
     let (x, y) = dc::card_origin(place, (aw, ah), card_size, rtl);
     let pad = SHADOW_PAD_PX;
     Bounds { origin: point(px(ax + x - pad), px(ay + y - pad)), size: size(px(card_size.0 + pad * 2.0), px(card_size.1 + pad * 2.0)) }
 }
 
-/// Layer-surface options of a card surface at `rect` on its output. Games
-/// take the keyboard when clicked (`OnDemand`: the compositor gives it on a
-/// click and takes it back when you click a window); the other cards never.
+/// Layer-surface options of a card surface at `rect` on its output. Cards
+/// never take the keyboard.
 fn options(rect: Bounds<Pixels>, display: Option<gpui::DisplayId>, keyboard: KeyboardInteractivity) -> WindowOptions {
     WindowOptions {
         titlebar: None,
@@ -332,7 +287,7 @@ pub fn open_count(cx: &App) -> usize {
 pub(crate) fn input_exclusions(output: &str, cx: &App) -> Vec<mandara_core::shm_canvas::Rect> {
     let Some(host) = cx.try_global::<Host>() else { return Vec::new() };
     host.open.iter()
-        .filter(|s| s.key.output == output && !matches!(s.key.card.as_str(), WAVE | FRAMED_BARS | MIRRORED_BARS))
+        .filter(|s| s.key.output == output)
         .map(|s| {
             let (x, y, w, h) = s.key.rect;
             mandara_core::shm_canvas::Rect::new(x, y, w as u32, h as u32)
@@ -443,14 +398,7 @@ fn reconcile(cx: &mut App) {
                 })
                 .map(Handle::Other)
             }
-            card => {
-                let kind = visualizer::Kind::of(card);
-                cx.open_window(opts, move |window, cx| {
-                    let view = cx.new(|cx| visualizer::VisualizerView::new(widget, kind, window, cx));
-                    cx.new(|_| Root(view.into()))
-                })
-                .map(Handle::Other)
-            }
+            card => Err(anyhow::anyhow!("unknown desktop card {card}")),
         };
         match opened {
             Ok(h) => {
@@ -480,10 +428,10 @@ const GRACE_SLACK: Duration = Duration::from_millis(30);
 
 /// What of the config a card host re-plans on (cheap to compare); plugins
 /// switched on or off show or hide their cards.
-type ConfigKey = (mandara_config::desktop_widgets::DesktopWidgetsConfig, mandara_config::desktop_cards::VisualizersConfig, mandara_config::BarConfig, mandara_config::outputs::DisplaysConfig, mandara_config::Locale, (Vec<String>, Vec<String>));
+type ConfigKey = (mandara_config::desktop_widgets::DesktopWidgetsConfig, mandara_config::BarConfig, mandara_config::outputs::DisplaysConfig, mandara_config::Locale, (Vec<String>, Vec<String>));
 
 fn config_key(cfg: &ShellConfig) -> ConfigKey {
-    (cfg.desktop.widgets.clone(), cfg.visualizers.clone(), cfg.bar.clone(), cfg.displays.clone(), cfg.general.locale, (cfg.plugins.enabled.clone(), cfg.plugins.disabled.clone()))
+    (cfg.desktop.widgets.clone(), cfg.bar.clone(), cfg.displays.clone(), cfg.general.locale, (cfg.plugins.enabled.clone(), cfg.plugins.disabled.clone()))
 }
 
 /// Starts the host: it stays idle (no surfaces, no timers) until a card is
@@ -548,7 +496,7 @@ mod tests {
 
     #[test]
     fn media_cards_exist_only_while_media_is_active_then_for_the_grace() {
-        let cfg = cfg_with(&[(NOW_PLAYING, Anchor::BottomLeft), (WAVE, Anchor::Bottom), (CALENDAR, Anchor::TopRight)]);
+        let cfg = cfg_with(&[(NOW_PLAYING, Anchor::BottomLeft), (CALENDAR, Anchor::TopRight)]);
         let outs = [out("DP-1", 2560, 1440)];
         let t0 = Instant::now();
         let mut clock = MediaClock::default();
@@ -556,53 +504,32 @@ mod tests {
         // Nothing has played yet: only the calendar.
         let (want, _) = plan(&cfg, &outs, &MediaClock::default(), false, t0);
         assert_eq!(want.iter().map(|(k, _)| k.card.as_str()).collect::<Vec<_>>(), [CALENDAR]);
-        // Playing: all three.
-        clock.observe(MediaPresence { active: true, playing: true, audio: false }, t0);
+        // A player is loaded: the card shows too.
+        clock.observe(MediaPresence { active: true }, t0);
         let (want, _) = plan(&cfg, &outs, &clock, false, t0);
-        assert_eq!(want.len(), 3);
-        // Stopped: both media cards linger, the visualizer for the silence
-        // window, the card for its grace period; then both are gone.
+        assert_eq!(want.len(), 2);
+        // Stopped: the card lingers for its grace period; then it is gone.
         let t1 = t0 + Duration::from_secs(1);
         clock.observe(MediaPresence::default(), t1);
-        let (want, next) = plan(&cfg, &outs, &clock, false, t1);
-        assert_eq!(want.len(), 3);
-        assert_eq!(next, Some(t1 + cfg.visualizers.silence()));
-        let (want, _) = plan(&cfg, &outs, &clock, false, t1 + cfg.visualizers.silence() + Duration::from_millis(1));
-        assert_eq!(want.iter().map(|(k, _)| k.card.as_str()).collect::<Vec<_>>(), [NOW_PLAYING, CALENDAR]);
         let grace = dc::NowPlayingOptions::default().grace();
+        let (want, next) = plan(&cfg, &outs, &clock, false, t1);
+        assert_eq!(want.len(), 2);
+        assert_eq!(next, Some(t1 + grace));
         let (want, _) = plan(&cfg, &outs, &clock, false, t1 + grace + Duration::from_millis(1));
         assert_eq!(want.iter().map(|(k, _)| k.card.as_str()).collect::<Vec<_>>(), [CALENDAR]);
     }
 
     #[test]
-    fn game_or_browser_audio_opens_visualizers_without_mpris() {
-        let cfg = cfg_with(&[(NOW_PLAYING, Anchor::BottomLeft), (WAVE, Anchor::Bottom), (FRAMED_BARS, Anchor::BottomRight)]);
-        let outs = [out("DP-1", 2560, 1440)];
-        let t0 = Instant::now();
-        let mut clock = MediaClock::default();
-        clock.observe(MediaPresence { active: false, playing: false, audio: true }, t0);
-        let (want, _) = plan(&cfg, &outs, &clock, false, t0);
-        assert_eq!(want.iter().map(|(k, _)| k.card.as_str()).collect::<Vec<_>>(), [WAVE, FRAMED_BARS]);
-        let t1 = t0 + Duration::from_secs(1);
-        clock.observe(MediaPresence::default(), t1);
-        let (want, _) = plan(&cfg, &outs, &clock, false, t1 + cfg.visualizers.silence() + Duration::from_millis(1));
-        assert!(want.is_empty());
-    }
-
-    #[test]
     fn surfaces_are_sized_to_the_card_never_the_output() {
-        let cfg = cfg_with(&[(NOW_PLAYING, Anchor::BottomLeft), (FRAMED_BARS, Anchor::BottomRight), (WAVE, Anchor::Bottom), (CALENDAR, Anchor::TopRight)]);
+        let cfg = cfg_with(&[(NOW_PLAYING, Anchor::BottomLeft), (CALENDAR, Anchor::TopRight)]);
         let mut clock = MediaClock::default();
-        clock.observe(MediaPresence { active: true, playing: true, audio: false }, Instant::now());
+        clock.observe(MediaPresence { active: true }, Instant::now());
         let (want, _) = plan(&cfg, &[out("DP-1", 2560, 1440)], &clock, false, Instant::now());
         for (k, _) in &want {
             let (w, h) = (k.rect.2, k.rect.3);
             assert!(w as i64 * h as i64 <= 2560 * 1440 / 8, "{} is {w}×{h}", k.card);
             assert!(k.rect.0 >= -(SHADOW_PAD_PX as i32) && k.rect.1 >= 0, "{k:?}");
         }
-        let wave = want.iter().find(|(k, _)| k.card == WAVE).unwrap();
-        assert_eq!(wave.0.rect.2, 2560, "the wave spans the output");
-        assert_eq!(wave.0.rect.1 + wave.0.rect.3, 1440, "on the bottom edge");
         // Below a top bar: the calendar keeps clear of it.
         let cal = want.iter().find(|(k, _)| k.card == CALENDAR).unwrap();
         let zone = layout::exclusive_zone(&Metrics::of(&cfg, 1.0));

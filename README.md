@@ -37,7 +37,7 @@
   <a href="docs/desktop.md"><img src="https://img.shields.io/badge/Wayland-native-22D3EE?logo=wayland&logoColor=E9E5FF&labelColor=0B1026" alt="Wayland native"/></a>
   <a href="docs/performance.md"><img src="https://img.shields.io/badge/GPU-GPUI%20%C2%B7%20wgpu%20%C2%B7%20Vulkan-8B5CF6?labelColor=0B1026" alt="GPU rendered"/></a>
   <a href="docs/install.md#compositors"><img src="https://img.shields.io/badge/MangoWM%20%C2%B7%20Niri%20%C2%B7%20Hyprland%20%C2%B7%20Umbriel%20%C2%B7%20Sway%20%C2%B7%20River%20Classic%20%C2%B7%20KWin%20%C2%B7%20Aqueous%20%C2%B7%20labwc%20%C2%B7%20COSMIC-first--class-22D3EE?labelColor=0B1026" alt="MangoWM, Niri, Hyprland, Umbriel, Sway, River Classic, KWin, Aqueous, labwc, COSMIC"/></a>
-  <a href="docs/plugins.md"><img src="https://img.shields.io/badge/plugins-84%20built--in%20%2B%20WebAssembly-8B5CF6?labelColor=0B1026" alt="84 built-in plugins plus WebAssembly"/></a>
+  <a href="docs/plugins.md"><img src="https://img.shields.io/badge/plugins-79%20built--in%20%2B%20WebAssembly-8B5CF6?labelColor=0B1026" alt="79 built-in plugins plus WebAssembly"/></a>
   <a href="docs/languages.md"><img src="https://img.shields.io/badge/languages-21%20%C2%B7%20RTL%20Arabic%2C%20Persian%2C%20Urdu-22D3EE?labelColor=0B1026" alt="21 languages"/></a>
   <br/>
   <a href="docs/performance.md"><img src="https://img.shields.io/badge/resources-measured-2DD4BF?labelColor=0B1026" alt="Resource measurements and current limits"/></a>
@@ -104,7 +104,7 @@ your desktop. You can edit notes and tick off tasks where they sit.
 | **Resources**   | [Measurements and current limits](docs/performance.md); the 100 MiB startup and operation target still open                                                                                    |
 | **Settings**    | Live in Mandara Studio (`mandara studio`), with 33 pages of settings saved to `~/.config/mandara/config.toml`; [thirteen colour launcher icons](docs/configuration.md#launcher-button-artwork) |
 | **Automation**  | JSON replies through `mandara msg`; the full catalog in `mandara commands --json`                                                                                                              |
-| **Plugins**     | 84 built in, plus third-party Rust plugins in sandboxed WebAssembly                                                                                                                            |
+| **Plugins**     | 79 built in, plus third-party Rust plugins in sandboxed WebAssembly                                                                                                                            |
 | **Widgets**     | Mechanical, word and binary clocks, calendars and weather dials; passive widgets also work on lock and login screens                                                                           |
 | **Languages**   | 21 languages, including right-to-left Arabic, Persian and Urdu                                                                                                                                 |
 | **License**     | GPL-3.0-or-later                                                                                                                                                                               |
@@ -130,7 +130,7 @@ your desktop. You can edit notes and tick off tasks where they sit.
    GPU, including older OpenGL hardware and 3D-accelerated virtual machines.
    Lyrics, per-app sound, capture tools, night light, and sound themes sit
    close by. [More features](docs/more-features.md) rounds out the tools.
-4. **Plugins and scripting, with room to experiment.** You get 84 built-in plugins, and you can write your own in Rust for
+4. **Plugins and scripting, with room to experiment.** You get 79 built-in plugins, and you can write your own in Rust for
    [sandboxed WebAssembly](docs/plugins.md), so a crashing plugin does not
    take down your desktop. With auto-restart on, a restart supervisor brings
    the shell back after an unexpected shutdown, up to its crash-loop limit,

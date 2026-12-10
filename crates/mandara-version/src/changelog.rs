@@ -24,7 +24,7 @@ pub const UNRELEASED: &str = "Unreleased";
 
 /// The `###` sections a release's notes may have, in their usual order.
 /// Studio → About → What's new styles and translates exactly these.
-pub const SECTIONS: [&str; 4] = ["New", "Improved", "Fixed", "Under the hood"];
+pub const SECTIONS: [&str; 6] = ["New", "Improved", "Changed", "Removed", "Fixed", "Under the hood"];
 
 /// The section [`stamp`] fills from commit subjects when nobody wrote notes.
 pub const FALLBACK_SECTION: &str = "Changes";

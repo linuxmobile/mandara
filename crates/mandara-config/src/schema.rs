@@ -139,8 +139,6 @@ pub struct ShellConfig {
     pub bluetooth: crate::connectivity::BluetoothConfig,
     /// Mandara's own updates and marketplace plugin updates.
     pub updates: UpdatesConfig,
-    /// Pacing of the GPU audio visualizer cards (`crate::desktop_cards`).
-    pub visualizers: crate::desktop_cards::VisualizersConfig,
     /// The one-click looks gallery (`crate::looks`).
     pub looks: crate::looks::LooksState,
     /// Widgets painted on the wallpaper layer (`crate::desktop_widgets`).
@@ -1785,12 +1783,10 @@ impl WallpaperConfig {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ClockStyle {
-    /// Hours over minutes, large and bold (sits well behind a subject).
+    /// One light `HH:MM` line. The removed `arabic` and `stacked`
+    /// spellings read as Classic, so an older config still loads.
     #[default]
-    Stacked,
-    /// One light `HH:MM` line. The removed `arabic` spelling reads as
-    /// Classic, so an older config still loads.
-    #[serde(alias = "arabic")]
+    #[serde(alias = "arabic", alias = "stacked")]
     Classic,
 }
 

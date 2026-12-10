@@ -1,5 +1,5 @@
-# README setup "Music corner": glass pills, a turning record, a pocket
-# player and a wave visualizer over glossy liquid ribbons. Shot with
+# README setup "Music corner": glass pills, a turning record and a pocket
+# player over glossy liquid ribbons. Shot with
 # `cargo xtask sandbox up --config xtask/src/sandbox/setups/music.toml --size 2880x1620 --scale 2`,
 # the wallpaper once:
 #   sandbox msg wallgen generate liquid --palette sunset --seed 0x2a --size 2880x1620 --format png --no-apply
@@ -45,20 +45,6 @@ y = -0.06
 depth = "front"
 
 [[desktop.widgets.items]]
-id = "music-bars"
-kind = "visualizer"
-shape = "wave"
-bars = 64
-length = 760.0
-height = 150.0
-
-[desktop.widgets.items.place]
-anchor = "bottom"
-x = 0.0
-y = -0.16
-depth = "front"
-
-[[desktop.widgets.items]]
 id = "music-clock"
 kind = "clock"
 face = "dot-matrix"
@@ -85,7 +71,6 @@ defaults_version = 1
 enabled = [
   "dock",
   "desktop-now-playing",
-  "desktop-visualizers",
   "desktop-clocks",
   "wallpaper-generator",
 ]

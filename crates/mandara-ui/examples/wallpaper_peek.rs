@@ -56,43 +56,6 @@ fn main() {
         println!("  of which clear + copy: {:.2} ms", t.elapsed().as_secs_f64() * 1000.0 / FRAMES as f64);
         return;
     }
-    if mode == "widget-bench" {
-        // Cost of one plane-visualizer frame per shape at 3840 × 2160 @ 1.5
-        // (clear + paint + the copy into a shared-memory-sized buffer), and
-        // of one system-monitor sample.
-        use mandara_config::desktop_widgets::{PlaneVisualizer, VisualizerShape};
-        use mandara_ui::backdrop::widgets::{sysmon, visualizer};
-        const FRAMES: u32 = 600;
-        const FPS: f64 = 30.0;
-        let k = 2160.0 / 1080.0;
-        let accent = mandara_theme::Color::oklch(0.75, 0.12, 200.0);
-        for (shape, angle) in [(VisualizerShape::Bars, -30.0), (VisualizerShape::Mirrored, 0.0), (VisualizerShape::Wave, 0.0), (VisualizerShape::Radial, 0.0)] {
-            let v = PlaneVisualizer { shape, angle, ..PlaneVisualizer::default() };
-            let g = visualizer::Geometry::new(&v, k);
-            let (w, h) = (g.size.0.ceil() as u32, g.size.1.ceil() as u32);
-            let mut pm = tiny_skia::Pixmap::new(w, h).expect("plane");
-            let mut shm = vec![0u8; pm.data().len()];
-            let mut painter = visualizer::Painter::default();
-            let t = std::time::Instant::now();
-            for i in 0..FRAMES {
-                let bands: Vec<f32> = (0..32).map(|b| ((i + b) % 17) as f32 / 17.0).collect();
-                pm.fill(tiny_skia::Color::TRANSPARENT);
-                painter.frame(&mut pm.as_mut(), &g, &bands, accent, 1.0);
-                shm.copy_from_slice(pm.data());
-            }
-            let ms = t.elapsed().as_secs_f64() * 1000.0 / FRAMES as f64;
-            println!("{shape:?} plane {w}x{h} ({:.2} MiB/buffer): {ms:.3} ms/frame → {:.2}% of one core at 30 fps", (w * h * 4) as f64 / 1048576.0, ms * FPS / 10.0);
-        }
-        let mut s = sysmon::Sampler::new();
-        let mut wants = sysmon::Wants::default();
-        wants.add(&mandara_config::desktop_widgets::MonitorRow::ALL);
-        let t = std::time::Instant::now();
-        for _ in 0..100 {
-            s.sample(wants, std::time::Instant::now());
-        }
-        println!("system monitor sample (all rows): {:.3} ms", t.elapsed().as_secs_f64() * 10.0);
-        return;
-    }
     if mode == "preview" {
         // Offscreen only: the software painters with a sample date line.
         let size = args.get(2).map(String::as_str).unwrap_or("3840x2160@1.5");

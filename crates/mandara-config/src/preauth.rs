@@ -32,7 +32,7 @@ pub struct Widgets {
 
 /// Only kinds that render without personal files, accounts or actions.
 pub fn supported(kind: &WidgetKind) -> bool {
-    matches!(kind, WidgetKind::Clock(_) | WidgetKind::Date(_) | WidgetKind::Weather(_) | WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Progress(_) | WidgetKind::Sky(_) | WidgetKind::Decoration(_) | WidgetKind::Palette(_))
+    matches!(kind, WidgetKind::Clock(_) | WidgetKind::Date(_) | WidgetKind::Weather(_) | WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Sky(_) | WidgetKind::Palette(_))
 }
 
 /// Copy appearance and public text while removing private data and output bindings.
@@ -74,16 +74,16 @@ mod tests {
     use crate::desktop_widgets::*;
 
     #[test]
-    fn copied_decorations_keep_the_text_the_user_chose_to_make_public() {
-        let source = DesktopWidget { kind: WidgetKind::Decoration(crate::desktop_widgets::Decoration { text: "Welcome home".into(), ..Default::default() }), ..Default::default() };
+    fn copied_public_clocks_keep_the_header_the_user_chose_to_make_public() {
+        let source = DesktopWidget { kind: WidgetKind::Clock(ClockWidget { look: Look { header: "Welcome home".into(), ..Look::default() }, ..Default::default() }), ..Default::default() };
         let copy = copy(&source).unwrap();
-        assert!(matches!(copy.kind, WidgetKind::Decoration(d) if d.text == "Welcome home"));
+        assert!(matches!(copy.kind, WidgetKind::Clock(c) if c.look.header == "Welcome home"));
     }
 
     /// Public copies reject personal content and strip agenda events without changing the desktop original.
     #[test]
     fn private_and_active_widgets_are_not_public_decorations() {
-        for kind in [WidgetKind::Note(NoteWidget::default()), WidgetKind::Todo(TodoWidget::default()), WidgetKind::Media(MediaWidget::default()), WidgetKind::Photo(PhotoWidget::default())] {
+        for kind in [WidgetKind::Fetch(FetchWidget::default()), WidgetKind::Media(MediaWidget::default()), WidgetKind::Github(GithubWidget::default())] {
             assert!(copy(&DesktopWidget { kind, ..Default::default() }).is_none());
         }
         let source = DesktopWidget { kind: WidgetKind::Date(crate::widget_kinds::DateWidget { layout: crate::widget_kinds::DateLayout::Agenda, event_dots: true, ..Default::default() }), ..Default::default() };

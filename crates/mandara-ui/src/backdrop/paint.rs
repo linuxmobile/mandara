@@ -414,11 +414,8 @@ fn sfnt_default_weight(data: &[u8], index: u32) -> Option<u16> {
     })
 }
 
-fn digit_font<'a>(style: ClockStyle, fonts: &'a FontNames, size: f32, text: &mut TextPainter) -> Font<'a> {
-    let (family, weight) = match style {
-        ClockStyle::Stacked => (fonts.display.as_str(), 700),
-        ClockStyle::Classic => (fonts.display.as_str(), 300),
-    };
+fn digit_font<'a>(_style: ClockStyle, fonts: &'a FontNames, size: f32, text: &mut TextPainter) -> Font<'a> {
+    let (family, weight) = (fonts.display.as_str(), 300);
     Font { family, size, weight: shown_weight(text, family, weight), tabular: true, tracking: 0.0 }
 }
 
