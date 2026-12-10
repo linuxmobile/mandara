@@ -331,14 +331,14 @@ pub const LOOKS: [LookDef; 19] = [
     LookDef {
         id: "montaza-crimson",
         name: "Montaza Crimson",
-        blurb: "Bold palace red: a framed spectrum box, an Arabic clock and calligraphy.",
+        blurb: "Bold palace red: a framed spectrum box, a classic clock and calligraphy.",
         seed: (0.58, 0.19, 25.0),
         variant: SchemeVariant::Vibrant,
         bar: plain(BarLayout::ContiguousIsland, BarPosition::Top, false, 1.0),
         display_font: "Cairo",
         radius_scale: 0.85,
         visualizer: LookVisualizer::Framed,
-        clock: Some((ClockFace::Arabic, Anchor::Center)),
+        clock: Some((ClockFace::Classic, Anchor::Center)),
         decoration: Some("المندرة"),
         components: ComponentPreset::Expressive,
         ..KEEP

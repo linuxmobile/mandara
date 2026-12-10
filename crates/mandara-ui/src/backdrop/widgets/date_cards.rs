@@ -4,7 +4,7 @@ use chrono::{Datelike as _, NaiveDate};
 use mandara_config::widget_kinds::{DateLayout, DateWidget};
 
 use super::layout::{InkRole, Mark, MarkKind, Measure, face, style};
-use super::lingo::{HijriDate, Lingo};
+use super::lingo::Lingo;
 
 /// Reference geometry at 1080 px. All lengths scale with the placement.
 const WIDTH: f32 = 360.0;
@@ -41,7 +41,7 @@ fn month_days(today: NaiveDate) -> impl Iterator<Item = NaiveDate> {
 
 #[allow(clippy::too_many_arguments)]
 /// Build date-card geometry from the supplied date, calendar and language.
-pub fn layout(w: &DateWidget, today: NaiveDate, l: &Lingo, hijri: Option<HijriDate>, week_start: u32, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+pub fn layout(w: &DateWidget, today: NaiveDate, l: &Lingo, week_start: u32, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
     let mut out = Vec::new();
     if w.layout == DateLayout::MoonCalendar {
         let width = CELL * COLUMNS as f32 * k;
@@ -64,11 +64,7 @@ pub fn layout(w: &DateWidget, today: NaiveDate, l: &Lingo, hijri: Option<HijriDa
         }
         return out;
     }
-    let hijri_only = l.calendar == mandara_config::desktop_widgets::Calendar::Hijri;
-    let (day, month, year) = match hijri.filter(|_| hijri_only) {
-        Some((year, month, day)) => (l.hijri_digits(day), l.hijri_month(month), l.hijri_digits(year)),
-        None => (l.digits(today.day().to_string()), l.date(&today, "%b"), l.digits(today.year().to_string())),
-    };
+    let (day, month, year) = (l.digits(today.day().to_string()), l.date(&today, "%b"), l.digits(today.year().to_string()));
     if w.layout == DateLayout::Ticket {
         let split = WIDTH * 0.65 * k;
         let steps = (HEIGHT / PERF_PITCH) as usize;
@@ -102,12 +98,6 @@ pub fn layout(w: &DateWidget, today: NaiveDate, l: &Lingo, hijri: Option<HijriDa
             label(&mut out, value, w, font_size, x + side / 2.0, (HEIGHT * k - h) / 2.0, if hero { InkRole::OnAccent } else { InkRole::OnPlate }, m);
         }
     }
-    if !hijri_only && l.calendar.hijri() && let Some(h) = hijri {
-            let value = l.hijri_full(h);
-            let measured = m.measure(&value, &style(w.look.font, SMALL * k, face::MEDIUM)).0;
-            let size = SMALL * k * (WIDTH * k / measured.max(1.0)).min(1.0);
-            label(&mut out, value, w, size, WIDTH * k / 2.0, (HEIGHT + GAP) * k, InkRole::Fg, m);
-    }
     out
 }
 
@@ -118,11 +108,11 @@ mod tests {
 
     #[test]
     fn moon_calendar_has_the_real_number_of_dates() {
-        let l = Lingo::of(&Default::default(), false, None);
+        let l = Lingo::of(&Default::default(), false);
         for (year, month, count) in [(2024, 2, 29), (2025, 2, 28), (2026, 4, 30), (2026, 12, 31)] {
             let today = NaiveDate::from_ymd_opt(year, month, 1).unwrap();
             assert_eq!(month_days(today).count(), count);
-            let marks = layout(&DateWidget { layout: DateLayout::MoonCalendar, ..Default::default() }, today, &l, None, 0, 1.0, &mut Fixed);
+            let marks = layout(&DateWidget { layout: DateLayout::MoonCalendar, ..Default::default() }, today, &l, 0, 1.0, &mut Fixed);
             assert_eq!(marks.iter().filter(|m| matches!(m.kind, MarkKind::Text { .. })).count(), count + 1);
             assert!(marks.iter().all(|m| { let b = m.bounds(); [b.0, b.1, b.2, b.3].into_iter().all(f32::is_finite) }));
         }
@@ -130,23 +120,19 @@ mod tests {
 
     #[test]
     fn perpetual_cards_keep_both_digits_of_the_day() {
-        let l = Lingo::of(&mandara_config::desktop_widgets::TextOptions { language: "en".into(), ..Default::default() }, false, None);
-        let marks = layout(&DateWidget { layout: DateLayout::Perpetual, ..Default::default() }, NaiveDate::from_ymd_opt(2026, 11, 29).unwrap(), &l, None, 0, 1.0, &mut Fixed);
+        let l = Lingo::of(&mandara_config::desktop_widgets::TextOptions { language: "en".into(), ..Default::default() }, false);
+        let marks = layout(&DateWidget { layout: DateLayout::Perpetual, ..Default::default() }, NaiveDate::from_ymd_opt(2026, 11, 29).unwrap(), &l, 0, 1.0, &mut Fixed);
         assert!(marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "29")));
     }
     #[test]
     fn date_cards_follow_the_selected_calendar() {
         use mandara_config::desktop_widgets::{Calendar, TextOptions};
         let today = NaiveDate::from_ymd_opt(2026, 11, 4).unwrap();
-        let hijri = super::super::lingo::hijri_of(today);
         for layout_kind in [DateLayout::Ticket, DateLayout::Perpetual] {
             let w = DateWidget { layout: layout_kind, ..Default::default() };
-            for calendar in [Calendar::Hijri, Calendar::Both] {
-                let l = Lingo::of(&TextOptions { calendar, language: "en".into(), hijri_in_arabic: false, ..Default::default() }, false, None);
-                let marks = layout(&w, today, &l, Some(hijri), 0, 1.0, &mut Fixed);
-                let expected = if calendar == Calendar::Hijri { l.hijri_month(hijri.1) } else { l.hijri_full(hijri) };
-                assert!(marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == &expected)));
-            }
+            let l = Lingo::of(&TextOptions { calendar: Calendar::Gregorian, language: "en".into(), ..Default::default() }, false);
+            let marks = layout(&w, today, &l, 0, 1.0, &mut Fixed);
+            assert!(marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "Nov")), "{layout_kind:?}");
         }
     }
 

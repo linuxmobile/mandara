@@ -59,10 +59,9 @@ use tiny_skia::Pixmap;
 
 use self::draw::{Inks, Measurer, Style};
 use self::layout::{ClockStrings, Composition, MonitorLine};
-use self::lingo::{HijriDate, Lingo};
+use self::lingo::Lingo;
 use crate::backdrop::paint::FontNames;
 use crate::lock::paint::TextPainter;
-use crate::widgets::clock::arabic_numerals;
 use crate::widgets::system::format_bytes;
 
 /// Plane index of widget `i`'s static plane (its live plane is the next).
@@ -129,9 +128,6 @@ pub struct WidgetScene {
     pub moving: Option<String>,
     /// The theme's surface (widget plates).
     pub surface: Color,
-    /// Today's Hijri date (the day begins at Maghrib), while a widget may
-    /// show it.
-    pub hijri: Option<HijriDate>,
     /// The weather in full, while a weather widget shows.
     pub forecast: Option<Forecast>,
     /// The World clock plugin's cities (a world clock widget without its
@@ -239,14 +235,11 @@ pub struct ScreenInfo {
 }
 
 /// Today's prayer times: name (catalog key), Arabic name, time; tomorrow's
-/// Fajr and today's Hijri date.
+/// Fajr.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PrayerInfo {
     pub times: Vec<(&'static str, &'static str, chrono::NaiveTime)>,
     pub tomorrow_fajr: chrono::NaiveTime,
-    /// Today's Hijri date (the day turns at Maghrib); the widget writes it
-    /// in its own language, digits and calendar.
-    pub hijri: Option<lingo::HijriDate>,
     /// The plugin's own language (`None`: the interface's).
     pub lang: Option<mandara_i18n::Lang>,
 }
@@ -404,7 +397,6 @@ impl Default for WidgetScene {
             rtl: false,
             moving: None,
             surface: Color::oklch(0.22, 0.02, 250.0),
-            hijri: None,
             forecast: None,
             world_cities: Vec::new(),
             week_start: 0,
@@ -455,14 +447,13 @@ const IDLE_LONG_EVERY: u32 = 4;
 
 impl WidgetScene {
     /// A scene for previews and Studio's gallery: `items` with example
-    /// weather, today's Hijri date, the default world cities and the
-    /// information widgets' examples ([`gallery::info`]; nothing is read).
+    /// weather, the default world cities and the information widgets'
+    /// examples ([`gallery::info`]; nothing is read).
     pub fn preview(items: Vec<DesktopWidget>) -> Self {
         let today = Local::now().date_naive();
         let mut scene = Self {
             items,
             weather: Some(("sun", "23°".into())),
-            hijri: Some(lingo::hijri_of(today)),
             forecast: Some(texts::sample_forecast(today)),
             world_cities: mandara_services::world_clock::DEFAULT_CITIES.iter().map(|c| c.to_string()).collect(),
             rtl: mandara_i18n::language().is_rtl(),
@@ -786,11 +777,10 @@ pub fn greeting(hour: u32) -> &'static str {
 }
 
 /// Every string of a clock at `now`, in the clock's language, digits and
-/// calendar (`hijri`: today's Hijri date).
+/// calendar.
 #[allow(clippy::too_many_arguments)]
-pub fn clock_strings(now: &DateTime<Local>, c: &ClockWidget, h24: bool, weather: Option<&(&'static str, String)>, hijri: Option<HijriDate>, ui_rtl: bool, week_start: u32) -> ClockStrings {
-    let probe = Lingo::of(&c.locale, ui_rtl, None);
-    let l = Lingo { eastern: c.eastern(probe.arabic()), ..probe };
+pub fn clock_strings(now: &DateTime<Local>, c: &ClockWidget, h24: bool, weather: Option<&(&'static str, String)>, ui_rtl: bool, week_start: u32) -> ClockStrings {
+    let l = Lingo::of(&c.locale, ui_rtl);
     let (h, m, s) = (now.hour(), now.minute(), now.second());
     let h12 = match h % HALF_DAY {
         0 => HALF_DAY,
@@ -802,12 +792,7 @@ pub fn clock_strings(now: &DateTime<Local>, c: &ClockWidget, h24: bool, weather:
     let minutes = format!("{m:02}");
     let date = now.date_naive();
     let secs = now.num_seconds_from_midnight() as f32;
-    // The Hijri calendar alone names its own day and month.
-    let hijri_only = c.locale.calendar == mandara_config::desktop_widgets::Calendar::Hijri;
-    let (day, month) = match hijri.filter(|_| hijri_only) {
-        Some(hd) => (l.hijri_digits(hd.2), l.hijri_month(hd.1)),
-        None => (l.digits(date.day().to_string()), l.date(&date, "%B")),
-    };
+    let (day, month) = (l.digits(date.day().to_string()), l.date(&date, "%B"));
     ClockStrings {
         time: l.digits(format!("{hours}:{minutes}")),
         hours: l.digits(hours),
@@ -818,14 +803,8 @@ pub fn clock_strings(now: &DateTime<Local>, c: &ClockWidget, h24: bool, weather:
         weekday_short: l.date(&date, "%a"),
         day,
         month,
-        numeric_date: match hijri.filter(|_| c.locale.calendar.hijri()) {
-            Some((_, hm, hd)) if hijri_only => {
-                let s = format!("{hd:02}/{hm:02}");
-                if l.hijri_in_arabic { arabic_numerals(&s) } else { l.digits(s) }
-            }
-            _ => lingo::dated(&l, &date, tk("%d/%m"), hijri, face_separator()),
-        },
-        day_month: lingo::dated(&l, &date, tk("%-d %B"), hijri, face_separator()),
+        numeric_date: lingo::dated(&l, &date, tk("%d/%m")),
+        day_month: lingo::dated(&l, &date, tk("%-d %B")),
         greeting: c.phrases.get(greeting_slot(h)).map(|p| p.trim()).filter(|p| !p.is_empty()).map_or_else(|| l.word(greeting(h)), str::to_string),
         weather: if c.weather { weather.map(|(i, temp)| (*i, l.digits(temp.clone()))) } else { None },
         hour_fraction: (m as f32 * 60.0 + s as f32) / SECONDS_PER_HOUR,
@@ -843,7 +822,6 @@ pub fn clock_strings(now: &DateTime<Local>, c: &ClockWidget, h24: bool, weather:
         month_short: l.date(&date, "%b"),
         month_number: l.digits(format!("{:02}", date.month())),
         day_part: l.word(day_part(h)),
-        hijri: hijri.map(|hd| l.hijri_full(hd)).unwrap_or_default(),
         moon_phase: sky::moon_phase(now.timestamp()),
         week: week_of(&l, date, week_start),
     }
@@ -878,11 +856,6 @@ const DECORATION_ALIGN: f32 = 0.5;
 /// The hours an analog dial numbers: the quarters.
 const ANALOG_NUMBERS: [&str; 4] = ["12", "3", "6", "9"];
 
-/// What joins two dates on one line.
-fn face_separator() -> &'static str {
-    layout::SEPARATOR
-}
-
 /// Full scale of the thermal arcs: degrees Celsius and fan RPM.
 const TEMP_SCALE_C: f32 = 100.0;
 /// The label plane's key covers this many GPUs' readings (four bits each),
@@ -912,7 +885,7 @@ fn percent(v: f32) -> String {
 /// The monitor's rows for the current reading (rows without a reading are
 /// left out once the sampler has had a full sample).
 pub fn monitor_lines(w: &MonitorWidget, s: Option<&sysmon::Sampler>, units: Units, ui_rtl: bool) -> Vec<MonitorLine> {
-    let l = Lingo::of(&w.locale, ui_rtl, None);
+    let l = Lingo::of(&w.locale, ui_rtl);
     let r = s.map(|s| &s.reading);
     let settled = s.is_some_and(|s| s.samples >= 2);
     let dash = || "—".to_string();
@@ -1070,7 +1043,7 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, sampler
     let mut m = Measurer { text, fonts: &fonts };
     let (comp, own_turn) = match &w.kind {
         WidgetKind::Clock(c) => {
-            let s = clock_strings(now, c, scene.h24, scene.weather.as_ref(), scene.hijri, scene.rtl, scene.week_start);
+            let s = clock_strings(now, c, scene.h24, scene.weather.as_ref(), scene.rtl, scene.week_start);
             (layout::clock(c, &s, k, align, s.rtl, &mut m), 0.0)
         }
         WidgetKind::Monitor(mw) => {
@@ -1091,7 +1064,7 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, sampler
         WidgetKind::Weather(ww) => {
             use mandara_config::desktop_widgets::WeatherLayout;
             let s = texts::weather(ww, scene, now);
-            let l = Lingo::of(&ww.locale, scene.rtl, None);
+            let l = Lingo::of(&ww.locale, scene.rtl);
             let comp = match ww.layout {
                 WeatherLayout::Sentence => {
                     let text = scene.forecast.as_ref().map(|f| weather_more::sentence(ww, f, &l)).unwrap_or_default();
@@ -1109,50 +1082,50 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, sampler
             let s = texts::countdown(c, scene, now);
             (layout::countdown(c, &s, k, align, &mut m), 0.0)
         }
-        WidgetKind::Progress(p) => (progress::progress(p, now, &Lingo::of(&p.locale, scene.rtl, None), scene.week_start, k, align, &mut m), 0.0),
-        WidgetKind::Todo(t) => (productive::todo(t, &scene.data.todos, &scene.data.lists, &Lingo::of(&t.locale, scene.rtl, None), k, &mut m), 0.0),
-        WidgetKind::Note(n) => (productive::note(n, &scene.data.notes, &Lingo::of(&n.locale, scene.rtl, None), k, &mut m), 0.0),
+        WidgetKind::Progress(p) => (progress::progress(p, now, &Lingo::of(&p.locale, scene.rtl), scene.week_start, k, align, &mut m), 0.0),
+        WidgetKind::Todo(t) => (productive::todo(t, &scene.data.todos, &scene.data.lists, &Lingo::of(&t.locale, scene.rtl), k, &mut m), 0.0),
+        WidgetKind::Note(n) => (productive::note(n, &scene.data.notes, &Lingo::of(&n.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::Pomodoro(p) => {
             let state = scene.data.pomodoro.clone().unwrap_or_else(PomodoroState::idle);
-            (productive::pomodoro(p, &state, now, &Lingo::of(&p.locale, scene.rtl, None), k, &mut m), 0.0)
+            (productive::pomodoro(p, &state, now, &Lingo::of(&p.locale, scene.rtl), k, &mut m), 0.0)
         }
-        WidgetKind::Quote(q) => (productive::quote(q, now, scene.data.turns.get(&w.id).copied().unwrap_or(0), &Lingo::of(&q.locale, scene.rtl, None), k, align, &mut m), 0.0),
-        WidgetKind::Date(d) => (datecal::date_widget(d, &scene.data.events, now, &Lingo::of(&d.locale, scene.rtl, None), scene.hijri, scene.week_start, scene.h24, k, align, &mut m), 0.0),
-        WidgetKind::Sky(sk) => (skyview::sky_widget(sk, scene.data.place, now, &Lingo::of(&sk.locale, scene.rtl, None), scene.h24, k, align, &mut m), 0.0),
+        WidgetKind::Quote(q) => (productive::quote(q, now, scene.data.turns.get(&w.id).copied().unwrap_or(0), &Lingo::of(&q.locale, scene.rtl), k, align, &mut m), 0.0),
+        WidgetKind::Date(d) => (datecal::date_widget(d, &scene.data.events, now, &Lingo::of(&d.locale, scene.rtl), scene.week_start, scene.h24, k, align, &mut m), 0.0),
+        WidgetKind::Sky(sk) => (skyview::sky_widget(sk, scene.data.place, now, &Lingo::of(&sk.locale, scene.rtl), scene.h24, k, align, &mut m), 0.0),
         WidgetKind::Profile(p) => {
             let me = scene.data.me.clone().unwrap_or_else(|| MeInfo { name: String::new(), login: String::new(), host: String::new(), uptime_s: 0, avatar: None, dnd: false });
-            (identity::profile(p, &me, &Lingo::of(&p.locale, scene.rtl, None), k, &mut m), 0.0)
+            (identity::profile(p, &me, &Lingo::of(&p.locale, scene.rtl), k, &mut m), 0.0)
         }
-        WidgetKind::Shortcuts(sw) => (identity::shortcuts(sw, scene.data.tiles.get(&w.id).map(Vec::as_slice).unwrap_or_default(), &Lingo::of(&sw.locale, scene.rtl, None), k, &mut m), 0.0),
+        WidgetKind::Shortcuts(sw) => (identity::shortcuts(sw, scene.data.tiles.get(&w.id).map(Vec::as_slice).unwrap_or_default(), &Lingo::of(&sw.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::Toggles(tw) => {
             let states: Vec<(String, bool)> = toggle_ids(tw).into_iter().filter_map(|id| scene.data.toggles.iter().find(|(t, _)| *t == id).cloned()).collect();
-            (identity::toggles(tw, &states, &Lingo::of(&tw.locale, scene.rtl, None), k, &mut m), 0.0)
+            (identity::toggles(tw, &states, &Lingo::of(&tw.locale, scene.rtl), k, &mut m), 0.0)
         }
         WidgetKind::Sliders(sw) => {
             let wanted = if sw.levels.is_empty() { vec!["volume".to_string(), "brightness".to_string()] } else { sw.levels.clone() };
             let levels: Vec<(String, f32)> = wanted.into_iter().filter_map(|id| scene.data.levels.iter().find(|(t, _)| *t == id).cloned()).collect();
-            (identity::sliders(sw, &levels, &Lingo::of(&sw.locale, scene.rtl, None), k, &mut m), 0.0)
+            (identity::sliders(sw, &levels, &Lingo::of(&sw.locale, scene.rtl), k, &mut m), 0.0)
         }
-        WidgetKind::Palette(pw) => (identity::palette(pw, &scene.data.palette, &Lingo::of(&pw.locale, scene.rtl, None), k, &mut m), 0.0),
+        WidgetKind::Palette(pw) => (identity::palette(pw, &scene.data.palette, &Lingo::of(&pw.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::Pet(pw) => {
             let poked = scene.data.poked.get(&w.id).map(|at| now.timestamp_millis() - at).filter(|d| (0..fun::POKE_MS).contains(d));
             (fun::pet(pw, now, poked, scene.active_audio(), k, &mut m), 0.0)
         }
         WidgetKind::Bubbles(b) => (fun::bubbles(b, now, k), 0.0),
-        WidgetKind::Photo(p) => (fun::photo(p, scene.data.pictures.get(&w.id), if p.folder.trim().is_empty() { "~/Pictures" } else { p.folder.trim() }, &Lingo::of(&Default::default(), scene.rtl, None), k, &mut m), 0.0),
-        WidgetKind::Sticker(st) => (fun::sticker(st, scene.data.pictures.get(&w.id), &Lingo::of(&Default::default(), scene.rtl, None), k, &mut m), 0.0),
-        WidgetKind::Media(mw) => (media_view::media(mw, scene.data.media.as_ref(), now, &Lingo::of(&mw.locale, scene.rtl, None), k, &mut m), 0.0),
+        WidgetKind::Photo(p) => (fun::photo(p, scene.data.pictures.get(&w.id), if p.folder.trim().is_empty() { "~/Pictures" } else { p.folder.trim() }, &Lingo::of(&Default::default(), scene.rtl), k, &mut m), 0.0),
+        WidgetKind::Sticker(st) => (fun::sticker(st, scene.data.pictures.get(&w.id), &Lingo::of(&Default::default(), scene.rtl), k, &mut m), 0.0),
+        WidgetKind::Media(mw) => (media_view::media(mw, scene.data.media.as_ref(), now, &Lingo::of(&mw.locale, scene.rtl), k, &mut m), 0.0),
         // The machine is read once in the background. Until then show the
         // loading empty state — skipping the plane made `desktop_widgets`
         // count the item while nothing appeared on the desktop (#268).
         WidgetKind::Fetch(f) => {
-            let l = Lingo::of(&f.locale, scene.rtl, None);
+            let l = Lingo::of(&f.locale, scene.rtl);
             match scene.data.fetch.as_ref() {
                 Some(info) => (info::fetch(f, info, &scene.data.palette, &l, k, &mut m), 0.0),
                 None => (empty::layout(&info::fetch_waiting(), f.look.font, &l, k, &mut m), 0.0),
             }
         }
-        WidgetKind::ScreenTime(st) => (info::screen_time(st, scene.data.screen.as_ref(), &Lingo::of(&st.locale, scene.rtl, None), k, &mut m), 0.0),
+        WidgetKind::ScreenTime(st) => (info::screen_time(st, scene.data.screen.as_ref(), &Lingo::of(&st.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::Prayer(p) => {
             let l = Lingo::of_plugin(&p.locale, scene.rtl, plugin);
             match scene.data.prayer.as_ref() {
@@ -1161,16 +1134,16 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, sampler
                 None => (empty::layout(&info::prayer_off(), p.look.font, &l, k, &mut m), 0.0),
             }
         }
-        WidgetKind::Search(sw) => (info::search(sw, &Lingo::of(&sw.locale, scene.rtl, None), k, &mut m), 0.0),
+        WidgetKind::Search(sw) => (info::search(sw, &Lingo::of(&sw.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::Glance(g) => {
             let gi = scene.data.glance.clone().unwrap_or(GlanceInfo { icon: "clock", text: String::new(), action: None });
-            (info::glance(g, &gi, scene.weather.as_ref(), now, &Lingo::of(&g.locale, scene.rtl, None), k, align, &mut m), 0.0)
+            (info::glance(g, &gi, scene.weather.as_ref(), now, &Lingo::of(&g.locale, scene.rtl), k, align, &mut m), 0.0)
         }
-        WidgetKind::Github(gw) => (feeds::github(gw, &w.id, scene.data.github.get(&w.id).unwrap_or(&Feed::default()), &Lingo::of(&gw.locale, scene.rtl, None), k, &mut m), 0.0),
-        WidgetKind::Currency(cw) => (feeds::currency(cw, &w.id, scene.data.rates.get(&w.id).unwrap_or(&Feed::default()), &Lingo::of(&cw.locale, scene.rtl, None), k, &mut m), 0.0),
-        WidgetKind::AiUsage(aw) => (feeds::ai_usage(aw, &w.id, scene.data.ai_usage.get(&w.id).unwrap_or(&Feed::default()), &Lingo::of(&aw.locale, scene.rtl, None), k, &mut m), 0.0),
-        WidgetKind::Games(gw) => (feeds::games(gw, &scene.data.games, &Lingo::of(&gw.locale, scene.rtl, None), k, &mut m), 0.0),
-        WidgetKind::Notebook(n) => (productive::notebook(n, &scene.data.notes, &Lingo::of(&n.locale, scene.rtl, None), mandara_config::desktop_widgets::Sideways::Auto.clockwise(&w.place), k, &mut m), 0.0),
+        WidgetKind::Github(gw) => (feeds::github(gw, &w.id, scene.data.github.get(&w.id).unwrap_or(&Feed::default()), &Lingo::of(&gw.locale, scene.rtl), k, &mut m), 0.0),
+        WidgetKind::Currency(cw) => (feeds::currency(cw, &w.id, scene.data.rates.get(&w.id).unwrap_or(&Feed::default()), &Lingo::of(&cw.locale, scene.rtl), k, &mut m), 0.0),
+        WidgetKind::AiUsage(aw) => (feeds::ai_usage(aw, &w.id, scene.data.ai_usage.get(&w.id).unwrap_or(&Feed::default()), &Lingo::of(&aw.locale, scene.rtl), k, &mut m), 0.0),
+        WidgetKind::Games(gw) => (feeds::games(gw, &scene.data.games, &Lingo::of(&gw.locale, scene.rtl), k, &mut m), 0.0),
+        WidgetKind::Notebook(n) => (productive::notebook(n, &scene.data.notes, &Lingo::of(&n.locale, scene.rtl), mandara_config::desktop_widgets::Sideways::Auto.clockwise(&w.place), k, &mut m), 0.0),
         WidgetKind::Visualizer(v) => {
             let geometry = visualizer::Geometry::new(v, k);
             (
@@ -1359,7 +1332,7 @@ pub fn step_static(host: &mut impl Planes, ws: &mut OutWidgets, o: &OutputCx<'_>
         };
         let skey = key((
             (cfg, tick, o.physical, o.scale120, wallpaper_key),
-            (scene.on_surface.to_rgba8(), scene.surface.to_rgba8(), o.primary.to_rgba8(), o.fonts, &scene.weather, &scene.hijri),
+            (scene.on_surface.to_rgba8(), scene.surface.to_rgba8(), o.primary.to_rgba8(), o.fonts, &scene.weather),
             (scene.h24, scene.rtl, mandara_i18n::language(), if matches!(w.kind, WidgetKind::Monitor(_)) { avail } else { None }),
             (cache_key::debug(&scene.units),scene.week_start),
             data_key(w, scene),
@@ -2094,13 +2067,14 @@ mod tests {
         use chrono::TimeZone as _;
         let now = Local.with_ymd_and_hms(2026, 8, 22, 0, 9, 5).unwrap();
         let c = ClockWidget { face: ClockFace::Superscript, ..Default::default() };
-        let s = clock_strings(&now, &c, false, None, None, false, 0);
+        let s = clock_strings(&now, &c, false, None, false, 0);
         assert_eq!((s.hours.as_str(), s.minutes.as_str(), s.time.as_str()), ("12", "09", "12:09"));
         assert_eq!(s.meridiem.as_deref(), Some("AM"));
-        let h24 = clock_strings(&now, &ClockWidget { locale: mandara_config::desktop_widgets::TextOptions { numerals: mandara_config::desktop_widgets::Numerals::EasternArabic, ..Default::default() }, ..c.clone() }, true, Some(&("sun", "23°".into())), None, false, 0);
-        assert_eq!(h24.time, "٠٠:٠٩");
+        // Western digits in every language, Eastern Arabic included.
+        let h24 = clock_strings(&now, &ClockWidget { locale: mandara_config::desktop_widgets::TextOptions { language: "ar".into(), ..Default::default() }, ..c.clone() }, true, Some(&("sun", "23°".into())), false, 0);
+        assert_eq!(h24.time, "00:09");
         assert!(h24.meridiem.is_none());
-        assert_eq!(h24.weather.as_ref().map(|w| w.1.as_str()), Some("٢٣°"));
+        assert_eq!(h24.weather.as_ref().map(|w| w.1.as_str()), Some("23°"));
         assert!((s.day_fraction - (9.0 * 60.0 + 5.0) / SECONDS_PER_DAY).abs() < 1e-6);
     }
 

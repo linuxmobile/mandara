@@ -32,9 +32,6 @@ pub const SAYINGS: &[Saying] = &[
     Saying { text: tk("You give but little when you give of your possessions. It is when you give of yourself that you truly give."), author: tk("Kahlil Gibran"), work: tk("The Prophet") },
     Saying { text: tk("Patience is man's refuge in times of despair, and his armor against misfortunes."), author: tk("Naguib Mahfouz"), work: tk("Khufu's Wisdom") },
     Saying { text: tk("Knowledge is like water and air: it is every citizen's right to enjoy it for free."), author: tk("Taha Hussein"), work: tk("quoted in Bahgory (2008)") },
-    Saying { text: tk("Patience is the key to relief."), author: tk("Arabic proverb"), work: "" },
-    Saying { text: tk("Whoever strives, succeeds."), author: tk("Arabic proverb"), work: "" },
-    Saying { text: tk("Time is like a sword; if you don't cut it, it'll cut you."), author: tk("Arabic proverb"), work: "" },
     // ── Greek & Roman ──
     Saying { text: tk("All men by nature desire to know."), author: tk("Aristotle"), work: tk("Metaphysics, Book I") },
     Saying { text: tk("For the things we have to learn before we can do, we learn by doing."), author: tk("Aristotle"), work: tk("Nicomachean Ethics, Book II") },

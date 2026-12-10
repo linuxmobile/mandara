@@ -315,7 +315,7 @@ mod tests {
 
     #[test]
     fn every_sky_lays_out_by_day_and_night() {
-        let l = Lingo::of(&Default::default(), false, None);
+        let l = Lingo::of(&Default::default(), false);
         for hour in [3, 12, 22] {
             let now = Local.with_ymd_and_hms(2026, 6, 15, hour, 30, 0).unwrap();
             for layout in [SkyLayout::SunArc, SkyLayout::Moon, SkyLayout::Globe] {

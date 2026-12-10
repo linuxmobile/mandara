@@ -14,8 +14,6 @@ Weather has its own **Public weather location** choice. The editor shows the coo
 
 Widgets reuse their desktop painters, with cached rendering away from the authentication thread. Their clocks refresh when the displayed time changes. An empty collection starts no painter and no weather service.
 
-Public Hijri dates change at local midnight. These screens do not read your private prayer location or sunset adjustments.
-
 <table>
 <tr>
 <td width="33%" valign="top"><img src="screenshots/greeter.webp" alt="Mandara Login in its Mandara design: a big clock, the avatar and a glass password field floating over glossy cyan, violet and pink ribbons, with the Mandara emblem above the keyboard pill" width="100%"/><br/><sub><b>Mandara Login</b>, the login manager: the <b>Mandara</b> design</sub></td>

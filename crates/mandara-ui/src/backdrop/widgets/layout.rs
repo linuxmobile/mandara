@@ -289,8 +289,7 @@ impl Composition {
 
 // ── Clock ────────────────────────────────────────────────────────────────
 
-/// Every string a clock face may show, formatted once per tick (localized,
-/// digits already converted when Eastern Arabic numerals are on).
+/// Every string a clock face may show, formatted once per tick (localized).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ClockStrings {
     pub hours: String,
@@ -333,8 +332,6 @@ pub struct ClockStrings {
     pub month_number: String,
     /// `Evening`.
     pub day_part: String,
-    /// The day in the Hijri calendar (`5 Jumada al-Awwal 1448`), when known.
-    pub hijri: String,
     /// The moon's age, 0 (new) … ½ (full) … 1.
     pub moon_phase: f32,
     /// This week's days (short names) from the week's first day, and
@@ -348,7 +345,7 @@ impl ClockStrings {
         let h12 = self.all_hours[(self.hour % 12) as usize].clone();
         Some(match token {
             "HH" => self.hours.clone(),
-            "H" => match self.hours.trim_start_matches(['0', '٠']) {
+            "H" => match self.hours.trim_start_matches('0') {
                 "" => self.hours.chars().last().map(String::from).unwrap_or_default(),
                 t => t.to_string(),
             },
@@ -368,7 +365,6 @@ impl ClockStrings {
             "year" => self.year.clone(),
             "greeting" => self.greeting.clone(),
             "daypart" => self.day_part.clone(),
-            "hijri" => self.hijri.clone(),
             _ => return None,
         })
     }
@@ -604,7 +600,7 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
     let px = |v: f32| v * k;
     let mut marks = Vec::new();
     match c.face {
-        ClockFace::Superscript | ClockFace::Stacked | ClockFace::Classic | ClockFace::Arabic => {
+        ClockFace::Superscript | ClockFace::Stacked | ClockFace::Classic => {
             let digits = style(role, px(SUPER_DIGITS), HEAVY);
             let (mut h_marks, (hw, hh)) = line(vec![run(&s.hours, digits.clone(), InkRole::Fg)], 0.0, 0.0, false, m);
             let (mut m_marks, (mw, _)) = line(vec![run(&s.minutes, digits, InkRole::Fg)], 0.0, 0.0, false, m);
@@ -1512,7 +1508,6 @@ pub(crate) mod tests {
             month_short: "Aug".into(),
             month_number: "08".into(),
             day_part: "Night".into(),
-            hijri: String::new(),
             moon_phase: 0.3,
             week: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].iter().map(|d| (d.to_string(), *d == "Sat")).collect(),
         }

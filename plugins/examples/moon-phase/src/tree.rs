@@ -73,12 +73,3 @@ impl Tree {
         ui::View { nodes: self.nodes, root, focus: focus.into() }
     }
 }
-
-/// `s` with Eastern Arabic digits when `eastern`.
-pub fn digits(s: &str, eastern: bool) -> String {
-    const EASTERN: [char; 10] = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    if !eastern {
-        return s.to_string();
-    }
-    s.chars().map(|c| c.to_digit(10).map_or(c, |d| EASTERN[d as usize])).collect()
-}

@@ -126,7 +126,7 @@ impl Host {
             let k = cache_key((
                 (content_key(w), widgets::data_key(w, &scene), tick),
                 (primary.to_rgba8(), scene.surface.to_rgba8(), scene.on_surface.to_rgba8(), &fonts, lang, physical),
-                (scene.h24, scene.rtl, scene.week_start, scene.units.is_imperial(), &scene.weather, &scene.hijri),
+                (scene.h24, scene.rtl, scene.week_start, scene.units.is_imperial(), &scene.weather),
             ));
             if self.layers.get(&w.id).is_some_and(|layer| layer.key == k) {
                 continue;

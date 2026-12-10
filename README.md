@@ -254,9 +254,9 @@ Lock and login screens match, with your wallpaper and ready-made looks.
 Put your day on your desktop with dozens of widgets, including clocks,
 events, weather, music, tasks and quick toggles. Give each
 widget a glass or solid plate in a circle, flower, scalloped or torn-paper
-shape, with a washi-tape or polaroid frame. Choose Western or Eastern Arabic
-digits, Gregorian or Hijri dates, and the language of day names. Turn on
-only the widget plugins you want, or add third-party ones.
+shape, with a washi-tape or polaroid frame. Choose the Gregorian date or
+none, and the language of day names. Turn on only the widget plugins you
+want, or add third-party ones.
 [Browse desktop widgets](docs/desktop.md#desktop-widgets).
 
 <table>
@@ -266,7 +266,7 @@ only the widget plugins you want, or add third-party ones.
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/screenshots/widgets-sky.webp" alt="A sky dashboard over the sea at golden hour: the sun's arc with sunrise and sunset rising over the horizon, a clock, a weather disc, the next hours as a temperature curve, tonight's moon and a day-and-night globe" width="100%"/><br/><sub><b>The sky</b>: the sun's arc, the moon, the globe and the weather, as one dashboard.</sub></td>
-<td width="50%" valign="top"><img src="docs/screenshots/widgets-arabic.webp" alt="Widgets in Arabic over desert dunes: a dot-matrix clock in Eastern Arabic digits with the Gregorian and Hijri dates, an orbit clock, a Hijri month, the weather in words, a countdown and a date tile on a scalloped plate" width="100%"/><br/><sub><b>Your language</b>: Eastern Arabic digits and the Hijri calendar.</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/widgets-arabic.webp" alt="Widgets in Arabic over desert dunes: a dot-matrix clock, an orbit clock, a month calendar, the weather in words, a countdown and a date tile on a scalloped plate" width="100%"/><br/><sub><b>Your language</b>: day and month names in Arabic.</sub></td>
 </tr>
 </table>
 

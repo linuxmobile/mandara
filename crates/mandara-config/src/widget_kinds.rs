@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::desktop_widgets::{Calendar, Look, PlateShape, TextOptions};
+use crate::desktop_widgets::{Look, PlateShape, TextOptions};
 
 /// Bounds and defaults (reference px at a 1080 px tall display unless
 /// noted).
@@ -732,16 +732,13 @@ pub enum PrayerLayout {
 #[serde(default)]
 pub struct PrayerWidget {
     pub layout: PrayerLayout,
-    /// Prayer names in Arabic whatever the widget's language.
-    pub arabic_names: bool,
     pub look: Look,
     pub locale: TextOptions,
 }
 
 impl Default for PrayerWidget {
     fn default() -> Self {
-        // A prayer widget dates the day by the Hijri calendar.
-        Self { layout: PrayerLayout::Ring, arabic_names: false, look: Look::default(), locale: TextOptions { calendar: Calendar::Hijri, ..TextOptions::default() } }
+        Self { layout: PrayerLayout::Ring, look: Look::default(), locale: TextOptions::default() }
     }
 }
 

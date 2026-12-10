@@ -42,8 +42,7 @@ fn digits(s: &ClockStrings) -> [u32; 4] {
 
 /// Lay out clock marks from the resolved time strings without starting a timer.
 pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
-    let probe = Lingo::of(&c.locale, s.rtl, None);
-    let l = Lingo { eastern: c.eastern(probe.arabic()), ..probe };
+    let l = Lingo::of(&c.locale, s.rtl);
     let mut marks = Vec::new();
     if c.face == ClockFace::Word {
         let font = style(c.look.font, WORD_SIZE * k, face::SEMIBOLD);
@@ -107,7 +106,7 @@ mod tests {
 
     #[test]
     fn phrases_roll_over_at_the_hour_and_midnight() {
-        let l = Lingo::of(&mandara_config::desktop_widgets::TextOptions { language: "en".into(), ..Default::default() }, false, None);
+        let l = Lingo::of(&mandara_config::desktop_widgets::TextOptions { language: "en".into(), ..Default::default() }, false);
         assert_eq!(phrase(9, 15, &l), "Quarter past Nine");
         assert_eq!(phrase(23, 59, &l), "Twelve o'clock");
         assert_eq!(phrase(12, 30, &l), "Half past Twelve");

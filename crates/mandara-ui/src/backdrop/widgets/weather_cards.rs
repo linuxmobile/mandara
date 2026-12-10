@@ -137,7 +137,7 @@ mod tests {
 
     #[test]
     fn unavailable_weather_has_no_invented_dial_reading() {
-        let l = Lingo::of(&Default::default(), false, None);
+        let l = Lingo::of(&Default::default(), false);
         for layout_id in [WeatherLayout::Ribbon, WeatherLayout::Thermometer, WeatherLayout::HumidityRose] {
             let w = WeatherWidget { layout: layout_id, ..Default::default() };
             let s = WeatherStrings { condition: "Weather unavailable".into(), ..Default::default() };
@@ -154,7 +154,7 @@ mod tests {
         for rtl in [false, true] {
             for layout_id in [WeatherLayout::Ribbon, WeatherLayout::Thermometer] {
                 let widget = WeatherWidget { layout: layout_id, ..Default::default() };
-                let language = Lingo::of(&widget.locale, rtl, None);
+                let language = Lingo::of(&widget.locale, rtl);
                 let strings = WeatherStrings { temp: "23°".into(), condition: "Cloudy".into(), place: "Alexandria".into(), rtl, ..Default::default() };
                 let marks = layout(&widget, &strings, Some(&forecast), &language, mandara_config::Units::default(), 1.0, &mut Fixed);
                 let text: Vec<_> = marks.iter().filter_map(|mark| match &mark.kind {

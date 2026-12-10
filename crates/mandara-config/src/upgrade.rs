@@ -28,13 +28,12 @@
 //!   chords the user's own compositor config binds are still skipped when
 //!   the drop-in is written.
 //!
-//! * **`[desktop.widgets] version`** — before version 1 a clock's digits
-//!   were Western unless `eastern_numerals` was set, the depth clock's pill
-//!   always showed Gregorian · Hijri, and widgets were set in the display
-//!   face. Since then each widget has its own numerals (following its
-//!   language by default), calendar and font (the widgets font by
-//!   default). An older list gets explicit values that show exactly what
-//!   it showed ([`crate::desktop_widgets::upgrade`]).
+//! * **`[desktop.widgets] version`** — before version 1 widgets were set
+//!   in the display face. Since then each widget has its own numerals,
+//!   calendar and font (the widgets font by default). An older list gets
+//!   explicit values ([`crate::desktop_widgets::upgrade`]); the removed
+//!   Eastern Arabic numerals and Hijri calendars read as Western and
+//!   Gregorian.
 //! * **`[wallpaper] depth_mask`** — before 0.5 the subject mask was
 //!   `auto`, `custom` (your masks only) or `off`. The depth effect is now
 //!   the `wallpaper-depth` plugin with two exclusive modes (hand-tuned or
@@ -298,8 +297,8 @@ disabled = ["notes"]
     }
 
     /// Widgets written before their numerals, calendar and font were
-    /// options show what they showed: Western digits even in Arabic, the
-    /// Eastern ones where asked for, the depth pill's two calendars.
+    /// options: Western digits (the removed Eastern choice included), a
+    /// Gregorian calendar (the removed Hijri choices included).
     #[test]
     fn old_widget_lists_keep_their_digits_calendars_and_faces() {
         use crate::desktop_widgets::{Calendar, FontRole, Numerals, WIDGETS_VERSION, WidgetKind};
@@ -308,15 +307,17 @@ disabled = ["notes"]
         let w = &cfg.desktop.widgets;
         assert_eq!(w.version, WIDGETS_VERSION);
         let WidgetKind::Clock(depth) = &w.items[0].kind else { panic!() };
-        assert_eq!((depth.locale.numerals, depth.locale.calendar, depth.look.font), (Numerals::Western, Calendar::Both, FontRole::Widgets));
+        assert_eq!((depth.locale.numerals, depth.locale.calendar, depth.look.font), (Numerals::Western, Calendar::Gregorian, FontRole::Widgets));
         let WidgetKind::Clock(c) = &w.items[1].kind else { panic!() };
-        assert_eq!((c.locale.numerals, c.locale.calendar), (Numerals::EasternArabic, Calendar::Gregorian));
+        assert_eq!((c.locale.numerals, c.locale.calendar), (Numerals::Western, Calendar::Gregorian));
         let WidgetKind::Monitor(m) = &w.items[2].kind else { panic!() };
         assert_eq!((m.locale.numerals, m.look.font), (Numerals::Western, FontRole::Mono), "a chosen face stays");
-        // Only the widgets: the calendar's own `eastern_numerals` is a
-        // different, current setting.
         let text = toml::to_string(&cfg.desktop.widgets).unwrap();
         assert!(!text.contains("eastern_numerals"), "the old key isn't written back");
+        // The removed spellings load as their fallbacks, never error.
+        let old_spellings: crate::desktop_widgets::DesktopWidgetsConfig = toml::from_str("[[items]]\nkind = \"clock\"\nface = \"arabic\"\n[items.locale]\nnumerals = \"eastern-arabic\"\ncalendar = \"both\"\n\n[[items]]\nkind = \"clock\"\nface = \"classic\"\n[items.locale]\ncalendar = \"hijri\"\n").unwrap();
+        assert_eq!(old_spellings.items[0].kind, WidgetKind::Clock(crate::desktop_widgets::ClockWidget { face: crate::desktop_widgets::ClockFace::Classic, locale: crate::desktop_widgets::TextOptions { numerals: Numerals::Western, calendar: Calendar::Gregorian, ..Default::default() }, ..Default::default() }));
+        assert_eq!(old_spellings.items[1].kind.locale().map(|l| l.calendar), Some(Calendar::Gregorian));
         let mut again = cfg.clone();
         assert!(!upgrade(&mut again), "runs once");
         // New widgets follow the language and the widgets font.

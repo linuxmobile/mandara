@@ -13,7 +13,7 @@ everything else.
 
 <table>
 <tr>
-<td width="33%" valign="top"><img src="screenshots/clock-agenda.webp" alt="Clock panel: the time with the week and day of the year, a month calendar with event dots, and the upcoming events from tomorrow on" width="100%"/><br/><sub><b>Clock and calendar</b> with ICS feeds, Hijri dates and an agenda</sub></td>
+<td width="33%" valign="top"><img src="screenshots/clock-agenda.webp" alt="Clock panel: the time with the week and day of the year, a month calendar with event dots, and the upcoming events from tomorrow on" width="100%"/><br/><sub><b>Clock and calendar</b> with ICS feeds and an agenda</sub></td>
 <td width="33%" valign="top"><img src="screenshots/world-clock.png" alt="World clock with a meeting planner" width="100%"/><br/><sub><b>World clock</b> and meeting planner</sub></td>
 <td width="33%" valign="top"><img src="screenshots/soundscapes.png" alt="Soundscapes: presets such as Corniche night and Rainy study, layers (waves, rain, wind, café murmur, fireplace and noise colours) each with its own volume, and a sleep timer" width="100%"/><br/><sub><b>Soundscapes</b>: mix ambient sounds for focus</sub></td>
 </tr>
@@ -141,10 +141,9 @@ selected day is ringed, and weekends and the neighbouring months' days are set
 apart.
 
 Pick a day to see its events. Today shows what's coming up, with the event in
-progress marked. You have optional ISO week numbers, Hijri dates (with Prayer
-times' adjustment), Eastern Arabic numerals and your weekend days (Studio →
-Date, time & location). The whole panel mirrors in Arabic. `calendar goto` and
-`calendar day` do the same from a script.
+progress marked. You have optional ISO week numbers and your weekend days
+(Studio → Date, time & location). The whole panel mirrors in Arabic. `calendar goto`
+and `calendar day` do the same from a script.
 
 You can subscribe to ICS feeds (`https://` / `webcal://`) or local `.ics` files
 and folders. Events show as dots in each calendar's colour and in the clock

@@ -51,9 +51,8 @@ const RING_W: f32 = 8.0;
 const LIST_W: f32 = 260.0;
 const SEARCH_H: f32 = 52.0;
 const TRACK_ALPHA: f32 = 0.18;
-/// The prayer widget's Gregorian date, and the separator between dates.
+/// The prayer widget's Gregorian date.
 const PRAYER_DATE: &str = "%-d %B";
-const DATE_SEP: &str = " · ";
 const TRACKING: f32 = 0.1;
 const SEPARATOR: &str = "·";
 /// Swatches in the fetch card's colour row (the palette's roles).
@@ -302,17 +301,15 @@ pub fn screen_time(w: &ScreenTimeWidget, s: Option<&ScreenInfo>, l: &Lingo, k: f
     c
 }
 
-/// The name of a prayer in the widget's words (or Arabic).
-/// The prayer widget's date line in its own language, digits and calendar
-/// (Hijri with the year, Gregorian, both, or none).
-fn prayer_date(p: &PrayerInfo, now: &DateTime<Local>, l: &Lingo) -> String {
-    let g = l.calendar.gregorian().then(|| l.date(&now.date_naive(), PRAYER_DATE));
-    let h = l.calendar.hijri().then_some(p.hijri).flatten().map(|h| l.hijri_full(h));
-    [g, h].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(DATE_SEP)
+/// The prayer widget's date line in its own language and calendar
+/// (Gregorian, or none).
+fn prayer_date(now: &DateTime<Local>, l: &Lingo) -> String {
+    if l.calendar.gregorian() { l.date(&now.date_naive(), PRAYER_DATE) } else { String::new() }
 }
 
-fn prayer_name(p: &PrayerInfo, i: usize, arabic: bool, l: &Lingo) -> String {
-    if arabic { p.times[i].1.to_string() } else { l.word(p.times[i].0) }
+/// The name of a prayer in the widget's words.
+fn prayer_name(p: &PrayerInfo, i: usize, l: &Lingo) -> String {
+    l.word(p.times[i].0)
 }
 
 /// The next prayer: its name and time and the time to it, in a ring of
@@ -324,8 +321,8 @@ pub fn prayer(w: &PrayerWidget, p: &PrayerInfo, now: &DateTime<Local>, l: &Lingo
     // The next prayer (Sunrise is a marker, not a prayer), else tomorrow's Fajr.
     let next = p.times.iter().position(|(key, _, time)| *key != tk("Sunrise") && *time > t);
     let (next_name, next_time, mins) = match next {
-        Some(i) => (prayer_name(p, i, w.arabic_names, l), p.times[i].2, (p.times[i].2 - t).num_minutes()),
-        None => (prayer_name(p, 0, w.arabic_names, l), p.tomorrow_fajr, (p.tomorrow_fajr - t).num_minutes() + MINUTES_PER_DAY as i64),
+        Some(i) => (prayer_name(p, i, l), p.times[i].2, (p.times[i].2 - t).num_minutes()),
+        None => (prayer_name(p, 0, l), p.tomorrow_fajr, (p.tomorrow_fajr - t).num_minutes() + MINUTES_PER_DAY as i64),
     };
     let mut marks = Vec::new();
     match w.layout {
@@ -355,7 +352,7 @@ pub fn prayer(w: &PrayerWidget, p: &PrayerInfo, now: &DateTime<Local>, l: &Lingo
                 marks.push(Mark::new(MarkKind::Text { text, style: st, x: c.0 - tw / 2.0, y, w: tw, h: th }, ink).dim(alpha));
                 y += th;
             }
-            let date = prayer_date(p, now, l);
+            let date = prayer_date(now, l);
             if !date.is_empty() {
                 let (hw, hh) = m.measure(&date, &style(w.look.font, px(SMALL), face::MEDIUM));
                 marks.push(Mark::new(MarkKind::Text { text: date, style: style(w.look.font, px(SMALL), face::MEDIUM), x: c.0 - hw / 2.0, y: 2.0 * (r + rw) + px(GAP), w: hw, h: hh }, InkRole::Fg).dim(face::DIM));
@@ -366,7 +363,7 @@ pub fn prayer(w: &PrayerWidget, p: &PrayerInfo, now: &DateTime<Local>, l: &Lingo
             let ts = style(w.look.font, px(TEXT), face::MEDIUM);
             let bs = style(w.look.font, px(TEXT), face::BOLD);
             let mut y = 0.0;
-            let date = prayer_date(p, now, l);
+            let date = prayer_date(now, l);
             if !date.is_empty() {
                 let hs = tracked(style(w.look.font, px(SMALL), face::BOLD), TRACKING);
                 let (hw, hh) = m.measure(&date, &hs);
@@ -376,7 +373,7 @@ pub fn prayer(w: &PrayerWidget, p: &PrayerInfo, now: &DateTime<Local>, l: &Lingo
             for (i, (_, _, time)) in p.times.iter().enumerate() {
                 let is_next = next == Some(i);
                 let st = if is_next { &bs } else { &ts };
-                let name = prayer_name(p, i, w.arabic_names, l);
+                let name = prayer_name(p, i, l);
                 let (nw, nh) = m.measure(&name, st);
                 let tt = fmt(*time);
                 let (tw, th) = m.measure(&tt, st);
@@ -465,21 +462,20 @@ mod tests {
     use chrono::TimeZone as _;
 
     fn l() -> Lingo {
-        Lingo::of(&Default::default(), false, None)
+        Lingo::of(&Default::default(), false)
     }
 
     #[test]
     fn the_prayer_date_follows_the_widgets_language_and_calendar() {
         use mandara_config::desktop_widgets::{Calendar, TextOptions};
         let now = Local.with_ymd_and_hms(2026, 11, 1, 13, 0, 0).unwrap();
-        let p = PrayerInfo { times: Vec::new(), tomorrow_fajr: NaiveTime::MIN, hijri: Some((1448, 5, 21)), lang: None };
-        let arabic = TextOptions { language: "ar".into(), calendar: Calendar::Hijri, hijri_in_arabic: true, ..Default::default() };
-        let text = prayer_date(&p, &now, &Lingo::of(&arabic, true, None));
-        assert!(!text.contains("Jumada") && text.contains('٢') && text.chars().any(|c| ('\u{0621}'..='\u{064A}').contains(&c)), "{text}");
+        let arabic = TextOptions { language: "ar".into(), ..Default::default() };
+        let text = prayer_date(&now, &Lingo::of(&arabic, true));
+        assert!(!text.contains("November") && text.chars().any(|c| ('\u{0621}'..='\u{064A}').contains(&c)), "{text}");
         let none = TextOptions { calendar: Calendar::None, ..Default::default() };
-        assert_eq!(prayer_date(&p, &now, &Lingo::of(&none, false, None)), "", "no date when asked for none");
+        assert_eq!(prayer_date(&now, &Lingo::of(&none, false)), "", "no date when asked for none");
         let gregorian = TextOptions { calendar: Calendar::Gregorian, ..Default::default() };
-        assert!(prayer_date(&p, &now, &Lingo::of(&gregorian, false, None)).contains("November"));
+        assert!(prayer_date(&now, &Lingo::of(&gregorian, false)).contains("November"));
     }
 
     #[test]
@@ -493,7 +489,7 @@ mod tests {
         let s = ScreenInfo { days: vec![("Mon".into(), 3600, false), ("Tue".into(), 7200, true)], top: vec![("Browser".into(), 3000)] };
         assert!(screen_time(&ScreenTimeWidget::default(), Some(&s), &l(), 1.0, &mut Fixed).hits.len() == 1);
         let t = |h, m| NaiveTime::from_hms_opt(h, m, 0).unwrap();
-        let p = PrayerInfo { times: vec![(tk("Fajr"), "الفجر", t(4, 50)), (tk("Sunrise"), "الشروق", t(6, 10)), (tk("Dhuhr"), "الظهر", t(11, 50)), (tk("Asr"), "العصر", t(15, 10)), (tk("Maghrib"), "المغرب", t(17, 40)), (tk("Isha"), "العشاء", t(19, 0))], tomorrow_fajr: t(4, 49), hijri: None, lang: None };
+        let p = PrayerInfo { times: vec![(tk("Fajr"), "الفجر", t(4, 50)), (tk("Sunrise"), "الشروق", t(6, 10)), (tk("Dhuhr"), "الظهر", t(11, 50)), (tk("Asr"), "العصر", t(15, 10)), (tk("Maghrib"), "المغرب", t(17, 40)), (tk("Isha"), "العشاء", t(19, 0))], tomorrow_fajr: t(4, 49), lang: None };
         for layout in [PrayerLayout::Ring, PrayerLayout::List] {
             let c = prayer(&PrayerWidget { layout, ..Default::default() }, &p, &now, &l(), true, 1.0, &mut Fixed);
             assert!(c.marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text.contains("Asr"))), "{layout:?}: Asr is next");
@@ -508,7 +504,7 @@ mod tests {
         let long = "AMD Ryzen 9 9950X 16-Core Processor with a much longer name than fits".to_string();
         let f = FetchInfo { user: "demo".into(), host: "mandara-demo".into(), os: "CachyOS".into(), cpu: long.clone(), gpu: long, memory: (1 << 30, 1 << 34), ..Default::default() };
         for rtl in [false, true] {
-            let lingo = Lingo::of(&Default::default(), rtl, None);
+            let lingo = Lingo::of(&Default::default(), rtl);
             for layout in [FetchLayout::Terminal, FetchLayout::Rows, FetchLayout::Grid] {
                 let w = FetchWidget { layout, ..Default::default() };
                 let c = fetch(&w, &f, &[], &lingo, 1.0, &mut Fixed);

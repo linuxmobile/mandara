@@ -349,7 +349,6 @@ fn thumbnail(look: &LookDef, lp: &MandaraPalette, cfg: &ShellConfig) -> AnyEleme
     if let Some((face, anchor)) = look.clock {
         let text: SharedString = match face {
             ClockFace::Stacked => "12\n45".into(),
-            ClockFace::Arabic => "١٢:٤٥".into(),
             ClockFace::Greeting => "Hello".into(),
             _ => "12:45".into(),
         };

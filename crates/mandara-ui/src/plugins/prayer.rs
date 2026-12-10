@@ -1,7 +1,7 @@
 //! Prayer times plugin: next prayer + countdown in the bar; a dashboard
 //! panel whose hero is the next prayer (its name, time and live countdown
 //! around a dotted progress ring between the previous and next prayer),
-//! the bilingual timeline of the day as a seated list (the next prayer in
+//! the timeline of the day as a seated list (the next prayer in
 //! the one strong tone), Hijri + Gregorian dates, daylight length, the
 //! last third and Qibla bearing. Location and method come from
 //! `[plugins.settings.prayer-times]` (defaults: El-Mandara, Egyptian
@@ -105,7 +105,6 @@ const RING_D_PX: f32 = 104.0;
 const RING_DOTS: usize = 48;
 const RING_DOT_PX: f32 = 3.5;
 const RING_TRACK_ALPHA: (f32, f32) = (0.16, 0.12);
-const HERO_NAME_AR_PX: f32 = 17.0;
 const HERO_KICKER_PX: f32 = 10.5;
 const HERO_NAME_PX: f32 = 24.0;
 const HERO_TIME_PILL_H_PX: f32 = 22.0;
@@ -119,14 +118,13 @@ const HERO_SMALL_LEADING: f32 = 1.3;
 const HERO_LINE_GAP_PX: f32 = 2.0;
 
 /// Timeline: the row's inset from its card, its radius, inner padding and
-/// gap, the seat's side, the Arabic name size, the "in …" badge and the
-/// time column's width (24 h / 12 h).
+/// gap, the seat's side, the "in …" badge and the time column's width
+/// (24 h / 12 h).
 const ROW_INSET_PX: f32 = tokens::XS;
 const ROW_RADIUS_PX: f32 = tokens::MD;
 const ROW_PAD_X_PX: f32 = tokens::SM;
 const ROW_GAP_PX: f32 = tokens::SM + 2.0;
 const ROW_SEAT_PX: f32 = 30.0;
-const ROW_AR_PX: f32 = 13.0;
 const BADGE_H_PX: f32 = 20.0;
 const BADGE_PAD_PX: f32 = 8.0;
 const BADGE_TEXT_PX: f32 = 10.5;
@@ -141,15 +139,12 @@ const MARKER_SEAT_ALPHA: f32 = 0.5;
 /// The current row's seat and badge over `primary_container`.
 const NEXT_SEAT_ALPHA: f32 = 0.16;
 const NEXT_BADGE_ALPHA: f32 = 0.16;
-/// The Arabic name of a passed row keeps this share of the variant ink.
-const PAST_AR_ALPHA: f32 = 0.7;
 
-/// The sidebar card's compact list: seat, gap, padding, Arabic name size,
-/// the header's seat, the countdown pill and the progress line.
+/// The sidebar card's compact list: seat, gap, padding, the header's seat,
+/// the countdown pill and the progress line.
 const SIDEBAR_SEAT_PX: f32 = 26.0;
 const SIDEBAR_GAP_PX: f32 = tokens::SM;
 const SIDEBAR_PAD_X_PX: f32 = tokens::XS;
-const SIDEBAR_AR_PX: f32 = 12.0;
 const SIDEBAR_HEADER_SEAT_PX: f32 = 30.0;
 const SIDEBAR_PILL_H_PX: f32 = 22.0;
 const SIDEBAR_PILL_PAD_PX: f32 = 8.0;
@@ -683,19 +678,13 @@ fn header(txt: &Texts, palette: &MandaraPalette, arabic: SharedString) -> impl I
 
 /// The hero: the next prayer around the ring of the day's progress, its
 /// name, time and live countdown beside it.
-fn hero(day: &Day, txt: &Texts, clock: SharedString, palette: &MandaraPalette, arabic: SharedString, display: SharedString, radius: f32) -> impl IntoElement {
+fn hero(day: &Day, txt: &Texts, clock: SharedString, palette: &MandaraPalette, display: SharedString, radius: f32) -> impl IntoElement {
     let accent = readable(palette.primary, palette);
     let accent2 = readable(partner(palette.primary), palette);
     let next = day.next.0;
     let frac = day.elapsed();
     let track = palette.on_surface.with_alpha(super::panel_fx::alpha(RING_TRACK_ALPHA, palette));
-    let inner = div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .child(div().font_family(arabic).text_size(px(HERO_NAME_AR_PX)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(next.name_ar()))
-        .child(div().text_size(px(text::LABEL)).font_features(tabular_nums()).text_color(accent.hsla()).child(ltr_isolate(&percent_text(frac))))
-        .into_any_element();
+    let inner = div().text_size(px(text::LABEL)).font_features(tabular_nums()).text_color(accent.hsla()).child(ltr_isolate(&percent_text(frac))).into_any_element();
     tonal_card(palette.surface_container_low, palette, radius)
         .h(px(HERO_H))
         .px(px(HERO_PAD_PX))
@@ -747,26 +736,24 @@ fn hero(day: &Day, txt: &Texts, clock: SharedString, palette: &MandaraPalette, a
         )
 }
 
-/// One surface's list measurements: row height, seat side, inner gap,
-/// horizontal padding, the Arabic name's size and whether it shows it.
+/// One surface's list measurements: row height, seat side, inner gap and
+/// horizontal padding.
 #[derive(Copy, Clone)]
 struct ListLook {
     row_h: f32,
     seat: f32,
     gap: f32,
     pad_x: f32,
-    arabic_px: f32,
-    show_arabic: bool,
 }
 
 /// The panel's roomy list and the sidebar card's compact one.
-const PANEL_LIST: ListLook = ListLook { row_h: ROW_H, seat: ROW_SEAT_PX, gap: ROW_GAP_PX, pad_x: ROW_PAD_X_PX, arabic_px: ROW_AR_PX, show_arabic: true };
-const SIDEBAR_LIST: ListLook = ListLook { row_h: SIDEBAR_ROW_H, seat: SIDEBAR_SEAT_PX, gap: SIDEBAR_GAP_PX, pad_x: SIDEBAR_PAD_X_PX, arabic_px: SIDEBAR_AR_PX, show_arabic: true };
+const PANEL_LIST: ListLook = ListLook { row_h: ROW_H, seat: ROW_SEAT_PX, gap: ROW_GAP_PX, pad_x: ROW_PAD_X_PX };
+const SIDEBAR_LIST: ListLook = ListLook { row_h: SIDEBAR_ROW_H, seat: SIDEBAR_SEAT_PX, gap: SIDEBAR_GAP_PX, pad_x: SIDEBAR_PAD_X_PX };
 
 /// The day's prayers as one seated list: every prayer keeps its glyph, its
-/// name (and Arabic name) and its tabular time; passed ones are muted, the
+/// name and its tabular time; passed ones are muted, the
 /// sunrise marker stays quiet, and the next prayer is the one strong tone.
-fn timeline(day: &Day, times_txt: &[SharedString], in_span: SharedString, live: bool, h24: bool, palette: &MandaraPalette, arabic: SharedString, look: ListLook) -> impl IntoElement {
+fn timeline(day: &Day, times_txt: &[SharedString], in_span: SharedString, live: bool, h24: bool, palette: &MandaraPalette, look: ListLook) -> impl IntoElement {
     let date = day.now.date();
     let times = &day.today().times;
     let at: [NaiveDateTime; TIMELINE_ROWS] = std::array::from_fn(|i| date.and_time(times[i].1));
@@ -787,13 +774,6 @@ fn timeline(day: &Day, times_txt: &[SharedString], in_span: SharedString, live: 
             palette.on_surface_variant.with_alpha(PAST_INK_ALPHA)
         } else {
             palette.on_surface
-        };
-        let ar_ink = if is_next {
-            on_next
-        } else if past || marker {
-            palette.on_surface_variant.with_alpha(PAST_AR_ALPHA)
-        } else {
-            palette.on_surface_variant
         };
         let seat_fill = if is_next {
             on_next.with_alpha(NEXT_SEAT_ALPHA)
@@ -860,16 +840,6 @@ fn timeline(day: &Day, times_txt: &[SharedString], in_span: SharedString, live: 
                         )
                     })
                     .child(div().flex_1())
-                    .when(look.show_arabic, |el| {
-                        el.child(
-                            div()
-                                .flex_none()
-                                .font_family(arabic.clone())
-                                .text_size(px(look.arabic_px))
-                                .text_color(ar_ink.hsla())
-                                .child(p.name_ar()),
-                        )
-                    })
                     .child(
                         div()
                             .w(px(time_w))
@@ -982,7 +952,7 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
             .flex_col()
             .child(reveal(&p, 0, header(&txt, palette, f.arabic.clone())))
             .child(div().h(px(GAP + HEADER_EXTRA_GAP)))
-            .child(reveal(&p, 1, hero(&day, &txt, clock, palette, f.arabic.clone(), f.display.clone(), r)))
+            .child(reveal(&p, 1, hero(&day, &txt, clock, palette, f.display.clone(), r)))
             .child(div().h(px(GAP)))
             .child(reveal(&p, 2, browse))
             .child(div().h(px(GAP)))
@@ -994,8 +964,8 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
                     .flex()
                     .flex_col()
                     .child(match &shown {
-                        Some((other, times)) => timeline(other, times, SharedString::default(), false, s.h24, palette, f.arabic.clone(), PANEL_LIST).into_any_element(),
-                        None => timeline(&day, &txt.times, txt.in_span.clone(), true, s.h24, palette, f.arabic.clone(), PANEL_LIST).into_any_element(),
+                        Some((other, times)) => timeline(other, times, SharedString::default(), false, s.h24, palette, PANEL_LIST).into_any_element(),
+                        None => timeline(&day, &txt.times, txt.in_span.clone(), true, s.h24, palette, PANEL_LIST).into_any_element(),
                     }),
             ))
             .child(div().h(px(GAP)))
@@ -1071,7 +1041,7 @@ pub fn register(r: &mut PluginRegistry) {
                     // What the old rail showed, as one quiet line: how far
                     // the day has moved from the previous prayer to the next.
                     .child(meter(day.elapsed(), SIDEBAR_METER_H_PX, accent, readable(partner(palette.primary), palette), palette))
-                    .child(timeline(&day, &txt.times, txt.in_span.clone(), true, s.h24, palette, fonts(cx).arabic, SIDEBAR_LIST))
+                    .child(timeline(&day, &txt.times, txt.in_span.clone(), true, s.h24, palette, SIDEBAR_LIST))
                     .into_any_element()
             }),
             window,

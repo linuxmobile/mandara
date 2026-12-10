@@ -20,7 +20,7 @@ fn the_readme_keeps_its_images_badges_and_gallery_layout() {
     }
     // Includes source URLs, alt text, scheme variants, cell widths and tag order.
     // Update only when a deliberate visual change has been reviewed.
-    assert_eq!(format!("{:x}", Sha256::digest(tags.join("\n"))), "747cf16f354c5a9e992f690cafbddde51feca0ed73488d91c392c08f464aae9c");
+    assert_eq!(format!("{:x}", Sha256::digest(tags.join("\n"))), "5dc6dc6cc3be28ad6d672b34b24205dde8d2e2872ae7a3fb197957a9ff307bf5");
 }
 
 fn section<'a>(source: &'a str, heading: &str) -> &'a str {
@@ -40,7 +40,7 @@ fn the_readme_keeps_its_feature_lists_and_key_capabilities() {
         "dynamic island", "on-screen displays", "offline ocr", "polkit", "clipboard", "all displays", "panel images",
         "profiles", "19 bar presets", "33 pages", "84 built-in plugins", "webassembly", "natural language",
         "backups", "app permissions", "btrfs", "helium", "celluloid", "rufin", "ghostty", "gtk 3/4", "qt 5/6", "kvantum", "zed", "kitty", "foot", "alacritty", "btop", "cava", "tmux", "zellij", "spicetify",
-        "grub", "limine", "refind", "plymouth", "nixos", "freebsd", "steamos", "hijri", "eastern arabic",
+        "grub", "limine", "refind", "plymouth", "nixos", "freebsd", "steamos",
     ] {
         assert!(lower.contains(feature), "missing feature: {feature}");
     }

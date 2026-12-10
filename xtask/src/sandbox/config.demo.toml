@@ -18,7 +18,6 @@ weather = true
 audio_ring = true
 ring_progress = "hour"
 seconds = false
-eastern_numerals = false
 
 [desktop.widgets.items.look]
 accent = "accent"

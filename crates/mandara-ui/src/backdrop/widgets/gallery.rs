@@ -223,7 +223,7 @@ mod tests {
         let colors = sample_scene(&widget, &palette, 360).data.palette;
         assert_eq!(colors.iter().map(|(key, _)| key.as_str()).collect::<Vec<_>>(), ["Primary", "Secondary", "Tertiary", "Surface", "Text", "Urgent", "Success", "Warning"]);
         assert_eq!(colors[0].1, palette.primary.to_rgba_u32() >> 8);
-        let language = super::super::lingo::Lingo::of(&options.locale, false, None);
+        let language = super::super::lingo::Lingo::of(&options.locale, false);
         let layout = super::super::identity::palette(&options, &colors, &language, 1.0, &mut Fixed);
         let primary = mandara_i18n::tr_in(mandara_i18n::Lang::Ar, "Primary");
         assert!(layout.marks.iter().any(|mark| matches!(&mark.kind, MarkKind::Text { text, .. } if text == &primary)));

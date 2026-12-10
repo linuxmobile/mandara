@@ -829,52 +829,37 @@ pub enum FontRole {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Numerals {
-    /// The widget's language decides: Eastern Arabic in Arabic, else
-    /// Western.
+    /// Follows the widget's language (Western digits in every language).
     #[default]
     Auto,
-    /// 0123456789
+    /// 0123456789. The removed `eastern-arabic` spelling reads as Western,
+    /// so an older config still loads.
+    #[serde(alias = "eastern-arabic")]
     Western,
-    /// ٠١٢٣٤٥٦٧٨٩
-    EasternArabic,
 }
 
 impl Numerals {
-    pub const ALL: [Numerals; 3] = [Numerals::Auto, Numerals::Western, Numerals::EasternArabic];
-
-    /// Whether Eastern Arabic digits are used for text in `lang`.
-    pub fn eastern(self, arabic_language: bool) -> bool {
-        match self {
-            Numerals::Auto => arabic_language,
-            Numerals::Western => false,
-            Numerals::EasternArabic => true,
-        }
-    }
+    pub const ALL: [Numerals; 2] = [Numerals::Auto, Numerals::Western];
 }
 
 /// Which calendar a widget's date is in.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Calendar {
+    /// The removed `hijri` and `both` spellings read as Gregorian, so an
+    /// older config still loads.
     #[default]
+    #[serde(alias = "hijri", alias = "both")]
     Gregorian,
-    /// The Islamic (Hijri) date; the day begins at sunset (Maghrib).
-    Hijri,
-    /// Gregorian · Hijri.
-    Both,
     /// No date (where the widget can go without one).
     None,
 }
 
 impl Calendar {
-    pub const ALL: [Calendar; 4] = [Calendar::Gregorian, Calendar::Hijri, Calendar::Both, Calendar::None];
+    pub const ALL: [Calendar; 2] = [Calendar::Gregorian, Calendar::None];
 
     pub fn gregorian(self) -> bool {
-        matches!(self, Calendar::Gregorian | Calendar::Both)
-    }
-
-    pub fn hijri(self) -> bool {
-        matches!(self, Calendar::Hijri | Calendar::Both)
+        matches!(self, Calendar::Gregorian)
     }
 }
 
@@ -1099,14 +1084,11 @@ pub struct TextOptions {
     /// A language code (`en`, `ar`, …) for day and month names and words;
     /// empty = the interface language (or Studio's date language).
     pub language: String,
-    /// The Hijri date in Arabic (its month names and digits), whatever the
-    /// widget's language.
-    pub hijri_in_arabic: bool,
 }
 
 impl Default for TextOptions {
     fn default() -> Self {
-        Self { numerals: Numerals::Auto, calendar: Calendar::Gregorian, language: String::new(), hijri_in_arabic: true }
+        Self { numerals: Numerals::Auto, calendar: Calendar::Gregorian, language: String::new() }
     }
 }
 
@@ -1121,10 +1103,10 @@ pub enum ClockFace {
     /// Depth clock: hours over minutes, large and bold.
     #[default]
     Stacked,
-    /// Depth clock: one light `HH:MM` line.
+    /// Depth clock: one light `HH:MM` line. The removed `arabic` spelling
+    /// reads as Classic, so an older config still loads.
+    #[serde(alias = "arabic")]
     Classic,
-    /// Depth clock: Eastern Arabic numerals in the Arabic face.
-    Arabic,
     /// Giant hours over minutes with small seconds (or AM/PM) beside them.
     Superscript,
     /// One line: `12:35 AM — 09/04`.
@@ -1176,10 +1158,9 @@ pub enum ClockFace {
 }
 
 impl ClockFace {
-    pub const ALL: [ClockFace; 24] = [
+    pub const ALL: [ClockFace; 23] = [
         Self::Stacked,
         Self::Classic,
-        Self::Arabic,
         Self::Superscript,
         Self::Headline,
         Self::DayBlock,
@@ -1208,7 +1189,6 @@ impl ClockFace {
         match self {
             ClockFace::Stacked => Some(ClockStyle::Stacked),
             ClockFace::Classic => Some(ClockStyle::Classic),
-            ClockFace::Arabic => Some(ClockStyle::Arabic),
             _ => None,
         }
     }
@@ -1217,7 +1197,6 @@ impl ClockFace {
         match s {
             ClockStyle::Stacked => ClockFace::Stacked,
             ClockStyle::Classic => ClockFace::Classic,
-            ClockStyle::Arabic => ClockFace::Arabic,
         }
     }
 
@@ -1226,7 +1205,6 @@ impl ClockFace {
         match self {
             ClockFace::Stacked => "stacked",
             ClockFace::Classic => "classic",
-            ClockFace::Arabic => "arabic",
             ClockFace::Superscript => "superscript",
             ClockFace::Headline => "headline",
             ClockFace::DayBlock => "day-block",
@@ -1272,10 +1250,6 @@ pub struct ClockWidget {
     /// Seconds (faces that show them; only that small plane redraws each
     /// second, and only while the desktop is visible).
     pub seconds: bool,
-    /// Before [`WIDGETS_VERSION`] 1: Eastern Arabic numerals (read once by
-    /// the upgrade into [`TextOptions::numerals`], never written).
-    #[serde(rename = "eastern_numerals", skip_serializing)]
-    pub legacy_eastern: bool,
     /// The date line (and, for the depth faces, the date pill).
     pub date: bool,
     /// Current weather where the face has room for it (needs the weather
@@ -1306,7 +1280,6 @@ impl Default for ClockWidget {
             face: ClockFace::Minimal,
             look: Look::default(),
             seconds: false,
-            legacy_eastern: false,
             date: true,
             weather: true,
             audio_ring: false,
@@ -1328,24 +1301,9 @@ impl ClockWidget {
         self.weather && self.face == ClockFace::DayBlock
     }
 
-    /// A new clock with `face`: the depth faces keep their Gregorian ·
-    /// Hijri date pill.
+    /// A new clock with `face`.
     pub fn with_face(face: ClockFace) -> Self {
-        let mut c = Self { face, ..Self::default() };
-        if face.depth_style().is_some() {
-            c.locale.calendar = Calendar::Both;
-        }
-        c
-    }
-
-    /// Whether the clock writes Eastern Arabic digits when the widget's
-    /// language is Arabic or not (`arabic_language`). The Arabic depth face
-    /// always did unless told otherwise.
-    pub fn eastern(&self, arabic_language: bool) -> bool {
-        match (self.locale.numerals, self.face) {
-            (Numerals::Auto, ClockFace::Arabic) => true,
-            (n, _) => n.eastern(arabic_language),
-        }
+        Self { face, ..Self::default() }
     }
 }
 
@@ -1506,7 +1464,7 @@ impl FaceOptions {
 pub struct TemplateLine {
     /// Text with placeholders: `{HH}` `{H}` `{hh}` `{h}` `{mm}` `{ss}`
     /// `{ampm}` `{time}` `{weekday}` `{wd}` `{day}` `{dd}` `{month}` `{mon}`
-    /// `{MM}` `{year}` `{greeting}` `{daypart}` `{hijri}`.
+    /// `{MM}` `{year}` `{greeting}` `{daypart}`.
     pub text: String,
     /// Size, reference px.
     pub size: f32,
@@ -2125,8 +2083,6 @@ pub fn migrate_depth_clock(cfg: &mut ShellConfig) -> bool {
             date: wp.show_date,
             weather: wp.show_weather,
             audio_ring: wp.audio_ring,
-            // As the old clock showed it: its own digits.
-            locale: TextOptions { numerals: legacy_numerals(ClockFace::from_depth_style(wp.clock_style), false), ..ClockWidget::with_face(ClockFace::from_depth_style(wp.clock_style)).locale },
             ..ClockWidget::with_face(ClockFace::from_depth_style(wp.clock_style))
         }),
     };
@@ -2136,32 +2092,18 @@ pub fn migrate_depth_clock(cfg: &mut ShellConfig) -> bool {
     true
 }
 
-/// The digits a clock showed before [`WIDGETS_VERSION`] 1: Eastern Arabic
-/// on the Arabic depth face or when asked for, else Western, whatever the
-/// language.
-pub fn legacy_numerals(face: ClockFace, eastern: bool) -> Numerals {
-    if eastern || face == ClockFace::Arabic { Numerals::EasternArabic } else { Numerals::Western }
-}
-
-/// Brings a list written before [`WIDGETS_VERSION`] 1 forward so it shows
-/// exactly what it showed: digits the old way (the language never chose
-/// them), the depth clock's Gregorian · Hijri pill, and the display face
-/// as the widgets font (Typography → Desktop widgets falls back to it, so
-/// nothing changes until a widgets font is chosen). Returns whether
-/// anything changed.
+/// Brings a list written before [`WIDGETS_VERSION`] 1 forward: digits the
+/// old way (the language never chose them; the removed Eastern Arabic
+/// choice now reads as Western), and the display face as the widgets font
+/// (Typography → Desktop widgets falls back to it, so nothing changes
+/// until a widgets font is chosen). Returns whether anything changed.
 pub fn upgrade(w: &mut DesktopWidgetsConfig) -> bool {
     if w.version >= WIDGETS_VERSION {
         return false;
     }
     for item in &mut w.items {
         match &mut item.kind {
-            WidgetKind::Clock(c) => {
-                c.locale.numerals = legacy_numerals(c.face, c.legacy_eastern);
-                c.legacy_eastern = false;
-                if c.face.depth_style().is_some() {
-                    c.locale.calendar = Calendar::Both;
-                }
-            }
+            WidgetKind::Clock(c) => c.locale.numerals = Numerals::Western,
             WidgetKind::Monitor(m) => m.locale.numerals = Numerals::Western,
             _ => {}
         }

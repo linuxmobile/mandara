@@ -1,6 +1,6 @@
 //! Date arithmetic behind the clock panel's calendar: the six-week grid,
-//! month steps, relative day names, Hijri dates and the targets
-//! `calendar goto` accepts. No GUI types, so all of it is unit-tested.
+//! month steps, relative day names and the targets `calendar goto`
+//! accepts. No GUI types, so all of it is unit-tested.
 
 use chrono::{Datelike, Months, NaiveDate, TimeDelta};
 
@@ -62,24 +62,6 @@ pub fn relative_label(today: NaiveDate, day: NaiveDate) -> String {
         n if n > 0 => mandara_i18n::tf("In {n} days", &[("n", &n)]),
         n => mandara_i18n::tf("{n} days ago", &[("n", &-n)]),
     }
-}
-
-/// The Hijri date of `day` with the user's moon-sighting `offset` (days),
-/// as `(year, month 1..=12, day)`.
-pub fn hijri_of(day: NaiveDate, offset: i64) -> (i64, usize, i64) {
-    crate::plugins::prayer::hijri(day + TimeDelta::days(offset))
-}
-
-/// A Hijri month's name in the interface language: the Arabic name in
-/// Arabic, the translated transliteration otherwise.
-pub fn hijri_month_name(month: usize, arabic: bool) -> &'static str {
-    let (latin, arabic_name) = crate::plugins::prayer::HIJRI_MONTHS[month.clamp(1, crate::plugins::prayer::HIJRI_MONTHS.len()) - 1];
-    if arabic { arabic_name } else { mandara_i18n::t(latin) }
-}
-
-/// ASCII digits as Eastern Arabic numerals when `eastern`.
-pub fn digits(s: &str, eastern: bool) -> String {
-    if eastern { crate::widgets::clock::arabic_numerals(s) } else { s.to_string() }
 }
 
 /// What `calendar goto` was asked to show, from `selected` (the day on
@@ -164,17 +146,4 @@ mod tests {
         assert_eq!(parse_target("2026-13", sel, today), None);
     }
 
-    #[test]
-    fn hijri_dates_and_numerals() {
-        // 1 Nov 2026 ≈ 21 Jumada al-Ula 1448 (tabular calendar).
-        let (y, m, _) = hijri_of(d(2026, 11, 1), 0);
-        assert_eq!((y, m), (1448, 5));
-        let (_, _, day) = hijri_of(d(2026, 11, 1), 0);
-        let (_, _, next) = hijri_of(d(2026, 11, 1), 1);
-        assert_eq!((next - day).rem_euclid(30), 1, "the offset shifts by whole days");
-        assert_eq!(hijri_month_name(5, true), "جمادى الأولى");
-        assert_eq!(hijri_month_name(5, false), "Jumada al-Ula");
-        assert_eq!(digits("1448", true), "١٤٤٨");
-        assert_eq!(digits("1448", false), "1448");
-    }
 }

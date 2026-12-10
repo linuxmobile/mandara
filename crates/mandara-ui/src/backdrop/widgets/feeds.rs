@@ -268,7 +268,7 @@ mod tests {
     use super::*;
 
     fn l() -> Lingo {
-        Lingo::of(&Default::default(), false, None)
+        Lingo::of(&Default::default(), false)
     }
 
     /// Every line a composition writes, joined (a wrapped hint reads whole).

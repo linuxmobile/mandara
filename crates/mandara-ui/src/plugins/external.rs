@@ -797,7 +797,7 @@ pub fn desktop_card_view(card: &str, placed: String, size: (f32, f32), window: &
     ))
 }
 
-/// A choice's name as in the config (`eastern-arabic`).
+/// A choice's name as in the config (`western`).
 fn serde_plain(v: &impl serde::Serialize) -> String {
     serde_json::to_value(v).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
 }

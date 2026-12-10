@@ -18,7 +18,7 @@ const DOT: &str = " · ";
 
 /// The weather widget's texts (empty strings while there is no forecast).
 pub fn weather(w: &WeatherWidget, scene: &WidgetScene, now: &DateTime<Local>) -> WeatherStrings {
-    let l = Lingo::of(&w.locale, scene.rtl, None);
+    let l = Lingo::of(&w.locale, scene.rtl);
     let Some(f) = scene.forecast.as_ref() else {
         return WeatherStrings { icon: "cloud", temp: "—".into(), condition: l.word(tk("Weather unavailable")), rtl: l.rtl, ..WeatherStrings::default() };
     };
@@ -68,7 +68,7 @@ fn offset(l: &Lingo, seconds: i32) -> String {
 
 /// The world clock's cities at `now`.
 pub fn cities(w: &WorldClockWidget, scene: &WidgetScene, now: &DateTime<Local>) -> Vec<CityLine> {
-    let l = Lingo::of(&w.locale, scene.rtl, None);
+    let l = Lingo::of(&w.locale, scene.rtl);
     let entries = if w.cities.is_empty() { &scene.world_cities } else { &w.cities };
     let utc = now.with_timezone(&Utc);
     let here = now.offset().fix().local_minus_utc();
@@ -113,7 +113,7 @@ pub fn countdown_target(c: &CountdownWidget, today: NaiveDate) -> NaiveDate {
 
 /// The countdown's texts at `now`.
 pub fn countdown(c: &CountdownWidget, scene: &WidgetScene, now: &DateTime<Local>) -> CountdownStrings {
-    let l = Lingo::of(&c.locale, scene.rtl, None);
+    let l = Lingo::of(&c.locale, scene.rtl);
     let today = now.date_naive();
     let target = countdown_target(c, today);
     let days = (target - today).num_days();
@@ -127,8 +127,7 @@ pub fn countdown(c: &CountdownWidget, scene: &WidgetScene, now: &DateTime<Local>
         "" if c.date.trim().is_empty() => l.word(tk("New Year")),
         t => t.to_string(),
     };
-    let hijri = lingo::hijri_of(target);
-    let date = if c.show_date { lingo::dated(&l, &target, tk("%-d %B %Y"), Some(hijri), DOT) } else { String::new() };
+    let date = if c.show_date { lingo::dated(&l, &target, tk("%-d %B %Y")) } else { String::new() };
     CountdownStrings { label, count, title, date, rtl: l.rtl }
 }
 

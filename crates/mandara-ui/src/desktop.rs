@@ -1,5 +1,5 @@
 //! Depth layer 2 of the wallpaper canvas: the typographic desktop clock
-//! (Alexandria / Cairo / Inter, tabular numerals), a Gregorian + Hijri date
+//! (Alexandria / Cairo / Inter, tabular numerals), a Gregorian date
 //! pill, a compact weather summary and a subtle audio ring around the clock
 //! that breathes with the music — all tucked between the wallpaper and its
 //! foreground subject mask ([`crate::depth`]).
@@ -12,7 +12,7 @@
 
 use std::path::PathBuf;
 
-use chrono::{Local, NaiveDateTime, TimeDelta, Timelike};
+use chrono::{Local, NaiveDateTime, Timelike};
 use gpui::{AnyElement, App, BoxShadow, FontWeight, IntoElement, ParentElement, SharedString, Styled, canvas, div, point, prelude::FluentBuilder as _, px};
 use image::RgbImage;
 use mandara_config::desktop_widgets::Insets;
@@ -23,7 +23,6 @@ use mandara_theme::Color;
 
 use crate::fonts::{Fonts, tabular_nums};
 use crate::icons::icon;
-use crate::widgets::clock::arabic_numerals;
 
 // ── Layout ───────────────────────────────────────────────────────────────
 
@@ -88,7 +87,6 @@ fn placed(w: f32, h: f32, cfg: &WallpaperConfig) -> ClockLayout {
     let (size, line_h, lines) = match cfg.clock_style {
         ClockStyle::Stacked => (0.19 * base, 0.19 * base * 0.84, 2),
         ClockStyle::Classic => (0.14 * base, 0.14 * base * 1.05, 1),
-        ClockStyle::Arabic => (0.15 * base, 0.15 * base * 1.3, 1),
     };
     let block_h = line_h * lines as f32;
     let center = (cfg.clock_x.clamp(0.0, 1.0) * w, cfg.clock_y.clamp(0.0, 1.0) * h);
@@ -103,7 +101,6 @@ pub fn digit_box(l: &ClockLayout, style: ClockStyle) -> (f32, f32, f32, f32) {
     let half_w = l.size * match style {
         ClockStyle::Stacked => 0.62,
         ClockStyle::Classic => 1.4,
-        ClockStyle::Arabic => 1.25,
     };
     (l.center.0 - half_w, l.center.1 - l.block_h / 2.0, l.center.0 + half_w, l.center.1 + l.block_h / 2.0)
 }
@@ -122,7 +119,6 @@ pub fn clock_lines(now: &NaiveDateTime, style: ClockStyle, h24: bool) -> Vec<Str
     match style {
         ClockStyle::Stacked => vec![hour, minute],
         ClockStyle::Classic => vec![format!("{hour}:{minute}")],
-        ClockStyle::Arabic => vec![arabic_numerals(&format!("{hour}:{minute}"))],
     }
 }
 
@@ -188,38 +184,16 @@ pub fn ink_for(tone: Option<Color>, primary: Color) -> Ink {
 pub struct DateLine {
     /// The Gregorian date (empty when the clock's calendar leaves it out).
     pub gregorian: String,
-    /// The Hijri `(day, month, year)` (empty when left out): in Arabic
-    /// with Eastern Arabic digits when `hijri_arabic`, else in the clock's
-    /// language and digits.
-    pub hijri_ar: (String, String, String),
-    pub hijri_arabic: bool,
-    /// e.g. `5 Jumada al-Ula 1448` (for the preview renderer).
-    pub hijri_latin: String,
     /// `(icon, temperature, condition)`.
     pub weather: Option<(&'static str, String, String)>,
 }
 
-/// Today's date line. The Islamic day begins at Maghrib (prayer times from
-/// the Prayer plugin's settings, including its Hijri correction).
-/// Today's Hijri date `(year, month, day)`: the Islamic day begins at
-/// Maghrib (prayer times and the Hijri correction from the Prayer
-/// plugin's settings).
-pub fn hijri_today(cfg: &ShellConfig, cx: &App) -> (i64, usize, i64) {
-    let now = Local::now().naive_local();
-    let maghrib = crate::plugins::prayer::today(cx).get(mandara_services::prayer::Prayer::Maghrib);
-    let offset: i64 = cfg.plugins.setting(crate::plugins::prayer::ID, "hijri_offset", 0_i64);
-    crate::plugins::prayer::hijri(now.date() + TimeDelta::days(offset + (now.time() >= maghrib) as i64))
-}
-
+/// Today's date line.
 pub fn date_line(cfg: &ShellConfig, show_weather: bool, cx: &App) -> DateLine {
     let now = Local::now().naive_local();
-    let hijri = hijri_today(cfg, cx);
-    let (y, m, d) = hijri;
-    let (latin, _) = crate::plugins::prayer::HIJRI_MONTHS[m.clamp(1, crate::plugins::prayer::HIJRI_MONTHS.len()) - 1];
     // The depth clock's own digits, calendar and language.
     let clock = cfg.desktop.widgets.depth_clock().map(|(_, c)| c.clone()).unwrap_or_else(|| mandara_config::desktop_widgets::ClockWidget::with_face(mandara_config::desktop_widgets::ClockFace::from_depth_style(cfg.wallpaper.clock_style)));
-    let probe = crate::backdrop::widgets::lingo::Lingo::of(&clock.locale, cfg.general.locale.is_rtl(), None);
-    let l = crate::backdrop::widgets::lingo::Lingo { eastern: clock.eastern(probe.arabic()), ..probe };
+    let l = crate::backdrop::widgets::lingo::Lingo::of(&clock.locale, cfg.general.locale.is_rtl());
     let weather = show_weather
         .then(|| crate::hub::hub(cx).read(cx).weather.weather.clone())
         .flatten()
@@ -227,9 +201,6 @@ pub fn date_line(cfg: &ShellConfig, show_weather: bool, cx: &App) -> DateLine {
     let calendar = clock.locale.calendar;
     DateLine {
         gregorian: if calendar.gregorian() { l.date(&now.date(), mandara_i18n::tk("%A, %-d %B")) } else { String::new() },
-        hijri_ar: if calendar.hijri() { (l.hijri_digits(d), l.hijri_month(m), l.hijri_digits(y)) } else { Default::default() },
-        hijri_arabic: l.hijri_in_arabic || l.arabic(),
-        hijri_latin: format!("{d} {} {y}", mandara_i18n::tr(latin)),
         weather,
     }
 }
@@ -287,13 +258,6 @@ fn date_pill(d: &DateLine, ink: &Ink, fonts: &Fonts, k: f32) -> AnyElement {
         .font_features(tabular_nums())
         .whitespace_nowrap()
         .when(!d.gregorian.is_empty(), |el| el.child(d.gregorian.clone()))
-        .when(!d.gregorian.is_empty() && !d.hijri_ar.1.is_empty(), |el| el.child(pill_dot(ink)))
-        // Arabic right-to-left by hand (day · month · year): no bidi surprises.
-        .when(!d.hijri_ar.1.is_empty(), |el| {
-            let (day, month, year) = d.hijri_ar.clone();
-            let parts = if d.hijri_arabic { [year, month, day] } else { [day, month, year] };
-            el.child(div().flex().items_center().gap(px(5.0 * k)).when(d.hijri_arabic, |el| el.font_family(fonts.arabic.clone())).font_weight(FontWeight::SEMIBOLD).children(parts))
-        })
         .when_some(d.weather.clone(), |el, (icon_name, temp, label)| {
             el.child(pill_dot(ink)).child(div().flex().items_center().gap(px(6.0 * k)).child(icon(icon_name, 15.0 * k, ink.fg)).child(temp).child(div().opacity(0.75).child(label)))
         })
@@ -313,11 +277,10 @@ pub fn pill_box(l: &ClockLayout) -> (f32, f32, f32, f32) {
 pub fn element(f: ClockFrame) -> (AnyElement, Option<AnyElement>) {
     let ClockFrame { layout: l, lines, style, ink, date, bands, ring, fonts, width } = f;
     let (cx0, cy0) = l.center;
-    let family: SharedString = if style == ClockStyle::Arabic { fonts.arabic.clone() } else { fonts.display.clone() };
+    let family: SharedString = fonts.display.clone();
     let weight = match style {
         ClockStyle::Stacked => FontWeight::BOLD,
         ClockStyle::Classic => FontWeight::LIGHT,
-        ClockStyle::Arabic => FontWeight::SEMIBOLD,
     };
     let box_w = width * 0.9;
     let accent = ink.accent;
@@ -462,7 +425,7 @@ mod tests {
         let t = NaiveDate::from_ymd_opt(2026, 10, 27).unwrap().and_hms_opt(21, 5, 0).unwrap();
         assert_eq!(clock_lines(&t, ClockStyle::Stacked, true), ["21", "05"]);
         assert_eq!(clock_lines(&t, ClockStyle::Classic, false), ["9:05"]);
-        assert_eq!(clock_lines(&t, ClockStyle::Arabic, true), ["٢١:٠٥"]);
+        assert_eq!(clock_lines(&t, ClockStyle::Classic, true), ["21:05"]);
         let midnight = t.date().and_hms_opt(0, 30, 0).unwrap();
         assert_eq!(clock_lines(&midnight, ClockStyle::Classic, false), ["12:30"]);
     }
@@ -481,9 +444,9 @@ mod tests {
 
     #[test]
     fn the_clock_stays_on_screen_and_clear_of_the_bar() {
-        // An Eastern Arabic depth clock pinned near the top edge (as an
-        // earlier look placed it): its digits must not reach under the bar.
-        let cfg = WallpaperConfig { clock_style: ClockStyle::Arabic, clock_y: 0.07, show_date: true, ..WallpaperConfig::default() };
+        // A depth clock pinned near the top edge: its digits must not
+        // reach under the bar.
+        let cfg = WallpaperConfig { clock_style: ClockStyle::Classic, clock_y: 0.07, show_date: true, ..WallpaperConfig::default() };
         for (w, h, zone) in [(1920.0, 1080.0, 40.0), (3840.0, 2160.0, 40.0), (1280.0, 720.0, 32.0)] {
             let safe = Insets { top: zone, ..Insets::default() };
             let l = layout_in(w, h, &cfg, safe);
@@ -494,7 +457,7 @@ mod tests {
             assert!((l.pill_top - (l.center.1 + l.block_h / 2.0 + 18.0 * l.k)).abs() < 1e-3, "the pill moves with the digits");
         }
         // A clock already inside is left where it is.
-        let centred = WallpaperConfig { clock_style: ClockStyle::Arabic, ..WallpaperConfig::default() };
+        let centred = WallpaperConfig { clock_style: ClockStyle::Classic, ..WallpaperConfig::default() };
         assert_eq!(layout_in(1920.0, 1080.0, &centred, Insets { top: 40.0, ..Insets::default() }), layout(1920.0, 1080.0, &centred));
         // The bottom edge holds it in too (date pill included).
         let low = WallpaperConfig { clock_y: 1.0, show_date: true, ..WallpaperConfig::default() };

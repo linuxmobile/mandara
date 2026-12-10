@@ -179,7 +179,7 @@ Add widgets in **Studio → Desktop → Widgets → Add a widget**. Clock famili
 <td width="50%" valign="top"><img src="screenshots/widgets-you.webp" alt="Digit boxes with a week strip, the year in dots, a profile card on a squircle with a hard shadow, wavy gauges, app shortcuts, quick toggles, a volume slider and the palette" width="100%"/><br/><sub><b>You and your shortcuts</b>: a profile card, toggles, sliders and the palette</sub></td>
 </tr>
 <tr>
-<td colspan="2" align="center"><img src="screenshots/widgets-arabic.webp" alt="A dot-matrix clock in Eastern Arabic digits, an orbit clock, a Hijri month, the weather in words, a countdown and a date tile on a scalloped plate, all in Arabic" width="100%"/><br/><sub><b>Numerals, calendars and language</b>: Eastern Arabic digits, the Hijri month and Arabic day names</sub></td>
+<td colspan="2" align="center"><img src="screenshots/widgets-arabic.webp" alt="A dot-matrix clock, an orbit clock, a month calendar, the weather in words, a countdown and a date tile on a scalloped plate, all in Arabic" width="100%"/><br/><sub><b>Language</b>: Arabic day and month names, reading right to left</sub></td>
 </tr>
 </table>
 
@@ -217,7 +217,7 @@ Size, opacity, colour, and accent are per widget. Accent can follow the wallpape
 
 Fonts follow Typography → Desktop widgets, using the display face until you choose one. Any widget can also take another role or its own family from the searchable font list.
 
-Numbers, dates, and language are per widget too. Numerals come from the language, Western `123`, or Eastern Arabic `١٢٣`. The calendar can be Gregorian, Hijri, both, or none. The Hijri day begins at sunset and follows the Prayer times correction. The Hijri date can show in Arabic or in the widget's language, and a language for day and month names also sets the reading direction. Widgets made before these options existed keep what they showed.
+Numbers, dates, and language are per widget too. Digits are Western `123` in every language. The calendar can be Gregorian or none. A language for day and month names also sets the reading direction. Widgets made before these options existed keep what they showed.
 
 With weather enabled, a desktop weather widget keeps its forecast active even without a weather item in the bar or sidebar. Weather cards follow the widget's chosen language and reading direction.
 

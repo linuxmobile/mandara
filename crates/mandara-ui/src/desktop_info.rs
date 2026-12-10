@@ -209,14 +209,13 @@ pub fn screen(days: u32, cx: &App) -> Option<ScreenInfo> {
     Some(ScreenInfo { days, top })
 }
 
-/// Today's prayer times, tomorrow's Fajr and today's Hijri date.
-pub fn prayer(cfg: &mandara_config::ShellConfig, cx: &App) -> PrayerInfo {
+/// Today's prayer times and tomorrow's Fajr.
+pub fn prayer(_cfg: &mandara_config::ShellConfig, cx: &App) -> PrayerInfo {
     let today = crate::plugins::prayer::today(cx);
     let tomorrow = crate::plugins::prayer::tomorrow(cx);
     PrayerInfo {
         times: today.times.iter().map(|(p, t)| (p.name(), p.name_ar(), *t)).collect(),
         tomorrow_fajr: tomorrow.get(mandara_services::prayer::Prayer::Fajr),
-        hijri: Some(crate::desktop::hijri_today(cfg, cx)),
         lang: crate::plugins::prayer::own_lang(cx),
     }
 }

@@ -306,7 +306,7 @@ mod tests {
     use chrono::TimeZone as _;
 
     fn l() -> Lingo {
-        Lingo::of(&Default::default(), false, None)
+        Lingo::of(&Default::default(), false)
     }
 
     #[test]

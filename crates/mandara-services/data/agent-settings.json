@@ -5156,28 +5156,6 @@
     ]
   },
   {
-    "path": "/datetime/hijri_dates",
-    "section": "Date, Time & Location",
-    "group": "Calendar",
-    "label": "Hijri dates",
-    "help": "Islamic day numbers under each day and the Hijri month in the clock panel's calendar (Prayer times' adjustment applies)",
-    "kind": "bool",
-    "minimum": null,
-    "maximum": null,
-    "values": []
-  },
-  {
-    "path": "/datetime/eastern_numerals",
-    "section": "Date, Time & Location",
-    "group": "Calendar",
-    "label": "Eastern Arabic numerals",
-    "help": "٠١٢٣ instead of 0123 in the clock panel and its calendar",
-    "kind": "bool",
-    "minimum": null,
-    "maximum": null,
-    "values": []
-  },
-  {
     "path": "/calendar/enabled",
     "section": "Date, Time & Location",
     "group": "Calendar",

@@ -97,7 +97,7 @@ fn ticking_seconds(cfg: &ShellConfig) -> bool {
 
 /// The hero clock's face: the time and date in `zone` (the system clock's
 /// own) with the bar's formats, or the machine's clock while the zone is
-/// unknown. Eastern Arabic numerals follow the clock panel's setting.
+/// unknown.
 fn face(cfg: &ShellConfig, zone: Option<&str>) -> (String, String) {
     use mandara_ui::widgets::clock;
     let pattern = cfg.datetime.bar_time_pattern(cfg.general.clock_24h, cfg.bar.show_seconds);
@@ -116,7 +116,7 @@ fn face(cfg: &ShellConfig, zone: Option<&str>) -> (String, String) {
             (clock::format_with(&now, &pattern, &fallback), date)
         }
     };
-    if cfg.datetime.eastern_numerals { (clock::arabic_numerals(&time), date) } else { (time, date) }
+    (time, date)
 }
 
 /// The hero eyebrow's seat: a glyph in the accent on its tonal tile.

@@ -125,7 +125,6 @@ pub fn face_label(f: ClockFace) -> &'static str {
     match f {
         ClockFace::Stacked => tk("Depth · stacked"),
         ClockFace::Classic => tk("Depth · classic"),
-        ClockFace::Arabic => tk("Depth · Arabic"),
         ClockFace::Superscript => tk("Superscript"),
         ClockFace::Headline => tk("Headline"),
         ClockFace::DayBlock => tk("Day block"),

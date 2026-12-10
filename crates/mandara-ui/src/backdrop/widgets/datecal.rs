@@ -13,7 +13,7 @@ use mandara_i18n::tk;
 use super::actions::Action;
 use super::frame::shape_of;
 use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
-use super::lingo::{HijriDate, Lingo};
+use super::lingo::Lingo;
 use super::EventItem;
 
 /// Reference sizes.
@@ -66,14 +66,14 @@ fn weekend(d: NaiveDate) -> bool {
 
 /// A painted calendar at `now`.
 #[allow(clippy::too_many_arguments)]
-pub fn date_widget(w: &DateWidget, events: &[EventItem], now: &DateTime<Local>, l: &Lingo, hijri: Option<HijriDate>, week_start: u32, h24: bool, k: f32, align: f32, m: &mut dyn Measure) -> Composition {
+pub fn date_widget(w: &DateWidget, events: &[EventItem], now: &DateTime<Local>, l: &Lingo, week_start: u32, h24: bool, k: f32, align: f32, m: &mut dyn Measure) -> Composition {
     let today = now.date_naive();
     let marks = match w.layout {
-        DateLayout::Month => month(w, events, today, l, hijri, week_start, k, m),
+        DateLayout::Month => month(w, events, today, l, week_start, k, m),
         DateLayout::Week => week(w, events, today, l, week_start, k, m),
         DateLayout::Agenda => agenda(w, events, now, l, h24, k, m),
-        DateLayout::Tile => tile(w, today, l, hijri, k, align, m),
-        DateLayout::Ticket | DateLayout::Perpetual | DateLayout::MoonCalendar => super::date_cards::layout(w, today, l, hijri, week_start, k, m),
+        DateLayout::Tile => tile(w, today, l, k, align, m),
+        DateLayout::Ticket | DateLayout::Perpetual | DateLayout::MoonCalendar => super::date_cards::layout(w, today, l, week_start, k, m),
     };
     let mut c = Composition::of(marks);
     c.hits.push(Hit { rect: (0.0, 0.0, c.size.0, c.size.1), action: Action::Panel(crate::plugins::clock::ID.into()) });
@@ -85,25 +85,20 @@ fn busy(events: &[EventItem], d: NaiveDate) -> bool {
     events.iter().any(|e| e.day <= d && d <= e.last_day)
 }
 
-/// The month header: `November 2026` (and the Hijri month when asked).
-fn header(l: &Lingo, today: NaiveDate, hijri: Option<HijriDate>) -> String {
-    let greg = l.date(&today, tk("%B %Y"));
-    match hijri.filter(|_| l.calendar.hijri()) {
-        Some(h) if l.calendar.gregorian() => format!("{greg}{}{} {}", face::SEPARATOR, l.hijri_month(h.1), l.hijri_digits(h.0)),
-        Some(h) => format!("{} {}", l.hijri_month(h.1), l.hijri_digits(h.0)),
-        None => greg,
-    }
+/// The month header: `November 2026`.
+fn header(l: &Lingo, today: NaiveDate) -> String {
+    l.date(&today, tk("%B %Y"))
 }
 
 #[allow(clippy::too_many_arguments)]
-fn month(w: &DateWidget, events: &[EventItem], today: NaiveDate, l: &Lingo, hijri: Option<HijriDate>, week_start: u32, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+fn month(w: &DateWidget, events: &[EventItem], today: NaiveDate, l: &Lingo, week_start: u32, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
     let px = |v: f32| v * k;
     let cell = px(CELL);
     let num_w = if w.week_numbers { cell * 0.8 } else { 0.0 };
     let width = num_w + cell * DAYS as f32;
     let mut marks = Vec::new();
     let hs = style(w.look.font, px(HEAD), face::SEMIBOLD);
-    let head = fit(&header(l, today, hijri), &hs, width, m);
+    let head = fit(&header(l, today), &hs, width, m);
     let (hw, hh) = m.measure(&head, &hs);
     marks.push(Mark::new(MarkKind::Text { text: head, style: hs, x: if l.rtl { width - hw } else { 0.0 }, y: 0.0, w: hw, h: hh }, InkRole::Fg));
     let first = today.with_day(1).unwrap_or(today);
@@ -238,15 +233,11 @@ fn agenda(w: &DateWidget, events: &[EventItem], now: &DateTime<Local>, l: &Lingo
     marks
 }
 
-fn tile(w: &DateWidget, today: NaiveDate, l: &Lingo, hijri: Option<HijriDate>, k: f32, align: f32, m: &mut dyn Measure) -> Vec<Mark> {
+fn tile(w: &DateWidget, today: NaiveDate, l: &Lingo, k: f32, align: f32, m: &mut dyn Measure) -> Vec<Mark> {
     let px = |v: f32| v * k;
     let ss = tracked(style(w.look.font, px(TILE_SMALL), face::BOLD), TRACKING);
     let ds = style(w.look.font, px(TILE_DAY), face::BLACK);
-    let hijri_only = l.calendar.hijri() && !l.calendar.gregorian();
-    let (day, month) = match hijri.filter(|_| hijri_only) {
-        Some(h) => (l.hijri_digits(h.2), l.hijri_month(h.1)),
-        None => (l.digits(today.day().to_string()), l.date(&today, "%B")),
-    };
+    let (day, month) = (l.digits(today.day().to_string()), l.date(&today, "%B"));
     let lines = [(caps(&l.date(&today, "%A")), &ss, InkRole::Accent, 1.0, false), (day, &ds, InkRole::Fg, 1.0, true), (caps(&month), &ss, InkRole::Fg, face::DIM, false)];
     let sizes: Vec<(f32, f32)> = lines.iter().map(|(t, s, ..)| m.measure(t, s)).collect();
     let width = sizes.iter().map(|s| s.0).fold(0.0, f32::max);
@@ -275,10 +266,10 @@ mod tests {
         let now = Local.with_ymd_and_hms(2026, 11, 1, 10, 0, 0).unwrap();
         let day = now.date_naive();
         let events = vec![EventItem { day, last_day: day, start_ms: now.timestamp_millis() + 3_600_000, end_ms: now.timestamp_millis() + 7_200_000, all_day: false, title: "Dentist".into(), color: None }];
-        let l = Lingo::of(&Default::default(), false, None);
+        let l = Lingo::of(&Default::default(), false);
         for layout in [DateLayout::Month, DateLayout::Week, DateLayout::Agenda, DateLayout::Tile] {
             let w = DateWidget { layout, week_numbers: true, ..Default::default() };
-            let c = date_widget(&w, &events, &now, &l, None, 0, true, 1.0, 0.0, &mut Fixed);
+            let c = date_widget(&w, &events, &now, &l, 0, true, 1.0, 0.0, &mut Fixed);
             assert!(c.size.0 > 50.0 && c.size.1 > 50.0, "{layout:?} {:?}", c.size);
             assert_eq!(c.hits.len(), 1);
         }

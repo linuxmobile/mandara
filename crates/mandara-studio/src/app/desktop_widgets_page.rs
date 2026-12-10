@@ -245,8 +245,8 @@ const LINE_WEIGHTS: [(u16, &str); 5] = [(200, tk("Thin")), (300, tk("Light")), (
 const LINE_SIZE_PX: (f32, f32) = (10.0, 240.0);
 const SHADOWS: [(ShadowKind, &str); 3] = [(ShadowKind::None, tk("None")), (ShadowKind::Soft, tk("Soft")), (ShadowKind::Hard, tk("Hard"))];
 const CHROMES: [(Chrome, &str); 4] = [(Chrome::None, tk("None")), (Chrome::Window, tk("Window")), (Chrome::Tape, tk("Washi tape")), (Chrome::Polaroid, tk("Polaroid"))];
-const NUMERALS: [(Numerals, &str); 3] = [(Numerals::Auto, tk("From the language")), (Numerals::Western, tk("Western (123)")), (Numerals::EasternArabic, tk("Eastern Arabic (١٢٣)"))];
-const CALENDARS: [(Calendar, &str); 4] = [(Calendar::Gregorian, tk("Gregorian")), (Calendar::Hijri, tk("Hijri")), (Calendar::Both, tk("Both")), (Calendar::None, tk("No date"))];
+const NUMERALS: [(Numerals, &str); 2] = [(Numerals::Auto, tk("From the language")), (Numerals::Western, tk("Western (123)"))];
+const CALENDARS: [(Calendar, &str); 2] = [(Calendar::Gregorian, tk("Gregorian")), (Calendar::None, tk("No date"))];
 /// Which way vertical text turns its sideways runs (Arabic, Latin, …).
 const SIDEWAYS: [(Sideways, &str); 3] = [(Sideways::Auto, tk("Toward the middle")), (Sideways::Clockwise, tk("Clockwise")), (Sideways::CounterClockwise, tk("Counter-clockwise"))];
 
@@ -1081,7 +1081,7 @@ impl StudioView {
             WidgetKind::Clock(c) => {
                 // The depth clock's faces are its styles.
                 if c.face.depth_style().is_some() {
-                    let faces: Vec<(ClockFace, &'static str)> = [ClockFace::Stacked, ClockFace::Classic, ClockFace::Arabic].iter().map(|f| (*f, face_label(*f))).collect();
+                    let faces: Vec<(ClockFace, &'static str)> = [ClockFace::Stacked, ClockFace::Classic].iter().map(|f| (*f, face_label(*f))).collect();
                     rows.push(choice_row(t("Style"), &id, "face", c.face, &faces, clock_set(|c, v| c.face = v), p, cx));
                 }
                 if matches!(c.face, ClockFace::Superscript | ClockFace::Analog) {
@@ -1209,7 +1209,6 @@ impl StudioView {
             }
             WidgetKind::Prayer(x) => {
                 rows.push(choice_row(t("Layout"), &id, "prlayout", x.layout, &[(dw::PrayerLayout::Ring, tk("Ring")), (dw::PrayerLayout::List, tk("List"))], prayer_set(|x, v| x.layout = v), p, cx));
-                rows.push(row(p, t("Names in Arabic"), toggle(&id, "prar", x.arabic_names, prayer_set(|x, v| x.arabic_names = v), p, cx)));
                 rows.push(hint(t("Needs the Prayer times plugin; times follow its settings."), p));
             }
             WidgetKind::Search(x) => {
@@ -1553,7 +1552,7 @@ impl StudioView {
                 let set = |f: fn(&mut PluginCardOptions, f32)| -> Set<f32> { Rc::new(move |w, v| plugin_card_edit(w, |o| f(o, v))) };
                 rows.push(row(p, t("Width"), slider(&id, "pw", opts.width, (dc::ranges::PLUGIN_CARD_WIDTH.min, dc::ranges::PLUGIN_CARD_WIDTH.max), dc::ranges::PLUGIN_CARD_WIDTH.step, " px", set(|o, v| o.width = v), p)));
                 rows.push(row(p, t("Height"), slider(&id, "ph", opts.height, (dc::ranges::PLUGIN_CARD_HEIGHT.min, dc::ranges::PLUGIN_CARD_HEIGHT.max), dc::ranges::PLUGIN_CARD_HEIGHT.step, " px", set(|o, v| o.height = v), p)));
-                let locale = TextOptions { numerals: opts.numerals, calendar: opts.calendar, language: opts.language.clone(), ..TextOptions::default() };
+                let locale = TextOptions { numerals: opts.numerals, calendar: opts.calendar, language: opts.language.clone() };
                 rows.extend(plugin_text_rows(&id, &locale, p, cx));
             }
             WidgetKind::Card(_) => rows.push(hint(t("An interactive card — its own settings are with the cards."), p)),
@@ -1834,9 +1833,6 @@ fn text_rows(id: &str, kind: &WidgetKind, l: &TextOptions, p: &MandaraPalette, c
     // Dates: the clocks and the countdown.
     if kind.has_calendar() {
         rows.push(choice_row(t("Calendar"), id, "calendar", l.calendar, &CALENDARS, locale_set(|l, v| l.calendar = v), p, cx));
-        if l.calendar.hijri() {
-            rows.push(row(p, t("Hijri date in Arabic"), toggle(id, "hijri-ar", l.hijri_in_arabic, locale_set(|l, v| l.hijri_in_arabic = v), p, cx)));
-        }
     } else if matches!(kind,WidgetKind::Clock(_)) {
         rows.push(locked_control(t("Calendar"),t("This clock face only shows the time."),p));
     }

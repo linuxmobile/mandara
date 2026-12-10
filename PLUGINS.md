@@ -314,12 +314,10 @@ At most 16 widgets per plugin.
 
 `render` draws each placed widget with `context.surface = desktop` and
 `context.outlet` set to its id; `context.instance` tells placed copies
-apart, `width` and `height` are its size now, and `numerals` (`auto`,
-`western` or `eastern-arabic`), `calendar` (`gregorian`, `hijri`, `both` or
-`none`) and `language` (a code, empty for the interface language) are the
-person's choices for its text. Honour them: write Eastern Arabic digits
-when asked (or when `auto` and the language is Arabic), and leave dates out
-for `none`.
+apart, `width` and `height` are its size now, and `numerals` (`auto` or
+`western`), `calendar` (`gregorian` or `none`) and `language` (a code,
+empty for the interface language) are the person's choices for its text.
+Honour them: write Western digits, and leave dates out for `none`.
 
 ```rust
 fn render(_theme: Palette, context: Context) -> Option<View> {

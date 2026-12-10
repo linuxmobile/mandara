@@ -4,8 +4,8 @@
 //! - **Calendar:** a fixed six-week grid (so the panel keeps one height),
 //!   today filled with the accent, the selected day ringed, weekends and
 //!   the neighbouring months' days set apart, event dots in each
-//!   calendar's colour, optional ISO week numbers, Hijri day numbers and
-//!   Eastern Arabic numerals. Months slide in on a spring.
+//!   calendar's colour, and optional ISO week numbers. Months slide in
+//!   on a spring.
 //! - **Navigation:** the arrows and **Today**, the scroll wheel over the
 //!   month, a click on any day (one of a neighbouring month turns the page),
 //!   the keyboard (arrows by day and week, Page Up / Down by month, with
@@ -94,10 +94,9 @@ const HERO_CHIP_ICON_GAP_PX: f32 = 5.0;
 /// the tile), the time and its supporting line.
 const HERO_H_PX: f32 = HERO_PAD_PX * 2.0 + TILE_PX + HERO_GAP_PX + BIG_TIME_LINE_PX + HERO_GAP_PX + HERO_SUB_LINE_PX;
 
-/// Month card: the title row, the Hijri month line under it, the
-/// navigation group, the weekday header and the gap above it.
+/// Month card: the title row, the navigation group, the weekday header
+/// and the gap above it.
 const TITLE_ROW_PX: f32 = 34.0;
-const HIJRI_LINE_PX: f32 = 16.0;
 const NAV_GROUP_H_PX: f32 = 32.0;
 const NAV_GROUP_PAD_PX: f32 = 2.0;
 const NAV_BTN_PX: f32 = 28.0;
@@ -105,18 +104,12 @@ const NAV_ICON_PX: f32 = 14.0;
 const NAV_GAP_PX: f32 = 2.0;
 const WEEKDAY_ROW_PX: f32 = 26.0;
 const HEAD_GAP_PX: f32 = 2.0;
-/// Day discs: width, height (taller with a Hijri number under the day),
-/// the gap between weeks and the Hijri number's size.
+/// Day discs: width, height and the gap between weeks.
 const DISC_W_PX: f32 = 36.0;
 const DISC_H_PX: f32 = 34.0;
-const DISC_H_HIJRI_PX: f32 = 42.0;
-const DISC_RADIUS_HIJRI_PX: f32 = 13.0;
 const WEEK_GAP_PX: f32 = 3.0;
-const HIJRI_DAY_PX: f32 = 9.0;
-/// Days of the neighbouring months, Hijri numbers and week numbers are
-/// drawn this faint.
+/// Days of the neighbouring months and week numbers are drawn this faint.
 const OTHER_MONTH_ALPHA: f32 = 0.34;
-const HIJRI_ALPHA: f32 = 0.62;
 const WEEK_NUMBER_ALPHA: f32 = 0.6;
 /// The selected day's ring width.
 const RING_PX: f32 = 1.5;
@@ -128,7 +121,7 @@ const DOT_BOTTOM_PX: f32 = 3.5;
 const MAX_DOTS: usize = 3;
 /// ISO week column width.
 const WEEK_COL_PX: f32 = 28.0;
-/// The month card without Hijri numbers.
+/// The month card.
 const MONTH_H_PX: f32 = CARD_PAD_PX * 2.0 + TITLE_ROW_PX + HEAD_GAP_PX + WEEKDAY_ROW_PX + GRID_WEEKS as f32 * DISC_H_PX + (GRID_WEEKS - 1) as f32 * WEEK_GAP_PX;
 /// The panel without an agenda: its size before the first frame.
 pub(super) const PANEL_MIN_H_PX: f32 = PAD_PX * 2.0 + HERO_H_PX + GAP_PX + MONTH_H_PX;
@@ -368,9 +361,6 @@ fn key(e: &KeyDownEvent, cx: &mut App) -> bool {
 #[derive(Clone, Copy, PartialEq)]
 struct Opts {
     week_start: u32,
-    eastern: bool,
-    hijri: bool,
-    hijri_offset: i64,
     weekend: [bool; WEEK_DAYS],
     arabic_ui: bool,
     lang: mandara_i18n::Lang,
@@ -383,9 +373,6 @@ impl Opts {
         let arabic_ui = cfg.general.locale.is_arabic();
         Self {
             week_start,
-            eastern: cfg.datetime.eastern_numerals,
-            hijri: cfg.datetime.hijri_dates,
-            hijri_offset: cfg.plugins.setting(crate::plugins::prayer::ID, "hijri_offset", 0_i64),
             weekend: cfg.datetime.weekend.days_from_monday(cfg.general.week_start == mandara_config::WeekStart::Saturday, arabic_ui),
             arabic_ui,
             lang: mandara_i18n::language(),
@@ -394,12 +381,7 @@ impl Opts {
     }
 
     fn num(&self, s: &str) -> SharedString {
-        days::digits(s, self.eastern).into()
-    }
-
-    /// A Hijri date as `day month year`.
-    fn hijri_text(&self, (y, m, d): (i64, usize, i64)) -> String {
-        format!("{} {} {}", days::digits(&d.to_string(), self.eastern), days::hijri_month_name(m, self.arabic_ui), days::digits(&y.to_string(), self.eastern))
+        s.into()
     }
 }
 
@@ -416,8 +398,7 @@ struct HeroText {
     week: SharedString,
     second_chip: SharedString,
     second_icon: &'static str,
-    second_arabic: bool,
-    seconds_key: Option<(i64, bool)>,
+    seconds_key: Option<(i64, Opts)>,
     seconds: SharedString,
 }
 
@@ -433,18 +414,10 @@ impl HeroText {
             self.tile_month = fmt::localized(now, "%b").trim_end_matches('.').to_uppercase().into();
             self.tile_day = o.num(&now.day().to_string());
             self.week = o.num(&tf("Week {week}", &[("week", &now.iso_week().week())]));
-            let today = now.date_naive();
-            if o.hijri {
-                self.second_chip = o.hijri_text(days::hijri_of(today, o.hijri_offset)).into();
-                self.second_icon = "crescent";
-                self.second_arabic = o.arabic_ui;
-            } else {
-                self.second_chip = o.num(&tf("Day {n}", &[("n", &now.ordinal())]));
-                self.second_icon = "sun";
-                self.second_arabic = false;
-            }
+            self.second_chip = o.num(&tf("Day {n}", &[("n", &now.ordinal())]));
+            self.second_icon = "sun";
         }
-        let skey = (now.timestamp(), o.eastern);
+        let skey = (now.timestamp(), o);
         if self.seconds_key != Some(skey) {
             self.seconds_key = Some(skey);
             self.seconds = o.num(&fmt::seconds(now));
@@ -456,7 +429,6 @@ impl HeroText {
 struct GridCell {
     date: NaiveDate,
     label: SharedString,
-    hijri: SharedString,
     in_month: bool,
     weekend: bool,
 }
@@ -467,7 +439,6 @@ struct GridCell {
 struct Grid {
     key: Option<(NaiveDate, Opts)>,
     title: SharedString,
-    hijri_title: Option<SharedString>,
     /// Weekday headers with their weekend flag, in grid order.
     weekdays: Vec<(SharedString, bool)>,
     cells: Vec<GridCell>,
@@ -499,7 +470,6 @@ impl Grid {
             .map(|d| GridCell {
                 date: *d,
                 label: o.num(&d.day().to_string()),
-                hijri: if o.hijri { o.num(&days::hijri_of(*d, o.hijri_offset).2.to_string()) } else { SharedString::default() },
                 in_month: d.month() == view.month(),
                 weekend: o.weekend[d.weekday().num_days_from_monday() as usize],
             })
@@ -511,21 +481,6 @@ impl Grid {
                 o.num(&monday.iso_week().week().to_string())
             })
             .collect();
-        self.hijri_title = o.hijri.then(|| {
-            let in_month: Vec<NaiveDate> = dates.iter().copied().filter(|d| d.month() == view.month()).collect();
-            let (first, last) = (in_month.first().copied().unwrap_or(view), in_month.last().copied().unwrap_or(view));
-            let (a, b) = (days::hijri_of(first, o.hijri_offset), days::hijri_of(last, o.hijri_offset));
-            let name = |m: usize| days::hijri_month_name(m, o.arabic_ui);
-            let year = |y: i64| days::digits(&y.to_string(), o.eastern);
-            if a.0 != b.0 {
-                format!("{} {} – {} {}", name(a.1), year(a.0), name(b.1), year(b.0))
-            } else if a.1 != b.1 {
-                format!("{} – {} {}", name(a.1), name(b.1), year(b.0))
-            } else {
-                format!("{} {}", name(a.1), year(a.0))
-            }
-            .into()
-        });
     }
 }
 
@@ -681,17 +636,9 @@ struct Cache {
 
 // ── View ─────────────────────────────────────────────────────────────────
 
-/// The family numbers are drawn in: Eastern Arabic digits take the Arabic
-/// face (Latin faces lack them or fall back to a mismatched one).
-fn num_font(o: &Opts, cx: &App) -> Option<SharedString> {
-    o.eastern.then(|| fonts(cx).arabic.clone())
-}
-
-/// The month card's height for these options.
-fn month_height(o: &Opts) -> f32 {
-    let title = TITLE_ROW_PX + if o.hijri { HIJRI_LINE_PX } else { 0.0 };
-    let disc = if o.hijri { DISC_H_HIJRI_PX } else { DISC_H_PX };
-    CARD_PAD_PX * 2.0 + title + HEAD_GAP_PX + WEEKDAY_ROW_PX + GRID_WEEKS as f32 * disc + (GRID_WEEKS - 1) as f32 * WEEK_GAP_PX
+/// The month card's height.
+fn month_height() -> f32 {
+    CARD_PAD_PX * 2.0 + TITLE_ROW_PX + HEAD_GAP_PX + WEEKDAY_ROW_PX + GRID_WEEKS as f32 * DISC_H_PX + (GRID_WEEKS - 1) as f32 * WEEK_GAP_PX
 }
 
 /// A tonal card: Material's grouped content surface over a flat palette
@@ -702,7 +649,7 @@ fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
 }
 
 /// A small tonal pill on the hero: glyph and a tabular label.
-fn hero_chip(icon_name: &'static str, label: SharedString, tint: Color, arabic: Option<SharedString>, palette: &MandaraPalette) -> AnyElement {
+fn hero_chip(icon_name: &'static str, label: SharedString, tint: Color, palette: &MandaraPalette) -> AnyElement {
     div()
         .h(px(HERO_CHIP_H_PX))
         .px(px(HERO_CHIP_PAD_PX))
@@ -716,18 +663,17 @@ fn hero_chip(icon_name: &'static str, label: SharedString, tint: Color, arabic: 
         .font_features(tabular_nums())
         .text_color(palette.on_surface_variant.hsla())
         .whitespace_nowrap()
-        .when_some(arabic, |el, f| el.font_family(f))
         .child(icon(icon_name, SMALL_ICON_PX, tint))
         .child(label)
         .into_any_element()
 }
 
 /// The hero: today's date as a header (the page-a-day tile in the panel's one
-/// strong tone, the weekday, the week pill) over the large time and its Hijri
-/// or day-of-year line.
-fn hero(h: &HeroText, palette: &MandaraPalette, nf: Option<SharedString>, cx: &App) -> AnyElement {
+/// strong tone, the weekday, the week pill) over the large time and its
+/// day-of-year line.
+fn hero(h: &HeroText, palette: &MandaraPalette, cx: &App) -> AnyElement {
     let f = fonts(cx);
-    let display = nf.clone().unwrap_or_else(|| f.display.clone());
+    let display = f.display.clone();
     let accent = readable(palette.primary, palette);
     let tonal = Tonal::of(palette);
     let muted = palette.on_surface_variant.with_alpha(MUTED_ALPHA).hsla();
@@ -769,7 +715,6 @@ fn hero(h: &HeroText, palette: &MandaraPalette, nf: Option<SharedString>, cx: &A
         .child(
             div()
                 .pb(px(SECONDS_BASELINE_PX))
-                .when_some(nf.clone(), |el, f| el.font_family(f))
                 .text_size(px(text::TITLE))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(muted)
@@ -803,13 +748,12 @@ fn hero(h: &HeroText, palette: &MandaraPalette, nf: Option<SharedString>, cx: &A
                                 .child(h.weekday.clone()),
                         ),
                 )
-                .child(hero_chip("calendar", h.week.clone(), accent, nf.clone(), palette)),
+                .child(hero_chip("calendar", h.week.clone(), accent, palette)),
         )
         // The time reads left to right in every language, but sits at the
         // reading start of the card.
         .child(div().flex().flex_col().cross_start().child(clock))
-        // The Hijri date or day of the year, in full: it is the longest line
-        // the hero shows.
+        // The day of the year, in full: it is the longest line the hero shows.
         .child(
             div()
                 .h(px(HERO_SUB_LINE_PX))
@@ -819,7 +763,6 @@ fn hero(h: &HeroText, palette: &MandaraPalette, nf: Option<SharedString>, cx: &A
                 .font_features(tabular_nums())
                 .text_size(px(text::BODY_S))
                 .text_color(muted)
-                .when_some(h.second_arabic.then(|| f.arabic.clone()).or(nf), |el, f| el.font_family(f))
                 .child(icon(h.second_icon, SMALL_ICON_PX, palette.on_surface_variant))
                 .child(div().min_w(px(0.0)).truncate().child(h.second_chip.clone())),
         )
@@ -851,20 +794,16 @@ struct GridFrame<'a> {
     view: NaiveDate,
     slide: f32,
     week_numbers: bool,
-    opts: Opts,
 }
 
-fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, cx: &App) -> AnyElement {
-    let f = fonts(cx);
+fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, _cx: &App) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let weekend_ink = readable(palette.tertiary, palette);
     let rtl = crate::bidi::rtl();
     let shift = px(g.slide * SLIDE_PX * if rtl { -1.0 } else { 1.0 });
     let fade = (1.0 - g.slide.abs() * SLIDE_FADE).clamp(0.0, 1.0);
-    let o = g.opts;
-    let disc_h = if o.hijri { DISC_H_HIJRI_PX } else { DISC_H_PX };
+    let disc_h = DISC_H_PX;
     let away = g.selected != g.today || g.view != days::month_start(g.today);
-    let nf = num_font(&o, cx);
 
     // The title row: the month (sliding with the page), the way back to
     // today, and the connected prev / next group.
@@ -880,7 +819,6 @@ fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, cx: &App) -> AnyElemen
                 .relative()
                 .left(shift)
                 .opacity(fade)
-                .when_some(nf.clone(), |el, f| el.font_family(f))
                 .font_features(tabular_nums())
                 .text_size(px(text::TITLE))
                 .font_weight(FontWeight::SEMIBOLD)
@@ -903,25 +841,6 @@ fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, cx: &App) -> AnyElemen
                 .child(nav_button("cal-prev", "chevron-left", palette, |cx| turn(-1, cx)))
                 .child(nav_button("cal-next", "chevron-right", palette, |cx| turn(1, cx))),
         );
-    // The Hijri months the page spans, across the card's full width.
-    let hijri_line = g.grid.hijri_title.clone().map(|h| {
-        div()
-            .h(px(HIJRI_LINE_PX))
-            .relative()
-            .left(shift)
-            .opacity(fade)
-            .flex()
-            .items_center()
-            .when(o.arabic_ui || o.eastern, |el| el.font_family(f.arabic.clone()))
-            .font_features(tabular_nums())
-            .text_size(px(text::LABEL))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(palette.on_surface_variant.with_alpha(MUTED_ALPHA).hsla())
-            .whitespace_nowrap()
-            .truncate()
-            .child(h)
-    });
-
     let header = div()
         .h(px(WEEKDAY_ROW_PX))
         .mt(px(HEAD_GAP_PX))
@@ -962,21 +881,18 @@ fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, cx: &App) -> AnyElemen
             .relative()
             .w(px(DISC_W_PX))
             .h(px(disc_h))
-            .when(o.hijri, |el| el.rounded(px(crate::style::radius(DISC_RADIUS_HIJRI_PX))))
-            .when(!o.hijri, |el| el.rounded_full())
+            .rounded_full()
             .flex()
             .flex_col()
             .items_center()
             .justify_center()
             .cursor_pointer()
             .font_features(tabular_nums())
-            .when_some(nf.clone(), |el, f| el.font_family(f))
             .text_color(ink.hsla())
             .when(is_today, |el| el.bg(palette.primary.hsla()).font_weight(FontWeight::SEMIBOLD))
             .when(is_sel && !is_today, |el| el.bg(selected_fill.hsla()).border(px(RING_PX)).border_color(accent.hsla()).font_weight(FontWeight::SEMIBOLD).hover(move |s| s.bg(selected_hover.hsla())))
             .when(!is_sel && !is_today, |el| el.hover(move |s| s.bg(hover_fill.hsla())))
             .child(div().text_size(px(text::BODY_S)).line_height(px(text::BODY_S + tokens::XS)).child(c.label.clone()))
-            .when(o.hijri, |el| el.child(div().text_size(px(HIJRI_DAY_PX)).line_height(px(HIJRI_DAY_PX + metrics_nudge())).text_color(ink.with_alpha(ink.alpha() * HIJRI_ALPHA).hsla()).child(c.hijri.clone())))
             .when(!dots.is_empty(), |el| {
                 el.child(div().absolute().bottom(px(DOT_BOTTOM_PX)).left_0().right_0().flex().justify_center().gap(px(DOT_GAP_PX)).children(dots.iter().map(|d| {
                     let col = dot_ink.unwrap_or_else(|| d.map_or(accent, |d| readable(d, palette)));
@@ -997,7 +913,6 @@ fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, cx: &App) -> AnyElemen
             .gap(px(WEEK_GAP_PX))
             .rounded(px(crate::style::radius(INNER_RADIUS_PX)))
             .bg(palette.surface_container_high.hsla())
-            .when_some(nf.clone(), |el, f| el.font_family(f))
             .children(g.grid.weeks.iter().map(|w| {
                 div()
                     .h(px(disc_h))
@@ -1023,18 +938,12 @@ fn month_card(g: GridFrame<'_>, palette: &MandaraPalette, cx: &App) -> AnyElemen
         .flex_col()
         .on_scroll(|e, _, cx| wheel(e, cx))
         .child(title)
-        .when_some(hijri_line, |el, h| el.child(h))
         .child(header)
         .child(body)
         .into_any_element()
 }
 
-/// The small extra line height under day numbers.
-const fn metrics_nudge() -> f32 {
-    crate::kit::metrics::NUDGE
-}
-
-fn agenda_card(a: &Agenda, palette: &MandaraPalette, nf: Option<SharedString>) -> AnyElement {
+fn agenda_card(a: &Agenda, palette: &MandaraPalette) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let muted = palette.on_surface_variant.hsla();
     let head = div()
@@ -1042,7 +951,6 @@ fn agenda_card(a: &Agenda, palette: &MandaraPalette, nf: Option<SharedString>) -
         .row()
         .items_center()
         .gap(px(tokens::SM))
-        .when_some(nf.clone(), |el, f| el.font_family(f))
         .font_features(tabular_nums())
         .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).whitespace_nowrap().truncate().child(a.title.clone()))
         .when_some(a.badge.clone(), |el, b| el.child(badge(b, accent, palette)));
@@ -1068,7 +976,7 @@ fn agenda_card(a: &Agenda, palette: &MandaraPalette, nf: Option<SharedString>) -
             )
             .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY_S)).line_height(gpui::relative(EMPTY_LEADING)).text_color(muted).child(a.empty.clone()))
     } else {
-        div().flex().flex_col().gap(px(AGENDA_ROW_GAP_PX)).children(a.rows.iter().map(|r| agenda_row(r, accent, palette, nf.clone())))
+        div().flex().flex_col().gap(px(AGENDA_ROW_GAP_PX)).children(a.rows.iter().map(|r| agenda_row(r, accent, palette)))
     };
     tonal_card(palette.surface_container_low, palette).p(px(CARD_PAD_PX)).flex().flex_col().child(head).child(body).into_any_element()
 }
@@ -1095,7 +1003,7 @@ fn badge(label: SharedString, tint: Color, palette: &MandaraPalette) -> AnyEleme
         .into_any_element()
 }
 
-fn agenda_row(r: &AgendaRow, accent: Color, palette: &MandaraPalette, nf: Option<SharedString>) -> AnyElement {
+fn agenda_row(r: &AgendaRow, accent: Color, palette: &MandaraPalette) -> AnyElement {
     let dot = r.color.map_or(accent, |c| readable(c, palette));
     let muted = palette.on_surface_variant.hsla();
     div()
@@ -1115,7 +1023,6 @@ fn agenda_row(r: &AgendaRow, accent: Color, palette: &MandaraPalette, nf: Option
                 .flex_col()
                 .cross_start()
                 .font_features(tabular_nums())
-                .when_some(nf, |el, f| el.font_family(f))
                 .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).whitespace_nowrap().truncate().child(r.time.clone()))
                 .when(!r.sub.is_empty(), |el| el.child(div().text_size(px(text::LABEL)).text_color(muted).whitespace_nowrap().truncate().child(r.sub.clone()))),
         )
@@ -1175,12 +1082,12 @@ pub(super) fn view(p: PanelCx, size_cell: Rc<Cell<Size<Pixels>>>, focus: FocusHa
 
         let week_numbers = cfg.datetime.week_numbers;
         let agenda_h = if c.agenda.show { GAP_PX + c.agenda.height() } else { 0.0 };
-        let want = size(px(PANEL_W_PX + if week_numbers { WEEK_COL_PX } else { 0.0 }), px(PAD_PX * 2.0 + HERO_H_PX + GAP_PX + month_height(&o) + agenda_h));
+        let want = size(px(PANEL_W_PX + if week_numbers { WEEK_COL_PX } else { 0.0 }), px(PAD_PX * 2.0 + HERO_H_PX + GAP_PX + month_height() + agenda_h));
         if size_cell.get() != want {
             size_cell.set(want);
         }
         let today = now.date_naive();
-        let frame = GridFrame { grid: &c.grid, dots: &c.dots, today, selected, view, slide, week_numbers, opts: o };
+        let frame = GridFrame { grid: &c.grid, dots: &c.dots, today, selected, view, slide, week_numbers };
         div()
             .id("clock-panel")
             .size_full()
@@ -1194,9 +1101,9 @@ pub(super) fn view(p: PanelCx, size_cell: Rc<Cell<Size<Pixels>>>, focus: FocusHa
                     cx.stop_propagation();
                 }
             })
-            .child(reveal(&p, 0, hero(&c.hero, palette, num_font(&o, cx), cx)))
+            .child(reveal(&p, 0, hero(&c.hero, palette, cx)))
             .child(reveal(&p, 1, month_card(frame, palette, cx)))
-            .when(c.agenda.show, |el| el.child(reveal(&p, 2, agenda_card(&c.agenda, palette, num_font(&o, cx)))))
+            .when(c.agenda.show, |el| el.child(reveal(&p, 2, agenda_card(&c.agenda, palette))))
             .into_any_element()
     }
 }
@@ -1240,12 +1147,9 @@ mod tests {
         assert_eq!(key_step("escape", false, false), None, "Esc still closes the panel");
     }
 
-    fn opts(eastern: bool, hijri: bool) -> Opts {
+    fn opts() -> Opts {
         Opts {
             week_start: 0,
-            eastern,
-            hijri,
-            hijri_offset: 0,
             weekend: mandara_config::desktop::Weekend::Auto.days_from_monday(false, false),
             arabic_ui: false,
             lang: mandara_i18n::Lang::En,
@@ -1257,7 +1161,7 @@ mod tests {
     fn grid_labels_weeks_and_weekends() {
         let mut g = Grid::default();
         let nov = NaiveDate::from_ymd_opt(2026, 11, 1).unwrap();
-        g.update(nov, opts(false, false));
+        g.update(nov, opts());
         assert_eq!(g.cells.len(), GRID_DAYS);
         assert_eq!(g.title.as_ref(), "November 2026");
         assert_eq!(g.weekdays.iter().map(|(l, _)| l.as_ref()).collect::<String>(), "MTWTFSS");
@@ -1266,12 +1170,6 @@ mod tests {
         assert_eq!((g.cells[0].label.as_ref(), g.cells[0].in_month), ("26", false));
         assert!(g.cells[6].in_month && g.cells[6].weekend);
         assert_eq!(g.weeks.first().map(|w| w.as_ref()), Some("44"));
-        assert!(g.hijri_title.is_none() && g.cells[6].hijri.is_empty());
-        g.update(nov, opts(true, true));
-        assert_eq!(g.cells[6].label.as_ref(), "١", "Eastern Arabic numerals");
-        assert_eq!(g.title.as_ref(), "November ٢٠٢٦");
-        assert!(!g.cells[6].hijri.is_empty());
-        assert!(g.hijri_title.as_ref().is_some_and(|t| t.contains("Jumada")), "{:?}", g.hijri_title);
     }
 
     #[test]

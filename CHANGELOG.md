@@ -371,6 +371,14 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   settings, bundled data and downloads. Prayer times keeps its times, its own
   language and the adhan, and the desktop's games widget (your Steam games)
   stays.
+- **The Arabic-specific widget extras are gone.** Desktop widgets no longer
+  offer the Hijri calendar, Eastern Arabic numerals or the Arabic-face
+  clock, the clock panel has lost its Hijri dates and Eastern numerals
+  switches, prayer names show in words rather than Arabic script, and the
+  quote widget's three Arabic proverbs have left the built-in sayings.
+  Older settings still load: those choices now read as the Gregorian
+  calendar, Western digits and the classic clock. Prayer times, Arabic
+  fonts and right-to-left layouts are unchanged.
 
 ## 0.45.0 — 2026-12-01
 

@@ -106,9 +106,6 @@ fn main() {
             lines: mandara_ui::desktop::clock_lines(&now, cfg.wallpaper.clock_style, cfg.general.clock_24h),
             date: Some(mandara_ui::desktop::DateLine {
                 gregorian: "Tuesday, 27 October".into(),
-                hijri_ar: ("٥".into(), "جمادى الأولى".into(), "١٤٤٨".into()),
-                hijri_arabic: true,
-                hijri_latin: "5 Jumada al-Ula 1448".into(),
                 weather: Some(("cloud-sun", "23°".into(), "Partly cloudy".into())),
             }),
             fonts: mandara_ui::Fonts { ui: "Inter".into(), display: "Alexandria".into(), arabic: "Cairo".into(), mono: "JetBrains Mono".into(), bar: "Inter".into(), panels: "Inter".into(), studio: "Inter".into(), widgets: "Inter".into(), scripture: "Cairo".into(), hadith: "Cairo".into(), emoji: None },

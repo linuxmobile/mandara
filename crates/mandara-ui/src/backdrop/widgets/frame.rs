@@ -293,7 +293,7 @@ mod tests {
                 let look = Look { chrome: Chrome::Tape, header: header.into(), plate_padding: 40.0, ..Look::default() };
                 let note = NoteWidget { sheet: NoteSheet::Paper, look: look.clone(), ..Default::default() };
                 let todo = TodoWidget { look: Look { plate: Plate::Solid, ..look.clone() }, ..Default::default() };
-                let lingo = Lingo::of(&note.locale, false, None);
+                let lingo = Lingo::of(&note.locale, false);
                 let compositions = [(productive::note(&note, &[], &lingo, scale, &mut Fixed), &note.look), (productive::todo(&todo, &[], &[], &lingo, scale, &mut Fixed), &todo.look)];
                 for (content, look) in compositions {
                     let framed = frame(content, look, scale, 0.0, &mut Fixed);

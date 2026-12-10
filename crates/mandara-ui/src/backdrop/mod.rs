@@ -14,7 +14,7 @@
 //! | `RING` | audio ring (its bounding box only) | ≤ 30 fps while music plays and the desktop shows |
 //! | `HALO` | the clock's legibility glow, 1/8 resolution, scaled by the compositor | when the clock moves or the ink changes |
 //! | `DIGITS` | the time | once a minute |
-//! | `PILL` | Gregorian · Hijri date · weather | when they change |
+//! | `PILL` | Gregorian date · weather | when they change |
 //! | `CUT_A/B` | the depth subject, cropped to where the clock layer can be | when the clock moves or the mask changes |
 //!
 //! A video wallpaper ([`video`]) shows its first frame on the wallpaper
@@ -187,8 +187,6 @@ pub struct Scene {
 /// How the depth clock writes its time.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DepthLook {
-    /// Eastern Arabic digits.
-    pub eastern: bool,
     /// The family of the stacked and classic digits (`None`: the display
     /// face).
     pub family: Option<String>,
@@ -426,7 +424,7 @@ pub fn init_on(layer: CanvasLayer, fallback: impl FnOnce(&mut App) + 'static, cx
         }
     })
     .detach();
-    // The date pill changes at minute boundaries (the Hijri day at Maghrib).
+    // The date pill changes at minute boundaries.
     // A scene with no date and no widgets has nothing that moves with time.
     cx.spawn(async move |cx| {
         loop {
@@ -611,13 +609,11 @@ fn build_scene(outputs: &[String], cx: &mut App) -> Scene {
         Vec::new()
     };
     let fonts = FontNames::from(&crate::fonts::fonts(cx));
-    let ui_rtl = cfg.general.locale.is_rtl();
     let depth = cfg
         .desktop
         .widgets
         .depth_clock()
         .map(|(_, c)| DepthLook {
-            eastern: c.eastern(widgets::lingo::Lingo::of(&c.locale, ui_rtl, None).arabic()),
             family: (c.look.font != mandara_config::desktop_widgets::FontRole::Display).then(|| widgets::draw::family(&fonts.for_look(Some(&c.look)), c.look.font).to_string()),
         })
         .unwrap_or_default();
@@ -680,13 +676,6 @@ pub(crate) fn widget_scene(cfg: &mandara_config::ShellConfig, outputs: &[String]
     }
     if ws.items.iter().any(|w| matches!(w.kind, WidgetKind::Weather(_))) {
         ws.forecast = crate::hub::hub(cx).read(cx).weather.weather.as_ref().map(|w| widgets::Forecast::from_weather(w, &crate::plugins::weather::location_name(cfg)));
-    }
-    // The Hijri date, while a widget may show it (the day turns at Maghrib).
-    let hijri = ws.items.iter().any(|w| {
-        w.kind.locale().is_some_and(|l| l.calendar.hijri()) || matches!(&w.kind, WidgetKind::Countdown(_)) || matches!(&w.kind, WidgetKind::Clock(c) if c.face == mandara_config::desktop_widgets::ClockFace::Template && c.lines.iter().any(|l| l.text.contains("{hijri}")))
-    });
-    if hijri {
-        ws.hijri = Some(desktop::hijri_today(cfg, cx));
     }
     if ws.items.iter().any(|w| matches!(&w.kind, WidgetKind::WorldClock(c) if c.cities.is_empty())) {
         ws.world_cities = crate::plugins::world_clock::city_entries(cfg);
@@ -2626,7 +2615,7 @@ impl ClockFrame {
         let l = desktop::layout_in(lw, lh, cfg, safe);
         let tone = desktop::region_tone(tone, (l.center.0 / lw, l.center.1 / lh), (l.size * TONE_HALF_W_EM / lw, l.block_h * TONE_HALF_H_BLOCK / lh));
         let ink = desktop::ink_for(Some(tone), scene.primary);
-        let digits = |s: &String| if scene.depth.eastern { crate::widgets::clock::arabic_numerals(s) } else { crate::widgets::clock::western_numerals(s) };
+        let digits = |s: &String| crate::widgets::clock::western_numerals(s);
         let lines: Vec<String> = desktop::clock_lines(&chrono::Local::now().naive_local(), cfg.clock_style, scene.h24).iter().map(digits).collect();
         let fonts = FontNames { display: scene.depth.family.clone().unwrap_or_else(|| scene.fonts.display.clone()), ..scene.fonts.clone() };
         let input = DecorInput { logical: (lw, lh), scale120: geom.scale120, cfg, lines: &lines, date: scene.date.as_ref(), ink, fonts: &fonts, safe };

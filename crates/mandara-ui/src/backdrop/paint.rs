@@ -44,14 +44,12 @@ const PILL_H: f32 = 34.0;
 const PILL_PAD: f32 = 16.0;
 const PILL_GAP: f32 = 10.0;
 const PILL_TEXT: f32 = 14.0;
-const PILL_HIJRI_GAP: f32 = 5.0;
 const PILL_WEATHER_GAP: f32 = 6.0;
 const PILL_ICON: f32 = 15.0;
 /// Separator dot diameter and pill border, logical px (not scaled by k).
 const PILL_DOT: f32 = 3.0;
 const PILL_BORDER: f32 = 1.0;
 const PILL_WEIGHT: u16 = 500;
-const PILL_HIJRI_WEIGHT: u16 = 600;
 const PILL_LABEL_OPACITY: f32 = 0.75;
 /// Opacity of the pill's border and separator dots (of the ink colour).
 const PILL_BORDER_ALPHA: f32 = 0.14;
@@ -335,7 +333,7 @@ impl DecorInput<'_> {
 /// One element of the date pill.
 #[derive(Clone, Debug, PartialEq)]
 enum PillItem {
-    Text { text: String, arabic: bool, opacity: f32, w: f32 },
+    Text { text: String, opacity: f32, w: f32 },
     Dot,
     Icon(&'static str),
     Gap(f32),
@@ -420,13 +418,12 @@ fn digit_font<'a>(style: ClockStyle, fonts: &'a FontNames, size: f32, text: &mut
     let (family, weight) = match style {
         ClockStyle::Stacked => (fonts.display.as_str(), 700),
         ClockStyle::Classic => (fonts.display.as_str(), 300),
-        ClockStyle::Arabic => (fonts.arabic.as_str(), 600),
     };
     Font { family, size, weight: shown_weight(text, family, weight), tabular: true, tracking: 0.0 }
 }
 
-fn pill_font<'a>(fonts: &'a FontNames, arabic: bool, size: f32, text: &mut TextPainter) -> Font<'a> {
-    let (family, weight) = if arabic { (fonts.arabic.as_str(), PILL_HIJRI_WEIGHT) } else { (fonts.ui.as_str(), PILL_WEIGHT) };
+fn pill_font<'a>(fonts: &'a FontNames, size: f32, text: &mut TextPainter) -> Font<'a> {
+    let (family, weight) = (fonts.ui.as_str(), PILL_WEIGHT);
     Font { family, size, weight: shown_weight(text, family, weight), tabular: true, tracking: 0.0 }
 }
 
@@ -467,11 +464,11 @@ impl DecorGeometry {
         if let Some(d) = input.date {
             let k = l.k;
             let size = px(PILL_TEXT * k);
-            let mut measure = |t: &str, arabic: bool| {
-                let font = pill_font(input.fonts, arabic, size, text);
+            let mut measure = |t: &str| {
+                let font = pill_font(input.fonts, size, text);
                 text.measure(t, &font).0
             };
-            let txt = |t: &str, arabic: bool, opacity: f32, m: &mut dyn FnMut(&str, bool) -> f32| PillItem::Text { text: t.to_string(), arabic, opacity, w: m(t, arabic) };
+            let txt = |t: &str, opacity: f32, m: &mut dyn FnMut(&str) -> f32| PillItem::Text { text: t.to_string(), opacity, w: m(t) };
             // Each part after the first is set off by a dot.
             let dot = |items: &mut Vec<PillItem>| {
                 if !items.is_empty() {
@@ -481,28 +478,15 @@ impl DecorGeometry {
                 }
             };
             if !d.gregorian.is_empty() {
-                pill_items.push(txt(&d.gregorian, false, 1.0, &mut measure));
-            }
-            if !d.hijri_ar.1.is_empty() {
-                dot(&mut pill_items);
-                // Arabic right to left by hand (day · month · year read
-                // from the right); another language reads day month year.
-                let (day, month, year) = &d.hijri_ar;
-                let parts = if d.hijri_arabic { [year, month, day] } else { [day, month, year] };
-                for (i, part) in parts.into_iter().enumerate() {
-                    if i > 0 {
-                        pill_items.push(PillItem::Gap(px(PILL_HIJRI_GAP * k)));
-                    }
-                    pill_items.push(txt(part, d.hijri_arabic, 1.0, &mut measure));
-                }
+                pill_items.push(txt(&d.gregorian, 1.0, &mut measure));
             }
             if let Some((icon, temp, label)) = &d.weather {
                 dot(&mut pill_items);
                 pill_items.push(PillItem::Icon(icon));
                 pill_items.push(PillItem::Gap(px(PILL_WEATHER_GAP * k)));
-                pill_items.push(txt(temp, false, 1.0, &mut measure));
+                pill_items.push(txt(temp, 1.0, &mut measure));
                 pill_items.push(PillItem::Gap(px(PILL_WEATHER_GAP * k)));
-                pill_items.push(txt(label, false, PILL_LABEL_OPACITY, &mut measure));
+                pill_items.push(txt(label, PILL_LABEL_OPACITY, &mut measure));
             }
             let inner: f32 = pill_items
                 .iter()
@@ -652,7 +636,7 @@ pub fn icon_pixmap(name: &str, size: u32, color: Color) -> Option<Pixmap> {
     Some(pm)
 }
 
-/// The date pill (Gregorian · Hijri · weather) into its plane.
+/// The date pill (Gregorian date · weather) into its plane.
 pub fn paint_pill(pm: &mut PixmapMut<'_>, text: &mut TextPainter, geo: &DecorGeometry, input: &DecorInput<'_>) {
     let Some(rect) = geo.pill else { return };
     let (s, k) = (geo.scale, geo.layout.k);
@@ -667,8 +651,8 @@ pub fn paint_pill(pm: &mut PixmapMut<'_>, text: &mut TextPainter, geo: &DecorGeo
     let mut cx = x + PILL_PAD * k * s;
     for item in &geo.pill_items {
         match item {
-            PillItem::Text { text: t, arabic, opacity, w } => {
-                let font = pill_font(input.fonts, *arabic, size, text);
+            PillItem::Text { text: t, opacity, w } => {
+                let font = pill_font(input.fonts, size, text);
                 let (_, lh) = text.measure(t, &font);
                 text.draw(pm, t, &font, cx, mid - lh / 2.0, ink.fg, *opacity);
                 cx += w;
@@ -825,7 +809,7 @@ mod tests {
     fn decor_planes_are_snapped_and_inside_the_output() {
         let cfg = WallpaperConfig::default();
         let fonts = FontNames::new("Inter", "Inter", "Cairo", "JetBrains Mono");
-        let date = DateLine { gregorian: "Tuesday, 27 October".into(), hijri_ar: ("٥".into(), "جمادى الأولى".into(), "١٤٤٨".into()), hijri_arabic: true, hijri_latin: String::new(), weather: Some(("sun", "23°".into(), "Clear".into())) };
+        let date = DateLine { gregorian: "Tuesday, 27 October".into(), weather: Some(("sun", "23°".into(), "Clear".into())) };
         let lines = vec!["21".to_string(), "05".to_string()];
         let ink = desktop::ink_for(None, Color::oklch(0.6, 0.1, 200.0));
         let input = DecorInput { logical: (2560.0, 1440.0), scale120: 180, cfg: &cfg, lines: &lines, date: Some(&date), ink, fonts: &fonts, safe: Default::default() };

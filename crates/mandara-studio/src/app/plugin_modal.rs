@@ -187,7 +187,7 @@ const OWNED_SETTINGS: &[(&str, &[&str])] = &[
     // the switch sits next to them.
     ("prayer-times", &["/location/shared"]),
     ("privacy", &["/privacy/"]),
-    ("clock", &["/general/clock_24h", "/general/week_start", "/bar/show_seconds", "/datetime/week_numbers", "/datetime/weekend", "/datetime/hijri_dates", "/datetime/eastern_numerals"]),
+    ("clock", &["/general/clock_24h", "/general/week_start", "/bar/show_seconds", "/datetime/week_numbers", "/datetime/weekend"]),
     ("wallpaper", &["/wallpaper/"]),
     ("launcher", &["/launcher/", "/appearance/launcher_icon", "/appearance/launcher_icons", "/edges/launcher_bottom"]),
     ("clipboard", &["/clipboard/"]),

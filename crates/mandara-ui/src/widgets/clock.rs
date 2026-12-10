@@ -93,16 +93,9 @@ pub fn weekday_ar<T: Datelike>(d: &T) -> &'static str {
     WEEKDAYS_AR[d.weekday().num_days_from_monday() as usize]
 }
 
-/// Converts ASCII digits to Eastern Arabic numerals.
 /// `s` with Eastern Arabic digits turned into Western ones.
 pub fn western_numerals(s: &str) -> String {
     s.chars().map(|c| ARABIC_DIGITS.iter().position(|d| *d == c).and_then(|i| char::from_digit(i as u32, 10)).unwrap_or(c)).collect()
-}
-
-pub fn arabic_numerals(s: &str) -> String {
-    s.chars()
-        .map(|c| c.to_digit(10).map(|d| ARABIC_DIGITS[d as usize]).unwrap_or(c))
-        .collect()
 }
 
 #[cfg(test)]
@@ -131,7 +124,7 @@ mod tests {
         assert_eq!(short_date(&dt), "Tue 27 Oct");
         assert_eq!(long_date(&dt), "Tuesday, 27 October 2026");
         assert_eq!(weekday_ar(&dt), "الثلاثاء");
-        assert_eq!(arabic_numerals("12:30"), "١٢:٣٠");
+        assert_eq!(western_numerals("١٢:٣٠"), "12:30");
     }
 
     #[test]

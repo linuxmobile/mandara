@@ -437,12 +437,12 @@ mod tests {
         }
     }
     fn lingo() -> Lingo {
-        Lingo::of(&Default::default(), false, None)
+        Lingo::of(&Default::default(), false)
     }
 
     /// A widget language set explicitly, whatever the interface language.
     fn lingo_in(language: &str) -> Lingo {
-        Lingo::of(&TextOptions { language: language.into(), ..Default::default() }, false, None)
+        Lingo::of(&TextOptions { language: language.into(), ..Default::default() }, false)
     }
 
     fn items() -> Vec<TodoItem> {

@@ -136,9 +136,8 @@ interface ui {
         width: f32,
         height: f32,
         /// On the desktop, the person's choices for the widget's text:
-        /// "auto", "western" or "eastern-arabic" digits; "gregorian",
-        /// "hijri", "both" or "none" for dates; a language code ("" = the
-        /// interface language). Empty elsewhere.
+        /// "auto" or "western" digits; "gregorian" or "none" for dates;
+        /// a language code ("" = the interface language). Empty elsewhere.
         numerals: string,
         calendar: string,
         language: string,

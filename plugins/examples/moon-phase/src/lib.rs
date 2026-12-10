@@ -433,12 +433,9 @@ fn bar() -> ui::View {
     t.view(root, "")
 }
 
-/// The desktop widget: tonight's moon, drawn large, its name and how lit,
-/// in the digits the person chose for it.
+/// The desktop widget: tonight's moon, drawn large, its name and how lit.
 fn desktop(context: &ui::Context) -> ui::View {
     let height = context.height;
-    let language = if context.language.is_empty() { host::locale() } else { context.language.clone() };
-    let eastern = context.numerals == "eastern-arabic" || (context.numerals == "auto" && language == "ar");
     let hemi = hemisphere();
     let m = Moon::at(now_ms());
     let mut t = Tree::default();
@@ -446,7 +443,7 @@ fn desktop(context: &ui::Context) -> ui::View {
     let art = moon_art(&mut t, &m, hemi, size);
     let title = t.text(&host::translate(m.name()), TITLE_PX);
     t.bold(title);
-    let lit = t.text(&fill("{percent}% illuminated", &[("percent", &tree::digits(&format!("{:.0}", m.illumination() * 100.0), eastern))]), 0.0);
+    let lit = t.text(&fill("{percent}% illuminated", &[("percent", &format!("{:.0}", m.illumination() * 100.0))]), 0.0);
     t.tone(lit, Tone::Muted);
     let words = t.column(TIGHT_GAP, &[title, lit]);
     let root = t.column(ROW_GAP, &[art, words]);

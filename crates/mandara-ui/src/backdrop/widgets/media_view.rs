@@ -310,7 +310,7 @@ mod tests {
     #[test]
     fn every_layout_lays_out_and_nothing_shows_without_a_player() {
         let now = Local.with_ymd_and_hms(2026, 3, 1, 14, 0, 0).unwrap();
-        let l = Lingo::of(&Default::default(), false, None);
+        let l = Lingo::of(&Default::default(), false);
         assert!(media(&MediaWidget::default(), None, &now, &l, 1.0, &mut Fixed).marks.is_empty());
         let pic = Picture { key: 3, pixmap: std::sync::Arc::new(tiny_skia::Pixmap::new(16, 16).unwrap()) };
         let m = MediaInfo { title: "Corniche".into(), artist: "Demo".into(), playing: true, position_ms: 10_000, at_ms: now.timestamp_millis() - 2_000, rate: 1.0, length_ms: 60_000, live: false, art: Some(pic), lyrics: vec![(0, "one".into()), (11_000, "two".into()), (20_000, "three".into())], lyrics_loading: false };
@@ -330,7 +330,7 @@ mod tests {
     #[test]
     fn a_live_stream_shows_live_and_no_progress() {
         let now = Local.with_ymd_and_hms(2026, 3, 1, 14, 0, 0).unwrap();
-        let l = Lingo::of(&Default::default(), false, None);
+        let l = Lingo::of(&Default::default(), false);
         let track = MediaInfo { title: "Corniche FM".into(), artist: "Live".into(), playing: true, position_ms: 65_000, at_ms: now.timestamp_millis(), rate: 1.0, length_ms: 0, live: false, art: None, lyrics: Vec::new(), lyrics_loading: false };
         let live = MediaInfo { live: true, ..track.clone() };
         let texts = |c: &Composition| c.marks.iter().filter_map(|mk| match &mk.kind { MarkKind::Text { text, .. } => Some(text.clone()), _ => None }).collect::<Vec<_>>();

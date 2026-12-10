@@ -1,6 +1,6 @@
-# README widgets "Your language": a dot-matrix clock in Eastern Arabic
-# digits, an orbit clock, a Hijri month, the weather in words, a countdown
-# and a date tile on a scalloped plate, all in Arabic, over desert dunes.
+# README widgets "Your language": a dot-matrix clock, an orbit clock, a
+# month calendar, the weather in words, a countdown and a date tile on a
+# scalloped plate, all in Arabic, over desert dunes.
 # `cargo xtask sandbox up --config xtask/src/sandbox/setups/widgets-arabic.toml --size 2880x1620 --scale 2`,
 # then the wallpaper once:
 #   sandbox msg wallgen generate dunes --palette qaitbay-citadel --seed 0x29 --size 2880x1620 --format png --no-apply
@@ -24,10 +24,7 @@ date = true
 seconds = false
 
 [desktop.widgets.items.locale]
-numerals = "eastern-arabic"
-calendar = "both"
 language = "ar"
-hijri_in_arabic = true
 
 [desktop.widgets.items.place]
 anchor = "top-left"
@@ -43,7 +40,6 @@ date = false
 seconds = false
 
 [desktop.widgets.items.locale]
-numerals = "eastern-arabic"
 language = "ar"
 
 [desktop.widgets.items.place]
@@ -53,7 +49,7 @@ y = 0.07
 depth = "front"
 
 [[desktop.widgets.items]]
-id = "ar-hijri"
+id = "ar-month"
 kind = "date"
 layout = "month"
 
@@ -62,10 +58,7 @@ plate = "solid"
 plate_opacity = 0.88
 
 [desktop.widgets.items.locale]
-numerals = "eastern-arabic"
-calendar = "hijri"
 language = "ar"
-hijri_in_arabic = true
 
 [desktop.widgets.items.place]
 anchor = "top-right"
@@ -81,10 +74,7 @@ date = "2027-01-01"
 show_date = true
 
 [desktop.widgets.items.locale]
-numerals = "eastern-arabic"
-calendar = "both"
 language = "ar"
-hijri_in_arabic = true
 
 [desktop.widgets.items.place]
 anchor = "bottom-left"
@@ -98,7 +88,6 @@ kind = "weather"
 layout = "sentence"
 
 [desktop.widgets.items.locale]
-numerals = "eastern-arabic"
 language = "ar"
 
 [desktop.widgets.items.place]
@@ -117,7 +106,6 @@ plate = "solid"
 plate_shape = "cookie"
 
 [desktop.widgets.items.locale]
-numerals = "eastern-arabic"
 language = "ar"
 
 [desktop.widgets.items.place]

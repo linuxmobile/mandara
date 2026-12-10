@@ -16,7 +16,7 @@ use mandara_services::prayer::Prayer;
 use mandara_theme::MandaraPalette;
 use tiny_skia::{Pixmap, PixmapPaint, Transform};
 
-use super::super::{Feed, FetchInfo, GameItem, GlanceInfo, PrayerInfo, ScreenInfo, WidgetScene, feeds, lingo};
+use super::super::{Feed, FetchInfo, GameItem, GlanceInfo, PrayerInfo, ScreenInfo, WidgetScene, feeds};
 
 /// The sample machine: the sandbox's demo identity and plausible parts.
 const USER: &str = "demo";
@@ -147,12 +147,11 @@ fn at((h, m): (u32, u32)) -> NaiveTime {
     NaiveTime::from_hms_opt(h, m, 0).unwrap_or_default()
 }
 
-/// Sample prayer times for the gallery picture, with today's Hijri date.
+/// Sample prayer times for the gallery picture.
 fn prayer() -> PrayerInfo {
     PrayerInfo {
         times: Prayer::ALL.into_iter().zip(PRAYER_TIMES).map(|(p, time)| (p.name(), p.name_ar(), at(time))).collect(),
         tomorrow_fajr: at(TOMORROW_FAJR),
-        hijri: Some(lingo::hijri_of(Local::now().date_naive())),
         lang: None,
     }
 }

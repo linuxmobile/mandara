@@ -140,7 +140,7 @@ mod tests {
     use super::*;
 
     fn l() -> Lingo {
-        Lingo::of(&Default::default(), false, None)
+        Lingo::of(&Default::default(), false)
     }
 
     #[test]

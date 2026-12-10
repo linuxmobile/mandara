@@ -104,11 +104,6 @@ pub struct DateTimeConfig {
     pub leading_zero_12h: bool,
     /// ISO week numbers in front of every calendar row.
     pub week_numbers: bool,
-    /// Hijri (Islamic) day numbers under each calendar day, the Hijri month
-    /// in the calendar's title and today's Hijri date in the clock panel.
-    pub hijri_dates: bool,
-    /// Eastern Arabic numerals (٠١٢٣…) in the clock panel and its calendar.
-    pub eastern_numerals: bool,
     /// Which days the calendar marks as the weekend.
     pub weekend: Weekend,
     /// Month / weekday names: `auto` follows the interface language, or a
@@ -126,8 +121,6 @@ impl Default for DateTimeConfig {
             lock_date_format: String::new(),
             leading_zero_12h: false,
             week_numbers: false,
-            hijri_dates: false,
-            eastern_numerals: false,
             weekend: Weekend::Auto,
             time_locale: "auto".into(),
         }
@@ -1576,10 +1569,11 @@ mod tests {
         assert_eq!(on(Weekend::Friday, false, false), [4]);
         assert_eq!(on(Weekend::Sunday, false, false), [6]);
         let d = DateTimeConfig::default();
-        assert!(!d.hijri_dates && !d.eastern_numerals && d.weekend == Weekend::Auto, "existing setups look as before");
-        let parsed: DateTimeConfig = toml::from_str("weekend = \"friday-saturday\"\nhijri_dates = true").unwrap();
+        assert_eq!(d.weekend, Weekend::Auto, "existing setups look as before");
+        // Keys the removed Hijri / Eastern-numeral options left behind are
+        // ignored, never an error.
+        let parsed: DateTimeConfig = toml::from_str("weekend = \"friday-saturday\"\nhijri_dates = true\neastern_numerals = true").unwrap();
         assert_eq!(parsed.weekend, Weekend::FridaySaturday);
-        assert!(parsed.hijri_dates);
     }
 
     #[test]

@@ -768,9 +768,9 @@ impl Locale {
         }
     }
 
-    /// The interface is in Arabic (Arabic names, Eastern Arabic digits,
-    /// the Arab-world weekend). Persian and Urdu are right to left too but
-    /// not Arabic: see [`Self::is_rtl`].
+    /// The interface is in Arabic (Arabic names, the Arab-world weekend).
+    /// Persian and Urdu are right to left too but not Arabic: see
+    /// [`Self::is_rtl`].
     pub fn is_arabic(self) -> bool {
         self.lang() == mandara_i18n::Lang::Ar
     }
@@ -1687,7 +1687,7 @@ pub struct WallpaperConfig {
     /// Typographic desktop clock drawn on the wallpaper (depth layer 2).
     pub desktop_clock: bool,
     pub clock_style: ClockStyle,
-    /// Gregorian + Hijri date pill under the desktop clock.
+    /// Date pill under the desktop clock.
     pub show_date: bool,
     /// Compact weather summary next to the date.
     pub show_weather: bool,
@@ -1788,10 +1788,10 @@ pub enum ClockStyle {
     /// Hours over minutes, large and bold (sits well behind a subject).
     #[default]
     Stacked,
-    /// One light `HH:MM` line.
+    /// One light `HH:MM` line. The removed `arabic` spelling reads as
+    /// Classic, so an older config still loads.
+    #[serde(alias = "arabic")]
     Classic,
-    /// Eastern Arabic numerals in the Arabic face.
-    Arabic,
 }
 
 /// Where the foreground subject mask came from before 0.5 (read only to
