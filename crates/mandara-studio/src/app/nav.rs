@@ -182,6 +182,10 @@ impl StudioView {
                     window.focus_next(cx);
                 }
             }
+            // Esc leaves a desktop widget's settings sheet for its list
+            // (a focused field or popup keeps its own Esc first; see
+            // `widget_editor_escape`).
+            "escape" if self.widget_editor_escape(window, cx) => {}
             _ if !nav_focused || m.control || m.alt || m.platform => return false,
             "down" => self.step_section(1, cx),
             "up" => self.step_section(-1, cx),

@@ -1122,6 +1122,28 @@ impl ClockFace {
         }
     }
 
+    /// This face draws its own complete shape (a dial, rings, digit boxes,
+    /// split-flaps…), so a container plate, outline or chrome drawn around
+    /// the whole widget only duplicates it: frame settings don't apply.
+    /// Text faces (Headline, Word, Pixel) draw no container of their own.
+    pub fn own_face(self) -> bool {
+        matches!(
+            self,
+            ClockFace::Ring
+                | ClockFace::Minimal
+                | ClockFace::Analog
+                | ClockFace::Shape
+                | ClockFace::DotMatrix
+                | ClockFace::Boxes
+                | ClockFace::Hud
+                | ClockFace::Numerals
+                | ClockFace::Orbit
+                | ClockFace::SplitFlap
+                | ClockFace::Nixie
+                | ClockFace::Binary
+        )
+    }
+
     pub fn from_depth_style(s: ClockStyle) -> Self {
         match s {
             ClockStyle::Classic => ClockFace::Classic,

@@ -31,6 +31,14 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   the search field take their expressive shapes. Studio reads in **Google
   Sans Flex** by default (both fonts ship with Mandara, so nothing has to be
   installed). Your own font choices still win.
+- **Desktop widget settings open as one sheet.** In Studio → Desktop →
+  Widgets, choosing a widget opens its own animated page with a live
+  picture of it and Place, Look, Shape and Content faces one at a time.
+  Back or Esc returns to the list where you left it, and the arrows step
+  straight to the next widget, instead of a long editor pushing the rest
+  of the page down. A clock's Shape face shapes its dial, colour and
+  accent choices reach the dial, and settings a widget cannot use, like a
+  plate behind a dial, are no longer offered.
 - **The rest of Studio's settings join the Material 3 Expressive redesign.**
   Displays, Audio & Media, Network & Bluetooth, Power & Idle, Input, Keyboard
   Shortcuts, Date, Time & Location and Applications now lead with a tonal hero

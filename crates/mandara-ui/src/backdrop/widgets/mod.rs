@@ -824,9 +824,13 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, now: &D
         WidgetKind::AiUsage(aw) => (feeds::ai_usage(aw, &w.id, scene.data.ai_usage.get(&w.id).unwrap_or(&Feed::default()), &Lingo::of(&aw.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::Card(_) => return None,
     };
+    // A widget that paints its own face already is its own container: the
+    // generic plate, outline and chrome around it would only duplicate it
+    // (a giant plate ellipse around an analog dial and its pills). Its
+    // tone, accent, font and effect still apply through the inks and style.
     let comp = match look {
-        Some(l) => layout::with_plate(comp, l, k, align, &mut m),
-        None => comp,
+        Some(l) if !w.kind.paints_own_face() => layout::with_plate(comp, l, k, align, &mut m),
+        _ => comp,
     };
     let rotation = own_turn + w.place.rotation();
     let flip = (w.place.flip_x, w.place.flip_y);

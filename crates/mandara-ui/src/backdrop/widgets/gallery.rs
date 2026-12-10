@@ -14,6 +14,8 @@ pub mod info;
 
 /// Keep the plate, antialiasing and shadows clear of the tile's rim.
 const CONTENT_FRACTION: f32 = 0.88;
+/// Alpha a pixel needs to count as painted content, above a faint fringe.
+const CONTENT_ALPHA: u8 = 8;
 /// Tiny labels may need more zoom than a desktop placement permits; cap
 /// malformed metrics without imposing the saved placement’s scale limit.
 const MAX_FIT_SCALE: f32 = 64.0;
@@ -81,6 +83,58 @@ fn visible_layout(mut laid: super::Laid) -> super::Laid {
     laid
 }
 
+/// The bounding box `(x, y, w, h)` of a picture's painted content: every
+/// pixel with alpha above [`CONTENT_ALPHA`]. `None` when nothing is painted.
+fn content_rect(img: &image::RgbaImage) -> Option<(u32, u32, u32, u32)> {
+    let (mut min_x, mut min_y) = (u32::MAX, u32::MAX);
+    let (mut max_x, mut max_y) = (0, 0);
+    let mut found = false;
+    for (x, y, p) in img.enumerate_pixels() {
+        if p[3] <= CONTENT_ALPHA {
+            continue;
+        }
+        found = true;
+        min_x = min_x.min(x);
+        min_y = min_y.min(y);
+        max_x = max_x.max(x);
+        max_y = max_y.max(y);
+    }
+    found.then(|| (min_x, min_y, max_x + 1 - min_x, max_y + 1 - min_y))
+}
+
+/// `content` fitted inside `target`, keeping aspect within
+/// [`CONTENT_FRACTION`] of it in both dimensions. Tiny content scales up,
+/// full-bleed content scales down.
+fn fit_size(content: (u32, u32), target: (u32, u32)) -> (u32, u32) {
+    let max_w = ((target.0 as f32 * CONTENT_FRACTION).round() as u32).max(1);
+    let max_h = ((target.1 as f32 * CONTENT_FRACTION).round() as u32).max(1);
+    if content.0 == 0 || content.1 == 0 {
+        return (max_w, max_h);
+    }
+    let scale = (max_w as f32 / content.0 as f32).min(max_h as f32 / content.1 as f32);
+    (
+        ((content.0 as f32 * scale).round() as u32).clamp(1, max_w),
+        ((content.1 as f32 * scale).round() as u32).clamp(1, max_h),
+    )
+}
+
+/// Crops a composed picture to its painted content, scales that to
+/// [`CONTENT_FRACTION`] of the picture preserving aspect, and pastes it
+/// centred on a transparent picture of the original size. Some painters do
+/// not scale with the virtual height the vector fit used, so their bounds
+/// mis-measure; normalising the painted pixels makes every gallery picture
+/// the same size whatever the painter did. Nothing painted: unchanged.
+fn normalize_content(img: image::RgbaImage) -> image::RgbaImage {
+    let Some((x, y, w, h)) = content_rect(&img) else { return img; };
+    let target = (img.width(), img.height());
+    let fitted = fit_size((w, h), target);
+    let cropped = image::imageops::crop_imm(&img, x, y, w, h).to_image();
+    let resized = image::imageops::resize(&cropped, fitted.0, fitted.1, image::imageops::FilterType::Triangle);
+    let mut out = image::RgbaImage::new(target.0, target.1);
+    image::imageops::overlay(&mut out, &resized, i64::from((target.0 - fitted.0) / 2), i64::from((target.1 - fitted.1) / 2));
+    out
+}
+
 /// Measure the widget, fit its vector layout, then paint once. Enlarging a
 /// tiny bitmap after painting would enlarge its pixels and glyph edges too.
 pub fn thumbnail(widget: &DesktopWidget, size: (u32, u32), fonts: &FontNames, palette: &MandaraPalette, text: &mut TextPainter) -> Option<image::RgbaImage> {
@@ -111,7 +165,7 @@ pub fn thumbnail(widget: &DesktopWidget, size: (u32, u32), fonts: &FontNames, pa
         laid.outer.0 = x;
         laid.outer.1 = y;
         super::compose_laid(&mut canvas.as_mut(), &widget, &output, &scene, &laid, text);
-    super::straight(canvas)
+    super::straight(canvas).map(normalize_content)
 }
 
 #[cfg(test)]
@@ -181,5 +235,43 @@ mod tests {
         let layout = super::super::identity::palette(&options, &colors, &language, 1.0, &mut Fixed);
         let primary = mandara_i18n::tr_in(mandara_i18n::Lang::Ar, "Primary");
         assert!(layout.marks.iter().any(|mark| matches!(&mark.kind, MarkKind::Text { text, .. } if text == &primary)));
+    }
+
+    #[test]
+    fn content_rect_bounds_pixels_above_the_fringe() {
+        let mut img = image::RgbaImage::new(10, 8);
+        img.put_pixel(1, 1, image::Rgba([255, 0, 0, CONTENT_ALPHA]));
+        img.put_pixel(3, 2, image::Rgba([255, 0, 0, CONTENT_ALPHA + 1]));
+        img.put_pixel(6, 5, image::Rgba([255, 0, 0, 255]));
+        assert_eq!(content_rect(&img), Some((3, 2, 4, 4)));
+        assert_eq!(content_rect(&image::RgbaImage::new(4, 4)), None);
+    }
+
+    #[test]
+    fn fitted_content_keeps_aspect_within_the_fraction() {
+        // Tiny content upscales until one dimension reaches the fraction.
+        assert_eq!(fit_size((10, 10), (200, 100)), (88, 88));
+        // Full-bleed content scales down to the fraction.
+        assert_eq!(fit_size((200, 100), (200, 100)), (176, 88));
+        assert_eq!(fit_size((50, 10), (100, 50)), (88, 18));
+    }
+
+    #[test]
+    fn normalizing_centres_painted_content_at_the_fraction() {
+        let mut img = image::RgbaImage::new(100, 100);
+        for y in 40..60u32 {
+            for x in 40..60u32 {
+                img.put_pixel(x, y, image::Rgba([255, 0, 0, 255]));
+            }
+        }
+        let out = normalize_content(img);
+        assert_eq!((out.width(), out.height()), (100, 100));
+        assert_eq!(content_rect(&out), Some((6, 6, 88, 88)));
+        assert_eq!(out.get_pixel(0, 0)[3], 0);
+        assert_eq!(out.get_pixel(50, 50)[3], 255);
+        // Nothing painted stays unchanged (and is found as nothing).
+        let empty = normalize_content(image::RgbaImage::new(20, 10));
+        assert_eq!((empty.width(), empty.height()), (20, 10));
+        assert_eq!(content_rect(&empty), None);
     }
 }

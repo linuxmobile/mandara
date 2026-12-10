@@ -8,7 +8,7 @@
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
-use mandara_config::desktop_widgets::{AnalogOptions, ClockWidget, DateStyle, DialMarks, FontRole, HandStyle, PlateShape, SecondsStyle};
+use mandara_config::desktop_widgets::{AnalogOptions, ClockWidget, DateStyle, DialMarks, FontRole, HandStyle, PlateShape, SecondsStyle, Tone};
 use mandara_core::shape::{Shape, rotate};
 
 use super::frame::shape_of;
@@ -417,6 +417,20 @@ mod dial {
     pub const PILL_ICON_GAP: f32 = 6.0;
 }
 
+/// The ink for marks on the dial itself. On a filled dial that is
+/// [`InkRole::OnContainer`], unless the look names a tone: then the tone's
+/// foreground ([`InkRole::Fg`]) is what the dial was asked for, and
+/// `OnContainer` would ignore it.
+fn dial_ink(c: &ClockWidget) -> InkRole {
+    if c.analog.dial_fill && c.look.tone != Tone::Auto {
+        InkRole::Fg
+    } else if c.analog.dial_fill {
+        InkRole::OnContainer
+    } else {
+        InkRole::Fg
+    }
+}
+
 /// The analog face with its options. With every option at its default it
 /// draws exactly what the first analog face drew.
 pub fn analog_face(c: &ClockWidget, s: &ClockStrings, k: f32, role: FontRole, align: f32, m: &mut dyn Measure) -> Vec<Mark> {
@@ -425,8 +439,8 @@ pub fn analog_face(c: &ClockWidget, s: &ClockStrings, k: f32, role: FontRole, al
     let r = px(dial::R);
     let centre = (r, r);
     let mut marks = dial_marks(c, o, s, k, centre, r, role, m);
-    let on = if o.dial_fill { InkRole::OnContainer } else { InkRole::Fg };
-    let numbered = (o.marks == DialMarks::Ticks && c.dial_numbers) || o.marks == DialMarks::Numbers;
+    let on = dial_ink(c);
+    let numbered = o.marks == DialMarks::Numbers || (c.dial_numbers && matches!(o.marks, DialMarks::Dots | DialMarks::Ticks));
     let (hour_reach, minute_reach) = if numbered { (dial::HOUR_REACH_NUMBERED, dial::MINUTE_REACH_NUMBERED) } else { (dial::HOUR_REACH, dial::MINUTE_REACH) };
     let minute_turn = (s.minute as f32 + s.second as f32 / MINUTES) / MINUTES;
     let hour_turn = ((s.hour % HOURS as u32) as f32 + s.minute as f32 / MINUTES) / HOURS as f32;
@@ -453,31 +467,32 @@ pub fn analog_face(c: &ClockWidget, s: &ClockStrings, k: f32, role: FontRole, al
         // The live plane covers the whole sweep (the hand moves inside it).
         marks.push(Mark::new(MarkKind::Disc { c: centre, r: r * dial::SECOND_REACH + px(dial::SECOND_DOT) }, InkRole::Fg).dim(0.0).live());
     }
-    if c.date {
-        match o.date_style {
-            DateStyle::Under => {
-                let ds = style(role, px(dial::DATE), face::MEDIUM);
-                let date = if s.day_month.is_empty() { s.weekday.clone() } else { format!("{}{}{}", s.weekday, face::SEPARATOR, s.day_month) };
-                let (dw, dh) = m.measure(&date, &ds);
-                let x = (2.0 * r - dw) * align;
-                marks.push(Mark::new(MarkKind::Text { text: date, style: ds, x, y: 2.0 * r + px(dial::DATE_GAP), w: dw, h: dh }, InkRole::Fg).dim(face::DIM));
-            }
-            DateStyle::Bubble | DateStyle::Box => {
-                // The day at three o'clock (nine in right-to-left text).
-                let side = if s.rtl { 0.75 } else { 0.25 };
-                let c0 = at(centre, side, r * dial::BUBBLE_AT);
-                let b = px(dial::BUBBLE);
-                let kind = if o.date_style == DateStyle::Bubble {
-                    MarkKind::Disc { c: c0, r: b }
-                } else {
-                    MarkKind::Rect { x: c0.0 - b, y: c0.1 - b * 0.75, w: 2.0 * b, h: 1.5 * b, radius: b * 0.2, width: px(dial::RIM_W) }
-                };
-                let filled = o.date_style == DateStyle::Bubble;
-                marks.push(Mark::new(kind, if filled { InkRole::Accent } else { on }));
-                marks.push(centred(s.day.clone(), style(role, px(dial::BUBBLE_TEXT), face::BOLD), c0, m, if filled { InkRole::OnAccent } else { on }));
-            }
-            DateStyle::Pill => marks.extend(date_pills(c, s, k, r, align, role, m)),
+    // The pill row carries the weather as well as the date, so it shows
+    // when either is on; the other styles are the date alone.
+    match o.date_style {
+        DateStyle::Under if c.date => {
+            let ds = style(role, px(dial::DATE), face::MEDIUM);
+            let date = if s.day_month.is_empty() { s.weekday.clone() } else { format!("{}{}{}", s.weekday, face::SEPARATOR, s.day_month) };
+            let (dw, dh) = m.measure(&date, &ds);
+            let x = (2.0 * r - dw) * align;
+            marks.push(Mark::new(MarkKind::Text { text: date, style: ds, x, y: 2.0 * r + px(dial::DATE_GAP), w: dw, h: dh }, InkRole::Fg).dim(face::DIM));
         }
+        DateStyle::Bubble | DateStyle::Box if c.date => {
+            // The day at three o'clock (nine in right-to-left text).
+            let side = if s.rtl { 0.75 } else { 0.25 };
+            let c0 = at(centre, side, r * dial::BUBBLE_AT);
+            let b = px(dial::BUBBLE);
+            let kind = if o.date_style == DateStyle::Bubble {
+                MarkKind::Disc { c: c0, r: b }
+            } else {
+                MarkKind::Rect { x: c0.0 - b, y: c0.1 - b * 0.75, w: 2.0 * b, h: 1.5 * b, radius: b * 0.2, width: px(dial::RIM_W) }
+            };
+            let filled = o.date_style == DateStyle::Bubble;
+            marks.push(Mark::new(kind, if filled { InkRole::Accent } else { on }));
+            marks.push(centred(s.day.clone(), style(role, px(dial::BUBBLE_TEXT), face::BOLD), c0, m, if filled { InkRole::OnAccent } else { on }));
+        }
+        DateStyle::Pill if c.date || c.weather => marks.extend(date_pills(c, s, k, r, align, role, m)),
+        _ => {}
     }
     marks
 }
@@ -495,17 +510,21 @@ fn capsule(mut content: Vec<Mark>, (cw, ch): (f32, f32), pad: (f32, f32), fill: 
 }
 
 /// The Material 3 Expressive pill row under the dial: the date (a light
-/// pill) and, when weather is on and known, the weather beside it (an
-/// accent pill with its icon).
+/// pill, when the date is on) and, when weather is on and known, the
+/// weather beside it (an accent pill with its icon). Either pill shows
+/// without the other; neither, no row.
 fn date_pills(c: &ClockWidget, s: &ClockStrings, k: f32, r: f32, align: f32, role: FontRole, m: &mut dyn Measure) -> Vec<Mark> {
     let px = |v: f32| v * k;
     let pad = (px(dial::PILL_PAD_X), px(dial::PILL_PAD_Y));
     let text = style(role, px(dial::PILL_TEXT), face::BOLD);
-    // "Mon 11": the short weekday and the day, in the clock's digits.
-    let date = format!("{} {}", s.weekday_short, s.day);
-    let (dw, dh) = m.measure(&date, &text);
-    let mark = Mark::new(MarkKind::Text { text: date, style: text.clone(), x: 0.0, y: 0.0, w: dw, h: dh }, InkRole::OnPlate);
-    let mut pills = vec![capsule(vec![mark], (dw, dh), pad, InkRole::Plate)];
+    let mut pills = Vec::new();
+    if c.date {
+        // "Mon 11": the short weekday and the day, in the clock's digits.
+        let date = format!("{} {}", s.weekday_short, s.day);
+        let (dw, dh) = m.measure(&date, &text);
+        let mark = Mark::new(MarkKind::Text { text: date, style: text.clone(), x: 0.0, y: 0.0, w: dw, h: dh }, InkRole::OnPlate);
+        pills.push(capsule(vec![mark], (dw, dh), pad, InkRole::Plate));
+    }
     if let Some((icon, temp)) = s.weather.as_ref().filter(|_| c.weather) {
         let (tw, th) = m.measure(temp, &text);
         let icon_size = px(dial::PILL_ICON).min(th);
@@ -517,12 +536,15 @@ fn date_pills(c: &ClockWidget, s: &ClockStrings, k: f32, r: f32, align: f32, rol
         ];
         pills.push(capsule(content, (icon_size + gap + tw, content_h), pad, InkRole::Accent));
     }
+    if pills.is_empty() {
+        return Vec::new();
+    }
     // Right to left, the row mirrors: the weather leads.
     if s.rtl {
         pills.reverse();
     }
     let gap = px(dial::PILL_GAP);
-    let total: f32 = pills.iter().map(|(_, (w, _))| *w).sum::<f32>() + gap * (pills.len() as f32 - 1.0);
+    let total: f32 = pills.iter().map(|(_, (w, _))| *w).sum::<f32>() + gap * pills.len().saturating_sub(1) as f32;
     let (mut x, y) = ((2.0 * r - total) * align, 2.0 * r + px(dial::DATE_GAP));
     let mut marks = Vec::new();
     for (mut pill, (w, _)) in pills {
@@ -556,7 +578,7 @@ fn dial_marks(c: &ClockWidget, o: &AnalogOptions, s: &ClockStrings, k: f32, cent
             marks.push(Mark::new(MarkKind::Polyline { pts: closed, width: px(dial::RIM_W) }, InkRole::Fg).dim(dial::RIM_ALPHA));
         }
     }
-    let on = if o.dial_fill { InkRole::OnContainer } else { InkRole::Fg };
+    let on = dial_ink(c);
     // Shapes with lobes pull in at the edge: marks sit a lobe deeper.
     let inset = match o.dial {
         PlateShape::Cookie | PlateShape::Flower => r * c.look.plate_depth(),
@@ -568,8 +590,13 @@ fn dial_marks(c: &ClockWidget, o: &AnalogOptions, s: &ClockStrings, k: f32, cent
         match o.marks {
             DialMarks::None => {}
             DialMarks::Dots => {
-                let d = if major { px(dial::DOT_MAJOR) } else { px(dial::DOT_MINOR) };
-                marks.push(Mark::new(MarkKind::Disc { c: at(centre, turn, r - inset - px(dial::TICK_INSET) - px(dial::DOT_MAJOR)), r: d }, on).dim(if major { 1.0 } else { face::DIM }));
+                if major && c.dial_numbers {
+                    let text = s.hour_numbers[i / (HOURS / 4)].clone();
+                    marks.push(centred(text, style(role, px(dial::NUMBER), face::MEDIUM), at(centre, turn, r - inset - px(dial::NUMBER_INSET)), m, InkRole::Accent));
+                } else {
+                    let d = if major { px(dial::DOT_MAJOR) } else { px(dial::DOT_MINOR) };
+                    marks.push(Mark::new(MarkKind::Disc { c: at(centre, turn, r - inset - px(dial::TICK_INSET) - px(dial::DOT_MAJOR)), r: d }, if major { InkRole::Accent } else { on }).dim(if major { 1.0 } else { face::DIM }));
+                }
             }
             DialMarks::Numbers => {
                 let text = s.all_hours[i].clone();
@@ -767,5 +794,70 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn dots_with_hour_numbers_draw_the_quarter_numbers() {
+        let mut c = ClockWidget { face: ClockFace::Analog, date: false, weather: false, dial_numbers: true, ..ClockWidget::default() };
+        c.analog.marks = DialMarks::Dots;
+        let marks = analog_face(&c, &strings(), 1.0, FontRole::Widgets, 0.0, &mut Fixed);
+        let numbers: Vec<&str> = marks.iter().filter_map(|m| match &m.kind {
+            MarkKind::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        }).collect();
+        assert_eq!(numbers, ["12", "3", "6", "9"]);
+        // The numbers stand where the major dots were, in the majors' accent.
+        assert!(marks.iter().filter(|m| matches!(m.kind, MarkKind::Text { .. })).all(|m| m.ink == InkRole::Accent));
+        // Numbers off: the major dots themselves, in the accent, and no text.
+        let mut off = c.clone();
+        off.dial_numbers = false;
+        let marks = analog_face(&off, &strings(), 1.0, FontRole::Widgets, 0.0, &mut Fixed);
+        assert!(!marks.iter().any(|m| matches!(m.kind, MarkKind::Text { .. })));
+        assert!(marks.iter().any(|m| matches!(&m.kind, MarkKind::Disc { r, .. } if *r == dial::DOT_MAJOR) && m.ink == InkRole::Accent));
+    }
+
+    #[test]
+    fn the_pill_weather_shows_without_the_date_and_vice_versa() {
+        let capsules = |marks: &[Mark]| marks.iter().filter(|m| matches!(m.kind, MarkKind::Rect { radius, width: 0.0, .. } if radius > 0.0)).count();
+        let mut c = ClockWidget { face: ClockFace::Analog, date: false, weather: true, ..ClockWidget::default() };
+        c.analog.date_style = DateStyle::Pill;
+        // Date off, weather on: only the weather pill.
+        let marks = analog_face(&c, &strings(), 1.0, FontRole::Widgets, 0.0, &mut Fixed);
+        assert_eq!(capsules(&marks), 1, "only the weather pill");
+        assert!(marks.iter().any(|m| matches!(m.kind, MarkKind::Icon { name: "sun", .. })));
+        assert!(marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "23°")));
+        assert!(!marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "Sat 22")));
+        // Date on, weather off: only the date pill.
+        let mut date_only = c.clone();
+        date_only.date = true;
+        date_only.weather = false;
+        let marks = analog_face(&date_only, &strings(), 1.0, FontRole::Widgets, 0.0, &mut Fixed);
+        assert_eq!(capsules(&marks), 1, "only the date pill");
+        assert!(marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "Sat 22")));
+        assert!(!marks.iter().any(|m| matches!(m.kind, MarkKind::Icon { .. })));
+        // Both off: no row at all, and the pill row itself is empty too.
+        let mut neither = c.clone();
+        neither.weather = false;
+        assert_eq!(capsules(&analog_face(&neither, &strings(), 1.0, FontRole::Widgets, 0.0, &mut Fixed)), 0);
+        assert!(date_pills(&neither, &strings(), 1.0, dial::R, 0.0, FontRole::Widgets, &mut Fixed).is_empty());
+    }
+
+    #[test]
+    fn a_filled_dial_with_a_chosen_tone_puts_the_hands_on_the_foreground_ink() {
+        let mut c = ClockWidget { face: ClockFace::Analog, date: false, weather: false, ..ClockWidget::default() };
+        c.analog.dial_fill = true;
+        c.analog.marks = DialMarks::None;
+        c.look.tone = Tone::Accent;
+        assert_eq!(dial_ink(&c), InkRole::Fg);
+        let hands = |c: &ClockWidget| {
+            analog_face(c, &strings(), 1.0, FontRole::Widgets, 0.0, &mut Fixed).into_iter().filter(|m| matches!(m.kind, MarkKind::Line { .. })).map(|m| m.ink).collect::<Vec<_>>()
+        };
+        assert_eq!(hands(&c).len(), 2, "the hour and minute hands");
+        assert!(hands(&c).iter().all(|ink| *ink == InkRole::Fg));
+        // Automatic tone keeps the on-container ink, for contrast on the fill.
+        let mut auto = c.clone();
+        auto.look.tone = Tone::Auto;
+        assert_eq!(dial_ink(&auto), InkRole::OnContainer);
+        assert!(hands(&auto).iter().all(|ink| *ink == InkRole::OnContainer));
     }
 }

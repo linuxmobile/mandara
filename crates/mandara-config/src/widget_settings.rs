@@ -22,6 +22,20 @@ fn header(look: &Look) -> bool {
     !look.header.trim().is_empty() && matches!(look.chrome, Chrome::None | Chrome::Tape)
 }
 
+impl WidgetKind {
+    /// This widget draws its own complete face or container (a clock dial,
+    /// a media player's body, a search field's shape), so the generic
+    /// plate, outline and chrome drawn around the whole widget only
+    /// duplicate it. Frame/shape settings must not be offered for these.
+    pub fn paints_own_face(&self) -> bool {
+        match self {
+            Self::Clock(clock) => clock.face.own_face(),
+            Self::Media(_) | Self::Search(_) => true,
+            _ => false,
+        }
+    }
+}
+
 impl TextControls for WidgetKind {
     fn has_calendar(&self) -> bool {
         matches!(self,Self::Clock(clock) if clock.face != ClockFace::Word)

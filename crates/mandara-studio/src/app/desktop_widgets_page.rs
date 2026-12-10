@@ -29,13 +29,13 @@ use gpui::{
 use mandara_config::ShellConfig;
 use mandara_config::desktop_cards::{self as dc, PluginCardOptions};
 use mandara_config::desktop_widgets::{
-    self as dw, Align, Anchor, Calendar, Chrome, ClockFace, Depth, DesktopWidget, DesktopWidgetsConfig, Effect, FontRole, Numerals, Placement, Plate, PlateShape, RingProgress, ShadowKind, TextOptions, Tone, WeatherLayout, WidgetKind, ranges,
+    self as dw, Align, Anchor, Chrome, ClockFace, Depth, DesktopWidget, DesktopWidgetsConfig, Effect, FontRole, Placement, Plate, PlateShape, RingProgress, ShadowKind, Tone, WeatherLayout, WidgetKind, ranges,
 };
 use mandara_config::widget_kinds::ranges as kr;
 use mandara_config::widget_settings::{Alignment, TextControls as _};
 use mandara_config::widget_style::ranges as style;
-use mandara_core::ToGpui;
-use mandara_i18n::{Lang, t, tf, tk, tr};
+use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui};
+use mandara_i18n::{t, tf, tk, tr};
 use mandara_plugins::{DesktopWidgetType, PluginRegistry};
 use mandara_theme::MandaraPalette;
 use mandara_ui::backdrop::paint::FontNames;
@@ -47,7 +47,7 @@ use mandara_ui::state::update_config;
 
 use super::StudioView;
 use super::choice::{ChoiceItem, WIDGET_CHOICE, placed};
-use super::compositor_page::{button, card, tip};
+use super::compositor_page::{button, card, group_title, tip};
 use super::font_picker::FontSelect;
 use super::launcher_page::page_section;
 use super::themes_page::section_head;
@@ -86,6 +86,22 @@ const LIST_ROW_H_PX: f32 = DIM_44_PX;
 const ROW_LABEL_W_PX: f32 = DIM_150_PX;
 /// Track width of the sliders.
 const TRACK_W_PX: f32 = DIM_220_PX;
+/// The widest the widget settings sheet grows: one settings measure (the
+/// plugin settings modal's), so its rows keep a readable measure on
+/// ultra-wide windows instead of stretching the label away from the control.
+const EDITOR_MAX_W_PX: f32 = 760.0;
+/// Height of a face tab in the widget settings sheet.
+const EDITOR_TAB_H_PX: f32 = DIM_40_PX;
+/// The settings sheet's entrance: lively, a touch of overshoot, like the
+/// plugin modal's appear spring.
+const SHEET_OPEN_SPRING: SpringConfig = SpringConfig::new(420.0, 30.0, 1.0);
+/// The sheet's exit: critically damped at this stiffness, so it never
+/// flashes back past zero while fading out.
+const SHEET_EXIT_STIFFNESS: f32 = 520.0;
+/// How far the sheet rises while it fades in or out.
+const SHEET_RISE_PX: f32 = 22.0;
+/// How far a face rises while it fades in on a tab or widget change.
+const FACE_RISE_PX: f32 = 10.0;
 /// Seconds per minute: clocks in the preview are repainted with the minute.
 const SECS_PER_MINUTE: i64 = 60;
 /// One widget's picture on the preview, and the key it was painted for.
@@ -95,8 +111,41 @@ struct Layer {
     geom: PreviewLayer,
 }
 
+/// One face of a widget's settings sheet: its settings behind one tab at a
+/// time, instead of every card stacked on one endless page.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+enum EditorTab {
+    #[default]
+    Place,
+    Look,
+    Shape,
+    Content,
+}
+
+impl EditorTab {
+    /// The face's name (`t` translates it). Marked with `tk` so the i18n
+    /// dump still collects the keys although they are not `t` literals here.
+    fn title(self) -> &'static str {
+        match self {
+            EditorTab::Place => tk("Place"),
+            EditorTab::Look => tk("Look"),
+            EditorTab::Shape => tk("Shape and frame"),
+            EditorTab::Content => tk("Content"),
+        }
+    }
+
+    /// Stable element-id part.
+    fn slug(self) -> &'static str {
+        match self {
+            EditorTab::Place => "place",
+            EditorTab::Look => "look",
+            EditorTab::Shape => "shape",
+            EditorTab::Content => "content",
+        }
+    }
+}
+
 /// The page's state (kept across renders; one Studio process).
-#[derive(Default)]
 struct PageState {
     selected: Option<String>,
     drag: Option<Drag>,
@@ -117,9 +166,50 @@ struct PageState {
     /// The room the editor's choices get beside their labels and under
     /// them (`None`: unbounded, a line).
     choice_room: Option<(f32, f32)>,
-    /// A deep link to a widget (`desktop/widgets/<id>`) scrolls to its
-    /// settings once laid out.
-    editor_anchor: super::anchor::Anchor,
+    /// The selected widget's settings sheet is open (in place of the
+    /// preview, list and gallery; Back or Esc closes it).
+    editing: bool,
+    /// The sheet face showing.
+    tab: EditorTab,
+    /// Where the master page was scrolled to when the sheet opened,
+    /// restored when it closes (`(x, y)` in px).
+    list_scroll: Option<(f32, f32)>,
+    /// The sheet's appear motion (0 → 1 in, critically damped back out);
+    /// kept mounted while it animates out.
+    sheet: SpringValue<f32>,
+    sheet_clock: FrameClock,
+    /// The sheet's target: `true` opening/open, `false` closing.
+    sheet_open: bool,
+    /// The active face's appear motion, restarted on every face change.
+    face: SpringValue<f32>,
+    face_clock: FrameClock,
+}
+
+impl Default for PageState {
+    fn default() -> Self {
+        Self {
+            selected: None,
+            drag: None,
+            painter: None,
+            tiles: HashMap::new(),
+            density: 0.0,
+            layers: HashMap::new(),
+            bounds: Default::default(),
+            thumb: None,
+            thumb_failed: None,
+            thumb_loading: false,
+            font_select: None,
+            choice_room: None,
+            editing: false,
+            tab: EditorTab::default(),
+            list_scroll: None,
+            sheet: SpringValue::new(0.0, SHEET_OPEN_SPRING),
+            sheet_clock: FrameClock::new(),
+            sheet_open: false,
+            face: SpringValue::new(0.0, SHEET_OPEN_SPRING),
+            face_clock: FrameClock::new(),
+        }
+    }
 }
 
 impl Global for PageState {}
@@ -215,30 +305,112 @@ const SECONDS_STYLES: [(dw::SecondsStyle, &str); 2] = [(dw::SecondsStyle::Hand, 
 const DATE_STYLES: [(dw::DateStyle, &str); 4] = [(dw::DateStyle::Under, tk("Under the dial")), (dw::DateStyle::Bubble, tk("Bubble")), (dw::DateStyle::Box, tk("Box")), (dw::DateStyle::Pill, tk("Date and weather pills"))];
 const SHADOWS: [(ShadowKind, &str); 3] = [(ShadowKind::None, tk("None")), (ShadowKind::Soft, tk("Soft")), (ShadowKind::Hard, tk("Hard"))];
 const CHROMES: [(Chrome, &str); 4] = [(Chrome::None, tk("None")), (Chrome::Window, tk("Window")), (Chrome::Tape, tk("Washi tape")), (Chrome::Polaroid, tk("Polaroid"))];
-const NUMERALS: [(Numerals, &str); 2] = [(Numerals::Auto, tk("From the language")), (Numerals::Western, tk("Western (123)"))];
-const CALENDARS: [(Calendar, &str); 2] = [(Calendar::Gregorian, tk("Gregorian")), (Calendar::None, tk("No date"))];
 
 // ── Page ─────────────────────────────────────────────────────────────────
 
 type Set<T> = Rc<dyn Fn(&mut DesktopWidget, T)>;
 
 impl StudioView {
-    /// Opens Desktop → Widgets with the widget `id` selected, its settings
-    /// open (`mandara studio desktop/widgets/<id>`, or the former
+    /// Opens Desktop → Widgets with the widget `id`'s settings sheet open
+    /// (`mandara studio desktop/widgets/<id>`, or the former
     /// `desktop-widgets/<id>`: an empty widget's "Set up in Studio" button).
     pub fn show_desktop_widget(&mut self, id: &str, cx: &mut Context<Self>) {
         self.show_desktop_tab(super::desktop_page::DesktopTab::Widgets, cx);
         if !cx.has_global::<PageState>() {
             cx.set_global(PageState::default());
         }
+        // A deep link lands in the sheet itself, at its top (Place).
+        self.content_scroll.set_offset(gpui::point(px(0.0), px(0.0)));
         let s = cx.global_mut::<PageState>();
         s.selected = Some(id.to_string());
-        s.editor_anchor.request();
+        s.editing = true;
+        s.sheet_open = true;
+        s.sheet = SpringValue::new(0.0, SHEET_OPEN_SPRING);
+        s.face = SpringValue::new(0.0, SHEET_OPEN_SPRING);
+        s.tab = EditorTab::Place;
+        s.list_scroll = None;
         cx.notify();
     }
 
+    /// Opens `id`'s settings sheet in place of the master page (preview,
+    /// list and gallery): the page's scroll is remembered once, the sheet
+    /// starts at its top on Place, and Back or Esc returns to the list
+    /// exactly where it was left.
+    pub(super) fn open_widget_editor(&mut self, id: &str, cx: &mut Context<Self>) {
+        let s = cx.global_mut::<PageState>();
+        if !s.editing {
+            let o = self.content_scroll.offset();
+            s.list_scroll = Some((f32::from(o.x), f32::from(o.y)));
+        }
+        s.selected = Some(id.to_string());
+        s.editing = true;
+        s.sheet_open = true;
+        s.sheet = SpringValue::new(0.0, SHEET_OPEN_SPRING);
+        s.face = SpringValue::new(0.0, SHEET_OPEN_SPRING);
+        s.tab = EditorTab::Place;
+        self.content_scroll.set_offset(gpui::point(px(0.0), px(0.0)));
+        cx.notify();
+    }
+
+    /// Starts closing the settings sheet: its exit animation runs, and the
+    /// sheet unmounts in `desktop_widgets_page` once faded out, restoring
+    /// the list's scroll there. `false` when no sheet is open.
+    pub(super) fn close_widget_editor(&mut self, cx: &mut Context<Self>) -> bool {
+        if !cx.has_global::<PageState>() || !cx.global::<PageState>().editing {
+            return false;
+        }
+        let s = cx.global_mut::<PageState>();
+        // Already closing: the exit is running, don't restart it.
+        if !s.sheet_open {
+            return true;
+        }
+        s.sheet_open = false;
+        s.sheet.set_config(SpringConfig::critical(SHEET_EXIT_STIFFNESS));
+        cx.notify();
+        true
+    }
+
+    /// Steps to the neighbouring widget in the list, keeping the sheet's
+    /// face open (a face the neighbour hasn't got falls back to Place).
+    pub(super) fn step_widget(&mut self, id: &str, dir: i32, cx: &mut Context<Self>) {
+        let cfg = mandara_ui::state::config(cx).read(cx).snapshot();
+        let items = &cfg.desktop.widgets.items;
+        let Some(at) = items.iter().position(|w| w.id == id) else { return };
+        let Some(next) = step_index(at, dir, items.len()) else { return };
+        let s = cx.global_mut::<PageState>();
+        s.selected = Some(items[next].id.clone());
+        s.face = SpringValue::new(0.0, SHEET_OPEN_SPRING);
+        self.content_scroll.set_offset(gpui::point(px(0.0), px(0.0)));
+        cx.notify();
+    }
+
+    /// Esc from a widget's settings sheet back to its list — but only once
+    /// whatever sits above the sheet has had its own Esc: a focused text
+    /// field leaves first (Esc commits and blurs it), and a plugin modal
+    /// or plugin tab keeps the key. `false`: the key wasn't consumed here.
+    pub(super) fn widget_editor_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.section != crate::registry::Section::Desktop || self.desktop_tab != super::desktop_page::DesktopTab::Widgets {
+            return false;
+        }
+        if self.modal_open() || super::page_tabs::plugin_tab_active("desktop-tabs", cx) {
+            return false;
+        }
+        if !cx.has_global::<PageState>() || !cx.global::<PageState>().editing {
+            return false;
+        }
+        let field_focused = self.search.read(cx).is_focused(window)
+            || self.icon_search.read(cx).is_focused(window)
+            || self.icon_path.read(cx).is_focused(window)
+            || self.fields.values().any(|f| f.read(cx).is_focused(window))
+            || self.list_fields.values().any(|f| f.read(cx).is_focused(window));
+        if field_focused {
+            return false;
+        }
+        self.close_widget_editor(cx)
+    }
+
     /// Preview the configured widgets and offer styles from enabled plugins.
-    pub(super) fn desktop_widgets_page(&mut self, cfg: &ShellConfig, p: &MandaraPalette, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn desktop_widgets_page(&mut self, cfg: &ShellConfig, p: &MandaraPalette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if !cx.has_global::<PageState>() {
             cx.set_global(PageState::default());
         }
@@ -247,18 +419,66 @@ impl StudioView {
         dw::migrate_depth_clock(&mut cfg);
         let items = cfg.desktop.widgets.items.clone();
         let selected = cx.global::<PageState>().selected.clone().filter(|id| items.iter().any(|w| w.id == *id));
+        // The sheet and its active face spring in (and the sheet out,
+        // critically damped) while the editor is mounted.
+        if cx.global::<PageState>().editing {
+            let reduce = cfg.motion.reduce_motion;
+            let mut moving;
+            {
+                let s = cx.global_mut::<PageState>();
+                s.sheet.set_instant(reduce);
+                s.sheet.set_target(if s.sheet_open { 1.0 } else { 0.0 });
+                let dt = s.sheet_clock.tick(std::time::Instant::now());
+                moving = s.sheet.step(dt);
+                if !moving {
+                    s.sheet_clock.idle();
+                }
+            }
+            {
+                let s = cx.global_mut::<PageState>();
+                s.face.set_instant(reduce);
+                s.face.set_target(1.0);
+                let dt = s.face_clock.tick(std::time::Instant::now());
+                let face_moving = s.face.step(dt);
+                if !face_moving {
+                    s.face_clock.idle();
+                }
+                moving = moving || face_moving;
+            }
+            if moving {
+                window.request_animation_frame();
+            }
+            // Faded out: unmount here (once — `editing` now false), and
+            // give the master page back the scroll it had when the sheet
+            // opened.
+            if !cx.global::<PageState>().sheet_open && cx.global::<PageState>().sheet.value() <= f32::EPSILON {
+                let saved = cx.global_mut::<PageState>().list_scroll.take();
+                cx.global_mut::<PageState>().editing = false;
+                if let Some((x, y)) = saved {
+                    self.content_scroll.set_offset(gpui::point(px(x), px(y)));
+                }
+                cx.notify();
+            }
+        }
+        // Editing replaces the master page below; a widget that went away
+        // (removed, or a stale deep link) falls back to it — at once, since
+        // there is no widget left to fade out — with the list's scroll back.
+        if cx.global::<PageState>().editing && selected.is_none() {
+            let saved = cx.global_mut::<PageState>().list_scroll.take();
+            cx.global_mut::<PageState>().editing = false;
+            if let Some((x, y)) = saved {
+                self.content_scroll.set_offset(gpui::point(px(x), px(y)));
+            }
+        }
+        if cx.global::<PageState>().editing
+            && let Some(w) = selected.as_ref().and_then(|id| items.iter().find(|w| &w.id == id))
+        {
+            return self.widget_detail(w, &items, &cfg, p, &mandara_ui::fonts::fonts(cx).display.clone(), cx);
+        }
         let display = mandara_ui::fonts::fonts(cx).display.clone();
         let preview = self.widgets_preview(&cfg, p, cx);
         let gallery = self.widgets_gallery(&cfg, p, &display, cx);
         let list = self.widgets_list(&items, selected.as_deref(), p, cx);
-        let anchor = cx.global::<PageState>().editor_anchor.place();
-        let editor = selected.as_ref().and_then(|id| items.iter().find(|w| w.id == *id)).map(|w| {
-            let editor = self.widget_editor(w, &cfg, p, &display, cx);
-            div().relative().child(canvas(move |bounds, _, _| anchor.set(Some(bounds)), |_, _, _, _| {}).absolute().top_0().left_0().size_full()).child(editor)
-        });
-        let mut anchor = cx.global::<PageState>().editor_anchor.clone();
-        self.anchor_scroll(&mut anchor, cx);
-        cx.global_mut::<PageState>().editor_anchor = anchor;
         // Arrange them on the desktop itself (also: right-click the desktop → Edit desktop).
         let edit_here = button("widgets-edit-on-desktop", "pencil", t("Edit on desktop"), true, p).on_click(|_, _, cx| mandara_ui::desktop_edit::enter(cx)).tooltip(tip(t("Or right-click the desktop and choose Edit desktop"), p));
         let hero = page_section(
@@ -268,7 +488,7 @@ impl StudioView {
                 .child(div().row().items_center().gap(px(SPACE_8_PX)).child(mandara_ui::icons::icon("pointer", ICON_12_PX, p.on_surface_variant)).child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Or right-click the desktop and choose Edit desktop")))))
                 .into_any_element()],
         );
-        div().row().flex_col().gap(px(PAGE_SECTION_GAP_PX)).child(hero).children(editor).child(gallery).into_any_element()
+        div().row().flex_col().gap(px(PAGE_SECTION_GAP_PX)).child(hero).child(gallery).into_any_element()
     }
 
     /// Starts loading the wallpaper's thumbnail (once per wallpaper; a
@@ -591,13 +811,14 @@ impl StudioView {
                             .text_color(if on_desktop { p.primary.hsla() } else { p.on_surface.hsla() })
                             .child(mandara_ui::bidi::paragraph(if on_desktop { tf("{name} · on the desktop", &[("name", &label)]) } else { label }))),
                 )
-                .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     let id = match &existing {
                         Some(id) => Some(id.clone()),
                         None => add(cx, widgets.clone()),
                     };
-                    cx.global_mut::<PageState>().selected = id;
-                    cx.notify();
+                    if let Some(id) = id {
+                        this.open_widget_editor(&id, cx);
+                    }
                 }))
                 .into_any_element();
             let plugin_name = cx.try_global::<PluginRegistry>().and_then(|r| r.get(&t.plugin)).map(|f| f.manifest.display_name()).unwrap_or_else(|| t.plugin.clone());
@@ -703,9 +924,9 @@ impl StudioView {
                     .items_center()
                     .gap(px(SPACE_10_PX))
                     .cursor_pointer()
-                    .bg(if on { p.primary.with_alpha(ALPHA_14).hsla() } else { p.surface_container_high.with_alpha(ALPHA_60).hsla() })
-                    .border_1()
-                    .border_color(if on { p.primary.with_alpha(ALPHA_55).hsla() } else { gpui::transparent_black() })
+                    // The chosen widget is a tonal row; the rest sit quiet
+                    // on the surface (M3E separates with tone, not lines).
+                    .bg(if on { p.primary_container.hsla() } else { p.surface_container_high.with_alpha(ALPHA_60).hsla() })
                     .when(!on, |el| {
                         el.hover(|s| s.bg(p.surface_container_high.hsla()))
                     })
@@ -744,12 +965,17 @@ impl StudioView {
                                     c.desktop.widgets.items.retain(|w| w.id != id);
                                     dw::sync_depth_clock(c);
                                 });
+                                let s = cx.global_mut::<PageState>();
+                                if s.selected.as_deref() == Some(del.as_str()) {
+                                    s.selected = None;
+                                }
                                 cx.stop_propagation();
                             })),
                     )
-                    .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                        cx.global_mut::<PageState>().selected = Some(sel.clone());
-                        cx.notify();
+                    // The row opens the widget's settings sheet.
+                    .child(mandara_ui::icons::icon(mandara_ui::bidi::dir_icon("chevron-right"), ICON_14_PX, if on { p.primary } else { p.on_surface_variant }))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.open_widget_editor(&sel, cx);
                     }))
                     .into_any_element()
             })
@@ -775,14 +1001,21 @@ impl StudioView {
 
     // ── Editor ───────────────────────────────────────────────────────────
 
-    /// The selected widget: Style, Place, Look, Shape and frame, Content,
-    /// then numbers, dates and language, each a card of aligned rows.
-    fn widget_editor(&mut self, w: &DesktopWidget, cfg: &ShellConfig, p: &MandaraPalette, display: &SharedString, cx: &mut Context<Self>) -> AnyElement {
+    /// The selected widget's settings sheet (M3E list-and-detail): Back or
+    /// Esc returns to the list where it was left, the arrows step to the
+    /// neighbouring widget, and the settings sit behind Place / Look /
+    /// Shape / Content tabs — one short face at a time under a live
+    /// picture of the widget — instead of one endless editor pushing the
+    /// gallery down the page. The Style tiles lead the Look face (a style
+    /// sets look, shape and content together), or Place when the widget
+    /// has styles but no look rows.
+    fn widget_detail(&mut self, w: &DesktopWidget, items: &[DesktopWidget], cfg: &ShellConfig, p: &MandaraPalette, display: &SharedString, cx: &mut Context<Self>) -> AnyElement {
         let id = w.id.clone();
-        // Each card's width (one column, or half the page on wide ones),
-        // less its padding and the label column: the room for a choice.
-        let card_w = if self.page.column_w >= TWO_COLUMNS_FROM_PX { (self.page.column_w - SPACE_14_PX) / 2.0 } else { self.page.column_w };
-        let under = (card_w - 2.0 * SPACE_18_PX).max(0.0);
+        let at = items.iter().position(|x| x.id == id).unwrap_or(0);
+        let detail_w = self.page.column_w.min(EDITOR_MAX_W_PX);
+        // The face's width, less the card and row padding and the label
+        // column: the room for a choice.
+        let under = (detail_w - 2.0 * SPACE_6_PX - 2.0 * M3_ROW_PAD_X_PX).max(0.0);
         cx.global_mut::<PageState>().choice_room = Some(((under - ROW_LABEL_W_PX - SPACE_18_PX).max(0.0), under));
         let place = vec![
             choice_row(t("Depth"), &id, "depth", w.place.depth, &[(Depth::Behind, tk("Behind the subject")), (Depth::Front, tk("In front"))], Rc::new(|w, v| w.place.depth = v), p, cx),
@@ -803,7 +1036,6 @@ impl StudioView {
         }
         let styles = self.style_row(w, p, cx);
         let content = self.content_rows(w, p, cx);
-        let text = w.kind.locale().map(|l| text_rows(&id, &w.kind, l, p, cx)).unwrap_or_default();
         let look = match &w.kind {
             WidgetKind::Clock(c) if c.face.depth_style().is_some() => {
                 self.font_rows(&id, &c.look, cfg, p, cx)
@@ -812,40 +1044,185 @@ impl StudioView {
         };
         let shape = match &w.kind {
             WidgetKind::Clock(c) if c.face.depth_style().is_some() => Vec::new(),
+            // A face that draws its own shape has no container to shape:
+            // its dial controls are its Shape face.
+            WidgetKind::Clock(c) if c.face.own_face() => self.face_shape_rows(&id, c, p, cx),
+            // Media and Search also draw their own shape (in Content); a
+            // container shape face would only duplicate it.
+            k if k.paints_own_face() => Vec::new(),
             k => k.look().map(|l| self.shape_rows(&id, l, p, cx)).unwrap_or_default(),
         };
+        // The faces this widget has, in order; Place is always there.
+        let mut sections: Vec<(EditorTab, Vec<AnyElement>)> = vec![(EditorTab::Place, place)];
+        if !look.is_empty() {
+            sections.push((EditorTab::Look, look));
+        }
+        if !shape.is_empty() {
+            sections.push((EditorTab::Shape, shape));
+        }
+        if !content.is_empty() {
+            sections.push((EditorTab::Content, content));
+        }
+        if let Some(styles) = styles {
+            let host = if sections.iter().any(|(tab, _)| *tab == EditorTab::Look) { EditorTab::Look } else { EditorTab::Place };
+            if let Some((_, rows)) = sections.iter_mut().find(|(tab, _)| *tab == host) {
+                rows.insert(0, row(p, t("Style"), styles));
+            }
+        }
+        let available: Vec<EditorTab> = sections.iter().map(|(tab, _)| *tab).collect();
+        let active = editor_tab_for(&available, cx.global::<PageState>().tab);
+        let (title, rows) = sections.into_iter().find(|(tab, _)| *tab == active).map(|(_, rows)| (active.title(), rows)).unwrap_or((EditorTab::Place.title(), Vec::new()));
+        // ── Header: Back, the widget, its place, stepping, on/off, remove ──
+        let back = div()
+            .id("dw-back")
+            .h(px(M3_TOUCH_TARGET_PX))
+            .px(px(SPACE_16_PX))
+            .flex_none()
+            .rounded_full()
+            .row()
+            .items_center()
+            .gap(px(SPACE_8_PX))
+            .cursor_pointer()
+            .bg(p.primary_container.hsla())
+            .text_color(p.primary.hsla())
+            .hover(|s| s.bg(p.primary.with_alpha(ALPHA_14).hsla()))
+            .active(|s| s.rounded(px(SHAPE_MD_PX)))
+            .child(mandara_ui::icons::icon(mandara_ui::bidi::dir_icon("chevron-left"), ICON_17_PX, p.primary))
+            .child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).child(t("Back")))
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                this.close_widget_editor(cx);
+            }));
+        let tog = id.clone();
+        let enabled = w.enabled;
+        let on_off = div()
+            .row()
+            .items_center()
+            .gap(px(SPACE_8_PX))
+            .flex_none()
+            .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Enabled")))
+            .child(
+                div()
+                    .id(SharedString::from(format!("dw-detail-on-{id}")))
+                    .cursor_pointer()
+                    .child(crate::app::expressive::switch(enabled, p))
+                    .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                        edit(cx, &tog, |w| w.enabled = !w.enabled);
+                    })),
+            );
+        let del = id.clone();
+        let delete = div()
+            .id("dw-detail-delete")
+            .size(px(DIM_40_PX))
+            .flex_none()
+            .rounded_full()
+            .row()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .hover(|s| s.bg(p.urgent_coral.with_alpha(ALPHA_14).hsla()))
+            .tooltip(tip(t("Remove"), p))
+            .child(mandara_ui::icons::icon("trash", ICON_15_PX, p.on_surface_variant))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                let id = del.clone();
+                update_config(cx, move |c| {
+                    dw::migrate_depth_clock(c);
+                    c.desktop.widgets.items.retain(|w| w.id != id);
+                    dw::sync_depth_clock(c);
+                });
+                cx.global_mut::<PageState>().selected = None;
+                this.close_widget_editor(cx);
+            }));
         let head = div()
             .row()
             .items_center()
             .gap(px(SPACE_12_PX))
-            .px(px(SPACE_4_PX))
-            .child(div().flex_none().size(px(DIM_40_PX)).rounded(px(RADIUS_14_PX)).bg(p.primary.with_alpha(ALPHA_14).hsla()).row().items_center().justify_center().child(mandara_ui::icons::icon("sliders", ICON_16_PX, p.primary)))
-            .child(div().flex_1().min_w(px(0.0)).truncate().font_family(display.clone()).text_size(px(TEXT_18_PX)).font_weight(FontWeight::MEDIUM).child(widget_label(w, cx)));
-        let style = styles.map(|s| section(t("Style"), vec![s], p));
-        let cards: Vec<(usize, AnyElement)> = [(t("Place"), place), (t("Look"), look), (t("Shape and frame"), shape), (t("Content"), content), (t("Numbers, dates and language"), text)]
-            .into_iter()
-            .filter(|(_, rows)| !rows.is_empty())
-            .map(|(title, rows)| (rows.len(), section(title, rows, p)))
-            .collect();
-        // Wide pages: the cards in two columns, balanced by their rows.
-        let body = if self.page.column_w >= TWO_COLUMNS_FROM_PX && cards.len() > 1 {
-            let sides = super::grid::two_columns(&cards.iter().map(|(n, _)| *n).collect::<Vec<_>>());
-            let column = || {
-                div().flex_1().min_w(px(0.0)).row().flex_col().gap(px(SPACE_14_PX))
-            };
-            let (mut a, mut b) = (column(), column());
-            for ((_, card), side) in cards.into_iter().zip(sides) {
-                if side == 0 {
-                    a = a.child(card);
-                } else {
-                    b = b.child(card);
-                }
-            }
-            vec![div().row().cross_start().gap(px(SPACE_14_PX)).child(a).child(b).into_any_element()]
-        } else {
-            cards.into_iter().map(|(_, c)| c).collect()
-        };
-        page_section(head.into_any_element(), style.into_iter().chain(body))
+            .child(back)
+            .child(div().flex_1().min_w(px(0.0)).truncate().font_family(display.clone()).text_size(px(TEXT_18_PX)).font_weight(FontWeight::MEDIUM).child(widget_label(w, cx)))
+            .child(super::expressive::badge(format!("{} / {}", at + 1, items.len()), p.surface_container_high, p.on_surface_variant))
+            .child(step_button(SharedString::from(format!("dw-prev-{id}")), "chevron-up", at > 0, &id, -1, t("Previous"), p, cx))
+            .child(step_button(SharedString::from(format!("dw-next-{id}")), "chevron-down", at + 1 < items.len(), &id, 1, t("Next"), p, cx))
+            .child(on_off)
+            .child(delete);
+        // ── The widget itself, pictured as the gallery tiles it ──
+        let pic_w = (detail_w - 2.0 * SPACE_12_PX).max(0.0);
+        let pic_h = (pic_w * PREVIEW_ASPECT).floor();
+        let tile_key = format!("{}#{}#detail", id, mandara_ui::backdrop::widgets::content_key(w));
+        let tile = self.tile_image(&tile_key, std::slice::from_ref(w), (pic_w, pic_h), p, cx);
+        let has_tile = tile.is_some();
+        let hero = div()
+            .rounded(px(SHAPE_XL_PX))
+            .bg(p.surface_container_low.hsla())
+            .p(px(SPACE_12_PX))
+            .when(!w.enabled, |el| el.opacity(DISABLED_OPACITY))
+            .child(
+                div()
+                    .relative()
+                    .w(px(pic_w))
+                    .h(px(pic_h))
+                    .rounded(px(mandara_ui::style::concentric(SHAPE_XL_PX, SPACE_12_PX)))
+                    .overflow_hidden()
+                    .bg(p.surface_dim.hsla())
+                    .row()
+                    .items_center()
+                    .justify_center()
+                    .when_some(tile, |el, t| {
+                        use gpui::StyledImage as _;
+                        el.child(img(t).absolute().top_0().left_0().w(px(pic_w)).h(px(pic_h)).object_fit(gpui::ObjectFit::Contain))
+                    })
+                    .when(!has_tile, |el| {
+                        el.child(div().size(px(DIM_56_PX)).rounded(px(SHAPE_LG_PX)).bg(p.primary_container.hsla()).row().items_center().justify_center().child(mandara_ui::icons::icon(dp::label(w).1, ICON_26_PX, p.primary)))
+                    }),
+            );
+        // ── The faces: a connected pill group, the chosen one a pill ──
+        use mandara_ui::components::surfaces::Surface as _;
+        let rtl = mandara_i18n::language().is_rtl();
+        let count = available.len();
+        let mut bar = div().row().flex_wrap().items_center().gap(px(SPACE_3_PX));
+        for (n, tab) in available.iter().enumerate() {
+            let on = *tab == active;
+            let corners = mandara_ui::components::chips::connected_corners(mandara_ui::components::chips::Place::in_reading_order(n, count, rtl), on, EDITOR_TAB_H_PX);
+            let wid = id.clone();
+            let value = *tab;
+            bar = bar.child(
+                div()
+                    .id(SharedString::from(format!("dw-tab-{}-{wid}", tab.slug())))
+                    .h(px(EDITOR_TAB_H_PX))
+                    .px(px(SPACE_16_PX))
+                    .flex_none()
+                    .row()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .with_corners(corners)
+                    .when(on, |el| el.bg(p.primary_container.hsla()).text_color(p.primary.hsla()).font_weight(FontWeight::SEMIBOLD))
+                    .when(!on, |el| el.bg(p.surface_container_high.hsla()).text_color(p.on_surface_variant.hsla()).hover(|s| s.bg(p.surface_container.hsla())))
+                    .active(|s| s.rounded(px(SHAPE_MD_PX)))
+                    .text_size(px(TEXT_13_PX))
+                    .child(t(tab.title()))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.content_scroll.set_offset(gpui::point(px(0.0), px(0.0)));
+                        let s = cx.global_mut::<PageState>();
+                        s.tab = value;
+                        s.face = SpringValue::new(0.0, SHEET_OPEN_SPRING);
+                        cx.notify();
+                    })),
+            );
+        }
+        let a = cx.global::<PageState>().sheet.value();
+        let face_a = cx.global::<PageState>().face.value().clamp(0.0, 1.0);
+        div()
+            .w(px(detail_w))
+            .relative()
+            .opacity(a.clamp(0.0, 1.0))
+            .top(px(SHEET_RISE_PX * (1.0 - a)))
+            .row()
+            .flex_col()
+            .gap(px(SPACE_18_PX))
+            .child(head)
+            .child(hero)
+            .child(bar)
+            .child(div().relative().opacity(face_a).top(px(FACE_RISE_PX * (1.0 - face_a))).child(section(t(title), rows, p)))
+            .into_any_element()
     }
 
     /// The styles of the widget's family, each with its picture: a click
@@ -913,8 +1290,9 @@ impl StudioView {
         Some(div().row().flex_wrap().gap(px(SPACE_10_PX)).children(tiles).into_any_element())
     }
 
-    /// A clock face's own options.
-    fn face_rows(&mut self, id: &str, c: &dw::ClockWidget, p: &MandaraPalette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// A clock face's own shape: its dial and hands, the shape it turns
+    /// into, its dots and boxes — how the face itself is drawn.
+    fn face_shape_rows(&mut self, id: &str, c: &dw::ClockWidget, p: &MandaraPalette, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let f = &c.face_options;
         let mut rows = Vec::new();
         match c.face {
@@ -960,6 +1338,13 @@ impl StudioView {
             ClockFace::Orbit => rows.push(row(p, t("Hour numbers"), toggle(id, "labels", f.labels, face_set(|f, v| f.labels = v), p, cx))),
             _ => {}
         }
+        rows
+    }
+
+    /// What a clock face shows beyond its shape: for the faces whose date
+    /// isn't drawn by the dial itself, whether they carry one.
+    fn face_content_rows(&mut self, id: &str, c: &dw::ClockWidget, p: &MandaraPalette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut rows = Vec::new();
         if matches!(c.face, ClockFace::Shape | ClockFace::DotMatrix | ClockFace::Pixel | ClockFace::Hud | ClockFace::Minimal) {
             rows.push(row(p, t("Date"), toggle(id, "date", c.date, clock_set(|c, v| c.date = v), p, cx)));
         }
@@ -1065,13 +1450,18 @@ impl StudioView {
                 if c.face.depth_style().is_some() || c.face == ClockFace::Analog {
                     rows.push(row(p, if c.face == ClockFace::Analog { t("Date") } else { t("Date pill") }, toggle(&id, "date", c.date, clock_set(|c, v| c.date = v), p, cx)));
                 }
+                // Only the date-and-weather pills style draws weather beside
+                // the dial, so only there is the toggle offered.
+                if c.face == ClockFace::Analog && c.analog.date_style == dw::DateStyle::Pill {
+                    rows.push(row(p, t("Weather"), toggle(&id, "weather", c.weather, clock_set(|c, v| c.weather = v), p, cx)));
+                }
                 if c.face.depth_style().is_some() {
                     rows.push(row(p, t("Audio ring"), toggle(&id, "ring-audio", c.audio_ring, clock_set(|c, v| c.audio_ring = v), p, cx)));
                 }
                 if c.face.depth_style().is_some() {
                     rows.push(row(p, t("Weather"), toggle(&id, "weather", c.weather, clock_set(|c, v| c.weather = v), p, cx)));
                 }
-                rows.extend(self.face_rows(&id, c, p, cx));
+                rows.extend(self.face_content_rows(&id, c, p, cx));
             }
             WidgetKind::Media(x) => {
                 rows.push(choice_row(t("Layout"), &id, "mlayout", x.layout, &[(dw::MediaLayout::Vinyl, tk("Record")), (dw::MediaLayout::Device, tk("Pocket player")), (dw::MediaLayout::Shaped, tk("Shaped cover")), (dw::MediaLayout::SidePill, tk("Side pill")), (dw::MediaLayout::Halftone, tk("Halftone")), (dw::MediaLayout::Lyrics, tk("Lyrics"))], media_set(|x, v| x.layout = v), p, cx));
@@ -1321,6 +1711,7 @@ impl StudioView {
                         .row()
                         .items_center()
                         .gap(px(SPACE_6_PX))
+                        .flex_1()
                         .child(div().flex_1().min_w(px(0.0)).child(field).into_any_element())
                         .child(city_button(CityMove::Up, &id, i, total, p, cx))
                         .child(city_button(CityMove::Down, &id, i, total, p, cx))
@@ -1358,6 +1749,7 @@ impl StudioView {
                     .row()
                     .items_center()
                     .gap(px(SPACE_6_PX))
+                    .flex_1()
                     .child(div().flex_1().min_w(px(0.0)).child(add).into_any_element())
                     .child(add_button)
                     .into_any_element();
@@ -1428,8 +1820,6 @@ impl StudioView {
                 let set = |f: fn(&mut PluginCardOptions, f32)| -> Set<f32> { Rc::new(move |w, v| plugin_card_edit(w, |o| f(o, v))) };
                 rows.push(row(p, t("Width"), slider(&id, "pw", opts.width, (dc::ranges::PLUGIN_CARD_WIDTH.min, dc::ranges::PLUGIN_CARD_WIDTH.max), dc::ranges::PLUGIN_CARD_WIDTH.step, " px", set(|o, v| o.width = v), p)));
                 rows.push(row(p, t("Height"), slider(&id, "ph", opts.height, (dc::ranges::PLUGIN_CARD_HEIGHT.min, dc::ranges::PLUGIN_CARD_HEIGHT.max), dc::ranges::PLUGIN_CARD_HEIGHT.step, " px", set(|o, v| o.height = v), p)));
-                let locale = TextOptions { numerals: opts.numerals, calendar: opts.calendar, language: opts.language.clone() };
-                rows.extend(plugin_text_rows(&id, &locale, p, cx));
             }
             WidgetKind::Card(_) => rows.push(hint(t("An interactive card — its own settings are with the cards."), p)),
         }
@@ -1532,28 +1922,75 @@ impl StudioView {
         if look.effect != Effect::None {
             rows.push(row(p, t("Effect strength"), slider(id, "strength", look.effect_strength, ranges::EFFECT_STRENGTH, 0.05, "×", look_f32(|l, v| l.effect_strength = v), p)));
         }
-        rows.push(choice_row(t("Plate"), id, "plate", look.plate, &PLATES, look_set(|l, v| l.plate = v), p, cx));
-        if look.plate != Plate::None {
-            if look.plate == Plate::Glass {
-                rows.push(row(p, t("Plate opacity"), slider(id, "plate-op", look.plate_opacity, ranges::PLATE_OPACITY, 0.05, "", look_f32(|l, v| l.plate_opacity = v), p)));
+        // A widget that paints its own face already is its own container:
+        // a plate around it would only duplicate it.
+        if !kind.paints_own_face() {
+            rows.push(choice_row(t("Plate"), id, "plate", look.plate, &PLATES, look_set(|l, v| l.plate = v), p, cx));
+            if look.plate != Plate::None {
+                if look.plate == Plate::Glass {
+                    rows.push(row(p, t("Plate opacity"), slider(id, "plate-op", look.plate_opacity, ranges::PLATE_OPACITY, 0.05, "", look_f32(|l, v| l.plate_opacity = v), p)));
+                }
+                rows.push(row(p, t("Plate corners"), slider(id, "plate-r", look.plate_radius, ranges::PLATE_RADIUS_PX, 1.0, " px", look_f32(|l, v| l.plate_radius = v), p)));
+                rows.push(row(p, t("Plate padding"), slider(id, "plate-pad", look.plate_padding, ranges::PLATE_PADDING_PX, 1.0, " px", look_f32(|l, v| l.plate_padding = v), p)));
             }
-            rows.push(row(p, t("Plate corners"), slider(id, "plate-r", look.plate_radius, ranges::PLATE_RADIUS_PX, 1.0, " px", look_f32(|l, v| l.plate_radius = v), p)));
-            rows.push(row(p, t("Plate padding"), slider(id, "plate-pad", look.plate_padding, ranges::PLATE_PADDING_PX, 1.0, " px", look_f32(|l, v| l.plate_padding = v), p)));
         }
         rows
     }
 }
 
-/// A titled group of rows in the editor.
-/// One of the editor's cards: its title, then its rows divided by hairlines.
+/// A titled group of rows in the editor: the title over one tonal surface
+/// holding the rows at settings-row height, with no divider lines (M3E
+/// separates with tone and containment, like every other Studio page).
 fn section(title: &str, rows: Vec<AnyElement>, p: &MandaraPalette) -> AnyElement {
-    card(p)
-        .gap_0()
-        .child(div().pb(px(SPACE_8_PX)).text_size(px(TEXT_14_PX)).font_weight(FontWeight::SEMIBOLD).child(title.to_string()))
-        .children(rows.into_iter().map(|r| {
-            div().py(px(SPACE_10_PX)).border_t_1().border_color(p.on_surface.with_alpha(ALPHA_6).hsla()).child(r)
+    let mut body = div().row().flex_col();
+    for r in rows {
+        body = body.child(div().min_h(px(M3_ROW_MIN_H_PX)).px(px(M3_ROW_PAD_X_PX)).py(px(M3_ROW_PAD_Y_PX)).row().items_center().child(r));
+    }
+    div()
+        .row()
+        .flex_col()
+        .gap(px(GROUP_HEADER_GAP_PX))
+        .child(group_title(title, p))
+        .child(mandara_ui::components::surfaces::CardSurface::card_surface(div(), SHAPE_XL_PX, mandara_ui::components::surfaces::Fill(p.surface_container_low, None), Vec::new(), p).p(px(SPACE_6_PX)).child(body))
+        .into_any_element()
+}
+
+/// One round step button in the sheet's header: the neighbouring widget,
+/// dimmed at either end of the list.
+#[allow(clippy::too_many_arguments)]
+fn step_button(id: SharedString, glyph: &'static str, enabled: bool, widget_id: &str, dir: i32, label: &'static str, p: &MandaraPalette, cx: &mut Context<StudioView>) -> AnyElement {
+    let wid = widget_id.to_string();
+    div()
+        .id(id)
+        .size(px(DIM_40_PX))
+        .flex_none()
+        .rounded_full()
+        .row()
+        .items_center()
+        .justify_center()
+        .bg(p.surface_container_high.hsla())
+        .when(enabled, |el| el.cursor_pointer().hover(|s| s.bg(p.primary.with_alpha(ALPHA_14).hsla())))
+        .when(!enabled, |el| el.opacity(ALPHA_30))
+        .tooltip(tip(t(label), p))
+        .child(mandara_ui::icons::icon(glyph, ICON_17_PX, p.on_surface_variant))
+        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+            if enabled {
+                this.step_widget(&wid, dir, cx);
+            }
         }))
         .into_any_element()
+}
+
+/// The sheet face to show: the remembered one when this widget has it,
+/// else Place (the face every widget has).
+fn editor_tab_for(available: &[EditorTab], stored: EditorTab) -> EditorTab {
+    available.iter().copied().find(|tab| *tab == stored).unwrap_or(EditorTab::Place)
+}
+
+/// The index one step from `at` in a list of `len`, if there is one.
+fn step_index(at: usize, dir: i32, len: usize) -> Option<usize> {
+    let next = at as i64 + i64::from(dir);
+    (next >= 0 && (next as usize) < len).then_some(next as usize)
 }
 
 fn locked_control(label: &str, reason: &str, p: &MandaraPalette) -> AnyElement {
@@ -1769,14 +2206,6 @@ fn look_f32(f: fn(&mut dw::Look, f32)) -> Set<f32> {
     look_set(f)
 }
 
-fn locale_set<T: 'static>(f: fn(&mut TextOptions, T)) -> Set<T> {
-    Rc::new(move |w, v| {
-        if let Some(l) = w.kind.locale_mut() {
-            f(l, v)
-        }
-    })
-}
-
 /// Edits a plugin card's options.
 fn plugin_card_edit(w: &mut DesktopWidget, f: impl FnOnce(&mut PluginCardOptions)) {
     if let WidgetKind::Card(c) = &mut w.kind {
@@ -1784,55 +2213,6 @@ fn plugin_card_edit(w: &mut DesktopWidget, f: impl FnOnce(&mut PluginCardOptions
         f(&mut o);
         dc::set_options(c, &o);
     }
-}
-
-/// The language choices: the interface's, then each language by name.
-fn languages() -> Vec<(String, String)> {
-    let mut out = vec![(String::new(), t("The interface's").to_string())];
-    out.extend(Lang::ALL.iter().map(|l| (l.code().to_string(), l.native_name().to_string())));
-    out
-}
-
-/// Digits, calendar and language of a widget that writes them.
-fn text_rows(id: &str, kind: &WidgetKind, l: &TextOptions, p: &MandaraPalette, cx: &mut Context<StudioView>) -> Vec<AnyElement> {
-    let mut rows = vec![choice_row(t("Numerals"), id, "numerals", l.numerals, &NUMERALS, locale_set(|l, v| l.numerals = v), p, cx)];
-    // Dates: the clocks and the countdown.
-    if kind.has_calendar() {
-        rows.push(choice_row(t("Calendar"), id, "calendar", l.calendar, &CALENDARS, locale_set(|l, v| l.calendar = v), p, cx));
-    } else if matches!(kind,WidgetKind::Clock(_)) {
-        rows.push(locked_control(t("Calendar"),t("This clock face only shows the time."),p));
-    }
-    rows.push(language_row(t("Language"), id, &l.language, locale_set(|l, v: String| l.language = v), p, cx));
-    rows
-}
-
-/// The same for a plugin's widget (told to the plugin).
-fn plugin_text_rows(id: &str, l: &TextOptions, p: &MandaraPalette, cx: &mut Context<StudioView>) -> Vec<AnyElement> {
-    vec![
-        choice_row(t("Numerals"), id, "numerals", l.numerals, &NUMERALS, Rc::new(|w, v| plugin_card_edit(w, |o| o.numerals = v)), p, cx),
-        choice_row(t("Calendar"), id, "calendar", l.calendar, &CALENDARS, Rc::new(|w, v| plugin_card_edit(w, |o| o.calendar = v)), p, cx),
-        language_row(t("Language"), id, &l.language, Rc::new(|w, v: String| plugin_card_edit(w, |o| o.language = v)), p, cx),
-    ]
-}
-
-fn language_row(label: &str, id: &str, current: &str, set: Set<String>, p: &MandaraPalette, cx: &mut Context<StudioView>) -> AnyElement {
-    let items = languages()
-        .into_iter()
-        .map(|(code, name)| {
-            let active = code == current;
-            let (set, wid) = (set.clone(), id.to_string());
-            ChoiceItem::new(
-                SharedString::from(format!("dw-lang-{code}-{id}")),
-                name,
-                active,
-                cx.listener(move |_, _: &ClickEvent, _, cx| {
-                    let (set, code) = (set.clone(), code.clone());
-                    edit(cx, &wid, move |w| set(w, code));
-                }),
-            )
-        })
-        .collect();
-    choice_row_of(p, label, items, cx)
 }
 
 /// A labelled choice: beside the label when it fits on one line there,
@@ -1884,17 +2264,17 @@ fn edit_field(id: &str, f: impl Fn(&mut DesktopWidget, String) + 'static) -> imp
     }
 }
 
-/// A setting: its label in a fixed column, then the control.
+/// A setting: its label in a fixed column, then the control at the row's
+/// end, as on every Studio settings row (the row's own height and padding
+/// come from [`section`]).
 fn row(p: &MandaraPalette, label: &str, control: AnyElement) -> AnyElement {
     div()
         .row()
         .items_center()
         .gap(px(SPACE_18_PX))
-        .min_h(px(DIM_32_PX))
-        .child(div().w(px(ROW_LABEL_W_PX)).flex_none().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface.hsla()).child(mandara_ui::bidi::paragraph(label.to_string())))
-        // A row, so segmented choices hug their options instead of
-        // stretching across the card.
-        .child(div().flex_1().min_w(px(0.0)).row().items_center().child(control))
+        .w_full()
+        .child(div().w(px(ROW_LABEL_W_PX)).flex_none().text_size(px(TEXT_15_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface.hsla()).child(mandara_ui::bidi::paragraph(label.to_string())))
+        .child(div().flex_1().min_w(px(0.0)).row().items_center().justify_end().child(control))
         .into_any_element()
 }
 
@@ -2065,6 +2445,28 @@ mod preview_tests {
         assert_eq!(tile_pixels((180.0, 135.0), 3.0), (540, 405));
         assert_eq!(tile_pixels((180.0, 135.0), 8.0), (720, 540));
         assert_eq!(tile_pixels((180.0, 135.0), f32::NAN), (360, 270));
+    }
+}
+
+#[cfg(test)]
+mod editor_state_tests {
+    use super::*;
+
+    #[test]
+    fn stepping_stops_at_both_ends_of_the_list() {
+        assert_eq!(step_index(0, -1, 3), None);
+        assert_eq!(step_index(0, 1, 3), Some(1));
+        assert_eq!(step_index(1, -1, 3), Some(0));
+        assert_eq!(step_index(2, 1, 3), None);
+        assert_eq!(step_index(0, 1, 0), None);
+    }
+
+    #[test]
+    fn a_face_the_widget_hasnt_got_falls_back_to_place() {
+        let faces = [EditorTab::Place, EditorTab::Content];
+        assert_eq!(editor_tab_for(&faces, EditorTab::Content), EditorTab::Content);
+        assert_eq!(editor_tab_for(&faces, EditorTab::Shape), EditorTab::Place);
+        assert_eq!(editor_tab_for(&[EditorTab::Place], EditorTab::Shape), EditorTab::Place);
     }
 }
 

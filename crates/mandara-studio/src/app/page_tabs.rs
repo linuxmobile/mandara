@@ -41,6 +41,12 @@ pub(super) fn choose_plugin_tab(page: &'static str, choice: Option<(String, Stri
     };
 }
 
+/// Whether a plugin's tab is the shown body on page `id` (its own tabs
+/// are not on screen then, so their keys must not fire either).
+pub(super) fn plugin_tab_active(id: &'static str, cx: &mut gpui::App) -> bool {
+    chosen_plugin_tab(id, cx).is_some()
+}
+
 /// The plugin tab shown on `page`, if one is chosen and still offered.
 /// A choice whose tab went (its plugin was disabled or removed) is
 /// forgotten, so the page doesn't jump to it if the plugin comes back.

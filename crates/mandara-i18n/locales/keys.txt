@@ -2701,7 +2701,6 @@ From its button or edge
 From nothing to a plugin in your bar. Run these in a terminal; the last step copies it straight into your development folder.
 From the centre
 From the installer's own records.
-From the language
 From the pointer
 From your playlist ({count})
 From your system
@@ -2844,7 +2843,6 @@ Graphics devices
 Graphite and ice-white hairlines: a wireframe sign-in panel on the left with live readouts, a terminal password line and a ruler clock, in cold cyan
 Green
 Greeting
-Gregorian
 Grey
 Grey Dark
 Grey folders
@@ -4428,7 +4426,6 @@ No crashes in the last 7 days
 No crashes this week
 No cursor theme found there (a folder with a cursors/ folder and an index.theme)
 No cursor theme matches.
-No date
 No desktop widget {id}
 No device matching "{query}"
 No devices yet
@@ -4748,8 +4745,6 @@ Number of bars
 Number, or a short name
 Number-key hints
 Numbers
-Numbers, dates and language
-Numerals
 Numerals strength
 OK
 OP
@@ -7287,7 +7282,6 @@ The image is larger than {size}
 The input recorded as the microphone
 The interface between your plugin and Mandara, read from the plugin.wit this build was compiled with.
 The interface language as an ISO 639-1 code; right-to-left for ar.
-The interface's
 The island keeps its groups together
 The job ended without a result
 The keyring is locked
@@ -7569,7 +7563,6 @@ This battery's charge limit can't be changed from here
 This build was compiled without local AI
 This build was compiled without text recognition
 This build was compiled without the depth model
-This clock face only shows the time.
 This collection is empty
 This command is too long
 This command needs OpenSSL 3 or newer.
@@ -8320,7 +8313,6 @@ Weekly window
 Weeks
 Weight of bar text; items keep their own emphasis
 Weight of body text across the shell
-Western (123)
 What Mandara can see
 What a middle click between and around the bar's items does
 What changed between two NixOS generations (packages and closure size)
