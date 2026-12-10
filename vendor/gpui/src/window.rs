@@ -5215,6 +5215,15 @@ impl Window {
         let element_opacity = self.element_opacity();
         let bounds = self.snap_bounds(bounds);
 
+        // Mandara patch 18: an SVG laid out at a zero size (a transient
+        // animation frame, a collapsed container) has nothing to draw.
+        // Upstream went on to rasterize it, failed with "can't render at a
+        // zero size" and logged that error on every frame the element
+        // stayed at zero size; `paint_image` already returns early here.
+        if bounds.size.is_zero() {
+            return Ok(());
+        }
+
         let params = RenderSvgParams {
             path,
             size: bounds.size.map(|pixels| {
@@ -10566,6 +10575,77 @@ mod mandara_rounded_mask_tests {
             div().size(px(100.)).rounded(px(12.)).overflow_x_hidden()
         });
         assert!(!mask.is_rounded());
+    }
+}
+
+/// Mandara patch 18: a zero-size SVG paints nothing instead of erroring.
+#[cfg(test)]
+mod mandara_zero_size_svg_tests {
+    use std::{cell::RefCell, rc::Rc};
+
+    use crate::{
+        AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Render, SharedString,
+        Styled as _, TestAppContext, TransformationMatrix, Window, canvas, div, point, px, red,
+        size,
+    };
+
+    struct SvgView {
+        results: Rc<RefCell<Vec<String>>>,
+        sprites: Rc<RefCell<usize>>,
+    }
+
+    impl Render for SvgView {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let results = self.results.clone();
+            let sprites = self.sprites.clone();
+            div().size(px(100.)).child(
+                canvas(
+                    |_, _, _| {},
+                    move |_, _, window, cx| {
+                        let svg: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"></svg>"#;
+                        for (width, height) in [(0., 10.), (10., 0.), (0., 0.)] {
+                            let bounds = Bounds {
+                                origin: point(px(0.), px(0.)),
+                                size: size(px(width), px(height)),
+                            };
+                            let result = window.paint_svg(
+                                bounds,
+                                SharedString::from("icons/check.svg"),
+                                Some(svg),
+                                TransformationMatrix::unit(),
+                                red(),
+                                cx,
+                            );
+                            results
+                                .borrow_mut()
+                                .push(format!("{:?}", result.map(|_| ())));
+                        }
+                        *sprites.borrow_mut() =
+                            window.next_frame.scene.monochrome_sprites.len();
+                    },
+                )
+                .size_full(),
+            )
+        }
+    }
+
+    #[crate::test]
+    fn a_zero_size_svg_is_skipped_without_an_error(cx: &mut TestAppContext) {
+        let results = Rc::new(RefCell::new(Vec::new()));
+        let sprites = Rc::new(RefCell::new(usize::MAX));
+        let window = cx.add_window(|_, _| SvgView {
+            results: results.clone(),
+            sprites: sprites.clone(),
+        });
+        cx.update_window(window.into(), |_, window, cx| {
+            window.draw(cx).clear(cx)
+        })
+        .unwrap();
+        // The test window may draw more than once; every paint must succeed.
+        let results = results.borrow();
+        assert!(!results.is_empty());
+        assert!(results.iter().all(|r| r == "Ok(())"), "{results:?}");
+        assert_eq!(*sprites.borrow(), 0);
     }
 }
 

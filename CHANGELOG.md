@@ -246,6 +246,11 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **The log no longer fills with "can't render at a zero size".** An icon
+  caught at zero size for a frame or two (while its panel or pill was still
+  opening, for example) was logged as an error each time, sometimes several
+  times at once. A zero-size icon now simply draws nothing that frame, the
+  way a zero-size image already did.
 - **The log no longer repeats a decorations line for every surface.** On
   compositors without a server-decoration protocol (Umbriel among them),
   Mandara logged "falling back to client-side decorations" every time it

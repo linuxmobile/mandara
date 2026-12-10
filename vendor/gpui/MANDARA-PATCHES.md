@@ -407,6 +407,20 @@ and both helpers are tested against the stable sort they replace
 (`sorting_only_when_needed_keeps_the_stable_result`,
 `the_two_smallest_match_a_stable_sort`).
 
+## 18. A zero-size SVG paints nothing (`window.rs`)
+
+An SVG element whose layout bounds snap to zero in either axis (a transient
+animation frame, a container collapsing to nothing) has nothing to draw, but
+upstream `Window::paint_svg` went on to rasterize it and failed inside
+`render_alpha_mask` with "can't render at a zero size". `Svg::paint` logs
+that error, and because the failed rasterize is never cached in the sprite
+atlas, it was logged again on every frame the element stayed at zero size —
+bursts of identical error lines for an icon that was never going to show.
+`paint_svg` now returns early when the snapped bounds are zero-sized, like
+`paint_image` already does; the visual output is unchanged (the error path
+drew nothing either). `mandara_zero_size_svg_tests` covers it: painting at
+zero width, zero height and both returns `Ok` and inserts no sprite.
+
 ## Packaging changes
 
 `Cargo.toml` spells out the workspace-inherited fields and dependencies with
