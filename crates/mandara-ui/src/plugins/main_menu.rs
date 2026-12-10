@@ -220,6 +220,33 @@ const SHADOW_BLUR_PX: f32 = 10.0;
 const SHADOW_LIGHTNESS: f32 = 0.08;
 /// The hover glow's spring: quick and settled, no overshoot to speak of.
 const GLOW_SPRING: SpringConfig = SpringConfig::new(320.0, 34.0, 1.0);
+/// M3E DefaultSpatial (ζ 0.8, stiffness 380): a page switch's slide, and
+/// the rail indicator travelling with it, may overshoot slightly. Damping
+/// is 2 · 0.8 · √380 ≈ 31.2.
+const PAGE_SLIDE_SPRING: SpringConfig = SpringConfig::new(380.0, 31.2, 1.0);
+/// M3E FastEffects (ζ 1, stiffness 3800): a page switch's crossfade never
+/// overshoots. Critical damping is 2 · √3800 ≈ 123.3, so 124 sits just
+/// past it.
+const PAGE_FADE_SPRING: SpringConfig = SpringConfig::new(3800.0, 124.0, 1.0);
+/// A page-switch fraction with no visible slide left, so the springs stop
+/// requesting frames there.
+const PAGE_REST: f32 = 0.002;
+/// A panel-open morph below this is closing (see [`PageTransition::step`]).
+const PAGE_CLOSED_BELOW: f32 = 0.15;
+/// Where a replayed entrance's forked panel context starts: where the
+/// reveal windows open (`PanelCx::reveal` starts each block at
+/// 0.3 + index · 0.05), so the destination's blocks are already
+/// staggering in as it slides into view instead of waiting out the
+/// window while both pages are half-transparent.
+const PAGE_ENTRANCE_START: f32 = 0.3;
+/// How active a rail page must be (its proximity to the slide position)
+/// before its label takes the active weight.
+const RAIL_ACTIVE_WEIGHT: f32 = 0.5;
+/// Action-tile element ids. The Apps page keeps the tag it always had;
+/// the Look page's tiles need their own while both pages are on screen
+/// mid-switch, as GPUI ids must not repeat in one frame.
+const TILE_TAG: &str = "menu-tile";
+const TILE_TAG_LOOK: &str = "menu-tile-look";
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum Page {
@@ -247,6 +274,112 @@ impl Page {
             Page::Look => "palette",
         }
     }
+
+    /// This page's place in [`Page::ALL`], as a slide coordinate: pages
+    /// sit one unit apart, so a switch travels by their index delta.
+    fn index(self) -> f32 {
+        match self {
+            Page::Home => 0.0,
+            Page::Apps => 1.0,
+            Page::Look => 2.0,
+        }
+    }
+}
+
+/// One frame of a page switch: where the slide and fade springs have got
+/// to, and whether either still moves.
+#[derive(Copy, Clone, Debug)]
+struct PageMotion {
+    slide: f32,
+    fade: f32,
+    animating: bool,
+}
+
+/// A rail page switch in flight, in page coordinates (0 = Home, 1 = Apps,
+/// 2 = Look) on two springs: the spatial slide, which also drives the
+/// rail indicator, and the fast effects fade. Retargeting a click keeps
+/// both springs' position and velocity, so turning back mid-switch
+/// reverses from here instead of restarting, and every page's offset and
+/// opacity is a pure function of the springs' values alone.
+struct PageTransition {
+    slide: SpringValue<f32>,
+    fade: SpringValue<f32>,
+    clock: FrameClock,
+    /// The panel-open morph's progress at the last frame: a panel seen
+    /// closing and reopening settles a half-finished switch at its page
+    /// instead of resuming it under the new opening's own reveal.
+    last_progress: f32,
+}
+
+impl PageTransition {
+    fn new() -> Self {
+        Self {
+            slide: SpringValue::new(0.0, PAGE_SLIDE_SPRING).with_rest_epsilon(PAGE_REST),
+            fade: SpringValue::new(0.0, PAGE_FADE_SPRING).with_rest_epsilon(PAGE_REST),
+            clock: FrameClock::new(),
+            last_progress: 0.0,
+        }
+    }
+
+    /// Shows `page`: retargets both springs from wherever they are.
+    fn go_to(&mut self, page: Page) {
+        let target = page.index();
+        self.slide.set_target(target);
+        self.fade.set_target(target);
+    }
+
+    /// Advances the springs one frame, asking for the next while either
+    /// still moves (nothing is requested at rest). Reduced motion snaps
+    /// both to their target at once. A panel seen closing settles the
+    /// switch at its page: the next opening replays the panel's own
+    /// reveal instead of resuming it.
+    fn step(&mut self, window: &mut Window, cx: &mut App, panel_progress: f32) -> PageMotion {
+        let _motion = mandara_core::spring::MotionScope::new(mandara_config::motion::surface_speed(config(cx).read(cx).get().motion.surfaces.panels));
+        let reduce = mandara_core::spring::motion_profile().reduce;
+        self.slide.set_instant(reduce);
+        self.fade.set_instant(reduce);
+        let now = Instant::now();
+        let previous = self.last_progress;
+        self.last_progress = panel_progress;
+        if panel_progress < previous && panel_progress <= PAGE_CLOSED_BELOW {
+            self.slide.snap_to_target();
+            self.fade.snap_to_target();
+            self.clock.idle();
+        } else if self.slide.is_animating() || self.fade.is_animating() {
+            let dt = self.clock.tick_vsync(now, window.refresh_interval(cx));
+            if self.slide.step(dt) | self.fade.step(dt) {
+                window.request_animation_frame();
+            } else {
+                self.clock.idle();
+            }
+        } else {
+            self.clock.idle();
+        }
+        PageMotion { slide: self.slide.value(), fade: self.fade.value(), animating: self.slide.is_animating() || self.fade.is_animating() }
+    }
+}
+
+/// Where page `index` sits, in px, when the slide spring is at `slide`
+/// (`dir` mirrors it in right-to-left layouts): each page keeps the side
+/// its own index owns, exactly one page width from its neighbours, so
+/// they always tile the body with no gap and no overlap.
+fn page_offset(index: f32, slide: f32, width: f32, dir: f32) -> f32 {
+    (index - slide) * width * dir
+}
+
+/// How present page `index` is when a switch spring is at `pos`: 1 at its
+/// own place, 0 a page away. Drives the crossfade (on the fade spring),
+/// the rail label's active ink (on the slide spring) and the destination
+/// page's replayed entrance (on the slide spring).
+fn page_proximity(index: f32, pos: f32) -> f32 {
+    (1.0 - (index - pos).abs()).clamp(0.0, 1.0)
+}
+
+/// The destination page's replayed-entrance progress for a forked panel
+/// context (see [`PAGE_ENTRANCE_START`]): its blocks stagger in over the
+/// slide, and are settled with the page.
+fn page_entrance(index: f32, slide: f32) -> f32 {
+    PAGE_ENTRANCE_START + (1.0 - PAGE_ENTRANCE_START) * page_proximity(index, slide)
 }
 
 type Run = fn(&mut App);
@@ -881,7 +1014,7 @@ fn ornament_layer(o: Ornament, ink: &TileInk, palette: &MandaraPalette, glow: f3
 
 /// A page of action tiles, three to a row (a short last row spreads
 /// across); the rows share the page's height.
-fn tiles(actions: &[Action], palette: &MandaraPalette, p: &PanelCx, tc: &TileCx, window: &mut Window) -> gpui::AnyElement {
+fn tiles(actions: &[Action], palette: &MandaraPalette, p: &PanelCx, tc: &TileCx, window: &mut Window, tag: &'static str) -> gpui::AnyElement {
     if tc.patterns {
         let mut g = tc.glow.borrow_mut();
         g.follow(palette);
@@ -895,7 +1028,7 @@ fn tiles(actions: &[Action], palette: &MandaraPalette, p: &PanelCx, tc: &TileCx,
         for (c, a) in chunk.iter().enumerate() {
             let run = a.run;
             let tile = div()
-                .id(("menu-tile", r * TILES_PER_ROW + c))
+                .id((tag, r * TILES_PER_ROW + c))
                 .relative()
                 .flex_1()
                 .min_w(px(0.0))
@@ -983,19 +1116,37 @@ fn look(palette: &MandaraPalette, p: &PanelCx, tc: &TileCx, cache: &Rc<RefCell<t
         .flex()
         .flex_col()
         .gap(px(tokens::SM))
-        .child(div().h(px(LOOK_TILES_H)).flex().flex_col().child(tiles(LOOK, palette, p, &TileCx { compact: true, ..*tc }, window)))
+        .child(div().h(px(LOOK_TILES_H)).flex().flex_col().child(tiles(LOOK, palette, p, &TileCx { compact: true, ..*tc }, window, TILE_TAG_LOOK)))
         .child(fill(p, 2, themes_card))
         .into_any_element()
 }
 
-fn render(page: &Rc<Cell<Page>>, glow: &Rc<RefCell<Glow>>, themes: &Rc<RefCell<theme_card::Catalog>>, fit: &Rc<Cell<gpui::Size<gpui::Pixels>>>, palette: &MandaraPalette, p: &PanelCx, window: &mut Window, cx: &mut App) -> gpui::AnyElement {
+/// One page's content, built as it always has been: `panel` is the
+/// panel-open reveal at rest, or the switch's own entrance replay for
+/// the page being switched to.
+fn page_content(page: Page, palette: &MandaraPalette, panel: &PanelCx, tc: &TileCx, themes: &Rc<RefCell<theme_card::Catalog>>, window: &mut Window, cx: &mut App) -> gpui::AnyElement {
+    match page {
+        Page::Home => home(palette, panel, tc, window, cx),
+        Page::Apps => tiles(apps(config(cx).read(cx).get()), palette, panel, tc, window, TILE_TAG),
+        Page::Look => look(palette, panel, tc, themes, window, cx),
+    }
+}
+
+fn render(page: &Rc<Cell<Page>>, glow: &Rc<RefCell<Glow>>, transition: &Rc<RefCell<PageTransition>>, themes: &Rc<RefCell<theme_card::Catalog>>, fit: &Rc<Cell<gpui::Size<gpui::Pixels>>>, palette: &MandaraPalette, p: &PanelCx, window: &mut Window, cx: &mut App) -> gpui::AnyElement {
     let now = page.get();
+    // The page switch first: its springs decide the rail indicator, and
+    // whether one page or two are on screen this frame.
+    let motion = transition.borrow_mut().step(window, cx, p.progress());
     let compact = config(cx).read(cx).get().panels.menu_rail == MenuRail::Compact;
     let width = if compact { WIDTH_COMPACT } else { WIDTH };
+    let rail_w = if compact { RAIL_COMPACT_W } else { RAIL_W };
     // A rail row: the entry's glyph and name (or just the glyph in compact).
-    // The open page wears the rail's one tonal indicator; the rest are quiet
-    // rows that only tint under the pointer.
-    let rail_button = |id: (&'static str, usize), glyph: &'static str, label: &'static str, on: bool| {
+    // The open page wears the rail's one tonal indicator (the pill behind
+    // the rows, below); the rest are quiet rows that only tint under the
+    // pointer. `active` is a page's proximity to the slide position, so
+    // its ink arrives with the pill instead of cutting to it.
+    let rail_button = |id: (&'static str, usize), glyph: &'static str, label: &'static str, active: f32| {
+        let ink = palette.on_surface_variant.mix(palette.primary, active);
         let row = div()
             .id(id)
             .h(px(RAIL_BUTTON))
@@ -1004,13 +1155,12 @@ fn render(page: &Rc<Cell<Page>>, glow: &Rc<RefCell<Glow>>, themes: &Rc<RefCell<t
             .items_center()
             .cursor_pointer()
             .text_size(px(text::BODY_S))
-            .font_weight(if on { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
+            .font_weight(if active >= RAIL_ACTIVE_WEIGHT { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
+            .text_color(ink.hsla())
             .when(compact, |el| el.w(px(RAIL_BUTTON)).justify_center())
             .when(!compact, |el| el.w_full().px(px(tokens::SM)).gap(px(tokens::SM)))
-            .when(on && !compact, |el| el.bg(palette.primary_container.hsla()).text_color(palette.primary.hsla()))
-            .when(on && compact, |el| el.bg(palette.primary.with_alpha(RAIL_ON_TINT).hsla()).text_color(palette.primary.hsla()))
-            .when(!on, |el| el.text_color(palette.on_surface_variant.hsla()).hover(|s| s.bg(palette.surface_container_high.hsla())))
-            .child(icon(glyph, if compact { RAIL_COMPACT_ICON } else { RAIL_ICON }, if on { palette.primary } else { palette.on_surface_variant }));
+            .when(active < RAIL_ACTIVE_WEIGHT, |el| el.hover(|s| s.bg(palette.surface_container_high.hsla())))
+            .child(icon(glyph, if compact { RAIL_COMPACT_ICON } else { RAIL_ICON }, ink));
         if compact { row } else { row.child(div().flex_1().min_w(px(0.0)).truncate().text_start().child(crate::bidi::paragraph(tr(label)))) }
     };
     let panels = &config(cx).read(cx).get().panels;
@@ -1028,8 +1178,13 @@ fn render(page: &Rc<Cell<Page>>, glow: &Rc<RefCell<Glow>>, themes: &Rc<RefCell<t
             button.into_any_element()
         }
     };
+    // The rail's one active indicator: a pill behind the page rows,
+    // sliding on the slide spring (compact keeps its light primary tint
+    // in place of the full rail's primary_container).
+    let indicator = if compact { palette.primary.with_alpha(RAIL_ON_TINT) } else { palette.primary_container };
     let mut rail = div()
-        .w(px(if compact { RAIL_COMPACT_W } else { RAIL_W }))
+        .w(px(rail_w))
+        .relative()
         .when(plan.stretch, |el| el.flex_1())
         .when(!plan.stretch, |el| el.flex_none())
         .flex()
@@ -1039,21 +1194,35 @@ fn render(page: &Rc<Cell<Page>>, glow: &Rc<RefCell<Glow>>, themes: &Rc<RefCell<t
         .p(px(tokens::XS))
         .rounded(px(crate::style::card_radius()))
         .bg(palette.surface_container_low.hsla())
-        .when(compact, |el| el.items_center());
+        .when(compact, |el| el.items_center())
+        .child(
+            div()
+                .absolute()
+                .left(px(tokens::XS))
+                .top(px(rail_indicator_top(&plan, motion.slide)))
+                .w(px(rail_w - tokens::XS * 2.0))
+                .h(px(RAIL_BUTTON))
+                .rounded_full()
+                .bg(indicator.hsla()),
+        );
     if plan.lattice > 0.0 {
         // Under the buttons (drawn first, out of the flow).
         let mut glow = glow.borrow_mut();
         glow.follow(palette);
         let ink = glow.ink("menu-rail", RAIL_ORNAMENT, palette, false);
-        rail = crate::style::ClipRounded::clip_rounded(rail.relative()).child(rail_lattice(&ink, palette, if compact { RAIL_COMPACT_W } else { RAIL_W }, plan.lattice));
+        rail = crate::style::ClipRounded::clip_rounded(rail.relative()).child(rail_lattice(&ink, palette, rail_w, plan.lattice));
     }
     // The menu's own pages.
     for (i, pg) in Page::ALL.into_iter().enumerate() {
         let page = page.clone();
-        rail = rail.child(slot(rail_button(("menu-page", i), pg.icon(), pg.title(), pg == now).on_click(move |_, window, _| {
-            page.set(pg);
-            window.refresh();
-        })));
+        let go = transition.clone();
+        rail = rail.child(slot(
+            rail_button(("menu-page", i), pg.icon(), pg.title(), page_proximity(i as f32, motion.slide)).on_click(move |_, window, _| {
+                page.set(pg);
+                go.borrow_mut().go_to(pg);
+                window.refresh();
+            }),
+        ));
     }
     // Shortcuts: each opens its own panel in the menu's place. The group gap
     // and, in the full rail, a caption set them apart from the pages above:
@@ -1072,7 +1241,7 @@ fn render(page: &Rc<Cell<Page>>, glow: &Rc<RefCell<Glow>>, themes: &Rc<RefCell<t
         )
     });
     for (i, (glyph, id, name)) in SHORTCUTS.into_iter().enumerate() {
-        rail = rail.child(slot(rail_button(("menu-shortcut", i), glyph, name, false).on_click(move |_, _, cx| {
+        rail = rail.child(slot(rail_button(("menu-shortcut", i), glyph, name, 0.0).on_click(move |_, _, cx| {
                 shell(cx).update(cx, |s, cx| s.set_panel(Some(id.into()), cx))
             })));
     }
@@ -1110,10 +1279,56 @@ fn render(page: &Rc<Cell<Page>>, glow: &Rc<RefCell<Glow>>, themes: &Rc<RefCell<t
         .child(icon_button("menu-close", "close", HEADER_BUTTON, palette.on_surface_variant, None, |_, cx| close(cx)));
     let panels = &config(cx).read(cx).get().panels;
     let tc = TileCx { glow, patterns, calligraphy: panels.menu_calligraphy, compact: false, surface: panels.menu_tile_surface, shadow: panels.menu_tile_shadow() };
-    let body = match now {
-        Page::Home => home(palette, p, &tc, window, cx),
-        Page::Apps => tiles(apps(config(cx).read(cx).get()), palette, p, &tc, window),
-        Page::Look => look(palette, p, &tc, themes, window, cx),
+    // At rest the shown page is the body, as before, on the panel's own
+    // reveal. Mid-switch both pages slide inside a clipped region,
+    // abutting at offsets that are functions of the slide spring alone:
+    // going forward the destination comes in from the reading-end side
+    // and the page it replaces leaves out the start side, in reverse
+    // coming back, crossfading on the fade spring. The destination's
+    // blocks replay a short entrance on a forked panel context whose
+    // progress follows the slide, so they stagger in as it arrives
+    // without touching the panel-open choreography of header and rail;
+    // every other page on screen is inert under a mouse-blocking
+    // overlay. At every slide value the pages tile the body with no
+    // gap, so no frame is blank and a mid-flight retarget moves neither
+    // page.
+    let body = if !motion.animating {
+        page_content(now, palette, p, &tc, themes, window, cx)
+    } else {
+        let dir = if crate::bidi::rtl() { -1.0 } else { 1.0 };
+        let content_w = width - rail_w - PAD * 2.0 - PAD;
+        let mut pages = div().flex_1().min_h(px(0.0)).relative().overflow_hidden();
+        for pg in Page::ALL {
+            let idx = pg.index();
+            if (idx - motion.slide).abs() > 1.0 {
+                continue;
+            }
+            let dest = pg == now;
+            let mut forked = None;
+            if dest {
+                let f = p.fork();
+                f.set_progress(page_entrance(idx, motion.slide));
+                forked = Some(f);
+            }
+            let panel = forked.as_ref().unwrap_or(p);
+            let content = page_content(pg, palette, panel, &tc, themes, window, cx);
+            let left = page_offset(idx, motion.slide, content_w, dir);
+            pages = pages.child(
+                div()
+                    .absolute()
+                    .left(px(left))
+                    .top(px(0.0))
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .opacity(page_proximity(idx, motion.fade))
+                    .child(content),
+            );
+            if !dest {
+                pages = pages.child(div().absolute().left(px(left)).top(px(0.0)).size_full().block_mouse_except_scroll());
+            }
+        }
+        pages.into_any_element()
     };
     // Home sets the menu's height (it's the fullest page); the other pages
     // keep it and spread over it, so switching pages doesn't jump.
@@ -1213,6 +1428,17 @@ fn rail_plan(mode: MenuRailHeight, compact: bool, patterns: bool, available: f32
     }
 }
 
+/// The active indicator pill's top, in the rail, when the slide spring
+/// is at `pos` (in page coordinates, clamped to the page rows so an
+/// overshoot never carries it off them): each page button sits centred
+/// in its slot — its own height while hugging, one pitch while stretched
+/// — one gap below the slot above, under the rail's top padding.
+fn rail_indicator_top(plan: &RailPlan, pos: f32) -> f32 {
+    let slot = if plan.stretch { plan.pitch } else { RAIL_BUTTON };
+    let last = (Page::ALL.len() - 1) as f32;
+    tokens::XS + slot / 2.0 + pos.clamp(0.0, last) * (slot + RAIL_GAP) - RAIL_BUTTON / 2.0
+}
+
 /// The stretched rail's surface behind its lowest buttons, `h` px up from
 /// the foot of a rail `w` wide: the tiles' accent wash deepening toward the
 /// foot, and the mashrabiya lattice in the tiles' ink, dissolving into the
@@ -1243,6 +1469,7 @@ pub fn register(r: &mut PluginRegistry) {
         let p = panel_cx.clone();
         let page = Rc::new(Cell::new(Page::Home));
         let glow = Rc::new(RefCell::new(Glow::default()));
+        let transition = Rc::new(RefCell::new(PageTransition::new()));
         let fit = Rc::new(Cell::new(size(px(WIDTH), px(HEIGHT))));
         let measured = fit.clone();
         let themes = Rc::new(RefCell::new(theme_card::Catalog::default()));
@@ -1252,7 +1479,7 @@ pub fn register(r: &mut PluginRegistry) {
                 if state.read(cx).panel.as_deref() != Some(ID) { clear.borrow_mut().clear(); }
             }))
         }, move |palette, window, cx| {
-                    render(&page, &glow, &themes, &measured, palette, &p, window, cx)
+                    render(&page, &glow, &transition, &themes, &measured, palette, &p, window, cx)
                 }, window, cx);
         PluginInstance { panel: Some(PanelSpec { view: panel, size: fit }), ..PluginInstance::empty() }
     });
@@ -1273,6 +1500,77 @@ mod tests {
     fn each_rail_keeps_the_cards_their_width() {
         assert_eq!(WIDTH - RAIL_W, 640.0 - 48.0);
         assert_eq!(WIDTH_COMPACT - RAIL_COMPACT_W, WIDTH - RAIL_W);
+    }
+
+    /// Page indices are their places in [`Page::ALL`]: a switch's travel
+    /// is the delta between them, through the page between on a skip.
+    #[test]
+    fn page_indices_follow_the_rail_order() {
+        for (i, page) in Page::ALL.into_iter().enumerate() {
+            assert_eq!(page.index(), i as f32, "{page:?}");
+        }
+    }
+
+    /// Regression: pages keep the sides their indices own, as functions
+    /// of the slide alone. Forward, the destination comes in from the
+    /// reading-end side and the page it replaces leaves out the start
+    /// side; turning back from the same slide value puts the same pages
+    /// in the same places (no destination to key off, no teleport), and
+    /// RTL mirrors every side. Neighbours always abut: exactly one page
+    /// width apart, tiling the body with no gap and no overlap.
+    #[test]
+    fn switching_pages_keeps_each_pages_side() {
+        let w = 556.0;
+        assert_eq!(page_offset(0.0, 0.0, w, 1.0), 0.0, "forward start: Home home");
+        assert_eq!(page_offset(1.0, 0.0, w, 1.0), w, "Apps one width to the end side");
+        assert_eq!(page_offset(1.0, 1.0, w, 1.0), 0.0, "forward end: Apps home");
+        assert_eq!(page_offset(2.0, 1.0, w, 1.0), w, "Look waits abutting Apps");
+        let half = page_offset(0.0, 0.5, w, 1.0);
+        assert_eq!((half, page_offset(1.0, 0.5, w, 1.0)), (-w / 2.0, w / 2.0), "mid-flight, either direction");
+        assert_eq!(page_offset(0.0, 0.0, w, -1.0), 0.0, "RTL: Home home");
+        assert_eq!(page_offset(1.0, 0.0, w, -1.0), -w, "RTL mirrors the forward entry");
+        assert_eq!(page_offset(2.0, 2.0, w, -1.0), 0.0, "RTL: Look home");
+        for slide in [0.0, 0.25, 1.0, 1.75, 2.0] {
+            for i in [0.0, 1.0] {
+                assert_eq!(page_offset(i + 1.0, slide, w, 1.0) - page_offset(i, slide, w, 1.0), w, "neighbours abut at slide {slide}");
+            }
+        }
+    }
+
+    /// The crossfade and the destination's entrance replay are the same
+    /// proximity, on their own springs: midway between two pages each is
+    /// half present, at a page's own place it is fully present.
+    #[test]
+    fn a_switch_crossfades_halfway() {
+        assert_eq!(page_proximity(0.0, 0.0), 1.0);
+        assert_eq!(page_proximity(1.0, 0.0), 0.0);
+        assert_eq!(page_proximity(0.0, 0.5), 0.5);
+        assert_eq!(page_proximity(1.0, 0.5), 0.5);
+        assert_eq!(page_proximity(2.0, 1.5), 0.5, "a skipped-to page enters in the second half");
+        assert_eq!(page_proximity(2.0, 2.0), 1.0);
+        assert_eq!(page_proximity(0.0, 2.0), 0.0);
+        assert_eq!(page_entrance(1.0, 0.0), PAGE_ENTRANCE_START, "a page a switch away has not begun");
+        assert!((page_entrance(1.0, 1.0) - 1.0).abs() < 0.001, "and is settled at its own place");
+        assert!(page_entrance(1.0, 0.5) > 0.5, "halfway in, its blocks are already staggering");
+    }
+
+    /// The rail indicator pill sits centred on each page row in turn —
+    /// one button and gap apart while hugging, one pitch and gap apart
+    /// while stretched — and an overshoot past either end row stops
+    /// there instead of leaving the rows.
+    #[test]
+    fn the_rail_indicator_tracks_the_page_rows() {
+        let hug = rail_plan(MenuRailHeight::Hug, false, true, rail_content_height(false));
+        assert_eq!(rail_indicator_top(&hug, 0.0), tokens::XS);
+        assert_eq!(rail_indicator_top(&hug, 1.0), tokens::XS + RAIL_BUTTON + RAIL_GAP);
+        assert_eq!(rail_indicator_top(&hug, 2.0), tokens::XS + (RAIL_BUTTON + RAIL_GAP) * 2.0);
+        assert_eq!(rail_indicator_top(&hug, 2.5), rail_indicator_top(&hug, 2.0), "overshoot stops at the last row");
+        assert_eq!(rail_indicator_top(&hug, -0.5), rail_indicator_top(&hug, 0.0), "and at the first");
+        let tall = rail_content_height(true) + 300.0;
+        let stretched = rail_plan(MenuRailHeight::Stretch, true, true, tall);
+        assert!(stretched.pitch > RAIL_BUTTON);
+        assert_eq!(rail_indicator_top(&stretched, 1.0) - rail_indicator_top(&stretched, 0.0), stretched.pitch + RAIL_GAP);
+        assert_eq!(rail_indicator_top(&stretched, 0.0), tokens::XS + (stretched.pitch - RAIL_BUTTON) / 2.0, "centred in its slot");
     }
 
     /// Every entry of the old list is still on a page. Lock, log out,

@@ -23,13 +23,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::{
     AnyElement, App, AppContext as _, Entity, FontWeight, Global, ImageSource, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ObjectFit, ParentElement, RenderImage,
     ScrollDelta, ScrollEvent, StatefulInteractiveElement as _, Styled, StyledImage as _, div, img, prelude::FluentBuilder as _, px, size,
 };
-use mandara_core::ToGpui;
+use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui};
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::tray::{ItemStatus, MenuNode, Pixmap, ToggleKind, TrayCommand, TrayItem, TrayService, TrayState};
@@ -150,6 +150,18 @@ const EMPTY_CARD_H: f32 = CARD_PAD * 2.0 + EMPTY_H;
 const INITIAL_PANEL_H: f32 = PAD * 2.0 + HEADER_H + GAP + EMPTY_CARD_H;
 /// Panel size changes smaller than this are ignored.
 const SIZE_EPSILON_PX: f32 = 0.5;
+/// M3E DefaultSpatial (ζ 0.8, stiffness 380): the tray drill-in's slide and
+/// height morph may overshoot slightly. Damping is 2 · 0.8 · √380 ≈ 31.2.
+const PAGE_SPRING: SpringConfig = SpringConfig::new(380.0, 31.2, 1.0);
+/// M3E FastEffects (ζ 1, stiffness 3800): the drill-in's crossfade never
+/// overshoots. Critical damping is 2 · √3800 ≈ 123.3, so 124 sits just
+/// past it.
+const FADE_SPRING: SpringConfig = SpringConfig::new(3800.0, 124.0, 1.0);
+/// A drill-in fraction with no visible slide left (under a pixel on
+/// screen), so the springs stop requesting frames there.
+const PAGE_REST: f32 = 0.002;
+/// The panel's inner width: a drilled-in page travels at most this far.
+const PAGE_INNER_W: f32 = PANEL_W - PAD * 2.0;
 
 // ── Behaviour ────────────────────────────────────────────────────────────
 
@@ -747,9 +759,15 @@ fn toggle_mark(kind: ToggleKind, on: Option<bool>, palette: &MandaraPalette) -> 
     }
 }
 
-fn menu_row(node: &MenuNode, lead_slot: bool, monochrome: bool, palette: &MandaraPalette) -> AnyElement {
+/// `interactive` is false on a drill-in's outgoing page (its rows are
+/// leaving); `second` selects the suffixed row ids the deeper page of a
+/// transition carries so both pages can be on screen at once (the dock
+/// menu's per-page row tag). At rest the settled page always uses the
+/// canonical ids.
+fn menu_row(node: &MenuNode, lead_slot: bool, monochrome: bool, palette: &MandaraPalette, interactive: bool, second: bool) -> AnyElement {
     let hover = wash(WASH_SOFT, palette);
     let enabled = node.enabled;
+    let clickable = interactive && enabled;
     let lead: Option<AnyElement> = if node.toggle != ToggleKind::None {
         Some(toggle_mark(node.toggle, node.toggled, palette))
     } else if let Some(p) = &node.icon {
@@ -760,7 +778,7 @@ fn menu_row(node: &MenuNode, lead_slot: bool, monochrome: bool, palette: &Mandar
     let has_lead = lead.is_some();
     let (id, submenu) = (node.id, node.submenu);
     div()
-        .id(("tray-row", usize::try_from(node.id).unwrap_or(0)))
+        .id((if second { "tray-row-deep" } else { "tray-row" }, usize::try_from(node.id).unwrap_or(0)))
         .h(px(ROW_H))
         .flex_none()
         .px(px(ROW_PAD_X))
@@ -768,7 +786,7 @@ fn menu_row(node: &MenuNode, lead_slot: bool, monochrome: bool, palette: &Mandar
         .row()
         .items_center()
         .gap(px(ROW_GAP))
-        .when(enabled, |el| el.cursor_pointer().hover(move |s| s.bg(hover.hsla())))
+        .when(clickable, |el| el.cursor_pointer().hover(move |s| s.bg(hover.hsla())))
         .when(!enabled, |el| el.opacity(ROW_DISABLED_OPACITY))
         .when(lead_slot, |el| {
             el.child(
@@ -808,7 +826,7 @@ fn menu_row(node: &MenuNode, lead_slot: bool, monochrome: bool, palette: &Mandar
             )
         })
         .when(submenu, |el| el.child(icon(dir_icon("chevron-right"), CHEVRON_PX, palette.on_surface_variant)))
-        .when(enabled, |el| {
+        .when(clickable, |el| {
             el.on_click(move |_, _, cx| {
                 if submenu {
                     send(cx, TrayCommand::MenuAboutToShow { id });
@@ -833,11 +851,11 @@ fn separator() -> AnyElement {
 
 /// A back row: the leading chevron and `label` name where it goes, as menu
 /// drill-downs do.
-fn back_row(id: &'static str, label: String, palette: &MandaraPalette, action: impl Fn(&mut App) + 'static) -> AnyElement {
+fn back_row(id: &'static str, id_second: &'static str, label: String, palette: &MandaraPalette, interactive: bool, second: bool, action: impl Fn(&mut App) + 'static) -> AnyElement {
     let accent = readable(palette.primary, palette);
     let hover = wash(WASH_SOFT, palette);
     div()
-        .id(id)
+        .id(if second { id_second } else { id })
         .h(px(BACK_H))
         .flex_none()
         .px(px(BACK_PAD_X))
@@ -846,20 +864,22 @@ fn back_row(id: &'static str, label: String, palette: &MandaraPalette, action: i
         .row()
         .items_center()
         .gap(px(BACK_GAP))
-        .cursor_pointer()
-        .hover(move |s| s.bg(hover.hsla()))
+        .when(interactive, |el| el.cursor_pointer().hover(move |s| s.bg(hover.hsla())))
         .child(icon(dir_icon("chevron-left"), CHEVRON_PX, accent))
         .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(accent.hsla()).truncate().child(label))
-        .on_click(move |_, _, cx| action(cx))
+        .when(interactive, |el| el.on_click(move |_, _, cx| action(cx)))
         .into_any_element()
 }
 
 /// One menu level up, inside the item's menu card.
-fn parent_row(label: String, palette: &MandaraPalette) -> AnyElement {
+fn parent_row(label: String, palette: &MandaraPalette, interactive: bool, second: bool) -> AnyElement {
     back_row(
         "tray-back",
+        "tray-back-deep",
         label,
         palette,
+        interactive,
+        second,
         |cx| {
             model(cx).update(cx, |m, cx| {
                 m.stack.pop();
@@ -869,13 +889,32 @@ fn parent_row(label: String, palette: &MandaraPalette) -> AnyElement {
     )
 }
 
+/// The natural height of a menu level's rows (separators tidied as in
+/// [`level_rows`]) and whether it has any. Shared so the panel-height
+/// arithmetic and the built rows can never disagree.
+fn level_rows_height(node: &MenuNode) -> (f32, bool) {
+    let (mut h, mut has_rows, mut pending_sep) = (0.0, false, false);
+    for c in node.children.iter().filter(|c| c.visible) {
+        if c.separator {
+            pending_sep = has_rows;
+            continue;
+        }
+        if pending_sep {
+            h += SEP_H;
+            pending_sep = false;
+        }
+        has_rows = true;
+        h += ROW_H;
+    }
+    (h, has_rows)
+}
+
 /// The visible entries of a menu level with separators tidied (no leading,
 /// trailing or doubled separators). Returns rows and their total height.
-fn level_rows(node: &MenuNode, monochrome: bool, palette: &MandaraPalette) -> (Vec<AnyElement>, f32) {
+fn level_rows(node: &MenuNode, monochrome: bool, palette: &MandaraPalette, interactive: bool, second: bool) -> (Vec<AnyElement>, f32) {
     let visible: Vec<&MenuNode> = node.children.iter().filter(|c| c.visible).collect();
     let lead_slot = visible.iter().any(|c| !c.separator && (c.toggle != ToggleKind::None || c.icon.is_some() || !c.icon_name.is_empty()));
     let mut rows = Vec::new();
-    let mut h = 0.0;
     let mut pending_sep = false;
     for c in visible {
         if c.separator {
@@ -884,12 +923,11 @@ fn level_rows(node: &MenuNode, monochrome: bool, palette: &MandaraPalette) -> (V
         }
         if pending_sep {
             rows.push(separator());
-            h += SEP_H;
             pending_sep = false;
         }
-        rows.push(menu_row(c, lead_slot, monochrome, palette));
-        h += ROW_H;
+        rows.push(menu_row(c, lead_slot, monochrome, palette, interactive, second));
     }
+    let (h, _) = level_rows_height(node);
     (rows, h)
 }
 
@@ -946,7 +984,7 @@ fn panel_header(subtitle: String, palette: &MandaraPalette) -> gpui::Div {
 }
 
 /// The one filled action of a panel: a primary pill.
-fn primary_pill(id: &'static str, label: &'static str, palette: &MandaraPalette, on_click: impl Fn(&mut gpui::Window, &mut App) + 'static) -> gpui::Stateful<gpui::Div> {
+fn primary_pill(id: &'static str, label: &'static str, palette: &MandaraPalette, interactive: bool, on_click: impl Fn(&mut gpui::Window, &mut App) + 'static) -> gpui::Stateful<gpui::Div> {
     let fill = palette.primary;
     let ink = palette.on_primary;
     let hover = fill.mix(ink, crate::kit::alpha::HOVER_FILLED);
@@ -960,14 +998,14 @@ fn primary_pill(id: &'static str, label: &'static str, palette: &MandaraPalette,
         .items_center()
         .justify_center()
         .gap(px(ACTION_GAP))
-        .cursor_pointer()
+        .when(interactive, |el| el.cursor_pointer())
         .bg(fill.hsla())
         .text_size(px(text::LABEL))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(ink.hsla())
-        .hover(move |s| s.bg(hover.hsla()))
+        .when(interactive, move |el| el.hover(move |s| s.bg(hover.hsla())))
         .child(label)
-        .on_click(move |_, window, cx| on_click(window, cx))
+        .when(interactive, |el| el.on_click(move |_, window, cx| on_click(window, cx)))
 }
 
 /// A quiet menu-level note (an empty level, a menu still loading).
@@ -988,7 +1026,7 @@ fn status_row(icon_name: &'static str, label: impl Into<gpui::SharedString>, pal
 
 /// The app's hero card: its icon seat, name and status line, and the one
 /// filled action.
-fn item_header(item: &TrayItem, monochrome: bool, palette: &MandaraPalette) -> AnyElement {
+fn item_header(item: &TrayItem, monochrome: bool, palette: &MandaraPalette, interactive: bool, second: bool) -> AnyElement {
     let attention = item.status == ItemStatus::NeedsAttention;
     let (glyph, status) = match item.status {
         ItemStatus::NeedsAttention => ("alert", t("Needs attention")),
@@ -1038,7 +1076,7 @@ fn item_header(item: &TrayItem, monochrome: bool, palette: &MandaraPalette) -> A
                 ),
         )
         .when(can_activate, |el| {
-            el.child(primary_pill("tray-open", t("Open"), palette, move |_, cx| {
+            el.child(primary_pill(if second { "tray-open-deep" } else { "tray-open" }, t("Open"), palette, interactive, move |_, cx| {
                 send(cx, TrayCommand::Activate { item: key.clone(), x: 0, y: 0 });
                 close_panel(cx);
             }))
@@ -1046,7 +1084,7 @@ fn item_header(item: &TrayItem, monochrome: bool, palette: &MandaraPalette) -> A
         .into_any_element()
 }
 
-fn overview_row(i: usize, item: &TrayItem, monochrome: bool, palette: &MandaraPalette) -> AnyElement {
+fn overview_row(i: usize, item: &TrayItem, monochrome: bool, palette: &MandaraPalette, interactive: bool, second: bool) -> AnyElement {
     let hover = wash(WASH_SOFT, palette);
     let key = item.key.clone();
     let attention = item.status == ItemStatus::NeedsAttention;
@@ -1056,7 +1094,7 @@ fn overview_row(i: usize, item: &TrayItem, monochrome: bool, palette: &MandaraPa
         ItemStatus::Active => ("check", tooltip_line(item).unwrap_or_else(|| t("Running").to_string())),
     };
     div()
-        .id(("tray-overview", i))
+        .id((if second { "tray-overview-deep" } else { "tray-overview" }, i))
         .h(px(ITEM_ROW_H))
         .flex_none()
         .px(px(ITEM_PAD_X))
@@ -1064,8 +1102,7 @@ fn overview_row(i: usize, item: &TrayItem, monochrome: bool, palette: &MandaraPa
         .row()
         .items_center()
         .gap(px(tokens::MD))
-        .cursor_pointer()
-        .hover(move |s| s.bg(hover.hsla()))
+        .when(interactive, move |el| el.cursor_pointer().hover(move |s| s.bg(hover.hsla())))
         .child(
             div()
                 .size(px(ITEM_TILE))
@@ -1098,140 +1135,485 @@ fn overview_row(i: usize, item: &TrayItem, monochrome: bool, palette: &MandaraPa
                 ),
         )
         .when(item.menu.is_some(), |el| el.child(icon(dir_icon("chevron-right"), CHEVRON_PX, palette.on_surface_variant)))
-        .on_click(move |_, _, cx| {
-            let item = model(cx).read(cx).state.items.iter().find(|i| i.key == key).cloned();
-            if let Some(item) = item {
-                if item.menu.is_some() {
-                    open_menu(&item.key, cx);
-                } else {
-                    close_panel(cx);
-                    primary(&item, 0.0, 0.0, cx);
+        .when(interactive, |el| {
+            el.on_click(move |_, _, cx| {
+                let item = model(cx).read(cx).state.items.iter().find(|i| i.key == key).cloned();
+                if let Some(item) = item {
+                    if item.menu.is_some() {
+                        open_menu(&item.key, cx);
+                    } else {
+                        close_panel(cx);
+                        primary(&item, 0.0, 0.0, cx);
+                    }
                 }
-            }
+            })
         })
         .into_any_element()
 }
 
+/// One tray level: the overview (`selected` none), an item's root menu, or
+/// a submenu drilled into by `stack` (menu node ids from the root).
+#[derive(Clone, PartialEq)]
+struct LevelKey {
+    selected: Option<String>,
+    stack: Vec<i32>,
+}
+
+impl LevelKey {
+    fn overview() -> Self {
+        Self { selected: None, stack: Vec::new() }
+    }
+
+    /// Overview 0, an item's menu 1, each drilled-in submenu one deeper.
+    fn depth(&self) -> i32 {
+        if self.selected.is_none() { 0 } else { 1 + self.stack.len() as i32 }
+    }
+}
+
+/// The natural height of `key`'s page (panel padding included), exactly as
+/// [`level_page`] lays it out: long lists keep today's scroll caps.
+fn page_height(key: &LevelKey, state: &TrayState) -> f32 {
+    let n = state.items.len();
+    match key.selected.as_ref().and_then(|k| state.items.iter().find(|i| &i.key == k)) {
+        None => {
+            if n == 0 {
+                PAD * 2.0 + HEADER_H + GAP + EMPTY_CARD_H
+            } else {
+                let rows_h = n as f32 * ITEM_ROW_H + n.saturating_sub(1) as f32 * ITEM_GAP;
+                PAD * 2.0 + HEADER_H + GAP + CARD_PAD * 2.0 + rows_h.min(MAX_LIST_H)
+            }
+        }
+        Some(item) => {
+            if item.menu.is_none() {
+                PAD * 2.0 + BACK_H + GAP + HERO_H + GAP + CARD_PAD * 2.0 + EMPTY_H + GAP + PILL_H_PX
+            } else if let Some(menu) = state.menu.as_ref().filter(|mm| mm.key == item.key) {
+                // Follow the drill-down path as far as it still exists.
+                let mut level = &menu.root;
+                let mut back = false;
+                for id in &key.stack {
+                    match level.children.iter().find(|c| c.id == *id) {
+                        Some(next) => {
+                            level = next;
+                            back = true;
+                        }
+                        None => break,
+                    }
+                }
+                let (rows_h, has_rows) = level_rows_height(level);
+                let body_h = if has_rows { rows_h } else { STATUS_ROW_H } + if back { BACK_H + SEP_H } else { 0.0 };
+                PAD * 2.0 + BACK_H + GAP + HERO_H + GAP + body_h.min(MAX_LIST_H) + MENU_CARD_PAD * 2.0
+            } else {
+                // Same height as a one-row menu so the panel doesn't jump when it loads.
+                PAD * 2.0 + BACK_H + GAP + HERO_H + GAP + STATUS_ROW_H + MENU_CARD_PAD * 2.0
+            }
+        }
+    }
+}
+
+/// The `(shallow, deep)` left offsets of a drill-in's two pages inside the
+/// clipped panel viewport.
+///
+/// Each page keeps the side its own slot owns, as a function of the
+/// absolute pair coordinate `slide_t` alone (0 = shallow page home, 1 =
+/// deep page home, `dir` mirrors it in RTL): the shallow page sits at
+/// `-slide_t` and the deep one at `1 - slide_t`, exactly one page width
+/// apart, so they always tile the viewport with no gap and neither ever
+/// vanishes first. The destination only decides which page is incoming —
+/// never where a page sits. Keying the offsets off incoming/outgoing
+/// instead teleports both pages to the opposite sides when turning back
+/// (`slide_t` still near its end): the outgoing page vanished fully
+/// clipped while the incoming faded in at home, a blank body for the first
+/// frames. Reversing mid-flight is continuous here: flipping the
+/// destination swaps the roles at the same `slide_t`, moving neither page.
+fn page_offsets(slide_t: f32, inner_w: f32, dir: f32) -> (f32, f32) {
+    (-slide_t * inner_w * dir, (1.0 - slide_t) * inner_w * dir)
+}
+
+/// The height between two pages at pair progress `slide_t`, bounded by
+/// the pair's own heights (the height spring's slight overshoot past its
+/// target is its own).
+fn pair_height(slide_t: f32, shallow_h: f32, deep_h: f32) -> f32 {
+    let (lo, hi) = (shallow_h.min(deep_h), shallow_h.max(deep_h));
+    (shallow_h + (deep_h - shallow_h) * slide_t).clamp(lo, hi)
+}
+
+/// Shifts a spring's value and target by `delta`, keeping its velocity:
+/// the pair coordinate is re-based when a drill-in retargets onto a third
+/// page, and the pages must not move for it.
+fn shift_spring(spring: &mut SpringValue<f32>, delta: f32) {
+    if delta == 0.0 {
+        return;
+    }
+    let velocity = spring.velocity()[0];
+    spring.snap_to(spring.value() + delta);
+    spring.add_velocity([velocity, 0.0, 0.0, 0.0]);
+}
+
+/// The drill-in animation between tray levels (the dock menu's pair of
+/// springs, for a stack of levels): `slide` carries the shallow→deep pair
+/// coordinate on the spatial spring, `fade` the same coordinate on the
+/// effects spring for opacity, and `height` springs (spatially) toward
+/// the pair's lerped height so a level whose rows arrive late — a menu
+/// still loading when its page starts sliding in — grows smoothly
+/// instead of jumping. At rest the pair collapses onto the shown level
+/// and a single page renders.
+struct PageAnim {
+    shallow: LevelKey,
+    deep: LevelKey,
+    /// The level being shown / headed to (the model's current level).
+    target: LevelKey,
+    target_deep: bool,
+    /// Page data frozen when a page starts leaving: going back to the
+    /// overview drops the menu (and frees its icons) at once, but the
+    /// leaving page must keep its look until it has slid away. The
+    /// incoming page's snapshot is refreshed every frame instead.
+    shallow_state: Option<Rc<TrayState>>,
+    deep_state: Option<Rc<TrayState>>,
+    slide: SpringValue<f32>,
+    fade: SpringValue<f32>,
+    height: SpringValue<f32>,
+    clock: FrameClock,
+    initialized: bool,
+}
+
+impl PageAnim {
+    fn new() -> Self {
+        Self {
+            shallow: LevelKey::overview(),
+            deep: LevelKey::overview(),
+            target: LevelKey::overview(),
+            target_deep: false,
+            shallow_state: None,
+            deep_state: None,
+            slide: SpringValue::new(0.0, PAGE_SPRING).with_rest_epsilon(PAGE_REST),
+            fade: SpringValue::new(0.0, FADE_SPRING).with_rest_epsilon(PAGE_REST),
+            height: SpringValue::new(INITIAL_PANEL_H, PAGE_SPRING).with_rest_epsilon(SIZE_EPSILON_PX),
+            clock: FrameClock::new(),
+            initialized: false,
+        }
+    }
+
+    /// Collapses the pair onto `key` at rest, at natural height `h`.
+    fn snap_to(&mut self, key: LevelKey, h: f32) {
+        self.shallow = key.clone();
+        self.deep = key.clone();
+        self.target = key;
+        self.target_deep = false;
+        self.shallow_state = None;
+        self.deep_state = None;
+        self.slide.snap_to(0.0);
+        self.fade.snap_to(0.0);
+        self.height.snap_to(h);
+        self.clock.idle();
+        self.initialized = true;
+    }
+
+    /// Heads for `key`, retargeting both springs from wherever they are —
+    /// turning back mid-transition reverses from the current position and
+    /// velocity instead of restarting, and neither page moves for the
+    /// retarget itself. `state` is the model's state at the click.
+    fn retarget(&mut self, key: LevelKey, state: &Rc<TrayState>) {
+        if key == self.target {
+            return;
+        }
+        if key == self.deep || key == self.shallow {
+            // Turning back to (or forward to) the page already paired.
+            self.target_deep = key == self.deep;
+            self.target = key;
+            if self.target_deep {
+                self.deep_state = Some(state.clone());
+            } else {
+                self.shallow_state = Some(state.clone());
+            }
+            let t = if self.target_deep { 1.0 } else { 0.0 };
+            self.slide.set_target(t);
+            self.fade.set_target(t);
+            return;
+        }
+        // A third page: re-pair around the page being headed to (the one
+        // that can be clicked), shifting the pair coordinate so that page
+        // keeps the exact offset it has this frame; the new page abuts it
+        // on its far side. A same-depth switch (another item's menu while
+        // one is open) goes forward, like a drill-in.
+        let incoming_is_deep = self.target_deep;
+        let incoming = self.target.clone();
+        let deeper = key.depth() >= incoming.depth();
+        let (shallow, deep, target_deep, delta) = if deeper {
+            (incoming, key.clone(), true, if incoming_is_deep { -1.0 } else { 0.0 })
+        } else {
+            (key.clone(), incoming, false, if incoming_is_deep { 0.0 } else { 1.0 })
+        };
+        shift_spring(&mut self.slide, delta);
+        shift_spring(&mut self.fade, delta);
+        self.shallow = shallow;
+        self.deep = deep;
+        self.target = key;
+        self.target_deep = target_deep;
+        // Both pages start from the state at the click; afterwards only
+        // the target page's snapshot refreshes (see the field docs).
+        self.shallow_state = Some(state.clone());
+        self.deep_state = Some(state.clone());
+        let t = if target_deep { 1.0 } else { 0.0 };
+        self.slide.set_target(t);
+        self.fade.set_target(t);
+    }
+
+    /// Collapses the pair onto the shown level once every spring rests.
+    fn settle(&mut self) {
+        self.shallow = self.target.clone();
+        self.deep = self.target.clone();
+        self.target_deep = false;
+        self.shallow_state = None;
+        self.deep_state = None;
+        self.slide.snap_to(0.0);
+        self.fade.snap_to(0.0);
+        self.clock.idle();
+    }
+
+    /// Advances the springs one frame, asking for the next while any
+    /// still moves (nothing is requested at rest). Reduced motion snaps
+    /// every spring to its target at once, like the dock menu's.
+    fn step(&mut self, shallow_h: f32, deep_h: f32, window: &mut gpui::Window, cx: &mut App) {
+        let _motion = mandara_core::spring::MotionScope::new(mandara_config::motion::surface_speed(config(cx).read(cx).get().motion.surfaces.panels));
+        let reduce = mandara_core::spring::motion_profile().reduce;
+        self.slide.set_instant(reduce);
+        self.fade.set_instant(reduce);
+        // The height target follows the slide; setting it before the rest
+        // check is what starts a height-only morph (a menu loading in
+        // place) on the next frame.
+        self.height.set_target(pair_height(self.slide.value(), shallow_h, deep_h));
+        self.height.set_instant(reduce);
+        if !self.slide.is_animating() && !self.fade.is_animating() && !self.height.is_animating() {
+            self.settle();
+            return;
+        }
+        let dt = self.clock.tick_vsync(Instant::now(), window.refresh_interval(cx));
+        let moving = self.slide.step(dt) | self.fade.step(dt);
+        self.height.set_target(pair_height(self.slide.value(), shallow_h, deep_h));
+        self.height.set_instant(reduce);
+        let moving = moving | self.height.step(dt);
+        if moving {
+            window.request_animation_frame();
+        } else {
+            self.clock.idle();
+        }
+        if !self.slide.is_animating() && !self.fade.is_animating() && !self.height.is_animating() {
+            self.settle();
+        }
+    }
+}
+
+/// One whole level's content (the column under the panel padding): the
+/// overview header and list, or an item's back pill, hero and current
+/// menu level. `interactive` is false on a drill-in's outgoing page;
+/// `second` gives the deeper page of a transition its suffixed ids.
+fn level_page(key: &LevelKey, state: &TrayState, monochrome: bool, palette: &MandaraPalette, p: &PanelCx, interactive: bool, second: bool) -> AnyElement {
+    let accent = readable(palette.primary, palette);
+    let item = key.selected.as_ref().and_then(|k| state.items.iter().find(|i| &i.key == k));
+    let mut col = div().flex().flex_col();
+    match item {
+        None => {
+            let n = state.items.len();
+            let subtitle = match n {
+                0 => t("No apps in the tray").to_string(),
+                1 => t("1 app").to_string(),
+                n => tf("{n} apps", &[("n", &n)]),
+            };
+            col = col.child(reveal(p, 0, panel_header(subtitle, palette)));
+            if n == 0 {
+                col = col.child(div().h(px(GAP))).child(reveal(
+                    p,
+                    1,
+                    tonal_card(palette.surface_container_low, palette)
+                        .p(px(CARD_PAD))
+                        .child(empty_state("grid", t("Nothing here yet"), t("Apps that support the system tray appear here"), EMPTY_H, palette)),
+                ));
+            } else {
+                let rows_h = n as f32 * ITEM_ROW_H + n.saturating_sub(1) as f32 * ITEM_GAP;
+                let list_h = rows_h.min(MAX_LIST_H);
+                col = col.child(div().h(px(GAP))).child(reveal(
+                    p,
+                    1,
+                    tonal_card(palette.surface_container_low, palette).p(px(CARD_PAD)).child(
+                        div()
+                            .id(if second { "tray-overview-list-deep" } else { "tray-overview-list" })
+                            .h(px(list_h))
+                            .overflow_y_scroll()
+                            .flex()
+                            .flex_col()
+                            .gap(px(ITEM_GAP))
+                            .children(state.items.iter().enumerate().map(|(i, it)| overview_row(i, it, monochrome, palette, interactive, second))),
+                    ),
+                ));
+            }
+        }
+        Some(item) => {
+            // Back to the list of apps, the way a menu leads back to its
+            // level.
+            col = col
+                .child(reveal(p, 0, back_row("tray-back-list", "tray-back-list-deep", t("System tray").to_string(), palette, interactive, second, open_overview)))
+                .child(div().h(px(GAP)))
+                .child(reveal(p, 1, item_header(item, monochrome, palette, interactive, second)));
+            let menu = state.menu.as_ref().filter(|mm| mm.key == item.key);
+            if item.menu.is_none() {
+                let item_key = item.key.clone();
+                col = col.child(div().h(px(GAP))).child(reveal(
+                    p,
+                    2,
+                    tonal_card(palette.surface_container_low, palette)
+                        .p(px(CARD_PAD))
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .gap(px(GAP))
+                        .child(empty_state("grid", t("No menu"), t("This app doesn't share a menu with the shell"), EMPTY_H, palette))
+                        .child(pill_button(if second { "tray-ctx-deep" } else { "tray-ctx" }, None, t("Ask the app for its menu"), accent, palette, move |_, cx| {
+                            if interactive {
+                                send(cx, TrayCommand::ContextMenu { item: item_key.clone(), x: 0, y: 0 });
+                                close_panel(cx);
+                            }
+                        })),
+                ));
+            } else if let Some(menu) = menu {
+                // Follow the drill-down path as far as it still exists.
+                let mut level = &menu.root;
+                let mut crumbs: Vec<&str> = Vec::new();
+                for id in &key.stack {
+                    match level.children.iter().find(|c| c.id == *id) {
+                        Some(next) => {
+                            crumbs.push(&next.label);
+                            level = next;
+                        }
+                        None => break,
+                    }
+                }
+                let (rows, rows_h) = level_rows(level, monochrome, palette, interactive, second);
+                let back = !crumbs.is_empty();
+                let body_h = if rows.is_empty() { STATUS_ROW_H } else { rows_h } + if back { BACK_H + SEP_H } else { 0.0 };
+                let list_h = body_h.min(MAX_LIST_H);
+                let mut list = div().id(if second { "tray-menu-list-deep" } else { "tray-menu-list" }).h(px(list_h)).overflow_y_scroll().flex().flex_col();
+                if back {
+                    let parent = crumbs.iter().rev().nth(1).map_or_else(|| item.display_name(), |s| s.to_string());
+                    list = list.child(parent_row(parent, palette, interactive, second)).child(separator());
+                }
+                if rows.is_empty() {
+                    list = list.child(status_row("info", t("Empty"), palette));
+                } else {
+                    list = list.children(rows);
+                }
+                // A drilled-in level sits one tone deeper: submenus nest
+                // by tone, not by indentation lines.
+                let fill = if back { palette.surface_container } else { palette.surface_container_low };
+                col = col.child(div().h(px(GAP))).child(reveal(p, 2, tonal_card(fill, palette).p(px(MENU_CARD_PAD)).child(list)));
+            } else {
+                // Same height as a one-row menu so the panel doesn't jump when it loads.
+                col = col.child(div().h(px(GAP))).child(reveal(
+                    p,
+                    2,
+                    tonal_card(palette.surface_container_low, palette).p(px(MENU_CARD_PAD)).child(status_row("refresh", t("Loading menu…"), palette)),
+                ));
+            }
+        }
+    }
+    col.into_any_element()
+}
+
 fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl Fn(&MandaraPalette, &mut gpui::Window, &mut App) -> AnyElement {
-    move |palette, _, cx| {
+    let anim = RefCell::new(PageAnim::new());
+    move |palette, window, cx| {
         let m = model(cx);
         let monochrome = config(cx).read(cx).get().appearance.bar_icons == mandara_config::IconStyle::Monochrome;
-        let accent = readable(palette.primary, palette);
         let (state, selected, stack) = {
             let r = m.read(cx);
             // While closed the content keeps its last look (close morph).
             let selected = if r.stale && panel_open(cx) { None } else { r.selected.clone() };
             (r.state.clone(), selected, r.stack.clone())
         };
-        let item = selected.as_ref().and_then(|k| state.items.iter().find(|i| &i.key == k));
-        let mut col = div().size_full().p(px(PAD)).flex().flex_col();
-        let h;
-        match item {
-            None => {
-                let n = state.items.len();
-                let subtitle = match n {
-                    0 => t("No apps in the tray").to_string(),
-                    1 => t("1 app").to_string(),
-                    n => tf("{n} apps", &[("n", &n)]),
-                };
-                col = col.child(reveal(&p, 0, panel_header(subtitle, palette)));
-                if n == 0 {
-                    h = PAD * 2.0 + HEADER_H + GAP + EMPTY_CARD_H;
-                    col = col.child(div().h(px(GAP))).child(reveal(
-                        &p,
-                        1,
-                        tonal_card(palette.surface_container_low, palette)
-                            .p(px(CARD_PAD))
-                            .child(empty_state("grid", t("Nothing here yet"), t("Apps that support the system tray appear here"), EMPTY_H, palette)),
-                    ));
-                } else {
-                    let rows_h = n as f32 * ITEM_ROW_H + n.saturating_sub(1) as f32 * ITEM_GAP;
-                    let list_h = rows_h.min(MAX_LIST_H);
-                    h = PAD * 2.0 + HEADER_H + GAP + CARD_PAD * 2.0 + list_h;
-                    col = col.child(div().h(px(GAP))).child(reveal(
-                        &p,
-                        1,
-                        tonal_card(palette.surface_container_low, palette).p(px(CARD_PAD)).child(
-                            div()
-                                .id("tray-overview-list")
-                                .h(px(list_h))
-                                .overflow_y_scroll()
-                                .flex()
-                                .flex_col()
-                                .gap(px(ITEM_GAP))
-                                .children(state.items.iter().enumerate().map(|(i, it)| overview_row(i, it, monochrome, palette))),
-                        ),
-                    ));
-                }
+        let current = LevelKey { selected, stack };
+        // The drill-in state first: detecting the model's level change
+        // here (rather than in the click paths) covers every way of
+        // getting there — bar, overview rows, commands — unchanged.
+        let two: bool;
+        let slide_t: f32;
+        let fade_t: f32;
+        let h: f32;
+        let shallow_key: LevelKey;
+        let deep_key: LevelKey;
+        let shallow_state: Option<Rc<TrayState>>;
+        let deep_state: Option<Rc<TrayState>>;
+        let target_key: LevelKey;
+        let target_deep: bool;
+        {
+            let mut a = anim.borrow_mut();
+            if !a.initialized {
+                let h0 = page_height(&current, &state);
+                a.snap_to(current.clone(), h0);
+            } else if current != a.target {
+                a.retarget(current.clone(), &state);
             }
-            Some(item) => {
-                // Back to the list of apps, the way a menu leads back to its
-                // level.
-                col = col
-                    .child(reveal(&p, 0, back_row("tray-back-list", t("System tray").to_string(), palette, open_overview)))
-                    .child(div().h(px(GAP)))
-                    .child(reveal(&p, 1, item_header(item, monochrome, palette)));
-                let menu = state.menu.as_ref().filter(|mm| mm.key == item.key);
-                if item.menu.is_none() {
-                    h = PAD * 2.0 + BACK_H + GAP + HERO_H + GAP + CARD_PAD * 2.0 + EMPTY_H + GAP + PILL_H_PX;
-                    let key = item.key.clone();
-                    col = col.child(div().h(px(GAP))).child(reveal(
-                        &p,
-                        2,
-                        tonal_card(palette.surface_container_low, palette)
-                            .p(px(CARD_PAD))
-                            .flex()
-                            .flex_col()
-                            .items_center()
-                            .gap(px(GAP))
-                            .child(empty_state("grid", t("No menu"), t("This app doesn't share a menu with the shell"), EMPTY_H, palette))
-                            .child(pill_button("tray-ctx", None, t("Ask the app for its menu"), accent, palette, move |_, cx| {
-                                send(cx, TrayCommand::ContextMenu { item: key.clone(), x: 0, y: 0 });
-                                close_panel(cx);
-                            })),
-                    ));
-                } else if let Some(menu) = menu {
-                    // Follow the drill-down path as far as it still exists.
-                    let mut level = &menu.root;
-                    let mut crumbs: Vec<&str> = Vec::new();
-                    for id in &stack {
-                        match level.children.iter().find(|c| c.id == *id) {
-                            Some(next) => {
-                                crumbs.push(&next.label);
-                                level = next;
-                            }
-                            None => break,
-                        }
-                    }
-                    let (rows, rows_h) = level_rows(level, monochrome, palette);
-                    let back = !crumbs.is_empty();
-                    let body_h = if rows.is_empty() { STATUS_ROW_H } else { rows_h } + if back { BACK_H + SEP_H } else { 0.0 };
-                    let list_h = body_h.min(MAX_LIST_H);
-                    h = PAD * 2.0 + BACK_H + GAP + HERO_H + GAP + list_h + MENU_CARD_PAD * 2.0;
-                    let mut list = div().id("tray-menu-list").h(px(list_h)).overflow_y_scroll().flex().flex_col();
-                    if back {
-                        let parent = crumbs.iter().rev().nth(1).map_or_else(|| item.display_name(), |s| s.to_string());
-                        list = list.child(parent_row(parent, palette)).child(separator());
-                    }
-                    if rows.is_empty() {
-                        list = list.child(status_row("info", t("Empty"), palette));
-                    } else {
-                        list = list.children(rows);
-                    }
-                    // A drilled-in level sits one tone deeper: submenus nest
-                    // by tone, not by indentation lines.
-                    let fill = if back { palette.surface_container } else { palette.surface_container_low };
-                    col = col.child(div().h(px(GAP))).child(reveal(&p, 2, tonal_card(fill, palette).p(px(MENU_CARD_PAD)).child(list)));
-                } else {
-                    // Same height as a one-row menu so the panel doesn't jump when it loads.
-                    h = PAD * 2.0 + BACK_H + GAP + HERO_H + GAP + STATUS_ROW_H + MENU_CARD_PAD * 2.0;
-                    col = col.child(div().h(px(GAP))).child(reveal(
-                        &p,
-                        2,
-                        tonal_card(palette.surface_container_low, palette).p(px(MENU_CARD_PAD)).child(status_row("refresh", t("Loading menu…"), palette)),
-                    ));
-                }
+            let shallow_h = page_height(&a.shallow, a.shallow_state.as_deref().unwrap_or(&state));
+            let deep_h = page_height(&a.deep, a.deep_state.as_deref().unwrap_or(&state));
+            a.step(shallow_h, deep_h, window, cx);
+            // The incoming page always shows the freshest state (a menu
+            // arriving mid-slide); the outgoing page keeps its frozen one.
+            if a.target_deep {
+                a.deep_state = Some(state.clone());
+            } else {
+                a.shallow_state = Some(state.clone());
             }
+            two = a.shallow != a.deep && (a.slide.is_animating() || a.fade.is_animating() || a.height.is_animating());
+            slide_t = a.slide.value();
+            fade_t = a.fade.value();
+            h = a.height.value().max(0.0);
+            shallow_key = a.shallow.clone();
+            deep_key = a.deep.clone();
+            shallow_state = a.shallow_state.clone();
+            deep_state = a.deep_state.clone();
+            target_key = a.target.clone();
+            target_deep = a.target_deep;
+        }
+        // At rest the shown page is the one column, as before. Mid
+        // drill-in both pages slide inside a clipped viewport the panel's
+        // inner width: going deeper the incoming page comes in from the
+        // reading-end side and the outgoing leaves out the start side;
+        // coming back the same two page positions run in reverse,
+        // crossfading on the effects spring (each page's opacity is its
+        // distance from the fade coordinate, so re-pairing onto a third
+        // page mid-flight moves no opacity either). The outgoing page is inert;
+        // the incoming one already takes clicks, so turning back
+        // mid-slide retargets from here.
+        let dir = if crate::bidi::rtl() { -1.0 } else { 1.0 };
+        let mut col = div().size_full().p(px(PAD)).flex().flex_col().overflow_hidden();
+        if two {
+            let (shallow_off, deep_off) = page_offsets(slide_t, PAGE_INNER_W, dir);
+            col = col.child(
+                div()
+                    .relative()
+                    .overflow_hidden()
+                    .flex_none()
+                    .w(px(PAGE_INNER_W))
+                    .h(px((h - PAD * 2.0).max(0.0)))
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(shallow_off))
+                            .top(px(0.0))
+                            .w(px(PAGE_INNER_W))
+                            .opacity((1.0 - fade_t.abs()).clamp(0.0, 1.0))
+                            .child(level_page(&shallow_key, shallow_state.as_deref().unwrap_or(&state), monochrome, palette, &p, !target_deep, false)),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(deep_off))
+                            .top(px(0.0))
+                            .w(px(PAGE_INNER_W))
+                            .opacity((1.0 - (fade_t - 1.0).abs()).clamp(0.0, 1.0))
+                            .child(level_page(&deep_key, deep_state.as_deref().unwrap_or(&state), monochrome, palette, &p, target_deep, true)),
+                    ),
+            );
+        } else {
+            col = col.child(level_page(&target_key, &state, monochrome, palette, &p, true, false));
         }
         if (f32::from(size_cell.get().height) - h).abs() > SIZE_EPSILON_PX {
             size_cell.set(size(px(PANEL_W), px(h)));
@@ -1351,6 +1733,32 @@ mod tests {
     fn theme_path_lookup_is_graceful() {
         assert!(theme_path_icon("", "x").is_none());
         assert!(theme_path_icon("/nonexistent", "x").is_none());
+    }
+
+    /// Regression (the dock menu's lesson): the drill-in offsets are a
+    /// function of the pair coordinate alone, never of which page is
+    /// incoming — keying them off the roles teleported both pages when
+    /// turning back. The shallow page owns the start side, the deep one
+    /// the reading-end side, mirrored in RTL, and the pair always abuts.
+    #[test]
+    fn drill_in_pages_keep_their_sides_when_turning_back() {
+        let w = PAGE_INNER_W;
+        assert_eq!(page_offsets(0.0, w, 1.0), (0.0, w), "forward start: shallow home, deep one width to the end side");
+        assert_eq!(page_offsets(1.0, w, 1.0), (-w, 0.0), "back start: deep still home, shallow one width to the start side");
+        let mid = page_offsets(0.5, w, 1.0);
+        assert_eq!(mid, (-w / 2.0, w / 2.0));
+        assert_eq!(mid.1 - mid.0, w, "the pages abut at every progress");
+        assert_eq!(page_offsets(0.0, w, -1.0), (0.0, -w), "RTL mirrors the forward entry");
+        assert_eq!(page_offsets(1.0, w, -1.0), (w, 0.0), "RTL mirrors the back entry");
+    }
+
+    #[test]
+    fn pair_height_stays_between_the_pages() {
+        assert_eq!(pair_height(0.0, 200.0, 320.0), 200.0);
+        assert_eq!(pair_height(0.5, 200.0, 320.0), 260.0);
+        assert_eq!(pair_height(1.0, 200.0, 320.0), 320.0);
+        assert_eq!(pair_height(1.2, 200.0, 320.0), 320.0, "slide overshoot does not stretch the panel");
+        assert_eq!(pair_height(0.5, 320.0, 320.0), 320.0);
     }
 
     /// The tray box's arrow points away from the bar edge the panel drops

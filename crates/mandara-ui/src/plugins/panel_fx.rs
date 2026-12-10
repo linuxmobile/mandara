@@ -916,7 +916,9 @@ pub fn pill_button_as(
     // Themes → Components → Buttons: a designed shape is drawn before the
     // label (it may sit behind it); the classic pill is this one.
     let el = if design == crate::components::ButtonDesign::Classic {
-        el.rounded_full().bg(bg.hsla()).hover(move |s| s.bg(hover.hsla()))
+        // The classic pill at rest, its corners tightening under a pressed
+        // state layer while held (see `buttons::classic_press`).
+        crate::components::buttons::classic_press(el, id, PILL_H_PX, false, crate::components::buttons::Ink { bg: Some(bg), hover, outline: None }, palette.on_surface.with_alpha(crate::kit::alpha::PRESSED))
     } else {
         crate::components::buttons::dress(el, id, PILL_H_PX, false, crate::components::buttons::Ink { bg: Some(bg), hover, outline: None }, design, Some(palette))
     };

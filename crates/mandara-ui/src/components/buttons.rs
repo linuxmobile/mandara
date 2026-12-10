@@ -4,7 +4,10 @@
 //! A button keeps its role (filled, tonal, outlined or text) and colours in
 //! every design; the design only changes how it is shaped and how it moves.
 //!
-//! - **Classic**: drawn by the button's own code (pills and circles).
+//! - **Classic**: a pill (a circle for icons) at rest; while held its
+//!   corners tighten to the pressed shape and spring back on release
+//!   (the Material baseline press, [`classic_press`]). Other classic
+//!   buttons keep their own code's shape in every state.
 //! - **Square**: Material's square shape, corners of 12 px (scaled).
 //! - **Expressive**: round at rest; while held the corners spring to 8 px
 //!   and back on release (Material 3 Expressive's fast spatial spring).
@@ -65,12 +68,12 @@ pub fn radius(design: ButtonDesign, h: f32, press: f32) -> f32 {
 pub fn radius_at_scale(design: ButtonDesign, h: f32, press: f32, scale: f32) -> f32 {
     let full = h / 2.0;
     match design {
-        ButtonDesign::Classic | ButtonDesign::Elevated => full,
-        ButtonDesign::Square => (SQUARE_RADIUS_PX * scale.max(0.0)).min(full),
-        ButtonDesign::Expressive => {
+        ButtonDesign::Classic | ButtonDesign::Expressive => {
             let held = (PRESSED_RADIUS_PX * scale.max(0.0)).min(full);
             (full + (held - full) * press).clamp(0.0, full)
         }
+        ButtonDesign::Elevated => full,
+        ButtonDesign::Square => (SQUARE_RADIUS_PX * scale.max(0.0)).min(full),
         ButtonDesign::Cut => 0.0,
     }
 }
@@ -80,9 +83,9 @@ pub fn icon_radius(design: ButtonDesign, side: f32, press: f32) -> f32 {
     let full = side / 2.0;
     let square = (side * ICON_SQUARE_SHARE).min(full);
     match design {
-        ButtonDesign::Classic | ButtonDesign::Elevated => full,
+        ButtonDesign::Classic | ButtonDesign::Expressive => (full + (square - full) * press).clamp(0.0, full),
+        ButtonDesign::Elevated => full,
         ButtonDesign::Square => square,
-        ButtonDesign::Expressive => (full + (square - full) * press).clamp(0.0, full),
         ButtonDesign::Cut => 0.0,
     }
 }
@@ -105,9 +108,10 @@ pub fn designed(el: Stateful<Div>, id: impl Into<ElementId>, h: f32, icon: bool,
 }
 
 /// Shapes `el` (id `id`, `h` tall) in `design` with `ink`. `icon` draws a
-/// round icon button's shapes. Classic leaves `el` to the caller. Without
-/// a `palette` (icon buttons are drawn from their ink alone) the elevated
-/// design casts no shadow.
+/// round icon button's shapes. Classic leaves `el` to the caller (the
+/// classic pill and icon buttons use [`classic_press`] for their press
+/// morph). Without a `palette` (icon buttons are drawn from their ink
+/// alone) the elevated design casts no shadow.
 pub fn dress(el: Stateful<Div>, id: ElementId, h: f32, icon: bool, ink: Ink, design: ButtonDesign, palette: Option<&MandaraPalette>) -> Stateful<Div> {
     let r = move |press: f32| if icon { icon_radius(design, h, press) } else { radius(design, h, press) };
     let outline = |el: Stateful<Div>| match ink.outline {
@@ -164,6 +168,39 @@ pub fn dress(el: Stateful<Div>, id: ElementId, h: f32, icon: bool, ink: Ink, des
     }
 }
 
+/// Shapes a Classic pill or icon button (`el` carries `id` already and
+/// its size; `h` is its height, or its side for `icon`) with the Material
+/// press morph: fully round at rest, corners tightening to the pressed
+/// shape while held (the expressive geometry in [`radius`] and
+/// [`icon_radius`]) and springing back on release, with a pressed state
+/// layer (`pressed`, the caller picks its ink and strength) fading in
+/// with the corners over the `ink` fill and its hover. At rest the
+/// button draws exactly as the classic pill or circle did. The caller
+/// adds the label or icon after this call, over both layers.
+pub fn classic_press(el: Stateful<Div>, id: ElementId, h: f32, icon: bool, ink: Ink, pressed: Color) -> Stateful<Div> {
+    let r = move |press: f32| if icon { icon_radius(ButtonDesign::Classic, h, press) } else { radius(ButtonDesign::Classic, h, press) };
+    let held = motion::held(&id);
+    let (bg, hover, edge) = (ink.bg.map(|c| c.hsla()).unwrap_or_else(gpui::transparent_black), ink.hover.hsla(), ink.outline.map(|c| c.hsla()));
+    let layer = div().absolute().top_0().left_0().size_full();
+    let layer = motion::spring(layer, MORPH_KEY, if held { 1.0 } else { 0.0 }, Feel::FastSpatial, move |el, t| {
+        let s = t.clamp(0.0, 1.0);
+        let rad = px(r(t));
+        el.child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .rounded(rad)
+                .bg(bg)
+                .group_hover(SharedString::new_static(GROUP), move |st| st.bg(hover))
+                .when_some(edge, |el, c| el.border_1().border_color(c)),
+        )
+        .child(div().absolute().top_0().left_0().size_full().rounded(rad).bg(pressed.with_alpha(pressed.alpha() * s).hsla()))
+    });
+    motion::track_press(el.relative().group(SharedString::new_static(GROUP)), id).child(layer)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -188,17 +225,18 @@ mod tests {
     }
 
     #[test]
-    fn only_the_expressive_design_morphs_and_it_squares_off_when_held() {
+    fn classic_and_expressive_morph_and_square_off_when_held() {
         for design in ButtonDesign::ALL {
             let (rest, held) = (radius(design, 34.0, 0.0), radius(design, 34.0, 1.0));
-            if design == ButtonDesign::Expressive {
-                assert_eq!(rest, 17.0, "round at rest");
-                assert!(held < rest && held > 0.0, "square-ish while held");
-                assert!(icon_radius(design, 32.0, 1.0) < icon_radius(design, 32.0, 0.0));
+            if matches!(design, ButtonDesign::Classic | ButtonDesign::Expressive) {
+                assert_eq!(rest, 17.0, "{design:?} round at rest");
+                assert!(held < rest && held > 0.0, "{design:?} square-ish while held");
+                assert!(icon_radius(design, 32.0, 1.0) < icon_radius(design, 32.0, 0.0), "{design:?} icon morphs");
+                assert_eq!(radius_at_scale(design, 34.0, 1.0, 1.0), radius_at_scale(ButtonDesign::Expressive, 34.0, 1.0, 1.0), "{design:?} shares the expressive pressed shape");
             } else {
                 assert_eq!(rest, held, "{design:?} keeps its shape");
             }
         }
-        assert_eq!(radius(ButtonDesign::Classic, 34.0, 0.0), 17.0, "classic buttons are pills");
+        assert_eq!(radius(ButtonDesign::Classic, 34.0, 0.0), 17.0, "classic buttons are pills at rest");
     }
 }

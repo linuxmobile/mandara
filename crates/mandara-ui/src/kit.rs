@@ -186,7 +186,9 @@ pub fn icon_button(
     let design = crate::style::button_design();
     let el = div().id(id.clone()).size(px(size)).flex_none();
     let el = if design == crate::components::ButtonDesign::Classic {
-        el.rounded_full().when_some(bg, |el, bg| el.bg(bg.hsla())).hover(move |s| s.bg(hover_bg.hsla()))
+        // The classic circle at rest, its corners tightening under a pressed
+        // state layer while held (see `buttons::classic_press`).
+        crate::components::buttons::classic_press(el, id, size, true, crate::components::buttons::Ink { bg, hover: hover_bg, outline: None }, fg.with_alpha(alpha::PRESSED))
     } else {
         crate::components::buttons::dress(el, id, size, true, crate::components::buttons::Ink { bg, hover: hover_bg, outline: None }, design, None)
     };
