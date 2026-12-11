@@ -208,6 +208,8 @@ struct Model {
     poller: Option<Task<()>>,
     close_watch: Rc<Cell<bool>>,
     opened: bool,
+    /// The panel height last rendered, so a reopen morphs straight to size.
+    panel_h: Option<f32>,
     views: ViewSet,
 }
 
@@ -228,6 +230,7 @@ impl Model {
             poller: None,
             close_watch: Rc::default(),
             opened: false,
+            panel_h: None,
             views: ViewSet::default(),
         }
     }
@@ -347,6 +350,30 @@ fn announce(finished: &[(String, Run)], cx: &mut App) {
     }
 }
 
+/// Repositories fetched at once in one poll (each on its own thread, one
+/// shared agent): a poll's latency is a round-trip or two, not one per
+/// repository.
+const FETCH_PARALLEL: usize = 8;
+
+/// Fetches every repository off the UI thread, `FETCH_PARALLEL` at a time
+/// on one shared agent. `etags` aligns with `repos`; a panicked fetch is
+/// reported as that repository's failure, never lost.
+fn fetch_all(repos: &[String], etags: &[Option<String>], auth: &svc::Auth) -> Vec<(String, Fetch)> {
+    let agent = svc::agent();
+    let mut results = Vec::with_capacity(repos.len());
+    for (chunk_repos, chunk_etags) in repos.chunks(FETCH_PARALLEL).zip(etags.chunks(FETCH_PARALLEL)) {
+        let fetched: Vec<Fetch> = std::thread::scope(|scope| {
+            let handles: Vec<_> = chunk_repos.iter().zip(chunk_etags.iter()).map(|(r, etag)| {
+                let (auth, agent) = (auth, &agent);
+                scope.spawn(move || svc::fetch_with(agent, r, auth, etag.as_deref()))
+            }).collect();
+            handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Fetch::Failed(t("Couldn't reach GitHub").into()))).collect()
+        });
+        results.extend(chunk_repos.iter().cloned().zip(fetched));
+    }
+    results
+}
+
 /// Polls every repository off the UI thread when due (or `force`d).
 fn poll(m: &Shared, force: bool, cx: &mut App) {
     let cfg = crate::state::config(cx).read(cx).snapshot();
@@ -384,7 +411,7 @@ fn poll(m: &Shared, force: bool, cx: &mut App) {
         let (tx, rx) = async_channel::bounded(1);
         let _ = std::thread::Builder::new().name("mandara-ci".into()).spawn(move || {
             let auth = svc::auth(use_gh);
-            let results: Vec<(String, Fetch)> = repos.iter().zip(etags).map(|(r, etag)| (r.clone(), svc::fetch(r, &auth, etag.as_deref()))).collect();
+            let results = fetch_all(&repos, &etags, &auth);
             let _ = tx.send_blocking((auth.source, results));
         });
         let Ok((source, results)) = rx.recv().await else {
@@ -816,11 +843,11 @@ impl View {
         let running = mb.running();
         let accent = readable(palette.primary, palette);
         let checked = mb.polled_at.map(|t| tf("checked {span} ago", &[("span", &super::panel_fx::duration_short(t.elapsed().as_secs() as i64))]));
-        let subtitle = match (mb.repos.is_empty(), mb.polling, running, checked) {
-            (true, _, _, _) => t("No repositories yet").to_string(),
-            (false, true, _, _) | (false, false, _, None) => t("Checking…").to_string(),
-            (false, false, 0, Some(c)) => tf("Nothing running · {checked}", &[("checked", &c)]),
-            (false, false, n, Some(c)) => tf("{count} running · {checked}", &[("count", &n), ("checked", &c)]),
+        let subtitle = match (mb.repos.is_empty(), running, checked) {
+            (true, _, _) => t("No repositories yet").to_string(),
+            (false, _, None) => t("Checking…").to_string(),
+            (false, 0, Some(c)) => tf("Nothing running · {checked}", &[("checked", &c)]),
+            (false, n, Some(c)) => tf("{count} running · {checked}", &[("count", &n), ("checked", &c)]),
         };
         let refresh = {
             let m = m.clone();
@@ -883,6 +910,7 @@ impl View {
         let height = PAD * 2.0 + HEADER_ROW_H + GAP + content_h + footer_h;
         if (f32::from(self.size_cell.get().height) - height).abs() > SIZE_EPSILON_PX {
             self.size_cell.set(size(px(PANEL_W), px(height)));
+            m.borrow_mut().panel_h = Some(height);
         }
         let p = &self.p;
         div()
@@ -935,9 +963,12 @@ fn fetch_now(cx: &App) -> Output {
     let (tx, rx) = async_channel::bounded(1);
     let _ = std::thread::Builder::new().name("mandara-ci-cmd".into()).spawn(move || {
         let auth = svc::auth(s.use_gh);
-        let repos: Vec<serde_json::Value> = svc::parse_repos(&s.raw)
-            .iter()
-            .map(|r| match svc::fetch(r, &auth, None) {
+        let repos = svc::parse_repos(&s.raw);
+        let etags: Vec<Option<String>> = vec![None; repos.len()];
+        let fetched = fetch_all(&repos, &etags, &auth);
+        let repos: Vec<serde_json::Value> = fetched
+            .into_iter()
+            .map(|(r, fetch)| match fetch {
                 Fetch::Runs { runs, .. } => json!({ "repo": r, "runs": runs, "error": null }),
                 Fetch::RateLimited(secs) => json!({ "repo": r, "runs": [], "error": format!("rate limited for {secs} s") }),
                 Fetch::Failed(e) => json!({ "repo": r, "runs": [], "error": e }),
@@ -954,7 +985,9 @@ pub fn register(r: &mut PluginRegistry) {
         let m = model();
         let bar_model = m.clone();
         let bar = fn_view(None, move |palette, window, cx| chip(&bar_model, palette, window, cx), window, cx);
-        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(PAD * 2.0 + HEADER_ROW_H + GAP + EMPTY_H))));
+        // Reopen at the height last rendered, not the empty state's.
+        let first_h = m.borrow().panel_h.unwrap_or(PAD * 2.0 + HEADER_ROW_H + GAP + EMPTY_H);
+        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(first_h))));
         let view = View { p: panel_cx.clone(), m, size_cell: size_cell.clone() };
         let panel = fn_view(None, move |palette, window, cx| view.render(palette, window, cx), window, cx);
         PluginInstance { bar: Some(bar), panel: Some(PanelSpec { view: panel, size: size_cell }), ..PluginInstance::empty() }

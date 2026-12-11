@@ -9,9 +9,10 @@
 //! The filtered / grouped / sorted list is derived once per sample (or
 //! when the query, sort or grouping changes) and cached, so frames of the
 //! open animation and hover redraws never re-scan or re-sort the table.
-//! Everything panel-only (process table, groups, history lines, the sampler's
-//! tick baseline) is freed once the panel has closed; the last list height
-//! is kept so a reopen shows a same-size placeholder instead of reflowing.
+//! Closing the panel frees only transient state (selection, hover, arming,
+//! the toast): the last sample — process table, groups, history lines and
+//! the sampler's tick baseline — stays, so a reopen shows the last list at
+//! once (at its last height) while a fresh sample runs in the background.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -101,8 +102,11 @@ const LIST_ROWS_VISIBLE: f32 = 7.5;
 const LIST_MAX_H: f32 = LIST_ROWS_VISIBLE * (ROW_H + ROW_GAP);
 const EMPTY_H: f32 = 176.0;
 const FOOTER_H: f32 = 26.0;
-/// Initial panel height before the first sample sizes it.
-const INITIAL_H: f32 = 560.0;
+/// Initial panel height before the first sample sizes it: header, heroes,
+/// controls, columns and the empty placeholder list, summed as in the
+/// render's own height formula, so the first open morphs straight to
+/// placeholder size instead of bouncing through a wrong one.
+const INITIAL_H: f32 = PAD * 2.0 + HEADER_H + GAP + HERO_H + GAP + SEARCH_H + CONTROLS_GAP_PX + COLS_H + COLUMNS_GAP_PX + EMPTY_H;
 /// Rows (processes or groups) rendered at most.
 const ROWS: usize = 40;
 /// History samples (≈ 27 s at the hub's 1.5 s cadence).
@@ -487,16 +491,18 @@ impl Hunter {
         }
     }
 
-    /// Frees everything only the open panel needs (the panel closed).
-    /// Sort, grouping and the placeholder height survive.
+    /// Frees the transient panel state (the panel closed): selection,
+    /// hover, arming, terminated pids and the toast. The last sample
+    /// stays — process table, derived list, totals, histories, warmed
+    /// icons and the sampler's tick baseline — so a reopen shows the
+    /// last list at once while a fresh sample runs in the background
+    /// (the sampler's baseline over the closed interval is the more
+    /// accurate average anyway). Sort, grouping and placeholder height
+    /// survive as before. The epoch bump still discards any sample that
+    /// was in flight across the close, and `in_flight` is cleared so the
+    /// next open can sample again.
     fn free(&mut self) {
         self.epoch = self.epoch.wrapping_add(1);
-        self.generation = self.generation.wrapping_add(1);
-        self.procs = Vec::new();
-        self.list = ListCache::default();
-        // A fresh sampler drops the previous per-PID tick table.
-        self.sampler = Arc::new(Mutex::new(Sampler::new()));
-        self.sampled = None;
         self.in_flight = false;
         self.expanded = HashSet::new();
         self.selected = None;
@@ -504,10 +510,6 @@ impl Hunter {
         self.armed = HashMap::new();
         self.terminated = HashMap::new();
         self.status = None;
-        self.totals = Totals::default();
-        self.cpu = History::new(HISTORY);
-        self.mem = History::new(HISTORY);
-        self.warmed = HashSet::new();
     }
 
     /// Re-derives the list only when the sample, query, sort or grouping
@@ -1761,16 +1763,25 @@ mod tests {
     }
 
     #[test]
-    fn closing_frees_panel_state_but_keeps_layout() {
+    fn closing_frees_transient_state_but_keeps_the_last_sample() {
         let mut h = Hunter::default();
         h.absorb(vec![proc(1, "qqbeta", 5.0, 10)], (1, 2));
         h.ensure_list("", true);
         h.placeholder_h = 321.0;
         h.sort = SortBy::Memory;
-        let epoch = h.epoch;
+        h.selected = Some(Key::Pid(1));
+        h.hovered = Some(Key::Pid(1));
+        h.expanded.insert("qqbeta".into());
+        let (epoch, generation) = (h.epoch, h.generation);
         h.free();
-        assert!(h.procs.is_empty() && h.list.results.is_empty() && h.list.key.is_none());
-        assert!(h.sampled.is_none() && h.cpu.is_empty() && h.warmed.is_empty());
+        // Transient state is gone...
+        assert!(h.selected.is_none() && h.hovered.is_none() && h.expanded.is_empty() && h.armed.is_empty() && h.status.is_none());
+        // ...but the last sample stays for an instant reopen.
+        assert_eq!(h.procs.len(), 1);
+        assert_eq!(h.list.results.len(), 1);
+        assert_eq!(h.list.key.as_ref().map(|k| k.generation), Some(generation));
+        assert!(h.sampled.is_some(), "the retained sample keeps the panel primed");
+        assert!(!h.in_flight, "a discarded in-flight sample must not wedge the next open");
         assert_ne!(h.epoch, epoch, "in-flight samples are discarded");
         assert_eq!((h.placeholder_h, h.sort), (321.0, SortBy::Memory));
     }

@@ -258,6 +258,8 @@ struct Model {
     seen: Option<Instant>,
     close_watch: Rc<Cell<bool>>,
     opened: bool,
+    /// The panel height last rendered, so a reopen morphs straight to size.
+    panel_h: Option<f32>,
     views: panel_fx::ViewSet,
 }
 
@@ -279,6 +281,7 @@ impl Model {
             seen: None,
             close_watch: Rc::default(),
             opened: false,
+            panel_h: None,
             views: panel_fx::ViewSet::default(),
         }
     }
@@ -852,7 +855,7 @@ impl View {
         let checked = mb.checked_at.map(|at| tf("checked {span} ago", &[("span", &panel_fx::duration_short(at.elapsed().as_secs() as i64))]));
         let subtitle = if mb.needs_key {
             t("Add your key in Studio").to_string()
-        } else if mb.polling || mb.checked_at.is_none() {
+        } else if mb.checked_at.is_none() || (mb.polling && mb.meters.is_empty()) {
             t("Checking…").to_string()
         } else {
             checked.unwrap_or_else(|| t("Checking…").to_string())
@@ -896,6 +899,7 @@ impl View {
         let height = PAD * 2.0 + HEADER_H + GAP + content_h + note_h;
         if (f32::from(self.size_cell.get().height) - height).abs() > SIZE_EPSILON_PX {
             self.size_cell.set(size(px(PANEL_W), px(height)));
+            m.borrow_mut().panel_h = Some(height);
         }
         let p = &self.p;
         div()
@@ -980,7 +984,9 @@ pub fn register(r: &mut PluginRegistry) {
             let m = model();
             let bar_model = m.clone();
             let bar = fn_view(None, move |palette, window, cx| chip(&bar_model, palette, window, cx), window, cx);
-            let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H + GAP + EMPTY_H))));
+            // Reopen at the height last rendered, not the empty state's.
+            let first_h = m.borrow().panel_h.unwrap_or(PAD * 2.0 + HEADER_H + GAP + EMPTY_H);
+            let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(first_h))));
             let view = View { p: panel_cx.clone(), m, size_cell: size_cell.clone() };
             let panel = fn_view(None, move |palette, window, cx| view.render(palette, window, cx), window, cx);
             PluginInstance { bar: Some(bar), panel: Some(PanelSpec { view: panel, size: size_cell }), ..PluginInstance::empty() }

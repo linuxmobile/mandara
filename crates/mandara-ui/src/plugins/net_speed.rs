@@ -385,16 +385,13 @@ impl Live {
         }
     }
 
-    /// Frees what only the panel shows — graph history, derived labels,
-    /// local addresses and the speed-test texts — once it has closed.
+    /// Frees the derived labels and speed-test texts once the panel has
+    /// closed. The graph history and local addresses stay: both are
+    /// bounded (a capped window, a few entries), the history ages itself
+    /// out on the next push after a long gap, and keeping them lets a
+    /// reopen show the last window at once while sampling resumes.
     fn release_panel(&mut self) {
-        if self.history.is_none() && self.derived.is_none() && self.addresses.capacity() == 0 {
-            return;
-        }
-        self.history = None;
         self.derived = None;
-        self.addresses = Vec::new();
-        self.addresses_at = None;
         self.test_status = Cached::default();
         self.test_detail = Cached::default();
         self.generation += 1;
@@ -1484,7 +1481,8 @@ fn status_output() -> Output {
 pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, tk("Network speed"), tk("Live upload and download rates, public IP and a speed test"), Some(Zone::Right)).opt_in(), |window, cx, panel_cx| {
         let bar = fn_view(None, bar_view, window, cx);
-        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(panel_height(1)))));
+        // Open at the interface count last sampled, when there is one.
+        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(panel_height(live().borrow().iface_hint.max(1))))));
         // Learn how many interfaces the panel lists (off the UI thread) so
         // it opens at its final height.
         {

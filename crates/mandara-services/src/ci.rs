@@ -254,16 +254,28 @@ pub enum Fetch {
     Failed(String),
 }
 
+/// One shared agent for a poll's requests: its connection pool is warmed
+/// by the first repository and reused by the rest (each reuse skips a TLS
+/// handshake to `api.github.com`).
+pub fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder().timeout_global(Some(REQUEST_TIMEOUT)).http_status_as_error(false).build().into()
+}
+
 /// The latest runs of `repo` (`owner/name`). `etag` is the previous
 /// answer's, for a cheap `304` when nothing changed.
 pub fn fetch(repo: &str, auth: &Auth, etag: Option<&str>) -> Fetch {
+    fetch_with(&agent(), repo, auth, etag)
+}
+
+/// [`fetch`] on a shared `agent` (see [`agent`]), for polling many
+/// repositories at once.
+pub fn fetch_with(agent: &ureq::Agent, repo: &str, auth: &Auth, etag: Option<&str>) -> Fetch {
     if !valid_repo(repo) {
         return Fetch::Failed(tf("“{repo}” isn't an owner/name repository", &[("repo", &repo)]));
     }
     if let Err(e) = crate::offline::check() {
         return Fetch::Failed(e);
     }
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(REQUEST_TIMEOUT)).http_status_as_error(false).build().into();
     let url = format!("{API}/repos/{repo}/actions/runs?per_page={RUNS_PER_REPO}");
     let mut req = agent
         .get(&url)
