@@ -877,6 +877,7 @@
 "What the shell uses, live" = "O que o shell usa, ao vivo"
 "When no task is running, draw a quiet dim light instead of leaving the pill empty" = "Quando nenhuma tarefa está em execução, desenhe uma luz suave em vez de deixar a pílula vazia"
 "Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)" = "Em qual borda ele fica; o dock de energia fica na outra. Auto segue o idioma (à direita no árabe)"
+"Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language" = "Em que borda ele fica; o dock de energia ocupa a outra. Automático segue a direção de leitura do idioma"
 "Which limit the bar chip reports" = "Que limite a cápsula da barra mostra"
 "Who is using your microphone, camera and screen" = "Quem está usando seu microfone, sua câmera e sua tela"
 "Wi-Fi, VPN, hotspot and Bluetooth devices" = "Wi-Fi, VPN, ponto de acesso e dispositivos Bluetooth"
@@ -5855,6 +5856,7 @@
 "Number" = "Número"
 "Day {n}" = "Dia {n}"
 "Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface" = "Dias que o calendário separa; automático escolhe sexta e sábado numa semana que começa no sábado ou numa interface em árabe"
+"Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week" = "Dias que o calendário destaca; o automático escolhe sexta e sábado para uma semana que começa no sábado"
 "Friday" = "Sexta-feira"
 "Friday and Saturday" = "Sexta e sábado"
 "In {n} days" = "Em {n} dias"
@@ -9654,6 +9656,7 @@
 # from #213 typography
 "kdeglobals General font keys" = "Chaves de fonte General do kdeglobals"
 "Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed" = "Inter, Alexandria e CaskaydiaCove Nerd Font Mono estão instaladas"
+"CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed" = "CaskaydiaCove Nerd Font Mono, JetBrains Mono e Bangers estão instalados"
 "GTK 3 / 4 settings.ini and the GNOME interface font keys" = "settings.ini do GTK 3 / 4 e as chaves de fonte da interface do GNOME"
 "Sans / serif / monospace aliases in ~/.config/fontconfig/conf.d" = "Aliases sans / serif / monospace em ~/.config/fontconfig/conf.d"
 "Web browsers" = "Navegadores web"

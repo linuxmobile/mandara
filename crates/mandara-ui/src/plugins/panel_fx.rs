@@ -1083,14 +1083,6 @@ pub fn spectrum_bars(bands: &[f32], from: Color, to: Color, palette: &MandaraPal
     }))
 }
 
-/// Code point of ARABIC-INDIC DIGIT ZERO (٠).
-const ARABIC_INDIC_ZERO: u32 = 0x0660;
-
-/// Converts ASCII digits to Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩).
-pub fn arabic_digits(s: &str) -> String {
-    s.chars().map(|c| if c.is_ascii_digit() { char::from_u32(ARABIC_INDIC_ZERO + (c as u32 - '0' as u32)).unwrap_or(c) } else { c }).collect()
-}
-
 #[cfg(test)]
 mod tests {
 
@@ -1123,12 +1115,6 @@ mod tests {
         assert_eq!(h.iter().collect::<Vec<_>>(), vec![0.4, 0.6, 1.0]);
         assert_eq!(h.peak(), 1.0);
         assert!((h.mean() - 2.0 / 3.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn arabic_indic_digits() {
-        assert_eq!(arabic_digits("1448"), "١٤٤٨");
-        assert_eq!(arabic_digits("4 x"), "٤ x");
     }
 
     #[test]

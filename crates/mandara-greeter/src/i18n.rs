@@ -32,7 +32,8 @@ mod tests {
     }
 
     fn catalog(lang: Lang) -> &'static Catalog {
-        static CATALOGS: [OnceLock<Catalog>; Lang::ALL.len()] = [const { OnceLock::new() }; Lang::ALL.len()];
+        // Indexed by Lang's stable discriminant (see mandara-i18n).
+        static CATALOGS: [OnceLock<Catalog>; 21] = [const { OnceLock::new() }; 21];
         CATALOGS[lang as usize].get_or_init(|| Catalog::parse(&source(lang)).unwrap())
     }
 

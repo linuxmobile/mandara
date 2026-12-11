@@ -686,8 +686,10 @@ pub enum Locale {
     /// Follow `LC_ALL` / `LC_MESSAGES` / `LANG`; English when unsupported.
     #[default]
     Auto,
+    /// The removed right-to-left languages (`arabic`, `persian`, `urdu`)
+    /// deserialize as English, so existing configs keep parsing.
+    #[serde(alias = "arabic", alias = "persian", alias = "urdu")]
     English,
-    Arabic,
     Spanish,
     French,
     Chinese,
@@ -697,9 +699,7 @@ pub enum Locale {
     Russian,
     Hindi,
     Indonesian,
-    Persian,
     Korean,
-    Urdu,
     Bengali,
     Portuguese,
     Marathi,
@@ -716,7 +716,6 @@ impl Locale {
         match self {
             Locale::Auto => Lang::from_env(),
             Locale::English => Lang::En,
-            Locale::Arabic => Lang::Ar,
             Locale::Spanish => Lang::Es,
             Locale::French => Lang::Fr,
             Locale::Chinese => Lang::Zh,
@@ -726,9 +725,7 @@ impl Locale {
             Locale::Russian => Lang::Ru,
             Locale::Hindi => Lang::Hi,
             Locale::Indonesian => Lang::Id,
-            Locale::Persian => Lang::Fa,
             Locale::Korean => Lang::Ko,
-            Locale::Urdu => Lang::Ur,
             Locale::Bengali => Lang::Bn,
             Locale::Portuguese => Lang::Pt,
             Locale::Marathi => Lang::Mr,
@@ -743,7 +740,6 @@ impl Locale {
         use mandara_i18n::Lang;
         match lang {
             Lang::En => Locale::English,
-            Lang::Ar => Locale::Arabic,
             Lang::Es => Locale::Spanish,
             Lang::Fr => Locale::French,
             Lang::Zh => Locale::Chinese,
@@ -753,9 +749,7 @@ impl Locale {
             Lang::Ru => Locale::Russian,
             Lang::Hi => Locale::Hindi,
             Lang::Id => Locale::Indonesian,
-            Lang::Fa => Locale::Persian,
             Lang::Ko => Locale::Korean,
-            Lang::Ur => Locale::Urdu,
             Lang::Bn => Locale::Bengali,
             Lang::Pt => Locale::Portuguese,
             Lang::Mr => Locale::Marathi,
@@ -766,14 +760,9 @@ impl Locale {
         }
     }
 
-    /// The interface is in Arabic (Arabic names, the Arab-world weekend).
-    /// Persian and Urdu are right to left too but not Arabic: see
-    /// [`Self::is_rtl`].
-    pub fn is_arabic(self) -> bool {
-        self.lang() == mandara_i18n::Lang::Ar
-    }
-
-    /// Right-to-left interface (Arabic, Persian, Urdu).
+    /// Right-to-left interface. No supported language is right-to-left
+    /// any more (the Arabic-script languages were removed in this fork),
+    /// so this is always false; right-to-left *content* is unaffected.
     pub fn is_rtl(self) -> bool {
         self.lang().is_rtl()
     }
@@ -1603,7 +1592,6 @@ impl Default for FontSyncConfig {
 pub struct TypographyConfig {
     pub ui_font: String,
     pub display_font: String,
-    pub arabic_font: String,
     pub mono_font: String,
     /// Per-surface families (empty = the interface font; the clocks follow
     /// the display font). Any name works: one that isn't installed falls
@@ -1636,9 +1624,8 @@ impl TypographyConfig {
 impl Default for TypographyConfig {
     fn default() -> Self {
         Self {
-            ui_font: "Inter".into(),
-            display_font: "Alexandria".into(),
-            arabic_font: "Alexandria".into(),
+            ui_font: "Google Sans Flex".into(),
+            display_font: "Google Sans Flex".into(),
             mono_font: "CaskaydiaCove Nerd Font Mono".into(),
             bar_font: String::new(),
             panels_font: String::new(),

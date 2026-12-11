@@ -90,7 +90,7 @@ GNOME uses its own shell and is not supported. Mandara does not run on X11.
 
 ## Does Mandara support Arabic and other languages?
 
-Yes, in twenty-one languages: English, Arabic, Bengali, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Marathi, Persian, Portuguese, Russian, Spanish, Swahili, Telugu, Turkish, Urdu, Vietnamese, and Chinese. Arabic, Persian, and Urdu are laid out right to left.
+Yes, in eighteen languages: English, Bengali, Chinese, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Marathi, Portuguese, Russian, Spanish, Swahili, Telugu, Turkish, and Vietnamese.
 
 [Languages](languages.md)
 

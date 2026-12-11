@@ -134,7 +134,7 @@ fn month(w: &DateWidget, events: &[EventItem], today: NaiveDate, l: &Lingo, week
     for i in 0..DAYS {
         let d = start + chrono::Duration::days(i as i64);
         let name = caps(&l.date(&d, "%a"));
-        let name: String = name.chars().take(if l.arabic() { 1 } else { 2 }).collect();
+        let name: String = name.chars().take(2).collect();
         let (nw, nh) = m.measure(&name, &ws);
         marks.push(Mark::new(MarkKind::Text { text: name, style: ws.clone(), x: col_x(i) + (cell - nw) / 2.0, y: y0, w: nw, h: nh }, InkRole::Accent).dim(if weekend(d) { WEEKEND_ALPHA } else { 1.0 }));
     }
@@ -200,10 +200,10 @@ fn week(w: &DateWidget, events: &[EventItem], today: NaiveDate, l: &Lingo, week_
     let (pill_tw, pill_th) = m.measure(&pill_text, &pill_style);
     let pill_w = pill_tw + 2.0 * px(WEEK_PILL_PAD_X);
     let pill_h = pill_th + 2.0 * px(WEEK_PILL_PAD_Y);
-    // Weekday labels: the short name cut like the month grid's (one
-    // character in Arabic, two elsewhere), in plain sentence case.
+    // Weekday labels: the short name cut to two characters like the
+    // month grid's, in plain sentence case.
     let ws = style(w.look.font, px(WEEKDAY), face::MEDIUM);
-    let weekdays: Vec<String> = days.iter().map(|d| l.date(d, "%a").chars().take(if l.arabic() { 1 } else { 2 }).collect()).collect();
+    let weekdays: Vec<String> = days.iter().map(|d| l.date(d, "%a").chars().take(2).collect()).collect();
     let weekday_sizes: Vec<(f32, f32)> = weekdays.iter().map(|t| m.measure(t, &ws)).collect();
     let weekday_h = weekday_sizes.iter().map(|s| s.1).fold(0.0, f32::max);
     // Day numbers first, so today's tile and the row's height are known
@@ -464,8 +464,8 @@ mod tests {
         let now = Local.with_ymd_and_hms(2026, 12, 9, 10, 0, 0).unwrap();
         let w = DateWidget { layout: DateLayout::Week, ..Default::default() };
         let ltr = week_at(&now, &[], &en(), &w);
-        let ar = Lingo::of(&mandara_config::desktop_widgets::TextOptions { language: "ar".into(), ..Default::default() }, false);
-        assert!(ar.rtl && ar.arabic());
+        let ar = Lingo { rtl: true, ..en() };
+        assert!(ar.rtl);
         let rtl = week_at(&now, &[], &ar, &w);
         assert_inside(&rtl);
         // The pill leads from the right, its text right-aligned inside it.

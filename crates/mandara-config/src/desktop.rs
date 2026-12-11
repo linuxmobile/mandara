@@ -171,8 +171,8 @@ impl DateTimeConfig {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Weekend {
-    /// Friday and Saturday when the week starts on Saturday or the
-    /// interface is in Arabic, else Saturday and Sunday.
+    /// Friday and Saturday when the week starts on Saturday, else
+    /// Saturday and Sunday.
     #[default]
     Auto,
     SaturdaySunday,
@@ -183,15 +183,15 @@ pub enum Weekend {
 
 impl Weekend {
     /// Weekend flags indexed by days from Monday (`0` = Monday, `6` =
-    /// Sunday). `saturday_first`: the week starts on Saturday; `arabic`:
-    /// the interface language is Arabic (both only matter for `Auto`).
-    pub fn days_from_monday(self, saturday_first: bool, arabic: bool) -> [bool; 7] {
+    /// Sunday). `saturday_first`: the week starts on Saturday (only
+    /// matters for `Auto`).
+    pub fn days_from_monday(self, saturday_first: bool) -> [bool; 7] {
         const FRIDAY: usize = 4;
         const SATURDAY: usize = 5;
         const SUNDAY: usize = 6;
         let mut days = [false; 7];
         let on: &[usize] = match self {
-            Self::Auto if saturday_first || arabic => &[FRIDAY, SATURDAY],
+            Self::Auto if saturday_first => &[FRIDAY, SATURDAY],
             Self::Auto | Self::SaturdaySunday => &[SATURDAY, SUNDAY],
             Self::FridaySaturday => &[FRIDAY, SATURDAY],
             Self::Friday => &[FRIDAY],
@@ -1560,13 +1560,12 @@ mod tests {
 
     #[test]
     fn weekend_days_follow_the_choice_and_the_region() {
-        let on = |w: Weekend, sat: bool, ar: bool| w.days_from_monday(sat, ar).iter().enumerate().filter(|(_, d)| **d).map(|(i, _)| i).collect::<Vec<_>>();
-        assert_eq!(on(Weekend::Auto, false, false), [5, 6], "Saturday and Sunday by default");
-        assert_eq!(on(Weekend::Auto, true, false), [4, 5], "a Saturday-first week rests on Friday and Saturday");
-        assert_eq!(on(Weekend::Auto, false, true), [4, 5], "so does an Arabic interface");
-        assert_eq!(on(Weekend::SaturdaySunday, true, true), [5, 6], "an explicit choice wins");
-        assert_eq!(on(Weekend::Friday, false, false), [4]);
-        assert_eq!(on(Weekend::Sunday, false, false), [6]);
+        let on = |w: Weekend, sat: bool| w.days_from_monday(sat).iter().enumerate().filter(|(_, d)| **d).map(|(i, _)| i).collect::<Vec<_>>();
+        assert_eq!(on(Weekend::Auto, false), [5, 6], "Saturday and Sunday by default");
+        assert_eq!(on(Weekend::Auto, true), [4, 5], "a Saturday-first week rests on Friday and Saturday");
+        assert_eq!(on(Weekend::SaturdaySunday, true), [5, 6], "an explicit choice wins");
+        assert_eq!(on(Weekend::Friday, false), [4]);
+        assert_eq!(on(Weekend::Sunday, false), [6]);
         let d = DateTimeConfig::default();
         assert_eq!(d.weekend, Weekend::Auto, "existing setups look as before");
         // Keys the removed Hijri / Eastern-numeral options left behind are

@@ -1,8 +1,8 @@
 # Languages
 
-English · العربية · فارسی · اردو · Español · Português · Français · Italiano · Deutsch · Türkçe · Русский · हिन्दी · मराठी · বাংলা · తెలుగు · Bahasa Indonesia · Kiswahili · Tiếng Việt · 简体中文 · 日本語 · 한국어
+English · Español · Português · Français · Italiano · Deutsch · Türkçe · Русский · हिन्दी · मराठी · বাংলা · తెలుగు · Bahasa Indonesia · Kiswahili · Tiếng Việt · 简体中文 · 日本語 · 한국어
 
-Twenty-one languages. The whole interface is translated: the shell, Studio and
+Eighteen languages. The whole interface is translated: the shell, Studio and
 the login screen. Pick one in Studio → General → Language, or leave it on
 **System** to follow your desktop's language (`LANG`, `LC_MESSAGES`,
 `LC_ALL`).
@@ -31,8 +31,8 @@ string is written in, and anything without a translation shows in English.
   plugin, a plugin's own language or the login screen's) downloads its
   pack when it's missing, or when the release now publishes a newer one.
   The language's own card (in Studio, and in the bar's language panel)
-  fills with the download as it comes in ("Downloading Arabic… 180 KB"),
-  from the reading start, then turns green with a check, and the interface
+  fills with the download as it comes in ("Downloading German… 180 KB"),
+  then turns green with a check, and the interface
   switches as soon as the pack is in. If it can't be downloaded (offline
   mode, no network, a release that isn't signed), the card turns red with
   the reason and **Retry**; meanwhile everything stays in English.
@@ -52,21 +52,20 @@ shell): switching to a language takes well under a millisecond and costs a
 few hundred KB for its strings. The format is described in
 [releasing.md](releasing.md#language-packs).
 
-## Right to left
+## Right to left text
 
-Arabic, Persian and Urdu are laid out right to left. Studio mirrors every
-page (sidebar, rows, sliders, switches, chevrons), while code, clock times
-and screen arrangements stay left to right. Right-to-left paragraphs wrap
-correctly everywhere (dialogs, notifications, notes, Studio help and plugin
-descriptions), each line ordered on its own. In Arabic the brand reads
-«ستوديو المندرة».
+The interface is laid out left to right in every language. Right-to-left
+*text* — a song title in Arabic, a note you wrote in Hebrew — still shapes,
+orders and wraps correctly everywhere (dialogs, notifications, notes,
+Studio help and plugin descriptions), each line ordered on its own.
 
 ## Fonts
 
-Arabic, Persian and Urdu text renders in your Arabic font (Cairo by
-default, then Alexandria or Noto Sans Arabic) at every weight, including the
-variable `wght` axis of Alexandria and Inter. These fonts cover the Persian
-and Urdu letters (پ چ ژ گ ک ی, ٹ ڈ ڑ ں ے ھ ۃ) and Persian digits.
+The interface and display faces are Google Sans Flex and Unbounded, which
+ship inside Mandara, so nothing has to be installed for them. Text in scripts
+they don't cover falls back to your system's fonts: Arabic-script text (a
+notification or note in Arabic, say) renders in Noto Sans Arabic when
+installed, at every weight.
 
 Korean, Chinese, Japanese, Hindi, Marathi, Bengali and Telugu use your
 system's fonts: Noto Sans CJK (KR, SC or JP, matching the language), Noto

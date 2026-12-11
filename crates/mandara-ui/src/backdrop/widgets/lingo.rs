@@ -39,11 +39,6 @@ impl Lingo {
         }
     }
 
-    /// Whether the widget's language is Arabic.
-    pub fn arabic(&self) -> bool {
-        self.lang.map_or(mandara_i18n::language() == Lang::Ar, |l| l == Lang::Ar)
-    }
-
     /// `s` with its digits in the widget's numerals (Western).
     pub fn digits(&self, s: impl Into<String>) -> String {
         s.into()
@@ -86,20 +81,22 @@ mod tests {
 
     #[test]
     fn digits_are_western_in_every_language() {
-        for (n, lang) in [(Numerals::Auto, "ar"), (Numerals::Auto, "en"), (Numerals::Western, "ar"), (Numerals::Western, "de")] {
+        for (n, lang) in [(Numerals::Auto, "de"), (Numerals::Auto, "en"), (Numerals::Western, "fr"), (Numerals::Western, "de")] {
             let l = Lingo::of(&opts(n, Calendar::Gregorian, lang), false);
             assert_eq!(l.digits("12:05"), "12:05", "{n:?} in {lang}");
         }
-        let ar = Lingo::of(&opts(Numerals::Auto, Calendar::Gregorian, "ar"), false);
-        assert!(ar.rtl);
+        // The removed Arabic-script languages resolve to the interface language.
+        let removed = Lingo::of(&opts(Numerals::Auto, Calendar::Gregorian, "ar"), false);
+        assert_eq!(removed.lang, None);
+        assert!(!removed.rtl);
     }
 
     #[test]
     fn plugin_languages_stand_in_for_the_widgets() {
-        let own = Lingo::of_plugin(&opts(Numerals::Auto, Calendar::Gregorian, ""), false, Some(Lang::Ar));
-        assert!(own.rtl && own.arabic() && own.lang == Some(Lang::Ar));
+        let own = Lingo::of_plugin(&opts(Numerals::Auto, Calendar::Gregorian, ""), false, Some(Lang::Fr));
+        assert!(!own.rtl && own.lang == Some(Lang::Fr));
         // The widget's own language wins; no plugin language follows the interface.
-        assert_eq!(Lingo::of_plugin(&opts(Numerals::Auto, Calendar::Gregorian, "de"), true, Some(Lang::Ar)).lang, Some(Lang::De));
+        assert_eq!(Lingo::of_plugin(&opts(Numerals::Auto, Calendar::Gregorian, "de"), true, Some(Lang::Fr)).lang, Some(Lang::De));
         assert_eq!(Lingo::of_plugin(&opts(Numerals::Auto, Calendar::Gregorian, ""), true, None).lang, None);
     }
 

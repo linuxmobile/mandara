@@ -402,19 +402,19 @@ mod tests {
     #[test]
     fn languages_in_use_come_from_every_language_setting() {
         let mut cfg = mandara_config::ShellConfig::default();
-        cfg.general.locale = mandara_config::Locale::from_lang(Lang::Ar);
-        cfg.plugins.settings.entry("world-clock".into()).or_default().insert("language".into(), toml::Value::String("ur".into()));
+        cfg.general.locale = mandara_config::Locale::from_lang(Lang::De);
+        cfg.plugins.settings.entry("world-clock".into()).or_default().insert("language".into(), toml::Value::String("es".into()));
         cfg.plugins.settings.entry("clock".into()).or_default().insert("language".into(), toml::Value::String("follow".into()));
-        assert_eq!(languages_in_use(&cfg, [Lang::Fr, Lang::En]), vec![Lang::Ar, Lang::Ur, Lang::Fr]);
+        assert_eq!(languages_in_use(&cfg, [Lang::Fr, Lang::En]), vec![Lang::Es, Lang::Fr, Lang::De], "ALL order");
         cfg.general.locale = mandara_config::Locale::from_lang(Lang::En);
-        assert_eq!(languages_in_use(&cfg, []), vec![Lang::Ur]);
+        assert_eq!(languages_in_use(&cfg, []), vec![Lang::Es]);
     }
 
     #[test]
     fn states_read_like_progress() {
-        let s = describe(Lang::Ar, &State::Downloading { done: 180_000, total: 240_000 }).unwrap();
+        let s = describe(Lang::De, &State::Downloading { done: 180_000, total: 240_000 }).unwrap();
         assert!(s.contains("180 KB") && s.contains("240 KB"), "{s}");
-        assert!(describe(Lang::Ar, &State::Ready).is_none());
+        assert!(describe(Lang::De, &State::Ready).is_none());
         assert!(State::Checking.busy() && !State::Failed(String::new()).busy());
     }
 }

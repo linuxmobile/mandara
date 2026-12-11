@@ -877,6 +877,7 @@
 "What the shell uses, live" = "Kabuğun kullandıkları, canlı"
 "When no task is running, draw a quiet dim light instead of leaving the pill empty" = "Çalışan görev yokken hap boş kalmasın, sakin loş bir ışık çiz"
 "Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)" = "Hangi kenarda duracağı; güç dock'u diğerini alır. Otomatik, dil ayarını izler (Arapça için sağ)"
+"Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language" = "Hangi kenarda yaşıyor; güç dock'u diğerini alır. Otomatik, dilin okuma yönüne uyar"
 "Which limit the bar chip reports" = "Çubuk kapsülünün hangi sınırı göstereceği"
 "Who is using your microphone, camera and screen" = "Mikrofonunu, kameranı ve ekranını kim kullanıyor"
 "Wi-Fi, VPN, hotspot and Bluetooth devices" = "Wi-Fi, VPN, erişim noktası ve Bluetooth aygıtları"
@@ -5914,6 +5915,7 @@
 # ── Clock panel calendar ──────────────────────────────────────
 "Day {n}" = "{n}. gün"
 "Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface" = "Takvimin ayırt ettiği günler; otomatik, hafta cumartesi başlıyorsa veya arayüz Arapçaysa cuma ve cumartesiyi seçer"
+"Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week" = "Takvimin ayırdığı günler; otomatik, cumartesi başlayan hafta için cuma ve cumartesiyi seçer"
 "Friday" = "Cuma"
 "Friday and Saturday" = "Cuma ve cumartesi"
 "In {n} days" = "{n} gün sonra"
@@ -9967,6 +9969,7 @@
 # from #213 typography
 "kdeglobals General font keys" = "kdeglobals General yazı tipi anahtarları"
 "Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed" = "Inter, Alexandria ve CaskaydiaCove Nerd Font Mono kurulu"
+"CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed" = "CaskaydiaCove Nerd Font Mono, JetBrains Mono ve Bangers yüklü"
 "GTK 3 / 4 settings.ini and the GNOME interface font keys" = "GTK 3 / 4 settings.ini ve GNOME arayüz yazı tipi anahtarları"
 "Sans / serif / monospace aliases in ~/.config/fontconfig/conf.d" = "~/.config/fontconfig/conf.d içinde sans / serif / monospace takma adları"
 "Web browsers" = "Web tarayıcıları"

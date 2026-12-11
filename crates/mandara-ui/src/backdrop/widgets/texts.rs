@@ -102,10 +102,7 @@ pub fn cities(w: &WorldClockWidget, scene: &WidgetScene, now: &DateTime<Local>) 
                     _ => {}
                 }
             }
-            let name = match (l.arabic(), p.arabic) {
-                (true, Some(ar)) => ar.to_string(),
-                _ => p.name.clone(),
-            };
+            let name = p.name.clone();
             let night = p.coords.is_some_and(|(lat, lon)| wc::sky(wc::solar_altitude(lat, lon, utc)) == wc::Sky::Night);
             let time = if scene.h24 { there.format("%H:%M").to_string() } else { there.format("%-I:%M").to_string() };
             CityLine { name, time: l.digits(time), note: note.join(DOT), night }
@@ -288,9 +285,9 @@ mod tests {
     fn weather_texts_use_the_forecast_and_the_language() {
         let now = at(2026, 11, 1);
         let scene = WidgetScene { forecast: Some(sample_forecast(now.date_naive())), ..WidgetScene::default() };
-        let w = WeatherWidget { locale: mandara_config::desktop_widgets::TextOptions { language: "ar".into(), ..Default::default() }, ..Default::default() };
+        let w = WeatherWidget { locale: mandara_config::desktop_widgets::TextOptions { language: "de".into(), ..Default::default() }, ..Default::default() };
         let s = weather(&w, &scene, &now);
-        assert!(s.rtl && s.temp.starts_with('2'), "{}", s.temp);
+        assert!(!s.rtl && s.temp.starts_with('2'), "{}", s.temp);
         assert!(s.humidity.ends_with('%') && !s.humidity.is_empty(), "humidity as a bare value: {}", s.humidity);
         assert!(s.wind.contains("km/h"), "wind in the scene's units: {}", s.wind);
         assert_eq!(s.days.len(), w.days().min(4) as usize);

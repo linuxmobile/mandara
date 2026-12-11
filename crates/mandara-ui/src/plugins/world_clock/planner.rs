@@ -33,7 +33,7 @@ mod tests {
         assert_eq!(fraction(&handler, px(-10.0)), 0.0);
         assert_eq!(fraction(&handler, px(100.0)), 1.0);
         assert_eq!(other.get(), Bounds::default());
-        for language in [mandara_i18n::Lang::En, mandara_i18n::Lang::Ar] {
+        for language in [mandara_i18n::Lang::En, mandara_i18n::Lang::De] {
             let _language = mandara_i18n::scoped(Some(language));
             assert_eq!(fraction(&handler, px(20.0)), 0.0);
             assert_eq!(fraction(&handler, px(70.0)), 1.0);

@@ -128,7 +128,7 @@ mod tests {
 
     fn catalogs() -> PluginCatalogs {
         let mut catalogs = PluginCatalogs::new(Path::new("unused-plugin-directory"));
-        catalogs.loaded.insert(Lang::Ar, Some(Catalog::parse("\"Hello\" = \"مرحبا\"\n\"Same\" = \"Same\"\n\"A long label\" = \"قصير\"").unwrap()));
+        catalogs.loaded.insert(Lang::Es, Some(Catalog::parse("\"Hello\" = \"مرحبا\"\n\"Same\" = \"Same\"\n\"A long label\" = \"قصير\"").unwrap()));
         catalogs.loaded.insert(Lang::Fr, Some(Catalog::parse("\"Hello\" = \"Bonjour\"").unwrap()));
         catalogs.loaded.insert(Lang::De, None);
         catalogs
@@ -137,7 +137,7 @@ mod tests {
     #[test]
     fn owned_strings_keep_their_buffers_when_no_replacement_is_needed() {
         let mut catalogs = catalogs();
-        for (lang, label) in [(Lang::En, "Hello"), (Lang::Ar, "Missing"), (Lang::Ar, "Same"), (Lang::De, "Hello")] {
+        for (lang, label) in [(Lang::En, "Hello"), (Lang::Es, "Missing"), (Lang::Es, "Same"), (Lang::De, "Hello")] {
             with_language(Some(lang), || {
                 let text = label.to_string();
                 let pointer = text.as_ptr();
@@ -154,7 +154,7 @@ mod tests {
         let mut text = String::with_capacity(64);
         text.push_str("A long label");
         let pointer = text.as_ptr();
-        with_language(Some(Lang::Ar), || {
+        with_language(Some(Lang::Es), || {
             let translated = catalogs.translate_owned(text);
             assert_eq!(translated, "قصير");
             assert_eq!(translated.as_ptr(), pointer);
@@ -176,7 +176,7 @@ mod tests {
     fn view_translation_only_changes_text_and_button_labels() {
         let mut catalogs = catalogs();
         let mut view = View { nodes: vec![node(Kind::Text), node(Kind::Button), node(Kind::Icon), node(Kind::Meter)], root: 0, focus: String::new() };
-        with_language(Some(Lang::Ar), || catalogs.translate_view(&mut view));
+        with_language(Some(Lang::Es), || catalogs.translate_view(&mut view));
         assert_eq!(view.nodes.iter().map(|node| node.text.as_str()).collect::<Vec<_>>(), ["مرحبا", "مرحبا", "Hello", "Hello"]);
         assert!(view.nodes.iter().all(|node| node.action == "run"));
         assert_eq!(view.root, 0);
@@ -186,7 +186,7 @@ mod tests {
     fn english_and_empty_labels_do_not_load_a_catalog() {
         let mut catalogs = PluginCatalogs::new(Path::new("unused-plugin-directory"));
         with_language(Some(Lang::En), || assert_eq!(catalogs.translate_owned("Hello".into()), "Hello"));
-        with_language(Some(Lang::Ar), || assert!(catalogs.translate_owned(String::new()).is_empty()));
+        with_language(Some(Lang::Es), || assert!(catalogs.translate_owned(String::new()).is_empty()));
         assert!(catalogs.loaded.is_empty());
     }
 
@@ -196,10 +196,10 @@ mod tests {
     fn translation_stays_within_the_view_budget() {
         let huge = "y".repeat(crate::extension::MAX_VIEW_BYTES / 4);
         let mut catalogs = PluginCatalogs::new(Path::new("unused-plugin-directory"));
-        catalogs.loaded.insert(Lang::Ar, Some(Catalog::parse(&format!("\"x\" = \"{huge}\"")).unwrap()));
+        catalogs.loaded.insert(Lang::Es, Some(Catalog::parse(&format!("\"x\" = \"{huge}\"")).unwrap()));
         let text = |t: &str| Node { text: t.into(), ..node(Kind::Text) };
         let mut view = View { nodes: (0..100).map(|_| text("x")).collect(), root: 0, focus: String::new() };
-        with_language(Some(Lang::Ar), || catalogs.translate_view(&mut view));
+        with_language(Some(Lang::Es), || catalogs.translate_view(&mut view));
         let total: usize = view.nodes.iter().map(|n| n.text.len()).sum();
         assert!(total <= crate::extension::MAX_VIEW_BYTES, "{total} bytes");
         assert!(view.nodes.iter().any(|n| n.text == "x"), "the rest stays as sent");
@@ -212,11 +212,11 @@ mod tests {
     fn translation_reserves_every_counted_field() {
         let huge = "y".repeat(crate::extension::MAX_VIEW_BYTES * 3 / 4);
         let mut catalogs = PluginCatalogs::new(Path::new("unused-plugin-directory"));
-        catalogs.loaded.insert(Lang::Ar, Some(Catalog::parse(&format!("\"x\" = \"{huge}\"")).unwrap()));
+        catalogs.loaded.insert(Lang::Es, Some(Catalog::parse(&format!("\"x\" = \"{huge}\"")).unwrap()));
         let focus = "f".repeat(crate::extension::MAX_VIEW_BYTES / 2);
         let mut view = View { nodes: vec![Node { text: "x".into(), ..node(Kind::Text) }], root: 0, focus };
         crate::extension::check_view(&view).expect("valid as sent");
-        with_language(Some(Lang::Ar), || catalogs.translate_view(&mut view));
+        with_language(Some(Lang::Es), || catalogs.translate_view(&mut view));
         assert_eq!(view.nodes[0].text, "x", "the translation doesn't fit next to the focus");
         crate::extension::check_view(&view).expect("still valid after translation");
     }

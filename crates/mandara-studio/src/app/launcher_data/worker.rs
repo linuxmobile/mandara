@@ -140,10 +140,10 @@ mod tests {
         let (wake, events) = async_channel::bounded(1);
         let first = Key::new(mandara_i18n::Lang::En, 14.0, None);
         let lease = Lease { request: Arc::new(Mutex::new(first.clone())), wake, revisions: Arc::new(Revisions::default()) };
-        for half_life in 1..100 { lease.request(Key::new(mandara_i18n::Lang::Ar, half_life as f32, None)); }
+        for half_life in 1..100 { lease.request(Key::new(mandara_i18n::Lang::De, half_life as f32, None)); }
         assert_eq!(events.len(), 1);
         assert!(!lease.accepts(&Snapshot { key: first, revisions: (0, 0), apps: Arc::from([]), rows: Arc::from([]) }));
-        assert!(lease.accepts(&Snapshot { key: Key::new(mandara_i18n::Lang::Ar, 99.0, None), revisions: (0, 0), apps: Arc::from([]), rows: Arc::from([]) }));
+        assert!(lease.accepts(&Snapshot { key: Key::new(mandara_i18n::Lang::De, 99.0, None), revisions: (0, 0), apps: Arc::from([]), rows: Arc::from([]) }));
         drop(lease);
         assert!(events.is_closed());
     }

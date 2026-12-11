@@ -156,24 +156,6 @@ macro_rules! font_url {
 }
 
 pub const FONTS: &[Font] = &[
-    Font {
-        family: "Inter",
-        file: "Inter[opsz,wght].ttf",
-        url: font_url!("inter/Inter%5Bopsz,wght%5D.ttf"),
-        size: 876_576,
-        package: FontPackage::File,
-        aliases: &[],
-        sha256: "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
-    },
-    Font {
-        family: "Alexandria",
-        file: "Alexandria[wght].ttf",
-        url: font_url!("alexandria/Alexandria%5Bwght%5D.ttf"),
-        size: 332_488,
-        package: FontPackage::File,
-        aliases: &[],
-        sha256: "db8ae03b62d55a65aa4e04307878df8c00d6e5388e4800635cbe0e22b6411b64",
-    },
     // Default monospace. Missing → shell substitutes another Nerd Font /
     // Cascadia / JetBrains; Download unpacks the Nerd Fonts archive.
     Font {
@@ -186,15 +168,6 @@ pub const FONTS: &[Font] = &[
         sha256: "ae598e9401e2846aa3ee364513715de0490b844a4b54f0768991f45f23aa8369",
     },
     Font {
-        family: "Cairo",
-        file: "Cairo[slnt,wght].ttf",
-        url: font_url!("cairo/Cairo%5Bslnt,wght%5D.ttf"),
-        size: 599_548,
-        package: FontPackage::File,
-        aliases: &[],
-        sha256: "667c987182391c91f4e57a2f455b1794fb5e3ee6ca4ef3383e86bb690fa9c964",
-    },
-    Font {
         family: "JetBrains Mono",
         file: "JetBrainsMono[wght].ttf",
         url: font_url!("jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf"),
@@ -202,24 +175,6 @@ pub const FONTS: &[Font] = &[
         package: FontPackage::File,
         aliases: &["JetBrainsMono Nerd Font", "JetBrainsMono Nerd Font Mono"],
         sha256: "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda",
-    },
-    Font {
-        family: "Amiri Quran",
-        file: "AmiriQuran-Regular.ttf",
-        url: font_url!("amiriquran/AmiriQuran-Regular.ttf"),
-        size: 136_920,
-        package: FontPackage::File,
-        aliases: &[],
-        sha256: "e2a47644762d16bdfb6d33e0d8db8c6ff30beae84150ef5a705316bbd829455c",
-    },
-    Font {
-        family: "Amiri",
-        file: "Amiri-Regular.ttf",
-        url: font_url!("amiri/Amiri-Regular.ttf"),
-        size: 431_116,
-        package: FontPackage::File,
-        aliases: &[],
-        sha256: "ab391c4147d054c48976e98322ad0eefe1427aa0e0502a12a4c75d80a70cfcd7",
     },
     Font {
         family: "Bangers",
@@ -345,7 +300,7 @@ pub fn check_in(roots: &Roots, id: CheckId, installed_fonts: &[String]) -> Healt
         CheckId::Fonts => {
             let missing = missing_fonts(installed_fonts);
             if missing.is_empty() {
-                Health::Ok(t("Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed").into())
+                Health::Ok(t("CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed").into())
             } else {
                 let names = missing.iter().map(|f| f.family).collect::<Vec<_>>().join(", ");
                 let detail = if missing.iter().any(|f| f.family == "CaskaydiaCove Nerd Font Mono") {

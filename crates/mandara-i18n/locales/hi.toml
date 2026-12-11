@@ -871,6 +871,7 @@
 "What the shell uses, live" = "शेल क्या उपयोग कर रहा है, लाइव"
 "When no task is running, draw a quiet dim light instead of leaving the pill empty" = "जब कोई कार्य न चले, खाली छोड़ने के बजाय एक शांत मंद प्रकाश बनाएँ"
 "Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)" = "यह किस किनारे पर रहता है; पावर डॉक दूसरा किनारा लेता है। ऑटो लोकेल का पालन करता है (अरबी के लिए दायां)"
+"Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language" = "यह किस किनारे पर रहता है; पावर डॉक दूसरे पर रहता है। ऑटो भाषा की पढ़ने की दिशा का पालन करता है"
 "Which limit the bar chip reports" = "बार कैप्सूल कौन-सी सीमा बताए"
 "Who is using your microphone, camera and screen" = "आपके माइक्रोफ़ोन, कैमरा और स्क्रीन का उपयोग कौन कर रहा है"
 "Wi-Fi, VPN, hotspot and Bluetooth devices" = "Wi-Fi, VPN, हॉटस्पॉट और ब्लूटूथ डिवाइस"
@@ -5915,6 +5916,7 @@
 # ── Clock panel calendar ──────────────────────────────────────
 "Day {n}" = "दिन {n}"
 "Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface" = "वे दिन जिन्हें कैलेंडर अलग दिखाता है; स्वचालित में शनिवार से शुरू होने वाले सप्ताह या अरबी इंटरफ़ेस के लिए शुक्रवार और शनिवार"
+"Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week" = "जो दिन कैलेंडर अलग दिखाता है; ऑटो शनिवार से शुरू होने वाले सप्ताह के लिए शुक्रवार और शनिवार चुनता है"
 "Friday" = "शुक्रवार"
 "Friday and Saturday" = "शुक्रवार और शनिवार"
 "In {n} days" = "{n} दिन में"
@@ -9970,6 +9972,7 @@
 # from #213 typography
 "kdeglobals General font keys" = "kdeglobals की General फ़ॉन्ट कुंजियाँ"
 "Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed" = "Inter, Alexandria और CaskaydiaCove Nerd Font Mono इंस्टॉल हैं"
+"CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed" = "CaskaydiaCove Nerd Font Mono, JetBrains Mono और Bangers इंस्टॉल हैं"
 "GTK 3 / 4 settings.ini and the GNOME interface font keys" = "GTK 3 / 4 settings.ini और GNOME इंटरफ़ेस फ़ॉन्ट कुंजियाँ"
 "Sans / serif / monospace aliases in ~/.config/fontconfig/conf.d" = "~/.config/fontconfig/conf.d में sans / serif / monospace उपनाम"
 "Web browsers" = "वेब ब्राउज़र"

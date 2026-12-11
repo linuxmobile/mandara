@@ -372,8 +372,7 @@ eval "$(cargo xtask sandbox env)"                 # the sandbox env for manual c
   (`xtask/src/sandbox/config.*.toml`).
 - **Screenshot setups:** the README's widget shots and
   the Looks come from `xtask/src/sandbox/setups/*.toml` too
-  (`widgets-desk`, `widgets-music`, `widgets-you`, `widgets-arabic`,
-  `looks`). Their wallpapers are made once in the sandbox with the
+  (`widgets-desk`, `widgets-music`, `widgets-you`, `looks`). Their wallpapers are made once in the sandbox with the
   wallpaper generator (`sandbox msg wallgen generate STYLE --palette P
   --seed S --size 2880x1620 --format png --no-apply`); each file names
   its style, palette and seed, so every shot has a wallpaper of its own.

@@ -2,7 +2,6 @@
 
 use chrono::{Datelike, Timelike};
 
-const WEEKDAYS_AR: [&str; 7] = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"];
 const ARABIC_DIGITS: [char; 10] = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
 pub fn hh_mm<T: Timelike>(t: &T) -> String {
@@ -88,11 +87,6 @@ pub fn long_date<T: Datelike>(d: &T) -> String {
     localized(d, mandara_i18n::t("%A, %-d %B %Y"))
 }
 
-/// Arabic weekday name.
-pub fn weekday_ar<T: Datelike>(d: &T) -> &'static str {
-    WEEKDAYS_AR[d.weekday().num_days_from_monday() as usize]
-}
-
 /// `s` with Eastern Arabic digits turned into Western ones.
 pub fn western_numerals(s: &str) -> String {
     s.chars().map(|c| ARABIC_DIGITS.iter().position(|d| *d == c).and_then(|i| char::from_digit(i as u32, 10)).unwrap_or(c)).collect()
@@ -123,7 +117,6 @@ mod tests {
         assert_eq!(seconds(&dt), "07");
         assert_eq!(short_date(&dt), "Tue 27 Oct");
         assert_eq!(long_date(&dt), "Tuesday, 27 October 2026");
-        assert_eq!(weekday_ar(&dt), "الثلاثاء");
         assert_eq!(western_numerals("١٢:٣٠"), "12:30");
     }
 

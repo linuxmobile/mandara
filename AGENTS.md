@@ -76,7 +76,7 @@ Zed's GPU-accelerated UI framework.
 | `crates/mandara-media`      | The pure-Rust video pipeline: WebM / IVF demuxing, AV1 decoding (rav1d), YUV conversion straight into caller buffers, the greeter's player, the desktop's frame stream and first / representative frames. No GUI types.                                                                                                                                                                                                                                                                                                           |
 | `crates/mandara-wallgen`    | The procedural wallpaper engine: twelve resolution-independent styles with generic parameter specs, OKLab palettes, recipes (TOML sidecars), deterministic row-parallel rendering, lossless WebP output through `mandara-webp` and seamless AV1 video loops through the recorder's `VideoSink`. No GUI types. The `wallpaper-generator` plugin (`crates/mandara-ui/src/plugins/wallpaper_generator.rs` and its folder: jobs, schedule, CLI) and Studio's generator (`crates/mandara-studio/src/app/wallgen_page.rs`) build on it. |
 | `crates/mandara-webp`       | A pure-Rust lossless WebP (VP8L) encoder with no dependencies: generated wallpapers (searching their dither period for back references) and the plugin icons embedded in the shell.                                                                                                                                                                                                                                                                                                                                               |
-| `crates/mandara-i18n`       | Localization: English-keyed catalogs for twenty-one languages (`locales/*.toml`), compiled into language packs (`.mlang`, `src/pack.rs`) that ship beside the binary and download on demand (`src/packs.rs`), and the coverage tests.                                                                                                                                                                                                                                                                                             |
+| `crates/mandara-i18n`       | Localization: English-keyed catalogs for eighteen languages (`locales/*.toml`), compiled into language packs (`.mlang`, `src/pack.rs`) that ship beside the binary and download on demand (`src/packs.rs`), and the coverage tests.                                                                                                                                                                                                                                                                                             |
 | `crates/mandara-install`    | `mandara install` / `uninstall`: per-distribution package tables and the package-manager abstraction.                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `crates/mandara-version`    | Build identity: component versions, content hashes, git revision, source fingerprint.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `vendor/gpui_wgpu`          | GPUI's wgpu renderer, vendored with Mandara's patches (GPU memory, fonts, colour emoji, Vulkan first, rounded clipping). Every change is listed in [`MANDARA-PATCHES.md`](vendor/gpui_wgpu/MANDARA-PATCHES.md) and marked `Mandara patch` in the source.                                                                                                                                                                                                                                                                          |
@@ -262,11 +262,10 @@ by tests.
 2. **Every user-visible string in every language.** Wrap text in
    `mandara_i18n::t` (static), `tf` (with `{placeholders}`) or `tr`
    (runtime keys), or mark it with `tk` for a later `tr`. English is the
-   key; add the translation to all twenty catalogs in
-   `crates/mandara-i18n/locales/`: `ar`, `bn`, `de`, `es`, `fa`, `fr`,
-   `hi`, `id`, `it`, `ja`, `ko`, `mr`, `pt`, `ru`, `sw`, `te`, `tr`, `ur`, `vi`
-   and `zh`. Keep placeholders intact, and one placeholder per
-   value.
+   key; add the translation to all seventeen catalogs in
+   `crates/mandara-i18n/locales/`: `bn`, `de`, `es`, `fr`, `hi`, `id`,
+   `it`, `ja`, `ko`, `mr`, `pt`, `ru`, `sw`, `te`, `tr`, `vi` and `zh`. Keep
+   placeholders intact, and one placeholder per value.
 3. **No magic numbers.** Anything a user could notice (sizes, spacing,
    radii, opacity, colours, delays, refresh intervals, thresholds) is a
    setting with a default and a bounded range. What stays fixed is a named
@@ -360,9 +359,12 @@ Mandara is design-first: it should never look like an unstyled toolkit.
   moves. Respect the **reduce motion** setting and the global spring and
   speed settings.
 - **Typography.** Tabular numerals (`fonts::tabular_nums`) on clocks,
-  percentages and counters so widths never jitter. Latin and Arabic are
-  both first-class (Inter, JetBrains Mono, Alexandria, Cairo).
-- **Right to left.** In Arabic the interface mirrors. Use the `Bidi`
+  percentages and counters so widths never jitter. Google Sans Flex is
+  the bundled interface face (JetBrains Mono for code); it and Unbounded
+  ship inside Mandara, so nothing has to be installed.
+- **Right to left text.** The interface is left to right in every language
+  (the Arabic-script languages were removed in this fork), but right-to-left
+  *content* still shapes and wraps correctly. Use the `Bidi`
   helpers (`crates/mandara-ui/src/bidi.rs`): `row` for reading order,
   `ltr_row` for things that stay left to right (times, key chords, media
   transport, charts), and `*_start` / `*_end` instead of left and right.
@@ -507,7 +509,7 @@ and examples with `.example(…)`; replies are JSON. It then shows up in
 
 Write the English text in a `t`, `tf`, `tr` or `tk` call, run
 `MANDARA_I18N_DUMP=1 cargo test -p mandara-i18n` once for the batch, add
-the translation to each of the twenty catalogs in
+the translation to each of the seventeen catalogs in
 `crates/mandara-i18n/locales/`, and let the final verification pass run
 `cargo test -p mandara-i18n`. Debug builds read the
 catalogs straight from the source tree; a release build only reads
@@ -545,8 +547,7 @@ in PLUGINS.md, with no exceptions:
   weight and tone; a title over plain text lines is a placeholder, not a
   design. Use tones, a small named spacing scale and a designed view for
   every loading, empty and error state.
-- **Polished in passes.** Structure, visual (light and dark, English and
-  Arabic), pixel, resources, code. Look at real sandbox screenshots of every
+- **Polished in passes.** Structure, visual (light and dark), pixel, resources, code. Look at real sandbox screenshots of every
   surface after each pass, and run every pass again whenever one changes
   something. Never report polish you didn't look at.
 - **Extremely light.** WebAssembly memory never shrinks, so keep peaks

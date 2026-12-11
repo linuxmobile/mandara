@@ -1297,6 +1297,7 @@
 "Days of screen time kept" = "화면 사용 시간 보관 일수"
 "Days since" = "지난 일수"
 "Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface" = "캘린더에서 구분 표시할 요일. 자동은 토요일 시작 주나 아랍어 인터페이스에서 금요일과 토요일을 선택합니다"
+"Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week" = "달력이 구분하는 요일; 자동은 토요일부터 시작하는 주에 대해 금요일과 토요일을 선택합니다"
 "Days until" = "남은 일수"
 "Days until (or since) a date" = "날짜까지 남은 일수 (또는 지난 일수)"
 "Dead" = "작동 불능"
@@ -5832,6 +5833,7 @@
 "Which container engine the panel talks to" = "패널이 통신할 컨테이너 엔진"
 "Which displays show the bar, dock, OSDs, notifications and wallpaper" = "바, Dock, OSD, 알림 및 배경화면을 표시할 디스플레이"
 "Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)" = "배치할 가장자리. 전원 Dock은 반대쪽에 놓입니다. 자동은 언어 설정을 따릅니다(아랍어는 오른쪽)"
+"Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language" = "어느 가장자리에 위치하는지; 전원 도크가 반대쪽을 차지합니다. 자동은 언어의 읽기 방향을 따릅니다"
 "Which servers listen on which ports, who can reach them, and a quick way to end them" = "어떤 서버가 어떤 포트에서 수신하는지, 누가 접근할 수 있는지, 빠르게 종료하는 방법"
 "Which units the panel shows when it opens" = "패널을 열 때 표시할 유닛"
 "Which windows" = "대상 창"
@@ -9725,6 +9727,7 @@
 # from #213 typography
 "kdeglobals General font keys" = "kdeglobals의 General 글꼴 키"
 "Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed" = "Inter, Alexandria, CaskaydiaCove Nerd Font Mono가 설치되어 있습니다"
+"CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed" = "CaskaydiaCove Nerd Font Mono, JetBrains Mono, Bangers가 설치되어 있습니다"
 "GTK 3 / 4 settings.ini and the GNOME interface font keys" = "GTK 3 / 4 settings.ini 및 GNOME 인터페이스 글꼴 키"
 "Sans / serif / monospace aliases in ~/.config/fontconfig/conf.d" = "~/.config/fontconfig/conf.d의 sans / serif / monospace 별칭"
 "Web browsers" = "웹 브라우저"

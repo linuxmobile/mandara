@@ -354,15 +354,15 @@ mod tests {
     fn builtin_labels_translate_when_the_card_is_rendered() {
         let def = catalog::builtin()
             .iter()
-            .find(|def| def.id == catalog::DEFAULT_THEME)
+            .find(|def| def.id == "night-citrine")
             .unwrap();
         let choice = Choice::from_def(def, true);
-        let arabic =
-            mandara_i18n::with_language(Some(mandara_i18n::Lang::Ar), || choice.localized_name());
-        assert_ne!(arabic, def.name);
+        let german =
+            mandara_i18n::with_language(Some(mandara_i18n::Lang::De), || choice.localized_name());
+        assert_ne!(german, def.name);
         assert_eq!(
-            arabic,
-            mandara_i18n::with_language(Some(mandara_i18n::Lang::Ar), || mandara_i18n::tr(
+            german,
+            mandara_i18n::with_language(Some(mandara_i18n::Lang::De), || mandara_i18n::tr(
                 &def.name
             ))
         );
@@ -383,7 +383,7 @@ mod tests {
             def.name = name.clone();
             let choice = Choice::from_def(&def, true);
             assert_eq!(
-                mandara_i18n::with_language(Some(mandara_i18n::Lang::Ar), || choice
+                mandara_i18n::with_language(Some(mandara_i18n::Lang::De), || choice
                     .localized_name()),
                 name
             );

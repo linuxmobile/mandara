@@ -47,8 +47,8 @@ const LOOKS: [StudioLookDef; 9] = [
         dark: true,
         components: ComponentPreset::Classic,
         frame: FrameDesign::Classic,
-        ui_font: "Inter",
-        display_font: "Alexandria",
+        ui_font: "Google Sans Flex",
+        display_font: "Google Sans Flex",
     },
     StudioLookDef {
         id: StudioLook::CupertinoGlass,
@@ -58,8 +58,8 @@ const LOOKS: [StudioLookDef; 9] = [
         dark: false,
         components: ComponentPreset::Minimal,
         frame: FrameDesign::Glass,
-        ui_font: "Inter",
-        display_font: "Inter",
+        ui_font: "Google Sans Flex",
+        display_font: "Google Sans Flex",
     },
     StudioLookDef {
         id: StudioLook::Yaru,
@@ -91,7 +91,7 @@ const LOOKS: [StudioLookDef; 9] = [
         dark: true,
         components: ComponentPreset::BrutalistSoft,
         frame: FrameDesign::Chassis,
-        ui_font: "Inter",
+        ui_font: "Google Sans Flex",
         display_font: "JetBrains Mono",
     },
     StudioLookDef {
@@ -102,7 +102,7 @@ const LOOKS: [StudioLookDef; 9] = [
         dark: false,
         components: ComponentPreset::Expressive,
         frame: FrameDesign::Comic,
-        ui_font: "Inter",
+        ui_font: "Google Sans Flex",
         display_font: "Bangers",
     },
     StudioLookDef {
@@ -113,7 +113,7 @@ const LOOKS: [StudioLookDef; 9] = [
         dark: false,
         components: ComponentPreset::Minimal,
         frame: FrameDesign::Editorial,
-        ui_font: "Inter",
+        ui_font: "Google Sans Flex",
         display_font: "DejaVu Serif",
     },
     StudioLookDef {
@@ -126,7 +126,7 @@ const LOOKS: [StudioLookDef; 9] = [
         dark: true,
         components: ComponentPreset::Minimal,
         frame: FrameDesign::Console,
-        ui_font: "Inter",
+        ui_font: "Google Sans Flex",
         display_font: "JetBrains Mono",
     },
     StudioLookDef {

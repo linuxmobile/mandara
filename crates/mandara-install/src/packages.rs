@@ -2,8 +2,8 @@
 //!
 //! * **run** — runtime libraries (always; a failure stops the install);
 //! * **build** — the toolchain for source builds (`--from-source` only);
-//! * **opt** — fonts (every interface language's script: Arabic, Persian
-//!   and Urdu, CJK, Devanagari, Bengali and Telugu; distributions that split Noto
+//! * **opt** — fonts (every interface language's script: CJK,
+//!   Devanagari, Bengali and Telugu; distributions that split Noto
 //!   by script list each one), desktop portals, extra Vulkan drivers,
 //!   colour emoji, icons, `xdg-utils`, Bash for imported app setup, and the
 //!   optional backup, Flatpak and filesystem-maintenance command-line tools;
@@ -36,11 +36,8 @@
 //! (sessions, which polkit tracks, and the login screen's power buttons
 //! through Mandara's polkit rule), BSDisks (UDisks2's interface) and
 //! PipeWire with its OSS plugin. greetd isn't packaged for FreeBSD yet
-//! (`docs/login-manager.md` builds it). Fonts: Alexandria and JetBrains
-//! Mono ship inside Mandara (JetBrains Mono's package is added too); Inter
-//! and Cairo have no package of their own, only inside `google-fonts`
-//! (1.1 GiB), which is left to the user: Arabic falls back to Alexandria
-//! and Noto Sans Arabic (`noto-sans-arabic`), Latin text to Alexandria.
+//! (`docs/login-manager.md` builds it). Fonts: Google Sans Flex and
+//! Unbounded ship inside Mandara (JetBrains Mono's package is added too).
 
 use crate::family::Family;
 
@@ -66,7 +63,7 @@ const GREETD_CAGE: &[&str] = &["greetd", "cage"];
 const ARCH: PackageSet = PackageSet {
     run: &["libxkbcommon", "wayland", "vulkan-icd-loader", "mesa", "fontconfig", "freetype2"],
     build: &["base-devel", "git", "curl", "pkgconf", "cmake"],
-    opt: &["restic", "flatpak", "btrfs-progs", "util-linux", "bash", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "noto-fonts", "noto-fonts-cjk", "inter-font", "ttf-jetbrains-mono", "pipewire-pulse", "pacman-contrib", "noto-fonts-emoji", "papirus-icon-theme", "xdg-utils"],
+    opt: &["restic", "flatpak", "btrfs-progs", "util-linux", "bash", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "noto-fonts", "noto-fonts-cjk", "ttf-jetbrains-mono", "pipewire-pulse", "pacman-contrib", "noto-fonts-emoji", "papirus-icon-theme", "xdg-utils"],
     svc: &["accountsservice", "geoclue", "sound-theme-freedesktop", "udisks2", "upower", "power-profiles-daemon", "i2c-tools", "networkmanager-openvpn", "pipewire", "wireplumber", "networkmanager", "bluez", "bluez-utils", "polkit", "gnome-keyring"],
     greeter: GREETD_CAGE,
 };
@@ -74,7 +71,7 @@ const ARCH: PackageSet = PackageSet {
 const DEBIAN: PackageSet = PackageSet {
     run: &["libxkbcommon0", "libwayland-client0", "libvulkan1", "mesa-vulkan-drivers", "libfontconfig1", "libfreetype6", "ca-certificates"],
     build: &["build-essential", "git", "curl", "pkg-config", "cmake", "libxkbcommon-dev", "libwayland-dev", "libfontconfig-dev", "libfreetype-dev"],
-    opt: &["restic", "flatpak", "btrfs-progs", "util-linux", "bash", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "fonts-noto-core", "fonts-noto-cjk", "fonts-inter", "fonts-jetbrains-mono", "pipewire-pulse", "fonts-noto-color-emoji", "papirus-icon-theme", "xdg-utils"],
+    opt: &["restic", "flatpak", "btrfs-progs", "util-linux", "bash", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "fonts-noto-core", "fonts-noto-cjk", "fonts-jetbrains-mono", "pipewire-pulse", "fonts-noto-color-emoji", "papirus-icon-theme", "xdg-utils"],
     svc: &["accountsservice", "geoclue-2.0", "sound-theme-freedesktop", "udisks2", "upower", "power-profiles-daemon", "i2c-tools", "network-manager-openvpn", "pipewire", "wireplumber", "network-manager", "bluez", "polkitd", "pkexec", "gnome-keyring", "libpam-gnome-keyring"],
     greeter: GREETD_CAGE,
 };
@@ -82,7 +79,7 @@ const DEBIAN: PackageSet = PackageSet {
 const FEDORA: PackageSet = PackageSet {
     run: &["libxkbcommon", "libwayland-client", "vulkan-loader", "mesa-vulkan-drivers", "fontconfig", "freetype"],
     build: &["gcc", "gcc-c++", "make", "git", "curl", "pkgconf-pkg-config", "cmake", "libxkbcommon-devel", "wayland-devel", "fontconfig-devel", "freetype-devel"],
-    opt: &["restic", "flatpak", "btrfs-progs", "util-linux", "bash", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "google-noto-sans-fonts", "google-noto-sans-arabic-fonts", "google-noto-sans-devanagari-fonts", "google-noto-sans-bengali-fonts", "google-noto-sans-telugu-fonts", "google-noto-sans-cjk-fonts", "rsms-inter-fonts", "jetbrains-mono-fonts", "pipewire-pulseaudio", "google-noto-color-emoji-fonts", "papirus-icon-theme", "xdg-utils"],
+    opt: &["restic", "flatpak", "btrfs-progs", "util-linux", "bash", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "google-noto-sans-fonts", "google-noto-sans-devanagari-fonts", "google-noto-sans-bengali-fonts", "google-noto-sans-telugu-fonts", "google-noto-sans-cjk-fonts", "jetbrains-mono-fonts", "pipewire-pulseaudio", "google-noto-color-emoji-fonts", "papirus-icon-theme", "xdg-utils"],
     svc: &["accountsservice", "geoclue2", "sound-theme-freedesktop", "udisks2", "upower", "power-profiles-daemon", "i2c-tools", "NetworkManager-openvpn", "pipewire", "wireplumber", "NetworkManager", "bluez", "polkit", "gnome-keyring", "gnome-keyring-pam"],
     greeter: GREETD_CAGE,
 };
@@ -90,7 +87,7 @@ const FEDORA: PackageSet = PackageSet {
 const SUSE: PackageSet = PackageSet {
     run: &["libxkbcommon0", "libwayland-client0", "libvulkan1", "Mesa-vulkan-device-select", "fontconfig", "libfreetype6"],
     build: &["gcc", "gcc-c++", "make", "git", "curl", "pkgconf", "cmake", "libxkbcommon-devel", "wayland-devel", "fontconfig-devel", "freetype2-devel"],
-    opt: &["restic", "flatpak", "btrfsprogs", "util-linux", "bash", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "google-noto-sans-fonts", "noto-sans-arabic-fonts", "noto-sans-devanagari-fonts", "noto-sans-bengali-fonts", "noto-sans-telugu-fonts", "noto-sans-cjk-fonts", "inter-fonts", "jetbrains-mono-fonts", "pipewire-pulseaudio", "libvulkan_radeon", "libvulkan_intel", "noto-coloremoji-fonts", "papirus-icon-theme", "xdg-utils"],
+    opt: &["restic", "flatpak", "btrfsprogs", "util-linux", "bash", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "google-noto-sans-fonts", "noto-sans-devanagari-fonts", "noto-sans-bengali-fonts", "noto-sans-telugu-fonts", "noto-sans-cjk-fonts", "jetbrains-mono-fonts", "pipewire-pulseaudio", "libvulkan_radeon", "libvulkan_intel", "noto-coloremoji-fonts", "papirus-icon-theme", "xdg-utils"],
     svc: &["accountsservice", "geoclue2", "sound-theme-freedesktop", "udisks2", "upower", "power-profiles-daemon", "i2c-tools", "NetworkManager-openvpn", "pipewire", "wireplumber", "NetworkManager", "bluez", "polkit", "gnome-keyring", "gnome-keyring-pam"],
     greeter: GREETD_CAGE,
 };
@@ -99,7 +96,7 @@ const SUSE: PackageSet = PackageSet {
 const VOID: PackageSet = PackageSet {
     run: &["libxkbcommon", "wayland", "vulkan-loader", "mesa-dri", "fontconfig", "freetype"],
     build: &["base-devel", "git", "curl", "pkg-config", "cmake", "libxkbcommon-devel", "wayland-devel", "fontconfig-devel", "freetype-devel"],
-    opt: &["restic", "flatpak", "btrfs-progs", "util-linux", "bash", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "noto-fonts-ttf", "noto-fonts-cjk", "font-inter", "font-jetbrains-mono", "mesa-vulkan-radeon", "mesa-vulkan-intel", "noto-fonts-emoji", "papirus-icon-theme", "xdg-utils"],
+    opt: &["restic", "flatpak", "btrfs-progs", "util-linux", "bash", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "noto-fonts-ttf", "noto-fonts-cjk", "font-jetbrains-mono", "mesa-vulkan-radeon", "mesa-vulkan-intel", "noto-fonts-emoji", "papirus-icon-theme", "xdg-utils"],
     svc: &["accountsservice", "geoclue2", "sound-theme-freedesktop", "udisks2", "upower", "power-profiles-daemon", "i2c-tools", "NetworkManager-openvpn", "pipewire", "wireplumber", "NetworkManager", "bluez", "polkit", "gnome-keyring"],
     greeter: GREETD_CAGE,
 };
@@ -107,7 +104,7 @@ const VOID: PackageSet = PackageSet {
 const ALPINE: PackageSet = PackageSet {
     run: &["libxkbcommon", "wayland-libs-client", "vulkan-loader", "mesa-dri-gallium", "fontconfig", "freetype"],
     build: &["build-base", "git", "curl", "pkgconf", "cmake", "libxkbcommon-dev", "wayland-dev", "fontconfig-dev", "freetype-dev"],
-    opt: &["restic", "flatpak", "btrfs-progs", "fstrim", "bash", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "font-noto", "font-noto-arabic", "font-noto-devanagari", "font-noto-bengali", "font-noto-telugu", "font-noto-cjk", "font-inter", "font-jetbrains-mono", "mesa-vulkan-ati", "mesa-vulkan-intel", "pipewire-pulse", "font-noto-emoji", "papirus-icon-theme", "xdg-utils"],
+    opt: &["restic", "flatpak", "btrfs-progs", "fstrim", "bash", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "font-noto", "font-noto-devanagari", "font-noto-bengali", "font-noto-telugu", "font-noto-cjk", "font-jetbrains-mono", "mesa-vulkan-ati", "mesa-vulkan-intel", "pipewire-pulse", "font-noto-emoji", "papirus-icon-theme", "xdg-utils"],
     svc: &["accountsservice", "geoclue", "sound-theme-freedesktop", "udisks2", "upower", "power-profiles-daemon", "i2c-tools", "networkmanager-openvpn", "pipewire", "wireplumber", "networkmanager", "bluez", "polkit", "gnome-keyring"],
     greeter: GREETD_CAGE,
 };
@@ -115,7 +112,7 @@ const ALPINE: PackageSet = PackageSet {
 const GENTOO: PackageSet = PackageSet {
     run: &["x11-libs/libxkbcommon", "dev-libs/wayland", "media-libs/vulkan-loader", "media-libs/mesa", "media-libs/fontconfig", "media-libs/freetype"],
     build: &["dev-vcs/git", "net-misc/curl", "virtual/pkgconfig", "dev-build/cmake"],
-    opt: &["app-backup/restic", "sys-apps/flatpak", "sys-fs/btrfs-progs", "sys-apps/util-linux", "app-shells/bash", "sys-apps/xdg-desktop-portal", "sys-apps/xdg-desktop-portal-gtk", "media-fonts/noto", "media-fonts/noto-cjk", "media-fonts/inter", "media-fonts/jetbrains-mono", "media-fonts/noto-emoji", "x11-themes/papirus-icon-theme", "x11-misc/xdg-utils"],
+    opt: &["app-backup/restic", "sys-apps/flatpak", "sys-fs/btrfs-progs", "sys-apps/util-linux", "app-shells/bash", "sys-apps/xdg-desktop-portal", "sys-apps/xdg-desktop-portal-gtk", "media-fonts/noto", "media-fonts/noto-cjk", "media-fonts/jetbrains-mono", "media-fonts/noto-emoji", "x11-themes/papirus-icon-theme", "x11-misc/xdg-utils"],
     svc: &[
         "sys-apps/accountsservice",
         "app-misc/geoclue",
@@ -139,7 +136,7 @@ const GENTOO: PackageSet = PackageSet {
 const SOLUS: PackageSet = PackageSet {
     run: &["libxkbcommon", "wayland", "vulkan", "mesalib", "fontconfig", "freetype2"],
     build: &["git", "curl", "pkgconf", "cmake", "libxkbcommon-devel", "wayland-devel", "fontconfig-devel", "freetype2-devel"],
-    opt: &["restic", "flatpak", "btrfs-progs", "util-linux", "bash", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "noto-sans-ttf", "inter", "jetbrains-mono", "noto-emoji", "papirus-icon-theme", "xdg-utils"],
+    opt: &["restic", "flatpak", "btrfs-progs", "util-linux", "bash", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "noto-sans-ttf", "jetbrains-mono", "noto-emoji", "papirus-icon-theme", "xdg-utils"],
     svc: &["accountsservice", "geoclue", "sound-theme-freedesktop", "udisks2", "upower", "power-profiles-daemon", "i2c-tools", "networkmanager-openvpn", "pipewire", "wireplumber", "networkmanager", "bluez", "polkit", "gnome-keyring"],
     greeter: &[],
 };
@@ -153,7 +150,6 @@ const FREEBSD: PackageSet = PackageSet {
         "xdg-desktop-portal",
         "xdg-desktop-portal-gtk",
         "noto-basic",
-        "noto-sans-arabic",
         "noto-sans-devanagari",
         "noto-sans-bengali",
         "noto-sans-telugu",
@@ -405,7 +401,7 @@ mod tests {
         for absent in ["networkmanager", "bluez", "udisks2", "power-profiles-daemon", "greetd"] {
             assert!(s.groups().iter().all(|(_, pkgs)| !pkgs.iter().any(|p| p.to_ascii_lowercase().contains(absent))), "freebsd has no {absent} package");
         }
-        for want in ["xdg-desktop-portal", "papirus-icon-theme", "xdg-utils", "noto-emoji", "noto-sans-arabic"] {
+        for want in ["xdg-desktop-portal", "papirus-icon-theme", "xdg-utils", "noto-emoji", "noto-basic"] {
             assert!(s.opt.contains(&want), "freebsd: opt lacks {want}");
         }
         assert_eq!(s.greeter, ["cage"], "greetd isn't packaged for FreeBSD");

@@ -871,6 +871,7 @@
 "What the shell uses, live" = "Shell 正在使用的资源，实时显示"
 "When no task is running, draw a quiet dim light instead of leaving the pill empty" = "没有任务在运行时，绘制一盏安静的暗光，而不是让胶囊空白"
 "Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)" = "所在的屏幕边缘；电源栏位于另一侧。“自动”跟随区域设置（阿拉伯语为右侧）"
+"Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language" = "它位于哪条边；电源坞占用另一条。自动跟随语言的阅读方向"
 "Which limit the bar chip reports" = "栏胶囊显示哪个上限"
 "Who is using your microphone, camera and screen" = "谁在使用你的麦克风、摄像头和屏幕"
 "Wi-Fi, VPN, hotspot and Bluetooth devices" = "Wi-Fi、VPN、热点和蓝牙设备"
@@ -5909,6 +5910,7 @@
 # ── Clock panel calendar ──────────────────────────────────────
 "Day {n}" = "第 {n} 天"
 "Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface" = "日历中区分显示的日子；自动模式下，若一周从周六开始或界面为阿拉伯语，则为周五和周六"
+"Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week" = "日历特别标出的日子；自动为以周六开头的周选择周五和周六"
 "Friday" = "周五"
 "Friday and Saturday" = "周五和周六"
 "In {n} days" = "{n} 天后"
@@ -9963,6 +9965,7 @@
 # from #213 typography
 "kdeglobals General font keys" = "kdeglobals 的 General 字体键"
 "Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed" = "Inter、Alexandria 和 CaskaydiaCove Nerd Font Mono 已安装"
+"CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed" = "CaskaydiaCove Nerd Font Mono、JetBrains Mono 和 Bangers 已安装"
 "GTK 3 / 4 settings.ini and the GNOME interface font keys" = "GTK 3 / 4 的 settings.ini 与 GNOME 界面字体键"
 "Sans / serif / monospace aliases in ~/.config/fontconfig/conf.d" = "~/.config/fontconfig/conf.d 中的 sans / serif / monospace 别名"
 "Web browsers" = "网页浏览器"

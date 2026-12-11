@@ -39,7 +39,7 @@ in
       example = literalExpression ''
         {
           bar.height = 30;
-          typography.ui_font = "Inter";
+          typography.ui_font = "Google Sans Flex";
         }
       '';
       description = ''

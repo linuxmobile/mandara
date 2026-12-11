@@ -877,6 +877,7 @@
 "What the shell uses, live" = "Những gì shell đang dùng, trực tiếp"
 "When no task is running, draw a quiet dim light instead of leaving the pill empty" = "Khi không có tác vụ nào đang chạy, vẽ một đèn mờ nhẹ thay vì để viên trống"
 "Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)" = "Nằm ở mép nào; dock nguồn lấy mép kia. Tự động theo ngôn ngữ (bên phải với tiếng Ả Rập)"
+"Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language" = "Nó nằm ở cạnh nào; dock nguồn điện lấy cạnh còn lại. Tự động theo chiều đọc của ngôn ngữ"
 "Which limit the bar chip reports" = "Hạn mức nào viên nang trên thanh hiển thị"
 "Who is using your microphone, camera and screen" = "Ai đang dùng micrô, camera và màn hình của bạn"
 "Wi-Fi, VPN, hotspot and Bluetooth devices" = "Wi-Fi, VPN, điểm phát sóng và thiết bị Bluetooth"
@@ -5855,6 +5856,7 @@
 "Number" = "Số"
 "Day {n}" = "Ngày {n}"
 "Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface" = "Các ngày lịch tách riêng; automatic chọn thứ Sáu và thứ Bảy khi tuần bắt đầu thứ Bảy hoặc giao diện tiếng Ả Rập"
+"Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week" = "Những ngày lịch đánh dấu riêng; tự động chọn Thứ Sáu và Thứ Bảy cho tuần bắt đầu vào Thứ Bảy"
 "Friday" = "Thứ Sáu"
 "Friday and Saturday" = "Thứ Sáu và thứ Bảy"
 "In {n} days" = "Sau {n} ngày"
@@ -9655,6 +9657,7 @@
 # from #213 typography
 "kdeglobals General font keys" = "Các khóa phông General trong kdeglobals"
 "Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed" = "Inter, Alexandria và CaskaydiaCove Nerd Font Mono đã được cài"
+"CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed" = "CaskaydiaCove Nerd Font Mono, JetBrains Mono và Bangers đã được cài đặt"
 "GTK 3 / 4 settings.ini and the GNOME interface font keys" = "settings.ini của GTK 3 / 4 và các khóa phông giao diện GNOME"
 "Sans / serif / monospace aliases in ~/.config/fontconfig/conf.d" = "Bí danh sans / serif / monospace trong ~/.config/fontconfig/conf.d"
 "Web browsers" = "Trình duyệt web"

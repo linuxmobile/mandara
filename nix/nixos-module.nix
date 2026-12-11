@@ -52,10 +52,9 @@ in
       type = types.bool;
       default = true;
       description = ''
-        Install the fonts Mandara's defaults use: Inter, JetBrains Mono, Noto
-        (Arabic and other scripts, CJK) and Noto Color Emoji. The Alexandria
-        and Cairo display fonts are Google Fonts; add them with
-        `fonts.packages = [ (pkgs.google-fonts.override { fonts = [ "Alexandria" "Cairo" ]; }) ];`.
+        Install the fonts Mandara's defaults use: JetBrains Mono, Noto
+        (other scripts, CJK) and Noto Color Emoji. The interface and display
+        faces (Google Sans Flex, Unbounded) ship inside Mandara itself.
       '';
     };
 
@@ -154,7 +153,6 @@ in
 
     (mkIf cfg.fonts.enable {
       fonts.packages = with pkgs; [
-        inter
         jetbrains-mono
         noto-fonts
         noto-fonts-cjk-sans

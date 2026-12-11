@@ -95,7 +95,7 @@ Every Studio page reads like a short table of contents. Related settings sit tog
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="screenshots/looks-dark.webp"/>
     <source media="(prefers-color-scheme: light)" srcset="screenshots/looks-light.webp"/>
-    <img src="screenshots/looks-light.webp" alt="The six Looks, each on a wallpaper of its own: Corniche Dusk (glass pills and a stacked-digits clock over a rose sunset), Pharos Ink (a hairline bar over ink contours), Montaza Crimson (an Arabic clock over a red and amber glow), Qaitbay Forest (a giant stacked clock over green hills), Anfushi Wave (a glowing wave over layered sea) and Night Frame (a side bar framing the northern lights), in dark mode or light mode to match your page" width="100%"/>
+    <img src="screenshots/looks-light.webp" alt="The six Looks, each on a wallpaper of its own: Corniche Dusk (glass pills and a stacked-digits clock over a rose sunset), Pharos Ink (a hairline bar over ink contours), Montaza Crimson (a calligraphy clock over a red and amber glow), Qaitbay Forest (a giant stacked clock over green hills), Anfushi Wave (a glowing wave over layered sea) and Night Frame (a side bar framing the northern lights), in dark mode or light mode to match your page" width="100%"/>
   </picture>
   <br/>
   <sub>The six Looks, one click each in Studio → Themes.</sub>
@@ -111,7 +111,7 @@ Your own setup is saved first. **Restore my look** brings it back in one click. 
 <td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/look-pharos-ink-light.webp"/><img src="screenshots/look-pharos-ink.webp" alt="Pharos Ink over ink contour lines: a hairline bar with mini stats, a greeting clock and a calendar card" width="100%"/></picture><br/><sub><b>Pharos Ink</b></sub></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/look-montaza-crimson-light.webp"/><img src="screenshots/look-montaza-crimson.webp" alt="Montaza Crimson over a red and amber glow: an island bar, an Arabic-numeral clock, vertical Arabic type and framed bars" width="100%"/></picture><br/><sub><b>Montaza Crimson</b></sub></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/look-montaza-crimson-light.webp"/><img src="screenshots/look-montaza-crimson.webp" alt="Montaza Crimson over a red and amber glow: an island bar, a framed clock and framed bars" width="100%"/></picture><br/><sub><b>Montaza Crimson</b></sub></td>
 <td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/look-qaitbay-forest-light.webp"/><img src="screenshots/look-qaitbay-forest.webp" alt="Qaitbay Forest over green hills under the moon: an edge bar, a giant stacked clock and the dock media chip" width="100%"/></picture><br/><sub><b>Qaitbay Forest</b></sub></td>
 </tr>
 <tr>
@@ -175,9 +175,6 @@ Add widgets in **Studio → Desktop → Widgets → Add a widget**. Clock famili
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="screenshots/widgets-you.webp" alt="Digit tiles, the year in dots, a profile card on a squircle with a hard shadow, wavy gauges, quick toggles and a volume slider" width="100%"/><br/><sub><b>You</b>: a profile card, toggles and sliders</sub></td>
-</tr>
-<tr>
-<td colspan="2" align="center"><img src="screenshots/widgets-arabic.webp" alt="A dot-matrix clock, an analog clock, a month calendar, the weather in words, a countdown and a date tile on a scalloped plate, all in Arabic" width="100%"/><br/><sub><b>Language</b>: Arabic day and month names, reading right to left</sub></td>
 </tr>
 </table>
 

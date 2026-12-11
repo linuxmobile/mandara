@@ -41,48 +41,48 @@ fn packs_are_found_validated_and_swapped_in() {
     });
 
     // No pack: English, and the hook runs once however often it's asked.
-    assert_eq!(t_in(Lang::Ar, "Settings"), "Settings");
-    assert_eq!(tr_in(Lang::Ar, "Settings"), "Settings");
-    assert!(!packs::is_available(Lang::Ar));
-    assert_eq!(*missing.lock().unwrap(), vec![Lang::Ar]);
+    assert_eq!(t_in(Lang::Es, "Settings"), "Settings");
+    assert_eq!(tr_in(Lang::Es, "Settings"), "Settings");
+    assert!(!packs::is_available(Lang::Es));
+    assert_eq!(*missing.lock().unwrap(), vec![Lang::Es]);
     // Until the pack is in, the interface is English in every way (layout
-    // direction, dates), though Arabic stays the language asked for.
-    mandara_i18n::set_language(Lang::Ar);
-    assert_eq!((mandara_i18n::language(), mandara_i18n::requested_language()), (Lang::En, Lang::Ar));
-    assert!(!packs::reload(Lang::Ar), "nothing to load yet");
+    // direction, dates), though Spanish stays the language asked for.
+    mandara_i18n::set_language(Lang::Es);
+    assert_eq!((mandara_i18n::language(), mandara_i18n::requested_language()), (Lang::En, Lang::Es));
+    assert!(!packs::reload(Lang::Es), "nothing to load yet");
     assert_eq!(loaded.load(Ordering::SeqCst), 0);
 
     // A pack for another version, a damaged one and another language's are
     // all ignored.
     let dir = packs::user_dir(version);
     let other = packs::user_dir("0.0.1");
-    let ar = mandara_i18n::compile(Lang::Ar, version, &source(Lang::Ar)).unwrap();
-    packs::install(Lang::Ar, "0.0.1", &mandara_i18n::compile(Lang::Ar, "0.0.1", &source(Lang::Ar)).unwrap(), &other).unwrap();
-    assert!(packs::install(Lang::Ar, version, &ar[..ar.len() - 1], &dir).is_err(), "install refuses a truncated pack");
+    let es_pack = mandara_i18n::compile(Lang::Es, version, &source(Lang::Es)).unwrap();
+    packs::install(Lang::Es, "0.0.1", &mandara_i18n::compile(Lang::Es, "0.0.1", &source(Lang::Es)).unwrap(), &other).unwrap();
+    assert!(packs::install(Lang::Es, version, &es_pack[..es_pack.len() - 1], &dir).is_err(), "install refuses a truncated pack");
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("ar.mlang"), &ar[..ar.len() / 2]).unwrap();
-    assert!(!packs::reload(Lang::Ar), "a truncated pack is ignored");
-    std::fs::write(dir.join("ar.mlang"), mandara_i18n::compile(Lang::Fa, version, &source(Lang::Fa)).unwrap()).unwrap();
-    assert!(!packs::reload(Lang::Ar), "Persian under Arabic's name is ignored");
-    assert_eq!(t_in(Lang::Ar, "Settings"), "Settings");
+    std::fs::write(dir.join("es.mlang"), &es_pack[..es_pack.len() / 2]).unwrap();
+    assert!(!packs::reload(Lang::Es), "a truncated pack is ignored");
+    std::fs::write(dir.join("es.mlang"), mandara_i18n::compile(Lang::Fr, version, &source(Lang::Fr)).unwrap()).unwrap();
+    assert!(!packs::reload(Lang::Es), "French under Spanish's name is ignored");
+    assert_eq!(t_in(Lang::Es, "Settings"), "Settings");
 
     // The right pack: loaded, swapped in, announced.
-    let path = packs::install(Lang::Ar, version, &ar, &dir).unwrap();
-    assert!(packs::reload(Lang::Ar));
+    let path = packs::install(Lang::Es, version, &es_pack, &dir).unwrap();
+    assert!(packs::reload(Lang::Es));
     assert_eq!(loaded.load(Ordering::SeqCst), 1);
-    assert_eq!(packs::loaded_from(Lang::Ar), Some(path.clone()));
-    assert_eq!(mandara_i18n::language(), Lang::Ar, "the pack is in: Arabic, right to left");
-    assert_eq!(mandara_i18n::t("Settings"), "الإعدادات");
-    let before = t_in(Lang::Ar, "Settings");
-    assert_eq!(before, "الإعدادات");
+    assert_eq!(packs::loaded_from(Lang::Es), Some(path.clone()));
+    assert_eq!(mandara_i18n::language(), Lang::Es, "the pack is in: Spanish");
+    assert_eq!(mandara_i18n::t("Settings"), "Ajustes");
+    let before = t_in(Lang::Es, "Settings");
+    assert_eq!(before, "Ajustes");
     // Several keys may share a translation; any of them translates back.
-    with_language(Some(Lang::Ar), || assert_eq!(tr_in(Lang::Ar, &untranslate("الإعدادات")), "الإعدادات"));
+    with_language(Some(Lang::Es), || assert_eq!(tr_in(Lang::Es, &untranslate("Ajustes")), "Ajustes"));
 
     // Replacing the file under a live mapping is a rename: strings handed
     // out before stay readable, and a reload serves the new file.
-    packs::install(Lang::Ar, version, &ar, &dir).unwrap();
-    assert!(packs::reload(Lang::Ar));
-    assert_eq!(before, "الإعدادات");
+    packs::install(Lang::Es, version, &es_pack, &dir).unwrap();
+    assert!(packs::reload(Lang::Es));
+    assert_eq!(before, "Ajustes");
 
     // Pruning keeps the versions asked for.
     let removed = packs::prune(&[version]);
@@ -93,11 +93,11 @@ fn packs_are_found_validated_and_swapped_in() {
     let system = home.path().join("system").join(packs::DIR).join(version);
     packs::install(Lang::De, version, &mandara_i18n::compile(Lang::De, version, &source(Lang::De)).unwrap(), &system).unwrap();
     assert_eq!(t_in(Lang::De, "Settings"), "Einstellungen");
-    assert_eq!(*missing.lock().unwrap(), vec![Lang::Ar], "German was found, not missing");
+    assert_eq!(*missing.lock().unwrap(), vec![Lang::Es], "German was found, not missing");
 }
 
 /// `t()` on a pack against the old parsed catalog (a `HashMap<Box<str>,
-/// Box<str>>`), over every Arabic key in a shuffled order, best of several
+/// Box<str>>`), over every Spanish key in a shuffled order, best of several
 /// rounds. Release numbers are what count:
 /// `cargo test --release -p mandara-i18n --test packs -- --ignored --nocapture`.
 #[test]
@@ -106,10 +106,10 @@ fn lookup_speed() {
     const ROUNDS: usize = 20;
     const HOT_KEYS: usize = 200;
     const HOT_REPEAT: usize = 50;
-    let text = source(Lang::Ar);
+    let text = source(Lang::Es);
     let catalog = Catalog::parse(&text).unwrap();
-    let bytes = mandara_i18n::pack::build(Lang::Ar, "bench", catalog.iter()).unwrap();
-    let pack = mandara_i18n::pack::Pack::parse(&bytes, "bench", Lang::Ar).unwrap();
+    let bytes = mandara_i18n::pack::build(Lang::Es, "bench", catalog.iter()).unwrap();
+    let pack = mandara_i18n::pack::Pack::parse(&bytes, "bench", Lang::Es).unwrap();
     // Keys of their own, as the code's string literals are: looking a map's
     // own key up would compare it with itself, already in cache.
     let owned: Vec<String> = catalog.keys().map(str::to_string).collect();
@@ -163,7 +163,7 @@ fn lookup_speed() {
     let _ = std::hint::black_box(Catalog::parse(&text).unwrap());
     let parse_ms = parse.elapsed().as_secs_f64() * 1e3;
     let check = std::time::Instant::now();
-    let _ = std::hint::black_box(mandara_i18n::pack::Pack::parse(&bytes, "bench", Lang::Ar).unwrap());
+    let _ = std::hint::black_box(mandara_i18n::pack::Pack::parse(&bytes, "bench", Lang::Es).unwrap());
     let check_ms = check.elapsed().as_secs_f64() * 1e3;
     println!("{} keys: HashMap {map_ns:.1} ns/lookup, pack {pack_ns:.1} ns/lookup; load: TOML parse {parse_ms:.2} ms, pack validation {check_ms:.3} ms ({} bytes)", keys.len(), bytes.len());
 }
@@ -172,14 +172,14 @@ fn lookup_speed() {
 fn a_pack_overwritten_in_place_after_loading_cannot_fault_readers() {
     let dir = tempfile::tempdir().unwrap();
     let version = packs::running_version();
-    let bytes = mandara_i18n::compile(Lang::Ar, version, &source(Lang::Ar)).unwrap();
-    let path = dir.path().join("ar.mlang");
+    let bytes = mandara_i18n::compile(Lang::Es, version, &source(Lang::Es)).unwrap();
+    let path = dir.path().join("es.mlang");
     std::fs::write(&path, &bytes).unwrap();
-    let pack = packs::open(&path, version, Lang::Ar).unwrap();
+    let pack = packs::open(&path, version, Lang::Es).unwrap();
     let key = pack.iter().next().map(|(k, v)| (k.to_string(), v.to_string())).unwrap();
     // A `cp` onto the pack truncates it under a live reader; a mapped file
     // would deliver SIGBUS on the next lookup.
     std::fs::File::create(&path).unwrap();
     assert_eq!(pack.get(&key.0), Some(key.1.as_str()));
-    assert!(packs::open(&path, version, Lang::Ar).is_err(), "the truncated file itself is rejected");
+    assert!(packs::open(&path, version, Lang::Es).is_err(), "the truncated file itself is rejected");
 }

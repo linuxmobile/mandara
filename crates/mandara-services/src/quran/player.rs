@@ -712,8 +712,8 @@ mod tests {
                 let _ = tx.send(error);
             }
         });
-        player.start(vec![1], "test", None, mandara_i18n::Lang::Ar);
-        assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), "ar");
+        player.start(vec![1], "test", None, mandara_i18n::Lang::De);
+        assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), "de");
         assert_eq!(player.snapshot().status, Status::Stopped);
     }
 

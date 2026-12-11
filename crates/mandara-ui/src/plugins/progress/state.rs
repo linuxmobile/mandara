@@ -98,7 +98,7 @@ mod tests {
             assert_eq!(TaskState::Done.color(1, &palette), palette.success_emerald);
             assert_eq!(TaskState::Failed.color(1, &palette), palette.urgent_coral);
         }
-        for language in [Lang::En, Lang::Ar] {
+        for language in [Lang::En, Lang::De] {
             let _language = scoped(Some(language));
             assert_eq!(state.label(STALL_AFTER_MS), t_in(language, "Running"));
             assert_eq!(state.label(STALL_AFTER_MS + 1), t_in(language, "Stalled"));

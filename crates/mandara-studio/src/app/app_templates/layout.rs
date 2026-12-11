@@ -22,29 +22,8 @@ mod tests {
     use mandara_i18n::{Lang, scoped};
 
     #[test]
-    fn control_layout_and_paging_follow_each_interfaces_reading_direction() {
-        for (language, direction, icons) in [
-            (
-                Lang::En,
-                FlexDirection::Row,
-                ["chevron-left", "chevron-right"],
-            ),
-            (
-                Lang::Ar,
-                FlexDirection::RowReverse,
-                ["chevron-right", "chevron-left"],
-            ),
-            (
-                Lang::Fa,
-                FlexDirection::RowReverse,
-                ["chevron-right", "chevron-left"],
-            ),
-            (
-                Lang::Ur,
-                FlexDirection::RowReverse,
-                ["chevron-right", "chevron-left"],
-            ),
-        ] {
+    fn control_layout_and_paging_are_left_to_right() {
+        let (language, direction, icons) = (Lang::En, FlexDirection::Row, ["chevron-left", "chevron-right"]); {
             let _language = scoped(Some(language));
             let mut row = controls_row();
             assert_eq!(row.style().flex_direction, Some(direction));

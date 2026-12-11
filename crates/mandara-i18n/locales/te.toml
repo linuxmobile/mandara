@@ -877,6 +877,7 @@
 "What the shell uses, live" = "షెల్ ఏమి వాడుతోంది, ప్రత్యక్షంగా"
 "When no task is running, draw a quiet dim light instead of leaving the pill empty" = "ఏ పనీ నడవనప్పుడు, పిల్ ఖాళీగా వదిలే బదులు నిశ్శబ్ద మసక కాంతి వేయండి"
 "Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)" = "అది ఏ అంచున ఉంటుంది; పవర్ డాక్ మరోది తీసుకుంటుంది. స్వయం లొకేల్‌ను అనుసరిస్తుంది (అరబిక్‌కు కుడి)"
+"Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language" = "ఇది ఏ అంచున ఉంటుంది; పవర్ డాక్ మరొకదాన్ని తీసుకుంటుంది. ఆటో భాష యొక్క చదివే దిశను అనుసరిస్తుంది"
 "Which limit the bar chip reports" = "బార్ క్యాప్సూల్ ఏ పరిమితిని చూపించాలి"
 "Who is using your microphone, camera and screen" = "మీ మైక్రోఫోన్, కెమెరా మరియు స్క్రీన్‌ను ఎవరు వాడుతున్నారు"
 "Wi-Fi, VPN, hotspot and Bluetooth devices" = "Wi-Fi, VPN, హాట్‌స్పాట్ మరియు బ్లూటూత్ పరికరాలు"
@@ -5855,6 +5856,7 @@
 "Number" = "సంఖ్య"
 "Day {n}" = "రోజు {n}"
 "Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface" = "క్యాలెండర్ వేరు చేసే రోజులు; స్వయం శనివారం-మొదటి వారానికి లేదా అరబిక్ ఇంటర్‌ఫేస్‌కు శుక్రవారం మరియు శనివారం ఎంచుకుంటుంది"
+"Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week" = "క్యాలెండర్ వేరుగా చూపే రోజులు; ఆటో శనివారం ప్రారంభమయ్యే వారానికి శుక్రవారం మరియు శనివారం ఎంచుకుంటుంది"
 "Friday" = "శుక్రవారం"
 "Friday and Saturday" = "శుక్రవారం మరియు శనివారం"
 "In {n} days" = "{n} రోజుల్లో"
@@ -9656,6 +9658,7 @@
 # from #213 typography
 "kdeglobals General font keys" = "kdeglobals లోని General ఫాంట్ కీలు"
 "Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed" = "Inter, Alexandria మరియు CaskaydiaCove Nerd Font Mono స్థాపించబడ్డాయి"
+"CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed" = "CaskaydiaCove Nerd Font Mono, JetBrains Mono మరియు Bangers ఇన్‌స్టాల్ చేయబడ్డాయి"
 "GTK 3 / 4 settings.ini and the GNOME interface font keys" = "GTK 3 / 4 settings.ini మరియు GNOME ఇంటర్‌ఫేస్ ఫాంట్ కీలు"
 "Sans / serif / monospace aliases in ~/.config/fontconfig/conf.d" = "~/.config/fontconfig/conf.d లో sans / serif / monospace అలియాస్‌లు"
 "Web browsers" = "వెబ్ బ్రౌజర్‌లు"

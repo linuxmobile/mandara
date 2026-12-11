@@ -526,9 +526,6 @@ const ACTIVE_WINDOW_WIDTH_STEP: f64 = 20.0;
 const LOCALES: &[(&str, &str)] = &[
     ("auto", tk("System")),
     ("english", "English"),
-    ("arabic", "العربية"),
-    ("persian", "فارسی"),
-    ("urdu", "اردو"),
     ("spanish", "Español"),
     ("french", "Français"),
     ("portuguese", "Português"),
@@ -821,7 +818,7 @@ fn build() -> Vec<Setting> {
         s(Bars, tk("Clock"), "/bar/show_seconds", tk("Show seconds"), tk("Seconds in the bar clock"), Toggle),
         // Sidebar
         s(Bars, tk("Behaviour"), "/sidebar/enabled", tk("Enable sidebar"), tk("The edge drawer with quick settings and cards"), Toggle),
-        s(Bars, tk("Behaviour"), "/sidebar/side", tk("Side"), tk("Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)"), Choice(const { &[("auto", tk("Auto")), ("left", tk("Left")), ("right", tk("Right"))] })),
+        s(Bars, tk("Behaviour"), "/sidebar/side", tk("Side"), tk("Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language"), Choice(const { &[("auto", tk("Auto")), ("left", tk("Left")), ("right", tk("Right"))] })),
         s(Bars, tk("Behaviour"), "/sidebar/notifications_tab", tk("Notifications tab"), tk("Notifications in their own tab after yours, instead of a card"), Toggle),
         s(Bars, tk("Tabs"), "/sidebar/always_first_tab", tk("Always open on the first tab"), tk("Every opening shows the first tab instead of the one you used last"), Toggle),
         s(Bars, tk("Tabs"), "/sidebar/add_tab_button", tk("New-tab button"), tk("A + at the end of the tab strip makes a tab in place"), Toggle),

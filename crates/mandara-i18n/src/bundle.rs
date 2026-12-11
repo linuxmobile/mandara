@@ -56,8 +56,8 @@ mod tests {
 
     #[test]
     fn shared_and_login_wording_survive_in_one_pack() {
-        let bytes = compile(Lang::Ar, "1", "\"Anchor\" = \"نقطة التثبيت\"", "\"Anchor\" = \"نقطة الارتكاز\"\n\"Username\" = \"اسم المستخدم\"").unwrap();
-        let pack = pack::Pack::parse(&bytes, "1", Lang::Ar).unwrap();
+        let bytes = compile(Lang::De, "1", "\"Anchor\" = \"نقطة التثبيت\"", "\"Anchor\" = \"نقطة الارتكاز\"\n\"Username\" = \"اسم المستخدم\"").unwrap();
+        let pack = pack::Pack::parse(&bytes, "1", Lang::De).unwrap();
         assert_eq!(pack.get("Anchor"), Some("نقطة التثبيت"));
         assert_eq!(pack.get_prefixed(GREETER_PREFIX, "Anchor"), Some("نقطة الارتكاز"));
         assert_eq!(pack.get_prefixed(GREETER_PREFIX, "Username"), Some("اسم المستخدم"));

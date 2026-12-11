@@ -38,6 +38,8 @@ fn sparkle_icons_only_represent_ai() {
                     line.trim_start().starts_with("\"sparkles\" =>")
                         || line.contains("\"pencil\", \"sparkles\", \"brush\"")
                 }
+                // The Material Symbols glyph table (generated bodies).
+                "crates/mandara-ui/src/icons_material.rs" => line.trim_start().starts_with("\"sparkles\" =>"),
                 "crates/mandara-ui/src/plugins/local_ai.rs"
                 | "crates/mandara-ui/src/plugins/local_ai/chat.rs"
                 | "crates/mandara-ui/src/plugins/local_ai/chat/view.rs" => true,
@@ -66,10 +68,10 @@ fn non_ai_icons_and_wave_ornament_have_no_sparkle_shape() {
         1,
         "the crescent needs no sparkle ornament"
     );
-    assert!(
-        mandara_ui::icons::svg_source("quote")
-            .unwrap()
-            .contains("M4 6h6")
+    // The quote glyph is Material's format_quote, not the sparkle shape.
+    assert_ne!(
+        mandara_ui::icons::svg_source("quote").unwrap(),
+        mandara_ui::icons::svg_source("sparkles").unwrap()
     );
     let ornament = include_str!("../src/plugins/main_menu/ornament.rs");
     assert!(!ornament.contains("fn sparkle("));

@@ -1,11 +1,16 @@
-//! Mandara icon set: hand-authored 24-unit stroke icons (2 px, round caps
-//! and joins) embedded as SVG assets. GPUI rasterizes them with resvg as
-//! anti-aliased masks tinted by the element's text color, so they stay crisp
-//! at any scale and follow the theme. Also provides a few procedural icons
-//! (ring meters, battery) that encode live values.
+//! Mandara icon set: Material Symbols glyphs (see `icons_material` for
+//! provenance) embedded as SVG paths, plus a few hand-authored stroke icons
+//! (2 px, round caps and joins) for symbols Material has no glyph for.
+//! GPUI rasterizes them with resvg as anti-aliased masks tinted by the
+//! element's text color, so they stay crisp at any scale and follow the
+//! theme. Also provides a few procedural icons (ring meters, battery) that
+//! encode live values.
 
 use std::borrow::Cow;
 use std::f32::consts::{FRAC_PI_2, TAU};
+
+#[path = "icons_material.rs"]
+mod icons_material;
 
 use gpui::{
     AssetSource, Bounds, IntoElement, ParentElement as _, PathBuilder, Pixels, SharedString, Styled, Window, canvas, div,
@@ -15,7 +20,6 @@ use mandara_core::ToGpui;
 use mandara_theme::Color;
 
 const HEAD: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">"#;
-const DIM: &str = r#" stroke-opacity="0.28""#;
 
 /// The complete SVG document of a bundled icon (black strokes; tint by
 /// coverage), for painting outside GPUI.
@@ -24,23 +28,15 @@ pub fn svg_source(name: &str) -> Option<String> {
 }
 
 /// `(name, body)` pairs; bodies are wrapped in [`HEAD`] when served.
+/// Material Symbols glyphs win where one exists; the hand-authored stroke
+/// bodies below remain for names Material has no glyph for (brands, bespoke
+/// session and layout symbols). Their `fill="black" stroke="none"` paths
+/// override the head's stroke defaults, so the shared wrapper still works.
 fn icon_body(name: &str) -> Option<Cow<'static, str>> {
-    let wifi = |tier: u8| -> String {
-        let arc = |d: &str, lit: bool| format!(r#"<path d="{d}"{}/>"#, if lit { "" } else { DIM });
-        format!(
-            "{}{}{}<circle cx=\"12\" cy=\"19.2\" r=\"1.3\" fill=\"black\" stroke=\"none\"/>",
-            arc("M2.5 8.8a14.5 14.5 0 0 1 19 0", tier >= 4),
-            arc("M5.6 12.3a9.8 9.8 0 0 1 12.8 0", tier >= 3),
-            arc("M8.8 15.8a5 5 0 0 1 6.4 0", tier >= 2),
-        )
-    };
+    if let Some(body) = icons_material::material_body(name) {
+        return Some(Cow::Borrowed(body));
+    }
     Some(match name {
-        "wifi-0" => wifi(1).into(),
-        "wifi-1" => wifi(2).into(),
-        "wifi-2" => wifi(2).into(),
-        "wifi-3" => wifi(3).into(),
-        "wifi-4" => wifi(4).into(),
-        "wifi-off" => format!("{}<path d=\"M3 3l18 18\"/>", wifi(0)).into(),
         "ethernet" => r#"<rect x="9" y="2.5" width="6" height="6" rx="1.6"/><rect x="2.5" y="15.5" width="6" height="6" rx="1.6"/><rect x="15.5" y="15.5" width="6" height="6" rx="1.6"/><path d="M5.5 15.5v-3.5h13v3.5M12 8.5v3.5"/>"#.into(),
         "bluetooth" => r#"<path d="M7 7l10 10-5 5V2l5 5L7 17"/>"#.into(),
         "bluetooth-off" => r#"<path d="M7 7l10 10-5 5V2l5 5L7 17" stroke-opacity="0.35"/><path d="M3 3l18 18"/>"#.into(),

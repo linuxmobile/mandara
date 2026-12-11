@@ -1297,6 +1297,7 @@
 "Days of screen time kept" = "Hari waktu layar yang disimpan"
 "Days since" = "Hari sejak"
 "Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface" = "Hari yang dibedakan kalender; otomatis memilih Jumat dan Sabtu untuk minggu yang dimulai Sabtu atau antarmuka bahasa Arab"
+"Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week" = "Hari yang ditandai kalender; otomatis memilih Jumat dan Sabtu untuk minggu yang dimulai Sabtu"
 "Days until" = "Hari menuju"
 "Days until (or since) a date" = "Hari menuju (atau sejak) suatu tanggal"
 "Dead" = "Mati"
@@ -5831,6 +5832,7 @@
 "Which container engine the panel talks to" = "Mesin kontainer yang dihubungi panel"
 "Which displays show the bar, dock, OSDs, notifications and wallpaper" = "Layar mana yang menampilkan bilah, dok, OSD, notifikasi, dan wallpaper"
 "Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)" = "Tepi tempatnya berada; dok daya mengambil tepi lainnya. Auto mengikuti bahasa (kanan untuk Arab)"
+"Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language" = "Di tepi mana ia berada; dok daya mengambil tepi lainnya. Otomatis mengikuti arah baca bahasa"
 "Which servers listen on which ports, who can reach them, and a quick way to end them" = "Server mana mendengarkan port mana, siapa yang dapat menjangkaunya, dan cara cepat untuk mengakhirinya"
 "Which units the panel shows when it opens" = "Unit yang ditampilkan panel saat dibuka"
 "Which windows" = "Jendela mana"
@@ -9726,6 +9728,7 @@
 # from #213 typography
 "kdeglobals General font keys" = "Kunci font General di kdeglobals"
 "Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed" = "Inter, Alexandria, dan CaskaydiaCove Nerd Font Mono sudah terpasang"
+"CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed" = "CaskaydiaCove Nerd Font Mono, JetBrains Mono, dan Bangers terinstal"
 "GTK 3 / 4 settings.ini and the GNOME interface font keys" = "settings.ini GTK 3 / 4 dan kunci font antarmuka GNOME"
 "Sans / serif / monospace aliases in ~/.config/fontconfig/conf.d" = "Alias sans / serif / monospace di ~/.config/fontconfig/conf.d"
 "Web browsers" = "Peramban web"

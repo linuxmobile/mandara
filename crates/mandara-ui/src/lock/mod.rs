@@ -282,7 +282,7 @@ fn build_screen(demo: bool, deadline: Option<Instant>, minimal: bool) -> LockScr
         Fonts {
             display: mandara_config::TypographyConfig::or(&typography.lock_clock_font, &typography.display_font).to_string(),
             ui: mandara_config::TypographyConfig::or(&typography.lock_font, &typography.ui_font).to_string(),
-            arabic: typography.arabic_font.clone(),
+            arabic: crate::fonts::ARABIC_FALLBACKS[0].to_string(),
         },
         cfg.general.clock_24h,
         user,

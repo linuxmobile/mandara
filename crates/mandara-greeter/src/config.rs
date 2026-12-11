@@ -1709,11 +1709,11 @@ mod tests {
 
     #[test]
     fn partial_config_keeps_defaults() {
-        let c = GreeterConfig::parse("language = \"ar\"\n[background]\nmode = \"stills\"\nvideo = \"lite\"\n[theme]\npreset = \"mandara-obsidian\"\n").unwrap();
+        let c = GreeterConfig::parse("language = \"de\"\n[background]\nmode = \"stills\"\nvideo = \"lite\"\n[theme]\npreset = \"mandara-obsidian\"\n").unwrap();
         assert_eq!(c.theme.preset, "mandara-obsidian");
         assert_eq!(c.background.video, VideoMode::Lite);
         assert_eq!(c.background.mode, BackgroundMode::Stills);
-        assert_eq!(c.lang(), mandara_i18n::Lang::Ar);
+        assert_eq!(c.lang(), mandara_i18n::Lang::De);
         assert!(c.clock.format_24h);
         assert_eq!(c.layout.len(), Element::ALL.len());
         assert!(GreeterConfig::parse("[background]\nmode = 3").is_err());

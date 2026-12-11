@@ -175,8 +175,8 @@ An independent snapshot starts with the Mandara preset. `look` accepts
 Use the Studio picker or `studio look apply` to save its complete recipe.
 `theme` starts dark, with a coastal seed, `tonal-spot`, neutral adjustments
 and a 450 ms transition. `style` starts with Classic components.
-`typography` uses Inter, Alexandria (including Arabic) and CaskaydiaCove Nerd
-Font Mono at weight 400. `typography.sync` (system font sync) is off by
+`typography` uses the bundled Google Sans Flex for interface and display
+text and CaskaydiaCove Nerd Font Mono at weight 400. `typography.sync` (system font sync) is off by
 default. `motion` starts at stiffness 280, damping 24 and mass 1, with
 reduced motion off. These tables reuse the shell's named choices and control ranges.
 
@@ -1114,7 +1114,7 @@ vertical positions that were never recorded.
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | `corniche-dusk`   | rose glass pills, stacked-digits clock, now-playing card                                                                                                      | Classic        |
 | `pharos-ink`      | monochrome hairline bar with mini stats, clock, calendar card                                                                                                          | Minimal        |
-| `montaza-crimson` | red island bar, Arabic clock                                                                                                         | Expressive     |
+| `montaza-crimson` | red island bar, calligraphy clock                                                                                                         | Expressive     |
 | `qaitbay-forest`  | green edge frame, giant depth clock behind the subject, dock now-playing chip                                                                                                 | Material You   |
 | `anfushi-wave`    | ocean micro pill                                                                                                                      | Expressive     |
 | `night-frame`     | violet side bar with screen frame, calendar card                                                                                                       | Brutalist soft |
@@ -1169,7 +1169,7 @@ unset = [] # look-owned settings you unset (dotted paths)
 position = "bottom"
 
 [settings.typography]
-ui_font = "Cairo"
+ui_font = "Google Sans Flex"
 
 # [[widgets]] …            # only when the look's own widgets differ from the parent's
 ```
@@ -1217,8 +1217,7 @@ It is a light ink on dark ones. It sits over a near-black hard shadow. The
 edge stays strong in both schemes. Outlines replace the glass rim.
 
 A speech bubble's tail sits on the bubble's side toward the screen's edge.
-Sides are physical sides, like the notification corner. That applies also
-in right-to-left languages. The tail sits near its top or its foot. It is
+Sides are physical sides, like the notification corner. The tail sits near its top or its foot. It is
 part of the area that takes clicks. Bubbles pop in with a little overshoot.
 They appear at once with reduced motion. Outlines stay crisp. A hand-drawn
 wobble would need every edge drawn as a path instead of the GPU's rounded
@@ -1297,7 +1296,7 @@ dim = 0.0 # 0–0.7; a bar the launcher hangs from stays bright
   the dock (never covered by it), and the launcher opens on click only.
 - The open animation follows `[panels] animation` (morph / slide / none)
   and `[panels] spring`. Reduce motion makes it appear at once. Left and
-  right are physical sides, also in right-to-left languages.
+  right are physical sides.
 - Older configs' `position = "bottom"` / `"top"` load as `bottom-center` /
   `top-center` (the next save writes the new spelling). `width` stays the
   attached width.

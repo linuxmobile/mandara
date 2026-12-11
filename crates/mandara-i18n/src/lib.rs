@@ -5,10 +5,10 @@
 //!
 //! ```
 //! use mandara_i18n::{Lang, set_language, t, tf};
-//! set_language(Lang::Ar);
-//! // "الإعدادات" with the Arabic pack, "Settings" (English) without it.
+//! set_language(Lang::De);
+//! // "Einstellungen" with the German pack, "Settings" (English) without it.
 //! let settings = t("Settings");
-//! assert!(settings == "الإعدادات" || settings == "Settings");
+//! assert!(settings == "Einstellungen" || settings == "Settings");
 //! assert!(tf("{n} processes", &[("n", &3)]).contains('3'));
 //! set_language(Lang::En);
 //! assert_eq!(t("Settings"), "Settings");
@@ -31,42 +31,40 @@ pub mod pack;
 pub mod packs;
 pub mod bundle;
 
-/// The supported languages.
+/// The supported languages. Discriminants are explicit and stable (gaps at
+/// 1, 11 and 13 held the removed Arabic, Persian and Urdu): a stored byte
+/// must keep meaning the same language.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
 pub enum Lang {
     #[default]
-    En,
-    Ar,
-    Es,
-    Fr,
-    Zh,
-    Tr,
-    Ja,
-    De,
-    Ru,
-    Hi,
-    Id,
-    Fa,
-    Ko,
-    Ur,
-    Bn,
-    Pt,
-    Mr,
-    Vi,
-    Te,
-    Sw,
-    It,
+    En = 0,
+    Es = 2,
+    Fr = 3,
+    Zh = 4,
+    Tr = 5,
+    Ja = 6,
+    De = 7,
+    Ru = 8,
+    Hi = 9,
+    Id = 10,
+    Ko = 12,
+    Bn = 14,
+    Pt = 15,
+    Mr = 16,
+    Vi = 17,
+    Te = 18,
+    Sw = 19,
+    It = 20,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 21] = [Lang::En, Lang::Ar, Lang::Fa, Lang::Ur, Lang::Es, Lang::Pt, Lang::Fr, Lang::It, Lang::De, Lang::Tr, Lang::Ru, Lang::Hi, Lang::Mr, Lang::Bn, Lang::Te, Lang::Id, Lang::Sw, Lang::Vi, Lang::Zh, Lang::Ja, Lang::Ko];
+    pub const ALL: [Lang; 18] = [Lang::En, Lang::Es, Lang::Pt, Lang::Fr, Lang::It, Lang::De, Lang::Tr, Lang::Ru, Lang::Hi, Lang::Mr, Lang::Bn, Lang::Te, Lang::Id, Lang::Sw, Lang::Vi, Lang::Zh, Lang::Ja, Lang::Ko];
 
     /// ISO 639-1 code.
     pub fn code(self) -> &'static str {
         match self {
             Lang::En => "en",
-            Lang::Ar => "ar",
             Lang::Es => "es",
             Lang::Fr => "fr",
             Lang::Zh => "zh",
@@ -76,9 +74,7 @@ impl Lang {
             Lang::Ru => "ru",
             Lang::Hi => "hi",
             Lang::Id => "id",
-            Lang::Fa => "fa",
             Lang::Ko => "ko",
-            Lang::Ur => "ur",
             Lang::Bn => "bn",
             Lang::Pt => "pt",
             Lang::Mr => "mr",
@@ -89,11 +85,10 @@ impl Lang {
         }
     }
 
-    /// The language's name in itself ("العربية", "日本語").
+    /// The language's name in itself ("日本語", "हिन्दी").
     pub fn native_name(self) -> &'static str {
         match self {
             Lang::En => "English",
-            Lang::Ar => "العربية",
             Lang::Es => "Español",
             Lang::Fr => "Français",
             Lang::Zh => "简体中文",
@@ -103,9 +98,7 @@ impl Lang {
             Lang::Ru => "Русский",
             Lang::Hi => "हिन्दी",
             Lang::Id => "Bahasa Indonesia",
-            Lang::Fa => "فارسی",
             Lang::Ko => "한국어",
-            Lang::Ur => "اردو",
             Lang::Bn => "বাংলা",
             Lang::Pt => "Português",
             Lang::Mr => "मराठी",
@@ -119,7 +112,6 @@ impl Lang {
     pub fn english_name(self) -> &'static str {
         match self {
             Lang::En => "English",
-            Lang::Ar => "Arabic",
             Lang::Es => "Spanish",
             Lang::Fr => "French",
             Lang::Zh => "Chinese (Simplified)",
@@ -129,9 +121,7 @@ impl Lang {
             Lang::Ru => "Russian",
             Lang::Hi => "Hindi",
             Lang::Id => "Indonesian",
-            Lang::Fa => "Persian",
             Lang::Ko => "Korean",
-            Lang::Ur => "Urdu",
             Lang::Bn => "Bengali",
             Lang::Pt => "Portuguese",
             Lang::Mr => "Marathi",
@@ -146,7 +136,6 @@ impl Lang {
     pub fn sample(self) -> &'static str {
         match self {
             Lang::En => "Hello",
-            Lang::Ar => "مرحبًا",
             Lang::Es => "Hola",
             Lang::Fr => "Bonjour",
             Lang::Zh => "你好",
@@ -156,9 +145,7 @@ impl Lang {
             Lang::Ru => "Привет",
             Lang::Hi => "नमस्ते",
             Lang::Id => "Halo",
-            Lang::Fa => "سلام",
             Lang::Ko => "안녕하세요",
-            Lang::Ur => "السلام علیکم",
             Lang::Bn => "হ্যালো",
             Lang::Pt => "Olá",
             Lang::Mr => "नमस्कार",
@@ -169,16 +156,17 @@ impl Lang {
         }
     }
 
-    /// Right-to-left languages: Arabic, Persian and Urdu.
+    /// Right-to-left languages. None remain: the Arabic-script languages
+    /// were removed in this fork, so every interface is left to right
+    /// (right-to-left *content* still shapes and wraps correctly).
     pub fn is_rtl(self) -> bool {
-        matches!(self, Lang::Ar | Lang::Fa | Lang::Ur)
+        false
     }
 
-    /// The POSIX locale used for dates (`ar_EG`, `ja_JP`, …).
+    /// The POSIX locale used for dates (`ja_JP`, `ko_KR`, …).
     pub fn posix(self) -> &'static str {
         match self {
             Lang::En => "en_US",
-            Lang::Ar => "ar_EG",
             Lang::Es => "es_ES",
             Lang::Fr => "fr_FR",
             Lang::Zh => "zh_CN",
@@ -188,9 +176,7 @@ impl Lang {
             Lang::Ru => "ru_RU",
             Lang::Hi => "hi_IN",
             Lang::Id => "id_ID",
-            Lang::Fa => "fa_IR",
             Lang::Ko => "ko_KR",
-            Lang::Ur => "ur_PK",
             Lang::Bn => "bn_BD",
             // Brazilian Portuguese: the variety this catalog is written in.
             Lang::Pt => "pt_BR",
@@ -203,7 +189,7 @@ impl Lang {
         }
     }
 
-    /// Parses `ar`, `ar_EG.UTF-8`, `zh-CN`, … Unknown languages → `None`.
+    /// Parses `de`, `de_DE.UTF-8`, `zh-CN`, … Unknown languages → `None`.
     pub fn from_code(code: &str) -> Option<Lang> {
         let primary = code.trim().split(['_', '-', '.', '@']).next()?.to_ascii_lowercase();
         Lang::ALL.into_iter().find(|l| l.code() == primary)

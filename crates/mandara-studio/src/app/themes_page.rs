@@ -687,9 +687,9 @@ mod preview_tests {
             let (def, target) = gallery.themes_iter().next().unwrap();
             let source = source(&def.id);
             let retained = Rc::strong_count(&gallery.themes);
-            with_language(Some(Lang::Ar), || {
+            with_language(Some(Lang::De), || {
                 assert_eq!(gallery.preview_text(&source, &source, target), (SharedString::from(def.localized_name()), localized_description(def)));
-                assert_ne!(gallery.preview_text(&source, &source, target).0, def.name);
+                assert_ne!(gallery.preview_text(&source, &source, target).1, def.description);
             });
             with_language(Some(Lang::En), || assert_eq!(gallery.preview_text(&source, &source, target).0, def.name));
             assert_eq!(Rc::strong_count(&gallery.themes), retained);
@@ -700,16 +700,17 @@ mod preview_tests {
     /// canonical id, while a user theme's title stays as authored (#111).
     #[test]
     fn hand_typed_preset_aliases_localize_like_their_canonical_id() {
-        let rose = catalog::builtin().iter().find(|theme| theme.id == "rose-pine").unwrap().clone();
-        let tokyo = catalog::builtin().iter().find(|theme| theme.id == "tokyo-night").unwrap().clone();
-        for (theme, aliases) in [(rose, ["Rosé Pine", "rose_pine", "  ROSE PINE "]), (tokyo, ["Tokyo Night", "tokyo_night", "TOKYO-NIGHT"])] {
+        // Night Citrine: the builtin whose name German actually translates,
+        // so the localized canonical name can be told apart from the English.
+        let night = catalog::builtin().iter().find(|theme| theme.id == "night-citrine").unwrap().clone();
+        for (theme, aliases) in [(night, ["Night Citrine", "night_citrine", "  NIGHT CITRINE "])] {
             let gallery = gallery(theme.clone(), true);
             let (def, target) = gallery.themes_iter().next().unwrap();
-            let canonical = with_language(Some(Lang::Ar), || gallery.preview_text(&source(&def.id), &source(&def.id), target));
-            assert_ne!(canonical.0, def.name, "{} has an Arabic name to compare against", def.id);
+            let canonical = with_language(Some(Lang::De), || gallery.preview_text(&source(&def.id), &source(&def.id), target));
+            assert_ne!(canonical.0, def.name, "{} has a German name to compare against", def.id);
             for alias in aliases {
                 let alias = source(alias);
-                with_language(Some(Lang::Ar), || assert_eq!(gallery.preview_text(&alias, &alias, target), canonical, "{alias:?}"));
+                with_language(Some(Lang::De), || assert_eq!(gallery.preview_text(&alias, &alias, target), canonical, "{alias:?}"));
             }
             // The same alias on a user's own theme keeps its authored title.
             let mut custom = theme;
@@ -717,13 +718,13 @@ mod preview_tests {
             let gallery = self::gallery(custom, true);
             let (def, target) = gallery.themes_iter().next().unwrap();
             let alias = source(aliases[1]);
-            with_language(Some(Lang::Ar), || assert_eq!(gallery.preview_text(&alias, &alias, target).0, def.name));
+            with_language(Some(Lang::De), || assert_eq!(gallery.preview_text(&alias, &alias, target).0, def.name));
         }
         // An unknown name stays literal.
         let gallery = gallery(corniche(), true);
         let (_, target) = gallery.themes_iter().next().unwrap();
         let unknown = source("not a theme");
-        with_language(Some(Lang::Ar), || assert_eq!(gallery.preview_text(&unknown, &unknown, target), (SharedString::from(&target.name), String::new())));
+        with_language(Some(Lang::De), || assert_eq!(gallery.preview_text(&unknown, &unknown, target), (SharedString::from(&target.name), String::new())));
     }
 
     /// Tuning changes tokens without changing which preset the engine resolved.
@@ -734,7 +735,7 @@ mod preview_tests {
         let target = palette.adjusted(&PaletteAdjustments { hue_shift: 35.0, lightness_shift: 0.02, ..Default::default() });
         let source = source(&def.id);
         assert_ne!(&target, palette);
-        with_language(Some(Lang::Ar), || assert_eq!(gallery.preview_text(&source, &source, &target).0, def.localized_name()));
+        with_language(Some(Lang::De), || assert_eq!(gallery.preview_text(&source, &source, &target).0, def.localized_name()));
     }
 
     /// A user file may override a built-in id or reuse any translation key.
@@ -747,7 +748,7 @@ mod preview_tests {
             let gallery = gallery(theme.clone(), true);
             let (def, target) = gallery.themes_iter().next().unwrap();
             let source = source(&def.id);
-            with_language(Some(Lang::Ar), || assert_eq!(gallery.preview_text(&source, &source, target).0, name));
+            with_language(Some(Lang::De), || assert_eq!(gallery.preview_text(&source, &source, target).0, name));
         }
     }
 
@@ -760,7 +761,7 @@ mod preview_tests {
             ThemeSource::Wallpaper { path: "wallpaper.png".into(), variant: SchemeVariant::TonalSpot, seed: 0 },
             ThemeSource::Seed { color: target.primary, variant: SchemeVariant::TonalSpot },
         ] {
-            with_language(Some(Lang::Ar), || assert_eq!(gallery.preview_text(&source, &source, target), (SharedString::from(&target.name), String::new())));
+            with_language(Some(Lang::De), || assert_eq!(gallery.preview_text(&source, &source, target), (SharedString::from(&target.name), String::new())));
         }
     }
 
@@ -775,7 +776,7 @@ mod preview_tests {
         renamed.name = "Previous target".into();
         let mut other_mode = palette.clone();
         other_mode.is_dark = !other_mode.is_dark;
-        with_language(Some(Lang::Ar), || {
+        with_language(Some(Lang::De), || {
             for (configured, applied, target) in [
                 (&configured, &pending, palette),
                 (&configured, &configured, &renamed),

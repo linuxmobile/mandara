@@ -877,6 +877,7 @@
 "What the shell uses, live" = "Kile shell inachotumia, moja kwa moja"
 "When no task is running, draw a quiet dim light instead of leaving the pill empty" = "Hakuna kazi inayoendesha: chora mwanga hafifu tulivu badala ya kuacha kidonge tupu"
 "Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)" = "Ukingo unaokaa; kituo cha nishati huchukua kingine. Otomatiki hufuata lugha (kulia kwa Kiarabu)"
+"Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language" = "Inaishi kwenye ukingo upi; doko ya nguvu huchukua mwingine. Otomatiki hufuata mwelekeo wa kusoma wa lugha"
 "Which limit the bar chip reports" = "Kikomo gani kapsuli ya upau huonyesha"
 "Who is using your microphone, camera and screen" = "Nani anatumia maikrofoni, kamera na skrini yako"
 "Wi-Fi, VPN, hotspot and Bluetooth devices" = "Wi-Fi, VPN, hotspot na vifaa vya Bluetooth"
@@ -5855,6 +5856,7 @@
 "Number" = "Nambari"
 "Day {n}" = "Siku {n}"
 "Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface" = "Siku ambazo kalenda hutenganisha; otomatiki huchagua Ijumaa na Jumamosi kwa wiki inayoanza Jumamosi au kiolesura cha Kiarabu"
+"Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week" = "Siku ambazo kalenda huziweka kando; otomatiki huchagua Ijumaa na Jumamosi kwa wiki inayoanza Jumamosi"
 "Friday" = "Ijumaa"
 "Friday and Saturday" = "Ijumaa na Jumamosi"
 "In {n} days" = "Baada ya siku {n}"
@@ -9655,6 +9657,7 @@
 # from #213 typography
 "kdeglobals General font keys" = "Funguo za fonti za General katika kdeglobals"
 "Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed" = "Inter, Alexandria na CaskaydiaCove Nerd Font Mono zimesakinishwa"
+"CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed" = "CaskaydiaCove Nerd Font Mono, JetBrains Mono na Bangers vimewekwa"
 "GTK 3 / 4 settings.ini and the GNOME interface font keys" = "settings.ini ya GTK 3 / 4 na funguo za fonti za kiolesura cha GNOME"
 "Sans / serif / monospace aliases in ~/.config/fontconfig/conf.d" = "Majina mengine ya sans / serif / monospace katika ~/.config/fontconfig/conf.d"
 "Web browsers" = "Vivinjari vya wavuti"

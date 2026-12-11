@@ -871,6 +871,7 @@
 "What the shell uses, live" = "シェルの使用状況をリアルタイムで"
 "When no task is running, draw a quiet dim light instead of leaving the pill empty" = "実行中のタスクがないとき、ピルが空になるのを避け、控えめな暗いライトを表示します"
 "Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)" = "配置する画面端。電源ドックは反対側に置かれます。「自動」はロケールに従います（アラビア語では右）"
+"Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language" = "どちらの端に配置されるか。電源ドックは反対側を使います。自動は言語の読み方向に従います"
 "Which limit the bar chip reports" = "バーのカプセルに表示する上限"
 "Who is using your microphone, camera and screen" = "マイク、カメラ、画面を使っているのは誰か"
 "Wi-Fi, VPN, hotspot and Bluetooth devices" = "Wi-Fi、VPN、ホットスポット、Bluetooth デバイス"
@@ -5915,6 +5916,7 @@
 # ── Clock panel calendar ──────────────────────────────────────
 "Day {n}" = "{n} 日目"
 "Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface" = "カレンダーで区別する曜日。自動では、週の始まりが土曜日またはアラビア語表示のとき金曜日と土曜日"
+"Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week" = "カレンダーが特別に示す日。自動は土曜日始まりの週では金曜日と土曜日を選びます"
 "Friday" = "金曜日"
 "Friday and Saturday" = "金曜日と土曜日"
 "In {n} days" = "{n} 日後"
@@ -9969,6 +9971,7 @@
 # from #213 typography
 "kdeglobals General font keys" = "kdeglobals の General フォントキー"
 "Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed" = "Inter、Alexandria、CaskaydiaCove Nerd Font Mono はインストール済みです"
+"CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed" = "CaskaydiaCove Nerd Font Mono、JetBrains Mono、Bangers がインストールされています"
 "GTK 3 / 4 settings.ini and the GNOME interface font keys" = "GTK 3 / 4 の settings.ini と GNOME インターフェースフォントのキー"
 "Sans / serif / monospace aliases in ~/.config/fontconfig/conf.d" = "~/.config/fontconfig/conf.d の sans / serif / monospace エイリアス"
 "Web browsers" = "ウェブブラウザ"

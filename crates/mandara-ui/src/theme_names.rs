@@ -37,17 +37,17 @@ mod tests {
     /// A retained definition follows locale changes without losing its id.
     #[test]
     fn builtin_labels_follow_the_current_language() {
-        let theme = mandara_theme::catalog::builtin().iter().find(|theme| theme.id == "mandara-corniche").unwrap();
-        with_language(Some(Lang::Ar), || {
-            assert_eq!(theme.localized_name(), "كورنيش المندرة");
+        let theme = mandara_theme::catalog::builtin().iter().find(|theme| theme.id == "night-citrine").unwrap();
+        with_language(Some(Lang::De), || {
+            assert_eq!(theme.localized_name(), "Nacht-Citrin");
             assert_ne!(localized_description(theme), theme.description);
         });
         with_language(Some(Lang::En), || {
-            assert_eq!(theme.localized_name(), "Mandara Corniche");
+            assert_eq!(theme.localized_name(), "Night Citrine");
             assert_eq!(localized_description(theme), theme.description);
         });
-        assert_eq!(theme.id, "mandara-corniche");
-        assert_eq!(theme.name, "Mandara Corniche");
+        assert_eq!(theme.id, "night-citrine");
+        assert_eq!(theme.name, "Night Citrine");
     }
 
     /// An override's title is user content even when it matches a built-in key.
@@ -57,7 +57,7 @@ mod tests {
         theme.origin = ThemeOrigin::User { path: "custom-theme.toml".into() };
         for name in ["Mandara Corniche", "My evening colors", "ألواني"] {
             theme.name = name.into();
-            with_language(Some(Lang::Ar), || {
+            with_language(Some(Lang::De), || {
                 assert_eq!(theme.localized_name(), name);
                 assert_eq!(localized_description(&theme), theme.description);
             });

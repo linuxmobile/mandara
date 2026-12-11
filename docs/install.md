@@ -160,7 +160,7 @@ Downloads retry on temporary connection errors and stop if the connection stalls
 
 The verified installer normally runs from your cache, and falls back to `/tmp` if the cache is unavailable. Setting `TMPDIR` overrides both. Choose a writable folder on a filesystem that allows programs to run, since a `noexec` mount there prevents the extracted installer from starting.
 
-Installer messages follow your terminal language, with the same twenty-one languages as Mandara. To read the script before running it, download `install.sh` to a file and run `sh install.sh` with the same options you would have passed.
+Installer messages follow your terminal language, with the same eighteen languages as Mandara. To read the script before running it, download `install.sh` to a file and run `sh install.sh` with the same options you would have passed.
 
 ## No compositor yet
 
@@ -329,8 +329,8 @@ UPower, AccountsService, GeoClue, BSDisks and GNOME Keyring. Then it:
   `root:wheel`), which Studio and the Updates panel run through pkexec.
 
 It can install Niri, Hyprland, Sway or River Classic (`river-classic`)
-from FreeBSD's packages. The Inter font isn't packaged for FreeBSD, so
-Mandara falls back to its other fonts. NetworkManager, BlueZ, UDisks2's
+from FreeBSD's packages. Mandara's interface and display fonts ship inside
+the binary, so no font packages are needed there. NetworkManager, BlueZ, UDisks2's
 own daemon and power-profiles-daemon don't exist on FreeBSD; Studio shows
 those panels locked with the reason. External monitor brightness over
 DDC/CI isn't set up there yet.
@@ -568,7 +568,7 @@ With `programs.mandara.enable` you get:
 | Lock screen     | the `mandara-lock` PAM service `mandara lock` checks your password with                                                                                |
 | polkit          | enabled; Mandara is your session's authentication agent, so don't run another one                                                                      |
 | Desktop portals | `xdg.portal` with GTK's portal as the fallback; your compositor's NixOS module adds its own                                                            |
-| Fonts and icons | Inter, JetBrains Mono, Noto (with CJK and colour emoji), Papirus icons, the freedesktop sound theme                                                    |
+| Fonts and icons | JetBrains Mono, Noto (with CJK and colour emoji), Papirus icons, the freedesktop sound theme (the interface faces ship inside Mandara)                                                    |
 | Services        | AccountsService, GeoClue, UDisks2, UPower, power-profiles-daemon (unless TLP or auto-cpufreq is on) and GNOME Keyring, each a default you can override |
 
 | Option                                      | Default                 | Meaning                                                                                                                                      |
@@ -585,10 +585,7 @@ With `programs.mandara.enable` you get:
 The module doesn't enable a compositor (`programs.hyprland.enable`,
 `programs.niri.enable`, … stay yours), PipeWire, NetworkManager or
 Bluetooth: turn those on as usual for the sound, Network and Bluetooth
-panels. The Alexandria and Cairo display fonts are Google Fonts; add them
-with `fonts.packages = [ (pkgs.google-fonts.override { fonts = [ "Alexandria" "Cairo" ]; }) ];`.
-
-Then hook Mandara into your compositor, as on any distribution:
+panels. Then hook Mandara into your compositor, as on any distribution:
 
 ```bash
 mandara setup --autostart

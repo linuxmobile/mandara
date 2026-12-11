@@ -273,9 +273,8 @@ hairline numerals sit behind everything at a whisper of contrast,
 cropped by the screen's edges. Click your name to move to the next
 person.
 
-Ghostline and Chrome Halo keep their sides in right-to-left languages (the
-side is the design); everything inside them mirrors. Meridian mirrors
-whole: it starts from the golden point on the right. Ghostline's and
+Ghostline and Chrome Halo keep their sides (the side is the design).
+Meridian starts from the golden point on the right. Ghostline's and
 Chrome Halo's cards and fields are dark by design, so with the light
 colours on they keep their dark colours and light text. Each piece is a
 setting of its own, so it mixes with the others: the clock faces (Clock &
@@ -293,7 +292,6 @@ glass, and Motion & accessibility.
 The lock screen offers the same six designs in **Studio → Login & Lock Screens → Lock → Design**.
 Both pickers share their catalog and preset proportions; login and lock retain
 independent selections. Ghostline and Chrome Halo stack on narrow displays,
-and Meridian mirrors its name and password line in right-to-left languages.
 The secure locker keeps its existing password handling and blank-display policy.
 
 <table>
@@ -428,7 +426,7 @@ overlay = "none" # none | hud (a measured frame) | prism (holographic light) | h
 [clock]
 format_24h = true
 seconds = false
-font = "" # empty = display font (Alexandria)
+font = "" # empty = display font (Google Sans Flex)
 size = 150.0
 weight = 700
 idle_weight = 0 # weight of the big idle clock (0 = the same)

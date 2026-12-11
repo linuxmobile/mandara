@@ -74,7 +74,7 @@ section = "x11"
 priority = "optional"
 depends = "libc6, libxkbcommon0, libwayland-client0, libvulkan1, libfontconfig1, libfreetype6, libpam0g"
 recommends = "mesa-vulkan-drivers, xdg-desktop-portal, fonts-noto-core"
-suggests = "fonts-inter, fonts-noto-cjk, pipewire-pulse"
+suggests = "fonts-noto-cjk, pipewire-pulse"
 assets = [
   ["target/release/mandara", "usr/bin/", "755"],
   ["target/release/mandara-studio", "usr/bin/", "755"],

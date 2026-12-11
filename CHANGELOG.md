@@ -10,6 +10,20 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### New
 
+- **Icons are Material Symbols now, and the default font ships with Mandara.**
+  Every hand-drawn symbol (wifi tiers, volume, media transport, weather,
+  session actions and more) is now a Google Material Symbols glyph, drawn in
+  the same tinted style as before; a few bespoke symbols (the crescent, brand
+  marks, tiling layouts) keep their hand-drawn shapes. Google Sans Flex is
+  the default interface and display face everywhere — it and Unbounded are
+  bundled in the binary, so no font package needs installing and Studio no
+  longer warns about missing Inter, Alexandria, Cairo or Amiri fonts.
+- **Eighteen languages, all left to right.** Arabic, Persian and Urdu are
+  removed in this fork: their catalogs, language choices and the Arabic font
+  sync to your desktop are gone, and right-to-left text you actually read
+  (a song title, a note) still lays out correctly. Existing configs that
+  asked for one of those languages open in English instead; everything else
+  in your config is untouched.
 - **The shell's plugins wear Material 3 Expressive.** Bar items and panels
   across the shell - Brightness, Pomodoro, Clock, Media, Notifications,
   Screenshot, Audio, Network, Power, Resources, Weather, Clipboard, Tray,

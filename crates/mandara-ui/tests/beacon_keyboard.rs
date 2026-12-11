@@ -214,7 +214,7 @@ fn tab_shift_tab_enter_and_space_reach_beacon_modes() {
     assert_eq!(command(&fixture, &["config", "get", "/general/offline"]), true);
     command(&fixture, &["config", "set", "/motion/reduce_motion", "true"]);
 
-    for (locale, rtl) in [(Locale::English, false), (Locale::Arabic, true)] {
+    let (locale, rtl) = (Locale::English, false); {
         let language = serde_json::to_string(&locale).unwrap();
         command(&fixture, &["launcher", "close"]);
         std::thread::sleep(SETTLE);
@@ -291,7 +291,7 @@ fn apps_categories_join_native_focus_and_reveal_overflow() {
     command(&fixture, &["config", "set", "/launcher/look/grid_categories", "true"]);
     command(&fixture, &["config", "set", "/motion/reduce_motion", "true"]);
     let _keyboard = Process(fixture.tool("wtype").unwrap().args(["-s", &KEYBOARD_LIFETIME.as_millis().to_string()]).spawn().unwrap());
-    for (locale, rtl) in [(Locale::English, false), (Locale::Arabic, true)] {
+    let (locale, rtl) = (Locale::English, false); {
         command(&fixture, &["launcher", "close"]);
         command(&fixture, &["config", "set", "/general/locale", &serde_json::to_string(&locale).unwrap()]);
         command(&fixture, &["launcher", "open"]);

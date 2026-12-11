@@ -48,12 +48,12 @@ fn prepared_sources_reuse_catalog_and_history_with_complete_keys() {
         assert!(Arc::ptr_eq(&first.apps, &warm.apps));
     }
     assert_eq!(source.counts(), (1, 1));
-    let arabic = model.snapshot(&Key::new(Lang::Ar, 14.0, None), (0, 0), 300);
-    assert!(arabic.rows.iter().all(|row| row.label.starts_with("ar ")));
+    let german = model.snapshot(&Key::new(Lang::De, 14.0, None), (0, 0), 300);
+    assert!(german.rows.iter().all(|row| row.label.starts_with("de ")));
     assert_eq!(source.counts(), (2, 1));
-    model.snapshot(&Key::new(Lang::Ar, 14.0, Some("other-theme")), (0, 0), 300);
+    model.snapshot(&Key::new(Lang::De, 14.0, Some("other-theme")), (0, 0), 300);
     assert_eq!(source.counts(), (3, 1));
-    let changed = Key::new(Lang::Ar, 7.0, Some("other-theme"));
+    let changed = Key::new(Lang::De, 7.0, Some("other-theme"));
     model.snapshot(&changed, (0, 0), 300);
     assert_eq!(source.counts(), (3, 2));
     model.snapshot(&changed, (1, 0), 300);

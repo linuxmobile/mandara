@@ -446,13 +446,13 @@ mod tests {
 
     #[test]
     fn every_studio_look_resolves_and_release_discards_preview_storage() {
-        let previews: Rc<[Preview]> = resolve_previews(&["Inter".into()]).unwrap().into();
+        let previews: Rc<[Preview]> = resolve_previews(&["Google Sans Flex".into()]).unwrap().into();
         assert_eq!(previews.len(), StudioLook::ALL.len());
         for (preview, look) in previews.iter().zip(StudioLook::ALL) {
             assert_eq!(preview.look, look);
             assert_eq!(preview.palette.is_dark, look.definition().dark);
-            assert_eq!(preview.display_font.as_ref(), "Inter");
-            assert_eq!(preview.ui_font.as_ref(), "Inter");
+            assert_eq!(preview.display_font.as_ref(), "Google Sans Flex");
+            assert_eq!(preview.ui_font.as_ref(), "Google Sans Flex");
         }
         let weak = Rc::downgrade(&previews);
         let mut gallery = Gallery {
@@ -465,7 +465,7 @@ mod tests {
 
     #[test]
     fn fine_tuning_a_preset_is_visible_before_reapplying_its_defaults() {
-        let previews = resolve_previews(&["Inter".into()]).unwrap();
+        let previews = resolve_previews(&["Google Sans Flex".into()]).unwrap();
         let preview = &previews[0];
         let mut selected = preview.appearance.clone();
         assert!(!customized(Some(&selected), preview));

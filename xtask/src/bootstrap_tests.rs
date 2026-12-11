@@ -334,10 +334,10 @@ fn the_bootstrap_trusts_the_same_public_keys_as_the_binary() {
 
 #[test]
 fn bootstrap_messages_follow_the_terminal_language() {
-    let (output, record, _) = run_in(Fault::None, 0, "ar_EG.UTF-8");
+    let (output, record, _) = run_in(Fault::None, 0, "de_DE.UTF-8");
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert!(record.is_some());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("جارٍ التحقق من التنزيل"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("Download wird geprüft"));
 }
 
 #[test]

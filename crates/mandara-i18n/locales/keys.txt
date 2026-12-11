@@ -1105,6 +1105,7 @@ Cards side by side, wrapping onto more rows when they don't fit, or one above th
 Carousel
 Carousel: how much bigger the middle wallpaper is
 Cascade
+CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed
 Catalog sources
 Catalog sources use HTTPS. Edit their names and URLs, then save with Ctrl+Enter.
 Catching drags
@@ -1779,7 +1780,7 @@ Days an article stays after it has left its feed; saved articles stay until you 
 Days must be a whole number
 Days of screen time kept
 Days since
-Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface
+Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week
 Days until
 Days until (or since) a date
 Dead
@@ -3251,7 +3252,6 @@ Instrumental
 Integrated
 Integration
 Intensity
-Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed
 Interactive cards stay upright: they can't be turned or mirrored.
 Interface
 Interface font
@@ -8254,7 +8254,7 @@ Which AUR helper updates AUR packages, as you; its sudo asks through Mandara's p
 Which app has focus, per day; needs the Screen time plugin. Stays on this computer
 Which bootloader and splash this machine uses, where their files are, and the backups Boot look kept
 Which container engine the panel talks to
-Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)
+Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language
 Which limit the bar chip reports
 Which lines are drawn first
 Which servers listen on which ports, who can reach them, and a quick way to end them

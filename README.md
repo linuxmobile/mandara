@@ -38,7 +38,7 @@
   <a href="docs/performance.md"><img src="https://img.shields.io/badge/GPU-GPUI%20%C2%B7%20wgpu%20%C2%B7%20Vulkan-8B5CF6?labelColor=0B1026" alt="GPU rendered"/></a>
   <a href="docs/install.md#compositors"><img src="https://img.shields.io/badge/MangoWM%20%C2%B7%20Niri%20%C2%B7%20Hyprland%20%C2%B7%20Umbriel%20%C2%B7%20Sway%20%C2%B7%20River%20Classic%20%C2%B7%20KWin%20%C2%B7%20Aqueous%20%C2%B7%20labwc%20%C2%B7%20COSMIC-first--class-22D3EE?labelColor=0B1026" alt="MangoWM, Niri, Hyprland, Umbriel, Sway, River Classic, KWin, Aqueous, labwc, COSMIC"/></a>
   <a href="docs/plugins.md"><img src="https://img.shields.io/badge/plugins-77%20built--in%20%2B%20WebAssembly-8B5CF6?labelColor=0B1026" alt="77 built-in plugins plus WebAssembly"/></a>
-  <a href="docs/languages.md"><img src="https://img.shields.io/badge/languages-21%20%C2%B7%20RTL%20Arabic%2C%20Persian%2C%20Urdu-22D3EE?labelColor=0B1026" alt="21 languages"/></a>
+  <a href="docs/languages.md"><img src="https://img.shields.io/badge/languages-18-22D3EE?labelColor=0B1026" alt="18 languages"/></a>
   <br/>
   <a href="docs/performance.md"><img src="https://img.shields.io/badge/resources-measured-2DD4BF?labelColor=0B1026" alt="Resource measurements and current limits"/></a>
   <a href="docs/performance.md"><img src="https://img.shields.io/badge/historical%20VRAM-under%20210%20MiB-2DD4BF?labelColor=0B1026" alt="Historical VRAM measurement under 210 MiB; current use may differ"/></a>
@@ -106,7 +106,7 @@ your desktop. You can edit notes and tick off tasks where they sit.
 | **Automation**  | JSON replies through `mandara msg`; the full catalog in `mandara commands --json`                                                                                                              |
 | **Plugins**     | 77 built in, plus third-party Rust plugins in sandboxed WebAssembly                                                                                                                            |
 | **Widgets**     | Hero clocks, calendars and weather dials; passive widgets also work on lock and login screens                                                                                                   |
-| **Languages**   | 21 languages, including right-to-left Arabic, Persian and Urdu                                                                                                                                 |
+| **Languages**   | 18 languages                                                                                                                                 |
 | **License**     | GPL-3.0-or-later                                                                                                                                                                               |
 
 ## What sets Mandara apart
@@ -263,9 +263,6 @@ want, or add third-party ones.
 <tr>
 <td width="50%" valign="top"><img src="docs/screenshots/widgets-desk.webp" alt="Desktop widgets: a cookie analog clock, a quote, a month calendar, a taped to-do list on torn paper, a sticky note, the focus timer and upcoming events" width="100%"/><br/><sub><b>Your day</b>: tick tasks, start the timer, see what's next.</sub></td>
 <td width="50%" valign="top"><img src="docs/screenshots/widgets-music.webp" alt="Music widgets: a player card, a pocket player, a cover cut to a flower, a side pill, an LED meter, a dot-matrix clock and the desk cat" width="100%"/><br/><sub><b>What's playing</b>, painted six ways, with the desk cat bobbing along.</sub></td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/screenshots/widgets-arabic.webp" alt="Widgets in Arabic over desert dunes: a dot-matrix clock, an analog clock, a month calendar, the weather in words, a countdown and a date tile on a scalloped plate" width="100%"/><br/><sub><b>Your language</b>: day and month names in Arabic.</sub></td>
 </tr>
 </table>
 

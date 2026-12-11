@@ -877,6 +877,7 @@
 "What the shell uses, live" = "शेल काय वापरत आहे, थेट"
 "When no task is running, draw a quiet dim light instead of leaving the pill empty" = "कोणतेही काम चालू नसताना रिकामं सोडण्याऐवजी शांत मंद प्रकाश काढा"
 "Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)" = "ती कोणत्या कडेवर राहते; पॉवर डॉक दुसरी घेते. आपोआप लोकेलप्रमाणे (अरबीसाठी उजवी)"
+"Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language" = "हे कोणत्या काठावर राहते; पॉवर डॉक दुसरा घेतो. ऑटो भाषेच्या वाचन दिशेचे पालन करते"
 "Which limit the bar chip reports" = "बार कॅप्सूल कोणती मर्यादा दाखवेल"
 "Who is using your microphone, camera and screen" = "तुमचा मायक्रोफोन, कॅमेरा आणि स्क्रीन कोण वापरत आहे"
 "Wi-Fi, VPN, hotspot and Bluetooth devices" = "Wi-Fi, VPN, हॉटस्पॉट आणि ब्लूटूथ उपकरणे"
@@ -5855,6 +5856,7 @@
 "Number" = "संख्या"
 "Day {n}" = "दिवस {n}"
 "Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface" = "दिनदर्शिका वेगळे करते ते दिवस; आपोआप शनिवार-पहिला आठवडा किंवा अरबी इंटरफेससाठी शुक्रवार आणि शनिवार निवडते"
+"Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week" = "कॅलेंडर वेगळे दाखवणारे दिवस; ऑटो शनिवारपासून सुरू होणाऱ्या आठवड्यासाठी शुक्रवार आणि शनिवार निवडतो"
 "Friday" = "शुक्रवार"
 "Friday and Saturday" = "शुक्रवार आणि शनिवार"
 "In {n} days" = "{n} दिवसांत"
@@ -9656,6 +9658,7 @@
 # from #213 typography
 "kdeglobals General font keys" = "kdeglobals मधील General फॉन्ट कळा"
 "Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed" = "Inter, Alexandria आणि CaskaydiaCove Nerd Font Mono बसवले आहेत"
+"CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed" = "CaskaydiaCove Nerd Font Mono, JetBrains Mono आणि Bangers स्थापित आहेत"
 "GTK 3 / 4 settings.ini and the GNOME interface font keys" = "GTK 3 / 4 settings.ini आणि GNOME इंटरफेस फॉन्ट कळा"
 "Sans / serif / monospace aliases in ~/.config/fontconfig/conf.d" = "~/.config/fontconfig/conf.d मधील sans / serif / monospace उपनाम"
 "Web browsers" = "वेब ब्राउझर"

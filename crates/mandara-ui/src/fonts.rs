@@ -35,6 +35,13 @@ pub fn register_bundled_fonts(cx: &App) {
     });
 }
 
+/// The bundled faces as fontdb sources, for the software painters (lock
+/// screen, desktop backdrop) that keep their own database: the bundled
+/// names must resolve there too.
+pub fn bundled_sources() -> Vec<fontdb::Source> {
+    BUNDLED_FONTS.iter().map(|bytes| fontdb::Source::Binary(std::sync::Arc::new(bytes.to_vec()))).collect()
+}
+
 /// Resolved font families (configured family if installed, else a fallback).
 #[derive(Clone, Debug)]
 pub struct Fonts {
@@ -92,28 +99,21 @@ fn pick(installed: &[String], wanted: &str, fallbacks: &[&str]) -> SharedString 
 
 /// Resolve a display face for a preview without changing global font fallbacks.
 pub fn display_family(installed: &[String], wanted: &str) -> SharedString {
-    pick(installed, wanted, &["Alexandria", "Inter Display", "Inter", "Cairo", "Noto Sans", "DejaVu Sans"])
+    pick(installed, wanted, &["Google Sans Flex", "Unbounded", "Noto Sans", "DejaVu Sans"])
 }
 
-/// Arabic-capable families, best first, after the configured Arabic font.
-/// Each must cover the whole Arabic block with real joining (GSUB
-/// `init`/`medi`/`fina`); weights a family lacks are matched to its nearest
-/// weight instead of escaping to an unrelated face (e.g. a decorative Kufi
-/// that happens to ship a SemiBold).
-pub const ARABIC_FALLBACKS: &[&str] = &[
-    "Cairo",
-    "Alexandria",
-    "Noto Sans Arabic",
-    "Noto Sans Arabic UI",
-    "Noto Naskh Arabic",
-    "Noto Kufi Arabic",
-];
+/// Arabic-script families for right-to-left *content* (song titles, place
+/// names in their own script), best first. Each must cover the whole Arabic
+/// block with real joining (GSUB `init`/`medi`/`fina`); weights a family
+/// lacks are matched to its nearest weight instead of escaping to an
+/// unrelated face (e.g. a decorative Kufi that happens to ship a SemiBold).
+pub const ARABIC_FALLBACKS: &[&str] = &["Noto Sans Arabic", "Noto Sans Arabic UI", "Noto Naskh Arabic", "Noto Kufi Arabic"];
 
-/// The fallback chain for glyphs a primary font lacks: the configured Arabic
-/// font, then [`ARABIC_FALLBACKS`], keeping installed families only.
-pub fn fallback_chain(arabic: &str, installed: &[String]) -> Vec<String> {
+/// The fallback chain for glyphs a primary font lacks: [`ARABIC_FALLBACKS`],
+/// keeping installed families only.
+pub fn fallback_chain(installed: &[String]) -> Vec<String> {
     let mut chain: Vec<String> = Vec::new();
-    for name in std::iter::once(arabic).chain(ARABIC_FALLBACKS.iter().copied()) {
+    for name in ARABIC_FALLBACKS.iter().copied() {
         let Some(family) = installed.iter().find(|f| f.eq_ignore_ascii_case(name)) else { continue };
         if !chain.contains(family) {
             chain.push(family.clone());
@@ -145,16 +145,14 @@ pub fn script_families(lang: mandara_i18n::Lang) -> &'static [&'static str] {
 /// chain ([`fallback_chain`]), then the language's script faces
 /// ([`script_families`]). Installed families only, each once. The chain is
 /// consulted by coverage, so the Arabic faces never draw Hangul and the CJK
-/// faces never draw Arabic.
-///
-/// Persian and Urdu read in the Arabic font: Cairo, Alexandria and the Noto
-/// Arabic faces cover their letters (پ چ ژ گ ک ی, ٹ ڈ ڑ ں ے ھ ۃ) and the
-/// Extended Arabic-Indic digits. Noto Nastaliq Urdu can't join the chain:
-/// the text system loads only faces with a Latin `m` (it measures with it),
-/// and Nastaliq's 1.9 em ascent would push every mixed row's baseline down.
-pub fn language_chain(lang: mandara_i18n::Lang, arabic: &str, installed: &[String]) -> Vec<String> {
+/// faces never draw Arabic. Arabic-script *content* (titles, place names in
+/// their own script) rides the Arabic chain in every interface language.
+/// Noto Nastaliq Urdu can't join the chain: the text system loads only
+/// faces with a Latin `m` (it measures with it), and Nastaliq's 1.9 em
+/// ascent would push every mixed row's baseline down.
+pub fn language_chain(lang: mandara_i18n::Lang, installed: &[String]) -> Vec<String> {
     let find = |name: &str| installed.iter().find(|f| f.eq_ignore_ascii_case(name)).cloned();
-    let mut chain = fallback_chain(arabic, installed);
+    let mut chain = fallback_chain(installed);
     for family in script_families(lang).iter().filter_map(|n| find(n)) {
         if !chain.contains(&family) {
             chain.push(family);
@@ -165,8 +163,8 @@ pub fn language_chain(lang: mandara_i18n::Lang, arabic: &str, installed: &[Strin
 
 /// Installs the fallback chain for the current interface language. Called
 /// when fonts are resolved and again when the language changes.
-pub fn sync_fallbacks(arabic: &str, cx: &App) {
-    gpui_wgpu::set_default_font_fallbacks(language_chain(mandara_i18n::language(), arabic, &cx.text_system().all_font_names()));
+pub fn sync_fallbacks(cx: &App) {
+    gpui_wgpu::set_default_font_fallbacks(language_chain(mandara_i18n::language(), &cx.text_system().all_font_names()));
 }
 
 /// Scripture faces, best first: Studio downloads the two Amiri families
@@ -240,17 +238,17 @@ fn system_fixed_pitch_family() -> Option<String> {
 
 impl Fonts {
     /// Resolves the configured families and installs the process-wide
-    /// fallback chain, so Arabic in any font (Inter, JetBrains Mono, …) and
-    /// at any weight renders in an Arabic face.
+    /// fallback chain, so Arabic-script content in any font, at any weight,
+    /// renders in an Arabic face.
     pub fn resolve(cfg: &TypographyConfig, cx: &App) -> Self {
         register_bundled_fonts(cx);
         let installed = cx.text_system().all_font_names();
-        gpui_wgpu::set_default_font_fallbacks(language_chain(mandara_i18n::language(), &cfg.arabic_font, &installed));
-        const UI_FALLBACKS: [&str; 5] = ["Inter", "Inter Display", "Cantarell", "Noto Sans", "DejaVu Sans"];
+        gpui_wgpu::set_default_font_fallbacks(language_chain(mandara_i18n::language(), &installed));
+        const UI_FALLBACKS: [&str; 4] = ["Google Sans Flex", "Cantarell", "Noto Sans", "DejaVu Sans"];
         let ui = pick(&installed, &cfg.ui_font, &UI_FALLBACKS);
         let surface = |family: &str| if family.trim().is_empty() { ui.clone() } else { pick(&installed, family.trim(), &UI_FALLBACKS) };
         let display = display_family(&installed, &cfg.display_font);
-        let arabic = pick(&installed, &cfg.arabic_font, &["Alexandria", "Cairo", "Noto Sans Arabic", "Noto Naskh Arabic"]);
+        let arabic = ARABIC_FALLBACKS.iter().find_map(|name| installed.iter().find(|f| f.eq_ignore_ascii_case(name))).map(|f| SharedString::from(f.as_str())).unwrap_or_else(|| ui.clone());
         Self {
             bar: surface(&cfg.bar_font),
             panels: surface(&cfg.panels_font),
@@ -318,7 +316,7 @@ mod tests {
         let lock = lock_chain();
         let system = CosmicTextSystem::new("IBM Plex Sans");
         let installed = system.all_font_names();
-        let chain = fallback_chain("Cairo", &installed);
+        let chain = fallback_chain(&installed);
         if chain.is_empty() {
             eprintln!("no Arabic-capable family installed; skipping");
             return None;
@@ -403,6 +401,7 @@ mod tests {
         // RTL: the colon sits left of "مجدول" (its logical predecessor) and
         // right of "التبديل", never past either end of the line.
         let text = "مجدول: التبديل";
+        if !system.all_font_names().iter().any(|f| f == "Inter") { eprintln!("Inter not installed; skipping"); return; }
         let id = system.font_id(&gpui::font("Inter")).expect("font");
         let layout = system.layout_line(text, px(SAMPLE_PX), &[FontRun { len: text.len(), font_id: id }]);
         let x_of = |index: usize| {
@@ -419,6 +418,7 @@ mod tests {
         let Some((_chain_lock, system, _)) = system_with_chain() else { return };
         // "5 min" in Arabic: the digit run differs from the line's direction.
         let text = "5 د";
+        if !system.all_font_names().iter().any(|f| f == "Inter") { eprintln!("Inter not installed; skipping"); return; }
         let id = system.font_id(&gpui::font("Inter")).expect("font");
         let layout = system.layout_line(text, px(SAMPLE_PX), &[FontRun { len: text.len(), font_id: id }]);
         let indices: Vec<usize> = layout.runs.iter().flat_map(|r| &r.glyphs).map(|g| g.index).collect();
@@ -428,11 +428,13 @@ mod tests {
         assert!(digit > letter, "RTL: the number reads first, at the right");
     }
 
-    /// Glyph x positions by source byte index.
-    fn positions(system: &CosmicTextSystem, text: &str) -> Vec<(usize, f32, gpui::FontId, u32)> {
+    /// Glyph x positions by source byte index (`None` when Inter, the Latin
+    /// face these tests lay out in, is not installed).
+    fn positions(system: &CosmicTextSystem, text: &str) -> Option<Vec<(usize, f32, gpui::FontId, u32)>> {
+        if !system.all_font_names().iter().any(|f| f == "Inter") { return None; }
         let id = system.font_id(&gpui::font("Inter")).expect("font");
         let layout = system.layout_line(text, px(SAMPLE_PX), &[FontRun { len: text.len(), font_id: id }]);
-        layout.runs.iter().flat_map(|r| r.glyphs.iter().map(|g| (g.index, f32::from(g.position.x), r.font_id, g.id.0))).collect()
+        Some(layout.runs.iter().flat_map(|r| r.glyphs.iter().map(|g| (g.index, f32::from(g.position.x), r.font_id, g.id.0))).collect())
     }
 
     #[test]
@@ -445,7 +447,7 @@ mod tests {
             ("Alt+Tab وAlt+Shift+Tab", "Alt+Tab", "Alt+Shift+Tab", false),
         ];
         for (text, before, after, rtl) in cases {
-            let glyphs = positions(&system, text);
+            let Some(glyphs) = positions(&system, text) else { return };
             let waw_at = text.find('و').expect("waw");
             let &(_, waw_x, waw_font, waw_glyph) = glyphs.iter().find(|g| g.0 == waw_at).expect("waw glyph");
             // و is its own Arabic run, in the Arabic face, in its isolated form.
@@ -473,7 +475,7 @@ mod tests {
         let Some((_chain_lock, system, _)) = system_with_chain() else { return };
         // «البحث في الإعدادات»: Cairo's 0.22 em space made the first two words touch.
         let text = "البحث في الإعدادات";
-        let glyphs = positions(&system, text);
+        let Some(glyphs) = positions(&system, text) else { return };
         let x_of = |index: usize| glyphs.iter().find(|g| g.0 == index).map(|g| g.1).expect("glyph");
         let space = text.find(' ').expect("space");
         // Right to left: the space's advance runs from its x to the last
@@ -502,45 +504,39 @@ mod tests {
     #[test]
     fn the_chain_follows_the_interface_language() {
         use mandara_i18n::Lang;
-        let installed: Vec<String> = ["Inter", "Cairo", "Noto Sans Arabic", "Noto Nastaliq Urdu", "Noto Sans CJK KR", "Noto Sans CJK JP", "Noto Sans Bengali", "Noto Sans Devanagari", "Noto Sans Telugu"].map(String::from).to_vec();
-        // Persian and Urdu read in the Arabic font, like Arabic.
-        assert_eq!(language_chain(Lang::Ur, "Cairo", &installed), ["Cairo", "Noto Sans Arabic"]);
-        assert_eq!(language_chain(Lang::Fa, "Cairo", &installed), language_chain(Lang::Ar, "Cairo", &installed));
-        assert_eq!(language_chain(Lang::Fa, "Cairo", &installed), fallback_chain("Cairo", &installed));
+        let installed: Vec<String> = ["Inter", "Noto Sans Arabic", "Noto Sans CJK KR", "Noto Sans CJK JP", "Noto Sans Bengali", "Noto Sans Devanagari", "Noto Sans Telugu"].map(String::from).to_vec();
+        // Arabic-script content always rides the Arabic chain.
+        assert_eq!(language_chain(Lang::En, &installed), ["Noto Sans Arabic"]);
+        assert_eq!(language_chain(Lang::De, &installed), ["Noto Sans Arabic"]);
         // Korean and Bengali add their script after the Arabic chain.
-        assert_eq!(language_chain(Lang::Ko, "Cairo", &installed), ["Cairo", "Noto Sans Arabic", "Noto Sans CJK KR"]);
-        assert_eq!(language_chain(Lang::Ja, "Cairo", &installed).last().map(String::as_str), Some("Noto Sans CJK JP"));
-        assert_eq!(language_chain(Lang::Bn, "Cairo", &installed).last().map(String::as_str), Some("Noto Sans Bengali"));
+        assert_eq!(language_chain(Lang::Ko, &installed), ["Noto Sans Arabic", "Noto Sans CJK KR"]);
+        assert_eq!(language_chain(Lang::Ja, &installed).last().map(String::as_str), Some("Noto Sans CJK JP"));
+        assert_eq!(language_chain(Lang::Bn, &installed).last().map(String::as_str), Some("Noto Sans Bengali"));
         // Marathi shares Hindi's Devanagari faces. Telugu has its own.
-        assert_eq!(language_chain(Lang::Mr, "Cairo", &installed).last().map(String::as_str), Some("Noto Sans Devanagari"));
-        assert_eq!(language_chain(Lang::Hi, "Cairo", &installed).last().map(String::as_str), Some("Noto Sans Devanagari"));
-        assert_eq!(language_chain(Lang::Te, "Cairo", &installed).last().map(String::as_str), Some("Noto Sans Telugu"));
-        // Nothing installed for a script: the Arabic chain alone.
-        let bare: Vec<String> = ["Inter", "Cairo"].map(String::from).to_vec();
-        assert_eq!(language_chain(Lang::Ko, "Cairo", &bare), ["Cairo"]);
+        assert_eq!(language_chain(Lang::Mr, &installed).last().map(String::as_str), Some("Noto Sans Devanagari"));
+        assert_eq!(language_chain(Lang::Hi, &installed).last().map(String::as_str), Some("Noto Sans Devanagari"));
+        assert_eq!(language_chain(Lang::Te, &installed).last().map(String::as_str), Some("Noto Sans Telugu"));
+        // Nothing installed for a script: the Arabic chain alone (here, empty).
+        let bare: Vec<String> = ["Inter"].map(String::from).to_vec();
+        assert!(language_chain(Lang::Ko, &bare).is_empty());
     }
 
-    /// Persian and Urdu letters beyond Arabic's (and Persian digits), Hangul
-    /// and Bengali render with real glyphs at every weight, in the Arabic
-    /// font or the language's own script face.
+    /// Hangul and Bengali render with real glyphs at every weight, in the
+    /// language's own script face.
     #[test]
-    fn persian_urdu_korean_and_bengali_render_in_their_faces() {
+    fn korean_and_bengali_render_in_their_faces() {
         use mandara_i18n::Lang;
         let _chain_lock = lock_chain();
         let system = CosmicTextSystem::new("IBM Plex Sans");
         let installed = system.all_font_names();
         let cases = [
-            (Lang::Fa, "تنظیمات پچژگکی ۰۱۲۳۴۵۶۷۸۹"),
-            (Lang::Ur, "ترتیبات کھولیں ٹڈڑںےھۃ"),
             (Lang::Ko, "설정 열기"),
             (Lang::Bn, "সেটিংস খুলুন"),
         ];
+        if !installed.iter().any(|f| f == "Inter") { eprintln!("Inter not installed; skipping"); return; }
         for (lang, text) in cases {
-            let chain = language_chain(lang, "Cairo", &installed);
-            let Some(script_face) = (match lang {
-                Lang::Fa | Lang::Ur => chain.first().cloned(),
-                _ => script_families(lang).iter().find_map(|n| chain.iter().find(|c| c.eq_ignore_ascii_case(n)).cloned()),
-            }) else {
+            let chain = language_chain(lang, &installed);
+            let Some(script_face) = script_families(lang).iter().find_map(|n| chain.iter().find(|c| c.eq_ignore_ascii_case(n)).cloned()) else {
                 eprintln!("{lang:?}: no face for its script installed; skipping");
                 continue;
             };
@@ -570,10 +566,10 @@ mod tests {
     }
 
     #[test]
-    fn chain_puts_the_configured_font_first_and_skips_missing() {
-        let installed: Vec<String> = ["Inter", "Noto Sans Arabic", "Cairo", "Alexandria"].map(String::from).to_vec();
-        assert_eq!(fallback_chain("alexandria", &installed), ["Alexandria", "Cairo", "Noto Sans Arabic"]);
-        assert_eq!(fallback_chain("Missing", &installed), ["Cairo", "Alexandria", "Noto Sans Arabic"]);
+    fn chain_keeps_installed_arabic_faces_only() {
+        let installed: Vec<String> = ["Inter", "Noto Sans Arabic", "Noto Naskh Arabic"].map(String::from).to_vec();
+        assert_eq!(fallback_chain(&installed), ["Noto Sans Arabic", "Noto Naskh Arabic"]);
+        assert!(fallback_chain(&["Inter".to_string()]).is_empty());
     }
 
     #[test]

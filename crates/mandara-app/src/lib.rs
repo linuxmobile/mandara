@@ -773,7 +773,7 @@ mod tests {
     #[test]
     fn fonts_admin_passes_its_words_through() {
         for words in [
-            vec!["apply", "--ui", "Inter", "--display", "Alexandria", "--mono", "JetBrains Mono"],
+            vec!["apply", "--ui", "Google Sans Flex", "--display", "Unbounded", "--mono", "JetBrains Mono"],
             vec!["restore", "--config-dir", "/home/u/.config"],
         ] {
             let argv = ["mandara", "fonts-admin"].into_iter().chain(words.iter().copied());

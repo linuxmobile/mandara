@@ -888,10 +888,10 @@ mod tests {
             assert_eq!(subtitle_cache.get((Lang::En, None, Playback::Playing), |_| panic!("warm subtitle reformatted")), english);
             (english, stops_in(&mut countdown, 61))
         };
-        let _language = mandara_i18n::scoped(Some(Lang::Ar));
+        let _language = mandara_i18n::scoped(Some(Lang::De));
         assert_ne!(subtitle(&mut subtitle_cache, None, Playback::Playing), english);
         assert_ne!(stops_in(&mut countdown, 61), english_countdown);
-        assert_eq!(subtitle_cache.get((Lang::Ar, None, Playback::Playing), |_| panic!("warm Arabic subtitle reformatted")), subtitle(&mut subtitle_cache, None, Playback::Playing));
+        assert_eq!(subtitle_cache.get((Lang::De, None, Playback::Playing), |_| panic!("warm German subtitle reformatted")), subtitle(&mut subtitle_cache, None, Playback::Playing));
     }
 
     #[test]

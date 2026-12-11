@@ -451,8 +451,8 @@ mod tests {
                 let joined = format!("{prefix}{key}");
                 assert_eq!(hash_prefixed(prefix, key), hash(&joined));
                 if joined.is_empty() { continue; }
-                let bytes = build(Lang::Ar, "1", [(joined.as_str(), "translated")]).unwrap();
-                let pack = Pack::parse(&bytes, "1", Lang::Ar).unwrap();
+                let bytes = build(Lang::De, "1", [(joined.as_str(), "translated")]).unwrap();
+                let pack = Pack::parse(&bytes, "1", Lang::De).unwrap();
                 assert_eq!(pack.get_prefixed(prefix, key), Some("translated"));
                 assert_eq!(pack.get_prefixed(prefix, "missing"), None);
             }
@@ -460,7 +460,7 @@ mod tests {
     }
 
     fn sample() -> Vec<u8> {
-        build(Lang::Ar, "1.2.3", [("Settings", "الإعدادات"), ("Hello", "مرحبًا"), ("{n} items", "{n} عناصر")]).unwrap()
+        build(Lang::De, "1.2.3", [("Settings", "الإعدادات"), ("Hello", "مرحبًا"), ("{n} items", "{n} عناصر")]).unwrap()
     }
 
     #[test]
@@ -476,8 +476,8 @@ mod tests {
     #[test]
     fn round_trips_and_finds_every_key() {
         let bytes = sample();
-        let p = Pack::parse(&bytes, "1.2.3", Lang::Ar).unwrap();
-        assert_eq!((p.len(), p.version(), p.lang()), (3, "1.2.3", Lang::Ar));
+        let p = Pack::parse(&bytes, "1.2.3", Lang::De).unwrap();
+        assert_eq!((p.len(), p.version(), p.lang()), (3, "1.2.3", Lang::De));
         assert_eq!(p.get("Settings"), Some("الإعدادات"));
         assert_eq!(p.get("{n} items"), Some("{n} عناصر"));
         assert_eq!(p.get("Missing"), None);
@@ -504,16 +504,16 @@ mod tests {
 
     #[test]
     fn duplicates_and_empty_strings_are_refused() {
-        assert!(build(Lang::Ar, "1", [("a", "x"), ("a", "y")]).unwrap_err().contains("twice"));
-        assert!(build(Lang::Ar, "1", [("a", "")]).is_err());
-        assert!(build(Lang::Ar, "1", [("", "x")]).is_err());
+        assert!(build(Lang::De, "1", [("a", "x"), ("a", "y")]).unwrap_err().contains("twice"));
+        assert!(build(Lang::De, "1", [("a", "")]).is_err());
+        assert!(build(Lang::De, "1", [("", "x")]).is_err());
     }
 
     #[test]
     fn the_wrong_version_or_language_is_refused() {
         let bytes = sample();
-        assert_eq!(Pack::parse(&bytes, "1.2.4", Lang::Ar).unwrap_err(), PackError::Version { found: "1.2.3".into(), expected: "1.2.4".into() });
-        assert!(matches!(Pack::parse(&bytes, "1.2.3", Lang::Fa), Err(PackError::Language { .. })));
+        assert_eq!(Pack::parse(&bytes, "1.2.4", Lang::De).unwrap_err(), PackError::Version { found: "1.2.3".into(), expected: "1.2.4".into() });
+        assert!(matches!(Pack::parse(&bytes, "1.2.3", Lang::Fr), Err(PackError::Language { .. })));
     }
 
     #[test]
@@ -521,14 +521,14 @@ mod tests {
         let good = sample();
         // Every truncation.
         for len in 0..good.len() {
-            assert!(Pack::parse(&good[..len], "1.2.3", Lang::Ar).is_err(), "truncated to {len}");
+            assert!(Pack::parse(&good[..len], "1.2.3", Lang::De).is_err(), "truncated to {len}");
         }
         // Every single-byte change is either rejected or still serves only
         // valid strings (a changed translation byte that stays UTF-8).
         for at in 0..good.len() {
             let mut bad = good.clone();
             bad[at] ^= 0xa5;
-            if let Ok(p) = Pack::parse(&bad, "1.2.3", Lang::Ar) {
+            if let Ok(p) = Pack::parse(&bad, "1.2.3", Lang::De) {
                 for (k, v) in p.iter() {
                     assert_eq!(p.get(k), Some(v));
                 }
@@ -536,16 +536,16 @@ mod tests {
         }
         let mut wrong_magic = good.clone();
         wrong_magic[0] = b'X';
-        assert_eq!(Pack::parse(&wrong_magic, "1.2.3", Lang::Ar).unwrap_err(), PackError::NotAPack);
+        assert_eq!(Pack::parse(&wrong_magic, "1.2.3", Lang::De).unwrap_err(), PackError::NotAPack);
         let mut future = good;
         future[4] = 9;
-        assert_eq!(Pack::parse(&future, "1.2.3", Lang::Ar).unwrap_err(), PackError::Format(9));
+        assert_eq!(Pack::parse(&future, "1.2.3", Lang::De).unwrap_err(), PackError::Format(9));
     }
 
     #[test]
     fn a_key_with_the_same_slot_but_not_in_the_pack_finds_nothing() {
-        let bytes = build(Lang::Ar, "1", [("Hello", "مرحبًا")]).unwrap();
-        let p = Pack::parse(&bytes, "1", Lang::Ar).unwrap();
+        let bytes = build(Lang::De, "1", [("Hello", "مرحبًا")]).unwrap();
+        let p = Pack::parse(&bytes, "1", Lang::De).unwrap();
         assert_eq!(p.get("Hello"), Some("مرحبًا"));
         // One entry: every key's home is slot 0 or 1; none but "Hello" matches.
         for k in ["Hellp", "hello", "Hello ", "H"] {

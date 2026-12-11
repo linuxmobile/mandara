@@ -54,13 +54,12 @@ struct Key {
     sync: FontSyncConfig,
     ui: String,
     display: String,
-    arabic: String,
     mono: String,
 }
 
 impl Key {
     fn from(t: &TypographyConfig) -> Self {
-        Self { sync: t.sync.clone(), ui: t.ui_font.clone(), display: t.display_font.clone(), arabic: t.arabic_font.clone(), mono: t.mono_font.clone() }
+        Self { sync: t.sync.clone(), ui: t.ui_font.clone(), display: t.display_font.clone(), mono: t.mono_font.clone() }
     }
 }
 
@@ -236,7 +235,7 @@ mod tests {
         t.ui_font = "Cairo".into();
         assert_ne!(b, Key::from(&t));
         let c = Key::from(&t);
-        t.arabic_font = "Cairo".into();
+        t.mono_font = "JetBrains Mono".into();
         assert_ne!(c, Key::from(&t));
     }
 

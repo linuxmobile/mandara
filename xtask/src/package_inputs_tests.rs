@@ -144,8 +144,8 @@ fn distribution_language_inputs_keep_versioned_payloads_out_of_uploads() {
         }
     }
     assert!(package_contract(temp.path(), &manifest, &late, version).is_err());
-    let misplaced = temp.path().join(&stage).join("ar.mlang");
-    let flat = temp.path().join(stage.parent().unwrap()).join("ar.mlang");
+    let misplaced = temp.path().join(&stage).join("de.mlang");
+    let flat = temp.path().join(stage.parent().unwrap()).join("de.mlang");
     std::fs::rename(&misplaced, &flat).unwrap();
     assert!(package_contract(temp.path(), &manifest, &workflow, version).is_err());
     std::fs::rename(flat, misplaced).unwrap();

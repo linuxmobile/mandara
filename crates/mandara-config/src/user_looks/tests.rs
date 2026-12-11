@@ -44,7 +44,7 @@ fn a_change_makes_a_child_that_reproduces_it() {
     assert_eq!(again.looks.active, child.id);
     assert_eq!(customized(&again, Some(&child)), Customized::No);
     // The built-in Look is never touched.
-    assert_eq!(looks::find("corniche-dusk").unwrap().ui_font, "Inter");
+    assert_eq!(looks::find("corniche-dusk").unwrap().ui_font, "Google Sans Flex");
     // A second child of the same parent is numbered.
     let taken = vec![child.name.clone()];
     let second = UserLook::child(parent, Delta::default(), &taken, "2026-11-11");

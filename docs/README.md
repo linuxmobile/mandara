@@ -31,7 +31,7 @@ For a visual tour, try the [Look previews on the website](https://thehamdiz.gith
 | [Lock screen and Mandara Login](lock-and-login.md)               | The lock screen and the login screen, with the [full login guide](login-manager.md) alongside                     |
 | [Everything else](more-features.md)                              | Screenshots and recording, OCR, night light, displays, networks, and the rest of the built-in tools               |
 | [Color science](color-science.md)                                | Material You palettes, OKLCH tweening, and app theming                                                            |
-| [Languages](languages.md)                                        | The 21 interface languages, including right-to-left Arabic, Persian, and Urdu                                     |
+| [Languages](languages.md)                                        | The 18 interface languages                                     |
 
 ## Going further
 

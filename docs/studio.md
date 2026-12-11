@@ -36,9 +36,6 @@ and tiling stay with the compositor.
 <td width="50%" valign="top"><img src="screenshots/studio-power-menu.webp" alt="Power & Idle: session menu editor" width="100%"/><br/><sub><b>Power &amp; Idle</b>: the session menu editor</sub></td>
 <td width="50%" valign="top"><img src="screenshots/studio-about.webp" alt="About: the version, license badges and updates" width="100%"/><br/><sub><b>About</b>: version and binary-patch updates</sub></td>
 </tr>
-<tr>
-<td colspan="2" align="center"><img src="screenshots/studio-home-ar.webp" alt="العربية: right to left, «ستوديو المندرة»" width="100%"/><br/><sub><b>العربية</b>: every page mirrored right to left, «ستوديو المندرة»</sub></td>
-</tr>
 </table>
 
 Every setting is live: drag a slider and the bar changes on the very next frame. The
@@ -53,7 +50,7 @@ recent changes with Undo, and a card per group). Its
 sidebar groups 33 pages into **Look & Feel**, **Desktop**, **System**,
 **Security & Accounts**, **Extend** and **Mandara**. The groups are
 collapsible and searchable across every setting. They are keyboard-driven
-(Ctrl+F, Alt+↑/↓) and mirrored for Arabic, Persian and Urdu. Every page is responsive, from an icon rail and one column to
+(Ctrl+F, Alt+↑/↓). Every page is responsive, from an icon rail and one column to
 ultra-wide.
 
 - **Look & Feel**: appearance and palette tuning, themes with live mock-ups,
@@ -116,8 +113,7 @@ lists and dialogs) has a slim overlay scroll bar on its end edge. It shows
 while you scroll or point at the edge. It widens under the pointer. You can
 drag it or click to jump. It fades out after a moment (at once with
 reduced motion). Under 900 px of window width it becomes an icon
-rail. In Arabic, Persian and Urdu the whole frame mirrors. The sidebar moves to the right and
-chevrons point the other way.
+rail.
 
 ## Sections
 
@@ -213,8 +209,9 @@ motion and window measurements across desktop Look changes and restarts.
 Studio design**, refine its frame, sidebar, controls, typography and palette.
 A changed preset is marked **Customized**; **Reapply preset** restores its
 recipe. **Follow the shell** returns to the shared desktop appearance.
-With no Studio Look, Studio reads in Google Sans Flex and titles its pages in
-Unbounded; both fonts ship with Mandara, so nothing has to be installed.
+Studio reads in Google Sans Flex — the shell's bundled interface face — and,
+with no Studio Look, titles its pages in Unbounded; both fonts ship with
+Mandara, so nothing has to be installed.
 Accessibility preferences still apply. When the compositor supplies native
 window decorations, title-bar settings are locked with that explanation.
 The window name appears once, in the title bar; the sidebar starts with
@@ -874,13 +871,13 @@ with an option to hide corners between adjacent displays.
 after the tabs however many there are. When every label doesn't fit the
 sidebar's width, idle tabs show just their icon. Past that, the tabs
 scroll sideways, by mouse wheel, touchpad swipe or click-drag, with soft
-edge fades where more tabs hide (mirrored in Arabic). The tab you
+edge fades where more tabs hide. The tab you
 switch to scrolls into view (instantly with reduced motion). The default
 sidebar width is 392 px (a saved width is kept). Right-click a
 tab for Rename, Change icon, Move left / right and Delete (asks first).
 Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+1…9 switch tabs while the sidebar has
 focus. Switching slides the cards in from the new tab's side (instant
-with reduced motion; mirrored in Arabic). The last tab and each tab's
+with reduced motion). The last tab and each tab's
 scroll position are remembered; an empty tab offers _Add widgets_.
 
 **To-do**: chips switch between All and each list (with open counts);
@@ -896,7 +893,7 @@ rendered (headings, bold / italic / strikethrough, code, lists, quotes,
 links, rules, tables; task boxes are clickable and rewrite the text);
 the pencil switches to the editor: Enter continues lists, Ctrl+B / Ctrl+I
 / Ctrl+K add bold / italic / a link, Ctrl+Shift+8 toggles a bullet,
-Tab / Shift+Tab nest list items. Arabic paragraphs align right; code
+Tab / Shift+Tab nest list items. Right-to-left paragraphs align right; code
 stays left to right.
 
 **Login & Lock Screens → Login → Layout → Widgets** and **Lock → Widgets**

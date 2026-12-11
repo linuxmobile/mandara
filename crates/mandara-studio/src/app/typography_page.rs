@@ -398,8 +398,6 @@ impl StudioView {
                 families.ui.into(),
                 "--display".into(),
                 families.display.into(),
-                "--arabic".into(),
-                families.arabic.into(),
                 "--mono".into(),
                 families.mono.into(),
                 "--config-dir".into(),

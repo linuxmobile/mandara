@@ -871,6 +871,7 @@
 "What the shell uses, live" = "Ce que le shell utilise, en direct"
 "When no task is running, draw a quiet dim light instead of leaving the pill empty" = "Quand aucune tâche n'est en cours, dessinez une lumière discrète plutôt que de laisser la pilule vide"
 "Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)" = "Le bord où elle se trouve ; le dock d'alimentation prend l'autre. Automatique suit la langue (droite pour l'arabe)"
+"Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language" = "Sur quel bord il se trouve ; le dock d'alimentation prend l'autre. Automatique suit le sens de lecture de la langue"
 "Which limit the bar chip reports" = "Quelle limite la capsule de la barre indique"
 "Who is using your microphone, camera and screen" = "Qui utilise votre micro, votre caméra et votre écran"
 "Wi-Fi, VPN, hotspot and Bluetooth devices" = "Wi-Fi, VPN, point d'accès et appareils Bluetooth"
@@ -5915,6 +5916,7 @@
 # ── Clock panel calendar ──────────────────────────────────────
 "Day {n}" = "Jour {n}"
 "Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface" = "Jours que le calendrier distingue ; en automatique, vendredi et samedi si la semaine commence le samedi ou si l'interface est en arabe"
+"Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week" = "Jours que le calendrier met à part ; automatique choisit vendredi et samedi pour une semaine commençant le samedi"
 "Friday" = "Vendredi"
 "Friday and Saturday" = "Vendredi et samedi"
 "In {n} days" = "Dans {n} jours"
@@ -9968,6 +9970,7 @@
 # from #213 typography
 "kdeglobals General font keys" = "Clés de police General de kdeglobals"
 "Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed" = "Inter, Alexandria et CaskaydiaCove Nerd Font Mono sont installées"
+"CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed" = "CaskaydiaCove Nerd Font Mono, JetBrains Mono et Bangers sont installés"
 "GTK 3 / 4 settings.ini and the GNOME interface font keys" = "settings.ini de GTK 3 / 4 et les clés de police d’interface GNOME"
 "Sans / serif / monospace aliases in ~/.config/fontconfig/conf.d" = "Alias sans / serif / monospace dans ~/.config/fontconfig/conf.d"
 "Web browsers" = "Navigateurs web"

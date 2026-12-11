@@ -291,15 +291,14 @@ impl TextPainter {
     /// language. Loading the font database is the expensive part; it happens
     /// once per painter, which then serves a whole surface or export.
     pub fn new() -> Self {
-        let fonts = FontSystem::new();
+        let fonts = FontSystem::new_with_fonts(crate::fonts::bundled_sources());
         let mut installed: Vec<String> =
             fonts.db().faces().filter_map(|face| face.families.first().map(|(name, _)| name.clone())).collect();
         installed.sort_unstable();
         installed.dedup();
         let lang = mandara_i18n::language();
-        let arabic = mandara_config::TypographyConfig::default().arabic_font;
-        let fallbacks = crate::fonts::language_chain(lang, &arabic, &installed);
-        Self { fonts, glyphs: SwashCache::new(), shaped: HashMap::new(), fallbacks, arabic_key: Some((lang, arabic)) }
+        let fallbacks = crate::fonts::language_chain(lang, &installed);
+        Self { fonts, glyphs: SwashCache::new(), shaped: HashMap::new(), fallbacks, arabic_key: Some((lang, String::new())) }
     }
 
     /// Frees the cached glyph bitmaps (the shaped text stays). For painters
@@ -309,8 +308,8 @@ impl TextPainter {
         self.glyphs = SwashCache::new();
     }
 
-    /// Puts `arabic` (the configured Arabic family) first in the Arabic part
-    /// of the fallback chain, for the current interface language.
+    /// Rebuilds the fallback chain for the current interface language when
+    /// the resolved Arabic-script face (`arabic`) changes.
     pub fn set_arabic_font(&mut self, arabic: &str) {
         let lang = mandara_i18n::language();
         if self.arabic_key.as_ref().is_some_and(|(l, a)| *l == lang && a == arabic) {
@@ -320,7 +319,7 @@ impl TextPainter {
             self.fonts.db().faces().filter_map(|face| face.families.first().map(|(name, _)| name.clone())).collect();
         installed.sort_unstable();
         installed.dedup();
-        let fallbacks = crate::fonts::language_chain(lang, arabic, &installed);
+        let fallbacks = crate::fonts::language_chain(lang, &installed);
         self.arabic_key = Some((lang, arabic.to_string()));
         if fallbacks != self.fallbacks {
             self.fallbacks = fallbacks;
@@ -833,11 +832,6 @@ mod tests {
         let runs = painter.script_runs(text, arabic_face, "JetBrains Mono");
         let ar_start = text.find('ا').expect("alef");
         assert!(runs.iter().any(|(range, slot)| range.contains(&ar_start) && *slot == Some(0)), "{runs:?}");
-        if painter.fallbacks.len() >= 2 {
-            let second = painter.fallbacks[1].clone();
-            painter.set_arabic_font(&second);
-            assert_eq!(painter.fallbacks.first().map(String::as_str), Some(second.as_str()));
-        }
     }
 
     #[test]

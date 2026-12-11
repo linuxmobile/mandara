@@ -1297,6 +1297,7 @@
 "Days of screen time kept" = "স্ক্রিন টাইম যত দিন রাখা হয়"
 "Days since" = "যত দিন পেরিয়েছে"
 "Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface" = "ক্যালেন্ডারে আলাদা করে দেখানো দিন; শনিবার থেকে শুরু হওয়া সপ্তাহ বা আরবি ইন্টারফেসে স্বয়ংক্রিয়ভাবে শুক্রবার ও শনিবার বেছে নেওয়া হয়"
+"Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week" = "ক্যালেন্ডার আলাদা করে দেখানো দিনগুলো; স্বয়ংক্রিয় শনিবার শুরু হওয়া সপ্তাহে শুক্র ও শনি বেছে নেয়"
 "Days until" = "বাকি দিন"
 "Days until (or since) a date" = "একটি তারিখ আসতে বাকি (বা পেরিয়ে যাওয়া) দিন"
 "Dead" = "অচল"
@@ -5832,6 +5833,7 @@
 "Which container engine the panel talks to" = "প্যানেল কোন কন্টেইনার ইঞ্জিনের সাথে যোগাযোগ করে"
 "Which displays show the bar, dock, OSDs, notifications and wallpaper" = "কোন ডিসপ্লেতে বার, ডক, OSD, বিজ্ঞপ্তি ও ওয়ালপেপার দেখাবে"
 "Which edge it lives on; the power dock takes the other. Auto follows the locale (right for Arabic)" = "এটি কোন প্রান্তে থাকবে; পাওয়ার ডক অন্যটিতে থাকে। স্বয়ংক্রিয় হলে লোকেল অনুসরণ করে (আরবির জন্য ডানে)"
+"Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language" = "এটি কোন প্রান্তে থাকে; পাওয়ার ডক অন্যটি নেয়। স্বয়ংক্রিয় ভাষার পড়ার দিক অনুসরণ করে"
 "Which servers listen on which ports, who can reach them, and a quick way to end them" = "কোন সার্ভার কোন পোর্টে শুনছে, কারা সেগুলোতে পৌঁছাতে পারে এবং সেগুলো দ্রুত বন্ধ করার উপায়"
 "Which units the panel shows when it opens" = "খোলার সময় প্যানেল কোন একক দেখায়"
 "Which windows" = "কোন উইন্ডো"
@@ -9727,6 +9729,7 @@
 # from #213 typography
 "kdeglobals General font keys" = "kdeglobals-এর General ফন্ট কী"
 "Inter, Alexandria and CaskaydiaCove Nerd Font Mono are installed" = "Inter, Alexandria এবং CaskaydiaCove Nerd Font Mono ইনস্টল আছে"
+"CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed" = "CaskaydiaCove Nerd Font Mono, JetBrains Mono এবং Bangers ইনস্টল করা আছে"
 "GTK 3 / 4 settings.ini and the GNOME interface font keys" = "GTK 3 / 4-এর settings.ini এবং GNOME ইন্টারফেস ফন্ট কী"
 "Sans / serif / monospace aliases in ~/.config/fontconfig/conf.d" = "~/.config/fontconfig/conf.d-এ sans / serif / monospace উপনাম"
 "Web browsers" = "ওয়েব ব্রাউজার"

@@ -613,19 +613,6 @@ h3 {
   align-items: center;
   gap: clamp(32px, 4vw, 72px);
 }
-.hero-arabic {
-  position: absolute;
-  z-index: 0;
-  top: clamp(90px, 9vw, 130px);
-  right: var(--gutter);
-  font-size: clamp(96px, 12.5vw, 210px);
-  line-height: 1;
-  font-weight: 900;
-  color: color-mix(in oklab, var(--soft) 55%, transparent);
-  pointer-events: none;
-  user-select: none;
-  transition: color var(--theme-time) var(--ease);
-}
 .hero-copy {
   position: relative;
   z-index: 1;
@@ -1818,21 +1805,6 @@ h3 {
   font-size: 12px;
   opacity: 0.88;
 }
-.arabic-shot {
-  padding: 14px;
-  border-radius: var(--r-xl);
-  background: var(--tile);
-  border: 1px solid var(--rim);
-}
-.arabic-shot img {
-  width: 100%;
-  border-radius: calc(var(--r-xl) - 10px);
-}
-.arabic-shot figcaption {
-  padding: 12px 8px 0;
-  color: var(--muted);
-  font-size: 14px;
-}
 
 /* Plugins: one row per kind. */
 .shelf {
@@ -2421,23 +2393,6 @@ kbd {
 .sea-near {
   transition: fill var(--theme-time) var(--ease);
 }
-.foot-word {
-  margin: 8px 0 -0.32em;
-  font-size: clamp(120px, 24vw, 380px);
-  line-height: 1;
-  font-weight: 900;
-  text-align: center;
-  letter-spacing: 0;
-  background: linear-gradient(
-    180deg,
-    var(--soft),
-    color-mix(in oklab, var(--soft) 0%, transparent) 88%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  user-select: none;
-}
 
 /* ── Motion ───────────────────────────────────────────────────────────── */
 
@@ -2638,9 +2593,6 @@ kbd {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-  .hero-arabic {
-    display: none;
   }
   .hero {
     padding-top: 150px;

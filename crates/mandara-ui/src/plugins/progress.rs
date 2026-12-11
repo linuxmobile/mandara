@@ -934,10 +934,10 @@ mod tests {
             assert_eq!(rows[0].state.label(1000), "Running");
             rows
         };
-        let _language = mandara_i18n::scoped(Some(Lang::Ar));
+        let _language = mandara_i18n::scoped(Some(Lang::De));
         let arabic = cache.get(&board, 1, 1000);
         assert!(!Rc::ptr_eq(&english, &arabic));
-        assert_eq!(arabic[0].state.label(1000), mandara_i18n::t_in(Lang::Ar, "Running"));
+        assert_eq!(arabic[0].state.label(1000), mandara_i18n::t_in(Lang::De, "Running"));
         let theme = &mandara_theme::catalog::builtin()[0];
         let light = theme.palette(false);
         let dark = theme.palette(true);

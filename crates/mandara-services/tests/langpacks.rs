@@ -113,35 +113,35 @@ fn language_packs_download_verify_and_swap_in() {
 
     // ── Downloading and verifying, for an explicit version ─────────────────
     const V: &str = "0.3.0";
-    let ar = mandara_i18n::compile(Lang::Ar, V, &catalog(Lang::Ar)).unwrap();
-    // Persian's pack claims another version in its header, but its hashes
+    let de_pack = mandara_i18n::compile(Lang::De, V, &catalog(Lang::De)).unwrap();
+    // The French pack claims another version in its header, but its hashes
     // are published correctly: only the header check can catch it.
-    let fa_wrong_version = mandara_i18n::compile(Lang::Fa, "0.2.9", &catalog(Lang::Fa)).unwrap();
-    publish(&routes, &base, &private, V, &[(Lang::Ar, ar.clone()), (Lang::Fa, fa_wrong_version)]);
+    let fr_wrong_version = mandara_i18n::compile(Lang::Fr, "0.2.9", &catalog(Lang::Fr)).unwrap();
+    publish(&routes, &base, &private, V, &[(Lang::De, de_pack.clone()), (Lang::Fr, fr_wrong_version)]);
     let published = langpacks::published(&base, V).unwrap();
     assert_eq!(published.locales.len(), 2);
     let dir = root.path().join("explicit");
     let bytes_seen = Mutex::new(0u64);
-    let path = langpacks::download(&published, Lang::Ar, &dir, &|done, _| *bytes_seen.lock().unwrap() = done).unwrap();
-    assert_eq!(std::fs::read(&path).unwrap(), ar, "the installed pack is the published one, byte for byte");
-    assert_eq!(*bytes_seen.lock().unwrap(), published.locales["ar"].size, "progress reached the download's size");
-    assert_eq!(packs::open(&path, V, Lang::Ar).unwrap().get("Settings"), Some("الإعدادات"));
+    let path = langpacks::download(&published, Lang::De, &dir, &|done, _| *bytes_seen.lock().unwrap() = done).unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), de_pack, "the installed pack is the published one, byte for byte");
+    assert_eq!(*bytes_seen.lock().unwrap(), published.locales["de"].size, "progress reached the download's size");
+    assert_eq!(packs::open(&path, V, Lang::De).unwrap().get("Settings"), Some("Einstellungen"));
 
-    let fa = langpacks::download(&published, Lang::Fa, &dir, &|_, _| {}).unwrap_err();
-    assert!(fa.contains("0.2.9"), "a pack for another version is refused: {fa}");
-    assert!(!dir.join("fa.mlang").exists());
-    assert!(langpacks::download(&published, Lang::De, &dir, &|_, _| {}).unwrap_err().contains(V), "a language the release doesn't publish");
+    let fr = langpacks::download(&published, Lang::Fr, &dir, &|_, _| {}).unwrap_err();
+    assert!(fr.contains("0.2.9"), "a pack for another version is refused: {fr}");
+    assert!(!dir.join("fr.mlang").exists());
+    assert!(langpacks::download(&published, Lang::Es, &dir, &|_, _| {}).unwrap_err().contains(V), "a language the release doesn't publish");
 
     // A tampered download fails its hash and installs nothing.
-    let zst_route = format!("/v{V}/{}", published.locales["ar"].file);
+    let zst_route = format!("/v{V}/{}", published.locales["de"].file);
     let genuine = routes.lock().unwrap().get(&zst_route).cloned().unwrap();
     let mut tampered = genuine.clone();
     let mid = tampered.len() / 2;
     tampered[mid] ^= 0x40;
     routes.lock().unwrap().insert(zst_route.clone(), tampered);
     let clean = root.path().join("tampered");
-    assert!(langpacks::download(&published, Lang::Ar, &clean, &|_, _| {}).unwrap_err().contains("verification"));
-    assert!(!clean.join("ar.mlang").exists());
+    assert!(langpacks::download(&published, Lang::De, &clean, &|_, _| {}).unwrap_err().contains("verification"));
+    assert!(!clean.join("de.mlang").exists());
     routes.lock().unwrap().insert(zst_route, genuine);
 
     // An unsigned release is never used.
@@ -165,14 +165,14 @@ fn language_packs_download_verify_and_swap_in() {
     // its pack falls back to English, downloads it in the background, and
     // swaps it in.
     let running = packs::running_version();
-    publish(&routes, &base, &private, running, &[(Lang::Ar, mandara_i18n::compile(Lang::Ar, running, &catalog(Lang::Ar)).unwrap())]);
+    publish(&routes, &base, &private, running, &[(Lang::De, mandara_i18n::compile(Lang::De, running, &catalog(Lang::De)).unwrap())]);
     langpacks::install_hooks();
     let nudges = langpacks::subscribe();
-    assert_eq!(t_in(Lang::Ar, "Settings"), "Settings", "English until the pack is in");
-    wait_for("the Arabic pack", || langpacks::state(Lang::Ar) == Some(langpacks::State::Ready));
+    assert_eq!(t_in(Lang::De, "Settings"), "Settings", "English until the pack is in");
+    wait_for("the German pack", || langpacks::state(Lang::De) == Some(langpacks::State::Ready));
     assert!(nudges.try_recv().is_ok(), "views were told to re-render");
-    assert_eq!(t_in(Lang::Ar, "Settings"), "الإعدادات");
-    assert_eq!(packs::loaded_from(Lang::Ar), Some(packs::user_dir(running).join("ar.mlang")));
+    assert_eq!(t_in(Lang::De, "Settings"), "Einstellungen");
+    assert_eq!(packs::loaded_from(Lang::De), Some(packs::user_dir(running).join("de.mlang")));
     // A language the release doesn't publish fails visibly (Studio shows it
     // with Retry) and stays English.
     assert_eq!(t_in(Lang::Ja, "Settings"), "Settings");
@@ -187,10 +187,10 @@ fn language_packs_download_verify_and_swap_in() {
     // folders go, the running version's stays for a rollback.
     let stale = packs::user_dir("0.0.1");
     std::fs::create_dir_all(&stale).unwrap();
-    let report = langpacks::prepare_update_with(&base, V, &[Lang::Ar, Lang::Fa, Lang::En], &|_| {});
-    assert_eq!(report.installed, vec![Lang::Ar]);
-    assert_eq!(report.failed.iter().map(|(l, _)| *l).collect::<Vec<_>>(), vec![Lang::Fa]);
-    assert_eq!(std::fs::read(packs::user_dir(V).join("ar.mlang")).unwrap(), ar);
+    let report = langpacks::prepare_update_with(&base, V, &[Lang::De, Lang::Fr, Lang::En], &|_| {});
+    assert_eq!(report.installed, vec![Lang::De]);
+    assert_eq!(report.failed.iter().map(|(l, _)| *l).collect::<Vec<_>>(), vec![Lang::Fr]);
+    assert_eq!(std::fs::read(packs::user_dir(V).join("de.mlang")).unwrap(), de_pack);
     assert!(!stale.exists(), "older folders are pruned");
-    assert!(packs::user_dir(running).join("ar.mlang").exists(), "the running version keeps its packs");
+    assert!(packs::user_dir(running).join("de.mlang").exists(), "the running version keeps its packs");
 }

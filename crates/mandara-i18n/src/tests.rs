@@ -14,7 +14,7 @@ fn terminal_language_obeys_locale_precedence_including_c_and_posix() {
     assert_eq!(Lang::from_locale_values([Some("C"), Some("id_ID.UTF-8"), Some("ar_EG.UTF-8")]), Lang::En);
     assert_eq!(Lang::from_locale_values([Some("POSIX"), None, Some("id")]), Lang::En);
     assert_eq!(Lang::from_locale_values([Some(""), Some("id_ID.UTF-8"), Some("ar")]), Lang::Id);
-    assert_eq!(Lang::from_locale_values([None, None, Some("ar_EG.UTF-8")]), Lang::Ar);
+    assert_eq!(Lang::from_locale_values([None, None, Some("ar_EG.UTF-8")]), Lang::En, "removed languages fall back to English");
     assert_eq!(Lang::from_locale_values([Some("unsupported"), None, Some("id")]), Lang::En);
 }
 
@@ -181,16 +181,16 @@ fn scanner_keeps_translation_coverage_after_multiline_formatting() {
 
 #[test]
 fn scoped_languages_nest_and_end() {
-    assert_eq!(t_in(Lang::Ar, "Settings"), "الإعدادات");
+    assert_eq!(t_in(Lang::Es, "Settings"), "Ajustes");
     assert_eq!(t_in(Lang::En, "Settings"), "Settings");
     {
-        let _ar = scoped(Some(Lang::Ar));
-        assert_eq!(language(), Lang::Ar);
-        assert_eq!(t("Settings"), "الإعدادات");
+        let _es = scoped(Some(Lang::Es));
+        assert_eq!(language(), Lang::Es);
+        assert_eq!(t("Settings"), "Ajustes");
         // `None` keeps the override around it.
-        with_language(None, || assert_eq!(language(), Lang::Ar));
+        with_language(None, || assert_eq!(language(), Lang::Es));
         with_language(Some(Lang::De), || assert_eq!(language(), Lang::De));
-        assert_eq!(language(), Lang::Ar);
+        assert_eq!(language(), Lang::Es);
         // Other threads keep the shell's language.
         assert_eq!(std::thread::spawn(|| language() == shell_language()).join().ok(), Some(true));
     }
@@ -199,22 +199,25 @@ fn scoped_languages_nest_and_end() {
 
 #[test]
 fn language_codes() {
-    assert_eq!(Lang::from_code("ar_EG.UTF-8"), Some(Lang::Ar));
+    assert_eq!(Lang::from_code("ar_EG.UTF-8"), None, "Arabic is no longer a supported language");
     assert_eq!(Lang::from_code("zh-CN"), Some(Lang::Zh));
     assert_eq!(Lang::from_code("pt_BR"), Some(Lang::Pt));
-    assert!(Lang::Ar.is_rtl() && !Lang::Ja.is_rtl());
+    assert!(!Lang::Ja.is_rtl() && !Lang::De.is_rtl(), "no supported language is right to left");
     assert_eq!(placeholders("{a} and {b} {c d}"), vec!["a", "b"]);
 }
 
 #[test]
-fn persian_korean_urdu_and_bengali() {
-    // The desktop's locale picks them; Persian and Urdu read right to left.
-    for (env, lang, rtl, posix) in [("fa_IR.UTF-8", Lang::Fa, true, "fa_IR"), ("ko_KR.UTF-8", Lang::Ko, false, "ko_KR"), ("ur_PK.UTF-8", Lang::Ur, true, "ur_PK"), ("bn_BD.UTF-8", Lang::Bn, false, "bn_BD"), ("bn_IN", Lang::Bn, false, "bn_BD"), ("ur-IN", Lang::Ur, true, "ur_PK")] {
+fn korean_and_bengali() {
+    // The desktop's locale picks them. The removed Arabic-script languages
+    // (fa, ur, ar) no longer parse at all.
+    for (env, lang, rtl, posix) in [("ko_KR.UTF-8", Lang::Ko, false, "ko_KR"), ("bn_BD.UTF-8", Lang::Bn, false, "bn_BD"), ("bn_IN", Lang::Bn, false, "bn_BD")] {
         assert_eq!(Lang::from_code(env), Some(lang), "{env}");
         assert_eq!(lang.is_rtl(), rtl, "{env}");
         assert_eq!(lang.posix(), posix);
     }
-    assert_eq!([Lang::Fa, Lang::Ko, Lang::Ur, Lang::Bn].map(Lang::native_name), ["فارسی", "한국어", "اردو", "বাংলা"]);
+    assert_eq!(Lang::from_code("fa_IR.UTF-8"), None);
+    assert_eq!(Lang::from_code("ur_PK.UTF-8"), None);
+    assert_eq!([Lang::Ko, Lang::Bn].map(Lang::native_name), ["한국어", "বাংলা"]);
 }
 
 #[test]
@@ -242,7 +245,8 @@ fn portuguese_marathi_vietnamese_telugu_and_swahili() {
     codes.dedup();
     assert_eq!(codes.len(), Lang::ALL.len());
     for lang in Lang::ALL {
-        assert!((lang as usize) < Lang::ALL.len() && !lang.sample().is_empty(), "{lang:?}");
+        assert!(!lang.sample().is_empty(), "{lang:?}");
+        assert_eq!(Lang::from_u8(lang as u8), lang, "{lang:?}: discriminant round-trips");
     }
 }
 
@@ -318,15 +322,15 @@ fn every_catalog_compiles_into_a_pack_that_answers_like_it() {
 #[test]
 fn lookups_and_untranslate_go_through_the_pack() {
     // Debug builds compile the source catalog when no pack is installed.
-    assert!(packs::is_available(Lang::Ar));
-    assert_eq!(lookup(Lang::Ar, "Settings"), Some("الإعدادات"));
+    assert!(packs::is_available(Lang::De));
+    assert_eq!(lookup(Lang::De, "Settings"), Some("Einstellungen"));
     assert_eq!(lookup(Lang::En, "Settings"), None);
-    assert_eq!(tr_in(Lang::Ar, "Not a key at all"), "Not a key at all");
+    assert_eq!(tr_in(Lang::De, "Not a key at all"), "Not a key at all");
     // Several keys may share a translation; any of them translates back.
-    with_language(Some(Lang::Ar), || {
-        assert_eq!(tr_in(Lang::Ar, &untranslate("الإعدادات")), "الإعدادات")
+    with_language(Some(Lang::De), || {
+        assert_eq!(tr_in(Lang::De, &untranslate("Einstellungen")), "Einstellungen")
     });
-    with_language(Some(Lang::Ar), || {
+    with_language(Some(Lang::De), || {
         assert_eq!(untranslate("unknown"), "unknown")
     });
 }

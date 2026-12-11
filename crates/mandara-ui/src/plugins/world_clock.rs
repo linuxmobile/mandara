@@ -384,14 +384,13 @@ struct Row {
 }
 
 /// What the rows were computed from: the displayed minute, the clock
-/// style, working hours, UI script and resolved language (plus the city
-/// list, compared by identity next to it).
+/// style, working hours and resolved language (plus the city list,
+/// compared by identity next to it).
 #[derive(Clone, PartialEq)]
 struct RowsKey {
     minute: i64,
     h24: bool,
     work: (u32, u32),
-    arabic_ui: bool,
     language: Lang,
     local_offset: i32,
 }
@@ -432,7 +431,7 @@ fn sky_at(place: &Place, at: DateTime<Utc>) -> Option<Sky> {
     place.coords.map(|(lat, lon)| wc::sky(wc::solar_altitude(lat, lon, at)))
 }
 
-fn build_row<Tz: chrono::TimeZone>(place: &Place, at: DateTime<Tz>, h24: bool, work: (u32, u32), arabic_ui: bool) -> Row {
+fn build_row<Tz: chrono::TimeZone>(place: &Place, at: DateTime<Tz>, h24: bool, work: (u32, u32)) -> Row {
     let local_date = at.date_naive();
     let local_offset = at.offset().fix().local_minus_utc();
     let at = at.with_timezone(&Utc);
@@ -444,10 +443,9 @@ fn build_row<Tz: chrono::TimeZone>(place: &Place, at: DateTime<Tz>, h24: bool, w
     if let Some(sun) = sun_text(place, at, h24) {
         detail.push(sun);
     }
-    let (primary, secondary) = match (arabic_ui, place.arabic) {
-        (true, Some(ar)) => (SharedString::from(ar), Some(SharedString::from(place.name.clone()))),
-        (false, Some(ar)) => (SharedString::from(place.name.clone()), Some(SharedString::from(ar))),
-        _ => (SharedString::from(place.name.clone()), None),
+    let (primary, secondary) = match place.arabic {
+        Some(ar) => (SharedString::from(place.name.clone()), Some(SharedString::from(ar))),
+        None => (SharedString::from(place.name.clone()), None),
     };
     let start = at - chrono::Duration::minutes(MINUTES_PER_SEGMENT * STRIP_SEGMENTS as i64 / 2);
     let strip = (0..STRIP_SEGMENTS)
@@ -936,16 +934,16 @@ struct Caches {
 
 impl Caches {
     /// Reuse city text only while its displayed time, settings and language agree.
-    fn rows<Tz: chrono::TimeZone>(&mut self, places: &Rc<[Place]>, at: DateTime<Tz>, h24: bool, work: (u32, u32), arabic_ui: bool) -> Rc<[Row]> {
+    fn rows<Tz: chrono::TimeZone>(&mut self, places: &Rc<[Place]>, at: DateTime<Tz>, h24: bool, work: (u32, u32)) -> Rc<[Row]> {
         let key = RowsKey {
-            minute: at.timestamp().div_euclid(SECS_PER_MIN), h24, work, arabic_ui, language: mandara_i18n::language(), local_offset: at.offset().fix().local_minus_utc(),
+            minute: at.timestamp().div_euclid(SECS_PER_MIN), h24, work, language: mandara_i18n::language(), local_offset: at.offset().fix().local_minus_utc(),
         };
         if let Some((previous, cached_places, rows)) = &self.rows
             && *previous == key && Rc::ptr_eq(cached_places, places)
         {
             return rows.clone();
         }
-        let rows: Rc<[Row]> = places.iter().map(|place| build_row(place, at.clone(), h24, work, arabic_ui)).collect();
+        let rows: Rc<[Row]> = places.iter().map(|place| build_row(place, at.clone(), h24, work)).collect();
         self.rows = Some((key, places.clone(), rows.clone()));
         rows
     }
@@ -1027,10 +1025,10 @@ impl View {
         let list = cached_places(&cfg);
         let query = self.field.read(cx).value.clone();
         let query_trimmed = query.trim();
-        let (clock24, work, arabic_ui) = (h24(&cfg), work_hours(&cfg), cfg.general.locale.is_arabic());
+        let (clock24, work) = (h24(&cfg), work_hours(&cfg));
         let mut caches = self.caches.borrow_mut();
 
-        let rows = caches.rows(&list, at.with_timezone(&Local), clock24, work, arabic_ui);
+        let rows = caches.rows(&list, at.with_timezone(&Local), clock24, work);
         let hits: Rc<[Hit]> = if query_trimmed.is_empty() {
             Rc::from([])
         } else {
@@ -1332,16 +1330,16 @@ mod tests {
         let mut cache = Caches::default();
         let (english, english_header) = {
             let _language = mandara_i18n::scoped(Some(Lang::En));
-            (cache.rows(&places, at, true, (9, 17), false), cache.header(at, 0, true, chrono::Locale::en_US))
+            (cache.rows(&places, at, true, (9, 17)), cache.header(at, 0, true, chrono::Locale::en_US))
         };
-        for language in [Lang::De, Lang::Ar] {
+        for language in [Lang::De, Lang::Fr] {
             let _language = mandara_i18n::scoped(Some(language));
             // Keep even the script flag unchanged: resolved language is its own key.
-            let rows = cache.rows(&places, at, true, (9, 17), false);
+            let rows = cache.rows(&places, at, true, (9, 17));
             assert!(!Rc::ptr_eq(&english, &rows));
-            assert_eq!(rows[0].detail, build_row(&places[0], at, true, (9, 17), false).detail);
+            assert_eq!(rows[0].detail, build_row(&places[0], at, true, (9, 17)).detail);
             assert_ne!(rows[0].detail, english[0].detail);
-            assert!(Rc::ptr_eq(&rows, &cache.rows(&places, at, true, (9, 17), false)));
+            assert!(Rc::ptr_eq(&rows, &cache.rows(&places, at, true, (9, 17))));
             let header = cache.header(at, 0, true, chrono::Locale::en_US);
             assert!(header.1.starts_with(mandara_i18n::t_in(language, "Now")));
             assert_ne!(header.1, english_header.1);
@@ -1356,18 +1354,16 @@ mod tests {
         let at = Utc.with_ymd_and_hms(2026, 11, 6, 12, 0, 0).unwrap();
         let places: Rc<[Place]> = vec![wc::resolve("Cairo").unwrap()].into();
         let mut cache = Caches::default();
-        let base = cache.rows(&places, at, true, (9, 17), false);
-        let shifted = cache.rows(&places, at + chrono::Duration::minutes(15), true, (9, 17), false);
+        let base = cache.rows(&places, at, true, (9, 17));
+        let shifted = cache.rows(&places, at + chrono::Duration::minutes(15), true, (9, 17));
         assert!(!Rc::ptr_eq(&base, &shifted));
-        let clock = cache.rows(&places, at, false, (9, 17), false);
+        let clock = cache.rows(&places, at, false, (9, 17));
         assert_ne!(clock[0].meridiem, base[0].meridiem);
-        let work = cache.rows(&places, at, false, (0, 0), false);
+        let work = cache.rows(&places, at, false, (0, 0));
         assert!(!Rc::ptr_eq(&clock, &work));
-        let arabic = cache.rows(&places, at, false, (0, 0), true);
-        assert_ne!(arabic[0].primary, work[0].primary);
         let new_places: Rc<[Place]> = vec![wc::resolve("Tokyo").unwrap()].into();
-        let changed = cache.rows(&new_places, at, false, (0, 0), true);
-        assert_ne!(changed[0].key, arabic[0].key);
+        let changed = cache.rows(&new_places, at, false, (0, 0));
+        assert_ne!(changed[0].key, work[0].key);
         let header = cache.header(at, 0, true, chrono::Locale::en_US);
         assert_ne!(header.1, cache.header(at, 15, true, chrono::Locale::en_US).1);
         assert_ne!(header.1, cache.header(at + chrono::Duration::minutes(1), 0, true, chrono::Locale::en_US).1);
@@ -1392,8 +1388,8 @@ mod tests {
         assert_ne!(header.1, english.1);
         assert_eq!(header.2, "UTC+2");
         let places: Rc<[Place]> = vec![wc::resolve("Cairo").unwrap()].into();
-        let utc_rows = cache.rows(&places, at, true, (9, 17), false);
-        let local_rows = cache.rows(&places, local, true, (9, 17), false);
+        let utc_rows = cache.rows(&places, at, true, (9, 17));
+        let local_rows = cache.rows(&places, local, true, (9, 17));
         assert!(!Rc::ptr_eq(&utc_rows, &local_rows));
         assert_ne!(utc_rows[0].detail, local_rows[0].detail);
         let berlin: wc::Tz = "Europe/Berlin".parse().unwrap();
@@ -1476,7 +1472,7 @@ mod tests {
     #[test]
     fn rows_cover_the_day_strip() {
         let place = wc::resolve("Cairo").expect("Cairo resolves");
-        let row = build_row(&place, Local::now(), true, (9, 17), false);
+        let row = build_row(&place, Local::now(), true, (9, 17));
         assert_eq!(row.strip.len(), STRIP_SEGMENTS);
         assert!(row.secondary.as_ref().is_some_and(|(_, arabic)| *arabic));
     }

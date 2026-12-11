@@ -791,20 +791,20 @@ mod tests {
         let applications = temp.path().join("applications");
         std::fs::create_dir(&applications).unwrap();
         for index in 0..2 {
-            std::fs::write(applications.join(format!("demo-{index}.desktop")), format!("[Desktop Entry]\nType=Application\nName=Demo {index}\nName[ar]=مثال {index}\nComment=English comment\nComment[ar]=شرح عربي\nKeywords=demo;\nKeywords[ar]=مثال;\nExec=true\n")).unwrap();
+            std::fs::write(applications.join(format!("demo-{index}.desktop")), format!("[Desktop Entry]\nType=Application\nName=Demo {index}\nName[de]=Beispiel {index}\nComment=English comment\nComment[de]=Deutscher Kommentar\nKeywords=demo;\nKeywords[de]=Beispiel;\nExec=true\n")).unwrap();
         }
         let roots = [temp.path().to_path_buf()];
         let english = discover_in_for(&roots, mandara_i18n::Lang::En, None);
-        let arabic = discover_in_for(&roots, mandara_i18n::Lang::Ar, None);
-        let fallback = discover_in_for(&roots, mandara_i18n::Lang::De, None);
+        let german = discover_in_for(&roots, mandara_i18n::Lang::De, None);
+        let fallback = discover_in_for(&roots, mandara_i18n::Lang::Fr, None);
         assert_eq!(english.len(), 2);
-        assert_eq!(arabic.len(), 2);
+        assert_eq!(german.len(), 2);
         for index in 0..2 {
-            assert_eq!(english[index].id, arabic[index].id);
+            assert_eq!(english[index].id, german[index].id);
             assert_eq!(english[index].name, format!("Demo {index}"));
-            assert_eq!(arabic[index].name, format!("مثال {index}"));
-            assert_eq!(arabic[index].comment, "شرح عربي");
-            assert!(arabic[index].keywords.contains("demo") && arabic[index].keywords.contains("مثال"));
+            assert_eq!(german[index].name, format!("Beispiel {index}"));
+            assert_eq!(german[index].comment, "Deutscher Kommentar");
+            assert!(german[index].keywords.contains("demo") && german[index].keywords.contains("Beispiel"));
             assert_eq!(fallback[index].name, english[index].name);
         }
     }

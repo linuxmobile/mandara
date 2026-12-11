@@ -12,7 +12,7 @@ Mandara stays light: plugin data loads lazily, workers stay bounded, and caches 
 - All ten compositors above, first-class, non-destructively configured.
 - Complete: bar, dock, launcher, notifications, lock screen, login manager, wallpaper engine, sound mixer, and a drag-and-drop app installer/uninstaller.
 - Built-in [wallpaper generator](wallpapers.md#wallpaper-generator): twelve styles, up to 8K, smallest lossless files, seamless video loops, pure Rust.
-- 21 interface languages, RTL Arabic/Persian/Urdu.
+- 18 interface languages.
 - Mandara Studio: 33 settings pages, changes applied instantly.
 - Agent-ready: nearly every UI action is a documented CLI command with JSON replies for scripts/AI agents to drive/inspect ([how](agent-ready.md)).
 
@@ -39,7 +39,7 @@ Caelestia and Dux run on Quickshell (Qt Quick/QML), Dux adding Go for its CLI/he
 | Bar layouts                 | Edge frame, glass pills, dynamic island, hairline, micro pill, notch; any edge                            | Several                                     | Several                 | Island           |
 | Screen recording            | Built-in (native screencopy, AV1/WebM, pure Rust)                                                         | External tools                              | External tools          | External tools   |
 | OCR (copy text from screen) | Built-in, offline: English, Español, Français…                                                   | —                                           | —                       | —                |
-| Interface languages         | 21, RTL Arabic/Persian/Urdu                                                                               | Several                                     | Several                 | English          |
+| Interface languages         | 18                                                                               | Several                                     | Several                 | English          |
 | Settings app                | 33 pages/six groups, live preview, drag-and-drop layout designer, maintenance/repair                      | Settings panel                              | Settings app            | Config files     |
 
 Desktop and system features:

@@ -752,11 +752,11 @@ pub enum FontRole {
     /// The layout's font roles; ordinary text follows Typography → Desktop widgets.
     #[default]
     Widgets,
-    /// Display face (Alexandria by default).
+    /// Display face (Google Sans Flex by default).
     Display,
-    /// Interface face (Inter).
+    /// Interface face (Google Sans Flex).
     Ui,
-    /// Arabic face (Alexandria by default).
+    /// Arabic-script content face (Noto Sans Arabic, when installed).
     Arabic,
     /// Monospace face (CaskaydiaCove Nerd Font Mono by default).
     Mono,

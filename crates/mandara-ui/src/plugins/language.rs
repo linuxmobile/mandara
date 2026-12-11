@@ -79,7 +79,6 @@ const KB_STRIDE_PX: f32 = 60.0;
 /// that reads better.
 fn badge(lang: Lang) -> &'static str {
     match lang {
-        Lang::Ar => "ع",
         Lang::Zh => "中",
         Lang::Ja => "日",
         Lang::Hi => "हि",
@@ -90,9 +89,7 @@ fn badge(lang: Lang) -> &'static str {
         Lang::De => "DE",
         Lang::Tr => "TR",
         Lang::Id => "ID",
-        Lang::Fa => "FA",
         Lang::Ko => "KO",
-        Lang::Ur => "UR",
         Lang::Bn => "BN",
         Lang::Pt => "PT",
         Lang::Mr => "म",

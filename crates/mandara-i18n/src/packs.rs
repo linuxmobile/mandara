@@ -76,16 +76,17 @@ pub fn user_dir(version: &str) -> PathBuf {
     user_data_dir().join(DIR).join(version)
 }
 
-/// The system data dirs: `$XDG_DATA_DIRS`, then `/usr/local/share` and
-/// `/usr/share` when it doesn't list them.
+/// The system data dirs: `$XDG_DATA_DIRS` when set, else the XDG defaults
+/// `/usr/local/share` and `/usr/share`. A set `XDG_DATA_DIRS` replaces the
+/// defaults (as the spec says), which is also what keeps sandboxes and tests
+/// from seeing the host's installed packs.
 fn system_data_dirs() -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = std::env::var("XDG_DATA_DIRS").unwrap_or_default().split(':').filter(|d| d.starts_with('/')).map(PathBuf::from).collect();
-    for d in ["/usr/local/share", "/usr/share"] {
-        if !dirs.iter().any(|x| x == Path::new(d)) {
-            dirs.push(PathBuf::from(d));
-        }
+    let dirs: Vec<PathBuf> = std::env::var("XDG_DATA_DIRS").unwrap_or_default().split(':').filter(|d| d.starts_with('/')).map(PathBuf::from).collect();
+    if dirs.is_empty() {
+        ["/usr/local/share", "/usr/share"].into_iter().map(PathBuf::from).collect()
+    } else {
+        dirs
     }
-    dirs
 }
 
 /// Every folder searched for `version`'s packs, in order.
@@ -216,7 +217,9 @@ struct Slot {
     path: Mutex<Option<PathBuf>>,
 }
 
-static SLOTS: [Slot; Lang::ALL.len()] = [const { Slot { pack: AtomicPtr::new(std::ptr::null_mut()), state: AtomicU8::new(UNTRIED), path: Mutex::new(None) } }; Lang::ALL.len()];
+// Indexed by Lang's stable discriminant (up to 20), not by ALL position:
+// the removed languages leave gaps that are simply never indexed.
+static SLOTS: [Slot; 21] = [const { Slot { pack: AtomicPtr::new(std::ptr::null_mut()), state: AtomicU8::new(UNTRIED), path: Mutex::new(None) } }; 21];
 /// Serializes loads (two threads asking for one language map it once).
 static LOAD: Mutex<()> = Mutex::new(());
 /// Debug builds: compile the source catalogs when no pack is found.

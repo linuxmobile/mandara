@@ -362,7 +362,6 @@ fn key(e: &KeyDownEvent, cx: &mut App) -> bool {
 struct Opts {
     week_start: u32,
     weekend: [bool; WEEK_DAYS],
-    arabic_ui: bool,
     lang: mandara_i18n::Lang,
     locale: chrono::Locale,
 }
@@ -370,11 +369,9 @@ struct Opts {
 impl Opts {
     fn of(cfg: &ShellConfig, cx: &App) -> Self {
         let week_start = week_start_days(cx);
-        let arabic_ui = cfg.general.locale.is_arabic();
         Self {
             week_start,
-            weekend: cfg.datetime.weekend.days_from_monday(cfg.general.week_start == mandara_config::WeekStart::Saturday, arabic_ui),
-            arabic_ui,
+            weekend: cfg.datetime.weekend.days_from_monday(cfg.general.week_start == mandara_config::WeekStart::Saturday),
             lang: mandara_i18n::language(),
             locale: fmt::locale(),
         }
@@ -392,7 +389,6 @@ struct HeroText {
     key: Option<(i64, Opts, &'static str)>,
     hh_mm: SharedString,
     weekday: SharedString,
-    arabic_weekday: bool,
     tile_month: SharedString,
     tile_day: SharedString,
     week: SharedString,
@@ -408,9 +404,7 @@ impl HeroText {
         if self.key != Some(key) {
             self.key = Some(key);
             self.hh_mm = o.num(&fmt::format_with(now, big_clock, "%H:%M"));
-            // Arabic names are built in, unless a date language is chosen.
-            self.arabic_weekday = o.arabic_ui && fmt::locale_is_default();
-            self.weekday = if self.arabic_weekday { fmt::weekday_ar(now).into() } else { fmt::localized(now, "%A").into() };
+            self.weekday = fmt::localized(now, "%A").into();
             self.tile_month = fmt::localized(now, "%b").trim_end_matches('.').to_uppercase().into();
             self.tile_day = o.num(&now.day().to_string());
             self.week = o.num(&tf("Week {week}", &[("week", &now.iso_week().week())]));
@@ -739,7 +733,6 @@ fn hero(h: &HeroText, palette: &MandaraPalette, cx: &App) -> AnyElement {
                         .flex_col()
                         .child(
                             div()
-                                .when(h.arabic_weekday, |el| el.font_family(f.arabic.clone()))
                                 .text_size(px(text::TITLE))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(palette.on_surface.hsla())
@@ -1150,8 +1143,7 @@ mod tests {
     fn opts() -> Opts {
         Opts {
             week_start: 0,
-            weekend: mandara_config::desktop::Weekend::Auto.days_from_monday(false, false),
-            arabic_ui: false,
+            weekend: mandara_config::desktop::Weekend::Auto.days_from_monday(false),
             lang: mandara_i18n::Lang::En,
             locale: chrono::Locale::en_US,
         }
