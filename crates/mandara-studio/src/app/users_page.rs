@@ -3348,8 +3348,10 @@ impl Render for UsersPage {
                 page = page.child(self.everyone(&p, metrics, cx));
             }
         }
-        if self.show_system && !self.system.is_empty() {
-            page = page.child(self.system_list(&p, metrics, cx));
+        let snap = super::fold::touch(cx, "users/system-accounts", self.show_system && !self.system.is_empty());
+        if snap.shows()
+            && let Some(wrapped) = super::fold::wrap_body(&snap, self.system_list(&p, metrics, cx)) {
+            page = page.child(wrapped);
         }
         // One dialog at a time, the most specific on top.
         let modal = self

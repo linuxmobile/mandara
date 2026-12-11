@@ -366,8 +366,11 @@ impl StudioView {
             return empty_surface("undo", t("No changes yet"), t("Edits you make in Studio appear here, newest first, with an Undo."), p);
         }
         let total = rows.len();
+        let snap = (total > HISTORY_SHOWN).then(|| super::fold::touch(cx, "profiles/history", all));
+        let showing_all = snap.as_ref().is_some_and(|s| s.shows());
         let mut list: Vec<AnyElement> = Vec::new();
-        for (i, at, labels) in rows.into_iter().take(if all { usize::MAX } else { HISTORY_SHOWN }) {
+        let mut extra: Vec<AnyElement> = Vec::new();
+        for (i, at, labels) in rows.into_iter().take(if showing_all { usize::MAX } else { HISTORY_SHOWN }) {
             let newest = i == 0;
             let undo = chip(SharedString::from(format!("undo-{i}")), if newest { t("Undo") } else { t("Back to before this") }, false, p)
                 .child(icon("undo", ICON_11_PX, if newest { p.primary } else { p.on_surface_variant }))
@@ -378,8 +381,7 @@ impl StudioView {
                     st(cx).note = Some((t("Undone").into(), false));
                     cx.notify();
                 }));
-            list.push(
-                div()
+            let row_el = div()
                     .w_full()
                     .min_h(px(GROUP_ROW_MIN_H_PX))
                     .px(px(GROUP_ROW_PAD_X_PX))
@@ -411,10 +413,16 @@ impl StudioView {
                             .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(ago(at)))),
                     )
                     .child(undo)
-                    .into_any_element(),
-            );
+                    .into_any_element();
+            if i < HISTORY_SHOWN { list.push(row_el) } else { extra.push(row_el) }
         }
-        if total > HISTORY_SHOWN {
+        if let Some(snap) = &snap {
+            if !extra.is_empty() {
+                let block = div().w_full().flex().flex_col().children(extra).into_any_element();
+                if let Some(wrapped) = super::fold::wrap_body(snap, block) {
+                    list.push(wrapped);
+                }
+            }
             // A quiet text pill: the list's one disclosure, not another action.
             list.push(
                 div()
@@ -435,7 +443,13 @@ impl StudioView {
                             .text_color(p.primary.hsla())
                             .hover(|s| s.bg(p.primary.with_alpha(ALPHA_8).hsla()))
                             .active(|s| s.rounded(px(SHAPE_MD_PX)))
-                            .child(icon(if all { "chevron-up" } else { "chevron-down" }, ICON_12_PX, p.primary))
+                            .child(
+                                gpui::svg()
+                                    .path("icons/chevron-down.svg")
+                                    .size(px(ICON_12_PX))
+                                    .text_color(p.primary.hsla())
+                                    .with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI * snap.value))),
+                            )
                             .child(if all { SharedString::from(t("Fewer")) } else { SharedString::from(tf("All {count}", &[("count", &total)])) })
                             .on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
                                 let s = st(cx);

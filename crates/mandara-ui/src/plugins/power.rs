@@ -1373,12 +1373,13 @@ fn details(groups: &[DetailGroup], open: bool, m: &Shared, radius: f32, palette:
     let muted = palette.on_surface_variant;
     let hover = palette.on_surface.with_alpha(alpha(FOLD_HOVER, palette));
     let toggle = m.clone();
-    let chevron = gpui::svg()
-        .path(format!("icons/{}.svg", crate::bidi::dir_icon("chevron-right")))
-        .size(px(FOLD_CHEVRON_PX))
-        .flex_none()
-        .text_color(muted.hsla())
-        .with_transformation(gpui::Transformation::rotate(gpui::radians(fold_chevron_turn(open, crate::bidi::rtl()))));
+    let chevron = crate::components::motion::chevron(
+        "power-details-chevron",
+        open,
+        0.0,
+        fold_chevron_turn(true, crate::bidi::rtl()),
+        gpui::svg().path(format!("icons/{}.svg", crate::bidi::dir_icon("chevron-right"))).size(px(FOLD_CHEVRON_PX)).flex_none().text_color(muted.hsla()),
+    );
     let head = div()
         .id("power-details")
         .h(px(FOLD_H))

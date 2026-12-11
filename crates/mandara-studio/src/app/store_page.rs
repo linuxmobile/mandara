@@ -1922,6 +1922,7 @@ impl StudioView {
     /// removed, each with a Restore button.
     fn removed_plugins(&mut self, removed: Vec<PluginManifest>, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let open = self.modal.removed_open;
+        let snap = super::fold::touch(cx, "plugins/removed", open);
         let scale = self.modal.scale;
         let head = div()
             .id("plugins-removed-toggle")
@@ -1942,7 +1943,13 @@ impl StudioView {
                     .row()
                     .items_center()
                     .justify_center()
-                    .child(icon(if open { "arrow-down" } else { mandara_ui::bidi::dir_icon("chevron-right") }, ICON_14_PX, p.on_surface_variant)),
+                    .child(
+                        gpui::svg()
+                            .path("icons/chevron-right.svg")
+                            .size(px(ICON_14_PX))
+                            .text_color(p.on_surface_variant.mix(p.primary, snap.clamped()).hsla())
+                            .with_transformation(gpui::Transformation::rotate(gpui::radians(super::fold::chevron_angle(snap.value)))),
+                    ),
             )
             .child(div().flex_none().text_size(px(TEXT_12_5_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(tf("Removed Mandara plugins ({n})", &[("n", &removed.len())])))
             .child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).truncate().child(t("Off and out of your bar and sidebar. Restore one to bring it back where it was.")))
@@ -1951,7 +1958,7 @@ impl StudioView {
                 cx.notify();
             }));
         let mut section = div().row().flex_col().gap(px(GROUP_HEADER_GAP_PX)).child(head);
-        if open {
+        if snap.shows() {
             let rows: Vec<AnyElement> = removed
                 .iter()
                 .map(|m| {
@@ -1987,7 +1994,7 @@ impl StudioView {
                         .into_any_element()
                 })
                 .collect();
-            section = section.child(super::grouped::group(rows, false, p));
+            section = section.children(super::fold::wrap_body(&snap, super::grouped::group(rows, false, p).into_any_element()));
         }
         section.into_any_element()
     }

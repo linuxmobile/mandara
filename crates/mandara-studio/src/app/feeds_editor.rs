@@ -203,6 +203,7 @@ impl StudioView {
     fn feed_row(&mut self, index: usize, last: usize, sub: &Subscription, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let url = sub.url.clone();
         let open = self.feeds.editing.as_deref() == Some(url.as_str());
+        let snap = super::fold::touch(cx, &format!("feeds/{}", sub.url), open);
         let name = if sub.title.is_empty() { feeds::host(&sub.url).to_owned() } else { sub.title.clone() };
         let small = |id: String, glyph: &'static str, enabled: bool, p: &MandaraPalette| div().id(SharedString::from(id)).size(px(DIM_30_PX)).flex_none().rounded_full().row().items_center().justify_center()
             .when(enabled, |el| el.cursor_pointer().hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla())))
@@ -226,7 +227,7 @@ impl StudioView {
                     this.list_fields.retain(|key, _| !key.starts_with(&format!("feed|{gone}|")));
                     edit(cx, move |list| list.retain(|s| s.url != gone));
                 }))));
-        if open {
+        if snap.shows() {
             let (title_url, folder_url) = (url.clone(), url.clone());
             let title = self.list_field(format!("feed|{url}|title"), &sub.title, t("Name (empty uses the feed's own)"), Rc::new(move |c, v| { let mut list = feeds::subscriptions(c); if let Some(s) = list.iter_mut().find(|s| s.url == title_url) { s.title = v.trim().to_owned(); } feeds::set_subscriptions(c, &list); }), cx);
             let folder = self.list_field(format!("feed|{url}|folder"), &sub.folder, t("Folder (empty for none)"), Rc::new(move |c, v| { let mut list = feeds::subscriptions(c); if let Some(s) = list.iter_mut().find(|s| s.url == folder_url) { s.folder = v.trim().to_owned(); } feeds::set_subscriptions(c, &list); }), cx);
@@ -241,7 +242,10 @@ impl StudioView {
                     .when(chosen, |el| el.border_2().border_color(p.on_surface.hsla()))
                     .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| { let (u, hex) = (target.clone(), hex.clone()); edit(cx, move |list| if let Some(s) = list.iter_mut().find(|s| s.url == u) { s.color = hex; }); })));
             }
-            row = row.child(div().row().when(self.stack_rows, |el| el.flex_col()).gap(px(SPACE_8_PX)).child(div().flex_1().min_w(px(0.0)).child(title)).child(div().flex_1().min_w(px(0.0)).child(folder))).child(swatches);
+            let fields = div().row().flex_col().gap(px(SPACE_10_PX))
+                .child(div().row().when(self.stack_rows, |el| el.flex_col()).gap(px(SPACE_8_PX)).child(div().flex_1().min_w(px(0.0)).child(title)).child(div().flex_1().min_w(px(0.0)).child(folder)))
+                .child(swatches);
+            row = row.children(super::fold::wrap_body(&snap, fields.into_any_element()));
         }
         row.into_any_element()
     }

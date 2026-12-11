@@ -798,14 +798,21 @@ fn package_row(index: usize, p: &Package, radius: f32, palette: &MandaraPalette)
         .into_any_element()
 }
 
-fn chevron(expanded: bool, palette: &MandaraPalette) -> AnyElement {
+fn chevron(expanded: bool, kind: SourceKind, palette: &MandaraPalette) -> AnyElement {
+    let rtl = crate::bidi::rtl();
     div()
         .size(px(CHEVRON_BOX_PX))
         .flex_none()
         .flex()
         .items_center()
         .justify_center()
-        .child(icon(dir_icon(if expanded { "chevron-down" } else { "chevron-right" }), SMALL_ICON_PX, palette.on_surface_variant))
+        .child(crate::components::motion::chevron(
+            SharedString::from(format!("updates-chevron-{kind:?}")),
+            expanded,
+            0.0,
+            if rtl { -std::f32::consts::FRAC_PI_2 } else { std::f32::consts::FRAC_PI_2 },
+            gpui::svg().path(format!("icons/{}.svg", dir_icon("chevron-right"))).size(px(SMALL_ICON_PX)).flex_none().text_color(palette.on_surface_variant.hsla()),
+        ))
         .into_any_element()
 }
 
@@ -866,7 +873,7 @@ fn group_row(report: &SourceReport, shown: usize, expanded: bool, action: Update
                         .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(kind.label()))
                         .when(n > 0, |el| {
                             let label = if shown < n { format!("{shown}/{n}") } else { n.to_string() };
-                            el.child(badge(label, accent, palette)).child(chevron(expanded, palette))
+                            el.child(badge(label, accent, palette)).child(chevron(expanded, kind, palette))
                         }),
                 )
                 .child(div().text_size(px(text::BODY_S)).text_color(tint.hsla()).truncate().child(detail)),

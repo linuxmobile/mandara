@@ -10,7 +10,7 @@
 
 use std::cell::RefCell;
 
-use gpui::{AnimationExt as _, App, ElementId, InteractiveElement, IntoElement, MouseButton, SpringAnimation, SpringAnimationElement, SpringConfig, SpringPlayback, Window};
+use gpui::{AnimationExt as _, App, ElementId, InteractiveElement, IntoElement, MouseButton, SpringAnimation, SpringAnimationElement, SpringConfig, SpringPlayback, Svg, Transformation, Window, radians};
 
 /// Material 3 Expressive's motion scheme springs: damping ratio and
 /// stiffness (`ExpressiveMotionTokens`).
@@ -54,6 +54,16 @@ pub fn spring<E: IntoElement + 'static>(el: E, id: impl Into<ElementId>, target:
     let profile = mandara_core::spring::motion_profile();
     let playback = if profile.reduce { SpringPlayback::Completed } else { SpringPlayback::Running };
     el.with_spring(id, SpringAnimation::new(feel.config(mandara_core::spring::time_scale())).to(target).with_epsilon(EPSILON).playback(playback), draw)
+}
+
+/// A disclosure chevron turning on a spring: `svg` drawn at `from`
+/// radians while shut and `to` while `open`, interpolated by the spring
+/// (past the ends while it overshoots, so the glyph swings a touch and
+/// settles). Keyed `id` under its parent like [`spring`], so each row's
+/// chevron keeps its own turn; first drawn at its resting angle.
+/// Reduced motion draws the target angle at once.
+pub fn chevron(id: impl Into<ElementId>, open: bool, from: f32, to: f32, svg: Svg) -> SpringAnimationElement<Svg> {
+    spring(svg, id, if open { 1.0 } else { 0.0 }, Feel::FastSpatial, move |el, t| el.with_transformation(Transformation::rotate(radians(from + (to - from) * t))))
 }
 
 thread_local! {

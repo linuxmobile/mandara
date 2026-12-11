@@ -253,6 +253,7 @@ fn model_picker(
     let refresh = shared.clone();
     let refresh_settings = settings.clone();
     let busy = shared.borrow().catalog.borrow().busy();
+    let picker_open = choose.borrow().picker;
     let hover = p
         .surface_container_high
         .mix(p.on_surface, alpha::HOVER_FILLED);
@@ -296,7 +297,13 @@ fn model_picker(
                             name
                         }),
                 )
-                .child(icon("chevron-down", CONTROL_ICON, p.on_surface_variant))
+                .child(crate::components::motion::chevron(
+                    "ai-model-chevron",
+                    picker_open,
+                    0.0,
+                    std::f32::consts::PI,
+                    gpui::svg().path("icons/chevron-down.svg").size(px(CONTROL_ICON)).flex_none().text_color(p.on_surface_variant.hsla()),
+                ))
                 .focusable()
                 .tab_index(0)
                 .on_click(move |_, window, cx| {

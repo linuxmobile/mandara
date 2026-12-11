@@ -193,7 +193,8 @@ impl StudioView {
                 (false, false) => (t("Free"), p.on_surface_variant),
             };
             let expanded = (on && busy) || self.stash_edges.open == Some(edge);
-            let list = expanded.then(|| self.edge_users_list(&users, p, cx));
+            let snap = super::fold::touch(cx, &format!("stash/edge-{}", edge.id()), expanded);
+            let list = snap.shows().then(|| super::fold::wrap_body(&snap, self.edge_users_list(&users, p, cx)));
             div()
                 .row()
                 .flex_col()
@@ -214,7 +215,7 @@ impl StudioView {
                         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.set_stash_edge(edge, !on, cx))),
                 )
                 .when(expanded && !on, |el| el.child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Free this edge first; the catcher switches on once nothing else uses it.")))))
-                .children(list)
+                .children(list.flatten())
         });
         let corners: Vec<String> = st::corner_users(cfg, ctx).iter().map(corner_note).collect();
         div()

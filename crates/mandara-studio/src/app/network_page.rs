@@ -1381,6 +1381,7 @@ impl StudioView {
                     let key = format!("wifi-{}", w.uuid);
                     let working = busy.contains(&key);
                     let open = editing.as_ref().is_some_and(|(u, _)| *u == w.uuid);
+                    let snap = super::fold::touch(cx, &format!("network/{}", w.uuid), open);
                     let forget_key = format!("wifi-forget-{}", w.uuid);
                     let armed = Self::net_armed(&forget_key, cx);
                     let (u1, u2, u3, u4, u5) = (
@@ -1527,13 +1528,12 @@ impl StudioView {
                                 })),
                         );
                     rows.push(row.into_any_element());
-                    if open {
-                        rows.push(self.net_ip_editor(
-                            &w.uuid,
-                            editing.as_ref().and_then(|(_, v)| v.clone()),
-                            p,
-                            cx,
-                        ));
+                    if snap.shows()
+                        && let Some(wrapped) = super::fold::wrap_body(
+                            &snap,
+                            self.net_ip_editor(&w.uuid, editing.as_ref().and_then(|(_, v)| v.clone()), p, cx),
+                        ) {
+                        rows.push(wrapped);
                     }
                 }
             }

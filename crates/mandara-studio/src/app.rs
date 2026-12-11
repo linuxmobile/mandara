@@ -2042,6 +2042,9 @@ impl Render for StudioView {
         frame_meter::begin();
         let p = mandara_core::frame_palette(window, cx);
         let cfg = config(cx).read(cx).snapshot();
+        // Disclosure morphs (folds, nav groups, bespoke editors) step
+        // once per frame here, under Studio's own motion settings.
+        fold::step(cx, window, &mandara_ui::style::motion_profile_of(&mandara_ui::style::studio_motion(&cfg)));
         self.market_visibility(window.is_visible());
         if self.section != Section::Plugins || !self.query.is_empty() {
             self.market_pause();
@@ -2291,6 +2294,11 @@ impl Render for StudioView {
         let edge = if mandara_i18n::language().is_rtl() { px(0.0) } else { px(mandara_ui::scrollbar::WINDOW_EDGE_CLEARANCE_PX) };
         let content = div().relative().flex_1().min_w(px(0.0)).min_h(px(0.0)).flex().flex_col().children(mandara_ui::components::grain::layer(mandara_ui::components::grain::Slot::Studio, gpui::Corners::default())).child(content).child(mandara_ui::scrollbar::overlay_scrollbar(&self.content_scroll, &content_bar, &p).end_inset(edge));
 
+        // A disclosure retargeted while this frame built (a click, a
+        // search keystroke) owes its morph a first frame.
+        if fold::pending(cx) {
+            window.request_animation_frame();
+        }
         let modal = self.plugin_modal_layer(&cfg, &p, window, cx);
         let edge_choice = self.stash_collision_layer(&cfg, &p, cx);
         let dock_picker = self.dock_picker_layer(&p, cx);

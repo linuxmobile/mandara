@@ -93,6 +93,8 @@ impl StudioView {
         let mut rows = Vec::with_capacity(releases.len());
         for r in releases.iter() {
             let expanded = open.as_deref() == Some(r.version.as_str());
+            let snap = super::fold::touch(cx, &format!("whatsnew/{}", r.version), expanded);
+            let vc = snap.clamped();
             let version = r.version.clone();
             let released = !r.is_unreleased();
             let label = if released { mandara_ui::bidi::ltr_isolate(&r.version) } else { t("Not released yet").to_string() };
@@ -106,11 +108,17 @@ impl StudioView {
                 .flex_none()
                 .size(px(DIM_28_PX))
                 .rounded_full()
-                .bg(if expanded { p.primary_container.hsla() } else { p.surface_container_high.hsla() })
+                .bg(p.surface_container_high.mix(p.primary_container, vc).hsla())
                 .row()
                 .items_center()
                 .justify_center()
-                .child(icon(if expanded { "arrow-down" } else { mandara_ui::bidi::dir_icon("chevron-right") }, ICON_14_PX, if expanded { p.primary } else { p.on_surface_variant }));
+                .child(
+                    gpui::svg()
+                        .path("icons/chevron-right.svg")
+                        .size(px(ICON_14_PX))
+                        .text_color(p.on_surface_variant.mix(p.primary, vc).hsla())
+                        .with_transformation(gpui::Transformation::rotate(gpui::radians(super::fold::chevron_angle(snap.value)))),
+                );
             let head = div()
                 .w_full()
                 .px(px(GROUP_ROW_PAD_X_PX))
@@ -159,8 +167,9 @@ impl StudioView {
                                 cx.notify();
                             })),
                     )
-                    .when(expanded, |el| {
-                        el.child(
+                    .children(snap.shows().then(|| {
+                        super::fold::wrap_body(
+                            &snap,
                             div()
                                 .px(px(GROUP_ROW_PAD_X_PX))
                                 .pb(px(SPACE_16_PX))
@@ -170,9 +179,10 @@ impl StudioView {
                                         .bg(p.surface_container_high.with_alpha(ALPHA_60).hsla())
                                         .p(px(SPACE_16_PX))
                                         .child(release_notes(r, p)),
-                                ),
+                                )
+                                .into_any_element(),
                         )
-                    })
+                    }).flatten())
                     .into_any_element(),
             );
         }

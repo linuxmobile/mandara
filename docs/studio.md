@@ -121,8 +121,9 @@ Every page is a short list of collapsible sections: related settings sit
 together (the bar's spacing, its screen frame, how panels animate; a
 popup's look and what it shows). A closed section shows a one-line preview
 of what's inside and how many settings it holds, or how many you've
-changed. Its **Reset** works without opening it. The first settings
-section on a page starts open. The long extras (designed themes, the tag
+changed. Its **Reset** works without opening it. Sections unfold and
+fold with a spring, the way a panel opens from the bar, and the chevron
+turns as they go. The first settings section on a page starts open. The long extras (designed themes, the tag
 studio, each display's shell surfaces, sound previews) start closed.
 **Expand all** / **Collapse all** sit next to the title of pages with
 several sections. Search results open everything. Studio remembers

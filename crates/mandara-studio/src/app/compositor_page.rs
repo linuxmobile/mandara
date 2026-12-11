@@ -920,6 +920,7 @@ impl StudioView {
 
     fn dropin_preview(&mut self, cfg: &ShellConfig, tab: Target, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let open = Self::comp_state(cx).preview;
+        let snap = super::fold::touch(cx, "compositor/dropin-preview", open);
         let toggle = button("dropin-preview", "window", if open { t("Hide generated file") } else { t("Preview generated file") }, false, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
             let st = Self::comp_state(cx);
             st.preview = !st.preview;
@@ -942,7 +943,7 @@ impl StudioView {
                     .child(toggle)
                     .child(div().font_family(mono.clone()).text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(target_file(tab))),
             );
-        if open {
+        if snap.shows() {
             // Generated once per config change, not per frame.
             // What the shell writes: gaps that follow the bar and the
             // palette's border colours included.
@@ -969,7 +970,7 @@ impl StudioView {
                     .text_color(p.on_surface_variant.hsla())
                     // One text element: GPUI lays out each line itself.
                     .child(text);
-            panel = panel.child(mandara_ui::scrollbar::with_scrollbar(text_box, &scroll, &bar, p));
+            panel = panel.children(super::fold::wrap_body(&snap, mandara_ui::scrollbar::with_scrollbar(text_box, &scroll, &bar, p).into_any_element()));
         }
         div()
             .row()
@@ -1040,6 +1041,7 @@ impl StudioView {
                 this.open_rule(tab, at, cx);
             })));
         let picker = self.picker(p, cx);
+        let picker_snap = super::fold::touch(cx, "compositor/window-picker", picker.is_some());
         // One desktop: no legend to compare against.
         let legend = (shown.len() > 1).then(|| {
             div()
@@ -1077,7 +1079,7 @@ impl StudioView {
                     .when_some(legend, |el, legend| el.child(legend))
                     .child(actions)
                     .child(list)
-                    .when_some(picker, |el, picker| el.child(picker)),
+                    .children(picker.and_then(|el| super::fold::wrap_body(&picker_snap, el))),
             )
             .into_any_element()
     }

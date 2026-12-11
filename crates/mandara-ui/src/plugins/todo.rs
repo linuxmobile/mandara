@@ -765,7 +765,13 @@ fn fold(list: &TodoList, done: usize, palette: &MandaraPalette, ids: &'static Id
         .text_size(px(text::LABEL))
         .font_weight(FontWeight::MEDIUM)
         .text_color(palette.on_surface_variant.hsla())
-        .child(icon(if open { "chevron-up" } else { "chevron-down" }, NOTE_ICON_PX, palette.on_surface_variant))
+        .child(crate::components::motion::chevron(
+            (ids.fold, id),
+            open,
+            0.0,
+            std::f32::consts::PI,
+            gpui::svg().path("icons/chevron-down.svg").size(px(NOTE_ICON_PX)).flex_none().text_color(palette.on_surface_variant.hsla()),
+        ))
         .child(mandara_i18n::tf("Completed ({count})", &[("count", &count_label(done))]))
         .on_click(move |_, _, cx| {
             productivity(cx).update(cx, |p, cx| {

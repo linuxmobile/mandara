@@ -107,25 +107,30 @@ pub(super) fn panel(prefix: &'static str, cfg: &Widgets, dispatch: Dispatch, p: 
         let id = widget.id.clone();
         let key = format!("auth-{prefix}-{id}");
         let open = cx.default_global::<Open>().0.contains(&key);
+        let snap = super::fold::touch(cx, &key, open);
         let label = match &widget.kind { dw::WidgetKind::Clock(c) => tr(mandara_ui::desktop_plugins::face_label(c.face)), _ => tr(mandara_ui::desktop_plugins::label(widget).0) };
         let remove = dispatch.clone();
         let remove_id = id.clone();
         let mut part = div().row().flex_col().gap(px(SPACE_10_PX)).child(div().row().items_center().gap(px(SPACE_8_PX))
             .child(button(format!("auth-edit-{prefix}-{id}"), "sliders", label, open, p).on_click(move |_, _, cx| fold(key.clone(), cx)))
             .child(button(format!("auth-remove-{prefix}-{id}"), "close", t("Remove"), false, p).on_click(move |_, _, cx| remove(Edit::Remove(remove_id.clone()), cx))));
-        if open {
+        if snap.shows() {
             let anchor_dispatch = dispatch.clone();
             let anchor_id = id.clone();
             let anchors = super::desktop_widgets_page::anchor_grid(&format!("auth-{prefix}-{id}"), widget.place.anchor, p, Rc::new(move |anchor, cx| anchor_dispatch(Edit::Place(anchor_id.clone(), Value::Anchor(anchor)), cx)));
-            part = part.child(row(t("Anchor"), anchors, p));
+            let mut rows = div().flex().flex_col().gap(px(SPACE_10_PX)).child(row(t("Anchor"), anchors, p));
             for (name, value, range, set) in [(tk("Horizontal offset"), widget.place.x, dw::ranges::OFFSET, Value::X as fn(f32) -> Value), (tk("Vertical offset"), widget.place.y, dw::ranges::OFFSET, Value::Y), (tk("Scale"), widget.place.scale(), dw::ranges::SCALE, Value::Scale), (tk("Opacity"), widget.place.opacity(), dw::ranges::OPACITY, Value::Opacity)] {
-                part = part.child(slider(prefix, &id, name, value, range, set, dispatch.clone(), p));
+                rows = rows.child(slider(prefix, &id, name, value, range, set, dispatch.clone(), p));
             }
+            part = part.children(super::fold::wrap_body(&snap, rows.into_any_element()));
         }
         body = body.child(part);
     }
-    body = body.child(button(format!("auth-add-{prefix}"), "plus", t("Add a widget"), false, p).on_click(move |_, _, cx| fold(gallery_key.clone(), cx)));
-    if gallery_open && cfg.items.len() < preauth::MAX_WIDGETS {
+    let gallery_toggle_key = gallery_key.clone();
+    body = body.child(button(format!("auth-add-{prefix}"), "plus", t("Add a widget"), false, p).on_click(move |_, _, cx| fold(gallery_toggle_key.clone(), cx)));
+    let gallery_snap = super::fold::touch(cx, &gallery_key, gallery_open && cfg.items.len() < preauth::MAX_WIDGETS);
+    if gallery_snap.shows() {
+        let mut gallery_block = div().flex().flex_col().gap(px(SPACE_12_PX));
         let mut presets = Vec::new();
         if let Some(registry) = cx.try_global::<PluginRegistry>() {
             for kind in registry.desktop_widgets() {
@@ -139,13 +144,14 @@ pub(super) fn panel(prefix: &'static str, cfg: &Widgets, dispatch: Dispatch, p: 
             let dispatch = dispatch.clone();
             button(format!("auth-preset-{prefix}-{index}"), "plus", tr(&name), false, p).on_click(move |_, _, cx| dispatch(Edit::Add(Box::new(widget.clone()), false), cx)).into_any_element()
         }).collect::<Vec<_>>();
-        body = body.child(div().row().flex_wrap().gap(px(SPACE_6_PX)).children(choices));
+        gallery_block = gallery_block.child(div().row().flex_wrap().gap(px(SPACE_6_PX)).children(choices));
         let desktop = mandara_ui::state::config(cx).read(cx).get().desktop.widgets.items.clone();
         let copies = desktop.into_iter().filter_map(|w| preauth::copy(&w)).enumerate().map(|(i, widget)| {
             let dispatch = dispatch.clone(); let label = format!("{} · {}", tr(mandara_ui::desktop_plugins::label(&widget).0), widget.id);
             button(format!("auth-copy-{prefix}-{i}"), "plus", label, false, p).on_click(move |_, _, cx| dispatch(Edit::Add(Box::new(widget.clone()), true), cx)).into_any_element()
         }).collect::<Vec<_>>();
-        if !copies.is_empty() { body = body.child(heading(t("Copy from desktop"), t("Copies its appearance and position. Later desktop edits do not change this screen."), p)).child(div().row().flex_wrap().gap(px(SPACE_6_PX)).children(copies)); }
+        if !copies.is_empty() { gallery_block = gallery_block.child(heading(t("Copy from desktop"), t("Copies its appearance and position. Later desktop edits do not change this screen."), p)).child(div().row().flex_wrap().gap(px(SPACE_6_PX)).children(copies)); }
+        body = body.children(super::fold::wrap_body(&gallery_snap, gallery_block.into_any_element()));
     }
     let shell = mandara_ui::state::config(cx).read(cx).snapshot();
     let query = mandara_ui::plugins::weather::query(&shell);

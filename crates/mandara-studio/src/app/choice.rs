@@ -307,45 +307,95 @@ fn stacked_corners(row: usize, rows: usize) -> gpui::Corners<gpui::Pixels> {
 /// grid, at `place` in its row. `stack` is its row in a one-column grid,
 /// where rows join into a group and the label reads from the start. A
 /// disabled one is dimmed and ignores the pointer.
+///
+/// Choosing morphs the pill rather than snapping it: a spring (the
+/// element spring in `mandara_ui::components::motion`, whose state lives
+/// with the pill and starts at its resting value on first draw) blends
+/// the fill, ink and — in the connected design — the corners between
+/// the chosen and unchosen looks. The label is measured at the medium
+/// weight either way, so the weight itself need not tween.
 fn pill(item: ChoiceItem, cell: Option<f32>, stack: Option<(usize, usize)>, place: Place, look: &Look) -> AnyElement {
+    use mandara_theme::Color;
     let Look { design, style, p } = *look;
     let ChoiceItem { id, label, active, locked, on_click } = item;
-    let pill = div().id(id).px(px(style.pad_x)).h(px(style.pill_h));
-    let pill = match design {
-        ChipDesign::Classic => pill
-            .rounded_full()
-            .border_1()
-            .when(active, |el| el.bg(p.primary_container.hsla()).border_color(p.primary_container.hsla()).text_color(p.primary.hsla()).font_weight(FontWeight::MEDIUM))
-            .when(!active, |el| el.border_color(p.outline.with_alpha(ALPHA_30).hsla()).text_color(p.on_surface_variant.hsla())),
+    // The two looks, as colours to blend between (an alpha-0 endpoint
+    // borrows the other's hue, so the fill fades instead of sweeping).
+    let clear = |c: Color| c.with_alpha(0.0);
+    let (off_bg, on_bg, off_fg, on_fg, off_edge, on_edge, off_corners, on_corners) = match design {
+        ChipDesign::Classic => (
+            clear(p.primary_container),
+            p.primary_container,
+            p.on_surface_variant,
+            p.primary,
+            p.outline.with_alpha(ALPHA_30),
+            p.primary_container,
+            gpui::Corners::default(),
+            gpui::Corners::default(),
+        ),
         // Square options in the outlined group (it clips their corners), a
         // divider before the next one on screen.
-        ChipDesign::Material => pill
-            .when(!place.right_end, |el| el.border_r_1().border_color(mandara_ui::components::chips::outline(p).hsla()))
-            .when(active, |el| el.bg(mandara_ui::components::chips::chosen(p).hsla()).text_color(p.primary.hsla()).font_weight(FontWeight::MEDIUM))
-            .when(!active, |el| el.text_color(p.on_surface_variant.hsla())),
-        ChipDesign::Connected => pill
-            .with_corners(mandara_ui::components::chips::connected_corners(place, active, style.pill_h))
-            .when(active, |el| el.bg(p.primary.hsla()).text_color(p.on_primary.hsla()).font_weight(FontWeight::MEDIUM))
-            .when(!active, |el| el.bg(p.surface_container_high.hsla()).text_color(p.on_surface_variant.hsla())),
+        ChipDesign::Material => (
+            clear(mandara_ui::components::chips::chosen(p)),
+            mandara_ui::components::chips::chosen(p),
+            p.on_surface_variant,
+            p.primary,
+            mandara_ui::components::chips::outline(p),
+            mandara_ui::components::chips::outline(p),
+            gpui::Corners::default(),
+            gpui::Corners::default(),
+        ),
+        ChipDesign::Connected => (
+            p.surface_container_high,
+            p.primary,
+            p.on_surface_variant,
+            p.on_primary,
+            p.surface_container_high,
+            p.primary,
+            mandara_ui::components::chips::connected_corners(place, false, style.pill_h),
+            mandara_ui::components::chips::connected_corners(place, true, style.pill_h),
+        ),
     };
-    let pill = pill
+    // A one-column stack's corners are the group's, chosen or not.
+    let (off_corners, on_corners) = match stack {
+        Some((row, rows)) if design != ChipDesign::Material => {
+            let c = stacked_corners(row, rows);
+            (c, c)
+        }
+        _ => (off_corners, on_corners),
+    };
+    let pill = div()
+        .id(id.clone())
+        .px(px(style.pad_x))
+        .h(px(style.pill_h))
         .row()
         .items_center()
-        .when_some(stack, |el, (row, rows)| el.when(design != ChipDesign::Material, |el| el.with_corners(stacked_corners(row, rows))))
         .when_some(cell, |el, w| el.flex_none().w(px(w)).when(stack.is_none(), |el| el.justify_center()))
-        .text_size(px(style.text_px))
-        .child(mandara_ui::bidi::paragraph(label));
-    match locked {
-        Some(_) => pill.opacity(super::LOCKED_OPACITY).into_any_element(),
-        None => pill
-            .cursor_pointer()
-            // Expressive shape morph: a pressed pill tightens its corners
-            // and springs back when released.
-            .active(|s| s.rounded(px(SHAPE_MD_PX)))
-            .when(!active, |el| el.hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_6).hsla())))
-            .on_click(on_click)
-            .into_any_element(),
-    }
+        .text_size(px(style.text_px));
+    let is_locked = locked.is_some();
+    let hover_bg = p.on_surface.with_alpha(ALPHA_6);
+    mandara_ui::components::motion::spring(pill, id, if active { 1.0 } else { 0.0 }, mandara_ui::components::motion::Feel::FastSpatial, move |el, t| {
+        let s = t.clamp(0.0, 1.0);
+        let el = el
+            .bg(off_bg.mix(on_bg, s).hsla())
+            .text_color(off_fg.mix(on_fg, s).hsla())
+            .font_weight(if active { FontWeight::MEDIUM } else { FontWeight::NORMAL })
+            .when(design == ChipDesign::Classic, |el| el.rounded_full().border_1().border_color(off_edge.mix(on_edge, s).hsla()))
+            .when(design == ChipDesign::Material && !place.right_end, |el| el.border_r_1().border_color(off_edge.hsla()))
+            .when(design == ChipDesign::Connected, |el| el.with_corners(mandara_ui::components::chips::lerp_corners(off_corners, on_corners, s)))
+            .when_some(stack, |el, (row, rows)| el.when(design != ChipDesign::Material, |el| el.with_corners(stacked_corners(row, rows))))
+            .child(mandara_ui::bidi::paragraph(label));
+        if is_locked {
+            el.opacity(super::LOCKED_OPACITY)
+        } else {
+            el.cursor_pointer()
+                // Expressive shape morph: a pressed pill tightens its corners
+                // and springs back when released.
+                .active(|st| st.rounded(px(SHAPE_MD_PX)))
+                .when(!active, |el| el.hover(move |st| st.bg(hover_bg.hsla())))
+                .on_click(on_click)
+        }
+    })
+    .into_any_element()
 }
 
 /// What labels are measured with this frame: the window's text system and

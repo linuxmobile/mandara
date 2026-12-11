@@ -186,6 +186,11 @@ const M3_MENU_RADIUS: f32 = 16.0;
 const M3_ITEM_RADIUS: f32 = 12.0;
 /// Chip heights, menu item height (px at the reference scale).
 const M3_CHIP_H: f32 = 32.0;
+/// How far the session menu slides from its chip while it fades in or
+/// out (px at the reference scale).
+const SESSION_SLIDE_PX: f32 = 6.0;
+/// Below this opacity a closing session menu is gone.
+const SESSION_GONE: f32 = 0.01;
 const M3_USER_CHIP_H: f32 = 36.0;
 const M3_ITEM_H: f32 = 44.0;
 /// A filled field's floating label size.
@@ -437,6 +442,8 @@ pub struct GreeterView {
     /// The Material button being held (it squares off) and its press.
     pressed: Option<Press>,
     press: SpringValue<f32>,
+    /// The session menu's appear: 0 shut, 1 open (fades and slides).
+    session_appear: SpringValue<f32>,
     dots: Vec<Instant>,
     ripple_at: Option<Instant>,
     pointer: (SpringValue<f32>, SpringValue<f32>),
@@ -833,6 +840,7 @@ impl GreeterView {
             spin: SpringValue::new(0.0, feel(Feel::FastSpatial, reduced)),
             pressed: None,
             press: SpringValue::new(0.0, feel(Feel::FastSpatial, reduced)),
+            session_appear: SpringValue::new(0.0, feel(Feel::FastSpatial, reduced)),
             dots: Vec::new(),
             ripple_at: None,
             pointer: (SpringValue::new(0.0, SpringConfig::new(40.0, 12.0, 1.0)), SpringValue::new(0.0, SpringConfig::new(40.0, 12.0, 1.0))),
@@ -1617,6 +1625,18 @@ fn icon(name: &str, size: f32, color: Hsla) -> impl IntoElement {
     }
 }
 
+/// The chevron-down glyph turned by `v` of a half turn (0 shut, 1 open):
+/// one glyph turning as the session menu opens, not two swapped glyphs.
+/// Served like [`icon`]'s extras so Studio's preview renders it too.
+fn chevron_down(size: f32, color: Hsla, v: f32) -> gpui::Svg {
+    let el = svg().size(px(size)).flex_none().text_color(color);
+    let el = match crate::assets::extra_icon_file("chevron-down") {
+        Some(path) => el.external_path(SharedString::from(path)),
+        None => el.path(SharedString::from("icons/chevron-down.svg")),
+    };
+    el.with_transformation(Transformation::rotate(gpui::radians(std::f32::consts::PI * v)))
+}
+
 fn soft_shadow(blur: f32, alpha: f32, y: f32) -> BoxShadow {
     BoxShadow { color: gpui::black().opacity(alpha), offset: point(px(0.0), px(y)), blur_radius: px(blur), spread_radius: px(0.0), inset: false }
 }
@@ -1842,7 +1862,7 @@ impl GreeterView {
 
     /// Preview only: whether anything on it is still moving.
     fn preview_moving(&self, now: Instant) -> bool {
-        let springs = self.enter.iter().chain([&self.pop, &self.wake, &self.shake, &self.success, &self.glow, &self.morph, &self.spin, &self.press, &self.pointer.0, &self.pointer.1]).any(|s| s.is_animating());
+        let springs = self.enter.iter().chain([&self.pop, &self.wake, &self.shake, &self.success, &self.glow, &self.morph, &self.spin, &self.press, &self.session_appear, &self.pointer.0, &self.pointer.1]).any(|s| s.is_animating());
         let m = &self.config.motion;
         let entrance_s = ENTRANCE_LEAD_S + Element::ALL.len() as f32 * m.stagger_ms as f32 / MS_PER_S;
         let entering = self.entrance_at.is_some_and(|at| now.saturating_duration_since(at).as_secs_f32() < entrance_s);
@@ -1913,6 +1933,13 @@ impl GreeterView {
         self.morph.step(dt);
         self.spin.step(dt);
         self.press.step(dt);
+        // The session menu springs in, and lands shut without overshoot.
+        if self.session_menu {
+            self.session_appear.set_target(1.0);
+        } else {
+            self.session_appear.set_exit_target(0.0);
+        }
+        self.session_appear.step(dt);
         self.pointer.0.step(dt);
         self.pointer.1.step(dt);
         // Rolling digits (formatted only when the second changes).
@@ -2786,6 +2813,18 @@ impl GreeterView {
         row.into_any_element()
     }
 
+    /// The session menu's appear fraction, clamped for opacity and slide
+    /// (the spring may overshoot past 1 while opening).
+    fn session_v(&self) -> f32 {
+        self.session_appear.value().clamp(0.0, 1.0)
+    }
+
+    /// Whether the session menu is built this frame: open, or still
+    /// fading shut.
+    fn session_shows(&self) -> bool {
+        self.session_menu || self.session_appear.value() > SESSION_GONE
+    }
+
     /// The session as a Material chip that opens a menu.
     fn session_chip(&self, f: &Frame, k: f32, name: String, focused: bool, cx: &mut Context<Self>) -> AnyElement {
         let p = &self.palette;
@@ -2820,15 +2859,18 @@ impl GreeterView {
             }))
             .child(icon("monitor", 16.0 * k, ink))
             .child(div().font_family(f.ui_font.clone()).text_size(px(13.0 * k)).font_weight(FontWeight::MEDIUM).text_color(ink).child(name))
-            .when(self.sessions.len() > 1, |el| el.child(icon(if open { "chevron-up" } else { "chevron-down" }, 14.0 * k, ink)));
+            .when(self.sessions.len() > 1, |el| el.child(chevron_down(14.0 * k, ink, self.session_v())));
         let mut root = div().relative().child(chip);
-        if open && !self.sessions.is_empty() {
+        if self.session_shows() && !self.sessions.is_empty() {
             let below = (cfg.card.enabled && cfg.card.session_inside) || cfg.placement(Element::Session).anchor.fraction().1 < 0.5;
+            let v = self.session_v();
+            let slide = SESSION_SLIDE_PX * k * (1.0 - v);
             let mut menu = div()
                 .block_mouse_except_scroll()
                 .absolute()
-                .when(below, |el| el.top(px(h + 6.0 * k)))
-                .when(!below, |el| el.bottom(px(h + 6.0 * k)))
+                .opacity(v)
+                .when(below, |el| el.top(px(h + 6.0 * k - slide)))
+                .when(!below, |el| el.bottom(px(h + 6.0 * k - slide)))
                 .when(!f.rtl, |el| el.left_0())
                 .when(f.rtl, |el| el.right_0())
                 .min_w(px(220.0 * k))
@@ -2907,15 +2949,18 @@ impl GreeterView {
             .child(icon("monitor", 16.0 * k, f.white.opacity(if wide { 0.7 } else { 0.92 })))
             .child(div().font_family(f.ui_font.clone()).text_size(px(13.5 * k)).font_weight(FontWeight::MEDIUM).text_color(f.white.opacity(0.95)).child(name))
             .when(wide, |el| el.child(div().flex_1()))
-            .when(self.sessions.len() > 1, |el| el.child(icon(if self.session_menu { "chevron-up" } else { "chevron-down" }, 14.0 * k, f.white.opacity(0.8))));
+            .when(self.sessions.len() > 1, |el| el.child(chevron_down(14.0 * k, f.white.opacity(0.8), self.session_v())));
         let mut root = div().relative().child(pill);
-        if self.session_menu && !self.sessions.is_empty() {
+        if self.session_shows() && !self.sessions.is_empty() {
             let below = (cfg.card.enabled && cfg.card.session_inside) || cfg.placement(Element::Session).anchor.fraction().1 < 0.5;
+            let v = self.session_v();
+            let slide = SESSION_SLIDE_PX * k * (1.0 - v);
             let mut list = div()
                 .block_mouse_except_scroll()
                 .absolute()
-                .when(below, |el| el.top(px(h + 10.0 * k)))
-                .when(!below, |el| el.bottom(px(h + 10.0 * k)))
+                .opacity(v)
+                .when(below, |el| el.top(px(h + 10.0 * k - slide)))
+                .when(!below, |el| el.bottom(px(h + 10.0 * k - slide)))
                 .left_0()
                 .min_w(px(240.0 * k))
                 .p(px(6.0 * k))

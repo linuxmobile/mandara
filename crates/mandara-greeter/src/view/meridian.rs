@@ -223,7 +223,7 @@ impl GreeterView {
                 .when(f.rtl, |el| el.flex_row_reverse())
                 .cursor_pointer()
                 .child(word(name).when(focused, |el| el.text_color(ink)))
-                .when(self.sessions.len() > 1, |el| el.child(super::icon(if self.session_menu { "chevron-up" } else { "chevron-down" }, 9.0 * k, tone(cfg, WORD_ALPHA))))
+                .when(self.sessions.len() > 1, |el| el.child(super::chevron_down(9.0 * k, tone(cfg, WORD_ALPHA), self.session_v())))
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     if this.is_preview() {
                         return;
@@ -237,8 +237,8 @@ impl GreeterView {
                 sess = sess.child(div().w(px(4.0 * k)).h(px(1.0)).bg(accent));
             }
             band = band.child(start(above(div()), margin).child(sess));
-            if self.session_menu {
-                let mut list = div().block_mouse_except_scroll().flex().flex_col().gap(px(8.0 * k)).when(f.rtl, |el| el.items_end());
+            if self.session_shows() {
+                let mut list = div().block_mouse_except_scroll().opacity(self.session_v()).flex().flex_col().gap(px(8.0 * k)).when(f.rtl, |el| el.items_end());
                 for (i, s) in self.sessions.iter().enumerate() {
                     let selected = i == self.session_ix;
                     let label = if s.kind == SessionKind::X11 { format!("{} (X11)", s.name) } else { s.name.clone() };
@@ -259,7 +259,7 @@ impl GreeterView {
                             .child(label),
                     );
                 }
-                band = band.child(start(div().absolute().bottom(px(half + (WORD_GAP + WORD_PX * 2.4) * k)), margin).child(list));
+                band = band.child(start(div().absolute().bottom(px(half + (WORD_GAP + WORD_PX * 2.4) * k - super::SESSION_SLIDE_PX * k * (1.0 - self.session_v()))), margin).child(list));
             }
         }
         // The keyboard layout under it (when the separate pill is hidden).

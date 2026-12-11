@@ -421,7 +421,8 @@ impl Render for TimeCard {
                     cx.notify();
                 }));
                 rows.push(Self::entry(&p, "globe", t("Time zone").to_string(), format!("{} · {offset}", s.timezone), true, Some(change.into_any_element())));
-                if self.picking {
+                let snap = super::fold::touch(cx, "time/zones", self.picking);
+                if snap.shows() {
                     let field = self.search_field(cx);
                     let hits: Vec<String> = matching(&self.zones, &self.query).into_iter().map(str::to_string).collect();
                     let list = hits.into_iter().enumerate().map(|(i, zone)| {
@@ -447,7 +448,9 @@ impl Render for TimeCard {
                             .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(offset))
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.set_zone(pick.clone(), cx)))
                     });
-                    rows.push(div().px(px(SPACE_12_PX)).pb(px(SPACE_10_PX)).row().flex_col().gap(px(SPACE_4_PX)).child(field).children(list).into_any_element());
+                    if let Some(wrapped) = super::fold::wrap_body(&snap, div().px(px(SPACE_12_PX)).pb(px(SPACE_10_PX)).row().flex_col().gap(px(SPACE_4_PX)).child(field).children(list).into_any_element()) {
+                        rows.push(wrapped);
+                    }
                 }
                 let (sub, ok) = match (s.can_ntp, s.ntp, s.synced) {
                     (false, _, _) => (t("No network time service is installed (for example systemd-timesyncd)"), false),

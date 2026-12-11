@@ -62,6 +62,14 @@ pub fn connected_corners(place: Place, chosen: bool, h: f32) -> Corners<Pixels> 
 
 /// Corners of an option `h` tall at `place` inside a Material outlined
 /// group `radius` round: only the group's own ends are rounded.
+/// Each corner lerped from `a` to `b` by `t` (clamped): a chosen option's
+/// corners morphing to their resting shape under a spring.
+pub fn lerp_corners(a: Corners<Pixels>, b: Corners<Pixels>, t: f32) -> Corners<Pixels> {
+    let t = t.clamp(0.0, 1.0);
+    let at = |x: Pixels, y: Pixels| px(f32::from(x) + (f32::from(y) - f32::from(x)) * t);
+    Corners { top_left: at(a.top_left, b.top_left), bottom_left: at(a.bottom_left, b.bottom_left), top_right: at(a.top_right, b.top_right), bottom_right: at(a.bottom_right, b.bottom_right) }
+}
+
 pub fn group_corners(place: Place, radius: f32, h: f32) -> Corners<Pixels> {
     let r = radius.min(h / 2.0);
     let (l, rr) = (if place.left_end { r } else { 0.0 }, if place.right_end { r } else { 0.0 });
@@ -127,5 +135,17 @@ mod tests {
             assert_eq!(connected_corners(Place::visual(1, 3), true, h).top_left, px(h / 2.0));
             assert!(chip_radius(ChipDesign::Material, h) <= h / 2.0);
         }
+    }
+
+    #[test]
+    fn lerp_corners_meets_both_ends_and_clamps() {
+        let a = connected_corners(Place::visual(0, 3), false, 32.0);
+        let b = connected_corners(Place::visual(0, 3), true, 32.0);
+        assert_eq!(lerp_corners(a, b, 0.0), a);
+        assert_eq!(lerp_corners(a, b, 1.0), b);
+        assert_eq!(lerp_corners(a, b, 2.0), b, "a spring's overshoot stops at the shape");
+        assert_eq!(lerp_corners(a, b, -1.0), a);
+        let mid = lerp_corners(a, b, 0.5);
+        assert_eq!(f32::from(mid.top_right), (f32::from(a.top_right) + f32::from(b.top_right)) / 2.0);
     }
 }

@@ -892,7 +892,13 @@ fn crash_row(i: usize, m: &Shared, palette: &MandaraPalette, radius: f32, cx: &A
                 .child(div().min_w(px(0.0)).truncate().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(muted.hsla()).child(row.detail.clone())),
         )
         .child(copy_pill(c, m, Pill::Tonal, true, palette))
-        .child(icon(if selected { "chevron-up" } else { "chevron-down" }, ROW_GLYPH, muted))
+        .child(crate::components::motion::chevron(
+            ("crash-chevron", i),
+            selected,
+            0.0,
+            std::f32::consts::PI,
+            gpui::svg().path("icons/chevron-down.svg").size(px(ROW_GLYPH)).flex_none().text_color(muted.hsla()),
+        ))
         .on_click(move |_, _, cx| toggle_selected(&m2, key, cx));
     if !selected {
         return head.into_any_element();

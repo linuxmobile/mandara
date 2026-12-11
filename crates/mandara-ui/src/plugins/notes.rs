@@ -967,6 +967,7 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
     }
     let editing = state.editing;
     let query = state.query.trim().to_string();
+    let topic_menu_open = selected.is_some_and(|id| state.menu == Some(Menu::Note(id)));
     drop(state);
     // The open note: the hero, rendered or in its editor.
     if let Some(id) = selected {
@@ -1019,7 +1020,13 @@ fn body(p: &Productivity, ui: &Ui, f: &Fields, palette: &MandaraPalette, limit: 
                                 .hover(move |s| s.bg(tint.with_alpha(CHIP_ACTIVE_ALPHA).hsla()))
                                 .child(div().size(px(ROW_DOT_PX)).flex_none().rounded_full().bg(tint.hsla()))
                                 .child(div().truncate().child(topic_label))
-                                .child(icon("chevron-down", CHIP_ICON_PX, palette.on_surface_variant))
+                                .child(crate::components::motion::chevron(
+                                    ("notes-topic-chevron", id),
+                                    topic_menu_open,
+                                    0.0,
+                                    std::f32::consts::PI,
+                                    gpui::svg().path("icons/chevron-down.svg").size(px(CHIP_ICON_PX)).flex_none().text_color(palette.on_surface_variant.hsla()),
+                                ))
                                 .on_click(move |_, _, cx| set_ui(&ui_move, cx, |u| u.menu = Some(Menu::Note(id)))),
                         )
                         .child(icon_button(ids.mode, if editing { "eye" } else { "pencil" }, HERO_ROW_H_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |window, cx| {

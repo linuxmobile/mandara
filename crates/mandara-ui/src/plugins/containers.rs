@@ -1183,14 +1183,15 @@ fn project_rows(g: &Group, snap: &Snapshot, ui: &UiRc, sh: &Rc<Shared>, palette:
     let (cpu, mem) = g.members.iter().filter_map(|c| snap.live.get(&c.id)).fold((None::<f32>, 0u64), |(cpu, mem), l| (l.cpu.map(|v| cpu.unwrap_or(0.0) + v).or(cpu), mem + l.mem_used));
     let detail = tf("{running} of {count} running", &[("running", &running), ("count", &g.members.len())]);
     let chevron_path = if crate::bidi::rtl() { "icons/chevron-left.svg" } else { "icons/chevron-right.svg" };
-    let chevron_turn = if expanded { if crate::bidi::rtl() { -std::f32::consts::FRAC_PI_2 } else { std::f32::consts::FRAC_PI_2 } } else { 0.0 };
+    let chevron_turn = if crate::bidi::rtl() { -std::f32::consts::FRAC_PI_2 } else { std::f32::consts::FRAC_PI_2 };
     let chevron = div().size(px(CHEVRON_BOX_PX)).flex_none().flex().items_center().justify_center().child(
-        gpui::svg()
-            .path(chevron_path)
-            .size(px(SMALL_ICON_PX))
-            .flex_none()
-            .text_color(palette.on_surface_variant.hsla())
-            .with_transformation(gpui::Transformation::rotate(gpui::radians(chevron_turn))),
+        crate::components::motion::chevron(
+            gpui::ElementId::NamedInteger("ctr-chevron".into(), id_hash(&name)),
+            expanded,
+            0.0,
+            chevron_turn,
+            gpui::svg().path(chevron_path).size(px(SMALL_ICON_PX)).flex_none().text_color(palette.on_surface_variant.hsla()),
+        ),
     );
     let busy = g.members.iter().find_map(|c| ui.borrow().busy.get(&c.id).copied());
     let group_action: AnyElement = if let Some(a) = busy {

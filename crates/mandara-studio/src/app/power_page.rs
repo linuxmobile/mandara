@@ -1879,6 +1879,7 @@ impl StudioView {
         let mono = mandara_ui::fonts::fonts(cx).mono.clone();
         let mut list = div().row().flex_col().gap(px(SPACE_10_PX));
         for (i, rule) in cfg.hooks.rules.iter().enumerate() {
+            let snap = super::fold::touch(cx, &format!("power/hook-{i}"), picking == Some(i));
             let command = self.list_field(
                 format!("hook-{i}-cmd"),
                 &rule.command,
@@ -1986,9 +1987,7 @@ impl StudioView {
                                     })),
                             ),
                     )
-                    .when(picking == Some(i), |el| {
-                        el.child(self.event_picker(i, event, p, cx))
-                    })
+                    .children(snap.shows().then(|| super::fold::wrap_body(&snap, self.event_picker(i, event, p, cx))).flatten())
                     .child(command),
             );
         }

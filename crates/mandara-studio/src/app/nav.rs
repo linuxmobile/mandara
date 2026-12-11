@@ -40,8 +40,6 @@ use super::{StudioView, grid};
 use crate::registry::{self, NavGroup, Section, Setting};
 use crate::tokens::*;
 
-/// The chevron points down when a group is open (a quarter turn).
-const CHEVRON_OPEN_RAD: f32 = std::f32::consts::FRAC_PI_2;
 /// …and towards the reading direction's end when collapsed (RTL: a half turn).
 const CHEVRON_RTL_RAD: f32 = std::f32::consts::PI;
 /// Leading accent bar on the active row while the sidebar has focus.
@@ -131,7 +129,8 @@ impl StudioView {
 
     /// Index of `section`'s row among the scroller's children (for
     /// scroll-into-view): the spacer, the search, Home, then a header
-    /// per group followed by its visible rows.
+    /// per group followed by one (possibly folded-away) row wrapper per
+    /// section — the count is stable while a group morphs.
     fn nav_row_index(&self, section: Section) -> usize {
         // Top spacer, search field, Home.
         const LEADING_ROWS: usize = 3;
@@ -142,12 +141,10 @@ impl StudioView {
         for g in NavGroup::ALL {
             i += 1;
             for s in g.sections() {
-                if !self.ui.is_collapsed(g) || *s == self.section || *s == section {
-                    if *s == section {
-                        return i;
-                    }
-                    i += 1;
+                if *s == section {
+                    return i;
                 }
+                i += 1;
             }
         }
         i
@@ -310,9 +307,9 @@ impl StudioView {
             .into_any_element()
     }
 
-    fn nav_header(&self, group: NavGroup, open: bool, searching: bool, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+    fn nav_header(&self, group: NavGroup, searching: bool, turn_v: f32, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let rtl = mandara_i18n::language().is_rtl();
-        let turn = if open { CHEVRON_OPEN_RAD } else if rtl { CHEVRON_RTL_RAD } else { 0.0 };
+        let turn = super::fold::chevron_angle(turn_v);
         div()
             .id(("nav-group", group as usize))
             .mt(px(NAV_GROUP_GAP_PX))
@@ -362,12 +359,35 @@ impl StudioView {
             .child(self.nav_item(Section::Home, rail, frame, hits.as_ref(), focused, p, cx));
         for group in NavGroup::ALL {
             let open = searching || rail || !self.ui.is_collapsed(group);
-            nav = nav.child(if rail { div().h(px(NAV_GROUP_GAP_PX)).flex_none().into_any_element() } else { self.nav_header(group, open, searching, p, cx) });
-            for section in group.sections().iter().copied() {
-                // A collapsed group still shows the page you're on.
-                if open || section == self.section {
-                    nav = nav.child(self.nav_item(section, rail, frame, hits.as_ref(), focused, p, cx));
-                }
+            // The group's morph: rows unfold in a cascade under a turning
+            // chevron, like a fold. A collapsed group still shows the page
+            // you're on, pinned at full height while the rest fold away
+            // around it.
+            let snap = super::fold::touch(cx, &format!("nav/{}", group.id()), open);
+            let v = snap.clamped();
+            nav = nav.child(if rail { div().h(px(NAV_GROUP_GAP_PX)).flex_none().into_any_element() } else { self.nav_header(group, searching, snap.value, p, cx) });
+            let sections = group.sections();
+            let n = sections.len();
+            let item_h = frame.map_or(NAV_ITEM_H_PX, |f| f.nav_height);
+            let fracs: Vec<f32> = sections
+                .iter()
+                .enumerate()
+                .map(|(i, s)| if *s == self.section { 1.0 } else { nav_row_frac(v, i, n) })
+                .collect();
+            for (i, section) in sections.iter().copied().enumerate() {
+                let frac = fracs[i];
+                // The parent column's gap after this row is lent to the
+                // cascade: a folded-away next row cancels the gap before
+                // it, so a shut group takes no stray height.
+                let cancel = if i + 1 < n { -NAV_ITEM_GAP_PX * (1.0 - fracs[i + 1]) } else { 0.0 };
+                nav = nav.child(
+                    div()
+                        .flex_none()
+                        .overflow_hidden()
+                        .h(px(item_h * frac))
+                        .mb(px(cancel))
+                        .children((frac > 0.0).then(|| self.nav_item(section, rail, frame, hits.as_ref(), focused, p, cx))),
+                );
             }
         }
         // The sidebar's overlay scroll bar (the wrapper takes its place).
@@ -755,6 +775,17 @@ impl StudioView {
     }
 }
 
+/// Row `i` of `n`'s share of a group morph at progress `v`: rows unfold
+/// in reading order — row `i` morphs over `v` in `[i/n, (i+1)/n]` — so
+/// opening cascades down the group and closing cascades back up it.
+fn nav_row_frac(v: f32, i: usize, n: usize) -> f32 {
+    if n == 0 {
+        return 0.0;
+    }
+    let f = (v.clamp(0.0, 1.0) * n as f32 - i as f32).clamp(0.0, 1.0);
+    f * f * (3.0 - 2.0 * f)
+}
+
 /// A Home widget card.
 fn widget(p: &MandaraPalette) -> gpui::Div {
     div().flex_1().clip_rounded().rounded(px(SHAPE_XL_PX)).bg(p.surface_container.hsla()).p(px(WIDGET_PAD_PX)).row().flex_col().gap(px(SPACE_14_PX))
@@ -808,5 +839,28 @@ fn quick_icon(path: &str) -> &'static str {
         "/motion/reduce_motion" => "waves",
         "/theme/adjustments/high_contrast" => "eye",
         _ => "sliders",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn group_rows_cascade_in_reading_order() {
+        // Shut: nothing; open: everything.
+        for i in 0..4 {
+            assert_eq!(nav_row_frac(0.0, i, 4), 0.0);
+            assert_eq!(nav_row_frac(1.0, i, 4), 1.0);
+        }
+        // A quarter of the way: only the first row is (just) unfolded.
+        assert!(nav_row_frac(0.25, 0, 4) > 0.99);
+        assert_eq!(nav_row_frac(0.25, 1, 4), 0.0);
+        // Halfway: two rows unfolded, the rest shut.
+        assert_eq!(nav_row_frac(0.5, 2, 4), 0.0);
+        assert!(nav_row_frac(0.5, 1, 4) > 0.99);
+        // Mid-row is halfway revealed (the smoothstep centre).
+        assert!((nav_row_frac(0.375, 1, 4) - 0.5).abs() < 1e-6);
+        assert_eq!(nav_row_frac(0.5, 0, 0), 0.0, "an empty group reveals nothing");
     }
 }

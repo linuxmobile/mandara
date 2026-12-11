@@ -1001,21 +1001,20 @@ fn group_row(g: &Group, results: &[Process], h: &Shared, palette: &MandaraPalett
     let busiest = members().map(|p| p.state).find(|s| *s == 'R').unwrap_or('S');
     let (h2, name) = (h.clone(), g.name.clone());
     let chevron_path = if crate::bidi::rtl() { "icons/chevron-left.svg" } else { "icons/chevron-right.svg" };
-    let chevron_turn = if expanded { if crate::bidi::rtl() { -std::f32::consts::FRAC_PI_2 } else { std::f32::consts::FRAC_PI_2 } } else { 0.0 };
+    let chevron_turn = if crate::bidi::rtl() { -std::f32::consts::FRAC_PI_2 } else { std::f32::consts::FRAC_PI_2 };
     let chevron = div()
         .size(px(CHEVRON_BOX_PX))
         .flex_none()
         .flex()
         .items_center()
         .justify_center()
-        .child(
-            gpui::svg()
-                .path(chevron_path)
-                .size(px(SMALL_ICON_PX))
-                .flex_none()
-                .text_color(palette.on_surface_variant.hsla())
-                .with_transformation(gpui::Transformation::rotate(gpui::radians(chevron_turn))),
-        );
+        .child(crate::components::motion::chevron(
+            name_id("grp-chevron", &g.name),
+            expanded,
+            0.0,
+            chevron_turn,
+            gpui::svg().path(chevron_path).size(px(SMALL_ICON_PX)).flex_none().text_color(palette.on_surface_variant.hsla()),
+        ));
     let head = row_shell(name_id("grp", &g.name), ROW_H, radius, selected || expanded, armed, palette)
         .child(avatar(&g.name, AVATAR_PX, state_dot(busiest, palette), palette))
         .child(

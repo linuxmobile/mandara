@@ -112,35 +112,51 @@ pub fn segmented_as(design: crate::components::ChipDesign, id: &'static str, seg
             .children(segments.into_iter().enumerate().map(move |(i, s)| {
                 let on_click = s.on_click.clone();
                 let place = chips::Place::in_reading_order(i, n, rtl);
-                let corners = if material { chips::group_corners(place, group_r, CONTROL_H) } else { chips::connected_corners(place, s.active, CONTROL_H) };
-                let (fg, bg) = match (material, s.active) {
-                    (true, true) => (accent, Some(chips::chosen(palette))),
-                    (true, false) => (palette.on_surface_variant, None),
-                    (false, true) => (palette.on_primary, Some(palette.primary)),
-                    (false, false) => (palette.on_surface_variant, Some(wash(SEG_TRACK, palette))),
+                // The two looks, blended by the segment's spring: choosing
+                // morphs the fill, ink and (connected) corners instead of
+                // snapping them. An alpha-0 endpoint borrows the other's
+                // hue, so the fill fades rather than sweeping.
+                let (off_fg, on_fg, off_bg, on_bg) = match material {
+                    true => (palette.on_surface_variant, accent, chips::chosen(palette).with_alpha(0.0), chips::chosen(palette)),
+                    false => (palette.on_surface_variant, palette.on_primary, wash(SEG_TRACK, palette), palette.primary),
+                };
+                let (off_corners, on_corners) = if material {
+                    let c = chips::group_corners(place, group_r, CONTROL_H);
+                    (c, c)
+                } else {
+                    (chips::connected_corners(place, false, CONTROL_H), chips::connected_corners(place, true, CONTROL_H))
                 };
                 // Material marks the chosen option with a check when it has no icon.
                 let glyph = s.icon.or((material && s.active).then_some("check"));
+                let active = s.active;
+                let label = s.label;
+                let palette = palette.clone();
                 let element = div()
                     .id((id, i))
                     .flex_1()
                     .h_full()
                     .px(px(SEG_PAD_X_PX))
-                    .with_corners(corners)
                     .row()
                     .items_center()
                     .justify_center()
                     .gap(px(SEG_ICON_GAP_PX))
-                    .cursor_pointer()
-                    .text_size(px(SEG_TEXT_PX))
-                    .font_weight(if s.active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-                    .text_color(fg.hsla())
-                    .when_some(bg, |el, bg| el.bg(bg.hsla()))
-                    .when(material && i + 1 < n, |el| if rtl { el.border_l_1().border_color(edge.hsla()) } else { el.border_r_1().border_color(edge.hsla()) })
-                    .when(!s.active, |el| el.hover(move |st| st.bg(hover.hsla())))
-                    .when_some(glyph, |el, name| el.child(icon(name, SMALL_ICON_PX, fg)))
-                    .child(s.label);
-                super::panel_fx::controls::action(element, palette, on_click)
+                    .text_size(px(SEG_TEXT_PX));
+                let element = crate::components::motion::spring(element, "segment", if active { 1.0 } else { 0.0 }, crate::components::motion::Feel::FastSpatial, move |el, t| {
+                    let f = t.clamp(0.0, 1.0);
+                    let fg = off_fg.mix(on_fg, f);
+                    let el = el
+                        .with_corners(chips::lerp_corners(off_corners, on_corners, f))
+                        .bg(off_bg.mix(on_bg, f).hsla())
+                        .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
+                        .text_color(fg.hsla())
+                        .cursor_pointer()
+                        .when(material && i + 1 < n, |el| if rtl { el.border_l_1().border_color(edge.hsla()) } else { el.border_r_1().border_color(edge.hsla()) })
+                        .when(!active, |el| el.hover(move |st| st.bg(hover.hsla())))
+                        .when_some(glyph, |el, name| el.child(icon(name, SMALL_ICON_PX, fg)))
+                        .child(label);
+                    super::panel_fx::controls::action(el, &palette, on_click)
+                });
+                element.into_any_element()
             }))
             .into_any_element();
     }
@@ -157,6 +173,15 @@ pub fn segmented_as(design: crate::components::ChipDesign, id: &'static str, seg
         .gap(px(SEG_GAP_PX))
         .children(segments.into_iter().enumerate().map(move |(i, s)| {
             let on_click = s.on_click.clone();
+            // Choosing morphs the segment's fill and ink on a spring (see
+            // the non-classic branch above).
+            let off_fg = palette.on_surface_variant;
+            let off_bg = accent.with_alpha(0.0);
+            let on_bg = accent.with_alpha(super::panel_fx::alpha(SEG_ACTIVE, palette));
+            let active = s.active;
+            let glyph = s.icon;
+            let label = s.label;
+            let palette = palette.clone();
             let element = div()
                 .id((id, i))
                 .flex_1()
@@ -167,14 +192,21 @@ pub fn segmented_as(design: crate::components::ChipDesign, id: &'static str, seg
                 .items_center()
                 .justify_center()
                 .gap(px(SEG_ICON_GAP_PX))
-                .cursor_pointer()
-                .text_size(px(SEG_TEXT_PX))
-                .font_weight(if s.active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-                .when(s.active, |el| el.bg(accent.with_alpha(super::panel_fx::alpha(SEG_ACTIVE, palette)).hsla()).text_color(accent.hsla()))
-                .when(!s.active, |el| el.text_color(palette.on_surface_variant.hsla()).hover(move |st| st.bg(hover.hsla())))
-                .when_some(s.icon, |el, name| el.child(icon(name, SMALL_ICON_PX, if s.active { accent } else { palette.on_surface_variant })))
-                .child(s.label);
-            super::panel_fx::controls::action(element, palette, on_click)
+                .text_size(px(SEG_TEXT_PX));
+            let element = crate::components::motion::spring(element, "segment", if active { 1.0 } else { 0.0 }, crate::components::motion::Feel::FastSpatial, move |el, t| {
+                let f = t.clamp(0.0, 1.0);
+                let fg = off_fg.mix(accent, f);
+                let el = el
+                    .bg(off_bg.mix(on_bg, f).hsla())
+                    .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
+                    .text_color(fg.hsla())
+                    .cursor_pointer()
+                    .when(!active, |el| el.hover(move |st| st.bg(hover.hsla())))
+                    .when_some(glyph, |el, name| el.child(icon(name, SMALL_ICON_PX, fg)))
+                    .child(label);
+                super::panel_fx::controls::action(el, &palette, on_click)
+            });
+            element.into_any_element()
         }))
         .into_any_element()
 }

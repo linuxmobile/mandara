@@ -1058,6 +1058,7 @@ impl StudioView {
             .child(div().text_size(px(SMALL_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface_variant.hsla()).child(t("Node fields")))
             .child(div().row().flex_wrap().gap(px(6.0)).children(fields));
         let open = self.local.wit_open;
+        let snap = super::fold::touch(cx, "local/full-wit", open);
         let lines = authoring::WIT.lines().count();
         let toggle = div()
             .id("local-wit-toggle")
@@ -1079,7 +1080,13 @@ impl StudioView {
                     .row()
                     .items_center()
                     .justify_center()
-                    .child(icon(if open { "arrow-down" } else { mandara_ui::bidi::dir_icon("chevron-right") }, SMALL_ICON_PX, p.primary)),
+                    .child(
+                        gpui::svg()
+                            .path("icons/chevron-right.svg")
+                            .size(px(SMALL_ICON_PX))
+                            .text_color(p.primary.hsla())
+                            .with_transformation(gpui::Transformation::rotate(gpui::radians(super::fold::chevron_angle(snap.value)))),
+                    ),
             )
             .child(div().text_size(px(BODY_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Full WIT")))
             .child(div().font_family(mono.clone()).text_size(px(LABEL_TEXT_PX + 0.5)).text_color(p.on_surface_variant.hsla()).child(format!("{} · {}", c.package, authoring::WIT_REPO_PATH)))
@@ -1089,14 +1096,14 @@ impl StudioView {
                 this.local.wit_open = !this.local.wit_open;
                 cx.notify();
             }));
-        let full = open.then(|| self.code_block("wit", "plugin.wit", authoring::WIT, CodeLang::Wit, true, p, mono, cx));
+        let full = snap.shows().then(|| super::fold::wrap_body(&snap, self.code_block("wit", "plugin.wit", authoring::WIT, CodeLang::Wit, true, p, mono, cx)));
         card(p)
             .child(section_header(LocalSection::Contract, t("The interface between your plugin and Mandara, read from the plugin.wit this build was compiled with."), p))
             .child(table(t("Exports"), t("Your plugin provides these"), exports))
             .child(table(t("Host imports"), t("Mandara provides these"), imports))
             .child(views)
             .child(toggle)
-            .children(full)
+            .children(full.flatten())
     }
 
     // ── 5. Quick start ───────────────────────────────────────────────────

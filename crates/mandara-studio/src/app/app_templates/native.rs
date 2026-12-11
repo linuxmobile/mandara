@@ -141,6 +141,7 @@ impl StudioView {
         let setting = registry::by_path(tile.path)?;
         let on = registry::get(cfg, setting).as_bool().unwrap_or(false);
         let open = is_open(tile.path);
+        let snap = super::super::fold::touch(cx, &format!("template{}", tile.path), open);
         let path = tile.path;
         let focus = p.primary.hsla();
         let toggle = {
@@ -176,15 +177,13 @@ impl StudioView {
             .border_2()
             .border_color(gpui::transparent_black())
             .focus_visible(move |style| style.border_color(focus))
-            .child(icon(
-                if open {
-                    "arrow-down"
-                } else {
-                    mandara_ui::bidi::dir_icon("chevron-right")
-                },
-                ICON_13_PX,
-                p.on_surface_variant,
-            ))
+            .child(
+                gpui::svg()
+                    .path("icons/chevron-right.svg")
+                    .size(px(ICON_13_PX))
+                    .text_color(p.on_surface_variant.mix(p.primary, snap.clamped()).hsla())
+                    .with_transformation(gpui::Transformation::rotate(gpui::radians(super::super::fold::chevron_angle(snap.value)))),
+            )
             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                 toggle_open(path);
                 cx.notify();
@@ -206,7 +205,7 @@ impl StudioView {
             .child(div().flex_1().min_w(px(0.0)).truncate().text_start().text_size(px(TEXT_13_5_PX)).font_weight(FontWeight::MEDIUM).child(tile.name))
             .child(chevron)
             .child(toggle);
-        let detail = open.then(|| {
+        let detail = snap.shows().then(|| {
             let mut d = div()
                 .rounded(px(compositor::card_radius()))
                 .p(px(SPACE_14_PX))
@@ -247,8 +246,8 @@ impl StudioView {
                         ),
                 );
             }
-            d.into_any_element()
-        });
+            super::super::fold::wrap_body(&snap, d.into_any_element())
+        }).flatten();
         let fill = if on { Fill(p.primary_container, None) } else { Fill(p.surface_container_low, None) };
         let tile = div()
             .card_surface(SHAPE_LG_PX, fill, Vec::new(), p)

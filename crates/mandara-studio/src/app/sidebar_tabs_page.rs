@@ -320,6 +320,7 @@ impl StudioView {
         // The selected tab: icon, widgets, picker.
         let tab = &tabs[sel];
         let icons_open = self.sidebar_tabs.icons_open;
+        let snap = super::fold::touch(cx, "sidebar-tabs/icons", icons_open);
         let icon_button = div()
             .id("studio-tab-icon")
             .size(px(DIM_40_PX))
@@ -348,7 +349,7 @@ impl StudioView {
                     .child(div().text_size(px(TEXT_14_PX)).font_weight(FontWeight::SEMIBOLD).child(tf("Widgets on “{tab}”", &[("tab", &tab_label(tab))])))
                     .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Top to bottom. Drag to reorder, onto another tab to move, × to take off")))),
             );
-        let icon_grid = icons_open.then(|| {
+        let icon_grid = snap.shows().then(|| {
             let current = tab.icon.clone();
             let tiles = TAB_ICONS.iter().enumerate().map(|(n, name)| {
                 let active = *name == current;
@@ -371,7 +372,7 @@ impl StudioView {
                         })
                     })
             });
-            div().p(px(SPACE_10_PX)).rounded(px(RADIUS_14_PX)).bg(p.surface_base.with_alpha(ALPHA_55).hsla()).row().flex_wrap().gap(px(SPACE_6_PX)).children(tiles)
+            super::fold::wrap_body(&snap, div().p(px(SPACE_10_PX)).rounded(px(RADIUS_14_PX)).bg(p.surface_base.with_alpha(ALPHA_55).hsla()).row().flex_wrap().gap(px(SPACE_6_PX)).children(tiles).into_any_element())
         });
         let lane = self.lane(Lane::Tab(sel), tk("On this tab"), &tab.cards, true, window.scale_factor(), p, cx);
 
@@ -406,7 +407,7 @@ impl StudioView {
                 mandara_ui::scrollbar::with_scrollbar(list, &scroll, &bar, p)
             })
             .when(empty, |el| el.child(div().p(px(SPACE_8_PX)).text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(tf("No widgets match “{query}”", &[("query", &query)]))));
-        let detail = div().flex_1().min_w(px(0.0)).row().flex_col().gap(px(SPACE_10_PX)).child(head).children(icon_grid).child(lane).child(picker);
+        let detail = div().flex_1().min_w(px(0.0)).row().flex_col().gap(px(SPACE_10_PX)).child(head).children(icon_grid.flatten()).child(lane).child(picker);
         div()
             .row()
             .flex_col()

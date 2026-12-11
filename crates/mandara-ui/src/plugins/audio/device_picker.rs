@@ -202,13 +202,13 @@ pub(super) fn controls(
             .focus(|style| style.bg(p.primary.with_alpha(FOCUS_ALPHA).hsla()).underline())
             .text_color(p.on_surface.hsla())
             .child(div().flex_1().min_w_0().truncate().child(current))
-            .child(div().flex_none().child(gpui::svg()
-                .path(format!("icons/{DISCLOSURE_ICON}.svg"))
-                .size(px(ICON_PX))
-                .text_color(p.primary.hsla())
-                .with_transformation(gpui::Transformation::rotate(gpui::radians(
-                    if open { -std::f32::consts::FRAC_PI_2 } else { std::f32::consts::FRAC_PI_2 },
-                )))))
+            .child(div().flex_none().child(crate::components::motion::chevron(
+                SharedString::from(format!("{id}-disclosure")),
+                open,
+                std::f32::consts::FRAC_PI_2,
+                -std::f32::consts::FRAC_PI_2,
+                gpui::svg().path(format!("icons/{DISCLOSURE_ICON}.svg")).size(px(ICON_PX)).text_color(p.primary.hsla()),
+            )))
             .on_click(move |_, window, _| {
                 click.borrow_mut().toggle(kind);
                 window.refresh();

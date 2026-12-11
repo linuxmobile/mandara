@@ -275,7 +275,13 @@ fn comment(reader: &Reader, c: &model::CommentRow, index: usize, p: &MandaraPale
         .rounded_full()
         .hover(|s| s.opacity(alpha::SECONDARY_TEXT))
         .child(div().size(px(FOLD_SEAT)).flex_none().rounded_full().bg(p.on_surface.with_alpha(alpha::SELECTED).hsla()).flex().items_center().justify_center()
-            .child(icon(if folded { crate::bidi::dir_icon("chevron-right") } else { "chevron-down" }, FOLD_SEAT * 0.5, p.on_surface_variant)))
+            .child(crate::components::motion::chevron(
+                ("reddit-chevron", index),
+                !folded,
+                if crate::bidi::rtl() { std::f32::consts::PI } else { 0.0 },
+                std::f32::consts::FRAC_PI_2,
+                gpui::svg().path("icons/chevron-right.svg").size(px(FOLD_SEAT * 0.5)).flex_none().text_color(p.on_surface_variant.hsla()),
+            )))
         .child(div().font_weight(FontWeight::SEMIBOLD).text_color(if c.op { accent.hsla() } else { p.on_surface.hsla() }).truncate().child(format!("u/{}", c.author)));
     if c.op { head = head.child(badge(None, t("OP"), accent, p)); }
     if c.distinguished { head = head.child(badge(Some("shield"), t("Moderator"), p.success_emerald, p)); }

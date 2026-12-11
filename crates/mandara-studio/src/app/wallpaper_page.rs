@@ -366,7 +366,9 @@ impl StudioView {
     fn wp_current_tab(&mut self, cfg: &ShellConfig, p: &MandaraPalette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let shown = effective_wallpaper(cfg.wallpaper.path.as_ref(), &cfg.wallpaper.variants, None, cfg.theme.mode.is_dark());
         let hero = self.wp_hero(cfg, shown.as_ref(), p, cx);
-        let folder = st(cx).editing_folder.then(|| self.wp_folder_editor(cfg, p, cx));
+        let folder_open = st(cx).editing_folder;
+        let folder_snap = super::fold::touch(cx, "wallpaper/folder", folder_open);
+        let folder = folder_snap.shows().then(|| super::fold::wrap_body(&folder_snap, self.wp_folder_editor(cfg, p, cx)));
         let library = self.wp_library(cfg, shown.as_ref(), p, window, cx);
         let picker = self.rows(registry::in_section(Section::Wallpaper).filter(|s| s.group == PICKER_GROUP), cfg, p, cx);
         // The opt-in sources, offered while off (their tabs appear once on).
@@ -378,7 +380,7 @@ impl StudioView {
             offers.push(self.plugin_offer(mandara_ui::plugins::wallhaven::ID, p, cx));
         }
         let more = (!offers.is_empty()).then(|| div().row().flex_col().gap(px(SPACE_10_PX)).child(super::compositor_page::group_title(t("More wallpapers"), p)).children(offers));
-        div().row().flex_col().gap(px(SPACE_26_PX)).child(hero).children(folder).child(library).child(picker).children(more).into_any_element()
+        div().row().flex_col().gap(px(SPACE_26_PX)).child(hero).children(folder.flatten()).child(library).child(picker).children(more).into_any_element()
     }
 
     /// Reads the current wallpaper's facts and large copy off the UI thread.
@@ -1041,6 +1043,7 @@ impl StudioView {
         let minutes = s.interval();
         let preset = defaults::SLIDESHOW_PRESETS.contains(&minutes);
         let custom_open = st(cx).custom_interval || !preset;
+        let custom_snap = super::fold::touch(cx, "wallpaper/custom-interval", custom_open);
         let mut chips: Vec<AnyElement> = defaults::SLIDESHOW_PRESETS
             .iter()
             .map(|&m| {
@@ -1064,7 +1067,7 @@ impl StudioView {
                 }))
                 .into_any_element(),
         );
-        let custom = custom_open.then(|| {
+        let custom = custom_snap.shows().then(|| {
             let field = form::input("wp-interval", t("e.g. 45, 90m, 2h, 1d"), false, cx);
             let typed = form::value("wp-interval", cx);
             let parsed = parse_interval(&typed);
@@ -1087,7 +1090,8 @@ impl StudioView {
                 .child(div().w(px(INTERVAL_FIELD_W_PX)).h(px(DIM_34_PX)).px(px(SPACE_10_PX)).rounded(px(SHAPE_SM_PX)).bg(p.surface_container_high.hsla()).row().items_center().child(div().flex_1().min_w(px(0.0)).child(field)))
                 .child(set)
                 .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(hint))
-        });
+                .into_any_element()
+        }).and_then(|body| super::fold::wrap_body(&custom_snap, body));
 
         let orders: Vec<AnyElement> = match registry::by_path("/wallpaper/slideshow/order").map(|s| s.control.clone()) {
             Some(registry::Control::Choice(choices)) => choices

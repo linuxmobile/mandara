@@ -10,6 +10,13 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### New
 
+- **Sections unfold instead of snapping open.** Studio's collapsible
+  sections now grow and fold with the same spring morph as a bar panel,
+  chevron turning as they go, and the sidebar groups, editors and
+  disclosures across Studio and the shell do the same. Segmented choices
+  (the weekday, the units, and every similar picker) morph their chosen
+  pill instead of swapping it in a frame. Turning on reduced motion
+  keeps all of this instant, as before.
 - **Icons are Material Symbols now, and the default font ships with Mandara.**
   Every hand-drawn symbol (wifi tiers, volume, media transport, weather,
   session actions and more) is now a Google Material Symbols glyph, drawn in

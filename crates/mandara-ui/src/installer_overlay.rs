@@ -362,6 +362,10 @@ pub struct InstallerOverlay {
     ring: SpringValue<f32>,
     check: SpringValue<f32>,
     pill_h: SpringValue<f32>,
+    /// The card's height, springing toward its measured height: opening a
+    /// disclosure (or a new sheet) morphs the card to fit instead of
+    /// jumping to the measured size.
+    card_h_anim: SpringValue<f32>,
     card_h: Rc<Cell<f32>>,
     mask: InputMaskRegistry,
     /// Phases seen per job (to start the bounce once).
@@ -396,6 +400,7 @@ impl InstallerOverlay {
             ring: SpringValue::new(0.0, RING_SPRING),
             check: SpringValue::new(0.0, CHECK_SPRING),
             pill_h: SpringValue::new(PILL_RUN_H_PX, MORPH),
+            card_h_anim: SpringValue::new(CARD_GUESS_H_PX, MORPH),
             card_h: Rc::new(Cell::new(CARD_GUESS_H_PX)),
             mask: InputMaskRegistry::new(),
             seen: HashMap::new(),
@@ -513,8 +518,9 @@ impl Render for InstallerOverlay {
             let cleanup = if j.cleanup == Cleanup::None { 0.0 } else { PILL_CLEANUP_H_PX };
             self.pill_h.set_target(if j.phase == Phase::Done && !was_dry_run(j) { PILL_DONE_H_PX + cleanup } else { PILL_RUN_H_PX });
         }
+        self.card_h_anim.set_target(self.card_h.get().min(CARD_MAX_H_PX));
         let dt = self.clock.tick(Instant::now());
-        let moving = [self.appear.step(dt), self.morph.step(dt), self.bounce.step(dt), self.ring.step(dt), self.check.step(dt), self.pill_h.step(dt)].contains(&true);
+        let moving = [self.appear.step(dt), self.morph.step(dt), self.bounce.step(dt), self.ring.step(dt), self.check.step(dt), self.pill_h.step(dt), self.card_h_anim.step(dt)].contains(&true);
         let reduce = mandara_core::spring::motion_profile().reduce;
         let spinning = !reduce && jobs.iter().any(|j| !j.background && j.fraction.is_none() && matches!(j.phase, Phase::Inspect | Phase::Install | Phase::Integrate));
         if !showing && self.appear.value() <= GONE {
@@ -545,7 +551,7 @@ impl Render for InstallerOverlay {
         let m = self.morph.value().clamp(0.0, 1.0);
         let lerp = |a: f32, b: f32| a + (b - a) * m;
         let job = |id: u64| jobs.iter().find(|j| j.id == id).cloned();
-        let card_h = self.card_h.get().min(CARD_MAX_H_PX);
+        let card_h = self.card_h_anim.value().min(CARD_MAX_H_PX);
         let pill_h = self.pill_h.value();
         let w = lerp(CARD_W_PX, PILL_W_PX);
         let h = lerp(card_h, pill_h);

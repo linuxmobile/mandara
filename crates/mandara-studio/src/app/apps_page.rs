@@ -1547,6 +1547,7 @@ impl StudioView {
             let current = defaults.iter().find(|(id, _)| id == c.id).and_then(|(_, d)| d.clone());
             let shown = current.as_deref().and_then(name_of);
             let open = picking == Some(c.id);
+            let snap = super::fold::touch(cx, &format!("apps/default-{}", c.id), open);
             let id = c.id;
             let set = current.is_some();
             let name = shown.as_ref().map(|(name, _)| name.clone()).or_else(|| current.clone()).unwrap_or_else(|| t("Not set").to_string());
@@ -1594,7 +1595,7 @@ impl StudioView {
                                 cx.notify();
                             }))),
                     )
-                    .when(open, |el| el.child(self.apps_candidates(c, current.as_deref(), &entries, p, cx)))
+                    .children(snap.shows().then(|| super::fold::wrap_body(&snap, self.apps_candidates(c, current.as_deref(), &entries, p, cx))).flatten())
                     .into_any_element(),
             );
         }
