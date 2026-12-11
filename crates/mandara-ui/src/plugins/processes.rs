@@ -199,15 +199,18 @@ const CPU_METER_H_PX: f32 = 4.0;
 const CPU_CELL_GAP_PX: f32 = 4.0;
 const CPU_FROM_ALPHA: f32 = 0.75;
 const MEM_COL_W_PX: f32 = 66.0;
-const ACTION_COL_W_PX: f32 = 120.0;
 const COLUMN_LABEL_ALPHA: f32 = 0.85;
 
 // Action pill.
 const ACTION_PAD_X_PX: f32 = 11.0;
 const ACTION_GAP_PX: f32 = 5.0;
-/// Action label: the label size, so the longest label ("Force kill ×N")
-/// still fits the action column.
+/// Action label size: the label size, keeping even the longest pill
+/// ("Force kill ×N") compact where it floats over the row's end.
 const ACTION_TEXT_PX: f32 = text::LABEL;
+/// Travel of the End pill while it fades in over the figures.
+const ACTION_SLIDE_PX: f32 = 8.0;
+/// Spring value under which the pill (and the figures it replaces) is hidden.
+const ACTION_SHOW_EPSILON: f32 = 0.002;
 const PENDING_FILL_ALPHA: f32 = 0.06;
 const ACTION_SOFT: (f32, f32) = (0.16, 0.11);
 const ACTION_HOVER: (f32, f32) = (0.26, 0.18);
@@ -417,6 +420,8 @@ struct Hunter {
     grouped: bool,
     expanded: HashSet<String>,
     selected: Option<Key>,
+    /// The row under the pointer (its End pill and figures crossfade).
+    hovered: Option<Key>,
     /// Action → when its End button was armed.
     armed: HashMap<Key, Instant>,
     /// PID → when SIGTERM was sent.
@@ -448,6 +453,7 @@ impl Default for Hunter {
             grouped: true,
             expanded: HashSet::new(),
             selected: None,
+            hovered: None,
             armed: HashMap::new(),
             terminated: HashMap::new(),
             status: None,
@@ -476,6 +482,11 @@ impl Hunter {
         {
             self.selected = None;
         }
+        if let Some(Key::Pid(pid)) = self.hovered
+            && !self.procs.iter().any(|p| p.pid == pid)
+        {
+            self.hovered = None;
+        }
     }
 
     /// Frees everything only the open panel needs (the panel closed).
@@ -491,6 +502,7 @@ impl Hunter {
         self.in_flight = false;
         self.expanded = HashSet::new();
         self.selected = None;
+        self.hovered = None;
         self.armed = HashMap::new();
         self.terminated = HashMap::new();
         self.status = None;
@@ -749,10 +761,11 @@ fn mem_cell(rss: u64, total: u64, palette: &MandaraPalette) -> AnyElement {
 
 /// The End → Confirm → (Ending…) → Force kill button for one process or a
 /// whole group (`pids`, all named `name`). `pinned` keeps it visible
-/// without hover (selected / armed).
+/// without hover (selected / armed); the row's hover shows it too. The
+/// pill crossfades with the figures (see [`action_overlay`] / [`figures`]).
 fn action(key: Key, name: &str, pids: Vec<u32>, h: &Shared, palette: &MandaraPalette, pinned: bool) -> AnyElement {
     let n = pids.len();
-    let (armed, pending, sent) = {
+    let (armed, pending, sent, hovered) = {
         let hb = h.borrow();
         let mut sent = 0usize;
         let mut pending = false;
@@ -762,16 +775,21 @@ fn action(key: Key, name: &str, pids: Vec<u32>, h: &Shared, palette: &MandaraPal
                 pending |= at.elapsed() < GRACE;
             }
         }
-        (hb.armed(&key), pending, sent)
+        (hb.armed(&key), pending, sent, hb.hovered.as_ref() == Some(&key))
     };
     let offer_force = sent > 0 && !pending;
+    let shows = pending || offer_force || pinned || hovered;
+    let spring_id = match &key {
+        Key::Pid(pid) => ElementId::from(("proc-act-anim", *pid as usize)),
+        Key::Group(name) => name_id("grp-act-anim", name),
+    };
     let coral = palette.urgent_coral;
     let id = match &key {
         Key::Pid(pid) => ElementId::from(("proc-act", *pid as usize)),
         Key::Group(name) => name_id("grp-act", name),
     };
     let base = div()
-        .id(id)
+        .id(id.clone())
         .h(px(PILL_H_PX))
         .px(px(ACTION_PAD_X_PX))
         .flex_none()
@@ -783,12 +801,15 @@ fn action(key: Key, name: &str, pids: Vec<u32>, h: &Shared, palette: &MandaraPal
         .text_size(px(ACTION_TEXT_PX))
         .font_weight(FontWeight::SEMIBOLD);
     if pending {
-        return base
-            .bg(palette.on_surface.with_alpha(PENDING_FILL_ALPHA).hsla())
-            .text_color(palette.on_surface_variant.hsla())
-            .child(icon("timer", SMALL_ICON_PX, palette.on_surface_variant))
-            .child(t("Ending…"))
-            .into_any_element();
+        return action_overlay(
+            base.bg(palette.on_surface.with_alpha(PENDING_FILL_ALPHA).hsla())
+                .text_color(palette.on_surface_variant.hsla())
+                .child(icon("timer", SMALL_ICON_PX, palette.on_surface_variant))
+                .child(t("Ending…"))
+                .into_any_element(),
+            spring_id.clone(),
+            shows,
+        );
     }
     let h = h.clone();
     let name = name.to_string();
@@ -800,23 +821,26 @@ fn action(key: Key, name: &str, pids: Vec<u32>, h: &Shared, palette: &MandaraPal
         let ink = ink_on(deep);
         let label: SharedString = if n > 1 { tf("Force kill ×{count}", &[("count", &sent)]).into() } else { t("Force kill").into() };
         let (glow_alpha, glow_blur, glow_dy) = FORCE_GLOW;
-        return base
-            .cursor_pointer()
-            .bg(oklab_gradient(ANGLE_RIGHT_DEG, deep, deep.rotate_hue(FORCE_HUE_DEG)))
-            .shadow(vec![glow(deep.with_alpha(glow_alpha), glow_blur, 0.0, glow_dy)])
-            .text_color(ink.hsla())
-            .child(icon("bolt", SMALL_ICON_PX, ink))
-            .child(label)
-            .on_click(move |_, _, cx| {
-                cx.stop_propagation();
-                // Only still-running members (checked at click time).
-                let alive = targets(true);
-                h.borrow_mut().end(&key, &alive, true);
-                refresh(&h, true, cx);
-                let views = h.borrow().views.clone();
-                views.notify(cx);
-            })
-            .into_any_element();
+        return action_overlay(
+            base.cursor_pointer()
+                .bg(oklab_gradient(ANGLE_RIGHT_DEG, deep, deep.rotate_hue(FORCE_HUE_DEG)))
+                .shadow(vec![glow(deep.with_alpha(glow_alpha), glow_blur, 0.0, glow_dy)])
+                .text_color(ink.hsla())
+                .child(icon("bolt", SMALL_ICON_PX, ink))
+                .child(label)
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    // Only still-running members (checked at click time).
+                    let alive = targets(true);
+                    h.borrow_mut().end(&key, &alive, true);
+                    refresh(&h, true, cx);
+                    let views = h.borrow().views.clone();
+                    views.notify(cx);
+                })
+                .into_any_element(),
+            spring_id.clone(),
+            shows,
+        );
     }
     let ink = ink_on(coral);
     let soft = readable(coral, palette);
@@ -828,32 +852,70 @@ fn action(key: Key, name: &str, pids: Vec<u32>, h: &Shared, palette: &MandaraPal
     };
     let (soft_fill, hover_fill) = (alpha(ACTION_SOFT, palette), alpha(ACTION_HOVER, palette));
     let (glow_alpha, glow_blur, glow_dy) = ARMED_GLOW;
-    base.cursor_pointer()
-        .when(armed, |el| el.bg(coral.hsla()).text_color(ink.hsla()).shadow(vec![glow(coral.with_alpha(glow_alpha), glow_blur, 0.0, glow_dy)]))
-        .when(!armed, |el| {
-            el.bg(coral.with_alpha(soft_fill).hsla())
-                .text_color(soft.hsla())
-                .hover(move |s| s.bg(coral.with_alpha(hover_fill).hsla()))
-                .when(!pinned, |el| el.invisible().group_hover("proc-row", |s| s.visible()))
-        })
-        .child(icon(if armed { "check" } else { "close" }, SMALL_ICON_PX, if armed { ink } else { soft }))
-        .child(label)
-        .on_click(move |_, _, cx| {
-            cx.stop_propagation();
-            let mut hb = h.borrow_mut();
-            if hb.armed(&key) {
-                hb.end(&key, &targets(false), false);
-                drop(hb);
-                refresh(&h, true, cx);
-            } else {
-                hb.armed.insert(key.clone(), Instant::now());
-                hb.selected = Some(key.clone());
-                drop(hb);
-            }
-            let views = h.borrow().views.clone();
-            views.notify(cx);
-        })
-        .into_any_element()
+    action_overlay(
+        base.cursor_pointer()
+            .when(armed, |el| el.bg(coral.hsla()).text_color(ink.hsla()).shadow(vec![glow(coral.with_alpha(glow_alpha), glow_blur, 0.0, glow_dy)]))
+            .when(!armed, |el| {
+                el.bg(coral.with_alpha(soft_fill).hsla())
+                    .text_color(soft.hsla())
+                    .hover(move |s| s.bg(coral.with_alpha(hover_fill).hsla()))
+            })
+            .child(icon(if armed { "check" } else { "close" }, SMALL_ICON_PX, if armed { ink } else { soft }))
+            .child(label)
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                let mut hb = h.borrow_mut();
+                if hb.armed(&key) {
+                    hb.end(&key, &targets(false), false);
+                    drop(hb);
+                    refresh(&h, true, cx);
+                } else {
+                    hb.armed.insert(key.clone(), Instant::now());
+                    hb.selected = Some(key.clone());
+                    drop(hb);
+                }
+                let views = h.borrow().views.clone();
+                views.notify(cx);
+            })
+            .into_any_element(),
+        spring_id,
+        shows,
+    )
+}
+
+/// The End pill floating over the row's end while `shows` (hovered, pinned,
+/// ending or force-kill): it fades and slides in from the end edge on the
+/// same spring the figures crossfade with (see [`figures`]), so the name
+/// column keeps the row's full width and nothing snaps.
+fn action_overlay(pill: AnyElement, id: ElementId, shows: bool) -> AnyElement {
+    let overlay = div()
+        .absolute()
+        .inset_end(px(ROW_PAD_X_PX))
+        .top_0()
+        .bottom_0()
+        .row()
+        .items_center()
+        .child(pill);
+    crate::components::motion::spring(overlay, id, if shows { 1.0 } else { 0.0 }, crate::components::motion::Feel::FastSpatial, move |el, v| {
+        let s = v.clamp(0.0, 1.0);
+        el.opacity(s)
+            .inset_end(px(ROW_PAD_X_PX + (1.0 - s) * ACTION_SLIDE_PX))
+            .when(s < ACTION_SHOW_EPSILON, |el| el.invisible())
+    })
+    .into_any_element()
+}
+
+/// The CPU and memory figures, crossfading out while the row's action pill
+/// shows (`shows`: hovered or pinned by selection / arming) on the same
+/// spring, so the pill floats over clean space instead of doubling up with
+/// the numbers under it.
+fn figures(shows: bool, id: ElementId, cpu: AnyElement, mem: AnyElement) -> AnyElement {
+    let base = div().row().gap(px(ROW_INNER_GAP_PX)).flex_none().child(cpu).child(mem);
+    crate::components::motion::spring(base, id, if shows { 1.0 } else { 0.0 }, crate::components::motion::Feel::FastSpatial, move |el, v| {
+        let s = v.clamp(0.0, 1.0);
+        el.opacity(1.0 - s).when(s > 1.0 - ACTION_SHOW_EPSILON, |el| el.invisible())
+    })
+    .into_any_element()
 }
 
 fn row_shell(id: ElementId, height: f32, radius: f32, selected: bool, armed: bool, palette: &MandaraPalette) -> gpui::Stateful<gpui::Div> {
@@ -862,7 +924,7 @@ fn row_shell(id: ElementId, height: f32, radius: f32, selected: bool, armed: boo
     let warn = palette.urgent_coral.with_alpha(alpha(ROW_ARMED, palette));
     div()
         .id(id)
-        .group("proc-row")
+        .relative()
         .h(px(height))
         .flex_none()
         .px(px(ROW_PAD_X_PX))
@@ -921,14 +983,17 @@ fn sub_line(s: &str, palette: &MandaraPalette) -> AnyElement {
 
 fn single_row(p: &Process, h: &Shared, palette: &MandaraPalette, scale: CpuScale, primed: bool, mem_total: u64, radius: f32, child: bool) -> AnyElement {
     let key = Key::Pid(p.pid);
-    let (selected, armed) = {
+    let (selected, armed, hovered_row) = {
         let hb = h.borrow();
-        (hb.selected.as_ref() == Some(&key), hb.armed(&key))
+        (hb.selected.as_ref() == Some(&key), hb.armed(&key), hb.hovered.as_ref() == Some(&key))
     };
+    let pinned = selected || armed;
+    let shows_fig = pinned || hovered_row;
     let owner = (p.uid != my_uid()).then_some(p.user.as_str());
     let cmd = if p.cmdline.is_empty() { &p.name } else { &p.cmdline };
     let h2 = h.clone();
     let k2 = key.clone();
+    let (h3, k3) = (h.clone(), key.clone());
     let lead = if child {
         // Children of an expanded group: a guide line instead of the icon.
         div()
@@ -972,9 +1037,30 @@ fn single_row(p: &Process, h: &Shared, palette: &MandaraPalette, scale: CpuScale
                 })
                 .child(sub_line(cmd, palette)),
         )
-        .child(cpu_cell(p.cpu, scale, primed, palette))
-        .child(mem_cell(p.rss, mem_total, palette))
-        .child(div().w(px(ACTION_COL_W_PX)).flex_none().row().justify_end().child(action(key, &p.name, vec![p.pid], h, palette, selected || armed)))
+        .child(figures(shows_fig, ElementId::from(("proc-fig", p.pid as usize)), cpu_cell(p.cpu, scale, primed, palette), mem_cell(p.rss, mem_total, palette)))
+        .child(action(key, &p.name, vec![p.pid], h, palette, pinned))
+        .on_hover(move |hovered, _, cx| {
+            let changed = {
+                let mut hb = h3.borrow_mut();
+                if *hovered {
+                    if hb.hovered.as_ref() == Some(&k3) {
+                        false
+                    } else {
+                        hb.hovered = Some(k3.clone());
+                        true
+                    }
+                } else if hb.hovered.as_ref() == Some(&k3) {
+                    hb.hovered = None;
+                    true
+                } else {
+                    false
+                }
+            };
+            if changed {
+                let views = h3.borrow().views.clone();
+                views.notify(cx);
+            }
+        })
         .on_click(move |_, _, cx| {
             let views = {
                 let mut hb = h2.borrow_mut();
@@ -988,10 +1074,12 @@ fn single_row(p: &Process, h: &Shared, palette: &MandaraPalette, scale: CpuScale
 
 fn group_row(g: &Group, results: &[Process], h: &Shared, palette: &MandaraPalette, scale: CpuScale, primed: bool, mem_total: u64, radius: f32, child_radius: f32, rows: &mut Vec<AnyElement>) {
     let key = Key::Group(g.name.clone());
-    let (selected, armed, expanded) = {
+    let (selected, armed, expanded, hovered_row) = {
         let hb = h.borrow();
-        (hb.selected.as_ref() == Some(&key), hb.armed(&key), hb.expanded.contains(&g.name))
+        (hb.selected.as_ref() == Some(&key), hb.armed(&key), hb.expanded.contains(&g.name), hb.hovered.as_ref() == Some(&key))
     };
+    let pinned = selected || armed;
+    let shows_fig = pinned || hovered_row;
     let me = my_uid();
     let members = || g.members.iter().map(|&i| &results[i]);
     let owner = members().find(|p| p.uid != me).map(|p| p.user.as_str());
@@ -1000,6 +1088,7 @@ fn group_row(g: &Group, results: &[Process], h: &Shared, palette: &MandaraPalett
     let detail = tf("{count} processes · PIDs {pids}{more}", &[("count", &ltr_isolate(&g.members.len().to_string())), ("pids", &ltr_isolate(&pids.join(", "))), ("more", &more)]);
     let busiest = members().map(|p| p.state).find(|s| *s == 'R').unwrap_or('S');
     let (h2, name) = (h.clone(), g.name.clone());
+    let (h3, k3) = (h.clone(), key.clone());
     let chevron_path = if crate::bidi::rtl() { "icons/chevron-left.svg" } else { "icons/chevron-right.svg" };
     let chevron_turn = if crate::bidi::rtl() { -std::f32::consts::FRAC_PI_2 } else { std::f32::consts::FRAC_PI_2 };
     let chevron = div()
@@ -1027,9 +1116,30 @@ fn group_row(g: &Group, results: &[Process], h: &Shared, palette: &MandaraPalett
                 .child(div().row().items_center().gap(px(CHEVRON_GAP_PX)).min_w(px(0.0)).child(title_line(&g.name, g.members.len(), owner, None, palette)).child(chevron))
                 .child(sub_line(&detail, palette)),
         )
-        .child(cpu_cell(g.cpu, scale, primed, palette))
-        .child(mem_cell(g.rss, mem_total, palette))
-        .child(div().w(px(ACTION_COL_W_PX)).flex_none().row().justify_end().child(action(key, &g.name, g.pids(results), h, palette, selected || armed)))
+        .child(figures(shows_fig, name_id("proc-fig", &g.name), cpu_cell(g.cpu, scale, primed, palette), mem_cell(g.rss, mem_total, palette)))
+        .child(action(key, &g.name, g.pids(results), h, palette, pinned))
+        .on_hover(move |hovered, _, cx| {
+            let changed = {
+                let mut hb = h3.borrow_mut();
+                if *hovered {
+                    if hb.hovered.as_ref() == Some(&k3) {
+                        false
+                    } else {
+                        hb.hovered = Some(k3.clone());
+                        true
+                    }
+                } else if hb.hovered.as_ref() == Some(&k3) {
+                    hb.hovered = None;
+                    true
+                } else {
+                    false
+                }
+            };
+            if changed {
+                let views = h3.borrow().views.clone();
+                views.notify(cx);
+            }
+        })
         .on_click(move |_, _, cx| {
             let views = {
                 let mut hb = h2.borrow_mut();
@@ -1472,8 +1582,7 @@ impl View {
             .child(div().w(px(AVATAR_PX)).flex_none())
             .child(div().flex_1().child(label(if grouping { t("APP") } else { t("PROCESS") })))
             .child(div().w(px(CPU_COL_W_PX)).flex().justify_end().child(label(t("CPU"))))
-            .child(div().w(px(MEM_COL_W_PX)).flex().justify_end().child(label(t("MEMORY"))))
-            .child(div().w(px(ACTION_COL_W_PX)).flex_none());
+            .child(div().w(px(MEM_COL_W_PX)).flex().justify_end().child(label(t("MEMORY"))));
 
         let list: AnyElement = if empty {
             let (icon_name, title, hint) = if !primed {

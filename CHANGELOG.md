@@ -500,6 +500,10 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   that are out of order, and icons reuse their asset paths instead of
   rebuilding them for every element. The pixels are the same; there is less
   CPU behind them.
+- **The Process hunter's rows use their full width.** The End button now
+  floats over the end of a row while you hover it instead of reserving a
+  blank column beside the memory figures, so process names and command
+  lines show more before running out of room.
 
 ### Changed
 
