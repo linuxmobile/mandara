@@ -3,13 +3,12 @@
 
 use chrono::{DateTime, Local};
 use mandara_config::Units;
-use mandara_config::desktop_widgets::{FetchLayout, FetchWidget, GlanceWidget, PlateShape, ScreenTimeWidget, StatsMeasure, StatsWidget, Tone};
+use mandara_config::desktop_widgets::{FetchLayout, FetchWidget, GlanceWidget, ScreenTimeWidget, StatsMeasure, StatsWidget, Tone};
 use mandara_config::widget_kinds::{count, ranges};
 use mandara_core::shape::Shape;
 use mandara_i18n::tk;
 
 use super::actions::Action;
-use super::frame::shape_of;
 use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
 use super::lingo::Lingo;
 use super::empty::{self, Empty};
@@ -57,16 +56,29 @@ const MINUTES_PER_HOUR: i64 = 60;
 /// own is the wide shape — header, hero number, history line and a foot
 /// of the other readings; several measures side by side are the narrower
 /// tiles without the foot (each tile there already is another reading).
-/// The badge is a scalloped cookie, the one shape for every card; its
-/// pastel turn is the measure's own, so the cards tell apart at a glance.
+/// The badge shape is each measure's own (below), its pastel turn too,
+/// so the cards tell apart at a glance — the same shapes the panels use
+/// for the same measures.
 const STATS_TILE_W: f32 = 240.0;
 const STATS_CARD_W: f32 = 340.0;
 const STATS_TILE_GAP: f32 = 12.0;
 const STATS_TILE_RADIUS: f32 = 28.0;
 const STATS_TILE_PAD: f32 = 20.0;
 const STATS_BADGE: f32 = 34.0;
-/// The badge glyph as a share of the badge.
-const STATS_BADGE_GLYPH: f32 = 0.55;
+/// Badge fits per measure (shape parameters and glyph share of the
+/// badge), the panels' own: CPU a four-sided cookie, memory a square,
+/// graphics a diagonal pill, temperature a sunny six-bump cookie,
+/// battery a bun. Glyph shares are fitted to each shape's body (a
+/// glyph sized for a square bursts a pinched or domed shape), measured
+/// against the M3E shape chart.
+const BADGE_COOKIE4_DEPTH: f32 = 0.2;
+const BADGE_SQUARE_R: f32 = 9.0;
+const BADGE_SUNNY_DEPTH: f32 = 0.15;
+const GLYPH_SHARE_COOKIE4: f32 = 0.52;
+const GLYPH_SHARE_SQUARE: f32 = 0.58;
+const GLYPH_SHARE_PILL: f32 = 0.48;
+const GLYPH_SHARE_SUNNY: f32 = 0.46;
+const GLYPH_SHARE_BUN: f32 = 0.5;
 /// Header row height (the badge's side), and the gap after it.
 const STATS_HEADER_H: f32 = 34.0;
 const STATS_HEADER_GAP: f32 = 10.0;
@@ -244,7 +256,7 @@ pub fn fetch(w: &FetchWidget, f: &FetchInfo, palette: &[(String, u32)], l: &Ling
 }
 
 /// One stats card's part of the layout: its measure, glyph on a pastel
-/// cookie badge whose turn is the measure's own, a corner pill (a
+/// badge in the measure's own shape and turn, a corner pill (a
 /// second reading: the processor's temperature on the CPU card, the
 /// memory's used-and-total, the graphics card's temperature), the hero
 /// value, its history line scaled for the graph, and — on a card of its
@@ -252,6 +264,8 @@ pub fn fetch(w: &FetchWidget, f: &FetchInfo, palette: &[(String, u32)], l: &Ling
 struct StatCard {
     measure: StatsMeasure,
     icon: &'static str,
+    shape: Shape,
+    glyph_share: f32,
     turn: u16,
     label: String,
     hero: String,
@@ -275,7 +289,7 @@ fn graph_values(history: &[f32], measure: StatsMeasure) -> Vec<f32> {
 /// card per picked measure that has a reading, in a row in picked order
 /// (mirrored right to left); a single picked measure is that measure's
 /// own wider card, its foot carrying the other readings. Each card is a
-/// tonal container: its glyph in a scalloped cookie badge at the
+/// tonal container: its glyph in the measure's own pastel shape at the
 /// reading-start top corner beside its title, a corner pill with a
 /// second reading at the far corner, the value big under the header and
 /// its history line under that. Time runs left to right in every
@@ -295,6 +309,8 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
             StatsMeasure::Cpu => s.cpu.map(|f| StatCard {
                 measure,
                 icon: "cpu",
+                shape: Shape::Cookie { lobes: 4, depth: BADGE_COOKIE4_DEPTH },
+                glyph_share: GLYPH_SHARE_COOKIE4,
                 turn: 0,
                 label: l.word(tk("CPU load")),
                 hero: super::progress::percent(f, l),
@@ -304,6 +320,8 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
             StatsMeasure::Memory => s.mem.map(|f| StatCard {
                 measure,
                 icon: "memory",
+                shape: Shape::Rect { radius: px(BADGE_SQUARE_R) },
+                glyph_share: GLYPH_SHARE_SQUARE,
                 turn: 120,
                 label: l.word(tk("RAM load")),
                 hero: super::progress::percent(f, l),
@@ -317,6 +335,8 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
             StatsMeasure::Gpu => s.gpu.map(|f| StatCard {
                 measure,
                 icon: "monitor",
+                shape: Shape::Pill,
+                glyph_share: GLYPH_SHARE_PILL,
                 turn: 240,
                 label: l.word(tk("GPU load")),
                 hero: super::progress::percent(f, l),
@@ -326,6 +346,8 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
             StatsMeasure::Temperature => s.temp_c.map(|c| StatCard {
                 measure,
                 icon: "thermometer",
+                shape: Shape::Cookie { lobes: 6, depth: BADGE_SUNNY_DEPTH },
+                glyph_share: GLYPH_SHARE_SUNNY,
                 turn: 300,
                 label: l.word(tk("Temperature")),
                 hero: temp(c),
@@ -335,6 +357,8 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
             StatsMeasure::Battery => s.battery.map(|b| StatCard {
                 measure,
                 icon: "battery",
+                shape: Shape::Bun,
+                glyph_share: GLYPH_SHARE_BUN,
                 turn: 130,
                 label: l.word(tk("Battery")),
                 hero: l.digits(format!("{b}%")),
@@ -374,10 +398,7 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
     // colour puts their text on the foreground ink instead (the
     // countdown tiles' rule).
     let ink = if w.look.tone == Tone::Auto { InkRole::OnContainer } else { InkRole::Fg };
-    // One fixed shape for every badge: a kind of thing, one shape.
-    let shape = shape_of(PlateShape::Cookie, &w.look, k);
     let badge = px(STATS_BADGE);
-    let glyph = badge * STATS_BADGE_GLYPH;
     let header_h = px(STATS_HEADER_H);
     let label_style = style(role, px(STATS_LABEL), face::SEMIBOLD);
     let hero_style = style(role, px(STATS_HERO), face::BLACK);
@@ -395,7 +416,8 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
         // The badge at the reading-start corner, its glyph centred in
         // it: a light pastel fill (the measure's turn) with dark ink.
         let bx = start_x(badge);
-        marks.push(Mark::new(MarkKind::Shaped { x: bx, y: pad, w: badge, h: badge, shape, width: 0.0 }, InkRole::Pastel(card.turn)));
+        marks.push(Mark::new(MarkKind::Shaped { x: bx, y: pad, w: badge, h: badge, shape: card.shape, width: 0.0 }, InkRole::Pastel(card.turn)));
+        let glyph = badge * card.glyph_share;
         marks.push(Mark::new(MarkKind::Icon { name: card.icon, x: bx + (badge - glyph) / 2.0, y: pad + (badge - glyph) / 2.0, size: glyph }, InkRole::OnPaper));
         // The title beside the badge, centred on the header row.
         let (lw, lh) = m.measure(&card.label, &label_style);
@@ -737,6 +759,23 @@ mod tests {
             let badges: Vec<&Mark> = c.marks.iter().filter(|mk| matches!(mk.kind, MarkKind::Shaped { .. })).collect();
             assert_eq!(badges.len(), 3, "k={k}: a badge per tile");
             assert_eq!(badges.iter().map(|b| b.ink).collect::<Vec<_>>(), [InkRole::Pastel(0), InkRole::Pastel(120), InkRole::Pastel(130)], "k={k}: each measure's own pastel turn");
+            // Each measure keeps its own badge shape: cookie-4, square, bun.
+            let badge_shapes: Vec<Shape> = badges
+                .iter()
+                .map(|b| match &b.kind {
+                    MarkKind::Shaped { shape, .. } => *shape,
+                    other => panic!("badge mark is {other:?}"),
+                })
+                .collect();
+            assert_eq!(
+                badge_shapes,
+                [
+                    Shape::Cookie { lobes: 4, depth: BADGE_COOKIE4_DEPTH },
+                    Shape::Rect { radius: BADGE_SQUARE_R * k },
+                    Shape::Bun,
+                ],
+                "k={k}: each measure's own badge shape"
+            );
             // Every mark is finite and inside the composition.
             assert!(c.size.0 > 0.0 && c.size.1 > 0.0, "k={k}: {:?}", c.size);
             for mk in &c.marks {

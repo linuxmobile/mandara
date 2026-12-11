@@ -1,15 +1,15 @@
 //! Process hunter: search running processes by name, command line or PID
 //! and end them (SIGTERM, with a force-kill follow-up when a process
 //! ignores it). Same-name processes can be grouped (`firefox ×12`, click to
-//! expand; "End all" signals every member). A live CPU / memory strip with
-//! sparklines heads the panel; sampling runs in the background every 1.5 s
+//! expand; "End all" signals every member). Live CPU / memory cards with
+//! history lines head the panel; sampling runs in the background every 1.5 s
 //! only while the panel is open. Opens from the launcher ("Processes") even
 //! when it isn't placed in the bar; commands `processes list|kill`.
 //!
 //! The filtered / grouped / sorted list is derived once per sample (or
 //! when the query, sort or grouping changes) and cached, so frames of the
 //! open animation and hover redraws never re-scan or re-sort the table.
-//! Everything panel-only (process table, groups, sparklines, the sampler's
+//! Everything panel-only (process table, groups, history lines, the sampler's
 //! tick baseline) is freed once the panel has closed; the last list height
 //! is kept so a reopen shows a same-size placeholder instead of reflowing.
 
@@ -33,13 +33,13 @@ use serde_json::json;
 
 use super::fn_view;
 use super::panel_fx::{
-    ANGLE_DOWN_DEG, ANGLE_RIGHT_DEG, EXPIRY_MARGIN, History, PILL_H_PX, SMALL_ICON_PX, ViewSet, alpha, empty_state, glow, meter, partner,
-    percent_text, readable, redraw_in, rim, sparkline,
+    ANGLE_DOWN_DEG, ANGLE_RIGHT_DEG, BADGE_APP, BADGE_CPU, BADGE_MEMORY, BadgeFit, EXPIRY_MARGIN, History, PILL_H_PX, SMALL_ICON_PX, TURN_CPU, TURN_MEMORY,
+    ViewSet, alpha, empty_state, glow, line_chart, meter, on_pastel, partner, pastel, percent_text, readable, redraw_in, rim, shape_badge,
 };
 use super::resources::demo;
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
-use crate::fonts::tabular_nums;
+use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::{icon_button, reveal, text, tokens};
 use crate::text_field::TextField;
@@ -54,15 +54,14 @@ const GAP: f32 = tokens::MD;
 
 // ── Layout ───────────────────────────────────────────────────────────────
 //
-// Material 3 Expressive: tonal cards with large corners, grouped rows
-// without dividers, one strong tone (the header's glyph seat), a hero
-// summary strip and pill-shaped controls.
+// Material 3 Expressive, the desktop stats cards' language: tonal cards
+// with large corners, grouped rows without dividers, cookie badges on
+// pastels, hero summary cards with history lines and pill-shaped
+// controls.
 
-/// The header row and its glyph seat (a tonal rounded square).
+/// The header row and its arch badge (the app's front door).
 const HEADER_H: f32 = 44.0;
-const HEADER_SEAT_PX: f32 = 40.0;
-const HEADER_SEAT_RADIUS_PX: f32 = 14.0;
-const HEADER_GLYPH_PX: f32 = 20.0;
+const HEADER_BADGE_PX: f32 = 40.0;
 const HEADER_GAP_PX: f32 = tokens::MD;
 const HEADER_TITLE_GAP_PX: f32 = 2.0;
 
@@ -76,18 +75,20 @@ const CHILD_RADIUS_PX: f32 = 12.0;
 /// touches its edge.
 const LIST_PAD_PX: f32 = 2.0;
 
-// Summary strip (the panel's hero).
-/// Card height: its padding, the label seat, the value line and the detail.
-const HERO_H: f32 = 104.0;
-const HERO_PAD_PX: f32 = tokens::MD;
-const HERO_GAP_PX: f32 = tokens::MD;
-const HERO_LABEL_GAP_PX: f32 = tokens::XS;
-const HERO_SEAT_PX: f32 = 22.0;
-const HERO_SEAT_RADIUS_PX: f32 = 8.0;
-const HERO_SEAT_GLYPH_PX: f32 = 14.0;
-const HERO_VALUE_LINE_PX: f32 = 28.0;
-const HERO_SPARK_H_PX: f32 = 28.0;
-const HERO_SPARK_FROM_ALPHA: f32 = 0.75;
+// Summary cards (the panel's heroes): each measure its own tonal card,
+// the desktop stats cards' layout — cookie badge and title, the figure
+// large, its detail line, and its full-width history line under it.
+const HERO_BADGE_PX: f32 = 32.0;
+const HERO_VALUE_PX: f32 = 36.0;
+const HERO_VALUE_LINE_PX: f32 = 40.0;
+const HERO_VALUE_TOP_PX: f32 = tokens::XS;
+/// The detail line's height (one BODY_S line).
+const DETAIL_H_PX: f32 = 16.0;
+const HERO_CHART_TOP_PX: f32 = 6.0;
+const HERO_CHART_H_PX: f32 = 26.0;
+/// Card height: padding plus the badge row, value, detail and chart, so
+/// the panel height and the cards can never drift apart.
+const HERO_H: f32 = tokens::MD * 2.0 + HERO_BADGE_PX + HERO_VALUE_TOP_PX + HERO_VALUE_LINE_PX + DETAIL_H_PX + HERO_CHART_TOP_PX + HERO_CHART_H_PX;
 
 const SEARCH_H: f32 = 40.0;
 const COLS_H: f32 = 18.0;
@@ -104,7 +105,7 @@ const FOOTER_H: f32 = 26.0;
 const INITIAL_H: f32 = 560.0;
 /// Rows (processes or groups) rendered at most.
 const ROWS: usize = 40;
-/// Sparkline columns (≈ 27 s at the hub's 1.5 s cadence).
+/// History samples (≈ 27 s at the hub's 1.5 s cadence).
 const HISTORY: usize = 18;
 /// Process-table sample period in ms (`refresh_ms`).
 pub const DEFAULT_REFRESH_MS: i64 = 1500;
@@ -235,7 +236,6 @@ const SEG_PAD_X_PX: f32 = 10.0;
 const SEG_GAP_PX: f32 = 5.0;
 const SEG_TRACK_GAP_PX: f32 = 2.0;
 const SEG_HOVER_ALPHA: f32 = 0.05;
-const SEG_ACTIVE: (f32, f32) = (0.18, 0.13);
 const SEARCH_PAD_L_PX: f32 = 12.0;
 const SEARCH_PAD_R_PX: f32 = 2.0;
 const SEARCH_ICON_PX: f32 = 14.0;
@@ -1048,63 +1048,81 @@ fn group_row(g: &Group, results: &[Process], h: &Shared, palette: &MandaraPalett
     }
 }
 
-/// One half of the summary strip: its label on a small tonal seat, the value
-/// set large over its sparkline, and the supporting detail.
-fn hero_stat(icon_name: &'static str, label: &'static str, value: SharedString, detail: String, history: &History, (from, to): (Color, Color), palette: &MandaraPalette) -> AnyElement {
-    div()
+/// One summary measure as its own card: a cookie badge and title, the
+/// figure large, its detail line, and its history line under it — the
+/// desktop stats cards' layout at this panel's stat size.
+#[allow(clippy::too_many_arguments)]
+fn hero_card(
+    icon_name: &'static str,
+    label: &'static str,
+    badge: BadgeFit,
+    turn: u32,
+    frac: f32,
+    detail: String,
+    history: &History,
+    color: Color,
+    palette: &MandaraPalette,
+    display: SharedString,
+    radius: f32,
+) -> AnyElement {
+    tonal_card(palette.surface_container_low, radius, palette)
         .flex_1()
         .min_w(px(0.0))
+        .h(px(HERO_H))
+        .p(px(tokens::MD))
         .flex()
         .flex_col()
-        .gap(px(HERO_LABEL_GAP_PX))
         .child(
             div()
+                .h(px(HERO_BADGE_PX))
                 .row()
                 .items_center()
                 .gap(px(tokens::SM))
-                .child(
-                    div()
-                        .size(px(HERO_SEAT_PX))
-                        .flex_none()
-                        .rounded(px(crate::style::radius(HERO_SEAT_RADIUS_PX)))
-                        .bg(palette.surface_container_high.hsla())
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(icon(icon_name, HERO_SEAT_GLYPH_PX, from)),
-                )
-                .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(label)),
+                .child(shape_badge(icon_name, HERO_BADGE_PX, badge, turn, palette))
+                .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).truncate().child(label)),
         )
         .child(
             div()
-                .row()
-                .items_end()
-                .gap(px(tokens::SM))
-                .child(
-                    div()
-                        .flex_none()
-                        .font_features(tabular_nums())
-                        .text_size(px(text::HEADLINE))
-                        .line_height(px(HERO_VALUE_LINE_PX))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(palette.on_surface.hsla())
-                        .child(ltr_isolate(value.as_ref())),
-                )
-                .child(div().flex_1().min_w(px(0.0)).child(sparkline(history, HERO_SPARK_H_PX, from.with_alpha(HERO_SPARK_FROM_ALPHA), to, palette))),
+                .mt(px(HERO_VALUE_TOP_PX))
+                .font_family(display)
+                .font_features(tabular_nums())
+                .text_size(px(HERO_VALUE_PX))
+                .line_height(px(HERO_VALUE_LINE_PX))
+                .font_weight(FontWeight::BLACK)
+                .text_color(palette.on_surface.hsla())
+                .child(percent_text(frac)),
         )
-        .child(div().text_start().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).whitespace_nowrap().truncate().child(detail))
+        .child(
+            div()
+                .h(px(DETAIL_H_PX))
+                .line_height(px(DETAIL_H_PX))
+                .text_size(px(text::BODY_S))
+                .font_features(tabular_nums())
+                .text_color(palette.on_surface_variant.hsla())
+                .truncate()
+                .text_start()
+                .child(detail),
+        )
+        .child(div().mt(px(HERO_CHART_TOP_PX)).child(line_chart(history, HERO_CHART_H_PX, frac, color, palette)))
         .into_any_element()
 }
 
 fn segmented(h: &Shared, palette: &MandaraPalette) -> AnyElement {
     let current = h.borrow().sort;
-    let accent = readable(palette.primary, palette);
-    let active_fill = alpha(SEG_ACTIVE, palette);
+    // The chosen segment is a pastel pill with dark ink, like a stats
+    // card's corner pill; the rest stay quiet on the track. Choosing
+    // morphs the pill on a spring (fill and ink blend over, as in
+    // Studio's choices) instead of snapping; the weight stays medium
+    // either way so widths never jump.
+    let active_fill = pastel(palette, TURN_CPU);
+    let active_ink = on_pastel();
+    let idle_ink = palette.on_surface_variant;
     let seg = |label: &'static str, icon_name: &'static str, which: SortBy| {
         let active = current == which;
         let h = h.clone();
-        let hover = palette.on_surface.with_alpha(SEG_HOVER_ALPHA);
-        div()
+        let hover_bg = palette.on_surface.with_alpha(SEG_HOVER_ALPHA);
+        let clear_fill = active_fill.with_alpha(0.0);
+        let base = div()
             .id(label)
             .h(px(SEARCH_H - SEG_INSET_PX * 2.0))
             .px(px(SEG_PAD_X_PX))
@@ -1112,21 +1130,26 @@ fn segmented(h: &Shared, palette: &MandaraPalette) -> AnyElement {
             .row()
             .items_center()
             .gap(px(SEG_GAP_PX))
-            .cursor_pointer()
             .text_size(px(ACTION_TEXT_PX))
-            .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-            .when(active, |el| el.bg(accent.with_alpha(active_fill).hsla()).text_color(accent.hsla()))
-            .when(!active, |el| el.text_color(palette.on_surface_variant.hsla()).hover(move |s| s.bg(hover.hsla())))
-            .child(icon(icon_name, SMALL_ICON_PX, if active { accent } else { palette.on_surface_variant }))
-            .child(crate::bidi::paragraph(tr(label)))
-            .on_click(move |_, _, cx| {
-                let views = {
-                    let mut hb = h.borrow_mut();
-                    hb.sort = which;
-                    hb.views.clone()
-                };
-                views.notify(cx);
-            })
+            .font_weight(FontWeight::MEDIUM);
+        crate::components::motion::spring(base, label, if active { 1.0 } else { 0.0 }, crate::components::motion::Feel::FastSpatial, move |el, v| {
+            let s = v.clamp(0.0, 1.0);
+            el.bg(clear_fill.mix(active_fill, s).hsla())
+                .text_color(idle_ink.mix(active_ink, s).hsla())
+                .cursor_pointer()
+                .when(!active, |el| el.hover(move |st| st.bg(hover_bg.hsla())))
+                .child(icon(icon_name, SMALL_ICON_PX, idle_ink.mix(active_ink, s)))
+                .child(crate::bidi::paragraph(tr(label)))
+                .on_click(move |_, _, cx| {
+                    let views = {
+                        let mut hb = h.borrow_mut();
+                        hb.sort = which;
+                        hb.views.clone()
+                    };
+                    views.notify(cx);
+                })
+        })
+        .into_any_element()
     };
     div()
         .h(px(SEARCH_H))
@@ -1209,7 +1232,7 @@ fn toast(ok: bool, msg: SharedString, palette: &MandaraPalette) -> AnyElement {
 
 // ── Panel ────────────────────────────────────────────────────────────────
 
-/// The panel's header: a glyph seat in the one strong tone, the title and
+/// The panel's header: an arch badge in the CPU pastel, the title and
 /// the supporting line, and a trailing control.
 fn panel_header(subtitle: String, trailing: AnyElement, palette: &MandaraPalette) -> gpui::Div {
     div()
@@ -1217,17 +1240,7 @@ fn panel_header(subtitle: String, trailing: AnyElement, palette: &MandaraPalette
         .row()
         .items_center()
         .gap(px(HEADER_GAP_PX))
-        .child(
-            div()
-                .size(px(HEADER_SEAT_PX))
-                .flex_none()
-                .rounded(px(crate::style::radius(HEADER_SEAT_RADIUS_PX)))
-                .bg(palette.primary_container.hsla())
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(icon("crosshair", HEADER_GLYPH_PX, readable(palette.primary, palette))),
-        )
+        .child(shape_badge("crosshair", HEADER_BADGE_PX, BADGE_APP, TURN_CPU, palette))
         .child(
             div()
                 .flex_1()
@@ -1287,8 +1300,8 @@ impl View {
         // A PID query always shows the individual process.
         let pid_query = !q.is_empty() && q.chars().all(|c| c.is_ascii_digit());
 
-        // Transient states (arming, grace, toast) and the live strip's
-        // sparklines (the hub's smoothed system CPU / memory).
+        // Transient states (arming, grace, toast) and the live cards'
+        // history lines (the hub's smoothed system CPU / memory).
         let sys = crate::hub::resources_entity(cx).read(cx).clone();
         let status = {
             let mut hb = h.borrow_mut();
@@ -1354,7 +1367,6 @@ impl View {
         }
 
         // ── Header ───────────────────────────────────────────────────────
-        let accent = readable(palette.primary, palette);
         let subtitle = if q.is_empty() {
             if grouping {
                 tf("{n} processes · {apps} apps", &[("n", &ltr_isolate(&total.to_string())), ("apps", &ltr_isolate(&groups.len().to_string()))])
@@ -1367,37 +1379,47 @@ impl View {
         let group_toggle = {
             let h = h.clone();
             let on = grouped;
-            let hover = palette.on_surface.with_alpha(GROUP_TOGGLE_HOVER_ALPHA);
-            div()
+            let hover_bg = palette.on_surface.with_alpha(GROUP_TOGGLE_HOVER_ALPHA);
+            // On is a pastel pill with dark ink (a selected segment);
+            // off is the quiet tonal pill. The change morphs on the
+            // same spring as the sort segments.
+            let (on_fill, on_ink) = (pastel(palette, TURN_CPU), on_pastel());
+            let off_fill = palette.on_surface.with_alpha(GROUP_TOGGLE_OFF_ALPHA);
+            let off_ink = palette.on_surface_variant;
+            let base = div()
                 .id("proc-group")
-                .h(px(HEADER_SEAT_PX - tokens::SM))
+                .h(px(HEADER_BADGE_PX - tokens::SM))
                 .px(px(ACTION_PAD_X_PX))
                 .flex_none()
                 .rounded_full()
                 .row()
                 .items_center()
                 .gap(px(ACTION_GAP_PX))
-                .cursor_pointer()
                 .text_size(px(ACTION_TEXT_PX))
-                .font_weight(FontWeight::SEMIBOLD)
-                .when(on, |el| el.bg(palette.surface_container_high.hsla()).text_color(accent.hsla()))
-                .when(!on, |el| el.bg(palette.on_surface.with_alpha(GROUP_TOGGLE_OFF_ALPHA).hsla()).text_color(palette.on_surface_variant.hsla()).hover(move |s| s.bg(hover.hsla())))
-                .child(icon("grid", SMALL_ICON_PX, if on { accent } else { palette.on_surface_variant }))
-                .child(t("Group"))
-                .on_click(move |_, _, cx| {
-                    let views = {
-                        let mut hb = h.borrow_mut();
-                        hb.grouped = !hb.grouped;
-                        hb.selected = None;
-                        hb.views.clone()
-                    };
-                    views.notify(cx);
-                })
+                .font_weight(FontWeight::SEMIBOLD);
+            crate::components::motion::spring(base, "proc-group", if on { 1.0 } else { 0.0 }, crate::components::motion::Feel::FastSpatial, move |el, v| {
+                let s = v.clamp(0.0, 1.0);
+                el.bg(off_fill.mix(on_fill, s).hsla())
+                    .text_color(off_ink.mix(on_ink, s).hsla())
+                    .cursor_pointer()
+                    .when(!on, |el| el.hover(move |st| st.bg(hover_bg.hsla())))
+                    .child(icon("grid", SMALL_ICON_PX, off_ink.mix(on_ink, s)))
+                    .child(t("Group"))
+                    .on_click(move |_, _, cx| {
+                        let views = {
+                            let mut hb = h.borrow_mut();
+                            hb.grouped = !hb.grouped;
+                            hb.selected = None;
+                            hb.views.clone()
+                        };
+                        views.notify(cx);
+                    })
+            })
+            .into_any_element()
         };
         let head = panel_header(subtitle, group_toggle.into_any_element(), palette);
 
-        // ── Summary strip ───────────────────────────────────────────────
-        let pair = |c: Color| (readable(c, palette), readable(partner(c), palette));
+        // ── Summary cards ───────────────────────────────────────────────
         let cpu_detail = if primed && totals.cores > 0 {
             tf("{cores} cores · {running} running", &[("cores", &ltr_isolate(&totals.cores.to_string())), ("running", &ltr_isolate(&totals.running.to_string()))])
         } else {
@@ -1411,14 +1433,25 @@ impl View {
         } else {
             t("sampling…").to_string()
         };
-        let strip = tonal_card(palette.surface_container_low, card_r, palette)
+        let display = fonts(cx).display;
+        let strip = div()
             .h(px(HERO_H))
-            .px(px(HERO_PAD_PX))
             .row()
-            .items_center()
-            .gap(px(HERO_GAP_PX))
-            .child(hero_stat("cpu", t("CPU"), percent_text(sys.cpu), cpu_detail, &hb.cpu, pair(palette.primary), palette))
-            .child(hero_stat("memory", t("Memory"), percent_text(sys.mem), mem_detail, &hb.mem, pair(palette.tertiary), palette));
+            .gap(px(GAP))
+            .child(hero_card("cpu", t("CPU"), BADGE_CPU, TURN_CPU, sys.cpu, cpu_detail, &hb.cpu, readable(palette.primary, palette), palette, display.clone(), card_r))
+            .child(hero_card(
+                "memory",
+                t("Memory"),
+                BADGE_MEMORY,
+                TURN_MEMORY,
+                sys.mem,
+                mem_detail,
+                &hb.mem,
+                readable(palette.tertiary, palette),
+                palette,
+                display,
+                card_r,
+            ));
         let views = hb.views.clone();
         drop(hb);
         if primed {

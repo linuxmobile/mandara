@@ -44,9 +44,10 @@ const CARD_PAD: f32 = 24.0;
 const CARD_TEXT_W: f32 = 260.0;
 /// The play/pause badge, larger than the side buttons' hit boxes.
 const BADGE: f32 = 64.0;
-/// The badge's scallops: lobes and depth, a clear gear-like cookie.
-const BADGE_LOBES: u32 = 12;
-const BADGE_DEPTH: f32 = 0.16;
+/// The badge's shape: an arch (below), a doorway for the glyph.
+const BADGE_SHAPE: Shape = Shape::Arch;
+/// The arch badge's glyph sits this far below centre (its body is there).
+const BADGE_GLYPH_DY_FRAC: f32 = 0.05;
 /// Glyph sizes: the plain side icons, the badge's glyph, the corner icon.
 const SIDE_ICON: f32 = 26.0;
 const BADGE_ICON: f32 = 30.0;
@@ -81,7 +82,7 @@ fn transport(x: f32, y: f32, k: f32, playing: bool, marks: &mut Vec<Mark>, hits:
 }
 
 /// The player card's transport, centred on `cx` at `y`: plain
-/// previous/next glyphs and the play/pause glyph in a scalloped accent
+/// previous/next glyphs and the play/pause glyph in an arch accent
 /// badge. Hit boxes stay at least `BUTTON` px however small the glyphs
 /// are, and the row runs left to right in every language, as on a device.
 fn card_transport(cx: f32, y: f32, k: f32, playing: bool, ink: InkRole, marks: &mut Vec<Mark>, hits: &mut Vec<Hit>) {
@@ -94,9 +95,9 @@ fn card_transport(cx: f32, y: f32, k: f32, playing: bool, ink: InkRole, marks: &
         hits.push(Hit { rect: (hx, side_y, side, side), action: Action::Media(verb.into()) });
     }
     let bx = x + side + gap;
-    marks.push(Mark::new(MarkKind::Shaped { x: bx, y, w: badge, h: badge, shape: Shape::Cookie { lobes: BADGE_LOBES, depth: BADGE_DEPTH }, width: 0.0 }, InkRole::Accent).flat());
+    marks.push(Mark::new(MarkKind::Shaped { x: bx, y, w: badge, h: badge, shape: BADGE_SHAPE, width: 0.0 }, InkRole::Accent).flat());
     let big = BADGE_ICON * k;
-    marks.push(Mark::new(MarkKind::Icon { name: if playing { "pause" } else { "play" }, x: bx + (badge - big) / 2.0, y: y + (badge - big) / 2.0, size: big }, InkRole::OnAccent).flat());
+    marks.push(Mark::new(MarkKind::Icon { name: if playing { "pause" } else { "play" }, x: bx + (badge - big) / 2.0, y: y + (badge - big) / 2.0 + badge * BADGE_GLYPH_DY_FRAC, size: big }, InkRole::OnAccent).flat());
     hits.push(Hit { rect: (bx, y, badge, badge), action: Action::Media("play-pause".into()) });
 }
 
@@ -366,8 +367,8 @@ mod tests {
         for text in ["Corniche", "Demo"] {
             assert!(c.marks.iter().any(|mk| mk.ink == InkRole::OnDark && matches!(&mk.kind, MarkKind::Text { text: t, x, w, .. } if t == text && *x >= cover_w && *x + *w <= c.size.0)), "{text}");
         }
-        // The badge is the accent cookie holding the state glyph.
-        assert!(c.marks.iter().any(|mk| mk.ink == InkRole::Accent && matches!(&mk.kind, MarkKind::Shaped { w, h, shape: Shape::Cookie { lobes: BADGE_LOBES, depth }, width: 0.0, .. } if (*w - BADGE).abs() < 1e-3 && (*h - BADGE).abs() < 1e-3 && (*depth - BADGE_DEPTH).abs() < 1e-3)), "scalloped accent badge");
+        // The badge is the accent arch holding the state glyph.
+        assert!(c.marks.iter().any(|mk| mk.ink == InkRole::Accent && matches!(&mk.kind, MarkKind::Shaped { w, h, shape: Shape::Arch, width: 0.0, .. } if (*w - BADGE).abs() < 1e-3 && (*h - BADGE).abs() < 1e-3)), "arch accent badge");
         let glyph = |c: &Composition| c.marks.iter().find_map(|mk| match &mk.kind { MarkKind::Icon { name, .. } if *name == "play" || *name == "pause" => Some(*name), _ => None });
         assert_eq!(glyph(&c), Some("pause"));
         let paused = MediaInfo { playing: false, ..m.clone() };

@@ -18,7 +18,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, AsyncApp, BoxShadow, Div, EntityId, FontWeight, ParentElement, SharedString, Styled, Window, div, point,
+    AnyElement, App, AsyncApp, BoxShadow, Div, EntityId, FontWeight, ParentElement, PathBuilder, SharedString, Styled, Window, canvas, div, point,
     prelude::FluentBuilder as _, px,
 };
 use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui, glass_rim, oklab_gradient};
@@ -703,6 +703,170 @@ pub fn sparkline(history: &History, height: f32, from: Color, to: Color, palette
         .children(columns)
 }
 
+/// Each measure's pastel turn (degrees from the accent's hue): the
+/// desktop stats cards' own for CPU, memory and graphics.
+pub const TURN_CPU: u32 = 0;
+pub const TURN_MEMORY: u32 = 120;
+pub const TURN_GPU: u32 = 240;
+/// Pastel badge and pill fills, and the ink written on them: the desktop
+/// stats cards' light pastel of the accent, turned per measure, with dark
+/// ink in both themes (`backdrop::widgets::draw`).
+const PASTEL_L: f32 = 0.9;
+const PASTEL_C: f32 = 0.07;
+const ON_PASTEL_L: f32 = 0.26;
+const ON_PASTEL_C: f32 = 0.02;
+const ON_PASTEL_HUE: f32 = 85.0;
+/// A measure's pastel: the accent's hue turned by `turn` degrees, at the
+/// desktop stats cards' lightness and chroma.
+pub fn pastel(palette: &MandaraPalette, turn: u32) -> Color {
+    Color::oklch(PASTEL_L, PASTEL_C, palette.primary.hue() + turn as f32)
+}
+
+/// The ink written on a pastel, dark in both themes.
+pub fn on_pastel() -> Color {
+    Color::oklch(ON_PASTEL_L, ON_PASTEL_C, ON_PASTEL_HUE)
+}
+
+/// A badge's shape with its glyph fit: `(shape, glyph share of the
+/// badge side, glyph centre offset down the side)`. A glyph sized for a
+/// square bursts a domed or pinched shape — each form's glyph is shrunk
+/// and lowered into the shape's body (measured against the M3E shape
+/// chart in `~/Downloads/shapes.png`).
+pub type BadgeFit = (mandara_core::shape::Shape, f32, f32);
+/// Each kind's badge fit: a kind of thing keeps one shape on every
+/// surface — CPU a four-sided cookie, memory a square, graphics a
+/// diagonal pill, an app header an arch.
+pub const BADGE_CPU: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0);
+pub const BADGE_MEMORY: BadgeFit = (mandara_core::shape::Shape::Rect { radius: 9.0 }, 0.58, 0.0);
+pub const BADGE_GPU: BadgeFit = (mandara_core::shape::Shape::Pill, 0.48, 0.0);
+/// A panel header's badge fit (the app's own front door: an arch; its
+/// glyph sits a little low, in the arch's body).
+pub const BADGE_APP: BadgeFit = (mandara_core::shape::Shape::Arch, 0.5, 0.05);
+
+/// A glyph fitted into its kind's shape on its measure's pastel, drawn
+/// from the shared core outline (a filled GPUI path).
+pub fn shape_badge(icon_name: &'static str, side: f32, fit: BadgeFit, turn: u32, palette: &MandaraPalette) -> Div {
+    let (shape, share, dy) = fit;
+    let fill = pastel(palette, turn);
+    let glyph = side * share;
+    div()
+        .relative()
+        .size(px(side))
+        .flex_none()
+        .child(
+            canvas(move |_, _, _| {}, move |b, _, window, _| {
+                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
+                    window.paint_path(path, fill.hsla());
+                }
+            })
+            .absolute()
+            .inset_0(),
+        )
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .top(px(side * (0.5 + dy) - glyph / 2.0))
+                .flex()
+                .justify_center()
+                .child(icon(icon_name, glyph, on_pastel())),
+        )
+}
+
+/// The history line's stroke, the area fill's alpha under it, and the
+/// unsampled track's alpha. The stroke also stands the line in from the
+/// chart's top and bottom edges, so a peak never clips.
+const GRAPH_LINE_PX: f32 = 2.5;
+const GRAPH_FILL_ALPHA: f32 = 0.16;
+const GRAPH_TRACK_ALPHA: f32 = 0.18;
+/// Lowest chart ceiling: a history peaking below this is drawn against
+/// it, so low utilisation still shows its shape without magnifying it
+/// past 5×.
+const CHART_MIN_CEILING: f32 = 0.2;
+
+/// Chart ceiling for a history peaking at `peak`: the peak itself, floored
+/// at [`CHART_MIN_CEILING`] so a quiet machine's shape is not magnified
+/// without bound (see [`line_chart`]).
+fn chart_ceiling(peak: f32) -> f32 {
+    peak.clamp(0.0, 1.0).max(CHART_MIN_CEILING)
+}
+
+/// History values as chart points in a `width` × `height` box: time runs
+/// left to right across the full width, each value scaled to `ceiling`,
+/// stood in from the top and bottom edges by the stroke so a peak never
+/// clips. One sample is a flat line across; none is no line.
+fn chart_points(values: &[f32], ceiling: f32, width: f32, height: f32) -> Vec<(f32, f32)> {
+    let ceiling = ceiling.max(f32::EPSILON);
+    let pad = GRAPH_LINE_PX;
+    let inner = (height - pad * 2.0).max(0.0);
+    let y = |v: f32| pad + (1.0 - (v.clamp(0.0, 1.0) / ceiling).clamp(0.0, 1.0)) * inner;
+    match values {
+        [] => Vec::new(),
+        [v] => vec![(0.0, y(*v)), (width, y(*v))],
+        _ => values
+            .iter()
+            .enumerate()
+            .map(|(i, v)| (width * i as f32 / (values.len() - 1) as f32, y(*v)))
+            .collect(),
+    }
+}
+
+/// A history's smooth line with a faint area under it: the desktop stats
+/// cards' chart, shared by the dashboard panels (the bar sparkline's well
+/// and true-scale bars vanish at low utilisation). Time always runs left
+/// to right. The ceiling is peak-aware (see [`chart_ceiling`]) and
+/// `current` counts toward the peak, so the newest sample is never
+/// clipped by a history that has not recorded it yet. An empty history
+/// is a bare track along the bottom: the measuring state.
+pub fn line_chart(history: &History, height: f32, current: f32, color: Color, palette: &MandaraPalette) -> Div {
+    let values: Vec<f32> = history.iter().collect();
+    let peak = history.peak().max(current.clamp(0.0, 1.0));
+    let ceiling = chart_ceiling(peak);
+    let track = palette.on_surface.with_alpha(GRAPH_TRACK_ALPHA);
+    div().relative().h(px(height)).w_full().child(
+        canvas(move |_, _, _| {}, move |b, _, window, _| {
+            let (x0, y0) = (f32::from(b.origin.x), f32::from(b.origin.y));
+            let (w, h) = (f32::from(b.size.width), f32::from(b.size.height));
+            if w <= 0.0 || h <= 0.0 {
+                return;
+            }
+            let pts: Vec<(f32, f32)> = chart_points(&values, ceiling, w, h).into_iter().map(|(x, y)| (x0 + x, y0 + y)).collect();
+            if pts.len() < 2 {
+                let mut pb = PathBuilder::stroke(px(GRAPH_LINE_PX));
+                pb.move_to(point(px(x0), px(y0 + h - GRAPH_LINE_PX)));
+                pb.line_to(point(px(x0 + w), px(y0 + h - GRAPH_LINE_PX)));
+                if let Ok(path) = pb.build() {
+                    window.paint_path(path, track.hsla());
+                }
+                return;
+            }
+            let mut area = PathBuilder::fill();
+            area.move_to(point(px(pts[0].0), px(pts[0].1)));
+            for &(x, y) in &pts[1..] {
+                area.line_to(point(px(x), px(y)));
+            }
+            let last_x = pts[pts.len() - 1].0;
+            area.line_to(point(px(last_x), px(y0 + h)));
+            area.line_to(point(px(pts[0].0), px(y0 + h)));
+            area.close();
+            if let Ok(path) = area.build() {
+                window.paint_path(path, color.with_alpha(GRAPH_FILL_ALPHA).hsla());
+            }
+            let mut line = PathBuilder::stroke(px(GRAPH_LINE_PX));
+            line.move_to(point(px(pts[0].0), px(pts[0].1)));
+            for &(x, y) in &pts[1..] {
+                line.line_to(point(px(x), px(y)));
+            }
+            if let Ok(path) = line.build() {
+                window.paint_path(path, color.hsla());
+            }
+        })
+        .absolute()
+        .inset_0(),
+    )
+}
+
 /// A horizontal meter: rounded track plus an OKLab gradient fill, in the
 /// progress design picked under Themes → Components
 /// (`style.progress_design`).
@@ -1141,5 +1305,51 @@ mod tests {
     fn signal_thresholds_match_strength_bands() {
         let lit = |s: u8| 1 + SIGNAL_THRESHOLDS.iter().filter(|t| s >= **t).count();
         assert_eq!([lit(0), lit(19), lit(20), lit(44), lit(45), lit(69), lit(70), lit(100)], [1, 1, 2, 2, 3, 3, 4, 4]);
+    }
+
+    /// Chart height used by the line-chart test (a hero graph's height).
+    const CHART_TEST_H_PX: f32 = 34.0;
+
+    #[test]
+    fn line_chart_is_peak_aware_with_a_floor_and_a_visible_shape() {
+        // The ceiling never zooms past the floor, and above it the peak is
+        // the ceiling.
+        assert_eq!(chart_ceiling(0.02), CHART_MIN_CEILING);
+        assert_eq!(chart_ceiling(0.8), 0.8);
+        assert_eq!(chart_ceiling(1.0), 1.0);
+        // Points run left to right across the width: the peak touches the
+        // top inset, a zero sample sits on the bottom inset, and every
+        // point stays inside the chart.
+        let pts = chart_points(&[0.0, 0.4, 0.8], chart_ceiling(0.8), 100.0, CHART_TEST_H_PX);
+        assert_eq!(pts.len(), 3);
+        assert_eq!(pts[0].1, CHART_TEST_H_PX - GRAPH_LINE_PX);
+        assert_eq!(pts[2].1, GRAPH_LINE_PX);
+        assert!(pts[2].1 < pts[1].1 && pts[1].1 < pts[0].1, "rising values rise: {pts:?}");
+        assert!(pts.windows(2).all(|w| w[1].0 > w[0].0), "time runs left to right: {pts:?}");
+        assert!(pts.iter().all(|&(x, y)| (0.0..=100.0).contains(&x) && (GRAPH_LINE_PX..=CHART_TEST_H_PX - GRAPH_LINE_PX).contains(&y)), "{pts:?}");
+        // Over the ceiling clamps to the top instead of drawing outside.
+        assert_eq!(chart_points(&[1.0], chart_ceiling(0.5), 100.0, CHART_TEST_H_PX)[0].1, GRAPH_LINE_PX);
+        // One sample is a flat line across; none is no line (the track).
+        let one = chart_points(&[0.05], chart_ceiling(0.05), 100.0, CHART_TEST_H_PX);
+        assert_eq!(one.len(), 2);
+        assert_eq!(one[0].1, one[1].1);
+        // A quiet history (peak 5%) still rises above the bottom inset.
+        assert!(one[0].1 < CHART_TEST_H_PX - GRAPH_LINE_PX, "{one:?}");
+        assert!(chart_points(&[], chart_ceiling(0.0), 100.0, CHART_TEST_H_PX).is_empty());
+    }
+
+    #[test]
+    fn pastels_are_light_with_dark_ink_in_both_themes() {
+        // The desktop stats cards' turns, at their lightness, so a badge
+        // or pill reads the same on a dark or a light theme.
+        assert_eq!((TURN_CPU, TURN_MEMORY, TURN_GPU), (0, 120, 240));
+        for dark in [true, false] {
+            let p = mandara_theme::engine::default_palette(dark);
+            for turn in [TURN_CPU, TURN_MEMORY, TURN_GPU] {
+                let fill = pastel(&p, turn);
+                assert_eq!(fill.lightness(), PASTEL_L, "dark={dark} turn={turn}");
+                assert!(on_pastel().lightness() < fill.lightness(), "dark ink on a light pastel");
+            }
+        }
     }
 }

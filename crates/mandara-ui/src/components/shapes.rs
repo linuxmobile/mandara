@@ -24,7 +24,7 @@ use mandara_theme::Color;
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Shape {
     Circle,
-    /// Nine soft lobes.
+    /// Four soft lobes on the diagonals (a four-sided cookie).
     Cookie,
     /// Four round leaves on the diagonals.
     Clover,
@@ -53,7 +53,7 @@ impl Shape {
     fn spec(self) -> Spec {
         match self {
             Shape::Circle => Spec { lobes: 0, lobe: 0.0, body: 1.0, phase: 0.0 },
-            Shape::Cookie => Spec { lobes: 9, lobe: 0.38, body: 0.86, phase: 0.0 },
+            Shape::Cookie => Spec { lobes: 4, lobe: 0.6, body: 0.78, phase: std::f32::consts::FRAC_PI_4 },
             Shape::Clover => Spec { lobes: 4, lobe: 0.5, body: 0.66, phase: std::f32::consts::FRAC_PI_4 },
             Shape::Flower => Spec { lobes: 8, lobe: 0.32, body: 0.78, phase: 0.0 },
             Shape::Burst => Spec { lobes: 12, lobe: 0.24, body: 0.84, phase: 0.0 },
@@ -147,7 +147,11 @@ mod tests {
             }
             // The middle and the tip pointing up are filled.
             assert!(inside(shape, 0.0, 0.0), "{shape:?}: the middle");
-            let tip = if shape == Shape::Clover { (std::f32::consts::FRAC_1_SQRT_2 * 0.98, -std::f32::consts::FRAC_1_SQRT_2 * 0.98) } else { (0.0, -0.98) };
+            let tip = if matches!(shape, Shape::Clover | Shape::Cookie) {
+                (std::f32::consts::FRAC_1_SQRT_2 * 0.98, -std::f32::consts::FRAC_1_SQRT_2 * 0.98)
+            } else {
+                (0.0, -0.98)
+            };
             assert!(inside(shape, tip.0, tip.1), "{shape:?}: its first lobe");
         }
         // A circle is one disc.

@@ -62,6 +62,26 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   readings in its foot. The old three-tile row is still there if you
   pick several measures for one widget in Studio, and a card with no
   reading, like a battery on a desktop, is left out.
+- **The Resources panel now wears the desktop stats cards' look.** Its
+  CPU load and RAM load cards lead with the same scalloped pastel
+  badges, pastel corner pills and smooth history lines as the cards on
+  your desktop, on calm tonal surfaces instead of the old saturated
+  hero and bar charts. Graphics, storage and top apps follow the same
+  language. The temperature section is gone: the CPU and GPU
+  temperatures already ride in their cards' pills, and the panel is
+  shorter for it, ending at top apps. The full sensor list is still
+  in the `system resources` command.
+- **The Process hunter wears the same cards.** Its CPU and memory
+  summary is now two cards with scalloped pastel badges, big figures
+  and smooth history lines, its header badge matches, and the Group
+  toggle and CPU/Memory/Name sort light up as pastel pills when
+  chosen. Searching, grouping, sorting and ending processes work
+  exactly as before. And no badge is the same shape twice over: the
+  headers are arches, CPU a four-sided cookie, memory a square,
+  graphics a diagonal pill, the temperature a sunny wave and the
+  battery a bun — the same shapes on the desktop cards and in both
+  panels, each traced from the official shape chart and glyph-fitted,
+  instead of one cookie everywhere.
 - **The classic clock is two rows of giant interlocked digits.** The
   hours sit over the minutes with no colon between them, neighbours
   tucked a little into each other and the two rows overlapping, each

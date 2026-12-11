@@ -60,7 +60,6 @@ pub fn entries() -> Vec<Setting> {
         plugin(RESOURCES, "/plugins/settings/resources/refresh_ms", REFRESH, tk("How often CPU, memory, temperatures and the busiest apps are sampled (the bar rings too)"), ints(resources::REFRESH_MS_RANGE, MS_STEP, " ms"), resources::DEFAULT_REFRESH_MS),
         plugin(RESOURCES, "/plugins/settings/resources/disks_every_s", tk("Disk usage every"), tk("How often filesystem usage is read again while the panel is open"), ints(resources::DISKS_EVERY_S_RANGE, S_STEP, " s"), resources::DEFAULT_DISKS_EVERY_S),
         plugin(RESOURCES, "/plugins/settings/resources/top_apps", tk("Busiest apps"), tk("Apps listed under TOP APPS"), ints(resources::TOP_APPS_RANGE, COUNT_STEP, ""), resources::DEFAULT_TOP_APPS),
-        plugin(RESOURCES, "/plugins/settings/resources/temps_shown", tk("Temperatures shown"), tk("Sensors listed before the list folds"), ints(resources::TEMPS_SHOWN_RANGE, COUNT_STEP, ""), resources::DEFAULT_TEMPS_SHOWN),
         plugin(RESOURCES, "/plugins/settings/resources/disk_warn_percent", tk("Disk warning at"), tk("A filesystem this full turns amber"), ints(resources::DISK_PERCENT_RANGE, PERCENT_STEP, " %"), resources::DEFAULT_DISK_WARN_PERCENT),
         plugin(RESOURCES, "/plugins/settings/resources/disk_full_percent", tk("Disk full at"), tk("A filesystem this full turns coral"), ints(resources::DISK_PERCENT_RANGE, PERCENT_STEP, " %"), resources::DEFAULT_DISK_FULL_PERCENT),
         // Process hunter

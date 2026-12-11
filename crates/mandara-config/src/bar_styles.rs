@@ -573,7 +573,7 @@ impl BarStyle {
                 position: BarPosition::Top,
                 height: 44.0,
                 item_shape: BarItemShape::Tile,
-                icon_shape: BarIconShape::Burst,
+                icon_shape: BarIconShape::Flower,
                 icon_fill: BarIconFill::Accent,
                 capsule_fill: BarCapsuleFill::Container,
                 capsule_strength: 1.2,
@@ -757,7 +757,7 @@ impl BarStyle {
             // its own item look if a config names it.
             BarStyle::SystemMonitor => SideLook { item_shape: BarItemShape::Tile, icon_shape: BarIconShape::Match, icon_fill: BarIconFill::Match, item_inset: 3.0 },
             BarStyle::StanleyBridge => SideLook { item_shape: BarItemShape::Squircle, icon_shape: BarIconShape::Squircle, icon_fill: BarIconFill::Tertiary, item_inset: 3.0 },
-            BarStyle::PharosBeam => SideLook { item_shape: BarItemShape::Tile, icon_shape: BarIconShape::Burst, icon_fill: BarIconFill::Accent, item_inset: 4.0 },
+            BarStyle::PharosBeam => SideLook { item_shape: BarItemShape::Tile, icon_shape: BarIconShape::Flower, icon_fill: BarIconFill::Accent, item_inset: 4.0 },
             BarStyle::RamlTram => SideLook { item_shape: BarItemShape::Tile, icon_shape: BarIconShape::Flower, icon_fill: BarIconFill::Tertiary, item_inset: 5.0 },
             BarStyle::Taskbar => SideLook { item_shape: BarItemShape::Squircle, icon_shape: BarIconShape::Match, icon_fill: BarIconFill::Match, item_inset: 4.0 },
         }

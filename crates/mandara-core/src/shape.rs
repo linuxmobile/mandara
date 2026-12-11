@@ -36,9 +36,20 @@ pub enum Shape {
     /// A stadium (capsule): fully rounded ends, the corner radius half
     /// the shorter side.
     Stadium,
+    /// A diagonal capsule leaning up-right (the M3E pill).
+    Pill,
     /// A parallelogram leaning by `degrees` (positive leans right),
-    /// corners rounded by `radius`.
+    /// corners rounded by `radius` (the "slanted" square).
     Skew { degrees: f32, radius: f32 },
+    /// A doorway arch: a semicircular top on straight sides, flat
+    /// bottom with small rounded corners.
+    Arch,
+    /// A half-disc: a semicircular top on a flat bottom edge.
+    Semicircle,
+    /// An arch whose bottom edge waves like a ghost's hem.
+    Ghost,
+    /// Two stacked lobes pinched at the sides (a bun).
+    Bun,
     /// A rectangle with torn ("deckled") paper edges: `depth` is the tear's
     /// amplitude as a fraction of the shorter side, `seed` picks the tear.
     Deckle { depth: f32, seed: u32 },
@@ -64,6 +75,22 @@ pub const MAX_DEPTH: f32 = 0.45;
 pub const MAX_SKEW_DEG: f32 = 45.0;
 /// Length of one tear of a deckled edge, px.
 const DECKLE_STEP_PX: f32 = 5.0;
+/// An arch's bottom corner radius, as a share of the shorter side.
+const ARCH_BOTTOM_R_FRAC: f32 = 0.12;
+/// A ghost hem's wave amplitude, as a share of the height.
+const GHOST_WAVE_FRAC: f32 = 0.17;
+/// A semicircle's height as a share of its half-width (a squashed
+/// half-ellipse, wider than tall), from the M3E shape chart.
+const SEMICIRCLE_ASPECT: f32 = 0.62;
+/// A bun's waist width as a share of its full width (two horizontal
+/// pills pinched at the centre sides), from the chart.
+const BUN_WAIST_FRAC: f32 = 0.626;
+/// A bun lobe's vertical radius as a share of the height.
+const BUN_LOBE_FRAC: f32 = 0.19;
+/// A pill capsule's radius and half-length as shares of the shorter side
+/// (measured on the chart: length/width ≈ 1.23, so the capsule is fat).
+const PILL_R_FRAC: f32 = 0.42;
+const PILL_HALF_LEN_FRAC: f32 = 0.10;
 
 impl Shape {
     /// A plain rectangle (square corners).
@@ -88,9 +115,13 @@ impl Shape {
                 })
                 .collect(),
             Shape::Cookie { lobes, depth } => {
-                let (lobes, d) = (lobes.clamp(MIN_SIDES, MAX_LOBES) as f32, depth.clamp(0.0, MAX_DEPTH));
+                let lobes = lobes.clamp(MIN_SIDES, MAX_LOBES);
+                let (lobes, d) = (lobes as f32, depth.clamp(0.0, MAX_DEPTH));
                 // Round bumps, round valleys: a raised cosine between 1 − d and 1.
-                polar(n.max(lobes as usize * CORNER_STEPS), |a| 1.0 - d * (1.0 - (lobes * a).cos()) / 2.0, (cx, cy, rx, ry))
+                // A four-sided cookie sits on its corners (lobes on the
+                // diagonals, dents at the edge midpoints).
+                let phase = if lobes == 4.0 { PI / 4.0 } else { 0.0 };
+                polar(n.max(lobes as usize * CORNER_STEPS), |a| 1.0 - d * (1.0 - (lobes * (a - phase)).cos()) / 2.0, (cx, cy, rx, ry))
             }
             Shape::Flower { petals, depth } => {
                 let (petals, d) = (petals.clamp(MIN_SIDES, MAX_LOBES) as f32, depth.clamp(0.0, MAX_DEPTH));
@@ -125,6 +156,23 @@ impl Shape {
                 rounded_polygon(&pts, radius.max(0.0))
             }
             Shape::Deckle { depth, seed } => deckle(w, h, depth.clamp(0.0, MAX_DEPTH) * w.min(h), seed),
+            Shape::Arch => arch(w, h, rx, false),
+            Shape::Ghost => arch(w, h, rx, true),
+            Shape::Semicircle => {
+                // A squashed half-ellipse (measured 1.606:1 on the M3E
+                // chart: full height = 2·rx·aspect), centred in the box
+                // on its flat edge.
+                let ry = h.min(rx * 2.0 * SEMICIRCLE_ASPECT);
+                let y0 = (h - ry) / 2.0;
+                let mut pts = Vec::with_capacity(n + 1);
+                for i in 0..=n {
+                    let t = PI * (1.0 - i as f32 / n as f32);
+                    pts.push((cx + rx * t.cos(), y0 + ry - ry * t.sin()));
+                }
+                pts
+            }
+            Shape::Bun => bun(w, h),
+            Shape::Pill => pill(w, h),
         }
     }
 
@@ -224,6 +272,99 @@ pub fn rounded_polygon(corners: &[(f32, f32)], radius: f32) -> Vec<(f32, f32)> {
     out
 }
 
+/// An arch outline in a `w × h` box: straight sides under a semicircular
+/// top (`rx` is half the width). With `wave` the bottom edge scallops
+/// instead of running straight (the ghost hem).
+fn arch(w: f32, h: f32, rx: f32, wave: bool) -> Vec<(f32, f32)> {
+    let (cx, cy) = (w / 2.0, rx.min(h));
+    let n = samples(rx);
+    let mut pts = Vec::with_capacity(n + 3);
+    pts.push((0.0, h));
+    pts.push((0.0, cy));
+    for i in 1..n {
+        let t = PI * (1.0 - i as f32 / n as f32);
+        pts.push((cx + rx * t.cos(), cy - cy * t.sin()));
+    }
+    pts.push((w, cy));
+    if wave {
+        // Two feet at full depth (corners and quarters), rising in the
+        // centre — the chart's ghost hem, squared sine so the corners
+        // stay smooth.
+        let amp = GHOST_WAVE_FRAC * h;
+        for i in 1..=n {
+            let t = i as f32 / n as f32;
+            let s = (PI * t).sin();
+            let y = h - amp * s * s * (0.5 + 0.5 * (TAU * 2.0 * t).cos());
+            pts.push((w * (1.0 - t), y.max(cy)));
+        }
+        rounded_polygon(&pts, w.min(h) * ARCH_BOTTOM_R_FRAC)
+    } else {
+        pts.push((w, h));
+        rounded_polygon(&pts, w.min(h) * ARCH_BOTTOM_R_FRAC)
+    }
+}
+
+/// A bun outline in a `w × h` box: two horizontal pills (elliptical
+/// lobes) joined at a pinched waist on both centre sides.
+fn bun(w: f32, h: f32) -> Vec<(f32, f32)> {
+    let (cx, cy) = (w / 2.0, h / 2.0);
+    let rx = w / 2.0;
+    let ry = h * BUN_LOBE_FRAC;
+    let waist = cx + rx * BUN_WAIST_FRAC;
+    let n = samples(rx) / 2;
+    let quad = |p0: (f32, f32), c: (f32, f32), p1: (f32, f32), out: &mut Vec<(f32, f32)>| {
+        for i in 1..=6 {
+            let t = i as f32 / 6.0;
+            let (a, b) = (1.0 - t, t);
+            out.push((a * a * p0.0 + 2.0 * a * b * c.0 + b * b * p1.0, a * a * p0.1 + 2.0 * a * b * c.1 + b * b * p1.1));
+        }
+    };
+    let mut pts = Vec::with_capacity(4 * n + 24);
+    // Top lobe arc, left to right over the top.
+    for i in 0..=n {
+        let t = PI * (1.0 - i as f32 / n as f32);
+        pts.push((cx + rx * t.cos(), ry - ry * t.sin()));
+    }
+    // Right pinch in to the waist, then out to the bottom lobe.
+    quad((w, ry), (w, cy), (waist, cy), &mut pts);
+    quad((waist, cy), (w, cy), (w, h - ry), &mut pts);
+    // Bottom lobe arc, right to left underneath.
+    for i in 1..=n {
+        let t = PI * i as f32 / n as f32;
+        pts.push((cx + rx * t.cos(), h - ry + ry * t.sin()));
+    }
+    // Left pinch back up to the top lobe.
+    quad((0.0, h - ry), (0.0, cy), (w - waist, cy), &mut pts);
+    quad((w - waist, cy), (0.0, cy), (0.0, ry), &mut pts);
+    pts
+}
+
+/// A diagonal pill capsule in a `w × h` box: straight sides and
+/// semicircular ends on an axis leaning up-right at 45°.
+fn pill(w: f32, h: f32) -> Vec<(f32, f32)> {
+    let m = w.min(h);
+    let r = PILL_R_FRAC * m;
+    let half = PILL_HALF_LEN_FRAC * m;
+    let diag = std::f32::consts::FRAC_1_SQRT_2;
+    let (cx, cy) = (w / 2.0, h / 2.0);
+    let a = (cx - half * diag, cy + half * diag);
+    let b = (cx + half * diag, cy - half * diag);
+    let e = (diag, -diag);
+    let nv = (diag, diag);
+    let n = samples(r).max(8);
+    let mut pts = Vec::with_capacity(2 * n + 2);
+    // Around the top-right end, then along to the bottom-left end.
+    for i in 0..n {
+        let t = PI * i as f32 / n as f32;
+        pts.push((b.0 + r * (t.cos() * nv.0 + t.sin() * e.0), b.1 + r * (t.cos() * nv.1 + t.sin() * e.1)));
+    }
+    for i in 0..n {
+        let t = PI + PI * i as f32 / n as f32;
+        pts.push((a.0 + r * (t.cos() * nv.0 + t.sin() * e.0), a.1 + r * (t.cos() * nv.1 + t.sin() * e.1)));
+    }
+    pts
+}
+
 fn unit((x, y): (f32, f32)) -> (f32, f32) {
     let l = (x * x + y * y).sqrt().max(1e-6);
     (x / l, y / l)
@@ -279,7 +420,7 @@ mod tests {
         pts.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, p| (b.0.min(p.0), b.1.min(p.1), b.2.max(p.0), b.3.max(p.1)))
     }
 
-    const ALL: [Shape; 10] = [
+    const ALL: [Shape; 15] = [
         Shape::Rect { radius: 12.0 },
         Shape::Circle,
         Shape::Squircle,
@@ -290,6 +431,11 @@ mod tests {
         Shape::Stadium,
         Shape::Skew { degrees: -12.0, radius: 4.0 },
         Shape::Deckle { depth: 0.04, seed: 7 },
+        Shape::Arch,
+        Shape::Semicircle,
+        Shape::Ghost,
+        Shape::Bun,
+        Shape::Pill,
     ];
 
     #[test]
@@ -299,8 +445,10 @@ mod tests {
             assert!(pts.len() >= 4, "{s:?}");
             let (x0, y0, x1, y1) = bounds(&pts);
             assert!(x0 >= -0.01 && y0 >= -0.01 && x1 <= 200.01 && y1 <= 120.01, "{s:?}: {x0} {y0} {x1} {y1}");
-            // Each fills most of its box.
-            assert!(x1 - x0 > 150.0 && y1 - y0 > 90.0, "{s:?}");
+            // Each fills most of its box (the bun pinches in at its
+            // sides, and the diagonal pill reaches less of the width).
+            let min_w = if matches!(s, Shape::Bun | Shape::Pill) { 100.0 } else { 150.0 };
+            assert!(x1 - x0 > min_w && y1 - y0 > 90.0, "{s:?}");
             assert!(s.skia_path(0.0, 0.0, 200.0, 120.0).is_some(), "{s:?}");
         }
         assert!(Shape::Circle.outline(0.0, 10.0).is_empty());
@@ -342,6 +490,40 @@ mod tests {
         let a = Shape::Deckle { depth: 0.05, seed: 3 }.outline(100.0, 80.0);
         assert_eq!(a, Shape::Deckle { depth: 0.05, seed: 3 }.outline(100.0, 80.0));
         assert_ne!(a, Shape::Deckle { depth: 0.05, seed: 4 }.outline(100.0, 80.0));
+    }
+
+    #[test]
+    fn arch_semicircle_ghost_and_bun_have_their_edges() {
+        // The arch tops out at the middle; its sides run to the bottom.
+        let arch = Shape::Arch.outline(100.0, 100.0);
+        assert!(arch.iter().any(|p| (p.0 - 50.0).abs() < 0.01 && p.1.abs() < 0.01), "arch top: {arch:?}");
+        assert!(arch.iter().any(|p| p.0 < 2.0 && p.1 > 90.0), "arch side reaches the bottom: {arch:?}");
+        // The semicircle is a squashed half-ellipse (chart aspect
+        // 1.606: a 100-wide one is 62 tall), centred in the box.
+        let semi = Shape::Semicircle.outline(100.0, 100.0);
+        let (sx0, sy0, sx1, sy1) = bounds(&semi);
+        assert!((sx1 - sx0 - 100.0).abs() < 0.01 && (sy1 - sy0 - 62.0).abs() < 2.0, "semicircle bounds: {sx0} {sy0} {sx1} {sy1}");
+        assert!(semi.iter().any(|p| (p.0 - 50.0).abs() < 0.01 && (p.1 - 19.0).abs() < 2.0), "semicircle top: {semi:?}");
+        let (fx, fy) = semi.first().expect("a first point");
+        assert!(fx.abs() < 0.01 && (fy - 81.0).abs() < 2.0, "semicircle starts at the flat edge: {semi:?}");
+        let (lx, ly) = semi.last().expect("a last point");
+        assert!((lx - 100.0).abs() < 0.01 && (ly - 81.0).abs() < 2.0, "semicircle ends at the flat edge: {semi:?}");
+        // The pill leans up-right: its farthest-right point sits in the
+        // top half, its farthest-left point in the bottom half.
+        let pill = Shape::Pill.outline(100.0, 100.0);
+        let rightmost = pill.iter().max_by(|a, b| a.0.total_cmp(&b.0)).expect("a rightmost point");
+        let leftmost = pill.iter().min_by(|a, b| a.0.total_cmp(&b.0)).expect("a leftmost point");
+        assert!(rightmost.1 < 50.0 && leftmost.1 > 50.0, "pill axis: rightmost {rightmost:?}, leftmost {leftmost:?}");
+        // The ghost's hem rises in the middle of the bottom edge.
+        let ghost = Shape::Ghost.outline(100.0, 100.0);
+        let bottom = ghost.iter().filter(|p| p.1 > 80.0).map(|p| p.1).fold(0.0_f32, f32::max);
+        assert!((bottom - 100.0).abs() < 0.01, "ghost feet reach the bottom: {ghost:?}");
+        assert!(ghost.iter().any(|p| p.1 > 80.0 && p.1 < 100.0 && (p.0 - 50.0).abs() < 6.0), "ghost hem waves up in the middle: {ghost:?}");
+        // The bun pinches in at its sides, mid-height.
+        let bun = Shape::Bun.outline(100.0, 100.0);
+        let side = bun.iter().filter(|p| (p.1 - 50.0).abs() < 6.0).map(|p| (p.0 - 50.0).abs()).fold(0.0_f32, f32::max);
+        assert!(side < 45.0, "bun sides pinch in: {side}");
+        assert!(bun.iter().any(|p| p.1.abs() < 0.01), "bun top reaches the box: {bun:?}");
     }
 
     #[test]

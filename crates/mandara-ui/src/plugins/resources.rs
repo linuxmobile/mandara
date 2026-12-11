@@ -1,10 +1,9 @@
 //! Resources plugin: CPU / memory rings in the bar (or a glyph, labelled
 //! numbers or live graphs: [`bar`]); a system dashboard
-//! panel with live CPU and memory micro-charts, frequency / temperature /
-//! load, per-GPU load / VRAM / temperature cards, component temperatures
-//! (in the user's units) with heat bars, per-filesystem storage meters,
-//! uptime and the busiest apps (click through to the process hunter); a
-//! compact sidebar card.
+//! panel with live CPU and memory history lines, frequency / temperature /
+//! load, per-GPU load / VRAM / temperature cards, per-filesystem storage
+//! meters, uptime and the busiest apps (click through to the process
+//! hunter); a compact sidebar card.
 //!
 //! All sampling (process table, `/proc`, hwmon, statvfs) runs on the
 //! background executor while the panel is on screen; the views follow
@@ -18,8 +17,6 @@
 
 pub(crate) mod demo;
 mod bar;
-mod temperature_rows;
-use temperature_rows::{TEMP_COLUMNS, temperature_rows};
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -33,7 +30,7 @@ use gpui::{
 };
 use mandara_config::Units;
 use mandara_core::{SpringConfig, ToGpui};
-use mandara_i18n::{Lang, t, tf, tk, tr};
+use mandara_i18n::{Lang, t, tf, tk};
 use mandara_plugins::{CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::processes::{Process, Sampler};
 use mandara_theme::{Color, MandaraPalette};
@@ -41,15 +38,16 @@ use serde_json::json;
 
 use super::fn_view;
 use super::panel_fx::{
-    History, LINK_H_PX, LINK_HOVER_ALPHA, LINK_PAD_X_PX, PERCENT_STEP, PanelShape, SECTION_H_PX, SMALL_ICON_PX, ViewSet, chip, meter,
-    partner, percent_text, readable, redraw_in, rim, section,
+    BADGE_APP, BADGE_CPU, BADGE_GPU, BADGE_MEMORY, BadgeFit, History, LINK_H_PX, LINK_HOVER_ALPHA, LINK_PAD_X_PX, PERCENT_STEP,
+    PanelShape, SECTION_H_PX, SMALL_ICON_PX, TURN_CPU, TURN_GPU, TURN_MEMORY, ViewSet, line_chart, meter, on_pastel, partner, pastel,
+    percent_text, readable, redraw_in, rim, section, shape_badge,
 };
 use crate::bidi::{Bidi as _, dir_icon, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::{card, reveal, text, tokens};
-use crate::widgets::sensors::{self, Component, ComponentTemp, Gpu, Heat, Label};
+use crate::widgets::sensors::{self, ComponentTemp, Gpu};
 use crate::widgets::system::{SystemSampler, disk_usage, format_bytes, format_uptime};
 
 pub const ID: &str = "resources";
@@ -68,28 +66,27 @@ const SECTION_GAP_PX: f32 = 6.0;
 /// Gap between the "TOP APPS" label and its rows.
 const TOP_SECTION_GAP_PX: f32 = 4.0;
 
-// Material 3 Expressive metrics. Related content sits in tonal cards with
-// generous radii; a glyph sits on a rounded seat; tags and actions are pills.
+// Material 3 Expressive metrics, the desktop stats cards' language
+// (`backdrop::widgets::info::stats`): related content sits in tonal cards
+// with generous radii; a card's glyph sits in a scalloped cookie badge on
+// its measure's pastel, with a second reading in a pastel corner pill;
+// actions are pills.
 
-/// The panel header, its glyph seat and the gap to the titles.
+/// The panel header, its cookie badge and the gap to the titles.
 const PANEL_HEADER_H: f32 = 44.0;
-const HEADER_SEAT_PX: f32 = 40.0;
+const HEADER_BADGE_PX: f32 = 40.0;
 const HEADER_GAP_PX: f32 = tokens::MD;
-/// A seat's glyph as a share of the seat's side.
-const SEAT_GLYPH_SHARE: f32 = 0.5;
-/// Corner radius of a glyph seat (scaled by the global roundness).
-const SEAT_RADIUS_PX: f32 = tokens::MD;
 /// The radius step between a card and a block nested inside it.
 const NESTED_INSET_PX: f32 = 8.0;
 
-/// The CPU hero card: its glyph seat, title row, value and the full-width
-/// history under it. The card height is the padding plus those rows, so
-/// [`panel_height`] and the card can never drift apart.
-const HERO_SEAT_PX: f32 = 28.0;
-const HERO_ROW_H_PX: f32 = 28.0;
-const HERO_VALUE_PX: f32 = 40.0;
-const HERO_VALUE_LINE_PX: f32 = 42.0;
-const HERO_CHART_H_PX: f32 = 36.0;
+/// The CPU hero card: its cookie badge, title row, value and the
+/// full-width history line under it. The card height is the padding plus
+/// those rows, so [`panel_height`] and the card can never drift apart.
+const HERO_BADGE_PX: f32 = 36.0;
+const HERO_ROW_H_PX: f32 = 36.0;
+const HERO_VALUE_PX: f32 = 46.0;
+const HERO_VALUE_LINE_PX: f32 = 50.0;
+const HERO_CHART_H_PX: f32 = 34.0;
 /// Margin above a hero/stat value, and between a supporting line and its
 /// chart; the supporting line's own height (one BODY_S line).
 const VALUE_TOP_PX: f32 = 4.0;
@@ -99,28 +96,27 @@ const HERO_H_PX: f32 = tokens::MD * 2.0 + HERO_ROW_H_PX + VALUE_TOP_PX + HERO_VA
 
 /// The memory tile: the hero's structure at the shared stat size — the same
 /// title row, value, supporting line and full-width chart, one step down.
-const STAT_SEAT_PX: f32 = 28.0;
-const STAT_VALUE_PX: f32 = 24.0;
-const STAT_VALUE_LINE_PX: f32 = 28.0;
-const MEM_CHART_H_PX: f32 = 28.0;
-const MEM_TILE_H_PX: f32 = tokens::MD * 2.0 + STAT_SEAT_PX + VALUE_TOP_PX + STAT_VALUE_LINE_PX + DETAIL_H_PX + CHART_TOP_PX + MEM_CHART_H_PX;
+const STAT_BADGE_PX: f32 = 34.0;
+const STAT_VALUE_PX: f32 = 28.0;
+const STAT_VALUE_LINE_PX: f32 = 32.0;
+const MEM_CHART_H_PX: f32 = 26.0;
+const MEM_TILE_H_PX: f32 = tokens::MD * 2.0 + STAT_BADGE_PX + VALUE_TOP_PX + STAT_VALUE_LINE_PX + DETAIL_H_PX + CHART_TOP_PX + MEM_CHART_H_PX;
 
 /// The gap between the hero and the tile under it, and the whole live block.
 const TILE_GAP_PX: f32 = 10.0;
 const TILE_H_PX: f32 = HERO_H_PX + TILE_GAP_PX + MEM_TILE_H_PX;
 
-/// A tonal tag (a pill): its height, horizontal padding, glyph and the tint
-/// of a heat-coloured fill.
-const TAG_H_PX: f32 = 20.0;
-const TAG_PAD_X_PX: f32 = 8.0;
-const TAG_ICON_PX: f32 = 11.0;
-const TAG_TINT_ALPHA: f32 = 0.16;
+/// A tonal tag (a pill): its height, horizontal padding and glyph.
+const TAG_H_PX: f32 = 24.0;
+const TAG_PAD_X_PX: f32 = 10.0;
+const TAG_ICON_PX: f32 = 12.0;
 
 /// A text-action pill: a little taller than the shared link height.
 const ACTION_PILL_H_PX: f32 = LINK_H_PX + tokens::XS;
 
 const DISK_H_PX: f32 = 48.0;
-const DISK_SEAT_PX: f32 = 26.0;
+/// A storage row's plain glyph (the stats cards' foot glyphs: no seat).
+const DISK_ICON_PX: f32 = 15.0;
 /// Gap between a disk row's text line and its meter.
 const DISK_LINE_GAP_PX: f32 = 4.0;
 const PROC_H_PX: f32 = 40.0;
@@ -132,12 +128,6 @@ const MAX_DISKS: usize = 4;
 const SIDEBAR_DISKS: usize = 2;
 /// Filesystems smaller than this (boot / EFI partitions) are skipped.
 const MIN_DISK_BYTES: u64 = 1_000_000_000;
-/// Temperature cells: two columns, with the row and column gaps between them.
-const TEMP_ROW_GAP_PX: f32 = 8.0;
-const TEMP_COL_GAP_PX: f32 = 16.0;
-/// Temperature cells before "show more" (`temps_shown`).
-pub const DEFAULT_TEMPS_SHOWN: i64 = 8;
-pub const TEMPS_SHOWN_RANGE: (i64, i64) = (2, 24);
 /// GPU cards: two per row when there are several. Card heights are their
 /// padding plus the title, sub and load rows (and the VRAM block).
 const GPU_GAP_PX: f32 = 10.0;
@@ -189,33 +179,11 @@ const CHIP_TRACK_ALPHA: f32 = 0.12;
 
 // ── Panel pieces ─────────────────────────────────────────────────────────
 
-/// Icon / label row inside cards, and the gap between a value and its unit.
+/// Icon / label row inside cards.
 const ROW_GAP_PX: f32 = 6.0;
-const UNIT_GAP_PX: f32 = 2.0;
-/// The `%` unit as a share of its number's size: smaller, on the same
-/// baseline (never raised), at every tier.
-const VALUE_UNIT_SHARE: f32 = 0.45;
-/// Glyphs inside cards and rows.
-const CARD_ICON_PX: f32 = 13.0;
-/// The local micro-chart ([`micro_chart`]): bar gap, the minimum bar height
-/// that keeps a near-zero sample reading as a tick, the rounded top radius,
-/// the baseline it stands on, and the recency ramp (oldest bar's alpha; the
-/// gradient ends opaque).
-const CHART_GAP_PX: f32 = 2.0;
-const CHART_MIN_BAR_PX: f32 = 4.0;
-const CHART_BAR_RADIUS_PX: f32 = 3.0;
-const CHART_BASELINE_PX: f32 = 2.0;
-const CHART_BASELINE_ALPHA: f32 = 0.18;
-const CHART_TICK_H_PX: f32 = 3.0;
-const CHART_PLACEHOLDER_ALPHA: f32 = 0.14;
-const CHART_OLDEST_ALPHA: f32 = 0.3;
-/// Lowest chart ceiling: a history peaking below this is drawn against it,
-/// so low utilisation still shows its shape without magnifying it past 5×.
-const CHART_MIN_CEILING: f32 = 0.2;
-/// Secondary caption size (mount · fstype, temperature details).
+/// Secondary caption size (mount · fstype).
 const CAPTION_PX: f32 = 10.5;
 const CAPTION_ALPHA: f32 = 0.8;
-const DETAIL_ALPHA: f32 = 0.85;
 /// Storage rows: icon gap, percentage width, meter height and the usage
 /// fractions that turn the meter amber / coral.
 const DISK_ROW_GAP_PX: f32 = 7.0;
@@ -229,25 +197,11 @@ pub const DISK_PERCENT_RANGE: (i64, i64) = (50, 99);
 /// How far nearly-full meters blend toward the next warning colour.
 const DISK_WARN_MIX: f32 = 0.45;
 const DISK_FULL_MIX: f32 = 0.6;
-/// Heat bars: the reading treated as fully cool, and the blends toward
-/// amber / coral as a reading warms.
-const COOL_FLOOR_C: f32 = 20.0;
-const HEAT_HOT_MIX: f32 = 0.5;
-const HEAT_WARM_START_MIX: f32 = 0.6;
-const HEAT_WARM_END_MIX: f32 = 0.7;
-const HEAT_COOL_END_MIX: f32 = 0.45;
-/// Temperature cells: their title row (with its glyph seat), detail line
-/// and meter; the cell height is those rows plus their gaps.
-const TEMP_LINE_GAP_PX: f32 = 2.0;
-const TEMP_TITLE_H_PX: f32 = 24.0;
-const TEMP_SEAT_PX: f32 = 24.0;
-const TEMP_METER_H_PX: f32 = 6.0;
-const TEMP_CELL_H_PX: f32 = TEMP_TITLE_H_PX + TEMP_LINE_GAP_PX + DETAIL_H_PX + TEMP_LINE_GAP_PX + TEMP_METER_H_PX;
 /// GPU cards: the load is set at the shared stat size ([`STAT_VALUE_PX`])
 /// beside its chart; line heights, spacing and the thick VRAM meter.
-const GPU_CHART_H_PX: f32 = 28.0;
-const GPU_TITLE_H_PX: f32 = 24.0;
-const GPU_SEAT_PX: f32 = 24.0;
+const GPU_CHART_H_PX: f32 = 26.0;
+const GPU_TITLE_H_PX: f32 = 28.0;
+const GPU_BADGE_PX: f32 = 28.0;
 const GPU_SUB_H_PX: f32 = 16.0;
 const GPU_SUB_TOP_PX: f32 = 2.0;
 const GPU_LOAD_ROW_TOP_PX: f32 = 6.0;
@@ -281,16 +235,17 @@ const AVATAR_L: f32 = 0.7;
 const AVATAR_C: f32 = 0.12;
 /// Gap between a link's label and its chevron.
 const LINK_GAP_PX: f32 = 2.0;
-/// Sidebar card chart height (the same chart, at tile scale).
-const SIDEBAR_CHART_H_PX: f32 = 22.0;
+/// Sidebar card chart height (the same history line, at tile scale), and
+/// its tiles' cookie badge.
+const SIDEBAR_CHART_H_PX: f32 = 24.0;
+const MINI_BADGE_PX: f32 = 26.0;
 
 /// Panel reveal order.
 const REVEAL_HEADER: usize = 0;
 const REVEAL_TILES: usize = 1;
 const REVEAL_GPUS: usize = 2;
-const REVEAL_TEMPS: usize = 3;
-const REVEAL_STORAGE: usize = 4;
-const REVEAL_TOP: usize = 5;
+const REVEAL_STORAGE: usize = 3;
+const REVEAL_TOP: usize = 4;
 
 // ── Units ────────────────────────────────────────────────────────────────
 
@@ -306,19 +261,10 @@ const ROUND_TENTHS: f64 = 10.0;
 const OCTAL_DIGITS: usize = 3;
 const OCTAL: u8 = 8;
 
-/// `extra` is the height of the optional GPU + temperature sections.
+/// `extra` is the height of the optional GPU section.
 fn panel_height(disks: usize, extra: f32, top_apps: usize) -> f32 {
     let storage = if disks == 0 { 0.0 } else { GAP_PX + SECTION_H_PX + SECTION_GAP_PX + DISK_H_PX * disks as f32 };
     PAD_PX * 2.0 + PANEL_HEADER_H + GAP_PX + TILE_H_PX + extra + storage + GAP_PX + SECTION_H_PX + TOP_SECTION_GAP_PX + PROC_H_PX * top_apps as f32
-}
-
-/// Height of the temperature section showing `cells` components.
-fn temps_height(cells: usize) -> f32 {
-    if cells == 0 {
-        return 0.0;
-    }
-    let rows = cells.div_ceil(TEMP_COLUMNS) as f32;
-    GAP_PX + SECTION_H_PX + SECTION_GAP_PX + rows * TEMP_CELL_H_PX + (rows - 1.0) * TEMP_ROW_GAP_PX
 }
 
 fn gpu_card_h(g: &Gpu) -> f32 {
@@ -341,17 +287,12 @@ fn gpus_height(gpus: &[Gpu]) -> f32 {
     GAP_PX + SECTION_H_PX + SECTION_GAP_PX + rows.iter().sum::<f32>() + (rows.len() as f32 - 1.0) * GPU_GAP_PX
 }
 
-/// Number of temperature cells on screen.
-fn temps_shown(total: usize, expanded: bool, limit: usize) -> usize {
-    if expanded { total } else { total.min(limit) }
-}
-
 /// Percent → fraction.
 const PERCENT_F: f32 = 100.0;
 
-/// What the cached [`Labels`] were built from: sample generation, units,
-/// language and the temperature-cell limit.
-type LabelKey = (u64, Units, Lang, usize);
+/// What the cached [`Labels`] were built from: sample generation, units
+/// and language.
+type LabelKey = (u64, Units, Lang);
 
 /// The panel's user settings (`[plugins.settings.resources]`), clamped.
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -359,7 +300,6 @@ struct Tuning {
     sample_every: Duration,
     disks_every: Duration,
     top_apps: usize,
-    temps_shown: usize,
     disk_warn: f32,
     disk_full: f32,
 }
@@ -372,7 +312,6 @@ impl Default for Tuning {
 
 impl Tuning {
     fn from_plugins(p: &mandara_config::PluginsConfig) -> Self {
-        let n = |key: &str, default: i64, (lo, hi): (i64, i64)| p.setting(ID, key, default).clamp(lo, hi);
         let refresh = p.setting(ID, "refresh_ms", DEFAULT_REFRESH_MS).clamp(REFRESH_MS_RANGE.0, REFRESH_MS_RANGE.1);
         let disks = p.setting(ID, "disks_every_s", DEFAULT_DISKS_EVERY_S).clamp(DISKS_EVERY_S_RANGE.0, DISKS_EVERY_S_RANGE.1);
         let warn = p.setting(ID, "disk_warn_percent", DEFAULT_DISK_WARN_PERCENT).clamp(DISK_PERCENT_RANGE.0, DISK_PERCENT_RANGE.1);
@@ -381,7 +320,6 @@ impl Tuning {
             sample_every: Duration::from_millis(refresh as u64),
             disks_every: Duration::from_secs(disks as u64),
             top_apps: p.setting(ID, "top_apps", DEFAULT_TOP_APPS).clamp(TOP_APPS_RANGE.0, TOP_APPS_RANGE.1) as usize,
-            temps_shown: n("temps_shown", DEFAULT_TEMPS_SHOWN, TEMPS_SHOWN_RANGE) as usize,
             disk_warn: warn as f32 / PERCENT_F,
             disk_full: full.max(warn) as f32 / PERCENT_F,
         }
@@ -433,7 +371,6 @@ struct Snapshot {
     load: [f32; 3],
     threads: usize,
     top: Vec<TopApp>,
-    temps: Vec<ComponentTemp>,
     /// The shared GPU reading ([`crate::widgets::gpu_feed`]).
     gpus: Arc<[Gpu]>,
     /// The process table had a previous sample (CPU figures are real).
@@ -451,17 +388,11 @@ struct DiskLabels {
     frac: f32,
 }
 
-struct TempLabels {
-    name: SharedString,
-    detail: SharedString,
-    value: SharedString,
-}
-
 struct GpuLabels {
     full_name: SharedString,
     short_name: SharedString,
     sub: SharedString,
-    temp: Option<(SharedString, Heat)>,
+    temp: Option<SharedString>,
     load: SharedString,
     vram: Option<SharedString>,
 }
@@ -486,10 +417,8 @@ struct Labels {
     mem_detail: SharedString,
     mem_corner: Option<SharedString>,
     disks: Vec<DiskLabels>,
-    temps: Vec<TempLabels>,
     gpus: Vec<GpuLabels>,
     top: Vec<TopLabels>,
-    temps_more: SharedString,
 }
 
 /// Panel-side state shared by the bar, panel and sidebar views.
@@ -507,7 +436,6 @@ struct Live {
     host: SharedString,
     /// GPU load charts keyed by PCI slot.
     gpu_load: Vec<(String, History)>,
-    temps_expanded: bool,
     /// The user settings, refreshed on every panel render.
     tuning: Tuning,
     /// Bumped whenever sampled data changes (keys [`Labels`]).
@@ -542,7 +470,6 @@ impl Live {
             sampler: None,
             host: SharedString::default(),
             gpu_load: Vec::new(),
-            temps_expanded: false,
             tuning: Tuning::default(),
             generation: 0,
             labels: None,
@@ -577,11 +504,6 @@ impl Live {
         }
     }
 
-    /// Height of the GPU and temperature sections.
-    fn extra_height(&self) -> f32 {
-        gpus_height(&self.snapshot.gpus) + temps_height(temps_shown(self.snapshot.temps.len(), self.temps_expanded, self.tuning.temps_shown))
-    }
-
     /// Feeds the hub's smoothed CPU / memory into the charts.
     fn record(&mut self, cpu: f32, mem: f32) {
         let now = Instant::now();
@@ -592,7 +514,7 @@ impl Live {
     /// The labels for the current sample, re-formatted only when the
     /// sample, units or language changed.
     fn labels(&mut self, units: Units) -> &Labels {
-        let key = (self.generation, units, mandara_i18n::language(), self.tuning.temps_shown);
+        let key = (self.generation, units, mandara_i18n::language());
         if self.labels.as_ref().is_none_or(|l| l.key != key) {
             self.labels = Some(build_labels(key, &self.snapshot, &self.disks, units));
         }
@@ -879,7 +801,6 @@ async fn collect(sampler: Arc<Mutex<Sampler>>, executor: BackgroundExecutor) -> 
         load: loadavg(),
         threads,
         top: top_apps(&procs),
-        temps,
         gpus,
         primed,
         uptime: uptime(),
@@ -1032,19 +953,6 @@ fn build_labels(key: LabelKey, snap: &Snapshot, disks: &[Disk], units: Units) ->
             percent: percent_text(d.used as f32 / d.total.max(1) as f32),
         })
         .collect();
-    let temps = snap
-        .temps
-        .iter()
-        .map(|c| {
-            let name = c.name.text();
-            let detail = if !c.readings.is_empty() {
-                c.readings.iter().map(|r| format!("{} {}", r.label.text(), units.format_degrees(r.celsius))).collect::<Vec<_>>().join(" · ")
-            } else {
-                c.device.clone().filter(|d| *d != name).unwrap_or_else(|| tr(c.kind.kind_label()))
-            };
-            TempLabels { name: name.into(), detail: detail.into(), value: units.format_temperature(c.celsius).into() }
-        })
-        .collect();
     let gpus = snap
         .gpus
         .iter()
@@ -1056,11 +964,7 @@ fn build_labels(key: LabelKey, snap: &Snapshot, disks: &[Disk], units: Units) ->
                 Some(f) => format!("{kind} · {f:.0} MHz"),
                 None => kind.to_string(),
             };
-            let temp = g.temp_c.map(|c| {
-                let (warm, hot) = Component::Gpu.thresholds();
-                let heat = if c >= hot { Heat::Hot } else if c >= warm { Heat::Warm } else { Heat::Cool };
-                (SharedString::from(units.format_temperature(c)), heat)
-            });
+            let temp = g.temp_c.map(|c| SharedString::from(units.format_temperature(c)));
             GpuLabels {
                 short_name: sensors::short_gpu_name(&full).into(),
                 full_name: full.into(),
@@ -1083,7 +987,6 @@ fn build_labels(key: LabelKey, snap: &Snapshot, disks: &[Disk], units: Units) ->
             tint: name_tint(&a.name),
         })
         .collect();
-    let hidden = snap.temps.len().saturating_sub(key.3);
     Labels {
         key,
         uptime: tf("up {time}", &[("time", &snap.uptime.as_deref().unwrap_or_default())]).into(),
@@ -1092,10 +995,8 @@ fn build_labels(key: LabelKey, snap: &Snapshot, disks: &[Disk], units: Units) ->
         mem_detail,
         mem_corner,
         disks,
-        temps,
         gpus,
         top,
-        temps_more: tf("+{n} more", &[("n", &hidden)]).into(),
     }
 }
 
@@ -1112,19 +1013,6 @@ fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> gpui::Div {
     div().clipped_card_surface(radius, Fill(fill, None), rim(palette), palette)
 }
 
-/// A glyph centred on its rounded tonal seat.
-fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> gpui::Div {
-    div()
-        .size(px(side))
-        .flex_none()
-        .rounded(px(crate::style::radius(SEAT_RADIUS_PX)))
-        .bg(fill.hsla())
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
-}
-
 /// A small tonal pill: an optional glyph and a value (`3.2 GHz · 45 °C`).
 fn tag(value: SharedString, glyph: Option<&'static str>, ink: Color, fill: Color) -> gpui::Div {
     div()
@@ -1137,107 +1025,40 @@ fn tag(value: SharedString, glyph: Option<&'static str>, ink: Color, fill: Color
         .flex_none()
         .bg(fill.hsla())
         .text_size(px(text::LABEL))
+        .font_weight(FontWeight::SEMIBOLD)
         .font_features(tabular_nums())
         .text_color(ink.hsla())
         .when_some(glyph, |el, g| el.child(icon(g, TAG_ICON_PX, ink)))
         .child(value)
 }
 
-/// A percentage set large: the tabular number and its smaller `%` on the
-/// same baseline (never raised), kept left to right in every language.
-/// Every tier (hero, stat, GPU, sidebar) is set through this one function.
-fn percent_value(value: f32, size: f32, line: f32, ink: Color, muted: Color, display: SharedString) -> gpui::Div {
+/// A pastel corner pill: a second reading in its measure's pastel with
+/// dark ink, like the desktop stats cards' corner pills.
+fn pastel_tag(value: SharedString, glyph: Option<&'static str>, turn: u32, palette: &MandaraPalette) -> gpui::Div {
+    tag(value, glyph, on_pastel(), pastel(palette, turn))
+}
+
+/// A percentage set large: the tabular number and its `%` in one size and
+/// weight, kept left to right in every language — the desktop stats
+/// cards' hero figures. Every tier (hero, stat, GPU, sidebar) is set
+/// through this one function.
+fn percent_value(value: f32, size: f32, line: f32, ink: Color, weight: FontWeight, display: SharedString) -> gpui::Div {
     div()
         .ltr_row()
         .items_baseline()
-        .gap(px(UNIT_GAP_PX))
         .font_family(display)
         .font_features(tabular_nums())
-        .child(div().text_size(px(size)).line_height(px(line)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).child(percent_number(value)))
-        .child(div().text_size(px(size * VALUE_UNIT_SHARE)).font_weight(FontWeight::MEDIUM).text_color(muted.hsla()).child("%"))
+        .child(div().text_size(px(size)).line_height(px(line)).font_weight(weight).text_color(ink.hsla()).child(percent_number(value)))
+        .child(div().text_size(px(size)).line_height(px(line)).font_weight(weight).text_color(ink.hsla()).child("%"))
 }
 
-/// Chart ceiling for a history peaking at `peak`: the peak itself, floored
-/// at [`CHART_MIN_CEILING`] so a quiet machine's shape is not magnified
-/// without bound (see [`micro_chart`]).
-fn chart_ceiling(peak: f32) -> f32 {
-    peak.clamp(0.0, 1.0).max(CHART_MIN_CEILING)
-}
-
-/// Bar height for `value` under `ceiling` in a chart `height` tall: scaled
-/// to the ceiling, never below the visible minimum tick, never above the
-/// chart.
-fn chart_bar_height(value: f32, ceiling: f32, height: f32) -> f32 {
-    let ceiling = ceiling.clamp(0.0, 1.0).max(f32::EPSILON);
-    let scaled = value.clamp(0.0, 1.0) / ceiling * height;
-    scaled.max(CHART_MIN_BAR_PX.min(height)).min(height)
-}
-
-/// The panel's one micro-chart, drawn locally (the shared sparkline's well
-/// and true-scale bars vanish at low utilisation): rounded-top bars on a
-/// baseline, oldest faint to newest full, the peak bar at full strength in
-/// the `to` colour, unsampled slots as baseline ticks. Time always runs
-/// left to right. The ceiling is peak-aware (see [`chart_ceiling`]) and
-/// `current` counts toward the peak, so the newest sample is never clipped
-/// by a history that has not recorded it yet. An empty history is all
-/// ticks: the measuring state.
-fn micro_chart(history: &History, height: f32, current: f32, from: Color, to: Color, palette: &MandaraPalette) -> gpui::Div {
-    let values: Vec<f32> = history.iter().collect();
-    let len = values.len();
-    let cap = history.capacity().max(1);
-    let first = cap.saturating_sub(len);
-    let peak = history.peak().max(current.clamp(0.0, 1.0));
-    let ceiling = chart_ceiling(peak);
-    let baseline = palette.on_surface.with_alpha(CHART_BASELINE_ALPHA);
-    let placeholder = palette.on_surface.with_alpha(CHART_PLACEHOLDER_ALPHA);
-    let columns = (0..cap).map(move |slot| {
-        let sample = slot.checked_sub(first).and_then(|i| values.get(i).copied());
-        let col = div().flex_1().min_w(px(1.0)).h_full().flex().flex_col().justify_end();
-        match sample {
-            Some(v) => {
-                let idx = slot - first;
-                let t = if len <= 1 { 1.0 } else { idx as f32 / (len - 1) as f32 };
-                let is_peak = peak > 0.0 && v >= peak;
-                let alpha = if is_peak { 1.0 } else { CHART_OLDEST_ALPHA + (1.0 - CHART_OLDEST_ALPHA) * t };
-                let c = if is_peak { to } else { from.mix(to, v) };
-                col.child(
-                    div()
-                        .w_full()
-                        .h(px(chart_bar_height(v, ceiling, height)))
-                        .rounded_t(px(crate::style::radius(CHART_BAR_RADIUS_PX)))
-                        .bg(c.with_alpha(alpha).hsla()),
-                )
-            }
-            None => col.child(
-                div()
-                    .w_full()
-                    .h(px(CHART_TICK_H_PX))
-                    .rounded_t(px(crate::style::radius(CHART_BAR_RADIUS_PX)))
-                    .bg(placeholder.hsla()),
-            ),
-        }
-    });
-    div()
-        .relative()
-        .h(px(height))
-        .w_full()
-        .ltr_row()
-        .items_end()
-        .gap(px(CHART_GAP_PX))
-        .children(columns)
-        .child(div().absolute().left_0().right_0().bottom_0().h(px(CHART_BASELINE_PX)).bg(baseline.hsla()))
-}
-
-/// The panel's hero: CPU on the one strong tone (`primary_container`, its
-/// ink the readable accent), set largest over its full-width history.
+/// The panel's hero: the desktop CPU load card's own layout — a cookie
+/// badge and title, a pastel corner pill with the frequency and
+/// temperature, the figure set largest over its full-width history line,
+/// on the same calm tonal container as every other card.
 fn hero_card(cpu: f32, l: &Labels, history: &History, palette: &MandaraPalette, display: SharedString, radius: f32) -> AnyElement {
-    let (from, to) = colors(palette)[0];
-    let accent = readable(palette.primary, palette);
-    // The whole figure (number, unit, supporting line) in the one readable
-    // ink on `primary_container`.
-    let muted = accent;
-    let corner = l.cpu_corner.clone().map(|c| tag(c, None, palette.on_surface_variant, palette.surface_container_high));
-    tonal_card(palette.primary_container, radius, palette)
+    let corner = l.cpu_corner.clone().map(|c| pastel_tag(c, None, TURN_CPU, palette));
+    tonal_card(palette.surface_container_low, radius, palette)
         .h(px(HERO_H_PX))
         .p(px(tokens::MD))
         .flex()
@@ -1248,48 +1069,46 @@ fn hero_card(cpu: f32, l: &Labels, history: &History, palette: &MandaraPalette, 
                 .row()
                 .items_center()
                 .gap(px(ROW_GAP_PX))
-                .child(seat("cpu", HERO_SEAT_PX, palette.primary, palette.on_primary))
-                .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).truncate().child(t("Processor")))
+                .child(shape_badge("cpu", HERO_BADGE_PX, BADGE_CPU, TURN_CPU, palette))
+                .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).truncate().child(t("CPU load")))
                 .children(corner),
         )
-        .child(div().mt(px(VALUE_TOP_PX)).child(percent_value(cpu, HERO_VALUE_PX, HERO_VALUE_LINE_PX, accent, muted, display)))
+        .child(div().mt(px(VALUE_TOP_PX)).child(percent_value(cpu, HERO_VALUE_PX, HERO_VALUE_LINE_PX, palette.on_surface, FontWeight::BLACK, display)))
         .child(
             div()
                 .h(px(DETAIL_H_PX))
                 .line_height(px(DETAIL_H_PX))
                 .text_size(px(text::BODY_S))
                 .font_features(tabular_nums())
-                .text_color(muted.hsla())
+                .text_color(palette.on_surface_variant.hsla())
                 .truncate()
                 .child(l.cpu_detail.clone()),
         )
-        .child(div().mt(px(CHART_TOP_PX)).child(micro_chart(history, HERO_CHART_H_PX, cpu, from, to, palette)))
+        .child(div().mt(px(CHART_TOP_PX)).child(line_chart(history, HERO_CHART_H_PX, cpu, readable(palette.primary, palette), palette)))
         .into_any_element()
 }
 
-/// Memory next: the hero's structure one step down — a tonal step below the
-/// hero, the shared stat size, its detail line and a full-width chart of
-/// the same language.
+/// Memory next: the hero's structure one step down — the desktop RAM
+/// load card's own layout at the shared stat size, its detail line and a
+/// full-width history line of the same language.
 fn memory_tile(mem: f32, l: &Labels, history: &History, palette: &MandaraPalette, display: SharedString, radius: f32) -> AnyElement {
-    let (from, to) = colors(palette)[1];
-    let accent = readable(palette.tertiary, palette);
-    let corner = l.mem_corner.clone().map(|c| tag(c, None, palette.on_surface_variant, palette.surface_container_high));
-    tonal_card(palette.surface_container, radius, palette)
+    let corner = l.mem_corner.clone().map(|c| pastel_tag(c, None, TURN_MEMORY, palette));
+    tonal_card(palette.surface_container_low, radius, palette)
         .h(px(MEM_TILE_H_PX))
         .p(px(tokens::MD))
         .flex()
         .flex_col()
         .child(
             div()
-                .h(px(STAT_SEAT_PX))
+                .h(px(STAT_BADGE_PX))
                 .row()
                 .items_center()
                 .gap(px(ROW_GAP_PX))
-                .child(seat("memory", STAT_SEAT_PX, palette.surface_container_high, accent))
-                .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).truncate().child(t("Memory")))
+                .child(shape_badge("memory", STAT_BADGE_PX, BADGE_MEMORY, TURN_MEMORY, palette))
+                .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).truncate().child(t("RAM load")))
                 .children(corner),
         )
-        .child(div().mt(px(VALUE_TOP_PX)).child(percent_value(mem, STAT_VALUE_PX, STAT_VALUE_LINE_PX, palette.on_surface, palette.on_surface_variant, display)))
+        .child(div().mt(px(VALUE_TOP_PX)).child(percent_value(mem, STAT_VALUE_PX, STAT_VALUE_LINE_PX, palette.on_surface, FontWeight::BOLD, display)))
         .child(
             div()
                 .h(px(DETAIL_H_PX))
@@ -1300,7 +1119,7 @@ fn memory_tile(mem: f32, l: &Labels, history: &History, palette: &MandaraPalette
                 .truncate()
                 .child(l.mem_detail.clone()),
         )
-        .child(div().mt(px(CHART_TOP_PX)).child(micro_chart(history, MEM_CHART_H_PX, mem, from, to, palette)))
+        .child(div().mt(px(CHART_TOP_PX)).child(line_chart(history, MEM_CHART_H_PX, mem, readable(palette.tertiary, palette), palette)))
         .into_any_element()
 }
 
@@ -1314,7 +1133,7 @@ fn live_block(live: &Live, labels: &Labels, cpu: f32, mem: f32, palette: &Mandar
         .child(memory_tile(mem, labels, &live.mem, palette, display, radius))
 }
 
-/// One row per filesystem: its glyph seat, name, mount · fstype, usage, the
+/// One row per filesystem: its plain glyph, name, mount · fstype, usage, the
 /// percentage and its meter. No dividers: the card around them groups them.
 fn disk_rows(disks: &[DiskLabels], tuning: Tuning, palette: &MandaraPalette) -> impl IntoElement {
     let [_, _, (from, to)] = colors(palette);
@@ -1340,7 +1159,7 @@ fn disk_rows(disks: &[DiskLabels], tuning: Tuning, palette: &MandaraPalette) -> 
                     .row()
                     .items_center()
                     .gap(px(DISK_ROW_GAP_PX))
-                    .child(seat("disk", DISK_SEAT_PX, palette.surface_container_high, readable(a, palette)))
+                    .child(icon("disk", DISK_ICON_PX, readable(a, palette)))
                     .child(div().flex_none().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(d.label.clone()))
                     .child(div().min_w(px(0.0)).text_size(px(CAPTION_PX)).text_color(palette.on_surface_variant.with_alpha(CAPTION_ALPHA).hsla()).truncate().child(d.sub.clone()))
                     .child(div().flex_1())
@@ -1375,101 +1194,8 @@ fn storage(disks: &[DiskLabels], tuning: Tuning, palette: &MandaraPalette, radiu
     tonal_card(palette.surface_container_low, radius, palette).child(disk_rows(disks, tuning, palette))
 }
 
-/// Heat-bar gradient: emerald while cool, shading through amber toward
-/// coral as a reading approaches its component's thresholds (raw tokens for
-/// the fill; text gets the legible variant).
-fn heat_gradient(celsius: f32, warm: f32, hot: f32, palette: &MandaraPalette) -> (Color, Color) {
-    let (ok, warn, bad) = (palette.success_emerald, palette.warning_amber, palette.urgent_coral);
-    if celsius >= hot {
-        (warn.mix(bad, HEAT_HOT_MIX), bad)
-    } else if celsius >= warm {
-        let k = ((celsius - warm) / (hot - warm).max(1.0)).clamp(0.0, 1.0);
-        (ok.mix(warn, HEAT_WARM_START_MIX), warn.mix(bad, k * HEAT_WARM_END_MIX))
-    } else {
-        let k = ((celsius - COOL_FLOOR_C) / (warm - COOL_FLOOR_C).max(1.0)).clamp(0.0, 1.0);
-        (ok, ok.mix(warn, k * HEAT_COOL_END_MIX))
-    }
-}
-
-/// Colour for a temperature readout: plain text while cool.
-fn heat_text(heat: Heat, palette: &MandaraPalette) -> gpui::Hsla {
-    match heat {
-        Heat::Cool => palette.on_surface.hsla(),
-        Heat::Warm => readable(palette.warning_amber, palette).hsla(),
-        Heat::Hot => readable(palette.urgent_coral, palette).hsla(),
-    }
-}
-
-fn component_icon(c: &ComponentTemp) -> &'static str {
-    match (&c.kind, &c.name) {
-        (Component::Network, Label::Key(k)) if *k == "Wi-Fi" => "wifi-4",
-        (kind, _) => kind.icon(),
-    }
-}
-
-/// One temperature: a glyph seat, name and value; secondary readings (or
-/// the device) underneath; a heat bar.
-fn temp_cell(c: &ComponentTemp, l: &TempLabels, palette: &MandaraPalette) -> impl IntoElement {
-    let (from, to) = heat_gradient(c.celsius, c.warm, c.hot, palette);
-    div()
-        .flex_1()
-        .min_w(px(0.0))
-        .h(px(TEMP_CELL_H_PX))
-        .flex()
-        .flex_col()
-        .justify_center()
-        .gap(px(TEMP_LINE_GAP_PX))
-        .child(
-            div()
-                .h(px(TEMP_TITLE_H_PX))
-                .row()
-                .items_center()
-                .gap(px(ROW_GAP_PX))
-                .child(seat(component_icon(c), TEMP_SEAT_PX, palette.surface_container_high, readable(from, palette)))
-                .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).truncate().child(l.name.clone()))
-                .child(
-                    div()
-                        .flex_none()
-                        .ltr_row()
-                        .font_features(tabular_nums())
-                        .text_size(px(text::BODY_S))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(heat_text(c.heat(), palette))
-                        .child(l.value.clone()),
-                ),
-        )
-        .child(
-            div()
-                .h(px(DETAIL_H_PX))
-                .line_height(px(DETAIL_H_PX))
-                .text_size(px(CAPTION_PX))
-                .font_features(tabular_nums())
-                .text_color(palette.on_surface_variant.with_alpha(DETAIL_ALPHA).hsla())
-                .truncate()
-                .child(l.detail.clone()),
-        )
-        .child(meter(c.fraction(), TEMP_METER_H_PX, from, to, palette))
-}
-
-/// The temperature grid in one tonal card (two columns, the last cell alone
-/// keeps its neighbour's width).
-fn temperatures(temps: &[ComponentTemp], labels: &[TempLabels], shown: usize, palette: &MandaraPalette, radius: f32) -> impl IntoElement {
-    tonal_card(palette.surface_container_low, radius, palette)
-        .px(px(tokens::SM))
-        .flex()
-        .flex_col()
-        .gap(px(TEMP_ROW_GAP_PX))
-        .children(temperature_rows(temps, labels, shown).map(|(temps, labels)| {
-            div()
-                .row()
-                .gap(px(TEMP_COL_GAP_PX))
-                .children(temps.iter().zip(labels).map(|(component, label)| temp_cell(component, label, palette)))
-                .when(temps.len() == 1, |el| el.child(div().flex_1()))
-        }))
-}
-
-/// A text-action pill (`+3 more`, `All processes`): a tonal fill with the
-/// accent as its ink.
+/// A text-action pill (`All processes`): a tonal fill with the accent as
+/// its ink.
 fn link(id: &'static str, palette: &MandaraPalette) -> gpui::Stateful<gpui::Div> {
     let fg = readable(palette.primary, palette);
     let bg = palette.surface_container_high;
@@ -1490,48 +1216,24 @@ fn link(id: &'static str, palette: &MandaraPalette) -> gpui::Stateful<gpui::Div>
         .hover(move |s| s.bg(hover.hsla()))
 }
 
-/// The "+3 more" / "Show less" link beside the temperatures label.
-fn temps_toggle(live: &Rc<RefCell<Live>>, more: SharedString, expanded: bool, palette: &MandaraPalette) -> AnyElement {
-    let live = live.clone();
-    link("resources-temps-more", palette)
-        .font_features(tabular_nums())
-        .child(if expanded { SharedString::from(t("Show less")) } else { more })
-        .on_click(move |_, _, cx| {
-            let views = {
-                let mut l = live.borrow_mut();
-                l.temps_expanded = !l.temps_expanded;
-                l.views.clone()
-            };
-            views.notify(cx);
-        })
-        .into_any_element()
-}
-
-/// One GPU: a glyph seat, name and temperature pill, kind · clock, the load
-/// at the shared stat size beside its chart at tile scale, and a thick VRAM
-/// meter when the driver reports one.
+/// One GPU: a cookie badge, name and pastel temperature pill, kind ·
+/// clock, the load at the shared stat size beside its history line at
+/// tile scale, and a thick VRAM meter when the driver reports one.
 #[allow(clippy::too_many_arguments)]
 fn gpu_card(g: &Gpu, l: &GpuLabels, history: Option<&History>, compact: bool, height: f32, palette: &MandaraPalette, display: SharedString, radius: f32) -> impl IntoElement {
     let accent = readable(if g.integrated { palette.tertiary } else { palette.primary }, palette);
-    let temp = l.temp.as_ref().map(|(text, heat)| {
-        let (ink, tint) = match heat {
-            Heat::Cool => (readable(palette.success_emerald, palette), palette.success_emerald),
-            Heat::Warm => (readable(palette.warning_amber, palette), palette.warning_amber),
-            Heat::Hot => (readable(palette.urgent_coral, palette), palette.urgent_coral),
-        };
-        tag(text.clone(), Some("thermometer"), ink, tint.with_alpha(TAG_TINT_ALPHA))
-    });
+    let temp = l.temp.as_ref().map(|text| pastel_tag(text.clone(), Some("thermometer"), TURN_GPU, palette));
     // The load figure in the stat treatment; without a reading, the same
     // size and weight with no unit (the label already holds `–`).
     let load = match g.load {
-        Some(v) => percent_value(v, STAT_VALUE_PX, STAT_VALUE_LINE_PX, palette.on_surface, palette.on_surface_variant, display.clone()).into_any_element(),
+        Some(v) => percent_value(v, STAT_VALUE_PX, STAT_VALUE_LINE_PX, palette.on_surface, FontWeight::BOLD, display.clone()).into_any_element(),
         None => div()
             .flex_none()
             .font_family(display.clone())
             .font_features(tabular_nums())
             .text_size(px(STAT_VALUE_PX))
             .line_height(px(STAT_VALUE_LINE_PX))
-            .font_weight(FontWeight::SEMIBOLD)
+            .font_weight(FontWeight::BOLD)
             .text_color(palette.on_surface.hsla())
             .child(l.load.clone())
             .into_any_element(),
@@ -1539,7 +1241,7 @@ fn gpu_card(g: &Gpu, l: &GpuLabels, history: Option<&History>, compact: bool, he
     let graph = match g.load {
         Some(v) => {
             let empty = History::new(HISTORY);
-            micro_chart(history.unwrap_or(&empty), GPU_CHART_H_PX, v, accent, partner(accent), palette).into_any_element()
+            line_chart(history.unwrap_or(&empty), GPU_CHART_H_PX, v, accent, palette).into_any_element()
         }
         None => tag(t("No load data").into(), Some("info"), palette.on_surface_variant, palette.surface_container_high).into_any_element(),
     };
@@ -1556,7 +1258,7 @@ fn gpu_card(g: &Gpu, l: &GpuLabels, history: Option<&History>, compact: bool, he
                 .row()
                 .items_center()
                 .gap(px(ROW_GAP_PX))
-                .child(seat("monitor", GPU_SEAT_PX, palette.surface_container_high, accent))
+                .child(shape_badge("monitor", GPU_BADGE_PX, BADGE_GPU, TURN_GPU, palette))
                 .child(
                     div()
                         .flex_1()
@@ -1760,15 +1462,15 @@ fn titled(label: &'static str, gap: f32, palette: &MandaraPalette, trailing: Opt
     div().flex().flex_col().gap(px(gap)).child(section(label, palette, trailing)).child(body)
 }
 
-/// The panel header: the glyph seat in the panel's one strong tone, the
-/// title and host, and the uptime pill.
+/// The panel header: the CPU cookie badge in its pastel, the title and
+/// host, and the uptime in a pastel pill.
 fn panel_header(host: SharedString, uptime: SharedString, palette: &MandaraPalette) -> gpui::Div {
     div()
         .h(px(PANEL_HEADER_H))
         .row()
         .items_center()
         .gap(px(HEADER_GAP_PX))
-        .child(seat("cpu", HEADER_SEAT_PX, palette.primary_container, palette.primary))
+        .child(shape_badge("cpu", HEADER_BADGE_PX, BADGE_APP, TURN_CPU, palette))
         .child(
             div()
                 .flex_1()
@@ -1786,7 +1488,7 @@ fn panel_header(host: SharedString, uptime: SharedString, palette: &MandaraPalet
                 )
                 .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(host)),
         )
-        .child(chip("timer", uptime, palette.on_surface_variant, palette))
+        .child(pastel_tag(uptime, Some("timer"), TURN_CPU, palette))
 }
 
 fn panel_view(p: PanelCx, live: Rc<RefCell<Live>>, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl Fn(&MandaraPalette, &mut Window, &mut App) -> AnyElement {
@@ -1807,7 +1509,7 @@ fn panel_view(p: PanelCx, live: Rc<RefCell<Live>>, size_cell: Rc<Cell<gpui::Size
         let radius = PanelShape::of(cx).inner(PAD_PX);
         let mut guard = live.borrow_mut();
         guard.record(cpu, mem);
-        let h = panel_height(guard.disks.len(), guard.extra_height(), guard.tuning.top_apps);
+        let h = panel_height(guard.disks.len(), gpus_height(&guard.snapshot.gpus), guard.tuning.top_apps);
         if (f32::from(size_cell.get().height) - h).abs() > RESIZE_EPSILON_PX {
             size_cell.set(size(px(PANEL_W_PX), px(h)));
         }
@@ -1827,24 +1529,15 @@ fn panel_view(p: PanelCx, live: Rc<RefCell<Live>>, size_cell: Rc<Cell<gpui::Size
                 .child(div().h(px(GAP_PX)))
                 .child(reveal(&p, REVEAL_GPUS, titled(t("GRAPHICS"), SECTION_GAP_PX, palette, None, gpus_section(l, &labels.gpus, palette, display, radius))));
         }
-        let temps = &l.snapshot.temps;
-        if !temps.is_empty() {
-            let shown = temps_shown(temps.len(), l.temps_expanded, l.tuning.temps_shown);
-            let toggle = (temps.len() > l.tuning.temps_shown).then(|| temps_toggle(&live, labels.temps_more.clone(), l.temps_expanded, palette));
-            col = col
-                .child(div().h(px(GAP_PX)))
-                .child(reveal(&p, REVEAL_TEMPS, titled(t("TEMPERATURES"), SECTION_GAP_PX, palette, toggle, temperatures(temps, &labels.temps, shown, palette, radius))));
-        }
         if !labels.disks.is_empty() {
             col = col.child(div().h(px(GAP_PX))).child(reveal(&p, REVEAL_STORAGE, titled(t("STORAGE"), SECTION_GAP_PX, palette, None, storage(&labels.disks, l.tuning, palette, radius))));
         }
-        col.child(div().h(px(GAP_PX)))
-            .child(reveal(
-                &p,
-                REVEAL_TOP,
-                titled(t("TOP APPS"), TOP_SECTION_GAP_PX, palette, Some(open_hunter_link(palette)), processes(&l.snapshot, &labels.top, l.tuning.top_apps, palette, radius)),
-            ))
-            .into_any_element()
+        col = col.child(div().h(px(GAP_PX))).child(reveal(
+            &p,
+            REVEAL_TOP,
+            titled(t("TOP APPS"), TOP_SECTION_GAP_PX, palette, Some(open_hunter_link(palette)), processes(&l.snapshot, &labels.top, l.tuning.top_apps, palette, radius)),
+        ));
+        col.into_any_element()
     }
 }
 
@@ -1866,17 +1559,19 @@ fn sidebar_card(side_live: Rc<RefCell<Live>>, window: &mut Window, cx: &mut App)
             guard.labels(units);
             let l = &*guard;
             let [cpu_c, mem_c, _] = colors(palette);
+            let (cpu_line, mem_line) = (cpu_c.0, mem_c.0);
             let display = fonts(cx).display;
             let mini_radius = nested_radius(crate::style::card_radius());
-            // The panel's language at tile scale: label row, the shared
-            // stat percentage, then the same micro-chart.
-            let mini = |icon_name: &'static str, label: &'static str, v: f32, h: &History, (a, b): (Color, Color)| {
+            // The panel's language at tile scale: a cookie badge and its
+            // label, the shared stat percentage, then the same history
+            // line.
+            let mini = |icon_name: &'static str, label: &'static str, badge: BadgeFit, turn: u32, v: f32, h: &History, a: Color| {
                 div()
                     .flex_1()
                     .min_w(px(0.0))
                     .rounded(px(mini_radius))
                     .bg(palette.surface_container_high.hsla())
-                    .p(px(tokens::SM))
+                    .p(px(tokens::MD))
                     .flex()
                     .flex_col()
                     .gap(px(tokens::XS))
@@ -1885,11 +1580,11 @@ fn sidebar_card(side_live: Rc<RefCell<Live>>, window: &mut Window, cx: &mut App)
                             .row()
                             .items_center()
                             .gap(px(tokens::XS))
-                            .child(icon(icon_name, CARD_ICON_PX, a))
-                            .child(div().flex_1().min_w(px(0.0)).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(label)),
+                            .child(shape_badge(icon_name, MINI_BADGE_PX, badge, turn, palette))
+                            .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).truncate().child(label)),
                     )
-                    .child(percent_value(v, STAT_VALUE_PX, STAT_VALUE_LINE_PX, palette.on_surface, palette.on_surface_variant, display.clone()))
-                    .child(micro_chart(h, SIDEBAR_CHART_H_PX, v, a, b, palette))
+                    .child(percent_value(v, STAT_VALUE_PX, STAT_VALUE_LINE_PX, palette.on_surface, FontWeight::BOLD, display.clone()))
+                    .child(line_chart(h, SIDEBAR_CHART_H_PX, v, a, palette))
             };
             let disks = l.labels.as_ref().map_or(&[][..], |labels| &labels.disks[..labels.disks.len().min(SIDEBAR_DISKS)]);
             card(palette)
@@ -1901,10 +1596,10 @@ fn sidebar_card(side_live: Rc<RefCell<Live>>, window: &mut Window, cx: &mut App)
                         .row()
                         .items_center()
                         .gap(px(ROW_GAP_PX))
-                        .child(seat("gauge", STAT_SEAT_PX, palette.primary_container, palette.primary))
+                        .child(shape_badge("gauge", STAT_BADGE_PX, BADGE_APP, TURN_CPU, palette))
                         .child(div().flex_1().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(t("Resources"))),
                 )
-                .child(div().row().gap(px(tokens::SM)).child(mini("cpu", t("CPU"), cpu, &l.cpu, cpu_c)).child(mini("memory", t("Memory"), mem, &l.mem, mem_c)))
+                .child(div().row().gap(px(tokens::SM)).child(mini("cpu", t("CPU"), BADGE_CPU, TURN_CPU, cpu, &l.cpu, cpu_line)).child(mini("memory", t("RAM"), BADGE_MEMORY, TURN_MEMORY, mem, &l.mem, mem_line)))
                 .when(!disks.is_empty(), |el| el.child(disk_rows(disks, l.tuning, palette)))
                 .into_any_element()
         },
@@ -1960,12 +1655,11 @@ pub fn register(r: &mut PluginRegistry) {
                     if l.sampled_at.is_none() {
                         l.snapshot.uptime = up;
                         l.snapshot.temp_c = sensors::cpu_temperature(&temps).or(l.snapshot.temp_c);
-                        l.snapshot.temps = temps;
                         l.snapshot.gpus = gpus;
                         l.record_gpus();
                     }
                     l.generation += 1;
-                    size_cell.set(size(px(PANEL_W_PX), px(panel_height(l.disks.len(), l.extra_height(), l.tuning.top_apps))));
+                    size_cell.set(size(px(PANEL_W_PX), px(panel_height(l.disks.len(), gpus_height(&l.snapshot.gpus), l.tuning.top_apps))));
                     l.views.clone()
                 };
                 views.notify_async(cx);
@@ -2144,24 +1838,12 @@ mod tests {
 
     #[test]
     fn hardware_sections_size_to_content() {
-        assert_eq!(temps_height(0), 0.0);
-        assert_eq!(temps_height(2), GAP_PX + SECTION_H_PX + SECTION_GAP_PX + TEMP_CELL_H_PX);
-        assert_eq!(temps_height(3) - temps_height(2), TEMP_CELL_H_PX + TEMP_ROW_GAP_PX);
-        assert_eq!(temps_shown(12, false, 8), 8);
-        assert_eq!(temps_shown(12, true, 8), 12);
         assert_eq!(gpus_height(&[]), 0.0);
         // Two GPUs share a row at the taller card's height.
         let pair = [gpu("a", true), gpu("b", false)];
         assert_eq!(gpu_rows(&pair), vec![GPU_BASE_H_PX + GPU_VRAM_H_PX]);
         let three = [gpu("a", true), gpu("b", false), gpu("c", false)];
         assert_eq!(gpus_height(&three), GAP_PX + SECTION_H_PX + SECTION_GAP_PX + GPU_BASE_H_PX + GPU_VRAM_H_PX + GPU_BASE_H_PX + GPU_GAP_PX);
-    }
-
-    #[test]
-    fn heat_gradient_shifts_with_thresholds() {
-        let p = mandara_theme::engine::default_palette(true);
-        assert_eq!(heat_gradient(30.0, 70.0, 85.0, &p).0, p.success_emerald);
-        assert_eq!(heat_gradient(90.0, 70.0, 85.0, &p).1, p.urgent_coral);
     }
 
     #[test]
@@ -2183,27 +1865,11 @@ mod tests {
         let sizes = [HERO_VALUE_PX, STAT_VALUE_PX, HERO_H_PX, MEM_TILE_H_PX, TILE_H_PX];
         assert_eq!(sizes[4], sizes[2] + TILE_GAP_PX + sizes[3], "the live block is hero, gap, memory");
         assert!(sizes[2] > sizes[3], "the hero outranks the memory tile");
-        assert_eq!(sizes[0], 40.0, "the hero figure's size");
+        assert_eq!(sizes[0], 46.0, "the hero figure's size (the desktop stats cards' hero)");
         assert!(sizes[1] < sizes[0], "stat figures step down from the hero");
         // Every thick meter is at least as tall as the old hairlines.
-        let meters = [DISK_METER_H_PX, GPU_VRAM_METER_H_PX, PROC_METER_H_PX, TEMP_METER_H_PX];
-        assert!(meters[0] >= 8.0 && meters[1] >= 8.0 && meters[2] >= 8.0 && meters[3] >= 6.0);
-    }
-
-    #[test]
-    fn micro_chart_is_peak_aware_with_a_floor_and_a_visible_minimum() {
-        // The ceiling never zooms past the floor, and above it the peak is
-        // the ceiling.
-        assert_eq!(chart_ceiling(0.02), CHART_MIN_CEILING);
-        assert_eq!(chart_ceiling(0.8), 0.8);
-        assert_eq!(chart_ceiling(1.0), 1.0);
-        // The peak bar touches the top; a zero sample still draws the
-        // minimum tick; nothing exceeds the chart.
-        assert_eq!(chart_bar_height(0.8, chart_ceiling(0.8), 40.0), 40.0);
-        assert_eq!(chart_bar_height(0.0, chart_ceiling(0.0), 40.0), CHART_MIN_BAR_PX);
-        assert_eq!(chart_bar_height(1.0, chart_ceiling(0.5), 40.0), 40.0);
-        // A quiet history (peak 5%) still rises above the minimum tick.
-        assert!(chart_bar_height(0.05, chart_ceiling(0.05), HERO_CHART_H_PX) > CHART_MIN_BAR_PX);
+        let meters = [DISK_METER_H_PX, GPU_VRAM_METER_H_PX, PROC_METER_H_PX];
+        assert!(meters[0] >= 8.0 && meters[1] >= 8.0 && meters[2] >= 8.0);
     }
 
     #[test]

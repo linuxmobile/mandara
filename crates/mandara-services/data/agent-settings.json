@@ -10631,17 +10631,6 @@
     "values": []
   },
   {
-    "path": "/plugins/settings/resources/temps_shown",
-    "section": "Plugins",
-    "group": "Resources",
-    "label": "Temperatures shown",
-    "help": "Sensors listed before the list folds",
-    "kind": "integer",
-    "minimum": 2.0,
-    "maximum": 24.0,
-    "values": []
-  },
-  {
     "path": "/plugins/settings/resources/disk_warn_percent",
     "section": "Plugins",
     "group": "Resources",
