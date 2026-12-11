@@ -135,7 +135,6 @@ const HERO_FADE_STIFFNESS: f32 = 120.0;
 /// Angle of a reading-direction gradient (start → end) and its mirror.
 const GRADIENT_START_TO_END_DEG: f32 = 90.0;
 const GRADIENT_END_TO_START_DEG: f32 = 270.0;
-const GRADIENT_DIAGONAL_DEG: f32 = 135.0;
 /// Store cards.
 const CARD_RADIUS_PX: f32 = 20.0;
 const CARD_PAD_PX: f32 = 14.0;
@@ -501,7 +500,7 @@ pub(crate) fn plugin_tile(m: &PluginManifest, side: f32, enabled: bool, scale: f
     }
 }
 
-/// A cover stand-in: an OKLCH glass gradient around `tone` with a glyph.
+/// A cover stand-in: a flat OKLCH tint around `tone` with a glyph.
 pub(super) fn cover_placeholder(glyph: &'static str, tone: Color, w: f32, h: f32, p: &MandaraPalette) -> AnyElement {
     div()
         .relative()
@@ -509,7 +508,7 @@ pub(super) fn cover_placeholder(glyph: &'static str, tone: Color, w: f32, h: f32
         .h(px(h))
         .flex_none()
         .overflow_hidden()
-        .bg(mandara_core::oklab_gradient(GRADIENT_DIAGONAL_DEG, tone.with_alpha(ALPHA_55), tone.rotate_hue(HUE_SHIFT_DEG).with_alpha(ALPHA_30)))
+        .bg(tone.with_alpha(ALPHA_55).hsla())
         .row()
         .items_center()
         .justify_center()
@@ -519,7 +518,7 @@ pub(super) fn cover_placeholder(glyph: &'static str, tone: Color, w: f32, h: f32
 }
 
 /// A built-in's cover when it has no art: in the style of the drawn
-/// covers — a glass gradient in a hue of its own, its name in the corner
+/// covers — a flat glass tint in a hue of its own, its name in the corner
 /// and its symbol on a lit tile.
 pub(super) fn plugin_placeholder(m: &PluginManifest, w: f32, h: f32, p: &MandaraPalette) -> AnyElement {
     let hue = m.id.bytes().fold(0u32, |acc, b| acc.wrapping_mul(HASH_MULTIPLIER).wrapping_add(u32::from(b))) % FULL_TURN_DEG;
@@ -534,7 +533,7 @@ pub(super) fn plugin_placeholder(m: &PluginManifest, w: f32, h: f32, p: &Mandara
         .h(px(h))
         .flex_none()
         .overflow_hidden()
-        .bg(mandara_core::oklab_gradient(GRADIENT_DIAGONAL_DEG, tone.with_lightness(PLACEHOLDER_DARK_L).with_alpha(1.0), tone.rotate_hue(HUE_SHIFT_DEG).with_lightness(PLACEHOLDER_LIGHT_L).with_alpha(1.0)))
+        .bg(tone.with_lightness(PLACEHOLDER_DARK_L).hsla())
         .row()
         .items_center()
         .justify_center()
@@ -547,7 +546,7 @@ pub(super) fn plugin_placeholder(m: &PluginManifest, w: f32, h: f32, p: &Mandara
                 .row()
                 .items_center()
                 .justify_center()
-                .bg(mandara_core::oklab_gradient(GRADIENT_DIAGONAL_DEG, tone.with_lightness(PLACEHOLDER_TILE_TOP_L), tone.with_lightness(PLACEHOLDER_TILE_BOTTOM_L)))
+                .bg(tone.with_lightness(PLACEHOLDER_TILE_TOP_L).hsla())
                 .shadow({
                     let mut s = mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow);
                     s.push(gpui::BoxShadow { color: gpui::black().opacity(ALPHA_30), offset: gpui::point(px(0.0), px(tile * PLACEHOLDER_SHADOW_SHARE)), blur_radius: px(tile * PLACEHOLDER_SHADOW_SHARE * 2.0), spread_radius: px(0.0), inset: false });
@@ -570,9 +569,6 @@ const PLACEHOLDER_SHADOW_SHARE: f32 = 0.08;
 /// A plugin id hashed to a placeholder hue.
 const HASH_MULTIPLIER: u32 = 31;
 const FULL_TURN_DEG: u32 = 360;
-
-/// Hue turn between a placeholder cover's two gradient stops.
-const HUE_SHIFT_DEG: f32 = 40.0;
 
 /// The 1px specular rim drawn above a card's art (insets paint under
 /// children, so the rim gets its own top layer).
@@ -1630,13 +1626,11 @@ impl StudioView {
                 let _ = mandara_services::session::open_uri(&format!("file://{}", mandara_services::app_uninstall::percent_encode(&dir)));
             })
         };
-        let wash = mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.primary_container, p.primary_container.mix(p.tertiary, ALPHA_18));
         div()
             .relative()
             .rounded(px(SHAPE_XL_PX))
             .overflow_hidden()
             .bg(p.primary_container.hsla())
-            .child(div().absolute().inset_0().bg(wash))
             .child(
                 div()
                     .relative()
@@ -2046,13 +2040,11 @@ impl StudioView {
             1 => t("1 plugin update").to_string(),
             n => tf("{count} plugin updates", &[("count", &n)]),
         };
-        let wash = mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.primary_container, p.primary_container.mix(p.tertiary, ALPHA_18));
         let header = div()
             .relative()
             .overflow_hidden()
             .rounded(px(SHAPE_XL_PX))
             .bg(p.primary_container.hsla())
-            .child(div().absolute().inset_0().bg(wash))
             .child(
                 div()
                     .relative()

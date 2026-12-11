@@ -36,11 +36,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, AppContext as _, Background, Bounds, Div, Entity, FontWeight, Global, IntoElement, ParentElement, SharedString, Styled, Window, canvas, div, fill, point,
+    AnyElement, App, AppContext as _, Bounds, Div, Entity, FontWeight, Global, IntoElement, ParentElement, SharedString, Styled, Window, canvas, div, fill, point,
     prelude::FluentBuilder as _, px, relative, size,
 };
 use mandara_config::ShellConfig;
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{Lang, t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::NotificationCommand;
@@ -49,7 +49,7 @@ use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
 use super::extras::caption;
-use super::panel_fx::{ANGLE_RIGHT_DEG, EXPIRY_MARGIN, duration_short, empty_state, meter, partner, percent_text, pill_button, readable, redraw_in, rim, wash, WASH_TRACK};
+use super::panel_fx::{EXPIRY_MARGIN, duration_short, empty_state, meter, partner, percent_text, pill_button, readable, redraw_in, rim, wash, WASH_TRACK};
 use super::{fn_view, follow, json};
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
@@ -223,29 +223,6 @@ fn clock_s() -> f32 {
     EPOCH.with(|e| e.elapsed().as_secs_f32())
 }
 
-/// The gradient stops depend only on the row's resolved colour (one of a few
-/// palette roles), so keep the handful built so far instead of rebuilding a
-/// fill for every visible row on every render.
-fn cached_gradient(color: Color) -> Background {
-    thread_local! {
-        static GRADIENTS: RefCell<Vec<(Color, Background)>> = const { RefCell::new(Vec::new()) };
-    }
-    GRADIENTS.with(|cell| {
-        let mut cache = cell.borrow_mut();
-        if let Some((_, fill)) = cache.iter().find(|(c, _)| *c == color) {
-            return *fill;
-        }
-        let fill = oklab_gradient(ANGLE_RIGHT_DEG, color, partner(color).with_lightness(color.lightness()));
-        // At most the four task-state colours plus a little slack for a
-        // palette change; drop the oldest rather than grow without bound.
-        if cache.len() >= 8 {
-            cache.remove(0);
-        }
-        cache.push((color, fill));
-        fill
-    })
-}
-
 /// A task's progress track: the designed meter when the amount is known, or a
 /// shimmer sweeping the track while it is not.
 fn progress_bar(fraction: Option<f64>, color: Color, palette: &MandaraPalette, height: f32) -> AnyElement {
@@ -253,7 +230,7 @@ fn progress_bar(fraction: Option<f64>, color: Color, palette: &MandaraPalette, h
         return meter(f as f32, height, color, partner(color).with_lightness(color.lightness()), palette).into_any_element();
     }
     let track = div().relative().w_full().h(px(height)).rounded_full().overflow_hidden().bg(wash(WASH_TRACK, palette).hsla());
-    let fill = cached_gradient(color);
+    let fill = color.hsla();
     let pos = (clock_s() * SHIMMER_PER_S).fract() * (1.0 + SHIMMER_W) - SHIMMER_W;
     track.child(div().absolute().top_0().h_full().inset_start(relative(pos)).w(relative(SHIMMER_W)).rounded_full().bg(fill)).into_any_element()
 }

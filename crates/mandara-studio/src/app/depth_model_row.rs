@@ -195,7 +195,7 @@ impl StudioView {
                                 .h(px(BAR_H_PX))
                                 .rounded_full()
                                 .bg(p.surface_container_high.hsla())
-                                .child(div().h_full().w(px(BAR_W_PX * share)).rounded_full().bg(mandara_core::oklab_gradient(90.0, p.primary, p.tertiary))),
+                                .child(div().h_full().w(px(BAR_W_PX * share)).rounded_full().bg(p.primary.hsla())),
                         )
                         .child(
                             div()

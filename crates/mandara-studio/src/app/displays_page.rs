@@ -693,7 +693,7 @@ impl StudioView {
             .clip_rounded()
             .border_1()
             .border_color(p.outline.with_alpha(ALPHA_14).hsla())
-            .bg(mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.surface_dim, p.surface_dim.mix(p.primary, ALPHA_5)))
+            .bg(p.surface_dim.hsla())
             .on_mouse_move(cx.listener(move |_, e: &MouseMoveEvent, _, cx| {
                 let s = st(cx);
                 let Some((i, start, (x0, y0))) = s.drag else { return;

@@ -92,13 +92,11 @@ fn limits_empty(p: &MandaraPalette) -> Div {
 impl StudioView {
     /// The switcher's tonal hero: what it is and the chord that drives it.
     fn switcher_hero(&self, p: &MandaraPalette) -> AnyElement {
-        let wash = mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.primary_container, p.primary_container.mix(p.tertiary, ALPHA_18));
         div()
             .relative()
             .overflow_hidden()
             .rounded(px(SHAPE_XL_PX))
             .bg(p.primary_container.hsla())
-            .child(div().absolute().inset_0().bg(wash))
             .child(
                 div()
                     .relative()

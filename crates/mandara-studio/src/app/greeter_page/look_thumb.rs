@@ -28,7 +28,6 @@ const FIELD_H: f32 = 44.0;
 /// The miniature cards' reference heights.
 const CARD_H: f32 = 400.0;
 const PLAIN_CARD_H: f32 = 300.0;
-const SWATCH_DEG: f32 = 160.0;
 const ACCENT_L: f32 = 0.78;
 
 struct Mini {
@@ -65,10 +64,10 @@ pub(in crate::app) fn thumb(cfg: &GreeterConfig, pal: &MandaraPalette, w: f32, h
             let [top, bottom] = if cfg.draws_light() { DAWN } else { NIGHT };
             oklab_gradient(180.0, Color::oklch(top.0, top.1, top.2), Color::oklch(bottom.0, bottom.1, bottom.2))
         }
-        // A solid ground is the look's own colour, lit a little by its accent.
+        // A solid ground is the look's own colour.
         _ => {
             let floor = if cfg.background.mode == BackgroundMode::Solid { Color::from_hex(cfg.background.solid.trim()).unwrap_or(pal.surface_dim) } else { pal.surface_dim };
-            oklab_gradient(SWATCH_DEG, floor, pal.primary.with_lightness(0.32).with_chroma(pal.primary.chroma().min(0.08)).mix(floor, 0.4))
+            floor.hsla().into()
         }
     };
     let mut root = div().relative().w(px(w)).h(px(h)).overflow_hidden().rounded(px(THUMB_RADIUS)).bg(bg);

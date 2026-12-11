@@ -3,7 +3,7 @@
 //!
 //! * A Hub layout: a "You" hero for the signed-in account, at-a-glance
 //!   counts, data-derived account care, then Everyone as M3 account cards
-//!   (a gradient ring marks administrators) with an add tile.
+//!   (an accent ring marks administrators) with an add tile.
 //! * A detail sheet edits full name, e-mail, language, account type,
 //!   automatic login, locking, the password (strength meter + match check)
 //!   and the profile photo.
@@ -34,7 +34,7 @@ use gpui::{
     Styled, StyledImage as _, Window, anchored, deferred, div, img, point,
     prelude::FluentBuilder as _, px,
 };
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk};
 use mandara_services::accounts::avatar::{self, Crop, PRESETS, Prepared};
 use mandara_services::accounts::mock::MockAccounts;
@@ -90,8 +90,6 @@ const STRENGTH_SEGMENT_H: f32 = 6.0;
 const SLIDER_W: f32 = 220.0;
 /// Monogram size relative to the avatar.
 const MONOGRAM_SCALE: f32 = 0.36;
-/// Gradient angle of monogram avatars and admin rings (CSS degrees).
-const GRADIENT_ANGLE: f32 = 145.0;
 /// The "You" hero: its avatar and inner padding.
 const HERO_AVATAR: f32 = DIM_108_PX;
 const HERO_PAD_PX: f32 = SPACE_24_PX;
@@ -184,12 +182,9 @@ fn preset_for(name: &str) -> usize {
     }) % PRESETS.len()
 }
 
-fn preset_colors(index: usize) -> (Color, Color) {
+fn preset_color(index: usize) -> Color {
     let p = PRESETS[index % PRESETS.len()];
-    (
-        Color::oklch(p.from.0, p.from.1, p.from.2).gamut_mapped(),
-        Color::oklch(p.to.0, p.to.1, p.to.2).gamut_mapped(),
-    )
+    Color::oklch(p.from.0, p.from.1, p.from.2).gamut_mapped()
 }
 
 fn set_border(el: &mut impl Styled, w: f32) {
@@ -1131,12 +1126,12 @@ impl UsersPage {
 }
 
 fn monogram(initials: &str, preset: usize, d: f32) -> AnyElement {
-    let (from, to) = preset_colors(preset);
+    let fill = preset_color(preset);
     div()
         .size(px(d))
         .flex_none()
         .rounded_full()
-        .bg(oklab_gradient(GRADIENT_ANGLE, from, to))
+        .bg(fill.hsla())
         .row()
         .items_center()
         .justify_center()
@@ -1147,7 +1142,7 @@ fn monogram(initials: &str, preset: usize, d: f32) -> AnyElement {
         .into_any_element()
 }
 
-/// The avatar inside a gradient ring (administrators) or an equally sized
+/// The avatar inside an accent ring (administrators) or an equally sized
 /// plain one, so cards line up.
 fn ringed(avatar: AnyElement, admin: bool, gap_bg: Color, p: &MandaraPalette) -> AnyElement {
     let inner = div()
@@ -1160,11 +1155,7 @@ fn ringed(avatar: AnyElement, admin: bool, gap_bg: Color, p: &MandaraPalette) ->
         .rounded_full()
         .flex_none()
         .when(admin, |el| {
-            el.bg(oklab_gradient(
-                GRADIENT_ANGLE,
-                p.accent_gradient_start,
-                p.accent_gradient_end,
-            ))
+            el.bg(p.primary.hsla())
         })
         .child(inner)
         .into_any_element()
@@ -1511,16 +1502,11 @@ impl UsersPage {
     }
 
     /// The "You" hero: the signed-in account, its role and details, and the
-    /// two profile actions. A tonal surface (primary container washed toward
-    /// tertiary) with surface ink, so it passes contrast in both modes.
+    /// two profile actions. A tonal surface (primary container) with surface
+    /// ink, so it passes contrast in both modes.
     fn hero(&self, p: &MandaraPalette, cx: &mut Context<Self>) -> Option<AnyElement> {
         let uid = self.current_uid();
         let user = self.user(uid)?;
-        let wash = mandara_core::oklab_gradient(
-            M3_HERO_GRADIENT_DEG,
-            p.primary_container,
-            p.primary_container.mix(p.tertiary, ALPHA_18),
-        );
         let avatar = ringed(
             self.avatar_el(user, HERO_AVATAR),
             user.is_admin(),
@@ -1573,7 +1559,6 @@ impl UsersPage {
                 .overflow_hidden()
                 .rounded(px(SHAPE_XL_PX))
                 .bg(p.primary_container.hsla())
-                .child(div().absolute().inset_0().bg(wash))
                 .child(
                     div()
                         .relative()

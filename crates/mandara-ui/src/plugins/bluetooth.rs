@@ -11,7 +11,7 @@ use std::sync::Arc;
 use gpui::{AnyElement, App, SharedString, FontWeight, InteractiveElement as _, IntoElement, ParentElement, StatefulInteractiveElement as _, Styled, div, prelude::FluentBuilder as _, px, size};
 use mandara_config::ShellConfig;
 use mandara_config::bar_display::{BLUETOOTH_BAR_WIDTH, BLUETOOTH_BAR_WIDTH_RANGE, BarDisplay, BluetoothBar};
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{Lang, t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::BluetoothCommand;
@@ -20,7 +20,7 @@ use mandara_theme::MandaraPalette;
 
 use super::bar_chip;
 use super::panel_fx::{
-    self, ANGLE_DIAGONAL_DEG, Cached, HEADER_H, PanelShape, SECTION_H_PX, WASH_SOFT, WASH_TRACK, empty_state, glass_card, header, partner, percent_text, pill_button, readable,
+    self, Cached, HEADER_H, PanelShape, SECTION_H_PX, WASH_SOFT, WASH_TRACK, empty_state, glass_card, header, percent_text, pill_button, readable,
     section, wash,
 };
 use super::settings_cache::{ConfigSettings, SettingsCache};
@@ -159,7 +159,7 @@ fn connected_card(i: usize, d: &BluetoothDevice, (critical, warn): (u8, u8), pal
                 .size(px(CARD_GLYPH_PX))
                 .flex_none()
                 .rounded_full()
-                .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, palette.primary, partner(palette.primary).with_lightness(palette.primary.lightness())))
+                .bg(palette.primary.hsla())
                 .flex()
                 .items_center()
                 .justify_center()

@@ -18,7 +18,7 @@ use gpui::{
     AnyElement, App, AppContext as _, ElementId, Entity, FontStyle, FontWeight, HighlightStyle, InteractiveElement, IntoElement, ObjectFit, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, StyledImage as _, UnderlineStyle, Window, div, img, prelude::FluentBuilder as _, px, size,
 };
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::notifications::AutoDnd;
@@ -26,7 +26,7 @@ use mandara_services::{Notification, NotificationCommand, NotificationsState, Ur
 use mandara_theme::MandaraPalette;
 
 use super::panel_fx::{
-    self, ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, EXPIRY_MARGIN, LINK_H_PX, LINK_HOVER_ALPHA, PILL_H_PX, PanelShape, SMALL_ICON_PX, empty_state, pill_button, readable,
+    self, EXPIRY_MARGIN, LINK_H_PX, LINK_HOVER_ALPHA, PILL_H_PX, PanelShape, SMALL_ICON_PX, empty_state, pill_button, readable,
     redraw_in, rim,
 };
 use crate::bidi::{Bidi as _, ltr_isolate};
@@ -102,10 +102,10 @@ const CARD_ICON_PX: f32 = 40.0;
 /// App icon corner radius as a fraction of its side; glyph fallback size.
 const ICON_RADIUS_FRAC: f32 = 0.3;
 const ICON_GLYPH_FRAC: f32 = 0.5;
-/// Fallback icon gradient alphas `(accent, partner)`.
-const ICON_FILL: (f32, f32) = (0.2, 0.1);
-/// Critical notifications: coral wash `(top, bottom)` alphas.
-const CRITICAL_FILL: (f32, f32) = (0.2, 0.1);
+/// Fallback icon fill: the accent at this alpha on the card surface.
+const ICON_FILL: f32 = 0.2;
+/// Critical notifications: the coral wash alpha over the card.
+const CRITICAL_FILL: f32 = 0.2;
 const TEXT_GAP_PX: f32 = 3.0;
 const TITLE_GAP_PX: f32 = 8.0;
 /// Title row keeps clear of the dismiss button.
@@ -123,7 +123,6 @@ const APP_NAME_TEXT_PX: f32 = text::LABEL;
 /// `value` hint progress bar.
 const PROGRESS_H_PX: f32 = 4.0;
 const PERCENT: f32 = 100.0;
-const ANGLE_RIGHT_DEG: f32 = 90.0;
 const ACTIONS_TOP_PX: f32 = 4.0;
 const ACTION_GAP_PX: f32 = 6.0;
 const ACTION_PAD_X_PX: f32 = 12.0;
@@ -382,7 +381,7 @@ pub fn notification_icon(n: &Notification, size_px: f32, palette: &MandaraPalett
                 .size(px(size_px))
                 .flex_none()
                 .rounded(px(crate::style::radius(size_px * ICON_RADIUS_FRAC)))
-                .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, accent.with_alpha(ICON_FILL.0), panel_fx::partner(accent).with_alpha(ICON_FILL.1)))
+                .bg(accent.with_alpha(ICON_FILL).hsla())
                 .flex()
                 .items_center()
                 .justify_center()
@@ -533,7 +532,7 @@ pub fn notification_card_styled(n: &Notification, palette: &MandaraPalette, styl
     let target = activation::Source::from(n);
     let base = panel_fx::glass_card(palette).rounded(z(CARD_RADIUS_PX));
     let base = if critical {
-        base.bg(oklab_gradient(ANGLE_DOWN_DEG, palette.urgent_coral.with_alpha(CRITICAL_FILL.0), palette.urgent_coral.with_alpha(CRITICAL_FILL.1)))
+        base.bg(palette.urgent_coral.with_alpha(CRITICAL_FILL).hsla())
     } else {
         base
     };
@@ -609,7 +608,7 @@ pub fn notification_card_styled(n: &Notification, palette: &MandaraPalette, styl
                     // The progress design picked under Themes → Components.
                     let design = crate::style::progress_design();
                     if design != crate::components::ProgressDesign::Classic {
-                        return el.child(div().mt(z(TEXT_GAP_PX)).w_full().child(crate::components::progress::bar(v, f32::from(z(PROGRESS_H_PX)), accent, panel_fx::partner(accent), palette.on_surface.with_alpha(COUNT_FILL_ALPHA), design)));
+                        return el.child(div().mt(z(TEXT_GAP_PX)).w_full().child(crate::components::progress::bar(v, f32::from(z(PROGRESS_H_PX)), accent, accent, palette.on_surface.with_alpha(COUNT_FILL_ALPHA), design)));
                     }
                     el.child(
                         div()
@@ -618,7 +617,7 @@ pub fn notification_card_styled(n: &Notification, palette: &MandaraPalette, styl
                             .h(z(PROGRESS_H_PX))
                             .rounded_full()
                             .bg(palette.on_surface.with_alpha(COUNT_FILL_ALPHA).hsla())
-                            .child(div().h_full().w(gpui::relative(v)).rounded_full().bg(oklab_gradient(ANGLE_RIGHT_DEG, accent, panel_fx::partner(accent)))),
+                            .child(div().h_full().w(gpui::relative(v)).rounded_full().bg(accent.hsla())),
                     )
                 })
                 .when(has_actions, |el| el.child(div().pt(z(ACTIONS_TOP_PX)).child(actions))),

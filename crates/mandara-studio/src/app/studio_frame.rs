@@ -142,9 +142,7 @@ fn window_with(
             .size_full()
             .relative()
             .row()
-            // A whisper of tonal depth from the page's base to its first
-            // container, so the flat window still reads as layered paper.
-            .bg(mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.surface_base, p.surface_container_low))
+            .bg(p.surface_base.hsla())
             .child(nav)
             .child(
                 div()

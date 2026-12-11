@@ -36,8 +36,6 @@ const LIFT_SPRING: SpringConfig = SpringConfig::new(420.0, 24.0, 1.0);
 const LIFT_PX: f32 = 3.0;
 /// The card material: how much its accent tints the surface.
 const CARD_TINT: f32 = 0.07;
-const DIAGONAL_DEG: f32 = 135.0;
-const HORIZONTAL_DEG: f32 = 90.0;
 /// The progress bar.
 const PROGRESS_H_PX: f32 = DIM_5_PX;
 /// The bar never draws narrower than this share (it reads as "started").
@@ -178,7 +176,7 @@ pub(super) fn glass_card(id: impl Into<SharedString>, tint: Color, amount: f32, 
         .relative()
         .top(px(-LIFT_PX * amount))
         .rounded(px(RADIUS_22_PX))
-        .bg(mandara_core::oklab_gradient(DIAGONAL_DEG, p.surface_container, p.surface_container.mix(tint, CARD_TINT + CARD_TINT * amount)))
+        .bg(p.surface_container.mix(tint, CARD_TINT + CARD_TINT * amount).hsla())
         .shadow(mandara_core::glass_rim(p.specular_rim_light.with_alpha(ALPHA_60 + (1.0 - ALPHA_60) * amount.min(1.0)), p.specular_rim_shadow))
 }
 
@@ -189,7 +187,7 @@ pub(super) fn progress_bar(permille: u32, p: &MandaraPalette) -> gpui::Div {
             .h_full()
             .w(gpui::relative((permille.min(PERMILLE as u32) as f32 / PERMILLE).max(PROGRESS_MIN)))
             .rounded_full()
-            .bg(mandara_core::oklab_gradient(HORIZONTAL_DEG, p.accent_gradient_start, p.accent_gradient_end)),
+            .bg(p.primary.hsla()),
     )
 }
 

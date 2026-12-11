@@ -6,7 +6,7 @@
 //! carries a liquid capsule whose leading edge springs fast and trailing edge
 //! slow, so it stretches as it travels; capsules on neighbouring active tags
 //! (a MangoWM composite view) melt into one shape through a smooth minimum of
-//! their distance fields, and one Oklab gradient runs across them all.
+//! their distance fields, and one flat accent fill runs across them all.
 //! Left-click views, right-click toggles into a composite view (MangoWM
 //! `toggleview`), middle-click toggles the focused window onto the tag.
 //!
@@ -23,8 +23,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, Background, Bounds, ColorSpace, InteractiveElement, IntoElement, MouseButton, ObjectFit, ParentElement, Pixels, Point, SharedString,
-    StatefulInteractiveElement, Styled, StyledImage as _, Window, div, fill, img, linear_color_stop, linear_gradient, point, prelude::FluentBuilder as _, px, size,
+    AnyElement, Bounds, InteractiveElement, IntoElement, MouseButton, ObjectFit, ParentElement, Pixels, Point, SharedString,
+    StatefulInteractiveElement, Styled, StyledImage as _, Window, div, fill, img, point, prelude::FluentBuilder as _, px, size,
 };
 use mandara_compositor::{ClientInfo, NavigationModel};
 use mandara_core::liquid::{self, Axis, Capsule, Outline};
@@ -142,12 +142,6 @@ const LIQUID_K_PX: f32 = 14.0;
 /// Outline sample spacing along the strip, logical px: one device pixel or
 /// finer up to 2× scale, and cosine-packed even finer at the round tips.
 const LIQUID_SPACING_PX: f32 = 0.5;
-/// CSS gradient angles that run along a horizontal / vertical strip.
-const ALONG_X_DEG: f32 = 90.0;
-const ALONG_Y_DEG: f32 = 180.0;
-/// Below this length a shape or the gradient run is drawn in one colour
-/// (the gradient's stops would collapse onto each other).
-const MIN_GRADIENT_PX: f32 = 0.5;
 /// Half-width of the anti-aliased ring along a merged outline, logical px.
 /// The fade itself is one device pixel wide whatever this is; the ring only
 /// has to hold it (half a device pixel each side) at every supported scale.
@@ -229,9 +223,6 @@ struct Liquid {
     quads: SmallVec<[(f32, f32); BLOBS_INLINE]>,
     /// Merged groups, traced.
     outline: Outline,
-    /// The gradient runs across this span of the strip, the same for every
-    /// shape, so a blob keeps its colours as it joins or leaves a group.
-    gradient: (f32, f32),
     caps: SmallVec<[Capsule; BLOBS_INLINE]>,
 }
 
@@ -245,7 +236,6 @@ impl Liquid {
             half: 0.0,
             quads: SmallVec::new(),
             outline: Outline::default(),
-            gradient: (0.0, 0.0),
             caps: SmallVec::new(),
         }
     }
@@ -344,7 +334,6 @@ impl Liquid {
                 self.outline.trace(&self.caps[group], LIQUID_K_PX, half, LIQUID_SPACING_PX);
             }
         }
-        self.gradient = self.spans.iter().fold((f32::MAX, f32::MIN), |(lo, hi), &(s, e)| (lo.min(s), hi.max(e)));
     }
 
     /// Whether `u` (along the strip) lies inside a blob.
@@ -352,19 +341,10 @@ impl Liquid {
         self.spans.iter().any(|&(s, e)| u >= s && u <= e)
     }
 
-    /// The fill of a shape spanning `a..b` along the strip: its slice of the
-    /// shared `from → to` gradient, interpolated in Oklab so it never greys.
-    fn fill_between(&self, a: f32, b: f32, from: Color, to: Color, angle: f32) -> Background {
-        let (len, (g0, g1)) = (b - a, self.gradient);
-        if len < MIN_GRADIENT_PX || g1 - g0 < MIN_GRADIENT_PX {
-            return from.hsla().into();
-        }
-        linear_gradient(angle, linear_color_stop(from.hsla(), (g0 - a) / len), linear_color_stop(to.hsla(), (g1 - a) / len)).color_space(ColorSpace::Oklab)
-    }
-
-    /// Paints the shapes with the strip's top-left at `origin`.
-    fn paint(&self, window: &mut Window, origin: Point<Pixels>, axis: Axis, from: Color, to: Color) {
-        let angle = if axis == Axis::Vertical { ALONG_Y_DEG } else { ALONG_X_DEG };
+    /// Paints the shapes with the strip's top-left at `origin`, every one
+    /// in the same flat `fill`.
+    fn paint(&self, window: &mut Window, origin: Point<Pixels>, axis: Axis, color: Color) {
+        let bg: gpui::Background = color.hsla().into();
         let o = [f32::from(origin.x), f32::from(origin.y)];
         let half = self.half;
         let at = |p: [f32; 2]| {
@@ -375,7 +355,7 @@ impl Liquid {
             let r = ((b - a) * 0.5).min(half);
             let (along, across) = (b - a, r * 2.0);
             let size = if axis == Axis::Vertical { size(px(across), px(along)) } else { size(px(along), px(across)) };
-            window.paint_quad(fill(Bounds::new(at([a, -r]), size), self.fill_between(a, b, from, to, angle)).corner_radii(px(r)));
+            window.paint_quad(fill(Bounds::new(at([a, -r]), size), bg).corner_radii(px(r)));
         }
         // Each merged piece is a band |v| < e(u), built from raw triangles
         // (no tessellator, no overlap): a solid strip between its edges inset
@@ -385,7 +365,7 @@ impl Liquid {
         let solid = (point(0.0, 1.0), point(0.0, 1.0), point(0.0, 1.0));
         for contour in self.outline.contours() {
             let top = liquid::top_edge(contour);
-            let (Some(first), Some(last)) = (top.first(), top.last()) else { continue };
+            let Some(first) = top.first() else { continue };
             let thickness = top.iter().map(|p| p[1].abs()).fold(0.0, f32::max);
             let d = FRINGE_PX.min(thickness * 0.5);
             let offset = |i: usize, by: f32| {
@@ -406,7 +386,7 @@ impl Liquid {
                 path.push_triangle((i0, o0, o1), (inner, outer, outer));
                 path.push_triangle((i0, o1, i1), (inner, outer, inner));
             }
-            window.paint_path(path, self.fill_between(first[0] - d, last[0] + d, from, to, angle));
+            window.paint_path(path, bg);
         }
     }
 }
@@ -563,9 +543,6 @@ const MONO_CHROMA: f32 = 0.11;
 /// Corner radius and letter size as fractions of the tile.
 const MONO_RADIUS_FRAC: f32 = 0.3;
 const MONO_TEXT_FRAC: f32 = 0.62;
-/// Gradient angle and the lightness swing across it.
-const MONO_ANGLE_DEG: f32 = 150.0;
-const MONO_SHADE: f32 = 0.06;
 /// Hue hash: seed, multiplier and the hue circle in degrees.
 const HASH_SEED: u32 = 7;
 const HASH_MUL: u32 = 31;
@@ -605,7 +582,7 @@ pub fn monogram(app_id: &str, size: f32, palette: &MandaraPalette) -> AnyElement
         .size(px(size))
         .flex_none()
         .rounded(px(crate::style::radius(size * MONO_RADIUS_FRAC)))
-        .bg(mandara_core::oklab_gradient(MONO_ANGLE_DEG, bg.lighten(MONO_SHADE), bg.lighten(-MONO_SHADE)))
+        .bg(bg.hsla())
         .flex()
         .items_center()
         .justify_center()
@@ -1007,8 +984,8 @@ pub fn register(r: &mut PluginRegistry) {
                 blobs.rebuild(half);
                 let indicator = {
                     let liquid = liquid.clone();
-                    let (from, to) = (palette.accent_gradient_start, palette.accent_gradient_end);
-                    gpui::canvas(|_, _, _| {}, move |bounds: Bounds<Pixels>, (), window, _| liquid.borrow().paint(window, bounds.origin, axis, from, to))
+                    let fill = palette.primary;
+                    gpui::canvas(|_, _, _| {}, move |bounds: Bounds<Pixels>, (), window, _| liquid.borrow().paint(window, bounds.origin, axis, fill))
                         .absolute()
                         .top_0()
                         .left_0()

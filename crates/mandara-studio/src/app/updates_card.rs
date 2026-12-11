@@ -31,8 +31,6 @@ pub(super) const JOB_REPAINT: Duration = Duration::from_millis(150);
 /// waiting and reports a failure (a download plus the apply step, with room
 /// for a slow connection).
 const JOB_DEADLINE: Duration = Duration::from_secs(60 * 60);
-/// Background angle of the card's wash (matches the About hero).
-const WASH_ANGLE: f32 = 135.0;
 
 /// A running update's progress, shared with its worker thread.
 #[derive(Default)]
@@ -526,7 +524,7 @@ impl StudioView {
             .overflow_hidden()
             .rounded(px(SHAPE_XL_PX))
             .bg(p.surface_container.hsla())
-            .when(available.is_some() && visual.tone == Tone::None, |el| el.child(div().absolute().inset_0().bg(mandara_core::oklab_gradient(WASH_ANGLE, p.primary.with_alpha(ALPHA_12), p.tertiary.with_alpha(ALPHA_5)))))
+            .when(available.is_some() && visual.tone == Tone::None, |el| el.child(div().absolute().inset_0().bg(p.primary.with_alpha(ALPHA_12).hsla())))
             .children(fill::layer(&visual, mandara_ui::bidi::rtl(), p))
             .child(
                 div()

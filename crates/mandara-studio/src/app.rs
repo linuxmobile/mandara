@@ -1904,7 +1904,6 @@ impl StudioView {
             .overflow_hidden()
             .rounded(px(SHAPE_XL_PX))
             .bg(p.primary_container.hsla())
-            .child(div().absolute().inset_0().bg(mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.primary_container, p.primary_container.mix(p.tertiary, ALPHA_18))))
             .child(
                 div()
                     .relative()

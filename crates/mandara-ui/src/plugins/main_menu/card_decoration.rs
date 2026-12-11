@@ -125,7 +125,7 @@ fn decorated(
     let ([lip, body], glyph, wash_rest, wash_high) = {
         let mut glow = tc.glow.borrow_mut();
         let ink = glow.ink(key, art, colors, active);
-        ornament_layer(art, &ink, colors, glow.value(key), tc.compact)
+        ornament_layer(art, &ink, glow.value(key), tc.compact)
     };
     let (rest, high) = if tc.surface == MenuTileSurface::Raised && !active {
         (wash_rest, wash_high)

@@ -63,8 +63,6 @@ const BADGE_MAX_SHARE: f32 = 0.6;
 const WAVE_FLOOR: f32 = 0.08;
 /// How much a theme's colour tints its outline's backdrop.
 const WAVE_TINT: f32 = 0.18;
-const DIAGONAL_DEG: f32 = 135.0;
-const HORIZONTAL_DEG: f32 = 90.0;
 /// "Your sounds" and the event list sit side by side from this width.
 const SPLIT_MIN_W_PX: f32 = 2.0 * DIM_420_PX;
 const PANEL_SHARE: f32 = 0.42;
@@ -614,7 +612,7 @@ impl StudioView {
         let details = button("sound-gate-details", "info", t("Details"), false, p).tab_index(0).on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.open_plugin(ID, ModalView::Detail, window, cx)));
         div()
             .rounded(px(RADIUS_26_PX))
-            .bg(mandara_core::oklab_gradient(DIAGONAL_DEG, p.surface_container, p.surface_container.mix(p.primary_container, ALPHA_35)))
+            .bg(p.surface_container.mix(p.primary_container, ALPHA_35).hsla())
             .p(px(SPACE_22_PX))
             .row()
             .flex_col()
@@ -665,7 +663,7 @@ impl StudioView {
             .flex_1()
             .min_w(px(0.0))
             .rounded(px(RADIUS_22_PX))
-            .bg(mandara_core::oklab_gradient(DIAGONAL_DEG, p.surface_container, p.surface_container.mix(p.primary_container, ALPHA_35)))
+            .bg(p.surface_container.mix(p.primary_container, ALPHA_35).hsla())
             .p(px(SPACE_16_PX))
             .row()
             .flex_col()
@@ -977,7 +975,7 @@ impl StudioView {
             Card::Installed(_) => None,
         };
         let progress = job.map(|pm| {
-            div().h(px(PROGRESS_H_PX)).w_full().rounded_full().bg(p.surface_container_high.hsla()).child(div().h_full().w(gpui::relative((pm.min(PERMILLE as u32) as f32 / PERMILLE).max(PROGRESS_MIN))).rounded_full().bg(mandara_core::oklab_gradient(HORIZONTAL_DEG, p.accent_gradient_start, p.accent_gradient_end)))
+            div().h(px(PROGRESS_H_PX)).w_full().rounded_full().bg(p.surface_container_high.hsla()).child(div().h_full().w(gpui::relative((pm.min(PERMILLE as u32) as f32 / PERMILLE).max(PROGRESS_MIN))).rounded_full().bg(p.primary.hsla()))
         });
         let error_row = error.map(|e| {
             div().row().items_start().gap(px(SPACE_6_PX)).child(icon("alert", ICON_13_PX, p.urgent_coral)).child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_11_5_PX)).line_height(px(LEADING_16_PX)).text_color(p.urgent_coral.hsla()).child(mandara_ui::bidi::paragraph(e)))
@@ -1095,7 +1093,7 @@ impl StudioView {
                 .row()
                 .items_center()
                 .gap(px(SPACE_10_PX))
-                .child(div().flex_1().h(px(PROGRESS_H_PX)).rounded_full().bg(p.surface_container_high.hsla()).child(div().h_full().w(gpui::relative((pm.min(PERMILLE as u32) as f32 / PERMILLE).max(PROGRESS_MIN))).rounded_full().bg(mandara_core::oklab_gradient(HORIZONTAL_DEG, p.accent_gradient_start, p.accent_gradient_end))))
+                .child(div().flex_1().h(px(PROGRESS_H_PX)).rounded_full().bg(p.surface_container_high.hsla()).child(div().h_full().w(gpui::relative((pm.min(PERMILLE as u32) as f32 / PERMILLE).max(PROGRESS_MIN))).rounded_full().bg(p.primary.hsla())))
                 .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(tf("Installing {percent}%", &[("percent", &(pm / PERCENT_PER_PERMILLE))])))
                 .child(cancel)
         });
@@ -1130,7 +1128,7 @@ impl StudioView {
 /// colour while a preview plays (`progress`), quiet otherwise.
 fn wave_strip(peaks: &[u8; PEAKS], progress: Option<f32>, live: bool, tint: Color, p: &MandaraPalette) -> AnyElement {
     let base = p.surface_container_high;
-    let bg = mandara_core::oklab_gradient(DIAGONAL_DEG, base, base.mix(tint, WAVE_TINT));
+    let bg = base.mix(tint, WAVE_TINT);
     let lit = progress.map(|pr| (pr * PEAKS as f32).ceil() as usize).unwrap_or(0);
     let bars = peaks.iter().enumerate().map(|(i, v)| {
         let level = (f32::from(*v) / f32::from(u8::MAX)).max(WAVE_FLOOR);
@@ -1143,7 +1141,7 @@ fn wave_strip(peaks: &[u8; PEAKS], progress: Option<f32>, live: bool, tint: Colo
         };
         div().w(px(WAVE_BAR_W_PX)).flex_shrink(1.0).min_w(px(1.0)).h(px((WAVE_H_PX - 2.0 * SPACE_12_PX) * level)).rounded_full().bg(color.hsla())
     });
-    div().w_full().min_w(px(0.0)).h(px(WAVE_H_PX)).flex_none().overflow_hidden().rounded(px(RADIUS_16_PX)).bg(bg).px(px(SPACE_14_PX)).row().items_center().justify_between().gap(px(WAVE_BAR_GAP_PX)).children(bars).into_any_element()
+    div().w_full().min_w(px(0.0)).h(px(WAVE_H_PX)).flex_none().overflow_hidden().rounded(px(RADIUS_16_PX)).bg(bg.hsla()).px(px(SPACE_14_PX)).row().items_center().justify_between().gap(px(WAVE_BAR_GAP_PX)).children(bars).into_any_element()
 }
 
 #[cfg(test)]

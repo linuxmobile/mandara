@@ -65,8 +65,6 @@ const JOB_REPAINT: Duration = Duration::from_millis(120);
 const JOB_DEADLINE: Duration = Duration::from_secs(30 * 60);
 const PERMILLE: f32 = 1000.0;
 const PERCENT_PER_PERMILLE: u32 = 10;
-const DIAGONAL_DEG: f32 = 135.0;
-const HORIZONTAL_DEG: f32 = 90.0;
 const PROGRESS_H_PX: f32 = DIM_5_PX;
 const PROGRESS_MIN: f32 = 0.03;
 /// The status card and the image card split from this column width.
@@ -576,7 +574,7 @@ impl StudioView {
                 .tab_index(0)
                 .text_size(px(TEXT_13_PX))
                 .font_weight(FontWeight::MEDIUM)
-                .when(on, |el| el.bg(mandara_core::oklab_gradient(HORIZONTAL_DEG, p.accent_gradient_start, p.accent_gradient_end)).text_color(p.on_primary.hsla()))
+                .when(on, |el| el.bg(p.primary.hsla()).text_color(p.on_primary.hsla()))
                 .when(!on, |el| el.bg(p.surface_container.hsla()).hover(|h| h.bg(p.surface_container_high.hsla())))
                 .child(icon(glyph, ICON_14_PX, if on { p.on_primary } else { p.on_surface_variant }))
                 .child(label)
@@ -655,7 +653,7 @@ impl StudioView {
         let thumb = |label: String, glyph: &'static str, image: Option<Arc<RenderImage>>| {
             let pic = match image {
                 Some(i) => img(i).size_full().object_fit(gpui::ObjectFit::Cover).into_any_element(),
-                None => div().size_full().bg(mandara_core::oklab_gradient(DIAGONAL_DEG, p.surface_dim, p.surface_container_high)).row().items_center().justify_center().child(icon(glyph, ICON_17_PX, p.on_surface_variant)).into_any_element(),
+                None => div().size_full().bg(p.surface_dim.hsla()).row().items_center().justify_center().child(icon(glyph, ICON_17_PX, p.on_surface_variant)).into_any_element(),
             };
             div()
                 .w(px(NOW_THUMB_W_PX))
@@ -678,7 +676,7 @@ impl StudioView {
         div()
             .rounded(px(RADIUS_22_PX))
             .p(px(SPACE_16_PX))
-            .bg(mandara_core::oklab_gradient(DIAGONAL_DEG, p.surface_container, p.surface_container.mix(p.primary_container, ALPHA_35)))
+            .bg(p.surface_container.mix(p.primary_container, ALPHA_35).hsla())
             .border_1()
             .border_color(p.specular_rim_light.with_alpha(ALPHA_12).hsla())
             .row()
@@ -773,7 +771,7 @@ impl StudioView {
         let preview = Self::boot_preview(PreviewSource::Installed, Kind::Plymouth, &name, cx);
         let pic = match preview {
             Some(i) => img(i).size_full().object_fit(gpui::ObjectFit::Cover).into_any_element(),
-            None => div().size_full().bg(mandara_core::oklab_gradient(DIAGONAL_DEG, p.surface_dim, p.surface_container_high)).row().items_center().justify_center().child(icon("sun", ICON_22_PX, p.on_surface_variant)).into_any_element(),
+            None => div().size_full().bg(p.surface_dim.hsla()).row().items_center().justify_center().child(icon("sun", ICON_22_PX, p.on_surface_variant)).into_any_element(),
         };
         let strip = div().w_full().h(px((pic_w * SCREEN_ASPECT).floor())).flex_none().rounded(px(RADIUS_14_PX)).overflow_hidden().relative().child(pic).children(state_badge(on, false, p));
         let (label, glyph) = if on { (t("Active"), "check") } else { (t("Review & apply"), "check") };
@@ -833,7 +831,7 @@ impl StudioView {
             Some(i) => img(i).size_full().object_fit(gpui::ObjectFit::Cover).into_any_element(),
             None => div()
                 .size_full()
-                .bg(mandara_core::oklab_gradient(DIAGONAL_DEG, tint.mix(p.surface_dim, ALPHA_60), tint.mix(p.surface_dim, ALPHA_85)))
+                .bg(tint.mix(p.surface_dim, ALPHA_60).hsla())
                 .row()
                 .flex_col()
                 .items_center()
@@ -940,7 +938,7 @@ impl StudioView {
             .tooltip(tip(theme.homepage, p))
             .child(icon("external", ICON_14_PX, p.on_surface_variant))
             .on_click(move |_: &ClickEvent, _, _| super::open_link(theme.homepage));
-        let progress = job.map(|pm| div().h(px(PROGRESS_H_PX)).w_full().rounded_full().bg(p.surface_container_high.hsla()).child(div().h_full().w(gpui::relative((pm.min(PERMILLE as u32) as f32 / PERMILLE).max(PROGRESS_MIN))).rounded_full().bg(mandara_core::oklab_gradient(HORIZONTAL_DEG, p.accent_gradient_start, p.accent_gradient_end))));
+        let progress = job.map(|pm| div().h(px(PROGRESS_H_PX)).w_full().rounded_full().bg(p.surface_container_high.hsla()).child(div().h_full().w(gpui::relative((pm.min(PERMILLE as u32) as f32 / PERMILLE).max(PROGRESS_MIN))).rounded_full().bg(p.primary.hsla())));
         let error_row = error.map(|e| div().row().items_start().gap(px(SPACE_6_PX)).child(icon("alert", ICON_13_PX, p.urgent_coral)).child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_11_5_PX)).line_height(px(LEADING_16_PX)).text_color(p.urgent_coral.hsla()).child(mandara_ui::bidi::paragraph(e))));
         div()
             .id(SharedString::from(format!("boot-card-{}", theme.id)))

@@ -50,8 +50,6 @@ const COVER_ASPECT: f32 = 9.0 / 16.0;
 const DECODE_STEP_PX: u32 = 64;
 /// The plugin tile shown when it has no cover.
 const TILE_PX: f32 = DIM_56_PX;
-/// The cover's placeholder gradient while it decodes.
-const DIAGONAL_DEG: f32 = 135.0;
 
 #[derive(Default)]
 struct GateArt {
@@ -122,7 +120,7 @@ impl StudioView {
             .relative()
             .rounded(px(RADIUS_20_PX))
             .overflow_hidden()
-            .bg(mandara_core::oklab_gradient(DIAGONAL_DEG, p.surface_container_high, p.primary_container))
+            .bg(p.surface_container_high.hsla())
             .children(picture.map(|image| img(image).size_full().object_fit(gpui::ObjectFit::Cover)))
             // Without a cover of its own (a third-party plugin), its tile
             // stands in the middle.

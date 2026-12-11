@@ -27,7 +27,7 @@ use gpui::{
     div, img, point, prelude::FluentBuilder as _, px, size,
 };
 use image::imageops::FilterType;
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_i18n::{t, tf, tk};
 use mandara_services::{MediaCommand, MediaState, PlaybackStatus};
@@ -43,7 +43,7 @@ mod scrub_state;
 use scrub_state::ScrubState;
 use lyrics_view::LyricsPane;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, ANGLE_RIGHT_DEG, Cached, PanelShape, SpectrumTap, WASH_STRONG, alpha, glow, readable, redraw_in, rim,
+    Cached, PanelShape, SpectrumTap, WASH_STRONG, alpha, glow, readable, redraw_in, rim,
     wash,
 };
 use crate::bidi::{Bidi as _, ltr_isolate};
@@ -168,8 +168,8 @@ const TITLE_MAX_LINES: usize = 2;
 const ALBUM_GAP_PX: f32 = 5.0;
 const ALBUM_ICON_PX: f32 = 11.0;
 const ALBUM_ICON_ALPHA: f32 = 0.7;
-/// Placeholder art: gradient alphas and glyph size share.
-const ART_PLACEHOLDER_FILL: (f32, f32) = (0.35, 0.18);
+/// Placeholder art: fill alpha and glyph size share.
+const ART_PLACEHOLDER_FILL: f32 = 0.35;
 const ART_PLACEHOLDER_GLYPH: f32 = 0.36;
 
 /// The spectrum strip (a nested tonal pill), its radius and side inset.
@@ -241,13 +241,12 @@ const EMPTY_HINT_MAX_W_PX: f32 = 260.0;
 const EMPTY_HINT_LEADING: f32 = 1.5;
 
 /// Sidebar card: art size / radius, the grouped control block's padding,
-/// and how far the card's tonal fill leans toward the art tint (top,
-/// bottom).
+/// and how far the card's tonal fill leans toward the art tint.
 const SIDE_ART_PX: f32 = 52.0;
 const SIDE_ART_RADIUS_PX: f32 = 14.0;
 const SIDE_GROUP_PAD_PX: f32 = tokens::SM;
 const SIDE_GROUP_RADIUS_PX: f32 = tokens::MD;
-const SIDE_TINT: (f32, f32) = (0.55, 0.4);
+const SIDE_TINT: f32 = 0.55;
 
 /// The hero row: as tall as the art, fixed so every track state is the
 /// same height.
@@ -296,11 +295,9 @@ const BACKDROP_BLUR_SIGMA: f32 = 5.0;
 // ── Art theme ────────────────────────────────────────────────────────────
 
 /// Surface tint from the art's dominant colour: `(lightness, chroma share,
-/// chroma cap)` of the top and bottom stops on dark and light themes.
+/// chroma cap)` of the tint on dark and light themes.
 const BG_DARK_TOP: (f32, f32, f32) = (0.27, 0.75, 0.085);
-const BG_DARK_BOTTOM: (f32, f32, f32) = (0.165, 0.55, 0.06);
 const BG_LIGHT_TOP: (f32, f32, f32) = (0.955, 0.35, 0.04);
-const BG_LIGHT_BOTTOM: (f32, f32, f32) = (0.9, 0.5, 0.06);
 /// Art glow alpha `(dark, light)`.
 const ART_GLOW_ALPHA: (f32, f32) = (0.45, 0.35);
 
@@ -434,9 +431,8 @@ pub(crate) struct ArtTheme {
     pub(crate) b: Color,
     /// Coloured glow under the art and play button.
     pub(crate) glow: Color,
-    /// Surface tint gradient (from the dominant colour).
+    /// Surface tint (from the dominant colour).
     bg_top: Color,
-    bg_bottom: Color,
 }
 
 impl ArtTheme {
@@ -447,13 +443,12 @@ impl ArtTheme {
         let dominant = seeds.iter().max_by(|x, y| x.proportion.total_cmp(&y.proportion)).map(|s| s.color).unwrap_or(palette.primary);
         let c = dominant.chroma();
         let stop = |(l, share, cap): (f32, f32, f32)| dominant.with_lightness(l).with_chroma((c * share).min(cap));
-        let (bg_top, bg_bottom) = if palette.is_dark { (stop(BG_DARK_TOP), stop(BG_DARK_BOTTOM)) } else { (stop(BG_LIGHT_TOP), stop(BG_LIGHT_BOTTOM)) };
+        let bg_top = stop(if palette.is_dark { BG_DARK_TOP } else { BG_LIGHT_TOP });
         ArtTheme {
             a: readable(mini.gradient_start, palette),
             b: readable(mini.gradient_end, palette),
             glow: mini.gradient_start.with_alpha(alpha(ART_GLOW_ALPHA, palette)),
             bg_top,
-            bg_bottom,
         }
     }
 
@@ -488,7 +483,6 @@ impl ArtTheme {
             b: self.b.mix(o.b, t),
             glow: self.glow.mix(o.glow, t),
             bg_top: self.bg_top.mix(o.bg_top, t),
-            bg_bottom: self.bg_bottom.mix(o.bg_bottom, t),
         }
     }
 }
@@ -755,7 +749,7 @@ pub(crate) fn art(cover: Option<Arc<RenderImage>>, side: f32, radius: f32, m: &A
             .size(px(side))
             .flex_none()
             .rounded(px(radius))
-            .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, m.a.with_alpha(ART_PLACEHOLDER_FILL.0), m.b.with_alpha(ART_PLACEHOLDER_FILL.1)))
+            .bg(m.a.with_alpha(ART_PLACEHOLDER_FILL).hsla())
             .flex()
             .items_center()
             .justify_center()
@@ -1011,7 +1005,7 @@ fn scrubber(
                         // A wash, not a container tone: the track sits on
                         // cards and pods of both tones (panel and sidebar).
                         .bg(wash(WASH_STRONG, palette).hsla())
-                        .child(div().h_full().w(gpui::relative(frac)).min_w(px(track_h)).rounded_full().bg(oklab_gradient(ANGLE_RIGHT_DEG, m.a, m.b))),
+                        .child(div().h_full().w(gpui::relative(frac)).min_w(px(track_h)).rounded_full().bg(m.a.hsla())),
                 )
                 .when(length.is_some(), |el| {
                     el.child(
@@ -1923,7 +1917,7 @@ pub fn register(r: &mut PluginRegistry) {
                 let cover = CoverSlot::get(&side_cover, state.art_path.as_deref(), SIDE_ART_PX, window, cx);
                 let arabic = crate::fonts::fonts(cx).arabic;
                 card(palette)
-                    .bg(oklab_gradient(ANGLE_DOWN_DEG, palette.surface_container.mix(m.bg_top, SIDE_TINT.0), palette.surface_container.mix(m.bg_bottom, SIDE_TINT.1)))
+                    .bg(palette.surface_container.mix(m.bg_top, SIDE_TINT).hsla())
                     .flex()
                     .flex_col()
                     .gap(px(tokens::MD))

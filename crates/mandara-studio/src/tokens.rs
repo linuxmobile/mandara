@@ -563,5 +563,3 @@ pub const M3_BADGE_H_PX: f32 = 20.0;
 pub const M3_FOLD_BODY_INSET_PX: f32 = 8.0;
 /// A navigation row's indicator (the pill behind the active item).
 pub const M3_NAV_INDICATOR_H_PX: f32 = 32.0;
-/// A tonal hero's gradient angle (top-leading to bottom-trailing).
-pub const M3_HERO_GRADIENT_DEG: f32 = 115.0;

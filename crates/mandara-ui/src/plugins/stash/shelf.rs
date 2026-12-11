@@ -1307,7 +1307,7 @@ fn look_el(look: &Look, side: f32, p: &MandaraPalette) -> AnyElement {
             .items_center()
             .justify_center()
             .gap(px(LINK_GAP))
-            .bg(mandara_core::oklab_gradient(160.0, p.primary.with_alpha(0.22), p.tertiary.with_alpha(0.14)))
+            .bg(p.primary.with_alpha(0.22).hsla())
             .child(match favicon {
                 Some(image) => img(ImageSource::Render(image.clone())).size(px(side * 0.42)).rounded(px(FAVICON_RADIUS)).into_any_element(),
                 None => monogram(host, side * 0.42, p),

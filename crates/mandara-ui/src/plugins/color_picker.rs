@@ -23,7 +23,7 @@ use gpui::{
     AnyElement, App, Div, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, SharedString, StatefulInteractiveElement, Styled, Window, div,
     prelude::FluentBuilder as _, px, size,
 };
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::color_picker::{self as cp, Grade, Picked};
@@ -33,7 +33,7 @@ use serde_json::json;
 use super::extras::{Flash, caption, toast};
 use super::fn_view;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, EXPIRY_MARGIN, SECTION_H_PX, TINT_FILL, TINT_HOVER, ViewSet, WASH_TRACK, alpha, empty_state, pill_button, glow, readable, redraw_in, rim, section,
+    EXPIRY_MARGIN, SECTION_H_PX, TINT_FILL, TINT_HOVER, ViewSet, WASH_TRACK, alpha, empty_state, pill_button, glow, readable, redraw_in, rim, section,
 };
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
@@ -91,8 +91,6 @@ const HERO_META_ALPHA: f32 = 0.75;
 /// A hairline of the swatch's ink, so a near-white or near-black swatch still
 /// has an edge against the card.
 const HERO_EDGE_ALPHA: f32 = 0.14;
-/// Swatch sheen: lightness lift of the top stop / drop of the bottom.
-const HERO_SHEEN: f32 = 0.03;
 /// Swatch glow: alpha, blur, spread and y offset.
 const HERO_GLOW_ALPHA: f32 = 0.35;
 const HERO_GLOW_BLUR_PX: f32 = 18.0;
@@ -439,7 +437,7 @@ fn hero(rgb: [u8; 3], d: &Detail, mono: SharedString, copied: Option<&'static st
             div()
                 .h(px(HERO_SWATCH_H))
                 .rounded(px(crate::style::radius(INNER_RADIUS + tokens::XS)))
-                .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, c.lighten(HERO_SHEEN), c.lighten(-HERO_SHEEN)))
+                .bg(c.hsla())
                 .border_1()
                 .border_color(ink.with_alpha(HERO_EDGE_ALPHA).hsla())
                 .shadow(vec![glow(c.with_alpha(HERO_GLOW_ALPHA), HERO_GLOW_BLUR_PX, HERO_GLOW_SPREAD_PX, HERO_GLOW_DY_PX)])

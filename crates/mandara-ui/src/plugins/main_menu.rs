@@ -200,12 +200,9 @@ const LIP_OFFSET_PX: f32 = 1.0;
 /// dark tile, the lip on a light one, [`ornament::inks`]) can only add to
 /// the text's contrast; it takes this much more ink to read the same.
 const AWAY_GAIN: f32 = 3.0;
-/// How far the tile's surface leans toward its accent at the ornament's
-/// corner (an OKLCH mix): an ambient wash, not a colour block.
+/// How far the tile's surface leans toward its accent (an OKLCH mix): an
+/// ambient tonal wash, not a colour block.
 const WASH: f32 = 0.08;
-/// CSS angles of that wash: toward the bottom-end corner.
-const WASH_ANGLE_LTR: f32 = 135.0;
-const WASH_ANGLE_RTL: f32 = 225.0;
 /// Under the pointer the ornament drifts this far into the tile.
 const DRIFT_PX: f32 = 3.0;
 /// Glass tiles (`panels.menu_tile_surface`): how much of the tile's fill
@@ -989,9 +986,8 @@ struct TileCx<'a> {
 
 /// A tile's ornament (its lip, then its body), its icon colour and its
 /// surface (rest, hover).
-fn ornament_layer(o: Ornament, ink: &TileInk, palette: &MandaraPalette, glow: f32, compact: bool) -> ([gpui::AnyElement; 2], mandara_theme::Color, gpui::Background, gpui::Background) {
+fn ornament_layer(o: Ornament, ink: &TileInk, glow: f32, compact: bool) -> ([gpui::AnyElement; 2], mandara_theme::Color, gpui::Background, gpui::Background) {
     let rtl = crate::bidi::rtl();
-    let angle = if rtl { WASH_ANGLE_RTL } else { WASH_ANGLE_LTR };
     let drift = DRIFT_PX * glow;
     let (k, motif_inset) = if compact { (COMPACT, COMPACT_MOTIF_INSET) } else { (1.0, MOTIF_INSET) };
     let (w, h) = match o.units() {
@@ -1008,8 +1004,7 @@ fn ornament_layer(o: Ornament, ink: &TileInk, palette: &MandaraPalette, glow: f3
         (if rtl { el.left(px(end + drift + dx)) } else { el.right(px(end + drift - dx)) }).into_any_element()
     };
     let art = [layer(ink.lip, ink.lip_alpha, LIP_OFFSET_PX, LIP_OFFSET_PX), layer(ink.shade, ink.shade_alpha, 0.0, 0.0)];
-    let (rest, high) = (palette.surface_container, palette.surface_container_high);
-    (art, ink.icon, mandara_core::oklab_gradient(angle, rest, ink.wash_rest), mandara_core::oklab_gradient(angle, high, ink.wash_high))
+    (art, ink.icon, ink.wash_rest.hsla().into(), ink.wash_high.hsla().into())
 }
 
 /// A page of action tiles, three to a row (a short last row spreads
@@ -1452,7 +1447,7 @@ fn rail_lattice(ink: &TileInk, palette: &MandaraPalette, w: f32, h: f32) -> gpui
     let colour = ink.shade.with_alpha(ink.shade_alpha.1).hsla();
     let rest = palette.surface_container;
     // Clipped: the top row of copies reaches past `h`.
-    let mut el = crate::style::ClipRounded::clip_rounded(div().absolute().left_0().right_0().bottom_0().h(px(h))).bg(mandara_core::oklab_gradient(DOWN_DEG, rest, ink.wash_rest));
+    let mut el = crate::style::ClipRounded::clip_rounded(div().absolute().left_0().right_0().bottom_0().h(px(h))).bg(ink.wash_rest.hsla());
     for row in 0..rows {
         for col in 0..cols {
             el = el.child(

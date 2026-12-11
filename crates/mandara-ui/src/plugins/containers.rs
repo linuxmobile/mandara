@@ -30,7 +30,7 @@ use serde_json::{Value, json};
 
 use super::model_view as fn_view;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, EXPIRY_MARGIN, History, PILL_H_PX, PanelShape, SMALL_ICON_PX, ViewSet, alpha, empty_state, glow, meter, partner,
+    ANGLE_DOWN_DEG, EXPIRY_MARGIN, History, PILL_H_PX, PanelShape, SMALL_ICON_PX, ViewSet, alpha, empty_state, glow, meter, partner,
     readable, redraw_in, rim, sparkline,
 };
 use crate::bidi::{Bidi as _, ltr_isolate};
@@ -195,13 +195,13 @@ const STATE_GLYPH_PX: f32 = 11.0;
 /// Port chip fill.
 const PORT_FILL: (f32, f32) = (0.07, 0.055);
 /// Avatars: glyph as fractions of the side, image-hue tint (lightness,
-/// chroma) on dark and light themes, gradient alphas, and the state dot
+/// chroma) on dark and light themes, fill alpha, and the state dot
 /// (offset, side).
 const MONOGRAM_FRAC: f32 = 0.42;
 const PROJECT_GLYPH_FRAC: f32 = 0.5;
 const AVATAR_TINT_DARK: (f32, f32) = (0.78, 0.11);
 const AVATAR_TINT_LIGHT: (f32, f32) = (0.48, 0.13);
-const AVATAR_FILL: (f32, f32) = (0.2, 0.1);
+const AVATAR_FILL: f32 = 0.2;
 const STATE_DOT_OFFSET_PX: f32 = -2.0;
 const STATE_DOT_PX: f32 = 10.0;
 /// Log sheet avatar side.
@@ -861,7 +861,7 @@ fn avatar(c: &Container, side: f32, palette: &MandaraPalette) -> AnyElement {
         .size(px(side))
         .flex_none()
         .rounded(px(crate::style::radius(AVATAR_RADIUS_PX)))
-        .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, tint.with_alpha(AVATAR_FILL.0), partner(tint).with_alpha(AVATAR_FILL.1)))
+        .bg(tint.with_alpha(AVATAR_FILL).hsla())
         .flex()
         .items_center()
         .justify_center()
@@ -896,7 +896,7 @@ fn project_avatar(running: usize, side: f32, palette: &MandaraPalette) -> AnyEle
         .size(px(side))
         .flex_none()
         .rounded(px(crate::style::radius(AVATAR_RADIUS_PX)))
-        .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, accent.with_alpha(AVATAR_FILL.0), partner(accent).with_alpha(AVATAR_FILL.1)))
+        .bg(accent.with_alpha(AVATAR_FILL).hsla())
         .flex()
         .items_center()
         .justify_center()

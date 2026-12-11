@@ -33,7 +33,7 @@ use serde_json::json;
 
 use super::fn_view;
 use super::panel_fx::{
-    ANGLE_DOWN_DEG, ANGLE_RIGHT_DEG, BADGE_APP, BADGE_CPU, BADGE_MEMORY, BadgeFit, EXPIRY_MARGIN, History, PILL_H_PX, SMALL_ICON_PX, TURN_CPU, TURN_MEMORY,
+    ANGLE_DOWN_DEG, BADGE_APP, BADGE_CPU, BADGE_MEMORY, BadgeFit, EXPIRY_MARGIN, History, PILL_H_PX, SMALL_ICON_PX, TURN_CPU, TURN_MEMORY,
     ViewSet, alpha, empty_state, glow, line_chart, meter, on_pastel, partner, pastel, percent_text, readable, redraw_in, rim, shape_badge,
 };
 use super::resources::demo;
@@ -214,11 +214,9 @@ const ACTION_SHOW_EPSILON: f32 = 0.002;
 const PENDING_FILL_ALPHA: f32 = 0.06;
 const ACTION_SOFT: (f32, f32) = (0.16, 0.11);
 const ACTION_HOVER: (f32, f32) = (0.26, 0.18);
-/// Force-kill fill: darken coral by this much, never below the floor, and
-/// rotate the gradient end by this hue.
+/// Force-kill fill: darken coral by this much, never below the floor.
 const FORCE_DARKEN_L: f32 = 0.08;
 const FORCE_MIN_L: f32 = 0.3;
-const FORCE_HUE_DEG: f32 = -12.0;
 /// Glows `(alpha, blur, dy)` under force-kill and armed buttons.
 const FORCE_GLOW: (f32, f32, f32) = (0.35, 8.0, 1.0);
 const ARMED_GLOW: (f32, f32, f32) = (0.3, 8.0, 1.0);
@@ -823,7 +821,7 @@ fn action(key: Key, name: &str, pids: Vec<u32>, h: &Shared, palette: &MandaraPal
         let (glow_alpha, glow_blur, glow_dy) = FORCE_GLOW;
         return action_overlay(
             base.cursor_pointer()
-                .bg(oklab_gradient(ANGLE_RIGHT_DEG, deep, deep.rotate_hue(FORCE_HUE_DEG)))
+                .bg(deep.hsla())
                 .shadow(vec![glow(deep.with_alpha(glow_alpha), glow_blur, 0.0, glow_dy)])
                 .text_color(ink.hsla())
                 .child(icon("bolt", SMALL_ICON_PX, ink))

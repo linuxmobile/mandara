@@ -22,8 +22,6 @@ use mandara_ui::icons::icon;
 use super::{HIDDEN_PLUGINS, ISSUES_URL, LICENSE, PLUGIN_GUIDE_URL, PROJECT_URL, RELEASES_URL, SUPPORT_URL, StudioView, grid, grouped, open_link};
 use crate::tokens::*;
 
-/// Direction of the hero's accent wash, degrees.
-const WASH_ANGLE: f32 = 135.0;
 /// The brand mark on the hero (smaller on a narrow page).
 const BRAND_PX: f32 = 88.0;
 const BRAND_SMALL_PX: f32 = 64.0;
@@ -133,7 +131,7 @@ impl StudioView {
         let hero = div()
             .relative()
             .clipped_card_surface(grouped::radius(), Fill(p.surface_container, None), Vec::new(), p)
-            .child(div().absolute().inset_0().bg(mandara_core::oklab_gradient(WASH_ANGLE, p.accent_gradient_start.with_alpha(ALPHA_25), p.accent_gradient_end.with_alpha(ALPHA_5))))
+            .child(div().absolute().inset_0().bg(p.accent_gradient_start.with_alpha(ALPHA_25).hsla()))
             .child(
                 div()
                     .relative()

@@ -142,10 +142,6 @@ const EVENT_POLL: Duration = Duration::from_millis(150);
 const SAFETY_REFRESH_TICKS: u32 = 40;
 /// The hero's level rail: the OSD's own six-pixel track.
 const HERO_LEVEL_H_PX: f32 = DIM_6_PX;
-/// The OSD's level gradient runs left to right (CSS angle: 90° points right).
-const LEVEL_GRADIENT_DEG: f32 = 90.0;
-/// The OSD's speaker seat is lit from its top-leading corner.
-const CHIP_GRADIENT_DEG: f32 = 135.0;
 /// The hero's speaker seat, and the soft light under it, as the shell's OSD
 /// draws them.
 const HERO_CHIP_PX: f32 = DIM_44_PX;
@@ -157,20 +153,14 @@ const ACTION_SEAT_PX: f32 = DIM_36_PX;
 /// A mixer row's app-art seat.
 const APP_SEAT_PX: f32 = DIM_40_PX;
 
-/// The accent pair the OSD paints with: the palette's primary and its
-/// partner hue (the same pair the shell's pill uses).
-fn accent_pair(p: &MandaraPalette) -> (mandara_theme::Color, mandara_theme::Color) {
-    (p.primary, mandara_ui::plugins::panel_fx::partner(p.primary))
-}
-
-/// The OSD's level rail: a slim rounded track with an OKLab gradient fill.
+/// The OSD's level rail: a slim rounded track with a flat fill.
 /// `fraction` is the real level (`0..=1`), so the hero never shows a made-up
 /// value; a muted level greys out like the shell's pill.
 fn level_bar(fraction: f32, muted: bool, p: &MandaraPalette) -> Div {
     let fraction = fraction.clamp(0.0, 1.0);
     let track = p.on_surface.with_alpha(if p.is_dark { ALPHA_10 } else { ALPHA_8 });
-    let (from, to) = if muted { (p.on_surface_variant.with_alpha(ALPHA_40), p.on_surface_variant.with_alpha(ALPHA_28)) } else { accent_pair(p) };
-    div().w_full().h(px(HERO_LEVEL_H_PX)).rounded_full().bg(track.hsla()).when(fraction > 0.0, |el| el.child(div().h_full().w(gpui::relative(fraction)).rounded_full().bg(mandara_core::oklab_gradient(LEVEL_GRADIENT_DEG, from, to))))
+    let fill = if muted { p.on_surface_variant.with_alpha(ALPHA_40) } else { p.primary };
+    div().w_full().h(px(HERO_LEVEL_H_PX)).rounded_full().bg(track.hsla()).when(fraction > 0.0, |el| el.child(div().h_full().w(gpui::relative(fraction)).rounded_full().bg(fill.hsla())))
 }
 
 /// A block's title with its glyph seat: the M3E header over a section.
@@ -242,15 +232,13 @@ fn output_hero(mixer: Option<&Result<Mixer, String>>, cfg: &ShellConfig, p: &Man
     } else {
         "volume-high"
     };
-    let (from, to) = if muted { (p.on_surface_variant.with_alpha(ALPHA_22), p.on_surface_variant.with_alpha(ALPHA_14)) } else { accent_pair(p) };
+    let from = if muted { p.on_surface_variant.with_alpha(ALPHA_22) } else { p.primary };
     let chip_ink = if muted { p.on_surface_variant } else { p.on_primary };
-    let wash = mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.primary_container, p.primary_container.mix(p.tertiary, ALPHA_18));
     div()
         .relative()
         .overflow_hidden()
         .rounded(px(SHAPE_XL_PX))
         .bg(p.primary_container.hsla())
-        .child(div().absolute().inset_0().bg(wash))
         .child(
             div()
                 .relative()
@@ -268,7 +256,7 @@ fn output_hero(mixer: Option<&Result<Mixer, String>>, cfg: &ShellConfig, p: &Man
                                 .size(px(HERO_CHIP_PX))
                                 .flex_none()
                                 .rounded_full()
-                                .bg(mandara_core::oklab_gradient(CHIP_GRADIENT_DEG, from, to))
+                                .bg(from.hsla())
                                 .when(!muted, |el| el.shadow(vec![mandara_ui::plugins::panel_fx::glow(from.with_alpha(ALPHA_40), HERO_CHIP_GLOW_BLUR_PX, 0.0, 0.0)]))
                                 .row()
                                 .items_center()
@@ -839,9 +827,9 @@ impl StudioView {
                 Vec::new()
             }
         };
-        // The shell OSD's accent pair: the bars run primary → its partner
+        // The shell visualizer's pair: the bars run primary → its partner
         // hue through the visualizer's own OKLab tinting.
-        let (from, to) = accent_pair(p);
+        let (from, to) = (p.primary, mandara_ui::plugins::panel_fx::partner(p.primary));
         let (label, tone) = if media_off {
             (t("Off"), p.on_surface_variant)
         } else if live.is_some() {

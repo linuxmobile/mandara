@@ -94,7 +94,7 @@ fn look_mini(preset: &LauncherLookPreset, w: f32, p: &MandaraPalette) -> gpui::D
     use mandara_config::workflow::{LauncherLayout, LauncherStyle};
     let surface = p.surface_container_high;
     let line = |w: f32, c: mandara_theme::Color| div().h(px(MINI_LINE_H_PX)).w(px(w)).rounded_full().bg(c.hsla());
-    let screen = div().relative().w(px(w)).h(px(MINI_H_PX)).flex_none().rounded(px(MINI_RADIUS_PX)).overflow_hidden().bg(mandara_core::oklab_gradient(mandara_ui::plugins::panel_fx::ANGLE_RIGHT_DEG, p.surface_dim, p.surface_dim.mix(p.primary, ALPHA_8)));
+    let screen = div().relative().w(px(w)).h(px(MINI_H_PX)).flex_none().rounded(px(MINI_RADIUS_PX)).overflow_hidden().bg(p.surface_dim.hsla());
     match (preset.style, preset.layout) {
         (LauncherStyle::Beacon, _) => {
             let bar_w = w * MINI_BAR_W;
@@ -541,7 +541,7 @@ impl StudioView {
                         .h(px(USAGE_BAR_PX))
                         .rounded_full()
                         .bg(p.on_surface.with_alpha(ALPHA_8).hsla())
-                        .child(div().h_full().w(gpui::relative(frac)).rounded_full().bg(mandara_core::oklab_gradient(mandara_ui::plugins::panel_fx::ANGLE_RIGHT_DEG, accent, mandara_ui::plugins::panel_fx::partner(accent)))),
+                        .child(div().h_full().w(gpui::relative(frac)).rounded_full().bg(accent.hsla())),
                 )
                 .child(div().w(px(DIM_44_PX)).flex_none().text_end().text_size(px(TEXT_11_PX)).font_features(mandara_ui::fonts::tabular_nums()).text_color(p.on_surface_variant.hsla()).child(row.display.clone()))
         });

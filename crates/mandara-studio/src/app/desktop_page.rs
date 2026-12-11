@@ -98,10 +98,10 @@ const LABEL_INPUT: &str = "desktop-menu-custom-label";
 const COMMAND_INPUT: &str = "desktop-menu-custom-command";
 /// The preview's widest box.
 const PREVIEW_MAX_W_PX: f32 = 680.0;
-/// The preview's backdrop: OKLCH lightness of its two ends on dark and on
-/// light themes, and their chroma against the accents'.
-const BACKDROP_DARK_L: (f32, f32) = (0.36, 0.24);
-const BACKDROP_LIGHT_L: (f32, f32) = (0.74, 0.6);
+/// The preview's backdrop: OKLCH lightness on dark and on light themes,
+/// and its chroma against the accent's.
+const BACKDROP_DARK_L: f32 = 0.36;
+const BACKDROP_LIGHT_L: f32 = 0.74;
 const BACKDROP_CHROMA: f32 = 0.7;
 
 /// What the preview was built for: rebuilt when any of it changes.
@@ -268,8 +268,8 @@ impl StudioView {
         }
         // A wallpaper-like backdrop in the theme's colours, so the glass
         // reads as it will on the desktop.
-        let (l0, l1) = if p.is_dark { BACKDROP_DARK_L } else { BACKDROP_LIGHT_L };
-        let backdrop = mandara_core::oklab_gradient(mandara_ui::plugins::panel_fx::ANGLE_DIAGONAL_DEG, p.primary.with_lightness(l0).scale_chroma(BACKDROP_CHROMA), p.tertiary.with_lightness(l1).scale_chroma(BACKDROP_CHROMA));
+        let l0 = if p.is_dark { BACKDROP_DARK_L } else { BACKDROP_LIGHT_L };
+        let backdrop = p.primary.with_lightness(l0).scale_chroma(BACKDROP_CHROMA);
         let bounds = st(cx).bounds.clone();
         let track = canvas(move |b, _, _| bounds.set(b), |_, _, _, _| {}).absolute().top_0().left_0().size_full();
         if cfg.desktop.menu.style == MenuStyle::Classic {
@@ -291,7 +291,7 @@ impl StudioView {
                 .h(px(h + 2.0 * SPACE_26_PX))
                 .rounded(px(RADIUS_16_PX))
                 .overflow_hidden()
-                .bg(backdrop)
+                .bg(backdrop.hsla())
                 .row()
                 .items_center()
                 .justify_center()
@@ -318,7 +318,7 @@ impl StudioView {
             .h(px(size.1))
             .rounded(px(RADIUS_16_PX))
             .overflow_hidden()
-            .bg(backdrop)
+            .bg(backdrop.hsla())
             .child(track)
             .child(ring)
             .on_mouse_move(cx.listener(|_, e: &MouseMoveEvent, _, cx| {

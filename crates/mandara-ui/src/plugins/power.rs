@@ -47,7 +47,7 @@ use serde_json::json;
 
 use super::fn_view;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, ANGLE_RIGHT_DEG, EXPIRY_MARGIN, PARTNER_HUE_DEG, PERCENT_STEP, PanelShape, SECTION_H_PX, SMALL_ICON_PX, TINT_FILL,
+    ANGLE_DOWN_DEG, EXPIRY_MARGIN, PARTNER_HUE_DEG, PERCENT_STEP, PanelShape, SECTION_H_PX, SMALL_ICON_PX, TINT_FILL,
     ViewSet, WASH_FAINT, alpha, empty_state, glow, meter, partner, percent_text, readable, redraw_in, rim, section, switch, wash,
 };
 use crate::bidi::{Bidi as _, ltr_isolate};
@@ -200,8 +200,8 @@ const SEG_RADIUS_PX: f32 = 24.0;
 const SEG_ICON_PX: f32 = 14.0;
 const SEG_MARK_PX: f32 = 11.0;
 const SEG_INNER_GAP_PX: f32 = 6.0;
-/// How much of the profile's accent pair tints the indicator.
-const SEG_TINT: (f32, f32) = (0.14, 0.1);
+/// How much of the profile's accent tints the indicator.
+const SEG_TINT: f32 = 0.14;
 /// Hover wash on inactive segments `(dark, light)`.
 const SEG_HOVER: (f32, f32) = (0.05, 0.04);
 /// The indicator slides with this spring.
@@ -891,7 +891,7 @@ fn state_pill(d: &PowerDevice, tint: Color, palette: &MandaraPalette) -> gpui::D
 /// The battery as one designed object: a rounded well with the charge fill
 /// and the terminal nub. Fills left to right in every language, like the
 /// graph: it is a picture, not prose.
-fn battery_visual(frac: f32, (from, to): (Color, Color), palette: &MandaraPalette) -> gpui::Div {
+fn battery_visual(frac: f32, fill: Color, palette: &MandaraPalette) -> gpui::Div {
     let frac = frac.clamp(0.0, 1.0);
     let inner = BATTERY_H_PX - BATTERY_INSET_PX * 2.0;
     div()
@@ -911,7 +911,7 @@ fn battery_visual(frac: f32, (from, to): (Color, Color), palette: &MandaraPalett
                         .w(gpui::relative(frac))
                         .min_w(px(if frac > 0.0 { inner } else { 0.0 }))
                         .rounded(px(crate::style::radius(BATTERY_RADIUS_PX - BATTERY_INSET_PX)))
-                        .bg(oklab_gradient(ANGLE_RIGHT_DEG, from, to)),
+                        .bg(fill.hsla()),
                 ),
         )
         .child(
@@ -1019,7 +1019,7 @@ fn battery_hero(d: &PowerDevice, named: bool, history: Option<&(Instant, Duratio
         .children(time_line(d));
     let figure_block = div().flex().flex_col().child(figure_el).child(time);
 
-    let visual = battery_visual(frac, colors, palette);
+    let visual = battery_visual(frac, colors.0, palette);
 
     let stats = battery_stats(d, palette);
     let stats_el = (!stats.is_empty()).then(|| {
@@ -1094,7 +1094,7 @@ fn battery_hero(d: &PowerDevice, named: bool, history: Option<&(Instant, Duratio
 fn profile_switcher(profiles: &Profiles, switching: Option<&str>, slot: f32, m: &Shared, palette: &MandaraPalette) -> AnyElement {
     let n = profiles.available.len().max(1);
     let shown = switching.unwrap_or(&profiles.active);
-    let (from, to) = profile_accent(shown, palette);
+    let from = profile_accent(shown, palette).0;
     let seg_w = (MODERN_W - PAD * 2.0 - SEG_PAD * 2.0) / n as f32;
     let outer_r = crate::style::radius(SEG_RADIUS_PX);
     let inner_r = crate::style::concentric(outer_r, SEG_PAD);
@@ -1106,7 +1106,7 @@ fn profile_switcher(profiles: &Profiles, switching: Option<&str>, slot: f32, m: 
         .w(px(seg_w))
         .h(px(SEG_H - SEG_PAD * 2.0))
         .rounded(px(inner_r))
-        .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, base.mix(from, SEG_TINT.0), base.mix(to, SEG_TINT.1)))
+        .bg(base.mix(from, SEG_TINT).hsla())
         .shadow(rim(palette));
     let hover = palette.on_surface.with_alpha(alpha(SEG_HOVER, palette));
     let segments = profiles.available.iter().map(|p| {

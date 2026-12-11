@@ -601,17 +601,11 @@ impl AgentPage {
                 .child(Self::action_button("agent-pause", "pause", t("Pause downloads"), false, Action::Pause, p, cx))
                 .child(Self::action_button("agent-cancel", "close", t("Cancel download"), false, Action::Cancel, p, cx));
         }
-        let wash = mandara_core::oklab_gradient(
-            M3_HERO_GRADIENT_DEG,
-            p.primary_container,
-            p.primary_container.mix(p.tertiary, ALPHA_18),
-        );
         div()
             .relative()
             .overflow_hidden()
             .rounded(px(SHAPE_XL_PX))
             .bg(p.primary_container.hsla())
-            .child(div().absolute().inset_0().bg(wash))
             .child(
                 div()
                     .relative()

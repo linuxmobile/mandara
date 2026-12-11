@@ -446,7 +446,6 @@ fn privacy_indicators(cfg: &ShellConfig, p: &MandaraPalette, stack: bool) -> Any
 /// The hero: the shield, what the indicators do, and each device's state and
 /// ignored-app count, from the real config.
 fn privacy_hero(cfg: &ShellConfig, p: &MandaraPalette) -> AnyElement {
-    let wash = mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.primary_container, p.primary_container.mix(p.tertiary, ALPHA_18));
     let segments = Device::ALL.into_iter().map(|device| device_segment(device, cfg, p));
     div()
         .w_full()
@@ -455,7 +454,6 @@ fn privacy_hero(cfg: &ShellConfig, p: &MandaraPalette) -> AnyElement {
         .overflow_hidden()
         .rounded(px(SHAPE_XL_PX))
         .bg(p.primary_container.hsla())
-        .child(div().absolute().inset_0().bg(wash))
         .child(
             div()
                 .relative()

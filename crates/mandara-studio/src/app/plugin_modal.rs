@@ -116,11 +116,10 @@ const EXIT_STIFFNESS: f32 = 520.0;
 /// Scrim opacity when fully open (light themes get a softer dim).
 const SCRIM_DARK: f32 = 0.62;
 const SCRIM_LIGHT: f32 = 0.42;
-/// The scrim is a deep shade of the theme's primary hue (OKLCH lightness
-/// at the top and bottom, and the share of its chroma kept), so dimming
-/// tints instead of graying out.
+/// The scrim is a deep shade of the theme's primary hue (its OKLCH
+/// lightness, and the share of its chroma kept), so dimming tints instead
+/// of graying out.
 const SCRIM_TOP_LIGHTNESS: f32 = 0.2;
-const SCRIM_BOTTOM_LIGHTNESS: f32 = 0.1;
 const SCRIM_CHROMA: f32 = 0.35;
 /// The card rises this far and grows from this fraction of its width.
 const RISE_PX: f32 = 22.0;
@@ -140,9 +139,8 @@ const CARD_SHADOW_ALPHA: f32 = 0.38;
 const CARD_SHADOW_Y: f32 = 24.0;
 const CARD_SHADOW_BLUR: f32 = 60.0;
 const CARD_SHADOW_INSET: f32 = 8.0;
-/// Gradient angles: top-to-bottom and the diagonal of covers.
+/// Gradient angle: top-to-bottom (the art melts into the page below it).
 const GRADIENT_VERTICAL_DEG: f32 = 180.0;
-const GRADIENT_DIAGONAL_DEG: f32 = 135.0;
 /// Artwork tile corner radius, as a fraction of its side.
 const TILE_RADIUS: f32 = 0.3;
 /// The hero tile's drop shadow: offset, blur and inward spread.
@@ -884,10 +882,7 @@ impl StudioView {
                 .justify_center()
                 .when_some(focus, |el, f| el.track_focus(&f))
                 // A heavy, tinted dim stands in for backdrop blur.
-                .bg({
-                    let shade = |l: f32| p.primary.with_lightness(l).scale_chroma(SCRIM_CHROMA).with_alpha(scrim_alpha);
-                    mandara_core::oklab_gradient(GRADIENT_VERTICAL_DEG, shade(SCRIM_TOP_LIGHTNESS), shade(SCRIM_BOTTOM_LIGHTNESS))
-                })
+                .bg(p.primary.with_lightness(SCRIM_TOP_LIGHTNESS).scale_chroma(SCRIM_CHROMA).with_alpha(scrim_alpha).hsla())
                 .occlude()
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.close_plugin(cx)))
                 .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, _, cx| match e.keystroke.key.as_str() {
@@ -927,7 +922,7 @@ impl StudioView {
         let has_settings = has_settings(m);
 
         // ── Hero ────────────────────────────────────────────────────────
-        let wash = || div().size_full().bg(mandara_core::oklab_gradient(GRADIENT_DIAGONAL_DEG, p.primary.with_alpha(ALPHA_45), p.tertiary.with_alpha(ALPHA_30))).into_any_element();
+        let wash = || div().size_full().bg(p.primary.with_alpha(ALPHA_45).hsla()).into_any_element();
         let backdrop = store::art_box(art.clone(), width, PRODUCT_HERO_H, scale, store::Detail::Ambient, wash());
         let get = self.get_button("modal", m, enabled, store::ButtonSize::Large, cfg, p, cx);
         let settings_btn = has_settings.then(|| {
@@ -1363,16 +1358,6 @@ impl StudioView {
             .overflow_hidden()
             .rounded(px(SHAPE_XL_PX))
             .bg(p.primary_container.hsla())
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(mandara_core::oklab_gradient(
-                        M3_HERO_GRADIENT_DEG,
-                        p.primary_container,
-                        p.primary_container.mix(p.tertiary, ALPHA_18),
-                    )),
-            )
             .child(
                 div()
                     .relative()

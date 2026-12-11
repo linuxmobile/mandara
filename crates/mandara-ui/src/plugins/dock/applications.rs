@@ -28,7 +28,7 @@ use std::time::Duration;
 use gpui::layer_shell::KeyboardInteractivity;
 use gpui::{
     AnyElement, App, AppContext as _, Context, DragMoveEvent, Entity, ExternalPaths, FocusHandle, FontWeight, Global, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, ParentElement, Render, ScrollStrategy, SharedString, StatefulInteractiveElement, Styled,
-    UniformListScrollHandle, Window, WindowHandle, div, linear_color_stop, linear_gradient, prelude::FluentBuilder as _, px, uniform_list,
+    UniformListScrollHandle, Window, WindowHandle, div, prelude::FluentBuilder as _, px, uniform_list,
 };
 use mandara_config::dock::{AppsOrder, AppsView};
 use mandara_config::workflow::DockPosition;
@@ -110,7 +110,6 @@ const FOLDER_FRONT: (f32, f32, f32, f32) = (0.06, 0.30, 0.88, 0.58);
 const FOLDER_RADIUS: f32 = 0.12;
 const FOLDER_GLYPH: f32 = 0.34;
 const FOLDER_BACK_MIX: f32 = 0.38;
-const FOLDER_SHEEN: f32 = 0.10;
 
 // ── Categories ───────────────────────────────────────────────────────────
 
@@ -811,13 +810,12 @@ fn new_apps(apps: &[DesktopApp], cx: &App) -> Vec<String> {
 // ── Dock tile ────────────────────────────────────────────────────────────
 
 /// The Applications folder icon: a theme-tinted folder (back sheet with
-/// its tab, a lighter gradient front) wearing the apps glyph.
+/// its tab, a flat front) wearing the apps glyph.
 pub fn folder_tile(size: f32, palette: &MandaraPalette) -> AnyElement {
     // A tonal folder: the back sheet a quiet surface tone, the front the
     // panel's strong tone with the accent glyph on it.
     let accent = readable(palette.primary, palette);
     let back = palette.surface_container_high.mix(palette.primary_container, FOLDER_BACK_MIX);
-    let front_top = palette.primary_container.lighten(FOLDER_SHEEN);
     let glyph = accent;
     let r = crate::style::radius(size * FOLDER_RADIUS);
     let rect = |(x, y, w, h): (f32, f32, f32, f32)| div().absolute().left(px(size * x)).top(px(size * y)).w(px(size * w)).h(px(size * h));
@@ -830,7 +828,7 @@ pub fn folder_tile(size: f32, palette: &MandaraPalette) -> AnyElement {
         .child(
             rect(FOLDER_FRONT)
                 .rounded(px(r))
-                .bg(linear_gradient(180.0, linear_color_stop(front_top.hsla(), 0.0), linear_color_stop(palette.primary_container.hsla(), 1.0)))
+                .bg(palette.primary_container.hsla())
                 .shadow(rim(palette))
                 .flex()
                 .items_center()

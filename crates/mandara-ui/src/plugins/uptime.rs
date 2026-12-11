@@ -23,7 +23,7 @@ use gpui::{
     Animation, AnimationExt as _, AnyElement, App, AsyncApp, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div,
     prelude::FluentBuilder as _, px, size,
 };
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::uptime::{self as up, Check, Health, Probe, Results};
@@ -33,7 +33,7 @@ use serde_json::{Value, json};
 use super::extras::caption;
 use super::fn_view;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, EXPIRY_MARGIN, SECTION_H_PX, SMALL_ICON_PX, ViewSet, alpha, duration_short, empty_state, glow, partner, readable, redraw_in, rim, section,
+    EXPIRY_MARGIN, SECTION_H_PX, SMALL_ICON_PX, ViewSet, alpha, duration_short, empty_state, glow, readable, redraw_in, rim, section,
 };
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
@@ -86,8 +86,6 @@ const HERO_PILL_FILL: (f32, f32) = (0.18, 0.14);
 const HERO_COUNT_PX: f32 = 20.0;
 const HERO_COUNT_GAP: f32 = tokens::SM;
 const HERO_FILL: (f32, f32) = (0.22, 0.10);
-/// Gradient partners fade to this share of the accent's alpha.
-const PARTNER_FADE: f32 = 0.3;
 /// A zero count is present but quiet.
 const ZERO_ALPHA: f32 = 0.55;
 const HERO_H: f32 = HERO_PAD * 2.0 + HERO_PILL_H + HERO_GAP + line(HERO_COUNT_PX) + line(text::LABEL) + HERO_GAP + line(text::CAPTION);
@@ -574,7 +572,7 @@ fn hero(m: &Mon, palette: &MandaraPalette) -> AnyElement {
     ];
     card_at(CARD_RADIUS, palette.surface_container_low, palette)
         .p(px(HERO_PAD))
-        .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, tint.with_alpha(alpha(HERO_FILL, palette)), partner(tint).with_alpha(alpha(HERO_FILL, palette) * PARTNER_FADE)))
+        .bg(tint.with_alpha(alpha(HERO_FILL, palette)).hsla())
         .flex()
         .flex_col()
         .gap(px(HERO_GAP))

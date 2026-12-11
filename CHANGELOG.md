@@ -42,6 +42,12 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   their content into calm tonal cards without divider lines, seat their
   icons, use connected pill groups and name every state in words as well as
   colour. Every setting, action and shortcut is kept.
+- **Panel heroes and tiles lose their gradient sheen.** The headers,
+  heroes, icon seats, avatars and progress fills that still blended two
+  colours now sit on one flat tonal fill, so every panel reads as the
+  same Material 3 Expressive surface. Studio's heroes, previews and
+  cards, the OSD pill and its level bar follow the same rule. Nothing
+  about what they show changes.
 - **The bar and dock now-playing items are one compact pill.** Round album
   art and previous, play / pause and next transport sit on a single plain
   pill in the bar and at the dock's end, with a smooth wave of the live

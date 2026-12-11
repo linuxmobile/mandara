@@ -16,7 +16,6 @@ use serde_json::json;
 use super::domain_view;
 use crate::hub::Domains;
 use crate::progress_fill as fill;
-use super::panel_fx::ANGLE_DIAGONAL_DEG;
 use crate::fonts::fonts;
 use crate::hub::hub;
 use crate::icons::icon;
@@ -46,7 +45,8 @@ const BADGE_TEXT_PX: f32 = 10.5;
 const HERO_RADIUS_PX: f32 = 18.0;
 const HERO_PAD_PX: f32 = 16.0;
 const HERO_GAP_PX: f32 = 14.0;
-const HERO_FILL: (f32, f32) = (0.22, 0.14);
+/// Hero fill: the primary at this alpha on the panel surface.
+const HERO_FILL: f32 = 0.22;
 const HERO_BADGE_PX: f32 = 54.0;
 const HERO_BADGE_RADIUS_PX: f32 = 16.0;
 const HERO_BADGE_TEXT_PX: f32 = 20.0;
@@ -208,7 +208,7 @@ pub fn register(r: &mut PluginRegistry) {
                         .flex()
                         .items_center()
                         .gap(px(HERO_GAP_PX))
-                        .bg(mandara_core::oklab_gradient(ANGLE_DIAGONAL_DEG, palette.primary.with_alpha(HERO_FILL.0), palette.tertiary.with_alpha(HERO_FILL.1)))
+                        .bg(palette.primary.with_alpha(HERO_FILL).hsla())
                         .child(
                             div()
                                 .size(px(HERO_BADGE_PX))

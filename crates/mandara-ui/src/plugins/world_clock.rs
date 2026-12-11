@@ -25,7 +25,7 @@ use gpui::{
     ParentElement, Pixels, SharedString, StatefulInteractiveElement, Styled, Task, Window, canvas, div, prelude::FluentBuilder as _, px, size,
 };
 use mandara_config::ShellConfig;
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{Lang, t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::world_clock::{self as wc, Daylight, Place, Sky};
@@ -35,7 +35,7 @@ use serde_json::json;
 use super::extras::{CONTROL_H, caption, search_box};
 use super::fn_view;
 use super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, ANGLE_RIGHT_DEG, HEADER_H, SECTION_H_PX, ViewSet, WASH_SOFT, chip, empty_state, glow, partner, pill_button, readable, redraw_in,
+    HEADER_H, SECTION_H_PX, ViewSet, WASH_SOFT, chip, empty_state, glow, pill_button, readable, redraw_in,
     rim, section, wash,
 };
 use crate::bidi::{Bidi as _, ltr_isolate};
@@ -88,11 +88,11 @@ const INNER_RADIUS_PX: f32 = tokens::MD + 2.0;
 /// fills.
 const HEADER_SEAT_PX: f32 = 36.0;
 const SEAT_GLYPH_SHARE: f32 = 0.5;
-/// Sky glyph tile: side, radius, glyph size and gradient alphas.
+/// Sky glyph tile: side, radius, glyph size and fill alpha.
 const SKY_TILE_PX: f32 = 36.0;
 const SKY_TILE_RADIUS_PX: f32 = tokens::MD;
 const SKY_GLYPH_PX: f32 = 18.0;
-const SKY_TILE_FILL: (f32, f32) = (0.20, 0.08);
+const SKY_TILE_FILL: f32 = 0.20;
 /// The city clock: size, line height, meridiem size / baseline nudge and the
 /// gap between them.
 const CLOCK_PX: f32 = 22.0;
@@ -538,7 +538,7 @@ fn sky_glyph(sky: Option<Sky>, palette: &MandaraPalette) -> AnyElement {
         .size(px(SKY_TILE_PX))
         .flex_none()
         .rounded(px(crate::style::radius(SKY_TILE_RADIUS_PX)))
-        .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, tint.with_alpha(SKY_TILE_FILL.0), partner(tint).with_alpha(SKY_TILE_FILL.1)))
+        .bg(tint.with_alpha(SKY_TILE_FILL).hsla())
         .flex()
         .items_center()
         .justify_center()
@@ -748,7 +748,7 @@ fn hero_planner(
                 .left(gpui::relative(lo))
                 .w(gpui::relative(hi - lo))
                 .rounded_full()
-                .bg(oklab_gradient(ANGLE_RIGHT_DEG, accent.with_alpha(BAND_ALPHA), partner(accent).with_alpha(BAND_ALPHA))),
+                .bg(accent.with_alpha(BAND_ALPHA).hsla()),
         )
         .child(
             div()

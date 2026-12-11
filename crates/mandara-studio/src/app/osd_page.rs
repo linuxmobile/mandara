@@ -34,8 +34,6 @@ const PREVIEW_SEAT_PX: f32 = DIM_36_PX;
 const PREVIEW_LEVEL: f32 = 0.6;
 /// `/osd/scale`'s slider range: a hand-edited config can't overflow the hero.
 const PREVIEW_SCALE: (f32, f32) = (0.6, 1.8);
-/// The level bar's gradient runs left to right (CSS angle: 90° points right).
-const LEVEL_GRADIENT_DEG: f32 = 90.0;
 /// Percent per whole, for the drawn value.
 const PERCENT: f32 = 100.0;
 /// The soft light under the icon seat, as the shell's OSD draws it.
@@ -45,25 +43,18 @@ const CHIP_GLOW_BLUR_PX: f32 = 6.0;
 const STAGE_PAD_Y_PX: f32 = SPACE_24_PX;
 const STAGE_PAD_X_PX: f32 = SPACE_16_PX;
 
-/// The accent pair the OSD paints with: the palette's primary and its
-/// partner hue (the same pair the shell's pill uses).
-fn accent_pair(p: &MandaraPalette) -> (mandara_theme::Color, mandara_theme::Color) {
-    (p.primary, mandara_ui::plugins::panel_fx::partner(p.primary))
-}
-
-/// A slim level track with an OKLab fill, the bar the OSD draws for volume.
+/// A slim level track with a flat fill, the bar the OSD draws for volume.
 fn level_bar(s: f32, p: &MandaraPalette) -> Div {
     let track = p.on_surface.with_alpha(ALPHA_12);
-    let (from, to) = accent_pair(p);
     div()
         .w_full()
         .h(px(DIM_5_PX * s))
         .rounded_full()
         .bg(track.hsla())
-        .child(div().h_full().w(gpui::relative(PREVIEW_LEVEL)).rounded_full().bg(mandara_core::oklab_gradient(LEVEL_GRADIENT_DEG, from, to)))
+        .child(div().h_full().w(gpui::relative(PREVIEW_LEVEL)).rounded_full().bg(p.primary.hsla()))
 }
 
-/// The OSD pill as it looks now: gradient speaker seat with its soft light,
+/// The OSD pill as it looks now: flat speaker seat with its soft light,
 /// title, tabular value and level bar, sized by `/osd/scale`, its background
 /// as opaque as `/osd/opacity`, the value only with `/osd/show_value`.
 /// Dimmed while `/general/osd` is off.
@@ -71,7 +62,7 @@ fn preview_pill(cfg: &ShellConfig, on: bool, p: &MandaraPalette) -> Div {
     let s = cfg.osd.scale.clamp(PREVIEW_SCALE.0, PREVIEW_SCALE.1);
     let opacity = cfg.osd.opacity.clamp(0.0, 1.0);
     let value = format!("{}%", (PREVIEW_LEVEL * PERCENT).round() as i32);
-    let (from, to) = accent_pair(p);
+    let from = p.primary;
     div()
         .w(px(PREVIEW_W_PX * s))
         .max_w_full()
@@ -92,7 +83,7 @@ fn preview_pill(cfg: &ShellConfig, on: bool, p: &MandaraPalette) -> Div {
                 .size(px(PREVIEW_SEAT_PX * s))
                 .flex_none()
                 .rounded_full()
-                .bg(mandara_core::oklab_gradient(LEVEL_GRADIENT_DEG, from, to))
+                .bg(from.hsla())
                 .shadow(vec![mandara_ui::plugins::panel_fx::glow(from.with_alpha(ALPHA_40), CHIP_GLOW_BLUR_PX, 0.0, 0.0)])
                 .row()
                 .items_center()
@@ -136,7 +127,7 @@ fn stage(cfg: &ShellConfig, on: bool, p: &MandaraPalette) -> Div {
     div()
         .w_full()
         .rounded(px(SHAPE_LG_PX))
-        .bg(mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.surface_dim, p.surface_dim.mix(p.primary, ALPHA_8)))
+        .bg(p.surface_dim.hsla())
         .px(px(STAGE_PAD_X_PX))
         .py(px(STAGE_PAD_Y_PX))
         .row()

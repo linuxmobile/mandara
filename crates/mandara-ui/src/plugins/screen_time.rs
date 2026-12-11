@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use chrono::{Datelike, Local, NaiveDate};
 use gpui::{AnyElement, App, AppContext as _, Div, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::FluentBuilder as _, px, size};
 use mandara_config::workflow::ScreenTimeConfig;
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::toplevels::ToplevelCommand;
@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::fn_view;
-use super::panel_fx::{ANGLE_DOWN_DEG, SECTION_H_PX, SMALL_ICON_PX, WASH_FAINT, empty_state, meter, partner, readable, rim, section, wash};
+use super::panel_fx::{SECTION_H_PX, SMALL_ICON_PX, WASH_FAINT, empty_state, meter, partner, readable, rim, section, wash};
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
@@ -100,6 +100,8 @@ const COLUMN_GAP: f32 = 4.0;
 const CHART_TRACK_H: f32 = CHART_H - DAY_VALUE_H - DAY_LABEL_H - COLUMN_GAP * 2.0;
 const BAR_W: f32 = 20.0;
 const BAR_RADIUS: f32 = 6.0;
+/// A past day's bar: the accent at this alpha; today is the solid accent.
+const BAR_REST_ALPHA: f32 = 0.4;
 /// The chart well: the plot plus an 8 px inset.
 const CHART_INSET: f32 = 8.0;
 const CHART_WELL_H: f32 = CHART_H + CHART_INSET * 2.0;
@@ -524,7 +526,7 @@ fn week_chart(days: &[(NaiveDate, u64)], today: NaiveDate, palette: &MandaraPale
         let frac = *secs as f32 / max as f32;
         let h = if *secs == 0 { 0.0 } else { (frac * CHART_TRACK_H).max(MIN_BAR_PX) };
         let is_today = *d == today;
-        let (from, to) = if is_today { (partner(accent), accent) } else { (accent.with_alpha(0.4), accent.with_alpha(0.65)) };
+        let fill = if is_today { accent } else { accent.with_alpha(BAR_REST_ALPHA) };
         div()
             .flex_1()
             .h_full()
@@ -550,7 +552,7 @@ fn week_chart(days: &[(NaiveDate, u64)], today: NaiveDate, palette: &MandaraPale
                     .flex()
                     .flex_col()
                     .justify_end()
-                    .child(div().w_full().h(px(h)).rounded(px(crate::style::radius(BAR_RADIUS))).bg(oklab_gradient(ANGLE_DOWN_DEG, from, to))),
+                    .child(div().w_full().h(px(h)).rounded(px(crate::style::radius(BAR_RADIUS))).bg(fill.hsla())),
             )
             .child(day_label(*d, is_today, accent, palette))
     });

@@ -22,7 +22,7 @@ use gpui::{
     AnyElement, App, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, StatefulInteractiveElement as _, Styled, Window, div,
     prelude::FluentBuilder as _, px,
 };
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry};
 use mandara_services::boot::detect::{self, Detection, Loader};
@@ -381,11 +381,9 @@ const ROW_H: f32 = 48.0;
 const ROW_SEAT: f32 = 36.0;
 const ROW_GAP: f32 = tokens::SM;
 
-/// The preview screen inside the hero card: its height, padding, and the
-/// angle of the tonal gradient that stands for the screen.
+/// The preview screen inside the hero card: its height and padding.
 const SCREEN_H: f32 = 136.0;
 const SCREEN_PAD: f32 = tokens::LG;
-const SCREEN_ANGLE_DEG: f32 = 180.0;
 /// The stage's text leading: tight, so the boot screen stays one calm block.
 const STAGE_LEADING: f32 = 1.2;
 /// The waiting dots under the preview: their size, gap, count and the alpha
@@ -633,7 +631,7 @@ fn ready_body(boot: &Boot, palette: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
-/// The screen the preview is drawn on: a tonal gradient with the stage's own
+/// The screen the preview is drawn on: one tonal fill with the stage's own
 /// padding, so both states share one silhouette.
 fn screen_shell(palette: &MandaraPalette) -> Div {
     div()
@@ -643,7 +641,7 @@ fn screen_shell(palette: &MandaraPalette) -> Div {
         .p(px(SCREEN_PAD))
         .flex()
         .flex_col()
-        .bg(oklab_gradient(SCREEN_ANGLE_DEG, palette.surface_dim, palette.surface_base))
+        .bg(palette.surface_dim.hsla())
 }
 
 /// The stage's top line: a Preview chip and, when known, the screen's size.

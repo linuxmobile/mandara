@@ -634,17 +634,11 @@ impl StudioView {
                     cx.notify();
                 }))
         });
-        let wash = mandara_core::oklab_gradient(
-            M3_HERO_GRADIENT_DEG,
-            p.primary_container,
-            p.primary_container.mix(p.tertiary, ALPHA_18),
-        );
         div()
             .relative()
             .overflow_hidden()
             .rounded(px(HERO_RADIUS_PX))
             .bg(p.primary_container.hsla())
-            .child(div().absolute().inset_0().bg(wash))
             .child(
                 div()
                     .relative()

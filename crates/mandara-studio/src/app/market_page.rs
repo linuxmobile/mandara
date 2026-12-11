@@ -605,13 +605,11 @@ impl StudioView {
     pub(super) fn marketplace(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         self.market_prime(cx);
         self.market_local_prime(cx);
-        let wash = mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.primary_container, p.primary_container.mix(p.tertiary, ALPHA_18));
         let hero = div()
             .relative()
             .overflow_hidden()
             .rounded(px(SHAPE_XL_PX))
             .bg(p.primary_container.hsla())
-            .child(div().absolute().inset_0().bg(wash))
             .child(
                 div()
                     .relative()

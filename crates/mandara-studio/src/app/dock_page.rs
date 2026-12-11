@@ -255,7 +255,7 @@ fn preview(d: &DockConfig, launcher_icon: &str, p: &MandaraPalette, window: &Win
     div()
         .h(px(thickness + PREVIEW_HEADROOM_PX + d.margin))
         .rounded(px(RADIUS_16_PX))
-        .bg(mandara_core::oklab_gradient(mandara_ui::plugins::panel_fx::ANGLE_DIAGONAL_DEG, p.primary_container.with_alpha(ALPHA_30), p.tertiary.with_alpha(ALPHA_20)))
+        .bg(p.primary_container.with_alpha(ALPHA_30).hsla())
         .row()
         .items_end()
         .justify_center()

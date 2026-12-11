@@ -84,7 +84,7 @@ impl StudioView {
             .flex_none()
             .rounded(px(RADIUS_14_PX))
             .clip_rounded()
-            .bg(mandara_core::oklab_gradient(M3_HERO_GRADIENT_DEG, p.surface_dim, p.surface_dim.mix(p.primary, ALPHA_8)));
+            .bg(p.surface_dim.hsla());
         if cfg.bar.position.is_vertical() {
             let x = if cfg.bar.position == BarPosition::Left { 0.0 } else { width - BAR };
             map = map.child(div().absolute().left(px(x)).top_0().w(px(BAR)).h_full().bg(p.primary.with_alpha(ALPHA_30).hsla()));

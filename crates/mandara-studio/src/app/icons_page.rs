@@ -58,7 +58,6 @@ const STRIP_ICONS: usize = 6;
 const HERO_ICON_PX: f32 = DIM_44_PX;
 /// Preview icons are looked up for this device size (sharp at 2×).
 const LOOKUP_PX: u32 = 64;
-const DIAGONAL_DEG: f32 = 135.0;
 /// How much a theme's folder colour tints its strip.
 const STRIP_TINT: f32 = 0.18;
 /// Tone filter chips.
@@ -176,7 +175,7 @@ fn strip_bg(p: &MandaraPalette, tint: Option<Color>, dark: bool) -> gpui::Backgr
     // as they are meant to be seen.
     let base = if dark { p.surface_dim.mix(Color::from_rgba8(0, 0, 0, u8::MAX), 0.35) } else { p.surface_container_high.mix(Color::from_rgba8(u8::MAX, u8::MAX, u8::MAX, u8::MAX), 0.35) };
     match tint {
-        Some(tint) => mandara_core::oklab_gradient(DIAGONAL_DEG, base, base.mix(tint, STRIP_TINT)),
+        Some(tint) => base.mix(tint, STRIP_TINT).hsla().into(),
         None => base.hsla().into(),
     }
 }
@@ -453,7 +452,7 @@ impl StudioView {
         let tint = shown.as_deref().and_then(icons::catalog::by_theme_name).map(|(t, _)| rgb(t.swatch)).unwrap_or(p.primary);
         div()
             .rounded(px(RADIUS_22_PX))
-            .bg(mandara_core::oklab_gradient(DIAGONAL_DEG, p.surface_container, p.surface_container.mix(tint, ALPHA_25)))
+            .bg(p.surface_container.mix(tint, ALPHA_25).hsla())
             .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
             .p(px(SPACE_16_PX))
             .row()
@@ -551,7 +550,7 @@ impl StudioView {
                 .child(div().size(px(DIM_40_PX)).rounded(px(RADIUS_12_PX)).bg(tint.hsla()).row().items_center().justify_center().child(icon("folder", ICON_17_PX, tint.best_on(Color::from_rgba8(u8::MAX, u8::MAX, u8::MAX, u8::MAX), Color::from_rgba8(0, 0, 0, u8::MAX)))))
                 .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Preview after download")))
         };
-        let strip = div().h(px(STRIP_H_PX)).rounded(px(RADIUS_16_PX)).bg(if installed { strip_bg(p, Some(tint), variant.dark) } else { mandara_core::oklab_gradient(DIAGONAL_DEG, p.surface_container_high, p.surface_container_high.mix(tint, STRIP_TINT)) }).overflow_hidden().relative().child(strip_inner.size_full()).when(state == CardState::Active, |el| el.child(active_badge(p)));
+        let strip = div().h(px(STRIP_H_PX)).rounded(px(RADIUS_16_PX)).bg(strip_bg(p, Some(tint), variant.dark)).overflow_hidden().relative().child(strip_inner.size_full()).when(state == CardState::Active, |el| el.child(active_badge(p)));
 
         // Variants as small chips (a dark dot marks variants for dark panels).
         let rtl = mandara_i18n::language().is_rtl();

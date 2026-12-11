@@ -376,9 +376,6 @@ const CHOICE_MAX_W_PX: f32 = DIM_420_PX;
 const CHOICE_LABEL_ROOM_PX: f32 = DIM_150_PX;
 /// Slider steps at least this coarse show one decimal.
 const ONE_DECIMAL_STEP: f32 = 0.1;
-/// Theme swatches: gradient angle and the accent's lightness.
-const SWATCH_GRADIENT_DEG: f32 = 135.0;
-const SWATCH_ACCENT_LIGHTNESS: f32 = 0.45;
 /// The page's choice control: M3 filter chips, 32 px tall.
 const PAGE_CHOICE: ChoiceStyle = ChoiceStyle { pad_x: M3_CHIP_PAD_X_PX, text_px: TEXT_12_5_PX, pill_h: M3_CHIP_H_PX, ..GREETER_CHOICE };
 /// A slider's readout pill keeps a steady width so the track never shifts.
@@ -1244,7 +1241,7 @@ impl GreeterPage {
                         div()
                             .h(px(swatch_h))
                             .rounded(px(RADIUS_10_PX))
-                            .bg(mandara_core::oklab_gradient(SWATCH_GRADIENT_DEG, pal.surface_dim, pal.primary.with_lightness(SWATCH_ACCENT_LIGHTNESS)))
+                            .bg(pal.surface_dim.hsla())
                             .row()
                             .items_end()
                             .gap(px(SPACE_4_PX))

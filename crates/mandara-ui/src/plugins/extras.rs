@@ -14,7 +14,7 @@ use gpui::{
 use mandara_core::ToGpui;
 use mandara_theme::{Color, MandaraPalette};
 
-use super::panel_fx::{ANGLE_DIAGONAL_DEG, EXPIRY_MARGIN, SMALL_ICON_PX, WASH_SOFT, glow, readable, redraw_in, wash};
+use super::panel_fx::{EXPIRY_MARGIN, SMALL_ICON_PX, WASH_SOFT, glow, readable, redraw_in, wash};
 use crate::icons::icon;
 use crate::kit::{icon_button, text};
 use crate::text_field::TextField;
@@ -67,10 +67,10 @@ const DEGREES: u32 = 360;
 /// OKLCH lightness / chroma of name colours.
 const NAME_L: f32 = 0.7;
 const NAME_C: f32 = 0.13;
-/// Monogram radius and text size as fractions of its side; fill alphas.
+/// Monogram radius and text size as fractions of its side; fill alpha.
 const MONOGRAM_RADIUS_FRAC: f32 = 0.32;
 const MONOGRAM_TEXT_FRAC: f32 = 0.38;
-const MONOGRAM_FILL: (f32, f32) = (0.26, 0.14);
+const MONOGRAM_FILL: f32 = 0.26;
 
 // Caption.
 const CAPTION_PX: f32 = 10.5;
@@ -320,13 +320,13 @@ pub fn name_color(name: &str, palette: &MandaraPalette) -> Color {
     readable(Color::oklch(NAME_L, NAME_C, hue as f32), palette)
 }
 
-/// A rounded-square monogram (initials on a tinted gradient).
+/// A rounded-square monogram (initials on a flat tint).
 pub fn monogram(initials: &str, tint: Color, side: f32) -> AnyElement {
     div()
         .size(px(side))
         .flex_none()
         .rounded(px(crate::style::radius(side * MONOGRAM_RADIUS_FRAC)))
-        .bg(mandara_core::oklab_gradient(ANGLE_DIAGONAL_DEG, tint.with_alpha(MONOGRAM_FILL.0), super::panel_fx::partner(tint).with_alpha(MONOGRAM_FILL.1)))
+        .bg(tint.with_alpha(MONOGRAM_FILL).hsla())
         .flex()
         .items_center()
         .justify_center()

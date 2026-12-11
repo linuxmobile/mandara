@@ -43,7 +43,7 @@ pub const MIN_INNER_RADIUS_PX: f32 = 8.0;
 pub const SECTION_H_PX: f32 = 18.0;
 /// Height of [`header`].
 pub const HEADER_H: f32 = 38.0;
-/// Side of the gradient icon chip in a panel [`header`].
+/// Side of the tonal icon chip in a panel [`header`].
 pub const HEADER_CHIP_PX: f32 = 36.0;
 /// Header icon chip corner radius as a fraction of its side.
 const ICON_CHIP_RADIUS_FRAC: f32 = 0.34;
@@ -437,10 +437,9 @@ const INK_LIGHT_L: f32 = 0.9;
 const INK_SHADOW_L: f32 = 0.08;
 const INK_CHROMA: f32 = 0.03;
 
-/// The fill a glass card starts from at its top (a speech bubble's tail
-/// continues it).
+/// The fill a glass card is drawn in (a speech bubble's tail continues it).
 pub fn glass_card_top(palette: &MandaraPalette) -> Color {
-    let (top, _) = if palette.is_dark { SHEEN_DARK } else { SHEEN_LIGHT };
+    let top = if palette.is_dark { SHEEN_DARK } else { SHEEN_LIGHT };
     palette.surface_container.lighten(top)
 }
 
@@ -545,10 +544,10 @@ pub fn elevation_scaled(palette: &MandaraPalette, progress: f32, strength: f32) 
     ]
 }
 
-/// Vertical sheen of a glass card: `(top lift, bottom drop)` in OKLCH
-/// lightness on dark and on light themes.
-const SHEEN_DARK: (f32, f32) = (0.018, -0.008);
-const SHEEN_LIGHT: (f32, f32) = (0.012, -0.006);
+/// A glass card's tonal lift over `surface_container`, in OKLCH
+/// lightness, on dark and on light themes.
+const SHEEN_DARK: f32 = 0.018;
+const SHEEN_LIGHT: f32 = 0.012;
 /// Gradient angle (degrees) for top → bottom fills.
 pub const ANGLE_DOWN_DEG: f32 = 180.0;
 /// Gradient angle (degrees) for left → right fills.
@@ -558,15 +557,14 @@ pub const HALF_TURN_DEG: f32 = 180.0;
 /// Gradient angle (degrees) for diagonal fills.
 pub const ANGLE_DIAGONAL_DEG: f32 = 135.0;
 
-/// A chromatic-glass card: tonal container fill with a faint vertical sheen
-/// and the specular rim.
+/// A chromatic-glass card: one tonal container fill and the specular rim.
 pub fn glass_card(palette: &MandaraPalette) -> Div {
     let base = palette.surface_container;
-    let (top, bottom) = if palette.is_dark { SHEEN_DARK } else { SHEEN_LIGHT };
+    let top = if palette.is_dark { SHEEN_DARK } else { SHEEN_LIGHT };
     // Children (art, hover fills, bands) are clipped to the rounded corners.
     // Shaped and lifted in the card designs of Themes → Components.
     use crate::components::surfaces::{CardSurface as _, Fill};
-    div().clipped_card_surface(crate::style::radius(CARD_RADIUS_PX), Fill(base.lighten(top), Some(base.lighten(bottom))), rim(palette), palette)
+    div().clipped_card_surface(crate::style::radius(CARD_RADIUS_PX), Fill(base.lighten(top), None), rim(palette), palette)
 }
 
 /// A soft coloured glow behind an element (SDF shadow, no hard edge).
@@ -940,16 +938,16 @@ pub fn dot_ring(frac: f32, diameter: f32, count: usize, dot: f32, from: Color, t
 
 // ── Shared panel components ──────────────────────────────────────────────
 
-/// Icon chip gradient alphas `(accent, partner)`.
-const ICON_CHIP_FILL: (f32, f32) = (0.22, 0.12);
+/// Icon chip fill: the accent at this alpha on the panel surface.
+const ICON_CHIP_FILL: f32 = 0.22;
 
-/// Gradient icon chip used at the head of every dashboard panel.
+/// Tonal icon chip used at the head of every dashboard panel.
 pub fn icon_chip(icon_name: &'static str, accent: Color, side: f32) -> Div {
     div()
         .size(px(side))
         .flex_none()
         .rounded(px(crate::style::radius(side * ICON_CHIP_RADIUS_FRAC)))
-        .bg(oklab_gradient(ANGLE_DIAGONAL_DEG, accent.with_alpha(ICON_CHIP_FILL.0), partner(accent).with_alpha(ICON_CHIP_FILL.1)))
+        .bg(accent.with_alpha(ICON_CHIP_FILL).hsla())
         .flex()
         .items_center()
         .justify_center()

@@ -84,7 +84,6 @@ const STRIP_TINT: f32 = 0.22;
 /// a dark theme (and light ones on a light theme).
 const STRIP_MIN_CONTRAST: f32 = 2.2;
 const STRIP_LEAN: f32 = 0.5;
-const DIAGONAL_DEG: f32 = 135.0;
 /// A variant whose body is darker than this is a dark cursor (tone filter).
 const DARK_BODY: f32 = 0.5;
 /// Tone filter chips.
@@ -202,7 +201,7 @@ fn backdrop(p: &MandaraPalette, tint: Option<Color>) -> gpui::Background {
     let base = p.surface_container_high;
     let Some(tint) = tint else { return base.hsla().into() };
     let bg = if tint.contrast_ratio(base) >= STRIP_MIN_CONTRAST { base } else { base.mix(tint.best_on(p.on_surface, p.surface_base), STRIP_LEAN) };
-    mandara_core::oklab_gradient(DIAGONAL_DEG, bg, bg.mix(tint, STRIP_TINT))
+    bg.mix(tint, STRIP_TINT).hsla().into()
 }
 
 /// Makes `theme` the cursor (`None`: your compositor's own), and points X11
@@ -549,7 +548,7 @@ impl StudioView {
             .flex_1()
             .min_w(px(0.0))
             .rounded(px(RADIUS_22_PX))
-            .bg(mandara_core::oklab_gradient(DIAGONAL_DEG, p.surface_container, p.surface_container.mix(p.primary_container, ALPHA_35)))
+            .bg(p.surface_container.mix(p.primary_container, ALPHA_35).hsla())
             .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
             .p(px(SPACE_16_PX))
             .row()

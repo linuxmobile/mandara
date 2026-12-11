@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer};
 use gpui::{AnyElement, App, AppContext as _, Context, Div, Entity, FontWeight, Global, IntoElement, ParentElement, Render, Styled, Window, WindowHandle, div, prelude::FluentBuilder as _, px};
 use mandara_config::{OsdPosition, ShellConfig};
-use mandara_core::{FrameClock, InputMaskRegistry, LayerSurfaceSpec, SpringConfig, SpringValue, SurfaceRole, ToGpui, oklab_gradient};
+use mandara_core::{FrameClock, InputMaskRegistry, LayerSurfaceSpec, SpringConfig, SpringValue, SurfaceRole, ToGpui};
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PluginRegistry};
 use mandara_services::AudioState;
@@ -39,7 +39,7 @@ use crate::fonts::{fonts, tabular_nums};
 use crate::hub::Hub;
 use crate::icons::{ICON_NAMES, icon};
 use crate::kit::text;
-use crate::plugins::panel_fx::{elevation, partner, readable, surface_edge};
+use crate::plugins::panel_fx::{elevation, readable, surface_edge};
 use crate::state::config;
 
 /// Volume changes smaller than this (fraction of 100 %) don't pop the OSD.
@@ -61,7 +61,7 @@ const SEAT_RADIUS_PX: f32 = 14.0;
 const SEAT_PX: f32 = 38.0;
 const SEAT_GLYPH_PX: f32 = 20.0;
 /// Muted level-bar tints (from → to).
-const MUTED_BAR_ALPHAS: (f32, f32) = (0.40, 0.28);
+const MUTED_BAR_ALPHA: f32 = 0.40;
 /// Levels above 100 % (+ this slack) render as "boosted" (amber).
 const BOOST_THRESHOLD: f32 = 1.0005;
 /// Highest level drawn (boosted volume).
@@ -80,15 +80,7 @@ const COMPACT_LEADING: f32 = 1.25;
 /// Card padding (seat side / far side), in px.
 const PILL_PAD_START_PX: f32 = 8.0;
 const PILL_PAD_END_PX: f32 = 16.0;
-/// Pill sheen: lightness lift at the top (dark / light) and drop at the bottom.
-const SHEEN_TOP_DARK: f32 = 0.02;
-const SHEEN_TOP_LIGHT: f32 = 0.01;
-const SHEEN_BOTTOM: f32 = -0.008;
-/// CSS gradient angles, in degrees (the half turn mirrors a fill in RTL).
-const TOP_TO_BOTTOM_DEG: f32 = 180.0;
-const LEFT_TO_RIGHT_DEG: f32 = 90.0;
-const BOTTOM_TO_TOP_DEG: f32 = 0.0;
-const HALF_TURN_DEG: f32 = 180.0;
+/// (The pill is one flat tonal fill: see [`pill_fill`].)
 /// Level bar: thickness and track alpha (dark / light).
 const LEVEL_BAR_H_PX: f32 = 6.0;
 const TRACK_ALPHA_DARK: f32 = 0.10;
@@ -853,24 +845,23 @@ fn seat(event: &OsdEvent, palette: &MandaraPalette, s: f32) -> impl IntoElement 
         .child(icon(event.icon(), SEAT_GLYPH_PX * s, ink))
 }
 
-/// The level bar's gradient: muted grey, boosted amber, else the accent.
-fn level_colors(event: &OsdEvent, level: f32, palette: &MandaraPalette) -> (Color, Color, bool) {
+/// The level bar's flat ink: muted grey, boosted amber, else the accent.
+/// The second value warns (boosted or low battery) for the readout's ink.
+fn level_color(event: &OsdEvent, level: f32, palette: &MandaraPalette) -> (Color, bool) {
     let boosted = level > BOOST_THRESHOLD;
     let low_battery = event.kind == OsdKind::Battery && event.muted;
     if event.muted && !low_battery {
-        (palette.on_surface_variant.with_alpha(MUTED_BAR_ALPHAS.0), palette.on_surface_variant.with_alpha(MUTED_BAR_ALPHAS.1), boosted)
+        (palette.on_surface_variant.with_alpha(MUTED_BAR_ALPHA), boosted)
     } else if boosted || low_battery {
-        (palette.primary, palette.warning_amber, true)
+        (if boosted { palette.warning_amber } else { palette.primary }, true)
     } else {
-        (palette.primary, partner(palette.primary).with_lightness(palette.primary.lightness()), false)
+        (palette.primary, false)
     }
 }
 
-/// The card's fill: the low tonal surface, sheened top to bottom, at the
-/// person's opacity.
-fn pill_fill(palette: &MandaraPalette, opacity: f32) -> (Color, Color) {
-    let fill = palette.surface_container_low.with_alpha(opacity.clamp(0.0, 1.0));
-    (fill.lighten(if palette.is_dark { SHEEN_TOP_DARK } else { SHEEN_TOP_LIGHT }), fill.lighten(SHEEN_BOTTOM))
+/// The card's fill: the low tonal surface at the person's opacity.
+fn pill_fill(palette: &MandaraPalette, opacity: f32) -> Color {
+    palette.surface_container_low.with_alpha(opacity.clamp(0.0, 1.0))
 }
 
 fn pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraPalette, look: Look) -> impl IntoElement {
@@ -881,12 +872,12 @@ fn pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraPalette, l
         Body::Toggle => toggle_body(event, palette, s),
         Body::Level => level_body(event, level, palette, look, s),
     };
-    let (top, bottom) = pill_fill(palette, look.opacity);
+    let fill = pill_fill(palette, look.opacity);
     div()
         .w(sz(PILL_W))
         .h(sz(PILL_H))
         .rounded(px(crate::style::radius(CARD_RADIUS_PX) * s))
-        .bg(oklab_gradient(TOP_TO_BOTTOM_DEG, top, bottom))
+        .bg(fill.hsla())
         .border(px(crate::plugins::panel_fx::edge_px()))
         .border_color(surface_edge(palette, look.rim).hsla())
         .shadow(elevation(palette, presence.clamp(0.0, 1.0)))
@@ -1007,7 +998,7 @@ fn toggle_body(event: &OsdEvent, palette: &MandaraPalette, s: f32) -> Div {
 
 /// A title row with the hero numeral and a real meter underneath.
 fn level_body(event: &OsdEvent, level: f32, palette: &MandaraPalette, look: Look, s: f32) -> Div {
-    let (from, to, warn) = level_colors(event, level, palette);
+    let (ink_fill, warn) = level_color(event, level, palette);
     let low = event.kind == OsdKind::Battery && event.muted;
     let value = event.value();
     let ink = if warn && !event.muted { readable(palette.warning_amber, palette) } else { palette.on_surface };
@@ -1068,21 +1059,21 @@ fn level_body(event: &OsdEvent, level: f32, palette: &MandaraPalette, look: Look
                     )
                 }),
         )
-        .child(level_bar(level.clamp(0.0, 1.0), from, to, palette, s, false))
+        .child(level_bar(level.clamp(0.0, 1.0), ink_fill, palette, s, false))
 }
 
 /// Left / right: the seat on top, a vertical meter filling the card, the
 /// value at the bottom.
 fn vertical_pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraPalette, look: Look) -> impl IntoElement {
     let s = look.scale;
-    let (from, to, warn) = level_colors(event, level, palette);
-    let (top, bottom) = pill_fill(palette, look.opacity);
+    let (ink_fill, warn) = level_color(event, level, palette);
+    let fill = pill_fill(palette, look.opacity);
     let ink = if warn && !event.muted { readable(palette.warning_amber, palette) } else { palette.on_surface };
     div()
         .w(px(VPILL_W * s))
         .h(px(VPILL_H * s))
         .rounded(px(crate::style::radius(CARD_RADIUS_PX) * s))
-        .bg(oklab_gradient(TOP_TO_BOTTOM_DEG, top, bottom))
+        .bg(fill.hsla())
         .border(px(crate::plugins::panel_fx::edge_px()))
         .border_color(surface_edge(palette, look.rim).hsla())
         .shadow(elevation(palette, presence.clamp(0.0, 1.0)))
@@ -1092,7 +1083,7 @@ fn vertical_pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraP
         .items_center()
         .gap(px(VPILL_GAP_PX * s))
         .child(seat(event, palette, s))
-        .child(div().flex_1().min_h(px(0.0)).child(level_bar(level.clamp(0.0, 1.0), from, to, palette, s, true)))
+        .child(div().flex_1().min_h(px(0.0)).child(level_bar(level.clamp(0.0, 1.0), ink_fill, palette, s, true)))
         .when(look.show_value, |el| {
             el.child(
                 div()
@@ -1108,9 +1099,9 @@ fn vertical_pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraP
         })
 }
 
-/// A slim rounded track with an OKLab gradient fill. The fill starts at the
-/// reading start (the right in RTL) and its gradient turns with it.
-fn level_bar(v: f32, from: Color, to: Color, palette: &MandaraPalette, s: f32, vertical: bool) -> AnyElement {
+/// A slim rounded track with a flat fill. The fill starts at the reading
+/// start (the right in RTL).
+fn level_bar(v: f32, ink: Color, palette: &MandaraPalette, s: f32, vertical: bool) -> AnyElement {
     let h = LEVEL_BAR_H_PX * s;
     let v = v.clamp(0.0, 1.0);
     let track_ink = palette.on_surface.with_alpha(if palette.is_dark { TRACK_ALPHA_DARK } else { TRACK_ALPHA_LIGHT });
@@ -1118,7 +1109,7 @@ fn level_bar(v: f32, from: Color, to: Color, palette: &MandaraPalette, s: f32, v
     // Themes → Components; the upright bar keeps its own look.
     let design = crate::style::progress_design();
     if !vertical && design != crate::components::ProgressDesign::Classic {
-        return crate::components::progress::bar(v, h, from, to, track_ink, design).into_any_element();
+        return crate::components::progress::bar(v, h, ink, ink, track_ink, design).into_any_element();
     }
     let track = track_ink.hsla();
     let fill = div().rounded_full().min_w(px(if v > 0.0 { h } else { 0.0 }));
@@ -1131,17 +1122,16 @@ fn level_bar(v: f32, from: Color, to: Color, palette: &MandaraPalette, s: f32, v
             .flex()
             .flex_col()
             .justify_end()
-            .child(fill.w_full().h(gpui::relative(v)).min_h(px(if v > 0.0 { h } else { 0.0 })).bg(oklab_gradient(BOTTOM_TO_TOP_DEG, from, to)))
+            .child(fill.w_full().h(gpui::relative(v)).min_h(px(if v > 0.0 { h } else { 0.0 })).bg(ink.hsla()))
             .into_any_element()
     } else {
-        let angle = if crate::bidi::rtl() { LEFT_TO_RIGHT_DEG + HALF_TURN_DEG } else { LEFT_TO_RIGHT_DEG };
         div()
             .w_full()
             .h(px(h))
             .rounded_full()
             .bg(track)
             .row()
-            .child(fill.h_full().w(gpui::relative(v)).bg(oklab_gradient(angle, from, to)))
+            .child(fill.h_full().w(gpui::relative(v)).bg(ink.hsla()))
             .into_any_element()
     }
 }
