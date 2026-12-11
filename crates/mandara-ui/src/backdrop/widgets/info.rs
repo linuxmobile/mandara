@@ -1,10 +1,9 @@
 //! Information on the desktop: a machine card (like a terminal fetch),
-//! screen time, the next prayer, a search field and an "at a glance" line.
+//! screen time and an "at a glance" line.
 
-use std::f32::consts::{FRAC_PI_2, TAU};
-
-use chrono::{DateTime, Local, NaiveTime, Timelike as _};
-use mandara_config::desktop_widgets::{FetchLayout, FetchWidget, GlanceWidget, PlateShape, PrayerLayout, PrayerWidget, ScreenTimeWidget, SearchWidget, StatsMeasure, StatsWidget, Tone};
+use chrono::{DateTime, Local};
+use mandara_config::Units;
+use mandara_config::desktop_widgets::{FetchLayout, FetchWidget, GlanceWidget, PlateShape, ScreenTimeWidget, StatsMeasure, StatsWidget, Tone};
 use mandara_config::widget_kinds::{count, ranges};
 use mandara_core::shape::Shape;
 use mandara_i18n::tk;
@@ -14,7 +13,7 @@ use super::frame::shape_of;
 use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
 use super::lingo::Lingo;
 use super::empty::{self, Empty};
-use super::{FetchInfo, GlanceInfo, PrayerInfo, ScreenInfo, StatsInfo};
+use super::{FetchInfo, GlanceInfo, ScreenInfo, StatsInfo};
 
 /// Reference sizes.
 const TEXT: f32 = 17.0;
@@ -38,45 +37,72 @@ const LOGO_TILE_ALPHA: f32 = 0.16;
 /// Screen time's total: smaller than the other big numbers, so the days
 /// and apps under it carry the widget.
 const SCREEN_BIG: f32 = 34.0;
-const TILE_W: f32 = 150.0;
 /// Widest a machine card's value runs before it is cut with an ellipsis
 /// (a long processor name), reference px.
 const VALUE_W: f32 = 300.0;
-const TILE_H: f32 = 74.0;
 const BAR_W: f32 = 24.0;
 const BAR_H: f32 = 72.0;
 const BAR_GAP: f32 = 10.0;
-const RING_R: f32 = 92.0;
-const RING_W: f32 = 8.0;
 const LIST_W: f32 = 260.0;
-const SEARCH_H: f32 = 52.0;
 const TRACK_ALPHA: f32 = 0.18;
-/// The prayer widget's Gregorian date.
-const PRAYER_DATE: &str = "%-d %B";
 const TRACKING: f32 = 0.1;
 const SEPARATOR: &str = "·";
 /// Swatches in the fetch card's colour row (the palette's roles).
 const SWATCHES: usize = 8;
-const MINUTES_PER_DAY: f32 = 1440.0;
 const SECS_PER_MINUTE: i64 = 60;
 const MINUTES_PER_HOUR: i64 = 60;
 
-/// The system stats tiles: one rounded tile per picked measure (like
-/// the countdown's tiles), reference px. The badge is a scalloped
-/// cookie, the one shape for all three tiles; the percent is the
-/// countdown dates' big black number, a little larger.
-const STATS_TILE_W: f32 = 190.0;
-const STATS_TILE_H: f32 = 168.0;
+/// The system stats cards: one rounded tonal card per picked measure
+/// (like the countdown's tiles), reference px. A card a measure of its
+/// own is the wide shape — header, hero number, history line and a foot
+/// of the other readings; several measures side by side are the narrower
+/// tiles without the foot (each tile there already is another reading).
+/// The badge is a scalloped cookie, the one shape for every card; its
+/// pastel turn is the measure's own, so the cards tell apart at a glance.
+const STATS_TILE_W: f32 = 240.0;
+const STATS_CARD_W: f32 = 340.0;
 const STATS_TILE_GAP: f32 = 12.0;
 const STATS_TILE_RADIUS: f32 = 28.0;
 const STATS_TILE_PAD: f32 = 20.0;
-const STATS_BADGE: f32 = 40.0;
+const STATS_BADGE: f32 = 34.0;
 /// The badge glyph as a share of the badge.
 const STATS_BADGE_GLYPH: f32 = 0.55;
-const STATS_PERCENT: f32 = 48.0;
+/// Header row height (the badge's side), and the gap after it.
+const STATS_HEADER_H: f32 = 34.0;
+const STATS_HEADER_GAP: f32 = 10.0;
+/// Gap between the badge and the title beside it.
+const STATS_BADGE_GAP: f32 = 10.0;
+/// The hero number and the gap between it and its history line.
+const STATS_HERO: f32 = 46.0;
+const STATS_GRAPH_TOP: f32 = 8.0;
+/// History line height and stroke.
+const STATS_GRAPH_H: f32 = 34.0;
+const STATS_GRAPH_W: f32 = 2.5;
+/// Lowest graph ceiling for a load: a history peaking below it draws
+/// against it, so a quiet machine's line keeps its shape without
+/// magnifying it past 5× (the Resources panel's micro-chart rule).
+/// The temperature line is drawn on its absolute span instead.
+const STATS_GRAPH_MIN_CEILING: f32 = 0.2;
+/// The foot of single-measure cards: its height, the gap above it, the
+/// glyph and text sizes and the gap between readings.
+const STATS_FOOTER_TOP: f32 = 12.0;
+const STATS_FOOTER_H: f32 = 20.0;
+const STATS_FOOTER_ICON: f32 = 15.0;
+const STATS_FOOTER_TEXT: f32 = 13.0;
+const STATS_FOOTER_GAP: f32 = 10.0;
+/// The foot's figures shrink toward this floor (by this step) before a
+/// reading is dropped from its end.
+const STATS_FOOTER_MIN: f32 = 10.5;
+const STATS_FOOTER_STEP: f32 = 0.5;
+/// The header's corner pill: height, side padding, glyph, the gap
+/// between glyph and figure, and text.
+const STATS_PILL_H: f32 = 24.0;
+const STATS_PILL_PAD_X: f32 = 8.0;
+const STATS_PILL_ICON: f32 = 12.0;
+const STATS_PILL_GAP: f32 = 6.0;
+const STATS_PILL_TEXT: f32 = 11.5;
+/// Card title size.
 const STATS_LABEL: f32 = 16.0;
-const STATS_LABEL_TRACKING: f32 = 0.14;
-const STATS_INNER_GAP: f32 = 6.0;
 
 /// `9 h 2 min` / `14 min` for a span of minutes.
 fn span(minutes: i64, l: &Lingo) -> String {
@@ -178,24 +204,6 @@ pub fn fetch(w: &FetchWidget, f: &FetchInfo, palette: &[(String, u32)], l: &Ling
                 y += rh.max(vh) + px(LINE_GAP);
             }
         }
-        FetchLayout::Grid => {
-            let (tw, th) = (px(TILE_W), px(TILE_H));
-            let ls = tracked(style(font, px(SMALL), face::BOLD), TRACKING);
-            for (i, (icon, key, value)) in rows.iter().enumerate() {
-                let (c, r) = (i % 3, i / 3);
-                let c = if l.rtl { 2 - c } else { c };
-                let (x, ty) = (text_x + c as f32 * (tw + px(GAP)), r as f32 * (th + px(GAP)));
-                marks.push(Mark::new(MarkKind::Rect { x, y: ty, w: tw, h: th, radius: px(GAP), width: 0.0 }, InkRole::Pastel((i * 40) as u16)));
-                marks.push(Mark::new(MarkKind::Icon { name: icon, x: x + px(GAP), y: ty + px(GAP), size: px(ICON) }, InkRole::OnPaper));
-                let key = caps(&l.word(key));
-                let (kw, kh) = m.measure(&key, &ls);
-                marks.push(Mark::new(MarkKind::Text { text: key, style: ls.clone(), x: x + px(ICON) + px(GAP) * 1.5, y: ty + px(GAP) + (px(ICON) - kh) / 2.0, w: kw, h: kh }, InkRole::OnPaper).dim(face::DIM));
-                let value = fit(value, &ks, tw - 2.0 * px(GAP), m);
-                let (vw, vh) = m.measure(&value, &ks);
-                marks.push(Mark::new(MarkKind::Text { text: value, style: ks.clone(), x: x + px(GAP), y: ty + th - px(GAP) - vh, w: vw, h: vh }, InkRole::OnPaper));
-                y = y.max(ty + th);
-            }
-        }
     }
     if w.colors && !palette.is_empty() {
         // The theme's colours as a row of round dots under the text, led
@@ -235,35 +243,134 @@ pub fn fetch(w: &FetchWidget, f: &FetchInfo, palette: &[(String, u32)], l: &Ling
     Composition::of(marks)
 }
 
-/// Processor, memory and battery as a group of tiles. One tile per
-/// picked measure that has a reading, in a row in picked order
-/// (mirrored right to left): each tile is a tonal card with its glyph
-/// in a scalloped cookie badge at the reading-end top corner and its
-/// percent big at the reading-start foot over its name. A measure with
-/// no reading leaves no tile (no battery on a desktop, no CPU on the
-/// first sample); with none at all the composition is empty.
-pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, k: f32, m: &mut dyn Measure) -> Composition {
+/// One stats card's part of the layout: its measure, glyph on a pastel
+/// cookie badge whose turn is the measure's own, a corner pill (a
+/// second reading: the processor's temperature on the CPU card, the
+/// memory's used-and-total, the graphics card's temperature), the hero
+/// value, its history line scaled for the graph, and — on a card of its
+/// own — the other readings in its foot.
+struct StatCard {
+    measure: StatsMeasure,
+    icon: &'static str,
+    turn: u16,
+    label: String,
+    hero: String,
+    corner: Option<(&'static str, String)>,
+    graph: Vec<f32>,
+}
+
+/// The graph values for one history: a load's against a ceiling at its
+/// peak (floored, see [`STATS_GRAPH_MIN_CEILING`]) so its shape reads;
+/// the temperature's already a share of its span (see `temp_fraction`).
+fn graph_values(history: &[f32], measure: StatsMeasure) -> Vec<f32> {
+    if measure == StatsMeasure::Temperature {
+        return history.to_vec();
+    }
+    let peak = history.iter().copied().fold(0.0_f32, f32::max);
+    let ceiling = peak.max(STATS_GRAPH_MIN_CEILING);
+    history.iter().map(|v| (v / ceiling).clamp(0.0, 1.0)).collect()
+}
+
+/// Processor, memory, graphics, temperature and battery as cards. One
+/// card per picked measure that has a reading, in a row in picked order
+/// (mirrored right to left); a single picked measure is that measure's
+/// own wider card, its foot carrying the other readings. Each card is a
+/// tonal container: its glyph in a scalloped cookie badge at the
+/// reading-start top corner beside its title, a corner pill with a
+/// second reading at the far corner, the value big under the header and
+/// its history line under that. Time runs left to right in every
+/// language, like any chart. A measure with no reading leaves no card
+/// (no battery on a desktop, no CPU on the first sample); with none at
+/// all the composition is empty.
+pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m: &mut dyn Measure) -> Composition {
     let px = |v: f32| v * k;
-    // (icon, percent as written, label key) per measure with a reading.
     // The battery is an integer percent, written whole (its fraction
     // would floor a hair under through the shared percent formatter);
-    // the fractions go through it, in the widget's digits.
-    let shown: Vec<(&'static str, String, &'static str)> = w
+    // the load fractions go through it, in the widget's digits.
+    let temp = |c: f32| l.digits(units.format_temperature(c));
+    let cards: Vec<StatCard> = w
         .measures()
         .iter()
         .filter_map(|&measure| match measure {
-            StatsMeasure::Cpu => s.cpu.map(|f| ("cpu", super::progress::percent(f, l), tk("CPU"))),
-            StatsMeasure::Memory => s.mem.map(|f| ("memory", super::progress::percent(f, l), tk("RAM"))),
-            StatsMeasure::Battery => s.battery.map(|b| ("battery", l.digits(format!("{b}%")), tk("Battery"))),
+            StatsMeasure::Cpu => s.cpu.map(|f| StatCard {
+                measure,
+                icon: "cpu",
+                turn: 0,
+                label: l.word(tk("CPU load")),
+                hero: super::progress::percent(f, l),
+                corner: s.temp_c.map(|c| ("thermometer", temp(c))),
+                graph: graph_values(&s.cpu_history, measure),
+            }),
+            StatsMeasure::Memory => s.mem.map(|f| StatCard {
+                measure,
+                icon: "memory",
+                turn: 120,
+                label: l.word(tk("RAM load")),
+                hero: super::progress::percent(f, l),
+                // No glyph on this pill: the badge already says memory,
+                // and used-of-total is the widest pill there is.
+                corner: (s.mem_bytes.1 > 0).then(|| {
+                    ("", l.digits(format!("{} / {}", crate::widgets::system::format_bytes(s.mem_bytes.0), crate::widgets::system::format_bytes(s.mem_bytes.1))))
+                }),
+                graph: graph_values(&s.mem_history, measure),
+            }),
+            StatsMeasure::Gpu => s.gpu.map(|f| StatCard {
+                measure,
+                icon: "monitor",
+                turn: 240,
+                label: l.word(tk("GPU load")),
+                hero: super::progress::percent(f, l),
+                corner: s.gpu_temp_c.map(|c| ("thermometer", temp(c))),
+                graph: graph_values(&s.gpu_history, measure),
+            }),
+            StatsMeasure::Temperature => s.temp_c.map(|c| StatCard {
+                measure,
+                icon: "thermometer",
+                turn: 300,
+                label: l.word(tk("Temperature")),
+                hero: temp(c),
+                corner: None,
+                graph: graph_values(&s.temp_history, measure),
+            }),
+            StatsMeasure::Battery => s.battery.map(|b| StatCard {
+                measure,
+                icon: "battery",
+                turn: 130,
+                label: l.word(tk("Battery")),
+                hero: l.digits(format!("{b}%")),
+                corner: None,
+                graph: graph_values(&s.battery_history, measure),
+            }),
         })
         .collect();
-    let n = shown.len();
+    let n = cards.len();
     if n == 0 {
         return Composition::default();
     }
-    let (tw, th, gap, pad) = (px(STATS_TILE_W), px(STATS_TILE_H), px(STATS_TILE_GAP), px(STATS_TILE_PAD));
+    // The other readings, for a lone card's foot: glyph and figure, in
+    // canonical order, the card's own measure left out.
+    let footer_of = |own: StatsMeasure| -> Vec<(&'static str, String)> {
+        let item = |measure: StatsMeasure| -> Option<(&'static str, String)> {
+            if measure == own {
+                return None;
+            }
+            match measure {
+                StatsMeasure::Cpu => s.cpu.map(|f| ("cpu", format!("{} {}", l.word(tk("CPU")), super::progress::percent(f, l)))),
+                StatsMeasure::Memory => s.mem.map(|f| ("memory", format!("{} {}", l.word(tk("RAM")), super::progress::percent(f, l)))),
+                StatsMeasure::Gpu => s.gpu.map(|f| ("monitor", format!("{} {}", l.word(tk("GPU")), super::progress::percent(f, l)))),
+                StatsMeasure::Temperature => s.temp_c.map(|c| ("thermometer", temp(c))),
+                StatsMeasure::Battery => s.battery.map(|b| ("battery", l.digits(format!("{b}%")))),
+            }
+        };
+        StatsMeasure::ALL.iter().filter_map(|&measure| item(measure)).collect()
+    };
+    let single = n == 1;
+    let footer = if single { footer_of(cards[0].measure) } else { Vec::new() };
+    let tw = px(if single { STATS_CARD_W } else { STATS_TILE_W });
+    let gap = px(STATS_TILE_GAP);
+    let pad = px(STATS_TILE_PAD);
     let role = w.look.font;
-    // Automatic keeps the ink that reads on the tonal tiles; a chosen
+    // Automatic keeps the ink that reads on the tonal cards; a chosen
     // colour puts their text on the foreground ink instead (the
     // countdown tiles' rule).
     let ink = if w.look.tone == Tone::Auto { InkRole::OnContainer } else { InkRole::Fg };
@@ -271,34 +378,107 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, k: f32, m: &mut dyn Meas
     let shape = shape_of(PlateShape::Cookie, &w.look, k);
     let badge = px(STATS_BADGE);
     let glyph = badge * STATS_BADGE_GLYPH;
-    let label_style = tracked(style(role, px(STATS_LABEL), face::BOLD), STATS_LABEL_TRACKING);
+    let header_h = px(STATS_HEADER_H);
+    let label_style = style(role, px(STATS_LABEL), face::SEMIBOLD);
+    let hero_style = style(role, px(STATS_HERO), face::BLACK);
+    let (_, hero_h) = m.measure("100%", &hero_style);
+    let footer_text = style(role, px(STATS_FOOTER_TEXT), face::MEDIUM);
+    let (_, footer_h) = m.measure("100%", &footer_text);
+    let show_footer = single && !footer.is_empty();
+    let th = 2.0 * pad + header_h + px(STATS_HEADER_GAP) + hero_h + px(STATS_GRAPH_TOP) + px(STATS_GRAPH_H) + if show_footer { px(STATS_FOOTER_TOP) + footer_h.max(px(STATS_FOOTER_H)) } else { 0.0 };
     let mut marks = Vec::new();
-    for (i, (icon, percent, label_key)) in shown.iter().enumerate() {
+    for (i, card) in cards.iter().enumerate() {
         let col = if l.rtl { n - 1 - i } else { i };
         let x = col as f32 * (tw + gap);
         marks.push(Mark::new(MarkKind::Rect { x, y: 0.0, w: tw, h: th, radius: px(STATS_TILE_RADIUS).min(th / 2.0), width: 0.0 }, InkRole::Container));
-        // The badge at the reading-end corner, its glyph centred in it:
-        // a light pastel fill (from the accent) with dark ink on paper.
-        let bx = if l.rtl { x + pad } else { x + tw - pad - badge };
-        marks.push(Mark::new(MarkKind::Shaped { x: bx, y: pad, w: badge, h: badge, shape, width: 0.0 }, InkRole::Pastel(0)));
-        marks.push(Mark::new(MarkKind::Icon { name: icon, x: bx + (badge - glyph) / 2.0, y: pad + (badge - glyph) / 2.0, size: glyph }, InkRole::OnPaper));
-        // The percent over its name at the reading-start foot, shrunk
-        // until the percent fits the tile's padded width.
-        let mut pct_style = style(role, px(STATS_PERCENT), face::BLACK);
-        let (mut bw, mut bh) = m.measure(percent, &pct_style);
+        let start_x = |wid: f32| if l.rtl { x + tw - pad - wid } else { x + pad };
+        // The badge at the reading-start corner, its glyph centred in
+        // it: a light pastel fill (the measure's turn) with dark ink.
+        let bx = start_x(badge);
+        marks.push(Mark::new(MarkKind::Shaped { x: bx, y: pad, w: badge, h: badge, shape, width: 0.0 }, InkRole::Pastel(card.turn)));
+        marks.push(Mark::new(MarkKind::Icon { name: card.icon, x: bx + (badge - glyph) / 2.0, y: pad + (badge - glyph) / 2.0, size: glyph }, InkRole::OnPaper));
+        // The title beside the badge, centred on the header row.
+        let (lw, lh) = m.measure(&card.label, &label_style);
+        let label_x = if l.rtl { bx - px(STATS_BADGE_GAP) - lw } else { bx + badge + px(STATS_BADGE_GAP) };
+        marks.push(Mark::new(MarkKind::Text { text: card.label.clone(), style: label_style.clone(), x: label_x, y: pad + (header_h - lh) / 2.0, w: lw, h: lh }, ink));
+        // The corner pill at the far corner, when the title leaves it
+        // room: the measure's pastel at the header's height, its glyph
+        // and figure in the ink that reads on paper.
+        if let Some((pill_icon, pill_text)) = &card.corner {
+            let pill_style = style(role, px(STATS_PILL_TEXT), face::SEMIBOLD);
+            let (pw_text, ph) = m.measure(pill_text, &pill_style);
+            let glyph_w = if pill_icon.is_empty() { 0.0 } else { px(STATS_PILL_ICON) + px(STATS_PILL_GAP) };
+            let pill_w = 2.0 * px(STATS_PILL_PAD_X) + glyph_w + pw_text;
+            let pill_h = px(STATS_PILL_H);
+            let room = tw - 2.0 * pad - badge - px(STATS_BADGE_GAP) - lw - px(STATS_BADGE_GAP);
+            if pill_w <= room {
+                let pill_x = if l.rtl { x + pad } else { x + tw - pad - pill_w };
+                let pill_y = pad + (header_h - pill_h) / 2.0;
+                marks.push(Mark::new(MarkKind::Rect { x: pill_x, y: pill_y, w: pill_w, h: pill_h, radius: pill_h / 2.0, width: 0.0 }, InkRole::Pastel(card.turn)));
+                // With a glyph, the text follows it in reading order:
+                // after it left to right, before it (at the pill's far
+                // side) right to left.
+                let text_x = if l.rtl && !pill_icon.is_empty() { pill_x + px(STATS_PILL_PAD_X) } else { pill_x + px(STATS_PILL_PAD_X) + glyph_w };
+                if !pill_icon.is_empty() {
+                    let icon_x = if l.rtl { pill_x + pill_w - px(STATS_PILL_PAD_X) - px(STATS_PILL_ICON) } else { pill_x + px(STATS_PILL_PAD_X) };
+                    marks.push(Mark::new(MarkKind::Icon { name: pill_icon, x: icon_x, y: pill_y + (pill_h - px(STATS_PILL_ICON)) / 2.0, size: px(STATS_PILL_ICON) }, InkRole::OnPaper));
+                }
+                marks.push(Mark::new(MarkKind::Text { text: pill_text.clone(), style: pill_style, x: text_x, y: pill_y + (pill_h - ph) / 2.0, w: pw_text, h: ph }, InkRole::OnPaper));
+            }
+        }
+        // The hero value under the header at the reading start, shrunk
+        // until it fits the card's padded width.
+        let mut hero = hero_style.clone();
+        let (mut bw, mut bh) = m.measure(&card.hero, &hero);
         let avail = tw - 2.0 * pad;
         if bw > avail && avail > 0.0 {
-            pct_style.size *= avail / bw;
-            let fitted = m.measure(percent, &pct_style);
+            hero.size *= avail / bw;
+            let fitted = m.measure(&card.hero, &hero);
             bw = fitted.0;
             bh = fitted.1;
         }
-        let label = caps(&l.word(label_key));
-        let (lw, lh) = m.measure(&label, &label_style);
-        let start_x = |wid: f32| if l.rtl { x + tw - pad - wid } else { x + pad };
-        let label_y = th - pad - lh;
-        marks.push(Mark::new(MarkKind::Text { text: percent.clone(), style: pct_style, x: start_x(bw), y: label_y - px(STATS_INNER_GAP) - bh, w: bw, h: bh }, ink));
-        marks.push(Mark::new(MarkKind::Text { text: label, style: label_style.clone(), x: start_x(lw), y: label_y, w: lw, h: lh }, ink).dim(face::DIM));
+        let hero_y = pad + header_h + px(STATS_HEADER_GAP);
+        marks.push(Mark::new(MarkKind::Text { text: card.hero.clone(), style: hero, x: start_x(bw), y: hero_y, w: bw, h: bh }, ink));
+        // Its history line, full width under the hero; a line starts
+        // with its second sample, so a fresh card leaves the space.
+        let graph_y = hero_y + hero_h + px(STATS_GRAPH_TOP);
+        if card.graph.len() >= 2 {
+            marks.push(Mark::new(
+                MarkKind::Graph { x: x + pad, y: graph_y, w: avail, h: px(STATS_GRAPH_H), values: card.graph.clone(), width: px(STATS_GRAPH_W) },
+                InkRole::Accent,
+            ));
+        }
+        // A lone card's foot: the other readings, glyph then figure, in
+        // reading order from the start edge. The figures shrink a step
+        // at a time until every reading fits the card (a reading left
+        // out would look like a machine that hasn't got it); only then
+        // is anything dropped, from the end.
+        if show_footer {
+            let fy = graph_y + px(STATS_GRAPH_H) + px(STATS_FOOTER_TOP);
+            let row_h = footer_h.max(px(STATS_FOOTER_H));
+            let mut text_style = footer_text.clone();
+            let mut widths: Vec<(f32, f32)> = footer.iter().map(|(_, text)| m.measure(text, &text_style)).collect();
+            let total = |widths: &[(f32, f32)]| -> f32 {
+                widths.iter().map(|(vw, _)| px(STATS_FOOTER_ICON) + px(STATS_BADGE_GAP) + vw).sum::<f32>() + px(STATS_FOOTER_GAP) * widths.len().saturating_sub(1) as f32
+            };
+            while total(&widths) > avail && text_style.size > px(STATS_FOOTER_MIN) {
+                text_style.size = (text_style.size - px(STATS_FOOTER_STEP)).max(px(STATS_FOOTER_MIN));
+                widths = footer.iter().map(|(_, text)| m.measure(text, &text_style)).collect();
+            }
+            let mut cursor = if l.rtl { x + tw - pad } else { x + pad };
+            for ((icon, text), (vw, vh)) in footer.iter().zip(&widths) {
+                let item_w = px(STATS_FOOTER_ICON) + px(STATS_BADGE_GAP) + vw;
+                let room_left = if l.rtl { cursor - x - pad } else { x + tw - pad - cursor };
+                if item_w > room_left {
+                    break;
+                }
+                let icon_x = if l.rtl { cursor - px(STATS_FOOTER_ICON) } else { cursor };
+                let text_x = if l.rtl { cursor - item_w } else { cursor + px(STATS_FOOTER_ICON) + px(STATS_BADGE_GAP) };
+                marks.push(Mark::new(MarkKind::Icon { name: icon, x: icon_x, y: fy + (row_h - px(STATS_FOOTER_ICON)) / 2.0, size: px(STATS_FOOTER_ICON) }, ink).dim(face::DIM));
+                marks.push(Mark::new(MarkKind::Text { text: text.clone(), style: text_style.clone(), x: text_x, y: fy + (row_h - vh) / 2.0, w: *vw, h: *vh }, ink).dim(face::DIM));
+                cursor += if l.rtl { -(item_w + px(STATS_FOOTER_GAP)) } else { item_w + px(STATS_FOOTER_GAP) };
+            }
+        }
     }
     Composition::of(marks)
 }
@@ -311,11 +491,6 @@ pub(super) fn screen_empty(s: Option<&ScreenInfo>) -> Option<Empty> {
         Some(s) if s.days.iter().all(|d| d.1 == 0) && s.top.is_empty() => Some(Empty::new("timer", tk("Nothing recorded yet"), tk("Your time in each app shows up here as you use them"))),
         Some(_) => None,
     }
-}
-
-/// The prayer widget while the Prayer times plugin is off.
-pub(super) fn prayer_off() -> Empty {
-    Empty::new("crescent", tk("Prayer times"), tk("Switch on the Prayer times plugin to see today's times")).setup(format!("plugins/{}", crate::plugins::prayer::ID))
 }
 
 /// The fetch card before the first machine readout lands.
@@ -386,125 +561,6 @@ pub fn screen_time(w: &ScreenTimeWidget, s: Option<&ScreenInfo>, l: &Lingo, k: f
     c
 }
 
-/// The prayer widget's date line in its own language and calendar
-/// (Gregorian, or none).
-fn prayer_date(now: &DateTime<Local>, l: &Lingo) -> String {
-    if l.calendar.gregorian() { l.date(&now.date_naive(), PRAYER_DATE) } else { String::new() }
-}
-
-/// The name of a prayer in the widget's words.
-fn prayer_name(p: &PrayerInfo, i: usize, l: &Lingo) -> String {
-    l.word(p.times[i].0)
-}
-
-/// The next prayer: its name and time and the time to it, in a ring of
-/// the day (the prayers as ticks), or a list with the next one lit.
-pub fn prayer(w: &PrayerWidget, p: &PrayerInfo, now: &DateTime<Local>, l: &Lingo, h24: bool, k: f32, m: &mut dyn Measure) -> Composition {
-    let px = |v: f32| v * k;
-    let t = now.time();
-    let fmt = |time: NaiveTime| l.digits(if h24 { time.format("%H:%M").to_string() } else { time.format("%-I:%M").to_string() });
-    // The next prayer (Sunrise is a marker, not a prayer), else tomorrow's Fajr.
-    let next = p.times.iter().position(|(key, _, time)| *key != tk("Sunrise") && *time > t);
-    let (next_name, next_time, mins) = match next {
-        Some(i) => (prayer_name(p, i, l), p.times[i].2, (p.times[i].2 - t).num_minutes()),
-        None => (prayer_name(p, 0, l), p.tomorrow_fajr, (p.tomorrow_fajr - t).num_minutes() + MINUTES_PER_DAY as i64),
-    };
-    let mut marks = Vec::new();
-    match w.layout {
-        PrayerLayout::Ring => {
-            let (r, rw) = (px(RING_R), px(RING_W));
-            let c = (r + rw, r + rw);
-            let at = |time: NaiveTime| -FRAC_PI_2 + TAU * time.num_seconds_from_midnight() as f32 / (MINUTES_PER_DAY * SECS_PER_MINUTE as f32);
-            marks.push(Mark::new(MarkKind::Arc { c, r, width: rw, start: 0.0, sweep: TAU }, InkRole::Fg).dim(TRACK_ALPHA));
-            // The day so far, from midnight.
-            let gone = TAU * t.num_seconds_from_midnight() as f32 / (MINUTES_PER_DAY * SECS_PER_MINUTE as f32);
-            marks.push(Mark::new(MarkKind::Arc { c, r, width: rw, start: -FRAC_PI_2, sweep: gone }, InkRole::Accent).dim(face::DIM));
-            for (i, (key, _, time)) in p.times.iter().enumerate() {
-                let a = at(*time);
-                let is_next = next == Some(i);
-                let d = if is_next { rw * 0.9 } else { rw * 0.45 };
-                marks.push(Mark::new(MarkKind::Disc { c: (c.0 + r * a.cos(), c.1 + r * a.sin()), r: d }, if is_next { InkRole::Accent } else { InkRole::Fg }).dim(if *key == tk("Sunrise") { face::DIM } else { 1.0 }));
-            }
-            let ns = style(w.look.font, px(TEXT) * 1.3, face::SEMIBOLD);
-            let ts = style(w.look.font, px(BIG) * 0.8, face::SEMIBOLD);
-            let ss = style(w.look.font, px(SMALL), face::MEDIUM);
-            let left = l.word(tk("in {time}")).replace("{time}", &span(mins.max(0), l));
-            let lines = [(next_name, ns, InkRole::Accent, 1.0), (fmt(next_time), ts, InkRole::Fg, 1.0), (left, ss, InkRole::Fg, face::DIM)];
-            let sizes: Vec<(f32, f32)> = lines.iter().map(|(text, st, ..)| m.measure(text, st)).collect();
-            let total: f32 = sizes.iter().map(|s| s.1).sum();
-            let mut y = c.1 - total / 2.0;
-            for ((text, st, ink, alpha), (tw, th)) in lines.into_iter().zip(sizes) {
-                marks.push(Mark::new(MarkKind::Text { text, style: st, x: c.0 - tw / 2.0, y, w: tw, h: th }, ink).dim(alpha));
-                y += th;
-            }
-            let date = prayer_date(now, l);
-            if !date.is_empty() {
-                let (hw, hh) = m.measure(&date, &style(w.look.font, px(SMALL), face::MEDIUM));
-                marks.push(Mark::new(MarkKind::Text { text: date, style: style(w.look.font, px(SMALL), face::MEDIUM), x: c.0 - hw / 2.0, y: 2.0 * (r + rw) + px(GAP), w: hw, h: hh }, InkRole::Fg).dim(face::DIM));
-            }
-        }
-        PrayerLayout::List => {
-            let width = px(LIST_W);
-            let ts = style(w.look.font, px(TEXT), face::MEDIUM);
-            let bs = style(w.look.font, px(TEXT), face::BOLD);
-            let mut y = 0.0;
-            let date = prayer_date(now, l);
-            if !date.is_empty() {
-                let hs = tracked(style(w.look.font, px(SMALL), face::BOLD), TRACKING);
-                let (hw, hh) = m.measure(&date, &hs);
-                marks.push(Mark::new(MarkKind::Text { text: date, style: hs, x: if l.rtl { width - hw } else { 0.0 }, y, w: hw, h: hh }, InkRole::Accent));
-                y += hh + px(GAP);
-            }
-            for (i, (_, _, time)) in p.times.iter().enumerate() {
-                let is_next = next == Some(i);
-                let st = if is_next { &bs } else { &ts };
-                let name = prayer_name(p, i, l);
-                let (nw, nh) = m.measure(&name, st);
-                let tt = fmt(*time);
-                let (tw, th) = m.measure(&tt, st);
-                let h = nh.max(th) + px(LINE_GAP) * 2.0;
-                if is_next {
-                    marks.push(Mark::new(MarkKind::Rect { x: -px(GAP) / 2.0, y, w: width + px(GAP), h, radius: h / 2.0, width: 0.0 }, InkRole::Accent));
-                }
-                let ink = if is_next { InkRole::OnAccent } else { InkRole::Fg };
-                let (nx, tx) = if l.rtl { (width - nw, 0.0) } else { (0.0, width - tw) };
-                marks.push(Mark::new(MarkKind::Text { text: name, style: st.clone(), x: nx, y: y + (h - nh) / 2.0, w: nw, h: nh }, ink));
-                marks.push(Mark::new(MarkKind::Text { text: tt, style: st.clone(), x: tx, y: y + (h - th) / 2.0, w: tw, h: th }, ink));
-                y += h;
-            }
-            let left = l.word(tk("{prayer} in {time}")).replace("{prayer}", &next_name).replace("{time}", &span(mins.max(0), l));
-            let ss = style(w.look.font, px(SMALL), face::MEDIUM);
-            let (lw, lh) = m.measure(&left, &ss);
-            marks.push(Mark::new(MarkKind::Text { text: left, style: ss, x: if l.rtl { width - lw } else { 0.0 }, y: y + px(GAP), w: lw, h: lh }, InkRole::Fg).dim(face::DIM));
-        }
-    }
-    let mut c = Composition::of(marks);
-    c.hits.push(Hit { rect: (0.0, 0.0, c.size.0, c.size.1), action: Action::Panel(crate::plugins::prayer::ID.into()) });
-    c
-}
-
-/// A search field; a click opens the launcher.
-pub fn search(w: &SearchWidget, l: &Lingo, k: f32, m: &mut dyn Measure) -> Composition {
-    let px = |v: f32| v * k;
-    let (sw, sh) = (px(w.width.clamp(ranges::WIDTH_PX.0, ranges::WIDTH_PX.1)), px(SEARCH_H));
-    let shape = match shape_of(w.shape, &w.look, k) {
-        Shape::Rect { .. } => Shape::Rect { radius: sh / 2.0 },
-        s => s,
-    };
-    let mut marks = vec![Mark::new(MarkKind::Shaped { x: 0.0, y: 0.0, w: sw, h: sh, shape, width: 0.0 }, InkRole::Plate)];
-    marks.push(Mark::new(MarkKind::Shaped { x: 0.0, y: 0.0, w: sw, h: sh, shape, width: 1.0 }, InkRole::OnPlate).dim(TRACK_ALPHA));
-    let icon = px(ICON) * 1.1;
-    let pad = sh / 2.0 - icon / 2.0 + px(LINE_GAP);
-    let text = if w.placeholder.trim().is_empty() { l.word(tk("Search apps, files and more")) } else { w.placeholder.trim().to_string() };
-    let ts = style(w.look.font, px(TEXT), face::MEDIUM);
-    let text = fit(&text, &ts, sw - icon - pad * 3.0, m);
-    let (tw, th) = m.measure(&text, &ts);
-    let (ix, tx) = if l.rtl { (sw - pad - icon, sw - pad * 2.0 - icon - tw) } else { (pad, pad * 2.0 + icon) };
-    marks.push(Mark::new(MarkKind::Icon { name: "search", x: ix, y: (sh - icon) / 2.0, size: icon }, InkRole::OnPlate));
-    marks.push(Mark::new(MarkKind::Text { text, style: ts, x: tx, y: (sh - th) / 2.0, w: tw, h: th }, InkRole::OnPlate).dim(face::DIM));
-    Composition::with_hits(marks, vec![Hit { rect: (0.0, 0.0, sw, sh), action: Action::Search }])
-}
-
 /// At a glance: the date (and the weather) as a quiet label over the one
 /// thing worth knowing now.
 #[allow(clippy::too_many_arguments)]
@@ -551,35 +607,15 @@ mod tests {
     }
 
     #[test]
-    fn the_prayer_date_follows_the_widgets_language_and_calendar() {
-        use mandara_config::desktop_widgets::{Calendar, TextOptions};
-        let now = Local.with_ymd_and_hms(2026, 11, 1, 13, 0, 0).unwrap();
-        let arabic = TextOptions { language: "ar".into(), ..Default::default() };
-        let text = prayer_date(&now, &Lingo::of(&arabic, true));
-        assert!(!text.contains("November") && text.chars().any(|c| ('\u{0621}'..='\u{064A}').contains(&c)), "{text}");
-        let none = TextOptions { calendar: Calendar::None, ..Default::default() };
-        assert_eq!(prayer_date(&now, &Lingo::of(&none, false)), "", "no date when asked for none");
-        let gregorian = TextOptions { calendar: Calendar::Gregorian, ..Default::default() };
-        assert!(prayer_date(&now, &Lingo::of(&gregorian, false)).contains("November"));
-    }
-
-    #[test]
     fn info_widgets_lay_out() {
         let now = Local.with_ymd_and_hms(2026, 3, 4, 13, 0, 0).unwrap();
         let f = FetchInfo { user: "demo".into(), host: "mandara-demo".into(), os: "Arch Linux".into(), kernel: "6.1".into(), desktop: "MangoWM".into(), cpu: "Ryzen".into(), gpu: "Radeon".into(), memory: (1 << 30, 1 << 34), uptime_s: 7200, shell: "fish".into(), screen: "1920×1080".into(), logo: None };
-        for layout in [FetchLayout::Terminal, FetchLayout::Rows, FetchLayout::Grid] {
+        for layout in [FetchLayout::Terminal, FetchLayout::Rows] {
             let c = fetch(&FetchWidget { layout, ..Default::default() }, &f, &[("Primary".into(), 0x123456)], &l(), 1.0, &mut Fixed);
             assert!(c.size.0 > 100.0, "{layout:?}");
         }
         let s = ScreenInfo { days: vec![("Mon".into(), 3600, false), ("Tue".into(), 7200, true)], top: vec![("Browser".into(), 3000)] };
         assert!(screen_time(&ScreenTimeWidget::default(), Some(&s), &l(), 1.0, &mut Fixed).hits.len() == 1);
-        let t = |h, m| NaiveTime::from_hms_opt(h, m, 0).unwrap();
-        let p = PrayerInfo { times: vec![(tk("Fajr"), "الفجر", t(4, 50)), (tk("Sunrise"), "الشروق", t(6, 10)), (tk("Dhuhr"), "الظهر", t(11, 50)), (tk("Asr"), "العصر", t(15, 10)), (tk("Maghrib"), "المغرب", t(17, 40)), (tk("Isha"), "العشاء", t(19, 0))], tomorrow_fajr: t(4, 49), lang: None };
-        for layout in [PrayerLayout::Ring, PrayerLayout::List] {
-            let c = prayer(&PrayerWidget { layout, ..Default::default() }, &p, &now, &l(), true, 1.0, &mut Fixed);
-            assert!(c.marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text.contains("Asr"))), "{layout:?}: Asr is next");
-        }
-        assert_eq!(search(&SearchWidget::default(), &l(), 1.0, &mut Fixed).hits[0].action, Action::Search);
         let g = GlanceInfo { icon: "calendar", text: "Dentist in 20 min".into(), action: None };
         assert!(glance(&GlanceWidget::default(), &g, Some(&("sun", "23°".into())), &now, &l(), 1.0, 0.0, &mut Fixed).size.0 > 50.0);
     }
@@ -590,10 +626,10 @@ mod tests {
         let f = FetchInfo { user: "demo".into(), host: "mandara-demo".into(), os: "CachyOS".into(), cpu: long.clone(), gpu: long, memory: (1 << 30, 1 << 34), ..Default::default() };
         for rtl in [false, true] {
             let lingo = Lingo::of(&Default::default(), rtl);
-            for layout in [FetchLayout::Terminal, FetchLayout::Rows, FetchLayout::Grid] {
+            for layout in [FetchLayout::Terminal, FetchLayout::Rows] {
                 let w = FetchWidget { layout, ..Default::default() };
                 let c = fetch(&w, &f, &[], &lingo, 1.0, &mut Fixed);
-                let most = LOGO + 2.0 * GAP + 3.0 * (TILE_W + GAP) + ICON + VALUE_W + 2.0 * GAP + 200.0;
+                let most = LOGO + 2.0 * GAP + ICON + VALUE_W + 2.0 * GAP + 200.0;
                 assert!(c.size.0 <= most, "{layout:?} rtl={rtl}: {} wide", c.size.0);
                 assert!(c.marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text.ends_with('…'))), "{layout:?}: the long name is cut");
                 for mk in &c.marks {
@@ -639,7 +675,7 @@ mod tests {
     }
 
     #[test]
-    fn screen_time_and_prayer_explain_why_they_are_empty() {
+    fn screen_time_explains_why_it_is_empty() {
         let off = screen_empty(None).expect("off");
         assert_eq!(off.setup.as_deref(), Some("plugins/screen-time"));
         let quiet = ScreenInfo { days: vec![("Mon".into(), 0, false), ("Tue".into(), 0, true)], top: Vec::new() };
@@ -649,7 +685,6 @@ mod tests {
         assert!(screen_empty(Some(&busy)).is_none());
         let c = screen_time(&ScreenTimeWidget::default(), Some(&quiet), &l(), 1.0, &mut Fixed);
         assert!(!texts(&c).iter().any(|t| t.contains("0 min")), "no zero total on an empty day");
-        assert_eq!(prayer_off().setup.as_deref(), Some("plugins/prayer-times"));
     }
 
     fn tile_rects(c: &Composition) -> Vec<(f32, f32, f32, f32)> {
@@ -664,22 +699,44 @@ mod tests {
         c.marks.iter().filter_map(|mk| match &mk.kind { MarkKind::Icon { name, .. } => Some(*name), _ => None }).collect()
     }
 
+    fn graphs(c: &Composition) -> usize {
+        c.marks.iter().filter(|mk| matches!(mk.kind, MarkKind::Graph { .. })).count()
+    }
+
     #[test]
     fn stats_tiles_lay_out_their_readings_in_a_row() {
-        let s = StatsInfo { cpu: Some(0.01), mem: Some(0.20), battery: Some(58) };
+        let s = StatsInfo {
+            cpu: Some(0.01),
+            mem: Some(0.20),
+            battery: Some(58),
+            temp_c: Some(58.0),
+            gpu: Some(0.35),
+            gpu_temp_c: Some(47.0),
+            mem_bytes: (11_400_000_000, 32_000_000_000),
+            cpu_history: vec![0.01, 0.05, 0.09],
+            mem_history: vec![0.20, 0.20],
+            gpu_history: vec![0.30, 0.35],
+            temp_history: vec![0.40, 0.475],
+            battery_history: vec![0.58, 0.58],
+        };
         for k in [1.0, 2.0] {
-            let c = stats(&StatsWidget::default(), &s, &l(), k, &mut Fixed);
+            let c = stats(&StatsWidget::default(), &s, &l(), Units::Metric, k, &mut Fixed);
             assert_eq!(tile_rects(&c).len(), 3, "k={k}: three tiles");
             let rects = tile_rects(&c);
             assert!(rects[0].2 < rects[1].0 && rects[1].2 < rects[2].0, "k={k}: increasing x: {rects:?}");
             assert!(rects.iter().all(|r| (r.1 - rects[0].1).abs() < 0.01), "k={k}: one row");
-            for wanted in ["1%", "20%", "58%", "CPU", "RAM", "BATTERY"] {
+            for wanted in ["CPU load", "RAM load", "Battery", "1%", "20%", "58%", "58°C"] {
                 assert!(texts(&c).iter().any(|t| t == wanted), "k={k}: {wanted} in {:?}", texts(&c));
             }
-            assert_eq!(icon_names(&c), ["cpu", "memory", "battery"], "k={k}");
+            // The memory tile's used-of-total pill is too wide for a
+            // tile in a row and leaves the corner empty (it fits the
+            // wide lone card below); in a row there is no foot either.
+            assert!(!texts(&c).iter().any(|t| t.contains("32 GB")), "k={k}: {:?}", texts(&c));
+            assert_eq!(icon_names(&c), ["cpu", "thermometer", "memory", "battery"], "k={k}");
+            assert_eq!(graphs(&c), 3, "k={k}: a history line per tile");
             let badges: Vec<&Mark> = c.marks.iter().filter(|mk| matches!(mk.kind, MarkKind::Shaped { .. })).collect();
             assert_eq!(badges.len(), 3, "k={k}: a badge per tile");
-            assert!(badges.iter().all(|b| b.ink == InkRole::Pastel(0)), "k={k}: pastel badges");
+            assert_eq!(badges.iter().map(|b| b.ink).collect::<Vec<_>>(), [InkRole::Pastel(0), InkRole::Pastel(120), InkRole::Pastel(130)], "k={k}: each measure's own pastel turn");
             // Every mark is finite and inside the composition.
             assert!(c.size.0 > 0.0 && c.size.1 > 0.0, "k={k}: {:?}", c.size);
             for mk in &c.marks {
@@ -687,39 +744,48 @@ mod tests {
                 assert!([b.0, b.1, b.2, b.3].iter().all(|v| v.is_finite()), "k={k}: {mk:?}");
                 assert!(b.0 >= -0.01 && b.1 >= -0.01 && b.2 <= c.size.0 + 0.01 && b.3 <= c.size.1 + 0.01, "k={k}: {mk:?}");
             }
-            // The badge sits at the reading-end (right, in English) and
-            // its glyph inside it.
+            // The badge sits at the reading start (left, in English)
+            // beside its title, its glyph inside it.
             let cpu_icon = c.marks.iter().find(|mk| matches!(&mk.kind, MarkKind::Icon { name: "cpu", .. })).expect("the cpu glyph");
             let (ic0, _, ic1, _) = cpu_icon.bounds();
             let tile = rects[0];
-            assert!(ic0 > (tile.0 + tile.2) / 2.0 && ic1 <= tile.2 + 0.01, "k={k}: badge at the tile's end: {ic0}..{ic1} in {tile:?}");
+            assert!(ic0 < (tile.0 + tile.2) / 2.0 && ic0 >= tile.0 + 0.01 && ic1 <= tile.2, "k={k}: badge at the tile's start: {ic0}..{ic1} in {tile:?}");
         }
-        // A picked subset shows only its tile.
+        // A measure on its own is its own wider card: title, corner
+        // pill, hero, and the other readings in its foot.
         let one = StatsWidget { tiles: vec![StatsMeasure::Memory], ..Default::default() };
-        let c = stats(&one, &s, &l(), 1.0, &mut Fixed);
+        let c = stats(&one, &s, &l(), Units::Metric, 1.0, &mut Fixed);
         assert_eq!(tile_rects(&c).len(), 1);
-        assert_eq!(texts(&c), ["20%", "RAM"]);
-        assert_eq!(icon_names(&c), ["memory"]);
+        assert_eq!(texts(&c), ["RAM load", "11.4 GB / 32.0 GB", "20%", "CPU 1%", "GPU 35%", "58°C", "58%"]);
+        assert_eq!(icon_names(&c), ["memory", "cpu", "monitor", "thermometer", "battery"]);
+        assert_eq!(graphs(&c), 1, "the lone card keeps its history line");
+        let (card_w, _) = c.size;
+        assert!(card_w > STATS_TILE_W, "the lone card is wider than a tile in a row: {card_w}");
+        // The temperature on its own, in imperial units.
+        let temp = StatsWidget { tiles: vec![StatsMeasure::Temperature], ..Default::default() };
+        let c = stats(&temp, &s, &l(), Units::Imperial, 1.0, &mut Fixed);
+        assert!(texts(&c).iter().any(|t| t == "Temperature") && texts(&c).iter().any(|t| t == "136°F"), "{:?}", texts(&c));
+        assert_eq!(graphs(&c), 1);
         // No reading, no tile: a desktop has no battery, the first
         // sample has no CPU, and with nothing read the group is empty.
-        let desk = stats(&StatsWidget::default(), &StatsInfo { battery: None, ..s }, &l(), 1.0, &mut Fixed);
+        let desk = stats(&StatsWidget::default(), &StatsInfo { battery: None, ..s.clone() }, &l(), Units::Metric, 1.0, &mut Fixed);
         assert_eq!(tile_rects(&desk).len(), 2);
-        assert!(!texts(&desk).iter().any(|t| t == "BATTERY"));
-        let first = stats(&StatsWidget::default(), &StatsInfo { cpu: None, ..s }, &l(), 1.0, &mut Fixed);
-        assert!(!texts(&first).iter().any(|t| t == "CPU"), "no faked first CPU percent: {:?}", texts(&first));
-        let none = stats(&StatsWidget::default(), &StatsInfo::default(), &l(), 1.0, &mut Fixed);
+        assert!(!texts(&desk).iter().any(|t| t == "Battery"));
+        let first = stats(&StatsWidget::default(), &StatsInfo { cpu: None, ..s.clone() }, &l(), Units::Metric, 1.0, &mut Fixed);
+        assert!(!texts(&first).iter().any(|t| t == "CPU load"), "no faked first CPU percent: {:?}", texts(&first));
+        let none = stats(&StatsWidget::default(), &StatsInfo::default(), &l(), Units::Metric, 1.0, &mut Fixed);
         assert_eq!(none.size, (0.0, 0.0));
         assert!(none.marks.is_empty());
         // Right to left the row mirrors and each badge flips to the
-        // tile's end (its left).
+        // reading start (the tile's right).
         let rtl = Lingo::of(&Default::default(), true);
-        let c = stats(&StatsWidget::default(), &s, &rtl, 1.0, &mut Fixed);
+        let c = stats(&StatsWidget::default(), &s, &rtl, Units::Metric, 1.0, &mut Fixed);
         let rects = tile_rects(&c);
         assert!(rects[0].0 > rects[2].0, "rtl: the first tile leads from the right: {rects:?}");
         let cpu_tile = rects.iter().copied().reduce(|a, b| if a.0 > b.0 { a } else { b }).expect("the cpu tile");
         let cpu_icon = c.marks.iter().find(|mk| matches!(&mk.kind, MarkKind::Icon { name: "cpu", .. })).expect("the cpu glyph");
-        let (_, _, ic1, _) = cpu_icon.bounds();
-        assert!(ic1 < (cpu_tile.0 + cpu_tile.2) / 2.0, "rtl: the badge flipped to the tile's left end: {ic1} in {cpu_tile:?}");
+        let (ic0, _, ic1, _) = cpu_icon.bounds();
+        assert!(ic0 > (cpu_tile.0 + cpu_tile.2) / 2.0 && ic1 <= cpu_tile.2 + 0.01, "rtl: the badge at the reading start: {ic0}..{ic1} in {cpu_tile:?}");
         for mk in &c.marks {
             let b = mk.bounds();
             assert!(b.0 >= -0.01 && b.1 >= -0.01 && b.2 <= c.size.0 + 0.01 && b.3 <= c.size.1 + 0.01, "rtl: {mk:?}");

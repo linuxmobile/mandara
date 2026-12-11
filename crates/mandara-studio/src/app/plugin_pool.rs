@@ -40,10 +40,6 @@ use crate::tokens::*;
 
 // ── Categories ───────────────────────────────────────────────────────────
 
-/// Faith plugins: listed only under their own category, at the end of the
-/// built-in ones (never among the essentials).
-const FAITH: &[&str] = &["prayer-times"];
-const FAITH_CATEGORY: &str = tk("Faith");
 /// The launcher button sits with the bar's essentials (the store lists it
 /// on its own).
 const LAUNCHER: &str = "launcher";
@@ -52,24 +48,21 @@ const BAR_ESSENTIALS: &str = tk("Bar essentials");
 const MORE_CATEGORY: &str = tk("More");
 const THIRD_PARTY_CATEGORY: &str = tk("Third-party");
 
-/// The pool's category of a plugin: the store's, with faith plugins in
-/// their own group.
+/// The pool's category of a plugin: the store's.
 pub(crate) fn category_of(id: &str, third_party: bool) -> &'static str {
     if third_party {
         THIRD_PARTY_CATEGORY
     } else if id == LAUNCHER {
         BAR_ESSENTIALS
-    } else if FAITH.contains(&id) {
-        FAITH_CATEGORY
     } else {
         PLUGIN_CATEGORIES.iter().find(|(_, ids)| ids.contains(&id)).map(|(t, _)| *t).unwrap_or(MORE_CATEGORY)
     }
 }
 
 /// Categories in the order the pool lists them: the store's built-in
-/// groups, then Faith, More and Third-party.
+/// groups, then More and Third-party.
 pub(crate) fn category_order() -> impl Iterator<Item = &'static str> {
-    PLUGIN_CATEGORIES.iter().map(|(t, _)| *t).filter(|t| *t != THIRD_PARTY_CATEGORY).chain([FAITH_CATEGORY, MORE_CATEGORY, THIRD_PARTY_CATEGORY])
+    PLUGIN_CATEGORIES.iter().map(|(t, _)| *t).filter(|t| *t != THIRD_PARTY_CATEGORY).chain([MORE_CATEGORY, THIRD_PARTY_CATEGORY])
 }
 
 // ── The searchable index ─────────────────────────────────────────────────
@@ -875,7 +868,6 @@ mod tests {
                 PluginManifest::builtin("weather", "Weather", "Forecasts in the bar", None),
                 PluginManifest::builtin("network", "Network", "Wi-Fi and wired connections", None),
                 PluginManifest::builtin("net-speed", "Network speed", "Upload and download rates", None),
-                PluginManifest::builtin("prayer-times", "Prayer times", "The day's prayers", None),
                 PluginManifest::builtin("audio", "Audio", "Volume and devices", None),
                 PluginManifest::builtin("clock", "Clock", "Time and calendar", None),
             ],
@@ -890,7 +882,7 @@ mod tests {
     #[test]
     fn index_is_sorted_by_name() {
         let ix = index();
-        assert_eq!(ids(&ix, &(0..ix.entries.len()).collect::<Vec<_>>()), ["audio", "clock", "network", "net-speed", "prayer-times", "weather"]);
+        assert_eq!(ids(&ix, &(0..ix.entries.len()).collect::<Vec<_>>()), ["audio", "clock", "network", "net-speed", "weather"]);
     }
 
     #[test]
@@ -919,13 +911,13 @@ mod tests {
         assert_eq!(ids(&ix, &rank(&ix.entries, "speed", &mut m)), ["net-speed"]);
         assert_eq!(ids(&ix, &rank(&ix.entries, "ather", &mut m)), ["weather"]);
         // Every word must hit, in any order.
-        assert_eq!(ids(&ix, &rank(&ix.entries, "time pray", &mut m)), ["prayer-times"]);
+        assert_eq!(ids(&ix, &rank(&ix.entries, "time calendar", &mut m)), ["clock"]);
         // Two letters don't light up half the list.
         assert_eq!(ids(&ix, &rank(&ix.entries, "et", &mut m)), ["network", "net-speed"]);
         // Fuzzy, when nothing holds the letters as typed: in order, not contiguous.
         assert_eq!(ids(&ix, &rank(&ix.entries, "wthr", &mut m)).first().map(String::as_str), Some("weather"));
         // The id counts too.
-        assert!(ids(&ix, &rank(&ix.entries, "prayer-times", &mut m)).contains(&"prayer-times".to_string()));
+        assert!(ids(&ix, &rank(&ix.entries, "net-speed", &mut m)).contains(&"net-speed".to_string()));
         // Nothing for nonsense.
         assert!(rank(&ix.entries, "zzqx", &mut m).is_empty());
     }
@@ -941,18 +933,15 @@ mod tests {
     }
 
     #[test]
-    fn faith_plugins_have_their_own_category_late_in_the_list() {
-        for id in FAITH {
-            assert_eq!(category_of(id, false), FAITH_CATEGORY);
-        }
+    fn pool_categories_follow_the_store_order() {
         assert_eq!(category_of("weather", false), "Everyday info");
         assert_eq!(category_of("launcher", false), BAR_ESSENTIALS);
         assert_eq!(category_of("anything", true), THIRD_PARTY_CATEGORY);
         assert_eq!(category_of("unknown-builtin", false), MORE_CATEGORY);
         let order: Vec<&str> = category_order().collect();
-        let faith = order.iter().position(|c| *c == FAITH_CATEGORY).unwrap();
+        let more = order.iter().position(|c| *c == MORE_CATEGORY).unwrap();
         // Every store category of built-ins comes first.
-        assert_eq!(faith, PLUGIN_CATEGORIES.len() - 1);
+        assert_eq!(more, PLUGIN_CATEGORIES.len() - 1);
         assert_eq!(order.iter().filter(|c| **c == THIRD_PARTY_CATEGORY).count(), 1);
     }
 
@@ -962,7 +951,7 @@ mod tests {
         let all: Vec<usize> = (0..ix.entries.len()).collect();
         let groups = group(&ix.entries, &all);
         let names: Vec<&str> = groups.iter().map(|(c, _)| *c).collect();
-        assert_eq!(names, ["Bar essentials", "System", "Everyday info", "Faith"]);
+        assert_eq!(names, ["Bar essentials", "System", "Everyday info"]);
         let everyday = &groups[2].1;
         assert_eq!(ids(&ix, everyday), ["net-speed", "weather"]);
         // A filtered list groups only what is shown.

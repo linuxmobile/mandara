@@ -68,16 +68,6 @@
     "radius": 39
   },
   {
-    "id": "prayer-times",
-    "name": "Prayer times",
-    "palette": "twilight",
-    "motif": "dawn",
-    "angle": -1,
-    "panel": "docs/screenshots/prayer-times.png",
-    "crop": [2, 2, 574, 847],
-    "radius": 39
-  },
-  {
     "id": "resources",
     "name": "Resources",
     "palette": "obsidian",
@@ -453,15 +443,6 @@
     "angle": 5,
     "panel": null,
     "scene": "desktop-countdown.jpg"
-  },
-  {
-    "id": "desktop-sky",
-    "name": "Desktop sky",
-    "palette": "twilight",
-    "motif": "sun",
-    "angle": 4,
-    "panel": null,
-    "scene": "desktop-sky.jpg"
   },
   {
     "id": "desktop-identity",

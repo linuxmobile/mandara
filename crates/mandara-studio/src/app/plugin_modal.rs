@@ -183,9 +183,6 @@ const PERMISSION_TILE: f32 = 34.0;
 /// `/plugins/settings/<id>/` table: exact paths, or prefixes ending in `/`.
 const OWNED_SETTINGS: &[(&str, &[&str])] = &[
     ("weather", &["/general/units", "/weather/", "/location/shared"]),
-    // With one shared location on, the plugins' own coordinates are unused:
-    // the switch sits next to them.
-    ("prayer-times", &["/location/shared"]),
     ("privacy", &["/privacy/"]),
     ("clock", &["/general/clock_24h", "/general/week_start", "/bar/show_seconds", "/datetime/week_numbers", "/datetime/weekend"]),
     ("wallpaper", &["/wallpaper/"]),
@@ -264,7 +261,6 @@ impl Access {
 /// Built-ins' system access, each with what it is used for (`tk`).
 const BUILTIN_ACCESS: &[(&str, &[(Access, &str)])] = &[
     ("weather", &[(Access::Network, tk("Fetches forecasts from open-meteo.com")), (Access::Location, tk("Uses the coordinates you set — never GPS"))]),
-    ("prayer-times", &[(Access::Location, tk("Computes times offline from the coordinates you set"))]),
     (
         "media",
         &[
@@ -1530,7 +1526,6 @@ mod tests {
         let all = registry::settings();
         let count = |id: &str| all.iter().filter(|s| owns(id, s.path)).count();
         assert!(count("weather") >= 6, "weather: location, units, animation");
-        assert!(count("prayer-times") >= 4);
         assert!(count("screenshot") >= 4);
         assert!(count("wallpaper") >= 20);
         assert!(count("pomodoro") >= 5);

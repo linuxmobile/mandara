@@ -244,7 +244,6 @@ fn scene(cfg: &Widgets, spec: &PaintSpec) -> WidgetScene {
         weather: spec.forecast.as_ref().map(|f| (f.icon, cfg.units.format_degrees(f.temp))),
         ..Default::default()
     };
-    scene.data.place = cfg.weather.as_ref().filter(|w| w.valid()).map(|w| (w.latitude, w.longitude));
     scene.data.palette = super::super::palette_colors(&spec.palette);
     scene
 }

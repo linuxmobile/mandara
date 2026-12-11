@@ -271,9 +271,9 @@ fn looks_then_restore_equals_the_original_config() {
     assert_eq!(back, mine, "A → B → restore is exact");
     // A plugin you switched on while a look was applied stays on.
     let mut b2 = b.clone();
-    b2.plugins.enabled.push("prayer-times".into());
+    b2.plugins.enabled.push("todo".into());
     let back = restore(&b2, &before).unwrap();
-    assert!(on(&back, "prayer-times") && !on(&back, MINI_STATS_ID) && !on(&back, DOCK_ID));
+    assert!(on(&back, "todo") && !on(&back, MINI_STATS_ID) && !on(&back, DOCK_ID));
 }
 
 /// A config with widgets and bar items of your own: a clock, weather, a

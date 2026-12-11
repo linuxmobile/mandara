@@ -116,7 +116,7 @@ fn resolve_id(arg: &str, file: &Source) -> Option<String> {
     if let Some(lit) = arg.strip_prefix('"').and_then(|a| a.strip_suffix('"')) {
         return Some(lit.to_string());
     }
-    // `crate::plugins::prayer::ID`, `super::prayer::ID`, `screenshot::ID`.
+    // `crate::plugins::weather::ID`, `super::weather::ID`, `screenshot::ID`.
     if let Some(path) = arg.strip_suffix("::ID") {
         let module = path.rsplit("::").next()?;
         let owner = sources().iter().find(|s| s.stem() == module && const_value(&s.text, "ID").is_some())?;
@@ -701,11 +701,11 @@ fn mango_accepts_every_studio_option() {
 #[test]
 fn scanner_sees_reads_and_misses() {
     assert!(!plugin_reads("weather", "no_such_audit_key"));
-    assert!(plugin_reads("prayer-times", "location_name"), "literal id + key");
+    assert!(plugin_reads("weather", "location_name"), "literal id + key");
     assert!(plugin_reads("pomodoro", "focus_minutes"), "key passed through a helper");
     assert!(plugin_reads("screenshot", "capture_on_release"), "struct field read");
     let reads = setting_reads();
-    for (id, key) in [("screenshot", "copy"), ("weather", "animate"), ("prayer-times", "hijri_offset"), ("world-clock", "cities"), ("pomodoro", "long_break_every")] {
+    for (id, key) in [("screenshot", "copy"), ("weather", "animate"), ("weather", "location_name"), ("world-clock", "cities"), ("pomodoro", "long_break_every")] {
         assert!(reads.contains(&(id.to_string(), key.to_string())), "{id}/{key} not resolved");
     }
     let fake = Setting { section: Section::General, group: "", path: "/general/no_such_audit_field", label: "", help: "", control: Control::Toggle, default: None };

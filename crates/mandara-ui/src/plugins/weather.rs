@@ -4,7 +4,7 @@
 //!
 //! Settings (`[plugins.settings.weather]`): `latitude`, `longitude`,
 //! `location_name`, `animate` (bool). Location falls back to the
-//! prayer-times location, then El-Mandara. Temperatures and wind follow the
+//! shared location, then El-Mandara. Temperatures and wind follow the
 //! global `[general] units` (the old per-plugin `fahrenheit = true` still
 //! reads as Imperial, see [`ShellConfig::units`]).
 //!
@@ -309,8 +309,8 @@ pub fn own_location(cfg: &ShellConfig, plugin: &str) -> Option<(f64, f64)> {
 }
 
 pub fn query(cfg: &ShellConfig) -> WeatherQuery {
-    // The weather's own place, else the prayer times', else the shared one.
-    let (latitude, longitude) = own_location(cfg, ID).or_else(|| own_location(cfg, super::prayer::ID)).unwrap_or((cfg.location.latitude, cfg.location.longitude));
+    // The weather's own place, else the shared one.
+    let (latitude, longitude) = own_location(cfg, ID).unwrap_or((cfg.location.latitude, cfg.location.longitude));
     WeatherQuery { latitude, longitude, refresh_minutes: cfg.weather.refresh_minutes }
 }
 

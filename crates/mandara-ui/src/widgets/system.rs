@@ -66,6 +66,38 @@ pub fn read_mem_usage() -> Option<f32> {
     parse_mem_usage(&fs::read_to_string("/proc/meminfo").ok()?)
 }
 
+/// `(used, total)` memory bytes from `/proc/meminfo` text (`None` when
+/// either field is missing or the total is zero).
+pub fn parse_mem_used_total(meminfo: &str) -> Option<(u64, u64)> {
+    const KIB: u64 = 1024;
+    let field = |name: &str| -> Option<u64> {
+        meminfo
+            .lines()
+            .find(|l| l.starts_with(name))?
+            .split_whitespace()
+            .nth(1)?
+            .parse::<u64>()
+            .ok()
+            .map(|kib| kib * KIB)
+    };
+    let total = field("MemTotal:")?;
+    let available = field("MemAvailable:")?;
+    (total > 0).then(|| (total.saturating_sub(available), total))
+}
+
+/// Memory `(used, total)` bytes now: `/proc/meminfo` (sysctl on FreeBSD),
+/// or `(0, 0)` when unreadable.
+#[cfg(not(target_os = "freebsd"))]
+pub fn read_mem_used_total() -> (u64, u64) {
+    parse_mem_used_total(&fs::read_to_string("/proc/meminfo").unwrap_or_default()).unwrap_or_default()
+}
+
+/// FreeBSD: `vm.stats.vm` page counts.
+#[cfg(target_os = "freebsd")]
+pub fn read_mem_used_total() -> (u64, u64) {
+    mandara_services::freebsd::host::memory().map(|m| (m.used(), m.total)).unwrap_or_default()
+}
+
 /// FreeBSD: `vm.stats.vm` page counts.
 #[cfg(target_os = "freebsd")]
 pub fn read_mem_usage() -> Option<f32> {
@@ -202,6 +234,9 @@ mod tests {
         let text = "MemTotal:       16000000 kB\nMemFree:  100 kB\nMemAvailable:    4000000 kB\n";
         assert!((parse_mem_usage(text).unwrap() - 0.75).abs() < 1e-6);
         assert!(parse_mem_usage("garbage").is_none());
+        let (used, total) = parse_mem_used_total(text).unwrap();
+        assert_eq!((used, total), (12_000_000 * 1024, 16_000_000 * 1024));
+        assert_eq!(parse_mem_used_total("garbage"), None);
     }
 
     #[test]

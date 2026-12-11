@@ -65,7 +65,6 @@ const MIRRORS: &[(&str, &str)] = &[
         "/typography/display_font",
         "/studio/typography/display_font",
     ),
-    ("/typography/arabic_font", "/studio/typography/arabic_font"),
     ("/typography/mono_font", "/studio/typography/mono_font"),
     ("/typography/studio_font", "/studio/typography/studio_font"),
     ("/typography/weight", "/studio/typography/weight"),

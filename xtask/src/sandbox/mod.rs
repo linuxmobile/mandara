@@ -829,7 +829,7 @@ mod tests {
             assert!(table.get("wallpaper").and_then(|w| w.get("path")).is_some(), "{}: a wallpaper of its own", path.display());
             seen += 1;
         }
-        assert!(seen >= 9, "the README's setups and widget shots");
+        assert!(seen >= 8, "the README's setups and widget shots");
     }
 
     #[test]

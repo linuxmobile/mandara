@@ -1,6 +1,6 @@
 //! What the information widgets show, gathered on the shell's side: the
-//! machine (read once, off the UI thread), screen time, today's prayers
-//! and the one thing worth knowing now.
+//! machine (read once, off the UI thread), screen time and the one thing
+//! worth knowing now.
 
 use std::path::Path;
 
@@ -9,7 +9,7 @@ use gpui::{App, Global};
 use mandara_i18n::tf;
 
 use crate::backdrop::widgets::actions::Action;
-use crate::backdrop::widgets::{FetchInfo, GlanceInfo, PrayerInfo, ScreenInfo};
+use crate::backdrop::widgets::{FetchInfo, GlanceInfo, ScreenInfo};
 
 /// What doesn't change while the shell runs.
 #[derive(Clone, Default)]
@@ -30,10 +30,9 @@ struct MachineCache {
 impl Global for MachineCache {}
 
 /// A soon-starting event is worth knowing this long ahead, minutes; a
-/// battery below this share; the glance's next prayer this close.
+/// battery below this share.
 const EVENT_SOON_MIN: i64 = 120;
 const BATTERY_LOW: f32 = 0.2;
-const PRAYER_SOON_MIN: i64 = 60;
 const PERCENT: f32 = 100.0;
 
 /// The first `key=` value of an os-release style file.
@@ -209,21 +208,10 @@ pub fn screen(days: u32, cx: &App) -> Option<ScreenInfo> {
     Some(ScreenInfo { days, top })
 }
 
-/// Today's prayer times and tomorrow's Fajr.
-pub fn prayer(_cfg: &mandara_config::ShellConfig, cx: &App) -> PrayerInfo {
-    let today = crate::plugins::prayer::today(cx);
-    let tomorrow = crate::plugins::prayer::tomorrow(cx);
-    PrayerInfo {
-        times: today.times.iter().map(|(p, t)| (p.name(), p.name_ar(), *t)).collect(),
-        tomorrow_fajr: tomorrow.get(mandara_services::prayer::Prayer::Fajr),
-        lang: crate::plugins::prayer::own_lang(cx),
-    }
-}
-
 /// The one thing worth knowing now, most pressing first: an event soon,
-/// the next prayer within the hour, a low battery, unread notifications,
-/// what plays; else the day's progress.
-pub fn glance(cfg: &mandara_config::ShellConfig, prayer_on: bool, cx: &App) -> GlanceInfo {
+/// a low battery, unread notifications, what plays; else the day's
+/// progress.
+pub fn glance(cfg: &mandara_config::ShellConfig, cx: &App) -> GlanceInfo {
     let now = Local::now();
     if cfg.calendar.enabled
         && let Some(store) = crate::calendar::store(cx)
@@ -232,15 +220,6 @@ pub fn glance(cfg: &mandara_config::ShellConfig, prayer_on: bool, cx: &App) -> G
         let mins = (e.start - now).num_minutes();
         let text = if mins <= 0 { tf("{event} now", &[("event", &e.summary)]) } else { tf("{event} in {minutes} min", &[("event", &e.summary), ("minutes", &mins)]) };
         return GlanceInfo { icon: "calendar", text: text.to_string(), action: Some(Action::Panel(crate::plugins::clock::ID.into())) };
-    }
-    if prayer_on {
-        let t = now.time();
-        if let Some((p, at)) = crate::plugins::prayer::today(cx).next_after(t)
-            && (at - t).num_minutes() <= PRAYER_SOON_MIN
-        {
-            let text = tf("{prayer} in {minutes} min", &[("prayer", &mandara_i18n::tr(p.name())), ("minutes", &(at - t).num_minutes())]);
-            return GlanceInfo { icon: "crescent", text: text.to_string(), action: Some(Action::Panel(crate::plugins::prayer::ID.into())) };
-        }
     }
     if let Some(hub) = crate::hub::try_hub(cx) {
         let hub = hub.read(cx);

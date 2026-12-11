@@ -1,4 +1,4 @@
-//! Studio → Typography: a live specimen of the four families (each drawn
+//! Studio → Typography: a live specimen of the three families (each drawn
 //! in its own face, at the chosen weight and scale) over the settings.
 
 use std::ffi::OsString;
@@ -23,11 +23,9 @@ const SPECIMEN_GRID: CardGrid = CardGrid { min_w: 220.0, max_w: 1000.0, gap: BEN
 const SPECIMEN_GLYPH_PX: f32 = 46.0;
 const SPECIMEN_LINE_PX: f32 = 15.0;
 /// Glyph specimens, not words: the shapes that tell faces apart (no
-/// language to translate). Latin, Arabic and the monospace tells.
+/// language to translate). Latin and the monospace tells.
 const LATIN_PAIR: &str = "Aa";
 const LATIN_LINE: &str = "Aa Bb Cc Gg Rr 0123456789";
-const ARABIC_PAIR: &str = "أب";
-const ARABIC_LINE: &str = "أ ب ج د هـ و ز ح ط ١٢٣٤٥";
 const MONO_PAIR: &str = "{}";
 const MONO_LINE: &str = "0O 1lI rn m {} [] => 0123";
 
@@ -38,7 +36,6 @@ pub(super) struct FontconfigDiagKey {
     sync: mandara_config::FontSyncConfig,
     ui: String,
     display: String,
-    arabic: String,
     mono: String,
     epoch: u64,
 }
@@ -50,7 +47,6 @@ impl FontconfigDiagKey {
             sync: t.sync.clone(),
             ui: t.ui_font.clone(),
             display: t.display_font.clone(),
-            arabic: t.arabic_font.clone(),
             mono: t.mono_font.clone(),
             epoch,
         }
@@ -226,14 +222,13 @@ impl StudioView {
         let fonts = mandara_ui::fonts::fonts(cx);
         let weight = FontWeight(f32::from(cfg.typography.weight));
         let tiles = [
-            (fonts.ui.clone(), t("Interface font"), LATIN_PAIR, LATIN_LINE, weight, false),
-            (fonts.display.clone(), t("Display font"), LATIN_PAIR, LATIN_LINE, FontWeight::MEDIUM, false),
-            (fonts.arabic.clone(), t("Arabic font"), ARABIC_PAIR, ARABIC_LINE, weight, true),
-            (fonts.mono.clone(), t("Monospace font"), MONO_PAIR, MONO_LINE, FontWeight::NORMAL, false),
+            (fonts.ui.clone(), t("Interface font"), LATIN_PAIR, LATIN_LINE, weight),
+            (fonts.display.clone(), t("Display font"), LATIN_PAIR, LATIN_LINE, FontWeight::MEDIUM),
+            (fonts.mono.clone(), t("Monospace font"), MONO_PAIR, MONO_LINE, FontWeight::NORMAL),
         ];
         let fit = grid::fit(self.page.column_w, SPECIMEN_GRID).balanced(tiles.len());
         let line = grouped::hairline(p);
-        let cards = tiles.into_iter().map(|(family, role, pair, sample, weight, rtl)| {
+        let cards = tiles.into_iter().map(|(family, role, pair, sample, weight)| {
             div()
                 .flex_1()
                 .h_full()
@@ -261,8 +256,7 @@ impl StudioView {
                         .font_weight(weight)
                         .text_size(px(SPECIMEN_LINE_PX * cfg.typography.scale.clamp(SCALE_MIN, SCALE_MAX)))
                         .text_color(p.on_surface_variant.hsla())
-                        .when(rtl, |el| el.text_end())
-                        .when(!rtl, |el| el.text_start())
+                        .text_start()
                         .child(SharedString::new_static(sample)),
                 )
                 .into_any_element()

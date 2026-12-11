@@ -92,7 +92,7 @@ pub fn date_widget(w: &DateWidget, events: &[EventItem], now: &DateTime<Local>, 
         DateLayout::Week => week(w, events, today, l, week_start, k, m),
         DateLayout::Agenda => agenda(w, events, now, l, h24, k, m),
         DateLayout::Tile => tile(w, today, l, k, align, m),
-        DateLayout::Ticket | DateLayout::Perpetual | DateLayout::MoonCalendar => super::date_cards::layout(w, today, l, week_start, k, m),
+        DateLayout::Ticket | DateLayout::Perpetual => super::date_cards::layout(w, today, l, week_start, k, m),
     };
     let mut c = Composition::of(marks);
     // The week strip only shows the week: it opens nothing.

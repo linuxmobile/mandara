@@ -1,5 +1,5 @@
 //! Labelled examples for the Desktop info widgets: the machine card, screen
-//! time, prayer times, at a glance, GitHub, exchange rates and AI usage.
+//! time, at a glance, GitHub, exchange rates and AI usage.
 //! Studio's gallery pictures and its arrangement preview use them; live
 //! desktop scenes never do.
 //!
@@ -7,15 +7,14 @@
 //! reads the machine, a log, a store or the network, so painting a preview
 //! starts no loader and touches no personal data.
 
-use chrono::{Duration, Local, NaiveTime};
+use chrono::{Duration, Local};
 use mandara_config::desktop_widgets::{DesktopWidget, WidgetKind};
 use mandara_config::widget_kinds::{count, ranges};
 use mandara_i18n::{t, tf};
 use mandara_services::desktop_feeds::{ContributionDay, DayTokens, Rates};
-use mandara_services::prayer::Prayer;
 use mandara_theme::MandaraPalette;
 
-use super::super::{Feed, FetchInfo, GlanceInfo, NoteItem, PrayerInfo, ScreenInfo, StatsInfo, TaskItem, TasksInfo, WidgetScene, feeds};
+use super::super::{Feed, FetchInfo, GlanceInfo, NoteItem, ScreenInfo, StatsInfo, TaskItem, TasksInfo, WidgetScene, feeds};
 
 /// The sample machine: the sandbox's demo identity and plausible parts.
 const USER: &str = "demo";
@@ -33,9 +32,6 @@ const SCREEN_MINUTES: [u64; 7] = [190, 245, 160, 320, 235, 110, 155];
 /// Today's apps, shares of today's total.
 const APP_SHARES: [f32; 3] = [0.46, 0.27, 0.15];
 const SECS_PER_MINUTE: u64 = 60;
-/// A typical day's prayer times `(hour, minute)`, in [`Prayer::ALL`] order.
-const PRAYER_TIMES: [(u32, u32); 6] = [(4, 52), (6, 18), (11, 47), (14, 53), (17, 16), (18, 36)];
-const TOMORROW_FAJR: (u32, u32) = (4, 53);
 /// The glance's example: a few unread notifications.
 const UNREAD: u32 = 3;
 /// The user name a sample GitHub widget is given (never fetched).
@@ -55,13 +51,10 @@ const TOKENS_M: [f64; 14] = [0.8, 1.6, 2.1, 0.0, 1.2, 2.9, 1.7, 2.4, 1.1, 3.2, 2
 const MILLION: f64 = 1_000_000.0;
 const OUTPUT_SHARE: f64 = 0.08;
 const INPUT_SHARE: f64 = 0.04;
-/// The search field's width in a gallery picture, reference px: the
-/// default 520 would shrink its words to a few pixels in a tile.
-const SEARCH_PREVIEW_W: f32 = 320.0;
 
 /// Gallery pictures show every widget at its best: a feed is shown
-/// switched on (with a sample user), and the search field narrower so it
-/// fills its tile. Only the picture's own copy of the widget changes.
+/// switched on (with a sample user). Only the picture's own copy of the
+/// widget changes.
 pub(super) fn prepare(widget: &mut DesktopWidget) {
     match &mut widget.kind {
         WidgetKind::Github(g) => {
@@ -72,14 +65,13 @@ pub(super) fn prepare(widget: &mut DesktopWidget) {
         }
         WidgetKind::Currency(c) => c.online = true,
         WidgetKind::AiUsage(a) => a.read_logs = true,
-        WidgetKind::Search(s) => s.width = s.width.min(SEARCH_PREVIEW_W),
         _ => {}
     }
 }
 
 /// Whether a widget's preview shows sample data (Studio labels it).
 pub fn has_sample(kind: &WidgetKind) -> bool {
-    matches!(kind, WidgetKind::Fetch(_) | WidgetKind::Stats(_) | WidgetKind::ScreenTime(_) | WidgetKind::Prayer(_) | WidgetKind::Glance(_) | WidgetKind::Github(_) | WidgetKind::Currency(_) | WidgetKind::AiUsage(_) | WidgetKind::Tasks(_))
+    matches!(kind, WidgetKind::Fetch(_) | WidgetKind::Stats(_) | WidgetKind::ScreenTime(_) | WidgetKind::Glance(_) | WidgetKind::Github(_) | WidgetKind::Currency(_) | WidgetKind::AiUsage(_) | WidgetKind::Tasks(_))
 }
 
 /// Fills `scene` with the example `widget` shows. A feed that still needs
@@ -89,11 +81,26 @@ pub fn populate(scene: &mut WidgetScene, widget: &DesktopWidget, palette: Option
     let d = &mut scene.data;
     match &widget.kind {
         WidgetKind::Fetch(_) => d.fetch = Some(fetch()),
-        // The mockup's readings: a quiet processor, a fifth of the
-        // memory, a battery a little over half.
-        WidgetKind::Stats(_) => d.stats = Some(StatsInfo { cpu: Some(0.01), mem: Some(0.20), battery: Some(58) }),
+        // The mockup's readings: a quiet processor at 52°, a fifth of
+        // the memory, graphics at a third, a battery a little over half,
+        // each with the gentle history its card draws.
+        WidgetKind::Stats(_) => {
+            d.stats = Some(StatsInfo {
+                cpu: Some(0.09),
+                mem: Some(0.36),
+                battery: Some(58),
+                temp_c: Some(52.0),
+                gpu: Some(0.12),
+                gpu_temp_c: Some(47.0),
+                mem_bytes: MEMORY,
+                cpu_history: vec![0.04, 0.05, 0.04, 0.06, 0.08, 0.07, 0.09, 0.12, 0.10, 0.09],
+                mem_history: vec![0.35, 0.36, 0.35, 0.36, 0.36, 0.35, 0.36, 0.36, 0.36, 0.36],
+                gpu_history: vec![0.08, 0.09, 0.11, 0.10, 0.12, 0.14, 0.12, 0.11, 0.12, 0.12],
+                temp_history: vec![0.36, 0.38, 0.39, 0.38, 0.40, 0.41, 0.40, 0.40, 0.40, 0.40],
+                battery_history: vec![0.60, 0.59, 0.59, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58],
+            })
+        }
         WidgetKind::ScreenTime(s) => d.screen = Some(screen(count(s.days, ranges::SCREEN_DAYS) as usize)),
-        WidgetKind::Prayer(_) => d.prayer = Some(prayer()),
         WidgetKind::Glance(_) => d.glance = Some(GlanceInfo { icon: "bell", text: tf("{count} unread notifications", &[("count", &UNREAD)]).to_string(), action: None }),
         WidgetKind::Github(g) if feeds::github_off(g).is_none() => {
             d.github.insert(widget.id.clone(), ready(contributions()));
@@ -161,20 +168,6 @@ fn screen(days: usize) -> ScreenInfo {
     ScreenInfo { days, top }
 }
 
-/// A sample clock time (midnight if out of range).
-fn at((h, m): (u32, u32)) -> NaiveTime {
-    NaiveTime::from_hms_opt(h, m, 0).unwrap_or_default()
-}
-
-/// Sample prayer times for the gallery picture.
-fn prayer() -> PrayerInfo {
-    PrayerInfo {
-        times: Prayer::ALL.into_iter().zip(PRAYER_TIMES).map(|(p, time)| (p.name(), p.name_ar(), at(time))).collect(),
-        tomorrow_fajr: at(TOMORROW_FAJR),
-        lang: None,
-    }
-}
-
 /// A year of days, busier on weekdays, ending today.
 fn contributions() -> Vec<ContributionDay> {
     let today = Local::now().date_naive();
@@ -212,14 +205,13 @@ fn tokens() -> std::collections::BTreeMap<chrono::NaiveDate, DayTokens> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mandara_config::desktop_widgets::{AiUsageWidget, CurrencyWidget, FetchWidget, GithubWidget, GlanceWidget, PrayerWidget, ScreenTimeWidget, SearchWidget, StatsWidget, TasksWidget};
+    use mandara_config::desktop_widgets::{AiUsageWidget, CurrencyWidget, FetchWidget, GithubWidget, GlanceWidget, ScreenTimeWidget, StatsWidget, TasksWidget};
 
-    fn kinds() -> [WidgetKind; 9] {
+    fn kinds() -> [WidgetKind; 8] {
         [
             WidgetKind::Fetch(FetchWidget::default()),
             WidgetKind::Stats(StatsWidget::default()),
             WidgetKind::ScreenTime(ScreenTimeWidget::default()),
-            WidgetKind::Prayer(PrayerWidget::default()),
             WidgetKind::Glance(GlanceWidget::default()),
             WidgetKind::Github(GithubWidget::default()),
             WidgetKind::Currency(CurrencyWidget::default()),
@@ -240,9 +232,6 @@ mod tests {
         assert!(s.days.iter().all(|(name, secs, _)| !name.is_empty() && *secs > 0) && s.days.last().is_some_and(|d| d.2));
         assert!(s.top.iter().all(|(name, secs)| !name.is_empty() && *secs > 0));
         assert_eq!(screen(1).days.len(), 1);
-        let p = prayer();
-        assert_eq!(p.times.len(), Prayer::ALL.len());
-        assert!(p.times.windows(2).all(|w| w[0].2 < w[1].2), "times in order");
         assert!(contributions().iter().any(|d| d.level > 0) && contributions().len() as i64 == CONTRIBUTION_WEEKS * 7);
         let r = rates("USD", &["EUR".into(), "egp".into(), "XYZ".into()]);
         assert_eq!(r.rates.len(), 3);
@@ -265,25 +254,29 @@ mod tests {
             let mut scene = WidgetScene::default();
             populate(&mut scene, &widget, Some(&palette), 400);
             let d = &scene.data;
-            let filled = d.fetch.is_some() || d.stats.is_some() || d.screen.is_some() || d.prayer.is_some() || d.glance.is_some() || !d.github.is_empty() || !d.rates.is_empty() || !d.ai_usage.is_empty() || !d.tasks.is_empty();
+            let filled = d.fetch.is_some() || d.stats.is_some() || d.screen.is_some() || d.glance.is_some() || !d.github.is_empty() || !d.rates.is_empty() || !d.ai_usage.is_empty() || !d.tasks.is_empty();
             assert!(filled, "{:?} has no sample", widget.kind.id());
         }
-        assert!(!has_sample(&WidgetKind::Search(SearchWidget::default())));
         let live = WidgetScene::default().data;
-        assert!(live.fetch.is_none() && live.stats.is_none() && live.screen.is_none() && live.prayer.is_none() && live.glance.is_none() && live.github.is_empty() && live.tasks.is_empty());
+        assert!(live.fetch.is_none() && live.stats.is_none() && live.screen.is_none() && live.glance.is_none() && live.github.is_empty() && live.tasks.is_empty());
     }
 
     /// Paints every info kind's gallery picture with the real painters, in
     /// light and dark; `MANDARA_INFO_PREVIEW_DUMP=<dir>` saves them.
     #[test]
     fn info_thumbnails_fill_their_tile_in_light_and_dark() {
-        use mandara_config::desktop_widgets::{FetchLayout, PrayerLayout};
         let fonts = crate::backdrop::paint::FontNames::new("Inter", "Alexandria", "Amiri", "JetBrains Mono");
         let mut painter = crate::lock::paint::TextPainter::new();
         let mut all: Vec<(&str, WidgetKind)> = kinds().into_iter().map(|k| (k.id(), k)).collect();
-        all.push(("fetch-grid", WidgetKind::Fetch(FetchWidget { layout: FetchLayout::Grid, logo: false, colors: false, ..Default::default() })));
-        all.push(("prayer-list", WidgetKind::Prayer(PrayerWidget { layout: PrayerLayout::List, ..Default::default() })));
-        all.push(("search", WidgetKind::Search(SearchWidget::default())));
+        // The separated stats cards, each of its measure on its own.
+        for (name, measure) in [
+            ("stats-cpu", mandara_config::desktop_widgets::StatsMeasure::Cpu),
+            ("stats-memory", mandara_config::desktop_widgets::StatsMeasure::Memory),
+            ("stats-gpu", mandara_config::desktop_widgets::StatsMeasure::Gpu),
+            ("stats-temperature", mandara_config::desktop_widgets::StatsMeasure::Temperature),
+        ] {
+            all.push((name, WidgetKind::Stats(StatsWidget { tiles: vec![measure], ..Default::default() })));
+        }
         let size = (400, 300);
         for dark in [false, true] {
             let palette = mandara_theme::engine::default_palette(dark);
@@ -322,8 +315,5 @@ mod tests {
         prepare(&mut gallery);
         populate(&mut scene, &gallery, None, 400);
         assert!(scene.data.github.contains_key("github-1"));
-        let mut search = DesktopWidget { kind: WidgetKind::Search(SearchWidget::default()), ..Default::default() };
-        prepare(&mut search);
-        assert!(matches!(search.kind, WidgetKind::Search(s) if s.width == SEARCH_PREVIEW_W));
     }
 }

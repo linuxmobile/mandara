@@ -146,9 +146,7 @@ borrowed keys and reuses index storage tied to the immutable history snapshot;
 row event handlers clone their target and shared UI handle.
 Media seek controls retain their geometry with the gesture state, separately for
 panel and sidebar views. Network charts borrow the sampler's history rather
-than copying its samples when labels change. Prayer times keep six time
-labels in an array and resolve settings once per config, language or UTC-offset
-change; selecting the surrounding prayers traverses the existing schedules.
+than copying its samples when labels change.
 Album art, sharing thumbnails and dock previews consume resized image buffers;
 their dimensions, filters and pixel output stay the same. Temperature rows
 borrow paired reading and label slices, including the partial last row.

@@ -9,7 +9,6 @@ mod test_process;
 
 pub mod accounts;
 pub mod actor;
-pub mod adhan;
 pub mod app_install;
 pub mod app_permissions;
 pub mod app_scope;
@@ -84,7 +83,6 @@ pub mod plasma_lock;
 pub mod polkit;
 pub mod ports;
 pub mod power;
-pub mod prayer;
 pub mod presentation;
 pub mod privacy;
 pub mod processes;

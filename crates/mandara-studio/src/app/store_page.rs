@@ -66,9 +66,9 @@ pub(crate) const PLUGIN_CATEGORIES: &[(&str, &[&str])] = &[
     (tk("Developer tools"), &["progress", "ports", "git-repos", "ci", "opencode-go", "local-ai"]),
     (tk("Media & capture"), &["media", "screenshot", "color-picker", "soundscapes", "share"]),
     (tk("Look & feel"), &["wallpaper", "wallpaper-depth", "wallpaper-generator", "wallhaven", "cursors", "icon-themes", "boot-look"]),
-    (tk("Desktop widgets"), &["desktop-clocks", "desktop-now-playing", "desktop-calendar", "desktop-weather", "desktop-world-clock", "desktop-countdown", "desktop-sky", "desktop-identity", "desktop-info"]),
+    (tk("Desktop widgets"), &["desktop-clocks", "desktop-now-playing", "desktop-calendar", "desktop-weather", "desktop-world-clock", "desktop-countdown", "desktop-identity", "desktop-info"]),
     (tk("Productivity"), &["todo", "notes", "stash", "translator", "pomodoro", "authenticator", "screen-time", "keybinds", "breaks", "presentation"]),
-    (tk("Everyday info"), &["weather", "feeds", "reddit", "prayer-times", "world-clock", "net-speed"]),
+    (tk("Everyday info"), &["weather", "feeds", "reddit", "world-clock", "net-speed"]),
     (tk("Third-party"), &[]),
 ];
 
@@ -85,7 +85,7 @@ struct Shelf {
 /// not only visible under New & updated.
 const SHELVES: &[Shelf] = &[
     Shelf { key: "essentials", title: tk("Essentials"), line: tk("The pieces every Mandara bar is built from"), categories: &[tk("Bar essentials")] },
-    Shelf { key: "desk", title: tk("For your desk"), line: tk("Weather, prayer times, world clocks and more at a glance"), categories: &[tk("Everyday info")] },
+    Shelf { key: "desk", title: tk("For your desk"), line: tk("Weather, world clocks and more at a glance"), categories: &[tk("Everyday info")] },
     Shelf { key: "productivity", title: tk("Productivity"), line: tk("Tasks, notes, focus timers and sign-in codes"), categories: &[tk("Productivity")] },
     Shelf { key: "media", title: tk("Media & capture"), line: tk("Music, screenshots, color and ambient sound"), categories: &[tk("Media & capture")] },
     Shelf { key: "look", title: tk("Look & feel"), line: tk("Wallpapers, generated art, online galleries and cursor themes"), categories: &[tk("Look & feel")] },
@@ -449,7 +449,6 @@ pub(crate) fn plugin_icon(id: &str) -> &'static str {
         "pomodoro" => "timer",
         "stash" => "stash",
         "weather" => "cloud-sun",
-        "prayer-times" => "crescent",
         "world-clock" => "globe",
         "net-speed" => "gauge",
         "authenticator" => "shield",

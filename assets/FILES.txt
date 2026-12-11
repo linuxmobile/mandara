@@ -11,7 +11,6 @@ assets/artwork/scenes/desktop-countdown.jpg
 assets/artwork/scenes/desktop-identity.jpg
 assets/artwork/scenes/desktop-info.jpg
 assets/artwork/scenes/desktop-now-playing.jpg
-assets/artwork/scenes/desktop-sky.jpg
 assets/artwork/scenes/desktop-weather.jpg
 assets/artwork/scenes/desktop-world-clock.jpg
 assets/artwork/scenes/wallpaper-depth.jpg
@@ -119,9 +118,6 @@ assets/plugins/desktop-info/icon.svg
 assets/plugins/desktop-now-playing/cover.png
 assets/plugins/desktop-now-playing/icon.png
 assets/plugins/desktop-now-playing/icon.svg
-assets/plugins/desktop-sky/cover.png
-assets/plugins/desktop-sky/icon.png
-assets/plugins/desktop-sky/icon.svg
 assets/plugins/desktop-weather/cover.png
 assets/plugins/desktop-weather/icon.png
 assets/plugins/desktop-weather/icon.svg
@@ -200,9 +196,6 @@ assets/plugins/ports/icon.svg
 assets/plugins/power/cover.png
 assets/plugins/power/icon.png
 assets/plugins/power/icon.svg
-assets/plugins/prayer-times/cover.png
-assets/plugins/prayer-times/icon.png
-assets/plugins/prayer-times/icon.svg
 assets/plugins/presentation/cover.png
 assets/plugins/presentation/icon.png
 assets/plugins/presentation/icon.svg

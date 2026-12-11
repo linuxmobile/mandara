@@ -49,7 +49,7 @@ use crate::text_field::TextField;
 /// Studio's widget picker, its plugin pages and `sidebar tab widget add`
 /// offer only these (a test checks the list against the sources).
 pub const SIDEBAR_WIDGETS: &[&str] = &[
-    "quick-settings", "weather", "notifications", "media", "pomodoro", "todo", "notes", "audio", "resources", "prayer-times", "feeds", "reddit",
+    "quick-settings", "weather", "notifications", "media", "pomodoro", "todo", "notes", "audio", "resources", "feeds", "reddit",
 ];
 
 /// Whether the plugin of `manifest` can put a card on a sidebar tab.
@@ -1470,7 +1470,6 @@ mod tests {
         ("plugins/notes.rs", crate::plugins::notes::ID),
         ("plugins/notifications.rs", crate::plugins::notifications::ID),
         ("plugins/pomodoro.rs", crate::productivity::POMODORO_ID),
-        ("plugins/prayer.rs", crate::plugins::prayer::ID),
         ("plugins/quick_settings.rs", crate::plugins::quick_settings::ID),
         ("plugins/reddit/mod.rs", crate::plugins::reddit::ID),
         ("plugins/resources.rs", crate::plugins::resources::ID),

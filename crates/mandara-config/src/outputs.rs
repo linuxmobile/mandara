@@ -80,8 +80,7 @@ pub struct NightLightConfig {
     pub gamma: f32,
     /// Software brightness multiplier at night (1 = unchanged).
     pub brightness: f32,
-    /// Location for the sun schedule; unset = the weather / prayer-times
-    /// location.
+    /// Location for the sun schedule; unset = the weather location.
     pub latitude: Option<f64>,
     pub longitude: Option<f64>,
     /// Pause while the focused window is fullscreen (games, video).

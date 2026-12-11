@@ -28,10 +28,8 @@ pub fn run(widget: &str, action: Action, cx: &mut App) {
 /// Runs `action`; the error says why it couldn't.
 pub fn perform(widget: &str, action: &Action, cx: &mut App) -> Result<(), String> {
     match action {
-        Action::Launch(id) => crate::plugins::app_installer::open_app(id, cx)?,
         Action::Open(target) => open(target, cx),
         Action::Toggle(what) => toggle(what, cx)?,
-        Action::Copy(text) => cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone())),
         Action::Media(verb) => {
             use mandara_services::MediaCommand;
             let command = match verb.as_str() {
@@ -42,7 +40,6 @@ pub fn perform(widget: &str, action: &Action, cx: &mut App) -> Result<(), String
             };
             crate::plugins::media::send(cx, command);
         }
-        Action::Search => shell(cx).update(cx, |s, cx| s.set_launcher(true, cx)),
         Action::Level(what, v) => set_level(what, *v, cx)?,
         Action::Step(what, d) => {
             let now = level(what, cx).ok_or_else(|| tf("No {what} to change here", &[("what", what)]))?;

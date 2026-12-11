@@ -2,8 +2,8 @@
 //! and network time, through systemd-timedated
 //! ([`mandara_services::timedate`]; changes ask for your password through
 //! polkit). When the clock's time zone doesn't match the shared location's,
-//! a warning offers the fix in one click: a wrong time zone shifts the bar,
-//! the lock screen and prayer times alike.
+//! a warning offers the fix in one click: a wrong time zone shifts the bar
+//! and the lock screen alike.
 //!
 //! The card is the page's hero: the time and date in the system's own zone,
 //! redrawn at the next tick while it is on screen (never while hidden), then
@@ -386,7 +386,7 @@ impl TimeCard {
                         "{place} is in {zone} ({offset}), but your clock uses {system} ({system_offset})",
                         &[("place", &place), ("zone", &zone_shown), ("offset", &label(zone)), ("system", &system_shown), ("system_offset", &label(system))],
                     )))
-                    .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("The bar, the lock screen and prayer times all follow the clock, so they show the wrong time there.")))),
+                    .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("The bar and the lock screen all follow the clock, so they show the wrong time there.")))),
             )
             .child(fix)
             .into_any_element()

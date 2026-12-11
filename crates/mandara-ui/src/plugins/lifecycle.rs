@@ -122,7 +122,6 @@ fn sync(cx: &mut App) {
     }
     for (id, stop) in [
         (super::reddit::ID, super::reddit::stop as fn()),
-        (super::prayer::ID, super::prayer::clear_settings as fn()),
         (super::home_assistant::ID, super::home_assistant::stop as fn()),
         (super::local_ai::ID, super::local_ai::stop as fn()),
         (super::phone_connect::ID, super::phone_connect::stop as fn()),
@@ -192,7 +191,6 @@ mod tests {
         "phone-connect",
         "pomodoro",
         "ports",
-        "prayer-times",
         "presentation",
         "privacy",
         "processes",
@@ -232,7 +230,6 @@ mod tests {
         "desktop-identity",
         "desktop-info",
         "desktop-now-playing",
-        "desktop-sky",
         "desktop-weather",
         "desktop-world-clock",
         "keyboard-layout",
@@ -255,7 +252,7 @@ mod tests {
     ];
 
     #[test]
-    fn opt_in_builtins_are_off_by_default_and_prayer_times_among_them() {
+    fn opt_in_builtins_are_off_by_default() {
         let r = registry();
         let mut off: Vec<&str> = r.manifests().filter(|m| m.origin == PluginOrigin::Builtin && !m.enabled_by_default).map(|m| m.id.as_str()).collect();
         off.sort_unstable();
@@ -321,12 +318,12 @@ mod tests {
         // The gate's verdict depends only on the registry and the config.
         let r = registry();
         let mut c = ShellConfig::default();
-        let prayer = r.commands.all().iter().find(|s| s.path == "prayer next").expect("prayer next");
-        assert!(!prayer.works_when_off && !r.is_enabled(&prayer.owner, &c.plugins), "prayer times off: `prayer next` is refused");
+        let feeds = r.commands.all().iter().find(|s| s.path == "feeds refresh").expect("feeds refresh");
+        assert!(!feeds.works_when_off && !r.is_enabled(&feeds.owner, &c.plugins), "feeds off: `feeds refresh` is refused");
         let dock = r.commands.all().iter().find(|s| s.path == "dock").expect("dock");
         assert!(dock.works_when_off, "`dock on` must work while the dock is off");
-        c.plugins.enabled.push("prayer-times".into());
-        assert!(r.is_enabled(&prayer.owner, &c.plugins));
+        c.plugins.enabled.push("feeds".into());
+        assert!(r.is_enabled(&feeds.owner, &c.plugins));
         // `core` and other non-plugin owners are never gated.
         assert!(r.commands.all().iter().filter(|s| s.owner == "core").all(|s| r.get(&s.owner).is_none()));
     }

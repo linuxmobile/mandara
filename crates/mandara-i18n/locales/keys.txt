@@ -113,7 +113,6 @@ A centred glass search bar in the style of macOS Spotlight; grouped results open
 A clean blue gradient with rounded selection and coloured OS icons
 A clear night. Look up, the stars are out.
 A clear sky. A good day to be outside.
-A click opens the launcher
 A clock on the desktop
 A collection needs a name
 A connection named "{name}" already exists
@@ -125,7 +124,7 @@ A count on apps with two or more windows
 A custom shortcut already uses this key. Edit that shortcut instead.
 A custom shortcut overrides this default. Edit the custom shortcut instead.
 A cut-corner chassis, bright edges and compact controls.
-A day's events, ISO week and Hijri date as JSON
+A day's events and ISO week as JSON
 A dense status line along the bottom: stat blocks, live meters and rates in monospace
 A design-first Wayland desktop shell, written entirely in Rust.
 A device battery this low turns amber; Power → peripheral alerts sets when it turns coral
@@ -213,7 +212,7 @@ A plugin is a folder with a manifest and a WebAssembly component. This example c
 A popup under the pointer doesn't time out
 A post and its comments as JSON
 A process using this much CPU (percent of one core) is highlighted
-A profile card, launch tiles for apps, folders and links, quick toggles, volume and brightness sliders and your theme's palette on the desktop
+A profile card, quick toggles and volume and brightness sliders on the desktop
 A progress bar, value from 0 to 1
 A public GitHub repository tagged mandara-plugin with a release is all it takes.
 A public repository with this topic (About → Topics).
@@ -263,6 +262,7 @@ A thin border round the whole display, joined to a side bar or a flush edge fram
 A thin line along a popup's edge shows the time left
 A thin specular highlight around the glass
 A thin strip dense with live stats
+A tile shows only when this machine reports that reading.
 A title is needed
 A to Z
 A tonal field with an underline that thickens in the accent colour
@@ -435,7 +435,6 @@ Adding…
 Address
 Address, e.g. 192.168.1.20/24
 Adds a window rule (edit or remove it below)
-Adhan at prayer times
 Adjusts mid-tones at night (1 = unchanged)
 Admin helper unavailable
 Administrator
@@ -657,7 +656,6 @@ Approve & apply
 Approve & restore
 Apps
 Apps & tools
-Apps (desktop ids) or web addresses, comma separated (empty: your dock's apps)
 Apps and packages
 Apps appear here with their own volume while they play.
 Apps asking for attention
@@ -683,12 +681,8 @@ Aqua folders
 Aqueous has no standalone configuration checker. It validates its own files in ~/.config/aqueous when it reloads them, and Mandara writes nothing there.
 Aqueous reloads its settings from ~/.config/aqueous. Mandara follows its workspaces, windows and outputs over its socket. Edit native bindings in Keyboard shortcuts → Compositor, with backups and Undo.
 Aqueous settings stay in its own files in ~/.config/aqueous
-Arabic
-Arabic font
 Arabic news
-Arabic script
 Arabic text recognition
-Arc height
 Arcade
 Arch Linux news
 Arch Linux news · {date}
@@ -735,8 +729,6 @@ Asks for your administrator approval each time; nothing else ever runs as root
 Asks for your password
 Asks github.com for your public contribution calendar every few hours, only while the desktop shows. Nothing is sent but the user name.
 Asks open.er-api.com (ExchangeRate-API) twice a day, only while the desktop shows. A click fetches again.
-Asr
-Asr school
 Assistant
 Asymmetric
 At a glance
@@ -765,7 +757,6 @@ Authentication was cancelled
 Authenticator
 Authorization cancelled or denied
 Auto
-Auto (Latin + Arabic)
 Auto-continue
 Auto-copy
 Auto-hide
@@ -799,7 +790,6 @@ BREAKS TODAY
 Back
 Back to before this
 Back to daylight at {time}
-Back to today
 Back up
 Back up now
 Backed up to {folder}
@@ -856,6 +846,7 @@ Battery
 Battery alert thresholds, the battery summary and a pending critical action (JSON)
 Battery alerts
 Battery at {percent}%
+Battery charge as a percent, with its recent history
 Battery charged
 Battery critically low
 Battery details need the upower service
@@ -977,7 +968,6 @@ Browse app templates
 Browse available app templates; pass refresh to update the catalog
 Browse in the picker
 Browse settings
-Browse the coming days' times
 Browse the marketplace
 Browser
 Browser CSS exceeds the nesting limit
@@ -1038,6 +1028,7 @@ COSMIC settings are managed in COSMIC Settings
 CPU
 CPU and memory
 CPU graph
+CPU load
 CPU scaling driver
 CPU, memory and disk usage
 CPU, memory, GPUs, temperatures, disks and uptime
@@ -1408,7 +1399,6 @@ Colors, wallpaper, type and motion
 Colour
 Colour must be a tone (primary, secondary, tertiary, success, warning, urgent) or hue:<0-359>
 Colour row
-Colourful tiles
 Colours from your wallpaper, a big stacked clock and a tonal card with a scalloped avatar, chips and tonal buttons
 Colours, light and dark, shapes and app themes
 Column
@@ -1458,7 +1448,6 @@ Compositor include line
 Compositor shortcuts: Keyboard shortcuts → Compositor
 Compositor window animations
 Computed shortcuts must be edited in their source configuration.
-Computes times offline from the coordinates you set
 Concave curve where the edge frame or the notch meets the screen, panels and the sidebar
 Conditional access; the native rule decides at app startup.
 Config
@@ -1560,7 +1549,7 @@ Copy path
 Copy picked colors
 Copy report
 Copy text
-Copy text (Ctrl+T) reads this script; Auto reads both
+Copy text (Ctrl+T) reads this script
 Copy the first matching account's code (cleared from the clipboard after the timeout)
 Copy the id under the app's name into Studio → Plugins → Reddit → Client id.
 Copy the wallpaper
@@ -1768,7 +1757,6 @@ Darkens the desktop while a panel or the sidebar is open
 Darkens the picture at night beyond the backlight's lowest step (1 = unchanged)
 Darkens the screen corners to draw focus toward the center
 Darkness around the selection
-Dashed path
 Database password
 Date
 Date added
@@ -1783,11 +1771,8 @@ Date tile
 Date, Time & Location
 Dawn
 Day
-Day and night globe
-Day and night where they are right now, your place and the moon
 Day temperature
 Day {n}
-Daylight
 Days
 Days ahead
 Days an article stays after it has left its feed; saved articles stay until you remove them
@@ -1795,7 +1780,6 @@ Days must be a whole number
 Days of screen time kept
 Days since
 Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week or an Arabic interface
-Days to add when your local moon sighting differs from the calculation
 Days until
 Days until (or since) a date
 Dead
@@ -1824,7 +1808,6 @@ Default source
 Default target language
 Default topic
 Default view
-Default: El-Mandara, Alexandria
 Defaults
 Defaults restored — your old setup is in {folder}
 Defocus
@@ -1852,8 +1835,6 @@ Delete one of your looks (built-in looks can't be deleted)
 Delete tab
 Delete task
 Delete tasks too
-Delete the downloaded adhan (it downloads again only when the adhan is on)
-Delete the downloaded recording and turn the adhan off
 Delete the list “{name}”?
 Delete the tab “{name}”? Its widgets stay available in Studio.
 Delete the topic “{name}”? It has {count} notes.
@@ -1897,7 +1878,6 @@ Desktop ids never listed
 Desktop info
 Desktop menu
 Desktop shortcuts and you
-Desktop sky
 Desktop toolkits
 Desktop weather
 Desktop widgets
@@ -1921,9 +1901,6 @@ Device removed
 Devices
 Devices you add to your tailnet appear here
 Devices · {online} of {total} online
-Dhu al-Hijjah
-Dhu al-Qadah
-Dhuhr
 Diagonal band
 Dial
 Dial card
@@ -2005,7 +1982,6 @@ Done. Keyrings are no longer unlocked at login.
 Done. Your keyrings unlock the next time you log in with your password.
 Dot
 Dot matrix
-Dot pitch
 Dots
 Dots grow in when an app opens a window and shrink away when it closes one
 Dotted ring
@@ -2024,10 +2000,8 @@ Download full update
 Download it now (27 MB, checksum-verified); picking Model also downloads it. Studio → Maintenance lists and removes it
 Download speed
 Download speed test
-Download the adhan now (it downloads on its own when you turn it on)
 Download the depth model (27 MB, checksum-verified) for the model mode
 Downloadable models (OCR, wallpaper depth) and whether they're installed
-Downloaded adhan
 Downloaded from speed.cloudflare.com only when you press Run test
 Downloaded on demand
 Downloaded once
@@ -2038,8 +2012,6 @@ Downloading
 Downloading Mandara…
 Downloading languages for the new version…
 Downloading models {percent}%
-Downloading the adhan: {error}
-Downloading the adhan… {percent}%
 Downloading the full update ({size})…
 Downloading the smart update ({size})…
 Downloading {file}: {error}
@@ -2110,7 +2082,6 @@ Duration of the OKLCH palette transition
 Dwell time
 Dwindle
 Dynamic island
-E
 E-mail
 Each app runs in app-mandara-<app>.scope: tracked resources, survives shell restarts
 Each character pops in as a random shape then morphs into a dot, stays a shape, or uses plain dots
@@ -2156,7 +2127,6 @@ Education
 Effect
 Effect strength
 Effects
-Egyptian
 Eject
 Eldritch
 Elevated
@@ -2280,7 +2250,6 @@ Every opening shows the first tab instead of the one you used last
 Every output and app is silent
 Every output and app is silent; your own mutes are kept
 Every page of Studio, by group
-Every prayer time today, the next one lit
 Every shortcut: chord, keys, action, description, group and source file (JSON)
 Every system package Mandara needs is already part of this system.
 Every task with its progress, elapsed time, ETA and status (JSON)
@@ -2372,8 +2341,6 @@ Failed to load
 Failed units on the system and user managers
 Failed-unit alert
 Fair
-Faith
-Fajr
 Families
 Family
 Fan
@@ -2460,7 +2427,7 @@ Find the current wallpaper's subject again (skipped when it isn't confident)
 Find the current wallpaper's subject again with the chosen mode
 Find the feeds a website offers
 Find the subject with
-Find your location now (GeoClue, or one IP lookup) and share it with weather and prayer times
+Find your location now (GeoClue, or one IP lookup) and share it with weather
 Finding installed apps…
 Finding the latest release…
 Finds lines of text in screenshots (PP-OCRv5 mobile)
@@ -2484,7 +2451,6 @@ First day in calendars
 First display
 First frame only
 First match wins: when the same id is in several folders, the one higher in this list is used and the others are skipped.
-First quarter
 First shape
 Fit
 Fit & effects
@@ -2584,10 +2550,7 @@ Folder, file and action icons made to match the Arc look; no longer maintained
 Folders
 Folders on the right side of the dock. Click one for its newest files; drag it along the dock to reorder or away to remove it.
 Folders to search
-Folders, comma separated (empty: your home folders)
 Folder…
-Follow Mandara
-Follow Mandara, or a language of its own: its panel, bar item, sidebar card, widgets and the meanings it shows; the rest of Mandara keeps its language
 Follow Motion
 Follow Quick start above: your plugin shows up here, and in Installed, as soon as you copy it in.
 Follow Studio → Motion, or give the menu a speed of its own
@@ -2714,7 +2677,6 @@ Full WIT
 Full history
 Full in {time}
 Full log
-Full moon
 Full name
 Full name, e.g. Salma Adel
 Full snapshot id from backups list
@@ -2732,6 +2694,7 @@ GNOME Keyring prompts
 GPU
 GPU Screen Recorder isn't installed
 GPU busy
+GPU load
 GRAPHICS
 GRUB's menu is hidden on this system (GRUB_TIMEOUT_STYLE=hidden or GRUB_TIMEOUT=0): the theme shows when you hold Shift or press Esc while it starts.
 GTK
@@ -2834,6 +2797,7 @@ Grain strength
 Graphics
 Graphics acceleration
 Graphics devices
+Graphics use as a percent, with its recent history
 Graphite and ice-white hairlines: a wireframe sign-in panel on the left with live readouts, a terminal password line and a ruler clock, in cold cyan
 Green
 Greeting
@@ -2860,10 +2824,7 @@ Hairline
 Hairline and micro pill only
 Hairline style only
 Hairlines between apps, recent apps and the right side
-Halftone
-Halftone cover
 Halftone dots
-Hanafi
 Hand
 Hand width
 Hand-made palettes, Mandara's own and community favourites
@@ -2936,7 +2897,6 @@ Higher values fall back more slowly for a calmer motion
 Highest frame rate a video wallpaper plays at; lower uses less power
 Highlight
 Highlighted in each city's local time on the meeting planner
-Hijri date adjustment
 Hillshade
 History
 History is empty
@@ -2987,7 +2947,6 @@ Hottest core
 Hour
 Hour marks
 Hour numbers
-Hour ticks
 Hourly curve
 Hours
 Hours ahead or behind
@@ -3105,7 +3064,6 @@ IANA name, e.g. Africa/Cairo
 INTERFACES
 IP & DNS
 IP address lookup
-ISNA
 ISO week numbers beside each calendar row
 Ice
 Icon
@@ -3314,8 +3272,6 @@ Invalid value {value} for {property}
 Invoke a notification action
 Irregularity
 Is the engine running? Mandara retries automatically
-Isha
-Islamic daily prayer times and countdown (opt-in)
 Island
 It appears in Marketplace, ranked by stars. Archives up to {mb} MB; paths, links and the id are checked on install.
 It asks for these. Each stays off until you switch it on, and you can switch it off again at any time.
@@ -3346,7 +3302,6 @@ It runs the program directly with its arguments, never through a shell. Quote an
 It shows nothing: its bar item, panel, sidebar card, desktop widgets, Studio tabs and launcher results are all empty
 It's Mandara's {example} example, republished unchanged
 It's the unchanged plugin template (still named {name})
-It's time for {prayer}
 Item capsules
 Item inset
 Item padding
@@ -3380,8 +3335,6 @@ Joined to the bar, as one piece with it
 Joining {name}…
 Joins automatically
 Journal lines
-Jumada al-Akhirah
-Jumada al-Ula
 Junction
 Just the essentials, nothing else
 KB
@@ -3399,7 +3352,6 @@ KWin's active shortcuts changed. Refresh the list and try again.
 KWin: Mandara doesn’t start with Plasma yet. Run `mandara setup --compositor kwin --autostart` to add its startup entry, or start `mandara` yourself after logging in.
 KWin: startup entry {path}
 Kanagawa
-Karachi
 KeePassXC
 KeePassXC didn't start.
 KeePassXC hasn't opened a database yet. Open one in KeePassXC once; after that Mandara can unlock it.
@@ -3506,9 +3458,7 @@ Large leading top and trailing bottom corners, small ones between
 Larger screens are scaled down to fit; smaller ones keep their size
 Largest image
 Largest text
-Last quarter
 Last signed in on {date}
-Last third
 Last {count} lines
 Late frames
 Latest Arch Linux news headlines
@@ -3613,7 +3563,6 @@ Lines of code, CSS and Markdown shown in a row (0 = one line)
 Lines of lyrics shown around the one being sung
 Link
 Link copied
-Link tiles
 Links
 Links it into ~/.config/Kvantum and runs kvantummanager --set Mandara
 Linux & open source
@@ -3804,15 +3753,12 @@ MEMORY
 MICROPHONE
 MKV survives a crash; MP4 plays everywhere; WebM holds AV1
 MPRIS now playing and controls
-MWL
 Macchiato
 Macchiato Dark
 Machine card
-Machine tiles
 Made by Mandara
 Made by Mandara and built into the shell, so they update with it. Turn on what you want; turn off or remove what you don't (core plugins stay on).
 Made into a splash with a proper password prompt, a GRUB theme and a Limine wallpaper, drawn sharp at your screen's size. SVGs that load files or run scripts are refused.
-Maghrib
 Magnetic
 Magnification
 Magnification spread
@@ -4001,6 +3947,7 @@ Medium
 Meeting planner
 Memory
 Memory profile
+Memory use as a percent, with its recent history
 Menu
 Menu entries
 Menu resolution
@@ -4013,7 +3960,6 @@ Mesh gradient
 Message to send
 Messages
 Meters for disks, temperatures, batteries and processes, and Studio's progress bars
-Method
 Metric
 Metric (°C, km/h)
 Mic mute
@@ -4112,8 +4058,6 @@ Month
 Month and weekday names: auto follows the interface, or a locale such as en_GB, ar_EG, de_DE
 Monthly window
 Moon
-Moon calendar
-Moon phase
 More
 More like this
 More than one API key matches this server; save the key again
@@ -4182,7 +4126,6 @@ Moving clouds, rain and stars (off with reduced motion)
 Moving shapes stretch along their travel and round off at rest
 Moving to the Trash…
 Muhammad Ayyub
-Muharram
 Music
 Music or video playing over MPRIS holds back screen-off and sleep, never the lock
 Music, screenshots, color and ambient sound
@@ -4197,16 +4140,12 @@ Mute the recorded microphone
 Muted
 My command
 My recipe, new layout
-N
-NE
 NEARBY
 NETWORKS
 NEXT LONG BREAK
-NEXT PRAYER
 NSFW
 NSFW posts
 NVMe {n}
-NW
 Name
 Name (empty uses the feed's own)
 Name (optional)
@@ -4227,7 +4166,6 @@ Name, e.g. Files
 Name, image or project…
 Named routines: each step is a Mandara command, run in order. Find them by name in the launcher or as /name.
 Names
-Names and codes
 Names beside fan items and under grid icons
 Names beside the icons
 Narrow the search to see more community plugins.
@@ -4251,7 +4189,6 @@ Needs attention
 Needs no system access beyond drawing its own view
 Needs nvidia-smi
 Needs pacman-contrib
-Needs the Prayer times plugin; times follow its settings.
 Needs the Screen time plugin.
 Needs the Weather plugin's location
 Needs the commands permission
@@ -4295,7 +4232,6 @@ New command
 New icons grow in, removed ones shrink out and the others slide over, also when you reorder them
 New keyring
 New layout (shuffle the seed)
-New moon
 New name
 New password
 New shelf
@@ -4830,7 +4766,6 @@ One outlined group with fine dividers; the chosen option is tinted
 One switch for talks and screen sharing: quiet, awake and tidy
 One tile, two side by side, or all four — the same countdown widget, showing the measures you pick.
 One tiny pill at the top
-One-bit dither
 Online
 Only HOTP accounts have a counter
 Only Mandara's own plugins are removed this way; uninstall third-party plugins from their page in Studio → Plugins
@@ -5237,7 +5172,6 @@ Play live wallpapers from folders you choose for it, with a renderer installed o
 Play music or video in any MPRIS player
 Play one event's sound from a theme (the active one by default), even while sounds are off; answers with its length and level outline
 Play or pause
-Play the adhan now (to hear it; it must be downloaded)
 Play, pause, skip and seek media
 Playback speed for this surface; zero applies transitions instantly
 Playback speed of the menu; zero opens and closes it at once
@@ -5249,7 +5183,6 @@ Playing
 Playlist
 Plays each sound from your theme at the volume above (even while shell sounds are off). Your own files: `[sounds.files]` in config.toml.
 Plays every animation faster or slower with the same feel
-Plays the call to prayer at each of the five prayers, with a notification to stop it; silent during do not disturb and presentations. The recording (about 1.8 MB, public domain, from Wikimedia Commons) is downloaded once when you turn this on
 Plays the style faster or slower
 Plays until you pause it
 Please confirm
@@ -5330,8 +5263,6 @@ Power profiles, battery health and charge history
 Power saver
 Power saver / balanced / performance
 Power saver at low battery
-Prayer times
-Prayer times list
 Prebuilt releases require Linux on an x86_64 or aarch64 CPU, or FreeBSD on x86_64.
 Precision
 Preferred apps
@@ -5390,6 +5321,8 @@ Procedural wallpapers and seamless video loops, made on your machine in any size
 Process hunter
 Processes
 Processor
+Processor temperature, with its recent history
+Processor use as a percent, with its recent history
 Processor, memory and battery as three tiles
 Productive
 Productivity
@@ -5445,7 +5378,6 @@ Put the picked color on the clipboard right away
 Puts one page back to its defaults. Click twice to confirm; Undo is under Recent changes.
 Pywal-style colors.json and userChrome.css in ~/.cache/mandara/themes/firefox (see the README)
 Qaitbay Citadel
-Qibla
 Qt (qt5ct / qt6ct)
 Qt 5 / 6 (qt6ct, qt5ct)
 Quality
@@ -5473,11 +5405,10 @@ Quit Mandara Shell
 Quit the compositor
 Quit the compositor to log out
 RAM
+RAM load
 RECENT
 RSS, Atom or JSON feed address
 RTL
-Rabi al-Awwal
-Rabi al-Thani
 Radius
 Rail
 Rail height
@@ -5492,8 +5423,6 @@ Raised card
 Raised cards cast no shadow while Shadows is off under Fine-tune
 Raised on a soft shadow
 Raised on a soft shadow that lifts on hover and settles as you press
-Rajab
-Ramadan
 Raml Tram
 Random
 Random transition each change
@@ -5520,7 +5449,7 @@ Read on the website
 Read the configured Home Assistant favourites
 Read the exact reviewed paths in bounded pages
 Read the folder again
-Read the text in an image file (PP-OCRv5; auto, latin or arabic)
+Read the text in an image file (PP-OCRv5; auto or latin)
 Read the text you copied, when you use it
 Read your home while the panel is open; actions also refresh its state
 Read-only
@@ -5981,15 +5910,11 @@ Runs once after loading. Return an error to refuse to load.
 Runs sandboxed: no files, network or devices, with a time limit on every call
 Runs updates and the resource monitor; empty detects one
 Rust crate
-S
 SD card
-SE
 SKIPPED TODAY
 SSH agent
 STORAGE
 SVG, PNG, JPEG or WebP
-SW
-Safar
 Safely remove
 Safely remove a drive: unmount and lock its volumes, then eject or power it off
 Same as items
@@ -6146,7 +6071,6 @@ Search and download wallpapers from wallhaven.cc right in the wallpaper picker
 Search app templates
 Search apps
 Search apps by name or id
-Search apps, files and more
 Search apps…
 Search articles…
 Search bar width
@@ -6310,15 +6234,12 @@ Settings in Studio
 Settings:        mandara studio
 Settings: {title}
 Setup
-Sha'ban
-Shaded
 Shadow
 Shadow across
 Shadow blur
 Shadow colour
 Shadow depth
 Shadow down
-Shadow length rule
 Shadow offset down / up
 Shadow offset right / left
 Shadow opacity
@@ -6329,7 +6250,6 @@ Shadow strength
 Shadow under floating panels and floating side panels
 Shadowed
 Shadows
-Shafi'i
 Shake to open a shelf
 Shape
 Shape and frame
@@ -6358,7 +6278,6 @@ Shared resources
 Sharing as {name}
 Sharing stopped
 Shatter
-Shawwal
 Shelf
 Shell
 Shell memory by category: heap, file-mapped, shared, GPU, caches and plugins
@@ -6471,13 +6390,11 @@ Shown on the weather card
 Shown while a player is active
 Shown while the theme is dark; per-display wallpapers: mandara msg wallpaper output
 Shown while the theme is light; empty uses the main wallpaper
-Shown with the prayer times; empty uses the coordinates
-Shows
 Shows it for a few seconds without locking
 Shows on: {displays}
 Shows only while a player is loaded.
 Shows the exact plan first: every file it changes and every command it runs
-Shows the most pressing of: an event soon, the next prayer, a low battery, unread notifications, what plays.
+Shows the most pressing of: an event soon, a low battery, unread notifications, what plays.
 Shows the new recording in your file manager
 Shows the switcher for three seconds without taking the keyboard
 Shows when apps use your microphone, camera or screen
@@ -6763,7 +6680,6 @@ Stop searching
 Stop sharing after
 Stop sharing now
 Stop sharing?
-Stop the adhan
 Stop the current AI reply
 Stop the hotspot
 Stop the running system update (only while it is refreshing, downloading or building)
@@ -6814,16 +6730,13 @@ Subscribed to {feed}
 Subtle
 Success
 Sun
-Sun arc
 Sun glitter
 Sun height
 Sun position
 Sun size
 Sunday
 Sunrise
-Sunrise in {time}
 Sunset
-Sunset in {time}
 Sunset to sunrise
 Sunset to sunrise at your location (Date, time & location, else the weather location), fixed times, or always while on
 Super
@@ -6841,7 +6754,6 @@ Surprise me
 Suspend
 Suspend, then hibernate
 Swap the left and right buttons
-Swatch shape
 Sway has no window animations
 Sway reads Mandara's file where your config includes it. Mandara adds that line at the end, so its colours and gaps apply over the settings above it, but not over any you add below it. Mandara sets no rounded corners, opacity, blur, shadows or animations on Sway; the bar's layout pill cycles through the focused container's layouts.
 Sweep from the reading side
@@ -6857,7 +6769,6 @@ Switch items on or off and put them in order: the first sits at the top of the r
 Switch layout
 Switch layouts with
 Switch on release
-Switch on the Prayer times plugin to see today's times
 Switch on the Screen time plugin to record your day
 Switch the interface language instantly
 Switch the login screen to {name}?
@@ -7074,11 +6985,6 @@ The XCursor theme name, e.g. Bibata-Modern-Ice; pick one from the gallery above
 The XDG folder is disabled or not configured on this system.
 The accounts on this computer and their pictures
 The active keyboard layout; click to switch
-The adhan for {prayer} is playing
-The adhan is playing
-The adhan isn't downloaded
-The adhan isn't downloaded: turn it on in Studio, or run `prayer adhan download`
-The adhan: whether it is on, downloaded or playing, and where it comes from
 The administrator action took too long and was stopped
 The ancient lighthouse: a luminous beam across deep night navy and harbour lights.
 The app and tool tiles wear a Kufic word instead of their geometric pattern
@@ -7102,6 +7008,7 @@ The backup history is too large to display.
 The backup operation did not finish.
 The backup password file must belong to you and have permissions 0600.
 The backup progress record is too large.
+The bar and the lock screen all follow the clock, so they show the wrong time there.
 The bar chip isn't placed
 The bar floats over windows while it auto-hides
 The bar is on the other edge: the launcher opens from the bare screen edge instead of growing out of the bar.
@@ -7117,10 +7024,8 @@ The bar's battery chip breathes coral while the charge is critical
 The bar's battery chip breathes gently while it charges (never with Reduce motion)
 The bar's items
 The bar's main menu
-The bar, the lock screen and prayer times all follow the clock, so they show the wrong time there.
 The battery is nearly empty. Plug in the charger to cancel.
 The battery reading turns coral at or below this charge
-The battery tile shows only on a machine with a battery.
 The battery's percentage beside its icon
 The bell and its badge, or the latest notification's app and summary with the count (anyone looking at your screen can read it)
 The big clock on the lock screen
@@ -7178,7 +7083,6 @@ The connection icon, or a chip with the network's name and / or its Wi-Fi signal
 The contract (WIT)
 The corner family of cards in panels, the sidebar and Studio; Corner roundness still sets their size
 The corner family of cards; Corner roundness still sets their size
-The cover as a screen of dots
 The cover beside the track and its buttons
 The cover cut to a new shape for every track
 The current NixOS system generation could not be identified.
@@ -7318,8 +7222,6 @@ The new version is {size} larger
 The new version is {size} smaller
 The newest articles kept for each feed; saved articles are kept on top of these
 The newest one saved
-The next prayer and the time to it (needs the Prayer times plugin)
-The next prayer and time remaining
 The old image breaks into shards that fall away
 The old image burns away along a glowing edge
 The old image rips along a jagged seam and peels away
@@ -7349,11 +7251,9 @@ The plugin archive has no plugin.toml
 The plugin archive is too large
 The plugin is not available.
 The plugin repository {repository} is unavailable on GitHub.
-The plugin's own language (a code such as ar or en), or follow to use Mandara's
 The pointer
 The power dock opens from the edge opposite the sidebar.
 The power menu opens from this edge
-The prayer times of another day (days after today, or before it when negative)
 The private compositor shortcut checker could not start.
 The project is outside the approved folder.
 The provider returned no language list
@@ -7390,7 +7290,6 @@ The running compositor could not be identified safely.
 The running job (progress, time), the last result and the schedule
 The running kernel was replaced
 The running or last system update: phase, progress, recent log lines and summary
-The same as a grid of tiles
 The same message from the same app replaces the earlier one with a ×2 badge
 The same six designs as the login screen, with an independent selection
 The sandbox
@@ -7421,7 +7320,7 @@ The session menu's entries in order, with labels and icons (JSON)
 The shape and motion of buttons in panels, the sidebar, the main menu and Studio
 The shape of icon-sized pill items; the bar's own shape, or a round Material 3 Expressive shape
 The share expired
-The shared location used by weather and prayer times
+The shared location used by weather
 The shell did not start the job
 The shell didn't answer: {error}
 The shell isn't running
@@ -7449,10 +7348,6 @@ The sound theme catalog (licence, installed, active), other installed themes, an
 The source and snapshot folder must belong to the selected Btrfs mount.
 The speed test server sent no data
 The speed test stopped
-The sun doesn't rise today
-The sun doesn't set today
-The sun on its path, sunrise, sunset and what comes next
-The sun's arc from sunrise to sunset, tonight's moon and a globe lit where the sun is now, worked out for your location
 The system bus is not available
 The terminal, file manager and browser Mandara launches
 The theme has too many files
@@ -7674,7 +7569,6 @@ Tile
 Tile dock
 Tile patterns
 Tile shadow
-Tile shape
 Tile size
 Tile surface
 Tiles per row in the grid style
@@ -7719,7 +7613,6 @@ To-dos aren't available
 Today
 Today · stays on this computer
 Today's events disappear once they end
-Today's prayer times
 Today's range next to the temperature
 Today's screen time per app
 Today's total, the last days and your top apps (needs the Screen time plugin)
@@ -7744,7 +7637,6 @@ Tonal
 Tonal spot
 Tone
 Tones map to the live theme
-Tonight's moon and how much of it is lit
 Too large to keep (over {mib} MiB)
 Too many arguments; usage: {usage}
 Too many attempts — try again later
@@ -7877,7 +7769,6 @@ Turning on and off
 Turning on and off, including automatically
 Turning the launcher on, dimming the screen, the keyboard and how apps start
 Twelve looks, each with its own controls. Previews use your palette and seed.
-Twilight angles
 Two fingers
 Two-factor codes (TOTP / HOTP) stored in your keyring
 Two-tone hands
@@ -7916,7 +7807,6 @@ Ubuntu's default before Yaru
 Ultrawide
 Ultrawide (3440 × 1440)
 Umbriel reads your config.toml after Mandara's file, so a value you set there wins. Each workspace keeps its own layout; the bar's layout pill switches it.
-Umm al-Qura
 Unavailable
 Under each running app
 Under its button
@@ -7964,7 +7854,6 @@ Unknown event
 Unknown filter {filter}
 Unknown format {format}: use lossless, webp, png or jpeg
 Unknown kind {kind}
-Unknown language {code}: use follow or one of {codes}
 Unknown layer {name}
 Unknown level {name}
 Unknown live wallpaper operation.
@@ -8132,7 +8021,6 @@ Users install it
 Uses the coordinates you set — never GPS
 Uses the picture made with Use my image
 Uses your GPU
-Uses your location from Studio → Date, time & location. Nothing is fetched from the network.
 Uses your sound theme (Studio → Audio & media → Sounds)
 Using the GITHUB_TOKEN variable
 Usually 6500 K (untinted)
@@ -8203,7 +8091,6 @@ Volume keys, the bar's scroll and `audio volume up / down`
 Volume step
 Volume up
 Volume, brightness and the other pop-up indicators
-W
 WASM plugins
 WHAT IT CHANGES
 WIDTHxHEIGHT in pixels (default 2560x1440)
@@ -8240,8 +8127,6 @@ Wallpapers from
 Wallpapers in plain searches
 Wallpapers prefix
 Wallpapers, generated art, online galleries and cursor themes
-Waning crescent
-Waning gibbous
 Warm
 Warm from
 Warm now
@@ -8264,21 +8149,18 @@ Wave detail
 Waves
 Waviness
 Wavy
-Waxing crescent
-Waxing gibbous
 Weak
 Weather
 Weather & sky
-Weather and prayer times always follow this location, even when they have their own
+Weather always follows this location, even when it has its own
 Weather disc
 Weather line
 Weather request failed: {error}
 Weather ribbon
 Weather sentence
 Weather unavailable
-Weather, prayer times, world clocks and more at a glance
+Weather, world clocks and more at a glance
 Web & shortcuts
-Web addresses as colourful tiles
 Web browsers
 WebAssembly component
 WebM holds AV1 video only: pick AV1, or MP4 or MKV
@@ -8555,14 +8437,12 @@ Your desktop's: {theme}
 Your devices
 Your devices, within reach
 Your distribution's colours and emblem on a dark, rounded menu
-Your dock's apps, or any apps and links, as tiles
 Your feeds
 Your graphics card can't encode this with GPU Screen Recorder
 Your graphics card doesn't report this
 Your home favourites, sensors and scenes
 Your home folder
 Your home folder is unavailable.
-Your home folders; a click opens one
 Your hooks
 Your icons
 Your idle commands
@@ -8577,7 +8457,7 @@ Your latest changes are not saved yet ({error}).
 Your local repositories at a glance: branch, uncommitted changes, unpushed commits
 Your location
 Your logo or picture at boot
-Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates and AI usage
+Your machine at a glance, screen time, your GitHub year, exchange rates and AI usage
 Your marketplace plugins are current
 Your name for this device (empty: its own name)
 Your names & icons
@@ -8603,14 +8483,12 @@ Your subscriptions with their folders and unread counts
 Your system's location service (GeoClue) couldn't find you. Many Linux systems ship it without a lookup service. Choose IP lookup, or type your city and press Find.
 Your tailnet: this device, exit node and peers with their paths
 Your templates
-Your theme's colours; a click copies one
 Your time in each app shows up here as you use them
 Your to-do list and recent notes: tick, delete and open one where it sits
 Your translation appears here
 Your wallpaper, an image of your choice or a solid color
 Your wallpaper, frosted, behind the side bars; lower the opacity to see it
 Your web browser
-Your words in the field (optional)
 Yours
 Zoom
 [recipe|random|variation|reseed|<style>] [--size ID|WxH] [--format lossless|webp|png|jpeg] [--palette ID|theme|#hex,…] [--seed N] [--light|--dark] [--apply|--no-apply] [--video [--seconds N] [--fps N]] [--detach]
@@ -8658,7 +8536,6 @@ app name (a regular expression)
 appearance
 approval token returned by the review
 archive, folder, https link or image, then options: --yes, --background RRGGBB, --accent RRGGBB, --spinner ring|dots|none, --scale 0.1–0.8, --position center|upper, --fill, --screen WxH, --menu WxH
-at {time} · after {prayer} {since}
 auto (DHCP) or manual
 auto or a language code
 autostart entry id
@@ -8770,7 +8647,6 @@ failed
 folder name or path of the repository
 folder path, name or index
 folder to write into (made if missing)
-follow, or a language code: en, ar, fa, ur, es, fr, de, tr, ru, hi, bn, id, zh, ja, ko
 font archive member has no name
 found twice
 fps
@@ -8793,7 +8669,6 @@ how long
 how long, e.g. 45m or 2h
 how long, in minutes
 how many (default 50)
-how many days ahead (1 when left out; negative looks back)
 how many lines (default from Studio)
 how many recent lines
 how to go through the wallpapers
@@ -8804,7 +8679,6 @@ id must be a number (see `clipboard list`)
 id must be a number (see `window list`)
 image file
 image, or AV1 video (.webm, .mkv, .ivf)
-in {span}
 in {time}
 inactive
 index from `audio streams`
@@ -9461,7 +9335,6 @@ your default
 {path}: {error}
 {pct}% · {state}
 {pct}% · {state} · {profile}
-{percent} lit
 {percent}% a day
 {percent}% left
 {percent}% left — plug in now
@@ -9483,9 +9356,6 @@ your default
 {plugin} was removed. Restore it in Studio → Plugins or with `mandara msg plugins restore {id}`
 {plugin} {version} is available
 {plugin}: turn on in Plugins
-{prayer} in {minutes} min
-{prayer} in {span}
-{prayer} in {time}
 {preset} components
 {program} exited with status {code}
 {program} is no longer running

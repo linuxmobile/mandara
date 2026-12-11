@@ -679,10 +679,6 @@ fn widget_data(items: &[mandara_config::desktop_widgets::DesktopWidget], cfg: &m
     use mandara_config::desktop_widgets::WidgetKind as K;
     let has = |f: fn(&K) -> bool| items.iter().any(|w| f(&w.kind));
     let mut d = widgets::WidgetData::default();
-    if has(|k| matches!(k, K::Sky(_))) {
-        let q = crate::plugins::weather::query(cfg);
-        d.place = Some((q.latitude, q.longitude));
-    }
     if has(|k| matches!(k, K::Date(_))) {
         d.events = calendar_events(cfg, cx);
     }
@@ -704,12 +700,8 @@ fn widget_data(items: &[mandara_config::desktop_widgets::DesktopWidget], cfg: &m
     {
         d.screen = crate::desktop_info::screen(days.clamp(mandara_config::widget_kinds::ranges::SCREEN_DAYS.0, mandara_config::widget_kinds::ranges::SCREEN_DAYS.1), cx);
     }
-    let prayer_on = crate::desktop_plugins::enabled(crate::plugins::prayer::ID, cfg, cx);
-    if has(|k| matches!(k, K::Prayer(_))) && prayer_on {
-        d.prayer = Some(crate::desktop_info::prayer(cfg, cx));
-    }
     if has(|k| matches!(k, K::Glance(_))) {
-        d.glance = Some(crate::desktop_info::glance(cfg, prayer_on, cx));
+        d.glance = Some(crate::desktop_info::glance(cfg, cx));
     }
     if has(|k| matches!(k, K::Tasks(_))) {
         tasks_data(&mut d, items, cfg.motion.reduced(mandara_core::spring::system_reduced_motion()), cx);
@@ -862,11 +854,9 @@ fn media_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_widg
 /// tallest display's density (a 4K screen is twice the reference).
 const PICTURE_DENSITY: f32 = 2.0;
 
-/// The profile, tiles, toggles, levels, palette and pictures the placed
-/// widgets show.
-fn identity_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_widgets::DesktopWidget], cfg: &mandara_config::ShellConfig, cx: &mut App) {
+/// The profile, toggles and levels the placed widgets show.
+fn identity_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_widgets::DesktopWidget], _cfg: &mandara_config::ShellConfig, cx: &mut App) {
     use mandara_config::desktop_widgets::WidgetKind as K;
-    use widgets::actions::Action;
     let edge = |size: f32, scale: f32| (size * scale * PICTURE_DENSITY).round().max(1.0) as u32;
     for w in items {
         match &w.kind {
@@ -876,47 +866,12 @@ fn identity_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_w
                 let dnd = crate::hub::try_hub(cx).is_some_and(|h| h.read(cx).notifications.dnd);
                 d.me = Some(widgets::MeInfo { name: me.name, login: me.login, host: me.host, uptime_s: crate::plugins::main_menu::uptime_secs().unwrap_or(0), avatar, dnd });
             }
-            K::Shortcuts(sw) => {
-                let mut tiles = Vec::new();
-                if sw.folders {
-                    // The home folders that exist (named by the user-dirs
-                    // config, else the usual English names).
-                    let defaults = || {
-                        let home = dirs::home_dir().unwrap_or_default();
-                        let named = [(dirs::document_dir(), "Documents"), (dirs::download_dir(), "Downloads"), (dirs::picture_dir(), "Pictures"), (dirs::audio_dir(), "Music"), (dirs::video_dir(), "Videos")];
-                        std::iter::once(home.clone()).chain(named.into_iter().map(|(d, name)| d.unwrap_or_else(|| home.join(name)))).filter(|p| p.is_dir()).map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>()
-                    };
-                    let list = if sw.items.is_empty() { defaults() } else { sw.items.clone() };
-                    for item in list {
-                        let path = mandara_config::paths::expand_tilde(item.trim());
-                        let label = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| item.clone());
-                        tiles.push(widgets::TileItem { label, action: Action::Open(path.to_string_lossy().to_string()), icon: None, glyph: "folder" });
-                    }
-                } else {
-                    let list = if sw.items.is_empty() { cfg.dock.pinned.clone() } else { sw.items.clone() };
-                    let apps = crate::desktop_media::apps(cx);
-                    for item in list {
-                        let item = item.trim().to_string();
-                        if item.contains("://") {
-                            let label = item.split("://").nth(1).unwrap_or(&item).trim_end_matches('/').to_string();
-                            tiles.push(widgets::TileItem { label, action: Action::Open(item), icon: None, glyph: "globe" });
-                            continue;
-                        }
-                        let id = item.trim_end_matches(".desktop").to_string();
-                        let Some((name, icon)) = apps.as_ref().and_then(|a| a.get(&id).cloned()) else { continue };
-                        let icon = icon.and_then(|p| crate::desktop_media::picture(&p, edge(TILE_ICON_PX, w.place.scale()), cx));
-                        tiles.push(widgets::TileItem { label: name, action: Action::Launch(id), icon, glyph: "grid" });
-                    }
-                }
-                d.tiles.insert(w.id.clone(), tiles);
-            }
             K::Toggles(_) if d.toggles.is_empty() => {
                 d.toggles = crate::desktop_actions::TOGGLES.iter().filter_map(|t| crate::desktop_actions::toggle_state(t, cx).map(|on| (t.to_string(), on))).collect();
             }
             K::Sliders(_) if d.levels.is_empty() => {
                 d.levels = ["volume", "brightness"].into_iter().filter_map(|t| crate::desktop_actions::level(t, cx).map(|v| (t.to_string(), v))).collect();
             }
-            K::Palette(_) if d.palette.is_empty() => d.palette = theme_palette(cx),
             _ => {}
         }
     }
@@ -949,9 +904,8 @@ fn palette_colors(p: &mandara_theme::MandaraPalette) -> Vec<(String, u32)> {
     .collect()
 }
 
-/// Reference sizes of the avatar and app icons the identity widgets draw.
+/// Reference size of the avatar the profile card draws.
 const PROFILE_AVATAR_PX: f32 = 96.0;
-const TILE_ICON_PX: f32 = 48.0;
 
 /// Days of events the calendar widgets look ahead (the month grid's
 /// remaining weeks).

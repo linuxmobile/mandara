@@ -157,14 +157,14 @@ Apply sets the icons for Mandara's launcher, dock, and tray, and for your deskto
 
 ## Desktop widgets
 
-Six new designs join the existing widget families:
+Five new designs join the existing widget families:
 
 | Family          | Designs                                        |
 | --------------- | ---------------------------------------------- |
-| Calendar card   | Date ticket, Perpetual calendar, Moon calendar |
+| Calendar card   | Date ticket, Perpetual calendar |
 | Desktop weather | Weather ribbon, Thermometer, Humidity rose     |
 
-The moon calendar follows the civil month, including leap years, and calculates each day's phase. The thermometer uses today's reported range. When weather is missing it shows an unavailable state instead of a sample reading.
+The thermometer uses today's reported range. When weather is missing it shows an unavailable state instead of a sample reading.
 
 Add widgets in **Studio → Desktop → Widgets → Add a widget**. Clock families have a **Style** choice. Weather and date widgets have a **Layout** choice. Size, colour, font, plate, and placement use the same editor as the existing widgets. Eligible kinds can also go on the [login and lock screens](lock-and-login.md#widgets-on-login-and-lock-screens).
 
@@ -174,8 +174,7 @@ Add widgets in **Studio → Desktop → Widgets → Add a widget**. Clock famili
 <td width="50%" valign="top"><img src="screenshots/widgets-music.webp" alt="A player card, a pocket player, a cover cut to a flower, a side pill, an LED meter, a dot-matrix clock and the desk cat" width="100%"/><br/><sub><b>Now playing</b>, an LED meter and the desk cat</sub></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="screenshots/widgets-sky.webp" alt="The sun's arc over the sea at golden hour, a clock, a weather disc, an hourly temperature curve, the moon and a day-and-night globe" width="100%"/><br/><sub><b>Sky and weather</b>: the sun's arc, the moon, a globe, a disc and an hourly curve</sub></td>
-<td width="50%" valign="top"><img src="screenshots/widgets-you.webp" alt="Digit tiles, the year in dots, a profile card on a squircle with a hard shadow, wavy gauges, app shortcuts, quick toggles, a volume slider and the palette" width="100%"/><br/><sub><b>You and your shortcuts</b>: a profile card, toggles, sliders and the palette</sub></td>
+<td width="50%" valign="top"><img src="screenshots/widgets-you.webp" alt="Digit tiles, the year in dots, a profile card on a squircle with a hard shadow, wavy gauges, quick toggles and a volume slider" width="100%"/><br/><sub><b>You</b>: a profile card, toggles and sliders</sub></td>
 </tr>
 <tr>
 <td colspan="2" align="center"><img src="screenshots/widgets-arabic.webp" alt="A dot-matrix clock, an analog clock, a month calendar, the weather in words, a countdown and a date tile on a scalloped plate, all in Arabic" width="100%"/><br/><sub><b>Language</b>: Arabic day and month names, reading right to left</sub></td>
@@ -188,7 +187,7 @@ Hero clocks come in stacked-digits, ring, minimal, and analog dial forms (a scal
 
 More clock faces are sold in Studio's gallery under one tile per family, Analog and Digital, plus the depth clock, each with a **Style** choice. The faces are the time in a shape, dot-matrix digits on a tonal plate, a digit in each connected tile, a slanted HUD, and hands over giant numerals. The depth clock's classic face is two stacked rows of giant digits with no colon: the hours over the minutes, each digit tucked into the next and the rows overlapping, the digits in two tones in a checkerboard and nothing behind them but a soft shadow. Seconds or AM/PM sit small at the top corner. The Digital family's stacked-digits clock puts the same woven rows bare on the wallpaper, in the foreground and accent tones, with the small seconds or AM/PM at its top corner and no date.
 
-Beyond clocks, you can place painted month, agenda, and date-tile calendars and a week strip on its own rounded card, its month in a pill and today on a small accent tile; the sun on its arc; the moon's phase; a day-and-night globe; weather as a sentence, a disc, or an hourly chart; a profile card; app and folder shortcuts; quick toggles whose tiles change shape when switched; volume and brightness sliders; the theme's palette; what plays on a player card; a pocket player; a shaped or halftone cover, a side pill, or lyrics; a machine card; a system stats group (your processor, memory and battery as tiles you pick); screen time; prayer times; a search field; an "at a glance" line; your GitHub contribution year; exchange rates; Claude Code's token use; and a dark to-do and notes card, with a tab for each: tick and delete tasks where they sit, click a note to open it, and use its + to add in the panel.
+Beyond clocks, you can place painted month, agenda, and date-tile calendars and a week strip on its own rounded card, its month in a pill and today on a small accent tile; weather as a sentence, a disc, or an hourly chart; a profile card; quick toggles whose tiles change shape when switched; volume and brightness sliders; what plays on a player card; a pocket player; a shaped cover, a side pill, or lyrics; your processor, memory, graphics and temperature as separate cards (each with its value big, its recent history under it and the other readings in its foot; pick several in Studio and they sit side by side as tiles); screen time; an "at a glance" line; your GitHub contribution year; exchange rates; Claude Code's token use; and a dark to-do and notes card, with a tab for each: tick and delete tasks where they sit, click a note to open it, and use its + to add in the panel.
 
 Clicks work on the desktop itself. You can toggle, open, copy, and play right where the widget sits, and `mandara msg desktop widgets press <id> <action>` does the same from a script.
 
@@ -220,7 +219,7 @@ With weather enabled, a desktop weather widget keeps its forecast active even wi
 
 ### Widgets are plugins
 
-Each widget kind comes from a first-party plugin under Studio → Plugins → Desktop widgets: Desktop clocks, Now playing card, Calendar card, Desktop weather, Desktop world clock, Countdown, Desktop sky, Desktop shortcuts and you, and Desktop info. Switching a plugin off hides its widgets without removing them, and takes it out of the Add widget menus. Third-party WebAssembly plugins can offer desktop widgets too ([PLUGINS.md](../PLUGINS.md#desktop-widgets)).
+Each widget kind comes from a first-party plugin under Studio → Plugins → Desktop widgets: Desktop clocks, Now playing card, Calendar card, Desktop weather, Desktop world clock, Countdown, Desktop shortcuts and you, and Desktop info. Switching a plugin off hides its widgets without removing them, and takes it out of the Add widget menus. Third-party WebAssembly plugins can offer desktop widgets too ([PLUGINS.md](../PLUGINS.md#desktop-widgets)).
 
 Two widget kinds sit on their own tiny surfaces, which exist only while shown: a now-playing card with art, wavy progress, and synced lyrics, and a calendar card.
 
@@ -228,7 +227,7 @@ Every widget stays fully on screen and clear of the bar at any resolution. Widge
 
 ### Gallery previews
 
-The widget gallery fits each preview to its card and renders at your display's pixel density, with larger calendar and sky miniatures. Media previews use a clearly labelled sample track and cover. They do not need a running player and do not read your listening history. Quick toggles and sliders show sample states, and the palette tile uses your current theme colours. Your desktop itself still shows only real media and control states.
+The widget gallery fits each preview to its card and renders at your display's pixel density, with larger calendar miniatures. Media previews use a clearly labelled sample track and cover. They do not need a running player and do not read your listening history. Quick toggles and sliders show sample states. Your desktop itself still shows only real media and control states.
 
 <table>
 <tr>
@@ -239,12 +238,12 @@ The widget gallery fits each preview to its card and renders at your display's p
 
 ### Right-click the desktop
 
-Right-clicking the desktop opens a ring menu: icon buttons on a ring of chromatic glass that blooms out of the click. The ring holds Edit desktop and Add widget, show or hide widgets, change or skip the wallpaper, Themes & looks, display settings, a terminal, a screenshot, and Studio. Add widget offers a few widgets from every desktop widget plugin that is on: clocks, the player card, a machine card, system stats tiles, a search field, an "at a glance" line, the sun's arc, a profile card, shortcuts, quick toggles, weather, a world clock, a countdown, the now-playing and calendar cards, and any third-party plugin's widgets. Studio has the rest.
+Right-clicking the desktop opens a ring menu: icon buttons on a ring of chromatic glass that blooms out of the click. The ring holds Edit desktop and Add widget, show or hide widgets, change or skip the wallpaper, Themes & looks, display settings, a terminal, a screenshot, and Studio. Add widget offers a few widgets from every desktop widget plugin that is on: clocks, the player card, CPU, RAM, GPU and temperature cards, an "at a glance" line, a profile card, quick toggles, weather, a world clock, a countdown, the now-playing and calendar cards, and any third-party plugin's widgets. Studio has the rest.
 
 A few controls shape how the rings behave:
 
 - **Point, or flick.** A glowing arc follows the pointer round the ring, and the middle names the item, with its keybind. Click to pick it. Or hold the right button, move toward an item, and let go. One motion, no aiming. A plain right-click leaves the ring open. Arrow keys, Tab, and Home / End turn the selection. Enter picks, Esc closes. Click the middle or anywhere outside to close, and right-click elsewhere to move the ring.
-- **Add widget** opens an outer ring of glass pearls next to its item: its shelves (Clocks & time, Music, System & shortcuts, Weather & sky, Faith, More widgets; a shelf of one widget is that widget). Pointing at a shelf opens its widgets as the next ring out, every widget with an icon of its own. With ten widgets or fewer, they sit on one ring. Flick through the levels in one motion and let go on a widget. The middle, or Esc, goes back one level. Near a screen edge or corner the rings move in, or turn, so every item stays on screen on every display and scale, mirrored in right-to-left languages. The classic list keeps one flyout, with a hairline between shelves.
+- **Add widget** opens an outer ring of glass pearls next to its item: its shelves (Clocks & time, Music, System, Weather, More widgets; a shelf of one widget is that widget). Pointing at a shelf opens its widgets as the next ring out, every widget with an icon of its own. With ten widgets or fewer, they sit on one ring. Flick through the levels in one motion and let go on a widget. The middle, or Esc, goes back one level. Near a screen edge or corner the rings move in, or turn, so every item stays on screen on every display and scale, mirrored in right-to-left languages. The classic list keeps one flyout, with a hairline between shelves.
 - **Motion** follows Studio → Motion (speed, feel, reduced motion, where a short fade replaces the bloom) unless you give the ring its own speed.
 - **Studio → Desktop → Context menu** picks the ring or the classic list, which items show and in which order, and programs of your own (a name, an icon, and a command, run directly, never through a shell). It also sets the ring's size, its items' size, where labels go (in the middle, beside the ring, always), how it opens (click, press-drag-release, or both), when Add widget opens, the glass opacity, and the animation, with a live preview.
 

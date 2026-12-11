@@ -20,7 +20,7 @@ fn the_readme_keeps_its_images_badges_and_gallery_layout() {
     }
     // Includes source URLs, alt text, scheme variants, cell widths and tag order.
     // Update only when a deliberate visual change has been reviewed.
-    assert_eq!(format!("{:x}", Sha256::digest(tags.join("\n"))), "f6ac78c150b7193ceea77e6eb84fd509dc90224734570fa57cc6d2c264886a1d");
+    assert_eq!(format!("{:x}", Sha256::digest(tags.join("\n"))), "46a04307948fdac6fb899eee568af1b838daea9fbfa6691844b318bfc0f75818");
 }
 
 fn section<'a>(source: &'a str, heading: &str) -> &'a str {
@@ -38,7 +38,7 @@ fn the_readme_keeps_its_feature_lists_and_key_capabilities() {
     let lower = source.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
     for feature in [
         "dynamic island", "on-screen displays", "offline ocr", "polkit", "clipboard", "all displays", "panel images",
-        "profiles", "19 bar presets", "33 pages", "79 built-in plugins", "webassembly", "natural language",
+        "profiles", "19 bar presets", "33 pages", "77 built-in plugins", "webassembly", "natural language",
         "backups", "app permissions", "btrfs", "helium", "celluloid", "rufin", "ghostty", "gtk 3/4", "qt 5/6", "kvantum", "zed", "kitty", "foot", "alacritty", "btop", "cava", "tmux", "zellij", "spicetify",
         "grub", "limine", "refind", "plymouth", "nixos", "freebsd", "steamos",
     ] {

@@ -313,13 +313,12 @@ pub enum AddCategory {
     Media,
     System,
     Weather,
-    Faith,
     Tasks,
     More,
 }
 
 impl AddCategory {
-    pub const ALL: [AddCategory; 7] = [AddCategory::Clocks, AddCategory::Media, AddCategory::System, AddCategory::Weather, AddCategory::Faith, AddCategory::Tasks, AddCategory::More];
+    pub const ALL: [AddCategory; 6] = [AddCategory::Clocks, AddCategory::Media, AddCategory::System, AddCategory::Weather, AddCategory::Tasks, AddCategory::More];
 
     /// The shelf of a plugin's widgets (third-party ones: More).
     pub fn of(plugin: &str) -> Self {
@@ -327,8 +326,7 @@ impl AddCategory {
             "desktop-clocks" | "desktop-world-clock" | "desktop-countdown" | "desktop-calendar" => AddCategory::Clocks,
             "desktop-now-playing" => AddCategory::Media,
             "desktop-info" | "desktop-identity" => AddCategory::System,
-            "desktop-weather" | "desktop-sky" => AddCategory::Weather,
-            "prayer-times" => AddCategory::Faith,
+            "desktop-weather" => AddCategory::Weather,
             "todo" => AddCategory::Tasks,
             _ => AddCategory::More,
         }
@@ -341,7 +339,6 @@ impl AddCategory {
             AddCategory::Media => tk("Music"),
             AddCategory::System => tk("System & shortcuts"),
             AddCategory::Weather => tk("Weather & sky"),
-            AddCategory::Faith => tk("Faith"),
             AddCategory::Tasks => tk("To-Do & Notes"),
             AddCategory::More => tk("More widgets"),
         }
@@ -354,7 +351,6 @@ impl AddCategory {
             AddCategory::Media => "music",
             AddCategory::System => "cpu",
             AddCategory::Weather => "cloud-sun",
-            AddCategory::Faith => "crescent",
             AddCategory::Tasks => "list-check",
             AddCategory::More => "package",
         }

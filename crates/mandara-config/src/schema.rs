@@ -107,7 +107,7 @@ pub struct ShellConfig {
     pub datetime: crate::desktop::DateTimeConfig,
     /// ICS calendar subscriptions and reminders.
     pub calendar: crate::desktop::CalendarConfig,
-    /// The location shared by weather, prayer times and schedules.
+    /// The location shared by weather and schedules.
     pub location: crate::desktop::LocationConfig,
     pub weather: crate::desktop::WeatherConfig,
     /// The lock screen's look.
@@ -977,7 +977,7 @@ pub struct PluginsConfig {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub removed_places: BTreeMap<String, Vec<LayoutSlot>>,
     /// Free-form settings tables keyed by plugin id, e.g.
-    /// `[plugins.settings.prayer-times] latitude = 31.2`.
+    /// `[plugins.settings.weather] latitude = 31.2`.
     pub settings: BTreeMap<String, toml::Table>,
     /// What the person granted each third-party plugin (Studio → Plugins →
     /// the plugin → Permissions), e.g. `[plugins.grants.moon-phase]
@@ -2314,10 +2314,10 @@ mod plugin_layout_tests {
     }
 
     #[test]
-    fn prayer_times_is_not_in_the_default_layout() {
-        assert!(ShellConfig::default_plugin_places("prayer-times").is_empty());
+    fn a_plugin_outside_the_default_layout_has_no_default_places() {
+        assert!(ShellConfig::default_plugin_places("not-a-plugin").is_empty());
         let d = PluginsConfig::default();
-        assert!(!d.enabled.iter().any(|p| p == "prayer-times"));
+        assert!(!d.enabled.iter().any(|p| p == "not-a-plugin"));
     }
 }
 

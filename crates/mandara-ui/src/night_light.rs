@@ -68,7 +68,7 @@ fn state(cx: &mut App) -> &mut NightLight {
 }
 
 /// Sun-schedule location: the night light's own, else the shared
-/// location, else the weather / prayer-times location.
+/// location, else the weather location.
 fn location(cfg: &ShellConfig) -> (f64, f64) {
     if let (Some(lat), Some(lon)) = (cfg.night_light.latitude, cfg.night_light.longitude) {
         return (lat, lon);

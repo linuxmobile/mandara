@@ -11,19 +11,13 @@ use std::fmt;
 /// A widget action.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
-    /// Launch an application (desktop id).
-    Launch(String),
     /// Open a folder, file or web address.
     Open(String),
     /// Flip a quick toggle (`wifi`, `bluetooth`, `dnd`, `night-light`,
     /// `keep-awake`, `dark`, `mute`).
     Toggle(String),
-    /// Copy text to the clipboard (a palette swatch's colour).
-    Copy(String),
     /// `play-pause`, `next` or `previous`.
     Media(String),
-    /// Open the launcher.
-    Search,
     /// Set `volume` or `brightness` to a level (0–1).
     Level(String, f32),
     /// Nudge `volume` or `brightness` up (+1) or down (−1) a step.
@@ -48,12 +42,9 @@ pub enum Action {
 impl fmt::Display for Action {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Action::Launch(id) => write!(f, "launch:{id}"),
             Action::Open(p) => write!(f, "open:{p}"),
             Action::Toggle(t) => write!(f, "toggle:{t}"),
-            Action::Copy(t) => write!(f, "copy:{t}"),
             Action::Media(v) => write!(f, "media:{v}"),
-            Action::Search => f.write_str("search"),
             Action::Level(w, v) => write!(f, "level:{w}:{v}"),
             Action::Step(w, d) => write!(f, "step:{w}:{d}"),
             Action::Panel(p) => write!(f, "panel:{p}"),
@@ -75,12 +66,9 @@ impl std::str::FromStr for Action {
         let (verb, arg) = s.split_once(':').map_or((s, ""), |(v, a)| (v, a));
         let need = |a: &str| if a.is_empty() { Err(format!("{verb} needs an argument ({verb}:…)")) } else { Ok(a.to_string()) };
         Ok(match verb {
-            "launch" => Action::Launch(need(arg)?),
             "open" => Action::Open(need(arg)?),
             "toggle" => Action::Toggle(need(arg)?),
-            "copy" => Action::Copy(need(arg)?),
             "media" => Action::Media(need(arg)?),
-            "search" => Action::Search,
             "level" | "step" => {
                 let (what, v) = arg.split_once(':').ok_or_else(|| format!("{verb}:<volume|brightness>:<value>"))?;
                 if verb == "level" {
@@ -115,16 +103,13 @@ mod tests {
     #[test]
     fn actions_round_trip_through_text() {
         let all = [
-            Action::Launch("firefox.desktop".into()),
             Action::Open("https://example.org/a:b".into()),
             Action::Toggle("wifi".into()),
-            Action::Copy("#1a2b3c".into()),
             Action::Media("next".into()),
-            Action::Search,
             Action::Level("volume".into(), 0.5),
             Action::Step("brightness".into(), -1),
-            Action::Panel("prayer".into()),
-            Action::Read("prayer".into(), "2:255".into()),
+            Action::Panel("media".into()),
+            Action::Read("media".into(), "2:255".into()),
             Action::Refresh,
             Action::Studio("desktop/widgets/github-1".into()),
             Action::TaskToggle(42),
@@ -137,6 +122,6 @@ mod tests {
         }
         assert!("toggle".parse::<Action>().is_err() && "dance".parse::<Action>().is_err());
         assert!("task-toggle".parse::<Action>().is_err() && "task-toggle:x".parse::<Action>().is_err() && "task-delete:".parse::<Action>().is_err() && "task-tab:later".parse::<Action>().is_err() && "task-tab".parse::<Action>().is_err());
-        assert!("read:prayer".parse::<Action>().is_err() && "read".parse::<Action>().is_err() && "read::2:255".parse::<Action>().is_err());
+        assert!("read:media".parse::<Action>().is_err() && "read".parse::<Action>().is_err() && "read::2:255".parse::<Action>().is_err());
     }
 }

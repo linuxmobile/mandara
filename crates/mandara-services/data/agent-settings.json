@@ -1466,17 +1466,6 @@
     "values": []
   },
   {
-    "path": "/typography/arabic_font",
-    "section": "Typography",
-    "group": "Families",
-    "label": "Arabic font",
-    "help": "Arabic script",
-    "kind": "string",
-    "minimum": null,
-    "maximum": null,
-    "values": []
-  },
-  {
     "path": "/typography/mono_font",
     "section": "Typography",
     "group": "Families",
@@ -1631,126 +1620,6 @@
     "values": []
   },
   {
-    "path": "/plugins/settings/prayer-times/location_name",
-    "section": "Plugins",
-    "group": "Prayer times",
-    "label": "Place name",
-    "help": "Shown with the prayer times; empty uses the coordinates",
-    "kind": "string",
-    "minimum": null,
-    "maximum": null,
-    "values": []
-  },
-  {
-    "path": "/plugins/settings/prayer-times/latitude",
-    "section": "Plugins",
-    "group": "Prayer times",
-    "label": "Latitude",
-    "help": "Default: El-Mandara, Alexandria",
-    "kind": "number",
-    "minimum": -90.0,
-    "maximum": 90.0,
-    "values": []
-  },
-  {
-    "path": "/plugins/settings/prayer-times/longitude",
-    "section": "Plugins",
-    "group": "Prayer times",
-    "label": "Longitude",
-    "help": "Degrees east",
-    "kind": "number",
-    "minimum": -180.0,
-    "maximum": 180.0,
-    "values": []
-  },
-  {
-    "path": "/plugins/settings/prayer-times/method",
-    "section": "Plugins",
-    "group": "Prayer times",
-    "label": "Method",
-    "help": "Twilight angles",
-    "kind": "value-enum",
-    "minimum": null,
-    "maximum": null,
-    "values": [
-      "egyptian",
-      "muslim-world-league",
-      "umm-al-qura",
-      "isna",
-      "karachi"
-    ]
-  },
-  {
-    "path": "/plugins/settings/prayer-times/asr",
-    "section": "Plugins",
-    "group": "Prayer times",
-    "label": "Asr school",
-    "help": "Shadow length rule",
-    "kind": "value-enum",
-    "minimum": null,
-    "maximum": null,
-    "values": [
-      "shafii",
-      "hanafi"
-    ]
-  },
-  {
-    "path": "/plugins/settings/prayer-times/hijri_offset",
-    "section": "Plugins",
-    "group": "Prayer times",
-    "label": "Hijri date adjustment",
-    "help": "Days to add when your local moon sighting differs from the calculation",
-    "kind": "integer",
-    "minimum": -2.0,
-    "maximum": 2.0,
-    "values": []
-  },
-  {
-    "path": "/plugins/settings/prayer-times/language",
-    "section": "Plugins",
-    "group": "Prayer times",
-    "label": "Language",
-    "help": "Follow Mandara, or a language of its own: its panel, bar item, sidebar card, widgets and the meanings it shows; the rest of Mandara keeps its language",
-    "kind": "value-enum",
-    "minimum": null,
-    "maximum": null,
-    "values": [
-      "follow",
-      "en",
-      "ar",
-      "fa",
-      "ur",
-      "es",
-      "fr",
-      "pt",
-      "it",
-      "de",
-      "tr",
-      "ru",
-      "hi",
-      "mr",
-      "bn",
-      "te",
-      "id",
-      "sw",
-      "vi",
-      "zh",
-      "ja",
-      "ko"
-    ]
-  },
-  {
-    "path": "/plugins/settings/prayer-times/adhan",
-    "section": "Plugins",
-    "group": "Prayer times",
-    "label": "Adhan at prayer times",
-    "help": "Plays the call to prayer at each of the five prayers, with a notification to stop it; silent during do not disturb and presentations. The recording (about 1.8 MB, public domain, from Wikimedia Commons) is downloaded once when you turn this on",
-    "kind": "bool",
-    "minimum": null,
-    "maximum": null,
-    "values": []
-  },
-  {
     "path": "/plugins/settings/soundscapes/bar_timer",
     "section": "Plugins",
     "group": "Soundscapes",
@@ -1810,14 +1679,13 @@
     "section": "Plugins",
     "group": "Screenshot",
     "label": "Text recognition",
-    "help": "Copy text (Ctrl+T) reads this script; Auto reads both",
+    "help": "Copy text (Ctrl+T) reads this script",
     "kind": "value-enum",
     "minimum": null,
     "maximum": null,
     "values": [
       "auto",
-      "latin",
-      "arabic"
+      "latin"
     ]
   },
   {
@@ -5259,7 +5127,7 @@
     "section": "Date, Time & Location",
     "group": "Location",
     "label": "Use one location everywhere",
-    "help": "Weather and prayer times always follow this location, even when they have their own",
+    "help": "Weather always follows this location, even when it has its own",
     "kind": "bool",
     "minimum": null,
     "maximum": null,
@@ -12954,17 +12822,6 @@
     "section": "Themes",
     "group": "Studio design",
     "label": "Display font",
-    "help": "Changes Studio only. Desktop Looks keep their own settings.",
-    "kind": "string",
-    "minimum": null,
-    "maximum": null,
-    "values": []
-  },
-  {
-    "path": "/studio/typography/arabic_font",
-    "section": "Themes",
-    "group": "Studio design",
-    "label": "Arabic font",
     "help": "Changes Studio only. Desktop Looks keep their own settings.",
     "kind": "string",
     "minimum": null,

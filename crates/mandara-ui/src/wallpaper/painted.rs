@@ -191,7 +191,6 @@ fn wake_after(scene: &widgets::WidgetScene) -> Option<Duration> {
                     | WidgetKind::WorldClock(_)
                     | WidgetKind::Countdown(_)
                     | WidgetKind::Date(_)
-                    | WidgetKind::Sky(_)
                     | WidgetKind::Glance(_)
             )
         })

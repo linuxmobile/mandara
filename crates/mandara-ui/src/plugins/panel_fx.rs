@@ -1,5 +1,5 @@
-//! Shared visual vocabulary for the rich dashboard panels (media, prayer
-//! times, resources, network, Bluetooth, clipboard, sound, notifications):
+//! Shared visual vocabulary for the rich dashboard panels (media,
+//! resources, network, Bluetooth, clipboard, sound, notifications):
 //! chromatic-glass cards, theme-aware accents, the panel silhouette for
 //! clean rounded clipping, headers, switches, signal bars, thick sliders,
 //! SDF bar sparklines, dotted progress rings, the live spectrum tap, a

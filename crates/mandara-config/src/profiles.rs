@@ -562,7 +562,7 @@ mod tests {
         c.bar.height = 28.0;
         c.compositor.look.gaps_inner = Some(4);
         c.general.clock_24h = false;
-        c.plugins.settings.entry("prayer-times".into()).or_default().insert("latitude".into(), Value::Float(31.2));
+        c.plugins.settings.entry("weather".into()).or_default().insert("latitude".into(), Value::Float(31.2));
         c
     }
 
@@ -620,7 +620,7 @@ mod tests {
     fn changes_only_export_imports_back() {
         let (text, sensitive) = export_text(&tweaked(), ExportOptions { changes_only: true, redact: false }).unwrap();
         assert!(text.contains("height = 28.0") && !text.contains("[launcher]"), "{text}");
-        assert_eq!(sensitive, vec!["plugins.settings.prayer-times.latitude"]);
+        assert_eq!(sensitive, vec!["plugins.settings.weather.latitude"]);
         let current = ShellConfig::default();
         assert_eq!(import_text(&text, &current).unwrap(), tweaked());
         let (full, _) = export_text(&tweaked(), ExportOptions::default()).unwrap();

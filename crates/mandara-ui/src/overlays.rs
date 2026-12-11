@@ -747,7 +747,7 @@ fn shell_quote(s: &str) -> String {
 }
 
 /// Read-only commands whose reply is the point: run from the launcher, the
-/// reply is shown as a notification (so `prayer today` isn't a silent no-op).
+/// reply is shown as a notification (so `clock now` isn't a silent no-op).
 const OUTPUT_COMMANDS: &[&str] = &[
     "audio devices", "audio status", "audio streams", "authenticator code", "authenticator list", "bluetooth status",
     "brightness status", "clipboard list", "clock now", "color-picker history", "color-picker pick", "color-picker show",
@@ -755,8 +755,8 @@ const OUTPUT_COMMANDS: &[&str] = &[
     "containers logs", "containers stats", "diagnostics frames", "diagnostics memory", "diagnostics views", "drives list",
     "info", "language list", "media status", "models list", "net-speed addresses", "net-speed public-ip",
     "net-speed status", "net-speed test", "network status", "network wifi list", "notes list", "notes show",
-    "notifications list", "ocr", "ping", "plugins list", "power battery", "power history", "power status", "prayer next",
-    "prayer today", "processes list", "services failed", "services list", "services logs", "services status",
+    "notifications list", "ocr", "ping", "plugins list", "power battery", "power history", "power status",
+    "processes list", "services failed", "services list", "services logs", "services status",
     "soundscapes status", "system resources", "theme current", "theme list", "theme seeds", "todo list", "tray menu",
     "tray status", "updates check", "updates list", "updates news", "updates sources", "wallpaper current", "window list",
     "launcher usage list", "launcher looks", "launcher emoji", "motion presets", "dock status", "screentime today", "screentime week", "screentime app",
@@ -3141,12 +3141,12 @@ mod tests {
     fn off_plugins_leave_the_launcher() {
         let (registry, mut cfg, _) = fixture();
         let mentions = |cfg: &mandara_config::ShellConfig| {
-            entries(&build_index_with(&registry, cfg)).filter(|e| format!("{} {}", e.label, e.keywords).to_lowercase().contains("prayer")).count()
+            entries(&build_index_with(&registry, cfg)).filter(|e| format!("{} {}", e.label, e.keywords).to_lowercase().contains("pomodoro")).count()
         };
         assert!(mentions(&cfg) > 0, "on: plugin entry and its commands");
-        mandara_plugins::lifecycle::remove(&mut cfg, crate::plugins::prayer::ID, "Prayer times").unwrap();
+        mandara_plugins::lifecycle::remove(&mut cfg, crate::productivity::POMODORO_ID, "Pomodoro").unwrap();
         assert_eq!(mentions(&cfg), 0, "removed: no entries, no commands");
-        mandara_plugins::lifecycle::restore(&mut cfg, crate::plugins::prayer::ID, None);
+        mandara_plugins::lifecycle::restore(&mut cfg, crate::productivity::POMODORO_ID, None);
         assert!(mentions(&cfg) > 0, "restored");
     }
 
@@ -3232,7 +3232,7 @@ mod tests {
         assert_eq!(first("theme mode dark"), "theme mode dark");
         assert_eq!(first("wallpaper random"), "wallpaper random");
         assert_eq!(first("weather"), "panel open weather");
-        assert_eq!(first("prayer today"), "prayer today");
+        assert_eq!(first("clock now"), "clock now");
         assert_eq!(first("> notifications dnd on"), "notifications dnd on");
         assert_eq!(first(">dark appearance"), "theme mode dark");
         // A web search is always offered last.
@@ -3371,8 +3371,8 @@ mod tests {
     fn query_replies_are_summarized() {
         let v = serde_json::json!([{ "name": "Fajr", "time": "04:51" }, { "name": "Dhuhr", "time": "11:42" }]);
         assert_eq!(summarize(&v), "Fajr — 04:51\nDhuhr — 11:42");
-        let v = serde_json::json!([{ "prayer": "Fajr", "arabic": "الفجر", "time": "05:43" }]);
-        assert_eq!(summarize(&v), "Fajr — 05:43");
+        let v = serde_json::json!([{ "label": "Something", "extra": "x", "time": "05:43" }]);
+        assert_eq!(summarize(&v), "Something — 05:43");
         assert_eq!(summarize(&serde_json::json!({ "mode": "dark", "theme": null })), "mode: dark\ntheme: —");
         assert_eq!(summarize(&serde_json::json!("pong")), "pong");
         let many: Vec<u32> = (0..15).collect();

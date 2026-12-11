@@ -17,7 +17,7 @@ Switching a plugin off clears its snapshots, and a late refresh cannot bring the
 </tr>
 </table>
 
-The 79 first-party plugins (47 of them ship switched off, marked _opt-in_):
+The 77 first-party plugins (46 of them ship switched off, marked _opt-in_):
 
 | Plugin                        | What it does                                                                                                                                                                                                                                                                                                                                                                       |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -30,7 +30,6 @@ The 79 first-party plugins (47 of them ship switched off, marked _opt-in_):
 | **Keyboard layout**           | The active keyboard layout; click to switch                                                                                                                                                                                                                                                                                                                                        |
 | **Language**                  | Switch the interface language instantly                                                                                                                                                                                                                                                                                                                                            |
 | **Media**                     | MPRIS now playing and controls                                                                                                                                                                                                                                                                                                                                                     |
-| **Prayer times**              | Islamic daily prayer times and countdown _(opt-in)_                                                                                                                                                                                                                                                                                                                                |
 | **Resources**                 | CPU, memory and disk usage                                                                                                                                                                                                                                                                                                                                                         |
 | **Mini stats**                | CPU, memory, network, temperature and battery as compact numbers in the bar _(opt-in)_                                                                                                                                                                                                                                                                                             |
 | **Process hunter**            | Find running processes by name or PID and end them                                                                                                                                                                                                                                                                                                                                 | _(opt-in)_ |
@@ -92,14 +91,13 @@ The 79 first-party plugins (47 of them ship switched off, marked _opt-in_):
 | **OpenCode Go**               | How much of your OpenCode Go plan is spent: the 5-hour, weekly and monthly meters with reset countdowns and the headroom left per day _(opt-in)_                                                                                                                                                                                                                                   |
 | **Crash reports**             | Apps that crashed this week (systemd-coredump), with the report and a debugger a click away _(opt-in)_                                                                                                                                                                                                                                                                             |
 | **Desktop clocks**            | Hero clocks on the desktop: analog dials, digital faces, and the depth clock in its classic form                                                                                                                                                                                                |
-| **Now playing card**          | Album art, progress and synced lyrics on the desktop while music plays, plus a player card, a pocket player, a shaped or halftone cover, a side pill and lyrics                                                                                                                                                                                                                 |
+| **Now playing card**          | Album art, progress and synced lyrics on the desktop while music plays, plus a player card, a pocket player, a shaped cover, a side pill and lyrics                                                                                                                                                                                                                 |
 | **Calendar card**             | This month on the desktop, with your events, plus a painted month, a week strip, what's coming up and a date tile                                                                                                                                                                                                                                                                  |
 | **Desktop weather**           | The weather and the days ahead on the desktop, a sentence about the sky, a disc and an hourly curve                                                                                                                                                                                                                                                                                |
 | **Desktop world clock**       | The time in other cities on the desktop                                                                                                                                                                                                                                                                                                                                            |
 | **Countdown**                 | Days until (or since) a date, on the desktop                                                                                                                                                                                                                                                                                                                                       |
-| **Desktop sky**               | The sun's arc from sunrise to sunset, tonight's moon and a globe lit where the sun is now                                                                                                                                                                                                                                                                                          |
-| **Desktop shortcuts and you** | A profile card, launch tiles for apps, folders and links, quick toggles, volume and brightness sliders and your theme's palette                                                                                                                                                                                                                                                    |
-| **Desktop info**              | A machine card, system stats tiles, screen time, the next prayer, a search field, an "at a glance" line, your GitHub year, exchange rates and AI usage (the online ones fetch only once you switch that on)                                                                                                                                                                          |
+| **Desktop shortcuts and you** | A profile card, quick toggles and volume and brightness sliders                                                                                                                                                                                                                                                    |
+| **Desktop info**              | Separate CPU, RAM, GPU, temperature and battery cards (and a stats row of them), screen time, an "at a glance" line, your GitHub year, exchange rates and AI usage (the online ones fetch only once you switch that on)                                                                                                                                                                          |
 
 See [Connected plugins](integrations.md) for setup, API keys and privacy.
 
@@ -110,7 +108,7 @@ Each has its own logo and a painted store cover; screenshots of the
 widgets themselves are in [Your desktop](desktop.md#desktop-widgets).
 
 **Sidebar cards** come from Quick settings, Weather, Notifications, Media,
-Audio, Resources, To-do, Notes, Pomodoro, Prayer times, Feeds and Reddit
+Audio, Resources, To-do, Notes, Pomodoro, Feeds and Reddit
 (and any third-party plugin).
 Every one of them is in Studio → Bars → Sidebars → **Tabs** → _Add a widget_,
 under _Add to sidebar_ on its page in Studio → Plugins, and in
@@ -132,7 +130,7 @@ complete desktop (workspaces, active window, clock, keyboard layout and
 language, network, Bluetooth, audio, tray, notifications, power, resources,
 quick settings, media, weather, wallpaper, screenshot and clipboard, plus
 the core launcher, session and main menus) and everything else ships
-switched off: the dock, mini stats, screen time, prayer times, the wallpaper
+switched off: the dock, mini stats, screen time, the wallpaper
 generator, Wallhaven, cursor themes, icon themes, Boot look, containers, services, drives, updates,
 the process hunter, the authenticator, soundscapes, world clock, network
 speed, the color picker, Pomodoro, notes, to-do, privacy, the app
@@ -297,35 +295,6 @@ stash keeps live in `~/.cache/mandara/stash/`; the shelves themselves in
 `~/.local/state/mandara/stash.json`. The cache limit (1 GiB by default)
 removes what closed shelves kept, oldest first; it never removes items of
 open shelves without asking.
-
-## Prayer times
-
-The opt-in Prayer times plugin shows the Islamic daily prayer times, the next prayer and the time to it, in the bar, the sidebar or on the desktop.
-
-- **Its own language.** It has a _Language_ setting in Studio → Plugins
-  (`language`: _Follow Mandara_, or one of Mandara's twenty-one languages;
-  `mandara msg prayer language ar`). Its panel, bar item, sidebar card and
-  desktop widgets, the prayer names it shows, and its reading direction
-  (Arabic reads right to left) follow it, while the rest of the shell keeps
-  its own.
-- **A peek.** _Previous_ / _Next_ under today's times shows another day
-  without changing anything; _Back to today_ returns, and a peek is
-  forgotten when the shell restarts (`mandara msg prayer peek`).
-
-**The adhan.** Prayer times can play the call to prayer at each of the
-five prayers (Studio → Plugins → Prayer times → _Adhan at prayer times_,
-off by default). Nothing ships with Mandara: turning it on downloads the
-recording once into `~/.local/share/mandara/prayer/adhan/` (about 1.8 MB,
-with progress and _Try again_); turning it off keeps it, and _Remove_
-(`mandara msg prayer adhan remove`) deletes it. It plays on its own stream
-at the system volume, once per prayer and only on time (a prayer missed
-while the computer slept is never played late), stays silent during do
-not disturb and presentation mode, and stops from its notification, the
-panel or `mandara msg prayer adhan stop`. The recording is
-["Beautiful adhan"](https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg)
-by Adam-synagda, released into the public domain (CC0 1.0) on Wikimedia
-Commons, fetched as Commons' MP3 rendering; the same recording plays at
-Fajr.
 
 ## Sound themes
 

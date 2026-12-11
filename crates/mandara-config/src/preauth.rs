@@ -32,7 +32,7 @@ pub struct Widgets {
 
 /// Only kinds that render without personal files, accounts or actions.
 pub fn supported(kind: &WidgetKind) -> bool {
-    matches!(kind, WidgetKind::Clock(_) | WidgetKind::Date(_) | WidgetKind::Weather(_) | WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Sky(_) | WidgetKind::Palette(_))
+    matches!(kind, WidgetKind::Clock(_) | WidgetKind::Date(_) | WidgetKind::Weather(_) | WidgetKind::WorldClock(_) | WidgetKind::Countdown(_))
 }
 
 /// Copy appearance and public text while removing private data and output bindings.

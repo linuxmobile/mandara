@@ -31,7 +31,6 @@ pub mod passive;
 pub mod productivity;
 pub mod progress;
 pub mod sky;
-pub mod skyview;
 pub mod texts;
 pub mod weather_cards;
 pub mod weather_more;
@@ -70,6 +69,21 @@ const MS_PER_MINUTE: i64 = 60_000;
 /// when its bucket rolls over and never wakes the renderer in between.
 pub(crate) const STATS_SAMPLE_EVERY: Duration = Duration::from_secs(2);
 pub(crate) const STATS_SAMPLE_MS: i64 = 2_000;
+/// Samples of history each stats card keeps for its line (about a minute
+/// and a quarter at the sample beat) — enough to see a load arrive and
+/// settle, small enough to hold in the session cache unseen.
+const STATS_HISTORY: usize = 36;
+/// The temperature line's ends: a reading at or below the cool end draws
+/// on the baseline, at or above the hot end at the top — the same span
+/// the heat bars use (20 °C empty, a little past hot full).
+const TEMP_GRAPH_LO_C: f32 = 20.0;
+const TEMP_GRAPH_HI_C: f32 = 100.0;
+
+/// A temperature as its graph share (`0..=1` between [`TEMP_GRAPH_LO_C`]
+/// and [`TEMP_GRAPH_HI_C`]).
+fn temp_fraction(celsius: f32) -> f32 {
+    ((celsius - TEMP_GRAPH_LO_C) / (TEMP_GRAPH_HI_C - TEMP_GRAPH_LO_C)).clamp(0.0, 1.0)
+}
 /// Share of a widget the subject may cover before the widget is drawn in
 /// front of it instead of behind.
 const HIDDEN_BEHIND_COVERAGE: f32 = 0.6;
@@ -131,12 +145,8 @@ pub struct WidgetScene {
 pub struct WidgetData {
     /// Calendar events from today on, soonest first.
     pub events: Vec<EventItem>,
-    /// The location (latitude, longitude) the sky widgets use.
-    pub place: Option<(f64, f64)>,
     /// You (the profile card).
     pub me: Option<MeInfo>,
-    /// Each shortcut widget's tiles.
-    pub tiles: std::collections::BTreeMap<String, Vec<TileItem>>,
     /// Quick toggles and whether each is on, volume and brightness.
     pub toggles: Vec<(String, bool)>,
     pub levels: Vec<(String, f32)>,
@@ -149,7 +159,6 @@ pub struct WidgetData {
     /// at most every [`STATS_SAMPLE_EVERY`] while one is placed.
     pub stats: Option<StatsInfo>,
     pub screen: Option<ScreenInfo>,
-    pub prayer: Option<PrayerInfo>,
     pub glance: Option<GlanceInfo>,
     /// Each GitHub, exchange rate and AI usage widget's feed, by widget id.
     pub github: std::collections::BTreeMap<String, Feed<Vec<mandara_services::desktop_feeds::ContributionDay>>,
@@ -242,6 +251,32 @@ struct StatsCache {
     sampled_at: Option<Instant>,
     prev_cpu: Option<crate::widgets::system::CpuTimes>,
     readings: StatsInfo,
+    /// Recent samples per measure, oldest first, dropped past
+    /// [`STATS_HISTORY`]; fractions for the loads and battery, the
+    /// [`temp_fraction`] share for the temperature.
+    cpu_history: Vec<f32>,
+    mem_history: Vec<f32>,
+    gpu_history: Vec<f32>,
+    temp_history: Vec<f32>,
+    battery_history: Vec<f32>,
+}
+
+/// One fresh stats read, already differenced where that needs a previous
+/// sample (the demo's CPU and memory need none).
+#[derive(Clone, Copy, Debug, Default)]
+struct StatsRaw {
+    /// Processor use, or `None` to difference the CPU counters.
+    cpu: Option<f32>,
+    mem: Option<f32>,
+    /// Memory used and total, bytes (`(0, 0)` when unknown).
+    mem_bytes: (u64, u64),
+    battery: Option<u8>,
+    /// Processor temperature, Celsius.
+    temp_c: Option<f32>,
+    /// GPU load fraction, when a GPU reports one.
+    gpu: Option<f32>,
+    /// That GPU's temperature, Celsius.
+    gpu_temp_c: Option<f32>,
 }
 
 fn stats_cache() -> &'static Mutex<StatsCache> {
@@ -258,21 +293,52 @@ impl StatsCache {
 
     /// Folds one fresh read into the readings: CPU is the busy fraction
     /// since the previous read (`None` on the first, with nothing to
-    /// difference against); a failed CPU read keeps the previous
-    /// counters, so the next good read still differences over its whole
-    /// gap. Pure given its inputs, so the interval logic is testable
-    /// without `/proc`.
-    fn refresh(&mut self, now: Instant, cpu: Option<crate::widgets::system::CpuTimes>, mem: Option<f32>, battery: Option<u8>) -> StatsInfo {
-        let cpu_pct = match (self.prev_cpu, cpu) {
+    /// difference against), unless the read carries one (the demo's);
+    /// a failed CPU read keeps the previous counters, so the next good
+    /// read still differences over its whole gap. Each reading that is
+    /// there joins its card's history; one that isn't leaves the line
+    /// where it was. Pure given its inputs, so the interval logic is
+    /// testable without `/proc`.
+    fn refresh(&mut self, now: Instant, cpu: Option<crate::widgets::system::CpuTimes>, raw: StatsRaw) -> StatsInfo {
+        let cpu_pct = raw.cpu.or(match (self.prev_cpu, cpu) {
             (Some(prev), Some(cur)) => Some(crate::widgets::system::cpu_usage(prev, cur)),
             _ => None,
-        };
+        });
         if cpu.is_some() {
             self.prev_cpu = cpu;
         }
-        self.readings = StatsInfo { cpu: cpu_pct, mem, battery };
+        push_history(&mut self.cpu_history, cpu_pct);
+        push_history(&mut self.mem_history, raw.mem);
+        push_history(&mut self.gpu_history, raw.gpu);
+        push_history(&mut self.temp_history, raw.temp_c.map(temp_fraction));
+        push_history(&mut self.battery_history, raw.battery.map(|b| f32::from(b) / 100.0));
+        self.readings = StatsInfo {
+            cpu: cpu_pct,
+            mem: raw.mem,
+            battery: raw.battery,
+            temp_c: raw.temp_c,
+            gpu: raw.gpu,
+            gpu_temp_c: raw.gpu_temp_c,
+            mem_bytes: raw.mem_bytes,
+            cpu_history: self.cpu_history.clone(),
+            mem_history: self.mem_history.clone(),
+            gpu_history: self.gpu_history.clone(),
+            temp_history: self.temp_history.clone(),
+            battery_history: self.battery_history.clone(),
+        };
         self.sampled_at = Some(now);
-        self.readings
+        self.readings.clone()
+    }
+}
+
+/// Appends one sample to a card's history, dropping the oldest past
+/// [`STATS_HISTORY`].
+fn push_history(history: &mut Vec<f32>, value: Option<f32>) {
+    if let Some(v) = value {
+        history.push(v.clamp(0.0, 1.0));
+        if history.len() > STATS_HISTORY {
+            history.drain(..history.len() - STATS_HISTORY);
+        }
     }
 }
 
@@ -280,16 +346,39 @@ impl StatsCache {
 /// younger than [`STATS_SAMPLE_EVERY`], else a fresh tiny `/proc` +
 /// sysfs read (the machine card already reads system info on the thread
 /// that fills the scene, and nothing reads while no stats tile is
-/// placed).
+/// placed). Temperatures come from the same hwmon grouping as the
+/// Resources panel; the GPU load is the shared feed's first card that
+/// reports one, read without blocking this thread (a stale answer is
+/// refreshed in the background for the next sample). Under
+/// `MANDARA_RESOURCES_DEMO=1` the readings are the demo's, like the
+/// panel's.
 pub(crate) fn stats_snapshot(now: Instant) -> StatsInfo {
     let mut cache = stats_cache().lock().unwrap_or_else(|e| e.into_inner());
     if !cache.due(now) {
-        return cache.readings;
+        return cache.readings.clone();
     }
     let cpu = crate::widgets::system::read_cpu_times();
-    let mem = crate::widgets::system::read_mem_usage();
+    let gpu_snap = crate::widgets::gpu_feed::latest(STATS_SAMPLE_EVERY);
+    let gpu_pick = gpu_snap.gpus.iter().find(|g| g.load.is_some());
+    let (raw_cpu, mem, mem_bytes, temp_c) = if crate::plugins::resources::demo::active() {
+        use crate::plugins::resources::demo;
+        let (used, total, _, _) = demo::meminfo();
+        (Some(demo::cpu_now()), Some(demo::mem_fraction()), (used, total), Some(demo::cpu_temp_c()))
+    } else {
+        let temps = crate::widgets::sensors::read_temperatures(std::path::Path::new("/"));
+        (
+            None,
+            crate::widgets::system::read_mem_usage(),
+            crate::widgets::system::read_mem_used_total(),
+            crate::widgets::sensors::cpu_temperature(&temps),
+        )
+    };
     let battery = crate::widgets::battery::read_battery().map(|b| b.percent);
-    cache.refresh(now, cpu, mem, battery)
+    cache.refresh(
+        now,
+        cpu,
+        StatsRaw { cpu: raw_cpu, mem, mem_bytes, battery, temp_c, gpu: gpu_pick.and_then(|g| g.load), gpu_temp_c: gpu_pick.and_then(|g| g.temp_c) },
+    )
 }
 
 /// The frame bucket of `w`'s tab morph at `now_ms` (Unix ms) while it
@@ -337,16 +426,31 @@ pub struct FetchInfo {
     pub logo: Option<layout::Picture>,
 }
 
-/// The system stats tiles' readings: processor and memory as fractions
-/// (`0..1`, as the mini stats bar samples them) and the battery charge
-/// as a percent. `None` is a reading that isn't there yet (the first
-/// CPU sample has no previous to difference against) or isn't there at
-/// all (no battery); the tile is then left out rather than faked.
-#[derive(Copy, Clone, Debug, Default, PartialEq)]
+/// The system stats tiles' readings: processor, memory and graphics as
+/// fractions (`0..1`, as the mini stats bar samples them), the battery
+/// charge as a percent, temperatures in Celsius and each card's recent
+/// history (oldest first; the temperature's as a [`temp_fraction`] share).
+/// `None` is a reading that isn't there yet (the first CPU sample has no
+/// previous to difference against) or isn't there at all (no battery, no
+/// GPU load); the tile is then left out rather than faked.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct StatsInfo {
     pub cpu: Option<f32>,
     pub mem: Option<f32>,
     pub battery: Option<u8>,
+    /// Processor package temperature, Celsius.
+    pub temp_c: Option<f32>,
+    /// Load fraction of the first GPU reporting one.
+    pub gpu: Option<f32>,
+    /// That GPU's temperature, Celsius.
+    pub gpu_temp_c: Option<f32>,
+    /// Memory used and total, bytes (`(0, 0)` when unknown).
+    pub mem_bytes: (u64, u64),
+    pub cpu_history: Vec<f32>,
+    pub mem_history: Vec<f32>,
+    pub gpu_history: Vec<f32>,
+    pub temp_history: Vec<f32>,
+    pub battery_history: Vec<f32>,
 }
 
 /// Screen time: day names with their totals (today last, flagged) and
@@ -355,16 +459,6 @@ pub struct StatsInfo {
 pub struct ScreenInfo {
     pub days: Vec<(String, u64, bool)>,
     pub top: Vec<(String, u64)>,
-}
-
-/// Today's prayer times: name (catalog key), Arabic name, time; tomorrow's
-/// Fajr.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct PrayerInfo {
-    pub times: Vec<(&'static str, &'static str, chrono::NaiveTime)>,
-    pub tomorrow_fajr: chrono::NaiveTime,
-    /// The plugin's own language (`None`: the interface's).
-    pub lang: Option<mandara_i18n::Lang>,
 }
 
 /// The one thing worth knowing now: an icon, a sentence and what a click
@@ -404,16 +498,6 @@ pub struct MeInfo {
     pub uptime_s: u64,
     pub avatar: Option<layout::Picture>,
     pub dnd: bool,
-}
-
-/// One launch tile.
-#[derive(Clone, Debug, PartialEq)]
-pub struct TileItem {
-    pub label: String,
-    pub action: actions::Action,
-    /// The app's own icon, else a bundled glyph.
-    pub icon: Option<layout::Picture>,
-    pub glyph: &'static str,
 }
 
 /// A calendar event.
@@ -568,16 +652,12 @@ pub(crate) fn data_key(w: &DesktopWidget, scene: &WidgetScene, now_ms: i64) -> u
         WidgetKind::Weather(_) => cache_key::debug(&scene.forecast),
         WidgetKind::WorldClock(_) => key(&scene.world_cities),
         WidgetKind::Date(_) => cache_key::debug(&scene.data.events),
-        WidgetKind::Sky(_) => cache_key::debug(&scene.data.place),
         WidgetKind::Profile(_) => cache_key::debug(&scene.data.me),
-        WidgetKind::Shortcuts(_) => cache_key::debug(&scene.data.tiles.get(&w.id)),
         WidgetKind::Toggles(_) => cache_key::debug(&scene.data.toggles),
         WidgetKind::Sliders(_) => cache_key::debug(&scene.data.levels),
-        WidgetKind::Palette(_) => cache_key::debug(&scene.data.palette),
         WidgetKind::Fetch(_) => cache_key::debug(&(&scene.data.fetch,&scene.data.palette)),
         WidgetKind::Stats(_) => key((cache_key::debug(&scene.data.stats), now_ms.div_euclid(STATS_SAMPLE_MS))),
         WidgetKind::ScreenTime(_) => cache_key::debug(&scene.data.screen),
-        WidgetKind::Prayer(_) => cache_key::debug(&scene.data.prayer),
         WidgetKind::Glance(_) => cache_key::debug(&(&scene.data.glance,&scene.weather)),
         WidgetKind::Github(_) => cache_key::debug(&scene.data.github.get(&w.id)),
         WidgetKind::Currency(_) => cache_key::debug(&scene.data.rates.get(&w.id)),
@@ -901,15 +981,8 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, now: &D
     let k = o.k(w.place.scale());
     let look = w.kind.look();
     let fonts = o.fonts.for_look(look);
-    // A faith plugin's widget speaks the plugin's own language unless it has one.
-    let plugin = match &w.kind {
-        WidgetKind::Prayer(_) => scene.data.prayer.as_ref().and_then(|p| p.lang),
-        _ => None,
-    };
     let rtl_of = |opts: Option<&mandara_config::desktop_widgets::TextOptions>| {
-        opts.map_or(scene.rtl, |opts| {
-            Lingo::of_plugin(opts, scene.rtl, plugin).rtl
-        })
+        opts.map_or(scene.rtl, |opts| Lingo::of(opts, scene.rtl).rtl)
     };
     let rtl = rtl_of(w.kind.locale());
     let align = look.map_or(mandara_config::desktop_widgets::Align::Auto, |l| l.align).fraction(w.place.anchor.fraction().0, rtl);
@@ -941,12 +1014,10 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, now: &D
             (layout::countdown(c, &s, k, align, &mut m), 0.0)
         }
         WidgetKind::Date(d) => (datecal::date_widget(d, &scene.data.events, now, &Lingo::of(&d.locale, scene.rtl), scene.week_start, scene.h24, k, align, &mut m), 0.0),
-        WidgetKind::Sky(sk) => (skyview::sky_widget(sk, scene.data.place, now, &Lingo::of(&sk.locale, scene.rtl), scene.h24, k, align, &mut m), 0.0),
         WidgetKind::Profile(p) => {
             let me = scene.data.me.clone().unwrap_or_else(|| MeInfo { name: String::new(), login: String::new(), host: String::new(), uptime_s: 0, avatar: None, dnd: false });
             (identity::profile(p, &me, &Lingo::of(&p.locale, scene.rtl), k, &mut m), 0.0)
         }
-        WidgetKind::Shortcuts(sw) => (identity::shortcuts(sw, scene.data.tiles.get(&w.id).map(Vec::as_slice).unwrap_or_default(), &Lingo::of(&sw.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::Toggles(tw) => {
             let states: Vec<(String, bool)> = toggle_ids(tw).into_iter().filter_map(|id| scene.data.toggles.iter().find(|(t, _)| *t == id).cloned()).collect();
             (identity::toggles(tw, &states, &Lingo::of(&tw.locale, scene.rtl), k, &mut m), 0.0)
@@ -956,7 +1027,6 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, now: &D
             let levels: Vec<(String, f32)> = wanted.into_iter().filter_map(|id| scene.data.levels.iter().find(|(t, _)| *t == id).cloned()).collect();
             (identity::sliders(sw, &levels, &Lingo::of(&sw.locale, scene.rtl), k, &mut m), 0.0)
         }
-        WidgetKind::Palette(pw) => (identity::palette(pw, &scene.data.palette, &Lingo::of(&pw.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::Media(mw) => (media_view::media(mw, scene.data.media.as_ref(), now, &Lingo::of(&mw.locale, scene.rtl), k, &mut m), 0.0),
         // The machine is read once in the background. Until then show the
         // loading empty state — skipping the plane made `desktop_widgets`
@@ -971,18 +1041,9 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, now: &D
         WidgetKind::Stats(sw) => {
             let empty = StatsInfo::default();
             let s = scene.data.stats.as_ref().unwrap_or(&empty);
-            (info::stats(sw, s, &Lingo::of(&sw.locale, scene.rtl), k, &mut m), 0.0)
+            (info::stats(sw, s, &Lingo::of(&sw.locale, scene.rtl), scene.units, k, &mut m), 0.0)
         }
         WidgetKind::ScreenTime(st) => (info::screen_time(st, scene.data.screen.as_ref(), &Lingo::of(&st.locale, scene.rtl), k, &mut m), 0.0),
-        WidgetKind::Prayer(p) => {
-            let l = Lingo::of_plugin(&p.locale, scene.rtl, plugin);
-            match scene.data.prayer.as_ref() {
-                Some(times) => (info::prayer(p, times, now, &l, scene.h24, k, &mut m), 0.0),
-                // The Prayer times plugin is off: say so, with the way to turn it on.
-                None => (empty::layout(&info::prayer_off(), p.look.font, &l, k, &mut m), 0.0),
-            }
-        }
-        WidgetKind::Search(sw) => (info::search(sw, &Lingo::of(&sw.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::Glance(g) => {
             let gi = scene.data.glance.clone().unwrap_or(GlanceInfo { icon: "clock", text: String::new(), action: None });
             (info::glance(g, &gi, scene.weather.as_ref(), now, &Lingo::of(&g.locale, scene.rtl), k, align, &mut m), 0.0)
@@ -1133,7 +1194,7 @@ pub fn step_static(host: &mut impl Planes, ws: &mut OutWidgets, o: &OutputCx<'_>
         let moving = scene.moving.as_deref() == Some(w.id.as_str());
         let opacity = w.place.opacity();
         let tick = match &w.kind {
-            WidgetKind::Clock(_) | WidgetKind::Weather(_) | WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Date(_) | WidgetKind::Sky(_) | WidgetKind::Prayer(_) | WidgetKind::Glance(_) => minute,
+            WidgetKind::Clock(_) | WidgetKind::Weather(_) | WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Date(_) | WidgetKind::Glance(_) => minute,
             _ => 0,
         };
         // A tab morph repaints per frame bucket until it settles (then
@@ -1318,7 +1379,7 @@ pub fn next_wake(_ws: &OutWidgets, o_names: &[&str], scene: &WidgetScene, now: D
             }
             WidgetKind::Weather(_) if w.enabled && visible => soon(until(MS_PER_MINUTE)),
             // Their times and the day count change with the minute.
-            WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Date(_) | WidgetKind::Sky(_) | WidgetKind::Prayer(_) | WidgetKind::Glance(_) => soon(until(MS_PER_MINUTE)),
+            WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Date(_) | WidgetKind::Glance(_) => soon(until(MS_PER_MINUTE)),
             // The other faces' progress lines move each second; the player
             // card has nothing that moves, so it never asks.
             WidgetKind::Media(mw) if visible && mw.layout != mandara_config::desktop_widgets::MediaLayout::Vinyl && scene.data.media.as_ref().is_some_and(|m| m.playing) =>
@@ -1944,17 +2005,28 @@ mod tests {
         let t0 = Instant::now();
         let mut cache = StatsCache::default();
         assert!(cache.due(t0), "nothing sampled yet: due");
-        let first = cache.refresh(t0, Some(CpuTimes { busy: 200, total: 1_000 }), Some(0.5), Some(80));
+        let raw = |mem: f32, battery: Option<u8>| StatsRaw { mem: Some(mem), battery, temp_c: Some(58.0), gpu: Some(0.35), gpu_temp_c: Some(47.0), ..StatsRaw::default() };
+        let first = cache.refresh(t0, Some(CpuTimes { busy: 200, total: 1_000 }), raw(0.5, Some(80)));
         assert_eq!(first.cpu, None, "the first sample has no previous to difference against (never a faked 0%)");
         assert_eq!((first.mem, first.battery), (Some(0.5), Some(80)));
+        assert_eq!((first.temp_c, first.gpu), (Some(58.0), Some(0.35)));
+        // The first sample joins each history; the missing CPU adds none.
+        assert!(first.cpu_history.is_empty() && first.mem_history == [0.5] && first.battery_history == [0.8]);
+        assert!((first.temp_history[0] - temp_fraction(58.0)).abs() < 1e-6);
         assert!(!cache.due(t0 + Duration::from_millis(1_000)), "inside the interval the cached readings stand");
         assert!(cache.due(t0 + STATS_SAMPLE_EVERY), "due again on the sample beat");
         // A quarter of the next thousand jiffies busy: 250 / 1000.
-        let second = cache.refresh(t0 + STATS_SAMPLE_EVERY, Some(CpuTimes { busy: 450, total: 2_000 }), Some(0.6), None);
+        let second = cache.refresh(t0 + STATS_SAMPLE_EVERY, Some(CpuTimes { busy: 450, total: 2_000 }), raw(0.6, None));
         assert!((second.cpu.expect("a second read differences") - 0.25).abs() < 1e-6);
         assert_eq!(second.mem, Some(0.6));
         assert_eq!(second.battery, None, "a machine with no battery reads as none, not a number");
+        assert_eq!(second.cpu_history, [0.25], "the CPU line starts at its first real sample");
+        assert_eq!(second.battery_history, [0.8], "a missing reading leaves the line where it was");
         assert!(!cache.due(t0 + STATS_SAMPLE_EVERY + Duration::from_millis(1_000)));
+        // A read that carries its CPU (the demo's) needs no differencing.
+        let demo = cache.refresh(t0 + STATS_SAMPLE_EVERY * 2, None, StatsRaw { cpu: Some(0.1), ..StatsRaw::default() });
+        assert_eq!(demo.cpu, Some(0.1));
+        assert_eq!(demo.cpu_history, [0.25, 0.1]);
     }
 
     #[test]

@@ -37,7 +37,7 @@
   <a href="docs/desktop.md"><img src="https://img.shields.io/badge/Wayland-native-22D3EE?logo=wayland&logoColor=E9E5FF&labelColor=0B1026" alt="Wayland native"/></a>
   <a href="docs/performance.md"><img src="https://img.shields.io/badge/GPU-GPUI%20%C2%B7%20wgpu%20%C2%B7%20Vulkan-8B5CF6?labelColor=0B1026" alt="GPU rendered"/></a>
   <a href="docs/install.md#compositors"><img src="https://img.shields.io/badge/MangoWM%20%C2%B7%20Niri%20%C2%B7%20Hyprland%20%C2%B7%20Umbriel%20%C2%B7%20Sway%20%C2%B7%20River%20Classic%20%C2%B7%20KWin%20%C2%B7%20Aqueous%20%C2%B7%20labwc%20%C2%B7%20COSMIC-first--class-22D3EE?labelColor=0B1026" alt="MangoWM, Niri, Hyprland, Umbriel, Sway, River Classic, KWin, Aqueous, labwc, COSMIC"/></a>
-  <a href="docs/plugins.md"><img src="https://img.shields.io/badge/plugins-79%20built--in%20%2B%20WebAssembly-8B5CF6?labelColor=0B1026" alt="79 built-in plugins plus WebAssembly"/></a>
+  <a href="docs/plugins.md"><img src="https://img.shields.io/badge/plugins-77%20built--in%20%2B%20WebAssembly-8B5CF6?labelColor=0B1026" alt="77 built-in plugins plus WebAssembly"/></a>
   <a href="docs/languages.md"><img src="https://img.shields.io/badge/languages-21%20%C2%B7%20RTL%20Arabic%2C%20Persian%2C%20Urdu-22D3EE?labelColor=0B1026" alt="21 languages"/></a>
   <br/>
   <a href="docs/performance.md"><img src="https://img.shields.io/badge/resources-measured-2DD4BF?labelColor=0B1026" alt="Resource measurements and current limits"/></a>
@@ -89,7 +89,7 @@ your desktop. You can edit notes and tick off tasks where they sit.
 <table>
 <tr>
 <td width="33%" valign="top"><img src="docs/screenshots/setup-music.webp" alt="A music desktop: floating glass-pill bar, a player card with the album art and controls, a pocket player, a dot-matrix clock and a flowing wave visualizer over glossy ribbons in sunset colours" width="100%"/><br/><sub><b>Music corner</b>: glass pills, a player card, a pocket player and a live wave visualizer.</sub></td>
-<td width="33%" valign="top"><img src="docs/screenshots/setup-night.webp" alt="A night desktop: the notch bar, an analog clock on a scalloped cookie dial, tonight's moon, the sun's arc with the time to sunrise and a dotted weather disc under the northern lights" width="100%"/><br/><sub><b>Night sky</b>: the notch bar, a cookie-dial clock, the moon, the sun's arc and the weather.</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/setup-night.webp" alt="A night desktop: the notch bar, an analog clock on a scalloped cookie dial and a dotted weather disc under the northern lights" width="100%"/><br/><sub><b>Night</b>: the notch bar, a cookie-dial clock and the weather.</sub></td>
 <td width="33%" valign="top"><img src="docs/screenshots/setup-daylight.webp" alt="A light desktop: the island bar, a quote from Ferdowsi's Shahnameh, a to-do list on a soft card, the focus timer and the month calendar over a pastel mesh of rose and lilac, in light mode" width="100%"/><br/><sub><b>Daylight</b>: light mode, the island bar, a quote, your to-dos, the focus timer and the month.</sub></td>
 </tr>
 </table>
@@ -104,7 +104,7 @@ your desktop. You can edit notes and tick off tasks where they sit.
 | **Resources**   | [Measurements and current limits](docs/performance.md); the 100 MiB startup and operation target still open                                                                                    |
 | **Settings**    | Live in Mandara Studio (`mandara studio`), with 33 pages of settings saved to `~/.config/mandara/config.toml`; [thirteen colour launcher icons](docs/configuration.md#launcher-button-artwork) |
 | **Automation**  | JSON replies through `mandara msg`; the full catalog in `mandara commands --json`                                                                                                              |
-| **Plugins**     | 79 built in, plus third-party Rust plugins in sandboxed WebAssembly                                                                                                                            |
+| **Plugins**     | 77 built in, plus third-party Rust plugins in sandboxed WebAssembly                                                                                                                            |
 | **Widgets**     | Hero clocks, calendars and weather dials; passive widgets also work on lock and login screens                                                                                                   |
 | **Languages**   | 21 languages, including right-to-left Arabic, Persian and Urdu                                                                                                                                 |
 | **License**     | GPL-3.0-or-later                                                                                                                                                                               |
@@ -130,7 +130,7 @@ your desktop. You can edit notes and tick off tasks where they sit.
    GPU, including older OpenGL hardware and 3D-accelerated virtual machines.
    Lyrics, per-app sound, capture tools, night light, and sound themes sit
    close by. [More features](docs/more-features.md) rounds out the tools.
-4. **Plugins and scripting, with room to experiment.** You get 79 built-in plugins, and you can write your own in Rust for
+4. **Plugins and scripting, with room to experiment.** You get 77 built-in plugins, and you can write your own in Rust for
    [sandboxed WebAssembly](docs/plugins.md), so a crashing plugin does not
    take down your desktop. With auto-restart on, a restart supervisor brings
    the shell back after an unexpected shutdown, up to its crash-loop limit,
@@ -265,7 +265,6 @@ want, or add third-party ones.
 <td width="50%" valign="top"><img src="docs/screenshots/widgets-music.webp" alt="Music widgets: a player card, a pocket player, a cover cut to a flower, a side pill, an LED meter, a dot-matrix clock and the desk cat" width="100%"/><br/><sub><b>What's playing</b>, painted six ways, with the desk cat bobbing along.</sub></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/widgets-sky.webp" alt="A sky dashboard over the sea at golden hour: the sun's arc with sunrise and sunset rising over the horizon, a clock, a weather disc, the next hours as a temperature curve, tonight's moon and a day-and-night globe" width="100%"/><br/><sub><b>The sky</b>: the sun's arc, the moon, the globe and the weather, as one dashboard.</sub></td>
 <td width="50%" valign="top"><img src="docs/screenshots/widgets-arabic.webp" alt="Widgets in Arabic over desert dunes: a dot-matrix clock, an analog clock, a month calendar, the weather in words, a countdown and a date tile on a scalloped plate" width="100%"/><br/><sub><b>Your language</b>: day and month names in Arabic.</sub></td>
 </tr>
 </table>

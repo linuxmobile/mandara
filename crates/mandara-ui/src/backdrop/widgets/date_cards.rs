@@ -1,4 +1,4 @@
-//! Date tickets, perpetual cards and a month of calculated moon phases.
+//! Date tickets and perpetual cards.
 
 use chrono::{Datelike as _, NaiveDate};
 use mandara_config::widget_kinds::{DateLayout, DateWidget};
@@ -17,15 +17,8 @@ const RULE: f32 = 1.0;
 const GAP: f32 = 12.0;
 const PERF_PITCH: f32 = 12.0;
 const PERF_LENGTH: f32 = 5.0;
-const CELL: f32 = 54.0;
-const MOON: f32 = 14.0;
-const COLUMNS: usize = 7;
 const CARD_RADIUS: f32 = 12.0;
 const MUTED: f32 = 0.4;
-/// The ring around today's moon: its width and the air it keeps around the
-/// moon (reference px).
-const TODAY_RING: f32 = 2.0;
-const TODAY_RING_GAP: f32 = 5.0;
 
 fn label(out: &mut Vec<Mark>, value: String, w: &DateWidget, size: f32, center: f32, y: f32, ink: InkRole, m: &mut dyn Measure) -> f32 {
     let font = style(w.look.font, size, face::MEDIUM);
@@ -34,36 +27,10 @@ fn label(out: &mut Vec<Mark>, value: String, w: &DateWidget, size: f32, center: 
     th
 }
 
-/// Days are derived from the civil month, including leap years.
-fn month_days(today: NaiveDate) -> impl Iterator<Item = NaiveDate> {
-    (1..=31).filter_map(move |day| today.with_day(day))
-}
-
 #[allow(clippy::too_many_arguments)]
 /// Build date-card geometry from the supplied date, calendar and language.
-pub fn layout(w: &DateWidget, today: NaiveDate, l: &Lingo, week_start: u32, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+pub fn layout(w: &DateWidget, today: NaiveDate, l: &Lingo, _week_start: u32, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
     let mut out = Vec::new();
-    if w.layout == DateLayout::MoonCalendar {
-        let width = CELL * COLUMNS as f32 * k;
-        let head_h = label(&mut out, l.date(&today, "%B %Y"), w, LABEL * k, width / 2.0, 0.0, InkRole::Fg, m);
-        let first = today.with_day(1).unwrap_or(today);
-        let offset = (first.weekday().num_days_from_monday() + 7 - week_start % 7) % 7;
-        for (i, date) in month_days(today).enumerate() {
-            let slot = offset as usize + i;
-            let col = slot % COLUMNS;
-            let x = (if l.rtl { COLUMNS - 1 - col } else { col }) as f32 * CELL * k + CELL * k / 2.0;
-            let y = head_h + GAP * k + (slot / COLUMNS) as f32 * (CELL + GAP) * k;
-            let center = (x, y + MOON * k);
-            if date == today {
-                // Today is a ring around its moon, not a wash over it.
-                out.push(Mark::new(MarkKind::Arc { c: center, r: (MOON + TODAY_RING_GAP) * k, width: TODAY_RING * k, start: 0.0, sweep: std::f32::consts::TAU }, InkRole::Accent));
-            }
-            let noon = date.and_hms_opt(12, 0, 0).unwrap().and_utc().timestamp();
-            out.extend(super::faces::moon(center, MOON * k, super::sky::moon_phase(noon), InkRole::Fg));
-            label(&mut out, l.digits(date.day().to_string()), w, SMALL * k, x, y + (MOON * 2.0 + GAP / 2.0) * k, if date == today { InkRole::Accent } else { InkRole::Fg }, m);
-        }
-        return out;
-    }
     let (day, month, year) = (l.digits(today.day().to_string()), l.date(&today, "%b"), l.digits(today.year().to_string()));
     if w.layout == DateLayout::Ticket {
         let split = WIDTH * 0.65 * k;
@@ -105,18 +72,6 @@ pub fn layout(w: &DateWidget, today: NaiveDate, l: &Lingo, week_start: u32, k: f
 mod tests {
     use super::*;
     use super::super::layout::tests::Fixed;
-
-    #[test]
-    fn moon_calendar_has_the_real_number_of_dates() {
-        let l = Lingo::of(&Default::default(), false);
-        for (year, month, count) in [(2024, 2, 29), (2025, 2, 28), (2026, 4, 30), (2026, 12, 31)] {
-            let today = NaiveDate::from_ymd_opt(year, month, 1).unwrap();
-            assert_eq!(month_days(today).count(), count);
-            let marks = layout(&DateWidget { layout: DateLayout::MoonCalendar, ..Default::default() }, today, &l, 0, 1.0, &mut Fixed);
-            assert_eq!(marks.iter().filter(|m| matches!(m.kind, MarkKind::Text { .. })).count(), count + 1);
-            assert!(marks.iter().all(|m| { let b = m.bounds(); [b.0, b.1, b.2, b.3].into_iter().all(f32::is_finite) }));
-        }
-    }
 
     #[test]
     fn perpetual_cards_keep_both_digits_of_the_day() {

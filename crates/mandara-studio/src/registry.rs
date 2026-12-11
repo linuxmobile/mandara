@@ -550,13 +550,6 @@ const LOCALES: &[(&str, &str)] = &[
 const UNITS: &[(&str, &str)] = &[("metric", tk("Metric (°C, km/h)")), ("imperial", tk("Imperial (°F, mph)"))];
 const WEEK: &[(&str, &str)] = &[("monday", tk("Monday")), ("sunday", tk("Sunday")), ("saturday", tk("Saturday"))];
 const MODES: &[(&str, &str)] = &[("dark", tk("Dark")), ("light", tk("Light"))];
-const METHODS: &[(&str, &str)] = &[
-    ("egyptian", tk("Egyptian")),
-    ("muslim-world-league", tk("MWL")),
-    ("umm-al-qura", tk("Umm al-Qura")),
-    ("isna", tk("ISNA")),
-    ("karachi", tk("Karachi")),
-];
 const SLEEP_MODES: &[(&str, &str)] = &[("suspend", tk("Suspend")), ("hibernate", tk("Hibernate")), ("suspend-then-hibernate", tk("Suspend, then hibernate")), ("hybrid-sleep", tk("Hybrid"))];
 const ALERT_STYLES: &[(&str, &str)] = &[("both", tk("Notification + OSD")), ("notification", tk("Notification")), ("osd", tk("OSD")), ("off", tk("Off"))];
 const CRITICAL_ACTIONS: &[(&str, &str)] = &[("nothing", tk("Nothing")), ("suspend", tk("Sleep")), ("hibernate", tk("Hibernate")), ("shutdown", tk("Shut down"))];
@@ -568,35 +561,8 @@ pub(crate) const MENU_CARD_LAYOUTS: &[(&str, &str)] = &[("row", tk("Row")), ("co
 pub(crate) const MENU_POSITIONS: &[(&str, &str)] = &[("side", tk("Opposite the sidebar")), ("left", tk("Left")), ("right", tk("Right")), ("top", tk("Top center")), ("bottom", tk("Bottom center"))];
 const POWER_PANEL_STYLES: &[(&str, &str)] = &[("classic", tk("Classic")), ("modern", tk("Modern"))];
 const MENU_DEFAULTS: &[(&str, &str)] = &[("lock", tk("Lock")), ("suspend", tk("Sleep")), ("logout", tk("Log out")), ("reboot", tk("Restart")), ("shutdown", tk("Shut down"))];
-const SCHOOLS: &[(&str, &str)] = &[("shafii", tk("Shafi'i")), ("hanafi", tk("Hanafi"))];
-/// A faith plugin's own language: Mandara's, or one of its languages (each
-/// named in itself).
 /// The plate under app icons in the launcher and the dock.
 const APP_ICON_SHAPES: &[(&str, &str)] = &[("squircle", tk("Squircle")), ("circle", tk("Circle")), ("original", tk("Theme's own"))];
-const PLUGIN_LANGUAGES: &[(&str, &str)] = &[
-    ("follow", tk("Follow Mandara")),
-    ("en", "English"),
-    ("ar", "العربية"),
-    ("fa", "فارسی"),
-    ("ur", "اردو"),
-    ("es", "Español"),
-    ("fr", "Français"),
-    ("pt", "Português"),
-    ("it", "Italiano"),
-    ("de", "Deutsch"),
-    ("tr", "Türkçe"),
-    ("ru", "Русский"),
-    ("hi", "हिन्दी"),
-    ("mr", "मराठी"),
-    ("bn", "বাংলা"),
-    ("te", "తెలుగు"),
-    ("id", "Bahasa Indonesia"),
-    ("sw", "Kiswahili"),
-    ("vi", "Tiếng Việt"),
-    ("zh", "简体中文"),
-    ("ja", "日本語"),
-    ("ko", "한국어"),
-];
 const BOOL_SCHEMES: &[(&str, &str)] = &[("tonal-spot", tk("Tonal spot")), ("vibrant", tk("Vibrant")), ("expressive", tk("Expressive")), ("fidelity", tk("Fidelity")), ("fruit-salad", tk("Fruit salad")), ("monochrome", tk("Monochrome"))];
 
 /// The depth plugin's group on the Wallpaper page.
@@ -968,7 +934,6 @@ fn build() -> Vec<Setting> {
         // Typography: every family comes from the font picker.
         s(Typography, tk("Families"), "/typography/ui_font", tk("Interface font"), tk("Used for most text"), Font { follows: None }),
         s(Typography, tk("Families"), "/typography/display_font", tk("Display font"), tk("Large clocks and headings"), Font { follows: None }),
-        s(Typography, tk("Families"), "/typography/arabic_font", tk("Arabic font"), tk("Arabic script"), Font { follows: None }),
         s(Typography, tk("Families"), "/typography/mono_font", tk("Monospace font"), tk("Code and numbers"), Font { follows: None }),
         s(Typography, tk("Each surface"), "/typography/bar_font", tk("Bar"), tk("The bar's items"), Font { follows: Some("/typography/ui_font") }),
         s(Typography, tk("Each surface"), "/typography/panels_font", tk("Panels & plugins"), tk("Drop-down panels and plugin cards"), Font { follows: Some("/typography/ui_font") }),
@@ -985,30 +950,12 @@ fn build() -> Vec<Setting> {
         s(Typography, tk("Size"), "/typography/scale", tk("Text scale"), tk("Scales text in the bar, the launcher and the wallpaper picker"), slider(0.75, 1.5, 0.05, "×")),
         // Plugins (per-plugin settings tables)
         // Groups are the plugins' English names (matched against manifests).
-        sd(Plugins, tk("Prayer times"), "/plugins/settings/prayer-times/location_name", tk("Place name"), tk("Shown with the prayer times; empty uses the coordinates"), Text { placeholder: "El-Mandara" }, Value::from("")),
-        sd(Plugins, tk("Prayer times"), "/plugins/settings/prayer-times/latitude", tk("Latitude"), tk("Default: El-Mandara, Alexandria"), Number { min: -90.0, max: 90.0 }, Value::from(31.284)),
-        sd(Plugins, tk("Prayer times"), "/plugins/settings/prayer-times/longitude", tk("Longitude"), tk("Degrees east"), Number { min: -180.0, max: 180.0 }, Value::from(30.017)),
-        sd(Plugins, tk("Prayer times"), "/plugins/settings/prayer-times/method", tk("Method"), tk("Twilight angles"), Choice(METHODS), Value::from("egyptian")),
-        sd(Plugins, tk("Prayer times"), "/plugins/settings/prayer-times/asr", tk("Asr school"), tk("Shadow length rule"), Choice(SCHOOLS), Value::from("shafii")),
-        sd(Plugins, tk("Prayer times"), "/plugins/settings/prayer-times/hijri_offset", tk("Hijri date adjustment"), tk("Days to add when your local moon sighting differs from the calculation"), slider(-2.0, 2.0, 1.0, " d"), Value::from(0)),
-        sd(Plugins, tk("Prayer times"), "/plugins/settings/prayer-times/language", tk("Language"), tk("Follow Mandara, or a language of its own: its panel, bar item, sidebar card, widgets and the meanings it shows; the rest of Mandara keeps its language"), Choice(PLUGIN_LANGUAGES), Value::from("follow")),
-        sd(
-            Plugins,
-            tk("Prayer times"),
-            "/plugins/settings/prayer-times/adhan",
-            tk("Adhan at prayer times"),
-            tk("Plays the call to prayer at each of the five prayers, with a notification to stop it; silent during do not disturb and presentations. The recording (about 1.8 MB, public domain, from Wikimedia Commons) is downloaded once when you turn this on"),
-            Toggle,
-            Value::from(false),
-        ),
-        // An action row (on a live path, as the other command rows are).
-        sd(Plugins, tk("Prayer times"), "/plugins/settings/prayer-times/adhan", tk("Downloaded adhan"), tk("Delete the downloaded recording and turn the adhan off"), Command { button: tk("Remove"), args: &["prayer", "adhan", "remove"] }, Value::from(false)),
         sd(Plugins, tk("Soundscapes"), "/plugins/settings/soundscapes/bar_timer", tk("Sleep timer in the bar"), tk("Show the minutes left next to the playing indicator"), Toggle, Value::from(true)),
         sd(Plugins, tk("System tray"), "/plugins/settings/tray/show_icons", tk("App icons in the bar"), tk("An icon per running app in the bar. Off leaves one arrow that opens the tray panel, where every app is listed and its menu opens"), Toggle, Value::from(false)),
         sd(Plugins, tk("System tray"), "/plugins/settings/tray/show_passive", tk("Show idle items"), tk("Keep passive (idle) tray icons in the bar; they're always listed in the tray panel"), Toggle, Value::from(false)),
         sd(Plugins, tk("Screenshot"), "/plugins/settings/screenshot/copy", tk("Copy to clipboard"), tk("Enter / Capture copies the image"), Toggle, Value::from(true)),
         sd(Plugins, tk("Screenshot"), "/plugins/settings/screenshot/save", tk("Save to disk"), tk("~/Pictures/Screenshots · off = clipboard only"), Toggle, Value::from(true)),
-        sd(Plugins, tk("Screenshot"), "/plugins/settings/screenshot/ocr_language", tk("Text recognition"), tk("Copy text (Ctrl+T) reads this script; Auto reads both"), Choice(const { &[("auto", tk("Auto (Latin + Arabic)")), ("latin", tk("Latin · English, Español, Français")), ("arabic", "العربية")] }), Value::from("auto")),
+        sd(Plugins, tk("Screenshot"), "/plugins/settings/screenshot/ocr_language", tk("Text recognition"), tk("Copy text (Ctrl+T) reads this script"), Choice(const { &[("auto", tk("Auto")), ("latin", tk("Latin · English, Español, Français"))] }), Value::from("auto")),
         sd(Plugins, tk("Screenshot"), "/plugins/settings/screenshot/delay", tk("Timer"), tk("Seconds to wait before a capture"), slider(0.0, 10.0, 1.0, " s"), Value::from(0)),
         sd(Plugins, tk("Screenshot"), "/plugins/settings/screenshot/countdown", tk("Countdown"), tk("Seconds “Capture in” waits so you can open a panel first (toolbar button, T, --delay)"), slider(1.0, 10.0, 1.0, " s"), Value::from(3)),
         sd(Plugins, tk("Weather"), "/plugins/settings/weather/location_name", tk("Place name"), tk("Shown on the weather card"), Text { placeholder: "El-Mandara" }, Value::from("El-Mandara")),
@@ -1453,12 +1400,12 @@ mod tests {
         assert_eq!(next.bar.height, 28.0);
         let layout = all.iter().find(|s| s.path == "/bar/layout").unwrap();
         assert!(set(&cfg, layout, Value::from("sideways")).is_err());
-        let lat = all.iter().find(|s| s.path.ends_with("prayer-times/latitude")).unwrap();
+        let lat = all.iter().find(|s| s.path.ends_with("weather/latitude")).unwrap();
         let gaps = by_path("/compositor/look/gaps_inner").unwrap();
         let with_gaps = set(&cfg, gaps, Value::from(12.0)).unwrap();
         assert_eq!(with_gaps.compositor.look.gaps_inner, Some(12));
         let with_lat = set(&cfg, lat, Value::from(30.04)).unwrap();
-        assert_eq!(with_lat.plugins.setting("prayer-times", "latitude", 0.0), 30.04);
+        assert_eq!(with_lat.plugins.setting("weather", "latitude", 0.0), 30.04);
     }
 
     #[test]
@@ -1469,15 +1416,6 @@ mod tests {
             assert_eq!(entry.1, lang.native_name(), "{lang:?} is named in its own script");
         }
         assert_eq!(LOCALES.len(), mandara_i18n::Lang::ALL.len() + 1, "every language plus System");
-    }
-
-    #[test]
-    fn every_language_is_a_plugin_language_choice() {
-        for lang in mandara_i18n::Lang::ALL {
-            let entry = PLUGIN_LANGUAGES.iter().find(|(v, _)| *v == lang.code()).unwrap_or_else(|| panic!("{lang:?} is missing from the plugin language choices"));
-            assert_eq!(entry.1, lang.native_name(), "{lang:?} is named in its own script");
-        }
-        assert_eq!(PLUGIN_LANGUAGES.len(), mandara_i18n::Lang::ALL.len() + 1, "every language plus Follow Mandara");
     }
 
     #[test]
@@ -1539,7 +1477,7 @@ mod tests {
     fn search_matches_labels_and_sections() {
         let all = settings();
         assert!(all.iter().any(|s| s.matches("vivid")));
-        assert!(all.iter().filter(|s| s.matches("prayer")).count() >= 4);
+        assert!(all.iter().filter(|s| s.matches("weather")).count() >= 4);
     }
 
     /// The cached index finds exactly what matching each setting finds, and
@@ -1548,7 +1486,7 @@ mod tests {
     fn search_index_agrees_with_matching_each_setting() {
         let all = settings();
         assert!(all.len() <= usize::from(u16::MAX), "search hits are u16 indices");
-        for q in ["vivid", "Prayer", "bar", "/theme/mode", "zzz-nothing"] {
+        for q in ["vivid", "Weather", "bar", "/theme/mode", "zzz-nothing"] {
             let naive: Vec<u16> = all.iter().enumerate().filter(|(_, s)| s.matches(q)).map(|(i, _)| u16::try_from(i).unwrap()).collect();
             assert_eq!(&*search(q), naive.as_slice(), "{q}");
         }

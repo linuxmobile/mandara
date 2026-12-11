@@ -78,7 +78,7 @@ pub fn init(cx: &mut App) {
 pub fn register(r: &mut PluginRegistry) {
     r.command(
         OWNER,
-        CommandSpec::new("location", tk("The shared location used by weather and prayer times"), |_, cx| {
+        CommandSpec::new("location", tk("The shared location used by weather"), |_, cx| {
             let l = config(cx).read(cx).get().location.clone();
             Ok(json!({ "shared": l.shared, "mode": l.mode, "latitude": l.latitude, "longitude": l.longitude, "name": l.name }))
         })
@@ -86,7 +86,7 @@ pub fn register(r: &mut PluginRegistry) {
     );
     r.command(
         OWNER,
-        CommandSpec::new_output("location locate", tk("Find your location now (GeoClue, or one IP lookup) and share it with weather and prayer times"), |a, cx| {
+        CommandSpec::new_output("location locate", tk("Find your location now (GeoClue, or one IP lookup) and share it with weather"), |a, cx| {
             let backend = match a.get(0) {
                 Some("ip") => Backend::Ip,
                 Some("geoclue") => Backend::Geoclue,

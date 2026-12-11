@@ -269,13 +269,12 @@ pub enum LocationMode {
     Ip,
 }
 
-/// One location shared by weather, prayer times and schedules
-/// (`[location]`). Plugins keep honouring their own coordinates when the
-/// shared location is off.
+/// One location shared by weather and schedules (`[location]`). Plugins
+/// keep honouring their own coordinates when the shared location is off.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LocationConfig {
-    /// Weather and prayer times use this location (instead of their own).
+    /// Weather uses this location (instead of its own).
     pub shared: bool,
     pub mode: LocationMode,
     pub latitude: f64,

@@ -72,7 +72,7 @@ Yes. Almost everything the interface does is a documented command with JSON repl
 
 ## What plugins come with Mandara?
 
-Mandara ships 79 first-party plugins. Workspaces, media with lyrics, audio, network, Bluetooth, weather, prayer times, a clipboard manager, screenshots, containers, services, a process hunter, a shortcuts cheatsheet, Tailscale, local AI models, and sharing to your phone are among them. Some start switched off. Turn them on in Studio → Plugins when you want them.
+Mandara ships 77 first-party plugins. Workspaces, media with lyrics, audio, network, Bluetooth, weather, a clipboard manager, screenshots, containers, services, a process hunter, a shortcuts cheatsheet, Tailscale, local AI models, and sharing to your phone are among them. Some start switched off. Turn them on in Studio → Plugins when you want them.
 
 [Plugins](plugins.md)
 

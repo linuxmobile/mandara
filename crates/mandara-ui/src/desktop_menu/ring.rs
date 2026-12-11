@@ -1581,7 +1581,7 @@ mod tests {
 
     /// Fourteen widgets on four shelves (one of a single widget).
     fn shelves() -> Vec<(Entry, Vec<Entry>)> {
-        let cats = [AddCategory::Clocks, AddCategory::Clocks, AddCategory::Clocks, AddCategory::Clocks, AddCategory::Media, AddCategory::Media, AddCategory::System, AddCategory::System, AddCategory::System, AddCategory::System, AddCategory::System, AddCategory::Weather, AddCategory::Weather, AddCategory::Faith];
+        let cats = [AddCategory::Clocks, AddCategory::Clocks, AddCategory::Clocks, AddCategory::Clocks, AddCategory::Media, AddCategory::Media, AddCategory::System, AddCategory::System, AddCategory::System, AddCategory::System, AddCategory::System, AddCategory::Weather, AddCategory::Weather, AddCategory::More];
         add_levels(cats.iter().enumerate().map(|(i, c)| (*c, entry(*c as u8, "box", format!("W{i}"), Action::Studio))).collect())
     }
 

@@ -170,9 +170,6 @@ fn squash(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Opt-in faith plugins never appear in the homepage's pictures or showcases.
-const FAITH: &[&str] = &["prayer"];
-
 #[test]
 fn homepage_links_resolve_and_pictures_reserve_their_space() {
     let source = homepage();
@@ -202,8 +199,6 @@ fn homepage_links_resolve_and_pictures_reserve_their_space() {
         }
         for attribute in node.attributes().filter(|attr| matches!(attr.name(), "href" | "src" | "srcset" | "data-src" | "data-poster-dark" | "data-poster-light")) {
             let value = attribute.value();
-            let lower = value.to_lowercase();
-            assert!(!FAITH.iter().any(|word| lower.contains(word)), "{value}: no faith plugins on the homepage");
             if let Some(id) = value.strip_prefix('#') {
                 assert!(ids.contains(id), "missing section: {id}");
             } else if value.contains("://") {
@@ -234,9 +229,6 @@ fn homepage_links_resolve_and_pictures_reserve_their_space() {
     for tracker in ["google-analytics", "googletagmanager", "gtag(", "plausible", "umami", "fonts.googleapis"] {
         assert!(!lower.contains(tracker), "{tracker}: no tracking or third-party requests");
     }
-    let hero = page.descendants().find(|n| n.has_tag_name("section") && has_class(*n, "hero")).unwrap();
-    let hero_text = text_of(hero).to_lowercase();
-    assert!(!FAITH.iter().any(|word| hero_text.contains(word)), "faith plugins stay out of the hero");
 }
 
 /// The promo film slot: a fixed frame with a light and dark poster, sources
@@ -489,8 +481,7 @@ fn the_keybind_browser_lists_every_default_keybind() {
     assert_eq!(text_of(count), format!("{} shortcuts", defaults.len()));
 }
 
-/// The shelf holds every first-party plugin the guide lists, except the
-/// opt-in faith plugins, which keep to their own guide section.
+/// The shelf holds every first-party plugin the guide lists.
 #[test]
 fn the_plugin_shelf_matches_the_guide() {
     let guide = std::fs::read_to_string(crate::root().join("docs/plugins.md")).unwrap();
@@ -498,8 +489,6 @@ fn the_plugin_shelf_matches_the_guide() {
     let table = guide.split(&format!("The {count} first-party plugins")).nth(1).unwrap().split("\n\n").nth(1).unwrap();
     let names: BTreeSet<_> = table.lines().filter_map(|l| l.strip_prefix("| **")).map(|l| l.split("**").next().unwrap().to_string()).collect();
     assert_eq!(names.len(), count);
-    let faith: BTreeSet<_> = ["Prayer times"].map(String::from).into();
-    assert!(faith.is_subset(&names));
     let source = homepage();
     let page = roxmltree::Document::parse(&source).unwrap();
     let shelf = page.descendants().find(|n| n.has_tag_name("ul") && has_class(*n, "shelf")).unwrap();
@@ -511,7 +500,7 @@ fn the_plugin_shelf_matches_the_guide() {
     }
     let spines: Vec<_> = shelf.descendants().filter(|n| n.has_tag_name("a") && has_class(*n, "spine")).collect();
     let shown: BTreeSet<_> = spines.iter().filter(|n| !has_class(**n, "spine-more")).map(|n| text_of(n.first_element_child().unwrap())).collect();
-    assert_eq!(shown, names.difference(&faith).cloned().collect(), "every plugin but the faith ones");
+    assert_eq!(shown, names, "every plugin on the shelf");
     assert_eq!(text_of(spines.last().unwrap().first_element_child().unwrap()), format!("All {count}, in the guide"));
     let heading = page.descendants().find(|n| n.attribute("id") == Some("plugins-title")).unwrap();
     assert!(text_of(heading).starts_with(&format!("{count} plugins")));

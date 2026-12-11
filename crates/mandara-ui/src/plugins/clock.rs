@@ -106,12 +106,9 @@ struct BarText {
     date: SharedString,
 }
 
-/// `calendar day`: one day as JSON (week, Hijri date, events).
+/// `calendar day`: one day as JSON (week, events).
 fn day_json(day: NaiveDate, cx: &gpui::App) -> serde_json::Value {
     let cfg = crate::state::config(cx).read(cx).snapshot();
-    let offset: i64 = cfg.plugins.setting(super::prayer::ID, "hijri_offset", 0_i64);
-    let (hy, hm, hd) = super::prayer::hijri(day + TimeDelta::days(offset));
-    let hijri_month = mandara_i18n::t(super::prayer::HIJRI_MONTHS[hm.clamp(1, super::prayer::HIJRI_MONTHS.len()) - 1].0);
     let midnight = |d: NaiveDate| d.and_hms_opt(0, 0, 0).and_then(|t| t.and_local_timezone(Local).earliest());
     let events: Vec<serde_json::Value> = match (crate::calendar::store(cx), midnight(day), midnight(day + TimeDelta::days(1))) {
         (Some(store), Some(from), Some(to)) if cfg.calendar.enabled => store.read(cx).between(from, to).iter().map(mandara_services::calendar::Occurrence::to_json).collect(),
@@ -124,7 +121,6 @@ fn day_json(day: NaiveDate, cx: &gpui::App) -> serde_json::Value {
         "iso_week": day.iso_week().week(),
         "day_of_year": day.ordinal(),
         "days_from_today": days::days_from(today, day),
-        "hijri": { "year": hy, "month": hm, "day": hd, "month_name": hijri_month },
         "events": events,
     })
 }
@@ -240,7 +236,7 @@ pub fn register(r: &mut PluginRegistry) {
     );
     r.command(
         ID,
-        CommandSpec::new("calendar day", mandara_i18n::tk("A day's events, ISO week and Hijri date as JSON"), |a, cx| {
+        CommandSpec::new("calendar day", mandara_i18n::tk("A day's events and ISO week as JSON"), |a, cx| {
             let arg = a.rest(0);
             let today = Local::now().date_naive();
             let day = days::parse_target(if arg.trim().is_empty() { "today" } else { &arg }, today, today)

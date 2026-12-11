@@ -15,7 +15,7 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   Screenshot, Audio, Network, Power, Resources, Weather, Clipboard, Tray,
   Quick settings, Updates, To-do, Notes, Process hunter, Drives, Containers,
   Services, Backups, Feeds, Reddit, Stash, Home Assistant, Phone Connect,
-  Translator, Prayer times, Mini stats, World clock, Network speed, Privacy,
+  Translator, Mini stats, World clock, Network speed, Privacy,
   App permissions, Wallpaper, Main menu, Workspaces, Dock and the cursor,
   icon, boot and sound theme pickers - now lead with one clear hero, group
   their content into calm tonal cards without divider lines, seat their
@@ -33,10 +33,14 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   a World clock header with a round + button that opens its settings in
   Studio, where you add, remove and reorder the cities and choose how
   many show (up to eight at once).
-- **Your processor, memory and battery as tiles.** A new desktop widget
-  shows them as three rounded tiles, the percent big with its name
-  under it. Pick which tiles show in Studio. A tile with no reading,
-  like a battery on a desktop, is left out.
+- **Your processor, memory, graphics and temperature as their own cards.**
+  Place the CPU load, RAM load, GPU load and temperature separately on
+  the desktop, each a rounded card with its value big, its recent
+  history under it, a second reading in its top corner (the temperature
+  on the CPU card, memory used of total on the RAM card) and the other
+  readings in its foot. The old three-tile row is still there if you
+  pick several measures for one widget in Studio, and a card with no
+  reading, like a battery on a desktop, is left out.
 - **The classic clock is two rows of giant interlocked digits.** The
   hours sit over the minutes with no colon between them, neighbours
   tucked a little into each other and the two rows overlapping, each
@@ -501,17 +505,22 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   readable at a glance in every language.
 - **Six plugins leave the shell.** Jannah, the Qur'an, Hadith, Radio, Sudoku
   and 2048 are gone, with their panels, sidebar cards, desktop widgets,
-  settings, bundled data and downloads. Prayer times keeps its times, its own
-  language and the adhan, and the desktop's games widget (your Steam games)
-  stays.
+  settings, bundled data and downloads. The desktop's games widget (your
+  Steam games) stays.
 - **The Arabic-specific widget extras are gone.** Desktop widgets no longer
   offer the Hijri calendar, Eastern Arabic numerals or the Arabic-face
   clock, the clock panel has lost its Hijri dates and Eastern numerals
   switches, prayer names show in words rather than Arabic script, and the
   quote widget's three Arabic proverbs have left the built-in sayings.
   Older settings still load: those choices now read as the Gregorian
-  calendar, Western digits and the classic clock. Prayer times, Arabic
-  fonts and right-to-left layouts are unchanged.
+  calendar, Western digits and the classic clock. Arabic fonts and
+  right-to-left layouts are unchanged.
+- **Some desktop widgets, Prayer times and Arabic font settings are gone.**
+  The desktop sky, shortcuts and link tiles and folders, palette, search
+  field, machine tiles, halftone cover and moon calendar widgets, the Prayer
+  times plugin and its adhan, and the Arabic font and OCR script settings
+  were removed. Arabic remains available as an interface language. Older
+  saved widgets still load and show as a surviving kind.
 
 ## 0.45.0 — 2026-12-01
 

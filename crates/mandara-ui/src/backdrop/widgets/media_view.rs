@@ -1,6 +1,6 @@
 //! What plays, painted on the desktop: a player card with the cover beside
 //! the track, a pocket player with an LCD, the cover cut to a shape per
-//! track, a tall side pill, a halftone cover, and synced lyrics. Shown
+//! track, a tall side pill, and synced lyrics. Shown
 //! only while a player is loaded; the other faces' progress lines move
 //! only while music plays and the desktop shows.
 
@@ -22,7 +22,6 @@ const ARTIST: f32 = 16.0;
 /// Air between the title and the artist line.
 const TITLE_GAP: f32 = 3.0;
 const GAP: f32 = 18.0;
-const TEXT_W: f32 = 260.0;
 const BUTTON: f32 = 40.0;
 const BUTTON_GAP: f32 = 10.0;
 const PROGRESS_H: f32 = 4.0;
@@ -30,7 +29,6 @@ const LCD_PAD: f32 = 14.0;
 const LCD_H: f32 = 0.42;
 const BODY_ASPECT: f32 = 1.3;
 const PILL_W: f32 = 0.34;
-const HALFTONE_MAX: f32 = 0.95;
 const LYRIC: f32 = 22.0;
 const LYRIC_W: f32 = 520.0;
 const LYRIC_DIM: f32 = 0.42;
@@ -57,9 +55,6 @@ const EXT_ICON: f32 = 20.0;
 const EXT_GAP: f32 = 12.0;
 /// The no-art glyph as a share of the cover pane's width.
 const FALLBACK_ICON_SHARE: f32 = 0.4;
-/// One-bit dither threshold matrix (Bayer 4 × 4).
-const BAYER: [[u8; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
-const BAYER_LEVELS: f32 = 16.0;
 
 /// Milliseconds into the track at `now`.
 pub fn position_ms(m: &MediaInfo, now: &DateTime<Local>) -> i64 {
@@ -265,15 +260,6 @@ pub fn media(w: &MediaWidget, m: Option<&MediaInfo>, now: &DateTime<Local>, l: &
                 hits.push(Hit { rect: (0.0, y, pw, b), action: Action::Media("play-pause".into()) });
             }
         }
-        MediaLayout::Halftone => {
-            if let Some(p) = m.art.as_ref() {
-                halftone(p, s, within(w.dot_pitch, ranges::DOT_PITCH_PX, ranges::DOT_PITCH_DEFAULT_PX) * k, w.dither, &mut marks);
-            } else {
-                cover(None, 0.0, 0.0, s, Shape::Circle, 0.0, &mut marks);
-            }
-            let h = titles(m, w, 0.0, s + GAP * k, s.max(TEXT_W * k), k, InkRole::Fg, &mut marks, meas);
-            progress(m, now, 0.0, s + GAP * k * 1.5 + h, s, k, InkRole::Accent, &mut marks);
-        }
         MediaLayout::Lyrics => lyrics(w, m, now, l, k, &mut marks, meas),
     }
     if let Some(rect) = panel_hit {
@@ -282,49 +268,6 @@ pub fn media(w: &MediaWidget, m: Option<&MediaInfo>, now: &DateTime<Local>, l: &
         hits.rotate_right(1);
     }
     Composition::with_hits(marks, hits)
-}
-
-/// The cover as a dot screen in the ink (darker art, bigger dots), or a
-/// one-bit ordered dither.
-fn halftone(p: &Picture, s: f32, pitch: f32, dither: bool, marks: &mut Vec<Mark>) {
-    let src = &p.pixmap;
-    let (iw, ih) = (src.width() as f32, src.height() as f32);
-    let side = iw.min(ih);
-    let (ox, oy) = ((iw - side) / 2.0, (ih - side) / 2.0);
-    let lum = |x: f32, y: f32| {
-        let px = src.pixel((ox + x / s * side).clamp(0.0, iw - 1.0) as u32, (oy + y / s * side).clamp(0.0, ih - 1.0) as u32);
-        px.map_or(0.0, |c| {
-            let c = c.demultiply();
-            (0.2126 * f32::from(c.red()) + 0.7152 * f32::from(c.green()) + 0.0722 * f32::from(c.blue())) / f32::from(u8::MAX)
-        })
-    };
-    if dither {
-        let n = (s / pitch.max(1.0) * 2.0).round().max(8.0) as u32;
-        let Some(mut pm) = tiny_skia::Pixmap::new(n, n) else { return };
-        for y in 0..n {
-            for x in 0..n {
-                let v = lum((x as f32 + 0.5) * s / n as f32, (y as f32 + 0.5) * s / n as f32);
-                let t = (f32::from(BAYER[(y % 4) as usize][(x % 4) as usize]) + 0.5) / BAYER_LEVELS;
-                if v > t
-                    && let Some(c) = tiny_skia::PremultipliedColorU8::from_rgba(u8::MAX, u8::MAX, u8::MAX, u8::MAX)
-                {
-                    pm.pixels_mut()[(y * n + x) as usize] = c;
-                }
-            }
-        }
-        marks.push(Mark::new(MarkKind::Mask { x: 0.0, y: 0.0, w: s, h: s, mask: Picture { key: p.key ^ u64::from(n), pixmap: std::sync::Arc::new(pm) } }, InkRole::Fg));
-        return;
-    }
-    let n = (s / pitch).floor().max(1.0) as usize;
-    for j in 0..n {
-        for i in 0..n {
-            let (x, y) = ((i as f32 + 0.5) * pitch, (j as f32 + 0.5) * pitch);
-            let r = pitch / 2.0 * HALFTONE_MAX * lum(x, y).sqrt();
-            if r > pitch * 0.06 {
-                marks.push(Mark::new(MarkKind::Disc { c: (x, y), r }, InkRole::Fg));
-            }
-        }
-    }
 }
 
 /// Synced lyrics around the current line.
@@ -370,11 +313,9 @@ mod tests {
         let pic = Picture { key: 3, pixmap: std::sync::Arc::new(tiny_skia::Pixmap::new(16, 16).unwrap()) };
         let m = MediaInfo { title: "Corniche".into(), artist: "Demo".into(), playing: true, position_ms: 10_000, at_ms: now.timestamp_millis() - 2_000, rate: 1.0, length_ms: 60_000, live: false, art: Some(pic), lyrics: vec![(0, "one".into()), (11_000, "two".into()), (20_000, "three".into())], lyrics_loading: false };
         assert_eq!(position_ms(&m, &now), 12_000);
-        for layout in [MediaLayout::Vinyl, MediaLayout::Device, MediaLayout::Shaped, MediaLayout::SidePill, MediaLayout::Halftone, MediaLayout::Lyrics] {
-            for dither in [false, true] {
-                let c = media(&MediaWidget { layout, dither, ..Default::default() }, Some(&m), &now, &l, 1.0, &mut Fixed);
-                assert!(c.size.0 > 50.0 && c.size.1 > 50.0, "{layout:?}: {:?}", c.size);
-            }
+        for layout in [MediaLayout::Vinyl, MediaLayout::Device, MediaLayout::Shaped, MediaLayout::SidePill, MediaLayout::Lyrics] {
+            let c = media(&MediaWidget { layout, ..Default::default() }, Some(&m), &now, &l, 1.0, &mut Fixed);
+            assert!(c.size.0 > 50.0 && c.size.1 > 50.0, "{layout:?}: {:?}", c.size);
         }
         let c = media(&MediaWidget { layout: MediaLayout::Lyrics, ..Default::default() }, Some(&m), &now, &l, 1.0, &mut Fixed);
         assert!(c.marks.iter().any(|mk| mk.ink == InkRole::Accent && matches!(&mk.kind, MarkKind::Text { text, .. } if text == "two")));

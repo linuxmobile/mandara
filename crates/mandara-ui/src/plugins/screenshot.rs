@@ -515,7 +515,7 @@ pub fn register(r: &mut PluginRegistry) {
     });
     r.command(
         ID,
-        CommandSpec::new_output("ocr", mandara_i18n::tk("Read the text in an image file (PP-OCRv5; auto, latin or arabic)"), |a, _| {
+        CommandSpec::new_output("ocr", mandara_i18n::tk("Read the text in an image file (PP-OCRv5; auto or latin)"), |a, _| {
             let path = std::path::PathBuf::from(a.get(0).ok_or("expected an image path")?);
             let script = mandara_services::ocr::Script::parse(a.get(1).unwrap_or("auto"));
             let (tx, rx) = async_channel::bounded(1);
@@ -533,8 +533,8 @@ pub fn register(r: &mut PluginRegistry) {
             Ok(Output::Pending(rx))
         })
         .arg(ArgSpec::required("path", ArgKind::String, mandara_i18n::tk("PNG / JPEG / WebP file")))
-        .arg(ArgSpec::optional("script", ArgKind::Enum, mandara_i18n::tk("which recognizer(s)")).choices(&["auto", "latin", "arabic"]))
-        .example("ocr ~/Pictures/Screenshots/shot.png arabic"),
+        .arg(ArgSpec::optional("script", ArgKind::Enum, mandara_i18n::tk("which recognizer(s)")).choices(&["auto", "latin"]))
+        .example("ocr ~/Pictures/Screenshots/shot.png latin"),
     );
     r.command(
         ID,

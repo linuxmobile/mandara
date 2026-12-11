@@ -370,9 +370,9 @@ eval "$(cargo xtask sandbox env)"                 # the sandbox env for manual c
   each file says how). `--config FILE` copies
   your own config. Both presets are small overlays on the shell's defaults
   (`xtask/src/sandbox/config.*.toml`).
-- **Screenshot setups:** the README's widget shots, the sky dashboard and
-  the Looks come from `xtask/src/sandbox/setups/*.toml` too (`sky`,
-  `widgets-desk`, `widgets-music`, `widgets-you`, `widgets-arabic`,
+- **Screenshot setups:** the README's widget shots and
+  the Looks come from `xtask/src/sandbox/setups/*.toml` too
+  (`widgets-desk`, `widgets-music`, `widgets-you`, `widgets-arabic`,
   `looks`). Their wallpapers are made once in the sandbox with the
   wallpaper generator (`sandbox msg wallgen generate STYLE --palette P
   --seed S --size 2880x1620 --format png --no-apply`); each file names

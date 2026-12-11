@@ -1,6 +1,6 @@
-# Docs widgets "You and your shortcuts", in light mode: digit boxes with a
-# week strip, a profile card on a squircle with a hard shadow, app
-# shortcuts, quick toggles, a volume slider and the palette.
+# Docs widgets "You", in light mode: digit boxes with a
+# week strip, a profile card on a squircle with a hard shadow,
+# quick toggles and a volume slider.
 # `cargo xtask sandbox up --config xtask/src/sandbox/setups/widgets-you.toml --size 2880x1620 --scale 2`,
 # then the wallpaper once:
 #   sandbox msg wallgen generate glass --palette nord --seed 0x38 --size 2880x1620 --format png --no-apply --light
@@ -53,27 +53,6 @@ y = 0.0
 depth = "front"
 
 [[desktop.widgets.items]]
-id = "you-apps"
-kind = "shortcuts"
-items = [
-  "org.mandara.demo.files",
-  "org.mandara.demo.browser",
-  "org.mandara.demo.terminal",
-  "org.mandara.demo.music",
-  "org.mandara.demo.photos",
-]
-columns = 5
-tile = "squircle"
-colorful = true
-labels = true
-
-[desktop.widgets.items.place]
-anchor = "bottom-left"
-x = 0.05
-y = -0.14
-depth = "front"
-
-[[desktop.widgets.items]]
 id = "you-toggles"
 kind = "toggles"
 toggles = ["wifi", "bluetooth", "dnd", "night-light"]
@@ -96,18 +75,6 @@ vertical = true
 anchor = "right"
 x = -0.06
 y = 0.03
-depth = "front"
-
-[[desktop.widgets.items]]
-id = "you-palette"
-kind = "palette"
-labels = true
-columns = 4
-
-[desktop.widgets.items.place]
-anchor = "bottom-right"
-x = -0.05
-y = -0.13
 depth = "front"
 
 [dock]

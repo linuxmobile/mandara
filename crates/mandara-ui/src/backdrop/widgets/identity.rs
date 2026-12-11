@@ -1,8 +1,7 @@
-//! You and your shortcuts on the desktop: a profile card, launch tiles for
-//! apps, folders and links, quick toggles, volume and brightness sliders
-//! and the theme's palette. Every tile, toggle and swatch takes a click.
+//! You on the desktop: a profile card, quick toggles and volume and
+//! brightness sliders. Every toggle and slider takes a click.
 
-use mandara_config::desktop_widgets::{PaletteWidget, ProfileWidget, ShortcutsWidget, SlidersWidget, TileLayout, TogglesWidget};
+use mandara_config::desktop_widgets::{ProfileWidget, SlidersWidget, TogglesWidget};
 use mandara_config::widget_kinds::{count, ranges, within};
 use mandara_core::shape::Shape;
 use mandara_i18n::tk;
@@ -11,7 +10,7 @@ use super::actions::Action;
 use super::frame::shape_of;
 use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
 use super::lingo::Lingo;
-use super::{MeInfo, TileItem};
+use super::MeInfo;
 
 /// Reference sizes.
 const AVATAR: f32 = 96.0;
@@ -22,28 +21,18 @@ const LINE_GAP: f32 = 4.0;
 const PILL_PAD_X: f32 = 12.0;
 const PILL_PAD_Y: f32 = 4.0;
 const STATUS_DOT: f32 = 4.0;
-const TILE: f32 = 72.0;
-const TILE_ICON: f32 = 0.56;
 const TILE_GAP: f32 = 14.0;
 const TILE_LABEL: f32 = 13.0;
-const LIST_ROW: f32 = 46.0;
-const LIST_ICON: f32 = 30.0;
-const LIST_TEXT: f32 = 17.0;
-const LIST_W: f32 = 240.0;
 const TOGGLE: f32 = 64.0;
 const TOGGLE_ICON: f32 = 0.42;
 const TRACK_ALPHA: f32 = 0.16;
 const OFF_ALPHA: f32 = 0.14;
-const SWATCH: f32 = 56.0;
-const SWATCH_LABEL: f32 = 11.0;
 const SLIDER_ICON: f32 = 0.5;
 /// Click targets along a slider: one per this many percent.
 const SLIDER_STEPS: usize = 20;
 const SECONDS_PER_MINUTE: u64 = 60;
 const MINUTES_PER_HOUR: u64 = 60;
 const HOURS_PER_DAY: u64 = 24;
-/// Hue step between colourful tiles, degrees.
-const HUE_STEP: u16 = 41;
 const PERCENT: f32 = 100.0;
 const TRACKING: f32 = 0.08;
 
@@ -129,73 +118,6 @@ pub fn profile(w: &ProfileWidget, me: &MeInfo, l: &Lingo, k: f32, m: &mut dyn Me
         }
     }
     Composition::of(marks)
-}
-
-/// Launch tiles in a grid (icon in a shaped tile, name under) or a list.
-pub fn shortcuts(w: &ShortcutsWidget, tiles: &[TileItem], l: &Lingo, k: f32, m: &mut dyn Measure) -> Composition {
-    let px = |v: f32| v * k;
-    let mut marks = Vec::new();
-    let mut hits = Vec::new();
-    if tiles.is_empty() {
-        let text = l.word(tk("No shortcuts yet"));
-        let st = style(w.look.font, px(LIST_TEXT), face::MEDIUM);
-        let (tw, th) = m.measure(&text, &st);
-        marks.push(Mark::new(MarkKind::Text { text, style: st, x: 0.0, y: 0.0, w: tw, h: th }, InkRole::Fg).dim(face::DIM));
-        return Composition::of(marks);
-    }
-    let ink = |i: usize| if w.colorful { InkRole::Pastel((i as u16 * HUE_STEP) % 360) } else { InkRole::Plate };
-    let on_ink = if w.colorful { InkRole::OnPaper } else { InkRole::OnPlate };
-    let draw_icon = |marks: &mut Vec<Mark>, t: &TileItem, x: f32, y: f32, s: f32| match &t.icon {
-        Some(pic) => marks.push(Mark::new(MarkKind::Image { x, y, w: s, h: s, pic: pic.clone(), shape: Shape::SQUARE, turn: 0.0 }, InkRole::Fg)),
-        None => marks.push(Mark::new(MarkKind::Icon { name: t.glyph, x, y, size: s }, on_ink)),
-    };
-    match w.layout {
-        TileLayout::Grid => {
-            let cols = count(w.columns, ranges::COLUMNS) as usize;
-            let t = px(TILE);
-            let shape = match shape_of(w.tile, &w.look, k) {
-                Shape::Rect { radius } => Shape::Rect { radius: radius.min(t / 3.0) },
-                s => s,
-            };
-            let ls = style(w.look.font, px(TILE_LABEL), face::MEDIUM);
-            let label_h = if w.labels { m.measure("Ag", &ls).1 + px(LINE_GAP) } else { 0.0 };
-            for (i, tile) in tiles.iter().enumerate() {
-                let (c, r) = (i % cols, i / cols);
-                let c = if l.rtl { cols - 1 - c } else { c };
-                let (x, y) = (c as f32 * (t + px(TILE_GAP)), r as f32 * (t + px(TILE_GAP) + label_h));
-                marks.push(Mark::new(MarkKind::Shaped { x, y, w: t, h: t, shape, width: 0.0 }, ink(i)));
-                let s = t * TILE_ICON;
-                draw_icon(&mut marks, tile, x + (t - s) / 2.0, y + (t - s) / 2.0, s);
-                if w.labels {
-                    let label = fit(&tile.label, &ls, t + px(TILE_GAP) * 0.8, m);
-                    let (lw, lh) = m.measure(&label, &ls);
-                    marks.push(Mark::new(MarkKind::Text { text: label, style: ls.clone(), x: x + (t - lw) / 2.0, y: y + t + px(LINE_GAP), w: lw, h: lh }, InkRole::Fg).dim(face::DIM));
-                }
-                hits.push(Hit { rect: (x, y, t, t + label_h), action: tile.action.clone() });
-            }
-        }
-        TileLayout::List => {
-            let (row, icon, width) = (px(LIST_ROW), px(LIST_ICON), px(LIST_W));
-            let ts = style(w.look.font, px(LIST_TEXT), face::MEDIUM);
-            for (i, tile) in tiles.iter().enumerate() {
-                let y = i as f32 * row;
-                let icon_x = if l.rtl { width - icon } else { 0.0 };
-                let chip = icon + px(LINE_GAP) * 2.0;
-                let shape = match shape_of(w.tile, &w.look, k) {
-                    Shape::Rect { radius } => Shape::Rect { radius: radius.min(chip / 3.0) },
-                    s => s,
-                };
-                marks.push(Mark::new(MarkKind::Shaped { x: icon_x - px(LINE_GAP), y: y + (row - chip) / 2.0, w: chip, h: chip, shape, width: 0.0 }, ink(i)));
-                draw_icon(&mut marks, tile, icon_x, y + (row - icon) / 2.0, icon);
-                let label = fit(&tile.label, &ts, width - chip - px(GAP), m);
-                let (lw, lh) = m.measure(&label, &ts);
-                let lx = if l.rtl { width - chip - px(GAP) - lw } else { chip + px(GAP) - px(LINE_GAP) };
-                marks.push(Mark::new(MarkKind::Text { text: label, style: ts.clone(), x: lx, y: y + (row - lh) / 2.0, w: lw, h: lh }, InkRole::Fg));
-                hits.push(Hit { rect: (0.0, y, width, row), action: tile.action.clone() });
-            }
-        }
-    }
-    Composition::with_hits(marks, hits)
 }
 
 /// The name and glyph of a quick toggle.
@@ -297,42 +219,6 @@ pub fn sliders(w: &SlidersWidget, levels: &[(String, f32)], l: &Lingo, k: f32, m
     Composition::with_hits(marks, hits)
 }
 
-/// The theme's colours as swatches with their names and hex codes; a
-/// click copies the code.
-pub fn palette(w: &PaletteWidget, colors: &[(String, u32)], l: &Lingo, k: f32, m: &mut dyn Measure) -> Composition {
-    let px = |v: f32| v * k;
-    let cols = count(w.columns, ranges::COLUMNS) as usize;
-    let s = px(SWATCH);
-    let shape = match shape_of(w.swatch, &w.look, k) {
-        Shape::Rect { radius } => Shape::Rect { radius: radius.min(s / 3.0) },
-        sh => sh,
-    };
-    let ls = style(w.look.font, px(SWATCH_LABEL), face::MEDIUM);
-    let hs = style(mandara_config::desktop_widgets::FontRole::Mono, px(SWATCH_LABEL), face::MEDIUM);
-    let label_h = if w.labels { 2.0 * m.measure("Ag", &ls).1 + px(LINE_GAP) } else { 0.0 };
-    let cell = s + px(TILE_GAP) * 1.8;
-    let mut marks = Vec::new();
-    let mut hits = Vec::new();
-    for (i, (name, rgb)) in colors.iter().enumerate() {
-        let (c, r) = (i % cols, i / cols);
-        let c = if l.rtl { cols - 1 - c } else { c };
-        let (x, y) = (c as f32 * cell, r as f32 * (s + px(TILE_GAP) + label_h));
-        let ox = (cell - s) / 2.0;
-        marks.push(Mark::new(MarkKind::Shaped { x: x + ox, y, w: s, h: s, shape, width: 0.0 }, InkRole::Rgb(*rgb)));
-        marks.push(Mark::new(MarkKind::Shaped { x: x + ox, y, w: s, h: s, shape, width: 1.0 }, InkRole::Fg).dim(TRACK_ALPHA));
-        let hex = format!("#{rgb:06X}");
-        if w.labels {
-            let n = fit(&l.word(name), &ls, cell, m);
-            let (nw, nh) = m.measure(&n, &ls);
-            marks.push(Mark::new(MarkKind::Text { text: n, style: ls.clone(), x: x + (cell - nw) / 2.0, y: y + s + px(LINE_GAP), w: nw, h: nh }, InkRole::Fg));
-            let (hw, hh) = m.measure(&hex, &hs);
-            marks.push(Mark::new(MarkKind::Text { text: hex.clone(), style: hs.clone(), x: x + (cell - hw) / 2.0, y: y + s + px(LINE_GAP) + nh, w: hw, h: hh }, InkRole::Fg).dim(face::DIM));
-        }
-        hits.push(Hit { rect: (x, y, cell, s + label_h), action: Action::Copy(hex) });
-    }
-    Composition::with_hits(marks, hits)
-}
-
 #[cfg(test)]
 fn pic() -> super::layout::Picture {
     super::layout::Picture { key: 1, pixmap: std::sync::Arc::new(tiny_skia::Pixmap::new(4, 4).unwrap()) }
@@ -355,18 +241,11 @@ mod tests {
         assert!(c.size.0 > AVATAR);
         let with_pic = MeInfo { avatar: Some(pic()), ..me };
         assert!(profile(&ProfileWidget::default(), &with_pic, &l(), 1.0, &mut Fixed).marks.iter().any(|m| matches!(m.kind, MarkKind::Image { .. })));
-        let tiles = vec![TileItem { label: "Files".into(), action: Action::Launch("files".into()), icon: None, glyph: "folder" }; 5];
-        for layout in [TileLayout::Grid, TileLayout::List] {
-            let c = shortcuts(&ShortcutsWidget { layout, ..Default::default() }, &tiles, &l(), 1.0, &mut Fixed);
-            assert_eq!(c.hits.len(), 5);
-        }
         let states = vec![("wifi".to_string(), true), ("dnd".to_string(), false)];
         let c = toggles(&TogglesWidget::default(), &states, &l(), 1.0, &mut Fixed);
         assert_eq!(c.hits.iter().map(|h| h.action.clone()).collect::<Vec<_>>(), vec![Action::Toggle("wifi".into()), Action::Toggle("dnd".into())]);
         let c = sliders(&SlidersWidget::default(), &[("volume".into(), 0.4)], &l(), 1.0, &mut Fixed);
         // The top step of an upright slider sets it full.
         assert_eq!(c.hit((5.0, 1.0)), Some(&Action::Level("volume".into(), 1.0)));
-        let c = palette(&PaletteWidget::default(), &[("Primary".into(), 0x1F6BFF)], &l(), 1.0, &mut Fixed);
-        assert_eq!(c.hits[0].action, Action::Copy("#1F6BFF".into()));
     }
 }

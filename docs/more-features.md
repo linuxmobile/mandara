@@ -7,7 +7,6 @@ everything else.
 <table>
 <tr>
 <td width="50%" valign="top"><img src="screenshots/pomodoro.png" alt="The Pomodoro focus timer: a 25:00 countdown ring with start, reset and skip" width="100%"/><br/><sub><b>Focus timer</b>: Pomodoro sessions with a countdown ring.</sub></td>
-<td width="50%" valign="top"><img src="screenshots/prayer-times.png" alt="Prayer times" width="100%"/><br/><sub><b>Prayer times</b> (opt-in): next-prayer countdown ring, day timeline, Hijri date and Qibla.</sub></td>
 </tr>
 </table>
 
@@ -154,16 +153,16 @@ For date and time formats, you can use custom strftime patterns for the bar
 and lock screen. You also get leading zeros, ISO week numbers, and a separate
 date-name locale.
 
-Weather and prayer times share one location. You can type it, look it up by
+Weather uses one location. You can type it, look it up by
 city name, or find it on request via GeoClue or one IP lookup (never on its
-own). They follow it unless you give one of them its own place. The weather
+own). The weather
 refresh interval, wind unit and bar extras are configurable.
 
 Time zone and internet time are in Studio → Date, time & location. You set the
 system time zone and switch network time on or off there (it asks for your
 password). If your clock's time zone doesn't match your location's, Studio
-tells you and fixes it in one click, since a wrong zone puts the bar, the lock
-screen and prayer times off by an hour.
+tells you and fixes it in one click, since a wrong zone puts the bar and the lock
+screen off by an hour.
 
 ## Media and capture
 

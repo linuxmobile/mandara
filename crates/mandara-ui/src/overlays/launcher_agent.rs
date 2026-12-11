@@ -320,23 +320,23 @@ mod tests {
     #[test]
     fn alternatives_keep_their_own_selection_instead_of_running_the_preview() {
         let matches: Vec<agent::Match> = serde_json::from_value(serde_json::json!([
-            {"command":{"path":"prayer today","summary":"Today's prayer times"},"score":0.9},
-            {"command":{"path":"prayer peek","summary":"The prayer times of another day"},"score":0.8}
+            {"command":{"path":"weather today","summary":"Today's weather"},"score":0.9},
+            {"command":{"path":"weather peek","summary":"The weather of another day"},"score":0.8}
         ]))
         .unwrap();
         let rows = candidate_rows(&matches);
         assert_eq!(rows.len(), 2);
         assert!(
-            matches!(&rows[1], Item::Hit(hit) if hit.key == "candidate:prayer peek" && matches!(&hit.action, HitAction::Command(words) if words.is_empty()))
+            matches!(&rows[1], Item::Hit(hit) if hit.key == "candidate:weather peek" && matches!(&hit.action, HitAction::Command(words) if words.is_empty()))
         );
         let actions = vec![agent::catalog::Action {
-            command: "prayer today".into(),
+            command: "weather today".into(),
             args: Default::default(),
         }];
-        let words = vec![vec!["prayer".into(), "today".into()]];
+        let words = vec![vec!["weather".into(), "today".into()]];
         let compiled = compiled_rows(&actions, &words, &matches, 10.0);
         assert_eq!(compiled.len(), 4);
         assert!(matches!(&compiled[1], Item::Hit(hit) if hit.key == "action:0"));
-        assert!(matches!(&compiled[3], Item::Hit(hit) if hit.key == "candidate:prayer peek"));
+        assert!(matches!(&compiled[3], Item::Hit(hit) if hit.key == "candidate:weather peek"));
     }
 }

@@ -4,7 +4,7 @@
 //! agent shows; Mandara never writes `/etc/localtime` itself.
 //!
 //! Mandara only shows the system clock, so a wrong time zone shows up
-//! everywhere (bar, lock screen, prayer times). [`mismatch`] compares it
+//! everywhere (bar, lock screen). [`mismatch`] compares it
 //! with the time zone of the shared location, so Studio can offer the fix.
 
 use chrono::{DateTime, Offset as _, TimeZone as _, Utc};

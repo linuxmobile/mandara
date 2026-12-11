@@ -22,7 +22,7 @@ const REPLY_QUEUE: usize = 1;
 /// search or IP lookup found. Empty when unknown.
 pub fn location_timezone(cx: &App) -> String {
     let cfg = config(cx).read(cx).get();
-    let forecast_here = crate::plugins::weather::own_location(cfg, crate::plugins::weather::ID).is_none() && crate::plugins::weather::own_location(cfg, crate::plugins::prayer::ID).is_none();
+    let forecast_here = crate::plugins::weather::own_location(cfg, crate::plugins::weather::ID).is_none();
     let forecast = crate::hub::try_hub(cx).and_then(|h| h.read(cx).weather.weather.as_ref().map(|w| w.timezone.clone())).filter(|z| forecast_here && timedate::is_zone(z));
     forecast.unwrap_or_else(|| cfg.location.timezone.clone())
 }

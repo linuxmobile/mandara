@@ -60,9 +60,6 @@ fn sample_scene(widget: &DesktopWidget, palette: &MandaraPalette, cover_px: u32)
     if matches!(widget.kind, WidgetKind::Date(_)) {
         scene.data.events.push(EventItem { day: now.date_naive(), last_day: now.date_naive(), start_ms: now.timestamp_millis(), end_ms: now.timestamp_millis() + TRACK_MS, all_day: true, title: mandara_i18n::t("Preview").into(), color: None });
     }
-    if matches!(widget.kind, WidgetKind::Sky(_)) {
-        scene.data.place = mandara_services::world_clock::DEFAULT_CITIES.first().and_then(|name| mandara_services::world_clock::resolve(name)).and_then(|city| city.coords);
-    }
     scene
 }
 
@@ -227,19 +224,13 @@ mod tests {
     }
 
     #[test]
-    fn palette_examples_keep_all_theme_roles_and_the_widgets_own_language() {
-        use super::super::layout::{MarkKind, tests::Fixed};
-        use mandara_config::desktop_widgets::{PaletteWidget, TextOptions};
+    fn gallery_scenes_carry_all_theme_palette_roles() {
+        use mandara_config::desktop_widgets::TogglesWidget;
         let palette = mandara_theme::engine::default_palette(true);
-        let options = PaletteWidget { locale: TextOptions { language: "ar".into(), ..Default::default() }, ..Default::default() };
-        let widget = DesktopWidget { kind: WidgetKind::Palette(options.clone()), ..Default::default() };
+        let widget = DesktopWidget { kind: WidgetKind::Toggles(TogglesWidget::default()), ..Default::default() };
         let colors = sample_scene(&widget, &palette, 360).data.palette;
         assert_eq!(colors.iter().map(|(key, _)| key.as_str()).collect::<Vec<_>>(), ["Primary", "Secondary", "Tertiary", "Surface", "Text", "Urgent", "Success", "Warning"]);
         assert_eq!(colors[0].1, palette.primary.to_rgba_u32() >> 8);
-        let language = super::super::lingo::Lingo::of(&options.locale, false);
-        let layout = super::super::identity::palette(&options, &colors, &language, 1.0, &mut Fixed);
-        let primary = mandara_i18n::tr_in(mandara_i18n::Lang::Ar, "Primary");
-        assert!(layout.marks.iter().any(|mark| matches!(&mark.kind, MarkKind::Text { text, .. } if text == &primary)));
     }
 
     #[test]

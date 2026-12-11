@@ -8,7 +8,7 @@ There's no QML, JavaScript runtime, Python, or shell-script glue. It's one GPU-r
 
 Mandara stays light: plugin data loads lazily, workers stay bounded, and caches are released explicitly. See the [measurements and current resource limits](performance.md) and this build's line count/hashes in the [build fingerprint](building.md#build-fingerprint).
 
-- 100 % Rust in one binary, with 79 built-in plugins. Third-party plugins run in sandboxed WebAssembly from a GitHub marketplace or a folder.
+- 100 % Rust in one binary, with 77 built-in plugins. Third-party plugins run in sandboxed WebAssembly from a GitHub marketplace or a folder.
 - All ten compositors above, first-class, non-destructively configured.
 - Complete: bar, dock, launcher, notifications, lock screen, login manager, wallpaper engine, sound mixer, and a drag-and-drop app installer/uninstaller.
 - Built-in [wallpaper generator](wallpapers.md#wallpaper-generator): twelve styles, up to 8K, smallest lossless files, seamless video loops, pure Rust.
@@ -38,7 +38,7 @@ Caelestia and Dux run on Quickshell (Qt Quick/QML), Dux adding Go for its CLI/he
 | Compositor settings GUI     | Gaps/borders/rounding/blur/rules/keybinds; non-destructive drop-ins                                       | Partial                                     | Yes                     | —                |
 | Bar layouts                 | Edge frame, glass pills, dynamic island, hairline, micro pill, notch; any edge                            | Several                                     | Several                 | Island           |
 | Screen recording            | Built-in (native screencopy, AV1/WebM, pure Rust)                                                         | External tools                              | External tools          | External tools   |
-| OCR (copy text from screen) | Built-in, offline: English, العربية, Español, Français…                                                   | —                                           | —                       | —                |
+| OCR (copy text from screen) | Built-in, offline: English, Español, Français…                                                   | —                                           | —                       | —                |
 | Interface languages         | 21, RTL Arabic/Persian/Urdu                                                                               | Several                                     | Several                 | English          |
 | Settings app                | 33 pages/six groups, live preview, drag-and-drop layout designer, maintenance/repair                      | Settings panel                              | Settings app            | Config files     |
 

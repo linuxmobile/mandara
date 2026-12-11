@@ -154,7 +154,7 @@ struct Ctl {
 }
 
 /// Where a player's files come from and how its stream is named: the
-/// recitation's per-ayah files, or another queue (the adhan).
+/// recitation's per-ayah files, or another queue.
 #[derive(Copy, Clone)]
 pub struct Source {
     /// The file of queue item `n` for `voice` (fetched when missing, or an

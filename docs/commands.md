@@ -108,7 +108,7 @@ mandara msg depth place-clock              # move the clock to where the subject
 mandara msg language set ar                 # language list
 mandara msg plugins reload                  # queue a background rescan; plugins list shows the result
 # Also: plugins list|enable|disable|remove|restore <id>
-mandara msg plugins remove prayer-times     # built-ins: off + out of bar/sidebar until `plugins restore` (core plugins refuse)
+mandara msg plugins remove wallhaven     # built-ins: off + out of bar/sidebar until `plugins restore` (core plugins refuse)
 mandara msg plugins enable wallhaven        # opt-in built-ins: wallhaven, cursors, icon-themes, dock, notes, todo, pomodoro, … ([plugins](plugins.md): "ship switched off")
 mandara msg config set /integrations/gtk4 true   # theme an app (all off by default); false takes Mandara's changes back
 mandara msg theme apps catalog              # browse catalogs; add refresh to fetch metadata again
@@ -393,7 +393,6 @@ mandara msg breaks status            # now [short|long], skip, snooze [minutes],
 mandara msg presentation toggle      # on, off, status
 mandara msg share clipboard          # text <text>, file <path>, screenshot, stop, status
 mandara msg stash new                # a floating shelf; stash (state, edge catchers), new [x y [output]], list, show|hide [id|last|all], close [id|last|all] [--empty], clear [id], restore [id], add [shelf] <path|https://…|text:…>…
-mandara msg prayer peek 1              # today, next, peek [days], language [code|follow], adhan [stop|play|download|remove]
 ```
 
 ## Compositor and Config doctor
@@ -438,7 +437,7 @@ mandara msg --json record status          # recording, paused, countdown, elapse
 # Screenshot chip in the bar, until you turn record_indicator off.
 mandara msg --json record backends        # installed recorders and what each supports
 mandara msg --json record recent          # the last recordings: path, length, size
-mandara msg ocr ~/Pictures/shot.png arabic
+mandara msg ocr ~/Pictures/shot.png
 mandara msg color-picker pick        # replies with the picked color; show|select <#hex>, history, clear
 ```
 

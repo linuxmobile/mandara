@@ -19,8 +19,8 @@ use mandara_config::ShellConfig;
 use mandara_config::desktop_cards::{self as dc, CALENDAR, NOW_PLAYING};
 use mandara_config::desktop_widgets::{
     AnalogOptions, Anchor, ClockFace, ClockWidget, CountdownMeasure, CountdownWidget, DateStyle, DesktopWidget, DialMarks, Effect, FontRole, HandStyle, Plate, PlateShape, SecondsStyle, ShadowKind, Look, MediaLayout, MediaWidget,
-    FetchWidget, FetchLayout, StatsWidget, ScreenTimeWidget, PrayerWidget, PrayerLayout, SearchWidget, GlanceWidget, GithubWidget, CurrencyWidget, AiUsageWidget, TasksWidget, ProfileWidget, ShortcutsWidget, TileLayout, TogglesWidget, SlidersWidget, PaletteWidget, DateLayout,
-    DateWidget, SkyLayout, SkyWidget, WeatherLayout, WeatherWidget, WidgetKind, WorldClockWidget, plugin_ids as ids,
+    FetchWidget, StatsMeasure, StatsWidget, ScreenTimeWidget, GlanceWidget, GithubWidget, CurrencyWidget, AiUsageWidget, TasksWidget, ProfileWidget, TogglesWidget, SlidersWidget, DateLayout,
+    DateWidget, WeatherLayout, WeatherWidget, WidgetKind, WorldClockWidget, plugin_ids as ids,
 };
 use mandara_i18n::tk;
 use mandara_plugins::{DesktopWidgetStyle, DesktopWidgetType, PluginInstance, PluginManifest, PluginRegistry};
@@ -57,37 +57,33 @@ pub fn label(w: &DesktopWidget) -> (&'static str, &'static str) {
             DateLayout::Tile => (tk("Date tile"), "calendar"),
             DateLayout::Ticket => (tk("Date ticket"), "calendar"),
             DateLayout::Perpetual => (tk("Perpetual calendar"), "calendar"),
-            DateLayout::MoonCalendar => (tk("Moon calendar"), "calendar"),
         },
         WidgetKind::Media(m) => match m.layout {
             MediaLayout::Vinyl => (tk("Player card"), "music"),
             MediaLayout::Device => (tk("Pocket player"), "music"),
             MediaLayout::Shaped => (tk("Shaped cover"), "music"),
             MediaLayout::SidePill => (tk("Side pill"), "music"),
-            MediaLayout::Halftone => (tk("Halftone cover"), "music"),
             MediaLayout::Lyrics => (tk("Lyrics"), "music"),
         },
         WidgetKind::Fetch(_) => (tk("Machine card"), "monitor"),
-        WidgetKind::Stats(_) => (tk("System stats"), "gauge"),
+        // A stats widget of one measure is that measure's own card.
+        WidgetKind::Stats(s) => match s.measures().as_slice() {
+            [StatsMeasure::Cpu] => (tk("CPU load"), "cpu"),
+            [StatsMeasure::Memory] => (tk("RAM load"), "memory"),
+            [StatsMeasure::Gpu] => (tk("GPU load"), "gauge"),
+            [StatsMeasure::Temperature] => (tk("Temperature"), "thermometer"),
+            [StatsMeasure::Battery] => (tk("Battery"), "battery"),
+            _ => (tk("System stats"), "gauge"),
+        },
         WidgetKind::ScreenTime(_) => (tk("Screen time"), "timer"),
-        WidgetKind::Prayer(_) => (tk("Prayer times"), "crescent"),
-        WidgetKind::Search(_) => (tk("Search field"), "search"),
         WidgetKind::Glance(_) => (tk("At a glance"), "clock"),
         WidgetKind::Github(_) => (tk("GitHub contributions"), "grid"),
         WidgetKind::Currency(_) => (tk("Exchange rates"), "globe"),
         WidgetKind::AiUsage(_) => (tk("AI usage"), "sparkles"),
         WidgetKind::Tasks(_) => (tk("To-Do & Notes"), "list-check"),
         WidgetKind::Profile(_) => (tk("Profile card"), "user"),
-        WidgetKind::Shortcuts(s) if s.folders => (tk("Folders"), "folder"),
-        WidgetKind::Shortcuts(_) => (tk("Shortcuts"), "grid"),
         WidgetKind::Toggles(_) => (tk("Quick toggles"), "sliders"),
         WidgetKind::Sliders(_) => (tk("Volume and brightness"), "sliders"),
-        WidgetKind::Palette(_) => (tk("Palette"), "palette"),
-        WidgetKind::Sky(sk) => match sk.layout {
-            SkyLayout::SunArc => (tk("Sun arc"), "sunset"),
-            SkyLayout::Moon => (tk("Moon phase"), "crescent"),
-            SkyLayout::Globe => (tk("Day and night globe"), "globe"),
-        },
         WidgetKind::Card(c) => match c.card.as_str() {
             NOW_PLAYING => (tk("Now playing"), "music"),
             CALENDAR => (tk("Calendar"), "calendar"),
@@ -152,12 +148,11 @@ pub fn register(r: &mut PluginRegistry) {
     plugin(r, ids::NOW_PLAYING, tk("Now playing card"), tk("Album art, a wavy progress line and synced lyrics on the desktop while music plays"));
     r.desktop_widget(DesktopWidgetType::new(ids::NOW_PLAYING, "card", tk("Now playing"), tk("Shown while a player is active"), "music", || vec![dc::new_card(NOW_PLAYING, Anchor::Center)]).in_menu());
 
-    let media: [(&str, &'static str, &'static str, MediaLayout, bool); 6] = [
+    let media: [(&str, &'static str, &'static str, MediaLayout, bool); 5] = [
         ("vinyl", tk("Player card"), tk("The cover beside the track and its buttons"), MediaLayout::Vinyl, true),
         ("device", tk("Pocket player"), tk("A little player with an LCD and buttons"), MediaLayout::Device, false),
         ("shaped", tk("Shaped cover"), tk("The cover cut to a new shape for every track"), MediaLayout::Shaped, false),
         ("side-pill", tk("Side pill"), tk("A tall pill with the track down its side"), MediaLayout::SidePill, false),
-        ("halftone", tk("Halftone cover"), tk("The cover as a screen of dots"), MediaLayout::Halftone, false),
         ("lyrics", tk("Lyrics"), tk("Synced lyrics, the current line lit"), MediaLayout::Lyrics, false),
     ];
     for (id, name, description, layout, menu) in media {
@@ -165,15 +160,11 @@ pub fn register(r: &mut PluginRegistry) {
         r.desktop_widget(if menu { kind.in_menu() } else { kind });
     }
 
-    plugin(r, ids::INFO, tk("Desktop info"), tk("Your machine at a glance, screen time, the next prayer, a search field, your GitHub year, exchange rates and AI usage"));
-    let info: [(&str, &'static str, &'static str, &'static str, fn() -> WidgetKind, bool); 11] = [
+    plugin(r, ids::INFO, tk("Desktop info"), tk("Your machine at a glance, screen time, your GitHub year, exchange rates and AI usage"));
+    let info: [(&str, &'static str, &'static str, &'static str, fn() -> WidgetKind, bool); 7] = [
         ("fetch", tk("Machine card"), tk("System, kernel, processor, graphics, memory, uptime, like a terminal fetch"), "monitor", || WidgetKind::Fetch(FetchWidget::default()), true),
-        ("stats", tk("System stats"), tk("Processor, memory and battery as three tiles"), "gauge", || WidgetKind::Stats(StatsWidget::default()), true),
-        ("fetch-grid", tk("Machine tiles"), tk("The same as a grid of tiles"), "monitor", || WidgetKind::Fetch(FetchWidget { layout: FetchLayout::Grid, logo: false, colors: false, ..FetchWidget::default() }), false),
+        ("stats", tk("System stats"), tk("Processor, memory and battery as three tiles"), "gauge", || WidgetKind::Stats(StatsWidget::default()), false),
         ("screen-time", tk("Screen time"), tk("Today's total, the last days and your top apps (needs the Screen time plugin)"), "timer", || WidgetKind::ScreenTime(ScreenTimeWidget::default()), false),
-        ("prayer", tk("Prayer times"), tk("The next prayer and the time to it (needs the Prayer times plugin)"), "crescent", || WidgetKind::Prayer(PrayerWidget::default()), false),
-        ("prayer-list", tk("Prayer times list"), tk("Every prayer time today, the next one lit"), "crescent", || WidgetKind::Prayer(PrayerWidget { layout: PrayerLayout::List, ..PrayerWidget::default() }), false),
-        ("search", tk("Search field"), tk("A click opens the launcher"), "search", || WidgetKind::Search(SearchWidget::default()), true),
         ("glance", tk("At a glance"), tk("The date, the weather and the one thing worth knowing now"), "clock", || WidgetKind::Glance(GlanceWidget::default()), true),
         ("github", tk("GitHub contributions"), tk("Your contribution calendar (fetched from github.com once you switch it on)"), "grid", || WidgetKind::Github(GithubWidget::default()), false),
         ("currency", tk("Exchange rates"), tk("What one unit of your currency buys (fetched twice a day once you switch it on)"), "globe", || WidgetKind::Currency(CurrencyWidget::default()), false),
@@ -182,6 +173,20 @@ pub fn register(r: &mut PluginRegistry) {
     for (id, name, description, icon, make, menu) in info {
         let kind = DesktopWidgetType::new(ids::INFO, id, name, description, icon, move || one(make()));
         r.desktop_widget(if menu { kind.in_menu() } else { kind });
+    }
+    // Each measure on its own card, placed separately — the CPU load
+    // here, the temperature there — rather than only as the stats row
+    // above. The row stays in the gallery for those who want it, and a
+    // card can still pick more measures in Studio.
+    for (id, name, description, icon, measure) in [
+        ("stats-cpu", tk("CPU load"), tk("Processor use as a percent, with its recent history"), "cpu", StatsMeasure::Cpu),
+        ("stats-memory", tk("RAM load"), tk("Memory use as a percent, with its recent history"), "memory", StatsMeasure::Memory),
+        ("stats-gpu", tk("GPU load"), tk("Graphics use as a percent, with its recent history"), "gauge", StatsMeasure::Gpu),
+        ("stats-temperature", tk("Temperature"), tk("Processor temperature, with its recent history"), "thermometer", StatsMeasure::Temperature),
+        ("stats-battery", tk("Battery"), tk("Battery charge as a percent, with its recent history"), "battery", StatsMeasure::Battery),
+    ] {
+        let kind = DesktopWidgetType::new(ids::INFO, id, name, description, icon, move || one(WidgetKind::Stats(StatsWidget { tiles: vec![measure], ..StatsWidget::default() })));
+        r.desktop_widget(kind.in_menu());
     }
 
     plugin(r, ids::CALENDAR, tk("Calendar card"), tk("This month on the desktop, with your events"));
@@ -194,7 +199,6 @@ pub fn register(r: &mut PluginRegistry) {
         ("tile", DateLayout::Tile, tk("Date tile"), true),
         ("ticket", DateLayout::Ticket, tk("Date ticket"), true),
         ("perpetual", DateLayout::Perpetual, tk("Perpetual calendar"), false),
-        ("moon-calendar", DateLayout::MoonCalendar, tk("Moon calendar"), false),
     ] {
         r.desktop_widget(DesktopWidgetType::new(ids::CALENDAR, id, name, tk("Painted on the desktop, with your events"), "calendar", move || {
             let look = if plate { Look { plate: Plate::Solid, plate_radius: DATE_RADIUS_PX, ..Look::default() } } else { Look::default() };
@@ -205,25 +209,11 @@ pub fn register(r: &mut PluginRegistry) {
         }));
     }
 
-    plugin(r, ids::SKY, tk("Desktop sky"), tk("The sun's arc from sunrise to sunset, tonight's moon and a globe lit where the sun is now, worked out for your location"));
-    for (id, layout, name, description) in [
-        ("sun-arc", SkyLayout::SunArc, tk("Sun arc"), tk("The sun on its path, sunrise, sunset and what comes next")),
-        ("moon", SkyLayout::Moon, tk("Moon phase"), tk("Tonight's moon and how much of it is lit")),
-        ("globe", SkyLayout::Globe, tk("Day and night globe"), tk("Day and night where they are right now, your place and the moon")),
-    ] {
-        let kind = DesktopWidgetType::new(ids::SKY, id, name, description, "sunset", move || one(WidgetKind::Sky(SkyWidget { layout, ..SkyWidget::default() })));
-        r.desktop_widget(if layout == SkyLayout::SunArc { kind.in_menu() } else { kind });
-    }
-
-    plugin(r, ids::IDENTITY, tk("Desktop shortcuts and you"), tk("A profile card, launch tiles for apps, folders and links, quick toggles, volume and brightness sliders and your theme's palette on the desktop"));
-    let identity: [(&str, &'static str, &'static str, &'static str, fn() -> WidgetKind, bool); 7] = [
+    plugin(r, ids::IDENTITY, tk("Desktop shortcuts and you"), tk("A profile card, quick toggles and volume and brightness sliders on the desktop"));
+    let identity: [(&str, &'static str, &'static str, &'static str, fn() -> WidgetKind, bool); 3] = [
         ("profile", tk("Profile card"), tk("Your picture, name, user@host, uptime and a status"), "user", || WidgetKind::Profile(ProfileWidget::default()), true),
-        ("apps", tk("Shortcuts"), tk("Your dock's apps, or any apps and links, as tiles"), "grid", || WidgetKind::Shortcuts(ShortcutsWidget::default()), true),
-        ("folders", tk("Folders"), tk("Your home folders; a click opens one"), "folder", || WidgetKind::Shortcuts(ShortcutsWidget { folders: true, layout: TileLayout::List, colorful: false, ..ShortcutsWidget::default() }), false),
         ("toggles", tk("Quick toggles"), tk("Wi-Fi, Bluetooth, do not disturb and more; shapes that change when on"), "sliders", || WidgetKind::Toggles(TogglesWidget::default()), true),
         ("sliders", tk("Volume and brightness"), tk("Click or scroll to set them"), "sliders", || WidgetKind::Sliders(SlidersWidget::default()), false),
-        ("palette", tk("Palette"), tk("Your theme's colours; a click copies one"), "palette", || WidgetKind::Palette(PaletteWidget::default()), false),
-        ("social", tk("Link tiles"), tk("Web addresses as colourful tiles"), "globe", || WidgetKind::Shortcuts(ShortcutsWidget { items: vec!["https://github.com".into(), "https://www.openstreetmap.org".into(), "https://en.wikipedia.org".into()], columns: LINK_COLUMNS, ..ShortcutsWidget::default() }), false),
     ];
     for (id, name, description, icon, make, menu) in identity {
         let kind = DesktopWidgetType::new(ids::IDENTITY, id, name, description, icon, move || one(make()));
@@ -364,8 +354,6 @@ const CLOCK_CARD_PADDING_PX: f32 = 22.0;
 /// The analog clock's hand width, reference px.
 const ANALOG_HAND_PX: f32 = 9.0;
 
-/// Link tiles per row.
-const LINK_COLUMNS: u32 = 3;
 /// A painted month's and a date tile's plate corners, reference px.
 const DATE_RADIUS_PX: f32 = 28.0;
 /// Plate padding of the simple pill clock, reference px.

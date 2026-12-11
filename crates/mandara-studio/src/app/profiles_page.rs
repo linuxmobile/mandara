@@ -853,7 +853,7 @@ mod tests {
     #[test]
     fn report_is_redacted() {
         let mut cfg = ShellConfig::default();
-        cfg.plugins.settings.entry("prayer-times".into()).or_default().insert("latitude".into(), toml::Value::Float(31.2));
+        cfg.plugins.settings.entry("weather".into()).or_default().insert("latitude".into(), toml::Value::Float(31.2));
         let r = support_report(&cfg, "test");
         assert!(r.contains("<redacted>") && !r.contains("31.2"));
     }

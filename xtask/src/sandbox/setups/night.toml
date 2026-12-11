@@ -1,6 +1,5 @@
-# README setup "Night sky": the notch bar, a big analog clock on a cookie
-# dial, tonight's moon, the sun's arc and a weather disc under the northern
-# lights.
+# README setup "Night": the notch bar, a big analog clock on a cookie
+# dial and a weather disc under the northern lights.
 # `cargo xtask sandbox up --config xtask/src/sandbox/setups/night.toml --size 2880x1620 --scale 2`,
 # then the wallpaper once:
 #   sandbox msg wallgen generate aurora --palette mandara-corniche --seed 0x26 --size 2880x1620 --format png --no-apply
@@ -37,18 +36,6 @@ scale = 0.95
 depth = "front"
 
 [[desktop.widgets.items]]
-id = "night-moon"
-kind = "sky"
-layout = "moon"
-size = 240.0
-
-[desktop.widgets.items.place]
-anchor = "top-right"
-x = -0.08
-y = 0.1
-depth = "front"
-
-[[desktop.widgets.items]]
 id = "night-weather"
 kind = "weather"
 layout = "disc"
@@ -58,18 +45,6 @@ disc = 240.0
 anchor = "bottom-right"
 x = -0.09
 y = -0.15
-depth = "front"
-
-[[desktop.widgets.items]]
-id = "night-arc"
-kind = "sky"
-layout = "sun-arc"
-size = 520.0
-
-[desktop.widgets.items.place]
-anchor = "bottom"
-x = 0.08
-y = -0.13
 depth = "front"
 
 [dock]
@@ -86,7 +61,7 @@ shared = true
 
 [plugins]
 defaults_version = 1
-enabled = ["dock", "desktop-clocks", "desktop-sky", "desktop-weather", "wallpaper-generator"]
+enabled = ["dock", "desktop-clocks", "desktop-weather", "wallpaper-generator"]
 
 [wallpaper]
 path = "/home/demo/Pictures/Wallpapers/Generated/aurora-000026-2880x1620.png"

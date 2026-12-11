@@ -12,37 +12,27 @@ pub mod ranges {
     /// Agenda rows.
     pub const AGENDA_ROWS: (u32, u32) = (1, 8);
     pub const AGENDA_ROWS_DEFAULT: u32 = 4;
-    /// Sky widgets' size, reference px, and the sun arc's height (of its
-    /// width).
-    pub const SKY_SIZE_PX: (f32, f32) = (120.0, 900.0);
-    pub const SKY_SIZE_DEFAULT_PX: f32 = 420.0;
-    pub const ARC_HEIGHT: (f32, f32) = (0.15, 0.6);
-    pub const ARC_HEIGHT_DEFAULT: f32 = 0.38;
     /// Hourly weather: hours shown.
     pub const HOURS: (u32, u32) = (4, 24);
     pub const HOURS_DEFAULT: u32 = 12;
     /// Weather disc diameter, reference px.
     pub const DISC_PX: (f32, f32) = (120.0, 480.0);
     pub const DISC_DEFAULT_PX: f32 = 220.0;
-    /// Tile columns.
+    /// Tile columns (the toggles widget).
     pub const COLUMNS: (u32, u32) = (1, 8);
-    pub const COLUMNS_DEFAULT: u32 = 4;
     pub const TOGGLE_COLUMNS_DEFAULT: u32 = 2;
-    pub const PALETTE_COLUMNS_DEFAULT: u32 = 4;
     /// Sliders' length and thickness, reference px.
     pub const SLIDER_LENGTH_PX: (f32, f32) = (80.0, 600.0);
     pub const SLIDER_LENGTH_DEFAULT_PX: f32 = 180.0;
     pub const SLIDER_THICKNESS_PX: (f32, f32) = (12.0, 90.0);
     pub const SLIDER_THICKNESS_DEFAULT_PX: f32 = 44.0;
-    /// Media widgets: the cover's size, the halftone dot pitch and the
-    /// lyric lines. `GROOVES` stays for configs written while the record
-    /// face showed them; no layout draws grooves now.
+    /// Media widgets: the cover's size and the lyric lines. `GROOVES`
+    /// stays for configs written while the record face showed them; no
+    /// layout draws grooves now.
     pub const MEDIA_SIZE_PX: (f32, f32) = (80.0, 600.0);
     pub const MEDIA_SIZE_DEFAULT_PX: f32 = 220.0;
     pub const GROOVES: (u32, u32) = (0, 40);
     pub const GROOVES_DEFAULT: u32 = 14;
-    pub const DOT_PITCH_PX: (f32, f32) = (2.0, 16.0);
-    pub const DOT_PITCH_DEFAULT_PX: f32 = 5.0;
     pub const LYRIC_LINES: (u32, u32) = (1, 9);
     pub const LYRIC_LINES_DEFAULT: u32 = 5;
     /// Screen time: days of bars and apps listed.
@@ -50,9 +40,6 @@ pub mod ranges {
     pub const SCREEN_DAYS_DEFAULT: u32 = 7;
     pub const SCREEN_APPS: (u32, u32) = (0, 8);
     pub const SCREEN_APPS_DEFAULT: u32 = 3;
-    /// The search field's width, reference px.
-    pub const WIDTH_PX: (f32, f32) = (160.0, 900.0);
-    pub const SEARCH_W_DEFAULT_PX: f32 = 520.0;
     /// GitHub: weeks of the calendar.
     pub const WEEKS: (u32, u32) = (4, 53);
     pub const WEEKS_DEFAULT: u32 = 20;
@@ -84,8 +71,11 @@ pub fn count(v: u32, (lo, hi): (u32, u32)) -> u32 {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum DateLayout {
-    /// The month as a grid, today marked by a shape.
+    /// The month as a grid, today marked by a shape. The removed
+    /// `moon-calendar` spelling reads as Month, so an older config
+    /// still loads.
     #[default]
+    #[serde(alias = "moon-calendar")]
     Month,
     /// This week on one row, today in a pill.
     Week,
@@ -97,8 +87,6 @@ pub enum DateLayout {
     Ticket,
     /// Month, day and weekday on separate mechanical cards.
     Perpetual,
-    /// Every day of this month with its calculated lunar phase.
-    MoonCalendar,
 }
 
 /// A painted calendar: a month grid, a week strip, what's coming up or a
@@ -125,51 +113,6 @@ impl Default for DateWidget {
     }
 }
 
-// ── Sky ──────────────────────────────────────────────────────────────────
-
-/// What a sky widget shows.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum SkyLayout {
-    /// The sun on its path from sunrise to sunset (the moon at night).
-    #[default]
-    SunArc,
-    /// Tonight's moon: its phase and how much is lit.
-    Moon,
-    /// The Earth with day and night where they really are, your place and
-    /// the moon over it.
-    Globe,
-}
-
-/// The sky over your location, worked out from the time (no network).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct SkyWidget {
-    pub layout: SkyLayout,
-    /// Size (the arc's width, the moon's or the globe's diameter),
-    /// reference px.
-    pub size: f32,
-    /// Sun arc: dashed path, hour ticks, its height (fraction of the
-    /// width).
-    pub dashed: bool,
-    pub ticks: bool,
-    pub arc_height: f32,
-    /// Times and names under it.
-    pub labels: bool,
-    /// Moon: the dark side faintly lit and a soft terminator.
-    pub shaded: bool,
-    /// Globe: the moon over the place it stands above.
-    pub moon: bool,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for SkyWidget {
-    fn default() -> Self {
-        Self { layout: SkyLayout::SunArc, size: ranges::SKY_SIZE_DEFAULT_PX, dashed: true, ticks: false, arc_height: ranges::ARC_HEIGHT_DEFAULT, labels: true, shaded: true, moon: true, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
 // ── Identity ─────────────────────────────────────────────────────────────
 
 /// A profile card: your picture, name, `user@host`, uptime and a status.
@@ -192,41 +135,6 @@ pub struct ProfileWidget {
 impl Default for ProfileWidget {
     fn default() -> Self {
         Self { avatar: PlateShape::Circle, login: true, uptime: true, status: String::new(), show_status: true, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
-/// How shortcut tiles are laid out.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum TileLayout {
-    #[default]
-    Grid,
-    /// One under another, the name beside the icon.
-    List,
-}
-
-/// Launch tiles: apps (desktop ids), folders or web addresses.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ShortcutsWidget {
-    /// `firefox.desktop`, `~/Documents`, `https://…`; empty = your dock's
-    /// apps (or, for folders, your home folders).
-    pub items: Vec<String>,
-    /// Folders (opened in the file manager) rather than apps.
-    pub folders: bool,
-    pub layout: TileLayout,
-    pub columns: u32,
-    pub tile: PlateShape,
-    /// Each tile in its own pastel.
-    pub colorful: bool,
-    pub labels: bool,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for ShortcutsWidget {
-    fn default() -> Self {
-        Self { items: Vec::new(), folders: false, layout: TileLayout::Grid, columns: ranges::COLUMNS_DEFAULT, tile: PlateShape::Squircle, colorful: true, labels: true, look: Look::default(), locale: TextOptions::default() }
     }
 }
 
@@ -272,32 +180,17 @@ impl Default for SlidersWidget {
     }
 }
 
-/// The theme's colours as swatches; a click copies one.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct PaletteWidget {
-    pub swatch: PlateShape,
-    /// The roles' names and hex codes under the swatches.
-    pub labels: bool,
-    pub columns: u32,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for PaletteWidget {
-    fn default() -> Self {
-        Self { swatch: PlateShape::Circle, labels: true, columns: ranges::PALETTE_COLUMNS_DEFAULT, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
 // ── Media ────────────────────────────────────────────────────────────────
 
 /// How a media widget shows what plays.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum MediaLayout {
-    /// The cover beside the track on a player card.
+    /// The cover beside the track on a player card. The removed
+    /// `halftone` spelling (the cover as a dot screen) reads as Vinyl,
+    /// so an older config still loads.
     #[default]
+    #[serde(alias = "halftone")]
     Vinyl,
     /// A pocket player: a body with an LCD and buttons.
     Device,
@@ -305,8 +198,6 @@ pub enum MediaLayout {
     Shaped,
     /// A tall pill: the cover on top, the track written down its side.
     SidePill,
-    /// The cover as a dot screen (or one-bit dither).
-    Halftone,
     /// Synced lyrics, the current line lit.
     Lyrics,
 }
@@ -324,10 +215,6 @@ pub struct MediaWidget {
     pub grooves: u32,
     /// Shaped: the shapes it picks from, one per track.
     pub shapes: Vec<PlateShape>,
-    /// Halftone: the dot pitch (reference px) and one-bit dither instead
-    /// of dots.
-    pub dot_pitch: f32,
-    pub dither: bool,
     /// Lyrics: lines shown.
     pub lines: u32,
     /// Play / pause, previous and next buttons.
@@ -344,8 +231,6 @@ impl Default for MediaWidget {
             spin: true,
             grooves: ranges::GROOVES_DEFAULT,
             shapes: vec![PlateShape::Cookie, PlateShape::Flower, PlateShape::Squircle, PlateShape::Pentagon, PlateShape::Circle],
-            dot_pitch: ranges::DOT_PITCH_DEFAULT_PX,
-            dither: false,
             lines: ranges::LYRIC_LINES_DEFAULT,
             controls: true,
             look: Look::default(),
@@ -360,13 +245,14 @@ impl Default for MediaWidget {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum FetchLayout {
-    /// Like a terminal fetch: `user@host`, then `key: value` lines.
+    /// Like a terminal fetch: `user@host`, then `key: value` lines. The
+    /// removed `grid` spelling reads as Terminal, so an older config
+    /// still loads.
     #[default]
+    #[serde(alias = "grid")]
     Terminal,
     /// Rows with an icon each.
     Rows,
-    /// Tiles in a grid.
-    Grid,
 }
 
 /// Your machine at a glance: system, kernel, compositor, processor,
@@ -390,6 +276,9 @@ impl Default for FetchWidget {
 }
 
 /// One tile of the system stats widget, in the order tiles are laid out.
+/// A widget showing one measure is that measure's own card (the CPU load,
+/// the temperature…), placed on its own; a widget showing several keeps
+/// the row of tiles it always had.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum StatsMeasure {
@@ -397,12 +286,21 @@ pub enum StatsMeasure {
     Cpu,
     /// Memory use as a percent.
     Memory,
+    /// Graphics use as a percent.
+    Gpu,
+    /// Processor temperature.
+    Temperature,
     /// Battery charge as a percent.
     Battery,
 }
 
 impl StatsMeasure {
-    pub const ALL: [StatsMeasure; 3] = [StatsMeasure::Cpu, StatsMeasure::Memory, StatsMeasure::Battery];
+    pub const ALL: [StatsMeasure; 5] = [StatsMeasure::Cpu, StatsMeasure::Memory, StatsMeasure::Gpu, StatsMeasure::Temperature, StatsMeasure::Battery];
+
+    /// The tiles a stats widget shows when none are picked: the trio it
+    /// started with, so a config written before the other measures
+    /// existed (or stripped of its picks) looks as it always did.
+    pub const DEFAULT_TILES: [StatsMeasure; 3] = [StatsMeasure::Cpu, StatsMeasure::Memory, StatsMeasure::Battery];
 
     /// Switches `self` in `tiles` on or off, keeping the display order.
     pub fn toggle_in(self, tiles: &mut Vec<StatsMeasure>) {
@@ -415,14 +313,16 @@ impl StatsMeasure {
     }
 }
 
-/// Processor, memory and battery as a group of tiles: the user picks
-/// which measures show (one tile, two side by side, or all three), never
-/// a different kind of widget. A tile whose reading is unavailable (a
-/// battery on a desktop) is left out when drawn.
+/// Processor, memory, graphics, temperature and battery as tiles: the
+/// user picks which measures show. One picked measure is that measure's
+/// own card — hero, history and the other readings in its foot — and
+/// several picked measures are the row of tiles beside each other. A
+/// tile whose reading is unavailable (a battery on a desktop, a GPU
+/// load no driver reports) is left out when drawn.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct StatsWidget {
-    /// The measures shown, one tile each (empty = all three).
+    /// The measures shown, one tile each (empty = the default trio).
     pub tiles: Vec<StatsMeasure>,
     pub look: Look,
     pub locale: TextOptions,
@@ -435,9 +335,9 @@ impl Default for StatsWidget {
 }
 
 impl StatsWidget {
-    /// The tiles to draw: [`Self::tiles`] with repeats dropped, or all
-    /// three when none are picked (a stripped or hand-edited config
-    /// still shows the trio).
+    /// The tiles to draw: [`Self::tiles`] with repeats dropped, or the
+    /// default trio when none are picked (a stripped or hand-edited
+    /// config still shows the trio it always did).
     pub fn measures(&self) -> Vec<StatsMeasure> {
         let mut out: Vec<StatsMeasure> = Vec::new();
         for m in &self.tiles {
@@ -445,7 +345,7 @@ impl StatsWidget {
                 out.push(*m);
             }
         }
-        if out.is_empty() { StatsMeasure::ALL.to_vec() } else { out }
+        if out.is_empty() { StatsMeasure::DEFAULT_TILES.to_vec() } else { out }
     }
 }
 
@@ -467,53 +367,8 @@ impl Default for ScreenTimeWidget {
     }
 }
 
-/// How the prayer times widget lays out.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum PrayerLayout {
-    /// The next prayer and the time to it inside a ring of the day.
-    #[default]
-    Ring,
-    /// Every time of the day, the next one lit.
-    List,
-}
-
-/// The next prayer with a countdown, from the Prayer times plugin.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct PrayerWidget {
-    pub layout: PrayerLayout,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for PrayerWidget {
-    fn default() -> Self {
-        Self { layout: PrayerLayout::Ring, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
-/// A search field on the desktop: a click opens the launcher.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct SearchWidget {
-    pub width: f32,
-    pub shape: PlateShape,
-    /// Your own words in the field (empty = "Search apps, files and more").
-    pub placeholder: String,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for SearchWidget {
-    fn default() -> Self {
-        Self { width: ranges::SEARCH_W_DEFAULT_PX, shape: PlateShape::Rect, placeholder: String::new(), look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
 /// At a glance: the date, the weather and the one thing worth knowing now
-/// (an event soon, the next prayer, a low battery, unread notifications,
-/// what plays).
+/// (an event soon, a low battery, unread notifications, what plays).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct GlanceWidget {
