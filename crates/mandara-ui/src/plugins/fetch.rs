@@ -178,8 +178,11 @@ const SECS_PER_HOUR: u64 = 3600;
 const SECS_PER_MINUTE: u64 = 60;
 /// How fast the window retries its first identity read (the machine is
 /// read once on a background thread; the poster shows its loading
-/// word until it lands).
+/// word until it lands), and how long it waits for that read before
+/// painting with whatever it has.
 const IDENTITY_RETRY: Duration = Duration::from_millis(250);
+/// See [`IDENTITY_RETRY`].
+const IDENTITY_WAIT: Duration = Duration::from_secs(3);
 /// The two-sample gap for the `fetch text` CPU figure, mirroring
 /// `system resources`.
 const TEXT_SAMPLE_GAP: Duration = Duration::from_millis(120);
@@ -783,24 +786,25 @@ impl FetchView {
         window.focus(&focus, cx);
         cx.observe(&mandara_core::theme_entity(cx), |_, _, cx| cx.notify()).detach();
         cx.spawn(async move |me, cx| {
+            // The first paint is atomic: wait (bounded) for the machine
+            // read, then sample live figures behind it, so the poster
+            // appears complete in one paint — never identity over
+            // dashed figures, then figures popping in after.
+            let mut identity = None;
+            let deadline = Instant::now() + IDENTITY_WAIT;
+            while identity.is_none() && Instant::now() < deadline {
+                identity = cx.update(|app| crate::desktop_info::fetch(app).map(|f| Identity::from(&f)));
+                if identity.is_none() {
+                    cx.background_executor().timer(IDENTITY_RETRY).await;
+                    if me.upgrade().is_none() {
+                        return;
+                    }
+                }
+            }
             let mut prime = true;
             loop {
-                // Identity first, painted on its own: it lands within
-                // a few hundred milliseconds (one background read) and
-                // the poster should wear it at once, not after the
-                // live sample behind it (hwmon walks, GPU feed) ends.
-                let identity = cx.update(|app| crate::desktop_info::fetch(app).map(|f| Identity::from(&f)));
-                let ready = identity.is_some();
-                if ready {
-                    let alive = me
-                        .update(cx, |view, cx| {
-                            view.data.identity = identity.clone();
-                            cx.notify();
-                        })
-                        .is_ok();
-                    if !alive {
-                        break;
-                    }
+                if identity.is_none() {
+                    identity = cx.update(|app| crate::desktop_info::fetch(app).map(|f| Identity::from(&f)));
                 }
                 let mut data = mandara_services::runtime::unblock(move || sample_live(prime)).await;
                 prime = false;
@@ -816,10 +820,12 @@ impl FetchView {
                 if !alive {
                     break;
                 }
-                cx.background_executor().timer(if ready { every } else { IDENTITY_RETRY }).await;
+                cx.background_executor().timer(every).await;
                 if me.upgrade().is_none() {
                     break;
                 }
+                // Refresh the identity for the next tick (uptime moves).
+                identity = cx.update(|app| crate::desktop_info::fetch(app).map(|f| Identity::from(&f)));
             }
         })
         .detach();
