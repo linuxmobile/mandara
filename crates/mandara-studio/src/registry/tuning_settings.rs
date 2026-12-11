@@ -10,7 +10,7 @@
 use mandara_config::desktop::defaults as desktop;
 use mandara_config::surfaces::ranges;
 use mandara_i18n::tk;
-use mandara_ui::plugins::{authenticator, bluetooth, brightness, clock, containers, drives, net_speed, network, notes, processes, resources, services, todo};
+use mandara_ui::plugins::{authenticator, bluetooth, brightness, clock, containers, drives, fetch, net_speed, network, notes, processes, resources, services, todo};
 use serde_json::Value;
 
 use super::surface_settings::PANELS;
@@ -19,6 +19,7 @@ use super::{Control, Section, Setting, s, sd, span};
 /// Plugin groups: the plugins' English names (matched against manifests).
 const RESOURCES: &str = tk("Resources");
 const PROCESSES: &str = tk("Process hunter");
+const FETCH: &str = tk("Fetch");
 const CONTAINERS: &str = tk("Containers");
 const SERVICES: &str = tk("Services");
 const DRIVES: &str = tk("Drives");
@@ -65,6 +66,8 @@ pub fn entries() -> Vec<Setting> {
         // Process hunter
         plugin(PROCESSES, "/plugins/settings/processes/refresh_ms", REFRESH, tk("How often the process table is sampled while the panel is open"), ints(processes::REFRESH_MS_RANGE, MS_STEP, " ms"), processes::DEFAULT_REFRESH_MS),
         plugin(PROCESSES, "/plugins/settings/processes/hot_cpu_percent", HOT_CPU, tk("A process using this much CPU (percent of one core) is highlighted"), ints(processes::HOT_CPU_RANGE, HOT_CPU_STEP, " %"), processes::DEFAULT_HOT_CPU_PERCENT),
+        // Fetch
+        plugin(FETCH, "/plugins/settings/fetch/refresh_s", REFRESH, tk("How often the machine and system figures are re-read while the poster window is open"), ints(fetch::REFRESH_S_RANGE, S_STEP, " s"), fetch::DEFAULT_REFRESH_S),
         // Containers
         plugin(CONTAINERS, "/plugins/settings/containers/hot_cpu_percent", HOT_CPU, tk("A container using this much CPU (percent of one core) is highlighted"), ints(containers::HOT_CPU_RANGE, HOT_CPU_STEP, " %"), containers::DEFAULT_HOT_CPU_PERCENT),
         // Services

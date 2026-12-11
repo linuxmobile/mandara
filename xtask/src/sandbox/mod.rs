@@ -70,6 +70,9 @@ const REFRESH: u32 = 60;
 /// Studio's floating window size and corner radius in the sandbox.
 const STUDIO_SIZE: (u32, u32) = (1203, 803);
 const STUDIO_RADIUS: u32 = 12;
+/// Fetch's floating poster size in the sandbox: its 650×660 logical
+/// window default, as MangoWM rule dimensions.
+const FETCH_SIZE: (u32, u32) = (650, 660);
 /// The headless output's name.
 pub const OUTPUT: &str = "HEADLESS-1";
 /// Processes stopped by `down`, in order.
@@ -413,14 +416,19 @@ fn fresh_runtime(sb: &Sandbox) -> Result<()> {
 fn mango_config(state: &State, studio: (u32, u32)) -> String {
     let second = state.second.map(|(w, h)| format!("\n{}", headless::second_monitor_rule(w, h, REFRESH, state.layout().0))).unwrap_or_default();
     format!(
-        "{}{second}\nanimations=0\nborder_px=0\nshadows=0\nborder_radius={STUDIO_RADIUS}\n{}\n",
+        "{}{second}\nanimations=0\nborder_px=0\nshadows=0\nborder_radius={STUDIO_RADIUS}\n{}\n{}\n",
         headless::monitor_rule(state.width, state.height, REFRESH, state.scale),
-        studio_rule(studio)
+        studio_rule(studio),
+        fetch_rule(FETCH_SIZE)
     )
 }
 
 fn studio_rule((w, h): (u32, u32)) -> String {
     format!("window_rule=is_floating:1,width:{w},height:{h},app_id:^org\\.mandara\\.studio$")
+}
+
+fn fetch_rule((w, h): (u32, u32)) -> String {
+    format!("window_rule=is_floating:1,width:{w},height:{h},app_id:^org\\.mandara\\.fetch$")
 }
 
 fn up(sb: &Sandbox, args: &[String]) -> Result<()> {
@@ -645,6 +653,7 @@ fn set_studio_size(sb: &Sandbox, size: (u32, u32)) -> Result<()> {
     let text = std::fs::read_to_string(&conf).map_err(|e| e.to_string())?;
     let mut lines: Vec<String> = text.lines().filter(|l| !l.starts_with("window_rule=")).map(String::from).collect();
     lines.push(studio_rule(size));
+    lines.push(fetch_rule(FETCH_SIZE));
     write(&conf, &(lines.join("\n") + "\n"))?;
     println!("{}", sb.mango("dispatch reload_config")?);
     Ok(())

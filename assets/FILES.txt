@@ -133,6 +133,9 @@ assets/plugins/drives/icon.svg
 assets/plugins/feeds/cover.png
 assets/plugins/feeds/icon.png
 assets/plugins/feeds/icon.svg
+assets/plugins/fetch/cover.png
+assets/plugins/fetch/icon.png
+assets/plugins/fetch/icon.svg
 assets/plugins/git-repos/cover.png
 assets/plugins/git-repos/icon.png
 assets/plugins/git-repos/icon.svg

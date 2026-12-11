@@ -67,6 +67,9 @@ pub const INTEGRATIONS_VERSION: u32 = 1;
 /// The key defaults this build ships: 1 added the hardware keys, 2 Alt+V
 /// for the clipboard and the Print keys for screenshots.
 pub const KEYBIND_DEFAULTS_VERSION: u32 = 2;
+/// The window-rule defaults this build ships: 1 floats the Fetch poster
+/// window (`org.mandara.fetch`), as Studio has always floated.
+pub const WINDOW_RULES_VERSION: u32 = 1;
 /// The lock screen look defaults this build ships.
 pub const LOCK_LOOK_VERSION: u32 = 1;
 /// The dock pin defaults this build ships: 1 keeps the launcher button in
@@ -114,6 +117,7 @@ pub fn upgrade(cfg: &mut ShellConfig) -> bool {
     let mut changed = upgrade_plugins(cfg);
     changed |= upgrade_integrations(cfg);
     changed |= upgrade_keybinds(cfg);
+    changed |= upgrade_window_rules(cfg);
     changed |= upgrade_lock_look(cfg);
     changed |= crate::desktop_widgets::upgrade(&mut cfg.desktop.widgets);
     changed |= upgrade_depth_mask(cfg);
@@ -163,6 +167,21 @@ fn upgrade_keybinds(cfg: &mut ShellConfig) -> bool {
         }
     }
     c.keybinds_version = KEYBIND_DEFAULTS_VERSION;
+    true
+}
+
+/// Adds the Fetch float rule an older rule list lacks (Studio's rule
+/// has been a default since the beginning; Fetch's arrived with it).
+fn upgrade_window_rules(cfg: &mut ShellConfig) -> bool {
+    let c = &mut cfg.compositor;
+    if c.rules_version >= WINDOW_RULES_VERSION {
+        return false;
+    }
+    let fetch_rule = "^org\\.mandara\\.fetch$";
+    if !c.window_rules.iter().any(|r| r.app_id.as_deref() == Some(fetch_rule)) {
+        c.window_rules.push(crate::compositor::WindowRule { app_id: Some(fetch_rule.into()), floating: Some(true), ..Default::default() });
+    }
+    c.rules_version = WINDOW_RULES_VERSION;
     true
 }
 
@@ -367,6 +386,22 @@ disabled = ["notes"]
         // A file without the field reads as version 0.
         let old: ShellConfig = toml::from_str("[compositor]\nmanage = true\n").unwrap();
         assert_eq!(old.compositor.keybinds_version, 0);
+    }
+
+    /// A rule list written before Fetch existed gains its float rule
+    /// once; a hand-written rule for the same window is kept, not doubled.
+    #[test]
+    fn older_rule_lists_get_the_fetch_float_rule() {
+        let mut cfg = ShellConfig::default();
+        cfg.compositor.window_rules.retain(|r| r.app_id.as_deref() != Some("^org\\.mandara\\.fetch$"));
+        cfg.compositor.rules_version = 0;
+        assert!(upgrade_window_rules(&mut cfg));
+        assert_eq!(cfg.compositor.rules_version, WINDOW_RULES_VERSION);
+        assert_eq!(cfg.compositor.window_rules.iter().filter(|r| r.app_id.as_deref() == Some("^org\\.mandara\\.fetch$")).count(), 1);
+        assert!(!upgrade_window_rules(&mut cfg), "runs once");
+        // A file without the field reads as version 0.
+        let old: ShellConfig = toml::from_str("[compositor]\nmanage = true\n").unwrap();
+        assert_eq!(old.compositor.rules_version, 0);
     }
 
     /// Alt+V opens the clipboard on configs from before it was a default,

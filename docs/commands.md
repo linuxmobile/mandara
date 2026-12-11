@@ -349,6 +349,7 @@ selected adapter and auto-connect preference; it does not toggle power or discov
 
 ```bash
 mandara msg processes kill 4242      # processes list
+mandara msg fetch open               # close, text: the system poster window
 mandara msg drives list              # mount|unmount|eject|unlock|lock|open <device>
 mandara msg containers list          # start|stop|restart|pause|unpause|logs <name>, stats
 mandara msg services failed          # list|status|logs|start|stop|restart|enable|disable <unit> [--user]

@@ -1061,6 +1061,12 @@ pub struct CompositorConfig {
     /// brightness keys added since reach existing configs too.
     #[serde(default)]
     pub keybinds_version: u32,
+    /// The window-rule defaults `window_rules` was written for (see
+    /// [`crate::upgrade`]): missing in older files, so rules added since
+    /// (the Fetch poster window floats, like Studio) reach existing
+    /// configs too.
+    #[serde(default)]
+    pub rules_version: u32,
     /// Window border width; `None` leaves the compositor's own setting.
     pub border_width: Option<u32>,
     /// Window look (gaps, rounding, blur, shadows…). Every field is
@@ -1106,10 +1112,12 @@ impl Default for CompositorConfig {
         Self {
             manage: true,
             window_rules: vec![
-                WindowRule { app_id: Some("^org\\.mandara\\.studio$".into()), floating: Some(true), ..Default::default() }],
+                WindowRule { app_id: Some("^org\\.mandara\\.studio$".into()), floating: Some(true), ..Default::default() },
+                WindowRule { app_id: Some("^org\\.mandara\\.fetch$".into()), floating: Some(true), ..Default::default() }],
             tag_rules: Vec::new(),
             keybinds: default_keybinds(),
             keybinds_version: crate::upgrade::KEYBIND_DEFAULTS_VERSION,
+            rules_version: crate::upgrade::WINDOW_RULES_VERSION,
             border_width: None,
             look: CompositorLook::default(),
             mango_blur: true,

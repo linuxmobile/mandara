@@ -13,7 +13,6 @@
 +{count} more
 +{count} more — refine the search
 +{n} days
-+{n} more
 +{n} more (mandara msg progress list)
 +{n} virtual
 --by-mandara
@@ -1017,6 +1016,7 @@ Buy milk
 By choosing an empty password, your stored passwords will not be safely encrypted. They will be accessible by anyone with access to your files (preview)
 By name
 Bytes · MB/s
+C copy · R refresh · S save screenshot
 CCD {n}
 CI status
 CITIES
@@ -1028,6 +1028,8 @@ COSMIC settings are managed in COSMIC Settings
 CPU
 CPU and memory
 CPU graph
+CPU hottest core
+CPU hottest core · GPU junction {temp}°
 CPU load
 CPU scaling driver
 CPU, memory and disk usage
@@ -1366,6 +1368,7 @@ Close shelves; their items can be restored until the cache limit evicts them (--
 Close the screenshot tool
 Close the screenshot tool · Esc
 Close the shortcuts cheatsheet
+Close the system poster window
 Close this shelf?
 Close window
 Closed popups stay in the notification center
@@ -1749,6 +1752,7 @@ Dark appearance
 Dark colorful
 Dark from
 Dark low-poly shards with a calm, readable menu
+Dark mode
 Dark theme folder
 Dark theme wallpaper
 Dark wallpaper
@@ -1930,6 +1934,7 @@ Disabled {unit}
 Disabling…
 Disc
 Discard and refresh
+Discharging
 Disconnect
 Disconnect Wi-Fi
 Disconnect a VPN (every connected VPN when no name is given)
@@ -3020,6 +3025,7 @@ How often subscriptions are downloaded again
 How often the Numbers, Sparkline and Chart chips update while the bar shows them
 How often the background refresh runs; feeds that failed wait longer before trying again
 How often the container list updates while the panel is closed (the open panel refreshes every 2 s)
+How often the machine and system figures are re-read while the poster window is open
 How often the process table is sampled while the panel is open
 How often the unit list is reloaded while the panel is open
 How often to look for updates while the chip is in the bar
@@ -3537,6 +3543,7 @@ Light cell width
 Light from
 Light gathered inside the liquid glass and its lens highlight
 Light intensity
+Light mode
 Light or dark surfaces for every theme
 Light panel
 Light theme folder
@@ -4855,6 +4862,7 @@ Open the folder afterwards
 Open the panel after picking
 Open the shortcuts cheatsheet
 Open the sidebar on a tab
+Open the system poster window
 Open the tray panel (an item's menu, or the overview)
 Open the wallpaper picker
 Open to network
@@ -6175,7 +6183,6 @@ Send the clipboard, a screenshot or a file to your phone with a QR code
 Send to
 Sensor
 Sensor {n}
-Sensors listed before the list folds
 Sent to KeePassXC. It can't confirm the result without its Secret Service integration; if it's still locked, KeePassXC shows its own unlock screen.
 Sentence
 Separate buttons close together; the chosen one fills and rounds fully
@@ -6338,7 +6345,6 @@ Show in folder
 Show in the launcher
 Show indicators for open applications
 Show it now
-Show less
 Show log
 Show minimized shelves (id, last or all)
 Show more
@@ -6381,6 +6387,7 @@ Show the upload rate next to download in the bar chip
 Show the value
 Show the volume display
 Show video wallpapers as a still image: no decoding, no extra power
+Show your system as a poster window you can capture and share
 Showing and hiding
 Showing the {shown} most-starred of {total} plugins. Search to narrow it down.
 Shown
@@ -6809,6 +6816,7 @@ System accounts are managed by your distribution
 System clock
 System connection
 System default
+System fetch
 System folders come from $XDG_DATA_DIRS: distribution packages create them, and they're opt-in and read-only.
 System fonts
 System monitor
@@ -6824,7 +6832,6 @@ System units · changes ask for your password
 System, kernel, processor, graphics, memory, uptime, like a terminal fetch
 TB
 TCP
-TEMPERATURES
 TONAL RAMP · OKLCH
 TOP APPS
 TOP APPS TODAY
@@ -6886,7 +6893,6 @@ Tell the app it is tiled, even when floating
 Tell this device which blocks are unused. This does not remove files or increase filesystem free space.
 Temperature
 Temperatures and wind speed in weather and system panels
-Temperatures shown
 Template document
 Template sources
 Templates
@@ -7349,6 +7355,7 @@ The source and snapshot folder must belong to the selected Btrfs mount.
 The speed test server sent no data
 The speed test stopped
 The system bus is not available
+The system summary as plain text (the Copy text button's words)
 The terminal, file manager and browser Mandara launches
 The theme has too many files
 The theme holds more files than a sound theme should
@@ -8119,6 +8126,7 @@ Wallpaper change
 Wallpaper colors
 Wallpaper depth
 Wallpaper generator
+Wallpaper palette
 Wallpaper picker
 Wallpaper picker and desktop background
 Wallpaper scheme

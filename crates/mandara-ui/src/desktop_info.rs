@@ -184,6 +184,12 @@ pub fn fetch(cx: &mut App) -> Option<FetchInfo> {
     if crate::plugins::resources::demo::active() {
         use crate::plugins::resources::demo;
         let (used, total, _, _) = demo::meminfo();
+        info.user = demo::USER.into();
+        info.host = demo::HOST.into();
+        info.os = demo::OS.into();
+        info.desktop = demo::DESKTOP.into();
+        info.shell = demo::SHELL.into();
+        info.screen = demo::SCREEN.into();
         info.kernel = demo::KERNEL.into();
         info.cpu = demo::CPU_NAME.into();
         info.gpu = demo::gpu_name().into();

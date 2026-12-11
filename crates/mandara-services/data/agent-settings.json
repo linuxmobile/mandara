@@ -10675,6 +10675,17 @@
     "values": []
   },
   {
+    "path": "/plugins/settings/fetch/refresh_s",
+    "section": "Plugins",
+    "group": "Fetch",
+    "label": "Refresh every",
+    "help": "How often the machine and system figures are re-read while the poster window is open",
+    "kind": "integer",
+    "minimum": 2.0,
+    "maximum": 60.0,
+    "values": []
+  },
+  {
     "path": "/plugins/settings/containers/hot_cpu_percent",
     "section": "Plugins",
     "group": "Containers",

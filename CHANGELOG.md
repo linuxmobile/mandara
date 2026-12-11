@@ -71,6 +71,14 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   temperatures already ride in their cards' pills, and the panel is
   shorter for it, ending at top apps. The full sensor list is still
   in the `system resources` command.
+- **Fetch turns your system into a poster.** A new window shows your
+  name as one giant mixed-weight word, your CPU, memory and graphics
+  figures as huge numerals, the temperature and battery on a bold
+  colour strip, and the classic system lines underneath — type and
+  shape instead of charts, in your theme's colours. It is a real
+  window, so you can capture it cleanly and share it; its bar icon or
+  `mandara msg fetch open` opens it, **Copy text** gives you the same
+  summary as text, and closing it ends it.
 - **The Process hunter wears the same cards.** Its CPU and memory
   summary is now two cards with scalloped pastel badges, big figures
   and smooth history lines, its header badge matches, and the Group

@@ -47,6 +47,23 @@ const THREADS: usize = 16;
 pub const KERNEL: &str = "6.12.4";
 /// The processor the desktop machine card names.
 pub const CPU_NAME: &str = "Demo Processor";
+/// The fictional login, host, OS, compositor and shell the machine card
+/// and the Fetch window name, so sandbox screenshots never show the real
+/// machine's identity.
+pub const USER: &str = "demo";
+/// See [`USER`].
+pub const HOST: &str = "mandara-demo";
+/// See [`USER`].
+pub const OS: &str = "Arch Linux";
+/// See [`USER`].
+pub const DESKTOP: &str = "MangoWM";
+/// See [`USER`].
+pub const SHELL: &str = "fish";
+/// The display size the machine card names.
+pub const SCREEN: &str = "2560×1440";
+/// The battery the Fetch window shows (the desktop stats cards read the
+/// real battery, which sandbox machines usually do not have).
+pub const BATTERY_PERCENT: u8 = 82;
 
 /// The graphics card the desktop machine card names (the discrete one).
 pub fn gpu_name() -> &'static str {

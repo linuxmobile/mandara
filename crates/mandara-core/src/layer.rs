@@ -26,6 +26,8 @@ use gpui::{
 pub const SHELL_APP_ID: &str = "org.mandara.shell";
 /// Wayland `app_id` of the Studio `xdg_toplevel`.
 pub const STUDIO_APP_ID: &str = "org.mandara.studio";
+/// Wayland `app_id` of the Fetch poster window's own-process `xdg_toplevel`.
+pub const FETCH_APP_ID: &str = "org.mandara.fetch";
 
 /// Thickness of invisible exclusive-zone strips, in logical pixels (never 0:
 /// a zero dimension trips GPUI's viewport, see `mandara-architecture`).

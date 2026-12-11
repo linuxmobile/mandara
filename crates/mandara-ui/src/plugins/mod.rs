@@ -23,6 +23,7 @@ pub mod icon_themes;
 pub mod core_commands;
 pub mod displays;
 pub mod drives;
+pub mod fetch;
 pub mod power;
 pub mod services;
 pub mod updates;
@@ -161,6 +162,7 @@ pub fn register_builtin(registry: &mut PluginRegistry) {
     resources::register(registry);
     mini_stats::register(registry);
     processes::register(registry);
+    fetch::register(registry);
     drives::register(registry);
     containers::register(registry);
     services::register(registry);

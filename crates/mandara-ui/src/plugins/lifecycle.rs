@@ -179,6 +179,7 @@ mod tests {
         "dock",
         "drives",
         "feeds",
+        "fetch",
         "git-repos",
         "home-assistant",
         "icon-themes",

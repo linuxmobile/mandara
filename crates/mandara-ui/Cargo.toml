@@ -8,6 +8,8 @@ authors.workspace = true
 
 [dependencies]
 gpui.workspace = true
+# Own-process toplevels opened from inside the shell (the Fetch window).
+gpui_platform.workspace = true
 # Font fallback chain for Arabic and other scripts (vendored patch 6).
 gpui_wgpu.workspace = true
 mandara-core.workspace = true
@@ -60,8 +62,5 @@ tempfile.workspace = true
 # tests/video_wallpaper.rs encodes its AV1 clip in pure Rust.
 rav1e.workspace = true
 usvg = { version = "0.46", default-features = false }
-# examples/polkit_dialog.rs
-gpui_platform.workspace = true
-
 [lints]
 workspace = true

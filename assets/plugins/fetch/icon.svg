@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <title>Fetch</title>
+  <defs>
+    <linearGradient id="fetch-tile" x1="64" y1="40" x2="448" y2="496" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3B2A6B"/><stop offset="1" stop-color="#1D1440"/>
+    </linearGradient>
+    <radialGradient id="fetch-light" cx="0" cy="0" r="1" gradientTransform="translate(98 48) rotate(45) scale(440 354)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity=".22"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fetch-rim" x1="76" y1="28" x2="446" y2="482" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity=".72"/><stop offset=".5" stop-color="#FFFFFF" stop-opacity=".08"/><stop offset="1" stop-color="#FFFFFF" stop-opacity=".24"/>
+    </linearGradient>
+    <clipPath id="fetch-clip"><rect x="16" y="16" width="480" height="480" rx="108"/></clipPath>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#fetch-tile)"/>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#fetch-light)"/>
+  <g clip-path="url(#fetch-clip)">
+    <path d="M-28 324C126 476 349 518 544 274v238H-28z" fill="#FFFFFF" opacity=".045"/>
+  </g>
+  <rect x="19" y="19" width="474" height="474" rx="105" stroke="url(#fetch-rim)" stroke-width="2"/>
+  <path d="M156 416V252c0-55 45-100 100-100s100 45 100 100v164" stroke="#F3E9D2" stroke-width="30" stroke-linecap="round"/>
+  <path d="M196 272l34 24-34 24" stroke="#ECC9B4" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="246" y="282" width="66" height="20" rx="10" fill="#F3E9D2"/>
+  <rect x="196" y="332" width="116" height="20" rx="10" fill="#8FD8D2"/>
+  <rect x="196" y="372" width="82" height="20" rx="10" fill="#F3B7C9"/>
+</svg>

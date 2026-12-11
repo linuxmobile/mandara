@@ -82,6 +82,14 @@
     "angle": -1
   },
   {
+    "id": "fetch",
+    "name": "Fetch",
+    "palette": "twilight",
+    "motif": "frame",
+    "angle": -4,
+    "panel": null
+  },
+  {
     "id": "network",
     "name": "Network",
     "palette": "corniche",

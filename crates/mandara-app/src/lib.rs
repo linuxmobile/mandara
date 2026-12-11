@@ -167,6 +167,14 @@ enum Cmd {
     /// Mandara Login, the greetd greeter: `mandara greeter` (started by
     /// greetd), `--demo` (preview on this session), `install` / `uninstall`.
     Greeter(mandara_greeter::cli::GreeterArgs),
+    /// Private: the system-info poster window. The shell spawns it (like
+    /// `lock`) when Fetch opens; `--close` closes the running window.
+    #[command(hide = true)]
+    Fetch {
+        /// Close the running Fetch window, if any, instead of opening one.
+        #[arg(long)]
+        close: bool,
+    },
     /// Lock the screen (ext-session-lock-v1 + PAM). `--demo` previews the
     /// lock screen without locking anything.
     Lock {
@@ -348,6 +356,7 @@ fn run() -> Result<()> {
             }, demo)
         }
         Some(Cmd::Greeter(args)) => mandara_greeter::cli::main(args),
+        Some(Cmd::Fetch { close }) => mandara_ui::plugins::fetch::run(close),
         Some(Cmd::Lock { demo, timeout }) => mandara_ui::lock::run(mandara_ui::lock::LockOptions { demo, timeout: timeout.map(Duration::from_secs) }),
         Some(Cmd::Update(args)) => update_cli::main(args),
         Some(Cmd::Changelog(args)) => changelog_cli::main(args),
