@@ -1,25 +1,40 @@
-//! OpenCode Go: how much of your OpenCode Go (Zen) plan is left. The bar
-//! chip reports one limit at a glance (a five-hour, weekly or monthly
-//! percentage, amber and then coral as it runs out); the panel breaks all
-//! three down with meters, reset countdowns and the headroom left per day.
+//! OpenCode Go: how much of your OpenCode Go (Zen) plan is left, and what
+//! your local OpenCode sessions are doing right now. The bar chip reports
+//! one limit at a glance (a five-hour, weekly or monthly percentage, amber
+//! and then coral as it runs out) plus how many sessions are running; the
+//! panel leads with the live sessions — the busiest as a hero card, the
+//! rest as a grouped list — and clicking one replaces the panel with its
+//! detail: live state, context-window usage, token tiles and an estimated
+//! cost from the model's list prices. The plan meters follow below.
 //!
-//! Data comes from `GET https://opencode.ai/zen/go/v1/usage`
-//! ([`mandara_services::opencode_go`]) with the key saved in the desktop
-//! keyring. One shared poller serves every surface, so ten chips on three
-//! monitors still cost one request per cycle, and it only runs while one of
-//! them is on screen. A poll is due every `refresh_seconds`; when a meter is
-//! close to its ceiling the cycle shortens, because a stale number there
-//! would mislead, and a failing poll backs off instead of hammering a
-//! service that may be throttling or down. Settings
+//! Data comes from the local OpenCode service (`opencode api`, discovery
+//! and auth handled by the CLI; the service is never started from here —
+//! without a running service the saved-key route
+//! `GET https://opencode.ai/zen/go/v1/usage`
+//! ([`mandara_services::opencode_go`]) still fills the meters in, with no
+//! sessions). One shared poller serves every surface, so ten chips on three
+//! monitors still cost one poll cycle, and it only runs while one of them
+//! is on screen. A poll is due every `refresh_seconds` on the remote route;
+//! the local route answers in about a minute while sessions run (five
+//! while none do, since the chip only watches for one to start), and
+//! sooner while the panel is open, because a live session's state goes
+//! stale in seconds. When a
+//! meter is close to its ceiling the remote cycle shortens, because a stale
+//! number there would mislead, and a failing poll backs off instead of
+//! hammering a service that may be throttling or down. Settings
 //! (`[plugins.settings.opencode-go]`): `refresh_seconds`, `bar_limit`,
 //! `alert_poll`. Commands: `opencode-go status`, `opencode-go refresh`.
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::io::Read as _;
+use std::process::{Command, Stdio};
 use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, Task, Window, div, prelude::FluentBuilder as _, px, size,
+    AnimationExt as _, AnyElement, App, ClipboardItem, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, div,
+    prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::ToGpui as _;
 use mandara_i18n::{t, tf, tk};
@@ -31,7 +46,7 @@ use serde_json::json;
 
 use super::bar_chip;
 use super::model_view as fn_view;
-use super::panel_fx::{self, empty_state, meter, readable, redraw_in, rim};
+use super::panel_fx::{self, empty_state, meter, meter_as, pill_button, readable, redraw_in, rim};
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
@@ -113,7 +128,57 @@ const CHIP_GAP_PX: f32 = 5.0;
 const CHIP_MUTED_ALPHA: f32 = 0.5;
 /// Room a chip reading may take before it ellipsizes.
 const CHIP_LABEL_W_PX: f32 = 64.0;
+/// The running dot on the chip and its gap to the count.
+const CHIP_DOT_PX: f32 = 7.0;
 const SIZE_EPSILON_PX: f32 = 0.5;
+
+/// Sessions in the overview: the hero card's blocks (eyebrow, title, live
+/// line, context row + meter, facts line, the open pill) and the compact
+/// plan card under them. Heights are the blocks as rendered, gaps counted
+/// in the height functions below.
+const SESS_EYEBROW_H: f32 = 15.0;
+const SESS_TITLE_PX: f32 = 20.0;
+const SESS_TITLE_H: f32 = 25.0;
+const SESS_LIVE_H: f32 = 20.0;
+const SESS_CTX_H: f32 = 16.0;
+const SESS_METER_H: f32 = 10.0;
+const SESS_FACTS_H: f32 = 17.0;
+const SESS_PILL_H: f32 = 28.0;
+/// A section eyebrow over the grouped list / plan.
+const SEC_HEAD_H: f32 = 16.0;
+/// One compact plan row (label, thin meter, percentage).
+const PLAN_ROW_H: f32 = 22.0;
+const PLAN_PAD: f32 = tokens::MD;
+const PLAN_GAP: f32 = tokens::XS;
+/// The compact plan rows' label and value columns.
+const PLAN_LABEL_W: f32 = 52.0;
+const PLAN_VALUE_W: f32 = 40.0;
+/// The detail view's blocks: back row, identity, the status strip, the
+/// context block, the usage tiles, the cost tile, the meta line and the
+/// action pair.
+const DETAIL_GAP: f32 = tokens::MD;
+const DETAIL_TOP_H: f32 = 36.0;
+const DETAIL_SEAT: f32 = 56.0;
+const DETAIL_STRIP_H: f32 = 54.0;
+const DETAIL_STRIP_SEAT: f32 = 36.0;
+const DETAIL_BIG_PX: f32 = 23.0;
+const DETAIL_PCT_PX: f32 = 34.0;
+const DETAIL_PCT_H: f32 = 38.0;
+const DETAIL_METER_H: f32 = 12.0;
+const DETAIL_TRIG_H: f32 = 14.0;
+const DETAIL_SEG_H: f32 = 8.0;
+const DETAIL_LEGEND_H: f32 = 15.0;
+const DETAIL_TILE_H: f32 = 50.0;
+const DETAIL_TILE_GAP: f32 = tokens::SM;
+const DETAIL_COST_H: f32 = 56.0;
+const DETAIL_META_H: f32 = 16.0;
+const DETAIL_ACTION_H: f32 = 28.0;
+const DETAIL_SLACK: f32 = tokens::XS;
+/// The compaction tick on the context meter: a thin amber rule.
+const TRIG_W: f32 = 2.0;
+/// Segmented-bar gaps and legend dots.
+const SEG_GAP: f32 = crate::kit::metrics::NUDGE;
+const LEGEND_DOT: f32 = 7.0;
 
 /// The height of a grouped card holding `n` rows.
 fn group_h(n: usize) -> f32 {
@@ -139,6 +204,22 @@ const IDLE_GRACE: Duration = Duration::from_secs(5);
 /// Countdowns and "checked … ago" are drawn to the minute; the open panel
 /// asks for a frame this often, and the cached rows follow.
 const PANEL_TICK: Duration = Duration::from_secs(30);
+/// The local route's cycle: the meters are on this machine, so a minute is
+/// cheap where the remote route's half hour is polite. While the panel is
+/// open the sessions refresh a quarter of this often instead, because a
+/// live session's state goes stale in seconds.
+const LOCAL_EVERY: Duration = PANEL_FRESH;
+/// How long a local CLI call may run before the worker gives up on it.
+fn api_timeout() -> Duration {
+    PANEL_FRESH / 6
+}
+/// The frame interval for live elapsed readouts while a session runs.
+fn live_tick() -> Duration {
+    PANEL_TICK / 30
+}
+/// Model list prices are refetched at most this often (the catalog changes
+/// rarely, and the answer is a few hundred kilobytes).
+const PRICE_EVERY_SECS: i64 = MAX_REFRESH_SECS;
 /// Consecutive failed polls double the wait, up to this many doublings.
 const BACKOFF_STEPS: u32 = 5;
 /// …and up to this long: a service that is down must not be retried every
@@ -227,10 +308,119 @@ struct Row {
     headroom: SharedString,
 }
 
+/// Cumulative token counts for one session, as the local service reports
+/// them. Reasoning tokens are billed at the output rate.
+#[derive(Clone, Copy, Default)]
+struct Tokens {
+    input: i64,
+    output: i64,
+    reasoning: i64,
+    cache_read: i64,
+    cache_write: i64,
+}
+
+/// One price tier for a model: USD per million tokens. `size` is the
+/// context length above which the tier applies (0 for the base tier).
+#[derive(Clone, Copy)]
+struct PriceTier {
+    size: i64,
+    input: f64,
+    output: f64,
+    cache_read: f64,
+    cache_write: f64,
+}
+
+/// List prices by (provider, model), from `/api/model`.
+type PriceMap = HashMap<(String, String), Vec<PriceTier>>;
+
+/// Where a session stands right now, as far as polling can tell: actively
+/// executing, blocked on a permission, or finished/idle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SessState {
+    Running,
+    Waiting,
+    Idle,
+}
+
+/// A pending permission ask for a session.
+#[derive(Clone)]
+struct Permission {
+    id: String,
+    action: String,
+    resource: String,
+}
+
+/// One session's context-window usage, from `context/usage`.
+#[derive(Clone)]
+struct SessionCtx {
+    measured: i64,
+    limit: i64,
+    trigger: i64,
+    compactions: i64,
+    /// (bucket id, tokens), largest first as reported.
+    buckets: Vec<(String, i64)>,
+    steps: usize,
+}
+
+impl SessionCtx {
+    /// How much of the window is measured, as a fraction.
+    fn frac(&self) -> f32 {
+        if self.limit > 0 {
+            (self.measured as f32 / self.limit as f32).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+}
+
+/// One session as the panel shows it.
+#[derive(Clone)]
+struct SessionCard {
+    id: String,
+    title: String,
+    /// Project directory's last component, for the eyebrow line.
+    project: String,
+    agent: String,
+    model_id: String,
+    provider_id: String,
+    state: SessState,
+    /// `succeeded` / `failed` / `interrupted` once finished.
+    outcome: Option<String>,
+    tokens: Tokens,
+    /// What the service recorded as billed, in USD (0 on a flat plan).
+    billed: f64,
+    created_ms: i64,
+    updated_ms: i64,
+    busy_ms: i64,
+    permission: Option<Permission>,
+    ctx: Option<SessionCtx>,
+    /// Estimated cost at list prices, filled in when a poll lands.
+    estimate: Option<f64>,
+    /// The catalog prices this model at zero everywhere: an estimate of
+    /// $0.00 is then a free model, not a missing price.
+    free_model: bool,
+}
+
+/// Everything one poll cycle learned, from either route.
+struct Snapshot {
+    meters: Vec<Meter>,
+    sessions: Vec<SessionCard>,
+    /// Fresh list prices, when this cycle fetched them.
+    prices: Option<PriceMap>,
+    /// True when the local service answered; false on the remote route.
+    local: bool,
+}
+
+impl Snapshot {
+    fn meters_only(meters: Vec<Meter>) -> Self {
+        Self { meters, sessions: Vec::new(), prices: None, local: false }
+    }
+}
+
 /// What one worker pass found.
 enum Outcome {
-    Meters(Vec<Meter>),
-    /// No key is saved yet.
+    Snapshot(Snapshot),
+    /// No key is saved yet (and no local service answered).
     KeyMissing,
     /// The key, the network or the service failed; the sentence says which.
     Unavailable(String),
@@ -240,6 +430,21 @@ enum Outcome {
 
 struct Model {
     meters: Vec<Meter>,
+    /// Live local sessions, busiest first; empty on the remote route.
+    sessions: Vec<SessionCard>,
+    /// List prices by (provider, model), refetched at most daily.
+    prices: PriceMap,
+    prices_at: Option<Instant>,
+    /// Whether the last good answer came from the local service.
+    source_local: bool,
+    /// The session whose detail replaces the overview, while open.
+    open_session: Option<String>,
+    /// A session action (interrupt / permission reply) is in flight.
+    action_busy: bool,
+    /// When the overview/detail swap last happened, for its transition.
+    nav_at: Option<Instant>,
+    /// True when the swap opened a detail, false when it went back.
+    nav_to_detail: bool,
     rows: Vec<Row>,
     rows_at: Option<Instant>,
     checked_at: Option<Instant>,
@@ -265,8 +470,16 @@ struct Model {
 
 impl Model {
     fn new() -> Self {
-        Self {
+        let mut model = Self {
             meters: Vec::new(),
+            sessions: Vec::new(),
+            prices: HashMap::new(),
+            prices_at: None,
+            source_local: false,
+            open_session: None,
+            action_busy: false,
+            nav_at: None,
+            nav_to_detail: false,
             rows: Vec::new(),
             rows_at: None,
             checked_at: None,
@@ -283,7 +496,17 @@ impl Model {
             opened: false,
             panel_h: None,
             views: panel_fx::ViewSet::default(),
+        };
+        // Restore the last snapshot so the panel draws data at once; the
+        // first poll replaces it, and the subtitle keeps its true age.
+        if let Some((meters, sessions, local, checked_at)) = load_cache() {
+            model.meters = meters;
+            model.sessions = sessions;
+            model.source_local = local;
+            let age = (svc::now_unix() - checked_at).max(0);
+            model.checked_at = Instant::now().checked_sub(Duration::from_secs(age as u64));
         }
+        model
     }
 
     /// Any limit is spent or about to be.
@@ -315,12 +538,42 @@ impl Model {
         wait
     }
 
-    /// Whether a poll is due, or a setting the cycle follows changed.
+    /// Whether a poll is due, or a setting the cycle follows changed. The
+    /// local route answers on its own shorter cycle; the remote route
+    /// keeps the settings' interval and backoff.
     fn due(&self, s: Settings) -> bool {
         if self.settings.map(Settings::cycle) != Some(s.cycle()) {
             return true;
         }
+        if self.source_local && self.error.is_none() {
+            // Sessions actually running earn the minute cadence; with
+            // none, the chip only watches for one to start, which the
+            // panel-open path covers in seconds anyway.
+            let every = if self.running() + self.waiting() > 0 { LOCAL_EVERY } else { PANEL_FRESH * 5 };
+            return self.checked_at.is_none_or(|at| at.elapsed() >= every);
+        }
         self.checked_at.is_none_or(|at| at.elapsed() >= self.next_wait(s))
+    }
+
+    /// Whether list prices should be fetched with the next poll.
+    fn prices_stale(&self) -> bool {
+        self.prices_at.is_none_or(|at| at.elapsed() >= Duration::from_secs(PRICE_EVERY_SECS as u64))
+    }
+
+    /// How many sessions are executing right now.
+    fn running(&self) -> usize {
+        self.sessions.iter().filter(|s| s.state == SessState::Running).count()
+    }
+
+    /// How many sessions wait on a permission.
+    fn waiting(&self) -> usize {
+        self.sessions.iter().filter(|s| s.state == SessState::Waiting).count()
+    }
+
+    /// The session whose detail is open, if it is still listed.
+    fn open(&self) -> Option<&SessionCard> {
+        let id = self.open_session.as_ref()?;
+        self.sessions.iter().find(|s| &s.id == id)
     }
 
     /// Folds one poll in. A failure keeps the last numbers on screen: they
@@ -331,8 +584,28 @@ impl Model {
         self.checked_at = Some(Instant::now());
         self.rows_at = None;
         match outcome {
-            Outcome::Meters(meters) => {
-                self.meters = meters;
+            Outcome::Snapshot(snapshot) => {
+                // A local answer that carried no meters (the limits route
+                // hiccuped) must not blank meters an earlier poll earned.
+                if !snapshot.meters.is_empty() || !snapshot.local {
+                    self.meters = snapshot.meters;
+                }
+                self.sessions = snapshot.sessions;
+                if let Some(prices) = snapshot.prices {
+                    self.prices = prices;
+                    self.prices_at = Some(Instant::now());
+                }
+                self.source_local = snapshot.local;
+                // Estimates are computed here, where the price cache lives.
+                for card in &mut self.sessions {
+                    let measured = card.ctx.as_ref().map_or(card.tokens.input, |c| c.measured);
+                    let tiers = self.prices.get(&(card.provider_id.clone(), card.model_id.clone()));
+                    card.free_model = tiers.is_some_and(|ts| {
+                        !ts.is_empty()
+                            && ts.iter().all(|t| t.input == 0.0 && t.output == 0.0 && t.cache_read == 0.0 && t.cache_write == 0.0)
+                    });
+                    card.estimate = estimate_cost(&card.tokens, tiers, measured);
+                }
                 self.needs_key = false;
                 self.error = None;
                 self.failures = 0;
@@ -340,6 +613,8 @@ impl Model {
             }
             Outcome::KeyMissing => {
                 self.meters.clear();
+                self.sessions.clear();
+                self.source_local = false;
                 self.rows.clear();
                 self.needs_key = true;
                 self.error = None;
@@ -379,12 +654,14 @@ impl Model {
     fn status_json(&self) -> serde_json::Value {
         json!({
             "needs_key": self.needs_key,
+            "source": if self.source_local { "local" } else { "remote" },
             "error": self.error,
             "checked_secs_ago": self.checked_at.map(|at| at.elapsed().as_secs()),
             "next_check_in_s": self.settings.map_or(0, |s| {
                 self.next_wait(s).saturating_sub(self.checked_at.map_or(Duration::ZERO, |at| at.elapsed())).as_secs()
             }),
             "meters": self.meters,
+            "sessions": sessions_status_json(&self.sessions),
         })
     }
 }
@@ -431,11 +708,12 @@ fn model() -> Shared {
     m
 }
 
-/// One worker pass: the key from the desktop keyring, then one request.
-fn poll_once(key: &Key) -> Outcome {
+/// One worker pass on the remote route: the key from the desktop keyring,
+/// then one request. Meters only — sessions exist only locally.
+fn remote_poll_once(key: &Key) -> Outcome {
     match Keyring.read(key, Access::Quiet) {
         Ok(Some(secret)) => match svc::fetch(&secret) {
-            Fetch::Meters(meters) => Outcome::Meters(meters),
+            Fetch::Meters(meters) => Outcome::Snapshot(Snapshot::meters_only(meters)),
             Fetch::Unauthorized(reason) => Outcome::Unavailable(reason),
             Fetch::NoSubscription => Outcome::Unavailable(t("This key's workspace has no OpenCode Go plan").to_string()),
             Fetch::RateLimited(secs) => Outcome::Throttled(secs),
@@ -448,24 +726,496 @@ fn poll_once(key: &Key) -> Outcome {
     }
 }
 
+/// One worker pass: the local service when it is already running (never
+/// started from here), else the remote route. A successful answer is
+/// written to the small on-disk cache (on this worker thread), so the
+/// next start draws the last known meters and sessions at once instead
+/// of flashing the loading state while the first poll runs.
+fn poll_once_full(key: &Key, fetch_prices: bool) -> Outcome {
+    if let Some(snapshot) = poll_local(fetch_prices) {
+        write_cache(&snapshot);
+        return Outcome::Snapshot(snapshot);
+    }
+    let outcome = remote_poll_once(key);
+    if let Outcome::Snapshot(snapshot) = &outcome {
+        write_cache(snapshot);
+    }
+    outcome
+}
+
+/// The snapshot cache file: a few kilobytes of JSON under the app cache.
+fn cache_path() -> std::path::PathBuf {
+    mandara_config::paths::cache_dir().join("opencode-go-cache.json")
+}
+
+/// The meters as cache JSON.
+fn meters_json(meters: &[Meter]) -> serde_json::Value {
+    json!(meters.iter().map(|m| json!({
+        "kind": m.kind.id(),
+        "percent": m.percent,
+        "exhausted": m.exhausted,
+        "resets_at": m.resets_at,
+    })).collect::<Vec<_>>())
+}
+
+/// The sessions as cache JSON (estimates included, as last computed).
+fn sessions_json(sessions: &[SessionCard]) -> serde_json::Value {
+    json!(sessions.iter().map(|c| json!({
+        "id": c.id, "title": c.title, "project": c.project, "agent": c.agent,
+        "model_id": c.model_id, "provider_id": c.provider_id,
+        "state": match c.state { SessState::Running => "running", SessState::Waiting => "waiting", SessState::Idle => "idle" },
+        "outcome": c.outcome,
+        "input": c.tokens.input, "output": c.tokens.output, "reasoning": c.tokens.reasoning,
+        "cache_read": c.tokens.cache_read, "cache_write": c.tokens.cache_write,
+        "billed": c.billed, "created_ms": c.created_ms, "updated_ms": c.updated_ms, "busy_ms": c.busy_ms,
+        "estimate": c.estimate, "free": c.free_model,
+        "permission": c.permission.as_ref().map(|p| json!({ "id": p.id, "action": p.action, "resource": p.resource })),
+        "ctx": c.ctx.as_ref().map(|x| json!({
+            "measured": x.measured, "limit": x.limit, "trigger": x.trigger, "compactions": x.compactions,
+            "steps": x.steps, "buckets": x.buckets,
+        })),
+    })).collect::<Vec<_>>())
+}
+
+/// Writes one snapshot to the cache (worker thread only), atomically by
+/// rename. A remote answer carries no sessions, so it refreshes the
+/// meters and keeps the cached sessions beside them.
+fn write_cache(snapshot: &Snapshot) {
+    let path = cache_path();
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let kept_sessions = if snapshot.local {
+        sessions_json(&snapshot.sessions)
+    } else {
+        load_cache_value().and_then(|v| v.get("sessions").cloned()).unwrap_or_else(|| json!([]))
+    };
+    let value = json!({
+        "v": 1,
+        "checked_at": svc::now_unix(),
+        "local": snapshot.local,
+        "meters": meters_json(&snapshot.meters),
+        "sessions": kept_sessions,
+    });
+    let tmp = path.with_extension("json.tmp");
+    if std::fs::write(&tmp, value.to_string()).is_ok() {
+        let _ = std::fs::rename(&tmp, &path);
+    }
+}
+
+/// The cache file as JSON, when it parses.
+fn load_cache_value() -> Option<serde_json::Value> {
+    serde_json::from_str(&std::fs::read_to_string(cache_path()).ok()?).ok()
+}
+
+/// The cached snapshot, restored at startup: meters, sessions, whether
+/// they came from the local service, and when they were checked (unix
+/// seconds). Anything malformed reads as no cache.
+fn load_cache() -> Option<(Vec<Meter>, Vec<SessionCard>, bool, i64)> {
+    let value = load_cache_value()?;
+    if value.get("v").and_then(|v| v.as_i64()) != Some(1) {
+        return None;
+    }
+    let meters: Vec<Meter> = value
+        .get("meters")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|m| {
+                    let kind = match m.get("kind")?.as_str()? {
+                        "week" => Kind::Weekly,
+                        "month" => Kind::Monthly,
+                        _ => Kind::Rolling,
+                    };
+                    Some(Meter {
+                        kind,
+                        percent: num_f64(m.get("percent")) as f32,
+                        exhausted: m.get("exhausted").and_then(|v| v.as_bool()).unwrap_or(false),
+                        resets_at: m.get("resets_at").and_then(|v| v.as_i64()),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let sessions: Vec<SessionCard> = value
+        .get("sessions")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(parse_cached_session).collect())
+        .unwrap_or_default();
+    if meters.is_empty() && sessions.is_empty() {
+        return None;
+    }
+    Some((meters, sessions, value.get("local").and_then(|v| v.as_bool()).unwrap_or(false), num_i64(value.get("checked_at"))))
+}
+
+/// One cached session object back to a card.
+fn parse_cached_session(value: &serde_json::Value) -> Option<SessionCard> {
+    let ctx = value.get("ctx").filter(|c| !c.is_null()).map(|c| SessionCtx {
+        measured: num_i64(c.get("measured")),
+        limit: num_i64(c.get("limit")),
+        trigger: num_i64(c.get("trigger")),
+        compactions: num_i64(c.get("compactions")),
+        steps: num_i64(c.get("steps")).max(0) as usize,
+        buckets: c
+            .get("buckets")
+            .and_then(|v| v.as_array())
+            .map(|a| a.iter().filter_map(|b| Some((b.get(0)?.as_str()?.to_string(), num_i64(b.get(1))))).collect())
+            .unwrap_or_default(),
+    });
+    Some(SessionCard {
+        id: value.get("id")?.as_str()?.to_string(),
+        title: value.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        project: value.get("project").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        agent: value.get("agent").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        model_id: value.get("model_id").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        provider_id: value.get("provider_id").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        state: match value.get("state").and_then(|v| v.as_str()) {
+            Some("running") => SessState::Running,
+            Some("waiting") => SessState::Waiting,
+            _ => SessState::Idle,
+        },
+        outcome: value.get("outcome").and_then(|v| v.as_str()).map(str::to_string),
+        tokens: Tokens {
+            input: num_i64(value.get("input")),
+            output: num_i64(value.get("output")),
+            reasoning: num_i64(value.get("reasoning")),
+            cache_read: num_i64(value.get("cache_read")),
+            cache_write: num_i64(value.get("cache_write")),
+        },
+        billed: num_f64(value.get("billed")),
+        created_ms: num_i64(value.get("created_ms")),
+        updated_ms: num_i64(value.get("updated_ms")),
+        busy_ms: num_i64(value.get("busy_ms")),
+        permission: value.get("permission").filter(|p| !p.is_null()).map(|p| Permission {
+            id: p.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            action: p.get("action").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            resource: p.get("resource").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        }),
+        ctx,
+        estimate: value.get("estimate").and_then(|v| v.as_f64()),
+        free_model: value.get("free").and_then(|v| v.as_bool()).unwrap_or(false),
+    })
+}
+
+/// The local CLI the worker talks to. Discovery and auth are the CLI's
+/// job (`opencode api` finds the shared background service itself).
+const OPENCODE_BIN: &str = "opencode";
+/// Tokens per pricing unit: list prices are USD per million tokens.
+const TOKENS_PER_MILLION: f64 = 1_000_000.0;
+/// Sessions the overview shows at most (the hero plus the grouped rows).
+const MAX_SHOWN_SESSIONS: usize = 4;
+
+/// Runs the CLI with a timeout, returning its stdout on success. The
+/// output is drained on a side thread so a large answer (the model
+/// catalog) cannot deadlock against a full pipe while we wait.
+fn run_opencode(args: &[&str], timeout: Duration) -> Option<String> {
+    let mut child = Command::new(OPENCODE_BIN).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    let mut pipe = child.stdout.take()?;
+    let reader = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = pipe.read_to_end(&mut buf);
+        buf
+    });
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {
+                if Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = reader.join();
+                    return None;
+                }
+                std::thread::sleep(PANEL_TICK / 1500);
+            }
+            Err(_) => return None,
+        }
+    };
+    let buf = reader.join().ok()?;
+    status.success().then(|| String::from_utf8(buf).ok())?
+}
+
+/// One `opencode api get`, parsed as JSON.
+fn api_get(path: &str) -> Option<serde_json::Value> {
+    serde_json::from_str(&run_opencode(&["api", "get", path], api_timeout())?).ok()
+}
+
+/// Whether the shared background service is already running, from its
+/// registration file (`$XDG_STATE_HOME/opencode/service.json`): the
+/// recorded pid is alive and really is an opencode process. Reading it
+/// costs no CLI spawn (each one is ~200 ms of binary startup), and the
+/// plugin never starts the service itself — a widget must not boot a
+/// daemon to count sessions.
+fn local_running() -> bool {
+    let Some(path) = mandara_config::paths::state_dir().parent().map(|p| p.join("opencode").join("service.json")) else {
+        return false;
+    };
+    let Ok(text) = std::fs::read_to_string(&path) else { return false };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else { return false };
+    let pid = num_i64(value.get("pid"));
+    if pid <= 0 {
+        return false;
+    }
+    let cmdline = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+    String::from_utf8_lossy(&cmdline).contains("opencode")
+}
+
+/// One local poll: plan meters, live sessions with their context usage,
+/// and — when the cache is stale — the full model price catalog.
+fn poll_local(fetch_prices: bool) -> Option<Snapshot> {
+    if !local_running() {
+        return None;
+    }
+    let meters = api_get("/api/experimental/usage/limits").map(|v| parse_limits_meters(&v)).unwrap_or_default();
+    let active: std::collections::HashSet<String> = api_get("/api/session/active")
+        .and_then(|v| v.get("data").and_then(|d| d.as_object()).map(|o| o.keys().cloned().collect()))?;
+    let list = api_get("/api/session?limit=8")?;
+    let mut cards: Vec<SessionCard> = list.get("data").and_then(|d| d.as_array()).map(|a| a.iter().filter_map(parse_session_value).collect()).unwrap_or_default();
+    // An active session older than the newest page still gets its card.
+    for id in &active {
+        if !cards.iter().any(|c| &c.id == id)
+            && let Some(one) = api_get(&format!("/api/session/{id}")).and_then(|v| v.get("data").cloned()).and_then(|d| parse_session_value(&d))
+        {
+            cards.push(one);
+        }
+    }
+    let permissions = api_get("/api/permission/request").map(|v| parse_permissions(&v)).unwrap_or_default();
+    for card in &mut cards {
+        if active.contains(&card.id) {
+            card.state = SessState::Running;
+        }
+        if let Some(perm) = permissions.get(&card.id) {
+            card.state = SessState::Waiting;
+            card.permission = Some(perm.clone());
+        }
+    }
+    // Busiest first: running, then waiting, then the most recently touched.
+    cards.sort_by(|a, b| {
+        let rank = |s: SessState| match s {
+            SessState::Running => 0,
+            SessState::Waiting => 1,
+            SessState::Idle => 2,
+        };
+        rank(a.state).cmp(&rank(b.state)).then_with(|| b.updated_ms.cmp(&a.updated_ms))
+    });
+    cards.truncate(MAX_SHOWN_SESSIONS);
+    // Context usage is the expensive answer (every step rides along), so
+    // idle sessions past the first skip it: their rows read fine without,
+    // and the newest idle keeps its detail's context block.
+    let mut idle_ctx_taken = false;
+    for card in &mut cards {
+        let wanted = card.state != SessState::Idle || !idle_ctx_taken;
+        if card.state == SessState::Idle {
+            idle_ctx_taken = true;
+        }
+        if wanted
+            && let Some(ctx) = api_get(&format!("/api/experimental/session/{}/context/usage", card.id)).and_then(|v| v.get("data").cloned()).and_then(|d| parse_ctx(&d))
+        {
+            card.ctx = Some(ctx);
+        }
+    }
+    let prices = if fetch_prices { api_get("/api/model").map(|v| parse_prices(&v)) } else { None };
+    Some(Snapshot { meters, sessions: cards, prices, local: true })
+}
+
+/// A session action to run on the worker: interrupt a run, or answer a
+/// permission ask (`once` / `reject`; `always` is deliberately not offered
+/// from a widget — that choice belongs in the terminal).
+enum LocalAction {
+    Interrupt(String),
+    Reply { session: String, request: String, decision: &'static str },
+}
+
+/// Runs one session action through the local service.
+fn run_local_action(job: &LocalAction) -> bool {
+    if !local_running() {
+        return false;
+    }
+    match job {
+        LocalAction::Interrupt(id) => run_opencode(&["api", "post", &format!("/api/session/{id}/interrupt")], api_timeout()).is_some(),
+        LocalAction::Reply { session, request, decision } => {
+            let data = format!("{{\"decision\":\"{decision}\"}}");
+            run_opencode(&["api", "post", &format!("/api/session/{session}/permission/{request}/reply"), "--data", &data], api_timeout()).is_some()
+        }
+    }
+}
+
+/// A JSON number as `i64` (the service answers in floats), or 0.
+fn num_i64(value: Option<&serde_json::Value>) -> i64 {
+    value.and_then(|v| v.as_f64().map(|n| n as i64)).unwrap_or(0)
+}
+
+/// A JSON number as `f64`, or 0.
+fn num_f64(value: Option<&serde_json::Value>) -> f64 {
+    value.and_then(|v| v.as_f64()).unwrap_or(0.0)
+}
+
+/// The plan meters in a `/api/experimental/usage/limits` answer:
+/// `data.go.{rolling,weekly,monthly}.{percent,limited,resetsAt}` with
+/// `resetsAt` in epoch milliseconds.
+fn parse_limits_meters(value: &serde_json::Value) -> Vec<Meter> {
+    const KEYS: [(Kind, &str); 3] = [(Kind::Rolling, "rolling"), (Kind::Weekly, "weekly"), (Kind::Monthly, "monthly")];
+    let Some(go) = value.pointer("/data/go").and_then(|v| v.as_object()) else {
+        return Vec::new();
+    };
+    KEYS.iter()
+        .filter_map(|(kind, key)| {
+            let entry = go.get(*key)?;
+            let percent = num_f64(entry.get("percent")).clamp(0.0, 100.0) as f32;
+            let limited = entry.get("limited").and_then(|v| v.as_bool()).unwrap_or(percent >= 100.0);
+            let resets_at = {
+                let ms = num_i64(entry.get("resetsAt"));
+                (ms > 0).then_some(ms / 1000)
+            };
+            Some(Meter { kind: *kind, percent, exhausted: limited, resets_at })
+        })
+        .collect()
+}
+
+/// One `Session.Info` object (from the list route or by id) to a card.
+fn parse_session_value(value: &serde_json::Value) -> Option<SessionCard> {
+    let id = value.get("id")?.as_str()?.to_string();
+    let model = value.get("model");
+    let tokens = value.get("tokens");
+    let cache = tokens.and_then(|t| t.get("cache"));
+    let time = value.get("time");
+    let directory = value.pointer("/location/directory").and_then(|v| v.as_str()).unwrap_or("");
+    let project = directory.trim_end_matches('/').rsplit('/').next().unwrap_or("").to_string();
+    Some(SessionCard {
+        id,
+        title: value.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        project,
+        agent: value.get("agent").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        model_id: model.and_then(|m| m.get("id")).and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        provider_id: model.and_then(|m| m.get("providerID")).and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        state: SessState::Idle,
+        outcome: value.get("outcome").and_then(|v| v.as_str()).map(str::to_string),
+        tokens: Tokens {
+            input: num_i64(tokens.and_then(|t| t.get("input"))),
+            output: num_i64(tokens.and_then(|t| t.get("output"))),
+            reasoning: num_i64(tokens.and_then(|t| t.get("reasoning"))),
+            cache_read: num_i64(cache.and_then(|c| c.get("read"))),
+            cache_write: num_i64(cache.and_then(|c| c.get("write"))),
+        },
+        billed: num_f64(value.get("cost")),
+        created_ms: num_i64(time.and_then(|t| t.get("created"))),
+        updated_ms: num_i64(time.and_then(|t| t.get("updated"))),
+        busy_ms: num_i64(time.and_then(|t| t.get("busy"))),
+        permission: None,
+        ctx: None,
+        estimate: None,
+        free_model: false,
+    })
+}
+
+/// Pending permission asks by session, from `/api/permission/request`.
+fn parse_permissions(value: &serde_json::Value) -> HashMap<String, Permission> {
+    let mut out: HashMap<String, Permission> = HashMap::new();
+    if let Some(list) = value.get("data").and_then(|d| d.as_array()) {
+        for req in list {
+            let (Some(id), Some(session)) = (req.get("id").and_then(|v| v.as_str()), req.get("sessionID").and_then(|v| v.as_str())) else {
+                continue;
+            };
+            out.entry(session.to_string()).or_insert_with(|| Permission {
+                id: id.to_string(),
+                action: req.get("action").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                resource: req.get("resources").and_then(|v| v.as_array()).and_then(|a| a.first()).and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            });
+        }
+    }
+    out
+}
+
+/// One session's context usage, from `context/usage`'s `data`.
+fn parse_ctx(value: &serde_json::Value) -> Option<SessionCtx> {
+    let window = value.get("window");
+    let mut buckets: Vec<(String, i64)> = value
+        .get("buckets")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|b| Some((b.get("id")?.as_str()?.to_string(), num_i64(b.get("tokens")))))
+                .filter(|(_, tokens)| *tokens > 0)
+                .collect()
+        })
+        .unwrap_or_default();
+    buckets.sort_by_key(|a| std::cmp::Reverse(a.1));
+    Some(SessionCtx {
+        measured: num_i64(window.and_then(|w| w.get("measured"))),
+        limit: num_i64(window.and_then(|w| w.get("limit"))),
+        trigger: num_i64(window.and_then(|w| w.get("compactionTrigger"))),
+        compactions: num_i64(value.get("compactionCount")),
+        buckets,
+        steps: value.get("steps").and_then(|v| v.as_array()).map_or(0, Vec::len),
+    })
+}
+
+/// List prices from `/api/model`'s `data`, keyed by (provider, model).
+/// Zero-priced (free) models are kept: an estimate of $0.00 for a free
+/// model is an answer, where a missing model is not.
+fn parse_prices(value: &serde_json::Value) -> PriceMap {
+    let mut out: PriceMap = HashMap::new();
+    if let Some(list) = value.get("data").and_then(|d| d.as_array()) {
+        for model in list {
+            let (Some(provider), Some(model_id), Some(costs)) = (
+                model.get("providerID").and_then(|v| v.as_str()),
+                model.get("modelID").and_then(|v| v.as_str()),
+                model.get("cost").and_then(|v| v.as_array()),
+            ) else {
+                continue;
+            };
+            let mut tiers: Vec<PriceTier> = costs
+                .iter()
+                .map(|c| PriceTier {
+                    size: num_i64(c.pointer("/tier/size")),
+                    input: num_f64(c.get("input")),
+                    output: num_f64(c.get("output")),
+                    cache_read: num_f64(c.pointer("/cache/read")),
+                    cache_write: num_f64(c.pointer("/cache/write")),
+                })
+                .collect();
+            if !tiers.is_empty() {
+                tiers.sort_by_key(|t| t.size);
+                out.insert((provider.to_string(), model_id.to_string()), tiers);
+            }
+        }
+    }
+    out
+}
+
+/// The estimated cost of a session's tokens at list prices: the tier for
+/// the current context size, reasoning billed at the output rate. `None`
+/// when the model has no prices in the catalog.
+fn estimate_cost(tokens: &Tokens, tiers: Option<&Vec<PriceTier>>, measured: i64) -> Option<f64> {
+    let tiers = tiers?;
+    let tier = tiers.iter().filter(|t| t.size <= measured.max(0)).max_by_key(|t| t.size).or_else(|| tiers.first())?;
+    let total = tokens.input as f64 * tier.input
+        + (tokens.output + tokens.reasoning) as f64 * tier.output
+        + tokens.cache_read as f64 * tier.cache_read
+        + tokens.cache_write as f64 * tier.cache_write;
+    Some(total / TOKENS_PER_MILLION)
+}
+
 /// Polls the meters off the UI thread when due (or `force`d): one request
 /// per cycle however many surfaces are open, and none at all without a key.
 fn poll(m: &Shared, force: bool, cx: &mut App) {
     let s = live_settings(cx);
-    {
+    let fetch_prices = {
         let mut mb = m.borrow_mut();
         if mb.polling || !(force || mb.due(s)) {
             return;
         }
         mb.polling = true;
-    }
+        mb.prices_stale()
+    };
     m.borrow().views.notify(cx);
     let m = m.clone();
     let key = key();
     cx.spawn(async move |cx| {
         let (tx, rx) = async_channel::bounded(1);
         let _ = std::thread::Builder::new().name("mandara-opencode-go".into()).spawn(move || {
-            let _ = tx.send_blocking(poll_once(&key));
+            let _ = tx.send_blocking(poll_once_full(&key, fetch_prices));
         });
         let Ok(outcome) = rx.recv().await else {
             m.borrow_mut().polling = false;
@@ -481,6 +1231,163 @@ fn poll(m: &Shared, force: bool, cx: &mut App) {
             for waiter in waiters {
                 let _ = waiter.try_send(Ok(reply.clone()));
             }
+            views.notify(cx);
+        });
+    })
+    .detach();
+}
+
+/// Below this many dollars an estimate reads as "under a cent" rather
+/// than a misleading $0.00.
+const CENT: f64 = 0.01;
+
+/// A USD amount for the cost tile: cents when they matter, whole dollars
+/// once they don't.
+fn fmt_money(value: f64) -> String {
+    if value <= 0.0 {
+        "$0.00".to_string()
+    } else if value < CENT {
+        "<$0.01".to_string()
+    } else if value >= 1000.0 {
+        format!("${:.0}", value)
+    } else {
+        format!("${value:.2}")
+    }
+}
+
+/// How many thousands/millions a token count is: `950`, `12k`, `35.1M`.
+fn fmt_compact(n: i64) -> String {
+    let a = n.abs();
+    let sign = if n < 0 { "-" } else { "" };
+    const KILO: i64 = 1_000;
+    const MEGA: i64 = 1_000_000;
+    const GIGA: i64 = 1_000_000_000;
+    if a < KILO {
+        format!("{sign}{a}")
+    } else if a < MEGA {
+        fmt_scaled(sign, a as f64 / KILO as f64, "k")
+    } else if a < GIGA {
+        fmt_scaled(sign, a as f64 / MEGA as f64, "M")
+    } else {
+        fmt_scaled(sign, a as f64 / GIGA as f64, "B")
+    }
+}
+
+/// One scaled count with its suffix, dropping a trailing `.0`.
+fn fmt_scaled(sign: &str, scaled: f64, suffix: &str) -> String {
+    let one_decimal = format!("{scaled:.1}");
+    let trimmed = one_decimal.strip_suffix(".0").unwrap_or(&one_decimal);
+    format!("{sign}{trimmed}{suffix}")
+}
+
+/// An integer with thousands separators, for the of-line's full counts.
+fn fmt_grouped(n: i64) -> String {
+    let digits = n.unsigned_abs().to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    if n < 0 {
+        out.push('-');
+    }
+    for (i, ch) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out
+}
+
+/// A duration as a clock readout (`0:42`, `12:41`, `1:02:09`) for the big
+/// elapsed numbers; tabular in the UI so it never jitters.
+fn fmt_clock(secs: i64) -> String {
+    let s = secs.max(0);
+    let h = s / 3600;
+    let m = (s % 3600) / 60;
+    let sec = s % 60;
+    if h > 0 {
+        format!("{h}:{m:02}:{sec:02}")
+    } else {
+        format!("{m}:{sec:02}")
+    }
+}
+
+/// Opens a session's detail in place of the overview.
+fn open_session(m: &Shared, id: String, cx: &mut App) {
+    let mut mb = m.borrow_mut();
+    mb.open_session = Some(id);
+    mb.nav_at = Some(Instant::now());
+    mb.nav_to_detail = true;
+    drop(mb);
+    m.borrow().views.notify(cx);
+}
+
+/// Returns from a session's detail to the overview.
+fn close_session(m: &Shared, cx: &mut App) {
+    let mut mb = m.borrow_mut();
+    mb.open_session = None;
+    mb.nav_at = Some(Instant::now());
+    mb.nav_to_detail = false;
+    drop(mb);
+    m.borrow().views.notify(cx);
+}
+
+/// The overview/detail swap's travel and duration: a short slide with a
+/// fade, in the panel's standard motion.
+const NAV_TRAVEL_PX: f32 = 14.0;
+fn nav_dur() -> Duration {
+    PANEL_TICK / 125
+}
+
+/// The running state's spinner: the refresh glyph turning (the shared
+/// pattern from the updates/local-AI panels), 900 ms a turn.
+fn spin_dur() -> Duration {
+    PANEL_TICK / 33
+}
+
+/// Wraps a view body with the navigation transition's offset and fade.
+fn nav_wrap(el: AnyElement, dx: f32, opacity: f32) -> AnyElement {
+    div()
+        .relative()
+        .when(dx != 0.0, |el| el.left(px(dx)))
+        .when(opacity < 1.0, |el| el.opacity(opacity))
+        .child(el)
+        .into_any_element()
+}
+
+/// A spinning refresh glyph, for a session that is executing right now.
+fn spinning_refresh(id: &'static str, size: f32, color: Color) -> AnyElement {
+    gpui::svg()
+        .path("icons/refresh.svg")
+        .size(px(size))
+        .flex_none()
+        .text_color(color.hsla())
+        .with_animation(id, gpui::Animation::new(spin_dur()).repeat(), |svg, delta| {
+            svg.with_transformation(gpui::Transformation::rotate(gpui::radians(delta * std::f32::consts::TAU)))
+        })
+        .into_any_element()
+}
+
+/// Runs a session action off the UI thread, then re-polls so the panel
+/// shows the new state (a permission answered, a run interrupted).
+fn run_action(m: &Shared, job: LocalAction, cx: &mut App) {
+    {
+        let mut mb = m.borrow_mut();
+        if mb.action_busy {
+            return;
+        }
+        mb.action_busy = true;
+    }
+    m.borrow().views.notify(cx);
+    let m = m.clone();
+    cx.spawn(async move |cx| {
+        let (tx, rx) = async_channel::bounded(1);
+        let _ = std::thread::Builder::new().name("mandara-opencode-action".into()).spawn(move || {
+            let _ = tx.send_blocking(run_local_action(&job));
+        });
+        let _ = rx.recv().await;
+        cx.update(|cx| {
+            m.borrow_mut().action_busy = false;
+            poll(&m, true, cx);
+            let views = m.borrow().views.clone();
             views.notify(cx);
         });
     })
@@ -771,6 +1678,814 @@ fn limits_card(rows: &[(&Meter, &Row)], palette: &MandaraPalette) -> AnyElement 
         .into_any_element()
 }
 
+/// A session state's word, for eyebrows and status lines.
+fn state_word(state: SessState) -> &'static str {
+    match state {
+        SessState::Running => t("Running"),
+        SessState::Waiting => t("Waiting for you"),
+        SessState::Idle => t("Idle"),
+    }
+}
+
+/// The glyph a session state wears.
+fn state_icon(state: SessState) -> &'static str {
+    match state {
+        SessState::Running => "zap",
+        SessState::Waiting => "shield",
+        SessState::Idle => "check",
+    }
+}
+
+/// A session state's seat fill and ink.
+fn state_seat(state: SessState, outcome: Option<&str>, palette: &MandaraPalette) -> (Color, Color) {
+    match state {
+        SessState::Running => (palette.primary_container, readable(palette.primary, palette)),
+        SessState::Waiting => (palette.warning_amber.with_alpha(PILL_FILL_ALPHA), readable(palette.warning_amber, palette)),
+        SessState::Idle => {
+            if outcome == Some("succeeded") {
+                (palette.success_emerald.with_alpha(PILL_FILL_ALPHA), readable(palette.success_emerald, palette))
+            } else {
+                (palette.surface_container_high, palette.on_surface_variant)
+            }
+        }
+    }
+}
+
+/// A finished session's outcome as a word.
+fn outcome_word(outcome: &str) -> &'static str {
+    match outcome {
+        "succeeded" => t("Succeeded"),
+        "failed" => t("Failed"),
+        "interrupted" => t("Interrupted"),
+        _ => t("Idle"),
+    }
+}
+
+/// The status strip's headline for a session.
+fn session_headline(s: &SessionCard) -> SharedString {
+    match s.state {
+        SessState::Waiting => t("Permission needed").into(),
+        SessState::Running => t("Working").into(),
+        SessState::Idle => outcome_word(s.outcome.as_deref().unwrap_or("")).into(),
+    }
+}
+
+/// The status strip's supporting line: the step it is on, the permission
+/// it waits for, or how long it has been idle.
+fn session_sub(s: &SessionCard, now_ms: i64) -> String {
+    match s.state {
+        SessState::Waiting => match &s.permission {
+            Some(p) if !p.resource.is_empty() => tf("{action} · {resource}", &[("action", &p.action), ("resource", &p.resource)]),
+            Some(p) => p.action.clone(),
+            None => t("Waiting for you").to_string(),
+        },
+        SessState::Running => match &s.ctx {
+            Some(ctx) => tf("Step {n}", &[("n", &ctx.steps)]),
+            None => t("Working").to_string(),
+        },
+        SessState::Idle => {
+            let idle = panel_fx::duration_short(((now_ms - s.updated_ms).max(0)) / 1000);
+            tf("idle {span}", &[("span", &idle)])
+        }
+    }
+}
+
+/// Seconds for the big readout: the current busy spell while running, the
+/// wait while blocked, the whole runtime once done.
+fn elapsed_secs(s: &SessionCard, now_ms: i64) -> i64 {
+    match s.state {
+        SessState::Running => {
+            let start = if s.busy_ms > 0 { s.busy_ms } else { s.updated_ms };
+            (now_ms - start).max(0) / 1000
+        }
+        SessState::Waiting => (now_ms - s.updated_ms).max(0) / 1000,
+        SessState::Idle => (s.updated_ms - s.created_ms).max(0) / 1000,
+    }
+}
+
+/// The big readout's caption.
+fn elapsed_label(state: SessState) -> &'static str {
+    match state {
+        SessState::Running => t("Elapsed"),
+        SessState::Waiting => t("Waiting"),
+        SessState::Idle => t("Runtime"),
+    }
+}
+
+/// The eyebrow over a session: state, agent and project, as data.
+fn eyebrow_of(s: &SessionCard) -> String {
+    let mut parts: Vec<String> = vec![state_word(s.state).to_uppercase()];
+    if !s.agent.is_empty() {
+        parts.push(s.agent.to_uppercase());
+    }
+    if !s.project.is_empty() {
+        parts.push(s.project.to_uppercase());
+    }
+    parts.join(" · ")
+}
+
+/// A context bucket's display name: the known ids are translated, the
+/// rest read as the service named them.
+fn bucket_name(id: &str) -> String {
+    match id {
+        "files" => t("Files").to_string(),
+        "shell" => t("Shell").to_string(),
+        "chat" => t("Chat").to_string(),
+        "tools" => t("Tools").to_string(),
+        "system" => t("System").to_string(),
+        "reasoning" => t("Reasoning").to_string(),
+        "compaction" => t("Compaction").to_string(),
+        "skills" => t("Skills").to_string(),
+        "media" => t("Media").to_string(),
+        "mcp" => t("MCP").to_string(),
+        _ => {
+            let mut chars = id.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        }
+    }
+}
+
+/// The cost tile's amount and its two note lines: the estimate at list
+/// prices beside what was actually billed.
+fn cost_lines(s: &SessionCard) -> (String, String, String) {
+    let billed = fmt_money(s.billed);
+    let go = s.provider_id == "opencode-go";
+    match s.estimate {
+        Some(est) if s.free_model => (fmt_money(est), t("Free model").to_string(), tf("billed {amount}", &[("amount", &billed)])),
+        Some(est) if go && s.billed == 0.0 => (fmt_money(est), t("at list price").to_string(), tf("billed {amount} · Go included", &[("amount", &billed)])),
+        Some(est) => (fmt_money(est), t("at list price").to_string(), tf("billed {amount}", &[("amount", &billed)])),
+        None if go => (billed, t("Go included").to_string(), String::new()),
+        None => (billed, t("List price unknown").to_string(), String::new()),
+    }
+}
+
+/// A candle for opening a session's detail from a card or row (the
+/// three-argument form GPUI divs take; pill buttons take two below).
+fn open_handler(m: &Shared, id: &str) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static {
+    let m = m.clone();
+    let id = id.to_string();
+    move |_, _, cx| {
+        cx.stop_propagation();
+        open_session(&m, id.clone(), cx);
+    }
+}
+
+/// The overview's hero: the busiest live session, set large — its live
+/// state, context meter and a pill into its detail.
+fn session_hero(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Shared, reduced: bool) -> AnyElement {
+    // The hero is a tonal card in its state's container colour, text in
+    // the paired on-container ink (the running state's is the palette's
+    // primary container, as in the design).
+    let tonal = crate::components::tonal::Tonal::of(palette);
+    let (card_fill, ink_main, muted) = match s.state {
+        SessState::Running => (
+            palette.primary_container,
+            tonal.on_primary_container,
+            tonal.on_primary_container.with_alpha(crate::kit::alpha::SECONDARY_TEXT),
+        ),
+        SessState::Waiting => (palette.warning_amber.with_alpha(PILL_FILL_ALPHA), palette.on_surface, palette.on_surface_variant),
+        SessState::Idle => (palette.surface_container_low, palette.on_surface, palette.on_surface_variant),
+    };
+    let mut children: Vec<AnyElement> = vec![
+        div()
+            .h(px(SESS_EYEBROW_H))
+            .flex_none()
+            .row()
+            .items_center()
+            .gap(px(PILL_GAP))
+            .child(div().size(px(CHIP_DOT_PX)).flex_none().rounded_full().bg(ink_main.hsla()))
+            .child(div().min_w(px(0.0)).truncate().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(muted.hsla()).child(eyebrow_of(s)))
+            .into_any_element(),
+        div()
+            .h(px(SESS_TITLE_H))
+            .flex_none()
+            .row()
+            .items_center()
+            .child(div().min_w(px(0.0)).truncate().text_size(px(SESS_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(ink_main.hsla()).child(s.title.clone()))
+            .into_any_element(),
+        div()
+            .h(px(SESS_LIVE_H))
+            .flex_none()
+            .row()
+            .items_center()
+            .gap(px(PILL_GAP))
+            .child(if s.state == SessState::Running && !reduced {
+                spinning_refresh("ocg-spin-hero", PILL_GLYPH, ink_main)
+            } else {
+                icon(state_icon(s.state), PILL_GLYPH, ink_main).into_any_element()
+            })
+            .child(div().flex_none().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(ink_main.hsla()).child(session_headline(s)))
+            .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(muted.hsla()).child(session_sub(s, now_ms)))
+            .child(div().flex_none().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(muted.hsla()).child(fmt_clock(elapsed_secs(s, now_ms))))
+            .into_any_element(),
+    ];
+    if let Some(ctx) = &s.ctx {
+        let frac = ctx.frac();
+        children.push(
+            div()
+                .h(px(SESS_CTX_H))
+                .flex_none()
+                .row()
+                .items_center()
+                .justify_between()
+                .child(div().text_size(px(text::BODY_S)).text_color(muted.hsla()).child(t("Context")))
+                .child(div().font_features(tabular_nums()).text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(ink_main.hsla()).child(panel_fx::percent_text(frac)))
+                .into_any_element(),
+        );
+        children.push(meter_as(crate::components::ProgressDesign::Wavy, frac, SESS_METER_H, palette.primary, palette.primary, palette).into_any_element());
+    }
+    let cost = s.estimate.unwrap_or(s.billed);
+    children.push(
+        div()
+            .h(px(SESS_FACTS_H))
+            .flex_none()
+            .row()
+            .items_center()
+            .child(
+                div()
+                    .min_w(px(0.0))
+                    .truncate()
+                    .font_features(tabular_nums())
+                    .text_size(px(text::BODY_S))
+                    .text_color(muted.hsla())
+                    .child(tf(
+                        "{input} in · {output} out · {cost}",
+                        &[("input", &fmt_compact(s.tokens.input)), ("output", &fmt_compact(s.tokens.output)), ("cost", &fmt_money(cost))],
+                    )),
+            )
+            .into_any_element(),
+    );
+    let view_m = m.clone();
+    let view_id = s.id.clone();
+    children.push(
+        div()
+            .h(px(SESS_PILL_H))
+            .flex_none()
+            .row()
+            .items_center()
+            .child(pill_button(
+                SharedString::from(format!("ocg-view-{}", s.id)),
+                None,
+                t("View session"),
+                readable(palette.primary, palette),
+                palette,
+                move |_, cx| open_session(&view_m, view_id.clone(), cx),
+            ))
+            .into_any_element(),
+    );
+    tonal_card(card_fill, palette)
+        .id(SharedString::from(format!("ocg-hero-{}", s.id)))
+        .w_full()
+        .flex_none()
+        .p(px(CARD_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(CARD_GAP))
+        .cursor_pointer()
+        .children(children)
+        .on_click(open_handler(m, &s.id))
+        .into_any_element()
+}
+
+/// The hero session card's height, as rendered above.
+fn session_hero_h(s: &SessionCard) -> f32 {
+    let mut blocks = SESS_EYEBROW_H + SESS_TITLE_H + SESS_LIVE_H + SESS_FACTS_H + SESS_PILL_H;
+    let mut gaps = 4.0;
+    if s.ctx.is_some() {
+        blocks += SESS_CTX_H + SESS_METER_H;
+        gaps += 2.0;
+    }
+    CARD_PAD * 2.0 + blocks + gaps * CARD_GAP
+}
+
+/// One session in the grouped list: seat, title and state line, and a
+/// trailing badge or readout. Clicking opens its detail.
+fn session_row(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Shared) -> AnyElement {
+    let (fill, ink) = state_seat(s.state, s.outcome.as_deref(), palette);
+    let muted = palette.on_surface_variant;
+    let trailing: AnyElement = match s.state {
+        SessState::Waiting => status_pill("alert", t("Needs you"), palette.warning_amber, palette).into_any_element(),
+        SessState::Running => div()
+            .flex_none()
+            .font_features(tabular_nums())
+            .text_size(px(text::BODY_S))
+            .text_color(muted.hsla())
+            .child(fmt_clock(elapsed_secs(s, now_ms)))
+            .into_any_element(),
+        SessState::Idle => div()
+            .flex_none()
+            .font_features(tabular_nums())
+            .text_size(px(text::BODY_S))
+            .text_color(muted.hsla())
+            .child(match &s.ctx {
+                Some(ctx) => tf("{percent} ctx", &[("percent", &panel_fx::percent_text(ctx.frac()).to_string())]),
+                None => fmt_compact(s.tokens.input),
+            })
+            .into_any_element(),
+    };
+    div()
+        .id(SharedString::from(format!("ocg-row-{}", s.id)))
+        .h(px(ROW_H))
+        .flex_none()
+        .px(px(ROW_PAD_X))
+        .row()
+        .items_center()
+        .gap(px(ROW_GAP_X))
+        .cursor_pointer()
+        .child(seat(state_icon(s.state), ROW_SEAT, fill, ink))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .text_size(px(text::BODY))
+                        .line_height(px(ROW_TITLE_LINE))
+                        .font_weight(FontWeight::MEDIUM)
+                        .truncate()
+                        .text_color(palette.on_surface.hsla())
+                        .child(s.title.clone()),
+                )
+                .child(
+                    div()
+                        .font_features(tabular_nums())
+                        .text_size(px(text::BODY_S))
+                        .line_height(px(ROW_SUB_LINE))
+                        .truncate()
+                        .text_color(muted.hsla())
+                        .child(session_sub(s, now_ms)),
+                ),
+        )
+        .child(trailing)
+        .on_click(open_handler(m, &s.id))
+        .into_any_element()
+}
+
+/// A section eyebrow with an optional trailing count, over the grouped
+/// list and the plan card.
+fn section_head(label: &str, trailing: Option<String>, palette: &MandaraPalette) -> AnyElement {
+    div()
+        .h(px(SEC_HEAD_H))
+        .flex_none()
+        .row()
+        .items_center()
+        .justify_between()
+        .gap(px(CARD_GAP))
+        .child(div().flex_none().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(label.to_string()))
+        .when_some(trailing, |el, tail| {
+            el.child(div().flex_none().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(tail))
+        })
+        .into_any_element()
+}
+
+/// The plan's meters compressed into one card: a thin row per limit.
+fn plan_card(meters: &[Meter], palette: &MandaraPalette) -> AnyElement {
+    let accent = readable(palette.primary, palette);
+    tonal_card(palette.surface_container_low, palette)
+        .w_full()
+        .flex_none()
+        .p(px(PLAN_PAD))
+        .flex()
+        .flex_col()
+        .gap(px(PLAN_GAP))
+        .children(meters.iter().map(|limit| {
+            let tone = tone_of(limit, palette);
+            div()
+                .h(px(PLAN_ROW_H))
+                .flex_none()
+                .row()
+                .items_center()
+                .gap(px(CARD_GAP))
+                .child(div().w(px(PLAN_LABEL_W)).flex_none().truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(kind_label(limit.kind)))
+                .child(div().flex_1().min_w(px(0.0)).child(meter(limit.fraction(), ROW_METER_H, accent, tone, palette)))
+                .child(
+                    div()
+                        .w(px(PLAN_VALUE_W))
+                        .flex_none()
+                        .text_right()
+                        .font_features(tabular_nums())
+                        .text_size(px(text::BODY_S))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(tone.hsla())
+                        .child(ltr_isolate(&panel_fx::percent_text(limit.fraction()))),
+                )
+                .into_any_element()
+        }))
+        .into_any_element()
+}
+
+/// The compact plan card's height for `n` meters.
+fn plan_card_h(n: usize) -> f32 {
+    PLAN_PAD * 2.0 + n as f32 * PLAN_ROW_H + n.saturating_sub(1) as f32 * PLAN_GAP
+}
+
+/// A session's model as the identity line reads it.
+fn model_label(s: &SessionCard) -> String {
+    if s.provider_id.is_empty() || s.provider_id == "opencode-go" {
+        s.model_id.clone()
+    } else {
+        format!("{} · {}", s.model_id, s.provider_id)
+    }
+}
+
+/// The status strip's fill by state: quiet tonal, amber-tinted while a
+/// permission waits.
+fn strip_fill(s: &SessionCard, palette: &MandaraPalette) -> Color {
+    match s.state {
+        SessState::Waiting => palette.warning_amber.with_alpha(PILL_FILL_ALPHA),
+        _ => palette.surface_container_low,
+    }
+}
+
+/// A session's detail view, replacing the overview: back pill, identity,
+/// the live status strip, context, usage tiles with the cost tile, and
+/// the action pair. Returns the view and its exact height.
+fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Shared, reduced: bool) -> (AnyElement, f32) {
+    let muted = palette.on_surface_variant;
+    let (seat_fill, seat_ink) = state_seat(s.state, s.outcome.as_deref(), palette);
+    let mut blocks: Vec<(f32, AnyElement)> = Vec::new();
+
+    // Back row.
+    let back_m = m.clone();
+    blocks.push((
+        DETAIL_TOP_H,
+        div()
+            .h(px(DETAIL_TOP_H))
+            .flex_none()
+            .row()
+            .items_center()
+            .child(pill_button("ocg-back", Some("chevron-left"), t("Sessions"), readable(palette.primary, palette), palette, move |_, cx| close_session(&back_m, cx)))
+            .into_any_element(),
+    ));
+
+    // Identity.
+    let started = if s.created_ms > 0 {
+        let secs = ((now_ms - s.created_ms).max(0)) / 1000;
+        format!(" · {}", tf("started {span} ago", &[("span", &panel_fx::duration_short(secs))]))
+    } else {
+        String::new()
+    };
+    blocks.push((
+        DETAIL_SEAT,
+        div()
+            .h(px(DETAIL_SEAT))
+            .flex_none()
+            .row()
+            .items_center()
+            .gap(px(ROW_GAP_X))
+            .child(seat(state_icon(s.state), DETAIL_SEAT, seat_fill, seat_ink))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .min_h(px(0.0))
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .child(div().truncate().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(muted.hsla()).child(eyebrow_of(s)))
+                    .child(
+                        div()
+                            .text_size(px(SESS_TITLE_PX))
+                            .line_height(px(SESS_TITLE_H))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .truncate()
+                            .text_color(palette.on_surface.hsla())
+                            .child(s.title.clone()),
+                    )
+                    .child(div().truncate().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(muted.hsla()).child(format!("{}{started}", model_label(s)))),
+            )
+            .into_any_element(),
+    ));
+
+    // Live status strip: what it is doing, and for how long, set large.
+    blocks.push((
+        DETAIL_STRIP_H,
+        tonal_card(strip_fill(s, palette), palette)
+            .h(px(DETAIL_STRIP_H))
+            .flex_none()
+            .px(px(CARD_PAD))
+            .py(px(tokens::SM))
+            .flex()
+            .row()
+            .items_center()
+            .gap(px(ROW_GAP_X))
+            .child(if s.state == SessState::Running && !reduced {
+                div()
+                    .size(px(DETAIL_STRIP_SEAT))
+                    .flex_none()
+                    .rounded(px(crate::style::radius(SEAT_RADIUS)))
+                    .bg(palette.surface_container_high.hsla())
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(spinning_refresh("ocg-spin-strip", DETAIL_STRIP_SEAT * SEAT_GLYPH_SHARE, seat_ink))
+                    .into_any_element()
+            } else {
+                seat(state_icon(s.state), DETAIL_STRIP_SEAT, palette.surface_container_high, seat_ink).into_any_element()
+            })
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .flex()
+                    .flex_col()
+                    .child(div().truncate().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(session_headline(s)))
+                    .child(div().truncate().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(muted.hsla()).child(session_sub(s, now_ms))),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .flex_col()
+                    .items_end()
+                    .child(div().font_features(tabular_nums()).text_size(px(DETAIL_BIG_PX)).line_height(px(DETAIL_BIG_PX)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(fmt_clock(elapsed_secs(s, now_ms))))
+                    .child(div().text_size(px(text::LABEL)).text_color(muted.hsla()).child(elapsed_label(s.state))),
+            )
+            .into_any_element(),
+    ));
+
+    // Context block.
+    if let Some(ctx) = &s.ctx {
+        let mut inner: Vec<(f32, AnyElement)> = vec![(
+            SEC_HEAD_H,
+            div().h(px(SEC_HEAD_H)).flex_none().row().items_center().child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(muted.hsla()).child(t("Context"))).into_any_element(),
+        )];
+        let mut of = tf("{used} of {limit} tokens", &[("used", &fmt_compact(ctx.measured)), ("limit", &fmt_grouped(ctx.limit))]);
+        if ctx.trigger > 0 {
+            of.push_str(" · ");
+            of.push_str(&tf("Compaction at {n}", &[("n", &fmt_compact(ctx.trigger))]));
+            if ctx.compactions > 0 {
+                of.push_str(" · ");
+                of.push_str(&tf("{n} compactions", &[("n", &ctx.compactions)]));
+            }
+        }
+        inner.push((
+            DETAIL_PCT_H,
+            div()
+                .h(px(DETAIL_PCT_H))
+                .flex_none()
+                .row()
+                .items_center()
+                .gap(px(ROW_GAP_X))
+                .child(div().flex_none().font_features(tabular_nums()).text_size(px(DETAIL_PCT_PX)).line_height(px(DETAIL_PCT_H)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(panel_fx::percent_text(ctx.frac())))
+                .child(div().flex_1().min_w(px(0.0)).truncate().font_features(tabular_nums()).text_size(px(text::BODY_S)).line_height(px(ROW_TITLE_LINE)).text_color(muted.hsla()).child(of))
+                .into_any_element(),
+        ));
+        let mut meter_stack = div().relative().h(px(DETAIL_METER_H)).flex_none().child(meter_as(crate::components::ProgressDesign::Wavy, ctx.frac(), DETAIL_METER_H, readable(palette.primary, palette), palette.primary, palette));
+        if ctx.trigger > 0 && ctx.limit > 0 {
+            meter_stack = meter_stack.child(
+                div()
+                    .absolute()
+                    .left(gpui::relative((ctx.trigger as f32 / ctx.limit as f32).clamp(0.0, 1.0)))
+                    .top(px(-SEG_GAP))
+                    .w(px(TRIG_W))
+                    .h(px(DETAIL_METER_H + SEG_GAP * 2.0))
+                    .rounded_full()
+                    .bg(readable(palette.warning_amber, palette).hsla()),
+            );
+        }
+        inner.push((DETAIL_METER_H, meter_stack.into_any_element()));
+        if ctx.trigger > 0 {
+            inner.push((
+                DETAIL_TRIG_H,
+                div()
+                    .h(px(DETAIL_TRIG_H))
+                    .flex_none()
+                    .row()
+                    .justify_end()
+                    .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(muted.hsla()).child(tf("compaction {n}", &[("n", &fmt_compact(ctx.trigger))])))
+                    .into_any_element(),
+            ));
+        }
+        let total: i64 = ctx.buckets.iter().map(|b| b.1).sum();
+        if total > 0 {
+            const SEG_COLORS: [fn(&MandaraPalette) -> Color; 5] = [
+                |p| p.primary,
+                |p| p.tertiary,
+                |p| p.secondary,
+                |p| p.warning_amber,
+                |p| p.on_surface_variant,
+            ];
+            inner.push((
+                DETAIL_SEG_H,
+                div()
+                    .h(px(DETAIL_SEG_H))
+                    .flex_none()
+                    .row()
+                    .gap(px(SEG_GAP))
+                    .overflow_hidden()
+                    .children(ctx.buckets.iter().enumerate().map(|(i, (_, tokens))| {
+                        div()
+                            .w(gpui::relative((*tokens as f32 / total as f32).clamp(0.0, 1.0)))
+                            .min_w(px(SEG_GAP))
+                            .h_full()
+                            .rounded_full()
+                            .bg(readable(SEG_COLORS[i % SEG_COLORS.len()](palette), palette).hsla())
+                            .into_any_element()
+                    }))
+                    .into_any_element(),
+            ));
+            // The legend wraps four to a row at natural width: squeezing
+            // every bucket into one equal row ellipsizes the names away.
+            let indexed: Vec<(usize, &(String, i64))> = ctx.buckets.iter().enumerate().collect();
+            let legend_rows: Vec<AnyElement> = indexed
+                .chunks(4)
+                .map(|chunk| {
+                    div()
+                        .h(px(DETAIL_LEGEND_H))
+                        .flex_none()
+                        .row()
+                        .items_center()
+                        .gap(px(CARD_GAP))
+                        .children(chunk.iter().map(|(i, (name, tokens))| {
+                            let pct = ((*tokens as f32 / total as f32) * 100.0).round() as i64;
+                            div()
+                                .flex_none()
+                                .row()
+                                .items_center()
+                                .gap(px(tokens::XS))
+                                .child(div().size(px(LEGEND_DOT)).flex_none().rounded_full().bg(readable(SEG_COLORS[i % SEG_COLORS.len()](palette), palette).hsla()))
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .whitespace_nowrap()
+                                        .font_features(tabular_nums())
+                                        .text_size(px(text::LABEL))
+                                        .text_color(muted.hsla())
+                                        .child(tf("{name} {pct}%", &[("name", &bucket_name(name)), ("pct", &pct)])),
+                                )
+                                .into_any_element()
+                        }))
+                        .into_any_element()
+                })
+                .collect();
+            let legend_h = legend_rows.len() as f32 * DETAIL_LEGEND_H + legend_rows.len().saturating_sub(1) as f32 * CARD_GAP;
+            inner.push((
+                legend_h,
+                div().flex_none().flex().flex_col().gap(px(CARD_GAP)).children(legend_rows).into_any_element(),
+            ));
+        }
+        let inner_h: f32 = inner.iter().map(|(h, _)| *h).sum::<f32>() + (inner.len() - 1) as f32 * CARD_GAP;
+        blocks.push((
+            inner_h,
+            div().flex_none().flex().flex_col().gap(px(CARD_GAP)).children(inner.into_iter().map(|(_, el)| el)).into_any_element(),
+        ));
+    }
+
+    // Usage tiles.
+    let tiles: [(String, String); 4] = [
+        (t("Tokens in").to_string(), fmt_compact(s.tokens.input)),
+        (t("Output").to_string(), fmt_compact(s.tokens.output)),
+        (t("Reasoning").to_string(), fmt_compact(s.tokens.reasoning)),
+        (t("Cache read").to_string(), fmt_compact(s.tokens.cache_read)),
+    ];
+    let tile_row = |pair: &[(String, String)]| {
+        div()
+            .h(px(DETAIL_TILE_H))
+            .flex_none()
+            .row()
+            .gap(px(DETAIL_TILE_GAP))
+            .children(pair.iter().map(|(label, value)| {
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .rounded(px(crate::style::radius(tokens::LG)))
+                    .bg(palette.surface_container_low.hsla())
+                    .p(px(tokens::SM))
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .child(div().truncate().text_size(px(text::LABEL)).text_color(muted.hsla()).child(label.clone()))
+                    .child(div().truncate().font_features(tabular_nums()).text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(value.clone()))
+                    .into_any_element()
+            }))
+            .into_any_element()
+    };
+    let mut usage_inner: Vec<(f32, AnyElement)> = vec![
+        (
+            SEC_HEAD_H,
+            div().h(px(SEC_HEAD_H)).flex_none().row().items_center().child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(muted.hsla()).child(t("Usage"))).into_any_element(),
+        ),
+        (DETAIL_TILE_H, tile_row(&tiles[0..2])),
+        (DETAIL_TILE_H, tile_row(&tiles[2..4])),
+    ];
+    let (amount, note1, note2) = cost_lines(s);
+    usage_inner.push((
+        DETAIL_COST_H,
+        div()
+            .h(px(DETAIL_COST_H))
+            .flex_none()
+            .rounded(px(crate::style::radius(tokens::LG)))
+            .bg(palette.surface_container_high.hsla())
+            .px(px(ROW_GAP_X))
+            .row()
+            .items_center()
+            .justify_between()
+            .gap(px(CARD_GAP))
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .flex_col()
+                    .child(div().text_size(px(text::LABEL)).text_color(muted.hsla()).child(t("Estimated cost")))
+                    .child(div().font_features(tabular_nums()).text_size(px(DETAIL_BIG_PX)).line_height(px(DETAIL_BIG_PX)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(amount)),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .flex_col()
+                    .items_end()
+                    .child(div().text_size(px(text::BODY_S)).text_color(muted.hsla()).child(note1))
+                    .when(!note2.is_empty(), |el| el.child(div().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(muted.hsla()).child(note2))),
+            )
+            .into_any_element(),
+    ));
+    let mut meta_parts: Vec<String> = Vec::new();
+    if let Some(ctx) = &s.ctx {
+        meta_parts.push(tf("Step {n}", &[("n", &ctx.steps)]));
+    }
+    match s.state {
+        SessState::Idle => meta_parts.push(tf("idle {span}", &[("span", &panel_fx::duration_short(((now_ms - s.updated_ms).max(0)) / 1000))])),
+        _ => meta_parts.push(tf("busy {span}", &[("span", &panel_fx::duration_short(elapsed_secs(s, now_ms)))])),
+    }
+    usage_inner.push((
+        DETAIL_META_H,
+        div()
+            .h(px(DETAIL_META_H))
+            .flex_none()
+            .row()
+            .justify_center()
+            .child(div().truncate().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(muted.hsla()).child(meta_parts.join(" · ")))
+            .into_any_element(),
+    ));
+    let usage_h: f32 = usage_inner.iter().map(|(h, _)| *h).sum::<f32>() + (usage_inner.len() - 1) as f32 * CARD_GAP;
+    blocks.push((
+        usage_h,
+        div().flex_none().flex().flex_col().gap(px(CARD_GAP)).children(usage_inner.into_iter().map(|(_, el)| el)).into_any_element(),
+    ));
+
+    // Actions.
+    let mut actions: Vec<AnyElement> = Vec::new();
+    let primary_tint = readable(palette.primary, palette);
+    if s.state == SessState::Waiting {
+        if let Some(perm) = &s.permission {
+            let deny_m = m.clone();
+            let (sess, req) = (s.id.clone(), perm.id.clone());
+            actions.push(
+                pill_button("ocg-deny", Some("close"), t("Deny"), readable(palette.urgent_coral, palette), palette, move |_, cx| {
+                    run_action(&deny_m, LocalAction::Reply { session: sess.clone(), request: req.clone(), decision: "reject" }, cx)
+                })
+                .into_any_element(),
+            );
+            let allow_m = m.clone();
+            let (sess, req) = (s.id.clone(), perm.id.clone());
+            actions.push(
+                pill_button("ocg-allow", Some("check"), t("Allow once"), primary_tint, palette, move |_, cx| {
+                    run_action(&allow_m, LocalAction::Reply { session: sess.clone(), request: req.clone(), decision: "once" }, cx)
+                })
+                .into_any_element(),
+            );
+        }
+    } else {
+        if s.state == SessState::Running {
+            let stop_m = m.clone();
+            let sess = s.id.clone();
+            actions.push(
+                pill_button("ocg-interrupt", Some("stop"), t("Interrupt"), readable(palette.urgent_coral, palette), palette, move |_, cx| {
+                    run_action(&stop_m, LocalAction::Interrupt(sess.clone()), cx)
+                })
+                .into_any_element(),
+            );
+        }
+        actions.push(div().flex_1().min_w(px(0.0)).into_any_element());
+        let copy_id = s.id.clone();
+        actions.push(
+            pill_button("ocg-copy", Some("copy"), t("Copy session ID"), primary_tint, palette, move |_, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(copy_id.clone()));
+            })
+            .into_any_element(),
+        );
+    }
+    if !actions.is_empty() {
+        blocks.push((
+            DETAIL_ACTION_H,
+            div().h(px(DETAIL_ACTION_H)).flex_none().row().items_center().gap(px(CARD_GAP)).children(actions).into_any_element(),
+        ));
+    }
+
+    let height: f32 = blocks.iter().map(|(h, _)| *h).sum::<f32>() + (blocks.len() - 1) as f32 * DETAIL_GAP + DETAIL_SLACK;
+    (
+        div().flex_none().flex().flex_col().gap(px(DETAIL_GAP)).children(blocks.into_iter().map(|(_, el)| el)).into_any_element(),
+        height,
+    )
+}
+
 /// A quiet card above the content: why the last poll failed.
 fn note(message: String, palette: &MandaraPalette) -> AnyElement {
     let tint = readable(palette.urgent_coral, palette);
@@ -828,35 +2543,71 @@ impl View {
     fn render(&self, palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
         let m = &self.m;
         keep_alive(m, window, cx);
+        let reduced = cx.reduce_motion()
+            || crate::state::config(cx).read(cx).snapshot().motion.reduced(mandara_core::spring::system_reduced_motion());
         if self.p.progress() > 0.0 {
-            let (fresh, needs_key) = {
+            let (fresh, needs_key, local_stale) = {
                 let mb = m.borrow();
-                (mb.checked_at.is_some_and(|at| at.elapsed() < PANEL_FRESH), mb.needs_key)
+                (
+                    mb.checked_at.is_some_and(|at| at.elapsed() < PANEL_FRESH),
+                    mb.needs_key,
+                    mb.source_local && mb.error.is_none() && mb.checked_at.is_none_or(|at| at.elapsed() > PANEL_FRESH / 4),
+                )
             };
             // Opening the panel asks for current numbers, and for a key
             // saved in Studio since the last check; a panel that is already
-            // current costs no request. Refresh asks for them now.
+            // current costs no request. Refresh asks for them now. While
+            // open, local sessions re-poll a few times a minute so their
+            // state stays live; the cached snapshot keeps the panel
+            // filled (never a loading state) in between.
             let first = !std::mem::replace(&mut m.borrow_mut().opened, true);
             poll(m, first && (!fresh || needs_key), cx);
+            if local_stale {
+                poll(m, true, cx);
+            }
             let watch = m.borrow().close_watch.clone();
             if !watch.get() {
                 let closed = m.clone();
-                super::processes::on_panel_close(&self.p, &watch, cx, move |_| closed.borrow_mut().opened = false);
+                super::processes::on_panel_close(&self.p, &watch, cx, move |_| {
+                    let mut mb = closed.borrow_mut();
+                    mb.opened = false;
+                    mb.open_session = None;
+                    mb.nav_at = None;
+                });
             }
-            redraw_in(PANEL_TICK, window, cx);
+            let (live, animating) = {
+                let mb = m.borrow();
+                (
+                    mb.sessions.iter().any(|s| s.state != SessState::Idle),
+                    !reduced && mb.nav_at.is_some_and(|at| at.elapsed() < nav_dur()),
+                )
+            };
+            redraw_in(if animating { live_tick() / 60 } else if live { live_tick() } else { PANEL_TICK }, window, cx);
         }
         let now = now_unix();
+        let now_ms = now * 1000;
         // The label cache follows the tick, not the frame rate.
         {
             let mut mb = m.borrow_mut();
             mb.rows(now);
         }
         let mb = m.borrow();
-        let checked = mb.checked_at.map(|at| tf("checked {span} ago", &[("span", &panel_fx::duration_short(at.elapsed().as_secs() as i64))]));
+        let checked_secs = mb.checked_at.map(|at| at.elapsed().as_secs() as i64);
+        let checked = checked_secs.map(|secs| tf("checked {span} ago", &[("span", &panel_fx::duration_short(secs))]));
         let subtitle = if mb.needs_key {
             t("Add your key in Studio").to_string()
-        } else if mb.checked_at.is_none() || (mb.polling && mb.meters.is_empty()) {
+        } else if mb.checked_at.is_none() || (mb.polling && mb.meters.is_empty() && mb.sessions.is_empty()) {
             t("Checking…").to_string()
+        } else if mb.running() > 0 {
+            tf(
+                "{count} running · checked {span} ago",
+                &[("count", &mb.running()), ("span", &panel_fx::duration_short(checked_secs.unwrap_or(0)))],
+            )
+        } else if mb.waiting() > 0 {
+            tf(
+                "{count} waiting · checked {span} ago",
+                &[("count", &mb.waiting()), ("span", &panel_fx::duration_short(checked_secs.unwrap_or(0)))],
+            )
         } else {
             checked.unwrap_or_else(|| t("Checking…").to_string())
         };
@@ -867,19 +2618,54 @@ impl View {
                 .into_any_element()
         };
         let head = panel_header(subtitle, refresh, palette);
-        let (content, content_h) = if mb.meters.is_empty() {
-            let (glyph, title, hint) = if mb.needs_key {
-                ("key", t("Add your OpenCode Go key"), t("Studio → Plugins → OpenCode Go"))
-            } else if error.is_some() {
-                ("alert", t("The meters couldn't be read"), t("Press Refresh to try again"))
-            } else {
-                ("gauge", t("Reading your plan…"), t("The meters fill in as soon as opencode.ai answers"))
-            };
-            let card = tonal_card(palette.surface_container_low, palette).h(px(EMPTY_H)).flex_none().child(empty_state(glyph, title, hint, EMPTY_H, palette));
-            (card.into_any_element(), EMPTY_H)
-        } else {
-            // The limit closest to its ceiling leads; the others follow in
-            // one grouped card. Both keep every meter on screen.
+        let (content, content_h, is_detail) = if let Some(card) = mb.open() {
+            // A session's detail replaces the overview wholesale.
+            let (el, h) = detail_view(card, now_ms, palette, m, reduced);
+            (el, h, true)
+        } else if !mb.sessions.is_empty() {
+            // Live sessions lead: the busiest as the hero, the rest as a
+            // grouped list, the plan meters compressed below.
+            let mut blocks: Vec<(f32, AnyElement)> = Vec::new();
+            let hero_idx = mb
+                .sessions
+                .iter()
+                .position(|s| s.state == SessState::Running)
+                .or_else(|| mb.sessions.iter().position(|s| s.state == SessState::Waiting));
+            let rest: Vec<&SessionCard> = mb.sessions.iter().enumerate().filter(|(i, _)| Some(*i) != hero_idx).map(|(_, s)| s).collect();
+            if let Some(hi) = hero_idx {
+                blocks.push((session_hero_h(&mb.sessions[hi]), session_hero(&mb.sessions[hi], now_ms, palette, m, reduced)));
+            }
+            if !rest.is_empty() {
+                let trailing = (mb.waiting() > 0).then(|| tf("{count} waiting", &[("count", &mb.waiting())]));
+                blocks.push((SEC_HEAD_H, section_head(t("Needs attention · recent"), trailing, palette)));
+                let card = tonal_card(palette.surface_container_low, palette)
+                    .w_full()
+                    .flex_none()
+                    .p(px(GROUP_PAD))
+                    .flex()
+                    .flex_col()
+                    .gap(px(ROW_GAP))
+                    .children(rest.iter().map(|s| session_row(s, now_ms, palette, m)));
+                blocks.push((group_h(rest.len()), card.into_any_element()));
+            }
+            if !mb.meters.is_empty() {
+                let trailing = mb
+                    .limit(Kind::Rolling)
+                    .and_then(|meter| meter.resets_in(now))
+                    .filter(|secs| *secs > 0)
+                    .map(|secs| tf("Resets in {span}", &[("span", &panel_fx::duration_short(secs))]));
+                blocks.push((SEC_HEAD_H, section_head(t("Plan"), trailing, palette)));
+                blocks.push((plan_card_h(mb.meters.len()), plan_card(&mb.meters, palette)));
+            }
+            let height: f32 = blocks.iter().map(|(h, _)| *h).sum::<f32>() + blocks.len().saturating_sub(1) as f32 * GAP;
+            (
+                div().flex().flex_col().gap(px(GAP)).children(blocks.into_iter().map(|(_, el)| el)).into_any_element(),
+                height,
+                false,
+            )
+        } else if !mb.meters.is_empty() {
+            // No local sessions (the remote route, or a quiet machine):
+            // the meters keep the panel, largest limit first.
             let pairs: Vec<(&Meter, &Row)> = mb.meters.iter().zip(&mb.rows).collect();
             let hero = hero_index(&mb.meters).unwrap_or(0);
             let (hero_limit, hero_row) = pairs[hero];
@@ -890,28 +2676,60 @@ impl View {
                 column = column.child(limits_card(&rest, palette));
                 height += GAP + group_h(rest.len());
             }
-            (column.into_any_element(), height)
+            (column.into_any_element(), height, false)
+        } else if mb.source_local {
+            let card = tonal_card(palette.surface_container_low, palette)
+                .h(px(EMPTY_H))
+                .flex_none()
+                .child(empty_state("terminal", t("No sessions running"), t("Sessions appear here while OpenCode runs locally"), EMPTY_H, palette));
+            (card.into_any_element(), EMPTY_H, false)
+        } else {
+            let (glyph, title, hint) = if mb.needs_key {
+                ("key", t("Add your OpenCode Go key"), t("Studio → Plugins → OpenCode Go"))
+            } else if error.is_some() {
+                ("alert", t("The meters couldn't be read"), t("Press Refresh to try again"))
+            } else {
+                ("gauge", t("Reading your plan…"), t("The meters fill in as soon as opencode.ai answers"))
+            };
+            let card = tonal_card(palette.surface_container_low, palette).h(px(EMPTY_H)).flex_none().child(empty_state(glyph, title, hint, EMPTY_H, palette));
+            (card.into_any_element(), EMPTY_H, false)
         };
-        // A note only fits a panel that has cards to sit above.
-        let message = (!mb.meters.is_empty()).then_some(error).flatten();
+        // A note only fits a panel that has cards to sit above, and never
+        // crowds a session's detail.
+        let message = (!is_detail && (!mb.meters.is_empty() || !mb.sessions.is_empty())).then_some(error).flatten();
+        // The swap transition: the incoming body slides in from the
+        // direction it was opened from, fading as it settles.
+        let (nav_dx, nav_opacity) = if reduced {
+            (0.0, 1.0)
+        } else if let Some(at) = mb.nav_at {
+            let t = (at.elapsed().as_secs_f32() / nav_dur().as_secs_f32()).clamp(0.0, 1.0);
+            let eased = 1.0 - (1.0 - t).powi(3);
+            let dir = if mb.nav_to_detail { 1.0 } else { -1.0 };
+            ((1.0 - eased) * NAV_TRAVEL_PX * dir, eased)
+        } else {
+            (0.0, 1.0)
+        };
         drop(mb);
         let note_h = message.as_ref().map_or(0.0, |_| NOTE_H + GAP);
-        let height = PAD * 2.0 + HEADER_H + GAP + content_h + note_h;
+        let height = if is_detail { PAD * 2.0 + content_h } else { PAD * 2.0 + HEADER_H + GAP + content_h + note_h };
         if (f32::from(self.size_cell.get().height) - height).abs() > SIZE_EPSILON_PX {
             self.size_cell.set(size(px(PANEL_W), px(height)));
             m.borrow_mut().panel_h = Some(height);
         }
         let p = &self.p;
-        div()
-            .size_full()
-            .p(px(PAD))
-            .flex()
-            .flex_col()
-            .gap(px(GAP))
-            .child(reveal(p, 0, head))
-            .when_some(message, |el, line| el.child(reveal(p, 1, note(line, palette))))
-            .child(reveal(p, 2, content))
-            .into_any_element()
+        let body: AnyElement = if is_detail {
+            reveal(p, 0, content)
+        } else {
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(GAP))
+                .child(reveal(p, 0, head))
+                .when_some(message, |el, line| el.child(reveal(p, 1, note(line, palette))))
+                .child(reveal(p, 2, content))
+                .into_any_element()
+        };
+        div().size_full().p(px(PAD)).child(nav_wrap(body, nav_dx, nav_opacity)).into_any_element()
     }
 }
 
@@ -935,6 +2753,15 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &mut Window, cx: &mut App)
         return glyph.into_any_element();
     };
     let reading = mb.limit(kind).map(|meter| (panel_fx::percent_text(meter.fraction()), tone_of(meter, palette)));
+    // A live count rides along when sessions are busy: amber when one
+    // waits for the person, emerald while they merely run.
+    let live: Option<(Color, String)> = if mb.waiting() > 0 {
+        Some((readable(palette.warning_amber, palette), tf("{count} waiting", &[("count", &mb.waiting())])))
+    } else if mb.running() > 0 {
+        Some((readable(palette.success_emerald, palette), tf("{count} running", &[("count", &mb.running())])))
+    } else {
+        None
+    };
     match reading {
         Some((percent, tone)) => bar_chip::text_row(CHIP_GAP_PX)
             .child(glyph)
@@ -948,6 +2775,10 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &mut Window, cx: &mut App)
                     .text_color(tone.hsla())
                     .child(percent),
             )
+            .when_some(live, |el, (dot, label)| {
+                el.child(div().size(px(CHIP_DOT_PX)).flex_none().rounded_full().bg(dot.hsla()))
+                    .child(div().flex_none().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(muted.hsla()).child(label))
+            })
             .into_any_element(),
         None => glyph.into_any_element(),
     }
@@ -955,14 +2786,36 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &mut Window, cx: &mut App)
 
 // ── Commands ─────────────────────────────────────────────────────────────
 
-/// The meters, read once on this thread for a command that has no model.
+/// The sessions as command JSON: state, model, billed and estimated cost,
+/// and context use — the panel's numbers without the panel.
+fn sessions_status_json(sessions: &[SessionCard]) -> serde_json::Value {
+    json!(sessions.iter().map(|c| json!({
+        "id": c.id,
+        "title": c.title,
+        "agent": c.agent,
+        "model": { "provider_id": c.provider_id, "model_id": c.model_id },
+        "state": match c.state { SessState::Running => "running", SessState::Waiting => "waiting", SessState::Idle => "idle" },
+        "outcome": c.outcome,
+        "billed_usd": c.billed,
+        "estimated_usd": c.estimate,
+        "context_percent": c.ctx.as_ref().filter(|x| x.limit > 0).map(|x| x.measured as f64 * 100.0 / x.limit as f64),
+    })).collect::<Vec<_>>())
+}
+
+/// The meters and sessions, read once on this thread for a command that
+/// has no model.
 fn fetch_now() -> Output {
     let key = key();
     let (tx, rx) = async_channel::bounded(1);
     let _ = std::thread::Builder::new().name("mandara-opencode-go-cmd".into()).spawn(move || {
-        let reply = match poll_once(&key) {
-            Outcome::Meters(meters) => Ok(json!({ "meters": meters }).to_string()),
-            Outcome::KeyMissing => Ok(json!({ "needs_key": true, "meters": [] }).to_string()),
+        let reply = match poll_once_full(&key, true) {
+            Outcome::Snapshot(snapshot) => Ok(json!({
+                "source": if snapshot.local { "local" } else { "remote" },
+                "meters": snapshot.meters,
+                "sessions": sessions_status_json(&snapshot.sessions),
+            })
+            .to_string()),
+            Outcome::KeyMissing => Ok(json!({ "needs_key": true, "meters": [], "sessions": [] }).to_string()),
             Outcome::Unavailable(error) => Err(error),
             Outcome::Throttled(secs) => Err(tf("opencode.ai asked to wait {span} before checking again", &[("span", &panel_fx::duration_short(secs as i64))])),
         };
@@ -994,7 +2847,7 @@ pub fn register(r: &mut PluginRegistry) {
     );
     r.command(
         ID,
-        CommandSpec::new_output("opencode-go status", tk("The OpenCode Go meters, as last polled"), |_, cx| {
+        CommandSpec::new_output("opencode-go status", tk("OpenCode Go meters and live local sessions, as last polled"), |_, cx| {
             if let Some(m) = MODEL.with(|w| w.borrow().upgrade()) {
                 let mb = m.borrow();
                 if mb.checked_at.is_some_and(|at| at.elapsed() < mb.next_wait(live_settings(cx))) {
@@ -1027,6 +2880,10 @@ mod tests {
         Meter { kind, percent, exhausted: percent >= 100.0, resets_at: resets_in.map(|secs| now_unix() + secs) }
     }
 
+    fn meters_outcome(meters: Vec<Meter>) -> Outcome {
+        Outcome::Snapshot(Snapshot::meters_only(meters))
+    }
+
     fn base() -> Settings {
         Settings { refresh: Duration::from_secs(DEFAULT_REFRESH_SECS as u64), alert_poll: true, bar_limit: Some(Kind::Rolling) }
     }
@@ -1037,9 +2894,9 @@ mod tests {
     fn a_limit_near_its_ceiling_shortens_the_cycle() {
         let mut m = Model::new();
         let s = base();
-        m.absorb(Outcome::Meters(vec![meter(Kind::Rolling, 10.0, Some(3_600)), meter(Kind::Weekly, 40.0, Some(86_400))]), s);
+        m.absorb(meters_outcome(vec![meter(Kind::Rolling, 10.0, Some(3_600)), meter(Kind::Weekly, 40.0, Some(86_400))]), s);
         assert_eq!(m.cadence(s), Duration::from_secs(DEFAULT_REFRESH_SECS as u64), "normal use keeps the interval");
-        m.absorb(Outcome::Meters(vec![meter(Kind::Rolling, 10.0, Some(3_600)), meter(Kind::Weekly, 95.0, Some(86_400))]), s);
+        m.absorb(meters_outcome(vec![meter(Kind::Rolling, 10.0, Some(3_600)), meter(Kind::Weekly, 95.0, Some(86_400))]), s);
         assert_eq!(m.cadence(s), ALERT_EVERY, "a limit about to bite is worth polling sooner");
         let off = Settings { alert_poll: false, ..s };
         assert_eq!(m.cadence(off), s.refresh, "the setting turns that off");
@@ -1051,7 +2908,7 @@ mod tests {
     fn failures_back_off_and_a_good_answer_clears_it() {
         let mut m = Model::new();
         let s = base();
-        m.absorb(Outcome::Meters(Vec::new()), s);
+        m.absorb(meters_outcome(Vec::new()), s);
         assert_eq!(m.next_wait(s), s.refresh);
         m.absorb(Outcome::Unavailable("offline".into()), s);
         assert_eq!(m.next_wait(s), s.refresh * 2);
@@ -1064,7 +2921,7 @@ mod tests {
         m.absorb(Outcome::Throttled(7_200), s);
         assert_eq!(m.next_wait(s), MAX_BACKOFF, "the backoff still caps the wait");
         assert!(m.limited().is_some_and(|wait| wait.as_secs() > 7_000), "upstream's own wait is remembered");
-        m.absorb(Outcome::Meters(vec![meter(Kind::Rolling, 3.0, None)]), s);
+        m.absorb(meters_outcome(vec![meter(Kind::Rolling, 3.0, None)]), s);
         assert_eq!(m.next_wait(s), s.refresh);
         assert!(m.limited().is_none());
     }
@@ -1075,7 +2932,7 @@ mod tests {
     fn a_failure_keeps_the_numbers_and_a_missing_key_clears_them() {
         let mut m = Model::new();
         let s = base();
-        m.absorb(Outcome::Meters(vec![meter(Kind::Rolling, 12.0, Some(60))]), s);
+        m.absorb(meters_outcome(vec![meter(Kind::Rolling, 12.0, Some(60))]), s);
         m.absorb(Outcome::Unavailable("Couldn't reach opencode.ai".into()), s);
         assert_eq!(m.limit(Kind::Rolling).map(|w| w.percent), Some(12.0));
         assert_eq!(m.error.as_deref(), Some("Couldn't reach opencode.ai"));
@@ -1090,7 +2947,7 @@ mod tests {
     fn a_new_interval_re_polls_at_once() {
         let mut m = Model::new();
         let s = base();
-        m.absorb(Outcome::Meters(vec![meter(Kind::Rolling, 1.0, None)]), s);
+        m.absorb(meters_outcome(vec![meter(Kind::Rolling, 1.0, None)]), s);
         assert!(!m.due(s), "just polled");
         assert!(!m.due(Settings { bar_limit: Some(Kind::Weekly), ..s }), "the bar's own limit costs no request");
         assert!(m.due(Settings { refresh: Duration::from_secs(120), ..s }), "a shorter interval is a new cycle");
@@ -1150,5 +3007,121 @@ mod tests {
         let key = credential_key();
         assert_eq!(key.provider, Provider::OpencodeGo);
         assert_eq!(key.server, svc::API);
+    }
+
+    /// Estimates bill reasoning at the output rate and pick the price tier
+    /// for the context size reached.
+    #[test]
+    fn estimates_use_the_tier_for_the_context_size() {
+        let tiers = vec![
+            PriceTier { size: 0, input: 1.0, output: 2.0, cache_read: 0.1, cache_write: 0.5 },
+            PriceTier { size: 272_000, input: 2.0, output: 4.0, cache_read: 0.2, cache_write: 1.0 },
+        ];
+        let tokens = Tokens { input: 1_000, output: 100, reasoning: 50, cache_read: 10_000, cache_write: 100 };
+        let small = estimate_cost(&tokens, Some(&tiers), 1_000).expect("priced");
+        assert!((small - 0.00235).abs() < 1e-9, "base tier: {small}");
+        let large = estimate_cost(&tokens, Some(&tiers), 300_000).expect("priced");
+        assert!((large - 0.0047).abs() < 1e-9, "context tier: {large}");
+        assert_eq!(estimate_cost(&tokens, None, 0), None, "an unpriced model has no estimate");
+        let free = vec![PriceTier { size: 0, input: 0.0, output: 0.0, cache_read: 0.0, cache_write: 0.0 }];
+        assert_eq!(estimate_cost(&tokens, Some(&free), 0), Some(0.0), "a free model estimates at zero, not unknown");
+    }
+
+    /// The local limits route reads into the same meters as the remote one.
+    #[test]
+    fn local_limits_parse_to_meters() {
+        let value = json!({ "data": { "go": {
+            "rolling": { "percent": 23, "limited": false, "resetsAt": 1_900_000_000_000_i64 },
+            "weekly": { "percent": 41, "limited": false, "resetsAt": 1_900_100_000_000_i64 },
+            "monthly": { "percent": 100, "limited": true, "resetsAt": 1_901_000_000_000_i64 },
+        } } });
+        let meters = parse_limits_meters(&value);
+        assert_eq!(meters.len(), 3);
+        assert_eq!((meters[0].kind, meters[0].percent, meters[0].resets_at), (Kind::Rolling, 23.0, Some(1_900_000_000)));
+        assert!(meters[2].exhausted && meters[2].tight(), "limited means refusing");
+        assert!(parse_limits_meters(&json!({ "data": {} })).is_empty(), "no Go plan, no meters");
+    }
+
+    /// Prices from `/api/model` price a session's tokens.
+    #[test]
+    fn catalog_prices_estimate_a_session() {
+        let value = json!({ "data": [{ "providerID": "opencode-go", "modelID": "deepseek-v4.1-flash", "cost": [{ "input": 0.15, "output": 0.6, "cache": { "read": 0.003, "write": 0 } }] }] });
+        let prices = parse_prices(&value);
+        let tiers = prices.get(&("opencode-go".to_string(), "deepseek-v4.1-flash".to_string())).expect("priced model");
+        let tokens = Tokens { input: 550_045, output: 38_591, reasoning: 76_788, cache_read: 35_100_000, cache_write: 0 };
+        let est = estimate_cost(&tokens, Some(tiers), 612_400).expect("estimate");
+        assert!((est - 0.257_034).abs() < 1e-6, "got {est}");
+    }
+
+    /// A list-route session and its context usage parse into a card.
+    #[test]
+    fn sessions_and_context_parse_from_local_answers() {
+        let info = json!({
+            "id": "ses_test", "agent": "build", "title": "Refactor things", "cost": 0,
+            "model": { "id": "m1", "providerID": "opencode-go", "variant": "default" },
+            "tokens": { "input": 1000, "output": 100, "reasoning": 50, "cache": { "read": 2000, "write": 10 } },
+            "outcome": "succeeded",
+            "time": { "created": 1000.0, "updated": 2000.0, "busy": 1500.0 },
+            "location": { "directory": "/home/x/Projects/mandara-fork" },
+        });
+        let card = parse_session_value(&info).expect("a card");
+        assert_eq!((card.title.as_str(), card.project.as_str(), card.model_id.as_str()), ("Refactor things", "mandara-fork", "m1"));
+        assert_eq!((card.tokens.input, card.tokens.cache_read, card.billed), (1000, 2000, 0.0));
+
+        let ctx = parse_ctx(&json!({
+            "measured": 50, "window": { "measured": 50, "limit": 100, "compactionTrigger": 85 },
+            "compactionCount": 1,
+            "buckets": [{ "id": "chat", "tokens": 10 }, { "id": "files", "tokens": 30 }],
+            "steps": [{}, {}, {}],
+        }))
+        .expect("ctx");
+        assert_eq!((ctx.measured, ctx.limit, ctx.trigger, ctx.compactions, ctx.steps), (50, 100, 85, 1, 3));
+        assert_eq!(ctx.buckets[0].0, "files", "largest bucket first");
+        assert!((ctx.frac() - 0.5).abs() < f32::EPSILON);
+    }
+
+    /// The cache round-trips a card through JSON without a file.
+    #[test]
+    fn cached_sessions_round_trip() {
+        let card = SessionCard {
+            id: "ses_1".into(),
+            title: "Cached run".into(),
+            project: "mandara-fork".into(),
+            agent: "build".into(),
+            model_id: "m1".into(),
+            provider_id: "opencode-go".into(),
+            state: SessState::Running,
+            outcome: None,
+            tokens: Tokens { input: 10, output: 2, reasoning: 1, cache_read: 3, cache_write: 0 },
+            billed: 0.0,
+            created_ms: 1000,
+            updated_ms: 2000,
+            busy_ms: 1500,
+            permission: None,
+            ctx: None,
+            estimate: Some(0.26),
+            free_model: false,
+        };
+        let value = sessions_json(std::slice::from_ref(&card));
+        let back = parse_cached_session(&value[0]).expect("round trip");
+        assert_eq!((back.id.as_str(), back.title.as_str(), back.state), ("ses_1", "Cached run", SessState::Running));
+        assert_eq!(back.estimate, Some(0.26));
+    }
+
+    /// Money, counts and clocks read as the mockups promised.
+    #[test]
+    fn number_formats_read_as_expected() {
+        assert_eq!(fmt_money(0.0), "$0.00");
+        assert_eq!(fmt_money(0.004), "<$0.01");
+        assert_eq!(fmt_money(0.257), "$0.26");
+        assert_eq!(fmt_money(1234.6), "$1235");
+        assert_eq!(fmt_compact(950), "950");
+        assert_eq!(fmt_compact(12_000), "12k");
+        assert_eq!(fmt_compact(550_045), "550k");
+        assert_eq!(fmt_compact(35_100_000), "35.1M");
+        assert_eq!(fmt_grouped(1_048_576), "1,048,576");
+        assert_eq!(fmt_clock(42), "0:42");
+        assert_eq!(fmt_clock(761), "12:41");
+        assert_eq!(fmt_clock(3729), "1:02:09");
     }
 }

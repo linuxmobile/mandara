@@ -10,6 +10,15 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### New
 
+- **OpenCode Go shows your live sessions.** When OpenCode runs locally,
+  the panel leads with what your sessions are doing right now: the busiest
+  session as a hero card, the rest as a list — running, waiting for a
+  permission, or done. Click one and the panel becomes that session, with
+  a back button to return: its live state, how much of its context window
+  is used and by what, its tokens, and what it would cost at the model's
+  list prices beside what was actually billed. The bar chip gains a
+  running count, and the plan meters sit below, as before. Without a
+  local OpenCode service the panel falls back to the saved-key meters.
 - **Sections unfold instead of snapping open.** Studio's collapsible
   sections now grow and fold with the same spring morph as a bar panel,
   chevron turning as they go, and the sidebar groups, editors and

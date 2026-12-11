@@ -494,6 +494,7 @@ Allow above 100 %
 Allow fetching from GitHub to see your year
 Allow fetching rates to see today's prices
 Allow native packages
+Allow once
 Allow or deny this grant
 Allow reading Claude Code's local logs to see your tokens
 Allow this connection?
@@ -1039,6 +1040,7 @@ CSS
 Cache
 Cache age
 Cache limit
+Cache read
 Caches
 Caches & plugins
 Café murmur
@@ -1432,6 +1434,8 @@ Community plugins
 Compact
 Compact height
 Compact rows
+Compaction
+Compaction at {n}
 Compare with {n}
 Comparing generations…
 Compile a local shell command without executing it
@@ -1511,6 +1515,7 @@ Content
 Content follows the wheel, like a touchscreen
 Content follows your fingers
 Content trails its surface and settles a beat later
+Context
 Context kept
 Context menu
 Continue
@@ -1552,6 +1557,7 @@ Copy panel image
 Copy path
 Copy picked colors
 Copy report
+Copy session ID
 Copy text
 Copy text (Ctrl+T) reads this script
 Copy the first matching account's code (cleared from the clipboard after the timeout)
@@ -1639,6 +1645,7 @@ Couldn't open the file picker: {error}
 Couldn't open the photo: {error}
 Couldn't preview what else gets removed: {error}
 Couldn't preview what gets installed: {error}
+Couldn't reach GitHub
 Couldn't reach GitHub: {error}
 Couldn't reach lrclib.net
 Couldn't reach opencode.ai: {error}
@@ -2134,6 +2141,7 @@ Effect
 Effect strength
 Effects
 Eject
+Elapsed
 Eldritch
 Elevated
 Elevation tint
@@ -2220,6 +2228,7 @@ Esc
 Esc cancels and releases the agent
 Escape key
 Essentials
+Estimated cost
 Estimating…
 Ethernet
 Even when closing the lid doesn't suspend (docked, external monitor)
@@ -2642,6 +2651,7 @@ Frames per second
 Frappé
 Free
 Free and open: plugins are GitHub repositories tagged mandara-plugin. They run sandboxed — no files, network or system access unless they ask for commands.
+Free model
 Free this edge first; the catcher switches on once nothing else uses it.
 Free, on GitHub: no account, no review queue
 FreeBSD can't do this without ConsoleKit2
@@ -2784,6 +2794,7 @@ Glossy detailed icons based on Faenza, made for dark themes
 Glossy liquid blobs melting together
 Glow
 Go back to the wallpaper shown before
+Go included
 Go to {place} {n}
 Good
 Good afternoon
@@ -3263,6 +3274,8 @@ Interface
 Interface font
 Interface weight
 Internet
+Interrupt
+Interrupted
 Invalid PID
 Invalid character {char} in the secret
 Invalid declarations are skipped with a warning; see Validate below.
@@ -3589,6 +3602,7 @@ List minimized windows too (switching restores them)
 List name
 List name or id (empty: all lists)
 List plugins with origin and enablement
+List price unknown
 List the configured translation provider's languages
 List the motion presets, how each feels and which one is in use
 List the one-click looks: the built-in ones and yours
@@ -3756,6 +3770,7 @@ Lyrics
 Lyrics rows
 MAC
 MB
+MCP
 MEMORY
 MICROPHONE
 MKV survives a crash; MP4 plays everywhere; WebM holds AV1
@@ -4193,12 +4208,14 @@ Needs Super, Ctrl or Alt
 Needs a terminal (Studio → Applications)
 Needs a tray material
 Needs attention
+Needs attention · recent
 Needs no system access beyond drawing its own view
 Needs nvidia-smi
 Needs pacman-contrib
 Needs the Screen time plugin.
 Needs the Weather plugin's location
 Needs the commands permission
+Needs you
 Needs your password
 Needs {count} packages
 Neither GNOME Keyring's nor KWallet's PAM module is installed.
@@ -4483,6 +4500,7 @@ No saved connection "{name}"
 No saved networks
 No screen took the warmer colours. Run `mandara msg nightlight status` to see what Mandara found.
 No screenshots in {path} yet
+No sessions running
 No sessions yet
 No settings match “{query}”
 No shadow
@@ -4883,6 +4901,7 @@ Open, close or toggle the wallpaper picker
 Open-source cursors in the style of macOS, with the spinning wait wheel
 OpenAI-compatible
 OpenCode Go
+OpenCode Go meters and live local sessions, as last polled
 OpenCode rejected the API key
 Opened {path}
 Opened {terminal}: {command}
@@ -5076,6 +5095,7 @@ Permanently remove only files in the last reviewed cleanup manifest
 Permanently remove these files
 Permission denied on {socket}
 Permission denied: PID {pid} belongs to another user
+Permission needed
 Permissions
 Permissions come with the download
 Perpetual calendar
@@ -5165,6 +5185,7 @@ Place the clock
 Placed by the interface language: left, or right for right-to-left languages.
 Placeholder
 Placement
+Plan
 Plasma's secure locker controls this screen. Custom lock widgets are available with Mandara's native locker on supported compositors.
 Plate
 Plate corners
@@ -5511,6 +5532,7 @@ Ready to present
 Ready, with a warning
 Ready. Opening Mandara’s installer…
 Reapply preset
+Reasoning
 Rebuild
 Rebuild GRUB's menu, checked before it replaces the old one
 Rebuild the initramfs
@@ -5917,6 +5939,7 @@ Runs gsettings and gtk-update-icon-cache when they are installed
 Runs once after loading. Return an error to refuse to load.
 Runs sandboxed: no files, network or devices, with a time limit on every call
 Runs updates and the resource monitor; empty detects one
+Runtime
 Rust crate
 SD card
 SKIPPED TODAY
@@ -6196,6 +6219,8 @@ Service accounts belong to your distribution and are shown read-only.
 Services
 Session
 Session menu
+Sessions
+Sessions appear here while OpenCode runs locally
 Sessions before a long break
 Set
 Set DHCP or a static address; DNS servers comma-separated (applies on reconnect)
@@ -6666,6 +6691,7 @@ Status text
 Stay awake while media plays
 Stays for
 Step must be a number
+Step {n}
 Step {n} of {total}
 Stiffness
 Still image
@@ -6735,6 +6761,7 @@ Subscribe to a site or pick from tested starter feeds
 Subscribe to an ICS calendar (https / webcal URL, .ics file or folder)
 Subscribed to {feed}
 Subtle
+Succeeded
 Success
 Sun
 Sun glitter
@@ -6978,7 +7005,6 @@ The Lua configuration has a tokenization error.
 The Mediterranean horizon with waves and sun glitter
 The Nerd Fonts archive had no CaskaydiaCove Mono faces
 The OPML file
-The OpenCode Go meters, as last polled
 The Plymouth theme's folder and its .plymouth file have different names
 The QR code isn't a 2FA (otpauth://) code
 The Qur'an service's index is incomplete
@@ -7638,6 +7664,7 @@ Toggle the focused window onto a tag (`toggletag`)
 Toggles
 Toggles Wi-Fi, Bluetooth, power profiles and do-not-disturb
 Toggles for the sidebar
+Tokens in
 Tokyo Night
 Tomorrow
 Tonal
@@ -7652,6 +7679,7 @@ Too weak
 Took {time}
 Toolbar position
 Toolbar size
+Tools
 Top
 Top center
 Top edge
@@ -7969,6 +7997,7 @@ Uptime
 Uptime monitor
 Urgency
 Urgent
+Usage
 Usage fades after
 Usage tracking is off
 Use
@@ -8075,6 +8104,7 @@ Video of the focused window
 Video of the whole screen
 Videos play in your browser
 View as
+View session
 Views
 Vignette
 Virtual
@@ -8346,6 +8376,7 @@ With your approval each time: backs up and changes the boot menu and splash file
 With your password through Mandara Login (not autologin). Each keyring's password must be your login password.
 Without your own Reddit app, Mandara reads Reddit's public feeds: one request a minute, and no scores, comment counts or reply threads.
 Won't join automatically
+Working
 Working day ends
 Working day starts
 Working out the plan with your system…
@@ -8544,15 +8575,19 @@ app name (a regular expression)
 appearance
 approval token returned by the review
 archive, folder, https link or image, then options: --yes, --background RRGGBB, --accent RRGGBB, --spinner ring|dots|none, --scale 0.1–0.8, --position center|upper, --fill, --screen WxH, --menu WxH
+at list price
 auto (DHCP) or manual
 auto or a language code
 autostart entry id
 backup to {folder}: {error}
 bar style
+billed {amount}
+billed {amount} · Go included
 boot entry id (see `session boot-entries`) or firmware
 boot entry id, e.g. windows.conf
 built in
 built-in, a connector such as DP-1, or all
+busy {span}
 by {author}
 by {author} · v{version}
 by {author} · {stars} stars
@@ -8584,6 +8619,7 @@ command, e.g. systemctl --user restart pipewire
 commands separated by ;  e.g. notifications dnd on; pomodoro start
 comment or remove (your files), regenerate (Mandara's drop-in)
 community name
+compaction {n}
 connection name (default: the file name)
 connection name or UUID
 connection refused
@@ -8685,6 +8721,7 @@ https://… link to a .tar.gz, .tar.xz or .zip
 icon name or image path
 id must be a number (see `clipboard list`)
 id must be a number (see `window list`)
+idle {span}
 image file
 image, or AV1 video (.webm, .mkv, .ivf)
 in {time}
@@ -8911,6 +8948,7 @@ short or long (default: the one due, else short)
 slash command /{trigger}: unknown action {action} (use url:, mandara: or exec:)
 source:app template id
 start: screen, region or window; screen: a display name; mic: on, off or toggle
+started {span} ago
 starting
 status or empty
 stays loaded
@@ -9057,6 +9095,7 @@ your default
 {action} didn't work
 {action} failed ({call}): {error}
 {action} in {seconds} s
+{action} · {resource}
 {action} — press and hold
 {apps} already controls the colours of {outputs}. Quit it, and take it out of your startup, to use Mandara's night light.
 {app} crashed
@@ -9145,6 +9184,8 @@ your default
 {count} processes · PIDs {pids}{more}
 {count} ready to install
 {count} replies hidden
+{count} running
+{count} running · checked {span} ago
 {count} running · {checked}
 {count} s
 {count} selected
@@ -9161,6 +9202,8 @@ your default
 {count} updates
 {count} updates available
 {count} variants
+{count} waiting
+{count} waiting · checked {span} ago
 {count} wallpapers · {folder}
 {count} wallpapers, shown in the slideshow's order
 {days} d ago
@@ -9235,6 +9278,7 @@ your default
 {id} isn't a backup (see `boot status`)
 {id} · not installed
 {images} images · {volumes} volumes
+{input} in · {output} out · {cost}
 {kind} · 1 line
 {kind} · charging
 {kind} · {chars} chars
@@ -9272,10 +9316,12 @@ your default
 {name} isn't installed — Install & use adds it (package {package})
 {name} now points to another repository ({page}). Mandara doesn't follow moved plugins; install it again from its new home if you trust it.
 {name} won't be able to sign in any more. This can't be undone.
+{name} {pct}%
 {name} · changed
 {name} · on the desktop
 {n} accounts · {backend}
 {n} apps
+{n} compactions
 {n} conflicts, e.g. {first}
 {n} connected
 {n} day to weekend
@@ -9343,6 +9389,7 @@ your default
 {path}: {error}
 {pct}% · {state}
 {pct}% · {state} · {profile}
+{percent} ctx
 {percent}% a day
 {percent}% left
 {percent}% left — plug in now
@@ -9423,6 +9470,7 @@ your default
 {url} has no known checksum, so Mandara can't tell whether it is what its author published. Install it only from a source you trust; it is checked like any theme and nothing in it is run.
 {url} isn't pinned to a checksum, so Mandara can't vouch for it. Run the command again with {flag} to install it anyway.
 {used} / {total}
+{used} of {limit} tokens
 {used} of {total}
 {value} GiB
 {value} isn't a color: use hex like #1e1e2e
