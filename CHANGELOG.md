@@ -6,7 +6,7 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, Arabic font syncing, Stash reliability, Clipboard memory usage and click-paste, VPN switches crashing the shell, dock clicks bouncing between two windows, systemd-homed users missing from the login and lock screens, and GTK 3 apps ignoring Mandara's colours.
+Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, desktop clocks freezing while a minimized window sat on the workspace or seconds clocks standing still until the next minute when no wallpaper picture was loaded, Arabic font syncing, Stash reliability, Clipboard memory usage and click-paste, VPN switches crashing the shell, dock clicks bouncing between two windows, systemd-homed users missing from the login and lock screens, and GTK 3 apps ignoring Mandara's colours.
 
 ### New
 

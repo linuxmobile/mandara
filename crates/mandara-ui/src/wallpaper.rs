@@ -741,15 +741,23 @@ fn window_on(monitor: &str, cx: &App, covers: impl Fn(&mandara_compositor::Clien
     hub.clients.iter().any(|c| c.monitor == monitor && covers(c) && navigation.is_some_and(|n| n.contains_active(&c.tags)))
 }
 
+/// Whether client `c` covers its output: a tiled or fullscreen window
+/// that is actually shown. A minimized window covers nothing — counting
+/// it left the desktop "covered" (and its clocks unticked) for as long
+/// as a minimized window sat on the active workspace.
+fn covers(c: &mandara_compositor::ClientInfo) -> bool {
+    !c.minimized && (c.fullscreen || !c.floating)
+}
+
 /// No tiled or fullscreen window covers output `monitor`'s active
 /// workspace / tags (so the desktop, and its audio ring, can be seen).
 pub(crate) fn desktop_visible(monitor: &str, cx: &App) -> bool {
-    !window_on(monitor, cx, |c| c.fullscreen || !c.floating)
+    !window_on(monitor, cx, covers)
 }
 
 /// A fullscreen window is on output `monitor`'s active workspace / tags.
 pub(crate) fn fullscreen_on(monitor: &str, cx: &App) -> bool {
-    window_on(monitor, cx, |c| c.fullscreen)
+    window_on(monitor, cx, |c| !c.minimized && c.fullscreen)
 }
 
 /// A player is playing something with a title.
@@ -2976,6 +2984,19 @@ mod tests {
         cfg.desktop.widgets.hidden = true;
         assert!(!clock_visible(&cfg, Some("DP-1"), false, true));
         assert!(clock_visible(&cfg, Some("DP-1"), true, true));
+    }
+
+    #[test]
+    fn minimized_windows_do_not_cover_the_desktop() {
+        use mandara_compositor::ClientInfo;
+        let tiled = ClientInfo { floating: false, ..Default::default() };
+        assert!(covers(&tiled), "a shown tiled window covers the desktop");
+        assert!(covers(&ClientInfo { fullscreen: true, ..Default::default() }));
+        assert!(!covers(&ClientInfo { floating: true, ..Default::default() }), "a floating window does not");
+        // Minimized, a tiled or fullscreen window covers nothing: the
+        // desktop clocks keep ticking while it sits on the workspace.
+        assert!(!covers(&ClientInfo { minimized: true, ..tiled.clone() }));
+        assert!(!covers(&ClientInfo { minimized: true, fullscreen: true, ..Default::default() }));
     }
 
     #[test]

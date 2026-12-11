@@ -70,6 +70,8 @@ pub struct UmbrielWindow {
     pub output: String,
     pub floating: bool,
     pub fullscreen: bool,
+    /// Minimized: hidden, covering nothing. Older Umbriel omits it.
+    pub minimized: bool,
     pub x: Option<i32>,
     pub y: Option<i32>,
     pub w: Option<i32>,
@@ -151,7 +153,7 @@ impl UmbrielWindow {
             focused: focused == Some(self.id.as_str()),
             floating: self.floating,
             fullscreen: self.fullscreen,
-            minimized: false,
+            minimized: self.minimized,
             geometry: match (self.x, self.y, self.w, self.h) {
                 (Some(x), Some(y), Some(w), Some(h)) => Some((x, y, w, h)),
                 _ => None,
@@ -600,6 +602,15 @@ mod tests {
         assert!(mpv.fullscreen && mpv.geometry.is_none() && mpv.tags == vec![1] && mpv.monitor == "HDMI-A-1");
         assert!(all[1].floating);
         assert_eq!(focused_client(&wins, &ws).map(|c| c.title), Some("Docs".into()));
+    }
+
+    #[test]
+    fn minimized_windows_stay_minimized() {
+        // Umbriel reports `minimized` per window; older versions omit it.
+        let wins: Vec<UmbrielWindow> = serde_json::from_value(json!([{"id":"m1","workspace":"ws-1","app_id":"foot","title":"shell","minimized":true}])).unwrap();
+        assert!(clients(&wins, &workspaces())[0].minimized, "a minimized window does not cover its output");
+        let wins: Vec<UmbrielWindow> = serde_json::from_value(json!([{"id":"m1","workspace":"ws-1","app_id":"foot","title":"shell"}])).unwrap();
+        assert!(!clients(&wins, &workspaces())[0].minimized, "no field, not minimized");
     }
 
     #[test]
