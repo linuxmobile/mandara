@@ -110,7 +110,8 @@ pub fn coverage(hub: &Hub, monitor: &str) -> (bool, bool) {
     let mut covered = false;
     let mut fullscreen = false;
     for c in hub.clients.iter().filter(|c| c.monitor == monitor && !c.minimized) {
-        let visible = navigation.is_some_and(|n| n.contains_active(&c.tags));
+        let named_active = navigation.is_some_and(|n| n.active_ids().any(mandara_compositor::is_unnumbered));
+        let visible = navigation.is_some_and(|n| n.contains_active(&c.tags)) || (c.fullscreen && c.tags.is_empty() && !named_active);
         if !visible {
             continue;
         }

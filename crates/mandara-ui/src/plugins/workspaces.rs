@@ -907,7 +907,15 @@ fn shaped_strip(list: &[Pill], b: crate::bar::items::TagButtons, monitor: &Share
             .child(crate::shell::item_tile(&placed, fill, palette.surface_base, None));
         let button = match face(p, square) {
             Face::Icon(app) => button.child(app_icon(app, icon_px, fg, monochrome, palette)),
-            Face::Label if square => button.child(p.label.clone()),
+            Face::Label if square => {
+                use unicode_segmentation::UnicodeSegmentation as _;
+                button.child(SharedString::from(
+                    p.label
+                        .graphemes(true)
+                        .take(SHORT_NAME_CHARS)
+                        .collect::<String>(),
+                ))
+            }
             Face::Label => {
                 let mut button = button
                     .when(p.urgent, |el| el.child(icon("alert", URGENT_GLYPH_PX, fg)))

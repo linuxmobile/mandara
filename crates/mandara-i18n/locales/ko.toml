@@ -222,6 +222,7 @@
 "Reasoning" = "추론"
 "Recording indicator" = "녹화 표시"
 "Recording is off · the clipboard is unchanged" = "기록 꺼짐 · 클립보드가 변경되지 않음"
+"Hyprland has no workspace for this place" = "이 위치에 대한 Hyprland 작업 공간이 없습니다"
 "Refresh a task's activity without changing its progress" = "진행률을 변경하지 않고 작업 활동 새로 고침"
 "Refresh jobs" = "작업 새로고침"
 "Replies" = "답장"
