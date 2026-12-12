@@ -1,6 +1,6 @@
-//! Clock plugin: time · date in the bar; a panel with a large clock, a
-//! month calendar you can page through and the selected day's agenda
-//! ([`panel`]).
+//! Clock plugin: time · date in the bar; a panel with a compact clock
+//! header, a month calendar you can page through and the selected day's
+//! agenda ([`panel`]).
 //!
 //! Both views tick at the granularity they display: the bar on the next
 //! minute boundary (or second, with `bar.show_seconds`), the panel every

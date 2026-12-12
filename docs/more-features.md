@@ -132,8 +132,11 @@ entry or an unambiguous installed-app match can open the application.
 
 ## Calendar, time, and place
 
-The clock panel pairs the time and a page-a-day tile with a month you can page
-through. You can use the arrows, **Today**, the scroll wheel, a click on any
+The clock panel opens with a compact header: a page-a-day tile and the weekday
+of the day you have selected, with its week and day-of-year (or how far away
+it is), and the time at the end of the row. Picking another day updates the
+header to match it. Below it sits a month you can page through. You can use
+the arrows, **Today**, the scroll wheel, a click on any
 day, or the keyboard (arrows by day and week, Page Up / Down by month, Shift
 for a year, Home for today). Months slide in on a spring. Today is filled, the
 selected day is ringed, and weekends and the neighbouring months' days are set

@@ -143,7 +143,7 @@ impl DateTimeConfig {
         self.big_clock_pattern(clock_24h).into()
     }
 
-    /// Hours and minutes for big clocks (lock screen, clock panel): the
+    /// Hours and minutes for display clocks (lock screen, clock panel): the
     /// 24-hour and leading-zero switches, no seconds or AM/PM marker.
     pub fn big_clock_pattern(&self, clock_24h: bool) -> &'static str {
         if clock_24h {

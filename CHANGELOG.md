@@ -527,6 +527,11 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Improved
 
+- **The clock panel's header follows the day you picked.** It no longer
+  repeats the time at hero size across its own rows: the tile, weekday,
+  week and day-of-year now sit in one compact row beside a smaller ticking
+  clock, and picking a day updates all of them (with how far away it is),
+  so the calendar below gets the space.
 - **Window rules read as labelled lines.** Each rule is a fold: closed it shows
   its app and one line of what it does, open it shows the app id and title,
   then a **Match** list (layout, output, scratchpad windows, dialogs,

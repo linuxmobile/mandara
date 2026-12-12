@@ -1,6 +1,11 @@
-//! The clock panel: a hero with the time and today's date, a month
-//! calendar you can page through, and the agenda of the selected day.
+//! The clock panel: a compact header naming the selected day beside the
+//! ticking time, a month calendar you can page through, and the agenda
+//! of the selected day.
 //!
+//! - **Header:** one row — the selected day's tile, weekday and week /
+//!   day-of-year (or its distance from today), with the time at its end.
+//!   The bar already shows the time and date, so the header stays compact
+//!   and follows the selection instead of repeating today at hero size.
 //! - **Calendar:** a fixed six-week grid (so the panel keeps one height),
 //!   today filled with the accent, the selected day ringed, weekends and
 //!   the neighbouring months' days set apart, event dots in each
@@ -13,11 +18,11 @@
 //! - **Agenda:** today shows what's coming up; any other day lists its own
 //!   events, with the one in progress marked.
 //!
-//! Labels are cached against what they show (the minute, the month on
-//! screen, the calendars' generation), so a frame only lays out cached
-//! strings. The slide is the only animation and requests frames only while
-//! it moves; the panel ticks once a second while it is open and not at all
-//! when it is closed.
+//! Labels are cached against what they show (the minute, the selected
+//! day, the month on screen, the calendars' generation), so a frame only
+//! lays out cached strings. The slide is the only animation and requests
+//! frames only while it moves; the panel ticks once a second while it is
+//! open and not at all when it is closed.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -41,18 +46,19 @@ use super::{AGENDA_ROWS_RANGE, DEFAULT_AGENDA_ROWS, until_next_tick, week_start_
 use crate::bidi::Bidi as _;
 use crate::components::tonal::Tonal;
 use crate::fonts::{fonts, tabular_nums};
-use crate::icons::icon;
+use crate::icons::{dot, icon};
 use crate::kit::{reveal, text, tokens};
 use crate::plugins::panel_fx::{
-    SMALL_ICON_PX, TINT_FILL, TINT_HOVER, ViewSet, WASH_SOFT, alpha, pill_button, readable, redraw_in, rim, wash,
+    TINT_FILL, TINT_HOVER, ViewSet, WASH_SOFT, alpha, pill_button, readable, redraw_in, rim, wash,
 };
 use crate::style::ClipRounded as _;
 use crate::widgets::clock as fmt;
 
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped content
-// without dividers, one strong tone (the date tile) and the time as the
-// panel's one hero.
+// without dividers, and one strong tone (the selected day's tile). The
+// month grid is the panel's hero; the time sits at the header's end at
+// headline size because the bar already shows it.
 
 /// Panel width, padding and the gap between its blocks.
 pub(super) const PANEL_W_PX: f32 = 372.0;
@@ -64,16 +70,16 @@ const CARD_PAD_PX: f32 = tokens::LG;
 /// Nested blocks (the week column, agenda rows, the empty seat).
 const INNER_RADIUS_PX: f32 = 14.0;
 
-/// Hero: inner padding and the gap between its blocks, and the height of
-/// the supporting line under the time.
+/// Header: inner padding and the gap between the weekday and its meta line.
 const HERO_PAD_PX: f32 = tokens::LG;
-const HERO_GAP_PX: f32 = tokens::SM + 2.0;
-const HERO_SUB_LINE_PX: f32 = text::BODY_S + tokens::SM;
-/// The big clock, its line height, and where the seconds sit on its
+const HERO_GAP_PX: f32 = tokens::XS;
+/// The header clock, its line height, and where the seconds sit on its
 /// baseline.
-const BIG_TIME_PX: f32 = 40.0;
-const BIG_TIME_LINE_PX: f32 = 44.0;
-const SECONDS_BASELINE_PX: f32 = 7.0;
+const BIG_TIME_PX: f32 = text::HEADLINE;
+const BIG_TIME_LINE_PX: f32 = text::HEADLINE + tokens::XS;
+const SECONDS_BASELINE_PX: f32 = tokens::XS;
+/// The dot between the header's meta fragments.
+const META_DOT_PX: f32 = 3.0;
 /// Seconds and secondary text alpha.
 const MUTED_ALPHA: f32 = 0.7;
 
@@ -84,14 +90,9 @@ const TILE_MONTH_PX: f32 = 10.5;
 const TILE_DAY_PX: f32 = 28.0;
 const TILE_DAY_LINE_PX: f32 = 30.0;
 
-/// The week pill on the hero: height, side padding and gap to its glyph.
-const HERO_CHIP_H_PX: f32 = 24.0;
-const HERO_CHIP_PAD_PX: f32 = 9.0;
-const HERO_CHIP_ICON_GAP_PX: f32 = 5.0;
-
-/// Hero height: its padding and the gaps around the header row (as tall as
-/// the tile), the time and its supporting line.
-const HERO_H_PX: f32 = HERO_PAD_PX * 2.0 + TILE_PX + HERO_GAP_PX + BIG_TIME_LINE_PX + HERO_GAP_PX + HERO_SUB_LINE_PX;
+/// Header height: its padding and its one row, as tall as the tile (the
+/// weekday, meta line and clock all fit inside it).
+const HERO_H_PX: f32 = HERO_PAD_PX * 2.0 + TILE_PX;
 
 /// Month card: the title row, the navigation group, the weekday header
 /// and the gap above it.
@@ -375,34 +376,42 @@ impl Opts {
     }
 }
 
-/// The hero's labels (re-formatted once a minute, the seconds once a
-/// second).
+/// The header's labels (re-formatted once a minute or when the selected
+/// day changes, the seconds once a second). The tile, weekday and meta
+/// line name the selected day; the clock stays on now.
 #[derive(Default)]
 struct HeroText {
-    key: Option<(i64, Opts, &'static str)>,
+    key: Option<(i64, NaiveDate, NaiveDate, Opts, &'static str)>,
     hh_mm: SharedString,
     weekday: SharedString,
     tile_month: SharedString,
     tile_day: SharedString,
-    week: SharedString,
-    second_chip: SharedString,
-    second_icon: &'static str,
+    /// The meta line's fragments: week and day-of-year for today, the
+    /// distance from today and the week for any other day.
+    meta_first: SharedString,
+    meta_second: SharedString,
     seconds_key: Option<(i64, Opts)>,
     seconds: SharedString,
 }
 
 impl HeroText {
-    fn update(&mut self, now: &DateTime<Local>, o: Opts, big_clock: &'static str) {
-        let key = (fmt::local_stamp(now, false), o, big_clock);
+    fn update(&mut self, now: &DateTime<Local>, selected: NaiveDate, o: Opts, big_clock: &'static str) {
+        let today = now.date_naive();
+        let key = (fmt::local_stamp(now, false), selected, today, o, big_clock);
         if self.key != Some(key) {
             self.key = Some(key);
             self.hh_mm = o.num(&fmt::format_with(now, big_clock, "%H:%M"));
-            self.weekday = fmt::localized(now, "%A").into();
-            self.tile_month = fmt::localized(now, "%b").trim_end_matches('.').to_uppercase().into();
-            self.tile_day = o.num(&now.day().to_string());
-            self.week = o.num(&tf("Week {week}", &[("week", &now.iso_week().week())]));
-            self.second_chip = o.num(&tf("Day {n}", &[("n", &now.ordinal())]));
-            self.second_icon = "sun";
+            self.weekday = fmt::localized(&selected, "%A").into();
+            self.tile_month = fmt::localized(&selected, "%b").trim_end_matches('.').to_uppercase().into();
+            self.tile_day = o.num(&selected.day().to_string());
+            let week = o.num(&tf("Week {week}", &[("week", &selected.iso_week().week())]));
+            if selected == today {
+                self.meta_first = week;
+                self.meta_second = o.num(&tf("Day {n}", &[("n", &selected.ordinal())]));
+            } else {
+                self.meta_first = o.num(&days::relative_label(today, selected));
+                self.meta_second = week;
+            }
         }
         let skey = (now.timestamp(), o);
         if self.seconds_key != Some(skey) {
@@ -632,33 +641,12 @@ fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
     div().clipped_card_surface(crate::style::radius(CARD_RADIUS_PX), Fill(fill, None), rim(palette), palette)
 }
 
-/// A small tonal pill on the hero: glyph and a tabular label.
-fn hero_chip(icon_name: &'static str, label: SharedString, tint: Color, palette: &MandaraPalette) -> AnyElement {
-    div()
-        .h(px(HERO_CHIP_H_PX))
-        .px(px(HERO_CHIP_PAD_PX))
-        .flex_none()
-        .rounded_full()
-        .bg(palette.surface_container_high.hsla())
-        .row()
-        .items_center()
-        .gap(px(HERO_CHIP_ICON_GAP_PX))
-        .text_size(px(text::LABEL))
-        .font_features(tabular_nums())
-        .text_color(palette.on_surface_variant.hsla())
-        .whitespace_nowrap()
-        .child(icon(icon_name, SMALL_ICON_PX, tint))
-        .child(label)
-        .into_any_element()
-}
-
-/// The hero: today's date as a header (the page-a-day tile in the panel's one
-/// strong tone, the weekday, the week pill) over the large time and its
-/// day-of-year line.
+/// The header: one row as tall as the tile — the selected day's
+/// page-a-day tile in the panel's one strong tone, its weekday and meta
+/// line, and the ticking time at the end.
 fn hero(h: &HeroText, palette: &MandaraPalette, cx: &App) -> AnyElement {
     let f = fonts(cx);
     let display = f.display.clone();
-    let accent = readable(palette.primary, palette);
     let tonal = Tonal::of(palette);
     let muted = palette.on_surface_variant.with_alpha(MUTED_ALPHA).hsla();
     let tile = div()
@@ -699,16 +687,34 @@ fn hero(h: &HeroText, palette: &MandaraPalette, cx: &App) -> AnyElement {
         .child(
             div()
                 .pb(px(SECONDS_BASELINE_PX))
-                .text_size(px(text::TITLE))
+                .text_size(px(text::BODY_S))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(muted)
                 .child(h.seconds.clone()),
         );
+    // The meta line: each fragment keeps its own translated string, the
+    // dot is only a separator (as on the bar clock).
+    let meta_fragment = |label: SharedString| {
+        div()
+            .min_w(px(0.0))
+            .truncate()
+            .whitespace_nowrap()
+            .child(label)
+            .into_any_element()
+    };
+    let meta = div()
+        .row()
+        .items_center()
+        .gap(px(tokens::XS))
+        .min_w(px(0.0))
+        .font_features(tabular_nums())
+        .text_size(px(text::BODY_S))
+        .text_color(muted)
+        .child(meta_fragment(h.meta_first.clone()))
+        .child(dot(palette.on_surface_variant.with_alpha(MUTED_ALPHA), META_DOT_PX))
+        .child(meta_fragment(h.meta_second.clone()));
     tonal_card(palette.surface_container_low, palette)
         .p(px(HERO_PAD_PX))
-        .flex()
-        .flex_col()
-        .gap(px(HERO_GAP_PX))
         .child(
             div()
                 .row()
@@ -721,6 +727,7 @@ fn hero(h: &HeroText, palette: &MandaraPalette, cx: &App) -> AnyElement {
                         .min_w(px(0.0))
                         .flex()
                         .flex_col()
+                        .gap(px(HERO_GAP_PX))
                         .child(
                             div()
                                 .text_size(px(text::TITLE))
@@ -729,25 +736,12 @@ fn hero(h: &HeroText, palette: &MandaraPalette, cx: &App) -> AnyElement {
                                 .whitespace_nowrap()
                                 .truncate()
                                 .child(h.weekday.clone()),
-                        ),
+                        )
+                        .child(meta),
                 )
-                .child(hero_chip("calendar", h.week.clone(), accent, palette)),
-        )
-        // The time reads left to right in every language, but sits at the
-        // reading start of the card.
-        .child(div().flex().flex_col().cross_start().child(clock))
-        // The day of the year, in full: it is the longest line the hero shows.
-        .child(
-            div()
-                .h(px(HERO_SUB_LINE_PX))
-                .row()
-                .items_center()
-                .gap(px(tokens::XS))
-                .font_features(tabular_nums())
-                .text_size(px(text::BODY_S))
-                .text_color(muted)
-                .child(icon(h.second_icon, SMALL_ICON_PX, palette.on_surface_variant))
-                .child(div().min_w(px(0.0)).truncate().child(h.second_chip.clone())),
+                // The time reads left to right in every language; the row
+                // itself follows the reading direction, so it sits at the end.
+                .child(clock),
         )
         .into_any_element()
 }
@@ -1058,7 +1052,7 @@ pub(super) fn view(p: PanelCx, size_cell: Rc<Cell<Size<Pixels>>>, focus: FocusHa
         let big_clock = cfg.datetime.big_clock_pattern(cfg.general.clock_24h);
         let mut c = cache.borrow_mut();
         let c = &mut *c;
-        c.hero.update(&now, o, big_clock);
+        c.hero.update(&now, selected, o, big_clock);
         c.grid.update(view, o);
         c.dots.update(days::grid_start(view, o.week_start), &cfg, cx);
         c.agenda.update(&now, selected, o, &cfg, cx);
@@ -1101,6 +1095,29 @@ mod tests {
         assert_eq!(a.height(), CARD_PAD_PX * 2.0 + AGENDA_HEAD_PX + AGENDA_EMPTY_PX, "an empty day keeps one line");
         a.rows = (0..3).map(|_| AgendaRow { time: "".into(), sub: "".into(), title: "".into(), detail: "".into(), color: None, now: false }).collect();
         assert_eq!(a.height(), CARD_PAD_PX * 2.0 + AGENDA_HEAD_PX + AGENDA_ROW_PX * 3.0 + AGENDA_ROW_GAP_PX * 2.0);
+    }
+
+    #[test]
+    fn header_follows_the_selected_day() {
+        use chrono::TimeZone as _;
+        // Saturday 12 December 2026, 17:09 — the day in the screenshot.
+        let now = Local.with_ymd_and_hms(2026, 12, 12, 17, 9, 14).single().unwrap();
+        let today = NaiveDate::from_ymd_opt(2026, 12, 12).unwrap();
+        let picked = NaiveDate::from_ymd_opt(2026, 12, 25).unwrap();
+        let mut h = HeroText::default();
+        h.update(&now, picked, opts(), "%H:%M");
+        assert_eq!(h.tile_month.as_ref(), "DEC");
+        assert_eq!(h.tile_day.as_ref(), "25", "the tile numbers the picked day, not today");
+        assert_eq!(h.weekday.as_ref(), "Friday");
+        assert_eq!(h.meta_first.as_ref(), "In 13 days");
+        assert_eq!(h.meta_second.as_ref(), "Week 52");
+        assert_eq!(h.hh_mm.as_ref(), "17:09", "the clock itself stays on now");
+        // Back to today in the same minute: the cache must not keep Friday.
+        h.update(&now, today, opts(), "%H:%M");
+        assert_eq!(h.tile_day.as_ref(), "12");
+        assert_eq!(h.weekday.as_ref(), "Saturday");
+        assert_eq!(h.meta_first.as_ref(), "Week 50");
+        assert_eq!(h.meta_second.as_ref(), "Day 346");
     }
 
     #[test]
