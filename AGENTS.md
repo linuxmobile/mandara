@@ -639,6 +639,10 @@ person wrote it for another person.
   `BREAKING CHANGE:` footer for breaking changes. The release tooling reads
   them to pick each component's version bump (see
   [docs/releasing.md](docs/releasing.md)).
+- Write the body as bullets, at most five lines: what changed,
+  why where the diff cannot show it, and breaking changes or config
+  compatibility. No paragraphs narrating the diff, and no test log:
+  verification belongs in the pull request, not the message.
 - Commit when the task is finished, and commit by feature. A feature,
   fix or refactor is one commit with one subject naming the outcome,
   however many files it touches. Put the code, tests, docs,
