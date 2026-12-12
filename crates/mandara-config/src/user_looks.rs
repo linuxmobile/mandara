@@ -144,6 +144,11 @@ impl Delta {
             crate::profiles::set_path(&mut t, &path, Some(v));
         }
         for path in &self.unset {
+            // Never deleted: variant/path/color are required by the kind
+            // that remains; other kinds' fields are ignored when read.
+            if path == "theme.source" || path.starts_with("theme.source.") {
+                continue;
+            }
             crate::profiles::set_path(&mut t, path, None);
         }
         match Value::Table(t).try_into::<ShellConfig>() {
@@ -235,6 +240,8 @@ pub fn delta_over(parent: &LookDef, cfg: &ShellConfig) -> Delta {
         }
         unset.retain(|u| !u.starts_with("theme.source"));
     }
+    // kind replaces the source; its subfields are never unset (merge_into).
+    unset.retain(|u| !u.starts_with("theme.source."));
     if let Some(Value::Table(theme)) = settings.get("theme")
         && theme.is_empty()
     {
@@ -394,7 +401,8 @@ pub fn sanitize(look: &mut UserLook) {
         }
     }
     prune(&mut look.settings);
-    look.unset.retain(|p| owned(p));
+    // Theme-source subfields are replaced by kind, never unset (see `Delta::merge_into`).
+    look.unset.retain(|p| owned(p) && !p.starts_with("theme.source."));
     if let Some(w) = &mut look.widgets {
         w.retain(|w| portable_kind(&w.kind));
         for x in w.iter_mut() {

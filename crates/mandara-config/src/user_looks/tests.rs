@@ -174,3 +174,33 @@ fn export_leaves_out_anything_personal() {
     assert!(back.wallpaper_colors, "the wallpaper palette is kept as the flag");
     assert_eq!(back.widgets.map(|w| w.len()), Some(1));
 }
+
+#[test]
+fn a_look_unsetting_theme_source_subfields_still_applies_its_other_settings() {
+    // Regression (`Delta::merge_into`): unset theme.source leaves must not
+    // drop the delta's other settings.
+    let mut look = UserLook::child(corniche(), Delta::default(), &[], "");
+    look.wallpaper_colors = true;
+    look.unset = vec!["theme.source.seed".into(), "theme.source.variant".into()];
+    let mut typography = Table::new();
+    typography.insert("ui_font".into(), Value::String("Cairo".into()));
+    look.settings.insert("typography".into(), Value::Table(typography));
+    let mut cfg = ShellConfig::default();
+    cfg.wallpaper.path = Some(PathBuf::from("/tmp/wallpaper.png"));
+    let applied = look.apply(&cfg, LookOptions::default()).unwrap();
+    assert_eq!(applied.typography.ui_font, "Cairo", "the delta applied, not dropped");
+    assert!(matches!(applied.theme.source, mandara_theme::ThemeSource::Wallpaper { .. }));
+    // The same shape as a file parses.
+    let text = file("wallpaper_colors = true\nunset = [\"theme.source.seed\", \"theme.source.variant\"]\n[settings.typography]\nui_font = \"Cairo\"\n");
+    assert!(parse(&text).is_ok(), "{}", parse(&text).unwrap_err());
+}
+
+#[test]
+fn a_source_kind_change_does_not_unset_the_old_kinds_fields() {
+    let mut c = corniche().apply(&ShellConfig::default(), LookOptions::default());
+    c.theme.source = mandara_theme::ThemeSource::Preset { preset: mandara_theme::catalog::builtin()[0].id.clone() };
+    let Customized::Changed { delta, .. } = customized(&c, None) else { panic!() };
+    assert!(delta.unset.iter().all(|u| !u.starts_with("theme.source.")), "{:?}", delta.unset);
+    let again = corniche().apply_layered(&ShellConfig::default(), LookOptions::default(), Some(&delta), corniche().id);
+    assert!(matches!(again.theme.source, mandara_theme::ThemeSource::Preset { .. }));
+}

@@ -342,6 +342,10 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **Your own Looks with a wallpaper palette apply again.** A saved look
+  that unset the theme source's variant or seed made its whole set of
+  changes fail to apply (and the look disappeared from the gallery):
+  applying it now keeps every other setting it changed.
 - **Panels close when you move to another monitor.** Moving the pointer to
   another screen, or clicking a window there, now closes a panel opened on
   this one instead of leaving it open with the keyboard, so typing in the
