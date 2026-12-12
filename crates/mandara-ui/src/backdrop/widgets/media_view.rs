@@ -1,8 +1,8 @@
 //! What plays, painted on the desktop: a player card with the cover beside
 //! the track, a pocket player with an LCD, the cover cut to a shape per
-//! track, a tall side pill, and synced lyrics. Shown
-//! only while a player is loaded; the other faces' progress lines move
-//! only while music plays and the desktop shows.
+//! track, a tall side pill, and synced lyrics. With no player loaded
+//! every face keeps its shape around a placeholder track; the progress
+//! lines move only while music plays and the desktop shows.
 
 use chrono::{DateTime, Local};
 use mandara_config::desktop_widgets::{MediaLayout, MediaWidget, PlateShape, Tone};
@@ -13,6 +13,7 @@ use mandara_i18n::tk;
 use super::actions::Action;
 use super::frame::shape_of;
 use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, Picture, caps, face, fit, reads_rtl, style, tracked};
+use super::empty::{self, Empty};
 use super::lingo::Lingo;
 use super::MediaInfo;
 
@@ -139,9 +140,33 @@ fn cover(art: Option<&Picture>, x: f32, y: f32, s: f32, shape: Shape, turn: f32,
     }
 }
 
-/// A media widget at `now` (nothing while no player is loaded).
+/// A media widget at `now`. With no player loaded a placeholder track
+/// takes the real one's place: the face keeps the size and shape it has
+/// while something plays, its transport is not drawn and nothing in it
+/// ticks, so an idle player widget costs no repaints.
 pub fn media(w: &MediaWidget, m: Option<&MediaInfo>, now: &DateTime<Local>, l: &Lingo, k: f32, meas: &mut dyn Measure) -> Composition {
-    let Some(m) = m else { return Composition::default() };
+    let idle = m.is_none();
+    let placeholder;
+    let m = match m {
+        Some(m) => m,
+        None => {
+            placeholder = MediaInfo {
+                title: l.word(tk("Nothing playing")),
+                artist: l.word(tk("Play a track to see it here")),
+                playing: false,
+                position_ms: 0,
+                at_ms: now.timestamp_millis(),
+                rate: 1.0,
+                length_ms: 0,
+                live: false,
+                art: None,
+                lyrics: Vec::new(),
+                lyrics_loading: false,
+            };
+            &placeholder
+        }
+    };
+    let controls = w.controls && !idle;
     let s = within(w.size, ranges::MEDIA_SIZE_PX, ranges::MEDIA_SIZE_DEFAULT_PX) * k;
     let mut marks = Vec::new();
     let mut hits = Vec::new();
@@ -157,13 +182,13 @@ pub fn media(w: &MediaWidget, m: Option<&MediaInfo>, now: &DateTime<Local>, l: &
             let ink = if w.look.tone == Tone::Auto { InkRole::OnDark } else { InkRole::Fg };
             let pad = CARD_PAD * k;
             let badge = BADGE * k;
-            let row_w = if w.controls { (2.0 * BUTTON + BADGE + 2.0 * BUTTON_GAP) * k } else { 0.0 };
+            let row_w = if controls { (2.0 * BUTTON + BADGE + 2.0 * BUTTON_GAP) * k } else { 0.0 };
             let content_w = (CARD_TEXT_W * k).max(row_w);
             let fit_w = content_w - (EXT_ICON + EXT_GAP) * k;
             // Measured into a scratch vec so the card can grow to fit the stack.
             let mut scratch = Vec::new();
             let titles_h = titles(m, w, 0.0, 0.0, fit_w, k, ink, &mut scratch, meas);
-            let stack_h = 2.0 * pad + titles_h + if w.controls { GAP * k + badge } else { 0.0 };
+            let stack_h = 2.0 * pad + titles_h + if controls { GAP * k + badge } else { 0.0 };
             let card_h = s.max(stack_h);
             let cover_w = COVER_SHARE * card_h;
             let radius = CARD_RADIUS * k;
@@ -195,7 +220,7 @@ pub fn media(w: &MediaWidget, m: Option<&MediaInfo>, now: &DateTime<Local>, l: &
             marks.push(Mark::new(MarkKind::Icon { name: "external", x: ext_x, y: pad, size: ext }, ink).dim(face::DIM).flat());
             let hit = BUTTON * k;
             hits.push(Hit { rect: (ext_x + ext / 2.0 - hit / 2.0, pad + ext / 2.0 - hit / 2.0, hit, hit), action: Action::Panel(crate::plugins::media::ID.into()) });
-            if w.controls {
+            if controls {
                 card_transport(pane_x + pane_w / 2.0, card_h - pad - badge, k, m.playing, ink, &mut marks, &mut hits);
             }
         }
@@ -223,7 +248,7 @@ pub fn media(w: &MediaWidget, m: Option<&MediaInfo>, now: &DateTime<Local>, l: &
             marks.push(Mark::new(MarkKind::Text { text: time, style: big, x: lx + (lw - gw) / 2.0, y: ly + lh - gh - pad / 3.0, w: gw, h: gh }, InkRole::OnAccent).live());
             // The time's box is redrawn whole each second.
             marks.push(Mark::new(MarkKind::Rect { x: lx, y: ly + lh - gh - pad / 3.0, w: lw, h: gh, radius: 0.0, width: 0.0 }, InkRole::Fg).dim(0.0).live());
-            if w.controls {
+            if controls {
                 let b = BUTTON * k;
                 let total = 3.0 * b + 2.0 * BUTTON_GAP * k;
                 transport((bw - total) / 2.0, ly + lh + (bh - ly - lh - b) / 2.0, k, m.playing, &mut marks, &mut hits, InkRole::Accent, InkRole::OnAccent, InkRole::OnPlate);
@@ -237,7 +262,7 @@ pub fn media(w: &MediaWidget, m: Option<&MediaInfo>, now: &DateTime<Local>, l: &
             cover(m.art.as_ref(), 0.0, 0.0, s, shape, 0.0, &mut marks);
             let h = titles(m, w, 0.0, s + GAP * k, s, k, InkRole::Fg, &mut marks, meas);
             progress(m, now, 0.0, s + GAP * k * 1.5 + h, s, k, InkRole::Accent, &mut marks);
-            if w.controls {
+            if controls {
                 let b = BUTTON * k;
                 transport((s - 3.0 * b - 2.0 * BUTTON_GAP * k) / 2.0, s + GAP * k * 2.0 + h, k, m.playing, &mut marks, &mut hits, InkRole::Accent, InkRole::OnAccent, InkRole::Fg);
             }
@@ -253,7 +278,7 @@ pub fn media(w: &MediaWidget, m: Option<&MediaInfo>, now: &DateTime<Local>, l: &
             let (tw, th) = meas.measure(&text, &ts);
             // Written down the pill, read with the head turned right.
             marks.push(Mark::new(MarkKind::SideText { text, style: ts, x: (pw - th) / 2.0, y: pw * 1.05, w: th, h: tw, clockwise: true }, InkRole::OnPlate));
-            if w.controls {
+            if controls {
                 let b = pw * 0.7;
                 let y = ph - pw * 0.15 - b;
                 marks.push(Mark::new(MarkKind::Disc { c: (pw / 2.0, y + b / 2.0), r: b / 2.0 }, InkRole::Accent));
@@ -261,12 +286,24 @@ pub fn media(w: &MediaWidget, m: Option<&MediaInfo>, now: &DateTime<Local>, l: &
                 hits.push(Hit { rect: (0.0, y, pw, b), action: Action::Media("play-pause".into()) });
             }
         }
+        MediaLayout::Lyrics if idle => {
+            let mut c = empty::layout(&Empty::new("music", tk("Nothing playing"), tk("Play a track to see it here")), w.look.font, l, k, meas);
+            c.hits.push(Hit { rect: (0.0, 0.0, c.size.0, c.size.1), action: Action::Panel(crate::plugins::media::ID.into()) });
+            return c;
+        }
         MediaLayout::Lyrics => lyrics(w, m, now, l, k, &mut marks, meas),
     }
     if let Some(rect) = panel_hit {
         hits.push(Hit { rect, action: Action::Panel(crate::plugins::media::ID.into()) });
         // Buttons win over the cover's panel click.
         hits.rotate_right(1);
+    }
+    if idle {
+        // The placeholder's clock and progress line never move; live
+        // marks would repaint the widget every second for nothing.
+        for mark in &mut marks {
+            mark.live = false;
+        }
     }
     Composition::with_hits(marks, hits)
 }
@@ -307,10 +344,19 @@ mod tests {
     use chrono::TimeZone as _;
 
     #[test]
-    fn every_layout_lays_out_and_nothing_shows_without_a_player() {
+    fn every_layout_lays_out_and_a_placeholder_shows_without_a_player() {
         let now = Local.with_ymd_and_hms(2026, 3, 1, 14, 0, 0).unwrap();
         let l = Lingo::of(&Default::default(), false);
-        assert!(media(&MediaWidget::default(), None, &now, &l, 1.0, &mut Fixed).marks.is_empty());
+        // No player: every face keeps its size around the placeholder
+        // track, with no transport hits and nothing ticking.
+        for layout in [MediaLayout::Vinyl, MediaLayout::Device, MediaLayout::Shaped, MediaLayout::SidePill, MediaLayout::Lyrics] {
+            let c = media(&MediaWidget { layout, ..Default::default() }, None, &now, &l, 1.0, &mut Fixed);
+            assert!(c.size.0 > 50.0 && c.size.1 > 50.0, "{layout:?}: {:?}", c.size);
+            assert!(!c.hits.iter().any(|h| matches!(h.action, Action::Media(_))), "{layout:?}: no transport without a player");
+            assert!(c.marks.iter().all(|mk| !mk.live), "{layout:?}: the placeholder never ticks");
+        }
+        let c = media(&MediaWidget { layout: MediaLayout::Vinyl, ..Default::default() }, None, &now, &l, 1.0, &mut Fixed);
+        assert!(c.marks.iter().any(|mk| matches!(&mk.kind, MarkKind::Text { text, .. } if text == "Nothing playing")), "the placeholder names itself");
         let pic = Picture { key: 3, pixmap: std::sync::Arc::new(tiny_skia::Pixmap::new(16, 16).unwrap()) };
         let m = MediaInfo { title: "Corniche".into(), artist: "Demo".into(), playing: true, position_ms: 10_000, at_ms: now.timestamp_millis() - 2_000, rate: 1.0, length_ms: 60_000, live: false, art: Some(pic), lyrics: vec![(0, "one".into()), (11_000, "two".into()), (20_000, "three".into())], lyrics_loading: false };
         assert_eq!(position_ms(&m, &now), 12_000);

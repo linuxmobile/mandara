@@ -224,7 +224,7 @@ Every widget stays fully on screen and clear of the bar at any resolution. Widge
 
 ### Gallery previews
 
-The widget gallery fits each preview to its card and renders at your display's pixel density, with larger calendar miniatures. Media previews use a clearly labelled sample track and cover. They do not need a running player and do not read your listening history. Quick toggles and sliders show sample states. Your desktop itself still shows only real media and control states.
+The widget gallery fits each preview to its card and renders at your display's pixel density, with larger calendar miniatures. Media previews use a clearly labelled sample track and cover. They do not need a running player and do not read your listening history. Quick toggles and sliders show sample states. Your desktop itself still shows only real media and control states. A player widget with no player loaded keeps its face and size around a "Nothing playing" placeholder instead of disappearing, and a stats widget whose readings this machine has none of shows an empty state too.
 
 <table>
 <tr>

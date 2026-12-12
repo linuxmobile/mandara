@@ -4539,6 +4539,7 @@ No workflow runs yet
 No {what} to change here
 Node fields
 None
+None of the readings you picked are available on this machine
 Nord
 Normal
 Normal and critical
@@ -5168,6 +5169,7 @@ Play / pause
 Play a shell sound even while sounds are off
 Play a shell sound if sounds and that event are on (or any theme sound name)
 Play a sound for
+Play a track to see it here
 Play live wallpapers from folders you choose for it, with a renderer installed on your computer
 Play music or video in any MPRIS player
 Play one event's sound from a theme (the active one by default), even while sounds are off; answers with its length and level outline

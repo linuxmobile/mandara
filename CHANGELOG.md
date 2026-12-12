@@ -341,6 +341,14 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **Player and stats desktop widgets no longer vanish when they have
+  nothing to show.** With no player loaded, every player face — the
+  player card, pocket player, shaped cover, side pill and lyrics —
+  stays in place at its usual size around a Nothing playing
+  placeholder instead of disappearing from the desktop. A System stats
+  widget whose picked readings this machine cannot provide (a battery
+  tile on a desktop with no battery) shows its empty state too, like
+  the other widgets. Neither placeholder ticks or repaints while idle.
 - **No corner flares without a screen frame.** The edge bar's concave
   corner curves hung below the strip at the screen's sides even with the
   screen frame off: a little drip into the wallpaper at each end, gone only

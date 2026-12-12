@@ -295,7 +295,7 @@ fn graph_values(history: &[f32], measure: StatsMeasure) -> Vec<f32> {
 /// its history line under that. Time runs left to right in every
 /// language, like any chart. A measure with no reading leaves no card
 /// (no battery on a desktop, no CPU on the first sample); with none at
-/// all the composition is empty.
+/// all the widget shows its empty state instead of vanishing.
 pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m: &mut dyn Measure) -> Composition {
     let px = |v: f32| v * k;
     // The battery is an integer percent, written whole (its fraction
@@ -369,7 +369,7 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
         .collect();
     let n = cards.len();
     if n == 0 {
-        return Composition::default();
+        return empty::layout(&Empty::new("gauge", tk("System stats"), tk("None of the readings you picked are available on this machine")), w.look.font, l, k, m);
     }
     // The other readings, for a lone card's foot: glyph and figure, in
     // canonical order, the card's own measure left out.
@@ -806,15 +806,17 @@ mod tests {
         assert!(texts(&c).iter().any(|t| t == "Temperature") && texts(&c).iter().any(|t| t == "136°F"), "{:?}", texts(&c));
         assert_eq!(graphs(&c), 1);
         // No reading, no tile: a desktop has no battery, the first
-        // sample has no CPU, and with nothing read the group is empty.
+        // sample has no CPU, and with nothing read at all the widget
+        // shows its empty state instead of vanishing.
         let desk = stats(&StatsWidget::default(), &StatsInfo { battery: None, ..s.clone() }, &l(), Units::Metric, 1.0, &mut Fixed);
         assert_eq!(tile_rects(&desk).len(), 2);
         assert!(!texts(&desk).iter().any(|t| t == "Battery"));
         let first = stats(&StatsWidget::default(), &StatsInfo { cpu: None, ..s.clone() }, &l(), Units::Metric, 1.0, &mut Fixed);
         assert!(!texts(&first).iter().any(|t| t == "CPU load"), "no faked first CPU percent: {:?}", texts(&first));
         let none = stats(&StatsWidget::default(), &StatsInfo::default(), &l(), Units::Metric, 1.0, &mut Fixed);
-        assert_eq!(none.size, (0.0, 0.0));
-        assert!(none.marks.is_empty());
+        assert!(none.size.0 > 0.0 && none.size.1 > 0.0, "no readings at all still shows the widget: {:?}", none.size);
+        assert!(texts(&none).iter().any(|t| t == "System stats"), "{:?}", texts(&none));
+        assert!(none.marks.iter().any(|mk| matches!(&mk.kind, MarkKind::Icon { name: "gauge", .. })), "the empty state's glyph");
         // Right to left the row mirrors and each badge flips to the
         // reading start (the tile's right).
         let rtl = Lingo::of(&Default::default(), true);
