@@ -10040,7 +10040,6 @@
 "logind didn't answer" = "logind haikujibu"
 "the monitor didn't answer" = "kichunguzi hakikujibu"
 "{count} displays" = "Vionyesho {count}"
-
 # ── Wallpaper transitions ──
 "A wave rises from the bottom and washes the new image in" = "Wimbi hupanda kutoka chini na kuleta picha mpya"
 "A wave spreads from the pointer or the centre" = "Wimbi huenea kutoka kwa kiashiria au katikati"
@@ -10059,10 +10058,8 @@
 "The outline is drawn first, then the image fills in" = "Muhtasari huchorwa kwanza, kisha picha hujazwa"
 "The wallpaper changes instantly" = "Mandhari hubadilika papo hapo"
 "Tide" = "Kujaa"
-
 "No rules yet" = "Bado hakuna sheria"
 "Every app follows the settings above until you add one." = "Kila programu hufuata mipangilio iliyo juu hadi uongeze sheria."
-
 # ── Studio · Privacy page ─────────────────────────────────────
 "Privacy at a glance" = "Faragha kwa mtazamo mmoja"
 "Mandara shows when an app uses your microphone, camera or screen. It never hears or sees the content." = "Mandara huonyesha wakati programu inatumia maikrofoni, kamera au skrini yako. Kamwe haisikii wala haioni maudhui."
@@ -10075,7 +10072,6 @@
 "Only that an app has it open, never what it sees." = "Ni kwamba programu imeifungua tu, kamwe si kile inachokiona."
 "Only that an app is sharing or recording it, never the picture." = "Ni kwamba programu inaishiriki au inarekodi tu, kamwe si picha."
 "Ignore lists are matched locally and stay on this computer." = "Orodha za kupuuza hulinganishwa kwenye kifaa hiki na hazitoki kwenye kompyuta hii."
-
 # ── Studio · Users page ───────────────────────────────────────
 "Everyone" = "Kila mtu"
 "Account care" = "Utunzaji wa akaunti"
@@ -10094,7 +10090,6 @@
 "Date and weather pills" = "Vidonge vya tarehe na hali ya hewa"
 "Dial card" = "Kadi ya uso wa saa"
 "Two-tone hands" = "Mikono ya rangi mbili"
-
 # ── Countdown tiles ───────────────────────────────────────
 "Minutes left" = "Dakika zilizobaki"
 "Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four" = "Dakika zilizobaki leo, siku hadi mwisho wa wiki, mwezi na mwaka — chagua moja, mbili au nne zote"
@@ -10110,7 +10105,6 @@
 "Percent under the time" = "Asilimia chini ya saa"
 "Percent shows" = "Asilimia inaonyesha"
 "Stadium" = "Uwanja"
-
 # — widget-removal additions —
 "Clocks, weather and more, right on your wallpaper" = "Saa, hali ya hewa, na mengine, moja kwa moja kwenye mandhari yako"
 "Desktop cards" = "Kadi za eneo-kazi"
@@ -10160,7 +10154,6 @@
 "Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the classic stacked-digits clock" = "Saa kubwa kwenye eneo la kazi: piga za analogi na za kuki, matrix ya nukta, visanduku vya tarakimu, HUD iliyoinama na saa ya kawaida ya tarakimu zilizopangwa"
 "Render the desktop canvas (wallpaper, clock) to a PNG" = "Toa mandhari ya eneo la kazi (mandhari, saa) kama PNG"
 "Models for copying text from screenshots. From Hugging Face, all Apache-2.0." = "Miundo ya kunakili maandishi kutoka kwenye picha za skrini. Kutoka Hugging Face, yote Apache-2.0."
-
 # Calendar accounts: Google, CalDAV, vdir
 "Access stays read-only; the refresh token is kept in your keyring." = "Ufikiaji unabaki wa kusoma tu; tokeni ya refresh huhifadhiwa kwenye pete yako ya funguo."
 "Add a CalDAV account (save its app password in Studio: Date, time & location)" = "Ongeza akaunti ya CalDAV (hifadhi nenosiri lake la programu katika Studio: Tarehe, saa na mahali)"
@@ -10239,3 +10232,9 @@
 "https://…/calendar.ics or a .ics file" = "https://…/calendar.ics au faili ya .ics"
 "iCloud" = "iCloud"
 "not a calendar folder" = "si folda ya kalenda"
+"Current password" = "Nenosiri la sasa"
+"Enter the current password" = "Weka nenosiri la sasa"
+"The current password is wrong" = "Nenosiri la sasa si sahihi"
+"The password changed, but the keyring still opens with the old one: {error}" = "Nenosiri limebadilika, lakini keyring bado inafunguka kwa la zamani: {error}"
+"Their home is managed by systemd-homed: it needs their current password too." = "Nyumbani kwake kunasimamiwa na systemd-homed: inahitaji pia nenosiri lake la sasa."
+"Your home is managed by systemd-homed: enter your current password too." = "Nyumbani kwako kunasimamiwa na systemd-homed: weka pia nenosiri lako la sasa."

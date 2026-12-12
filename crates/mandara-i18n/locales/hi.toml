@@ -10355,7 +10355,6 @@
 "logind didn't answer" = "logind ने उत्तर नहीं दिया"
 "the monitor didn't answer" = "मॉनिटर ने उत्तर नहीं दिया"
 "{count} displays" = "{count} डिस्प्ले"
-
 # ── Wallpaper transitions ──
 "A wave rises from the bottom and washes the new image in" = "नीचे से एक लहर उठकर नई छवि ले आती है"
 "A wave spreads from the pointer or the centre" = "पॉइंटर या केंद्र से एक लहर फैलती है"
@@ -10374,10 +10373,8 @@
 "The outline is drawn first, then the image fills in" = "पहले रूपरेखा खींची जाती है, फिर चित्र भर जाता है"
 "The wallpaper changes instantly" = "वॉलपेपर तुरंत बदल जाता है"
 "Tide" = "ज्वार"
-
 "No rules yet" = "अभी कोई नियम नहीं"
 "Every app follows the settings above until you add one." = "जब तक आप एक नियम न जोड़ें, हर ऐप ऊपर की सेटिंग्स का पालन करता है।"
-
 # ── Studio · Privacy page ─────────────────────────────────────
 "Privacy at a glance" = "एक नज़र में निजता"
 "Mandara shows when an app uses your microphone, camera or screen. It never hears or sees the content." = "मंदारा दिखाता है कि कोई ऐप आपका माइक्रोफ़ोन, कैमरा या स्क्रीन कब इस्तेमाल कर रहा है। यह कभी सामग्री न सुनता है न देखता है।"
@@ -10390,7 +10387,6 @@
 "Only that an app has it open, never what it sees." = "केवल यह कि किसी ऐप ने इसे खोला है, कभी यह नहीं कि वह क्या देखता है।"
 "Only that an app is sharing or recording it, never the picture." = "केवल यह कि कोई ऐप इसे साझा या रिकॉर्ड कर रहा है, कभी तस्वीर नहीं।"
 "Ignore lists are matched locally and stay on this computer." = "अनदेखा सूचियाँ स्थानीय रूप से मिलाई जाती हैं और इसी कंप्यूटर पर रहती हैं।"
-
 # ── Studio · Users page ───────────────────────────────────────
 "Everyone" = "सभी"
 "Account care" = "खाता देखभाल"
@@ -10409,7 +10405,6 @@
 "Date and weather pills" = "दिनांक और मौसम पिल"
 "Dial card" = "डायल कार्ड"
 "Two-tone hands" = "दो रंग की सुइयाँ"
-
 # ── Countdown tiles ───────────────────────────────────────
 "Minutes left" = "मिनट शेष"
 "Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four" = "आज के शेष मिनट, सप्ताहांत, महीने और साल के बाकी दिन — एक, दो या चारों टाइल चुनें"
@@ -10425,7 +10420,6 @@
 "Percent under the time" = "समय के नीचे प्रतिशत"
 "Percent shows" = "प्रतिशत दिखाता है"
 "Stadium" = "स्टेडियम"
-
 # — widget-removal additions —
 "Clocks, weather and more, right on your wallpaper" = "घड़ियाँ, मौसम और बहुत कुछ, सीधे आपके वॉलपेपर पर"
 "Desktop cards" = "डेस्कटॉप कार्ड"
@@ -10475,7 +10469,6 @@
 "Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the classic stacked-digits clock" = "डेस्कटॉप पर बड़ी घड़ियाँ: एनालॉग और कुकी डायल, डॉट मैट्रिक्स, अंक बॉक्स, एक तिरछा HUD और स्टैक्ड अंकों वाली क्लासिक घड़ी"
 "Render the desktop canvas (wallpaper, clock) to a PNG" = "डेस्कटॉप कैनवास (वॉलपेपर, घड़ी) को PNG में बदलें"
 "Models for copying text from screenshots. From Hugging Face, all Apache-2.0." = "स्क्रीनशॉट से टेक्स्ट कॉपी करने के मॉडल। Hugging Face से, सभी Apache-2.0।"
-
 # Calendar accounts: Google, CalDAV, vdir
 "Access stays read-only; the refresh token is kept in your keyring." = "एक्सेस केवल-पढ़ने योग्य रहता है; रिफ्रेश टोकन आपकी कीरिंग में रखा जाता है।"
 "Add a CalDAV account (save its app password in Studio: Date, time & location)" = "CalDAV खाता जोड़ें (इसका ऐप पासवर्ड Studio: दिनांक, समय और स्थान में सहेजें)"
@@ -10554,3 +10547,9 @@
 "https://…/calendar.ics or a .ics file" = "https://…/calendar.ics या .ics फ़ाइल"
 "iCloud" = "iCloud"
 "not a calendar folder" = "कैलेंडर फ़ोल्डर नहीं है"
+"Current password" = "वर्तमान पासवर्ड"
+"Enter the current password" = "वर्तमान पासवर्ड दर्ज करें"
+"The current password is wrong" = "वर्तमान पासवर्ड गलत है"
+"The password changed, but the keyring still opens with the old one: {error}" = "पासवर्ड बदल गया, लेकिन कीरिंग अब भी पुराने से खुलती है: {error}"
+"Their home is managed by systemd-homed: it needs their current password too." = "उनका होम systemd-homed प्रबंधित करता है: उनका वर्तमान पासवर्ड भी चाहिए।"
+"Your home is managed by systemd-homed: enter your current password too." = "आपका होम systemd-homed प्रबंधित करता है: अपना वर्तमान पासवर्ड भी दर्ज करें।"

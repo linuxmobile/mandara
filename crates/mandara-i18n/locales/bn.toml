@@ -10113,7 +10113,6 @@
 "logind didn't answer" = "logind সাড়া দেয়নি"
 "the monitor didn't answer" = "মনিটর সাড়া দেয়নি"
 "{count} displays" = "{count} ডিসপ্লে"
-
 # ── Wallpaper transitions ──
 "A wave rises from the bottom and washes the new image in" = "নিচ থেকে একটি ঢেউ উঠে নতুন ছবি ভাসিয়ে আনে"
 "A wave spreads from the pointer or the centre" = "পয়েন্টার বা কেন্দ্র থেকে একটি ঢেউ ছড়িয়ে পড়ে"
@@ -10132,10 +10131,8 @@
 "The outline is drawn first, then the image fills in" = "আগে রূপরেখা আঁকা হয়, তারপর ছবি ভরে ওঠে"
 "The wallpaper changes instantly" = "ওয়ালপেপার সঙ্গে সঙ্গে বদলে যায়"
 "Tide" = "জোয়ার"
-
 "No rules yet" = "এখনও কোনো নিয়ম নেই"
 "Every app follows the settings above until you add one." = "একটি নিয়ম যোগ না করা পর্যন্ত প্রতিটি অ্যাপ উপরের সেটিংস মেনে চলে।"
-
 # ── Studio · Privacy page ─────────────────────────────────────
 "Privacy at a glance" = "এক নজরে গোপনীয়তা"
 "Mandara shows when an app uses your microphone, camera or screen. It never hears or sees the content." = "মন্দরা দেখায় কখন কোনো অ্যাপ আপনার মাইক্রোফোন, ক্যামেরা বা স্ক্রিন ব্যবহার করছে। এটি কখনোই বিষয়বস্তু শোনে বা দেখে না।"
@@ -10148,7 +10145,6 @@
 "Only that an app has it open, never what it sees." = "কেবল যে কোনো অ্যাপ এটি খুলেছে, কখনোই যা দেখে তা নয়।"
 "Only that an app is sharing or recording it, never the picture." = "কেবল যে কোনো অ্যাপ এটি শেয়ার বা রেকর্ড করছে, কখনোই ছবিটি নয়।"
 "Ignore lists are matched locally and stay on this computer." = "উপেক্ষা তালিকাগুলো স্থানীয়ভাবে মেলানো হয় এবং এই কম্পিউটারেই থাকে।"
-
 # ── Studio · Users page ───────────────────────────────────────
 "Everyone" = "সবাই"
 "Account care" = "অ্যাকাউন্ট যত্ন"
@@ -10167,7 +10163,6 @@
 "Date and weather pills" = "তারিখ ও আবহাওয়ার পিল"
 "Dial card" = "ডায়াল কার্ড"
 "Two-tone hands" = "দুই রঙের কাঁটা"
-
 # ── Countdown tiles ───────────────────────────────────────
 "Minutes left" = "মিনিট বাকি"
 "Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four" = "আজকের অবশিষ্ট মিনিট, সপ্তাহান্ত, মাস ও বছরের বাকি দিন — একটি, দুটি বা চারটি টাইল বেছে নিন"
@@ -10183,7 +10178,6 @@
 "Percent under the time" = "সময়ের নিচে শতাংশ"
 "Percent shows" = "শতাংশ দেখায়"
 "Stadium" = "স্টেডিয়াম"
-
 # — widget-removal additions —
 "Clocks, weather and more, right on your wallpaper" = "ঘড়ি, আবহাওয়া ও আরও, সরাসরি আপনার ওয়ালপেপারে"
 "Desktop cards" = "ডেস্কটপ কার্ড"
@@ -10234,7 +10228,6 @@
 "Render the desktop canvas (wallpaper, clock) to a PNG" = "ডেস্কটপ ক্যানভাস (ওয়ালপেপার, ঘড়ি) PNG হিসেবে রেন্ডার করুন"
 "Models for copying text from screenshots. From Hugging Face, all Apache-2.0." = "স্ক্রিনশট থেকে টেক্সট কপি করার মডেল। Hugging Face থেকে, সবই Apache-2.0।"
 "Downloadable models (OCR) and whether they're installed" = "ডাউনলোডযোগ্য মডেল (OCR) এবং সেগুলো ইনস্টল আছে কি না"
-
 # Calendar accounts: Google, CalDAV, vdir
 "Access stays read-only; the refresh token is kept in your keyring." = "অ্যাক্সেস শুধু-পড়ার থাকে; রিফ্রেশ টোকেন আপনার কিরিংয়ে রাখা হয়।"
 "Add a CalDAV account (save its app password in Studio: Date, time & location)" = "একটি CalDAV অ্যাকাউন্ট যোগ করুন (এর অ্যাপ পাসওয়ার্ড স্টুডিও: তারিখ, সময় ও অবস্থানে সংরক্ষণ করুন)"
@@ -10313,3 +10306,9 @@
 "https://…/calendar.ics or a .ics file" = "https://…/calendar.ics অথবা .ics ফাইল"
 "iCloud" = "iCloud"
 "not a calendar folder" = "ক্যালেন্ডার ফোল্ডার নয়"
+"Current password" = "বর্তমান পাসওয়ার্ড"
+"Enter the current password" = "বর্তমান পাসওয়ার্ড লিখুন"
+"The current password is wrong" = "বর্তমান পাসওয়ার্ডটি ভুল"
+"The password changed, but the keyring still opens with the old one: {error}" = "পাসওয়ার্ড বদলেছে, কিন্তু কীরিং এখনও পুরোনোটি দিয়ে খোলে: {error}"
+"Their home is managed by systemd-homed: it needs their current password too." = "তাদের হোম systemd-homed পরিচালনা করে: তাদের বর্তমান পাসওয়ার্ডও লাগবে।"
+"Your home is managed by systemd-homed: enter your current password too." = "আপনার হোম systemd-homed পরিচালনা করে: আপনার বর্তমান পাসওয়ার্ডও লিখুন।"

@@ -10041,7 +10041,6 @@
 "logind didn't answer" = "logind స్పందించలేదు"
 "the monitor didn't answer" = "మానిటర్ స్పందించలేదు"
 "{count} displays" = "{count} డిస్‌ప్లేలు"
-
 # ── Wallpaper transitions ──
 "A wave rises from the bottom and washes the new image in" = "కింది అంచు నుండి అల లేచి కొత్త చిత్రాన్ని తెస్తుంది"
 "A wave spreads from the pointer or the centre" = "పాయింటర్ లేదా మధ్య నుండి ఒక అల వ్యాపిస్తుంది"
@@ -10060,10 +10059,8 @@
 "The outline is drawn first, then the image fills in" = "ముందుగా రూపురేఖ గీయబడుతుంది, ఆ తర్వాత చిత్రం నిండుతుంది"
 "The wallpaper changes instantly" = "వాల్‌పేపర్ వెంటనే మారుతుంది"
 "Tide" = "ఉప్పెన"
-
 "No rules yet" = "ఇంకా నియమాలు లేవు"
 "Every app follows the settings above until you add one." = "మీరు ఒకటి జోడించే వరకు ప్రతి యాప్ పైన ఉన్న సెట్టింగ్స్ను అనుసరిస్తుంది."
-
 # ── Studio · Privacy page ─────────────────────────────────────
 "Privacy at a glance" = "ఒక చూపులో గోప్యత"
 "Mandara shows when an app uses your microphone, camera or screen. It never hears or sees the content." = "మందారా మీ మైక్రోఫోన్, కెమెరా లేదా స్క్రీన్‌ను యాప్ ఉపయోగించినప్పుడు చూపిస్తుంది. ఇది ఎప్పుడూ కంటెంట్‌ను వినదు లేదా చూడదు."
@@ -10076,7 +10073,6 @@
 "Only that an app has it open, never what it sees." = "యాప్ దాన్ని తెరిచింది అనేది మాత్రమే, అది చూసేది ఎప్పుడూ కాదు."
 "Only that an app is sharing or recording it, never the picture." = "యాప్ దాన్ని పంచుతోంది లేదా రికార్డ్ చేస్తోంది అనేది మాత్రమే, చిత్రం ఎప్పుడూ కాదు."
 "Ignore lists are matched locally and stay on this computer." = "నిర్లక్ష్య జాబితాలు స్థానికంగా సరిపోల్చబడతాయి మరియు ఈ కంప్యూటర్‌లోనే ఉంటాయి."
-
 # ── Studio · Users page ───────────────────────────────────────
 "Everyone" = "అందరూ"
 "Account care" = "ఖాతా సంరక్షణ"
@@ -10095,7 +10091,6 @@
 "Date and weather pills" = "తేదీ మరియు వాతావరణ పిల్స్"
 "Dial card" = "డయల్ కార్డ్"
 "Two-tone hands" = "రెండు రంగుల ముళ్ళు"
-
 # ── Countdown tiles ───────────────────────────────────────
 "Minutes left" = "మిగిలిన నిమిషాలు"
 "Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four" = "ఈ రోజు మిగిలిన నిమిషాలు, వారాంతం, నెల మరియు సంవత్సరానికి మిగిలిన రోజులు — ఒకటి, రెండు లేదా నాలుగు టైళ్లను ఎంచుకోండి"
@@ -10111,7 +10106,6 @@
 "Percent under the time" = "సమయం కింద శాతం"
 "Percent shows" = "శాతం చూపుతుంది"
 "Stadium" = "స్టేడియం"
-
 # — widget-removal additions —
 "Clocks, weather and more, right on your wallpaper" = "గడియారాలు, వాతావరణం మరెన్నో, నేరుగా మీ వాల్‌పేపర్‌పై"
 "Desktop cards" = "డెస్క్‌టాప్ కార్డులు"
@@ -10161,7 +10155,6 @@
 "Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the classic stacked-digits clock" = "డెస్క్‌టాప్‌పై పెద్ద గడియారాలు: అనలాగ్ మరియు కుకీ డయల్‌లు, డాట్ మ్యాట్రిక్స్, అంకె పెట్టెలు, ఒక వంపు HUD మరియు పేర్చిన అంకెల క్లాసిక్ గడియారం"
 "Render the desktop canvas (wallpaper, clock) to a PNG" = "డెస్క్‌టాప్ కాన్వాస్ (వాల్‌పేపర్, గడియారం)ను PNGగా రెండర్ చేయండి"
 "Models for copying text from screenshots. From Hugging Face, all Apache-2.0." = "స్క్రీన్‌షాట్‌ల నుండి టెక్స్ట్ కాపీ చేయడానికి మోడల్‌లు. Hugging Face నుండి, అన్నీ Apache-2.0."
-
 # Calendar accounts: Google, CalDAV, vdir
 "Access stays read-only; the refresh token is kept in your keyring." = "యాక్సెస్ చదవడానికి మాత్రమే ఉంటుంది; రిఫ్రెష్ టోకెన్ మీ కీరింగ్‌లో ఉంచబడుతుంది."
 "Add a CalDAV account (save its app password in Studio: Date, time & location)" = "CalDAV ఖాతాను జోడించండి (దాని యాప్ పాస్‌వర్డ్‌ను Studio: తేదీ, సమయం & స్థానంలో భద్రం చేయండి)"
@@ -10240,3 +10233,9 @@
 "https://…/calendar.ics or a .ics file" = "https://…/calendar.ics లేదా .ics ఫైల్"
 "iCloud" = "iCloud"
 "not a calendar folder" = "క్యాలెండర్ ఫోల్డర్ కాదు"
+"Current password" = "ప్రస్తుత పాస్‌వర్డ్"
+"Enter the current password" = "ప్రస్తుత పాస్‌వర్డ్‌ను నమోదు చేయండి"
+"The current password is wrong" = "ప్రస్తుత పాస్‌వర్డ్ తప్పు"
+"The password changed, but the keyring still opens with the old one: {error}" = "పాస్‌వర్డ్ మారింది, కానీ కీరింగ్ ఇంకా పాతదానితోనే తెరుచుకుంటుంది: {error}"
+"Their home is managed by systemd-homed: it needs their current password too." = "వారి హోమ్‌ను systemd-homed నిర్వహిస్తుంది: వారి ప్రస్తుత పాస్‌వర్డ్ కూడా అవసరం."
+"Your home is managed by systemd-homed: enter your current password too." = "మీ హోమ్‌ను systemd-homed నిర్వహిస్తుంది: మీ ప్రస్తుత పాస్‌వర్డ్‌ను కూడా నమోదు చేయండి."

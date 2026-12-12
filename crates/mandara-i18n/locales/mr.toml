@@ -10041,7 +10041,6 @@
 "logind didn't answer" = "logind ने उत्तर दिले नाही"
 "the monitor didn't answer" = "मॉनिटरने उत्तर दिले नाही"
 "{count} displays" = "{count} डिस्प्ले"
-
 # ── Wallpaper transitions ──
 "A wave rises from the bottom and washes the new image in" = "खालून लाट उठून नवी प्रतिमा आणते"
 "A wave spreads from the pointer or the centre" = "पॉइंटर किंवा मध्यातून लाट पसरते"
@@ -10060,10 +10059,8 @@
 "The outline is drawn first, then the image fills in" = "आधी बाह्यरेखा काढली जाते, मग चित्र भरते"
 "The wallpaper changes instantly" = "वॉलपेपर लगेच बदलतो"
 "Tide" = "भरती"
-
 "No rules yet" = "अजून नियम नाहीत"
 "Every app follows the settings above until you add one." = "नियम जोडेपर्यंत प्रत्येक अॅप वरील सेटिंग्ज पाळते."
-
 # ── Studio · Privacy page ─────────────────────────────────────
 "Privacy at a glance" = "एका दृष्टीक्षेपात गोपनीयता"
 "Mandara shows when an app uses your microphone, camera or screen. It never hears or sees the content." = "मंदारा दाखवते की कोणते अ‍ॅप तुमचा माइक्रोफोन, कॅमेरा किंवा स्क्रीन वापरत आहे. ती कधीही सामग्री ऐकत किंवा पाहत नाही."
@@ -10076,7 +10073,6 @@
 "Only that an app has it open, never what it sees." = "फक्त एवढे की अ‍ॅपने तो उघडला आहे, तो काय पाहतो ते कधीही नाही."
 "Only that an app is sharing or recording it, never the picture." = "फक्त एवढे की अ‍ॅप तो शेअर किंवा रेकॉर्ड करत आहे, चित्र कधीही नाही."
 "Ignore lists are matched locally and stay on this computer." = "दुर्लक्ष याद्या स्थानिक पातळीवर जुळवल्या जातात आणि याच संगणकावर राहतात."
-
 # ── Studio · Users page ───────────────────────────────────────
 "Everyone" = "सर्व"
 "Account care" = "खाते काळजी"
@@ -10095,7 +10091,6 @@
 "Date and weather pills" = "तारीख आणि हवामान पिल"
 "Dial card" = "डायल कार्ड"
 "Two-tone hands" = "दोन रंगांच्या काट्या"
-
 # ── Countdown tiles ───────────────────────────────────────
 "Minutes left" = "मिनिटे शिल्लक"
 "Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four" = "आजची शिल्लक मिनिटे, आठवड्याचा शेवट, महिना आणि वर्षाचे उरलेले दिवस — एक, दोन किंवा चारही टाइल निवडा"
@@ -10111,7 +10106,6 @@
 "Percent under the time" = "वेळेखाली टक्केवारी"
 "Percent shows" = "टक्केवारी दाखवते"
 "Stadium" = "स्टेडियम"
-
 # — widget-removal additions —
 "Clocks, weather and more, right on your wallpaper" = "घड्याळे, हवामान आणि बरेच काही, थेट तुमच्या वॉलपेपरवर"
 "Desktop cards" = "डेस्कटॉप कार्ड"
@@ -10161,7 +10155,6 @@
 "Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the classic stacked-digits clock" = "डेस्कटॉपवरील मोठी घड्याळे: ॲनालॉग आणि कुकी डायल, डॉट मॅट्रिक्स, अंक बॉक्स, तिरपा HUD आणि स्टॅक केलेल्या अंकांचे क्लासिक घड्याळ"
 "Render the desktop canvas (wallpaper, clock) to a PNG" = "डेस्कटॉप कॅनव्हास (वॉलपेपर, घड्याळ) PNG मध्ये रेंडर करा"
 "Models for copying text from screenshots. From Hugging Face, all Apache-2.0." = "स्क्रीनशॉटमधील मजकूर कॉपी करण्यासाठी मॉडेल. Hugging Face वरून, सर्व Apache-2.0."
-
 # Calendar accounts: Google, CalDAV, vdir
 "Access stays read-only; the refresh token is kept in your keyring." = "प्रवेश फक्त-वाचनीय राहतो; रिफ्रेश टोकन तुमच्या किरिंगमध्ये ठेवले जाते."
 "Add a CalDAV account (save its app password in Studio: Date, time & location)" = "CalDAV खाते जोडा (त्याचा अॅप पासवर्ड Studio: तारीख, वेळ आणि स्थान मध्ये जतन करा)"
@@ -10240,3 +10233,9 @@
 "https://…/calendar.ics or a .ics file" = "https://…/calendar.ics किंवा .ics फाइल"
 "iCloud" = "iCloud"
 "not a calendar folder" = "दिनदर्शिका फोल्डर नाही"
+"Current password" = "सध्याचा पासवर्ड"
+"Enter the current password" = "सध्याचा पासवर्ड टाका"
+"The current password is wrong" = "सध्याचा पासवर्ड चुकीचा आहे"
+"The password changed, but the keyring still opens with the old one: {error}" = "पासवर्ड बदलला, पण कीरिंग अजूनही जुन्यानेच उघडते: {error}"
+"Their home is managed by systemd-homed: it needs their current password too." = "त्यांचे होम systemd-homed व्यवस्थापित करते: त्यांचा सध्याचा पासवर्डही लागेल."
+"Your home is managed by systemd-homed: enter your current password too." = "तुमचे होम systemd-homed व्यवस्थापित करते: तुमचा सध्याचा पासवर्डही टाका."

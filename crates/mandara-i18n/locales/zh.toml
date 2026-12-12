@@ -10348,7 +10348,6 @@
 "logind didn't answer" = "logind 没有响应"
 "the monitor didn't answer" = "显示器没有响应"
 "{count} displays" = "{count} 个显示器"
-
 # ── Wallpaper transitions ──
 "A wave rises from the bottom and washes the new image in" = "一道波浪从底部升起，带来新图片"
 "A wave spreads from the pointer or the centre" = "从指针或中心扩散出一圈波纹"
@@ -10367,10 +10366,8 @@
 "The outline is drawn first, then the image fills in" = "先画出轮廓，再填充图像"
 "The wallpaper changes instantly" = "壁纸立即切换"
 "Tide" = "潮汐"
-
 "No rules yet" = "还没有规则"
 "Every app follows the settings above until you add one." = "在你添加规则之前，每个应用都会遵循上面的设置。"
-
 # ── Studio · Privacy page ─────────────────────────────────────
 "Privacy at a glance" = "隐私一览"
 "Mandara shows when an app uses your microphone, camera or screen. It never hears or sees the content." = "当应用使用你的麦克风、摄像头或屏幕时，Mandara 会显示提示。它从不监听或查看内容。"
@@ -10383,7 +10380,6 @@
 "Only that an app has it open, never what it sees." = "只能知道应用已打开它，永远看不到画面内容。"
 "Only that an app is sharing or recording it, never the picture." = "只能知道应用正在共享或录制它，永远看不到画面。"
 "Ignore lists are matched locally and stay on this computer." = "忽略列表在本地匹配，并留在这台电脑上。"
-
 # ── Studio · Users page ───────────────────────────────────────
 "Everyone" = "所有人"
 "Account care" = "账户呵护"
@@ -10402,7 +10398,6 @@
 "Date and weather pills" = "日期和天气胶囊"
 "Dial card" = "表盘卡片"
 "Two-tone hands" = "双色指针"
-
 # ── Countdown tiles ───────────────────────────────────────
 "Minutes left" = "剩余分钟"
 "Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four" = "今天剩余的分钟、到周末、到本月和明年剩余的天数——选择一、二或全部四个磁贴"
@@ -10418,7 +10413,6 @@
 "Percent under the time" = "时间下方的百分比"
 "Percent shows" = "百分比显示"
 "Stadium" = "体育场"
-
 # — widget-removal additions —
 "Clocks, weather and more, right on your wallpaper" = "时钟、天气等，就在你的壁纸上"
 "Desktop cards" = "桌面卡片"
@@ -10468,7 +10462,6 @@
 "Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the classic stacked-digits clock" = "桌面上的大时钟：模拟和饼干表盘、点阵、数字方块、倾斜 HUD，以及堆叠数字的经典时钟"
 "Render the desktop canvas (wallpaper, clock) to a PNG" = "将桌面画布（壁纸、时钟）渲染为 PNG"
 "Models for copying text from screenshots. From Hugging Face, all Apache-2.0." = "用于从截图复制文本的模型。来自 Hugging Face，均为 Apache-2.0。"
-
 # Calendar accounts: Google, CalDAV, vdir
 "Access stays read-only; the refresh token is kept in your keyring." = "访问保持只读；刷新令牌保存在您的密钥环中。"
 "Add a CalDAV account (save its app password in Studio: Date, time & location)" = "添加 CalDAV 账户（在 Studio → 日期、时间与位置中保存其应用专用密码）"
@@ -10547,3 +10540,9 @@
 "https://…/calendar.ics or a .ics file" = "https://…/calendar.ics 或 .ics 文件"
 "iCloud" = "iCloud"
 "not a calendar folder" = "不是日历文件夹"
+"Current password" = "当前密码"
+"Enter the current password" = "请输入当前密码"
+"The current password is wrong" = "当前密码错误"
+"The password changed, but the keyring still opens with the old one: {error}" = "密码已更改，但密钥环仍使用旧密码解锁：{error}"
+"Their home is managed by systemd-homed: it needs their current password too." = "其主目录由 systemd-homed 管理：还需要其当前密码。"
+"Your home is managed by systemd-homed: enter your current password too." = "你的主目录由 systemd-homed 管理：请同时输入当前密码。"

@@ -10347,7 +10347,6 @@
 "logind didn't answer" = "logind no respondió"
 "the monitor didn't answer" = "el monitor no respondió"
 "{count} displays" = "{count} pantallas"
-
 # ── Wallpaper transitions ──
 "A wave rises from the bottom and washes the new image in" = "Una ola sube desde abajo y trae la nueva imagen"
 "A wave spreads from the pointer or the centre" = "Una onda se extiende desde el puntero o el centro"
@@ -10366,10 +10365,8 @@
 "The outline is drawn first, then the image fills in" = "Primero se dibuja el contorno y luego la imagen se rellena"
 "The wallpaper changes instantly" = "El fondo cambia al instante"
 "Tide" = "Marea"
-
 "No rules yet" = "Aún no hay reglas"
 "Every app follows the settings above until you add one." = "Cada aplicación sigue los ajustes de arriba hasta que añadas una."
-
 # ── Studio · Privacy page ─────────────────────────────────────
 "Privacy at a glance" = "Privacidad de un vistazo"
 "Mandara shows when an app uses your microphone, camera or screen. It never hears or sees the content." = "Mandara muestra cuándo una aplicación usa tu micrófono, cámara o pantalla. Nunca escucha ni ve el contenido."
@@ -10382,7 +10379,6 @@
 "Only that an app has it open, never what it sees." = "Solo que una aplicación lo tiene abierto, nunca lo que ve."
 "Only that an app is sharing or recording it, never the picture." = "Solo que una aplicación lo comparte o graba, nunca la imagen."
 "Ignore lists are matched locally and stay on this computer." = "Las listas de ignoradas se comparan localmente y se quedan en este equipo."
-
 # ── Studio · Users page ───────────────────────────────────────
 "Everyone" = "Todos"
 "Account care" = "Cuidado de cuentas"
@@ -10401,7 +10397,6 @@
 "Date and weather pills" = "Píldoras de fecha y clima"
 "Dial card" = "Tarjeta de esfera"
 "Two-tone hands" = "Manecillas bicolor"
-
 # ── Countdown tiles ───────────────────────────────────────
 "Minutes left" = "Minutos restantes"
 "Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four" = "Minutos que quedan hoy, días hasta el fin de semana, el mes y el año: elige una, dos o las cuatro fichas"
@@ -10417,7 +10412,6 @@
 "Percent under the time" = "Porcentaje bajo la hora"
 "Percent shows" = "El porcentaje muestra"
 "Stadium" = "Estadio"
-
 # — widget-removal additions —
 "Clocks, weather and more, right on your wallpaper" = "Relojes, tiempo y más, directamente en tu fondo de pantalla"
 "Desktop cards" = "Tarjetas de escritorio"
@@ -10467,7 +10461,6 @@
 "Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the classic stacked-digits clock" = "Relojes estrella en el escritorio: esferas analógicas y de galleta, matriz de puntos, cajas de dígitos, un HUD inclinado y el reloj clásico de dígitos apilados"
 "Render the desktop canvas (wallpaper, clock) to a PNG" = "Renderizar el lienzo del escritorio (fondo, reloj) a PNG"
 "Models for copying text from screenshots. From Hugging Face, all Apache-2.0." = "Modelos para copiar texto de capturas de pantalla. De Hugging Face, todos Apache-2.0."
-
 # Calendar accounts: Google, CalDAV, vdir
 "Access stays read-only; the refresh token is kept in your keyring." = "El acceso sigue siendo de solo lectura; el token de actualización se guarda en tu llavero."
 "Add a CalDAV account (save its app password in Studio: Date, time & location)" = "Añade una cuenta CalDAV (guarda su contraseña de aplicación en Studio: Fecha, hora y ubicación)"
@@ -10546,3 +10539,9 @@
 "https://…/calendar.ics or a .ics file" = "https://…/calendar.ics o un archivo .ics"
 "iCloud" = "iCloud"
 "not a calendar folder" = "no es una carpeta de calendarios"
+"Current password" = "Contraseña actual"
+"Enter the current password" = "Introduce la contraseña actual"
+"The current password is wrong" = "La contraseña actual es incorrecta"
+"The password changed, but the keyring still opens with the old one: {error}" = "La contraseña cambió, pero el llavero aún se abre con la anterior: {error}"
+"Their home is managed by systemd-homed: it needs their current password too." = "Su carpeta personal la gestiona systemd-homed: también necesita su contraseña actual."
+"Your home is managed by systemd-homed: enter your current password too." = "Tu carpeta personal la gestiona systemd-homed: introduce también tu contraseña actual."

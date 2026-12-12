@@ -10352,7 +10352,6 @@
 "logind didn't answer" = "logind yanıt vermedi"
 "the monitor didn't answer" = "monitör yanıt vermedi"
 "{count} displays" = "{count} ekran"
-
 # ── Wallpaper transitions ──
 "A wave rises from the bottom and washes the new image in" = "Alttan bir dalga yükselip yeni görüntüyü getirir"
 "A wave spreads from the pointer or the centre" = "İşaretçiden ya da ortadan bir dalga yayılır"
@@ -10371,10 +10370,8 @@
 "The outline is drawn first, then the image fills in" = "Önce ana hatlar çizilir, sonra görüntü dolar"
 "The wallpaper changes instantly" = "Duvar kağıdı anında değişir"
 "Tide" = "Gelgit"
-
 "No rules yet" = "Henüz kural yok"
 "Every app follows the settings above until you add one." = "Bir kural ekleyene kadar her uygulama yukarıdaki ayarlara uyar."
-
 # ── Studio · Privacy page ─────────────────────────────────────
 "Privacy at a glance" = "Bir bakışta gizlilik"
 "Mandara shows when an app uses your microphone, camera or screen. It never hears or sees the content." = "Mandara, bir uygulama mikrofonunuzu, kameranızı veya ekranınızı kullandığında gösterir. İçeriği asla duymaz veya görmez."
@@ -10387,7 +10384,6 @@
 "Only that an app has it open, never what it sees." = "Yalnızca bir uygulamanın onu açtığını, asla ne gördüğünü."
 "Only that an app is sharing or recording it, never the picture." = "Yalnızca bir uygulamanın onu paylaştığını veya kaydettiğini, asla görüntüyü."
 "Ignore lists are matched locally and stay on this computer." = "Yok sayma listeleri yerel olarak eşleştirilir ve bu bilgisayarda kalır."
-
 # ── Studio · Users page ───────────────────────────────────────
 "Everyone" = "Herkes"
 "Account care" = "Hesap bakımı"
@@ -10406,7 +10402,6 @@
 "Date and weather pills" = "Tarih ve hava durumu kapsülleri"
 "Dial card" = "Kadran kartı"
 "Two-tone hands" = "İki renkli ibreler"
-
 # ── Countdown tiles ───────────────────────────────────────
 "Minutes left" = "Kalan dakika"
 "Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four" = "Bugün kalan dakika, hafta sonuna, aya ve yıla kalan günler — bir, iki veya dördünü de seçin"
@@ -10422,7 +10417,6 @@
 "Percent under the time" = "Zamanın altında yüzde"
 "Percent shows" = "Yüzde gösterir"
 "Stadium" = "Stadyum"
-
 # — widget-removal additions —
 "Clocks, weather and more, right on your wallpaper" = "Saatler, hava durumu ve daha fazlası, doğrudan duvar kâğıdınızda"
 "Desktop cards" = "Masaüstü kartları"
@@ -10472,7 +10466,6 @@
 "Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the classic stacked-digits clock" = "Masaüstünde büyük saatler: analog ve kurabiye kadranlar, nokta matrisi, rakam kutuları, eğik bir HUD ve rakamları üst üste dizili klasik saat"
 "Render the desktop canvas (wallpaper, clock) to a PNG" = "Masaüstü tuvalini (duvar kâğıdı, saat) PNG olarak işle"
 "Models for copying text from screenshots. From Hugging Face, all Apache-2.0." = "Ekran görüntülerinden metin kopyalama modelleri. Hugging Face'ten, tümü Apache-2.0."
-
 # Calendar accounts: Google, CalDAV, vdir
 "Access stays read-only; the refresh token is kept in your keyring." = "Erişim salt okunur olarak kalır; yenileme tokenı anahtarlığınızda saklanır."
 "Add a CalDAV account (save its app password in Studio: Date, time & location)" = "Bir CalDAV hesabı ekleyin (uygulama parolasını Studio'da kaydedin: Tarih, saat ve konum)"
@@ -10551,3 +10544,9 @@
 "https://…/calendar.ics or a .ics file" = "https://…/calendar.ics veya bir .ics dosyası"
 "iCloud" = "iCloud"
 "not a calendar folder" = "takvim klasörü değil"
+"Current password" = "Geçerli parola"
+"Enter the current password" = "Geçerli parolayı girin"
+"The current password is wrong" = "Geçerli parola yanlış"
+"The password changed, but the keyring still opens with the old one: {error}" = "Parola değişti, ancak anahtarlık hâlâ eskisiyle açılıyor: {error}"
+"Their home is managed by systemd-homed: it needs their current password too." = "Ev dizinini systemd-homed yönetiyor: geçerli parolası da gerekiyor."
+"Your home is managed by systemd-homed: enter your current password too." = "Ev dizininizi systemd-homed yönetiyor: geçerli parolanızı da girin."

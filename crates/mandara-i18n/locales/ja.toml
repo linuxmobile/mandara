@@ -10354,7 +10354,6 @@
 "logind didn't answer" = "logind が応答しませんでした"
 "the monitor didn't answer" = "モニターが応答しませんでした"
 "{count} displays" = "{count} 台のディスプレイ"
-
 # ── Wallpaper transitions ──
 "A wave rises from the bottom and washes the new image in" = "下から波が上がって新しい画像を運ぶ"
 "A wave spreads from the pointer or the centre" = "ポインターまたは中央から波が広がる"
@@ -10373,10 +10372,8 @@
 "The outline is drawn first, then the image fills in" = "まず輪郭線が描かれ、そのあと画像が塗り込まれます"
 "The wallpaper changes instantly" = "壁紙がすぐに切り替わる"
 "Tide" = "タイド"
-
 "No rules yet" = "ルールはまだありません"
 "Every app follows the settings above until you add one." = "ルールを追加するまで、すべてのアプリは上の設定に従います。"
-
 # ── Studio · Privacy page ─────────────────────────────────────
 "Privacy at a glance" = "プライバシーの概要"
 "Mandara shows when an app uses your microphone, camera or screen. It never hears or sees the content." = "Mandara はアプリがマイク、カメラ、画面を使っているときに表示します。内容を聞いたり見たりすることはありません。"
@@ -10389,7 +10386,6 @@
 "Only that an app has it open, never what it sees." = "アプリがそれを開いていることだけ。見えた内容は見えません。"
 "Only that an app is sharing or recording it, never the picture." = "アプリがそれを共有・録画していることだけ。映像そのものは見えません。"
 "Ignore lists are matched locally and stay on this computer." = "除外リストはローカルで照合され、このコンピューターから出ません。"
-
 # ── Studio · Users page ───────────────────────────────────────
 "Everyone" = "全員"
 "Account care" = "アカウントの手入れ"
@@ -10408,7 +10404,6 @@
 "Date and weather pills" = "日付と天気のピル"
 "Dial card" = "文字盤カード"
 "Two-tone hands" = "2色の針"
-
 # ── Countdown tiles ───────────────────────────────────────
 "Minutes left" = "残り分"
 "Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four" = "今日の残り分、週末・今月・今年までの日数 — 1枚、2枚、または4枚すべてを選べます"
@@ -10424,7 +10419,6 @@
 "Percent under the time" = "時刻の下にパーセント"
 "Percent shows" = "パーセント表示"
 "Stadium" = "スタジアム"
-
 # — widget-removal additions —
 "Clocks, weather and more, right on your wallpaper" = "壁紙にそのまま、時計や天気など"
 "Desktop cards" = "デスクトップカード"
@@ -10474,7 +10468,6 @@
 "Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the classic stacked-digits clock" = "デスクトップの大きな時計：アナログ盤とクッキー盤、ドットマトリクス、数字ボックス、傾いたHUD、そして数字を重ねたクラシック時計"
 "Render the desktop canvas (wallpaper, clock) to a PNG" = "デスクトップキャンバス（壁紙、時計）をPNGにレンダリング"
 "Models for copying text from screenshots. From Hugging Face, all Apache-2.0." = "スクリーンショットからテキストをコピーするモデル。Hugging Faceから、すべてApache-2.0。"
-
 # Calendar accounts: Google, CalDAV, vdir
 "Access stays read-only; the refresh token is kept in your keyring." = "アクセスは読み取り専用のままです。更新トークンはキーリングに保存されます。"
 "Add a CalDAV account (save its app password in Studio: Date, time & location)" = "CalDAVアカウントを追加（アプリパスワードは Studio → 日付、時刻、位置情報 で保存します）"
@@ -10553,3 +10546,9 @@
 "https://…/calendar.ics or a .ics file" = "https://…/calendar.ics または .ics ファイル"
 "iCloud" = "iCloud"
 "not a calendar folder" = "カレンダーフォルダーではありません"
+"Current password" = "現在のパスワード"
+"Enter the current password" = "現在のパスワードを入力してください"
+"The current password is wrong" = "現在のパスワードが違います"
+"The password changed, but the keyring still opens with the old one: {error}" = "パスワードは変更されましたが、キーリングはまだ古いパスワードで開きます: {error}"
+"Their home is managed by systemd-homed: it needs their current password too." = "このユーザーのホームは systemd-homed が管理しています。現在のパスワードも必要です。"
+"Your home is managed by systemd-homed: enter your current password too." = "あなたのホームは systemd-homed が管理しています。現在のパスワードも入力してください。"

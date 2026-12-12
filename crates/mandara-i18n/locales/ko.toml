@@ -10111,7 +10111,6 @@
 "logind didn't answer" = "logind가 응답하지 않았습니다"
 "the monitor didn't answer" = "모니터가 응답하지 않았습니다"
 "{count} displays" = "{count}개 디스플레이"
-
 # ── Wallpaper transitions ──
 "A wave rises from the bottom and washes the new image in" = "아래에서 파도가 올라와 새 이미지를 실어 옴"
 "A wave spreads from the pointer or the centre" = "포인터나 가운데에서 물결이 퍼짐"
@@ -10130,10 +10129,8 @@
 "The outline is drawn first, then the image fills in" = "윤곽선을 먼저 그린 뒤 이미지가 채워집니다"
 "The wallpaper changes instantly" = "배경화면이 즉시 바뀜"
 "Tide" = "조수"
-
 "No rules yet" = "아직 규칙이 없습니다"
 "Every app follows the settings above until you add one." = "규칙을 추가할 때까지 모든 앱이 위 설정을 따릅니다."
-
 # ── Studio · Privacy page ─────────────────────────────────────
 "Privacy at a glance" = "개인정보 보호 한눈에 보기"
 "Mandara shows when an app uses your microphone, camera or screen. It never hears or sees the content." = "Mandara는 앱이 마이크, 카메라 또는 화면을 사용할 때 표시합니다. 내용을 듣거나 보지는 않습니다."
@@ -10146,7 +10143,6 @@
 "Only that an app has it open, never what it sees." = "앱이 그것을 열었다는 사실만, 보이는 내용은 결코 아닙니다."
 "Only that an app is sharing or recording it, never the picture." = "앱이 그것을 공유하거나 녹화 중이라는 사실만, 화면은 결코 아닙니다."
 "Ignore lists are matched locally and stay on this computer." = "무시 목록은 로컬에서 대조되며 이 컴퓨터를 떠나지 않습니다."
-
 # ── Studio · Users page ───────────────────────────────────────
 "Everyone" = "전체"
 "Account care" = "계정 관리"
@@ -10165,7 +10161,6 @@
 "Date and weather pills" = "날짜 및 날씨 필"
 "Dial card" = "다이얼 카드"
 "Two-tone hands" = "두 색 바늘"
-
 # ── Countdown tiles ───────────────────────────────────────
 "Minutes left" = "남은 분"
 "Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four" = "오늘 남은 분, 주말·이번 달·올해까지 남은 일수 — 타일 하나, 둘, 또는 네 개 모두를 고릅니다"
@@ -10181,7 +10176,6 @@
 "Percent under the time" = "시간 아래 백분율"
 "Percent shows" = "백분율 표시"
 "Stadium" = "스타디움"
-
 # — widget-removal additions —
 "Clocks, weather and more, right on your wallpaper" = "배경화면에 그대로, 시계와 날씨 등"
 "Desktop cards" = "데스크톱 카드"
@@ -10232,7 +10226,6 @@
 "Render the desktop canvas (wallpaper, clock) to a PNG" = "데스크톱 캔버스(배경화면, 시계)를 PNG로 렌더링"
 "Models for copying text from screenshots. From Hugging Face, all Apache-2.0." = "스크린샷에서 텍스트를 복사하는 모델. Hugging Face에서 가져오며 모두 Apache-2.0."
 "Downloadable models (OCR) and whether they're installed" = "다운로드 가능한 모델(OCR)과 설치 여부"
-
 # Calendar accounts: Google, CalDAV, vdir
 "Access stays read-only; the refresh token is kept in your keyring." = "액세스는 읽기 전용 상태를 유지합니다. 갱신 토큰은 키링에 보관됩니다."
 "Add a CalDAV account (save its app password in Studio: Date, time & location)" = "CalDAV 계정 추가(앱 비밀번호는 Studio → 날짜, 시간 및 위치에서 저장)"
@@ -10311,3 +10304,9 @@
 "https://…/calendar.ics or a .ics file" = "https://…/calendar.ics 또는 .ics 파일"
 "iCloud" = "iCloud"
 "not a calendar folder" = "캘린더 폴더가 아닙니다"
+"Current password" = "현재 비밀번호"
+"Enter the current password" = "현재 비밀번호를 입력하세요"
+"The current password is wrong" = "현재 비밀번호가 틀렸습니다"
+"The password changed, but the keyring still opens with the old one: {error}" = "비밀번호는 바뀌었지만 키링은 아직 이전 비밀번호로 열립니다: {error}"
+"Their home is managed by systemd-homed: it needs their current password too." = "이 사용자의 홈은 systemd-homed가 관리합니다: 현재 비밀번호도 필요합니다."
+"Your home is managed by systemd-homed: enter your current password too." = "내 홈은 systemd-homed가 관리합니다: 현재 비밀번호도 입력하세요."

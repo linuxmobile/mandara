@@ -10112,7 +10112,6 @@
 "logind didn't answer" = "logind tidak menjawab"
 "the monitor didn't answer" = "monitor tidak menjawab"
 "{count} displays" = "{count} layar"
-
 # ── Wallpaper transitions ──
 "A wave rises from the bottom and washes the new image in" = "Gelombang naik dari bawah membawa gambar baru"
 "A wave spreads from the pointer or the centre" = "Gelombang menyebar dari penunjuk atau tengah"
@@ -10131,10 +10130,8 @@
 "The outline is drawn first, then the image fills in" = "Garis luar digambar lebih dulu, lalu gambarnya terisi"
 "The wallpaper changes instantly" = "Wallpaper berganti seketika"
 "Tide" = "Pasang"
-
 "No rules yet" = "Belum ada aturan"
 "Every app follows the settings above until you add one." = "Setiap aplikasi mengikuti pengaturan di atas sampai Anda menambahkan aturan."
-
 # ── Studio · Privacy page ─────────────────────────────────────
 "Privacy at a glance" = "Privasi sekilas"
 "Mandara shows when an app uses your microphone, camera or screen. It never hears or sees the content." = "Mandara menunjukkan saat aplikasi memakai mikrofon, kamera, atau layar Anda. Mandara tidak pernah mendengar atau melihat isinya."
@@ -10147,7 +10144,6 @@
 "Only that an app has it open, never what it sees." = "Hanya bahwa aplikasi membukanya, bukan apa yang dilihatnya."
 "Only that an app is sharing or recording it, never the picture." = "Hanya bahwa aplikasi membagikan atau merekamnya, bukan gambarnya."
 "Ignore lists are matched locally and stay on this computer." = "Daftar abaikan dicocokkan secara lokal dan tetap di komputer ini."
-
 # ── Studio · Users page ───────────────────────────────────────
 "Everyone" = "Semua orang"
 "Account care" = "Perawatan akun"
@@ -10166,7 +10162,6 @@
 "Date and weather pills" = "Pil tanggal dan cuaca"
 "Dial card" = "Kartu dial"
 "Two-tone hands" = "Jarum dua warna"
-
 # ── Countdown tiles ───────────────────────────────────────
 "Minutes left" = "Menit tersisa"
 "Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four" = "Menit tersisa hari ini, hari menuju akhir pekan, bulan, dan tahun — pilih satu, dua, atau keempat ubin"
@@ -10182,7 +10177,6 @@
 "Percent under the time" = "Persen di bawah waktu"
 "Percent shows" = "Persen menampilkan"
 "Stadium" = "Stadion"
-
 # — widget-removal additions —
 "Clocks, weather and more, right on your wallpaper" = "Jam, cuaca, dan lainnya, langsung di wallpaper Anda"
 "Desktop cards" = "Kartu desktop"
@@ -10233,7 +10227,6 @@
 "Render the desktop canvas (wallpaper, clock) to a PNG" = "Render kanvas desktop (wallpaper, jam) ke PNG"
 "Models for copying text from screenshots. From Hugging Face, all Apache-2.0." = "Model untuk menyalin teks dari tangkapan layar. Dari Hugging Face, semuanya Apache-2.0."
 "Downloadable models (OCR) and whether they're installed" = "Model yang dapat diunduh (OCR) dan apakah sudah terpasang"
-
 # Calendar accounts: Google, CalDAV, vdir
 "Access stays read-only; the refresh token is kept in your keyring." = "Akses tetap hanya-baca; token refresh disimpan di keyring Anda."
 "Add a CalDAV account (save its app password in Studio: Date, time & location)" = "Tambahkan akun CalDAV (simpan kata sandi aplikasinya di Studio: Tanggal, waktu & lokasi)"
@@ -10312,3 +10305,9 @@
 "https://…/calendar.ics or a .ics file" = "https://…/calendar.ics atau file .ics"
 "iCloud" = "iCloud"
 "not a calendar folder" = "bukan folder kalender"
+"Current password" = "Kata sandi saat ini"
+"Enter the current password" = "Masukkan kata sandi saat ini"
+"The current password is wrong" = "Kata sandi saat ini salah"
+"The password changed, but the keyring still opens with the old one: {error}" = "Kata sandi sudah diubah, tetapi keyring masih terbuka dengan yang lama: {error}"
+"Their home is managed by systemd-homed: it needs their current password too." = "Folder rumahnya dikelola systemd-homed: kata sandinya saat ini juga diperlukan."
+"Your home is managed by systemd-homed: enter your current password too." = "Folder rumah Anda dikelola systemd-homed: masukkan juga kata sandi Anda saat ini."

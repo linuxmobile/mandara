@@ -10040,7 +10040,6 @@
 "logind didn't answer" = "logind không phản hồi"
 "the monitor didn't answer" = "màn hình không phản hồi"
 "{count} displays" = "{count} màn hình"
-
 # ── Wallpaper transitions ──
 "A wave rises from the bottom and washes the new image in" = "Một con sóng dâng từ mép dưới đưa ảnh mới vào"
 "A wave spreads from the pointer or the centre" = "Một làn sóng lan ra từ con trỏ hoặc chính giữa"
@@ -10059,10 +10058,8 @@
 "The outline is drawn first, then the image fills in" = "Đường viền được vẽ trước, rồi hình ảnh được tô đầy"
 "The wallpaper changes instantly" = "Hình nền đổi ngay lập tức"
 "Tide" = "Thủy triều"
-
 "No rules yet" = "Chưa có quy tắc"
 "Every app follows the settings above until you add one." = "Mọi ứng dụng tuân theo cài đặt phía trên cho đến khi bạn thêm một quy tắc."
-
 # ── Studio · Privacy page ─────────────────────────────────────
 "Privacy at a glance" = "Quyền riêng tư trong nháy mắt"
 "Mandara shows when an app uses your microphone, camera or screen. It never hears or sees the content." = "Mandara hiển thị khi ứng dụng dùng micrô, máy ảnh hoặc màn hình của bạn. Nó không bao giờ nghe hay thấy nội dung."
@@ -10075,7 +10072,6 @@
 "Only that an app has it open, never what it sees." = "Chỉ rằng một ứng dụng đã mở nó, không bao giờ là những gì nó thấy."
 "Only that an app is sharing or recording it, never the picture." = "Chỉ rằng một ứng dụng đang chia sẻ hoặc ghi nó, không bao giờ là hình ảnh."
 "Ignore lists are matched locally and stay on this computer." = "Danh sách bỏ qua được đối chiếu cục bộ và ở lại trên máy tính này."
-
 # ── Studio · Users page ───────────────────────────────────────
 "Everyone" = "Mọi người"
 "Account care" = "Chăm sóc tài khoản"
@@ -10094,7 +10090,6 @@
 "Date and weather pills" = "Viên ngày và thời tiết"
 "Dial card" = "Thẻ mặt số"
 "Two-tone hands" = "Kim hai màu"
-
 # ── Countdown tiles ───────────────────────────────────────
 "Minutes left" = "Phút còn lại"
 "Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four" = "Số phút còn lại hôm nay, số ngày tới cuối tuần, tháng và năm — chọn một, hai hoặc cả bốn ô"
@@ -10110,7 +10105,6 @@
 "Percent under the time" = "Phần trăm dưới giờ"
 "Percent shows" = "Phần trăm hiện"
 "Stadium" = "Sân vận động"
-
 # — widget-removal additions —
 "Clocks, weather and more, right on your wallpaper" = "Đồng hồ, thời tiết và hơn thế nữa, ngay trên hình nền của bạn"
 "Desktop cards" = "Thẻ màn hình nền"
@@ -10160,7 +10154,6 @@
 "Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the classic stacked-digits clock" = "Đồng hồ lớn trên màn hình nền: mặt analog và mặt bánh quy, ma trận điểm, ô chữ số, HUD nghiêng và đồng hồ cổ điển xếp chồng chữ số"
 "Render the desktop canvas (wallpaper, clock) to a PNG" = "Kết xuất khung desktop (hình nền, đồng hồ) thành PNG"
 "Models for copying text from screenshots. From Hugging Face, all Apache-2.0." = "Mô hình để sao chép văn bản từ ảnh chụp màn hình. Từ Hugging Face, tất cả Apache-2.0."
-
 # Calendar accounts: Google, CalDAV, vdir
 "Access stays read-only; the refresh token is kept in your keyring." = "Quyền truy cập vẫn chỉ đọc; token làm mới được lưu trong vòng khóa của bạn."
 "Add a CalDAV account (save its app password in Studio: Date, time & location)" = "Thêm tài khoản CalDAV (lưu mật khẩu ứng dụng của nó trong Studio: Ngày, giờ và địa điểm)"
@@ -10239,3 +10232,9 @@
 "https://…/calendar.ics or a .ics file" = "https://…/calendar.ics hoặc tệp .ics"
 "iCloud" = "iCloud"
 "not a calendar folder" = "không phải thư mục lịch"
+"Current password" = "Mật khẩu hiện tại"
+"Enter the current password" = "Nhập mật khẩu hiện tại"
+"The current password is wrong" = "Mật khẩu hiện tại không đúng"
+"The password changed, but the keyring still opens with the old one: {error}" = "Mật khẩu đã đổi, nhưng chùm khóa vẫn mở bằng mật khẩu cũ: {error}"
+"Their home is managed by systemd-homed: it needs their current password too." = "Thư mục nhà của họ do systemd-homed quản lý: cần cả mật khẩu hiện tại của họ."
+"Your home is managed by systemd-homed: enter your current password too." = "Thư mục nhà của bạn do systemd-homed quản lý: hãy nhập cả mật khẩu hiện tại."
