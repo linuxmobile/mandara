@@ -5,9 +5,12 @@
 //! One thread owns its own Wayland connection, binds every `wl_output`
 //! (following hotplug), and eases the ramps toward the requested
 //! [`GammaTarget`]. It sleeps in `poll(2)` between commands and only ticks
-//! while a fade runs. Once the target is neutral again the gamma controls
-//! are released, which restores the compositor's original ramps (and frees
-//! them for other tools).
+//! while a fade runs. Once the target is neutral again an identity ramp
+//! is sent and the gamma controls are released, which restores the
+//! compositor's original ramps (and frees them for other tools).
+//! Reconfiguring an output (sleep, DPMS, a modeset) re-sends the ramp and
+//! retries a control the compositor took away: both can vanish then
+//! without the target changing.
 
 use std::io::{Seek as _, Write as _};
 use std::os::fd::{AsFd as _, OwnedFd};
@@ -96,7 +99,9 @@ pub fn running_gamma_tools() -> Vec<String> {
 }
 
 enum Cmd {
-    Set(GammaTarget, Duration),
+    /// A target, its fade, and whether to re-send it even when it matches
+    /// what shows now (see [`Gamma::refresh`]).
+    Set(GammaTarget, Duration, bool),
     Quit,
 }
 
@@ -130,7 +135,20 @@ impl Gamma {
 
     /// Eases every output to `target` over `fade` (zero = at once).
     pub fn set(&self, target: GammaTarget, fade: Duration) {
-        let _ = self.tx.send(Cmd::Set(target, fade));
+        let _ = self.tx.send(Cmd::Set(target, fade, false));
+        self.poke();
+    }
+
+    /// Re-sends `target` at once, even when it matches what shows now.
+    ///
+    /// After sleep (or a dead thread's replacement) the compositor may
+    /// have dropped the ramp, or the control itself, while the target
+    /// never changed: trusting the cache left the screens warm with no
+    /// way to strip them — turning night light off destroyed a control
+    /// that was already gone, and only an off→on→off cycle (which
+    /// recreated it) cleared the tint.
+    pub fn refresh(&self, target: GammaTarget) {
+        let _ = self.tx.send(Cmd::Set(target, Duration::ZERO, true));
         self.poke();
     }
 
@@ -159,6 +177,11 @@ struct Output {
     size: Option<u32>,
     /// Another client owns this output's gamma.
     busy: bool,
+    /// Send an identity ramp before releasing this output's control: its
+    /// last ramp may outlive the control (sleep, a taken-away control, a
+    /// dead thread), and destroying a control the compositor already
+    /// dropped strips nothing.
+    strip: bool,
 }
 
 struct State {
@@ -171,7 +194,7 @@ struct State {
 impl State {
     fn add_output(&mut self, registry: &wl_registry::WlRegistry, global: u32, version: u32, qh: &QueueHandle<Self>) {
         let proxy: wl_output::WlOutput = registry.bind(global, version.min(WL_OUTPUT_VERSION), qh, global);
-        self.outputs.push(Output { global, proxy, name: format!("output-{global}"), control: None, size: None, busy: false });
+        self.outputs.push(Output { global, proxy, name: format!("output-{global}"), control: None, size: None, busy: false, strip: false });
         self.dirty = true;
     }
 }
@@ -198,10 +221,20 @@ impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
 
 impl Dispatch<wl_output::WlOutput, u32> for State {
     fn event(state: &mut Self, _: &wl_output::WlOutput, event: wl_output::Event, global: &u32, _: &Connection, _: &QueueHandle<Self>) {
-        if let wl_output::Event::Name { name } = event
-            && let Some(o) = state.outputs.iter_mut().find(|o| o.global == *global)
-        {
-            o.name = name;
+        let Some(i) = state.outputs.iter().position(|o| o.global == *global) else { return };
+        match event {
+            wl_output::Event::Name { name } => state.outputs[i].name = name,
+            // The output was (re)configured: sleep, DPMS and modesets land
+            // here, and any of them can drop the ramp or the control
+            // without the target changing. Re-send ours, and retry a
+            // control the compositor took away (`failed` below) instead
+            // of leaving the output busy until night light cycles.
+            wl_output::Event::Done => {
+                state.outputs[i].busy = false;
+                state.outputs[i].strip = true;
+                state.dirty = true;
+            }
+            _ => {}
         }
     }
 }
@@ -230,6 +263,10 @@ impl Dispatch<control::ZwlrGammaControlV1, u32> for State {
                 o.control = None;
                 o.size = None;
                 o.busy = true;
+                // Someone else (or a reset output) owns the ramp now: no
+                // control of ours to strip it with, and no retry until
+                // the output is reconfigured or the target goes neutral.
+                o.strip = false;
             }
             _ => {}
         }
@@ -288,8 +325,19 @@ fn run(rx: mpsc::Receiver<Cmd>, wake: Arc<OwnedFd>, status: Arc<Mutex<GammaStatu
         let mut quit = false;
         while let Ok(cmd) = rx.try_recv() {
             match cmd {
-                Cmd::Set(to, duration) => {
-                    if to != current || fade.as_ref().is_some_and(|f| f.to != to) {
+                Cmd::Set(to, duration, force) => {
+                    if force {
+                        // Forget the cached hardware state (see
+                        // `Gamma::refresh`): resend at once, retry taken
+                        // controls, and strip a ramp we may have left.
+                        fade = None;
+                        current = to;
+                        for o in &mut state.outputs {
+                            o.busy = false;
+                            o.strip = to.is_neutral();
+                        }
+                        state.dirty = true;
+                    } else if to != current || fade.as_ref().is_some_and(|f| f.to != to) {
                         fade = Some(Fade { from: current, to, start: Instant::now(), duration });
                     }
                 }
@@ -348,30 +396,87 @@ fn run(rx: mpsc::Receiver<Cmd>, wake: Arc<OwnedFd>, status: Arc<Mutex<GammaStatu
     }
 }
 
-/// Sends `target` to every output: binds controls while tinted, releases
-/// them (restoring the original ramps) once neutral.
+/// What one output needs from [`apply`] for the current target.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Step {
+    /// Send the ramp.
+    Send,
+    /// Bind a gamma control (its `gamma_size` reply will re-dirty us).
+    Create,
+    /// Send an identity ramp, then release the control: destroying it
+    /// alone does not strip a ramp the compositor kept.
+    Strip,
+    /// A control exists but its size has not been reported yet; wait.
+    WaitSize,
+    /// Release the control as it is (no size to strip with).
+    Release,
+    /// Nothing to do (held by another client, or already released).
+    Idle,
+}
+
+/// The [`Step`] for one output's state. `strip` outputs owe an identity
+/// ramp before their control goes away (see [`Output::strip`]).
+fn step(has_control: bool, size: Option<u32>, busy: bool, strip: bool, neutral: bool) -> Step {
+    match (neutral, has_control, size, busy, strip) {
+        (false, _, _, true, _) => Step::Idle,
+        (false, false, _, _, _) => Step::Create,
+        (false, true, Some(_), _, _) => Step::Send,
+        (false, true, None, _, _) => Step::WaitSize,
+        (true, true, Some(_), _, _) => Step::Strip,
+        (true, true, None, _, true) => Step::WaitSize,
+        (true, true, None, _, false) => Step::Release,
+        (true, false, _, _, true) if !busy => Step::Create,
+        (true, false, _, _, _) => Step::Idle,
+    }
+}
+
+/// Sends `target` to every output: binds controls while tinted, and once
+/// neutral sends an identity ramp before releasing them, so the screens
+/// go untinted even when the compositor keeps the last ramp of a control
+/// it took away (sleep) instead of restoring its own on release.
 fn apply(state: &mut State, target: GammaTarget, qh: &QueueHandle<State>, scratch: &mut Vec<u16>) {
     let Some(manager) = state.manager.clone() else { return };
+    let neutral = target.is_neutral();
     for o in &mut state.outputs {
-        if target.is_neutral() {
-            if let Some(c) = o.control.take() {
-                c.destroy();
-            }
-            o.size = None;
+        if neutral && o.busy {
+            // We lost this control while tinted (`failed`): take a fresh
+            // one long enough to strip the ramp we left behind. This is
+            // what makes the first `nightlight off` work after sleep,
+            // instead of needing on→off to recreate the control.
             o.busy = false;
-            continue;
+            o.strip = true;
         }
-        if o.busy {
-            continue;
-        }
-        match (&o.control, o.size) {
-            (None, _) => o.control = Some(manager.get_gamma_control(&o.proxy, qh, o.global)),
-            (Some(c), Some(size)) if size > 0 => {
-                if let Err(err) = send_ramp(c, size, target, scratch) {
+        match step(o.control.is_some(), o.size, o.busy, o.strip, neutral) {
+            Step::Send => {
+                if let (Some(c), Some(size)) = (&o.control, o.size)
+                    && let Err(err) = send_ramp(c, size, target, scratch)
+                {
                     tracing::warn!("night light: {}: {err}", o.name);
                 }
             }
-            _ => {}
+            Step::Create => o.control = Some(manager.get_gamma_control(&o.proxy, qh, o.global)),
+            Step::Strip => {
+                if let (Some(c), Some(size)) = (&o.control, o.size)
+                    && let Err(err) = send_ramp(c, size, GammaTarget::NEUTRAL, scratch)
+                {
+                    tracing::warn!("night light: {}: {err}", o.name);
+                }
+                if let Some(c) = o.control.take() {
+                    c.destroy();
+                }
+                o.size = None;
+                o.busy = false;
+                o.strip = false;
+            }
+            Step::Release => {
+                if let Some(c) = o.control.take() {
+                    c.destroy();
+                }
+                o.size = None;
+                o.busy = false;
+                o.strip = false;
+            }
+            Step::WaitSize | Step::Idle => {}
         }
     }
 }
@@ -402,6 +507,33 @@ mod tests {
         assert_eq!(ramp_size(262_145), Some(262_145));
         assert_eq!(ramp_size(MAX_RAMP_SIZE + 1), None);
         assert_eq!(ramp_size(0), None);
+    }
+
+    /// After sleep the compositor can take the control away (`failed` →
+    /// busy) while its ramp stays on screen. Neutral must then create a
+    /// control and strip an identity ramp, or the first `off` destroys
+    /// nothing and the tint survives until an on→off cycle.
+    #[test]
+    fn neutral_strips_outputs_whose_control_was_taken() {
+        // Healthy tinted output going neutral: identity ramp, then release.
+        assert_eq!(step(true, Some(256), false, false, true), Step::Strip);
+        // Control taken while tinted, then neutral (busy converted to
+        // strip by `apply`): bind a fresh control to strip with.
+        assert_eq!(step(false, None, false, true, true), Step::Create);
+        // Ours is still bound but its size is unreported and a strip is
+        // owed: keep it until `gamma_size` arrives, then strip.
+        assert_eq!(step(true, None, false, true, true), Step::WaitSize);
+        // No size and nothing owed: release as-is.
+        assert_eq!(step(true, None, false, false, true), Step::Release);
+        // Another client holds it: nothing we can strip with.
+        assert_eq!(step(false, None, true, true, true), Step::Idle);
+        // Already released: nothing to do.
+        assert_eq!(step(false, None, false, false, true), Step::Idle);
+        // Warm: bind, send, wait, or leave a held output alone.
+        assert_eq!(step(false, None, false, false, false), Step::Create);
+        assert_eq!(step(true, Some(256), false, false, false), Step::Send);
+        assert_eq!(step(true, None, false, false, false), Step::WaitSize);
+        assert_eq!(step(false, None, true, false, false), Step::Idle);
     }
 
     #[test]

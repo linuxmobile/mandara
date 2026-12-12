@@ -6,7 +6,7 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, desktop clocks freezing while a minimized window sat on the workspace or seconds clocks standing still until the next minute when no wallpaper picture was loaded, Arabic font syncing, Stash reliability, Clipboard memory usage and click-paste, VPN switches crashing the shell, dock clicks bouncing between two windows, systemd-homed users missing from the login and lock screens, and GTK 3 apps ignoring Mandara's colours.
+Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, desktop clocks freezing while a minimized window sat on the workspace or seconds clocks standing still until the next minute when no wallpaper picture was loaded, Arabic font syncing, night light staying warm after sleep until toggled off, on and off again, Stash reliability, Clipboard memory usage and click-paste, VPN switches crashing the shell, dock clicks bouncing between two windows, systemd-homed users missing from the login and lock screens, and GTK 3 apps ignoring Mandara's colours.
 
 ### New
 
@@ -340,6 +340,16 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **Night light turns off the first time after sleep.** Waking the laptop
+  could leave the screens warm with the gamma control Mandara was using
+  gone (the compositor drops it across sleep, or the connection to it
+  died): `mandara msg nightlight off` then destroyed a control that no
+  longer existed, so only an on (with a flicker as a fresh control was
+  made) followed by another off cleared the tint. Night light now
+  re-sends its target on wake, retries controls the compositor took
+  away when an output is reconfigured, and sends an identity ramp
+  before releasing a control when turning off — so the first off after
+  sleep strips the tint like any other.
 - **The log no longer fills with "can't render at a zero size".** An icon
   caught at zero size for a frame or two (while its panel or pill was still
   opening, for example) was logged as an error each time, sometimes several

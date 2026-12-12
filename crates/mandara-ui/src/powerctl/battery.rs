@@ -528,10 +528,14 @@ pub fn init(cx: &mut App) {
             }
         },
     );
-    // Back from sleep: the shell's own resume work (Bluetooth reconnects).
+    // Back from sleep: the shell's own resume work (Bluetooth reconnects,
+    // night light re-sending what the compositor may have dropped).
     cx.spawn(async move |cx| {
         while resumed_rx.recv().await.is_ok() {
-            cx.update(crate::plugins::system_admin::after_resume);
+            cx.update(|cx| {
+                crate::plugins::system_admin::after_resume(cx);
+                crate::night_light::after_resume(cx);
+            });
         }
     })
     .detach();

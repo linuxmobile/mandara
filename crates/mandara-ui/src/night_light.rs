@@ -60,6 +60,10 @@ struct NightLight {
     /// Told the user the screens couldn't be warmed (once until it's off
     /// again).
     warned: bool,
+    /// Re-send the current target at the next evaluation even when it
+    /// matches `sent` (set on wake from sleep: the compositor may have
+    /// dropped the ramp or the control while we were frozen).
+    refresh: bool,
 }
 impl Global for NightLight {}
 
@@ -115,6 +119,40 @@ fn desired(cfg: &ShellConfig, forced: &mut Option<Forced>, preview: Option<Gamma
     if paused.is_some() { (GammaTarget::NEUTRAL, paused) } else { (target, None) }
 }
 
+/// What `evaluate` should do for a target: nothing, or send it to the
+/// gamma thread (`force` re-sends even an unchanged target, for a fresh
+/// thread that knows nothing of what the screens show).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Plan {
+    Skip,
+    Send { force: bool },
+}
+
+/// Decides a send from what was sent before (`sent`), what is wanted now
+/// (`target`) and whether the gamma thread died (`gamma_error`).
+///
+/// A dead thread owes the screens a send whenever warmth was showing
+/// through it: the same warm target must go to its replacement (matching
+/// the cache used to skip this forever, leaving the toggle saying "on"
+/// over neutral screens), and a neutral target must reach it so it can
+/// strip the ramp the dead thread left — which is why the first
+/// `nightlight off` after sleep used to do nothing, and only an
+/// on→off cycle (the on respawned the thread) worked.
+fn plan(sent: Option<GammaTarget>, target: GammaTarget, gamma_error: bool) -> Plan {
+    if gamma_error {
+        return match sent {
+            Some(s) if !s.is_neutral() => Plan::Send { force: true },
+            _ if !target.is_neutral() => Plan::Send { force: true },
+            _ => Plan::Skip,
+        };
+    }
+    if sent == Some(target) || (sent.is_none() && target.is_neutral()) {
+        Plan::Skip
+    } else {
+        Plan::Send { force: false }
+    }
+}
+
 /// Re-evaluates and sends a new target if it changed.
 fn evaluate(fade: Duration, cx: &mut App) {
     let cfg = config(cx).read(cx).snapshot();
@@ -129,19 +167,30 @@ fn evaluate(fade: Duration, cx: &mut App) {
     st.forced = forced;
     st.paused = paused;
     // A gamma thread that stopped (its connection failed) can't tint
-    // anything: start a fresh one for the next warm target.
-    if st.gamma.as_ref().is_some_and(|g| g.status().error.is_some()) && st.sent != Some(target) {
+    // anything — or strip what it left. Drop it either way; `plan`
+    // decides whether a fresh thread owes the screens a send now.
+    let dead = st.gamma.as_ref().is_some_and(|g| g.status().error.is_some());
+    let plan = plan(st.sent, target, dead);
+    let force = st.refresh || matches!(plan, Plan::Send { force: true });
+    st.refresh = false;
+    if dead {
         st.gamma = None;
         st.sent = None;
     }
-    if st.sent == Some(target) || (st.sent.is_none() && target.is_neutral()) {
+    if matches!(plan, Plan::Skip) && !force {
         return;
     }
-    if st.gamma.is_none() && !target.is_neutral() {
+    // A forced neutral still needs a thread: the fresh one strips the
+    // ramp (see `Gamma::refresh`).
+    if st.gamma.is_none() && (!target.is_neutral() || force) {
         st.gamma = Some(Gamma::spawn());
     }
     let Some(g) = &st.gamma else { return };
-    g.set(target, if preview.is_some() { PREVIEW_FADE } else { fade });
+    if force {
+        g.refresh(target);
+    } else {
+        g.set(target, if preview.is_some() { PREVIEW_FADE } else { fade });
+    }
     st.sent = Some(target);
     let check = if target.is_neutral() {
         st.warned = false;
@@ -205,6 +254,19 @@ pub fn init(cx: &mut App) {
         cx.background_executor().timer(TICK).await;
     })
     .detach();
+}
+
+/// Back from sleep: the compositor may have dropped the ramp, or the
+/// gamma control itself, while the machine was asleep — invisible from
+/// here, since our target never changed. Re-send it (a neutral target
+/// strips instead of destroying a control that is already gone), so
+/// the first `nightlight off` after waking works like any other.
+pub fn after_resume(cx: &mut App) {
+    {
+        let st = state(cx);
+        st.refresh = st.gamma.is_some();
+    }
+    evaluate(STEP_FADE, cx);
 }
 
 /// Whether the screens are warmed right now.
@@ -428,6 +490,25 @@ mod tests {
         let lost = GammaStatus { error: Some("Broken pipe".into()), ..Default::default() };
         assert!(blocked_message(&lost, Vec::new).unwrap().contains("Broken pipe"));
         assert!(blocked_message(&GammaStatus::default(), Vec::new).unwrap().contains("nightlight status"));
+    }
+
+    /// Sleep can kill the gamma thread (its compositor connection) while
+    /// `sent` still holds the warm target. The old cache check then
+    /// skipped every later send for that target, and turning off skipped
+    /// the strip a fresh thread owed — so off did nothing until an on
+    /// (flicker: respawn + fade) made the next off work.
+    #[test]
+    fn dead_gamma_thread_always_owes_a_send() {
+        let warm = GammaTarget { temperature: 3400, ..GammaTarget::NEUTRAL };
+        assert_eq!(plan(Some(warm), warm, true), Plan::Send { force: true });
+        assert_eq!(plan(Some(warm), GammaTarget::NEUTRAL, true), Plan::Send { force: true });
+        assert_eq!(plan(None, GammaTarget::NEUTRAL, true), Plan::Skip);
+        assert_eq!(plan(Some(GammaTarget::NEUTRAL), GammaTarget::NEUTRAL, true), Plan::Skip);
+        // A live thread still skips unchanged targets.
+        assert_eq!(plan(Some(warm), warm, false), Plan::Skip);
+        assert_eq!(plan(Some(warm), GammaTarget::NEUTRAL, false), Plan::Send { force: false });
+        assert_eq!(plan(None, warm, false), Plan::Send { force: false });
+        assert_eq!(plan(None, GammaTarget::NEUTRAL, false), Plan::Skip);
     }
 
     #[test]
