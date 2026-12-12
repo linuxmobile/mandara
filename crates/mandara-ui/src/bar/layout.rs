@@ -62,7 +62,8 @@ pub struct Metrics {
     pub side_gap: f32,
     /// The bar's own corner radius (pills, island, edge chips, floating frame).
     pub radius: f32,
-    /// Concave flare radius of the edge frame.
+    /// Concave flare radius of the edge frame (panels, the sidebar and the
+    /// notch; the bare screen corners use `screen_flare`).
     pub flare: f32,
     pub chip_padding: f32,
     /// Gap between chips (widened to fit a separator).
@@ -282,6 +283,15 @@ impl Metrics {
     /// (capped at half its height).
     pub fn frame_radius(&self) -> f32 {
         if self.floating_frame || self.notch() { self.radius.min(self.height / 2.0) } else { 0.0 }
+    }
+
+    /// Flare radius at the bar's bare screen corners: the fillets where the
+    /// strip meets the screen's sides. They only join the bar to something
+    /// when a screen frame runs round the other edges; without one the bar
+    /// ends square at the edge and panels keep their own
+    /// [`Self::flare`] curves.
+    pub fn screen_flare(&self) -> f32 {
+        if self.screen_frame > 0.0 || self.frame_strips > 0.0 { self.flare } else { 0.0 }
     }
 
     /// The notch: an attached frame narrower than the edge.
@@ -1664,6 +1674,32 @@ mod tests {
         assert!(w_of(&g.backdrop) < w_of(&island.backdrop), "tighter than the island");
         assert!((x_of(&g.backdrop) + w_of(&g.backdrop) / 2.0 - 960.0).abs() < 0.5, "centred");
         assert!(h_of(&g.backdrop) < h_of(&island.backdrop));
+    }
+
+    #[test]
+    fn screen_corners_flare_only_with_a_screen_frame() {
+        // No frame: the bar ends square at the screen edge, but the flare
+        // its panels pour out with is untouched.
+        let plain = edge();
+        assert!(plain.flare > 0.0);
+        assert_eq!(plain.screen_flare(), 0.0);
+        assert_eq!(Metrics::default_for(BarLayout::MinimalEdge, BarPosition::Bottom).screen_flare(), 0.0);
+        assert_eq!(Metrics::default_for(BarLayout::MinimalEdge, BarPosition::Left).screen_flare(), 0.0);
+        assert_eq!(Metrics::default_for(BarLayout::MinimalEdge, BarPosition::Right).screen_flare(), 0.0);
+        // With a frame (strips round a top or bottom bar, strips round a
+        // side bar) the corners curve into it at the full flare radius.
+        let mut cfg = ShellConfig::default();
+        cfg.bar.screen_frame = true;
+        for position in [BarPosition::Top, BarPosition::Bottom, BarPosition::Left, BarPosition::Right] {
+            cfg.bar.position = position;
+            let m = Metrics::of(&cfg, 1.0);
+            assert_eq!(m.screen_flare(), m.flare, "{position:?}");
+            assert!(m.screen_flare() > 0.0, "{position:?}");
+        }
+        // A zero flare radius stays zero with the frame on.
+        cfg.bar.flare_radius = 0.0;
+        cfg.bar.position = BarPosition::Top;
+        assert_eq!(Metrics::of(&cfg, 1.0).screen_flare(), 0.0);
     }
 
     fn styled(style: mandara_config::bar_styles::BarStyle) -> Metrics {

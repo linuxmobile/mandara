@@ -1849,11 +1849,13 @@ impl Render for ShellView {
                     .when(!click_through, |el| el.child(self.mask.region())),
             );
         } else if attached && vertical {
-            // A side strip flush with its edge; flares curve into the top
-            // and bottom edges (or into the screen frame's opening).
+            // A side strip flush with its edge; with a screen frame its
+            // corners flare into the frame's opening.
             let strip = layout::reserved_rect(&m, self.surface);
             let (sx, sw_) = (px_snap(f32::from(strip.origin.x)), px_snap(f32::from(strip.size.width)));
-            let r = px_snap(m.flare);
+            // Bare screen corners only flare into a screen frame's opening;
+            // without one the strip ends square at the top and bottom edges.
+            let r = px_snap(m.screen_flare());
             root = root.child(div().absolute().left(px(sx)).top_0().w(px(sw_)).h(px(self.surface.1)).bg(bar_fill_h).children(bar_grain(px(0.0))));
             if let Some((strips, inner)) = layout::screen_frame(&m, self.surface) {
                 for b in strips {
@@ -1912,7 +1914,10 @@ impl Render for ShellView {
             );
         } else if attached {
             let w = self.surface.0;
-            let r = px_snap(m.flare);
+            // Screen flares join the bar to a screen frame's strips; without
+            // a frame there are none and the strip ends square at the sides
+            // (panels below keep their own flares).
+            let r = px_snap(m.screen_flare());
             // Screen flares curve away from the bar toward the middle of the
             // screen: below a top strip, above a bottom one.
             let strip_y = if bottom { px_snap(band_y + band_h - bar_h) } else { 0.0 } + shift;

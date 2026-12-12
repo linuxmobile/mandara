@@ -344,9 +344,10 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   corner curves hung below the strip at the screen's sides even with the
   screen frame off: a little drip into the wallpaper at each end, gone only
   by setting the flare radius to zero, which also squared off every panel.
-  Without a frame the bar now ends square at the edge, panels and the flush
-  sidebar keep their flares, and with a frame on the corners still curve
-  into its strips.
+  Without a frame the bar now ends square at the edge, a joined side rail
+  meets it and the far edge square too, panels and the flush sidebar keep
+  their flares, and with a frame on the corners still curve into its
+  strips.
 - **Night light turns off the first time after sleep.** Waking the laptop
   could leave the screens warm with the gamma control Mandara was using
   gone (the compositor drops it across sleep, or the connection to it

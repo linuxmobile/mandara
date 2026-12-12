@@ -795,7 +795,9 @@ edge frame or hairline can have it too. It draws strips on the three edges
 the bar doesn't cover. The bar's corner curves move in to them. Without a
 screen frame there are no corner curves at the screen's sides: the bar ends
 square at the edge, and `bar.flare_radius` still curves its panels and its
-flush sidebar where they pour out of it. A side bar joined to the bar
+flush sidebar where they pour out of it. A joined side bar meets the bar
+and the far edge square then too; its panels keep `side_bars.flare_radius`.
+A side bar joined to the bar
 replaces the strip on its edge.
 
 Auto-hide doesn't apply to a side bar. The dock can't share its edge. It

@@ -343,7 +343,13 @@ impl ShellView {
             let right = s == 1;
             let shown = bar.shown();
             if joined {
-                let col = side::joined_column(right, self.surface.0, bar.metrics.height, shown, (y0, y1), snap(bar.metrics.flare), bar_on_top);
+                // The column's fillets are the main bar's screen corners
+                // moved to the rail: into the bar at its inner edge, into
+                // the far edge (or the screen frame's opening) at the other
+                // end. Without a screen frame there are none and the column
+                // meets both square; the side bar's panels keep their flares.
+                let flare = if cfg.bar.screen_frame { snap(bar.metrics.flare) } else { 0.0 };
+                let col = side::joined_column(right, self.surface.0, bar.metrics.height, shown, (y0, y1), flare, bar_on_top);
                 let (x, y, w, h) = col.rect;
                 if w > HIDDEN_EPSILON {
                     // Overlaps the main bar by the seam on opaque fills.
