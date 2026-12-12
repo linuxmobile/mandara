@@ -7,8 +7,9 @@
 //! detail: live state, context-window usage, token tiles and an estimated
 //! cost from the model's list prices. The plan meters follow below.
 //!
-//! Data comes from the local OpenCode service (`opencode api`, discovery
-//! and auth handled by the CLI; the service is never started from here —
+//! Data comes from the local OpenCode service over direct loopback HTTP
+//! (discovered from its registration file; the CLI wrapper is only the
+//! fallback transport; the service is never started from here —
 //! without a running service the saved-key route
 //! `GET https://opencode.ai/zen/go/v1/usage`
 //! ([`mandara_services::opencode_go`]) still fills the meters in, with no
@@ -18,8 +19,11 @@
 //! the local route answers in about a minute while sessions run (five
 //! while none do, since the chip only watches for one to start), and
 //! sooner while the panel is open, because a live session's state goes
-//! stale in seconds. When a
-//! meter is close to its ceiling the remote cycle shortens, because a stale
+//! stale in seconds; while any surface is on screen, one held event
+//! stream from the local service (direct HTTP, no process spawns)
+//! invalidates the snapshot as sessions act, so state lands in about a
+//! second and polling only reconciles. When a meter is close to its
+//! ceiling the remote cycle shortens, because a stale
 //! number there would mislead, and a failing poll backs off instead of
 //! hammering a service that may be throttling or down. Settings
 //! (`[plugins.settings.opencode-go]`): `refresh_seconds`, `bar_limit`,
@@ -30,6 +34,8 @@ use std::collections::HashMap;
 use std::io::Read as _;
 use std::process::{Command, Stdio};
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::time::{Duration, Instant};
 
 use gpui::{
@@ -41,6 +47,7 @@ use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::credentials::{Access, Key, Keyring, Provider, Store as _};
 use mandara_services::opencode_go::{self as svc, Fetch, Kind, Window as Meter};
+use mandara_services::opencode_local as svc_local;
 use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
@@ -445,6 +452,12 @@ struct Model {
     nav_at: Option<Instant>,
     /// True when the swap opened a detail, false when it went back.
     nav_to_detail: bool,
+    /// The live event subscription: its stop flag while streaming.
+    sse_stop: Option<Arc<AtomicBool>>,
+    /// Whether the event stream is currently held.
+    sse_on: bool,
+    /// Earliest moment a dropped event stream may be restarted.
+    sse_retry_at: Option<Instant>,
     rows: Vec<Row>,
     rows_at: Option<Instant>,
     checked_at: Option<Instant>,
@@ -480,6 +493,9 @@ impl Model {
             action_busy: false,
             nav_at: None,
             nav_to_detail: false,
+            sse_stop: None,
+            sse_on: false,
+            sse_retry_at: None,
             rows: Vec::new(),
             rows_at: None,
             checked_at: None,
@@ -732,6 +748,10 @@ fn remote_poll_once(key: &Key) -> Outcome {
 /// next start draws the last known meters and sessions at once instead
 /// of flashing the loading state while the first poll runs.
 fn poll_once_full(key: &Key, fetch_prices: bool) -> Outcome {
+    if let Some(snapshot) = poll_local_http(fetch_prices) {
+        write_cache(&snapshot);
+        return Outcome::Snapshot(snapshot);
+    }
     if let Some(snapshot) = poll_local(fetch_prices) {
         write_cache(&snapshot);
         return Outcome::Snapshot(snapshot);
@@ -942,45 +962,33 @@ fn api_get(path: &str) -> Option<serde_json::Value> {
 }
 
 /// Whether the shared background service is already running, from its
-/// registration file (`$XDG_STATE_HOME/opencode/service.json`): the
-/// recorded pid is alive and really is an opencode process. Reading it
-/// costs no CLI spawn (each one is ~200 ms of binary startup), and the
-/// plugin never starts the service itself — a widget must not boot a
-/// daemon to count sessions.
+/// registration file (see [`svc_local::discover`]). Reading it costs no
+/// CLI spawn (each one is ~200 ms of binary startup), and the plugin
+/// never starts the service itself — a widget must not boot a daemon to
+/// count sessions.
 fn local_running() -> bool {
-    let Some(path) = mandara_config::paths::state_dir().parent().map(|p| p.join("opencode").join("service.json")) else {
-        return false;
-    };
-    let Ok(text) = std::fs::read_to_string(&path) else { return false };
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else { return false };
-    let pid = num_i64(value.get("pid"));
-    if pid <= 0 {
-        return false;
-    }
-    let cmdline = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
-    String::from_utf8_lossy(&cmdline).contains("opencode")
+    svc_local::discover().is_some()
 }
 
-/// One local poll: plan meters, live sessions with their context usage,
-/// and — when the cache is stale — the full model price catalog.
-fn poll_local(fetch_prices: bool) -> Option<Snapshot> {
-    if !local_running() {
-        return None;
-    }
-    let meters = api_get("/api/experimental/usage/limits").map(|v| parse_limits_meters(&v)).unwrap_or_default();
-    let active: std::collections::HashSet<String> = api_get("/api/session/active")
+/// One local poll over either transport: plan meters, live sessions
+/// with their context usage, and — when the cache is stale — the full
+/// model price catalog. `get` is direct HTTP when the service answers
+/// there, else the CLI wrapper; both speak the same JSON.
+fn build_snapshot(fetch_prices: bool, mut get: impl FnMut(&str) -> Option<serde_json::Value>) -> Option<Snapshot> {
+    let meters = get("/api/experimental/usage/limits").map(|v| parse_limits_meters(&v)).unwrap_or_default();
+    let active: std::collections::HashSet<String> = get("/api/session/active")
         .and_then(|v| v.get("data").and_then(|d| d.as_object()).map(|o| o.keys().cloned().collect()))?;
-    let list = api_get("/api/session?limit=8")?;
+    let list = get("/api/session?limit=8")?;
     let mut cards: Vec<SessionCard> = list.get("data").and_then(|d| d.as_array()).map(|a| a.iter().filter_map(parse_session_value).collect()).unwrap_or_default();
     // An active session older than the newest page still gets its card.
     for id in &active {
         if !cards.iter().any(|c| &c.id == id)
-            && let Some(one) = api_get(&format!("/api/session/{id}")).and_then(|v| v.get("data").cloned()).and_then(|d| parse_session_value(&d))
+            && let Some(one) = get(&format!("/api/session/{id}")).and_then(|v| v.get("data").cloned()).and_then(|d| parse_session_value(&d))
         {
             cards.push(one);
         }
     }
-    let permissions = api_get("/api/permission/request").map(|v| parse_permissions(&v)).unwrap_or_default();
+    let permissions = get("/api/permission/request").map(|v| parse_permissions(&v)).unwrap_or_default();
     for card in &mut cards {
         if active.contains(&card.id) {
             card.state = SessState::Running;
@@ -1010,13 +1018,29 @@ fn poll_local(fetch_prices: bool) -> Option<Snapshot> {
             idle_ctx_taken = true;
         }
         if wanted
-            && let Some(ctx) = api_get(&format!("/api/experimental/session/{}/context/usage", card.id)).and_then(|v| v.get("data").cloned()).and_then(|d| parse_ctx(&d))
+            && let Some(ctx) = get(&format!("/api/experimental/session/{}/context/usage", card.id)).and_then(|v| v.get("data").cloned()).and_then(|d| parse_ctx(&d))
         {
             card.ctx = Some(ctx);
         }
     }
-    let prices = if fetch_prices { api_get("/api/model").map(|v| parse_prices(&v)) } else { None };
+    let prices = if fetch_prices { get("/api/model").map(|v| parse_prices(&v)) } else { None };
     Some(Snapshot { meters, sessions: cards, prices, local: true })
+}
+
+/// One local poll over direct HTTP to the service (milliseconds; no
+/// process spawns). `None` when the service is not answering there.
+fn poll_local_http(fetch_prices: bool) -> Option<Snapshot> {
+    let info = svc_local::discover()?;
+    build_snapshot(fetch_prices, |path| svc_local::get(&info, path))
+}
+
+/// One local poll through the CLI wrapper (the fallback transport, at
+/// ~200 ms of startup per call).
+fn poll_local(fetch_prices: bool) -> Option<Snapshot> {
+    if !local_running() {
+        return None;
+    }
+    build_snapshot(fetch_prices, api_get)
 }
 
 /// A session action to run on the worker: interrupt a run, or answer a
@@ -1029,6 +1053,18 @@ enum LocalAction {
 
 /// Runs one session action through the local service.
 fn run_local_action(job: &LocalAction) -> bool {
+    if let Some(info) = svc_local::discover() {
+        let done = match job {
+            LocalAction::Interrupt(id) => svc_local::post(&info, &format!("/api/session/{id}/interrupt"), None),
+            LocalAction::Reply { session, request, decision } => {
+                let data = format!("{{\"decision\":\"{decision}\"}}");
+                svc_local::post(&info, &format!("/api/session/{session}/permission/{request}/reply"), Some(&data))
+            }
+        };
+        if done {
+            return true;
+        }
+    }
     if !local_running() {
         return false;
     }
@@ -1394,9 +1430,74 @@ fn run_action(m: &Shared, job: LocalAction, cx: &mut App) {
     .detach();
 }
 
+/// Holds the local service's event stream while any surface is on
+/// screen, so session state lands in about a second instead of at the
+/// next poll. One socket inside this process (a reader thread blocked
+/// on read: no extra daemon, ~no idle CPU); relevant events coalesce
+/// (bounded channel, drop when full) into at most one reconcile poll
+/// every couple of seconds. Stopped when the poller goes idle, and
+/// restarted with a short backoff when the stream drops.
+fn ensure_sse(m: &Shared, cx: &mut App) {
+    {
+        let mb = m.borrow();
+        if mb.sse_on || mb.sse_retry_at.is_some_and(|at| Instant::now() < at) {
+            return;
+        }
+    }
+    if svc_local::discover().is_none() {
+        return;
+    }
+    let (tx, rx) = async_channel::bounded(1);
+    let stop = Arc::new(AtomicBool::new(false));
+    {
+        let mut mb = m.borrow_mut();
+        if mb.sse_on {
+            return;
+        }
+        mb.sse_on = true;
+        mb.sse_stop = Some(stop.clone());
+        mb.sse_retry_at = None;
+    }
+    let thread_stop = stop.clone();
+    let _ = std::thread::Builder::new().name("mandara-opencode-events".into()).spawn(move || {
+        if let Some(info) = svc_local::discover() {
+            svc_local::stream_events(&info, &thread_stop, &mut |value| {
+                if svc_local::event_is_relevant(value) {
+                    let _ = tx.try_send(());
+                }
+            });
+        }
+    });
+    let listener = m.clone();
+    cx.spawn(async move |cx| {
+        let mut last = Instant::now().checked_sub(PANEL_TICK).unwrap_or_else(Instant::now);
+        while rx.recv().await.is_ok() {
+            let now = Instant::now();
+            if now.duration_since(last) < PANEL_TICK / 15 {
+                continue;
+            }
+            last = now;
+            cx.update(|cx| poll(&listener, true, cx));
+        }
+        cx.update(|cx| {
+            let mut mb = listener.borrow_mut();
+            if mb.sse_stop.as_ref().is_some_and(|s| Arc::ptr_eq(s, &stop)) {
+                mb.sse_stop = None;
+                mb.sse_on = false;
+                mb.sse_retry_at = Some(Instant::now() + PANEL_FRESH / 6);
+            }
+            drop(mb);
+            let views = listener.borrow().views.clone();
+            views.notify(cx);
+        });
+    })
+    .detach();
+}
+
 /// Marks a view as on screen and keeps polling while any is: the cycle the
 /// settings and the last answer ask for, or a backoff after failures.
 fn keep_alive(m: &Shared, window: &Window, cx: &mut App) {
+    ensure_sse(m, cx);
     let mut mb = m.borrow_mut();
     mb.views.track(window);
     mb.seen = Some(Instant::now());
@@ -1426,7 +1527,13 @@ fn keep_alive(m: &Shared, window: &Window, cx: &mut App) {
             slept = wait;
         }
         if let Some(m) = weak.upgrade() {
-            m.borrow_mut().poller = None;
+            let mut mb = m.borrow_mut();
+            mb.poller = None;
+            // Nothing is on screen any more: release the event stream too.
+            if let Some(stop) = mb.sse_stop.take() {
+                stop.store(true, AtomicOrdering::SeqCst);
+            }
+            mb.sse_on = false;
         }
     }));
 }

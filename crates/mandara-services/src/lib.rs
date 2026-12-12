@@ -74,6 +74,7 @@ pub mod notify_policy;
 pub mod ocr;
 pub mod offline;
 pub mod opencode_go;
+pub mod opencode_local;
 pub mod outputs;
 pub mod plugin_net;
 pub mod plugin_files;
