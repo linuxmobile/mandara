@@ -206,4 +206,5 @@ mod tests {
         assert_eq!((wide.size(0).width.0, wide.size(0).height.0), (960, 320));
         assert!(cover_thumb("no-such-plugin", 10, 10).is_none());
     }
+
 }
