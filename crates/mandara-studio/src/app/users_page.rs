@@ -461,6 +461,8 @@ struct Editor {
     uid: u64,
     name: Entity<TextField>,
     email: Entity<TextField>,
+    /// The current password: systemd-homed users only, homed requires it.
+    pw0: Entity<TextField>,
     pw1: Entity<TextField>,
     pw2: Entity<TextField>,
     email_invalid: bool,
@@ -860,12 +862,14 @@ impl UsersPage {
                 }
             },
         );
+        let pw0 = field(cx, "", tk("Current password"), true, true, |_, _, _| {});
         let pw1 = field(cx, "", tk("New password"), true, true, |_, _, _| {});
         let pw2 = field(cx, "", tk("Repeat the password"), true, true, |_, _, _| {});
         self.editor = Some(Editor {
             uid,
             name,
             email,
+            pw0,
             pw1,
             pw2,
             email_invalid: false,
@@ -1081,14 +1085,18 @@ impl UsersPage {
         let Some(ed) = self.editor.as_ref() else {
             return;
         };
-        let uid = ed.uid;
+        let Some(user) = self.user(ed.uid).cloned() else {
+            return;
+        };
+        let current = Zeroizing::new(ed.pw0.read(cx).value.clone());
         let password = Zeroizing::new(ed.pw1.read(cx).value.clone());
-        ed.pw1.update(cx, |f, _| f.set(""));
-        ed.pw2.update(cx, |f, _| f.set(""));
+        for f in [&ed.pw0, &ed.pw1, &ed.pw2] {
+            f.update(cx, |f, _| f.set(""));
+        }
         self.run(
             t("Waiting for authorization…").to_string(),
             t("Password changed").to_string(),
-            move |b| accounts::change_password(b, uid, &password, ""),
+            move |b| accounts::change_password(b, &user, &current, &password, ""),
             |_, _| {},
             cx,
         );
@@ -2322,7 +2330,7 @@ impl UsersPage {
             Zeroizing::new(ed.pw2.read(cx).value.clone()),
         );
         let personal = [user.user_name.as_str(), user.real_name.as_str()];
-        let ready = password_ready(&pw1, &pw2, &personal);
+        let ready = password_ready(&pw1, &pw2, &personal) && (!user.homed || !ed.pw0.read(cx).value.is_empty());
 
         let top = div()
             .row()
@@ -2484,6 +2492,17 @@ impl UsersPage {
             .pt(px(SPACE_10_PX))
             .child(group_title(t("Password"), p).px(px(0.0)))
             .child(hint(mode_text, p.on_surface_variant))
+            .when(user.homed, |el| {
+                el.child(hint(
+                    if me {
+                        t("Your home is managed by systemd-homed: enter your current password too.")
+                    } else {
+                        t("Their home is managed by systemd-homed: it needs their current password too.")
+                    },
+                    p.on_surface_variant,
+                ))
+                .child(div().min_w(px(DIM_200_PX)).child(ed.pw0.clone()))
+            })
             .child(
                 div()
                     .row()
@@ -2507,7 +2526,8 @@ impl UsersPage {
                                 }
                             })),
                     )
-                    .when(user.password_mode != PasswordMode::SetAtLogin, |el| {
+                    // AccountsService's password mode doesn't reach homed records.
+                    .when(user.password_mode != PasswordMode::SetAtLogin && !user.homed, |el| {
                         el.child(
                             button(
                                 "edit-pw-next",
