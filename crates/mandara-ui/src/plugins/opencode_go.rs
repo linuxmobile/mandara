@@ -39,7 +39,7 @@ use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnimationExt as _, AnyElement, App, ClipboardItem, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, div,
+    AnyElement, App, ClipboardItem, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, div,
     prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::ToGpui as _;
@@ -1365,12 +1365,6 @@ fn nav_dur() -> Duration {
     PANEL_TICK / 125
 }
 
-/// The running state's spinner: the refresh glyph turning (the shared
-/// pattern from the updates/local-AI panels), 900 ms a turn.
-fn spin_dur() -> Duration {
-    PANEL_TICK / 33
-}
-
 /// Wraps a view body with the navigation transition's offset and fade.
 fn nav_wrap(el: AnyElement, dx: f32, opacity: f32) -> AnyElement {
     div()
@@ -1378,19 +1372,6 @@ fn nav_wrap(el: AnyElement, dx: f32, opacity: f32) -> AnyElement {
         .when(dx != 0.0, |el| el.left(px(dx)))
         .when(opacity < 1.0, |el| el.opacity(opacity))
         .child(el)
-        .into_any_element()
-}
-
-/// A spinning refresh glyph, for a session that is executing right now.
-fn spinning_refresh(id: &'static str, size: f32, color: Color) -> AnyElement {
-    gpui::svg()
-        .path("icons/refresh.svg")
-        .size(px(size))
-        .flex_none()
-        .text_color(color.hsla())
-        .with_animation(id, gpui::Animation::new(spin_dur()).repeat(), |svg, delta| {
-            svg.with_transformation(gpui::Transformation::rotate(gpui::radians(delta * std::f32::consts::TAU)))
-        })
         .into_any_element()
 }
 
@@ -1943,7 +1924,7 @@ fn open_handler(m: &Shared, id: &str) -> impl Fn(&gpui::ClickEvent, &mut Window,
 
 /// The overview's hero: the busiest live session, set large — its live
 /// state, context meter and a pill into its detail.
-fn session_hero(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Shared, reduced: bool) -> AnyElement {
+fn session_hero(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Shared) -> AnyElement {
     // The hero is a tonal card in its state's container colour, text in
     // the paired on-container ink (the running state's is the palette's
     // primary container, as in the design).
@@ -1980,11 +1961,7 @@ fn session_hero(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Shar
             .row()
             .items_center()
             .gap(px(PILL_GAP))
-            .child(if s.state == SessState::Running && !reduced {
-                spinning_refresh("ocg-spin-hero", PILL_GLYPH, ink_main)
-            } else {
-                icon(state_icon(s.state), PILL_GLYPH, ink_main).into_any_element()
-            })
+            .child(icon(state_icon(s.state), PILL_GLYPH, ink_main))
             .child(div().flex_none().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(ink_main.hsla()).child(session_headline(s)))
             .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(muted.hsla()).child(session_sub(s, now_ms)))
             .child(div().flex_none().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(muted.hsla()).child(fmt_clock(elapsed_secs(s, now_ms))))
@@ -2224,7 +2201,7 @@ fn strip_fill(s: &SessionCard, palette: &MandaraPalette) -> Color {
 /// A session's detail view, replacing the overview: back pill, identity,
 /// the live status strip, context, usage tiles with the cost tile, and
 /// the action pair. Returns the view and its exact height.
-fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Shared, reduced: bool) -> (AnyElement, f32) {
+fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Shared) -> (AnyElement, f32) {
     let muted = palette.on_surface_variant;
     let (seat_fill, seat_ink) = state_seat(s.state, s.outcome.as_deref(), palette);
     let mut blocks: Vec<(f32, AnyElement)> = Vec::new();
@@ -2292,20 +2269,7 @@ fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Share
             .row()
             .items_center()
             .gap(px(ROW_GAP_X))
-            .child(if s.state == SessState::Running && !reduced {
-                div()
-                    .size(px(DETAIL_STRIP_SEAT))
-                    .flex_none()
-                    .rounded(px(crate::style::radius(SEAT_RADIUS)))
-                    .bg(palette.surface_container_high.hsla())
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(spinning_refresh("ocg-spin-strip", DETAIL_STRIP_SEAT * SEAT_GLYPH_SHARE, seat_ink))
-                    .into_any_element()
-            } else {
-                seat(state_icon(s.state), DETAIL_STRIP_SEAT, palette.surface_container_high, seat_ink).into_any_element()
-            })
+            .child(seat(state_icon(s.state), DETAIL_STRIP_SEAT, palette.surface_container_high, seat_ink))
             .child(
                 div()
                     .flex_1()
@@ -2735,7 +2699,7 @@ impl View {
         let head = panel_header(subtitle, refresh, palette);
         let (content, content_h, is_detail) = if let Some(card) = mb.open() {
             // A session's detail replaces the overview wholesale.
-            let (el, h) = detail_view(card, now_ms, palette, m, reduced);
+            let (el, h) = detail_view(card, now_ms, palette, m);
             (el, h, true)
         } else if !mb.sessions.is_empty() {
             // Live sessions lead: the busiest as the hero, the rest as a
@@ -2748,7 +2712,7 @@ impl View {
                 .or_else(|| mb.sessions.iter().position(|s| s.state == SessState::Waiting));
             let rest: Vec<&SessionCard> = mb.sessions.iter().enumerate().filter(|(i, _)| Some(*i) != hero_idx).map(|(_, s)| s).collect();
             if let Some(hi) = hero_idx {
-                blocks.push((session_hero_h(&mb.sessions[hi]), session_hero(&mb.sessions[hi], now_ms, palette, m, reduced)));
+                blocks.push((session_hero_h(&mb.sessions[hi]), session_hero(&mb.sessions[hi], now_ms, palette, m)));
             }
             if !rest.is_empty() {
                 let trailing = (mb.waiting() > 0).then(|| tf("{count} waiting", &[("count", &mb.waiting())]));
