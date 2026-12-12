@@ -64,7 +64,6 @@ mod state;
 use order::ordered_tasks;
 use state::TaskState;
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one hero, and the state always as icon + word.
@@ -148,8 +147,6 @@ const ANIMATION_FRAME: Duration = Duration::from_millis(33);
 const SECOND: Duration = Duration::from_secs(1);
 const MS_PER_S: i64 = 1000;
 
-// ── Model ────────────────────────────────────────────────────────────────
-
 /// The shared board, with a revision that bumps on every change.
 pub struct Progress {
     pub board: Board,
@@ -207,8 +204,6 @@ fn task_json(task: &Task, now: i64) -> serde_json::Value {
     v["stalled"] = json!(task.stalled(now));
     v
 }
-
-// ── Look ─────────────────────────────────────────────────────────────────
 
 /// A task's state colour (not yet made readable).
 fn tint(task: &Task, now: i64, palette: &MandaraPalette) -> Color {
@@ -764,8 +759,6 @@ fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyE
         }
     }
 }
-
-// ── Registration ─────────────────────────────────────────────────────────
 
 pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, tk("Task progress"), tk("A bar pill that scripts, builds and AI agents report progress to"), Some(Zone::Right)).opt_in(), |window, cx, panel_cx| {

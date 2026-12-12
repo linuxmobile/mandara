@@ -53,7 +53,6 @@ const WEEK: usize = 7;
 /// Apps listed in the panel.
 const TOP_APPS: usize = 6;
 
-// ── Layout (Material 3 Expressive) ───────────────────────────────────────
 //
 // Tonal cards with generous radii, one strong tone (the header's glyph
 // seat), grouped rows without dividers, and one hero: today's total.
@@ -409,8 +408,6 @@ fn snapshot(cx: &App) -> Store {
     s
 }
 
-// ── Panel ────────────────────────────────────────────────────────────────
-
 fn weekday_short(d: NaiveDate) -> &'static str {
     match d.weekday() {
         chrono::Weekday::Mon => tk("Mon"),
@@ -559,7 +556,6 @@ fn week_chart(days: &[(NaiveDate, u64)], today: NaiveDate, palette: &MandaraPale
     div().h(px(CHART_H)).flex().items_end().children(bars).into_any_element()
 }
 
-/// The chart inside its inset well.
 fn chart_well(days: &[(NaiveDate, u64)], today: NaiveDate, palette: &MandaraPalette) -> AnyElement {
     div().p(px(8.0)).rounded(px(crate::style::radius(INNER_RADIUS))).bg(palette.surface_container.hsla()).child(week_chart(days, today, palette)).into_any_element()
 }

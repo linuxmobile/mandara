@@ -265,8 +265,6 @@ fn add(cx: &mut gpui::App, widgets: Vec<DesktopWidget>) -> Option<String> {
     last.take()
 }
 
-// ── Labels ───────────────────────────────────────────────────────────────
-
 /// A widget's name in the list.
 fn widget_label(w: &DesktopWidget, cx: &gpui::App) -> String {
     match &w.kind {
@@ -305,8 +303,6 @@ const SECONDS_STYLES: [(dw::SecondsStyle, &str); 2] = [(dw::SecondsStyle::Hand, 
 const DATE_STYLES: [(dw::DateStyle, &str); 4] = [(dw::DateStyle::Under, tk("Under the dial")), (dw::DateStyle::Bubble, tk("Bubble")), (dw::DateStyle::Box, tk("Box")), (dw::DateStyle::Pill, tk("Date and weather pills"))];
 const SHADOWS: [(ShadowKind, &str); 3] = [(ShadowKind::None, tk("None")), (ShadowKind::Soft, tk("Soft")), (ShadowKind::Hard, tk("Hard"))];
 const CHROMES: [(Chrome, &str); 4] = [(Chrome::None, tk("None")), (Chrome::Window, tk("Window")), (Chrome::Tape, tk("Washi tape")), (Chrome::Polaroid, tk("Polaroid"))];
-
-// ── Page ─────────────────────────────────────────────────────────────────
 
 type Set<T> = Rc<dyn Fn(&mut DesktopWidget, T)>;
 
@@ -996,8 +992,6 @@ impl StudioView {
             .into_any_element()
     }
 
-    // ── Editor ───────────────────────────────────────────────────────────
-
     /// The selected widget's settings sheet (M3E list-and-detail): Back or
     /// Esc returns to the list where it was left, the arrows step to the
     /// neighbouring widget, and the settings sit behind Place / Look /
@@ -1068,7 +1062,6 @@ impl StudioView {
         let available: Vec<EditorTab> = sections.iter().map(|(tab, _)| *tab).collect();
         let active = editor_tab_for(&available, cx.global::<PageState>().tab);
         let (title, rows) = sections.into_iter().find(|(tab, _)| *tab == active).map(|(_, rows)| (active.title(), rows)).unwrap_or((EditorTab::Place.title(), Vec::new()));
-        // ── Header: Back, the widget, its place, stepping, on/off, remove ──
         let back = div()
             .id("dw-back")
             .h(px(M3_TOUCH_TARGET_PX))
@@ -1139,7 +1132,6 @@ impl StudioView {
             .child(step_button(SharedString::from(format!("dw-next-{id}")), "chevron-down", at + 1 < items.len(), &id, 1, t("Next"), p, cx))
             .child(on_off)
             .child(delete);
-        // ── The widget itself, pictured as the gallery tiles it ──
         let pic_w = (detail_w - 2.0 * SPACE_12_PX).max(0.0);
         let pic_h = (pic_w * PREVIEW_ASPECT).floor();
         let tile_key = format!("{}#{}#detail", id, mandara_ui::backdrop::widgets::content_key(w));
@@ -1169,7 +1161,6 @@ impl StudioView {
                         el.child(div().size(px(DIM_56_PX)).rounded(px(SHAPE_LG_PX)).bg(p.primary_container.hsla()).row().items_center().justify_center().child(mandara_ui::icons::icon(dp::label(w).1, ICON_26_PX, p.primary)))
                     }),
             );
-        // ── The faces: a connected pill group, the chosen one a pill ──
         use mandara_ui::components::surfaces::Surface as _;
         let rtl = mandara_i18n::language().is_rtl();
         let count = available.len();

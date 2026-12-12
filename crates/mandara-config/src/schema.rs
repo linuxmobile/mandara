@@ -73,9 +73,7 @@ pub struct ShellConfig {
     pub dock: crate::workflow::DockConfig,
     /// The Alt-Tab window switcher.
     pub switcher: crate::workflow::SwitcherConfig,
-    /// Screen time / digital wellbeing.
     pub screen_time: crate::workflow::ScreenTimeConfig,
-    /// Clipboard history.
     pub clipboard: crate::workflow::ClipboardConfig,
     pub integrations: IntegrationsConfig,
     pub plugins: PluginsConfig,
@@ -94,7 +92,6 @@ pub struct ShellConfig {
     pub idle: crate::power::IdleConfig,
     /// Battery alerts and automatic power profiles.
     pub power: crate::power::PowerConfig,
-    /// The power / session menu.
     pub session_menu: crate::power::SessionMenuConfig,
     /// Commands run on shell events.
     pub hooks: crate::power::HooksConfig,
@@ -443,7 +440,6 @@ fn legacy_list(text: &str) -> impl Iterator<Item = &str> {
     text.split(',').map(str::trim).filter(|m| !m.is_empty())
 }
 
-/// Screen-edge hover triggers.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct EdgeTriggers {

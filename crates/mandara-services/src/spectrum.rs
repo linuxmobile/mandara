@@ -434,7 +434,6 @@ fn capture_once(
             *l = (*l / ceiling).clamp(0.0, 1.0);
         }
         for (st, l) in smooth.iter_mut().zip(levels) {
-            // Fast attack, slow release.
             *st += (l - *st) * if l > *st { ATTACK } else { RELEASE };
         }
         *s.bands.lock().unwrap_or_else(|e| e.into_inner()) = *smooth;

@@ -257,8 +257,6 @@ impl Productivity {
         self.next_id - 1
     }
 
-    // ── To-dos ──────────────────────────────────────────────────────────
-
     /// Adds a task to `list`; a leading `#Topic` in `text` picks (or
     /// makes) that list instead. Returns the task id and its list.
     pub fn add_todo(&mut self, text: &str, list: u64, cx: &mut Context<Self>) -> Option<(u64, u64)> {
@@ -329,10 +327,6 @@ impl Productivity {
             self.save(cx);
         }
     }
-
-    // ── Notes ───────────────────────────────────────────────────────────
-
-    // ── Pomodoro ────────────────────────────────────────────────────────
 
     pub fn start(&mut self, cx: &mut Context<Self>) {
         if self.pomodoro.running() {

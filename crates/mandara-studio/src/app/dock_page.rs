@@ -69,8 +69,6 @@ const PICK_NAME_CHARS: usize = 16;
 const PICK_MAX: usize = 150;
 const SCRIM_ALPHA: f32 = 0.45;
 
-// ── Picker state ─────────────────────────────────────────────────────────
-
 /// The "Add app…" modal (one per Studio window).
 #[derive(Default)]
 struct DockPicker {

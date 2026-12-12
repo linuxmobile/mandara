@@ -30,7 +30,6 @@ use crate::icons::icon;
 use crate::kit::{icon_button, metrics, reveal, text, tokens};
 use crate::text_field::TextField;
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards, rounded containers with pill controls,
 // rows grouped a hair apart and no dividers. The panel is a two-pane reader;
@@ -177,8 +176,6 @@ fn favicon(row: &FeedRow, side: f32, pictures: Pictures, images: &images::Shared
     let initial: String = row.name().chars().find(|c| c.is_alphanumeric()).map(|c| c.to_uppercase().collect()).unwrap_or_default();
     monogram(&initial, tint, side)
 }
-
-// ── Material 3 Expressive pieces ─────────────────────────────────────────
 
 /// A tonal card: a flat fill from the surface ladder with the theme's
 /// corners, elevation and grain from the shared card designs.
@@ -336,8 +333,6 @@ fn panel_header(subtitle: SharedString, tools: AnyElement, palette: &MandaraPale
         .into_any_element()
 }
 
-// ── Bar ──────────────────────────────────────────────────────────────────
-
 /// The bar item: the feed icon with the unread count in the chosen style.
 pub(super) fn bar(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
     hub().borrow().views.track(window);
@@ -365,8 +360,6 @@ pub(super) fn bar(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -
             .into_any_element(),
     }
 }
-
-// ── Panel ────────────────────────────────────────────────────────────────
 
 /// One panel instance (each bar has its own search field and focus).
 pub(super) struct View {
@@ -780,8 +773,6 @@ fn welcome(palette: &MandaraPalette) -> AnyElement {
         .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(t("Or type a site's address in the launcher and choose Subscribe in Feeds.")))
         .into_any_element()
 }
-
-// ── Keyboard ─────────────────────────────────────────────────────────────
 
 /// What a key does in the panel.
 #[derive(Debug, PartialEq, Eq)]

@@ -94,7 +94,6 @@ const BAR_ICON_PX: f32 = 15.0;
 /// Bytes per RGBA / BGRA pixel.
 const RGBA_CHANNELS: usize = 4;
 
-// ── Material Expressive metrics ──────────────────────────────────────────
 //
 // Cards are rounded rectangles, controls are pills and one strong tone (the
 // header's glyph seat) carries the panel. History rows group in one tonal
@@ -169,8 +168,6 @@ fn request(cx: &mut App, command: ClipboardCommand) -> Result<Output, String> {
     let s = hub(cx).read(cx).clipboard_service.clone().ok_or("clipboard service unavailable")?;
     Ok(Output::Pending(s.request(command)))
 }
-
-// ── Filters ──────────────────────────────────────────────────────────────
 
 /// What the panel lists.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
@@ -267,8 +264,6 @@ fn signature(entries: &[ClipEntry], collections: &[ClipCollection]) -> u64 {
     }
     h.finish()
 }
-
-// ── Panel state ──────────────────────────────────────────────────────────
 
 /// A preview plus its LRU bookkeeping.
 struct ThumbSlot {
@@ -629,8 +624,6 @@ thread_local! {
     static PANELS: RefCell<Vec<(Weak<RefCell<Ui>>, Entity<TextField>)>> = const { RefCell::new(Vec::new()) };
 }
 
-// ── Thumbnails ───────────────────────────────────────────────────────────
-
 /// Physical preview size for `scale`, the longest side capped at
 /// [`MAX_THUMB_PX`].
 fn thumb_px(scale: f32) -> (u32, u32) {
@@ -857,8 +850,6 @@ fn follow_panel(ui: &Shared, open: bool, cx: &mut App) {
         }
     }));
 }
-
-// ── Pieces of the panel ──────────────────────────────────────────────────
 
 /// `‹ 9–16 / 40 ›`: a tonal pill stepping through older pages of the list.
 fn pager(ui: &Shared, pages: &[Range<usize>], page: usize, n: usize, palette: &MandaraPalette) -> AnyElement {
@@ -1182,8 +1173,6 @@ impl Look {
         }
     }
 }
-
-// ── The panel ────────────────────────────────────────────────────────────
 
 struct View {
     p: PanelCx,
@@ -1578,8 +1567,6 @@ impl View {
             .into_any_element()
     }
 }
-
-// ── Plugin and commands ──────────────────────────────────────────────────
 
 /// Entries as JSON (what `clipboard list` and its siblings reply).
 fn entries_json<'a>(entries: impl Iterator<Item = &'a ClipEntry>) -> serde_json::Value {

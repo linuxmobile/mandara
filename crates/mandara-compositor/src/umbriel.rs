@@ -65,7 +65,6 @@ pub struct UmbrielWindow {
     pub id: String,
     pub app_id: String,
     pub title: String,
-    /// The id of its workspace.
     pub workspace: String,
     pub output: String,
     pub floating: bool,
@@ -168,7 +167,6 @@ pub fn clients(windows: &[UmbrielWindow], workspaces: &[UmbrielWorkspace]) -> Ve
     windows.iter().map(|w| w.client(workspaces, focused)).collect()
 }
 
-/// The focused window as a client.
 pub fn focused_client(windows: &[UmbrielWindow], workspaces: &[UmbrielWorkspace]) -> Option<ClientInfo> {
     let focused = focused_window_id(workspaces)?;
     windows.iter().find(|w| w.id == focused).map(|w| w.client(workspaces, Some(focused)))

@@ -341,7 +341,6 @@ fn a_symlinked_config_stays_a_link_through_apply_and_restore() {
     assert_eq!(std::fs::read_to_string(&kept).unwrap(), ARCH_GRUB, "byte for byte");
 }
 
-/// A failed apply puts a symlinked config back the same way.
 #[test]
 fn a_failed_apply_keeps_a_symlinked_config_a_link() {
     let root = tempfile::tempdir().unwrap();

@@ -180,7 +180,6 @@ pub fn register(r: &mut PluginRegistry) {
     );
 }
 
-// ── Bar ──────────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: the bar's own chip carries hover and the capsule, so
 // an item adds only what a bare glyph cannot say: while its surface is open,

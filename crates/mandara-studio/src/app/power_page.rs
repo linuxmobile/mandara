@@ -46,8 +46,6 @@ use super::{expressive, grouped};
 use crate::registry::{self, Section};
 use crate::tokens::*;
 
-// ── Page constants ──────────────────────────────────────────────────────────
-
 /// Live status refresh while the page shows.
 const STATUS_REFRESH: Duration = Duration::from_secs(1);
 /// The same, while the shell does not answer: nothing changes until it is
@@ -459,8 +457,6 @@ impl StudioView {
             .child(hooks)
             .into_any_element()
     }
-
-    // ── Battery hero and idle status ───────────────────────────────────────
 
     /// The page's one expressive moment: the battery's charge, state and
     /// meter on a tonal card.
@@ -1147,8 +1143,6 @@ impl StudioView {
         )
     }
 
-    // ── Timeouts ────────────────────────────────────────────────────────────
-
     fn idle_timeouts(
         &mut self,
         cfg: &ShellConfig,
@@ -1273,8 +1267,6 @@ impl StudioView {
             ))
             .into_any_element()
     }
-
-    // ── Your idle commands ──────────────────────────────────────────────────
 
     fn idle_behaviors(
         &mut self,
@@ -1445,8 +1437,6 @@ impl StudioView {
             .child(list)
             .into_any_element()
     }
-
-    // ── Session menu ───────────────────────────────────────────────────────
 
     fn session_menu_editor(
         &mut self,
@@ -1860,8 +1850,6 @@ impl StudioView {
             .into_any_element()
     }
 
-    // ── Hooks ──────────────────────────────────────────────────────────────
-
     fn hooks_editor(
         &mut self,
         cfg: &ShellConfig,
@@ -2081,7 +2069,6 @@ impl StudioView {
             })
             .child(unused);
 
-        // Recent runs.
         let runs: Vec<Value> = history
             .as_ref()
             .and_then(Value::as_array)
@@ -2248,8 +2235,6 @@ impl StudioView {
         col.into_any_element()
     }
 }
-
-// ── Small building blocks ──────────────────────────────────────────────────
 
 /// A section title with its glyph seat: the M3E header above a block.
 fn section_title(glyph: &'static str, title: impl Into<SharedString>, p: &MandaraPalette) -> Div {

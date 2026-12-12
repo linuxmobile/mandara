@@ -205,8 +205,6 @@ const CHIP_ICON_PX: f32 = 15.0;
 const CHIP_CHECKING_ICON_ALPHA: f32 = 0.5;
 const CHIP_CHECKING_BADGE_ALPHA: f32 = 0.55;
 
-// ── Shared model ─────────────────────────────────────────────────────────
-
 #[derive(Default)]
 struct Model {
     /// The full last result, shared so renders borrow it instead of
@@ -560,8 +558,6 @@ fn matching<'a>(report: &'a SourceReport, q: &str) -> Vec<&'a Package> {
     let q = q.to_lowercase();
     report.packages.iter().filter(|p| p.name.to_lowercase().contains(&q) || p.repo.as_deref().is_some_and(|r| r.to_lowercase().contains(&q))).collect()
 }
-
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 /// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
 /// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
@@ -1147,8 +1143,6 @@ fn situation_hero(total: usize, checked_at: Option<i64>, errors: bool, action: O
         .into_any_element()
 }
 
-// ── Panel ────────────────────────────────────────────────────────────────
-
 /// How often an open panel checks (without re-rendering) whether the
 /// host has closed it.
 const CLOSE_POLL: Duration = Duration::from_secs(1);
@@ -1270,7 +1264,6 @@ impl View {
         let nixos = system == Some(System::NixOs);
         let show_news = s.news && has_pacman && !nixos;
 
-        // ── The system update job, and NixOS generations ─────────────────
         let job = system::job_card(m, card_r, palette, cx);
         let nix_view = nixos.then(|| {
             if visible {
@@ -1283,7 +1276,6 @@ impl View {
             fetch_news(m, cx);
         }
 
-        // ── Header ───────────────────────────────────────────────────────
         // The count is the hero's job; the header carries the check state.
         let subtitle = match (&result, checking) {
             (_, true) => t("Checking for updates…").to_string(),
@@ -1292,7 +1284,6 @@ impl View {
         };
         let head = panel_header(t("Updates"), subtitle, Some(check_button(m, checking, palette)), palette);
 
-        // ── Source tiles ─────────────────────────────────────────────────
         let tile_r = crate::style::radius(INNER_RADIUS_PX).min(card_r);
         let tile_rows: Vec<AnyElement> = reports
             .chunks(TILES_PER_ROW)
@@ -1300,7 +1291,6 @@ impl View {
             .collect();
         let tiles_h = if tile_rows.is_empty() { 0.0 } else { tile_rows.len() as f32 * TILE_H + (tile_rows.len() - 1) as f32 * TILE_GAP };
 
-        // ── Groups ───────────────────────────────────────────────────────
         let searching = !q.is_empty();
         let open = expanded.unwrap_or_else(|| first_open(result.as_deref()).into_iter().collect());
         let mut rows: Vec<AnyElement> = Vec::new();
@@ -1350,14 +1340,12 @@ impl View {
         // pending Flatpak updates are listed below it.
         let show_list = !nixos || total > 0;
 
-        // ── The hero: the situation, and the one filled action ───────────
         let kinds: Vec<SourceKind> = reports.iter().filter(|r| !r.packages.is_empty()).map(|r| r.kind).collect();
         let all = all_action(&kinds, helper, system, s.in_mandara);
         let show_hero = total > 0 || (result.is_some() && errors);
         let hero_action = if total > 0 { Some(HeroAction { action: all, filled: !nixos }) } else { None };
         let hero = show_hero.then(|| situation_hero(total, result.as_ref().map(|r| r.checked_at), errors, hero_action, m, palette, card_r));
 
-        // ── Controls: search ─────────────────────────────────────────────
         let show_controls = total > 0;
         let controls = div()
             .h(px(CONTROLS_H))
@@ -1377,7 +1365,6 @@ impl View {
                 )
             });
 
-        // ── Size ─────────────────────────────────────────────────────────
         let mut height = PAD * 2.0 + HEADER_H;
         if show_hero {
             height += GAP + HERO_H;
@@ -1458,8 +1445,6 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &Window, cx: &App) -> AnyE
     let fill = if checking { palette.primary.with_alpha(CHIP_CHECKING_BADGE_ALPHA).over(crate::shell::frame_color(palette)) } else { palette.primary };
     crate::bar::badge::counted(icon("package", size, fg), size, count, crate::bar::badge::Badge { fill, ink: palette.on_primary, glow: None }, ID, palette, cx)
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 /// A blocking job on a thread, answered as a pending JSON text result.
 fn pending(job: impl FnOnce() -> Result<String, String> + Send + 'static) -> Output {

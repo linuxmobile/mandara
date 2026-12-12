@@ -4,7 +4,6 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Hotspot band.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum HotspotBand {

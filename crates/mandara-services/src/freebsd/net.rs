@@ -292,7 +292,6 @@ mod sys {
         output(IFCONFIG, &[]).map(|t| super::parse_ifconfig(&t)).unwrap_or_default()
     }
 
-    /// The default route's interface.
     pub fn default_interface() -> Option<String> {
         output(ROUTE, &["-n", "get", "default"]).as_deref().and_then(super::parse_route_interface)
     }

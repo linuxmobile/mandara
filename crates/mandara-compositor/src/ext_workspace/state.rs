@@ -278,7 +278,6 @@ impl State {
         self.outputs.get(&id).map_or("", |o| o.name.as_str())
     }
 
-    /// Named outputs, by name.
     fn named_outputs(&self) -> Vec<(u32, &Output)> {
         let mut named: Vec<(u32, &Output)> = self.outputs.iter().filter(|(_, o)| !o.name.is_empty()).map(|(id, o)| (*id, o)).collect();
         named.sort_by(|a, b| a.1.name.cmp(&b.1.name));
@@ -537,7 +536,6 @@ mod tests {
         assert_eq!(names(&nav[1].1), [(1, "1".into(), false), (2, "2".into(), true)]);
         assert_eq!(s.plan_activate("DP-2", 1).unwrap(), [Request::Activate { workspace: 40 }, Request::Commit]);
         assert_eq!(s.plan_activate("DP-1", 1).unwrap(), [Request::Activate { workspace: 30 }, Request::Commit]);
-        // The output moves to the other group.
         feed(&mut s, [GroupOutput { group: 21, output: 11, entered: false }, GroupOutput { group: 20, output: 11, entered: true }, Done]);
         assert_eq!(s.plan_activate("DP-2", 1).unwrap()[0], Request::Activate { workspace: 30 });
         assert!(s.plan_activate("HDMI-A-9", 1).is_err());

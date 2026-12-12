@@ -38,7 +38,6 @@ use crate::text_field::TextField;
 
 pub const ID: &str = "authenticator";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, no dividers, one
 // hero (the first account's code) and one strong tone (the header's glyph
@@ -64,8 +63,6 @@ const SEAT_RADIUS: f32 = tokens::MD;
 const CARD_PAD: f32 = tokens::LG;
 const INNER_GAP: f32 = tokens::SM;
 
-// ── Hero ────────────────────────────────────────────────────────────────
-
 /// The hero card's top row (monogram, names, delete).
 const HERO_TOP_H: f32 = 40.0;
 /// The code: very large, in the monospace face, with its line box.
@@ -79,8 +76,6 @@ const HERO_BAR_H: f32 = 8.0;
 const HERO_FOOT_H: f32 = 32.0;
 /// The hero's whole height: padding, top row, code line, foot.
 const HERO_H: f32 = CARD_PAD * 2.0 + HERO_TOP_H + HERO_GAP * 2.0 + HERO_CODE_LINE_PX + HERO_FOOT_H;
-
-// ── List rows ────────────────────────────────────────────────────────────
 
 const ROW_H: f32 = 56.0;
 const ROW_GAP: f32 = 4.0;
@@ -114,8 +109,6 @@ const TICK: Duration = Duration::from_millis(250);
 /// Ticks land just after the boundary they wait for.
 const TICK_MARGIN: Duration = Duration::from_millis(5);
 
-// ── Controls ─────────────────────────────────────────────────────────────
-
 const ACTION_H: f32 = 32.0;
 const ACTION_PAD_X: f32 = 14.0;
 const ACTION_GAP: f32 = 6.0;
@@ -127,8 +120,6 @@ const COPIED_FILL_ALPHA: f32 = 0.16;
 const DELETE_PX: f32 = 24.0;
 const ARMED_FILL_ALPHA: f32 = 0.14;
 
-// ── Add-account card ─────────────────────────────────────────────────────
-
 const ADD_PAD: f32 = tokens::LG;
 const ADD_GAP: f32 = tokens::MD;
 const ADD_TITLE_H: f32 = 18.0;
@@ -136,8 +127,6 @@ const ADD_ICON_PX: f32 = 14.0;
 const ADD_BUTTONS_GAP: f32 = tokens::SM;
 /// The card's height: its padding, title row, field and action row.
 const ADD_H: f32 = ADD_PAD * 2.0 + ADD_TITLE_H + ADD_GAP * 2.0 + CONTROL_H + ACTION_H;
-
-// ── Behaviour ────────────────────────────────────────────────────────────
 
 /// Panel height changes smaller than this don't resize the surface.
 const RESIZE_EPSILON_PX: f32 = 0.5;
@@ -321,8 +310,6 @@ fn scan(flash: Flash, cx: &mut App) {
     })
     .detach();
 }
-
-// ── Views ────────────────────────────────────────────────────────────────
 
 /// A tonal card: the shared surface designs over a flat palette fill. The
 /// radius is already final (panel-concentric or row-concentric), so it is

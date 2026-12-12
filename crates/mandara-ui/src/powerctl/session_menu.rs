@@ -182,7 +182,6 @@ pub fn kind_label(kind: SessionEntryKind) -> &'static str {
     }
 }
 
-/// The built-in icon of an entry kind.
 pub fn kind_icon(kind: SessionEntryKind) -> &'static str {
     match kind {
         SessionEntryKind::Lock => "lock",
@@ -199,7 +198,6 @@ pub fn kind_icon(kind: SessionEntryKind) -> &'static str {
     }
 }
 
-/// The label shown for an entry.
 pub fn entry_label(e: &SessionEntry) -> String {
     if !e.label.trim().is_empty() {
         return mandara_i18n::tr(e.label.trim());
@@ -1618,7 +1616,6 @@ mod tests {
             let pl = hang(SessionMenuPosition::Top, m, here);
             assert_eq!((pl.join, pl.rect.y, pl.keep_bright), (Join::Flares, 0.0, None));
         }
-        // Bottom centre rises from a bottom bar.
         let m = bar(BarLayout::MinimalEdge, BarPosition::Bottom);
         let pl = hang(SessionMenuPosition::Bottom, m, true);
         assert_eq!(pl.edge, Some(LauncherEdge::Bottom));

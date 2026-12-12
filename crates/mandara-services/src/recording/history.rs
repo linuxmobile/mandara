@@ -38,7 +38,6 @@ impl Recent {
     }
 }
 
-/// The history file.
 pub fn file() -> PathBuf {
     mandara_config::paths::state_dir().join("recordings.json")
 }

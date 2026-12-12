@@ -459,8 +459,6 @@ fn page(payload: &serde_json::Map<String, Value>) -> (usize, usize) {
     (num("offset").unwrap_or(0), num("limit").unwrap_or(MAX_PAGE).clamp(1, MAX_PAGE))
 }
 
-// ── Media ────────────────────────────────────────────────────────────────
-
 /// The playing track as JSON, with a cover handle issued to `plugin`.
 fn media_snapshot(plugin: &str, cx: &mut App) -> Value {
     let Some(m) = hub(cx).read(cx).media.clone() else { return json!({ "playing": false, "status": "stopped" }) };
@@ -552,8 +550,6 @@ fn media_control(op: &str, payload: &serde_json::Map<String, Value>, cx: &mut Ap
     crate::plugins::media::send(cx, command);
     Ok(json!({ "sent": op }))
 }
-
-// ── Wallpapers and folders ───────────────────────────────────────────────
 
 fn file_name(path: &Path) -> String {
     path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
@@ -702,8 +698,6 @@ fn granted_folder(plugin: &str, payload: &serde_json::Map<String, Value>, cx: &A
     crate::state::config(cx).read(cx).get().plugins.granted_folders(plugin).get(at).cloned()
 }
 
-// ── Notifications ────────────────────────────────────────────────────────
-
 fn clipped(s: &str) -> String {
     let mut s = s.trim().to_string();
     if s.len() > MAX_NOTIFY_TEXT {
@@ -726,8 +720,6 @@ fn notify(plugin: &str, payload: &serde_json::Map<String, Value>, cx: &mut App) 
     service.send(mandara_services::notifications::NotificationCommand::PostUrgent { app, icon: String::new(), summary, body: clipped(&text(payload, "body")), urgency: mandara_services::notifications::Urgency::Normal });
     Ok(json!({ "sent": true }))
 }
-
-// ── Network ──────────────────────────────────────────────────────────────
 
 fn queue_net(job: NetJob, cx: &mut App) {
     if let Some(job) = NET_QUEUE.with(|q| q.borrow_mut().push(job).err()) {
@@ -784,8 +776,6 @@ fn pump_net(cx: &mut App) {
     }
 }
 
-// ── Plugin calls ─────────────────────────────────────────────────────────
-
 fn call_plugin(caller: &str, callee: &str, op: &str, payload: &serde_json::Map<String, Value>, cx: &mut App) -> Result<Value, String> {
     if caller == callee {
         return Err("a plugin can't call itself".into());
@@ -807,8 +797,6 @@ fn call_plugin(caller: &str, callee: &str, op: &str, payload: &serde_json::Map<S
     let body = answer?;
     serde_json::from_str(&body).map_err(|_| format!("`{callee}` answered with invalid JSON"))
 }
-
-// ── Events ───────────────────────────────────────────────────────────────
 
 fn subscribe_events(plugin: &str, id: u64, topic: &'static str, cx: &mut App) {
     EVENT_SUBS.with(|s| s.borrow_mut().entry(plugin.to_string()).or_default().push((id, topic)));
@@ -886,8 +874,6 @@ fn events_changed(cx: &mut App) {
     }
 }
 
-// ── Timers ───────────────────────────────────────────────────────────────
-
 fn start_timer(plugin: &str, id: u64, every: std::time::Duration, repeat: bool, cx: &mut App) {
     let key = (plugin.to_string(), id);
     let task = cx.spawn({
@@ -909,8 +895,6 @@ fn start_timer(plugin: &str, id: u64, every: std::time::Duration, repeat: bool, 
     });
     TIMERS.with(|t| t.borrow_mut().insert(key, task));
 }
-
-// ── Lifecycle ────────────────────────────────────────────────────────────
 
 /// Plugin `plugin` cancelled these (or lost their grant): stop them.
 pub(super) fn stop(plugin: &str, ids: &[u64], cx: &mut App) {

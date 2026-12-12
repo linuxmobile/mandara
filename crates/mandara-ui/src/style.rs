@@ -153,7 +153,6 @@ pub fn ink_bubbles() -> bool {
     INK_BUBBLES.load(Ordering::Relaxed)
 }
 
-/// The ink texture of surfaces.
 pub fn ink_texture() -> mandara_config::desktop::SurfaceTexture {
     mandara_config::desktop::SurfaceTexture::ALL.get(usize::from(INK_TEXTURE.load(Ordering::Relaxed))).copied().unwrap_or_default()
 }
@@ -215,7 +214,6 @@ pub fn card_style() -> CardStyle {
     design(&CARD_STYLE, &CardStyle::ALL)
 }
 
-/// Body text weight.
 pub fn body_weight() -> FontWeight {
     FontWeight(WEIGHT.load(Ordering::Relaxed) as f32)
 }

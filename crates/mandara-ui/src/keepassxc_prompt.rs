@@ -265,8 +265,6 @@ pub fn close(cx: &mut App) -> bool {
     handle.update(cx, |d, _, cx| d.cancel(cx)).is_ok()
 }
 
-// ─────────────────────────────── the dialog ───────────────────────────────
-
 #[derive(Copy, Clone, PartialEq, Eq)]
 enum Tone {
     Error,
@@ -656,7 +654,6 @@ impl Render for KeepassDialog {
                     .child(div().text_size(px(dim::SUBTITLE)).text_color(p.on_surface_variant.hsla()).child(subtitle)),
             );
 
-        // Database picker (several databases).
         let picker = (form.status.databases.len() > 1).then(|| {
             let rows = form.status.databases.iter().enumerate().map(|(ix, db)| {
                 let selected = ix == form.selected;
@@ -921,8 +918,6 @@ impl Render for KeepassDialog {
             .into_any_element()
     }
 }
-
-// ─────────────────────────────── commands ───────────────────────────────
 
 fn status_json(s: &Status) -> serde_json::Value {
     json!({

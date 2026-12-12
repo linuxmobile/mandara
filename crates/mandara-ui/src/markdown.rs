@@ -405,8 +405,6 @@ pub fn title_line(source: &str) -> Option<String> {
     (!s.is_empty()).then_some(s)
 }
 
-// ── Editing at the end of the text (the editor's caret lives there) ──────
-
 /// The last line of `text` (what the caret is on).
 fn last_line(text: &str) -> &str {
     text.rsplit('\n').next().unwrap_or(text)
@@ -519,8 +517,6 @@ pub fn indent(text: &mut String, outdent: bool) -> bool {
     }
     true
 }
-
-// ── Rendering ────────────────────────────────────────────────────────────
 
 const H_SIZES: [f32; 3] = [text::TITLE + 3.0, text::TITLE + 1.0, text::TITLE];
 const BLOCK_GAP_PX: f32 = tokens::SM;

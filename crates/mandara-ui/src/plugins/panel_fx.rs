@@ -30,7 +30,6 @@ use crate::fonts::tabular_nums;
 use crate::icons::icon;
 use crate::kit::text;
 
-// ── Design tokens shared by every built-in plugin ────────────────────────
 //
 // Spacing steps and text sizes live in `crate::kit::{tokens, text}`; these
 // are the panel-specific ones. Alpha pairs are `(dark, light)` theme.
@@ -90,8 +89,6 @@ pub fn wash(pair: (f32, f32), palette: &MandaraPalette) -> Color {
     palette.on_surface.with_alpha(alpha(pair, palette))
 }
 
-// ── Redraw scheduling ────────────────────────────────────────────────────
-
 /// Added to "redraw when this expires" delays so the deadline has passed.
 pub const EXPIRY_MARGIN: Duration = Duration::from_millis(20);
 
@@ -149,8 +146,6 @@ impl ViewSet {
         cx.update(|cx| self.notify(cx));
     }
 }
-
-// ── Live readouts ────────────────────────────────────────────────────────
 
 /// Changes smaller than this (one displayed percent) are invisible in a
 /// rounded percentage readout.
@@ -260,8 +255,6 @@ impl Readout {
         self.spring.value()
     }
 }
-
-// ── Silhouette & surfaces ────────────────────────────────────────────────
 
 /// The rounded silhouette of the panel content area. GPUI clips children to
 /// a parent's *rectangle* only, so every full-bleed layer (backdrops,
@@ -605,8 +598,6 @@ pub fn chip(icon_name: &'static str, value: impl Into<SharedString>, tint: Color
         .child(value.into())
 }
 
-// ── Sample history & graphs ──────────────────────────────────────────────
-
 /// Fixed-capacity sample history (oldest first).
 #[derive(Clone, Debug)]
 pub struct History {
@@ -936,8 +927,6 @@ pub fn dot_ring(frac: f32, diameter: f32, count: usize, dot: f32, from: Color, t
         .child(div().absolute().top_0().left_0().size_full().flex().flex_col().items_center().justify_center().child(inner))
 }
 
-// ── Shared panel components ──────────────────────────────────────────────
-
 /// Icon chip fill: the accent at this alpha on the panel surface.
 const ICON_CHIP_FILL: f32 = 0.22;
 
@@ -1164,8 +1153,6 @@ pub fn big_slider<R: crate::slider_model::IntoWrite>(
     let look = crate::slider::Look { icon: Some(icon_name), muted, ..Default::default() };
     crate::slider::slider(id.into(), value, crate::slider::Size::Large, look, palette, on_change)
 }
-
-// ── Live audio spectrum ──────────────────────────────────────────────────
 
 /// After a failed subscribe, wait this long before trying again.
 const SPECTRUM_RETRY: Duration = Duration::from_secs(5);

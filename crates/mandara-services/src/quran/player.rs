@@ -45,8 +45,6 @@ pub fn looks_like_mp3(head: &[u8]) -> bool {
     head.starts_with(b"ID3") || (head.len() >= 2 && head[0] == 0xFF && head[1] & 0xE0 == 0xE0)
 }
 
-// ── Decoding ─────────────────────────────────────────────────────────────
-
 mod clip;
 use clip::Clip;
 
@@ -89,8 +87,6 @@ impl Resample {
         self.prev = Some(cur);
     }
 }
-
-// ── The player ───────────────────────────────────────────────────────────
 
 /// Where a recitation stands.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize)]

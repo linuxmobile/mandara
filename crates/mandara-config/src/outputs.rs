@@ -46,8 +46,6 @@ pub mod defaults {
     pub const MAX_BRIGHTNESS_FLOOR_PERCENT: u32 = 50;
 }
 
-// ── Night light ─────────────────────────────────────────────────────────────
-
 /// When the night light warms the screens.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -115,8 +113,6 @@ impl NightLightConfig {
         !app_id.is_empty() && self.excluded_apps.iter().any(|a| a.eq_ignore_ascii_case(app_id))
     }
 }
-
-// ── Outputs ─────────────────────────────────────────────────────────────────
 
 /// Output rotation / flip, in `wl_output.transform` order (rotations are
 /// counter-clockwise, as in the protocol).
@@ -623,7 +619,6 @@ pub struct ScreenSet {
     pub outputs: Vec<String>,
 }
 
-/// Per-surface output assignment.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SurfaceAssignment {
@@ -733,8 +728,6 @@ pub fn assignment(cfg: &DisplaysConfig, kind: SurfaceKind, output: &str) -> bool
 pub fn assignment_any(cfg: &DisplaysConfig, kind: SurfaceKind, names: &[&str]) -> bool {
     names.iter().any(|n| assignment(cfg, kind, n))
 }
-
-// ── Compositor drop-ins ─────────────────────────────────────────────────────
 
 /// Hyprland's VRR values (`0` off, `1` on, `2` fullscreen only).
 fn hypr_vrr(v: VrrMode) -> u8 {

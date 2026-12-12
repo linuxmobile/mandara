@@ -53,8 +53,6 @@ fn exact(app: &str) -> String {
     super::compositor_page::exact_regex(app)
 }
 
-// ── M3E pieces of this page ────────────────────────────────────────────
-
 /// A rule card's avatar and round controls: a 40 px seat, a step under the
 /// 48 px touch target so the card's header stays compact.
 const RULE_SEAT_PX: f32 = DIM_40_PX;
@@ -148,8 +146,6 @@ fn urgency_group(i: usize, current: Option<UrgencyLevel>, p: &MandaraPalette) ->
     }
     group
 }
-
-// ── Privacy page pieces ───────────────────────────────────────────────
 
 /// The ignore lists: side by side when the page is wide, stacked when not.
 const IGNORE_GRID: CardGrid = CardGrid { min_w: 300.0, max_w: 560.0, gap: SPACE_12_PX };

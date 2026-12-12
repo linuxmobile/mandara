@@ -89,7 +89,6 @@ pub struct Seat {
     /// The selected output (it stays while layer surfaces have focus).
     #[serde(default)]
     pub output: Option<String>,
-    /// The focused window.
     #[serde(default)]
     pub window: Option<String>,
     /// The active keyboard group.

@@ -496,7 +496,6 @@ fn encode_palette(p: &MandaraPalette) -> Palette {
     }
 }
 
-/// The theme color of a view tone.
 pub fn tone_color(t: Tone, p: &MandaraPalette) -> Color {
     plugin_view::tone_color(t, p)
 }
@@ -802,9 +801,6 @@ fn serde_plain(v: &impl serde::Serialize) -> String {
     serde_json::to_value(v).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
 }
 
-
-// ── Studio tabs ──────────────────────────────────────────────────────────
-
 /// The Studio tabs switched-on third-party plugins add to `page` (one of
 /// [`mandara_plugins::extension::STUDIO_TAB_PAGES`]): `(plugin id, plugin
 /// name, tab)`, ordered by plugin then declaration.
@@ -850,8 +846,6 @@ pub fn studio_tab_view(plugin: &str, tab: &str, width: f32, palette: &MandaraPal
 fn note(text: impl Into<gpui::SharedString>, palette: &MandaraPalette) -> AnyElement {
     div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(text.into()).into_any_element()
 }
-
-// ── Launcher providers ───────────────────────────────────────────────────
 
 /// Most plugin providers a plain launcher search asks.
 const MAX_GLOBAL_PROVIDERS: usize = 2;

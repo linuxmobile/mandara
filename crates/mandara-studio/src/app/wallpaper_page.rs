@@ -337,7 +337,6 @@ impl StudioView {
         cx.notify();
     }
 
-    /// The whole Wallpaper page.
     pub(super) fn wallpaper_page(&mut self, cfg: &ShellConfig, p: &MandaraPalette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let tabs = available(cfg, cx);
         let tab = Some(st(cx).tab).filter(|t| tabs.contains(t)).unwrap_or_default();
@@ -360,8 +359,6 @@ impl StudioView {
     fn wallpaper_tab_bar(&mut self, tabs: &[WallpaperTab], current: WallpaperTab, p: &MandaraPalette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         super::page_tabs::bar("wallpaper-tabs", tabs, current, p, |view, tab, _, _, cx| view.set_wallpaper_tab(tab, cx), window, cx)
     }
-
-    // ── Wallpaper tab ────────────────────────────────────────────────────
 
     fn wp_current_tab(&mut self, cfg: &ShellConfig, p: &MandaraPalette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let shown = effective_wallpaper(cfg.wallpaper.path.as_ref(), &cfg.wallpaper.variants, None, cfg.theme.mode.is_dark());
@@ -895,8 +892,6 @@ impl StudioView {
         true
     }
 
-    // ── Slideshow tab ────────────────────────────────────────────────────
-
     /// Asks the shell for the slideshow's status when the settings or the
     /// wallpaper changed, or the next change is past.
     fn wp_refresh_status(&mut self, cfg: &ShellConfig, cx: &mut Context<Self>) {
@@ -1213,8 +1208,6 @@ impl StudioView {
         div().row().flex_col().gap(px(SPACE_12_PX)).child(head).when(!tiles.is_empty(), |el| el.child(fit.render(tiles))).into_any_element()
     }
 
-    // ── Fit & effects, Online ────────────────────────────────────────────
-
     fn wp_effects_tab(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let claimed = |g: &str| g == PICKER_GROUP || g == ONLINE_GROUP || g == SLIDESHOW_HEAD_GROUP || SLIDESHOW_GROUPS.contains(&g);
         let rows = self.rows(registry::in_section(Section::Wallpaper).filter(|s| !claimed(s.group)), cfg, p, cx);
@@ -1287,7 +1280,6 @@ mod tests {
         assert_eq!(interval_label(MIN_PER_DAY), t("1 day"));
     }
 
-    /// Every Wallpaper registry group shows on exactly one tab.
     #[test]
     fn every_wallpaper_group_has_a_tab() {
         let groups: HashSet<&str> = registry::in_section(Section::Wallpaper).map(|s| s.group).collect();

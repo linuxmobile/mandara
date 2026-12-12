@@ -43,8 +43,6 @@ use super::{Action, Entry};
 use crate::kit::text;
 use crate::plugins::panel_fx::{ANGLE_DOWN_DEG, elevation, elevation_scaled, readable, rim};
 
-// ── Motion ───────────────────────────────────────────────────────────────
-
 /// The glass opening (a little overshoot) and closing (none).
 const OPEN_SPRING: SpringConfig = SpringConfig::new(420.0, 30.0, 1.0);
 const CLOSE_SPRING: SpringConfig = SpringConfig::new(640.0, 52.0, 1.0);
@@ -74,8 +72,6 @@ const PLATE_FROM: f32 = 0.7;
 const ITEM_FROM: f32 = 0.28;
 /// While the glass closes it shrinks to this scale.
 const PLATE_CLOSED: f32 = 0.86;
-
-// ── Look ─────────────────────────────────────────────────────────────────
 
 /// Icon size against the button.
 const GLYPH_RATIO: f32 = 0.45;
@@ -141,8 +137,6 @@ const CAPTION_LIFT: f32 = 8.0;
 const PARENT_LIT: f32 = 0.6;
 /// A pearl's shadow strength.
 const PEARL_SHADOW: f32 = 0.55;
-
-// ── Items ────────────────────────────────────────────────────────────────
 
 /// A menu row as a ring item, its icon path made once.
 #[derive(Clone)]
@@ -256,8 +250,6 @@ pub struct Opening {
     /// The right button that opened it is still held.
     pub held: bool,
 }
-
-// ── One frame ────────────────────────────────────────────────────────────
 
 /// Everything one frame draws, by value (the canvas keeps a copy).
 #[derive(Clone, Copy)]
@@ -735,8 +727,6 @@ fn around_label(c: (f32, f32), edge: f32, theta: f32, e: &Entry, palette: &Manda
     row.child(pill).into_any_element()
 }
 
-// ── The menu surface ─────────────────────────────────────────────────────
-
 pub struct RingMenu {
     output: String,
     at: (f32, f32),
@@ -936,8 +926,6 @@ impl RingMenu {
             opacity: self.opacity,
         }
     }
-
-    // ── Selection ────────────────────────────────────────────────────────
 
     /// Where hits are tested: the centre the ring is settling on.
     fn hit_center(&self) -> (f32, f32) {
@@ -1395,8 +1383,6 @@ impl Render for RingMenu {
             .into_any_element()
     }
 }
-
-// ── Studio's preview ─────────────────────────────────────────────────────
 
 /// Room around a preview's ring, logical px.
 const PREVIEW_PAD: f32 = 24.0;

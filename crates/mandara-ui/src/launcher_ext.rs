@@ -47,14 +47,11 @@ const FILE_INDEX_TTL: Duration = Duration::from_secs(600);
 /// Recently used files read from `recently-used.xbel`.
 const RECENT_FILES_MAX: usize = 200;
 
-// ── Hits ─────────────────────────────────────────────────────────────────
-
 /// What a provider result shows on its left.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Lead {
     /// A character drawn large (emoji).
     Glyph(String),
-    /// A window's app icon.
     AppIcon(String),
     /// An image thumbnail (wallpapers, copied images).
     Image(PathBuf),
@@ -106,8 +103,6 @@ impl Hit {
     }
 }
 
-// ── Prefix routing ───────────────────────────────────────────────────────
-
 /// The provider a query is addressed to by its prefix, and the rest of the
 /// query. Longest prefix wins (so `::` could be set apart from `:`).
 pub fn route<'q>(query: &'q str, providers: &LauncherProviders) -> Option<(&'static str, &'q str)> {
@@ -134,8 +129,6 @@ pub fn global_limit() -> usize {
 pub fn provider<'a>(providers: &'a LauncherProviders, id: &str) -> Option<&'a ProviderConfig> {
     providers.all().into_iter().find(|(p, _)| *p == id).map(|(_, c)| c)
 }
-
-// ── Emoji ────────────────────────────────────────────────────────────────
 
 /// One emoji with its search words.
 #[derive(Clone, Debug)]
@@ -233,8 +226,6 @@ pub fn emoji_hits(query: &str, limit: usize) -> Vec<Hit> {
         })
         .collect()
 }
-
-// ── Windows / clipboard / wallpapers ─────────────────────────────────────
 
 /// Open windows (most recently used first) matching every typed word in
 /// title or app name.
@@ -345,8 +336,6 @@ pub fn wallpaper_hits(query: &str, images: &[PathBuf], limit: usize) -> Vec<Hit>
         })
         .collect()
 }
-
-// ── Files ────────────────────────────────────────────────────────────────
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct FileEntry {
@@ -669,8 +658,6 @@ pub fn file_hits(query: &str, recent: &[FileEntry], limit: usize) -> Vec<Hit> {
     out
 }
 
-// ── App customization ────────────────────────────────────────────────────
-
 /// Applies hidden apps and name / icon overrides to discovered apps.
 pub fn customize(apps: Vec<App>, cfg: &LauncherConfig) -> Vec<App> { customize_for_theme(apps, cfg, None) }
 
@@ -731,8 +718,6 @@ pub fn browse_order(apps: &[App], pinned: &[String], usage: &UsageSnapshot, rece
     out.extend(rest);
     (out, n_pinned, n_recent)
 }
-
-// ── Usage (frecency) ─────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct UsageEntry {
@@ -871,8 +856,6 @@ pub fn usage_list_from_disk(cfg: &ShellConfig, limit: usize) -> Vec<(String, f64
     rows
 }
 
-// ── Remembered query ─────────────────────────────────────────────────────
-
 fn last_query_slot() -> &'static Mutex<String> {
     static SLOT: OnceLock<Mutex<String>> = OnceLock::new();
     SLOT.get_or_init(|| Mutex::new(String::new()))
@@ -887,8 +870,6 @@ pub fn remember_query(q: &str) {
 pub fn last_query() -> String {
     last_query_slot().lock().map(|s| s.clone()).unwrap_or_default()
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 /// The desktop id of an installed app matching `name` (id or display name,
 /// any case).

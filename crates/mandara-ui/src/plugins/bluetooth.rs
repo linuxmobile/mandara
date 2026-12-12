@@ -330,8 +330,6 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
     }
 }
 
-// ── Bar item: the glyph and count, or a chip with the device ─────────────
-
 /// The bar item's look (`bar_style`, `bar_width`), resolved once per
 /// config snapshot.
 #[derive(Copy, Clone, Debug, PartialEq)]

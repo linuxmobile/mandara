@@ -58,7 +58,6 @@ pub struct Env {
     pub icons: PathBuf,
     /// Downloads in progress (`~/.cache/mandara/icon-themes`).
     pub cache: PathBuf,
-    /// The install manifest.
     pub manifest: PathBuf,
 }
 
@@ -313,7 +312,6 @@ pub fn install(theme: &IconTheme, variant: &IconVariant, env: &Env, progress: &d
     result
 }
 
-/// Something to import.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ImportSource {
     /// An archive or a folder on this computer.

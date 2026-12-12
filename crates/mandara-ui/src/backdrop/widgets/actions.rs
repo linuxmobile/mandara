@@ -8,7 +8,6 @@
 
 use std::fmt;
 
-/// A widget action.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
     /// Open a folder, file or web address.

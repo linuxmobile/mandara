@@ -102,8 +102,6 @@ impl NixPaths {
     }
 }
 
-// ── Actions ──────────────────────────────────────────────────────────────
-
 /// What `nixos-rebuild` does with the new generation.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -156,7 +154,6 @@ pub enum Cleanup {
 pub enum NixAction {
     /// Update the flake inputs (or channels), then rebuild.
     Update(RebuildMode),
-    /// Rebuild the configuration as it is.
     Rebuild(RebuildMode),
     Rollback,
     /// Switch to an existing generation.
@@ -222,8 +219,6 @@ impl NixAction {
     }
 }
 
-// ── The system's setup ───────────────────────────────────────────────────
-
 /// How this NixOS system is configured.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case", tag = "kind")]
@@ -282,8 +277,6 @@ pub fn store_name(base: &str) -> &str {
         _ => base,
     }
 }
-
-// ── Generations ──────────────────────────────────────────────────────────
 
 /// One system generation.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -416,7 +409,6 @@ pub fn parse_list_generations_json(text: &str) -> Vec<Generation> {
     out
 }
 
-/// One home-manager generation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HomeGeneration {
     pub number: u32,
@@ -484,8 +476,6 @@ pub fn to_delete(gens: &[Generation], cleanup: Cleanup, now: i64) -> Vec<u32> {
     out.sort_unstable();
     out
 }
-
-// ── The root side's plan ─────────────────────────────────────────────────
 
 /// The Git work tree a flake in `dir` belongs to, found as Nix finds it:
 /// the nearest folder from `dir` up (not `/`) that has a `.git`.
@@ -695,8 +685,6 @@ pub fn plan(action: &NixAction, paths: &NixPaths) -> Result<Vec<Step>, String> {
     }
 }
 
-// ── Progress from nix's internal-json log ────────────────────────────────
-
 /// nix's activity types (libutil/logging.hh).
 const ACT_FILE_TRANSFER: u32 = 101;
 const ACT_COPY_PATHS: u32 = 103;
@@ -875,9 +863,6 @@ impl SystemBackend for NixBackend {
     }
 }
 
-// ── Flake inputs ─────────────────────────────────────────────────────────
-
-/// One locked flake input.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LockedInput {
     pub name: String,
@@ -961,8 +946,6 @@ pub fn user_flake_update(dir: &Path) -> Step {
         nix_args(&["flake", "update", "--flake", &dir.to_string_lossy()]),
     )
 }
-
-// ── Differences between generations ──────────────────────────────────────
 
 /// One package that changed between two generations.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

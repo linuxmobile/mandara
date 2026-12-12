@@ -93,8 +93,6 @@ fn st(cx: &mut App) -> &mut ProfilesStudio {
     cx.default_global::<ProfilesStudio>()
 }
 
-// ── M3E pieces of this page ─────────────────────────────────────────────
-
 /// A section's eyebrow: the M3 label-small naming a block, in the accent.
 fn eyebrow(label: impl Into<SharedString>, p: &MandaraPalette) -> Div {
     div()

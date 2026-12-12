@@ -225,8 +225,6 @@ pub enum Action {
     Remove,
 }
 
-// ── PAM file parsing ─────────────────────────────────────────────────────
-
 /// One rule of a PAM service file.
 #[derive(Clone, Debug)]
 struct Rule {
@@ -527,8 +525,6 @@ fn statuses(root: &SysRoot, text: &str, file: &str, ranges: &[(usize, usize)], f
         })
         .collect()
 }
-
-// ── The plan ─────────────────────────────────────────────────────────────
 
 /// What `greeter keyring-unlock` would change, built from what is on disk.
 #[derive(Clone, Debug)]

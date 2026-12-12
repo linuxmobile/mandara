@@ -54,8 +54,6 @@ const DISPLAY_QUALITY: u8 = 92;
 /// that the hand-over to the live frames is invisible.
 const POSTER_QUALITY: u8 = 95;
 
-// ── Library ──────────────────────────────────────────────────────────────
-
 /// Whether `path` is a wallpaper the library lists: an image, or an AV1
 /// video clip (`.webm`, `.mkv`, `.ivf`).
 pub fn is_wallpaper(path: &Path) -> bool {
@@ -475,8 +473,6 @@ pub fn display_copy(path: &Path, w: u32, h: u32) -> Result<PathBuf, String> {
     Ok(out)
 }
 
-// ── Thumbnail cache (background executor) ───────────────────────────────
-
 /// A thumbnail job: `(image, width, height)`; `0 × 0` is the plain
 /// picker thumbnail, any other size a slanted slice of that size.
 pub type Job = (PathBuf, u32, u32);
@@ -775,8 +771,6 @@ pub(crate) fn audio_playing(cx: &App) -> bool {
             h.audio.playback_active && !h.audio.all_muted
         })
 }
-
-// ── Background surface ───────────────────────────────────────────────────
 
 /// Changes only when live wallpaper ownership changes.
 #[derive(Default)]
@@ -1316,8 +1310,6 @@ const RING_MAX_DT_S: f32 = 0.25;
 const MS_PER_MINUTE: i64 = 60_000;
 const MINUTE_WAKE_SLACK: Duration = Duration::from_millis(20);
 
-// ── Picker overlay ───────────────────────────────────────────────────────
-
 /// The "video" badge on picker cards: inset from the card corner, height,
 /// glyph size and glass opacity.
 const BADGE_INSET: f32 = crate::kit::tokens::MD;
@@ -1384,7 +1376,6 @@ const PICKER_SPRING: SpringConfig = SpringConfig::new(320.0, 22.0, 1.0);
 const SMALL_W: f32 = 340.0;
 const GAP: f32 = 26.0;
 
-// ── Picker chrome (Material 3 Expressive) ────────────────────────────────
 //
 // The picker is one full-screen surface: a header at the top, the gallery
 // (with its hero caption) in the middle and a control deck at the bottom.

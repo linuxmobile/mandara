@@ -42,7 +42,6 @@ use crate::kit::{reveal, text, tokens};
 
 pub const ID: &str = "crashes";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one strong tone (the header's glyph seat), and the
@@ -148,8 +147,6 @@ const INK_SWITCH_L: f32 = 0.64;
 const DARK_INK: (f32, f32) = (0.2, 0.02);
 const LIGHT_INK_L: f32 = 0.99;
 
-// ── Timing ───────────────────────────────────────────────────────────────
-
 /// Poll cadence while the chip is on screen.
 const POLL_EVERY: Duration = Duration::from_secs(60);
 /// An opened panel refreshes data older than this.
@@ -162,8 +159,6 @@ const ICON_CACHE_CAP: usize = 256;
 fn notify_enabled(cx: &App) -> bool {
     crate::state::config(cx).read(cx).snapshot().plugins.setting(ID, "notify", true)
 }
-
-// ── Model ────────────────────────────────────────────────────────────────
 
 /// What the last read found.
 #[derive(Clone, Debug, PartialEq)]
@@ -471,8 +466,6 @@ fn mark_all_seen(m: &Shared, cx: &mut App) -> u64 {
     up_to
 }
 
-// ── Actions ──────────────────────────────────────────────────────────────
-
 fn copy_report(m: &Shared, pid: u32, cx: &mut App) {
     if !m.borrow_mut().copying.insert(pid) {
         return;
@@ -507,8 +500,6 @@ fn debug_in_terminal(m: &Shared, pid: u32, cx: &mut App) {
         m.borrow().views.notify(cx);
     }
 }
-
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 fn ink_on(bg: Color) -> Color {
     if bg.lightness() > INK_SWITCH_L { Color::oklch(DARK_INK.0, DARK_INK.1, bg.hue()) } else { Color::oklch(LIGHT_INK_L, 0.0, 0.0) }
@@ -964,8 +955,6 @@ fn panel_header(subtitle: SharedString, trailing: Option<AnyElement>, palette: &
         .when_some(trailing, |el, t| el.child(t))
 }
 
-// ── Panel ────────────────────────────────────────────────────────────────
-
 struct View {
     p: PanelCx,
     m: Shared,
@@ -1091,8 +1080,6 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &Window, cx: &mut App) -> 
     let badge = crate::bar::badge::Badge { fill: coral, ink: ink_on(coral), glow: Some((coral.with_alpha(CHIP_GLOW.0), CHIP_GLOW.1)) };
     crate::bar::badge::counted(icon("bug", size, readable(coral, palette)), size, n, badge, ID, palette, cx)
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 /// Runs `f` on its own thread; the CLI receives its JSON.
 fn pending(f: impl FnOnce() -> Result<serde_json::Value, String> + Send + 'static) -> Output {

@@ -361,8 +361,6 @@ fn nixos_refuses_a_missing_generation() {
     assert!(failure.detail.contains("doesn't exist"), "{}", failure.detail);
 }
 
-// ── The AUR step ─────────────────────────────────────────────────────────
-
 /// A password dialog that answers every request with `answer` (`None`:
 /// cancelled) and counts them.
 struct Dialog {

@@ -74,7 +74,6 @@ fn theme_installed_in(theme: &str, roots: &[PathBuf]) -> bool {
     roots.iter().any(|root| root.join(theme).join("index.theme").is_file())
 }
 
-/// The user's GTK icon theme name.
 pub fn gtk_icon_theme() -> Option<String> {
     let config = dirs::config_dir()?;
     gtk_theme_in(&config)

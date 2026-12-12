@@ -196,8 +196,6 @@ pub fn peek() -> Snapshot {
     FEED.peek()
 }
 
-// ── What a machine can show ──────────────────────────────────────────────
-
 /// A GPU reading a widget can show.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum GpuStat {

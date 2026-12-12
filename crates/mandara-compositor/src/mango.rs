@@ -323,7 +323,6 @@ impl MangoDriver {
         self.dispatch("toggleworkspaceoverview", &[mode.as_str()])
     }
 
-    /// Enter the workspace overview with the given scope/layout.
     pub fn enter_workspace_overview(&self, mode: WorkspaceOverviewMode) -> Result<()> {
         self.dispatch("enterworkspaceoverview", &[mode.as_str()])
     }

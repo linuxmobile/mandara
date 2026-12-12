@@ -51,7 +51,6 @@ pub const ID: &str = "weather";
 /// costs a fraction of a full-rate redraw.
 const SCENE_FRAME: Duration = Duration::from_millis(33);
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one strong tone (the header's glyph seat), and the
@@ -166,8 +165,6 @@ const REVEAL_HERO: usize = 1;
 const REVEAL_STATS: usize = 2;
 const REVEAL_HOURLY: usize = 3;
 const REVEAL_DAILY: usize = 4;
-
-// ── Scene art (px at a 180 px hero; × art scale) ─────────────────────────
 
 /// Scene time used when animation is off (a pleasant still frame), s.
 const STILL_TIME_S: f32 = 2.0;
@@ -295,8 +292,6 @@ const HASH_SHIFT_A: u32 = 15;
 const HASH_SHIFT_B: u32 = 12;
 const HASH_RESOLUTION: u32 = 10_000;
 
-// ── Settings ─────────────────────────────────────────────────────────────
-
 /// A plugin's own coordinates: only when it has them and "Use one location
 /// everywhere" is off. Everything else follows the shared location (Studio
 /// → Date, time & location).
@@ -338,8 +333,6 @@ pub fn remember_query(q: WeatherQuery, cx: &mut App) {
 pub fn forget_query(cx: &mut App) {
     cx.set_global(LastQuery(None));
 }
-
-// ── Scene ────────────────────────────────────────────────────────────────
 
 fn clock() -> f32 {
     static START: OnceLock<Instant> = OnceLock::new();
@@ -652,8 +645,6 @@ fn scene(condition: Condition, day: bool, palette: &MandaraPalette, animate: boo
     .rounded(px(crate::style::radius(CARD_RADIUS_PX)))
     .bg(linear_gradient(ANGLE_DOWN_DEG, linear_color_stop(top.hsla(), 0.0), linear_color_stop(bottom.hsla(), 1.0)))
 }
-
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 pub fn condition_icon(condition: Condition, day: bool) -> &'static str {
     match condition {

@@ -62,7 +62,6 @@ impl Default for VideoOptions {
 }
 
 impl VideoOptions {
-    /// Frames in the loop.
     pub fn frames(&self) -> u32 {
         let s = if self.seconds.is_finite() { self.seconds.clamp(MIN_SECONDS, MAX_SECONDS) } else { DEFAULT_SECONDS };
         ((s * self.fps.clamp(MIN_FPS, MAX_FPS) as f32).round() as u32).max(1)

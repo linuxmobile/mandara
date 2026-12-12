@@ -65,8 +65,6 @@ pub fn count(v: u32, (lo, hi): (u32, u32)) -> u32 {
     v.clamp(lo, hi)
 }
 
-// ── Calendar ─────────────────────────────────────────────────────────────
-
 /// How a date widget lays out.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -101,7 +99,6 @@ pub struct DateWidget {
     pub week_numbers: bool,
     /// A dot under days with events.
     pub event_dots: bool,
-    /// Agenda rows.
     pub rows: u32,
     pub look: Look,
     pub locale: TextOptions,
@@ -112,8 +109,6 @@ impl Default for DateWidget {
         Self { layout: DateLayout::Month, marker: PlateShape::Circle, week_numbers: false, event_dots: true, rows: ranges::AGENDA_ROWS_DEFAULT, look: Look::default(), locale: TextOptions::default() }
     }
 }
-
-// ── Identity ─────────────────────────────────────────────────────────────
 
 /// A profile card: your picture, name, `user@host`, uptime and a status.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -180,8 +175,6 @@ impl Default for SlidersWidget {
     }
 }
 
-// ── Media ────────────────────────────────────────────────────────────────
-
 /// How a media widget shows what plays.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -239,8 +232,6 @@ impl Default for MediaWidget {
     }
 }
 
-// ── Information ──────────────────────────────────────────────────────────
-
 /// How the machine card lays out.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -288,7 +279,6 @@ pub enum StatsMeasure {
     Memory,
     /// Graphics use as a percent.
     Gpu,
-    /// Processor temperature.
     Temperature,
     /// Battery charge as a percent.
     Battery,
@@ -383,8 +373,6 @@ impl Default for GlanceWidget {
     }
 }
 
-// ── Online and local feeds ───────────────────────────────────────────────
-
 /// GitHub's public contribution calendar for a user (asks github.com
 /// only when `online` is on; cached).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -447,8 +435,6 @@ impl Default for AiUsageWidget {
     }
 }
 
-// ── To-Do & Notes ────────────────────────────────────────────────────────
-
 /// Which tab of a [`TasksWidget`] shows. Stored on the widget (not in
 /// shell memory) so the tab a click switched to is still there after a
 /// restart, and Studio's Tab choice edits the same field.
@@ -458,7 +444,6 @@ pub enum TasksTab {
     /// The to-do list.
     #[default]
     Todo,
-    /// The recent notes.
     Notes,
 }
 

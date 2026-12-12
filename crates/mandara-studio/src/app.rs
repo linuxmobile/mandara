@@ -227,7 +227,6 @@ pub struct StudioView {
     component_preview: f32,
     /// The other component previews (Themes → Components; never saved).
     components: component_designs::Previews,
-    /// The Themes page's tab.
     themes_tab: looks_page::ThemesTab,
     studio_looks: studio_looks::Gallery,
     /// The Desktop page's tab (Widgets when entering the page).
@@ -2312,7 +2311,6 @@ impl Render for StudioView {
                 }
             }))
             .text_color(p.on_surface.hsla())
-            // Typography → Studio font.
             .font_family(fonts.studio.clone())
             .text_size(px(TEXT_13_PX))
             .child(studio_frame::window(studio_frame.as_ref(), nav, content.into_any_element(), titlebar, &p)
@@ -2324,11 +2322,9 @@ impl Render for StudioView {
     }
 }
 
-// ── Layout ──────────────────────────────────────────────────────────────
 // Breakpoints, sidebar widths and gutters live in `tokens.rs` (Responsive
 // layout) and are applied through `grid::PageMetrics`.
 
-// ── Performance sparklines ──────────────────────────────────────────────
 /// Headroom over the highest sample, so steady values sit mid-height.
 const SPARK_HEADROOM: f32 = 1.35;
 /// Bar heights: an empty slot, plus the range a sample spans above it.
@@ -2339,7 +2335,6 @@ const SPARK_OLDEST_ALPHA: f32 = 0.35;
 /// The CPU sparkline's scale never drops below this many percent.
 const CPU_SPARK_FLOOR_PERCENT: f32 = 5.0;
 
-// ── Settings controls ───────────────────────────────────────────────────
 const MINUTES_PER_HOUR: i32 = 60;
 const MINUTES_PER_DAY: i32 = 24 * MINUTES_PER_HOUR;
 /// The time control's minute arrows move by a quarter hour.

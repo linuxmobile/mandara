@@ -63,7 +63,6 @@ pub fn entries() -> Vec<Setting> {
         plugin(RESOURCES, "/plugins/settings/resources/top_apps", tk("Busiest apps"), tk("Apps listed under TOP APPS"), ints(resources::TOP_APPS_RANGE, COUNT_STEP, ""), resources::DEFAULT_TOP_APPS),
         plugin(RESOURCES, "/plugins/settings/resources/disk_warn_percent", tk("Disk warning at"), tk("A filesystem this full turns amber"), ints(resources::DISK_PERCENT_RANGE, PERCENT_STEP, " %"), resources::DEFAULT_DISK_WARN_PERCENT),
         plugin(RESOURCES, "/plugins/settings/resources/disk_full_percent", tk("Disk full at"), tk("A filesystem this full turns coral"), ints(resources::DISK_PERCENT_RANGE, PERCENT_STEP, " %"), resources::DEFAULT_DISK_FULL_PERCENT),
-        // Process hunter
         plugin(PROCESSES, "/plugins/settings/processes/refresh_ms", REFRESH, tk("How often the process table is sampled while the panel is open"), ints(processes::REFRESH_MS_RANGE, MS_STEP, " ms"), processes::DEFAULT_REFRESH_MS),
         plugin(PROCESSES, "/plugins/settings/processes/hot_cpu_percent", HOT_CPU, tk("A process using this much CPU (percent of one core) is highlighted"), ints(processes::HOT_CPU_RANGE, HOT_CPU_STEP, " %"), processes::DEFAULT_HOT_CPU_PERCENT),
         // Fetch
@@ -79,11 +78,9 @@ pub fn entries() -> Vec<Setting> {
         // Brightness
         sd(Plugins, BRIGHTNESS, "/plugins/settings/brightness/bar_level", tk("Percentage in the bar"), tk("Show the brightness beside the bar icon"), Control::Toggle, Value::from(brightness::DEFAULT_BAR_LEVEL)),
         plugin(BRIGHTNESS, "/plugins/settings/brightness/refresh_s", REFRESH, tk("How often an open brightness panel re-reads the external monitors"), ints(brightness::REFRESH_S_RANGE, S_STEP, " s"), brightness::DEFAULT_REFRESH_S),
-        // Network speed / Network
         plugin(NET_SPEED, "/plugins/settings/net-speed/interval_s", REFRESH, tk("How often transfer rates are measured"), ints(net_speed::INTERVAL_S_RANGE, S_STEP, " s"), net_speed::DEFAULT_INTERVAL_S),
         plugin(NETWORK, "/plugins/settings/network/networks_shown", tk("Networks shown"), tk("Other Wi-Fi networks listed in the panel"), ints(network::NETWORKS_SHOWN_RANGE, COUNT_STEP, ""), network::DEFAULT_NETWORKS_SHOWN),
         plugin(NETWORK, "/plugins/settings/network/vpns_shown", tk("VPNs shown"), tk("Saved VPNs listed in the panel"), ints(network::VPNS_SHOWN_RANGE, COUNT_STEP, ""), network::DEFAULT_VPNS_SHOWN),
-        // Clock / To-do
         plugin(CLOCK, "/plugins/settings/clock/agenda_rows", tk("Agenda events"), tk("Upcoming events listed under the calendar"), ints(clock::AGENDA_ROWS_RANGE, COUNT_STEP, ""), clock::DEFAULT_AGENDA_ROWS),
         plugin(TODO, "/plugins/settings/todo/panel_rows", tk("Tasks in the panel"), tk("Tasks listed at most"), ints(todo::ROWS_RANGE, COUNT_STEP, ""), todo::DEFAULT_PANEL_ROWS),
         plugin(TODO, "/plugins/settings/todo/card_rows", tk("Tasks in the sidebar card"), tk("Tasks listed at most"), ints(todo::ROWS_RANGE, COUNT_STEP, ""), todo::DEFAULT_CARD_ROWS),
@@ -97,13 +94,11 @@ pub fn entries() -> Vec<Setting> {
         sd(Plugins, NOTES, "/plugins/settings/notes/preview_by_default", tk("Open notes as preview"), tk("Show the rendered Markdown first; the pencil switches to the editor"), Control::Toggle, Value::from(notes::DEFAULT_PREVIEW)),
         sd(Plugins, NOTES, "/plugins/settings/notes/editor_font", tk("Editor font"), tk("Typeface of the note editor"), Control::Choice(const { &[("sans", tk("Sans")), ("mono", tk("Monospace"))] }), Value::from("sans")),
         plugin(NOTES, "/plugins/settings/notes/editor_size", tk("Editor text size"), tk("Text size of the note editor"), ints(notes::FONT_SIZE_RANGE, COUNT_STEP, " px"), notes::DEFAULT_FONT_SIZE),
-        // Bluetooth / Authenticator
         plugin(BLUETOOTH, "/plugins/settings/bluetooth/battery_warn_percent", tk("Battery warning at"), tk("A device battery this low turns amber; Power → peripheral alerts sets when it turns coral"), ints(bluetooth::BATTERY_WARN_RANGE, PERCENT_STEP, " %"), bluetooth::DEFAULT_BATTERY_WARN_PERCENT),
         plugin(AUTHENTICATOR, "/plugins/settings/authenticator/visible_rows", tk("Visible accounts"), tk("Rows shown before the list scrolls"), ints(authenticator::VISIBLE_ROWS_RANGE, COUNT_STEP, ""), authenticator::DEFAULT_VISIBLE_ROWS),
         // Bar → Drop-down panels
         s(Bars, PANELS, "/panels/leave_delay_ms", tk("Close delay"), tk("How long hover-opened panels, the launcher and the session menu wait after the pointer leaves"), span(ranges::LEAVE_DELAY_MS, " ms")),
         s(Bars, PANELS, "/panels/toast_ms", tk("Action messages"), tk("How long a panel's result message (stopped, copied, failed…) stays up"), span(ranges::TOAST_MS, " ms")),
-        // Lock appearance
         s(LockScreen, tk("Show"), "/lock/low_battery_percent", tk("Low battery at"), tk("The battery reading turns coral at or below this charge"), ints((i64::from(desktop::LOCK_LOW_BATTERY_RANGE.0), i64::from(desktop::LOCK_LOW_BATTERY_RANGE.1)), PERCENT_STEP, " %")),
     ]
 }

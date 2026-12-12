@@ -239,8 +239,6 @@ pub fn fraction(point: Option<(f32, f32)>, size: (f32, f32)) -> [f32; 2] {
     }
 }
 
-// ── Images ───────────────────────────────────────────────────────────────
-
 /// One image for the shader: straight BGRA, as the sprite atlas takes it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Image {
@@ -415,8 +413,6 @@ fn keep_outline(rgba: &mut [u8], (w, h): (u32, u32), edge: &[f32], (aw, ah): (us
         }
     }
 }
-
-// ── Playback ─────────────────────────────────────────────────────────────
 
 /// One image the player uploads: its atlas identity, and its pixels until
 /// the first frame put them on the GPU.

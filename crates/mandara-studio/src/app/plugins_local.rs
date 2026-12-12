@@ -45,7 +45,6 @@ use mandara_ui::icons::icon;
 use super::StudioView;
 use crate::tokens::*;
 
-// ── Design tokens ────────────────────────────────────────────────────────
 // The page's own steps, on top of the Studio tokens: the M3E shape ladder
 // and type roles come from `crate::tokens`, these are the sizes this
 // handbook alone needs.
@@ -109,8 +108,6 @@ const ANCHOR_SETTLE: Duration = Duration::from_millis(32);
 /// After a folder change, the shell reloads after its own debounce: ask it
 /// again once it has.
 const SHELL_SETTLE: Duration = Duration::from_millis(1200);
-
-// ── Tabs and sections ────────────────────────────────────────────────────
 
 /// The Plugins page's places (store navigation).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
@@ -232,8 +229,6 @@ impl LocalSection {
         }
     }
 }
-
-// ── State ────────────────────────────────────────────────────────────────
 
 /// The running shell's view of a third-party plugin.
 #[derive(Clone, Debug, PartialEq)]
@@ -556,7 +551,6 @@ impl StudioView {
         }
     }
 
-    /// The Local tab.
     pub(super) fn plugins_local(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         self.local_watch(cx);
         self.local_refresh(false, cx);
@@ -667,8 +661,6 @@ impl StudioView {
                     .child(div().row().flex_wrap().gap(px(8.0)).children(chips)),
             )
     }
-
-    // ── 1. Folders ───────────────────────────────────────────────────────
 
     fn local_folders(&mut self, p: &MandaraPalette, mono: &SharedString, cx: &mut Context<Self>) -> Div {
         let mut rows = Vec::new();
@@ -787,8 +779,6 @@ impl StudioView {
             )
     }
 
-    // ── 2. Format ────────────────────────────────────────────────────────
-
     fn local_format(&mut self, p: &MandaraPalette, mono: &SharedString, cx: &mut Context<Self>) -> Div {
         let tree_rows = LAYOUT.iter().map(|e| {
             let glyph = if e.path.ends_with('/') { "folder" } else { "note" };
@@ -863,8 +853,6 @@ impl StudioView {
             .child(section_header(LocalSection::Format, t("A plugin is a folder with a manifest and a WebAssembly component. This example contains every field and every setting type."), p))
             .child(div().row().when(self.stack_rows, |el| el.flex_col()).gap(px(CARD_GAP_PX)).child(left).child(div().flex_1().min_w(px(0.0)).child(example)))
     }
-
-    // ── 3. Architecture ──────────────────────────────────────────────────
 
     fn local_architecture(&mut self, p: &MandaraPalette, mono: &SharedString) -> Div {
         let rtl = mandara_i18n::language().is_rtl();
@@ -977,8 +965,6 @@ impl StudioView {
             .child(sandbox)
             .child(div().row().flex_wrap().gap(px(CARD_GAP_PX)).child(hot).child(settings))
     }
-
-    // ── 4. Contract ──────────────────────────────────────────────────────
 
     fn local_contract(&mut self, p: &MandaraPalette, mono: &SharedString, cx: &mut Context<Self>) -> Div {
         let c = authoring::contract();
@@ -1100,8 +1086,6 @@ impl StudioView {
             .children(full.flatten())
     }
 
-    // ── 5. Quick start ───────────────────────────────────────────────────
-
     fn local_quick_start(&mut self, p: &MandaraPalette, mono: &SharedString, cx: &mut Context<Self>) -> Div {
         let dev = wasm::plugin_dirs().into_iter().find(|(_, s)| *s == Source::Development).map(|(d, _)| d).unwrap_or_default();
         let steps: Vec<AnyElement> = authoring::quick_start(&dev)
@@ -1184,8 +1168,6 @@ impl StudioView {
             .child(links)
             .child(publish)
     }
-
-    // ── 6. Validate ──────────────────────────────────────────────────────
 
     fn local_validate(&mut self, cfg: &ShellConfig, p: &MandaraPalette, mono: &SharedString, cx: &mut Context<Self>) -> Div {
         let registry = cx.global::<PluginRegistry>();
@@ -1488,8 +1470,6 @@ impl StudioView {
             .into_any_element()
     }
 }
-
-// ── Building blocks ──────────────────────────────────────────────────────
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum CodeLang {

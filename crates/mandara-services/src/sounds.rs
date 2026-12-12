@@ -277,8 +277,6 @@ impl SoundEvent {
     }
 }
 
-// ── Theme lookup ─────────────────────────────────────────────────────────
-
 /// `$XDG_DATA_HOME/sounds` then each `$XDG_DATA_DIRS/sounds`.
 pub fn sound_roots() -> Vec<PathBuf> {
     roots_for(dirs::data_dir().as_deref(), std::env::var("XDG_DATA_DIRS").ok().as_deref())
@@ -425,8 +423,6 @@ fn expand(p: &str) -> PathBuf {
     }
 }
 
-// ── Decoding ─────────────────────────────────────────────────────────────
-
 /// Decoded PCM, interleaved signed 16-bit.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Clip {
@@ -539,8 +535,6 @@ fn decode_wav(path: &Path) -> Result<Clip, String> {
     .map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(Clip { rate: spec.sample_rate, channels, samples })
 }
-
-// ── Playback ─────────────────────────────────────────────────────────────
 
 /// What a play did: the sound's length and level outline (Studio draws it
 /// while the preview plays).

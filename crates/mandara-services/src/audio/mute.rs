@@ -344,8 +344,6 @@ fn quietly(result: Result<(), String>) -> bool {
     }
 }
 
-// ── The live server ──────────────────────────────────────────────────────
-
 impl MuteBackend for Pulse {
     fn sinks(&mut self) -> Result<Vec<Node>, String> {
         let list: protocol::SinkInfoList = self.request(Command::GetSinkInfoList)?;

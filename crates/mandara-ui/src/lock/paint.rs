@@ -218,8 +218,6 @@ pub fn fade(pm: &mut PixmapMut<'_>, opacity: f32) {
     }
 }
 
-// ─────────────────────────────── text ───────────────────────────────
-
 /// What text to draw and how.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Font<'a> {

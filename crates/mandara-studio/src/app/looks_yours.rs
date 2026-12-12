@@ -123,8 +123,6 @@ fn today() -> String {
     chrono::Local::now().format("%Y-%m-%d").to_string()
 }
 
-// ── Noticing customizations ─────────────────────────────────────────────
-
 /// Starts following the config for customizations (once per Studio).
 pub fn watch(cx: &mut App) {
     if std::mem::replace(&mut st(cx).watching, true) {
@@ -270,8 +268,6 @@ fn settle(cfg: &ShellConfig, user: Option<UserLook>, outcome: Customized, print:
         }
     }
 }
-
-// ── Actions ─────────────────────────────────────────────────────────────
 
 /// Applies one of your Looks (your setup saved first, as for a built-in).
 pub(super) fn apply(look: &UserLook, cx: &mut App) {

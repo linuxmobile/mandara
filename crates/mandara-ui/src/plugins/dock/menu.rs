@@ -291,8 +291,6 @@ pub fn dock_rows(cfg: &mandara_config::workflow::DockConfig) -> Vec<Row> {
     ]
 }
 
-// ── Actions ──────────────────────────────────────────────────────────────
-
 /// Quit requests by app key, for Force Quit.
 #[derive(Default)]
 pub struct QuitRequests(pub HashMap<String, Instant>);

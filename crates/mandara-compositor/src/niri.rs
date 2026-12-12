@@ -464,7 +464,6 @@ mod tests {
 
     #[test]
     fn switch_layout_is_the_next_layout_action() {
-        // Niri's IPC: {"Action":{"SwitchLayout":{"layout":"Next"}}}.
         assert_eq!(json!({ "Action": switch_layout_action() }).to_string(), r#"{"Action":{"SwitchLayout":{"layout":"Next"}}}"#);
     }
 

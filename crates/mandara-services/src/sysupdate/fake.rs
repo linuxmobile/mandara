@@ -403,8 +403,6 @@ impl std::io::Write for AnswerWriter<'_> {
     }
 }
 
-// ── A fixture NixOS system ───────────────────────────────────────────────
-
 /// Builds a small NixOS profile tree under `root`: generations 38–44
 /// (44 current, 43 booted), each with a NixOS version and a kernel, a
 /// flake in `etc/nixos`, a host name and two home-manager generations.

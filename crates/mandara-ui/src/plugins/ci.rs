@@ -47,7 +47,6 @@ use crate::kit::{format_duration, icon_button, reveal, text, tokens};
 
 pub const ID: &str = "ci";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one strong tone (the header's glyph seat), and one hero
@@ -143,8 +142,6 @@ const MARK_OFFSET_PX: f32 = -1.0;
 const CHIP_MUTED_ALPHA: f32 = 0.5;
 const SIZE_EPSILON_PX: f32 = 0.5;
 
-// ── Timing ───────────────────────────────────────────────────────────────
-
 /// Poll cadence while any run is queued or in progress.
 const FAST_EVERY: Duration = Duration::from_secs(30);
 /// Poll cadence otherwise.
@@ -157,8 +154,6 @@ const IDLE_GRACE: Duration = Duration::from_secs(5);
 const PANEL_TICK: Duration = Duration::from_secs(1);
 const SECS_PER_MIN: u64 = 60;
 
-// ── Settings ─────────────────────────────────────────────────────────────
-
 /// The settings as written (`repos` is parsed only when it changed).
 struct Settings {
     raw: String,
@@ -169,8 +164,6 @@ fn settings(cx: &App) -> Settings {
     let cfg = crate::state::config(cx).read(cx).snapshot();
     Settings { raw: cfg.plugins.setting(ID, "repos", String::new()), use_gh: cfg.plugins.setting(ID, "use_gh_token", true) }
 }
-
-// ── Model ────────────────────────────────────────────────────────────────
 
 /// One run's labels, formatted once per poll.
 struct RunRow {
@@ -474,8 +467,6 @@ fn keep_alive(m: &Shared, window: &Window, cx: &mut App) {
         }
     }));
 }
-
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 fn phase_color(p: Phase, palette: &MandaraPalette) -> Color {
     readable(
@@ -810,8 +801,6 @@ fn section_label(palette: &MandaraPalette) -> Div {
         .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(t("Repositories")))
 }
 
-// ── Panel ────────────────────────────────────────────────────────────────
-
 struct View {
     p: PanelCx,
     m: Shared,
@@ -954,8 +943,6 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &mut Window, cx: &mut App)
     }
     boxed.into_any_element()
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 /// Fetches every repository on its own thread (no cached model).
 fn fetch_now(cx: &App) -> Output {

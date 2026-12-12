@@ -50,8 +50,6 @@ use crate::state::{config, update_config};
 pub mod ring;
 pub mod ring_geom;
 
-// ── Metrics ──────────────────────────────────────────────────────────────
-
 /// Main card and flyout widths.
 pub const MENU_W: f32 = 300.0;
 pub const SUB_W: f32 = 244.0;
@@ -94,8 +92,6 @@ const SUB_SPRING: SpringConfig = SpringConfig::new(640.0, 40.0, 1.0);
 /// The snipping tool captures the screen as it opens: the menu's surface
 /// must be gone by then.
 const SCREENSHOT_SETTLE: Duration = Duration::from_millis(160);
-
-// ── Model ────────────────────────────────────────────────────────────────
 
 /// A widget the menus can add: a desktop widget kind of the plugin
 /// registry, by key (`plugin/id`, [`mandara_plugins::DesktopWidgetType::key`],
@@ -485,8 +481,6 @@ pub fn place_sub(card_x: f32, row_y: f32, (w, h): (f32, f32), screen: (f32, f32)
     (x.min(screen.0 - EDGE - w).max(EDGE), y)
 }
 
-// ── Rendering (shared with edit mode) ────────────────────────────────────
-
 /// Picks / hovers row `i` of a menu.
 pub type OnRow<V> = Rc<dyn Fn(&mut V, usize, &mut Window, &mut Context<V>)>;
 pub type OnHover<V> = Rc<dyn Fn(&mut V, usize, &mut Context<V>)>;
@@ -584,8 +578,6 @@ pub(super) fn hint_el(h: &Hint, palette: &MandaraPalette) -> gpui::AnyElement {
     }
 }
 
-// ── Running an action ────────────────────────────────────────────────────
-
 /// Runs a desktop-menu action for a right-click at `at` on `output` (of
 /// logical size `size`).
 pub fn run(action: &Action, output: &str, at: (f32, f32), size: (f32, f32), cx: &mut App) {
@@ -653,8 +645,6 @@ fn open_terminal(cx: &mut App) {
         tracing::warn!("desktop menu: starting {program}: {err}");
     }
 }
-
-// ── The menu surface ─────────────────────────────────────────────────────
 
 pub struct DesktopMenu {
     output: String,

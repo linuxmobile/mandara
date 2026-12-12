@@ -144,7 +144,6 @@ const COMPACT_CLOCK: f32 = 0.45;
 const STACK_LINE: f32 = 0.86;
 const STACK_WEIGHT: u16 = 600;
 
-// ── The password entry (Material 3 Expressive) ──
 //
 // One designed pill: a tonal glyph seat at the reading start, the symbols'
 // fixed lane, and the action at the reading end. Metrics are logical px at
@@ -400,8 +399,6 @@ fn write_marker() {
 /// Exit code of a locker that failed while the session stayed locked.
 pub const RELOCK_EXIT: i32 = 70;
 
-// ─────────────────────────────── the user ───────────────────────────────
-
 /// The locking user, through NSS (systemd-homed users are not in
 /// `/etc/passwd`), else `$USER` and `$HOME`.
 fn current_user() -> PasswdEntry {
@@ -456,8 +453,6 @@ fn load_wallpaper(path: PathBuf, sigma: f32, seed: bool) -> std::sync::mpsc::Rec
 fn initials(name: &str) -> String {
     name.split_whitespace().filter_map(|w| w.chars().next()).take(2).flat_map(char::to_uppercase).collect()
 }
-
-// ───────────────────────────── the screen ─────────────────────────────
 
 pub struct Fonts {
     pub display: String,
@@ -1042,7 +1037,6 @@ impl LockApp for LockScreen {
         let lift = (1.0 - reveal) * 28.0 * s - exit * 22.0 * s;
         let logical_h = info.height as f32;
 
-        // Clock + date.
         self.widgets.update(&self.look.cfg.widgets, (w, h), &self.look.widget_fonts, &p, self.clock_24h, true);
         self.widgets.draw(pm, alpha);
         if self.look.cfg.design == mandara_config::desktop::LockDesign::MaterialYou {
@@ -1748,8 +1742,6 @@ fn draw_loading_arc(pm: &mut PixmapMut<'_>, cx: f32, cy: f32, r: f32, c: Color, 
         pm.stroke_path(&path, &line_paint(c, alpha), &stroke, tiny_skia::Transform::identity(), None);
     }
 }
-
-// ─────────────────────────── shell integration ───────────────────────────
 
 /// Locker processes started by this shell.
 #[derive(Default)]

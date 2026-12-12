@@ -450,8 +450,6 @@ fn forget(id: &str, output: &str, cx: &mut App) {
     });
 }
 
-// ── Keyboard bridge ──────────────────────────────────────────────────────
-
 /// Opens (or closes) the keyboard bridge into `output`'s floating surface.
 pub(crate) fn set_keyboard(output: &str, wants: bool, cx: &mut App) {
     let current = cx.try_global::<Floating>().and_then(|f| f.bridge.clone());
@@ -506,8 +504,6 @@ pub(crate) fn forward_key(output: &str, keystroke: Keystroke, cx: &mut App) {
         }
     });
 }
-
-// ── Startup ──────────────────────────────────────────────────────────────
 
 /// Brings back the cards that floated when the shell last stopped (with
 /// `panels.remember_floating`), and stops typing into a card when another

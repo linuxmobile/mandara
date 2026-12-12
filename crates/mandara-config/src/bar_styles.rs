@@ -24,7 +24,6 @@ use crate::side_bars::SideBarChips;
 use crate::surfaces::{BarCapsuleFill, BarIconFill, BarIconShape, BarItemShape};
 use crate::{BarConfig, BarLayout, BarPosition, ShellConfig};
 
-/// A bar style preset.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum BarStyle {

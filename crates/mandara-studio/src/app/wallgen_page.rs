@@ -309,7 +309,6 @@ fn pill(id: impl Into<SharedString>, icon_name: &'static str, label: impl Into<S
     button(id, icon_name, label, filled, p).active(|s| s.opacity(ALPHA_75))
 }
 
-/// A round icon button with a tooltip.
 fn icon_button(id: impl Into<SharedString>, icon_name: &'static str, hint: &'static str, on: bool, p: &MandaraPalette) -> gpui::Stateful<gpui::Div> {
     use mandara_ui::components::buttons::{Ink, designed};
     let (bg, fg) = if on { (p.primary, p.on_primary) } else { (p.surface_container_high, p.on_surface_variant) };
@@ -731,8 +730,6 @@ impl StudioView {
         form::shell(vec!["wallgen".into(), "cancel".into()], cx, |_, _, _| {});
     }
 
-    // ── Hero ──────────────────────────────────────────────────────────────
-
     fn wallgen_hero(&mut self, s: &WallgenSettings, r: &Recipe, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let fonts = mandara_ui::fonts::fonts(cx);
         let column = self.page.column_w;
@@ -928,7 +925,6 @@ impl StudioView {
             div().row().flex_col().gap(px(SPACE_6_PX)).child(label(t(title), p)).child(controls)
         };
 
-        // Light / dark.
         let tones = [(WallgenTone::Theme, tk("Follow theme")), (WallgenTone::Dark, tk("Dark")), (WallgenTone::Light, tk("Light"))];
         let tone_row = div().row().flex_wrap().gap(px(SPACE_6_PX)).children(tones.map(|(tone, name)| {
             chip(SharedString::from(format!("wallgen-tone-{}", tone.id())), tr(name), s.tone == tone, p).on_click(move |_: &ClickEvent, _, cx| {
@@ -1280,8 +1276,6 @@ impl StudioView {
             .into_any_element()
     }
 
-    // ── Styles ────────────────────────────────────────────────────────────
-
     fn wallgen_styles(&mut self, r: &Recipe, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let fonts = mandara_ui::fonts::fonts(cx);
         let fit = grid::fit(self.page.column_w, STYLE_GRID).balanced(Style::ALL.len());
@@ -1360,8 +1354,6 @@ impl StudioView {
             .child(body)
             .into_any_element()
     }
-
-    // ── Palette ───────────────────────────────────────────────────────────
 
     fn wallgen_palette(&mut self, r: &Recipe, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let fonts = mandara_ui::fonts::fonts(cx);
@@ -1506,8 +1498,6 @@ impl StudioView {
         row.into_any_element()
     }
 
-    // ── Fine-tune ─────────────────────────────────────────────────────────
-
     fn wallgen_params(&mut self, r: &Recipe, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let fonts = mandara_ui::fonts::fonts(cx);
         let fit = grid::fit(self.page.column_w, PARAM_GRID).at_most(2);
@@ -1596,8 +1586,6 @@ impl StudioView {
             .child(fit.render(cards))
             .into_any_element()
     }
-
-    // ── Recent ────────────────────────────────────────────────────────────
 
     fn wallgen_recent(&mut self, s: &WallgenSettings, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let fonts = mandara_ui::fonts::fonts(cx);
@@ -1756,8 +1744,6 @@ impl StudioView {
             .child(body)
             .into_any_element()
     }
-
-    // ── Schedule ──────────────────────────────────────────────────────────
 
     fn wallgen_schedule(&mut self, s: &WallgenSettings, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let fonts = mandara_ui::fonts::fonts(cx);

@@ -176,7 +176,6 @@ pub trait Host {
     fn say(&mut self, level: Level, text: &str);
 }
 
-/// The real system.
 pub struct SystemHost {
     color: bool,
 }

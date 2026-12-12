@@ -307,8 +307,6 @@ impl Waker {
     }
 }
 
-// ───────────────────────────── wayland state ─────────────────────────────
-
 struct ShmBuffer {
     buffer: wl_buffer::WlBuffer,
     busy: Arc<AtomicBool>,
@@ -1472,8 +1470,6 @@ impl Drop for Host {
         let _ = self.conn.flush();
     }
 }
-
-// ─────────────────────────────── dispatch ───────────────────────────────
 
 impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
     fn event(state: &mut Self, registry: &wl_registry::WlRegistry, event: wl_registry::Event, _: &GlobalListContents, _: &Connection, qh: &QueueHandle<Self>) {

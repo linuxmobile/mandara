@@ -54,7 +54,6 @@ use crate::kit::{card, ellipsize, format_duration, reveal, text, tokens};
 
 pub const ID: &str = "media";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: the track is one tonal hero card, the seek and
 // transport a grouped control cluster, every control a pill and every
@@ -263,8 +262,6 @@ const SIZE_EPSILON_PX: f32 = 0.5;
 /// A media player's full own volume (MPRIS `1.0`) in percent, for `media volume set`.
 const PLAYER_PERCENT: f64 = 100.0;
 
-// ── Timing ───────────────────────────────────────────────────────────────
-
 /// Track-change crossfade of the art theme and backdrop.
 const FADE: Duration = Duration::from_millis(650);
 /// Panel redraw while something moves (spectrum, crossfade, lyrics, drag).
@@ -285,14 +282,10 @@ const RELEASE_CHECK: Duration = Duration::from_secs(2);
 /// Panel-only state is freed once its view hasn't rendered for this long.
 const RELEASE_AFTER: Duration = Duration::from_secs(5);
 
-// ── Art decoding ─────────────────────────────────────────────────────────
-
 /// Backdrop: decoded cover is shrunk to this many pixels a side, then
 /// blurred with this sigma; GPU upscaling reads as a deep gaussian blur.
 const BACKDROP_PX: u32 = 56;
 const BACKDROP_BLUR_SIGMA: f32 = 5.0;
-
-// ── Art theme ────────────────────────────────────────────────────────────
 
 /// Surface tint from the art's dominant colour: `(lightness, chroma share,
 /// chroma cap)` of the tint on dark and light themes.
@@ -317,8 +310,6 @@ fn ease(t: f32) -> f32 {
 fn is_arabic(s: &str) -> bool {
     s.chars().any(|c| matches!(c as u32, 0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF))
 }
-
-// ── Shared player snapshot ───────────────────────────────────────────────
 
 /// A display string with its script direction, prepared once per change.
 #[derive(Clone)]
@@ -420,8 +411,6 @@ fn lyrics_enabled(cx: &App) -> bool {
     })
 }
 
-// ── Art theme ────────────────────────────────────────────────────────────
-
 /// Colours of the panel derived from the artwork (or the shell palette when
 /// there is none), already tuned for the current light / dark mode.
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -486,8 +475,6 @@ impl ArtTheme {
         }
     }
 }
-
-// ── Art decoding & lifetime ──────────────────────────────────────────────
 
 /// Album art decoded once: a square cover at the size it is drawn and,
 /// optionally, the blurred backdrop colour field.
@@ -735,8 +722,6 @@ fn release_card(cx: &mut App) {
         cover.borrow_mut().release_everywhere(cx);
     }
 }
-
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 /// The cover in a fixed `side` slot; a themed placeholder until (or
 /// unless) a decoded cover is ready, so nothing moves when it lands.
@@ -1272,7 +1257,6 @@ pub(crate) fn transport(which: Transport, state: &MediaState, palette: &MandaraP
         .child(transport_button(next_id, "next", big * SIDE_BUTTON_SCALE, state.can_go_next, palette, MediaCommand::Next))
 }
 
-// ── The mini now-playing pill ─────────────────────────────────────────────
 //
 // One compact pill for the bar item and the dock chip: the round artwork
 // at the start, the transport at the end, on a plain tonal fill (no

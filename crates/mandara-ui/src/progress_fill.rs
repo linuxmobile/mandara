@@ -52,7 +52,6 @@ pub enum Observed {
     Progress { done: u64, total: u64 },
     /// Working without a byte count (applying, verifying, installing).
     Working,
-    /// The task failed.
     Failed,
     /// The task finished.
     Done,

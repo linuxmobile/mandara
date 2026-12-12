@@ -23,7 +23,6 @@ const LIGHT_ACCENT_L: f32 = 0.64;
 const LIGHT_GROUND_CHROMA: f32 = 0.38;
 const LIGHT_ACCENT_CHROMA: f32 = 1.05;
 
-/// A curated palette.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NamedPalette {
     /// Stable kebab-case id (used in recipes).

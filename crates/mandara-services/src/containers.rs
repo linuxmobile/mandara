@@ -57,8 +57,6 @@ const SERVICE_LABELS: [&str; 2] = ["com.docker.compose.service", "io.podman.comp
 /// Bytes in a multiplexed log frame header.
 const FRAME_HEADER: usize = 8;
 
-// ── Engines and endpoints ────────────────────────────────────────────────
-
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Engine {
@@ -155,8 +153,6 @@ pub fn choose(endpoints: &[Endpoint], pref: Preference) -> Option<Endpoint> {
     }
 }
 
-// ── Errors ───────────────────────────────────────────────────────────────
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum ApiError {
@@ -204,8 +200,6 @@ impl std::fmt::Display for ApiError {
         f.write_str(&self.message())
     }
 }
-
-// ── HTTP/1.1 over a Unix socket ──────────────────────────────────────────
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Response {
@@ -356,8 +350,6 @@ pub fn parse_response(raw: &[u8]) -> Result<Response, ApiError> {
     };
     Ok(resp)
 }
-
-// ── Model ────────────────────────────────────────────────────────────────
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -699,8 +691,6 @@ fn array_len(body: &[u8], key: Option<&str>) -> Result<usize, ApiError> {
     Ok(v.as_array().map(Vec::len).unwrap_or(0))
 }
 
-// ── Actions ──────────────────────────────────────────────────────────────
-
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Action {
@@ -752,8 +742,6 @@ pub fn action_request(id: &str, action: Action) -> Result<(&'static str, String)
     }
     Ok(("POST", format!("/containers/{id}/{}", action.verb())))
 }
-
-// ── Client ───────────────────────────────────────────────────────────────
 
 /// API calls on top of a [`Transport`].
 pub struct Client<T: Transport> {
@@ -847,8 +835,6 @@ impl<T: Transport> Client<T> {
     }
 }
 
-// ── Compose grouping ─────────────────────────────────────────────────────
-
 /// A compose project (or a single loose container when `project` is `None`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Group {
@@ -883,8 +869,6 @@ pub fn group_by_project(containers: &[Container]) -> Vec<Group> {
     out.sort_by(|a, b| (b.running() > 0).cmp(&(a.running() > 0)).then_with(|| key(a).cmp(&key(b))));
     out
 }
-
-// ── Monitor (shared poller) ──────────────────────────────────────────────
 
 /// Live readings for one up container.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Serialize)]
@@ -1093,7 +1077,6 @@ impl Poller {
                 self.snapshot.lock().inspect.insert(id, i);
             }
         }
-        // Stats for running containers.
         for c in containers.iter().filter(|c| c.state == State::Running) {
             let Ok(cur) = client.stats(&c.id) else { continue };
             let cpu = self.samples.get(&c.id).and_then(|prev| cpu_percent(prev, &cur));

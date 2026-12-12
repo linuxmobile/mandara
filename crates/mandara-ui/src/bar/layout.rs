@@ -1507,7 +1507,6 @@ mod tests {
         assert_eq!(band_hit(&top, SCREEN, (w - 0.5, 20.0)), Some(w - 0.5), "the far end of the edge");
         assert_eq!(band_hit(&top, SCREEN, (1200.0, 46.0)), None, "just below the band");
         assert_eq!(band_hit(&top, SCREEN, (1200.0, 700.0)), None, "the desktop");
-        // Bottom: mirrored.
         let bottom = split(BarPosition::Bottom, 10.0);
         assert_eq!(band_hit(&bottom, SCREEN, (300.0, h - 1.0)), Some(300.0), "the margin by the screen edge");
         assert_eq!(band_hit(&bottom, SCREEN, (300.0, h - 46.0)), Some(300.0), "the pills' far side");

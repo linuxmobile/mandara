@@ -62,7 +62,6 @@ const MIN_RADIUS: f32 = 56.0;
 /// Up / straight above the centre.
 pub const TOP: f32 = -PI / 2.0;
 
-/// The main ring.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Ring {
     pub n: usize,
@@ -424,7 +423,6 @@ mod tests {
             assert_eq!(r.hit(c, polar(c, r.radius, a)), Hit::Item(i), "inside sector {i}");
             assert_eq!(r.hit(c, polar(c, r.radius, r.angle(i) + r.step * 0.55)), Hit::Item((i + 1) % 8));
         }
-        // Past the glass (and its slop) is outside.
         assert_eq!(r.hit(c, (500.0, 500.0 - r.outer - HIT_SLOP - 1.0)), Hit::Outside);
         assert_eq!(r.hit(c, (500.0, 500.0 - r.outer - 1.0)), Hit::Item(0));
         // The same in right-to-left.

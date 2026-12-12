@@ -111,8 +111,6 @@ const FOLDER_RADIUS: f32 = 0.12;
 const FOLDER_GLYPH: f32 = 0.34;
 const FOLDER_BACK_MIX: f32 = 0.38;
 
-// ── Categories ───────────────────────────────────────────────────────────
-
 /// Display groups of the freedesktop main categories, in order.
 const GROUPS: &[(&str, &[&str])] = &[
     (mandara_i18n::tk("Internet"), &["Network", "WebBrowser", "Email", "Chat", "InstantMessaging"]),
@@ -189,8 +187,6 @@ pub fn rows(order: &[usize], cols: usize, sections: Option<&dyn Fn(usize) -> &'s
     }
     out
 }
-
-// ── View ─────────────────────────────────────────────────────────────────
 
 pub struct AppsGrid {
     anchor: (f32, f32, f32, f32),
@@ -578,7 +574,6 @@ impl Render for AppsGrid {
         let accent = readable(palette.primary, &palette);
         let fill = sheet::glass(&palette, &dock);
 
-        // Category chips (the groups present).
         let mut present: Vec<&'static str> = GROUPS.iter().map(|(g, _)| *g).filter(|g| self.apps.iter().any(|a| group_of(&a.categories) == *g)).collect();
         if self.apps.iter().any(|a| group_of(&a.categories) == OTHER) {
             present.push(OTHER);
@@ -807,8 +802,6 @@ fn new_apps(apps: &[DesktopApp], cx: &App) -> Vec<String> {
         .collect()
 }
 
-// ── Dock tile ────────────────────────────────────────────────────────────
-
 /// The Applications folder icon: a theme-tinted folder (back sheet with
 /// its tab, a flat front) wearing the apps glyph.
 pub fn folder_tile(size: f32, palette: &MandaraPalette) -> AnyElement {
@@ -837,8 +830,6 @@ pub fn folder_tile(size: f32, palette: &MandaraPalette) -> AnyElement {
         )
         .into_any_element()
 }
-
-// ── Opening ──────────────────────────────────────────────────────────────
 
 #[derive(Default)]
 struct Grid(Option<WindowHandle<AppsGrid>>);

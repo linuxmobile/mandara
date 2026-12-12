@@ -49,7 +49,6 @@ pub mod ranges {
     pub const PLUGIN_CARD_HEIGHT: Span = Span::new(60.0, 640.0, 4.0);
 }
 
-/// Shipped defaults.
 pub mod defaults {
     pub const NOW_PLAYING_WIDTH_PX: f32 = 360.0;
     pub const CALENDAR_WIDTH_PX: f32 = 300.0;

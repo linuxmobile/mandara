@@ -497,13 +497,11 @@ pub struct MeInfo {
     pub dnd: bool,
 }
 
-/// A calendar event.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EventItem {
     /// Its first and last day (local).
     pub day: chrono::NaiveDate,
     pub last_day: chrono::NaiveDate,
-    /// Unix ms.
     pub start_ms: i64,
     pub end_ms: i64,
     pub all_day: bool,
@@ -854,8 +852,6 @@ fn shows(w: &DesktopWidget, o: &OutputCx<'_>) -> bool {
     w.place.shows_on(o.names)
 }
 
-// ── Strings ──────────────────────────────────────────────────────────────
-
 /// Every string of a clock at `now`, in the clock's language, digits and
 /// calendar.
 #[allow(clippy::too_many_arguments)]
@@ -939,8 +935,6 @@ fn week_of(l: &Lingo, today: chrono::NaiveDate, week_start: u32) -> Vec<(String,
     let first = today - chrono::Duration::days(i64::from(from_start));
     (0..7).map(|i| first + chrono::Duration::days(i)).map(|d| (l.date(&d, "%a"), d == today)).collect()
 }
-
-// ── Layout of one widget ─────────────────────────────────────────────────
 
 /// A widget laid out on an output: its composition, where its box goes
 /// (physical, absolute) and how it is turned.
@@ -1148,8 +1142,6 @@ fn inks_for(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, rect: Rect
     draw::inks(look, &auto, scene.on_surface, scene.surface)
 }
 
-// ── Static pass (from the clock layer, every wake) ───────────────────────
-
 /// Paints every widget's static plane whose content changed (and, after a
 /// layout change, its live plane), and returns the stacking information.
 /// Cheap when nothing changed: one hash per widget.
@@ -1265,8 +1257,6 @@ fn live_tick_key(w: &DesktopWidget, scene: &WidgetScene, now: &DateTime<Local>) 
     }
 }
 
-// ── Live pass (seconds) ──────────────────────────────────────────────────
-
 /// Repaints the live planes that are due on output `o`. Returns whether
 /// anything was painted (the caller commits).
 #[allow(clippy::too_many_arguments)]
@@ -1348,8 +1338,6 @@ pub fn next_wake(_ws: &OutWidgets, o_names: &[&str], scene: &WidgetScene, now: D
     }
     wake
 }
-
-// ── Offscreen (preview, Studio thumbnails) ───────────────────────────────
 
 /// Paints `w` (static and live parts) over `canvas` (a full output at
 /// `o.physical`), as the live canvas would show it.

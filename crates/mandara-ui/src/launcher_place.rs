@@ -340,8 +340,6 @@ pub fn for_config_with_bar(cfg: &mandara_config::ShellConfig, screen: (f32, f32)
     })
 }
 
-// ── The Beacon style ────────────────────────────────────────────────────
-
 /// Height of the Beacon search bar (and diameter of its mode buttons), px.
 pub const BEACON_BAR_H: f32 = 56.0;
 /// Gap between the bar and its mode buttons, and between the bar and the
@@ -353,7 +351,6 @@ const BEACON_MIN_BAR_W: f32 = 240.0;
 /// Where the Beacon style's parts rest.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct BeaconPlacement {
-    /// The search bar.
     pub bar: Rect,
     /// The first mode button (the one next to the bar); the others follow
     /// it [`BEACON_GAP`] apart toward the reading end.

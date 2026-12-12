@@ -1147,12 +1147,10 @@ fn build() -> Vec<Setting> {
         s(Compositor, tk("Hyprland"), "/compositor/hyprland/shadow_range", tk("Shadow range"), "decoration:shadow:range", optional(0.0, 60.0, 1.0, " px", 20.0)),
         s(Compositor, tk("Hyprland"), "/compositor/hyprland/dim_inactive", tk("Dim unfocused windows"), "decoration:dim_inactive", Choice(TRI)),
         s(Compositor, tk("Hyprland"), "/compositor/hyprland/dim_strength", tk("Dim strength"), "decoration:dim_strength", optional(0.0, 1.0, 0.05, "", 0.1)),
-        // Audio & media
         sd(Audio, tk("Visualizer"), "/plugins/settings/media/visualizer_style", tk("Visualizer style"), tk("How the media panel draws the live audio spectrum"), Choice(const { &[("bars", tk("Mirrored bars")), ("wave", tk("Liquid wave")), ("ring", tk("Album ring"))] }), Value::from("bars")),
         sd(Audio, tk("Visualizer"), "/plugins/settings/media/visualizer_bars", tk("Number of bars"), tk("How many bars or dots the spectrum uses"), slider(8.0, 64.0, 2.0, ""), Value::from(32)),
         sd(Audio, tk("Visualizer"), "/plugins/settings/media/visualizer_smoothing", tk("Smoothing"), tk("Higher values fall back more slowly for a calmer motion"), slider(0.0, 0.95, 0.05, ""), Value::from(0.35)),
         sd(Plugins, tk("Bar item"), "/plugins/settings/media/pill_wave_smoothing", tk("Pill wave smoothing"), tk("How calmly the bar and dock pill wave follows the music; higher settles more slowly"), slider(0.0, 0.95, 0.05, ""), Value::from(0.8)),
-        // App themes (cross-app sync)
         s(Templates, tk("App themes"), "/integrations/ghostty", "Ghostty", tk("Terminal colors follow the theme"), Toggle),
         s(Templates, tk("App themes"), "/integrations/gtk4", tk("GTK 3 / 4 & libadwaita"), tk("Local GTK styles also reach Celluloid and Rufin Flatpaks. In Rufin, choose System for both theme and accent. Personal CSS is backed up and restored."), Toggle),
         s(Templates, tk("App themes"), "/integrations/qt6", tk("Qt 5 / 6 (qt6ct, qt5ct)"), tk("Writes a mandara scheme and points qt6ct / qt5ct at it so Qt apps use Mandara colours"), Toggle),

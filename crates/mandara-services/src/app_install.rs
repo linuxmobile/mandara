@@ -81,8 +81,6 @@ pub fn forced_dry_run() -> bool {
     std::env::var(DRY_RUN_ENV).is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
-// ── Settings ─────────────────────────────────────────────────────────────
-
 /// `[plugins.settings.app-installer]`.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct InstallSettings {
@@ -134,8 +132,6 @@ impl InstallSettings {
         self.after_install == AFTER_ASK
     }
 }
-
-// ── Environment ──────────────────────────────────────────────────────────
 
 /// Where installs go; tests build one on a temp `$HOME`.
 #[derive(Clone, Debug)]
@@ -204,8 +200,6 @@ impl InstallEnv {
     }
 }
 
-// ── Detection ────────────────────────────────────────────────────────────
-
 /// Cheap: whether `path` is a file Mandara can install (magic-byte sniff
 /// of the first page; nothing decompressed or run).
 pub fn accepts(path: &Path) -> bool {
@@ -244,8 +238,6 @@ fn unsupported_message(path: &Path, why: Option<Unsupported>) -> String {
         None => tf("{file} isn't an app Mandara can install (AppImage, Flatpak, archive or package)", &[("file", &name)]),
     }
 }
-
-// ── Inspection ───────────────────────────────────────────────────────────
 
 /// What a file is.
 #[derive(Clone, Debug, Default, Serialize)]
@@ -541,8 +533,6 @@ fn version_from_name(name: &str) -> Option<String> {
     (v.contains('.')).then_some(v)
 }
 
-// ── Plan ─────────────────────────────────────────────────────────────────
-
 /// What to do when the same app is already installed.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -779,12 +769,9 @@ pub fn human_bytes(n: u64) -> String {
     if unit == 0 { format!("{n} B") } else { format!("{v:.1} {}", UNITS[unit]) }
 }
 
-// ── Execution ────────────────────────────────────────────────────────────
-
 /// What the user picked in the confirmation.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Choices {
-    /// Add the PATH shim.
     pub path_shim: bool,
     pub on_duplicate: OnDuplicate,
     pub dry_run: bool,
@@ -824,7 +811,6 @@ impl Phase {
     }
 }
 
-/// A progress report.
 #[derive(Copy, Clone, Debug, PartialEq, Serialize)]
 pub struct Progress {
     pub phase: Phase,
@@ -1064,7 +1050,6 @@ fn install_files(plan: &Plan, choices: &Choices, env: &InstallEnv, progress: &dy
         write_atomic(&desktop_file, entry.as_bytes(), FILE_MODE)?;
         undo.created.push(desktop_file.clone());
         written.push(desktop_file.clone());
-        // PATH shim.
         let mut shim = None;
         if choices.path_shim
             && let Some(s) = plan.shim.as_ref()
@@ -1263,8 +1248,6 @@ fn install_native(plan: &Plan, env: &InstallEnv, runner: &dyn Runner, progress: 
     outcome.desktop_id = desktop_id;
     Ok(())
 }
-
-// ── Tests ────────────────────────────────────────────────────────────────
 
 #[cfg(test)]
 mod tests {
@@ -1604,7 +1587,6 @@ Categories=Utility;
         let out = execute(&p, &Choices::default(), &env, &debian, &|_| {}, &NO_CANCEL).unwrap();
         assert!(debian.calls().contains(&install));
         assert_eq!(out.desktop_id.as_deref(), Some("code"));
-        // Turned off in the settings.
         let off = InstallSettings { allow_native: false, ..settings() };
         assert!(!plan(&deb, &off, &env, &debian).unwrap().can_install());
     }

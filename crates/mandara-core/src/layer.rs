@@ -51,7 +51,6 @@ pub enum SurfaceRole {
     Lock,
     /// Invisible strip that only reserves the bar's exclusive zone.
     Exclusion,
-    /// The app dock.
     Dock,
     /// The Alt-Tab window switcher.
     Switcher,
@@ -118,7 +117,6 @@ impl SurfaceRole {
     ];
 }
 
-/// Declarative description of a layer surface.
 #[derive(Clone, Debug)]
 pub struct LayerSurfaceSpec {
     pub role: SurfaceRole,

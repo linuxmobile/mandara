@@ -241,7 +241,6 @@ mod tests {
             assert!(all.iter().filter(|s| s.inset).count() >= 3, "specular edges and inner light");
             let matte = Material { rim: false, refraction: 0.0, shadow: false, ..liquid() };
             assert!(shadows(&matte, 64.0, &palette).is_empty());
-            // Gloss brightens the top edge.
             let top = |g: f32| shadows(&Material { gloss: g, ..liquid() }, 64.0, &palette).into_iter().find(|s| s.inset && f32::from(s.offset.y) > 0.0).map(|s| s.color.a).unwrap_or(0.0);
             assert!(top(1.0) > top(0.3) && top(0.3) > 0.0);
         }

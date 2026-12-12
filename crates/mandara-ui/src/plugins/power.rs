@@ -105,7 +105,6 @@ const SECS_PER_HOUR: u64 = 3600;
 /// UPower reports charge in percent.
 const PERCENT_FULL: f64 = 100.0;
 
-// ── Material 3 Expressive layout ────────────────────────────────────────
 //
 // Tonal cards with generous radii, grouped rows without dividers, one
 // strong tone (the header's glyph seat), and a hero per battery.
@@ -283,8 +282,6 @@ fn hashed_id(prefix: &'static str, key: &str) -> ElementId {
     ElementId::NamedInteger(SharedString::new_static(prefix), h.finish())
 }
 
-// ── Shared model ─────────────────────────────────────────────────────────
-
 struct Model {
     service: PowerService,
     state: PowerState,
@@ -299,7 +296,6 @@ struct Model {
     /// Bumped when the panel closes and the history is freed; a fetch from
     /// an older epoch is dropped on arrival.
     history_epoch: u64,
-    /// A close watch is running.
     close_watch: Rc<Cell<bool>>,
     /// The *Details* fold is open (kept for the session).
     details_open: bool,
@@ -490,8 +486,6 @@ fn refresh_history(m: &Shared, span: Duration, cx: &mut App) {
     .detach();
 }
 
-// ── Formatting ───────────────────────────────────────────────────────────
-
 /// `2 h 05 min`, `45 min`, `< 1 min`.
 fn duration_text(secs: i64) -> String {
     // Round up to whole minutes.
@@ -642,8 +636,6 @@ fn now_unix() -> u32 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| u32::try_from(d.as_secs()).unwrap_or(u32::MAX)).unwrap_or(0)
 }
 
-// ── Charge history curve ─────────────────────────────────────────────────
-
 /// The charge over the last `span`, resampled to `samples` evenly spaced
 /// points (oldest first, `0..=1`). UPower's samples are joined linearly and
 /// the live `current` charge anchors the end at `now`; times before the
@@ -694,8 +686,6 @@ fn curve_at(curve: &[Option<f32>], x: f32) -> Option<f32> {
         _ => None,
     }
 }
-
-// ── Drawing ──────────────────────────────────────────────────────────────
 
 fn dot_bounds(x: f32, y: f32, d: f32) -> Bounds<Pixels> {
     Bounds { origin: point(px(x - d / 2.0), px(y - d / 2.0)), size: size(px(d), px(d)) }
@@ -816,8 +806,6 @@ fn charge_graph(curve: Vec<Option<f32>>, (from, to): (Color, Color)) -> impl Int
     .w_full()
     .h(px(GRAPH_H))
 }
-
-// ── Pieces ──────────────────────────────────────────────────────────────
 
 /// A tonal M3E card: a flat palette fill under the shared card design
 /// (corners, elevation, grain), without the glass sheen.
@@ -1471,8 +1459,6 @@ fn toast(ok: bool, msg: SharedString, width: f32, palette: &MandaraPalette) -> A
         .into_any_element()
 }
 
-// ── Bar chip ─────────────────────────────────────────────────────────────
-
 /// Whether a battery is doing nothing: plugged in and neither charging nor
 /// discharging — full, or held at a charge limit. Nothing changes while so,
 /// and `[plugins.settings.power] hide_when_charged` takes the chip out of
@@ -1576,8 +1562,6 @@ fn level_fraction(percentage: f64) -> f32 {
     (percentage.clamp(0.0, PERCENT_FULL) / PERCENT_FULL) as f32
 }
 
-// ── Panel ────────────────────────────────────────────────────────────────
-
 struct View {
     p: PanelCx,
     m: Shared,
@@ -1659,7 +1643,6 @@ impl View {
         let batteries: smallvec::SmallVec<[&PowerDevice; INLINE_BATTERIES]> = state.batteries().collect();
         let peripherals: smallvec::SmallVec<[&PowerDevice; INLINE_PERIPHERALS]> = if peripherals_on { state.peripherals().collect() } else { smallvec::SmallVec::new() };
 
-        // ── Header ───────────────────────────────────────────────────────
         let subtitle: String = if classic {
             classic::subtitle(batteries.first().copied(), state.profiles.as_ref().map(|p| p.active.as_str()), state.ready)
         } else {
@@ -1704,7 +1687,6 @@ impl View {
                 push(el, h, &mut blocks);
             }
 
-            // ── Batteries ────────────────────────────────────────────────
             if !state.upower {
                 push(info_card("battery", t("UPower is not running"), t("Battery details need the upower service"), ERROR_H, palette.warning_amber, card_r, palette), ERROR_H, &mut blocks);
             } else if batteries.is_empty() {
@@ -1720,7 +1702,6 @@ impl View {
                 }
             }
 
-            // ── Profiles (Modern) ────────────────────────────────────────
             match (profiles, slot) {
                 _ if classic => {}
                 (Some(profiles), Some(slot)) => {
@@ -1747,14 +1728,12 @@ impl View {
                 }
             }
 
-            // ── Charge limit (Modern; Classic shows it in the battery card) ─
             for b in batteries.iter().filter(|_| !classic) {
                 if let Some(card) = limit_card(b, m, mb.limit_busy, card_r, palette) {
                     push(card, LIMIT_H, &mut blocks);
                 }
             }
 
-            // ── Peripherals ──────────────────────────────────────────────
             if !peripherals.is_empty() {
                 let n = peripherals.len();
                 let list = tonal_card(palette.surface_container_low, card_r, palette)
@@ -1767,7 +1746,6 @@ impl View {
                 push(div().flex().flex_col().gap(px(SECTION_GAP)).child(section(t("Devices"), palette, None)).child(list).into_any_element(), h, &mut blocks);
             }
 
-            // ── Details (Modern) ─────────────────────────────────────────
             let groups = if classic { Vec::new() } else { detail_groups(&batteries, state.profiles.as_ref()) };
             if !groups.is_empty() {
                 let (el, h) = details(&groups, mb.details_open, m, card_r, palette);
@@ -1803,8 +1781,6 @@ impl View {
             .into_any_element()
     }
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 /// Runs blocking work on its own thread and hands the JSON back as text.
 fn pending(f: impl FnOnce() -> Result<serde_json::Value, String> + Send + 'static) -> Output {

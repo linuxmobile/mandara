@@ -80,7 +80,6 @@ pub struct Session {
     pub ended: async_channel::Receiver<()>,
 }
 
-/// A saved recording.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Saved {
     pub path: PathBuf,

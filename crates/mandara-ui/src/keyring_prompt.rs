@@ -183,9 +183,6 @@ fn show_next(cx: &mut App) {
     cx.global_mut::<KeyringUi>().window = handle;
 }
 
-
-// ─────────────────────────────── the dialog ───────────────────────────────
-
 /// The fields: the password, and its confirmation for a new keyring.
 const FIELD_PASSWORD: usize = 0;
 const FIELD_CONFIRM: usize = 1;
@@ -562,7 +559,6 @@ impl Render for KeyringDialog {
             inputs = inputs.child(pill(ix, self, cx));
         }
 
-        // Strength meter (new keyring).
         let meter = new.then(|| {
             let score = password_strength(&self.fields[FIELD_PASSWORD]);
             let (color, label) = strength_style(score, &p);
@@ -722,8 +718,6 @@ impl Render for KeyringDialog {
             .into_any_element()
     }
 }
-
-// ─────────────────────────────── commands ───────────────────────────────
 
 /// Which fake prompt `keyring-prompt demo` shows.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

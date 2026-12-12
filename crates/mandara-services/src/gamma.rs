@@ -52,7 +52,6 @@ pub enum GammaSupport {
     Supported,
     /// No `zwlr_gamma_control_manager_v1` (Niri, GNOME, KDE).
     Unsupported,
-    /// No Wayland display reachable.
     NoDisplay,
 }
 
@@ -273,7 +272,6 @@ impl Dispatch<control::ZwlrGammaControlV1, u32> for State {
     }
 }
 
-/// An in-flight fade.
 struct Fade {
     from: GammaTarget,
     to: GammaTarget,
@@ -399,7 +397,6 @@ fn run(rx: mpsc::Receiver<Cmd>, wake: Arc<OwnedFd>, status: Arc<Mutex<GammaStatu
 /// What one output needs from [`apply`] for the current target.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum Step {
-    /// Send the ramp.
     Send,
     /// Bind a gamma control (its `gamma_size` reply will re-dirty us).
     Create,

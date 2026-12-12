@@ -98,7 +98,6 @@ impl Lab {
         Lab { a: self.a * k, b: self.b * k, ..self }
     }
 
-    /// OKLCh chroma.
     pub fn chroma(self) -> f32 {
         self.a.hypot(self.b)
     }

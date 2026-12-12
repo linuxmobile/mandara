@@ -395,8 +395,6 @@ impl StudioView {
         mandara_ui::scrollbar::with_scrollbar(nav, &self.nav_scroll, &bar, p).h_full().flex_none().row().flex_col().into_any_element()
     }
 
-    // ── Home ────────────────────────────────────────────────────────────
-
     /// Home: a greeting over the wallpaper, a bento of live widgets (shell
     /// status, the theme with a one-click switch, quick settings, recent
     /// changes and profiles), then a card per sidebar group.
@@ -832,7 +830,6 @@ fn bento_row(split: bool, items: [(AnyElement, f32); 2]) -> AnyElement {
     row.into_any_element()
 }
 
-/// The icon of a quick setting.
 fn quick_icon(path: &str) -> &'static str {
     match path {
         "/night_light/enabled" => "sunset",

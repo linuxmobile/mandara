@@ -75,8 +75,6 @@ fn mib(kib: f64) -> String {
     if kib >= KIB_PER_GIB { format!("{:.2} GB", kib / KIB_PER_GIB) } else { format!("{:.0} MB", kib / KIB_PER_MIB) }
 }
 
-// ── Page-local M3E pieces ──────────────────────────────────────────────
-
 /// A block's eyebrow: the M3 label-small naming it, in the accent.
 fn eyebrow(label: impl Into<SharedString>, p: &MandaraPalette) -> Div {
     div()
@@ -284,7 +282,6 @@ impl StudioView {
         let memory = st.memory.clone();
         let gpu_busy = st.gpu_busy;
 
-        // ── Frame timing ──
         let frame_card = match frames.as_deref() {
             None => card(p)
                 .child(block_head("waves", t("Frame timing"), None, Vec::new(), p))
@@ -395,7 +392,6 @@ impl StudioView {
             }
         };
 
-        // ── Memory profiler ──
         let memory_card = match memory.as_deref() {
             None => card(p)
                 .child(block_head("layers", t("Memory profile"), None, Vec::new(), p))

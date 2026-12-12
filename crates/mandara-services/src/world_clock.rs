@@ -337,8 +337,6 @@ pub fn is_working_hour(hour: u32, start: u32, end: u32) -> bool {
     if start <= end { (start..end).contains(&hour) } else { hour >= start || hour < end }
 }
 
-// ── Sun position (NOAA / Astronomical Almanac low-precision formulas) ────
-
 fn julian_day(at: DateTime<Utc>) -> f64 {
     at.timestamp() as f64 / SECS_PER_DAY + JD_UNIX_EPOCH + at.timestamp_subsec_millis() as f64 / 1000.0 / SECS_PER_DAY
 }

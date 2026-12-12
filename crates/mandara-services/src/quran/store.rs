@@ -43,12 +43,10 @@ pub fn dir() -> PathBuf {
     mandara_config::paths::data_dir().join("quran")
 }
 
-/// The text with its index.
 pub fn text_path() -> PathBuf {
     dir().join("quran.json")
 }
 
-/// A meaning edition.
 pub fn meaning_path(edition: &str) -> PathBuf {
     dir().join(format!("meaning-{}.json", sanitize(edition)))
 }

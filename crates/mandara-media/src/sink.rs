@@ -37,8 +37,6 @@ const Y10_SPAN: f32 = 876.0;
 const C10_MID: f32 = 512.0;
 const C10_SPAN: f32 = 896.0;
 
-// ── RGB frames → YUV 4:2:0 ────────────────────────────────────────────────
-
 /// Even dimensions no wider than `max_w`, keeping the aspect ratio.
 pub fn encode_size(w: u32, h: u32, max_w: u32) -> (u32, u32) {
     encode_size_within(w, h, max_w, u32::MAX)
@@ -385,8 +383,6 @@ pub fn rgb16_to_yuv420_10(rgb: &[u16], w: usize, h: usize) -> (Vec<u16>, Vec<u16
     }
     (y, u, v)
 }
-
-// ── WebM (Matroska) writer ───────────────────────────────────────────────
 
 /// EBML variable-length size.
 fn vint(n: u64) -> Vec<u8> {

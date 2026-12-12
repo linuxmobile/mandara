@@ -21,8 +21,6 @@ pub const ATTENTION_REST_S: f32 = 1.4;
 /// Hop height as a fraction of the icon size.
 pub const HOP_FRAC: f32 = 0.42;
 
-// ── Slots ────────────────────────────────────────────────────────────────
-
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
     App,
@@ -50,7 +48,6 @@ pub enum Kind {
 pub struct Item {
     /// Desktop id (pinned, recent) or app id (running), or a fixed key.
     pub key: String,
-    /// App id used for the icon.
     pub icon_id: String,
     pub name: String,
     pub desktop: Option<DesktopApp>,
@@ -213,7 +210,6 @@ pub fn items(input: &Inputs) -> Vec<Item> {
         });
     }
 
-    // Recent apps.
     let mut recent = Vec::new();
     if cfg.show_recent && cfg.recent_count > 0 {
         for id in input.recent {
@@ -230,7 +226,6 @@ pub fn items(input: &Inputs) -> Vec<Item> {
     }
     push_section(&mut out, recent, cfg.separator, "@separator-recent");
 
-    // The right side.
     let mut right = Vec::new();
     if !cfg.minimize_to_app {
         for it in out.iter().filter(|i| i.is_app()) {
@@ -302,8 +297,6 @@ pub fn focus_cycle_target(windows: &[Toplevel]) -> Option<&Toplevel> {
     windows.iter().filter(|w| w.id > active.id).min_by_key(|w| w.id).or_else(|| windows.iter().min_by_key(|w| w.id))
 }
 
-// ── Curves ───────────────────────────────────────────────────────────────
-
 /// Magnification of an icon whose centre is `dist` icon-sizes from the
 /// pointer: `1 + (peak - 1) · e^(-(d/spread)²/2σ²)`.
 pub fn magnification(dist: f32, peak: f32, spread: f32) -> f32 {
@@ -326,7 +319,6 @@ pub fn attention_hop(t: f32) -> f32 {
     if x < burst { launch_hop(x) } else { 0.0 }
 }
 
-// ── Dock motion ──────────────────────────────────────────────────────────
 //
 // Every curve is a pure function of elapsed seconds (already scaled by the
 // dock's playback speed) or of a spring's value, bounded, and exactly at
@@ -564,8 +556,6 @@ pub fn reordered(old: &[Item], new: &[Item]) -> bool {
     !kept_old.eq(kept_new)
 }
 
-// ── Geometry ─────────────────────────────────────────────────────────────
-
 /// Whether rect `a` overlaps rect `b` (`x, y, w, h`).
 pub fn overlaps(a: (f32, f32, f32, f32), b: (f32, f32, f32, f32)) -> bool {
     a.0 < b.0 + b.2 && b.0 < a.0 + a.2 && a.1 < b.1 + b.3 && b.1 < a.1 + a.3
@@ -603,8 +593,6 @@ pub fn edge_distance(pos: DockPosition, surface: (f32, f32), point: (f32, f32)) 
 pub fn along(pos: DockPosition, point: (f32, f32)) -> f32 {
     if pos == DockPosition::Bottom { point.0 } else { point.1 }
 }
-
-// ── Visibility ───────────────────────────────────────────────────────────
 
 /// Why the dock is out (shown) right now.
 #[derive(Copy, Clone, Debug, Default)]
@@ -727,8 +715,6 @@ pub fn plan_surfaces(cfg: &mandara_config::ShellConfig, enabled: bool, outputs: 
     (to_open, to_close)
 }
 
-// ── Badges & attention ───────────────────────────────────────────────────
-
 /// Whether notification `n` came from the app with desktop id `desktop`
 /// (empty when unknown), display name `name` and window app ids `app_ids`.
 pub fn notification_matches(n: &Notification, desktop: &str, name: &str, app_ids: &[&str]) -> bool {
@@ -787,8 +773,6 @@ pub fn urgent_apps(clients: &[mandara_compositor::ClientInfo], navigation: &std:
         .collect()
 }
 
-// ── Recent apps ──────────────────────────────────────────────────────────
-
 /// Most-recent-first desktop ids: apps that quit this session (newest
 /// first), then the launcher's most used, without duplicates.
 pub fn recent_ids(closed: &[String], usage: &[(String, f64)]) -> Vec<String> {
@@ -832,8 +816,6 @@ pub fn note_closed(closed: &mut Vec<String>, before: &[String], now: &[String], 
         closed.drain(..drop);
     }
 }
-
-// ── Opening files ────────────────────────────────────────────────────────
 
 /// `path` quoted for an `Exec` line.
 fn quote(path: &std::path::Path) -> String {

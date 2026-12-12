@@ -32,7 +32,6 @@ pub enum Format {
     /// picture). [`encode_resolved`] says which it was.
     #[default]
     Lossless,
-    /// Lossless WebP: exact pixels.
     WebpLossless,
     /// PNG at maximum compression with adaptive filtering.
     Png,
@@ -108,7 +107,6 @@ pub struct OutputOptions {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Generated {
     pub path: PathBuf,
-    /// The recipe sidecar.
     pub recipe_path: PathBuf,
     pub width: u32,
     pub height: u32,
@@ -185,7 +183,6 @@ fn encode_one(img: &RgbImage, format: Format) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// The sidecar path of a generated file.
 pub fn sidecar_path(path: &Path) -> PathBuf {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     path.with_file_name(format!(".{name}{SIDECAR_SUFFIX}"))

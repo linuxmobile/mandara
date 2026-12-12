@@ -50,7 +50,6 @@ pub const ID: &str = "world-clock";
 
 mod planner;
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one strong tone (the header's glyph seat), and the
@@ -179,8 +178,6 @@ const KNOB_DOT_PX: f32 = 6.0;
 const KNOB_GLOW: (f32, f32) = (0.45, 10.0);
 const PLANNER_ICON_PX: f32 = 13.0;
 
-// ── Behaviour ────────────────────────────────────────────────────────────
-
 /// Most cities on the clock.
 pub const MAX_CITIES: usize = 10;
 /// Search results shown under the field.
@@ -206,8 +203,6 @@ const MINUTE: Duration = Duration::from_secs(60);
 const MINUTE_MARGIN: Duration = Duration::from_millis(30);
 /// The Arabic Unicode block (secondary names in it get the Arabic font).
 const ARABIC_BLOCK: std::ops::RangeInclusive<char> = '\u{0600}'..='\u{06FF}';
-
-// ── Settings ─────────────────────────────────────────────────────────────
 
 /// The configured city entries (comma-separated string or array).
 pub fn city_entries(cfg: &ShellConfig) -> Vec<String> {
@@ -363,8 +358,6 @@ fn until_next_minute(now: DateTime<Utc>) -> Duration {
     MINUTE.saturating_sub(into_minute) + MINUTE_MARGIN
 }
 
-// ── Per-minute row data ──────────────────────────────────────────────────
-
 /// Everything a city row shows, computed once per displayed minute.
 struct Row {
     key: SharedString,
@@ -472,8 +465,6 @@ fn build_row<Tz: chrono::TimeZone>(place: &Place, at: DateTime<Tz>, h24: bool, w
         strip,
     }
 }
-
-// ── Views ────────────────────────────────────────────────────────────────
 
 fn sky_colors(palette: &MandaraPalette) -> (Color, Color, Color) {
     let oklch = |(l, c, h): (f32, f32, f32)| Color::oklch(l, c, h);

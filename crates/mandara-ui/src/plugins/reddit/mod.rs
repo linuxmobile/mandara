@@ -171,7 +171,6 @@ pub fn move_subscription(name: &str, delta: isize, cx: &mut App) {
     save_subscriptions(&list, cx);
 }
 
-/// The panel's width for a layout.
 pub(super) fn panel_width(layout: Layout) -> f32 { if layout == Layout::Grid { GRID_PANEL_W } else { PANEL_W } }
 
 /// The panel's switch: the next layout, saved like the Studio setting.

@@ -52,8 +52,6 @@ use crate::widgets::system::{SystemSampler, disk_usage, format_bytes, format_upt
 
 pub const ID: &str = "resources";
 
-// ── Layout ───────────────────────────────────────────────────────────────
-
 /// What a right click on the resources chip opens in the terminal.
 const RESOURCE_MONITOR: &str = "btop";
 const PANEL_W_PX: f32 = 396.0;
@@ -137,8 +135,6 @@ const GPUS_PER_ROW: usize = 2;
 /// Panel height changes smaller than this don't resize the panel.
 const RESIZE_EPSILON_PX: f32 = 0.5;
 
-// ── Cadence & memory ─────────────────────────────────────────────────────
-
 /// Sparkline columns (≈ 54 s at the hub's 1.5 s cadence).
 const HISTORY: usize = 36;
 /// Minimum spacing of two chart columns.
@@ -161,8 +157,6 @@ const CLOSED_AFTER: Duration = Duration::from_secs(10);
 /// Sample gap of the one-shot `system resources` command.
 const COMMAND_SAMPLE_GAP: Duration = Duration::from_millis(120);
 
-// ── Bar chip: two rings with their percentages ───────────────────────────
-
 /// Spring easing the chip rings toward large jumps.
 const CHIP_SPRING: SpringConfig = SpringConfig::new(90.0, 19.0, 1.0);
 /// Sample-to-sample moves below this fraction snap without animating: on a
@@ -176,8 +170,6 @@ const CHIP_RING_GAP_PX: f32 = 6.0;
 const CHIP_VALUE_W_PX: f32 = 28.0;
 const CHIP_GAP_PX: f32 = 10.0;
 const CHIP_TRACK_ALPHA: f32 = 0.12;
-
-// ── Panel pieces ─────────────────────────────────────────────────────────
 
 /// Icon / label row inside cards.
 const ROW_GAP_PX: f32 = 6.0;
@@ -246,8 +238,6 @@ const REVEAL_TILES: usize = 1;
 const REVEAL_GPUS: usize = 2;
 const REVEAL_STORAGE: usize = 3;
 const REVEAL_TOP: usize = 4;
-
-// ── Units ────────────────────────────────────────────────────────────────
 
 /// `scaling_cur_freq` kHz per GHz.
 #[cfg(not(target_os = "freebsd"))]
@@ -336,8 +326,6 @@ impl Tuning {
 pub fn sample_every(cx: &App) -> Duration {
     bar::cadence(Tuning::of(cx).sample_every)
 }
-
-// ── Sampling ─────────────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Disk {
@@ -889,8 +877,6 @@ fn panel_seen(live: &Rc<RefCell<Live>>, cx: &mut App) {
     .detach();
 }
 
-// ── Labels ───────────────────────────────────────────────────────────────
-
 /// Percent numbers `0..=100` without the sign (the tiles draw a smaller
 /// `%`), formatted once per thread.
 fn percent_number(frac: f32) -> SharedString {
@@ -999,8 +985,6 @@ fn build_labels(key: LabelKey, snap: &Snapshot, disks: &[Disk], units: Units) ->
         top,
     }
 }
-
-// ── Views ────────────────────────────────────────────────────────────────
 
 fn colors(palette: &MandaraPalette) -> [(Color, Color); 3] {
     let pair = |c: Color| (readable(c, palette), readable(partner(c), palette));

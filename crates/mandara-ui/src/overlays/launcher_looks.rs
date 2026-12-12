@@ -46,8 +46,6 @@ use crate::kit::text;
 use crate::launcher_place::{BEACON_BAR_H, BEACON_GAP, Rect};
 use crate::plugins::panel_fx::readable;
 
-// ── Geometry (logical px) ───────────────────────────────────────────────
-
 /// Grid tiles: room beside the icon, above it, between it and its name,
 /// the name's two lines and the room under them.
 const TILE_PAD_X: f32 = 16.0;
@@ -111,8 +109,6 @@ const HOVER_ALPHA: f32 = 0.07;
 const ROW_SELECTED_ALPHA: f32 = 0.92;
 pub(super) const SUB_ON_ACCENT_ALPHA: f32 = 0.78;
 pub(super) const BADGE_ON_ACCENT_ALPHA: f32 = 0.18;
-
-// ── Grid ────────────────────────────────────────────────────────────────
 
 /// The grid's columns and tile size for a width.
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -219,8 +215,6 @@ pub(super) fn cycle(current: Option<GridFilter>, all: &[GridFilter], back: bool)
     next.checked_sub(1).map(|i| all[i])
 }
 
-// ── Grouped results ─────────────────────────────────────────────────────
-
 /// The heading a result is listed under, and its group's id.
 fn group_of(item: &Item) -> &'static str {
     match item {
@@ -318,8 +312,6 @@ pub(super) fn follow(scroll: f32, top: f32, row_h: f32, above: f32, view_h: f32,
     s.clamp(0.0, max)
 }
 
-// ── Beacon modes ────────────────────────────────────────────────────────
-
 /// A Beacon browse mode (Ctrl+1–4).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum BeaconMode {
@@ -395,8 +387,6 @@ pub(super) fn settle_mode(mode: Option<BeaconMode>, providers: &LauncherProvider
     mode.filter(|m| m.available(providers))
 }
 
-// ── Shared pieces ───────────────────────────────────────────────────────
-
 /// A result's title (grid tiles).
 pub(super) fn title_of(item: &Item) -> String {
     match item {
@@ -468,8 +458,6 @@ fn glass(cfg: &mandara_config::ShellConfig, palette: &MandaraPalette, progress: 
 }
 
 impl LauncherView {
-    // ── Grid ────────────────────────────────────────────────────────────
-
     /// The grid's rows `range` (the `uniform_list` asks for visible ones).
     fn grid_rows(&mut self, range: Range<usize>, g: GridGeom, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let palette = mandara_core::frame_palette(window, cx);
@@ -625,8 +613,6 @@ impl LauncherView {
         }
     }
 
-    // ── Grouped list ────────────────────────────────────────────────────
-
     /// The grouped results in a `view_h` window scrolled by
     /// [`Self::list_scroll`]: only rows in view are built. `beacon`: the
     /// selected row is filled with the accent.
@@ -670,8 +656,6 @@ impl LauncherView {
         }
         list.into_any_element()
     }
-
-    // ── Beacon ──────────────────────────────────────────────────────────
 
     /// The modes offered right now, in order.
     pub(super) fn beacon_modes(&self) -> Vec<BeaconMode> {
@@ -776,7 +760,6 @@ impl LauncherView {
         let bar = grow(place.bar);
         self.rect = (place.card.x, place.bar.y, place.card.w, place.bar.h + BEACON_GAP + self.card_h.value());
 
-        // ── The search bar ──
         self.field_px = BAR_TEXT;
         // A mode names what it searches; otherwise the prefix help every
         // look shares.
@@ -827,7 +810,6 @@ impl LauncherView {
                 cx.notify();
             }));
 
-        // ── Mode buttons: slide out from behind the bar, one by one ──
         let mut buttons: Vec<AnyElement> = Vec::new();
         for (n, m) in modes.iter().copied().enumerate() {
             let rest = Rect::new(place.first_mode.x + place.mode_step * n as f32, place.first_mode.y, BEACON_BAR_H, BEACON_BAR_H);
@@ -865,7 +847,6 @@ impl LauncherView {
             buttons.push(el.into_any_element());
         }
 
-        // ── The results card ──
         let card_h = self.card_h.value().max(0.0);
         let card_el = (card_h > 0.5).then(|| {
             let reveal = if card_target > 0.0 { (card_h / card_target).clamp(0.0, 1.0) } else { (card_h / (CARD_PAD * 2.0 + row_h)).clamp(0.0, 1.0) };
@@ -938,7 +919,6 @@ impl LauncherView {
             .into_any_element()
     }
 
-    /// The keyboard hints for the Classic surface.
     pub(super) fn classic_hints(&self, grid: bool, chips: bool, palette: &MandaraPalette) -> AnyElement {
         hints(grid, chips, false, palette)
     }

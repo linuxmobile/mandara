@@ -44,8 +44,6 @@ use crate::widgets::system::format_bytes;
 
 pub const ID: &str = "network";
 
-// ── Layout ───────────────────────────────────────────────────────────────
-
 const PANEL_W: f32 = 372.0;
 /// Panel height before the first layout pass.
 const INITIAL_PANEL_H: f32 = 360.0;
@@ -190,8 +188,6 @@ fn band(ap: &AccessPoint) -> &'static str {
     }
 }
 
-// ── Tonal building blocks ───────────────────────────────────────────────
-
 /// A flat tonal card: the current card design's corners and rim over one
 /// palette fill (no gradient sheen).
 fn tonal_card(fill: Color, palette: &MandaraPalette) -> gpui::Div {
@@ -227,8 +223,6 @@ fn hero_height(meta: bool) -> f32 {
 fn hero_has_meta(state: &NetworkState) -> bool {
     matches!(state.connectivity, Connectivity::Wifi | Connectivity::Ethernet)
 }
-
-// ── Live throughput (from sysfs counters of the default-route interface) ─
 
 #[derive(Default)]
 struct Rates {
@@ -322,8 +316,6 @@ fn sample_rates(rates: &Rc<RefCell<Rates>>, window: &gpui::Window, cx: &mut App)
 fn rate(bytes_per_sec: &u64) -> String {
     tf("{size}/s", &[("size", &format_bytes(*bytes_per_sec))])
 }
-
-// ── VPNs (saved NetworkManager VPN and WireGuard profiles) ───────────────
 
 /// The panel's VPN list, read off the UI thread while the panel is open.
 #[derive(Default)]
@@ -470,8 +462,6 @@ fn vpn_row(i: usize, vpn: &VpnInfo, vpns: &Rc<RefCell<Vpns>>, view: gpui::Entity
         .on_click(move |_, _, cx| switch_vpn(&vpns, &vpn, view, cx))
         .into_any_element()
 }
-
-// ── Views ────────────────────────────────────────────────────────────────
 
 fn subtitle(state: &NetworkState) -> &'static str {
     match state.connectivity {
@@ -796,8 +786,6 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
         col.into_any_element()
     }
 }
-
-// ── Bar item: the glyph, or a chip with the name and / or the signal ─────
 
 /// The bar item's look (`bar_style`, `bar_width`), resolved once per
 /// config snapshot.

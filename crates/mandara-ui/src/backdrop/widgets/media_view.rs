@@ -322,8 +322,6 @@ mod tests {
         assert!(c.marks.iter().any(|mk| mk.ink == InkRole::Accent && matches!(&mk.kind, MarkKind::Text { text, .. } if text == "two")));
     }
 
-    /// A live stream shows "Live" on the device and no progress line; a
-    /// track shows its time.
     #[test]
     fn a_live_stream_shows_live_and_no_progress() {
         let now = Local.with_ymd_and_hms(2026, 3, 1, 14, 0, 0).unwrap();

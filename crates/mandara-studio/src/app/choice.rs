@@ -55,7 +55,6 @@ pub struct ChoiceStyle {
     pub pad_x: f32,
     /// Label size.
     pub text_px: f32,
-    /// Pill height.
     pub pill_h: f32,
     /// Gap between pills and between rows.
     pub gap: f32,

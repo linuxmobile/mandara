@@ -389,8 +389,6 @@ fn cookie_clock() -> ClockWidget {
     c
 }
 
-// ── Styles ───────────────────────────────────────────────────────────────
-
 /// What every style a widget could have come from shares with it: its
 /// kind, a clock's face.
 fn shape(kind: &WidgetKind) -> String {

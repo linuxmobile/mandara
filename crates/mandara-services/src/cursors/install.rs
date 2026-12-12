@@ -56,7 +56,6 @@ pub struct Env {
     pub icons: PathBuf,
     /// Downloads in progress (`~/.cache/mandara/cursors`).
     pub cache: PathBuf,
-    /// The install manifest.
     pub manifest: PathBuf,
 }
 

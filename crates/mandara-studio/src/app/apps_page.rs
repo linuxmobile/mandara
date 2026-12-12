@@ -137,7 +137,6 @@ impl AppsTab {
     }
 }
 
-/// The uninstall confirmation.
 struct Uninstall {
     app: InstalledApp,
     /// `None` while the owner is being looked up.
@@ -283,7 +282,6 @@ fn icon_button(id: SharedString, glyph: &'static str, tooltip: &'static str, dan
         .tooltip(tip(tooltip, p))
 }
 
-/// A checkbox square.
 fn checkbox(on: bool, p: &MandaraPalette) -> AnyElement {
     checkbox_as(mandara_ui::style::toggle_design(), on, p)
 }
@@ -560,8 +558,6 @@ impl StudioView {
             )
             .into_any_element()
     }
-
-    // ── Installed ────────────────────────────────────────────────────────
 
     fn apps_installed(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let (list, loading, filter, helpers, show_all) = {
@@ -1062,8 +1058,6 @@ impl StudioView {
         Ok(())
     }
 
-    // ── Uninstall ────────────────────────────────────────────────────────
-
     /// Opens the confirmation and looks up the owner in the background.
     fn apps_open_uninstall(&mut self, app: InstalledApp, cx: &mut Context<Self>) {
         let target = app.app.clone();
@@ -1175,7 +1169,6 @@ impl StudioView {
                 for b in &plan.blockers {
                     body = body.child(note(b, true, p));
                 }
-                // What happens.
                 let mut what = div().row().flex_col().gap(px(SPACE_8_PX)).child(section(t("What happens").into()));
                 if !plan.owner.package.is_empty() {
                     what = what.child(div().text_size(px(TEXT_12_5_PX)).child(tf("Package: {package}", &[("package", &plan.owner.package)])));
@@ -1225,7 +1218,6 @@ impl StudioView {
                             })),
                     );
                 }
-                // Optional cleanup.
                 let mut cleanup = div().row().flex_col().gap(px(SPACE_6_PX)).child(section(t("Optional: clean up leftovers").into())).child(
                     div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Settings and data this app may have left in your home folder. Only what you tick moves to the Trash; nothing is deleted, and the app's removal doesn't depend on it."))),
                 );
@@ -1350,8 +1342,6 @@ impl StudioView {
             .into_any_element(),
         )
     }
-
-    // ── Defaults / Startup / Launching ───────────────────────────────────
 
     fn apps_defaults_tab(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let preferred: Vec<&'static Setting> = registry::in_section(Section::Applications).filter(|s| s.group == PREFERRED).collect();
@@ -1865,7 +1855,6 @@ impl StudioView {
                     .into_any_element(),
             );
         }
-        // Add: an installed app (search) or a command.
         let search = form::input("autostart-search", t("Add an app: search by name"), false, cx);
         let q = form::value("autostart-search", cx).to_lowercase();
         let results = (!q.is_empty()).then(|| {

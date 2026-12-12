@@ -514,8 +514,6 @@ mod tests {
         let data = info();
         let c = lay(&card(TasksTab::Todo, 6), Some(&data), true);
         assert!(inside(&c), "{:?}", c.size);
-        // The to-do pill leads from the right; the checkbox is at the
-        // right and the × at the left.
         assert!(text_at(&c, "To-Do 1/3").bounds().2 > text_at(&c, "Notes").bounds().2, "to-do pill at the start (right)");
         let ring = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Arc { .. })).expect("the ring");
         let close = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Icon { name: "close", .. })).expect("the ×");

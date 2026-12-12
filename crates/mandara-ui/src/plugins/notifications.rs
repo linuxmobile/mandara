@@ -86,7 +86,6 @@ const THUMB_CACHE_CAP: usize = 48;
 /// Thumbnails unused for this long are dropped on the next sweep.
 const THUMB_IDLE: Duration = Duration::from_secs(300);
 
-// ── Layout ──────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one strong tone (the header's glyph seat) and pills for

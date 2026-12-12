@@ -51,8 +51,6 @@ use crate::state::config;
 
 pub const ID: &str = "breaks";
 
-// ── Behaviour ────────────────────────────────────────────────────────────
-
 const DEFAULT_EVERY_MIN: i64 = 20;
 const DEFAULT_SHORT_S: i64 = 20;
 const DEFAULT_LONG_EVERY_MIN: i64 = 60;
@@ -73,8 +71,6 @@ const SECS_PER_MIN: u64 = 60;
 /// The bar ring turns amber in the last minute.
 const LAST_MINUTE: Duration = Duration::from_secs(60);
 const SECOND: Duration = Duration::from_secs(1);
-
-// ── Layout ───────────────────────────────────────────────────────────────
 
 const PANEL_W: f32 = 360.0;
 const PAD: f32 = 14.0;
@@ -109,8 +105,6 @@ const OVERLAY_CARD_PAD_PX: f32 = 32.0;
 const OVERLAY_CARD_W_PX: f32 = 420.0;
 /// Output size assumed when nothing reports one.
 const FALLBACK_OUTPUT: (f32, f32) = (1920.0, 1080.0);
-
-// ── Settings ─────────────────────────────────────────────────────────────
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum Style {
@@ -156,8 +150,6 @@ fn miss_after(style: Style) -> Option<Duration> {
 fn today() -> String {
     chrono::Local::now().format("%Y-%m-%d").to_string()
 }
-
-// ── Model ────────────────────────────────────────────────────────────────
 
 pub struct Breaks {
     /// `None` while the plugin is off.
@@ -363,8 +355,6 @@ pub fn init(cx: &mut App) {
     }
 }
 
-// ── What the views show ──────────────────────────────────────────────────
-
 /// A snapshot of the schedule for display.
 struct Now {
     state: &'static str,
@@ -462,8 +452,6 @@ fn wall_time_in(d: Duration) -> String {
     at.format("%H:%M").to_string()
 }
 
-// ── Bar chip ─────────────────────────────────────────────────────────────
-
 fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
     let st = current_settings(cx);
     let now = Instant::now();
@@ -490,8 +478,6 @@ fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyE
         .child(div().font_weight(FontWeight::SEMIBOLD).text_color(if last { color.hsla() } else { palette.on_surface.hsla() }).child(tf("{n} min", &[("n", &mins)])))
         .into_any_element()
 }
-
-// ── Panel ────────────────────────────────────────────────────────────────
 
 fn stat(label: &'static str, value: String, palette: &MandaraPalette) -> AnyElement {
     div()
@@ -618,8 +604,6 @@ fn panel_view(p: &PanelCx, palette: &MandaraPalette, window: &mut Window, cx: &m
         .into_any_element()
 }
 
-// ── Overlay ──────────────────────────────────────────────────────────────
-
 #[derive(Default)]
 struct Overlay {
     windows: Vec<WindowHandle<BreakOverlay>>,
@@ -719,8 +703,6 @@ fn overlay_close(cx: &mut App) {
     }
     cx.set_global(Overlay::default());
 }
-
-// ── Registration ─────────────────────────────────────────────────────────
 
 fn postpone_arg(a: &mandara_plugins::Args, default: u64) -> Result<u64, String> {
     match a.get(0) {

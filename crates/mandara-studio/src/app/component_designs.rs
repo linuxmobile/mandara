@@ -364,7 +364,6 @@ pub(super) fn caption(name: String, line: String, on: bool, p: &MandaraPalette) 
 }
 
 impl StudioView {
-    /// The Components section of the Themes page.
     pub(super) fn components_section(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let display = mandara_ui::fonts::fonts(cx).display.clone();
         let head = section_head(t("Components"), t("How the shell's controls look. Pick a preset to set them all at once, or a design per component: each preview is the real control, so try it, then click a design to use it"), Vec::new(), display, p);

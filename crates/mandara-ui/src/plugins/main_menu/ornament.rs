@@ -167,8 +167,6 @@ fn word(key: &str) -> Option<&'static Word> {
     WORDS.iter().find(|w| w.0 == key)
 }
 
-// ── Colour ───────────────────────────────────────────────────────────────
-
 /// WCAG AA for body text: the label and hint keep at least this much
 /// contrast over the busiest part of the ornament.
 pub const TEXT_CONTRAST: f32 = 4.5;
@@ -304,8 +302,6 @@ pub fn ink_alpha(ink: Color, under: Color, texts: &[Color], want: f32) -> f32 {
     }
     lo
 }
-
-// ── Drawing ──────────────────────────────────────────────────────────────
 
 /// Every motif's canvas (square), in units of about a pixel at the size
 /// the menu draws them.

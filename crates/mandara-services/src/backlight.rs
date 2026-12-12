@@ -173,8 +173,6 @@ pub fn watch_backlight() -> Option<async_channel::Receiver<Backlight>> {
     Some(rx)
 }
 
-// ── FreeBSD: backlight(9) devices, percent levels ──────────────────────────
-
 #[cfg(target_os = "freebsd")]
 fn from_device(d: crate::freebsd::backlight::Device) -> Backlight {
     Backlight { name: d.name, brightness: d.percent, max: 100 }

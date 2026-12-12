@@ -102,7 +102,6 @@ pub fn parse_status(text: &str) -> Status {
     st
 }
 
-/// The last commit.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Commit {
     /// Unix seconds (committer time).
@@ -123,7 +122,6 @@ pub fn parse_log(text: &str) -> Option<Commit> {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Repo {
     pub path: PathBuf,
-    /// The folder name.
     pub name: String,
     pub status: Status,
     pub last_commit: Option<Commit>,

@@ -50,8 +50,6 @@ const MIN_TRAVEL_PX: f32 = 1.0;
 /// surely passed when the view re-renders.
 const RECONCILE_MARGIN: Duration = Duration::from_millis(20);
 
-// ── Geometry ─────────────────────────────────────────────────────────────
-
 /// Where a track's values sit: value 0 is `start_inset` logical px in from
 /// the reading-start edge, value 1 is `end_inset` px in from the far edge
 /// (where the handle's centre is drawn at those values).
@@ -85,8 +83,6 @@ impl Track {
         if rtl { origin + width - from_start } else { origin + from_start }
     }
 }
-
-// ── Drag and write model (pure) ──────────────────────────────────────────
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 enum Phase {
@@ -238,8 +234,6 @@ impl LiveValue {
         Some(value)
     }
 }
-
-// ── Shell glue ───────────────────────────────────────────────────────────
 
 /// A started write: `None` when it already finished (a local value set
 /// synchronously), else a channel that yields once the owner has applied it

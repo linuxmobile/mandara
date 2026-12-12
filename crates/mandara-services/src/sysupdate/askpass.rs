@@ -157,7 +157,6 @@ pub enum Refusal {
     NotOurs,
     /// No update step is waiting for a password.
     NotWaiting,
-    /// The dialog was cancelled.
     Cancelled,
     TimedOut,
     Malformed,
@@ -557,8 +556,6 @@ fn clean_prompt(p: &str) -> String {
     let p = &p[..p.floor_char_boundary(MAX_PROMPT)];
     p.chars().filter(|c| !c.is_control()).collect()
 }
-
-// ── The client: what sudo runs ───────────────────────────────────────────
 
 /// Asks the shell at `socket` for the password (the client side).
 pub fn request(socket: &Path, token: &str, prompt: &str, timeout: Duration) -> Result<Secret, String> {

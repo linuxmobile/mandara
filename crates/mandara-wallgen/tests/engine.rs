@@ -212,7 +212,6 @@ fn save_writes_image_and_sidecar() {
     // No temporary files are left behind.
     let leftovers = std::fs::read_dir(dir.path()).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().contains(".tmp-")).count();
     assert_eq!(leftovers, 0);
-    // A named save and a foreign file.
     let named = save(&r, &OutputOptions { name: Some("my wall".into()), format: Format::Png, ..opts.clone() }).unwrap();
     assert_eq!(named.path.file_name().unwrap(), "my-wall.png");
     let foreign = dir.path().join("photo.webp");

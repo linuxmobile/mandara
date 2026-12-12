@@ -6,7 +6,6 @@
 //! Names carry the value and the unit (`_PX` = logical pixels); the
 //! ladders are the design decision, the names keep call sites readable.
 
-// ── Spacing ───────────────────────────────────────────────────────────
 /// Gaps, padding and margins: 3 logical px.
 pub const SPACE_3_PX: f32 = 3.0;
 /// Gaps, padding and margins: 4 logical px.
@@ -46,7 +45,6 @@ pub const SPACE_28_PX: f32 = 28.0;
 /// Gaps, padding and margins: 30 logical px.
 pub const SPACE_30_PX: f32 = 30.0;
 
-// ── Corner radii ──────────────────────────────────────────────────────
 /// Rounded corners (smooth, generous radii; no hard outlines): 1.5 logical px.
 pub const RADIUS_1_5_PX: f32 = 1.5;
 /// Rounded corners (smooth, generous radii; no hard outlines): 3 logical px.
@@ -82,7 +80,6 @@ pub const RADIUS_22_PX: f32 = 22.0;
 /// Rounded corners (smooth, generous radii; no hard outlines): 26 logical px.
 pub const RADIUS_26_PX: f32 = 26.0;
 
-// ── Type sizes ────────────────────────────────────────────────────────
 /// Font sizes: 9.5 logical px.
 pub const TEXT_9_5_PX: f32 = 9.5;
 /// Font sizes: 10 logical px.
@@ -118,7 +115,6 @@ pub const TEXT_24_PX: f32 = 24.0;
 /// Font sizes: 26 logical px.
 pub const TEXT_26_PX: f32 = 26.0;
 
-// ── Line heights ──────────────────────────────────────────────────────
 /// Line heights for multi-line text: 16 logical px.
 pub const LEADING_16_PX: f32 = 16.0;
 /// Line heights for multi-line text: 17 logical px.
@@ -128,7 +124,6 @@ pub const LEADING_19_PX: f32 = 19.0;
 /// Line heights for multi-line text: 21 logical px.
 pub const LEADING_21_PX: f32 = 21.0;
 
-// ── Dimensions ────────────────────────────────────────────────────────
 /// Fixed widths, heights, square sizes and absolute offsets of controls, tiles and sketches: 5 logical px.
 pub const DIM_5_PX: f32 = 5.0;
 /// Fixed widths, heights, square sizes and absolute offsets of controls, tiles and sketches: 6 logical px.
@@ -246,7 +241,6 @@ pub const DIM_420_PX: f32 = 420.0;
 /// Fixed widths, heights, square sizes and absolute offsets of controls, tiles and sketches: 1000 logical px.
 pub const DIM_1000_PX: f32 = 1000.0;
 
-// ── Icon sizes ────────────────────────────────────────────────────────
 /// Glyph sizes for `icon()` / `any_icon()`: 10 logical px.
 pub const ICON_10_PX: f32 = 10.0;
 /// Glyph sizes for `icon()` / `any_icon()`: 11 logical px.
@@ -270,7 +264,6 @@ pub const ICON_24_PX: f32 = 24.0;
 /// Glyph sizes for `icon()` / `any_icon()`: 26 logical px.
 pub const ICON_26_PX: f32 = 26.0;
 
-// ── Opacities ─────────────────────────────────────────────────────────
 /// Alpha of tints, state layers and dimmed content (fraction of 1): 3 %.
 pub const ALPHA_3: f32 = 0.03;
 /// Alpha of tints, state layers and dimmed content (fraction of 1): 3.5 %.
@@ -336,7 +329,6 @@ pub const ALPHA_88: f32 = 0.88;
 /// Alpha of tints, state layers and dimmed content (fraction of 1): 90 %.
 pub const ALPHA_90: f32 = 0.9;
 
-// ── Responsive layout ─────────────────────────────────────────────────
 // Window → page geometry (see `app::grid::PageMetrics`) and the card
 // grids every page lays out with `app::grid::fit`. Card widths are ranges:
 // a grid picks as many columns as fit at the minimum, then widens the
@@ -466,7 +458,6 @@ pub const MIXER_NAME_SHARE: f32 = 0.3;
 /// …this wide.
 pub const MIXER_NAME_MAX_W_PX: f32 = 200.0;
 
-// ── Grouped lists (`app::grouped`) ────────────────────────────────────
 /// An inset group's corner radius (unless a Studio card design sets one):
 /// the expressive card shape.
 pub const GROUP_RADIUS_PX: f32 = 28.0;
@@ -495,7 +486,6 @@ pub const GROUP_SECTION_GAP_PX: f32 = 28.0;
 pub const GROUP_HAIRLINE_DARK_ALPHA: f32 = 0.07;
 pub const GROUP_HAIRLINE_LIGHT_ALPHA: f32 = 0.09;
 
-// ── Page headers ──────────────────────────────────────────────────────
 /// A page's large title (smaller with the narrow gutter).
 pub const PAGE_TITLE_PX: f32 = 36.0;
 pub const PAGE_TITLE_SMALL_PX: f32 = 28.0;
@@ -503,7 +493,6 @@ pub const PAGE_TITLE_SMALL_PX: f32 = 28.0;
 pub const PAGE_SUBTITLE_PX: f32 = 14.0;
 pub const PAGE_SUBTITLE_LEADING_PX: f32 = 20.0;
 
-// ── Material 3 Expressive ─────────────────────────────────────────────
 // Material 3's expressive shape, type and control scales, in the steps
 // Studio's settings surfaces use. Pressable things are pills, containers
 // are rounded rectangles from the shape ladder, and controls keep a

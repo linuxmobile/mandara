@@ -72,7 +72,6 @@ const SEAT_VERSIONS: std::ops::RangeInclusive<u32> = 1..=8;
 /// zwlr_virtual_pointer_manager_v1 versions this tool can bind.
 const MANAGER_VERSIONS: std::ops::RangeInclusive<u32> = 1..=2;
 
-/// A mouse button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Button {
     Left,

@@ -45,7 +45,6 @@ pub enum InkRole {
     Chrome,
     /// Print paper (a polaroid's border, a note's sheet).
     Paper,
-    /// Ink on paper.
     OnPaper,
     /// The theme's text colour, on shapes filled with the plate's colour.
     OnPlate,
@@ -321,8 +320,6 @@ impl Composition {
     }
 }
 
-// ── Clock ────────────────────────────────────────────────────────────────
-
 /// Every string a clock face may show, formatted once per tick (localized).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ClockStrings {
@@ -343,7 +340,6 @@ pub struct ClockStrings {
     pub day_month: String,
     /// `(icon, temperature)` when weather is on and known.
     pub weather: Option<(&'static str, String)>,
-    /// Fraction of the hour / of the day gone.
     pub hour_fraction: f32,
     pub day_fraction: f32,
     /// How much of the hour (or the day, per `ring_progress`) has gone,
@@ -982,15 +978,11 @@ pub fn ring_face(c: &ClockWidget, s: &ClockStrings, k: f32, role: FontRole, cent
     marks
 }
 
-// ── Plate ────────────────────────────────────────────────────────────────
-
 /// Puts `look`'s plate, outline, header and chrome around `comp` (see
 /// [`super::frame`]).
 pub fn with_plate(comp: Composition, look: &mandara_config::desktop_widgets::Look, k: f32, align: f32, m: &mut dyn Measure) -> Composition {
     super::frame::frame(comp, look, k, align, m)
 }
-
-// ── Weather ──────────────────────────────────────────────────────────────
 
 /// Everything the weather widget writes, formatted for its language.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -1054,7 +1046,6 @@ mod weather {
     pub const COMPACT_TEXT: f32 = 22.0;
 }
 
-/// The weather widget.
 pub fn weather_widget(w: &mandara_config::desktop_widgets::WeatherWidget, s: &WeatherStrings, k: f32, _align: f32, m: &mut dyn Measure) -> Composition {
     use mandara_config::desktop_widgets::WeatherLayout;
     use weather::*;
@@ -1186,8 +1177,6 @@ pub fn weather_widget(w: &mandara_config::desktop_widgets::WeatherWidget, s: &We
     comp
 }
 
-// ── World clock ──────────────────────────────────────────────────────────
-
 /// One city of the world clock.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CityLine {
@@ -1195,7 +1184,6 @@ pub struct CityLine {
     pub time: String,
     /// `+2 h · Tomorrow`, empty when hidden or the same.
     pub note: String,
-    /// Night there.
     pub night: bool,
 }
 
@@ -1351,8 +1339,6 @@ pub fn world_clock(w: &mandara_config::desktop_widgets::WorldClockWidget, id: &s
     }
     Composition::with_hits(marks, hits)
 }
-
-// ── Countdown ────────────────────────────────────────────────────────────
 
 /// One countdown tile's texts.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -1842,7 +1828,6 @@ pub(crate) mod tests {
         assert_eq!(text, "07");
         assert!((w - 46.0 * 0.6 * 2.0).abs() < 0.01, "the fixed \"00\" box: {w}");
         assert!(live[0].bounds().0 >= step + digit_w, "seconds beside the block: {:?}", live[0].bounds());
-        // The live seconds are untrimmed and follow the digits' shift.
         assert_eq!(live[0].trim_top, 0.0, "seconds beside the digits carry no trim");
         assert!((live[0].bounds().1 - (line_h * face::CLASSIC_SMALL_DROP - inset)).abs() < 0.01, "seconds top follows the trim: {:?}", live[0].bounds());
         assert!(secs.marks.iter().filter(|m| !m.live).all(|m| (m.trim_top - inset).abs() < 0.01), "digits trimmed beside live seconds");
@@ -1899,7 +1884,6 @@ pub(crate) mod tests {
             assert_eq!(text.chars().count(), 1, "one mark per digit: {text:?}");
             assert!(!text.contains(':') && !text.contains('/') && !text.contains('%'), "no colon, date or percent: {text:?}");
         }
-        // The black digits at the headline size.
         assert!(c.marks.iter().all(|m| matches!(&m.kind, MarkKind::Text { style, .. } if style.size == face::HEADLINE_DIGITS && style.weight == face::BLACK)), "heavy stacked digits: {:?}", c.marks);
         assert!(c.marks.iter().all(|m| m.casts), "per-digit marks cast the preset's soft shadow");
         // The tuck: neighbours stepped inside the first digit's box

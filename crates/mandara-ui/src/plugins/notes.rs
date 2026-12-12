@@ -93,7 +93,6 @@ const CARD_IDS: Ids = Ids {
     view: "card-note-md",
 };
 
-// ── Material 3 Expressive layout ────────────────────────────────────────
 //
 // Tonal cards in the surface ladder with no dividers, grouped rows, pill
 // controls and one strong tone (the header's glyph seat). The panel is
@@ -438,8 +437,6 @@ fn fields(ui: &Ui, cx: &mut App) -> Fields {
     });
     Fields { editor, name, search }
 }
-
-// ── Material 3 Expressive pieces ─────────────────────────────────────────
 
 /// A tonal card: a flat fill from the surface ladder, with the theme's
 /// corners, elevation and grain from the shared card designs.

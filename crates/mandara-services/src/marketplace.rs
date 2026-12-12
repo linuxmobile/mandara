@@ -173,8 +173,6 @@ impl InstallError {
     }
 }
 
-// ── Compliance flags ─────────────────────────────────────────────────────
-
 // The verdict types live in `mandara-vet`, so the plugin host can judge a
 // release without compiling this crate (docs/architecture/crate-boundaries.md).
 // Re-exported here because the marketplace is where they are stored.

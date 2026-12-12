@@ -238,8 +238,6 @@ pub fn plan(heads: &[Head], configs: &[OutputConfig]) -> Result<Vec<Planned>, St
     Ok(out)
 }
 
-// ── Wayland plumbing ────────────────────────────────────────────────────────
-
 struct HeadState {
     proxy: head::ZwlrOutputHeadV1,
     info: Head,
@@ -592,8 +590,6 @@ fn apply_unlocked(configs: &[OutputConfig], test_only: bool) -> Result<Vec<Head>
         None => Err(mandara_i18n::t("The compositor did not answer").into()),
     }
 }
-
-// ── Test with automatic revert ──────────────────────────────────────────────
 
 struct PendingRevert {
     /// What to restore.

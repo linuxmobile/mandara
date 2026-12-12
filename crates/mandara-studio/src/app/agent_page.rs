@@ -48,8 +48,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-// ── Page constants ──────────────────────────────────────────────────────────
-
 /// The hero's seated glyph and the glyph inside it.
 const HERO_SEAT_PX: f32 = DIM_56_PX;
 const HERO_GLYPH_PX: f32 = ICON_26_PX;
@@ -130,7 +128,6 @@ impl AgentPage {
             )
             // The composer around it draws the field's shape.
             .bare()
-            // …and bounds its width.
             .min_width(0.0)
         });
         let this = Self {
@@ -465,8 +462,6 @@ impl AgentPage {
         })
         .detach();
     }
-
-    // ── The page ───────────────────────────────────────────────────────────
 
     /// The page's one expressive moment: the agent's identity and state on a
     /// tonal card, with its seated glyph and the one download action.
@@ -1076,8 +1071,6 @@ impl StudioView {
         div().row().flex_col().gap(px(SPACE_16_PX)).child(rows).child(page).into_any_element()
     }
 }
-
-// ── Small building blocks ──────────────────────────────────────────────────
 
 /// One compiled action in readable form: the command path, then its
 /// arguments as `name=value`.

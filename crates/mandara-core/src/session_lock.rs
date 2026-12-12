@@ -40,8 +40,6 @@ use wayland_protocols::wp::viewporter::client::{wp_viewport, wp_viewporter};
 use wayland_protocols_wlr::layer_shell::v1::client::{zwlr_layer_shell_v1, zwlr_layer_surface_v1};
 use xkbcommon::xkb;
 
-// ───────────────────────────── public API ─────────────────────────────
-
 /// How the lock screen is presented.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum LockMode {
@@ -143,8 +141,6 @@ impl std::fmt::Display for LockError {
 
 impl std::error::Error for LockError {}
 
-// ───────────────────────── protocol state machine ─────────────────────────
-
 /// Lifecycle of an `ext_session_lock_v1` object.
 ///
 /// The protocol has sharp edges this encodes: `unlock_and_destroy` is a
@@ -157,7 +153,6 @@ pub enum LockPhase {
     Pending,
     /// Authentication succeeded before the compositor confirmed the lock.
     PendingUnlock,
-    /// The session is locked.
     Locked,
     /// `unlock_and_destroy` sent.
     Unlocked,
@@ -207,8 +202,6 @@ impl LockPhase {
         matches!(self, LockPhase::Unlocked | LockPhase::Denied | LockPhase::Ended)
     }
 }
-
-// ───────────────────────────── wayland state ─────────────────────────────
 
 enum Role {
     Lock(ext_session_lock_surface_v1::ExtSessionLockSurfaceV1),
@@ -562,8 +555,6 @@ fn copy_pixels(src: &[u8], dst: &mut [u8], abgr: bool) {
     }
 }
 
-// ─────────────────────────────── the loop ───────────────────────────────
-
 /// Locks (or previews) and runs until unlocked. In [`LockMode::Session`] an
 /// error before the lock request went out means nothing was locked; after it,
 /// [`LockError::locked`] says the session may be (or become) locked.
@@ -681,7 +672,6 @@ fn drive(
             app.keyboard(&state.kb.shown);
         }
         let now = Instant::now();
-        // Auto-repeat.
         if let Some((code, at)) = state.kb.repeat
             && now >= at
             && state.kb.rate > 0
@@ -810,8 +800,6 @@ fn drive(
     let _ = queue.roundtrip(state);
     Ok(outcome)
 }
-
-// ─────────────────────────────── dispatch ───────────────────────────────
 
 impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
     fn event(state: &mut Self, registry: &wl_registry::WlRegistry, event: wl_registry::Event, _: &GlobalListContents, _: &Connection, qh: &QueueHandle<Self>) {

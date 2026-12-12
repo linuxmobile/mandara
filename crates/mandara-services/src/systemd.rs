@@ -180,8 +180,6 @@ async fn manager(conn: &zbus::Connection) -> zbus::Result<zbus::Proxy<'static>> 
     crate::actor::proxy(conn, DEST, PATH, MANAGER).await
 }
 
-// ── Reads ────────────────────────────────────────────────────────────────
-
 async fn list_async(scope: Scope, with_files: bool) -> zbus::Result<Vec<Unit>> {
     let conn = scope.connect().await?;
     let m = manager(&conn).await?;
@@ -245,8 +243,6 @@ pub fn unit_file_state(scope: Scope, name: &str) -> Result<String, String> {
     })
     .map_err(zbus_error)
 }
-
-// ── Mutations ────────────────────────────────────────────────────────────
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -384,8 +380,6 @@ impl Caller for BusCaller {
 pub fn act(action: UnitAction, scope: Scope, unit: &str) -> Result<String, String> {
     execute(&mut BusCaller::default(), action, scope, unit)
 }
-
-// ── Journal ──────────────────────────────────────────────────────────────
 
 /// One journal entry.
 #[derive(Clone, Debug, PartialEq, Serialize)]

@@ -18,7 +18,6 @@ use mandara_services::local_ai::chat::{Message, Provider, Role, Settings};
 use mandara_theme::{Color, MandaraPalette};
 use std::sync::Arc;
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: pill controls, tonal containers instead of lines,
 // one filled action per surface, and a single hero: the conversation.

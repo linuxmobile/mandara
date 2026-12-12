@@ -90,7 +90,6 @@ pub struct Node {
     pub ips: Vec<String>,
     pub os: String,
     pub online: bool,
-    /// This peer is the exit node in use.
     pub exit_node: bool,
     /// This peer offers itself as an exit node.
     pub exit_node_option: bool,
@@ -148,7 +147,6 @@ impl Status {
         self.backend == Backend::Running
     }
 
-    /// The exit node in use.
     pub fn exit_node(&self) -> Option<&Node> {
         self.peers.iter().find(|p| p.exit_node)
     }

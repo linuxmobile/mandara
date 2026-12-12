@@ -406,7 +406,6 @@ fn flake_input_changes_from_lock_files() {
     );
     assert!(input_changes(&after, &after).is_empty());
     assert!(locked_inputs("not json").is_empty());
-    // An input that was dropped.
     let gone = input_changes(&before, &after[..1]);
     assert!(gone.iter().any(|c| c.name == "systems" && c.new.is_none()));
 }

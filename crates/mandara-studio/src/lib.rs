@@ -162,7 +162,6 @@ const FORMER_SECTIONS: &[(&str, registry::Section)] = &[
     ("cursors", registry::Section::Themes),
     ("icons", registry::Section::Themes),
     ("icon-themes", registry::Section::Themes),
-    // Desktop widgets became Desktop (its Widgets tab).
     ("desktop-widgets", registry::Section::Desktop),
     ("desktop widgets", registry::Section::Desktop),
 ];
@@ -477,7 +476,6 @@ mod tests {
         assert_eq!(themes_tab_target("themes/icon-themes"), Some(ThemesTab::Icons));
         assert!(super::cursor_target("themes/cursor"));
         assert_eq!(ThemesTab::parse("cursor"), Some(ThemesTab::Cursors));
-        // The sound themes tab.
         assert_eq!(themes_tab_target("themes/sounds"), Some(ThemesTab::Sounds));
         assert_eq!(themes_tab_target("themes/sound-themes"), Some(ThemesTab::Sounds));
     }

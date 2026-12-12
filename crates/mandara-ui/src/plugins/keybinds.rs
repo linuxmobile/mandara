@@ -51,7 +51,6 @@ use crate::text_field::TextField;
 
 pub const ID: &str = "keybinds";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: one hero (the search pill and the two summary
 // figures), section labels in the accent, and each group as a tonal card of
@@ -127,9 +126,6 @@ const KEY_TEXT_PX: f32 = text::LABEL;
 /// Bar chip glyph.
 const BAR_ICON_PX: f32 = 15.0;
 
-// ── Building the sheet ───────────────────────────────────────────────────
-
-/// The running compositor.
 fn compositor(cx: &App) -> Option<CompositorKind> {
     crate::hub::hub(cx).read(cx).compositor.as_ref().map(|b| b.kind()).or_else(mandara_compositor::detected)
 }
@@ -187,8 +183,6 @@ fn load(cx: &mut App, done: impl FnOnce(Vec<Entry>, &mut App) + 'static) {
     })
     .detach();
 }
-
-// ── Layout of the columns ────────────────────────────────────────────────
 
 /// One cell of a column.
 #[derive(Clone, Debug, PartialEq)]
@@ -275,8 +269,6 @@ fn column_blocks(col: &[Slot]) -> Vec<Block> {
     }
     out
 }
-
-// ── Views ────────────────────────────────────────────────────────────────
 
 /// A glyph on its tonal seat.
 fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
@@ -447,7 +439,6 @@ fn group_card(rows: &[usize], entries: &[Entry], mono: &SharedString, palette: &
         .into_any_element()
 }
 
-/// The loaded sheet.
 struct Sheet {
     entries: Rc<[Entry]>,
     compositor: Option<CompositorKind>,

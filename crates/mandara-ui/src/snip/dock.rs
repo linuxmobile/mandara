@@ -144,7 +144,6 @@ pub(super) fn mode_chip(id: &'static str, mode: SnipMode, active: bool, palette:
         .tooltip(tip(format!("{label} · {key}"), palette))
 }
 
-/// A square icon button with a tooltip.
 pub(super) fn icon_button(id: &'static str, glyph: &'static str, hint: impl Into<SharedString>, palette: &MandaraPalette, ts: f32) -> Stateful<Div> {
     let (side, hover) = (bar::BUTTON * ts, palette.on_surface.with_alpha(alpha::HOVER_FILLED));
     let el = div().id(id).size(px(side)).flex_none();

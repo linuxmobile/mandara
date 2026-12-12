@@ -26,7 +26,6 @@ use crate::kit::{icon_button, text, tokens};
 use crate::markdown;
 use crate::plugins::panel_fx::{WASH_SOFT, alpha, readable, wash};
 
-// ── Geometry ─────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: rows are tall and calm, their content grouped in
 // one tonal card with small inner gaps, their leading a rounded tonal seat,
@@ -129,8 +128,6 @@ pub fn ago(ts: i64) -> String {
     }
 }
 
-// ── Kinds ────────────────────────────────────────────────────────────────
-
 /// The icon and (translated) plural label of a kind, for chips and badges.
 pub fn kind_icon(kind: Kind) -> &'static str {
     match kind {
@@ -199,8 +196,6 @@ fn tilde(path: &std::path::Path) -> String {
         None => path.display().to_string(),
     }
 }
-
-// ── Per-entry derived text ───────────────────────────────────────────────
 
 /// A tinted preview line.
 pub struct Line {
@@ -446,16 +441,12 @@ pub fn row_h(e: &ClipEntry, preview_lines: usize) -> f32 {
     ROW_PAD_Y_PX * 2.0 + PREVIEW_PAD_Y_PX * 2.0 + body + ROW_TEXT_GAP_PX + META_H_PX
 }
 
-// ── Thumbnails ───────────────────────────────────────────────────────────
-
 /// A downscaled image preview, decoded off the UI thread.
 pub enum Thumb {
     Loading,
     Ready(Arc<RenderImage>),
     Failed,
 }
-
-// ── Drawing ──────────────────────────────────────────────────────────────
 
 /// What a row needs from the panel besides its entry.
 pub struct RowCx<'a> {
@@ -474,7 +465,6 @@ pub struct RowCx<'a> {
     pub hero: bool,
 }
 
-/// An event from a row or its action buttons.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum RowAction {
     Restore(bool),

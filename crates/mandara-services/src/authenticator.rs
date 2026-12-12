@@ -38,8 +38,6 @@ pub const DEFAULT_CLEAR_SECONDS: u64 = 30;
 /// services issue 80-bit secrets).
 const MIN_SECRET_BYTES: usize = 10;
 
-// ── Base32 (RFC 4648) ────────────────────────────────────────────────────
-
 const BASE32: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 /// Decodes base32, ignoring case, spaces, dashes and padding.
@@ -80,8 +78,6 @@ pub fn base32_encode(bytes: &[u8]) -> String {
     }
     out
 }
-
-// ── OTP ──────────────────────────────────────────────────────────────────
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "UPPERCASE")]
@@ -372,8 +368,6 @@ pub fn accounts_from_image(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<A
     Ok(accounts)
 }
 
-// ── Clipboard ────────────────────────────────────────────────────────────
-
 fn copy_generation() -> &'static AtomicU64 {
     static GEN: OnceLock<AtomicU64> = OnceLock::new();
     GEN.get_or_init(|| AtomicU64::new(0))
@@ -428,8 +422,6 @@ pub fn copy_secret(text: &str, clear_after: Option<Duration>) -> Result<(), Stri
     }
     Ok(())
 }
-
-// ── Storage ──────────────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StoreError {
@@ -652,8 +644,6 @@ impl Store for SecretService {
         "Secret Service"
     }
 }
-
-// ── Actor ────────────────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(tag = "state", content = "detail", rename_all = "kebab-case")]

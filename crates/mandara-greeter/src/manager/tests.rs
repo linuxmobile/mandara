@@ -88,8 +88,6 @@ fn exe(f: &Fixture) -> PathBuf {
     p
 }
 
-// ── Detection ────────────────────────────────────────────────────────────
-
 #[test]
 fn detects_each_display_manager() {
     for (unit, id) in [("sddm.service", "sddm"), ("plasmalogin.service", "plasmalogin"), ("gdm.service", "gdm"), ("gdm3.service", "gdm"), ("lightdm.service", "lightdm"), ("ly.service", "ly"), ("lxdm.service", "lxdm")] {
@@ -174,8 +172,6 @@ fn finds_managers_by_alias() {
     assert!(SwitchPlan::build(&f.root(), "nope", Kiosk::Cage, exe(&f)).unwrap_err().contains("unknown login manager"));
 }
 
-// ── greetd config rewrite ────────────────────────────────────────────────
-
 #[test]
 fn rewrites_only_the_command_line() {
     let out = set_default_session_command(Some(SDDM_CONFIG), "tuigreet --time", "greeter");
@@ -215,8 +211,6 @@ fn handles_multiline_command_and_rejects_bad_rewrites() {
     // A rewrite that changed another value is refused.
     assert!(validate_greetd_rewrite(Some(SDDM_CONFIG), &SDDM_CONFIG.replace("vt = 2", "vt = 4").replace("agreety --cmd /bin/sh", "x"), "x").is_err());
 }
-
-// ── Plans ────────────────────────────────────────────────────────────────
 
 fn arch_with_sddm() -> Fixture {
     let f = Fixture::new();
@@ -331,8 +325,6 @@ fn refuses_without_root() {
     assert!(backups(&f.root()).is_empty());
 }
 
-// ── Apply, rollback, restore (fixture root, recording runner) ────────────
-
 #[test]
 fn switch_then_restore_latest() {
     let f = arch_with_sddm();
@@ -434,8 +426,6 @@ fn install_uses_the_distributions_package_manager() {
     g.bins(&["zypper"]);
     assert_eq!(install_command(&g.root(), Family::Unknown, &pkgs).unwrap(), ["zypper", "--non-interactive", "install", "--no-recommends", "greetd", "cage"]);
 }
-
-// ── FreeBSD: rc.conf instead of systemd ──────────────────────────────────
 
 fn freebsd_with_sddm() -> Fixture {
     let f = Fixture::new();

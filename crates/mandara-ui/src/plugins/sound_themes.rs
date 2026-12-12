@@ -275,7 +275,6 @@ pub fn register_commands(r: &mut PluginRegistry) {
 /// Previews stay audible with the volume slider low.
 const PREVIEW_MIN_VOLUME: f32 = 0.3;
 
-// ── Panel: pick and preview a sound theme ────────────────────────────────
 //
 // M3E: a header seat, one hero (the theme in use, its big preview pill and
 // a mark drawn from the theme's name), then the installed themes as rows

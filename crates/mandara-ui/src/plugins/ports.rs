@@ -43,7 +43,6 @@ use crate::text_field::TextField;
 
 pub const ID: &str = "ports";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, no dividers, one
 // hero (the listener count) and one strong tone (the header's glyph seat).
@@ -147,8 +146,6 @@ const CHIP_GAP: f32 = 4.0;
 const CHIP_TEXT: f32 = 12.0;
 const CHIP_IDLE_ALPHA: f32 = 0.7;
 
-// ── Timing ───────────────────────────────────────────────────────────────
-
 /// Full sample (with processes) while the panel is open.
 const PANEL_EVERY: Duration = Duration::from_secs(2);
 /// Chip count while the chip is on screen.
@@ -164,8 +161,6 @@ const ARM: Duration = Duration::from_secs(3);
 const ARM_TICK: Duration = Duration::from_millis(500);
 /// Process names whose app-icon lookup is remembered (bounded).
 const ICON_CACHE_CAP: usize = 512;
-
-// ── Model ────────────────────────────────────────────────────────────────
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum Filter {
@@ -444,8 +439,6 @@ fn keep_alive(m: &Shared, window: &Window, cx: &mut App) {
         }
     }));
 }
-
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 fn ink_on(bg: Color) -> Color {
     if bg.lightness() > INK_SWITCH_L { Color::oklch(DARK_INK.0, DARK_INK.1, bg.hue()) } else { Color::oklch(LIGHT_INK_L, 0.0, 0.0) }
@@ -732,8 +725,6 @@ fn row(i: usize, m: &Shared, palette: &MandaraPalette, radius: f32, mono: &Share
         .into_any_element()
 }
 
-// ── Panel ────────────────────────────────────────────────────────────────
-
 /// The panel header: the one strong tone on its glyph seat, the title and
 /// the supporting line.
 fn panel_header(subtitle: String, palette: &MandaraPalette) -> Div {
@@ -949,8 +940,6 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &Window, cx: &mut App) -> 
         .when_some(count, |el, n| el.child(div().font_features(tabular_nums()).text_size(px(CHIP_TEXT)).font_weight(FontWeight::MEDIUM).text_color(tint.hsla()).child(n.to_string())))
         .into_any_element()
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 /// Runs `f` on its own thread; the CLI receives its JSON.
 fn pending(f: impl FnOnce() -> Result<serde_json::Value, String> + Send + 'static) -> Output {

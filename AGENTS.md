@@ -269,7 +269,7 @@ by tests.
 3. **No magic numbers.** Anything a user could notice (sizes, spacing,
    radii, opacity, colours, delays, refresh intervals, thresholds) is a
    setting with a default and a bounded range. What stays fixed is a named
-   `const` with a doc comment saying why. Use the design tokens
+   `const` whose name says why the value is fixed. Use the design tokens
    (`mandara_ui::kit::tokens` and `text`, `crates/mandara-studio/src/tokens.rs`)
    and palette roles, never raw hex colours.
 4. **Non-destructive dotfiles.** Mandara never rewrites a user's
@@ -332,6 +332,13 @@ by tests.
     first, then verify once"). Never run `cargo check`, `cargo clippy` or
     `cargo test` between edits, and subagents never run cargo at all: the
     coordinating agent integrates their edits and verifies once.
+11. **No narrative comments.** A comment carries why, an invariant, a
+    unit or limit, or a safety contract. It never retells the code: no
+    step narration, no section banners (`// ── …`), no labels repeating
+    the next line, and no doc comment that only expands the item's name.
+    If the code needs a story to be followed, rename or restructure it
+    instead. Keep docs that carry what the signature does not: units,
+    ranges, side effects, sources.
 
 ## Design principles
 

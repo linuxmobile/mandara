@@ -19,8 +19,6 @@ const MAX_C: f32 = 150.0;
 /// hwmon reports power in micro-watts.
 const MICROWATTS_PER_WATT: f64 = 1_000_000.0;
 
-// ── Components ───────────────────────────────────────────────────────────
-
 /// What a temperature belongs to, in display order.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Component {
@@ -170,8 +168,6 @@ impl ComponentTemp {
         ((self.celsius - 20.0) / (self.hot + 5.0 - 20.0).max(1.0)).clamp(0.0, 1.0)
     }
 }
-
-// ── hwmon ────────────────────────────────────────────────────────────────
 
 #[derive(Clone, Debug)]
 struct Temp {
@@ -475,8 +471,6 @@ fn cpu_from_cores(cores: &[f32], model: String) -> Vec<ComponentTemp> {
 pub fn cpu_temperature(temps: &[ComponentTemp]) -> Option<f32> {
     temps.iter().find(|c| c.kind == Component::Cpu).map(|c| c.celsius)
 }
-
-// ── GPUs ─────────────────────────────────────────────────────────────────
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum GpuVendor {

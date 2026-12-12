@@ -443,7 +443,6 @@ pub struct DockMotion {
     pub hover: HoverMotion,
 }
 
-/// Which displays show the dock.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum DockDisplays {
@@ -486,7 +485,6 @@ pub enum StackDisplay {
     /// The newest file on top of a folder (macOS "Stack").
     #[default]
     Stack,
-    /// The folder icon.
     Folder,
 }
 
@@ -570,7 +568,6 @@ impl DockStack {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DockConfig {
-    // ── Layout ──
     pub position: DockPosition,
     pub alignment: DockAlignment,
     pub displays: DockDisplays,
@@ -579,7 +576,6 @@ pub struct DockConfig {
     /// Only windows on the dock's own output count as running.
     pub isolate_displays: bool,
 
-    // ── Apps ──
     /// Pinned apps (desktop ids without `.desktop`), in order;
     /// [`LAUNCHER_PIN`] is the launcher button.
     pub pinned: Vec<String>,
@@ -627,7 +623,6 @@ pub struct DockConfig {
     /// end while a media player is active.
     pub media_chip: bool,
 
-    // ── Behaviour ──
     pub auto_hide: DockAutoHide,
     /// Reserve its space so windows tile around it (only when never hiding).
     pub reserve_space: bool,
@@ -635,7 +630,6 @@ pub struct DockConfig {
     pub overlay: bool,
     pub show_delay_ms: u64,
     pub hide_delay_ms: u64,
-    /// Speed of the hide / show slide.
     pub hide_speed: f32,
     /// Icons bounce while their app starts ("Animate opening applications").
     pub bounce_on_launch: bool,
@@ -667,7 +661,6 @@ pub struct DockConfig {
     /// Bake irregular theme icons into freestanding squircles (disk-cached).
     pub auto_squircle: bool,
 
-    // ── Stacks ──
     pub stacks: Vec<DockStack>,
     /// Files listed when a stack opens.
     pub stack_items: u32,
@@ -676,7 +669,6 @@ pub struct DockConfig {
     /// File names beside fan items and under grid icons.
     pub stack_names: bool,
 
-    // ── Appearance ──
     /// Classic glass or liquid glass.
     pub material: DockMaterial,
     /// Liquid glass: specular highlight strength (0–1).
@@ -840,8 +832,6 @@ impl DockConfig {
         }
     }
 
-    // ── Pins ──
-
     /// Index of pinned app `id` (case-insensitive, `.desktop` optional).
     pub fn pin_index(&self, id: &str) -> Option<usize> {
         let id = pin_id(id);
@@ -959,8 +949,6 @@ impl DockConfig {
         (self.pinned.clone(), self.stacks.len()) != before
     }
 
-    // ── Stacks ──
-
     /// Adds a stack for `folder` (no duplicates). Returns whether it was added.
     pub fn add_stack(&mut self, folder: &str) -> bool {
         let folder = folder.trim().trim_end_matches('/');
@@ -1057,7 +1045,6 @@ mod tests {
         let mut end = old("pinned = [\"firefox\"]\nlauncher_button = true\nlauncher_at_end = true\n");
         assert!(end.upgrade_launcher_button());
         assert_eq!(end.pinned, ["firefox", LAUNCHER_PIN]);
-        // Switched off: not pinned.
         let mut off = old("pinned = [\"firefox\"]\nlauncher_button = false\nlauncher_at_end = true\n");
         assert!(off.upgrade_launcher_button());
         assert_eq!(off.pinned, ["firefox"]);

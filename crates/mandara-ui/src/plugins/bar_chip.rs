@@ -200,8 +200,6 @@ pub fn chart(area: Option<(Trail<CHART_TRAIL>, Color)>, line: Option<(Trail<CHAR
     .rounded(px(CHART_RADIUS_PX))
 }
 
-// ── `bar display` ────────────────────────────────────────────────────────
-
 /// The plugins whose bar item has chips.
 const CHIP_PLUGINS: [&str; 4] = [super::resources::ID, super::notifications::ID, super::network::ID, super::bluetooth::ID];
 

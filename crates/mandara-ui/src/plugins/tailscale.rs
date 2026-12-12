@@ -49,7 +49,6 @@ pub const ID: &str = "tailscale";
 /// Official distribution-specific setup instructions, opened only on request.
 const DOWNLOAD_URL: &str = "https://tailscale.com/download/linux";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: one hero card, grouped tonal rows without dividers,
 // a single strong tone and pill controls.
@@ -164,14 +163,10 @@ const SIZE_EPSILON_PX: f32 = 0.5;
 /// Gap between a section label and its card.
 const SECTION_GAP_PX: f32 = tokens::XS + 2.0;
 
-// ── Timing ───────────────────────────────────────────────────────────────
-
 /// How often the chip refreshes (while it is on screen).
 const CHIP_EVERY: Duration = Duration::from_secs(60);
 /// How often the open panel refreshes.
 const PANEL_EVERY: Duration = Duration::from_secs(5);
-
-// ── Model (one per shell process) ────────────────────────────────────────
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Busy {
@@ -323,8 +318,6 @@ fn copy(text: &str, cx: &mut App) {
     }
     notify(cx);
 }
-
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 /// A bundled glyph for an OS name as Tailscale reports it.
 fn os_glyph(os: &str) -> &'static str {
@@ -1081,8 +1074,6 @@ fn section_label(
         .when_some(trailing, |el, t| el.child(t))
 }
 
-// ── Views ────────────────────────────────────────────────────────────────
-
 fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
     keep_fresh(CHIP_EVERY, window, cx);
     let m = model();
@@ -1356,8 +1347,6 @@ impl View {
             .into_any_element()
     }
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 fn node_json(n: &Node) -> Value {
     json!({

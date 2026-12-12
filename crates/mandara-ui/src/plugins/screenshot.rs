@@ -36,7 +36,6 @@ const MAX_DELAY_S: u64 = 60;
 const PANEL_GONE: std::time::Duration = std::time::Duration::from_millis(120);
 const PANEL_W_PX: f32 = 400.0;
 
-// ── Panel layout (Material 3 Expressive) ─────────────────────────────────
 //
 // Tonal cards with generous radii and no dividers: the header's glyph seat in
 // the one strong tone, the four capture modes as one card (the region capture
@@ -239,8 +238,6 @@ fn capture(mode: &str, cx: &mut App) -> Option<async_channel::Receiver<Result<St
         }
     }
 }
-
-// ── Panel pieces ─────────────────────────────────────────────────────────
 
 /// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`
 /// at [`SEAT_GLYPH_SHARE`] of its side.

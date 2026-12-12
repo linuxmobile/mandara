@@ -75,8 +75,6 @@ impl Lyrics {
     }
 }
 
-// ── LRC parsing ──────────────────────────────────────────────────────────
-
 /// Parses `mm:ss`, `mm:ss.xx`, `mm:ss.xxx` or `mm:ss:xx` (also `h:mm:ss.xx`).
 fn parse_stamp(s: &str) -> Option<Duration> {
     let s = s.trim();
@@ -159,8 +157,6 @@ pub fn current_line(lines: &[Line], position: Duration) -> Option<usize> {
         n => Some(n - 1),
     }
 }
-
-// ── lrclib ───────────────────────────────────────────────────────────────
 
 #[derive(Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -261,8 +257,6 @@ pub fn fetch_remote(q: &TrackQuery) -> Result<Lyrics, String> {
     let records = get_json::<Vec<Record>>(&agent, &format!("{API}/search"), &search)?.unwrap_or_default();
     Ok(best_match(&records, q).map(from_record).unwrap_or(Lyrics::NotFound))
 }
-
-// ── Cache ────────────────────────────────────────────────────────────────
 
 pub fn cache_dir() -> PathBuf {
     mandara_config::paths::cache_dir().join("lyrics")

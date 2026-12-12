@@ -118,7 +118,6 @@ impl Mesh {
             })
             .collect();
         let spread = SPREAD_MIN + (SPREAD_MAX - SPREAD_MIN) * ctx.u("spread");
-        // The bloom sits on the brightest point.
         let brightest = points.iter().max_by(|a: &&Point, b: &&Point| a.color.l.total_cmp(&b.color.l)).map_or((0.0, 0.0, s.bright()), |p| (p.x, p.y, p.color));
         let (lx, ly) = ctx.light_dir();
         let flat = (1.0 - LIGHT_RISE * LIGHT_RISE).sqrt();

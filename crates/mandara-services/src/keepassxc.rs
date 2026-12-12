@@ -150,8 +150,6 @@ pub enum UnlockOutcome {
     Sent,
 }
 
-// ── Installation and settings files ─────────────────────────────────────
-
 /// KeePassXC is installed (native binary on `$PATH` or a Flatpak).
 pub fn installed() -> bool {
     let on_path = std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(BINARY_NAME).is_file()));
@@ -256,8 +254,6 @@ pub fn databases_from(files: &[PathBuf]) -> Vec<Database> {
         })
         .collect()
 }
-
-// ── Qt settings values ──────────────────────────────────────────────────
 
 /// A value from a QSettings ini file.
 #[derive(Clone, Debug, PartialEq)]
@@ -443,8 +439,6 @@ fn parse_variant(b: &mut &[u8]) -> Option<QtValue> {
     })
 }
 
-// ── D-Bus ────────────────────────────────────────────────────────────────
-
 async fn owner(conn: &Connection, name: &'static str) -> Option<String> {
     let dbus = zbus::fdo::DBusProxy::new(conn).await.ok()?;
     let name = zbus::names::BusName::try_from(name).ok()?;
@@ -574,8 +568,6 @@ pub async fn lock_all_on(conn: &Connection) -> Result<(), String> {
     let p = proxy(conn, BUS_NAME, OBJECT_PATH, INTERFACE).await.map_err(|e| e.to_string())?;
     p.call_method("lockAllDatabases", &()).await.map(|_| ()).map_err(|e| format!("KeePassXC: {e}"))
 }
-
-// ── Session-bus helpers (run on the service runtime) ─────────────────────
 
 fn spawn_with<T, F, Fut>(name: &'static str, f: F) -> async_channel::Receiver<Result<T, String>>
 where

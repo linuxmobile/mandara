@@ -43,7 +43,6 @@ use crate::kit::{reveal, text, tokens};
 
 pub const ID: &str = "uptime";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one strong tone (the header's glyph seat) and one hero
@@ -145,15 +144,11 @@ const SIZE_EPSILON_PX: f32 = 0.5;
 /// Fraction → percent.
 const PERCENT: f32 = 100.0;
 
-// ── Timing ───────────────────────────────────────────────────────────────
-
 /// The open panel redraws this often ("checked 20 s ago").
 const PANEL_EVERY: Duration = Duration::from_secs(5);
 /// The monitor sleeps at most this long at a time (follows a changed
 /// interval soon).
 const MAX_SLEEP: Duration = Duration::from_secs(60);
-
-// ── Settings ─────────────────────────────────────────────────────────────
 
 struct Settings {
     checks: String,
@@ -170,8 +165,6 @@ fn settings(cx: &App) -> Settings {
         notify: cfg.plugins.setting(ID, "notify", true),
     }
 }
-
-// ── Monitor (one per shell process, kept alive by the bar chips) ─────────
 
 /// One check with its results and the labels formatted from them.
 struct Row {
@@ -381,8 +374,6 @@ fn check_now(cx: &mut App) {
         cx.spawn(async move |cx| run_round(weak, cx).await).detach();
     }
 }
-
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 fn health_color(h: Option<Health>, palette: &MandaraPalette) -> Color {
     match h {
@@ -647,8 +638,6 @@ fn check_button(running: bool, palette: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
-// ── Views ────────────────────────────────────────────────────────────────
-
 /// Bar chips and panels follow the settings as they render.
 fn follow_settings(mon: &Rc<RefCell<Mon>>, cx: &mut App) {
     let changed = mon.borrow_mut().sync(&settings(cx));
@@ -777,8 +766,6 @@ impl View {
         div().size_full().p(px(PAD)).child(col).into_any_element()
     }
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 /// A one-off round for when no bar chip runs the monitor.
 fn one_off(cx: &App) -> Output {

@@ -400,7 +400,6 @@ pub trait CompositorCheck: Sync {
     fn needs_config(&self) -> bool {
         true
     }
-    /// The flag that prints the version.
     fn version_flag(&self) -> &'static str {
         "--version"
     }

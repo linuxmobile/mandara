@@ -503,7 +503,6 @@ fn freebsd_login_screen_power_goes_through_the_polkit_rule() {
     assert!(!ran);
 }
 
-/// A dry run shows the rule's plan and the command, and runs nothing.
 #[test]
 fn freebsd_dry_run_shows_the_power_rule_plan() {
     let f = Fixture::new();
@@ -1067,8 +1066,6 @@ fn prerequisite_and_unclassified_setup_failures_never_offer_conflict_retirement(
     }
 }
 
-// ── Package databases (issue #45) ───────────────────────────────────────
-
 /// CachyOS's `pacman.conf`, its databases never synced.
 fn unsynced_pacman(f: &Fixture) {
     std::fs::write(f.root().join("etc/pacman.conf"), "[options]\nArchitecture = auto\n\n[cachyos]\nInclude = /etc/pacman.d/cachyos-mirrorlist\n[core]\nInclude = /etc/pacman.d/mirrorlist\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n").unwrap();
@@ -1184,8 +1181,6 @@ fn apt_downloads_missing_package_lists_first() {
     run(&mut host, &FakeProbe::default(), f.facts(Family::Debian), InstallArgs { yes: true, no_greeter: true, ..Default::default() }).unwrap();
     assert!(host.ran().contains(&required.to_string()));
 }
-
-// ── Installing a compositor ─────────────────────────────────────────────
 
 #[test]
 fn no_compositor_offers_a_numbered_choice() {
@@ -1536,8 +1531,6 @@ fn kwin_without_plasmas_session_names_the_package_once() {
         assert!(!host.text().contains("Plasma’s login session"), "{}", host.text());
     }
 }
-
-// ── Image-based systems ─────────────────────────────────────────────────
 
 const BAZZITE: &str = include_str!("../../fixtures/image/bazzite.os-release");
 const AEON: &str = include_str!("../../fixtures/image/aeon.os-release");

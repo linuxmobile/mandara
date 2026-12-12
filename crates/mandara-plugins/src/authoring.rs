@@ -130,7 +130,6 @@ pub struct WitFunc {
     pub doc: String,
 }
 
-/// A case of a WIT enum.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WitCase {
     pub name: String,
@@ -254,7 +253,6 @@ pub fn parse_contract(wit: &str) -> Contract {
     c
 }
 
-/// The contract of this build.
 pub fn contract() -> &'static Contract {
     static C: std::sync::OnceLock<Contract> = std::sync::OnceLock::new();
     C.get_or_init(|| parse_contract(WIT))

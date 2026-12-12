@@ -320,7 +320,6 @@ pub enum Slot {
     Cards,
     /// Bars and their capsules.
     Bars,
-    /// The launcher.
     Launcher,
     /// Drop-down panels and plugin panels.
     Panels,

@@ -348,7 +348,6 @@ pub fn register_commands(r: &mut PluginRegistry) {
     );
 }
 
-// ── Panel ────────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: the preview of the boot screen is the hero (one
 // tonal card), the facts are grouped rows without dividers, and the header's

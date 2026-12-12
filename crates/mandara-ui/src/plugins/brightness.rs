@@ -45,7 +45,6 @@ use crate::kit::{text, tokens};
 
 pub const ID: &str = "brightness";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one strong tone (the header's glyph seat), and a hero
@@ -103,8 +102,6 @@ const BAR_GAP_PX: f32 = 5.0;
 /// every row's percentage ends on the same column.
 const READOUT_W_PX: f32 = 38.0;
 
-// ── Cadence ──────────────────────────────────────────────────────────────
-
 /// How often an open panel re-reads the external monitors (`refresh_s`).
 pub const REFRESH_S_RANGE: (i64, i64) = (2, 60);
 pub const DEFAULT_REFRESH_S: i64 = 5;
@@ -130,8 +127,6 @@ const SCROLL_STEP: f32 = 0.05;
 /// A wheel notch in logical pixels, so a touchpad's pixels become a step.
 const SCROLL_PX_PER_LINE: f32 = 40.0;
 const SCROLL_DEAD_ZONE: f32 = 0.01;
-
-// ── State ────────────────────────────────────────────────────────────────
 
 /// Which hardware a row drives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -261,8 +256,6 @@ fn refresh_every(cx: &App) -> Duration {
     Duration::from_secs(s.clamp(REFRESH_S_RANGE.0, REFRESH_S_RANGE.1) as u64)
 }
 
-// ── Reading ──────────────────────────────────────────────────────────────
-
 /// Marks a view as on screen and reads what it needs: the backlight once,
 /// and the monitors when the panel is open.
 fn touch(l: &Rc<RefCell<Live>>, window: &Window, panel: bool, cx: &mut App) {
@@ -342,8 +335,6 @@ fn read_monitors(l: &Rc<RefCell<Live>>, cx: &mut App) {
     .detach();
 }
 
-// ── Writing ──────────────────────────────────────────────────────────────
-
 /// Sets the backlight to `level` (`0..=1`) through logind, and returns the
 /// write the slider follows.
 fn write_builtin(level: f32, cx: &mut App) -> crate::slider_model::Write {
@@ -404,8 +395,6 @@ fn write_external(connector: String, level: f32, cx: &mut App) -> crate::slider_
     .detach();
     Some(rx)
 }
-
-// ── Bar ──────────────────────────────────────────────────────────────────
 
 /// The icon for a level: a setting sun dim, full sun bright.
 fn level_icon(level: f32) -> &'static str {
@@ -479,8 +468,6 @@ fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyE
         })
         .into_any_element()
 }
-
-// ── Panel ────────────────────────────────────────────────────────────────
 
 struct View {
     size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>,
@@ -692,8 +679,6 @@ fn row_icon(row: &Display) -> &'static str {
         (Kind::External, _) => "sun",
     }
 }
-
-// ── Registration ─────────────────────────────────────────────────────────
 
 pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, tk("Brightness"), tk("Screen brightness for this panel and external monitors"), Some(Zone::Right)), |window, cx, _panel_cx| {

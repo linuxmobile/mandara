@@ -25,7 +25,6 @@ use super::ghostline::hairline;
 use super::{CLOCK_IDLE_GROWTH, CLOCK_SUCCESS_GROWTH, Field, Frame, GreeterView, Phase, glow, icon, snap_size, spinner};
 use crate::config::{Element, GreeterConfig};
 
-// ── Light ───────────────────────────────────────────────────────────────
 /// The arcs' and the glows' OKLCH lightness and chroma.
 /// The machined rim's inner light and shade: a hairline lit from above
 /// (offset up) and a soft shade under it.
@@ -42,7 +41,6 @@ const GLOW_CHROMA: f32 = 0.15;
 const CORE_INK: (f32, f32) = (0.165, 0.03);
 const FIELD_INK: (f32, f32) = (0.11, 0.025);
 
-// ── The halo ────────────────────────────────────────────────────────────
 /// The ring's diameter as a multiple of the clock's size (seconds need a
 /// wider ring).
 pub(super) const HALO_RATIO: f32 = 4.0;
@@ -59,7 +57,6 @@ const SATELLITE: f32 = 5.0;
 /// Between the digits and the date inside the ring.
 pub(super) const HALO_DATE_GAP: f32 = 4.0;
 
-// ── The module ──────────────────────────────────────────────────────────
 /// The tray's padding around the core.
 pub(super) const TRAY: f32 = 7.0;
 pub(super) const EYEBROW_H: f32 = 26.0;

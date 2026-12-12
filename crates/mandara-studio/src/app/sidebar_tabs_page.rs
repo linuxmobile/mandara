@@ -208,7 +208,6 @@ impl StudioView {
             .into_any_element()
     }
 
-    /// The picker row of one widget.
     fn widget_row(&self, m: &mandara_plugins::PluginManifest, tab: usize, on_tab: bool, enabled: bool, scale: f32, p: &MandaraPalette) -> AnyElement {
         let id = m.id.clone();
         let (label, color) = if on_tab {

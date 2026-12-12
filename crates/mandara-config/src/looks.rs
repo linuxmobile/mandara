@@ -164,7 +164,6 @@ pub struct LookOptions {
     pub wallpaper_colors: bool,
 }
 
-/// A look's bar.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub enum LookBar {
     /// A plain bar: layout, edge, screen frame, opacity, zone capsules and
@@ -174,7 +173,6 @@ pub enum LookBar {
     Style(BarStyle),
 }
 
-/// What a look does with the dock.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum LookDock {
     /// Left as you have it.
@@ -185,7 +183,6 @@ pub enum LookDock {
     On { magnification: bool },
 }
 
-/// One look.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct LookDef {
     pub id: &'static str,
@@ -359,7 +356,6 @@ pub const LOOKS: [LookDef; 19] = [
         components: ComponentPreset::BrutalistSoft,
         ..KEEP
     },
-    // ── Looks built on the bar style presets ──
     LookDef {
         id: "redmond",
         name: "Redmond",

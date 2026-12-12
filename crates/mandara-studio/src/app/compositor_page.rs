@@ -46,8 +46,6 @@ use super::expressive;
 use crate::registry::{self, Section, Setting};
 use crate::tokens::*;
 
-// ── Small shared building blocks (also used by the audio / diagnostics pages) ──
-
 /// A hover tooltip bubble.
 pub(super) struct Tip {
     text: SharedString,
@@ -237,8 +235,6 @@ pub(super) fn percent(v: f32) -> String {
     format!("{:.0}%", v * PERCENT)
 }
 
-// ── Page-local M3E pieces ───────────────────────────────────────────────────
-
 /// A section's eyebrow: the small label naming a block, in the accent.
 fn eyebrow(label: impl Into<SharedString>, p: &MandaraPalette) -> Div {
     div()
@@ -371,8 +367,6 @@ fn rule_set_count(rule: &WindowRule) -> usize {
         + [rule.layout.as_ref(), rule.output.as_ref()].iter().filter(|v| v.is_some()).count()
 }
 
-// ── Page state ──────────────────────────────────────────────────────────────
-
 /// Clients for the window picker: `None` while loading.
 type Loaded<T> = Option<Result<Vec<T>, String>>;
 
@@ -423,8 +417,6 @@ const MONITORS_REFRESH: Duration = Duration::from_secs(10);
 const INCLUDE_REFRESH: Duration = Duration::from_secs(3);
 /// Column widths closer than this are the same preset.
 const SAME_WIDTH_EPSILON: f32 = 0.01;
-
-// ── Page shapes ────────────────────────────────────────────────────────────
 
 /// The hero's seated glyph and the seat around it.
 const HERO_SEAT_PX: f32 = DIM_56_PX;
@@ -978,8 +970,6 @@ impl StudioView {
             .child(panel)
             .into_any_element()
     }
-
-    // ── Window rules ────────────────────────────────────────────────────────
 
     fn window_rules(&mut self, cfg: &ShellConfig, tab: Target, shown: &[Target], p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         if let Some(note) = tab.settings_elsewhere() {
@@ -1540,8 +1530,6 @@ impl StudioView {
         cx.notify();
     }
 
-    // ── Tag & Layout Studio (MangoWM) ───────────────────────────────────────
-
     fn tag_studio(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let selected = Self::comp_state(cx).tag.clamp(1, TAGS);
         let rule_for = |c: &CompositorConfig, id: u32| c.tag_rules.iter().find(|r| r.id == id).cloned();
@@ -1782,8 +1770,6 @@ impl StudioView {
             .child(div().row().flex_col().gap(px(SPACE_6_PX)).child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Monitor"))).child(monitor))
             .into_any_element()
     }
-
-    // ── Niri: columns & outputs ─────────────────────────────────────────────
 
     fn niri_studio(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let presets = cfg.compositor.niri.preset_column_widths.clone();

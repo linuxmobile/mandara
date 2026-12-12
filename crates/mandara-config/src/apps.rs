@@ -122,8 +122,6 @@ pub fn exec_program(exec: &str) -> String {
     exec.split_whitespace().filter(|w| !(w.len() == 2 && w.starts_with('%'))).collect::<Vec<_>>().join(" ")
 }
 
-// ── Desktop entries ─────────────────────────────────────────────────────────
-
 /// The parts of a `.desktop` file Mandara needs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct DesktopEntry {
@@ -216,8 +214,6 @@ pub fn find_desktop(id: &str) -> Option<DesktopEntry> {
         Some(e)
     })
 }
-
-// ── Default apps (mimeapps.list) ────────────────────────────────────────────
 
 /// A default-app category and the MIME types it sets together.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -367,8 +363,6 @@ pub fn candidates<'a>(entries: &'a [DesktopEntry], category: &AppCategory) -> Ve
     out.sort_by_key(|e| e.name.to_lowercase());
     out
 }
-
-// ── Autostart ───────────────────────────────────────────────────────────────
 
 /// Where an autostart entry comes from.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize)]

@@ -42,7 +42,6 @@ const BAR_ICON_PX: f32 = 15.0;
 /// Default `wallpaper render-preview` size in pixels.
 const PREVIEW_SIZE: (u32, u32) = (2560, 1440);
 
-// ── Panel layout ─────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, one hero (the
 // wallpaper in use), calm grouped rows below it, and one strong tone (the
@@ -240,8 +239,6 @@ pub fn register(r: &mut PluginRegistry) {
     );
 }
 
-// ── Panel state ──────────────────────────────────────────────────────────
-
 /// What the panel read and drew, kept across renders (the panel is a
 /// `FnView`, so its state lives here, keyed by the view that rendered last).
 #[derive(Default)]
@@ -392,8 +389,6 @@ fn ensure_preview(path: &Path, cx: &mut App) {
     .detach();
 }
 
-// ── Thumbnails ──────────────────────────────────────────────────────────
-
 /// Most views remembered as waiting for a picture at once.
 const MAX_WAITING_VIEWS: usize = 32;
 
@@ -428,8 +423,6 @@ fn redraw_when_made(window: &Window, thumbs: &gpui::Entity<Thumbnails>, cx: &mut
         WAITING.with(|w| w.borrow_mut().0 = Some(subscription));
     }
 }
-
-// ── Panel pieces ────────────────────────────────────────────────────────
 
 /// A tonal card: the shared card designs (corners, elevation, grain) over a
 /// flat palette fill.

@@ -181,7 +181,6 @@ fn the_dock_makes_the_launcher_click_only_and_lifts_it() {
     let off = mandara_ui::launcher_place::for_config(&dock_off, screen, 400.0, true, None);
     assert!(off.rect.bottom() == screen.1 && off.join != mandara_ui::launcher_place::Join::Card, "a drawer out of the bottom edge");
 
-    // Studio's Dock switch (plugin_switch writes plugins.enabled).
     let dock_on = s.edit(|c| c.plugins.enabled.push(DOCK_PLUGIN_ID.into()));
     assert!(!dock_on.launcher_hover_enabled(), "hover-to-open is off while the dock is on");
     assert_eq!(registry::locked(edge, &dock_on), Some("Click only while the dock is on"));

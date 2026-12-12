@@ -57,8 +57,6 @@ use crate::kit::text;
 use crate::plugins::panel_fx::{elevation, readable, rim};
 use crate::state::{config, update_config};
 
-// ── Look ─────────────────────────────────────────────────────────────────
-
 /// Outline stroke (idle / selected), corner radius, and the least size an
 /// outline is drawn at (a hairline rule stays grabbable).
 const OUTLINE_W: f32 = 1.5;
@@ -111,8 +109,6 @@ const DUPLICATE_OFFSET: f32 = 0.02;
 const APPEAR_SPRING: SpringConfig = SpringConfig::new(420.0, 36.0, 1.0);
 /// Shell IPC request sent by a process without the desktop (Studio).
 const IPC_REQUEST: &str = "desktop edit\n";
-
-// ── Model ────────────────────────────────────────────────────────────────
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 enum Kind {
@@ -299,8 +295,6 @@ fn remap(b: Box4, from: Box4, to: Box4) -> Box4 {
     let ky = to[3] / from[3].max(f32::EPSILON);
     [to[0] + (b[0] - from[0]) * kx, to[1] + (b[1] - from[1]) * ky, b[2] * kx, b[3] * ky]
 }
-
-// ── Edits ────────────────────────────────────────────────────────────────
 
 /// Applies `f` to widget `id` (migrating an old config first) and keeps
 /// the classic clock's `[wallpaper]` keys in step — as Studio does.
@@ -492,8 +486,6 @@ fn popup_entries(kind: &PopupKind, output: &str, cfg: &ShellConfig, cx: &App) ->
         }
     }
 }
-
-// ── Gestures ─────────────────────────────────────────────────────────────
 
 fn start(item: Item, output: &str, mode: Mode, at: (f32, f32), cx: &mut App) {
     let Some(m) = model(cx) else { return };
@@ -709,8 +701,6 @@ pub(crate) fn on_boxes(boxes: Vec<OutputBoxes>, cx: &mut App) {
     });
 }
 
-// ── Entering and leaving ─────────────────────────────────────────────────
-
 /// Enters edit mode (on the output under the keyboard's focus). From a
 /// process without the desktop (Studio), asks the shell to.
 pub fn enter(cx: &mut App) {
@@ -790,8 +780,6 @@ pub fn exit(cx: &mut App) {
     crate::backdrop::refresh(cx);
     crate::cards::refresh(cx);
 }
-
-// ── The surface ──────────────────────────────────────────────────────────
 
 struct EditView {
     output: String,
@@ -1116,8 +1104,6 @@ impl Render for EditView {
             .children(popup_el)
     }
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 pub fn register(r: &mut PluginRegistry) {
     let core = "core";

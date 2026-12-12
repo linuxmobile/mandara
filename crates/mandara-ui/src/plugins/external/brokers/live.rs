@@ -122,8 +122,6 @@ pub(super) fn find_renderer<'a>(renderers: &'a [Renderer], path: Option<&std::ff
     })
 }
 
-// ── Projects ─────────────────────────────────────────────────────────────
-
 /// What `project.json` says about a project (all optional).
 #[derive(Default, Debug, PartialEq)]
 pub(super) struct ProjectInfo {
@@ -224,8 +222,6 @@ fn end(group: Group, cx: &mut App) {
     })
     .detach();
 }
-
-// ── Scenes ───────────────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum State {

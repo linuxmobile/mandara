@@ -38,8 +38,6 @@ use crate::registry::{self, Section};
 use crate::tokens::*;
 use mandara_ui::style::ClipRounded as _;
 
-// ── Page constants ──────────────────────────────────────────────────────────
-
 /// Arrangement canvas height and the padding around the monitors in it.
 const CANVAS_H_PX: f32 = 240.0;
 const CANVAS_PAD_PX: f32 = 28.0;
@@ -158,8 +156,6 @@ impl Global for DisplaysStudio {}
 fn st(cx: &mut gpui::App) -> &mut DisplaysStudio {
     cx.default_global::<DisplaysStudio>()
 }
-
-// ── Pure geometry (unit-tested) ─────────────────────────────────────────────
 
 /// Logical rectangle `(x, y, w, h)` of an output config.
 pub(crate) fn logical_rect(c: &OutputConfig) -> (f32, f32, f32, f32) {
@@ -652,8 +648,6 @@ impl StudioView {
     fn display_rows(&mut self, groups: &'static [&'static str], cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         self.rows(registry::in_section(Section::Displays).filter(|s| groups.contains(&s.group) && !s.path.starts_with("/night_light/")), cfg, p, cx)
     }
-
-    // ── Arrangement ─────────────────────────────────────────────────────────
 
     fn arrangement(&mut self, cfg: &ShellConfig, p: &MandaraPalette, display: &SharedString, cx: &mut Context<Self>) -> AnyElement {
         let head = || {
@@ -1413,8 +1407,6 @@ impl StudioView {
         page_section(area_head("bookmark", t("Profiles"), detail, vec![save.into_any_element()], display.clone(), p), [list, keep_card.into_any_element(), rows])
     }
 
-    // ── Which displays show what ────────────────────────────────────────────
-
     fn surface_screens(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let names = st(cx).output_names.clone();
         let stack = self.stack_rows;
@@ -1494,8 +1486,6 @@ impl StudioView {
         }
         body.into_any_element()
     }
-
-    // ── External brightness (DDC/CI) ────────────────────────────────────────
 
     fn external_brightness(&mut self, cfg: &ShellConfig, p: &MandaraPalette, display: &SharedString, cx: &mut Context<Self>) -> AnyElement {
         let s = st(cx);
@@ -1609,8 +1599,6 @@ impl StudioView {
             [body, soft_note, rows],
         )
     }
-
-    // ── Night light ─────────────────────────────────────────────────────────
 
     fn night_light_section(&mut self, cfg: &ShellConfig, p: &MandaraPalette, display: &SharedString, cx: &mut Context<Self>) -> AnyElement {
         let s = st(cx);

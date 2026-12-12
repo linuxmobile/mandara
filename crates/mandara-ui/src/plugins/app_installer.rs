@@ -849,7 +849,6 @@ fn parse_install_args(words: &[String]) -> Result<(Vec<PathBuf>, JobOptions), St
     Ok((paths, options))
 }
 
-// ── Panel ────────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: a tonal header, one hero (the search pill, the
 // source summary and the selected job's action), then the queue as grouped
@@ -1093,7 +1092,6 @@ fn state_chip(glyph: &'static str, label: &str, tint: Color) -> Div {
         .child(label.to_string())
 }
 
-/// A count in a small round pill.
 fn count_pill(n: usize, p: &MandaraPalette) -> Div {
     div()
         .min_w(px(COUNT_PILL))

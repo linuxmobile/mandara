@@ -331,7 +331,6 @@ impl StudioView {
             }
         };
 
-        // ── Overview: the page's one expressive moment ────────────────────
         let missing_models = models::MODELS.iter().filter(|m| !m.on_demand && !m.installed()).count();
         let issues = self.maint.results.values().filter(|h| !h.is_ok()).count() + missing_models;
         let can_repair = self.maint.can_repair(mandara_compositor::detected().is_some(), missing_models > 0);
@@ -435,7 +434,6 @@ impl StudioView {
 
         let message = self.maint.message.clone().map(|(ok, msg)| super::form::note(&msg, !ok, p));
 
-        // ── Checks ────────────────────────────────────────────────────────
         let mut checks = Vec::with_capacity(CheckId::ALL.len());
         for id in CheckId::ALL {
             let h = self.maint.results.get(&id).cloned();
@@ -452,7 +450,6 @@ impl StudioView {
             grouped::group(checks, true, p),
         );
 
-        // ── Downloads ─────────────────────────────────────────────────────
         let mut downloads = Vec::new();
         for model in models::MODELS.iter().filter(|model| !mandara_services::command_agent::models::ALL.iter().any(|agent| agent.id == model.id)) {
             let installed = model.installed();
@@ -474,7 +471,6 @@ impl StudioView {
             grouped::group(downloads, true, p),
         );
 
-        // ── Storage, backups & reset ──────────────────────────────────────
         let armed = self.maint.reset_armed.is_some_and(|t| t.elapsed() < RESET_ARM_WINDOW);
         let caches = grouped::group(
             vec![

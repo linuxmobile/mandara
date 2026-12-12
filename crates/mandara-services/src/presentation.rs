@@ -18,7 +18,6 @@ pub struct Switches {
     pub dnd: bool,
     /// The screen is kept awake (idle inhibited).
     pub keep_awake: bool,
-    /// Desktop widgets hidden.
     pub widgets_hidden: bool,
 }
 
@@ -83,7 +82,6 @@ pub fn resume(current: Switches) -> Plan {
     Plan { dnd: on(current.dnd), keep_awake: on(current.keep_awake), widgets_hidden: on(current.widgets_hidden) }
 }
 
-// ── The session on disk ──────────────────────────────────────────────────
 //
 // Kept while the mode is on, so a shell that restarts mid-talk still knows
 // what to put back. Small files; blocking.

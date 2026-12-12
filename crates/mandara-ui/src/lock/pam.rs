@@ -201,8 +201,6 @@ unsafe fn free_responses(replies: *mut PamResponse, filled: usize) {
     unsafe { libc::free(replies as *mut c_void) };
 }
 
-// ─────────────────────────── libpam loading ───────────────────────────
-
 type StartFn = unsafe extern "C" fn(*const c_char, *const c_char, *const PamConv, *mut *mut c_void) -> c_int;
 type StartConfdirFn = unsafe extern "C" fn(*const c_char, *const c_char, *const PamConv, *const c_char, *mut *mut c_void) -> c_int;
 type HandleFn = unsafe extern "C" fn(*mut c_void, c_int) -> c_int;
@@ -250,12 +248,9 @@ fn libpam() -> Result<&'static LibPam, String> {
     .map_err(Clone::clone)
 }
 
-/// The PAM service to authenticate against.
 pub fn pam_service(exists: impl Fn(&Path) -> bool) -> &'static str {
     if exists(Path::new("/etc/pam.d/mandara-lock")) || exists(Path::new("/usr/lib/pam.d/mandara-lock")) { "mandara-lock" } else { "login" }
 }
-
-// ─────────────────────────── authenticators ───────────────────────────
 
 /// Result of one attempt.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -359,8 +354,6 @@ impl Authenticator for DemoAuthenticator {
         }
     }
 }
-
-// ───────────────────────────── the worker ─────────────────────────────
 
 /// A password on its way to the worker. [`Zeroizing`] wipes the whole
 /// allocation when it is dropped, also when the worker thread unwinds.

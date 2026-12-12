@@ -141,8 +141,6 @@ impl AttentionWeights {
         let q_norm = rms_norm(gg, &format!("{prefix}.attn_q_norm.weight"), rms_norm_eps)?;
         let k_norm = rms_norm(gg, &format!("{prefix}.attn_k_norm.weight"), rms_norm_eps)?;
 
-        // CPU: use interleaved + raw caches for flash attention
-        // GPU: use standard concat KV cache (fallback path)
         let on_cpu = device.is_cpu();
         let kv_cache = if on_cpu {
             None
@@ -186,7 +184,6 @@ impl AttentionWeights {
         let _enter = self.span_attn.enter();
         let (b, l, _) = x.dims3()?;
 
-        // QKV projections
         let q = self.q_proj.forward(x)?;
         let k = self.k_proj.forward(x)?;
         let v = self.v_proj.forward(x)?;
@@ -209,7 +206,6 @@ impl AttentionWeights {
         let q = q_flat.reshape((b, self.num_heads, l, self.head_dim))?;
         let k = k_flat.reshape((b, self.num_kv_heads, l, self.head_dim))?;
 
-        // RoPE
         let (q, k) = self.rotary_emb.apply(&q, &k, offset)?;
 
         // TODO: b > 1 needs varlen CPU flash with interleaved cache support.
@@ -217,7 +213,6 @@ impl AttentionWeights {
             let scale = 1.0 / (self.head_dim as f32).sqrt();
 
             if l == 1 && b == 1 && q.dtype() == DType::F32 {
-                // Fused decode: raw slices -> raw cache -> kernel.
                 let q_cont = q.squeeze(0)?.squeeze(1)?.contiguous()?;
                 let (q_g, q_l) = q_cont.storage_and_layout();
                 let q_data: &[f32] = match &*q_g {
@@ -244,7 +239,6 @@ impl AttentionWeights {
                 let rc = self.raw_cache.as_mut().unwrap();
                 rc.write_kv(&k_data[..k_len], &v_data[..k_len]);
 
-                // Run interleaved decode kernel
                 let kv_len = rc.len();
                 let q_len = self.num_heads * self.head_dim;
                 let ctx = causal_decode_f32_interleaved(
@@ -259,11 +253,9 @@ impl AttentionWeights {
 
                 ctx.reshape((b, l, self.hidden_size))?.apply(&self.o_proj)
             } else {
-                // Prefill: interleaved cache + flash_attn; also populate raw cache for decode.
                 let ic = self.interleaved_cache.as_mut().unwrap();
                 let kv = ic.append(&k, &v)?;
 
-                // Populate raw cache for subsequent decode steps
                 {
                     let k_cont = k.squeeze(0)?.transpose(0, 1)?.contiguous()?;
                     let v_cont = v.squeeze(0)?.transpose(0, 1)?.contiguous()?;
@@ -300,7 +292,6 @@ impl AttentionWeights {
                 ctx.reshape((b, l, self.hidden_size))?.apply(&self.o_proj)
             }
         } else {
-            // Standard matmul attention (no flash)
             let (k, v) = self.kv_cache.as_mut().unwrap().append(&k, &v)?;
 
             let k = repeat_kv(k, self.num_kv_groups)?.contiguous()?;
@@ -460,7 +451,6 @@ impl ModelWeights {
         }
 
         let norm = rms_norm(gg, "output_norm.weight", rms_norm_eps)?;
-        // Load output projection tensor, falling back to tied embeddings like gemma3
         let lm_head_tensor = match gg.optional_tensor("output.weight")? {
             Some(tensor) => Arc::new(tensor),
             None => embed_tokens.clone(),

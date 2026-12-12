@@ -33,8 +33,6 @@ use sha2::{Digest, Sha256};
 
 use crate::{Result, flag, opt, root};
 
-// ── Embedded art ──────────────────────────────────────────────────────────
-
 /// Marketplace cover size (the source art).
 pub const COVER_SIZE: (u32, u32) = (1600, 900);
 /// Embedded cover size: sharp in Studio's detail modal, a fraction of the bytes.
@@ -50,8 +48,6 @@ const EMBED_BUDGET_BYTES: u64 = include!("../../assets/artwork/embedded-budget.r
 const EMBED_DIR: &str = "crates/mandara-ui/assets/plugin-art";
 /// The table `plugin_art.rs` includes.
 const INDEX_FILE: &str = "index.rs";
-
-// ── Cover composition ────────────────────────────────────────────────────
 
 /// Per-plugin painted cover backgrounds, under `assets/artwork/`.
 const SCENES_DIR: &str = "scenes";
@@ -110,8 +106,6 @@ const AURORA_MOTIF: &str = r#"<path d="M420 730C730 820 690 160 1030 320S1300 76
 const LATTICE_MOTIF: &str = r#"<g transform="rotate(-8 1010 450)"><rect x="650" y="126" width="720" height="648" rx="42"/><path d="M890 126v648m240-648v648M650 342h720M650 558h720"/><rect x="686" y="594" width="168" height="144" rx="22"/></g>"#;
 /// Spaced tiles and a horizontal arrow trace a merge across the lower cover.
 const SLIDE_MOTIF: &str = r#"<rect x="650" y="570" width="170" height="170" rx="28"/><rect x="890" y="570" width="170" height="170" rx="28"/><rect x="1130" y="550" width="210" height="210" rx="34"/><rect x="890" y="270" width="170" height="170" rx="28"/><rect x="1130" y="270" width="170" height="170" rx="28"/><path d="M590 485h310m-44-44 44 44-44 44M690 525h100"/>"#;
-
-// ── Checks ───────────────────────────────────────────────────────────────
 
 /// Every brand mark exported as PNGs.
 const BRAND_NAMES: &[&str] = &["mandara", "mandara-login"];
@@ -205,8 +199,6 @@ pub fn builtin_ids() -> Result<Vec<String>> {
     ids.sort();
     Ok(ids)
 }
-
-// ── Pixels ───────────────────────────────────────────────────────────────
 
 fn unpremultiply(data: &[u8], w: u32, h: u32) -> RgbaImage {
     let mut out = RgbaImage::new(w, h);
@@ -686,8 +678,6 @@ fn export_icon(source: &Path, target: &Path) -> Result<()> {
     Ok(())
 }
 
-// ── Embedding ────────────────────────────────────────────────────────────
-
 /// The 256 px source icon export next to each SVG (`assets/plugins/<id>/`).
 fn encode_png(img: &RgbaImage) -> Result<Vec<u8>> {
     let mut out = Vec::new();
@@ -786,8 +776,6 @@ fn embed_all() -> Result<()> {
     }
     Ok(())
 }
-
-// ── Checks ───────────────────────────────────────────────────────────────
 
 /// Collects failures instead of stopping at the first.
 #[derive(Default)]

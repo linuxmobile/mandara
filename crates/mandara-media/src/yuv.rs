@@ -190,8 +190,6 @@ fn convert_rows<S: Sample>(f: &YuvFrame<'_, S>, half: bool, c: Coeffs, row0: usi
     }
 }
 
-// ── Region conversion into a caller's buffer ─────────────────────────────
-
 /// Byte order of destination pixels: `Bgra` is `wl_shm` `ARGB8888` on
 /// little-endian, `Rgba` is `ABGR8888` (and tiny-skia's pixmaps).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

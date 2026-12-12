@@ -182,7 +182,6 @@ impl GreeterPage {
         if let Some(c) = self.manager.confirm.clone() {
             out.push(self.confirm_card(p, &c, cx));
         }
-        // Active now.
         let active = d.active.and_then(manager::find);
         let (name, sub, ic) = match (active, d.display_manager.as_deref()) {
             (Some(m), _) => (m.name.to_string(), kind_label(m).to_string(), m.icon),

@@ -24,7 +24,6 @@ use crate::icons::{icon, ring};
 use crate::kit::{alpha, card, icon_button, reveal, text, tokens};
 use crate::productivity::{POMODORO_ID as ID, Phase, Pomodoro, PomodoroRules, Productivity, productivity};
 
-// ── Dial ────────────────────────────────────────────────────────────────
 /// Ring stroke in the panel and in the sidebar card.
 const RING_STROKE_PX: f32 = 8.0;
 const CARD_RING_STROKE_PX: f32 = 6.0;
@@ -47,7 +46,6 @@ const PHASE_PAD_X_PX: f32 = 9.0;
 const PHASE_GAP_PX: f32 = 5.0;
 const PHASE_FILL_ALPHA: f32 = 0.14;
 
-// ── Session dots ────────────────────────────────────────────────────────
 /// One dot per focus session in the cycle, the session in progress wider,
 /// and the gap between dots.
 const DOT_PX: f32 = 7.0;
@@ -56,7 +54,6 @@ const DOT_GAP_PX: f32 = 5.0;
 /// Alpha of the upcoming (next) dot.
 const DOT_NEXT_ALPHA: f32 = 0.3;
 
-// ── Header ──────────────────────────────────────────────────────────────
 /// The glyph seat: a rounded square in the panel and a smaller one in the
 /// card, with its glyph and the gap to the titles.
 const SEAT_PX: f32 = 40.0;
@@ -69,7 +66,6 @@ const HEADER_TITLE_GAP_PX: f32 = 2.0;
 const SETTINGS_BUTTON_PX: f32 = 36.0;
 const CARD_SETTINGS_BUTTON_PX: f32 = 30.0;
 
-// ── Controls ────────────────────────────────────────────────────────────
 /// The two tonal side buttons and the filled primary pill between them.
 const SIDE_BUTTON_PX: f32 = 44.0;
 const CARD_SIDE_BUTTON_PX: f32 = 36.0;
@@ -80,7 +76,6 @@ const MAIN_ICON_PX: f32 = 18.0;
 const CARD_MAIN_ICON_PX: f32 = 16.0;
 const CONTROL_GAP_PX: f32 = 8.0;
 
-// ── Surfaces ────────────────────────────────────────────────────────────
 /// Dial diameters in the panel and in the sidebar card.
 const PANEL_DIAL_PX: f32 = 168.0;
 const CARD_DIAL_PX: f32 = 132.0;

@@ -190,7 +190,6 @@ fn details_survive_parsing() {
     assert_eq!((syntax.len(), syntax[0].column, syntax[0].severity), (1, Some(9), Severity::Error));
 }
 
-/// Hyprland (unverified: written from its source).
 #[test]
 fn hyprland_formats_from_source() {
     let lua = diagnose(Target::Hyprland, "hyprland/lua/hyprland.lua", "hyprland/lua/verify.synthetic");
@@ -282,8 +281,6 @@ fn unsupported_options_are_left_out_of_the_drop_in() {
     assert!(out.contains("-- shadow_optimized") || out.contains("--         shadow_optimized"), "{out}");
     assert!(out.contains("\n        rounding = 4,\n"));
 }
-
-// ── Fixes against real files ─────────────────────────────────────────────
 
 fn copy_tree(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();

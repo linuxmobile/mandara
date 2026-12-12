@@ -151,8 +151,6 @@ pub fn keep(cx: &mut App) -> gpui::Task<Result<bool, String>> {
     })
 }
 
-// ── Brightness keys on external monitors ────────────────────────────────────
-
 /// Last brightness (`0..=1`) set or read over DDC/CI.
 #[derive(Default)]
 struct DdcLevel(Option<f32>);
@@ -271,8 +269,6 @@ fn prime_ddc_level(cx: &mut App) {
     })
     .detach();
 }
-
-// ── Profile auto-apply on hotplug ───────────────────────────────────────────
 
 #[derive(Default)]
 struct Hotplug(Option<outputs::Watch>);

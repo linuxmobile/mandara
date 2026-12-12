@@ -63,8 +63,6 @@ const AA_MARGIN: f32 = 2.0;
 /// Viewbox of the bundled icons.
 const ICON_VIEWBOX: f32 = 24.0;
 
-// ── Background ───────────────────────────────────────────────────────────
-
 /// A wallpaper scaled to the output, with what the clock needs from it.
 pub struct Background {
     /// Opaque premultiplied RGBA at the output's physical size.
@@ -199,8 +197,6 @@ fn tone_map(pm: &Pixmap) -> RgbImage {
         image::Rgb([(sum[0] / n) as u8, (sum[1] / n) as u8, (sum[2] / n) as u8])
     })
 }
-
-// ── Clock layer geometry ────────────────────────────────────────────────
 
 /// Font family names (resolved against what is installed).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
@@ -482,8 +478,6 @@ impl DecorGeometry {
     }
 }
 
-// ── Clock layer painters ────────────────────────────────────────────────
-
 fn gaussian(x: f32, sigma: f32) -> f32 {
     (-(x * x) / (2.0 * sigma * sigma)).exp() / ((2.0 * std::f32::consts::PI).sqrt() * sigma)
 }
@@ -557,7 +551,6 @@ pub fn paint_digits(pm: &mut PixmapMut<'_>, text: &mut TextPainter, geo: &DecorG
     }
 }
 
-/// The surface tone of the date pill.
 fn pill_surface(ink: &Ink) -> Color {
     if ink.light { Color::oklch(0.1, 0.0, 0.0).with_alpha(0.2) } else { Color::oklch(1.0, 0.0, 0.0).with_alpha(0.38) }
 }

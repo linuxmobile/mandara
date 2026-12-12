@@ -42,7 +42,6 @@ pub fn entries() -> Vec<Setting> {
     use Section::*;
     let ms = |r: mandara_config::surfaces::Span| span(r, " ms");
     vec![
-        // Bar → Side bars
         s(Bars, SIDE_BARS, "/side_bars/enabled", tk("Side bars"), tk("A slim bar of plugin icons and pills on the left and right edges; panels pour out sideways. They replace the widget sidebar on their edges"), Toggle),
         s(Bars, SIDE_BARS, "/side_bars/joined", tk("Join with the bar"), tk("The top bar and the side bars become one frame with curved corners. The bar is drawn as the edge frame while they're joined; its own style comes back when they're separate"), Toggle),
         s(Bars, SIDE_BARS, "/side_bars/left/enabled", tk("Left side bar"), tk("Show the bar on the left edge"), Toggle),
@@ -63,21 +62,18 @@ pub fn entries() -> Vec<Setting> {
         s(Bars, SIDE_BARS, "/side_bars/right/item_inset", tk("Right item inset"), tk("Space between the right bar's items and its long edges (unset: Item size)"), own_inset()),
         s(Bars, SIDE_BARS, "/side_bars/reveal_delay_ms", tk("Reveal delay"), tk("How long the pointer rests on the edge before an unpinned side bar slides out"), ms(ranges::REVEAL_DELAY_MS)),
         s(Bars, SIDE_BARS, "/side_bars/hide_delay_ms", tk("Hide delay"), tk("How long an unpinned side bar waits after the pointer leaves before it slides away"), ms(ranges::HIDE_DELAY_MS)),
-        // Bar → Side bar shape
         s(Bars, SIDE_BAR_SHAPE, "/side_bars/width", tk("Width"), tk("How wide each side bar is"), span(ranges::WIDTH, " px")),
         s(Bars, SIDE_BAR_SHAPE, "/side_bars/shape", tk("Shape"), tk("Separate side bars: a glass pill per group, one island, or a slab along the whole edge"), Choice(SHAPES)),
         s(Bars, SIDE_BAR_SHAPE, "/side_bars/edge_gap", tk("Edge gap"), tk("Space between a separate side bar and the screen edge, and around the groups at its ends"), span(ranges::EDGE_GAP, " px")),
         s(Bars, SIDE_BAR_SHAPE, "/side_bars/corner_radius", tk("Corner radius"), tk("Roundness of the pills, island, slab and items"), span(ranges::CORNER_RADIUS, " px")),
         s(Bars, SIDE_BAR_SHAPE, "/side_bars/flare_radius", tk("Corner curves"), tk("The curves where a side bar meets the bar and the screen edge, and where its panels pour out"), span(ranges::FLARE_RADIUS, " px")),
         s(Bars, SIDE_BAR_SHAPE, "/side_bars/align", tk("Middle group"), tk("Where the middle group sits along the edge"), Choice(ALIGN)),
-        // Bar → Side bar items
         s(Bars, SIDE_BAR_ITEMS, "/side_bars/chips", tk("Item style"), tk("Bare icons, every item on its own pill, or each group on one island"), Choice(CHIPS)),
         s(Bars, SIDE_BAR_ITEMS, "/side_bars/icon_shape", tk("Icon shape"), tk("The shape of icon-sized pill items; the bar's own shape, or a round Material 3 Expressive shape"), Choice(super::surface_settings::SIDE_ICON_SHAPES)),
         s(Bars, SIDE_BAR_ITEMS, "/side_bars/chip_size", tk("Item size"), tk("How wide each item is across the side bar"), span(ranges::CHIP_SIZE, " px")),
         s(Bars, SIDE_BAR_ITEMS, "/side_bars/chip_padding", tk("Item padding"), tk("Space above and below each item's content"), span(ranges::CHIP_PADDING, " px")),
         s(Bars, SIDE_BAR_ITEMS, "/side_bars/chip_spacing", tk("Item spacing"), tk("Gap between neighbouring items"), span(ranges::CHIP_SPACING, " px")),
         s(Bars, SIDE_BAR_ITEMS, "/side_bars/chip_fill", tk("Wash strength"), tk("How strongly the pills and islands behind items stand out"), span(ranges::CHIP_FILL, "×")),
-        // Bar → Side bar material
         s(Bars, SIDE_BAR_MATERIAL, "/side_bars/opacity", tk("Background opacity"), tk("Lower it to let the desktop (or the frosted glass) show through"), span(mandara_config::surfaces::ranges::OPACITY, "")),
         s(Bars, SIDE_BAR_MATERIAL, "/side_bars/tint", tk("Accent tint"), tk("Mixes each side bar's accent into its background"), span(ranges::TINT, "")),
         s(Bars, SIDE_BAR_MATERIAL, "/side_bars/glass", tk("Frosted glass"), tk("Your wallpaper, frosted, behind the side bars; lower the opacity to see it"), Toggle),

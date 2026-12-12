@@ -30,7 +30,6 @@ const MAX_THREADS: usize = 16;
 /// dav1d's largest accepted `max_frame_delay`.
 const MAX_FRAME_DELAY: u32 = 256;
 
-/// Decoder tuning.
 #[derive(Copy, Clone, Debug, Default)]
 pub struct DecoderSettings {
     /// Worker threads (0 = one per core).

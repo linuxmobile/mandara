@@ -553,8 +553,6 @@ impl GreeterPage {
         }
     }
 
-    // ── Controls ─────────────────────────────────────────────────────────
-
     fn row(p: &MandaraPalette, label: String, control: AnyElement) -> AnyElement {
         Self::labeled_row(p, label, None, control)
     }
@@ -828,8 +826,6 @@ impl GreeterPage {
             .child(icon(ic, ICON_15_PX, fg))
             .child(label)
     }
-
-    // ── Groups ───────────────────────────────────────────────────────────
 
     /// Keep sign-in placement and public decorations in the same live layout preview.
     fn layout_group(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> Vec<AnyElement> {

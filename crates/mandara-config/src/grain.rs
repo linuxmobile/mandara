@@ -170,7 +170,6 @@ pub struct SurfaceGrain {
     pub cards: Grain,
     /// The bars and their capsules.
     pub bars: Grain,
-    /// The launcher.
     pub launcher: Grain,
     /// Drop-down and plugin panels.
     pub panels: Grain,

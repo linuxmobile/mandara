@@ -34,7 +34,6 @@ const SECS_PER_DAY: u64 = 24 * SECS_PER_HOUR;
 struct DoctorUi {
     /// Last report per compositor (by `Target::index`).
     reports: [Option<Report>; Target::ALL.len()],
-    /// A check is running.
     running: [bool; Target::ALL.len()],
     /// The stored report was asked for (once per compositor).
     started: [bool; Target::ALL.len()],

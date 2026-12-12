@@ -94,7 +94,6 @@ pub(super) fn tone(cfg: &crate::config::GreeterConfig, level: f32) -> gpui::Hsla
 /// [`super::ghostline::Telemetry`]).
 pub(super) struct Words {
     pub power: [SharedString; 3],
-    /// The session name, and the session it is for.
     pub session: (usize, SharedString),
     /// The date, and the text it came from.
     pub date: (SharedString, SharedString),

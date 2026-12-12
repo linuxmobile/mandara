@@ -47,8 +47,6 @@ pub mod defaults {
 /// Upper bound of every percent setting.
 pub const PERCENT_MAX: u8 = 100;
 
-// ───────────────────────────────── idle ─────────────────────────────────
-
 /// Idle timeouts for one power source, seconds; 0 disables a stage.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -231,8 +229,6 @@ impl IdleConfig {
     }
 }
 
-// ───────────────────────────── battery & power ─────────────────────────────
-
 /// How a battery alert is shown.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -347,8 +343,6 @@ impl PowerConfig {
     }
 }
 
-// ───────────────────────────── session menu ─────────────────────────────
-
 /// What a session-menu entry does.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -366,7 +360,6 @@ pub enum SessionEntryKind {
     Firmware,
     /// Restart into a boot-loader entry (`boot_entry`).
     BootEntry,
-    /// Restart Mandara Shell.
     RestartShell,
     /// Run `command`.
     Custom,
@@ -519,7 +512,6 @@ impl SessionMenuPosition {
     }
 }
 
-/// The power / session menu.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SessionMenuConfig {
@@ -585,8 +577,6 @@ impl SessionMenuConfig {
         self.entries.iter().filter(|e| e.enabled && (e.kind != SessionEntryKind::Custom || !e.command.trim().is_empty()))
     }
 }
-
-// ───────────────────────────────── hooks ─────────────────────────────────
 
 /// Shell events a hook can run on.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -720,7 +710,6 @@ impl Default for HookRule {
     }
 }
 
-/// Event hooks.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct HooksConfig {

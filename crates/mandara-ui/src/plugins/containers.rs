@@ -53,7 +53,6 @@ const PROJECT_BADGE_SHRINK: f32 = 8.0;
 const PAD: f32 = tokens::LG;
 const GAP: f32 = tokens::MD;
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with large corners, grouped rows
 // without dividers, one strong tone (the header's glyph seat), a hero
@@ -344,8 +343,6 @@ fn id_hash(s: &str) -> u64 {
     h.finish()
 }
 
-// ── Shared poller ────────────────────────────────────────────────────────
-
 struct Shared {
     monitor: Monitor,
     pref: Cell<Preference>,
@@ -438,8 +435,6 @@ fn shared(cx: &mut App) -> Rc<Shared> {
     SHARED.with(|w| *w.borrow_mut() = Rc::downgrade(&s));
     s
 }
-
-// ── Panel state ──────────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 enum Key {
@@ -642,8 +637,6 @@ fn open_logs(ui: &UiRc, sh: &Rc<Shared>, c: &Container, cx: &mut App) {
     .detach();
 }
 
-// ── Formatting ───────────────────────────────────────────────────────────
-
 /// How long ago / for how long: the shared duration formatter.
 fn span(secs: i64) -> String {
     super::panel_fx::duration_short(secs)
@@ -716,8 +709,6 @@ fn when_line(c: &Container, snap: &Snapshot, now: i64) -> String {
         State::Unknown => c.status.clone(),
     }
 }
-
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 /// Legible foreground on a solid `bg`.
 fn ink_on(bg: Color) -> Color {
@@ -886,7 +877,6 @@ fn state_dot(ring: Color, dot: Color) -> gpui::Div {
         .bg(dot.hsla())
 }
 
-/// Stack avatar for a compose project.
 fn project_avatar(running: usize, side: f32, palette: &MandaraPalette) -> AnyElement {
     let ring = crate::shell::frame_color(palette);
     let accent = readable(palette.primary, palette);
@@ -1610,8 +1600,6 @@ fn logs_sheet(ui: &UiRc, sh: &Rc<Shared>, snap: &Snapshot, radius: f32, palette:
         .into_any_element()
 }
 
-// ── Panel ────────────────────────────────────────────────────────────────
-
 /// How often an open panel checks (without re-rendering) whether the
 /// host has closed it.
 const CLOSE_POLL: Duration = Duration::from_secs(1);
@@ -1729,7 +1717,6 @@ impl View {
             redraw_in(crate::state::config(cx).read(cx).snapshot().panels.toast().saturating_sub(at.elapsed()) + EXPIRY_MARGIN, window, cx);
         }
 
-        // ── Header ───────────────────────────────────────────────────────
         let running = snap.running();
         let engine = snap.endpoint.as_ref().map(|e| e.engine);
         let engine_name = match (engine, &snap.version) {
@@ -1802,7 +1789,6 @@ impl View {
             )
             .child(trailing);
 
-        // ── Error state ──────────────────────────────────────────────────
         if let Some(err) = &snap.error {
             self.set_height(PAD * 2.0 + HEADER_H + GAP + ERROR_H);
             let p = &self.p;
@@ -1818,7 +1804,6 @@ impl View {
                 .into_any_element();
         }
 
-        // ── Hero strip ───────────────────────────────────────────────────
         let cores = cores() as f32;
         let cpu_sum: f32 = snap.live.values().filter_map(|l| l.cpu).sum();
         let mem_sum: u64 = snap.live.values().map(|l| l.mem_used).sum();
@@ -1890,7 +1875,6 @@ impl View {
                 .into_any_element();
         }
 
-        // ── Rows ─────────────────────────────────────────────────────────
         let query = self.field.read(cx).value.clone();
         let q = query.trim().to_string();
         // Matching / grouping clones containers only when the snapshot,
@@ -2039,8 +2023,6 @@ impl View {
             .into_any_element()
     }
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 /// Runs `work` on a thread; its JSON comes back as the command result.
 fn pending(work: impl FnOnce() -> Result<Value, String> + Send + 'static) -> Output {

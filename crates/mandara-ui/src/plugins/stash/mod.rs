@@ -61,7 +61,6 @@ pub const ID: &str = cfg_stash::STASH_PLUGIN_ID;
 pub enum Origin {
     /// Bar, tray, keybind or command.
     Asked,
-    /// A shake of the pointer.
     Shake,
     /// A drag reached an edge catcher: the shelf retracts if the drag
     /// leaves without dropping into it.
@@ -184,8 +183,6 @@ pub fn settings(cx: &App) -> StashSettings {
 fn reduce_motion() -> bool {
     mandara_core::spring::motion_profile().reduce
 }
-
-// ── Lifecycle ────────────────────────────────────────────────────────────
 
 fn can_apply_loaded_state(s: &Stash, session_id: u64) -> bool {
     s.running && s.session_id == session_id
@@ -331,8 +328,6 @@ pub fn apply_settings(cx: &mut App) {
         );
     }
 }
-
-// ── Changes ──────────────────────────────────────────────────────────────
 
 /// Runs `f` on the stash, then saves and brings the windows in line.
 fn change<R>(cx: &mut App, f: impl FnOnce(&mut Stash, &mut Context<Stash>) -> R) -> Option<R> {
@@ -1351,8 +1346,6 @@ fn enforce_cache(cx: &mut App) {
     .detach();
 }
 
-// ── Outputs ──────────────────────────────────────────────────────────────
-
 fn outputs(cx: &App) -> Vec<mandara_core::OutputGeometry> {
     cx.try_global::<crate::overlays::Outputs>().map(|o| o.0.clone()).unwrap_or_default()
 }
@@ -1360,8 +1353,6 @@ fn outputs(cx: &App) -> Vec<mandara_core::OutputGeometry> {
 fn output_size(name: &str, cx: &App) -> (f32, f32) {
     outputs(cx).iter().find(|o| o.name == name).filter(|o| o.has_size()).map(|o| (o.width as f32, o.height as f32)).unwrap_or_else(|| crate::overlays::primary_output_size(cx))
 }
-
-// ── Bar item, tray, commands ─────────────────────────────────────────────
 
 /// The item count on a minimized shelf's tray icon: its inset.
 const TRAY_COUNT_INSET: f32 = 1.0;

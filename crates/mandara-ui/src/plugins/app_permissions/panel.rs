@@ -22,7 +22,6 @@ use crate::fonts::tabular_nums;
 use crate::icons::icon;
 use crate::kit::{text, tokens};
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one strong tone (the header's glyph seat) and a hero
@@ -86,8 +85,6 @@ fn label(capability: &Capability) -> (&'static str, &'static str, &'static str) 
         (Key::Shared, _) => ("server", t("Shared resources"), t("An explicit shared-resource grant")),
     }
 }
-
-// ── Shared pieces ────────────────────────────────────────────────────────
 
 /// A tonal card: the shared card designs (corners, elevation, grain) over a
 /// flat palette fill, without the sheen of a glass card.
@@ -205,8 +202,6 @@ fn note_card(glyph: &'static str, ink: Color, title: impl Into<SharedString>, de
         .into_any_element()
 }
 
-// ── Overview ─────────────────────────────────────────────────────────────
-
 /// The hero of the app shelf: how many apps there are, what's brokered.
 fn overview(apps: Option<usize>, p: &MandaraPalette) -> AnyElement {
     let accent = readable(p.primary, p);
@@ -287,8 +282,6 @@ fn apps_card(rows: &[&super::rows::Row], model: &Shared, p: &MandaraPalette) -> 
         .children(rows.iter().map(|row| app_row(row, model, p)))
         .into_any_element()
 }
-
-// ── App detail ───────────────────────────────────────────────────────────
 
 /// The selected app's hero: identity, scope and how much it can reach.
 fn app_hero(app: &InstalledApp, session: Option<&Session>, p: &MandaraPalette) -> AnyElement {
@@ -439,8 +432,6 @@ fn capability_group(rows: &[&Capability], busy: bool, model: &Shared, p: &Mandar
         .children(rows.iter().map(|row| grant(row, busy, model, p)))
         .into_any_element()
 }
-
-// ── Panel ────────────────────────────────────────────────────────────────
 
 pub(super) fn render(model: &Shared, context: &PanelCx, p: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
     if context.progress() <= 0.0 { return div().into_any_element(); }

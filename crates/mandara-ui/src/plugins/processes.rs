@@ -53,7 +53,6 @@ const PANEL_W: f32 = 560.0;
 const PAD: f32 = tokens::LG;
 const GAP: f32 = tokens::MD;
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive, the desktop stats cards' language: tonal cards
 // with large corners, grouped rows without dividers, cookie badges on
@@ -413,7 +412,6 @@ struct Hunter {
     /// Height of the list block (rows + footer) at the last sample, kept
     /// across a close so the reopen placeholder has the same size.
     placeholder_h: f32,
-    /// A close watch is running.
     close_watch: Rc<Cell<bool>>,
     list: ListCache,
     sampled: Option<Instant>,
@@ -637,8 +635,6 @@ fn refresh(h: &Shared, force: bool, cx: &mut App) {
     })
     .detach();
 }
-
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 /// A tonal card in the M3E container ladder: a flat fill, the shared corner
 /// family and rim, without the chromatic-glass sheen.
@@ -1340,8 +1336,6 @@ fn toast(ok: bool, msg: SharedString, palette: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
-// ── Panel ────────────────────────────────────────────────────────────────
-
 /// The panel's header: an arch badge in the CPU pastel, the title and
 /// the supporting line, and a trailing control.
 fn panel_header(subtitle: String, trailing: AnyElement, palette: &MandaraPalette) -> gpui::Div {
@@ -1476,7 +1470,6 @@ impl View {
             self.size_cell.set(size(px(PANEL_W), px(height)));
         }
 
-        // ── Header ───────────────────────────────────────────────────────
         let subtitle = if q.is_empty() {
             if grouping {
                 tf("{n} processes · {apps} apps", &[("n", &ltr_isolate(&total.to_string())), ("apps", &ltr_isolate(&groups.len().to_string()))])
@@ -1529,7 +1522,6 @@ impl View {
         };
         let head = panel_header(subtitle, group_toggle.into_any_element(), palette);
 
-        // ── Summary cards ───────────────────────────────────────────────
         let cpu_detail = if primed && totals.cores > 0 {
             tf("{cores} cores · {running} running", &[("cores", &ltr_isolate(&totals.cores.to_string())), ("running", &ltr_isolate(&totals.running.to_string()))])
         } else {
@@ -1568,7 +1560,6 @@ impl View {
             h.borrow_mut().placeholder_h = block_h;
         }
 
-        // ── Search + sort ────────────────────────────────────────────────
         let controls = div().row().items_center().gap(px(tokens::SM)).child(search_box(&self.field, &query, &views, palette, cx)).child(segmented(h, palette));
 
         let label = |s: &'static str| div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.with_alpha(COLUMN_LABEL_ALPHA).hsla()).child(s);

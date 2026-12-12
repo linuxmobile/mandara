@@ -123,7 +123,6 @@ struct Drag {
     id: String,
     /// Pointer minus the card's origin at the press.
     grab: (f32, f32),
-    /// Where the press was.
     press: (f32, f32),
     /// The pointer's latest position, applied at the next frame.
     pointer: Option<(f32, f32)>,
@@ -356,8 +355,6 @@ impl FloatingView {
         }
     }
 
-    // ── Keyboard ─────────────────────────────────────────────────────────
-
     /// After a press or a forwarded key: the bridge exists exactly while
     /// something inside a card other than the card itself (a text field, a
     /// keyboard-driven list) is focused.
@@ -381,8 +378,6 @@ impl FloatingView {
             cx.notify();
         }
     }
-
-    // ── Dragging ─────────────────────────────────────────────────────────
 
     /// A press on `id`'s card: starts a drag when it landed on the chrome.
     fn start_drag(&mut self, id: &str, e: &MouseDownEvent, cx: &mut Context<Self>) {
@@ -454,8 +449,6 @@ impl FloatingView {
             super::persist(&drag.id, &self.output, origin, true, cx);
         }
     }
-
-    // ── Frame ────────────────────────────────────────────────────────────
 
     /// Follows plugin sizes and settings, steps the springs, retires the
     /// cards that left. Returns whether another frame is needed.
@@ -608,7 +601,6 @@ impl FloatingView {
             .h(px(ch))
             .cursor(CursorStyle::Arrow)
             .opacity(smoothstep(0.0, 1.0, a))
-            // Typography → Panels & plugins font.
             .font_family(panels_font)
             .child(if settled { card.spec.view.clone().cached(StyleRefinement::default().size_full()).into_any_element() } else { card.spec.view.clone().into_any_element() });
         // The plugin sizes itself while it renders: lay the card out again

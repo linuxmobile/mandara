@@ -324,7 +324,6 @@ pub struct SidebarLook {
     pub card_spacing: f32,
     pub header: SidebarHeader,
     pub tab_position: TabPosition,
-    /// The slide-in spring.
     #[serde(default = "sidebar_spring")]
     pub spring: SpringOverride,
 }

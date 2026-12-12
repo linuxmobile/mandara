@@ -178,7 +178,6 @@ impl Default for CheckOptions {
     }
 }
 
-/// A whole check.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckResult {
     pub sources: Vec<SourceReport>,
@@ -191,8 +190,6 @@ impl CheckResult {
         self.sources.iter().map(|s| s.packages.len()).sum()
     }
 }
-
-// ── Detection ────────────────────────────────────────────────────────────
 
 /// Finds `name` on `$PATH` (an executable regular file).
 pub fn find_program(name: &str) -> Option<PathBuf> {
@@ -313,8 +310,6 @@ pub fn detect(opts: CheckOptions) -> Vec<Source> {
 fn checked_on(kind: SourceKind, image_based: bool) -> bool {
     !image_based || kind == SourceKind::Flatpak
 }
-
-// ── Running checks ───────────────────────────────────────────────────────
 
 /// Exit status (None = killed by a signal), stdout, stderr.
 type Ran = (Option<i32>, String, String);
@@ -567,8 +562,6 @@ fn fake_check() -> Option<CheckResult> {
     None
 }
 
-// ── Parsers ──────────────────────────────────────────────────────────────
-
 /// `checkupdates`, `paru -Qua` and `yay -Qua`: `name old -> new` (a
 /// trailing `[ignored]` marker is dropped).
 pub fn parse_arrow_list(text: &str) -> Vec<Package> {
@@ -746,8 +739,6 @@ pub fn version_split<'a>(old: &str, new: &'a str) -> (&'a str, &'a str) {
     new.split_at(cut)
 }
 
-// ── Terminal ─────────────────────────────────────────────────────────────
-
 /// Quotes `s` for `sh` (single quotes).
 pub fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
@@ -804,8 +795,6 @@ pub fn open_terminal(configured: &str, command: &str) -> Result<String, String> 
     crate::reaper::adopt(child);
     Ok(terminal)
 }
-
-// ── Arch news ────────────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewsItem {

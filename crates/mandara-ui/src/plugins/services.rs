@@ -527,8 +527,6 @@ fn run_action(m: &Shared, key: UnitKey, action: UnitAction, cx: &mut App) {
     .detach();
 }
 
-// ── Pieces ───────────────────────────────────────────────────────────────
-
 /// Legible foreground on a solid `bg` (dark ink on light fills).
 fn ink_on(bg: Color) -> Color {
     if bg.lightness() > INK_FLIP_LIGHTNESS { Color::oklch(DARK_INK.0, DARK_INK.1, bg.hue()) } else { Color::oklch(LIGHT_INK_L, 0.0, 0.0) }
@@ -1297,8 +1295,6 @@ fn toast(ok: bool, msg: String, palette: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
-// ── Panel ────────────────────────────────────────────────────────────────
-
 /// How often an open panel checks (without re-rendering) whether the
 /// host has closed it.
 const CLOSE_POLL: Duration = Duration::from_secs(1);
@@ -1417,12 +1413,10 @@ impl View {
         }
         let Some(vis) = cache.as_ref() else { return div().into_any_element() };
 
-        // ── Hero ─────────────────────────────────────────────────────────
         let loaded = matches!(listing, Some(Ok(_)));
         let unreachable = matches!(&listing, Some(Err(_)));
         let hero = hero(vis.running, vis.failed, vis.enabled, vis.typed, loaded, unreachable, m, palette, card_r);
 
-        // ── Rows ─────────────────────────────────────────────────────────
         let total = vis.rows.len();
         let mut rows: Vec<AnyElement> = Vec::with_capacity(total.min(ROWS) + 1);
         let mut list_h = 0.0;
@@ -1458,7 +1452,6 @@ impl View {
             self.size_cell.set(size(px(PANEL_W), px(height)));
         }
 
-        // ── Header ───────────────────────────────────────────────────────
         let subtitle = match scope {
             Scope::System => t("System units · changes ask for your password").to_string(),
             Scope::User => t("Your session's units").to_string(),
@@ -1567,8 +1560,6 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &Window, cx: &App) -> AnyE
         })
         .into_any_element()
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 /// Runs `f` on its own thread; the CLI receives its JSON (pretty-printed).
 fn pending(f: impl FnOnce() -> Result<serde_json::Value, String> + Send + 'static) -> Output {

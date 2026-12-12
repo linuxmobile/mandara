@@ -465,8 +465,6 @@ fn apply_theme(id: String, cx: &mut App) {
     });
 }
 
-// ── Material 3 Expressive pieces ────────────────────────────────────────
-
 /// The ink over the profile picture: white at `alpha`, for its text and
 /// glyphs (the scrim under them keeps it readable on any picture).
 fn picture_ink(alpha: f32) -> Color {
@@ -537,8 +535,6 @@ fn profile_pill(glyph: &'static str, label: impl Into<gpui::SharedString>, palet
         .child(label.into())
 }
 
-// ── You ─────────────────────────────────────────────────────────────────
-
 /// How long [`me`] reuses what it read from the system.
 const ME_TTL: std::time::Duration = std::time::Duration::from_secs(30);
 
@@ -590,8 +586,6 @@ fn uptime() -> Option<String> {
         _ => tf("{d} d {h} h", &[("d", &d), ("h", &h)]),
     })
 }
-
-// ── Pages ───────────────────────────────────────────────────────────────
 
 /// The scrim behind the profile card's text, in `palette`'s hue.
 fn profile_scrim(palette: &MandaraPalette) -> mandara_theme::Color {

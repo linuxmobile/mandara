@@ -58,7 +58,6 @@ pub struct Decision {
     pub block: bool,
     /// Pops up now.
     pub popup: bool,
-    /// Kept in the history.
     pub history: bool,
     pub sound: bool,
     pub urgency: Urgency,
@@ -183,8 +182,6 @@ pub fn in_window(from: NaiveTime, to: NaiveTime, now: NaiveTime) -> bool {
 pub fn quiet_hours_active(cfg: &NotificationsConfig, now: NaiveTime) -> bool {
     cfg.quiet_hours && matches!((parse_hhmm(&cfg.quiet_from), parse_hhmm(&cfg.quiet_to)), (Some(f), Some(t)) if in_window(f, t, now))
 }
-
-// ── Markup ───────────────────────────────────────────────────────────────
 
 /// A styled run of a notification body (byte offsets into the plain text).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

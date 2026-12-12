@@ -25,7 +25,6 @@ const ENV_ON: &str = "1";
 const GB: u64 = 1_000_000_000;
 const MB: u64 = 1_000_000;
 
-// ── CPU ──────────────────────────────────────────────────────────────────
 /// Mean CPU busy fraction.
 const CPU_BASE: f32 = 0.18;
 /// Slow swell around the mean.
@@ -70,13 +69,11 @@ pub fn gpu_name() -> &'static str {
     DISCRETE_GPU.name
 }
 
-// ── Memory ───────────────────────────────────────────────────────────────
 const MEM_USED: u64 = 11_400 * MB;
 const MEM_TOTAL: u64 = 32 * GB;
 const SWAP_USED: u64 = 0;
 const SWAP_TOTAL: u64 = 8 * GB;
 
-// ── GPUs ─────────────────────────────────────────────────────────────────
 struct DemoGpu {
     slot: &'static str,
     name: &'static str,
@@ -121,7 +118,6 @@ const INTEGRATED_GPU: DemoGpu = DemoGpu {
 
 const GPUS: [&DemoGpu; 2] = [&DISCRETE_GPU, &INTEGRATED_GPU];
 
-// ── Temperatures ─────────────────────────────────────────────────────────
 const CPU_CHIP: &str = "demo-cpu";
 const GPU_JUNCTION_C: f32 = 55.0;
 const GPU_MEMORY_C: f32 = 50.0;
@@ -133,13 +129,11 @@ const BOARD_TEMP_C: f32 = 38.0;
 const BOARD_LOWEST_C: f32 = 33.0;
 const BOARD_CHIP: &str = "demo-board";
 
-// ── Storage ──────────────────────────────────────────────────────────────
 struct DemoDisk {
     mount: &'static str,
     label: Option<&'static str>,
     fstype: &'static str,
     total: u64,
-    /// Used share, in percent.
     used_percent: u64,
 }
 
@@ -149,7 +143,6 @@ const DISKS: [DemoDisk; 2] = [
 ];
 const PERCENT: u64 = 100;
 
-// ── Uptime ───────────────────────────────────────────────────────────────
 const UPTIME_HOURS: u64 = 3;
 const UPTIME_MINUTES: u64 = 12;
 const SECS_PER_MINUTE: u64 = 60;
@@ -181,7 +174,6 @@ pub fn cpu_at(t: f32) -> f32 {
     wave(CPU_BASE, CPU_SWAY, CPU_SWAY_PERIOD_S, t) + CPU_RIPPLE * (TAU * t / CPU_RIPPLE_PERIOD_S + CPU_RIPPLE_PHASE).sin()
 }
 
-/// CPU busy fraction now.
 pub fn cpu_now() -> f32 {
     cpu_at(now_s())
 }
@@ -281,7 +273,6 @@ pub fn disks() -> Vec<Disk> {
         .collect()
 }
 
-/// Uptime in seconds.
 pub fn uptime_secs() -> u64 {
     UPTIME_HOURS * SECS_PER_HOUR + UPTIME_MINUTES * SECS_PER_MINUTE
 }

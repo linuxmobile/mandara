@@ -171,7 +171,6 @@ impl ShellView {
         }
     }
 
-    /// The bar a zone belongs to: its metrics.
     pub(super) fn zone_metrics(&self, z: usize) -> Metrics {
         split(z).map_or(self.metrics, |(s, _)| self.sides[s].metrics)
     }

@@ -194,7 +194,6 @@ fn short_license(spdx: &str) -> String {
     }
 }
 
-/// An event's icon in the list.
 fn event_icon(e: &SoundEvent) -> &'static str {
     match e {
         SoundEvent::Notification | SoundEvent::NotificationLow | SoundEvent::Named(_) => "message",
@@ -544,7 +543,6 @@ impl StudioView {
         field
     }
 
-    /// Themes → Sounds.
     pub(super) fn sounds_tab(&mut self, cfg: &ShellConfig, p: &MandaraPalette, window: &mut gpui::Window, cx: &mut Context<Self>) -> AnyElement {
         if !cfg.sound_themes_enabled() {
             return self.sounds_gate(p, window, cx);

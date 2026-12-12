@@ -29,7 +29,6 @@ const VISIBLE_LANGUAGES: usize = 40;
 /// The input keeps room for several lines without pushing the result away.
 const INPUT_H: f32 = 140.0;
 
-// ── Layout ──────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped content
 // without dividers, one strong tone (the header's glyph seat) and the
@@ -174,8 +173,6 @@ fn name(languages: &[Language], code: Option<&str>) -> String {
     code.map(|code| languages.iter().find(|language| language.code.eq_ignore_ascii_case(code)).map(|language| language.name.clone()).unwrap_or_else(|| code.into()))
         .unwrap_or_else(|| t("Detect automatically").into())
 }
-
-// ── Pieces ──────────────────────────────────────────────────────────────
 
 /// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`
 /// at [`SEAT_GLYPH_SHARE`] of its side.

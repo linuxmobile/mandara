@@ -95,7 +95,6 @@ pub(in crate::app) fn thumb(cfg: &GreeterConfig, pal: &MandaraPalette, w: f32, h
         Overlay::Horizon => root = root.child(at(0.0, (h * GOLDEN).round(), w, 1.0).bg(ink.with_alpha(0.3).hsla())),
         Overlay::None => {}
     }
-    // The clock in its face.
     let c = &cfg.clock;
     let bar = |x: f32, y: f32, bw: f32, bh: f32, alpha: f32| at(x, y, bw, bh).rounded(px(bh / 2.0)).bg(ink.with_alpha(alpha).hsla());
     match c.face {

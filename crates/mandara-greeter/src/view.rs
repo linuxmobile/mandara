@@ -143,7 +143,6 @@ const PREVIEW_SCALE_GUESS: f32 = 1.5;
 /// Size of the status line under the password field (px per unit scale).
 const STATUS_TEXT_PX: f32 = 13.0;
 
-// ── Material You (the scalloped avatar, filled field, chips) ────────────
 /// Material's loading indicator: turn (radians per second), breathing
 /// rate and its smallest size (share of the largest).
 const LOADER_TURN: f32 = 4.0;
@@ -467,7 +466,6 @@ pub struct GreeterView {
     /// The same, from the start of the entrance (what is actually seen).
     pacing_visible: crate::pacing::Pacing,
     autoplay: Option<u8>,
-    // Preview / editing.
     preview_size: (f32, f32),
     preview_idle: bool,
     selected: Option<Element>,
@@ -1060,8 +1058,6 @@ impl GreeterView {
         if self.pressed == Some(which) { self.press.value() } else { 0.0 }
     }
 
-    // ── Studio API ───────────────────────────────────────────────────────
-
     pub fn config(&self) -> &GreeterConfig {
         &self.config
     }
@@ -1182,8 +1178,6 @@ impl GreeterView {
     fn demo(&self) -> bool {
         matches!(self.mode, Mode::Live { demo: true })
     }
-
-    // ── Login flow ───────────────────────────────────────────────────────
 
     fn username(&self) -> Option<String> {
         match &self.manual {
@@ -1578,8 +1572,6 @@ impl GreeterView {
         self.autoplay = Some(step + 1);
     }
 
-    // ── Editing (preview) ────────────────────────────────────────────────
-
     fn begin_drag(&mut self, element: Element, at: Point<Pixels>, cx: &mut Context<Self>) {
         self.selected = Some(element);
         cx.emit(PreviewEvent::Selected(Some(element)));
@@ -1668,7 +1660,6 @@ fn theme_choices(cfg: &GreeterConfig) -> Vec<String> {
     DEFAULTS.iter().filter(|t| mandara_theme::catalog::find(t).is_some()).map(|t| t.to_string()).collect()
 }
 
-/// A backdrop's sources, owned.
 fn owned_sources(b: &Background) -> (Vec<std::path::PathBuf>, Vec<std::path::PathBuf>, bool) {
     let (clips, stills, video) = b.sources();
     (clips.to_vec(), stills.to_vec(), video)
@@ -1684,8 +1675,6 @@ fn own_wallpaper() -> Option<std::path::PathBuf> {
     let path = mandara_config::desktop::effective_wallpaper(cfg.wallpaper.path.as_ref(), &cfg.wallpaper.variants, None, cfg.theme.mode.is_dark()).filter(|p| p.is_file())?;
     (!mandara_media::is_video(&path)).then_some(path)
 }
-
-// ── Rendering helpers ──────────────────────────────────────────────────
 
 /// Stroke icon tinted with `color`: the shell's set, plus a few extras
 /// served from files so the view also renders inside Studio.
@@ -1977,7 +1966,6 @@ impl GreeterView {
             s.step(dt);
         }
         self.pop.step(dt);
-        // Idle ↔ awake.
         let idle_after = self.config.motion.idle_seconds;
         if !self.is_preview()
             && idle_after > 0
@@ -3618,7 +3606,6 @@ impl Render for GreeterView {
             }
         }
 
-        // Demo chrome.
         if self.demo() {
             let k = u;
             root = root.child(

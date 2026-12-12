@@ -39,7 +39,6 @@ const WALLPAPER_SEEDS: usize = 4;
 /// Config path of the light / dark mode setting (the preview's switch).
 pub(super) const THEME_MODE_PATH: &str = "/theme/mode";
 
-// ── The shell mock ──────────────────────────────────────────────────────
 /// The mock is laid out on this reference width; every part scales by
 /// `width / MOCK_REF_W_PX` (heights follow the box it is given).
 const MOCK_REF_W_PX: f32 = 480.0;
@@ -89,7 +88,6 @@ const MOCK_SKY_TINT: f32 = 0.35;
 /// Static digits on the mock clocks (a preview, not a live clock).
 const MOCK_TIME: &str = "12:45";
 
-// ── Live preview ────────────────────────────────────────────────────────
 /// The preview's height per unit of its width.
 const HERO_MOCK_ASPECT: f32 = 0.6;
 /// Beside each other from this column width (else the info stacks under).
@@ -101,13 +99,11 @@ const HERO_INFO_GROW: f32 = 2.0;
 const STRIP_H_PX: f32 = 28.0;
 const CARD_STRIP_H_PX: f32 = 8.0;
 
-// ── Designed theme cards ────────────────────────────────────────────────
 /// The other-mode inset: this share of the card's mock width.
 const INSET_SHARE: f32 = 0.28;
 /// Ring around the inset (the card's own surface).
 const INSET_RING_PX: f32 = 2.0;
 
-// ── Wallpaper scheme styles ─────────────────────────────────────────────
 const STYLE_GRID: CardGrid = CardGrid { min_w: 104.0, max_w: 180.0, gap: SPACE_8_PX };
 const STYLE_STRIP_H_PX: f32 = 34.0;
 const SEED_SWATCH_PX: f32 = DIM_44_PX;

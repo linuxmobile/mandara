@@ -19,7 +19,6 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 /// Body timeout for model downloads (network safety bound).
 const BODY_TIMEOUT: Duration = Duration::from_secs(120);
 
-/// One file of a model.
 pub struct ModelFile {
     pub name: &'static str,
     pub url: &'static str,

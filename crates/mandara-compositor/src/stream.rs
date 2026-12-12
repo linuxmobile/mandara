@@ -146,7 +146,6 @@ impl Inbox {
         }
     }
 
-    /// The next line.
     pub fn line(&mut self, wait: Option<Duration>) -> Result<Next<String>> {
         self.next(wait, |pending| Ok(take_line(pending, MAX_LINE)))
     }

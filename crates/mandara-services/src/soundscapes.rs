@@ -127,8 +127,6 @@ pub fn preset(key: &str) -> Option<&'static Preset> {
     PRESETS.iter().find(|p| p.key.eq_ignore_ascii_case(key.trim()))
 }
 
-// ── Parameter handoff ────────────────────────────────────────────────────
-
 fn store_f32(a: &AtomicU32, v: f32) {
     a.store(v.to_bits(), Ordering::Relaxed);
 }
@@ -188,7 +186,6 @@ impl Params {
         self.running.load(Ordering::Relaxed)
     }
 
-    /// Output level for meters / animation.
     pub fn output_level(&self) -> f32 {
         load_f32(&self.level)
     }
@@ -206,8 +203,6 @@ impl Params {
         std::array::from_fn(|i| load_f32(&self.levels[i]))
     }
 }
-
-// ── DSP building blocks (allocation-free) ────────────────────────────────
 
 /// xorshift32: fast, deterministic noise.
 #[derive(Clone, Copy)]
@@ -426,8 +421,6 @@ impl Bursts {
         (l, r)
     }
 }
-
-// ── Layers ───────────────────────────────────────────────────────────────
 
 /// Mediterranean waves: low-passed noise whose cutoff and level follow a
 /// swell envelope (slow rise, crash, long hissing recede), two staggered
@@ -786,8 +779,6 @@ fn soft_clip(x: f32) -> f32 {
     x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
 }
 
-// ── Persistence ──────────────────────────────────────────────────────────
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Saved {
     master: f32,
@@ -817,8 +808,6 @@ fn save(levels: [f32; LAYERS], master: f32) {
         }
     }
 }
-
-// ── Handle ───────────────────────────────────────────────────────────────
 
 /// The UI's handle: setters are lock-free; starting playback spawns the
 /// audio thread (which exits once paused and faded out).

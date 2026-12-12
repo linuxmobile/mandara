@@ -111,7 +111,6 @@ fn language_packs_download_verify_and_swap_in() {
     let (private, _) = mandara_delta::signing::sign::generate().unwrap();
     su::trust_keys_for_tests(vec![mandara_delta::signing::sign::public_key(&private).unwrap()]);
 
-    // ── Downloading and verifying, for an explicit version ─────────────────
     const V: &str = "0.3.0";
     let de_pack = mandara_i18n::compile(Lang::De, V, &catalog(Lang::De)).unwrap();
     // The French pack claims another version in its header, but its hashes
@@ -160,7 +159,6 @@ fn language_packs_download_verify_and_swap_in() {
     assert_eq!(langpacks::published(&base, V).unwrap_err(), mandara_services::offline::blocked());
     mandara_services::offline::set(false);
 
-    // ── A language switch in the running shell ─────────────────────────────
     // The running version's release publishes Arabic; using Arabic without
     // its pack falls back to English, downloads it in the background, and
     // swaps it in.
@@ -181,7 +179,6 @@ fn language_packs_download_verify_and_swap_in() {
     assert!(why.contains(running), "{why}");
     assert!(langpacks::describe(Lang::Ja, &langpacks::State::Failed(why)).is_some());
 
-    // ── An update to V ─────────────────────────────────────────────────────
     // Its packs land in V's folder before the restart; a pack that fails
     // (Persian, built for another version) is reported, not fatal. Old
     // folders go, the running version's stays for a rollback.

@@ -252,7 +252,6 @@ impl LockScreen {
         let pad = CARD_PAD * unit;
         let mut y = card_y + pad;
 
-        // The scalloped avatar.
         if avatar {
             let side = AVATAR * unit;
             let (ax, ay) = (cx - side / 2.0, y);

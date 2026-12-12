@@ -56,7 +56,6 @@ pub const CACHE_MIN_MIB: u32 = 64;
 pub const CACHE_MAX_MIB: u32 = 8192;
 pub const CACHE_DEFAULT_MIB: u32 = 1024;
 
-/// A screen edge.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ScreenEdge {
@@ -165,7 +164,6 @@ pub enum MinimizeTo {
     /// The Stash bar item.
     #[default]
     Bar,
-    /// The tray.
     Tray,
     Both,
 }
@@ -266,8 +264,6 @@ pub fn stash_enabled(cfg: &ShellConfig) -> bool {
     cfg.plugins.opted_in(STASH_PLUGIN_ID)
 }
 
-// ── Who uses an edge ─────────────────────────────────────────────────────
-
 /// The compositor, where an edge rule depends on it.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub struct EdgeContext {
@@ -335,7 +331,6 @@ pub struct EdgeUse {
     pub fixes: Vec<EdgeFix>,
 }
 
-/// The edge a bar position sits on.
 pub fn bar_edge(position: BarPosition) -> ScreenEdge {
     match position {
         BarPosition::Top => ScreenEdge::Top,
@@ -498,8 +493,6 @@ pub fn new_collisions(before: &ShellConfig, after: &ShellConfig, cx: EdgeContext
         })
         .collect()
 }
-
-// ── Geometry ─────────────────────────────────────────────────────────────
 
 /// An axis-aligned rectangle in layout coordinates, logical px.
 #[derive(Copy, Clone, Debug, PartialEq, Serialize)]

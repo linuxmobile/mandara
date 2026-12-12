@@ -52,8 +52,6 @@ pub fn forced_dry_run() -> bool {
     std::env::var(DRY_RUN_ENV).is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
-// ── Running commands ─────────────────────────────────────────────────────
-
 /// A finished command: exit code (None = killed by a signal) and output.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CmdOutput {
@@ -143,8 +141,6 @@ fn argv(words: &[&str]) -> Vec<String> {
     words.iter().map(|w| w.to_string()).collect()
 }
 
-// ── Environment ──────────────────────────────────────────────────────────
-
 /// Where to look and what to protect; tests build one on a temp `$HOME`.
 #[derive(Clone, Debug, Default)]
 pub struct Env {
@@ -222,8 +218,6 @@ fn is_protected_package(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     PROTECTED_PACKAGES.contains(&n.as_str()) || PROTECTED_PREFIXES.iter().any(|p| n.starts_with(p))
 }
-
-// ── The app ──────────────────────────────────────────────────────────────
 
 /// The parts of a desktop entry the uninstaller needs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -317,8 +311,6 @@ fn exec_words(exec: &str) -> Vec<String> {
     words.retain(|w| !(w.len() == 2 && w.starts_with('%')));
     words
 }
-
-// ── Sources ──────────────────────────────────────────────────────────────
 
 /// Who installed an app.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -639,8 +631,6 @@ pub fn parse_owner(source: Source, stdout: &str) -> Option<String> {
     (!name.is_empty() && !name.contains(char::is_whitespace)).then_some(name)
 }
 
-// ── Commands per source ──────────────────────────────────────────────────
-
 /// The removal argv (without `pkexec`).
 fn remove_argv(owner: &Owner, runner: &dyn Runner) -> Option<Vec<String>> {
     let pkg = owner.package.as_str();
@@ -797,8 +787,6 @@ fn flagged_essential(owner: &Owner, runner: &dyn Runner) -> bool {
     }
 }
 
-// ── Leftovers ────────────────────────────────────────────────────────────
-
 /// Where a leftover lives.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -944,8 +932,6 @@ pub fn disk_size(path: &Path) -> u64 {
     total
 }
 
-// ── Plan ─────────────────────────────────────────────────────────────────
-
 /// Everything removal would do, shown before anything happens.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Plan {
@@ -1052,8 +1038,6 @@ fn last_lines(out: &CmdOutput, n: usize) -> String {
     lines[lines.len().saturating_sub(n)..].join("\n")
 }
 
-// ── Execution ────────────────────────────────────────────────────────────
-
 /// What the user picked in the confirmation.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Choices {
@@ -1123,8 +1107,6 @@ pub fn execute(plan: &Plan, choices: &Choices, env: &Env, runner: &dyn Runner) -
     }
     Ok(outcome)
 }
-
-// ── Trash (freedesktop.org Trash spec 1.0) ───────────────────────────────
 
 /// Moves `path` to the Trash: `$XDG_DATA_HOME/Trash` when it's on the same
 /// drive, else `$topdir/.Trash-$uid`. Writes the `.trashinfo` first
@@ -1220,8 +1202,6 @@ pub fn percent_encode(path: &Path) -> String {
     out
 }
 
-// ── Convenience (Studio and `mandara msg apps …`) ───────────────────────
-
 /// Desktop ids of your default browser, file manager and terminal (from
 /// `mimeapps.list` and `[apps]`): uninstalling one needs a confirmation.
 pub fn default_app_ids(apps: &mandara_config::apps::AppsConfig, entries: &[mandara_config::apps::DesktopEntry]) -> Vec<String> {
@@ -1249,7 +1229,6 @@ pub fn env_for(apps: &mandara_config::apps::AppsConfig) -> Env {
     env
 }
 
-/// One app in the Installed list.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct InstalledApp {
     #[serde(flatten)]
@@ -1280,8 +1259,6 @@ pub fn installed(env: &Env, runner: &dyn Runner) -> Vec<InstalledApp> {
     out.sort_by_key(|a| a.app.name.to_lowercase());
     out
 }
-
-// ── Tests ────────────────────────────────────────────────────────────────
 
 #[cfg(test)]
 mod tests {
@@ -1494,7 +1471,6 @@ mod tests {
         // A dependent that is protected blocks.
         let mock = Mock::with(&["dpkg", "apt-get"]).reply(&format!("dpkg -S {path}"), CmdOutput::ok("gedit: /x\n")).reply("apt-get -s remove gedit", CmdOutput::ok("Remv gedit [1]\nRemv xdg-desktop-portal-gnome [1]\n"));
         assert!(!plan(&b, &env, &mock).can_uninstall());
-        // Mandara itself.
         let own = app("org.mandara.studio", "/usr/share/applications/org.mandara.studio.desktop", "Exec=mandara studio");
         assert!(!plan(&own, &env, &Mock::default()).can_uninstall());
     }
@@ -1630,7 +1606,6 @@ mod tests {
         assert_eq!(p.leftovers.iter().map(|l| l.path.clone()).collect::<Vec<_>>(), vec![leftover.clone()]);
         // A path outside the plan is refused.
         assert!(execute(&p, &Choices { purge: vec![env.home.join(".config/other")], ..Default::default() }, &env, &mock).is_err());
-        // Dry run: nothing moves.
         let out = execute(&p, &Choices { purge: vec![leftover.clone()], dry_run: true, ..Default::default() }, &env, &mock).unwrap();
         assert_eq!(out.would_trash, vec![entry.clone(), leftover.clone()]);
         assert!(entry.exists() && leftover.exists());

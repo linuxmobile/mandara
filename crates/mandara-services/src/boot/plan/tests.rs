@@ -106,7 +106,6 @@ fn refusals_are_clear_and_change_nothing() {
     assert!(build(&grub, &Request::MenuTheme { theme: Staged { name: "../evil".into(), ..theme.clone() }, gfxmode: None }, None).is_err());
     assert!(build(&grub, &Request::MenuTheme { theme: theme.clone(), gfxmode: Some("1920x1080; rm".into()) }, None).is_err());
     assert!(build(&grub, &Request::MenuTheme { theme: Staged { dir: "relative".into(), ..theme.clone() }, gfxmode: None }, None).is_err());
-    // A FreeBSD answer.
     assert!(build(&crate::boot::detect::Detection::unsupported(), &menu, None).unwrap_err().contains("FreeBSD"));
     // systemd-boot has nothing to theme.
     let (_d, det) = detect_in(|r| {
@@ -234,7 +233,6 @@ fn a_theme_gets_the_graphical_terminal_and_keeps_serial_output() {
     let theme_key = ("GRUB_THEME", Some("/boot/grub/themes/mandara-x/theme.txt"));
     // Arch's cloud image: GRUB_TERMINAL="serial console" with an input set.
     assert_eq!(keys("GRUB_TERMINAL_INPUT=console\nGRUB_TERMINAL=\"serial console\"\n"), k(&[theme_key, ("GRUB_TERMINAL", None), ("GRUB_TERMINAL_OUTPUT", Some("gfxterm serial"))]));
-    // A plain console terminal: the input keeps it.
     assert_eq!(keys("GRUB_TERMINAL=console\n"), k(&[theme_key, ("GRUB_TERMINAL", None), ("GRUB_TERMINAL_INPUT", Some("console")), ("GRUB_TERMINAL_OUTPUT", Some("gfxterm"))]));
     // Debian's cloud image already has gfxterm next to serial: untouched.
     assert_eq!(keys("GRUB_TERMINAL_OUTPUT=\"gfxterm serial\"\n"), k(&[theme_key]));

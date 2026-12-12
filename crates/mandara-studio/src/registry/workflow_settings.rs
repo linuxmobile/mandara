@@ -126,7 +126,6 @@ pub fn entries() -> Vec<Setting> {
         s(AiShellAgent, GENERAL, "/launcher/agent/enabled", tk("Enable natural language shell control"), tk("Type ! in the launcher to preview local shell commands"), Toggle),
         s(AiShellAgent, GENERAL, "/launcher/agent/engine", tk("Command compiler"), tk("FunctionGemma for a single action; Qwen for multilingual and compound requests"), Choice(&[("function-gemma", "FunctionGemma 270M"), ("qwen", "Qwen3 0.6B")])),
         s(AiShellAgent, GENERAL, "/launcher/agent/debounce_ms", tk("Typing delay"), tk("Wait briefly after typing before starting local inference"), slider(mandara_config::agent::DEBOUNCE_RANGE_MS.0 as f64, mandara_config::agent::DEBOUNCE_RANGE_MS.1 as f64, AGENT_DEBOUNCE_STEP_MS, " ms")),
-        // Launcher: providers.
         s(Launcher, PROVIDERS, "/launcher/providers/emoji/enabled", tk("Emoji"), tk("Find emoji by English or Arabic name; Enter copies"), Toggle),
         s(Launcher, PROVIDERS, "/launcher/providers/emoji/prefix", tk("Emoji prefix"), tk("Typed first to search only emoji"), Text { placeholder: ":" }),
         s(Launcher, PROVIDERS, "/launcher/providers/emoji/global", tk("Emoji in plain searches"), tk("Mix matching emoji into every search"), Toggle),
@@ -145,13 +144,11 @@ pub fn entries() -> Vec<Setting> {
         s(Launcher, PROVIDERS, "/launcher/providers/actions/enabled", tk("Actions & settings"), tk("Themes, session actions, plugins, Studio pages, commands and skills"), Toggle),
         s(Launcher, PROVIDERS, "/launcher/providers/actions/prefix", tk("Actions prefix"), tk("Typed first to list only actions and commands"), Text { placeholder: ">" }),
         s(Launcher, PROVIDERS, "/launcher/providers/actions/global", tk("Actions in plain searches"), tk("Off: plain searches list apps (and the providers above) only"), Toggle),
-        // Launcher: ranking.
         s(Launcher, RANKING, "/launcher/usage/track", tk("Remember what you open"), tk("Counted on this computer only (~/.local/state/mandara)"), Toggle),
         s(Launcher, RANKING, "/launcher/usage/sort", tk("Rank by use"), tk("Frequently and recently used results come first"), Toggle),
         s(Launcher, RANKING, "/launcher/usage/half_life_days", tk("Usage fades after"), tk("A launch counts half as much after this many days"), slider(1.0, 90.0, 1.0, " d")),
         s(Launcher, RANKING, "/launcher/usage/recent_count", tk("Recent apps"), tk("Recently used apps listed under the pinned ones before you type"), slider(0.0, 12.0, 1.0, "")),
         s(Launcher, RANKING, "/launcher/usage/reset", tk("Forget usage"), tk("Start ranking from scratch"), Command { button: tk("Reset"), args: &["launcher", "usage", "reset"] }),
-        // Launcher: look.
         s(Launcher, LOOK, "/launcher/look/position", tk("Placement"), tk("Float in the middle of the screen, or attach to the top or bottom edge (the bar's, when it's there) at the left, middle or right"), Choice(POSITIONS)),
         s(Launcher, LOOK, "/launcher/look/align_to_button", tk("Align to the launcher button"), tk("Attached at the bar's edge, in the zone holding the bar's launcher button: grow out of the button"), Toggle),
         s(Launcher, LOOK, "/launcher/look/search_position", tk("Search field"), tk("Above or below the results"), Choice(SEARCH_POSITIONS)),
@@ -263,14 +260,12 @@ pub fn entries() -> Vec<Setting> {
         s(WindowSwitcher, SWITCHER_LIST, "/switcher/all_outputs", tk("All displays"), tk("Off: only windows on the focused display"), Toggle),
         s(WindowSwitcher, SWITCHER_LIST, "/switcher/include_minimized", tk("Minimized windows"), tk("List minimized windows too (switching restores them)"), Toggle),
         s(WindowSwitcher, SWITCHER_LIST, "/switcher/group_by_app", tk("One entry per app"), tk("Only each app's most recent window"), Toggle),
-        // Screen time.
         s(WindowSwitcher, SCREEN_TIME, "/screen_time/track", tk("Record screen time"), tk("Which app has focus, per day; needs the Screen time plugin. Stays on this computer"), Toggle),
         s(WindowSwitcher, SCREEN_TIME, "/screen_time/idle_minutes", tk("Stop counting when idle"), tk("Minutes without input after which time no longer counts"), slider(1.0, 30.0, 1.0, " min")),
         s(WindowSwitcher, SCREEN_TIME, "/screen_time/retention_days", tk("Keep history"), tk("Days of screen time kept"), slider(7.0, 365.0, 1.0, " d")),
         s(WindowSwitcher, SCREEN_TIME, "/screen_time/daily_limit_min", tk("Daily reminder"), tk("A notification after this much screen time in a day (0 = off)"), slider(0.0, 720.0, 15.0, " min")),
         s(WindowSwitcher, SCREEN_TIME, "/screen_time/exclude", tk("Never record"), tk("App ids left out of screen time"), List { placeholder: "org.keepassxc.KeePassXC" }),
         s(WindowSwitcher, SCREEN_TIME, "/screen_time/reset", tk("Forget today"), tk("Clears today's screen time"), Command { button: tk("Reset today"), args: &["screentime", "reset", "today"] }),
-        // Clipboard history.
         s(Plugins, CLIPBOARD, "/clipboard/enabled", tk("Record history"), tk("Off pauses recording; the history stays"), Toggle),
         s(Plugins, CLIPBOARD, "/clipboard/max_entries", tk("History size"), tk("Entries kept (pinned ones don't count)"), slider(10.0, 1000.0, 10.0, "")),
         s(Plugins, CLIPBOARD, "/clipboard/max_pinned", tk("Pinned entries"), tk("Most pinned entries kept"), slider(0.0, 100.0, 1.0, "")),
@@ -291,7 +286,6 @@ pub fn entries() -> Vec<Setting> {
         s(Plugins, CLIPBOARD, "/clipboard/confirm_clear", tk("Confirm before clearing"), tk("“Clear all” asks once more"), Toggle),
         s(Plugins, CLIPBOARD, "/clipboard/click_action", tk("Click"), tk("What clicking an entry does"), Choice(CLICKS)),
         s(Plugins, CLIPBOARD, "/clipboard/image_command", tk("Image editor"), tk("Edit button on images; {path} is the image, e.g. swappy -f {path}"), Text { placeholder: "swappy -f {path}" }),
-        // Screenshot (plugin settings table).
         shot("/plugins/settings/screenshot/directory", tk("Folder"), tk("Where screenshots are saved (empty: Pictures/Screenshots)"), Text { placeholder: "~/Pictures/Screenshots" }, Value::from("")),
         shot("/plugins/settings/screenshot/filename", tk("File name"), tk("strftime pattern, e.g. Screenshot_%Y-%m-%d_%H-%M-%S"), Text { placeholder: "Screenshot_%Y-%m-%d_%H-%M-%S" }, Value::from("Screenshot_%Y-%m-%d_%H-%M-%S")),
         shot("/plugins/settings/screenshot/format", tk("Format"), tk("Saved files; the clipboard always gets PNG"), Choice(FORMATS), Value::from("png")),

@@ -83,8 +83,6 @@ pub mod defaults {
     pub const SKETCH_DRAW_RANGE: (f32, f32) = (0.2, 0.85);
 }
 
-// ── Date & time ──────────────────────────────────────────────────────────
-
 /// Clock and date formatting (`[datetime]`). Empty format strings mean
 /// "automatic" (derived from `general.clock_24h` and `bar.show_seconds`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -94,7 +92,6 @@ pub struct DateTimeConfig {
     pub bar_time_format: String,
     /// strftime pattern for the bar date, e.g. `%a %-d %b`.
     pub bar_date_format: String,
-    /// Show the date next to the time in the bar.
     pub bar_show_date: bool,
     /// strftime pattern for the lock screen clock.
     pub lock_time_format: String,
@@ -204,8 +201,6 @@ impl Weekend {
     }
 }
 
-// ── Calendar ─────────────────────────────────────────────────────────────
-
 /// One calendar: an `https://` / `webcal://` ICS subscription or a local
 /// `.ics` file (`~` allowed).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -254,8 +249,6 @@ impl Default for CalendarConfig {
     }
 }
 
-// ── Location & weather ───────────────────────────────────────────────────
-
 /// How the shared location is found.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -293,7 +286,6 @@ impl Default for LocationConfig {
     }
 }
 
-/// Wind speed unit override.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum WindUnit {
@@ -314,7 +306,6 @@ pub struct WeatherConfig {
     pub wind_unit: WindUnit,
     /// Place name next to the temperature in the bar.
     pub show_location_in_bar: bool,
-    /// Today's high / low in the bar chip.
     pub show_high_low_in_bar: bool,
 }
 
@@ -339,9 +330,6 @@ impl WindUnit {
     }
 }
 
-// ── Lock screen ──────────────────────────────────────────────────────────
-
-/// Lock screen clock typography.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum LockClockStyle {
@@ -541,8 +529,6 @@ impl Default for LockConfig {
     }
 }
 
-// ── Hot corners & screen corners ─────────────────────────────────────────
-
 /// What a hot corner does.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -559,7 +545,6 @@ pub enum CornerAction {
     Notifications,
     /// Wallpaper picker.
     Wallpapers,
-    /// Lock the session.
     Lock,
     /// Run `command` for this corner.
     Command,
@@ -705,8 +690,6 @@ impl ScreenCornersConfig {
         }
     }
 }
-
-// ── Interface style ──────────────────────────────────────────────────────
 
 /// Shell-wide interface style (`[style]`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -862,8 +845,6 @@ impl SliderDesign {
     }
 }
 
-// ── Bar extras ───────────────────────────────────────────────────────────
-
 /// When the bar hides itself.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -896,8 +877,6 @@ impl Default for BarAutoHide {
         Self { mode: AutoHideMode::Never, delay_ms: defaults::BAR_HIDE_DELAY_MS, reveal_on_workspace_switch: true }
     }
 }
-
-// ── Wallpaper extras ─────────────────────────────────────────────────────
 
 /// How a wallpaper fills its output.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

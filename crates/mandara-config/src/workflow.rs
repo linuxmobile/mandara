@@ -12,7 +12,6 @@ use serde::{Deserialize, Serialize};
 
 /// Default values of the workflow settings, in one place.
 pub mod defaults {
-    // ── Launcher ──
     /// Launcher width, logical px.
     pub const LAUNCHER_WIDTH_PX: f32 = 600.0;
     /// Bounds of the launcher width slider, logical px.
@@ -52,19 +51,16 @@ pub mod defaults {
     pub const PREFIX_FILES: &str = "~";
     pub const PREFIX_ACTIONS: &str = ">";
 
-    // ── Window switcher ──
     /// Width of one window preview, logical px.
     pub const SWITCHER_THUMB_W_PX: f32 = 236.0;
     /// Previews per row before the carousel wraps.
     pub const SWITCHER_MAX_COLUMNS: u32 = 6;
 
-    // ── Screen time ──
     /// Days of history kept.
     pub const SCREEN_TIME_RETENTION_DAYS: u32 = 90;
     /// Minutes without input after which time stops counting.
     pub const SCREEN_TIME_IDLE_MIN: u32 = 5;
 
-    // ── Clipboard ──
     pub const CLIPBOARD_MAX_ENTRIES: usize = 200;
     pub const CLIPBOARD_MAX_PINNED: usize = 25;
     /// Pinned entries listed at the top of the clipboard panel.
@@ -82,7 +78,6 @@ pub mod defaults {
     /// Apps whose copies are never recorded (password managers).
     pub const CLIPBOARD_EXCLUDED_APPS: &[&str] = &["org.keepassxc.KeePassXC", "keepassxc", "1password", "Bitwarden", "com.bitwarden.desktop", "org.gnome.World.Secrets"];
 
-    // ── Screenshot ──
     /// `strftime` pattern of saved screenshot names (no extension).
     pub const SCREENSHOT_FILENAME: &str = "Screenshot_%Y-%m-%d_%H-%M-%S";
     /// JPEG quality (WebP is lossless).
@@ -100,8 +95,6 @@ pub mod defaults {
     /// Bounds of [`SCREENSHOT_COUNTDOWN_S`].
     pub const SCREENSHOT_COUNTDOWN_RANGE_S: (u64, u64) = (1, 10);
 }
-
-// ── Launcher ─────────────────────────────────────────────────────────────
 
 /// One launcher search provider.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -449,8 +442,6 @@ fn clamp_or(v: f32, (lo, hi): (f32, f32), d: f32) -> f32 {
     if v.is_finite() { v.clamp(lo, hi) } else { d }
 }
 
-// ── Launcher looks ───────────────────────────────────────────────────────
-
 /// One ready-made launcher look: a named set of [`LauncherLook`] values
 /// applied together (Studio → Launcher → Launcher looks, `launcher look
 /// <id>`). Every value can still be changed on its own afterwards; the
@@ -619,14 +610,10 @@ pub struct AppOverride {
     pub running: Option<RunningApps>,
 }
 
-// ── Dock ─────────────────────────────────────────────────────────────────
-
 /// The dock moved to [`crate::dock`]; re-exported here for older paths.
 pub use crate::dock::{
     DOCK_PLUGIN_ID, DockAlignment, DockAutoHide, DockClickBehavior, DockConfig, DockDisplays, DockIndicator, DockPosition, DockSpringFeel, DockStack, StackDisplay, StackSort, StackView,
 };
-
-// ── Window switcher ──────────────────────────────────────────────────────
 
 /// Look of the Alt-Tab switcher.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -683,8 +670,6 @@ impl Default for SwitcherConfig {
     }
 }
 
-// ── Screen time ──────────────────────────────────────────────────────────
-
 /// Screen time / digital wellbeing (the built-in `screen-time` plugin).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -715,8 +700,6 @@ impl Default for ScreenTimeConfig {
         }
     }
 }
-
-// ── Clipboard ────────────────────────────────────────────────────────────
 
 /// What clicking a clipboard-history entry does.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -808,8 +791,6 @@ impl Default for ClipboardConfig {
     }
 }
 
-// ── Screenshot ───────────────────────────────────────────────────────────
-
 /// File format of saved screenshots.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -817,7 +798,6 @@ pub enum ShotFormat {
     #[default]
     Png,
     Jpeg,
-    /// Lossless WebP.
     Webp,
 }
 

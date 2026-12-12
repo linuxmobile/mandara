@@ -13,7 +13,6 @@ fn corniche() -> &'static LookDef {
     looks::find("corniche-dusk").unwrap()
 }
 
-/// Applied fresh, no Look reads as customized.
 #[test]
 fn a_freshly_applied_look_is_not_customized() {
     for look in &looks::LOOKS {

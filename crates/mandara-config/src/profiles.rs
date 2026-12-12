@@ -45,7 +45,6 @@ impl ProfileScope {
     }
 }
 
-/// A saved profile.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Profile {
     pub name: String,
@@ -375,8 +374,6 @@ pub fn sections() -> Vec<String> {
     to_table(&ShellConfig::default()).map(|t| t.keys().cloned().collect()).unwrap_or_default()
 }
 
-// ── Export / import ─────────────────────────────────────────────────────────
-
 /// `a` minus every value equal to `b`'s (recursively through tables).
 fn diff(a: &Table, b: &Table) -> Table {
     let mut out = Table::new();
@@ -433,7 +430,6 @@ pub fn redact(t: &mut Table) {
     }
 }
 
-/// Export options.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub struct ExportOptions {
     /// Only values that differ from the defaults (a short, portable file).

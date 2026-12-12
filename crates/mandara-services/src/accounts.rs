@@ -454,8 +454,6 @@ pub fn demote_guard(target: &UserAccount, users: &[UserAccount]) -> std::result:
     if target.is_admin() && admins_other_than(users, target.uid) == 0 { Err(Guard::LastAdmin) } else { Ok(()) }
 }
 
-// ───────────────────────────── D-Bus backend ─────────────────────────────
-
 /// AccountsService over the system bus.
 pub struct DbusAccounts {
     conn: zbus::Connection,
@@ -682,8 +680,6 @@ pub fn system_accounts_from_passwd(passwd: &str, uid_min: u64) -> Vec<UserAccoun
         .collect()
 }
 
-// ───────────────────────────── watching ─────────────────────────────
-
 /// Calls `on_change` whenever AccountsService reports `UserAdded`,
 /// `UserDeleted`, a user's `Changed` or a property change; stops once
 /// `on_change` returns `false` (checked on the next signal).
@@ -709,8 +705,6 @@ pub fn watch(on_change: impl Fn() -> bool + Send + 'static) {
         }
     });
 }
-
-// ───────────────────────────── avatar lookup ─────────────────────────────
 
 /// The user's AccountsService `IconFile`, when set and readable — the same
 /// photo GNOME / KDE / Studio show. A short, read-only system-bus query;

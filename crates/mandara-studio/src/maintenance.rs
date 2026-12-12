@@ -494,8 +494,6 @@ fn write_config_in(roots: &Roots, cfg: &mandara_config::ShellConfig) -> Result<(
     mandara_config::store::replace_file(&roots.config_file(), cfg).map_err(|e| format!("{e:#}"))
 }
 
-// ── Backups & factory reset ───────────────────────────────────────────────
-
 pub fn backups_dir() -> PathBuf {
     Roots::user().backups()
 }

@@ -699,7 +699,6 @@ pub struct OutputRule {
     pub y: Option<i32>,
 }
 
-/// Niri scrollable-tiling options.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct NiriOptions {
@@ -709,7 +708,6 @@ pub struct NiriOptions {
     pub preset_column_widths: Vec<f32>,
     /// `never`, `always` or `on-overflow`.
     pub center_focused_column: Option<String>,
-    /// Center a lone column on its output.
     pub always_center_single_column: Option<bool>,
     pub outputs: Vec<OutputRule>,
 }

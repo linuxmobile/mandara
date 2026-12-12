@@ -54,8 +54,6 @@ const FIRE_LOG_CAP: usize = 32;
 /// (headless tests; every other action runs as usual).
 pub const DRY_RUN_ENV: &str = "MANDARA_HOT_CORNERS_DRY_RUN";
 
-// ── The gate: pure dwell / re-arm rules ──────────────────────────────────
-
 /// Where one corner stands.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub enum Phase {
@@ -207,8 +205,6 @@ impl CornerGate {
     }
 }
 
-// ── Geometry ─────────────────────────────────────────────────────────────
-
 /// Top-left origin of a `size`² square in `corner` of a `w × h` surface.
 pub fn corner_origin(corner: ScreenCorner, size: f32, (w, h): (f32, f32)) -> (f32, f32) {
     match corner {
@@ -269,8 +265,6 @@ pub fn corner_allowed(cfg: &ShellConfig, corner: ScreenCorner, fullscreen: bool)
 pub fn hot_size(cfg: &ShellConfig) -> f32 {
     cfg.hot_corners.size.clamp(MIN_HOT_SIZE_PX, MAX_HOT_SIZE_PX)
 }
-
-// ── Actions ──────────────────────────────────────────────────────────────
 
 /// One fire, for `hotcorners status`.
 #[derive(Clone, Debug)]
@@ -382,8 +376,6 @@ pub fn run(action: CornerAction, command: &str, cx: &mut App) {
         }
     }
 }
-
-// ── The shell surface's corners ──────────────────────────────────────────
 
 fn request_lock(lock: impl FnOnce() -> Result<bool, String> + Send + 'static) {
     mandara_services::runtime::spawn("corner-lock", async move {
@@ -548,8 +540,6 @@ impl HotCorners {
         out
     }
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 fn corner_arg() -> ArgSpec {
     ArgSpec::required("corner", ArgKind::Enum, mandara_i18n::tk("which corner")).choices(&["top-left", "top-right", "bottom-left", "bottom-right"])

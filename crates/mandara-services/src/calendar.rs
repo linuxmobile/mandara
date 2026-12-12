@@ -31,7 +31,6 @@ const S_PER_WEEK: i64 = 7 * S_PER_DAY;
 pub enum When {
     /// A whole day (`VALUE=DATE`); ends are exclusive.
     Date(NaiveDate),
-    /// An absolute instant.
     Instant(DateTime<Utc>),
 }
 
@@ -127,8 +126,6 @@ pub struct Occurrence {
     /// Index of the calendar source it came from.
     pub source: usize,
 }
-
-// ── Parsing ──────────────────────────────────────────────────────────────
 
 /// Unfolds RFC 5545 content lines (a line starting with a space or tab
 /// continues the previous one).
@@ -385,8 +382,6 @@ impl EventBuilder {
     }
 }
 
-// ── Recurrence expansion ─────────────────────────────────────────────────
-
 fn duration_between(a: When, b: When) -> chrono::Duration {
     b.local().signed_duration_since(a.local())
 }
@@ -576,8 +571,6 @@ pub fn due_reminders(occ: &[Occurrence], after: DateTime<Local>, until: DateTime
     }
     out
 }
-
-// ── Loading ──────────────────────────────────────────────────────────────
 
 /// Where a fetched subscription is cached.
 fn cache_path(url: &str) -> PathBuf {

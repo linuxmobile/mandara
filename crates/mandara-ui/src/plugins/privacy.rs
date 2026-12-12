@@ -25,7 +25,6 @@ use crate::kit::{ellipsize, reveal, text, tokens};
 
 pub const ID: &str = "privacy";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one hero for the overall state, and coral kept for what
@@ -92,7 +91,6 @@ const APP_NAME_MAX_CHARS: usize = 28;
 /// The process id's label prefix (`PID 1234`).
 const PID_PREFIX: &str = "PID ";
 
-// ── Bar ──────────────────────────────────────────────────────────────────
 //
 // The bar chip only appears while something is in use: device glyphs and
 // the live dot.
@@ -111,8 +109,6 @@ const DOT_GLOW_ALPHA: f32 = 0.6;
 fn categories(st: &PrivacyState) -> [(&'static str, &'static str, &[AppUse]); 3] {
     [("mic", t("Microphone"), &st.microphone), ("camera", t("Camera"), &st.camera), ("monitor", t("Screen sharing"), &st.screen_share)]
 }
-
-// ── Shared parts ─────────────────────────────────────────────────────────
 
 /// A tonal card: the shared card designs (corners, elevation, grain) over a
 /// flat palette fill.
@@ -133,8 +129,6 @@ fn seat(glyph: &'static str, side: f32, fill: Color, ink: Color) -> Div {
         .justify_center()
         .child(icon(glyph, side * SEAT_GLYPH_SHARE, ink))
 }
-
-// ── Panel ────────────────────────────────────────────────────────────────
 
 /// The panel's header: a glyph seat in the one strong tone, the title and
 /// the supporting line.
@@ -348,8 +342,6 @@ fn card_h(st: &PrivacyState) -> f32 {
 fn panel_h(st: &PrivacyState) -> f32 {
     PAD * 2.0 + HEADER_H + GAP + hero_h(hero_hint(st)) + GAP + card_h(st)
 }
-
-// ── Registration ─────────────────────────────────────────────────────────
 
 pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, tk("Privacy"), tk("Shows when apps use your microphone, camera or screen"), Some(Zone::Right)).opt_in(), |window, cx, panel_cx| {

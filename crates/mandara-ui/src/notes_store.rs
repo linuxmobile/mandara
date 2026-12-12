@@ -104,7 +104,6 @@ struct IndexRef<'a> {
     next_id: u64,
 }
 
-/// One note.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Note {
     pub id: u64,

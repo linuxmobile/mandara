@@ -515,8 +515,6 @@ pub fn describe_list(d: &Detection) -> String {
     s
 }
 
-// ── greetd config editing ────────────────────────────────────────────────
-
 /// A TOML basic string for `s`.
 fn toml_string(s: &str) -> String {
     toml::Value::String(s.to_string()).to_string()
@@ -640,8 +638,6 @@ pub fn validate_greetd_rewrite(old: Option<&str>, new: &str, command: &str) -> R
     }
     Ok(())
 }
-
-// ── Switching ────────────────────────────────────────────────────────────
 
 /// Runs the service commands (`systemctl enable/disable …`).
 pub trait Runner {
@@ -1016,8 +1012,6 @@ pub(crate) fn write_atomic(path: &Path, contents: &str) -> Result<(), String> {
     std::fs::write(&tmp, contents).map_err(|e| format!("{}: {e}", tmp.display()))?;
     std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
 }
-
-// ── Backups ──────────────────────────────────────────────────────────────
 
 /// One file in a backup.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]

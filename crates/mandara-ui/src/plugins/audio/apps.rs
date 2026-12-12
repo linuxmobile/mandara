@@ -335,8 +335,6 @@ impl Presence {
     }
 }
 
-// ── Rows ─────────────────────────────────────────────────────────────────
-
 /// App row geometry: the row's own padding, head (icon seat, name, title,
 /// percent, mute), the gap above the slider, the slider (the output
 /// card's), and the icon seat.
@@ -499,7 +497,6 @@ fn toggle_mute(tap: &Rc<RefCell<AppsTap>>, key: &str, indices: Vec<u32>, mute: b
     }
 }
 
-/// The mute pill of a row.
 pub(super) fn mute_pill(g: &AppGroup, rc: &RowCx<'_>) -> AnyElement {
     let muted = rc.tap.borrow().muted(g);
     let (tap, key, indices) = (rc.tap.clone(), g.key.clone(), g.indices.clone());

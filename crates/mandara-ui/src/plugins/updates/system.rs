@@ -35,8 +35,6 @@ use crate::fonts::tabular_nums;
 use crate::icons::icon;
 use crate::kit::text;
 
-// ── Geometry (px) ────────────────────────────────────────────────────────
-
 const CARD_PAD_PX: f32 = 14.0;
 const CARD_GAP_PX: f32 = 10.0;
 const TITLE_ROW_H: f32 = 44.0;
@@ -281,8 +279,6 @@ fn phase_icon(phase: Phase) -> &'static str {
     }
 }
 
-// ── Pieces ───────────────────────────────────────────────────────────────
-
 /// A glyph on its tonal seat (the job, setup and comparison cards).
 fn disc(icon_name: &'static str, tint: Color, palette: &MandaraPalette) -> AnyElement {
     seat(icon_name, ICON_DISC_PX, palette.surface_container_high, tint).into_any_element()
@@ -362,8 +358,6 @@ fn signed_size(bytes: i64) -> String {
         mandara_services::app_install::human_bytes(bytes.unsigned_abs())
     )
 }
-
-// ── The job card ─────────────────────────────────────────────────────────
 
 /// The card of the current job and its height; `None` without a job.
 pub(super) fn job_card(
@@ -873,8 +867,6 @@ fn finished_card(
     (el, h)
 }
 
-// ── NixOS ────────────────────────────────────────────────────────────────
-
 /// What the NixOS view shows (loaded off the UI thread while a panel is
 /// open; freed when the last one closes, except the user's choices).
 #[derive(Default)]
@@ -1105,7 +1097,6 @@ pub(super) fn nix_view(
         out.push(el);
     };
 
-    // ── Setup ────────────────────────────────────────────────────────────
     let current = gens.iter().find(|g| g.current);
     let booted = gens.iter().find(|g| g.booted);
     let (setup_title, setup_icon) = match &setup {
@@ -1175,7 +1166,6 @@ pub(super) fn nix_view(
         .into_any_element();
     push(setup_card, SETUP_H, &mut out, &mut h);
 
-    // ── Modes and update ─────────────────────────────────────────────────
     // A connected pill group: the chosen mode fills its segment.
     let modes = div()
         .h(px(MODES_H - MODE_GROUP_PAD_PX))
@@ -1281,7 +1271,6 @@ pub(super) fn nix_view(
         }
     }
 
-    // ── Confirmation ─────────────────────────────────────────────────────
     let now = chrono::Utc::now().timestamp();
     let deletes = nixos::to_delete(&gens, Cleanup::KeepLatest(keep), now).len();
     if let Some(action) = confirm {
@@ -1334,7 +1323,6 @@ pub(super) fn nix_view(
         push(bar, CONFIRM_H, &mut out, &mut h);
     }
 
-    // ── Generations ──────────────────────────────────────────────────────
     let mrb = m.clone();
     let rollback = pill_button(
         "nix-rollback",
@@ -1396,13 +1384,11 @@ pub(super) fn nix_view(
         push(list, list_h, &mut out, &mut h);
     }
 
-    // ── Comparison ───────────────────────────────────────────────────────
     if diff_loading || diff.is_some() {
         let (el, dh) = diff_card(diff.as_ref(), diff_loading, card_r, palette);
         push(el, dh, &mut out, &mut h);
     }
 
-    // ── Clean up ─────────────────────────────────────────────────────────
     let (minus, plus, clean) = (m.clone(), m.clone(), m.clone());
     let stepper = |id: &'static str, glyph: &'static str, mm: Shared, delta: i32| {
         crate::kit::icon_button(
@@ -1475,7 +1461,6 @@ pub(super) fn nix_view(
         .into_any_element();
     push(clean_row, CLEAN_H, &mut out, &mut h);
 
-    // ── Home Manager ─────────────────────────────────────────────────────
     if !home.is_empty() {
         push(
             section(t("Home Manager"), palette, None).into_any_element(),

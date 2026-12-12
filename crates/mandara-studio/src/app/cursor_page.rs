@@ -670,7 +670,6 @@ impl StudioView {
         let amount = g::lift(&card_id, cx);
         let hovered = st(cx).hovered.as_deref() == Some(variant.theme);
 
-        // The preview strip.
         let strip_bg = if is_installed(variant) { backdrop(p, Some(tint)) } else { backdrop(p, None) };
         let strip = if is_installed(variant) {
             Self::cursor_strip(variant.theme, hovered, p, cx)

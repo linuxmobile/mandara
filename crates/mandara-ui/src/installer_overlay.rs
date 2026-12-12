@@ -991,7 +991,6 @@ impl InstallerOverlay {
         let Some(plan) = j.plan.clone() else { return div().into_any_element() };
         let i = &plan.inspection;
         let family = i.family();
-        // ── Hero ──
         let mut byline: Vec<String> = Vec::new();
         if !i.version.is_empty() {
             byline.push(tf("Version {version}", &[("version", &i.version)]));
@@ -1035,7 +1034,6 @@ impl InstallerOverlay {
         for w in &plan.warnings {
             body.push(notice("alert", t("Heads up"), w, p.warning_amber, p));
         }
-        // ── Screenshots ──
         if !i.screenshots.is_empty() {
             let shots: Vec<AnyElement> = i
                 .screenshots
@@ -1051,11 +1049,9 @@ impl InstallerOverlay {
             body.push(description(&i.description, p));
         }
         if plan.can_install() {
-            // ── Duplicate ──
             if let Some(d) = &plan.duplicate {
                 body.push(self.duplicate_choice(id, d.same_version, &d.version, &i.version, j.choices.on_duplicate, p, cx));
             }
-            // ── Where, command, password ──
             let mut info: Vec<AnyElement> = Vec::new();
             let user_flatpak = family == Family::Flatpak && plan.rootless;
             let (glyph, place) = match (&plan.target, family) {
@@ -1072,7 +1068,6 @@ impl InstallerOverlay {
                 info.push(info_row("lock", t("Needs your password"), Some(t("You'll be asked once, by the system, before anything changes").to_string()), p.warning_amber, None, p).into_any_element());
             }
             body.push(rows(info, p));
-            // ── Flatpak permissions ──
             if family == Family::Flatpak {
                 body.push(section_title(t("Permissions"), p));
                 let perms = i.flatpak.as_ref().and_then(|x| x.permissions.as_ref());
@@ -1083,7 +1078,6 @@ impl InstallerOverlay {
                 };
                 body.push(rows(list, p));
             }
-            // ── Native dependencies ──
             if let Some(native) = &plan.native {
                 let pkg = &native.package;
                 // What the package manager adds, else what the package declares.
@@ -1104,7 +1098,6 @@ impl InstallerOverlay {
                 }
             }
         }
-        // ── Actions ──
         let can = plan.can_install();
         let primary_label = match (&plan.duplicate, j.choices.on_duplicate) {
             (Some(d), OnDuplicate::Update | OnDuplicate::Reinstall) if d.same_version => t("Reinstall"),
@@ -1584,8 +1577,6 @@ fn sheet_frame(id: &'static str, body: Vec<AnyElement>, actions: AnyElement) -> 
         .child(div().px(px(CARD_PAD_PX)).pb(px(CARD_PAD_PX)).child(actions))
         .into_any_element()
 }
-
-// ── Drop target ──────────────────────────────────────────────────────────
 
 thread_local! {
     /// The last drag checked: paths → installable (drag_over runs per frame).

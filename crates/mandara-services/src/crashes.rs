@@ -24,7 +24,6 @@ pub const MICROS_PER_SEC: u64 = 1_000_000;
 const CORE_PATTERN: &str = "/proc/sys/kernel/core_pattern";
 const STATE_FILE: &str = "crashes.json";
 
-/// One crash.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Crash {
     /// Microseconds since the epoch.

@@ -49,7 +49,6 @@ use crate::plugins::panel_fx::{
 use crate::style::ClipRounded as _;
 use crate::widgets::clock as fmt;
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped content
 // without dividers, one strong tone (the date tile) and the time as the
@@ -147,8 +146,6 @@ const BADGE_PAD_PX: f32 = 8.0;
 const BADGE_TEXT_PX: f32 = 10.5;
 const BADGE_DOT_PX: f32 = 4.0;
 
-// ── Motion & input ───────────────────────────────────────────────────────
-
 /// The month slide: a soft, barely-underdamped spring, the distance a month
 /// travels, how much it fades on the way and when it rests.
 const SLIDE: SpringConfig = SpringConfig::new(240.0, 28.0, 1.0);
@@ -191,8 +188,6 @@ impl OpenWatch {
         true
     }
 }
-
-// ── Navigation state ─────────────────────────────────────────────────────
 
 /// What the calendar shows, shared by every display's panel and by the
 /// `calendar goto` command.
@@ -354,8 +349,6 @@ fn key(e: &KeyDownEvent, cx: &mut App) -> bool {
     }
     true
 }
-
-// ── Cached labels ────────────────────────────────────────────────────────
 
 /// Display options read once per frame.
 #[derive(Clone, Copy, PartialEq)]
@@ -628,9 +621,6 @@ struct Cache {
     agenda: Agenda,
 }
 
-// ── View ─────────────────────────────────────────────────────────────────
-
-/// The month card's height.
 fn month_height() -> f32 {
     CARD_PAD_PX * 2.0 + TITLE_ROW_PX + HEAD_GAP_PX + WEEKDAY_ROW_PX + GRID_WEEKS as f32 * DISC_H_PX + (GRID_WEEKS - 1) as f32 * WEEK_GAP_PX
 }

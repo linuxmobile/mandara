@@ -180,8 +180,6 @@ impl Symbol {
     }
 }
 
-// ── Shape sequence ──────────────────────────────────────────────────────
-
 /// SplitMix64: a well-mixed 64-bit step.
 fn mix(mut x: u64) -> u64 {
     x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -196,7 +194,6 @@ pub fn next_seed(seed: u64) -> u64 {
     mix(seed)
 }
 
-/// A seed for a new screen, from the clock.
 pub fn seed_from_clock() -> u64 {
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1);
     mix(nanos ^ u64::from(std::process::id()))
@@ -251,8 +248,6 @@ pub fn distinct_symbol_at(seed: u64, ix: usize) -> Symbol {
     Symbol::NON_CIRCLE[order[ix % n] as usize]
 }
 
-// ── Layout ──────────────────────────────────────────────────────────────
-
 /// The masked row of a password field: a fixed box per symbol at a fixed
 /// advance, both whole device pixels.
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -303,8 +298,6 @@ impl Row {
         self.offset(ix, n).map(|o| if rtl { left + width - o - self.size } else { left + o })
     }
 }
-
-// ── Motion ──────────────────────────────────────────────────────────────
 
 /// Scale and opacity of a symbol `age` after it was typed.
 pub fn appear(age: Duration, animate: bool) -> (f32, f32) {
@@ -466,8 +459,6 @@ impl Fades {
         self.live(now, animate).next().is_some()
     }
 }
-
-// ── Geometry ────────────────────────────────────────────────────────────
 
 /// A corner: position and rounding radius (in the shape's own units).
 type Corner = (f32, f32, f32);

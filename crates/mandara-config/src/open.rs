@@ -81,8 +81,6 @@ pub fn mimeapps_chain(desktops: &[String], data_dirs: &[PathBuf]) -> Vec<PathBuf
     out
 }
 
-// ── MIME types ──────────────────────────────────────────────────────────────
-
 /// The type of a folder.
 pub const DIRECTORY: &str = "inode/directory";
 /// Files without a known type that hold text.
@@ -241,8 +239,6 @@ pub fn type_and_parents_in(mime_dirs: &[PathBuf], mime: &str) -> Vec<String> {
     out
 }
 
-// ── Apps for a type ─────────────────────────────────────────────────────────
-
 /// An app that opens things: a desktop entry, or a bare command from
 /// Studio → Applications.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -398,8 +394,6 @@ pub fn file_manager(env: &OpenEnv, configured: &str, on_path: impl Fn(&str) -> b
     handler_for_types(env, &[DIRECTORY.to_string()]).or_else(|| FILE_MANAGER_CANDIDATES.iter().find(|c| on_path(c)).map(|c| Handler::command(c)))
 }
 
-// ── The Trash ───────────────────────────────────────────────────────────────
-
 /// How a file manager is pointed at the Trash.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum TrashTarget {
@@ -454,8 +448,6 @@ pub fn ensure_trash_files(dir: &Path) -> std::io::Result<()> {
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)
 }
 
-// ── The decision ────────────────────────────────────────────────────────────
-
 /// What an app is handed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OpenTarget {
@@ -475,9 +467,7 @@ pub struct OpenPlan {
 /// Why nothing can be opened.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OpenError {
-    /// No app opens this type.
     NoApp { mime: String },
-    /// No file manager is set or installed.
     NoFileManager,
 }
 

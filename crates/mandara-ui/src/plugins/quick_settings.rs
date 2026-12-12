@@ -51,8 +51,6 @@ const SOFTWARE_TICK_W_PX: f32 = 2.0;
 const BAR_ICON_PX: f32 = 15.0;
 const BAR_GAP_PX: f32 = 5.0;
 
-// ── Material 3 Expressive layout ─────────────────────────────────────────
-
 /// Radius of the sidebar card, its outermost container.
 const CARD_RADIUS_PX: f32 = 20.0;
 /// Radius of a block nested in the card: a toggle tile, the brightness card.
@@ -110,8 +108,6 @@ pub fn set_keep_awake(on: bool, cx: &mut App) -> Result<bool, String> {
     cx.refresh_windows();
     Ok(on)
 }
-
-// ── Controls ─────────────────────────────────────────────────────────────
 
 /// How a quick toggle reads: what its fill, seat and state word say.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

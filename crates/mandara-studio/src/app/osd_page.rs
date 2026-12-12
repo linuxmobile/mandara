@@ -20,8 +20,6 @@ use super::StudioView;
 use crate::registry::{self, Section};
 use crate::tokens::*;
 
-// ── The hero preview ──────────────────────────────────────────────────
-
 /// The hero's inner padding: a tonal card, generously inset.
 const HERO_PAD_PX: f32 = SPACE_20_PX;
 /// The preview pill's width at 1× (the shell's OSD is about 300 px).

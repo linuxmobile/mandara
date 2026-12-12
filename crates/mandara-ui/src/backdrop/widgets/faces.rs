@@ -97,8 +97,6 @@ pub fn moon(c: (f32, f32), r: f32, phase: f32, lit: InkRole) -> Vec<Mark> {
     marks
 }
 
-// ── Shape ────────────────────────────────────────────────────────────────
-
 /// The time centred in one filled expressive shape, the date under
 /// it. The shape stays in one orientation and the hero time shrinks
 /// to fit inside it, so the time never spills over a lobe. Automatic
@@ -129,8 +127,6 @@ pub fn shape_face(c: &ClockWidget, s: &ClockStrings, k: f32, m: &mut dyn Measure
     }
     marks
 }
-
-// ── Dot matrix ───────────────────────────────────────────────────────────
 
 /// 5 × 7 dot-matrix digits, row by row, `1` lit.
 fn dot_glyph(ch: char) -> Option<&'static [&'static str]> {
@@ -192,8 +188,6 @@ pub fn matrix_face(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, m: &mu
     marks
 }
 
-// ── Boxes ────────────────────────────────────────────────────────────────
-
 /// Each digit in its own connected tile, an AM / PM pair of chips under
 /// them. The hour pair and the minute pair are each one grouped shape:
 /// big expressive corners on the pair's outside, small corners between
@@ -245,8 +239,6 @@ pub fn boxes_face(c: &ClockWidget, s: &ClockStrings, k: f32, m: &mut dyn Measure
     marks
 }
 
-// ── HUD ──────────────────────────────────────────────────────────────────
-
 /// Heavy slanted time, then a slanted column: the part of the day, the
 /// weekday, the date, and the moon.
 pub fn hud_face(c: &ClockWidget, s: &ClockStrings, k: f32, rtl: bool, m: &mut dyn Measure) -> Vec<Mark> {
@@ -293,8 +285,6 @@ pub fn hud_face(c: &ClockWidget, s: &ClockStrings, k: f32, rtl: bool, m: &mut dy
     }
     marks
 }
-
-// ── Analog dials ─────────────────────────────────────────────────────────
 
 /// A hand from the centre: a rounded line, or a blade (filled or outlined).
 fn hand(c: (f32, f32), turn: f32, reach: f32, width: f32, style: HandStyle, ink: InkRole) -> Mark {
@@ -569,8 +559,6 @@ fn dial_marks(c: &ClockWidget, o: &AnalogOptions, s: &ClockStrings, k: f32, cent
     }
     marks
 }
-
-// ── Numerals ─────────────────────────────────────────────────────────────
 
 /// Analog hands over the hour and the minute written as giant numerals:
 /// the numerals are the hero (their strength is the face's own setting),

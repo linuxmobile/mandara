@@ -60,7 +60,6 @@ pub mod metrics {
 const SECS_PER_MIN: u64 = 60;
 const SECS_PER_HOUR: u64 = 3600;
 
-/// Text sizes.
 pub mod text {
     /// A quick-toggle tile's detail line (an SSID, a device): a touch
     /// smaller than a label, so more of it fits before it ellipsizes.

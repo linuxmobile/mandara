@@ -42,7 +42,6 @@ use crate::state::{config, open_studio_at, update_config};
 
 pub const ID: &str = mandara_config::upgrade::CURSORS_ID;
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one strong tone (the selected theme) and a hero for the
@@ -116,8 +115,6 @@ const PILL_H: f32 = 28.0;
 const PILL_PAD_X: f32 = tokens::MD;
 const PILL_ICON: f32 = 13.0;
 
-// ── Previews and reading ─────────────────────────────────────────────────
-
 /// Previews are decoded for screens up to this density (sharp at 1.5× and
 /// 2× without decoding per window scale).
 const PREVIEW_DENSITY: f32 = 2.0;
@@ -141,8 +138,6 @@ const SEAT_MIN_CONTRAST: f32 = 2.2;
 const SEAT_LEAN: f32 = 0.5;
 /// The supporting line of a selected row, over the strong tone.
 const SECONDARY_TEXT_ALPHA: f32 = alpha::SECONDARY_TEXT;
-
-// ── State ────────────────────────────────────────────────────────────────
 
 /// One installed cursor theme.
 #[derive(Clone)]
@@ -201,8 +196,6 @@ thread_local! {
 fn live() -> Rc<RefCell<Live>> {
     LIVE.with(|l| l.clone())
 }
-
-// ── Pure helpers ────────────────────────────────────────────────────────
 
 /// The size shown: the configured one, else the compositor's default,
 /// clamped to what the emitters accept.
@@ -456,8 +449,6 @@ fn retry(cx: &mut App) {
         .clone();
     apply(theme, None, cx);
 }
-
-// ── Panel ────────────────────────────────────────────────────────────────
 
 /// A tonal card: a flat palette fill with the shared specular rim.
 fn tonal(fill: Color, palette: &MandaraPalette) -> Div {
@@ -1014,8 +1005,6 @@ fn panel(
         )
         .into_any_element()
 }
-
-// ── Registration ─────────────────────────────────────────────────────────
 
 pub fn register(r: &mut PluginRegistry) {
     r.register(

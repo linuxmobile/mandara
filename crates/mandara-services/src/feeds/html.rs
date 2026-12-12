@@ -307,8 +307,6 @@ impl Skip {
     }
 }
 
-// ── Reader blocks ────────────────────────────────────────────────────────
-
 /// Inline style bits of a [`Mark`].
 pub const BOLD: u8 = 1;
 pub const ITALIC: u8 = 2;

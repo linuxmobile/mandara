@@ -33,8 +33,6 @@ pub fn missing_features(wanted: &[String]) -> Vec<&str> {
     wanted.iter().map(String::as_str).filter(|f| !FEATURES.contains(f)).collect()
 }
 
-// ── Limits ───────────────────────────────────────────────────────────────
-
 /// Most nodes one view may have; a larger view is refused, not truncated.
 pub const MAX_VIEW_NODES: usize = 2048;
 /// Most bytes of text one view may carry (every string in it together).
@@ -71,8 +69,6 @@ pub const MAX_SERVED_OPERATIONS: usize = 16;
 pub const LAUNCHER_BUDGET: Duration = Duration::from_millis(30);
 /// Longest outlet, provider, capability and operation names.
 pub const MAX_NAME_LEN: usize = 64;
-
-// ── Capabilities ─────────────────────────────────────────────────────────
 
 /// Authority over something outside the plugin. Parsed from the strings in
 /// plugin.toml's `permissions` and in broker requests.
@@ -339,16 +335,12 @@ pub const TIMER_MIN_MS: u64 = 5000;
 pub const TIMER_MAX_MS: u64 = 86_400_000;
 pub const TIMER_EVERY_MIN_MS: u64 = 60_000;
 
-// ── Private storage ──────────────────────────────────────────────────────
-
 /// A plugin's private key-value storage: longest key and value, most keys
 /// and most bytes in all. Kept in `$XDG_DATA_HOME/mandara/plugin-storage/<id>.json`.
 pub const MAX_STORAGE_KEY: usize = 128;
 pub const MAX_STORAGE_VALUE: usize = 64 * 1024;
 pub const MAX_STORAGE_KEYS: usize = 1024;
 pub const MAX_STORAGE_BYTES: usize = 1024 * 1024;
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 /// A command the plugin offers (`[[commands]]`): run as `mandara msg plugins
 /// run <plugin> <name> [args…]`, from compositor shortcuts, hooks, skills
@@ -510,8 +502,6 @@ pub fn command_capability(path: &str) -> Option<Capability> {
         _ => return None,
     })
 }
-
-// ── Outlets in plugin.toml ───────────────────────────────────────────────
 
 /// A launcher provider (`[[launcher]]`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -682,8 +672,6 @@ pub fn github_repo(url: &str) -> Option<String> {
     let ok = |s: &str| !s.is_empty() && s != "." && s != ".." && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
     (ok(owner) && ok(repo)).then(|| format!("{owner}/{repo}"))
 }
-
-// ── View checks ──────────────────────────────────────────────────────────
 
 /// Why a view is refused, if it is: too many nodes, marks or bytes; a
 /// child index out of range; or a list declaring too many rows. Checked

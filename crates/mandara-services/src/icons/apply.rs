@@ -99,7 +99,6 @@ pub struct Record {
 pub struct ApplyEnv {
     /// `~/.config`.
     pub config: PathBuf,
-    /// The record file.
     pub record: PathBuf,
 }
 

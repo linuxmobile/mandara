@@ -29,7 +29,6 @@ use super::{BESIDE_GAP, CLOCK_IDLE_GROWTH, CLOCK_SUCCESS_GROWTH, CARET_HOLD, Fie
 use crate::config::{CardStyle, ClockFace, Element, GreeterConfig, PasswordMask, SubmitButton};
 use crate::i18n::tl;
 
-// ── Ink ─────────────────────────────────────────────────────────────────
 /// Hairlines, labels and readouts are white at these opacities over the
 /// graphite (labels and readouts stay above WCAG AA there; see the tests).
 const HAIRLINE_ALPHA: f32 = 0.13;
@@ -41,7 +40,6 @@ const FIELD_INK: (f32, f32, f32) = (0.135, 0.005, 250.0);
 /// The accents' lightness floor (the theme's primary and tertiary).
 const ACCENT_LIGHTNESS: f32 = 0.78;
 
-// ── The overlay ─────────────────────────────────────────────────────────
 /// Brackets sit this far in from the screen's corners; their arms.
 const FRAME_INSET: f32 = 28.0;
 const BRACKET_ARM: f32 = 22.0;
@@ -66,7 +64,6 @@ const SCAN_TRAIL: f32 = 0.16;
 const SCAN_TRAIL_ALPHA: f32 = 0.035;
 const SCAN_LINE_ALPHA: f32 = 0.16;
 
-// ── The ruler clock ─────────────────────────────────────────────────────
 /// The ruler's width (labels and ticks) and the gap to the digits.
 pub(super) const RULER_W: f32 = 52.0;
 pub(super) const RULER_GAP: f32 = 26.0;
@@ -88,7 +85,6 @@ pub(super) const MONO_ADVANCE: f32 = 0.6;
 pub(super) const DATE_GAP: f32 = 14.0;
 pub(super) const DATE_LINE: f32 = 1.35;
 
-// ── The panel ───────────────────────────────────────────────────────────
 pub(super) const HEADER_H: f32 = 16.0;
 pub(super) const SECTION_GAP: f32 = 12.0;
 pub(super) const TICKS_H: f32 = 6.0;
@@ -116,7 +112,6 @@ const BACK_PX: f32 = 22.0;
 /// The avatar beside the name, and between them.
 pub(super) const USER_GAP: f32 = 14.0;
 
-// ── The terminal field ──────────────────────────────────────────────────
 const PROMPT_SHARE: f32 = 0.42;
 const CELL_SHARE: f32 = 0.2;
 const CELL_GAP: f32 = 6.0;

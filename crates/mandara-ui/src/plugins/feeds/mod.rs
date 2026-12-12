@@ -541,8 +541,6 @@ fn release(hub: &Rc<RefCell<Hub>>, cx: &mut App) {
     mandara_services::memory::request_trim();
 }
 
-// ── Actions shared by the panel and commands ─────────────────────────────
-
 /// Persist flags off the UI thread; the saved snapshot replaces the local one.
 fn persist(url: String, cx: &mut App, change: impl FnOnce(&Cache, &str) -> Result<Snapshot, String> + Send + 'static) {
     let hub = hub();
@@ -581,7 +579,6 @@ pub(super) fn set_starred(item: Item, starred: bool, cx: &mut App) {
     persist(url, cx, move |cache, url| cache.set_starred(url, &link, starred));
 }
 
-/// Mark everything in the selected scope read.
 pub(super) fn mark_scope_read(cx: &mut App) {
     let touched = {
         let hub = hub();
@@ -652,8 +649,6 @@ pub(super) fn open(item: Item, cx: &mut App) {
         });
     }).detach();
 }
-
-// ── Registration ─────────────────────────────────────────────────────────
 
 fn snapshot_json(snapshot: &Snapshot) -> serde_json::Value {
     serde_json::json!({

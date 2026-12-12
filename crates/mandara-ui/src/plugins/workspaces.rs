@@ -475,7 +475,6 @@ impl Default for Look {
 pub enum Labels {
     /// Its number, or a workspace name short enough to fit.
     Auto,
-    /// Always its number.
     Number,
     /// A dot.
     Dots,

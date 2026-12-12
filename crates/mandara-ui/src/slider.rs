@@ -249,8 +249,6 @@ pub fn handle_width(d: &Dims, press: f32) -> f32 {
     d.handle_w * (1.0 - PRESS_NARROW * press.max(0.0))
 }
 
-// ── Geometry of the canvas-drawn designs ─────────────────────────────────
-
 /// One rounded rectangle of a thick slider's design, in logical px from the
 /// slider's reading start (`x`) and its top (`y`).
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -757,7 +755,6 @@ mod tests {
                 assert!(mirrored_handle_start >= 0.0 && mirrored_handle_end <= width + 1e-3, "{width} {v}: mirrored handle inside");
                 assert!(((mirrored_handle_start + mirrored_handle_end) / 2.0 - (width - centre)).abs() < 1e-3, "{width} {v}: the handle mirrors about the middle");
             }
-            // Full: the fill stops short of the end by the handle's gap.
             assert!(((value_x(1.0, width) - side) - (width - d.end_inset - side)).abs() < 1e-3, "{width}: full stops at the handle's gap");
         }
     }

@@ -48,7 +48,6 @@ pub struct BackgroundOptions {
     pub video_fade: Duration,
     pub still_fade: Duration,
     pub still_life: Duration,
-    /// Ken Burns zoom range.
     pub ken_burns: f32,
     /// Video playback speed.
     pub rate: f32,
@@ -619,7 +618,6 @@ fn rebase_origin(origin: Instant, now: Instant, old_rate: f32, new_rate: f32) ->
 
 /// Pulls decoded frames and picks the one due now.
 fn pump(v: &mut VideoLayer, now: Instant, rate: f32, trash: &mut Vec<Arc<RenderImage>>) {
-    // Wall-clock time of a timestamp at this playback rate.
     let wall = |pts: Duration| pts.div_f32(rate.max(MIN_PLAYBACK_RATE));
     let interval = wall(v.info.as_ref().filter(|i| i.fps > 0.0).map(|i| Duration::from_secs_f32(1.0 / i.fps)).unwrap_or(FALLBACK_FRAME_STEP));
     loop {

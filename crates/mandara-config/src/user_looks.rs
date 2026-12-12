@@ -554,8 +554,6 @@ pub fn builtin_file(look: &LookDef, created: &str) -> UserLook {
     UserLook { format: FORMAT, id: look.id.into(), name: look.name.into(), author: String::new(), parent: look.id.into(), created: created.into(), wallpaper_colors: false, unset: Vec::new(), settings: Table::new(), widgets: None }
 }
 
-// ── The folder ──────────────────────────────────────────────────────────
-
 /// `~/.config/mandara/looks`.
 pub fn looks_dir() -> PathBuf {
     crate::paths::config_dir().join("looks")
@@ -664,8 +662,6 @@ pub fn export_text_in(dir: &Path, id: &str, created: &str) -> Result<String> {
         None => find_in(dir, id).with_context(|| format!("no look {id:?}"))?.to_text(),
     }
 }
-
-// ── Noticing customizations ─────────────────────────────────────────────
 
 /// What changed since the active Look was applied.
 #[derive(Clone, Debug, PartialEq)]

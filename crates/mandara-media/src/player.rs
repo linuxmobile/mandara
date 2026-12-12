@@ -299,8 +299,6 @@ fn decode_loop(
     }
 }
 
-// ── Picture stream (no conversion) ───────────────────────────────────────
-
 /// Decoded pictures queued ahead of a [`FrameStream`] consumer. Two keep
 /// the decoder one frame ahead while the consumer converts the current
 /// one; each is one YUV picture (≈ 3 MiB at 1080p, 8-bit 4:2:0).

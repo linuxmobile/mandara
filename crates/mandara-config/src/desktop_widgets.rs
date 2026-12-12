@@ -99,8 +99,6 @@ pub mod ranges {
 /// what it showed before.
 pub const WIDGETS_VERSION: u32 = 1;
 
-// ── Shared model ─────────────────────────────────────────────────────────
-
 /// `[desktop]`: the desktop (wallpaper layer) beyond the image itself.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -134,7 +132,6 @@ impl Default for DesktopWidgetsConfig {
     }
 }
 
-/// One widget placed on the desktop.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DesktopWidget {
@@ -666,7 +663,6 @@ pub struct CountdownWidget {
     /// [`CountdownMeasure::Date`] tile, as every countdown saved before
     /// tiles existed showed).
     pub tiles: Vec<CountdownMeasure>,
-    /// The shape of the minutes-left badge.
     pub badge_shape: PlateShape,
     /// What is coming (empty = "New Year" when counting to it).
     pub title: String,
@@ -714,8 +710,6 @@ pub struct CardWidget {
     pub options: BTreeMap<String, toml::Value>,
 }
 
-// ── Look shared by the painted kinds ─────────────────────────────────────
-
 /// A colour role.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -731,7 +725,6 @@ pub enum Tone {
     Custom,
 }
 
-/// Font role from Typography.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum FontRole {
@@ -1023,8 +1016,6 @@ impl Default for TextOptions {
     }
 }
 
-// ── Clock ────────────────────────────────────────────────────────────────
-
 /// Clock layouts. The first is the classic clock that predates desktop
 /// widgets (with its glow, date pill and audio ring).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -1146,11 +1137,9 @@ pub enum RingProgress {
     /// Minutes of the current hour.
     #[default]
     Hour,
-    /// Time of the day.
     Day,
 }
 
-/// A clock widget.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ClockWidget {
@@ -1213,7 +1202,6 @@ impl ClockWidget {
     }
 }
 
-/// Analog dial marks.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum DialMarks {
@@ -1356,8 +1344,6 @@ impl FaceOptions {
 /// The middle of the display, as a fraction.
 const HALF: f32 = 0.5;
 
-// ── List helpers ─────────────────────────────────────────────────────────
-
 impl DesktopWidgetsConfig {
     /// A new id for a widget of `kind` (`clock-3`): one more than the
     /// largest number in use.
@@ -1474,8 +1460,6 @@ impl DesktopWidgetsConfig {
         }
     }
 }
-
-// ── The classic clock (predates widgets) ─────────────────────────────────
 
 /// Position / scale differences below this are rounding, not edits.
 const SYNC_EPSILON: f32 = 1e-5;

@@ -473,8 +473,6 @@ pub fn init(cx: &mut App) {
     }
 }
 
-// ── Commands ─────────────────────────────────────────────────────────────
-
 fn order_slug(o: SlideshowOrder) -> &'static str {
     match o {
         SlideshowOrder::Random => "random",

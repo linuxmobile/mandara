@@ -43,7 +43,6 @@ use crate::kit::{reveal, text, tokens};
 
 pub const ID: &str = "color-picker";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one strong tone (the header's glyph seat) and one hero
@@ -324,8 +323,6 @@ fn copy_and_flash(value: &str, copied_key: Option<&'static str>, flash: &Flash, 
     views().notify(cx);
 }
 
-// ── Tonal pieces ────────────────────────────────────────────────────────
-
 /// A flat tonal card in the shared surface designs: corners, style and rim,
 /// without the glass sheen.
 fn card_at(radius: f32, fill: Color, palette: &MandaraPalette) -> Div {
@@ -358,8 +355,6 @@ fn panel_header(subtitle: SharedString, pick: AnyElement, palette: &MandaraPalet
         )
         .child(pick)
 }
-
-// ── Views ────────────────────────────────────────────────────────────────
 
 fn to_color(rgb: [u8; 3]) -> Color {
     cp::color_of(rgb)

@@ -37,7 +37,6 @@ pub const ID: &str = "phone-connect";
 mod devices;
 use devices::visible_devices;
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one strong tone (the header's glyph seat) and one hero
@@ -141,8 +140,6 @@ fn act(id: String, action: Action, cx: &mut App) -> async_channel::Receiver<Resu
 fn command_action(value: &str) -> Option<Action> {
     Some(match value { "ring" => Action::Ring, "ping" => Action::Ping, "pair" => Action::Pair, "accept" => Action::AcceptPair, "reject" => Action::RejectPair, "unpair" => Action::Unpair, _ => return None })
 }
-
-// ── Shared pieces ────────────────────────────────────────────────────────
 
 /// A glyph on its tonal seat.
 fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {

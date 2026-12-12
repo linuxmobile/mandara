@@ -37,8 +37,6 @@ pub fn user_draft_path() -> PathBuf {
     dirs::config_dir().unwrap_or_else(|| PathBuf::from("~/.config")).join("mandara/greeter.toml")
 }
 
-// ── Background ──────────────────────────────────────────────────────────
-
 /// Which backdrop to use.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -183,8 +181,6 @@ impl Default for BackgroundConfig {
     }
 }
 
-// ── Clock & date ────────────────────────────────────────────────────────
-
 /// How the clock is drawn.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -250,8 +246,6 @@ impl Default for DateConfig {
         Self { format: String::new(), font: String::new(), size: L::DATE_SIZE, weight: L::DATE_WEIGHT, opacity: 0.9 }
     }
 }
-
-// ── User & password ─────────────────────────────────────────────────────
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -344,7 +338,6 @@ pub enum FieldStyle {
     Solid,
     /// Hairline outline only.
     Outline,
-    /// A single underline.
     Underline,
     /// A dark recessed field with a hairline border.
     Inset,
@@ -401,7 +394,6 @@ pub struct PasswordConfig {
     pub shape_hold_ms: u32,
     /// The focused field gets an accent-coloured border.
     pub accent_border: bool,
-    /// Text size inside the field.
     pub text_size: f32,
     pub width: f32,
     pub height: f32,
@@ -444,8 +436,6 @@ impl Default for PasswordConfig {
     }
 }
 
-// ── Session, power, keyboard, banner ────────────────────────────────────
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SessionConfig {
@@ -461,7 +451,6 @@ pub struct SessionConfig {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SessionStyle {
-    /// A compact pill.
     #[default]
     Pill,
     /// A full-width field (a drop-down as wide as the password field, or
@@ -485,7 +474,6 @@ pub struct PowerConfig {
     pub poweroff: bool,
     pub labels: bool,
     pub style: PowerStyle,
-    /// Button size.
     pub size: f32,
 }
 
@@ -597,8 +585,6 @@ impl Default for BannerConfig {
     }
 }
 
-// ── Theme, motion, accessibility ────────────────────────────────────────
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ThemeConfig {
@@ -655,7 +641,6 @@ pub struct MotionConfig {
     /// Delay between elements entering (ms).
     pub stagger_ms: u32,
     pub entrance_spring: Spring,
-    /// Avatar pop overshoot spring.
     pub pop_spring: Spring,
     /// Wrong-password shake.
     pub shake: bool,
@@ -702,8 +687,6 @@ pub struct AccessibilityConfig {
     pub high_contrast: bool,
 }
 
-// ── Layout ──────────────────────────────────────────────────────────────
-
 /// Something placed on the login screen.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -714,7 +697,6 @@ pub enum Element {
     User,
     /// Password field + status line.
     Password,
-    /// Other users.
     Users,
     Session,
     Power,
@@ -1194,8 +1176,6 @@ pub fn default_layout() -> Vec<Placement> {
         place(Element::Themes, Anchor::TopRight, -28.0, 28.0, false, 2),
     ]
 }
-
-// ── Root ─────────────────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

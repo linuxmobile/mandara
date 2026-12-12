@@ -60,8 +60,6 @@ const SYSTEM_PARTITION_TYPES: [&str; 4] =
 /// Mount points that belong to the boot chain.
 const SYSTEM_MOUNT_PREFIXES: [&str; 2] = ["/boot", "/efi"];
 
-// ── Model ────────────────────────────────────────────────────────────────
-
 /// A filesystem-bearing block device (a partition, a whole unpartitioned
 /// medium, or the cleartext side of an unlocked LUKS container).
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -251,8 +249,6 @@ pub fn wipe(secret: &mut String) {
     secret.clear();
 }
 
-// ── Raw D-Bus records and assembly (pure, tested) ────────────────────────
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RawBlock {
     pub path: String,
@@ -369,8 +365,6 @@ pub fn assemble(blocks: &[RawBlock], drives: &[RawDrive]) -> Vec<Drive> {
 pub fn newly_plugged<'a>(before: &HashSet<String>, after: &'a [Drive]) -> Vec<&'a Drive> {
     after.iter().filter(|d| !before.contains(&d.object_path)).collect()
 }
-
-// ── Call plans ───────────────────────────────────────────────────────────
 
 /// One UDisks2 method call. Every call passes
 /// `{"auth.no_user_interaction": false}` as its options.
@@ -552,8 +546,6 @@ pub fn file_uri(path: &str) -> String {
     out
 }
 
-// ── D-Bus ────────────────────────────────────────────────────────────────
-
 type Managed = HashMap<OwnedObjectPath, HashMap<String, HashMap<String, OwnedValue>>>;
 
 fn prop<T: TryFrom<OwnedValue>>(props: &HashMap<String, OwnedValue>, key: &str) -> Option<T> {
@@ -683,8 +675,6 @@ impl Caller for ZbusCaller<'_> {
         })
     }
 }
-
-// ── Actor ────────────────────────────────────────────────────────────────
 
 pub fn spawn_drives_service() -> DrivesService {
     let (tx, updates) = async_channel::bounded(UPDATE_QUEUE);

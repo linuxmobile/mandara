@@ -89,21 +89,18 @@ pub fn entries() -> Vec<Setting> {
     use Control::*;
     use Section::*;
     vec![
-        // Network & Bluetooth
         s(Network, VPN, "/network/vpn_notifications", tk("VPN notifications"), tk("A notification when a VPN connects or drops"), Toggle),
         s(Network, HOTSPOT, "/network/hotspot_ssid", tk("Hotspot name"), tk("Empty uses this computer's name"), Text { placeholder: tk("e.g. Mandara hotspot") }),
         s(Network, HOTSPOT, "/network/hotspot_band", tk("Band"), tk("2.4 GHz reaches farther and every device; 5 GHz is faster nearby"), Choice(BANDS)),
         s(Network, BLUETOOTH, "/bluetooth/pairing_agent", tk("Pairing dialog"), tk("Mandara answers pairing codes and connection requests (restart the shell to apply)"), Toggle),
         s(Network, BLUETOOTH, "/bluetooth/auto_connect", tk("Reconnect trusted devices"), tk("When Bluetooth turns on, at login and after sleep"), Toggle),
         s(Network, BLUETOOTH, "/bluetooth/connect_notifications", tk("Connection notifications"), tk("A notification when a device connects or disconnects"), Toggle),
-        // Input: keyboard
         s(Input, KEYBOARD, "/compositor/input/keyboard/repeat_delay", tk("Repeat delay"), tk("How long a key is held before it repeats"), optional(100.0, 1500.0, 10.0, " ms", 600.0)),
         s(Input, KEYBOARD, "/compositor/input/keyboard/repeat_rate", tk("Repeat rate"), tk("Characters per second while a key is held"), optional(5.0, 80.0, 1.0, " /s", 25.0)),
         s(Input, KEYBOARD, "/compositor/input/keyboard/numlock", tk("Num Lock on at login"), tk("MangoWM, Niri, Hyprland, Umbriel, Sway"), Choice(TRI)),
         s(Input, KEYBOARD, "/compositor/input/keyboard/per_window_layout", tk("Remember the layout per window"), tk("Niri, Umbriel"), Choice(TRI)),
         s(Input, KEYBOARD, "/compositor/input/keyboard/options", tk("Other xkb options"), tk("Comma-separated, e.g. ctrl:nocaps,compose:ralt"), OptionalText { placeholder: tk("Your config") }),
         s(Input, KEYBOARD, "/compositor/input/keyboard/model", tk("Keyboard model"), tk("Rarely needed, e.g. pc105"), OptionalText { placeholder: tk("Your config") }),
-        // Input: mouse
         s(Input, MOUSE, "/compositor/input/mouse/speed", tk("Pointer speed"), tk("-1 is slowest, 1 fastest"), optional(-1.0, 1.0, 0.05, "", 0.0)),
         s(Input, MOUSE, "/compositor/input/mouse/accel_profile", tk("Acceleration"), tk("Flat moves the pointer exactly as far as the mouse"), Choice(ACCEL)),
         s(Input, MOUSE, "/compositor/input/mouse/natural_scroll", tk("Natural scrolling"), tk("Content follows the wheel, like a touchscreen"), Choice(TRI)),
@@ -111,7 +108,6 @@ pub fn entries() -> Vec<Setting> {
         s(Input, MOUSE, "/compositor/input/mouse/scroll_factor", tk("Scroll speed"), tk("MangoWM, Niri, Hyprland, Sway, River"), optional(0.1, 5.0, 0.1, "×", 1.0)),
         s(Input, MOUSE, "/compositor/input/mouse/scroll_method", tk("Scroll method"), tk("MangoWM, Niri, Hyprland, Sway, River"), Choice(SCROLL)),
         s(Input, MOUSE, "/compositor/input/mouse/middle_emulation", tk("Middle-click emulation"), tk("Both buttons together click the middle one (MangoWM, Niri, Sway, River)"), Choice(TRI)),
-        // Input: touchpad
         s(Input, TOUCHPAD, "/compositor/input/touchpad/tap_to_click", tk("Tap to click"), "", Choice(TRI)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/natural_scroll", tk("Natural scrolling"), tk("Content follows your fingers"), Choice(TRI)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/disable_while_typing", tk("Disable while typing"), "", Choice(TRI)),
@@ -133,14 +129,12 @@ pub fn entries() -> Vec<Setting> {
         s(Themes, CURSOR, "/compositor/input/cursor/hide_after_secs", tk("Hide when idle"), tk("Seconds without motion before the cursor hides"), optional(1.0, 60.0, 1.0, " s", 5.0)),
         s(Themes, CURSOR, "/compositor/input/cursor/no_hardware_cursors", tk("Software cursor"), tk("Draws the cursor in software: fixes an invisible or flickering cursor on some GPUs (Hyprland, Umbriel)"), Choice(TRI)),
         s(Themes, CURSOR, "/compositor/input/cursor/hide_on_touch", tk("Hide on touch"), tk("Hides the cursor while you use a touchscreen (Hyprland)"), Choice(TRI)),
-        // Input: focus
         s(Input, FOCUS, "/compositor/input/focus_follows_mouse", tk("Focus follows the pointer"), tk("Windows get focus when the pointer enters them"), Choice(TRI)),
         // Applications
         s(Applications, AUTOSTART, "/apps/run_autostart", tk("Mandara starts these at login"), tk("For sessions that don't start them (MangoWM, Niri, Hyprland without uwsm). Skipped when systemd's xdg-autostart does; leave off if your compositor config starts the same apps"), Toggle),
         s(Applications, PREFERRED, "/apps/terminal", tk("Terminal"), tk("Runs updates and the resource monitor; empty detects one"), Text { placeholder: tk("Detect automatically") }),
         s(Applications, PREFERRED, "/apps/file_manager", tk("File manager"), tk("Opens drives and folders from Mandara; empty uses your default"), Text { placeholder: tk("Detect automatically") }),
         s(Applications, PREFERRED, "/apps/browser", tk("Browser"), tk("Opens links from Mandara; empty uses your default"), Text { placeholder: tk("Detect automatically") }),
-        // Compositor extras
         s(Compositor, tk("Window look"), "/compositor/look/gaps_follow_bar", tk("Gaps follow the bar"), tk("Window gaps match the bar's side spacing and update with it"), Toggle),
         s(Compositor, HYPR_LAYOUT, "/compositor/hyprland/layout", tk("Tiling layout"), "general:layout", Choice(HYPR_LAYOUTS)),
         s(Compositor, HYPR_LAYOUT, "/compositor/hyprland/dwindle_preserve_split", tk("Keep split direction"), "dwindle:preserve_split", Choice(TRI)),

@@ -72,7 +72,6 @@ pub fn entries() -> Vec<Setting> {
     use Control::*;
     use Section::*;
     vec![
-        // Bar → Layout
         s(Bars, LAYOUT, "/bar/compact_height", tk("Compact height"), tk("Thickness of the hairline and the micro pill"), span(ranges::BAR_COMPACT_HEIGHT, " px")),
         s(Bars, LAYOUT, "/bar/notch_width", tk("Notch width"), tk("How much of the screen edge the notch spans"), span(ranges::BAR_NOTCH_WIDTH, "")),
         s(Bars, CAPSULES, "/bar/capsules", tk("Group capsules"), tk("Each group of bar items sits on a soft capsule of its own"), Toggle),
@@ -94,7 +93,6 @@ pub fn entries() -> Vec<Setting> {
         s(Bars, tk("Spacing"), "/bar/chip_spacing", tk("Item spacing"), tk("Gap between neighbouring bar items"), span(ranges::BAR_CHIP_SPACING, " px")),
         s(Bars, tk("Spacing"), "/bar/separator", tk("Separators"), tk("A mark between neighbouring bar items"), Choice(SEPARATORS)),
         s(Bars, tk("Spacing"), "/bar/window_gap", tk("Gap to windows"), tk("Extra space between the bar and your windows (the bar keeps it free)"), span(ranges::BAR_WINDOW_GAP, " px")),
-        // Bar → Appearance
         s(Bars, APPEARANCE, "/bar/tint", tk("Accent tint"), tk("Mixes the theme accent into the bar's background"), span(ranges::BAR_TINT, "")),
         s(Bars, APPEARANCE, "/bar/rim_width", tk("Rim width"), tk("Thickness of the glass edge highlight"), span(ranges::BAR_RIM_WIDTH, " px")),
         s(Bars, APPEARANCE, "/bar/rim_intensity", tk("Rim intensity"), tk("Strength of the glass edge highlight and shade"), span(ranges::INTENSITY, "×")),
@@ -124,18 +122,15 @@ pub fn entries() -> Vec<Setting> {
         s(Bars, PANEL_MOTION, "/panels/spring/custom", tk("Custom spring"), tk("Use your own stiffness and damping instead of the global motion settings"), Toggle),
         s(Bars, PANEL_MOTION, "/panels/spring/stiffness", tk("Stiffness"), tk("Higher is snappier"), span(ranges::SPRING_STIFFNESS, "")),
         s(Bars, PANEL_MOTION, "/panels/spring/damping", tk("Damping"), tk("Higher settles with less bounce"), span(ranges::SPRING_DAMPING, "")),
-        // Sidebars → Layout
         s(Bars, LAYOUT, "/sidebar/look/attach", tk("Attachment"), tk("Flush with the screen edge, or floating clear of the edges and the bar (sidebar and power dock)"), Choice(ATTACH)),
         s(Bars, LAYOUT, "/sidebar/look/margin", tk("Margin"), tk("Gap between a floating side panel and the screen edges and bar"), span(ranges::SIDE_PANEL_MARGIN, " px")),
         s(Bars, LAYOUT, "/sidebar/look/tab_position", tk("Header position"), tk("Tabs and buttons above the cards, or pinned at the bottom"), Choice(TAB_POSITIONS)),
         s(Bars, LAYOUT, "/sidebar/look/header", tk("Header size"), tk("Size of the tabs and buttons"), Choice(HEADERS)),
-        // Sidebars → Appearance
         s(Bars, APPEARANCE, "/sidebar/look/radius", tk("Corner radius"), tk("Outer corners of the sidebar and the power dock"), span(ranges::SIDE_PANEL_RADIUS, " px")),
         s(Bars, APPEARANCE, "/sidebar/look/opacity", tk("Background opacity"), tk("Lower it to let the desktop show through (floating or rounded side panels)"), span(ranges::OPACITY, "")),
         s(Bars, APPEARANCE, "/sidebar/look/card_radius", tk("Card radius"), tk("Corner radius of cards in the sidebar and panels"), span(ranges::CARD_RADIUS, " px")),
         s(Bars, APPEARANCE, "/sidebar/look/card_padding", tk("Card padding"), tk("Space inside cards"), span(ranges::CARD_PADDING, " px")),
         s(Bars, APPEARANCE, "/sidebar/look/card_spacing", tk("Card spacing"), tk("Gap between sidebar cards"), span(ranges::CARD_SPACING, " px")),
-        // Sidebars → Motion
         s(Bars, MOTION, "/sidebar/look/spring/custom", tk("Custom spring"), tk("Use your own stiffness and damping instead of the global motion settings"), Toggle),
         s(Bars, MOTION, "/sidebar/look/spring/stiffness", tk("Stiffness"), tk("Higher is snappier"), span(ranges::SPRING_STIFFNESS, "")),
         s(Bars, MOTION, "/sidebar/look/spring/damping", tk("Damping"), tk("Higher settles with less bounce"), span(ranges::SPRING_DAMPING, "")),

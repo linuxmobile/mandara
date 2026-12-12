@@ -105,7 +105,6 @@ pub fn header(width: u16, height: u16, fps: u32, frames: u32) -> [u8; 32] {
     h
 }
 
-/// An IVF frame header.
 pub fn frame_header(size: u32, pts: u64) -> [u8; 12] {
     let mut h = [0u8; 12];
     h[0..4].copy_from_slice(&size.to_le_bytes());

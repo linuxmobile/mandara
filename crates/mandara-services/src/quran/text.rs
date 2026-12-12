@@ -352,8 +352,6 @@ fn distance(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
-// ── Parsing the API ──────────────────────────────────────────────────────
-
 #[derive(Deserialize)]
 struct Envelope<T> {
     code: u16,

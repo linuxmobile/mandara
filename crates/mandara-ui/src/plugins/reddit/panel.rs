@@ -52,7 +52,6 @@ const DAYS_PER_YEAR: i64 = 365;
 /// Where to create the installed app; the plugin never registers one.
 pub(super) const APPS_PAGE: &str = "https://www.reddit.com/prefs/apps";
 
-// ── The M3E vocabulary of this plugin ────────────────────────────────────
 //
 // Tonal containers instead of glass, one strong tone (the header's glyph
 // seat), nested tones for depth, and pill-shaped controls. Every value is a
@@ -183,8 +182,6 @@ pub(super) fn covered(post: &Post, settings: &Settings, revealed: bool) -> bool 
 
 /// Is this post left out of lists entirely?
 pub(super) fn hidden(post: &Post, settings: &Settings) -> bool { post.nsfw && settings.nsfw == Gate::Hide }
-
-// ── Tonal building blocks ───────────────────────────────────────────────
 
 /// A tonal card: a flat palette fill with the shared corner family and rim,
 /// without the chromatic-glass sheen.

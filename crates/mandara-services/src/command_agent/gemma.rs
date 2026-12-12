@@ -92,26 +92,21 @@ impl RotaryEmbedding {
 
 #[derive(Debug, Clone)]
 struct LayerWeights {
-    // Attention components
     attention_wq: QMatMul,
     attention_wk: QMatMul,
     attention_wv: QMatMul,
     attention_wo: QMatMul,
 
-    // Specialized normalization for Q and K
     attention_q_norm: RmsNorm,
     attention_k_norm: RmsNorm,
 
-    // Layer normalization
     attention_norm: RmsNorm,      // Applied before attention
     post_attention_norm: RmsNorm, // Applied after attention
     ffn_norm: RmsNorm,            // Applied before feedforward
     post_ffn_norm: RmsNorm,       // Applied after feedforward
 
-    // Feed-forward network
     mlp: Mlp,
 
-    // Attention parameters
     n_head: usize,    // Number of query heads
     n_kv_head: usize, // Number of key-value heads
     head_dim: usize,  // Dimension of each head
@@ -122,10 +117,8 @@ struct LayerWeights {
     rotary_embedding: Arc<RotaryEmbedding>,
     neg_inf: Tensor,
 
-    // Cache
     kv_cache: Option<(Tensor, Tensor)>,
 
-    // Tracing
     span_attn: tracing::Span,
     span_mlp: tracing::Span,
 }
@@ -170,11 +163,9 @@ impl LayerWeights {
         };
         self.kv_cache = Some((k.clone(), v.clone())); // update cache
 
-        // Repeat KV for GQA
         let k = candle_transformers::utils::repeat_kv(k, self.n_head / self.n_kv_head)?;
         let v = candle_transformers::utils::repeat_kv(v, self.n_head / self.n_kv_head)?;
 
-        // Scaled Dot-Product Attention
         let scale = 1.0 / (self.head_dim as f64).sqrt();
         let mut attn_weights = (q.matmul(&k.transpose(2, 3)?)? * scale)?;
 
@@ -242,13 +233,10 @@ impl ModelWeights {
         // Unused in Llama.cpp so we aren't using it here.
         let _rope_freq_scaling_factor = md_get("rope.scaling.factor").and_then(|m| m.to_f32()).unwrap_or(DEFAULT_ROPE_FREQUENCY_SCALE_FACTOR);
 
-        // Compute the dimensions for queries, keys, and values
-        // These are the total dimensions when projected across all heads
         let q_dim = head_count * key_length;
 
         let neg_inf = Tensor::new(f32::NEG_INFINITY, device)?;
 
-        // Load token embeddings and output projection
         let tok_embeddings = gg.tensor("token_embd.weight")?;
         let tok_embeddings = Arc::new(tok_embeddings);
         let norm = RmsNorm::from_qtensor(gg.tensor("output_norm.weight")?, rms_norm_eps)?;
@@ -295,7 +283,6 @@ impl ModelWeights {
             let sliding_window_size = is_sliding.then_some(sliding_window_size);
             let rotary_embedding = if is_sliding { local_rope.clone() } else { global_rope.clone() };
 
-            // Tracing spans
             let span_attn = tracing::span!(tracing::Level::TRACE, "attn");
             let span_mlp = tracing::span!(tracing::Level::TRACE, "attn-mlp");
 
@@ -357,14 +344,12 @@ impl ModelWeights {
             let attention_mask =
                 if seq_len == 1 && layer.sliding_window_size.is_none() { None } else { Some(layer.mask(b_sz, seq_len, index_pos, x.dtype(), x.device())?) };
 
-            // Attention block
             let residual = &layer_in;
             let x = layer.attention_norm.forward(&layer_in)?;
             let x = layer.forward_attn(&x, attention_mask.as_ref(), index_pos)?;
             let x = layer.post_attention_norm.forward(&x)?;
             let x = (x + residual)?;
 
-            // Feed-forward block
             let _enter = layer.span_mlp.enter();
             let residual = &x;
             let x = layer.ffn_norm.forward(&x)?;

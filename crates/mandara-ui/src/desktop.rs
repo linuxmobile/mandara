@@ -29,8 +29,6 @@ use crate::icons::icon;
 /// so every digit steps the same; faces vary a little around this).
 const DIGIT_ADVANCE_EM: f32 = 0.6;
 
-// ── Layout ───────────────────────────────────────────────────────────────
-
 /// Where everything sits, in logical pixels of the output.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct ClockLayout {
@@ -41,7 +39,6 @@ pub struct ClockLayout {
     pub lines: usize,
     pub block_h: f32,
     pub ring_r: f32,
-    /// Top edge of the date pill.
     pub pill_top: f32,
     /// Scale for the pill (1.0 on a 1080 px tall output).
     pub k: f32,
@@ -122,8 +119,6 @@ pub fn clock_lines(now: &NaiveDateTime, _style: ClockStyle, h24: bool) -> Vec<St
     vec![hour, minute]
 }
 
-// ── Ink ──────────────────────────────────────────────────────────────────
-
 /// Clock colours chosen against what is behind the clock.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Ink {
@@ -193,8 +188,6 @@ impl Ink {
     }
 }
 
-// ── Date & weather ───────────────────────────────────────────────────────
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct DateLine {
     /// The Gregorian date (empty when the clock's calendar leaves it out).
@@ -203,7 +196,6 @@ pub struct DateLine {
     pub weather: Option<(&'static str, String, String)>,
 }
 
-/// Today's date line.
 pub fn date_line(cfg: &ShellConfig, show_weather: bool, cx: &App) -> DateLine {
     let now = Local::now().naive_local();
     // The classic clock's own digits, calendar and language.
@@ -219,8 +211,6 @@ pub fn date_line(cfg: &ShellConfig, show_weather: bool, cx: &App) -> DateLine {
         weather,
     }
 }
-
-// ── Live layer (GPUI) ────────────────────────────────────────────────────
 
 /// Everything one frame of the clock layer needs.
 pub struct ClockFrame {
@@ -392,8 +382,6 @@ pub fn element(f: ClockFrame) -> (AnyElement, Option<AnyElement>) {
     });
     (clock, pill)
 }
-
-// ── Offscreen preview ────────────────────────────────────────────────────
 
 /// Inputs for [`render_preview`] (gathered on the UI thread).
 pub struct PreviewInput {

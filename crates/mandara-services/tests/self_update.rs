@@ -155,7 +155,6 @@ fn self_update_and_plugin_updates_end_to_end() {
     mandara_services::offline::set(false);
     assert_eq!(su::api_base(), base);
 
-    // ── The shell release ────────────────────────────────────────────────
     let target = su::running_target();
     let (old_bin, new_bin) = binaries();
     let mut older_bin = old_bin.clone();
@@ -421,7 +420,6 @@ fn self_update_and_plugin_updates_end_to_end() {
     assert_eq!(log.lock().unwrap().len(), requests);
     mandara_services::offline::set(false);
 
-    // ── A marketplace plugin ─────────────────────────────────────────────
     let old_wasm = noise(PLUGIN_WASM_LEN, 11);
     let mut new_wasm = old_wasm.clone();
     new_wasm.splice(1000..1000, noise(4000, 12));

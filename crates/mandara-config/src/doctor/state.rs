@@ -186,8 +186,6 @@ pub fn is_snoozed(report: &Report) -> bool {
     load(&state_path()).targets.get(&key(report.target)).and_then(|e| e.snoozed.clone()).is_some_and(|(v, s)| v == report.version && s == stamps(&report.files))
 }
 
-// ── Options this compositor version rejects ───────────────────────────────
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 struct Unsupported {

@@ -193,8 +193,6 @@ pub fn classify_text(text: &str) -> ClipClass {
     }
 }
 
-// ── Links and files ──────────────────────────────────────────────────────
-
 /// Schemes whose address has a host.
 const HOST_SCHEMES: &[&str] = &["https://", "http://", "ftp://", "ftps://", "sftp://", "ssh://", "ws://", "wss://", "git://"];
 
@@ -286,8 +284,6 @@ fn percent_decode(s: &str) -> String {
     }
     String::from_utf8_lossy(&out).into_owned()
 }
-
-// ── Code fences and Markdown ─────────────────────────────────────────────
 
 /// Markdown at or above this score wins even over decisive code.
 const MD_SURE: u32 = 3;
@@ -398,8 +394,6 @@ fn markdown_score(t: &str) -> u32 {
     }
     score
 }
-
-// ── CSS ──────────────────────────────────────────────────────────────────
 
 /// Common CSS properties (custom `--props` and vendor prefixes are
 /// accepted on top).
@@ -527,8 +521,6 @@ fn css(t: &str) -> bool {
     }
     depth == 0 && buf.trim().is_empty() && any
 }
-
-// ── Images ───────────────────────────────────────────────────────────────
 
 /// Screenshot tools, matched against the focused app and a PNG's
 /// `Software` text.

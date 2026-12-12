@@ -128,8 +128,6 @@ const FAN_FADE_GAIN: f32 = 2.5;
 /// Time a trash confirmation stays armed.
 const CONFIRM_FOR: Duration = Duration::from_secs(6);
 
-// ── Listing ──────────────────────────────────────────────────────────────
-
 /// One file of a stack.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StackEntry {
@@ -220,7 +218,6 @@ pub fn file_icon_names(e: &StackEntry) -> &'static [&'static str] {
     }
 }
 
-/// The primary icon-theme name for a file.
 pub fn file_icon_name(e: &StackEntry) -> &'static str {
     file_icon_names(e)[0]
 }
@@ -241,8 +238,6 @@ pub fn stack_dir(s: &DockStack) -> PathBuf {
 pub fn stack_name(s: &DockStack) -> String {
     stack_dir(s).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| s.path.clone())
 }
-
-// ── Cache + watcher ──────────────────────────────────────────────────────
 
 /// Listed folders, invalidated by the watcher.
 #[derive(Default)]
@@ -326,8 +321,6 @@ fn watch(dir: &Path, cx: &mut App) {
     }
 }
 
-// ── Trash ────────────────────────────────────────────────────────────────
-
 pub fn trash_dir() -> PathBuf {
     dirs::data_dir().unwrap_or_else(|| home().join(".local/share")).join("Trash")
 }
@@ -404,8 +397,6 @@ pub fn empty_trash_confirmed(confirmed: bool, cx: &mut App) -> Result<Option<usi
     Ok(Some(n))
 }
 
-// ── Fan geometry and choreography ────────────────────────────────────────
-
 /// Where fan item `i` (0 = the newest, just above the stack icon) sits
 /// relative to the first item: `(sideways, along)` px on a circular arc of
 /// `radius` with `step` px between items. The arc is tangent to the dock's
@@ -450,8 +441,6 @@ pub fn fan_moving(age: f32, closing: Option<f32>) -> bool {
         Some(t) => t < FAN_CLOSE_S,
     }
 }
-
-// ── Popover ──────────────────────────────────────────────────────────────
 
 pub struct StackPopover {
     stack: DockStack,

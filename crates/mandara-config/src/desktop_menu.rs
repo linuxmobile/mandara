@@ -90,7 +90,6 @@ pub enum MenuSubmenu {
     /// As soon as the pointer is on it.
     #[default]
     Hover,
-    /// On a click (or Enter).
     Click,
 }
 
@@ -105,7 +104,6 @@ pub enum MenuAnimation {
     Own,
 }
 
-/// One item of the menu.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum MenuItemId {

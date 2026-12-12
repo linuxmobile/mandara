@@ -46,7 +46,6 @@ use crate::widgets::system::format_bytes;
 
 pub const ID: &str = "share";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous corners, grouped rows
 // without dividers, one hero (the thing being shared) and one strong tone
@@ -134,8 +133,6 @@ fn screenshot_dir(cx: &App) -> PathBuf {
     let cfg = crate::state::config(cx).read(cx).snapshot();
     mandara_services::screenshot::output_dir(&mandara_config::workflow::ScreenshotSettings::from_plugins(&cfg.plugins).directory)
 }
-
-// ── Model (one per shell process) ────────────────────────────────────────
 
 /// What to share.
 #[derive(Clone, Debug)]
@@ -322,8 +319,6 @@ fn copy(text: &str, cx: &mut App) {
     }
     notify(cx);
 }
-
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 fn rgb((r, g, b): (u8, u8, u8)) -> Color {
     Color::from_rgba8(r, g, b, u8::MAX)
@@ -629,8 +624,6 @@ fn idle_view(palette: &MandaraPalette, cx: &App) -> Vec<AnyElement> {
     vec![sources, hint]
 }
 
-// ── Views ────────────────────────────────────────────────────────────────
-
 fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
     let m = model();
     m.borrow().views.track(window);
@@ -716,8 +709,6 @@ impl View {
         div().relative().size_full().p(px(PAD)).child(col).when_some(flash, |el, (ok, msg)| el.child(toast(ok, msg, PAD, palette))).into_any_element()
     }
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, tk("Share to phone"), tk("Send the clipboard, a screenshot or a file to your phone with a QR code"), Some(Zone::Right)).opt_in(), |window, cx, panel_cx| {

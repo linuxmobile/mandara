@@ -151,7 +151,6 @@ pub enum WallgenFormat {
     Lossless,
     /// Lossless WebP, always.
     Webp,
-    /// PNG, always.
     Png,
     Jpeg,
 }

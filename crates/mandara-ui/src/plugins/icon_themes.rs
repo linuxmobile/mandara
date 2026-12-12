@@ -43,7 +43,6 @@ const UNSET: [&str; 4] = ["none", "default", "desktop", "follow"];
 /// The flag a pasted link needs (it has no checksum to verify).
 const UNVERIFIED_FLAG: &str = "--unverified";
 
-// ── Panel layout ─────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, one hero for the
 // theme in use, calm grouped rows below it, and at most one strong tone
@@ -124,8 +123,6 @@ pub fn register(r: &mut PluginRegistry) {
         },
     );
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 /// Runs `f` on a worker thread; the command resolves to its JSON. With
 /// `after`, the result is first handed to the UI thread (config updates).
@@ -287,8 +284,6 @@ pub fn register_commands(r: &mut PluginRegistry) {
         .example("icons import ~/Downloads/Nordic-icons.tar.xz"),
     );
 }
-
-// ── Panel ────────────────────────────────────────────────────────────────
 
 /// What the panel is applying: the desktop's own icons, or one theme.
 #[derive(Clone, Debug, PartialEq, Eq)]

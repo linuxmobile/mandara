@@ -154,7 +154,6 @@ pub(super) fn entries() -> Vec<Setting> {
     use Section::*;
     let slider = |min: f64, max: f64, step: f64, unit: &'static str| Slider { min, max, step, unit };
     vec![
-        // Bar behaviour
         s(Bars, tk("Behaviour"), "/bar/auto_hide/mode", tk("Auto-hide"), tk("Slide the bar away; touch its edge to bring it back"), Choice(AUTO_HIDE)),
         s(Bars, tk("Behaviour"), "/bar/auto_hide/delay_ms", tk("Hide delay"), tk("How long the bar stays after the pointer leaves"), slider(0.0, 3000.0, 50.0, " ms")),
         s(Bars, tk("Behaviour"), "/bar/auto_hide/reveal_on_workspace_switch", tk("Peek on workspace switch"), tk("Show the hidden bar briefly when you change workspace or tag"), Toggle),
@@ -222,7 +221,6 @@ pub(super) fn entries() -> Vec<Setting> {
         s(Wallpaper, tk("Video"), "/wallpaper/video/pause_on_battery", tk("Pause on battery"), tk("Keep the current frame while running on battery"), Toggle),
         s(Wallpaper, tk("Video"), "/wallpaper/video/max_fps", tk("Frame rate limit"), tk("Highest frame rate a video wallpaper plays at; lower uses less power"), slider(f64::from(VIDEO_FPS_RANGE.0), f64::from(VIDEO_FPS_RANGE.1), 1.0, " fps")),
         s(Wallpaper, tk("Video"), "/wallpaper/video/still_frame", tk("First frame only"), tk("Show video wallpapers as a still image: no decoding, no extra power"), Toggle),
-        // Interface style
         s(Themes, tk("Style"), "/style/radius_scale", tk("Corner roundness"), tk("Scales the radii of cards and tiles"), slider(0.0, 2.0, 0.05, "×")),
         s(Themes, tk("Style"), "/style/shadows", tk("Shadows"), tk("Soft elevation under panels and popups"), Toggle),
         s(Themes, tk("Style"), "/style/borders", tk("Panel edges"), tk("A hairline around floating panels"), Toggle),
@@ -275,7 +273,6 @@ pub(super) fn entries() -> Vec<Setting> {
         s(DateTime, tk("Weather"), "/weather/wind_unit", tk("Wind speed"), tk("Override the unit for wind"), Choice(WIND)),
         s(DateTime, tk("Weather"), "/weather/show_high_low_in_bar", tk("High / low in the bar"), tk("Today's range next to the temperature"), Toggle),
         s(DateTime, tk("Weather"), "/weather/show_location_in_bar", tk("Place in the bar"), tk("The place name next to the temperature"), Toggle),
-        // Lock screen
         s(LockScreen, tk("Design"), "/lock/design", tk("Design"), tk("The same six designs as the login screen, with an independent selection"), Choice(LOCK_DESIGN)),
         s(LockScreen, tk("Clock"), "/lock/clock_style", tk("Clock style"), tk("One light line, stacked hours over minutes, or a small clock"), Choice(LOCK_CLOCK)),
         s(LockScreen, tk("Clock"), "/lock/clock_scale", tk("Clock size"), tk("Scales the lock screen clock relative to its default size"), slider(f64::from(LOCK_CLOCK_SCALE_RANGE.0), f64::from(LOCK_CLOCK_SCALE_RANGE.1), LOCK_CLOCK_SCALE_STEP, "×")),
@@ -300,7 +297,6 @@ pub(super) fn entries() -> Vec<Setting> {
         s(LockScreen, tk("Show"), "/lock/show_weather", tk("Weather"), tk("Current conditions under the date"), Toggle),
         s(LockScreen, tk("Show"), "/lock/show_battery", tk("Battery"), tk("Charge level on laptops"), Toggle),
         s(LockScreen, tk("Preview"), "/lock/clock_style", tk("Preview the lock screen"), tk("Shows it for a few seconds without locking"), Command { button: tk("Preview"), args: &["lock", "--demo"] }),
-        // Hot corners & screen corners
         s(Bars, tk("Hot corners"), "/hot_corners/enabled", tk("Hot corners"), tk("Rest the pointer in a screen corner to run an action; replaces your compositor's own hot corner"), Toggle),
         s(Bars, tk("Hot corners"), "/hot_corners/top_left/action", tk("Top left"), "", Choice(CORNER)),
         s(Bars, tk("Hot corners"), "/hot_corners/top_right/action", tk("Top right"), "", Choice(CORNER)),
@@ -320,7 +316,6 @@ pub(super) fn entries() -> Vec<Setting> {
         s(Bars, tk("Screen corners"), "/screen_corners/bottom_left", tk("Bottom left"), "", Toggle),
         s(Bars, tk("Screen corners"), "/screen_corners/bottom_right", tk("Bottom right"), "", Toggle),
         s(Bars, tk("Screen corners"), "/screen_corners/hide_between_displays", tk("Hide corners between displays"), "", Toggle),
-        // App themes (cross-app sync)
         s(Templates, tk("App themes"), "/integrations/kitty", "kitty", tk("~/.config/kitty/themes/mandara.conf (pick it with kitten themes or include it)"), Toggle),
         s(Templates, tk("App themes"), "/integrations/foot", "foot", tk("~/.cache/mandara/themes/foot.ini (include= it from foot.ini)"), Toggle),
         s(Templates, tk("App themes"), "/integrations/alacritty", "Alacritty", tk("~/.cache/mandara/themes/alacritty.toml (add it to general.import)"), Toggle),

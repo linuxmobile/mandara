@@ -132,8 +132,6 @@ fn transparent_banners_keep_solid_readable_wordmarks() {
     }
 }
 
-// ── The homepage ─────────────────────────────────────────────────────────
-
 /// The homepage is plain static HTML (no Liquid), so it previews from disk
 /// and Pages copies it as is; it stays well-formed for these checks.
 fn homepage() -> String {
@@ -263,8 +261,6 @@ fn the_hero_film_reserves_its_frame_and_loads_late() {
     assert!(script.contains(r#"if (reduceMotion.matches) video.removeAttribute("autoplay");"#));
     assert!(script.contains(r#"window.addEventListener("load", later, { once: true });"#));
 }
-
-// ── Palettes ─────────────────────────────────────────────────────────────
 
 const ROLES: [&str; 13] = ["ground", "tile", "tile-2", "soft", "on-soft", "ink", "muted", "accent", "on-accent", "second", "on-second", "third", "on-third"];
 
@@ -519,7 +515,6 @@ impl StripBefore for str {
     }
 }
 
-/// Compositors and languages match the README and the locale catalogs.
 #[test]
 fn compositors_and_languages_match_the_project() {
     let source = homepage();

@@ -39,7 +39,6 @@ pub const ID: &str = "soundscapes";
 /// Panel height changes smaller than this don't resize the surface.
 const RESIZE_EPSILON_PX: f32 = 0.5;
 
-// ── Panel layout ─────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards (no dividers), generous radii, pills for
 // every control, and one strong tone (the header's glyph seat).
@@ -132,8 +131,6 @@ const ERROR_GAP: f32 = 6.0;
 const ERROR_TINT_ALPHA: (f32, f32) = (0.16, 0.12);
 
 const FOOTER_H: f32 = 16.0;
-
-// ── Bar chip ─────────────────────────────────────────────────────────────
 
 /// Bar chip animation cadence while playing (gentle, not per-frame).
 const CHIP_FRAME: Duration = Duration::from_millis(40);
@@ -312,8 +309,6 @@ fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyE
         .into_any_element()
 }
 
-// ── Panel pieces ─────────────────────────────────────────────────────────
-
 /// A tonal card: the shared card designs (corners, elevation, grain) over a
 /// flat palette fill, without a glass sheen.
 fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> Div {
@@ -333,7 +328,6 @@ fn seat(glyph: AnyElement, side: f32, fill: Color, radius: f32) -> Div {
         .child(glyph)
 }
 
-/// A named icon on its rounded seat.
 fn icon_seat(name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
     seat(icon(name, side * SEAT_GLYPH_SHARE, ink).into_any_element(), side, fill, SEAT_RADIUS)
 }

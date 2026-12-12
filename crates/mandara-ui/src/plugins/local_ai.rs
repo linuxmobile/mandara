@@ -127,7 +127,6 @@ use crate::kit::{reveal, text, tokens};
 
 pub const ID: &str = "local-ai";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards instead of lines, generous radii,
 // grouped rows with small inner gaps, and one strong tone in the header's
@@ -205,16 +204,12 @@ const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 /// Fraction → percent.
 const PERCENT: f32 = 100.0;
 
-// ── Timing ───────────────────────────────────────────────────────────────
-
 const CHIP_EVERY: Duration = Duration::from_secs(30);
 const PANEL_EVERY: Duration = Duration::from_secs(3);
 
 fn url(cx: &App) -> SharedString {
     prepared_settings(&crate::state::config(cx).read(cx).snapshot()).server.clone()
 }
-
-// ── Model (one per shell process) ────────────────────────────────────────
 
 /// Labels formatted once per fetch.
 struct Labels {
@@ -474,8 +469,6 @@ fn act(action: Action, cx: &mut App) -> async_channel::Receiver<Result<String, S
     .detach();
     rx
 }
-
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 pub(super) fn spinner(id: &'static str, tint: mandara_theme::Color) -> AnyElement {
     gpui::svg()
@@ -835,8 +828,6 @@ fn idle_line(palette: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
-// ── Views ────────────────────────────────────────────────────────────────
-
 /// The panel's header: the glyph seat in the one strong tone, the title and
 /// the server line, then the status and the way back to the chat.
 fn panel_header(
@@ -1138,8 +1129,6 @@ impl View {
             .into_any_element()
     }
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 pub fn register(r: &mut PluginRegistry) {
     r.register(

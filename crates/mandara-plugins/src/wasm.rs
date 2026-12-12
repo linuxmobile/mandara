@@ -673,8 +673,6 @@ impl WasmPlugin {
     }
 }
 
-// ── Discovery ────────────────────────────────────────────────────────────
-
 /// Where a discovered plugin came from.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]

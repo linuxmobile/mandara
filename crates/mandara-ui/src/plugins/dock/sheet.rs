@@ -183,9 +183,6 @@ pub fn place_card(position: mandara_config::workflow::DockPosition, anchor: (f32
     (x.clamp(gap, (screen.0 - w - gap).max(gap)), y.clamp(gap, (screen.1 - h - gap).max(gap)))
 }
 
-// ── Item menu ───────────────────────────────────────────────────────────
-
-/// One row of an item menu.
 #[derive(Clone, Debug)]
 pub struct MenuRow {
     pub label: SharedString,
@@ -296,8 +293,6 @@ pub fn item_menu<V: 'static>(rows: Vec<MenuRow>, at: (f32, f32), screen: (f32, f
         .child(list)
         .into_any_element()
 }
-
-// ── Thumbnails ──────────────────────────────────────────────────────────
 
 /// Image previews decoded off the UI thread, downscaled to the size they
 /// are shown at, held only by the popover showing them (gone with it).

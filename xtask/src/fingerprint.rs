@@ -116,7 +116,6 @@ impl BuildConfig {
     }
 }
 
-/// A computed fingerprint.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fingerprint {
     /// SHA-256, lowercase hex.

@@ -34,7 +34,6 @@ pub fn metrics(cfg: &ShellConfig, right: bool, radius_scale: f32) -> Metrics {
         layout,
         position: edge(right),
         height: sb.width(),
-        // Joined, the bar is flush with its edge.
         edge_gap: if joined { 0.0 } else { sb.edge_gap() },
         side_gap: sb.edge_gap(),
         radius: sb.corner_radius() * radius_scale,

@@ -174,8 +174,6 @@ fn looked_at() -> Moon {
     Moon::at(now_ms() + f64::from(ahead) * DAY_MS)
 }
 
-// ── Views ────────────────────────────────────────────────────────────────
-
 /// Moon images rendered per phase (`assets/moon-<n|s>-NN.png`, made by
 /// `art/`): one every 1.2 days, each hemisphere's view.
 const ART_PHASES: f64 = 24.0;
@@ -538,8 +536,6 @@ fn studio_tab(width: f32) -> ui::View {
     let root = t.column(SECTION_GAP, &[head, calendar, coming, tip]);
     t.view(root, "")
 }
-
-// ── Events ───────────────────────────────────────────────────────────────
 
 fn remind() {
     let tonight = Moon::at(now_ms());

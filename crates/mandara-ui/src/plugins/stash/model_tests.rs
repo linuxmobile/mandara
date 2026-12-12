@@ -15,7 +15,6 @@ fn drops_become_the_right_kind() {
     // A link (Firefox gives a title with text/x-moz-url).
     assert_eq!(plan_drop(&["text/uri-list", "text/plain"]), Some(DropPlan::Links("text/uri-list".into())));
     assert_eq!(plan_drop(&["text/x-moz-url", "text/uri-list", "text/plain"]), Some(DropPlan::Links("text/x-moz-url".into())));
-    // Rich text keeps its HTML.
     assert_eq!(plan_drop(&["text/html", "text/plain;charset=utf-8", "text/plain"]), Some(DropPlan::Text { text: "text/plain;charset=utf-8".into(), html: Some("text/html".into()) }));
     assert_eq!(plan_drop(&["UTF8_STRING", "TEXT", "STRING"]), Some(DropPlan::Text { text: "UTF8_STRING".into(), html: None }));
     assert_eq!(plan_drop(&["text/html"]), Some(DropPlan::Html("text/html".into())));
@@ -83,7 +82,6 @@ fn drag_out_offers_the_right_types() {
     let text = item(3, ItemKind::Text { blob: "3.txt".into(), preview: "hi".into(), chars: 2, html: Some("3.html".into()) });
     let link = item(4, ItemKind::Url { url: "https://example.org/".into(), title: Some("Example".into()), icon: None });
     let types = |items: &[&Item]| drag_offers(items, blob_dir).into_iter().map(|(m, _)| m).collect::<Vec<_>>();
-    // Files: a uri-list and their paths as text.
     assert_eq!(types(&[&file]), [URI_LIST, TEXT_UTF8, TEXT_PLAIN]);
     // A picture: its bytes first (from the stash file), then as a file.
     let offers = drag_offers(&[&image], blob_dir);

@@ -80,7 +80,6 @@ pub fn entries() -> Vec<Setting> {
         s(Notifications, TRY, "/notifications/timeout_low", tk("Low urgency"), tk("Send a sample notification"), Command { button: tk("Send"), args: &["notifications", "send", "--low", "Mandara", "A quiet note"] }),
         s(Notifications, TRY, "/notifications/timeout_normal", tk("Normal"), tk("Send a sample notification"), Command { button: tk("Send"), args: &["notifications", "send", "Mandara", "Something happened"] }),
         s(Notifications, TRY, "/notifications/timeout_critical", tk("Critical"), tk("Send a sample notification"), Command { button: tk("Send"), args: &["notifications", "send", "--critical", "Mandara", "This needs you"] }),
-        // On-screen displays
         s(Osd, OSD_LOOK, "/general/osd", tk("Show on-screen displays"), tk("A brief pill when volume, brightness, keyboard layout and more change"), Toggle),
         s(Osd, OSD_LOOK, "/general/osd_position", tk("Position"), tk("Always clear of the bar; left and right draw a vertical pill"), Choice(OSD_POSITIONS)),
         s(Osd, OSD_LOOK, "/osd/hold_ms", tk("Stays for"), tk("After the last change"), slider(500.0, 5000.0, 100.0, " ms")),

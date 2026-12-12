@@ -169,8 +169,6 @@ impl PolkitAgent {
     }
 }
 
-// ───────────────────────────── helper protocol ─────────────────────────────
-
 /// One line from `polkit-agent-helper-1`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HelperLine {
@@ -408,8 +406,6 @@ pub async fn run_session(
     }
 }
 
-// ─────────────────────────────── identities ───────────────────────────────
-
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Identity {
     User(u32),
@@ -588,8 +584,6 @@ fn nss_group_members(gid: u32) -> Vec<String> {
     })
     .unwrap_or_default()
 }
-
-// ─────────────────────────────── D-Bus side ───────────────────────────────
 
 struct Shared {
     events: async_channel::Sender<PolkitEvent>,

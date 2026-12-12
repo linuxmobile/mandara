@@ -544,7 +544,6 @@ impl StudioView {
         cx.notify();
     }
 
-    /// Themes → Boot.
     pub(super) fn boot_tab(&mut self, cfg: &ShellConfig, p: &MandaraPalette, window: &mut gpui::Window, cx: &mut Context<Self>) -> AnyElement {
         if !cfg.plugins.opted_in(ID) {
             return self.plugin_gate(ID, &GATE, p, window, cx);

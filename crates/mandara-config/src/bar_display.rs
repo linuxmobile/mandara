@@ -32,9 +32,6 @@ pub trait BarDisplay: Copy + Eq + 'static {
 /// The config key every chip-capable plugin reads its look from.
 pub const KEY: &str = "bar_style";
 
-// ── Resources ────────────────────────────────────────────────────────────
-
-/// The Resources bar item.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum ResourcesBar {
     /// Two rings with their percentages (the classic look).
@@ -93,9 +90,6 @@ impl ResourcesMetrics {
 pub const RESOURCES_BAR_REFRESH_MS: i64 = 1000;
 pub const RESOURCES_BAR_REFRESH_MS_RANGE: (i64, i64) = (500, 10_000);
 
-// ── Notifications ────────────────────────────────────────────────────────
-
-/// The Notifications bar item.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum NotificationsBar {
     /// The bell with its unread badge (the classic look).
@@ -112,9 +106,6 @@ impl BarDisplay for NotificationsBar {
 pub const NOTIFICATIONS_BAR_WIDTH: i64 = 180;
 pub const NOTIFICATIONS_BAR_WIDTH_RANGE: (i64, i64) = (80, 360);
 
-// ── Network ──────────────────────────────────────────────────────────────
-
-/// The Network bar item.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum NetworkBar {
     /// The connection glyph alone (the classic look).
@@ -145,9 +136,6 @@ impl NetworkBar {
 pub const NETWORK_BAR_WIDTH: i64 = 120;
 pub const NETWORK_BAR_WIDTH_RANGE: (i64, i64) = (60, 240);
 
-// ── Bluetooth ────────────────────────────────────────────────────────────
-
-/// The Bluetooth bar item.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum BluetoothBar {
     /// The glyph with the connected count (the classic look).

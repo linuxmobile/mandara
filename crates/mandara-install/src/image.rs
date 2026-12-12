@@ -36,7 +36,6 @@ const VANILLA_NAME: &str = "Vanilla OS";
 /// where `/run/ostree-booted` can't exist (a container of the image).
 const ATOMIC_VARIANTS: &[&str] = &["silverblue", "kinoite", "sway-atomic", "budgie-atomic", "cosmic-atomic", "lxqt-atomic", "xfce-atomic", "sericea", "onyx", "bazzite", "bazzite-deck", "bazzite-gnome", "bluefin", "bluefin-dx", "aurora", "aurora-dx"];
 
-/// An image-based system.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ImageSystem {
     /// rpm-ostree: Fedora Atomic and the images built on it.

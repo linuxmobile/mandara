@@ -120,8 +120,6 @@ const MIN_TRANSITION_MS: u64 = 1;
 const TONE_HALF_W_EM: f32 = 1.3;
 const TONE_HALF_H_BLOCK: f32 = 0.6;
 
-// ── Scene (GPUI → renderer) ──────────────────────────────────────────────
-
 /// Everything the renderer needs from the shell.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scene {
@@ -242,8 +240,6 @@ enum Event {
     /// surface may go.
     OverlaySwapped(u32, u64),
 }
-
-// ── GPUI side ────────────────────────────────────────────────────────────
 
 struct Driver {
     tx: mpsc::Sender<Msg>,
@@ -906,8 +902,6 @@ fn calendar_events(cfg: &mandara_config::ShellConfig, cx: &App) -> Vec<widgets::
     out.truncate(SCENE_EVENTS);
     out
 }
-
-// ── Renderer thread ──────────────────────────────────────────────────────
 
 /// What a wallpaper plane should show.
 #[derive(Clone, Debug, PartialEq)]
@@ -2364,8 +2358,6 @@ fn hide_decor(host: &mut Host, out: &mut Out) {
     out.painted = Painted { order, ..Painted::default() };
 }
 
-// ── Offscreen preview (same painters) ────────────────────────────────────
-
 /// Composes exactly what the live canvas shows for `input` (wallpaper,
 /// halo, digits, pill; no audio ring) into a PNG.
 pub fn render_preview(input: &desktop::PreviewInput) -> Result<serde_json::Value, String> {
@@ -2463,8 +2455,6 @@ mod tests {
         let full = reveal(WallpaperTransition::Grow, 1.0, geom(), false);
         assert!(full.source.0 + full.source.2 <= 3840.0 && full.source.1 + full.source.3 <= 2160.0);
     }
-
-    // ── Crossfade compositing (synthetic planes) ─────────────────────────
 
     /// Frame size of the synthetic desktops.
     const W: u32 = 48;

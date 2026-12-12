@@ -841,7 +841,6 @@ impl Render for SnipView {
                     );
                 }
             }
-            // Size label.
             let show_size = self.shot.show_size;
             let scale = self.capture.scale();
             let label = format!("{} × {}", (r.w * scale).round() as u32, (r.h * scale).round() as u32);

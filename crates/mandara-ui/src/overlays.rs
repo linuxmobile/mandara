@@ -380,7 +380,6 @@ pub const STUDIO_SECTIONS: &[(&str, &str, &str, &str)] = &[
     ("keyboard-shortcuts", tk("Keyboard Shortcuts"), "keyboard", "keybinds hotkeys bindings shortcuts"),
     ("date", tk("Date, Time & Location"), "calendar", "clock time date format strftime week numbers calendar ics events reminders location weather geoclue"),
     ("applications", tk("Applications"), "package", "default apps browser terminal file manager mime autostart startup login apps"),
-    // Security & accounts
     ("users", tk("Users"), "user", "accounts avatar password user"),
     ("login-screen", tk("Login & Lock Screens"), "key", "greeter display manager sddm login lockscreen blur clock avatar media notifications battery oled"),
     ("privacy", tk("Privacy"), "shield", "microphone camera screen sharing indicator in use"),
@@ -762,7 +761,6 @@ const OUTPUT_COMMANDS: &[&str] = &[
     "launcher usage list", "launcher looks", "launcher emoji", "motion presets", "dock status", "screentime today", "screentime week", "screentime app",
     "wallpaper list", "wallgen list", "wallgen recipe show", "wallgen status", "weather", "window active", "workspace list", "world-clock at", "world-clock list",
     "world-clock search",
-    // Power & idle (powerctl).
     "idle status", "power alerts", "hooks list", "hooks status", "hooks test", "session entries", "session boot-entries",
 ];
 
@@ -2119,7 +2117,6 @@ impl LauncherView {
         self.caret = start + text.chars().count();
     }
 
-    /// Byte offset of the caret.
     fn caret_byte(&self) -> usize {
         self.query.char_indices().nth(self.caret).map(|(i, _)| i).unwrap_or(self.query.len())
     }
@@ -2914,13 +2911,10 @@ impl Render for LauncherView {
     }
 }
 
-// ── Session dock ─────────────────────────────────────────────────────────
 // The power / session menu (dock or grid, configurable entries,
 // hold-to-confirm) lives in `crate::powerctl::session_menu`.
 
 pub use crate::powerctl::session_menu::SessionView;
-
-// ── Window management ────────────────────────────────────────────────────
 
 #[derive(Default)]
 struct Overlays {

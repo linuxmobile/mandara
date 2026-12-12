@@ -341,7 +341,6 @@ impl Render for ChipHost {
                 .when(!vertical, |el| el.h_full().max_w(gpui::relative(1.0)).flex().items_center())
                 .when(vertical, |el| el.max_h(gpui::relative(1.0)).flex().flex_col().items_center())
                 .whitespace_nowrap()
-                // Typography → Bar font.
                 .font_family(crate::fonts::fonts(cx).bar)
                 // The plugin draws its column form in a side bar.
                 .child(crate::bar::oriented(vertical, self.view.clone()))
@@ -913,7 +912,6 @@ impl ShellView {
         self.zone_metrics(z)
     }
 
-    /// The plugin a panel slot shows.
     fn slot_plugin(&self, (z, i): (usize, usize)) -> Option<&str> {
         if z == MENU_SLOT.0 {
             Some(crate::plugins::main_menu::ID)
@@ -1793,7 +1791,6 @@ impl Render for ShellView {
                 }
             }));
 
-        // ── Click-outside catcher ────────────────────────────────────────
         // While a panel, the main menu or an unpinned sidebar is open, an
         // invisible full-surface layer joins the input region (beneath the
         // UI), so the first click anywhere else closes it — the reliable
@@ -1834,7 +1831,6 @@ impl Render for ShellView {
             );
         }
 
-        // ── Frame: bar strip, screen flares, panel drawer, sidebar ────────
         if attached && m.floating_frame {
             // A floating frame: one rounded slab clear of the screen edges.
             let frame = layout::orient(m.position, m.frame(layout::bar_axes(&m, self.surface).0), self.surface);
@@ -2002,7 +1998,6 @@ impl Render for ShellView {
                     .when(!floating_side && sidebar_right, |el| el.rounded_l(px(side_radius))),
             );
         }
-        // ── Side bars: joined columns or floating glass ──────────────────
         if self.sides.iter().any(|b| b.on) {
             // A joined column runs from the bar's inner edge (following its
             // auto-hide) to the far screen edge.
@@ -2030,7 +2025,6 @@ impl Render for ShellView {
                 None => root = root.child(div().absolute().top(px(line_y)).left_0().w(px(w)).h(px(ACCENT_LINE_PX)).bg(accent)),
             }
         }
-        // ── Sidebar content ───────────────────────────────────────────────
         // (Under the drop-down panels: a panel that can't move clear of the
         // sidebar is drawn over it, never blended under its cards, #62.)
         if sidebar_p <= HIDDEN_EPSILON {
@@ -2231,7 +2225,6 @@ impl Render for ShellView {
             }
         }
 
-        // ── Floating pill glass per zone ──────────────────────────────────
         if pill_alpha > PILL_VISIBLE_EPSILON {
             for g in &self.groups {
                 let b = g.value();
@@ -2254,7 +2247,6 @@ impl Render for ShellView {
             }
         }
 
-        // ── Slot chips + content ──────────────────────────────────────────
         let active_slot = if panel_open { self.panel_slot } else { None };
         // A floating panel's chip stays lit like an open one.
         let floating_ids = crate::floating::live_ids(cx);
@@ -2490,7 +2482,6 @@ impl Render for ShellView {
             }
         }
 
-        // ── Panel content ─────────────────────────────────────────────────
         let mut bridge_rect = None;
         if let (true, Some(slot)) = (self.panel_visible, self.panel_slot)
             && let Some(spec) = self.panel_spec(slot)
@@ -2607,7 +2598,6 @@ impl Render for ShellView {
                             .w(content_w)
                             .h(content_h)
                             .opacity(smoothstep(CONTENT_FADE_FROM, CONTENT_FADE_TO, progress))
-                            // Typography → Panels & plugins font.
                             .font_family(f.panels.clone())
                             // Once the morph has settled the content is a
                             // cached view: it rebuilds only when the plugin
@@ -2646,7 +2636,6 @@ impl Render for ShellView {
 
         self.panel_bridge_rect = bridge_rect;
 
-        // ── The panel's corner tab: pin, pop out and copy image ────────────
         if !self.panel_visible { self.panel_capture = None; }
         let tab_p = self.tab.value().clamp(0.0, 1.0);
         if tab_p > HIDDEN_EPSILON
@@ -2732,7 +2721,6 @@ impl Render for ShellView {
             );
         }
 
-        // ── Sidebar edge gap + hover trigger ──────────────────────────────
         // A floating sidebar leaves a gap at the screen edge: the pointer
         // resting there counts as on the sidebar. Else it closed the
         // hover-opened sidebar, the edge trigger reopened it under the
@@ -2796,12 +2784,10 @@ impl Render for ShellView {
             );
         }
 
-        // ── Bar reveal strip / hover band, hot corners, screen corners ────
         let surface = self.surface;
         root = root.children(self.autohide.elements(&cfg, &self.monitor, surface, (band_y, band_h), EDGE_STRIP, &self.mask, |v: &mut ShellView| &mut v.autohide, cx));
         root = root.children(self.corners.elements(&cfg, surface, &self.mask, |v: &mut ShellView| &mut v.corners, cx));
 
-        // ── Edge triggers: launcher (bottom) and session dock (right) ─────
         let dwell = Duration::from_millis(cfg.edges.dwell_ms);
         let (edge_start, edge_span) = (EDGE_TRIGGER_START, EDGE_TRIGGER_SPAN);
         let (sw, sh) = self.surface;
@@ -2870,10 +2856,8 @@ impl Render for ShellView {
             );
         }
 
-        // ── Unpinned side bars: edge reveal strips / hover bands (on top) ─
         root = root.children(self.side_triggers(&cfg, cx));
 
-        // ── Stash: edge catchers, the shake gesture, data drops ──────────
         window.set_accepts_data_drops(crate::plugins::stash::running(cx));
         root = root.children(crate::plugins::stash::catchers(&self.monitor, self.surface, &self.mask, cx));
         root = root.children(crate::plugins::stash::shake_hook(&self.monitor, (0.0, 0.0)));

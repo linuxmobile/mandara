@@ -96,7 +96,6 @@ fn every_format_and_flag_reaches_the_file() {
     let fresh = generate(&runner, &i, "aurora --size 64x36 --seed 0x2a", jobs::Origin::Manual).result.unwrap();
     assert_eq!(fresh.file.bytes, done.file.bytes, "lossless is the default");
     assert_eq!(image::open(&done.file.path).unwrap().to_rgb8(), image::open(&fresh.file.path).unwrap().to_rgb8());
-    // The live theme as a palette.
     let f = generate(&runner, &i, "random --size 48x27 --palette theme", jobs::Origin::Manual);
     assert_eq!(mandara_wallgen::recipe_for(&f.result.unwrap().file.path).unwrap().palette, i.theme_palette);
     // Size classes resolve like the setting (the display is 16:9 here).

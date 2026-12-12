@@ -190,8 +190,6 @@ fn last_used(unix: u64) -> String {
     }
 }
 
-// ── M3E pieces of this page ────────────────────────────────────────────
-
 /// A state pill: tonal in the accent when `on`, quiet when not.
 fn state_badge(label: impl Into<SharedString>, on: bool, p: &MandaraPalette) -> AnyElement {
     if on {
@@ -1532,7 +1530,6 @@ impl StudioView {
                 }
             }
         }
-        // Hidden network.
         let ssid = form::input("hidden-ssid", t("Network name"), false, cx);
         let pass = form::input(
             "hidden-pass",

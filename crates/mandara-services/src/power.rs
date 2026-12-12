@@ -340,8 +340,6 @@ pub enum PowerCommand {
 
 pub type PowerService = ServiceHandle<PowerState, PowerCommand>;
 
-// ── Mutations as data ────────────────────────────────────────────────────
-
 /// Argument of a planned call.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CallArgs {
@@ -424,8 +422,6 @@ pub fn friendly_error(name: &str, message: &str) -> String {
         message.to_string()
     }
 }
-
-// ── Reading ──────────────────────────────────────────────────────────────
 
 fn string(map: &HashMap<String, OwnedValue>, key: &str) -> String {
     map.get(key).and_then(|v| String::try_from(v.try_clone().ok()?).ok()).unwrap_or_default()
@@ -661,8 +657,6 @@ pub fn execute(plan: CallPlan) -> Result<(), String> {
         BusCaller { conn: &conn }.call(&plan).await
     })
 }
-
-// ── Actor ────────────────────────────────────────────────────────────────
 
 /// Applies one command against `state` through `caller`.
 pub async fn apply(caller: &mut impl Caller, state: &PowerState, command: &PowerCommand) -> Result<String, String> {

@@ -96,7 +96,6 @@ const CARD_IDS: Ids = Ids {
     body: "card-todo-body",
 };
 
-// ── Material 3 Expressive layout ─────────────────────────────────────────
 //
 // Tone, not lines: outer containers sit on `surface_container_low`, nested
 // ones a step up, and the one strong tone is the header's glyph seat

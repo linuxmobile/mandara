@@ -65,8 +65,6 @@ pub(super) fn matching<'a>(zones: &'a [String], query: &str) -> Vec<&'a str> {
     hits
 }
 
-// ── The hero clock ─────────────────────────────────────────────────────
-
 /// The hero clock's size: the M3 numeral-large role, the page's one
 /// expressive moment (larger than any Studio type token).
 const HERO_TIME_PX: f32 = 56.0;

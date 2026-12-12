@@ -76,7 +76,6 @@ pub enum SettingKind {
     Bool,
     /// A number: a slider with `min` and `max`, otherwise a text field.
     Number,
-    /// Free text.
     Text,
     /// One of `choices`.
     Choice,
@@ -535,7 +534,6 @@ impl DesktopWidgetStyle {
 /// and (with `menu`) of the desktop's Add widget menu.
 #[derive(Clone)]
 pub struct DesktopWidgetType {
-    /// The plugin that provides it.
     pub plugin: String,
     /// Unique within the plugin (`analog`, `gauges`).
     pub id: String,

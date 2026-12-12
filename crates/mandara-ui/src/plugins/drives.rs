@@ -218,8 +218,6 @@ fn path_id(prefix: &'static str, path: &str) -> ElementId {
     ElementId::NamedInteger(SharedString::new_static(prefix), h.finish())
 }
 
-// ── Shared model ─────────────────────────────────────────────────────────
-
 struct UnlockSheet {
     /// Object path of the LUKS container.
     device: String,
@@ -240,7 +238,6 @@ struct Model {
     status: Option<(bool, SharedString, Instant)>,
     unlock: Option<UnlockSheet>,
     usage_at: Option<Instant>,
-    /// A close watch is running.
     close_watch: Rc<Cell<bool>>,
     /// The chip(s) and panel showing this model.
     views: ViewSet,
@@ -432,8 +429,6 @@ fn submit_unlock(m: &Shared, passphrase: String, cx: &mut App) {
     .detach();
 }
 
-// ── Passphrase field ─────────────────────────────────────────────────────
-
 type Submit = Rc<dyn Fn(String, &mut Window, &mut App)>;
 type Cancel = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -539,8 +534,6 @@ impl Render for PassField {
             }))
     }
 }
-
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 /// Legible foreground on a solid `bg`.
 fn ink_on(bg: Color) -> Color {
@@ -1209,8 +1202,6 @@ fn toast(ok: bool, msg: SharedString, palette: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
-// ── Panel ────────────────────────────────────────────────────────────────
-
 struct View {
     p: PanelCx,
     m: Shared,
@@ -1253,7 +1244,6 @@ impl View {
         let warn = full_warn(cx);
         let card_r = CARD_RADIUS;
 
-        // Transient status.
         let status = {
             let mut mb = m.borrow_mut();
             let toast_for = crate::state::config(cx).read(cx).snapshot().panels.toast();
@@ -1304,7 +1294,6 @@ impl View {
         };
         let head = panel_header(subtitle, refresh, palette);
 
-        // ── Body ─────────────────────────────────────────────────────────
         let mut blocks: Vec<AnyElement> = Vec::new();
         let mut list_h = 0.0;
         if !received {

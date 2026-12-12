@@ -66,8 +66,6 @@ const CALLBACK_TIMEOUT: Duration = Duration::from_secs(10);
 /// pending `PromptReady`, then its `PromptDone`) before the name goes.
 const SHUTDOWN_DRAIN: Duration = CALLBACK_TIMEOUT.saturating_mul(2);
 
-// ─────────────────────────────── properties ───────────────────────────────
-
 /// The `GcrPrompt` properties a caller sets (only changed ones are sent per
 /// `PerformPrompt`, so they accumulate per caller).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -179,8 +177,6 @@ pub fn password_strength(password: &str) -> i32 {
     if len < SHORT { 1 } else { score.clamp(1, MAX) }
 }
 
-// ─────────────────────────────── UI protocol ───────────────────────────────
-
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum PromptKind {
     Password,
@@ -230,8 +226,6 @@ impl KeyringReply {
         }
     }
 }
-
-// ─────────────────────────────── state machine ───────────────────────────────
 
 /// A caller: its unique bus name and callback object path.
 pub type CallerKey = (String, String);
@@ -465,8 +459,6 @@ impl PrompterState {
     }
 }
 
-// ─────────────────────────────── handle ───────────────────────────────
-
 /// Handle held by the UI.
 #[derive(Clone)]
 pub struct KeyringPrompter {
@@ -498,8 +490,6 @@ impl KeyringPrompter {
         self.stopped.load(std::sync::atomic::Ordering::Relaxed)
     }
 }
-
-// ─────────────────────────────── D-Bus side ───────────────────────────────
 
 struct Shared {
     state: Mutex<PrompterState>,

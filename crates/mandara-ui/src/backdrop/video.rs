@@ -70,8 +70,6 @@ const MAX_CONVERT_THREADS: usize = 4;
 /// A solid child plane keeps letterboxing off the transparent canvas root.
 pub(super) const FILL_PLANE: usize = 8;
 
-// ── Pure decisions (tested) ──────────────────────────────────────────────
-
 /// What the shell knows about one output when deciding whether its video
 /// wallpaper may play.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
@@ -244,8 +242,6 @@ pub fn convert_threads(w: u32, h: u32) -> usize {
 pub fn min_step(fps: u32) -> Duration {
     Duration::from_secs_f64(1.0 / f64::from(fps.max(1)))
 }
-
-// ── Renderer state ───────────────────────────────────────────────────────
 
 /// One output showing a clip: what it should paint now.
 pub struct Consumer {

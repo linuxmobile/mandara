@@ -42,7 +42,6 @@ pub struct StashState {
     pub closed: Vec<ClosedShelf>,
 }
 
-/// A floating shelf.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Shelf {
     pub id: u64,
@@ -180,7 +179,6 @@ impl Shelf {
 }
 
 impl StashState {
-    /// A fresh id.
     pub fn take_id(&mut self) -> u64 {
         // Ids start at 1 (0 is "none" in commands).
         self.next_id = self.next_id.max(1);
@@ -285,8 +283,6 @@ impl StashState {
         Some(id)
     }
 }
-
-// ── What a drop becomes ──────────────────────────────────────────────────
 
 pub const URI_LIST: &str = "text/uri-list";
 pub const MOZ_URL: &str = "text/x-moz-url";
@@ -552,8 +548,6 @@ pub fn extension_for(mime: &str) -> &'static str {
     }
 }
 
-// ── URIs ─────────────────────────────────────────────────────────────────
-
 /// A `file://` URI's path (percent-decoded), or `None` for other URIs.
 pub fn file_uri_path(uri: &str) -> Option<PathBuf> {
     let rest = uri.strip_prefix("file://")?;
@@ -594,8 +588,6 @@ pub fn file_uri(path: &Path) -> String {
     }
     out
 }
-
-// ── What a drag out offers ───────────────────────────────────────────────
 
 /// One MIME type of a drag out, with where its bytes come from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -669,8 +661,6 @@ pub fn drag_offers(items: &[&Item], blob: impl Fn(&str) -> PathBuf) -> Vec<(Stri
     out
 }
 
-// ── The cache limit ──────────────────────────────────────────────────────
-
 /// What the cache limit decides.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Eviction {
@@ -697,8 +687,6 @@ pub fn plan_eviction(open: u64, closed: &[(u64, u64, u64)], limit: u64) -> Evict
     }
     Eviction { evict, over_with_open: open > limit }
 }
-
-// ── Command targets ──────────────────────────────────────────────────────
 
 /// Which shelves a command acts on.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

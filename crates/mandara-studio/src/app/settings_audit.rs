@@ -430,8 +430,6 @@ fn home_quick_settings_resolve() {
     }
 }
 
-// ── Profiles & backup ───────────────────────────────────────────────────────
-
 /// Every setting survives an export / import (changes only and full), as
 /// Studio → Profiles & backup does it.
 #[test]
@@ -518,8 +516,6 @@ fn page_reset_restores_every_setting_of_the_section() {
         assert!(same(&registry::get(&reset, s), &registry::get(&base, s)), "{}: reset of [{section}] doesn't restore it", s.path);
     }
 }
-
-// ── Compositor ──────────────────────────────────────────────────────────────
 
 /// Every compositor drop-in, as the shell would write it.
 fn emitted(cfg: &ShellConfig) -> Vec<(mandara_config::compositor::Target, String)> {

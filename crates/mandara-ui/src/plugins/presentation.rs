@@ -44,7 +44,6 @@ use crate::state::{config, update_config};
 
 pub const ID: &str = "presentation";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one strong tone on the state that matters (the hero
@@ -114,8 +113,6 @@ const BAR_ICON_PX: f32 = 12.0;
 const MS_PER_S: i64 = 1000;
 const SECS_PER_MIN: i64 = 60;
 const MINUTE_MS: i64 = 60 * MS_PER_S;
-
-// ── Model ────────────────────────────────────────────────────────────────
 
 pub struct Presentation {
     pub session: Option<Session>,
@@ -340,8 +337,6 @@ fn status_json(cx: &App) -> serde_json::Value {
         "auto_screen_share": auto_setting(&config(cx).read(cx).snapshot()),
     })
 }
-
-// ── Look ─────────────────────────────────────────────────────────────────
 
 /// `0:05` / `1:12` (hours:minutes on).
 fn elapsed_label(ms: i64) -> String {
@@ -654,8 +649,6 @@ fn panel_view(p: &PanelCx, palette: &MandaraPalette, window: &mut Window, cx: &m
         .child(reveal(p, 2, div().flex().flex_col().gap(px(tokens::XS)).child(section(t("WHAT IT CHANGES"), palette, None)).child(changes_card(sw, auto, session.is_some(), palette))))
         .into_any_element()
 }
-
-// ── Registration ─────────────────────────────────────────────────────────
 
 pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, tk("Presentation mode"), tk("One switch for talks and screen sharing: quiet, awake and tidy"), Some(Zone::Right)).opt_in(), |window, cx, panel_cx| {

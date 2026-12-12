@@ -287,8 +287,6 @@ pub fn contains_ci(hay: &str, needle: &str) -> bool {
     n.is_empty() || h.windows(n.len()).any(|w| w.eq_ignore_ascii_case(n))
 }
 
-// ── Arch ─────────────────────────────────────────────────────────────────
-
 pub struct Pacman;
 
 impl SystemBackend for Pacman {
@@ -335,8 +333,6 @@ impl SystemBackend for Pacman {
         }
     }
 }
-
-// ── Debian / Ubuntu ──────────────────────────────────────────────────────
 
 pub struct Apt;
 
@@ -398,8 +394,6 @@ impl SystemBackend for Apt {
     }
 }
 
-// ── Fedora ───────────────────────────────────────────────────────────────
-
 /// dnf 4 or dnf5 (`dnf` is dnf5 on Fedora 41 and later; both take these
 /// options).
 pub struct Dnf;
@@ -444,8 +438,6 @@ impl SystemBackend for Dnf {
         }
     }
 }
-
-// ── openSUSE ─────────────────────────────────────────────────────────────
 
 /// zypper's "the update stack was updated, run me again" exit code.
 pub const ZYPPER_RESTART_NEEDED: i32 = 103;
@@ -521,8 +513,6 @@ impl SystemBackend for Zypper {
     }
 }
 
-// ── Void ─────────────────────────────────────────────────────────────────
-
 pub struct Xbps;
 
 impl SystemBackend for Xbps {
@@ -569,8 +559,6 @@ impl SystemBackend for Xbps {
     }
 }
 
-// ── Alpine ───────────────────────────────────────────────────────────────
-
 pub struct Apk;
 
 impl SystemBackend for Apk {
@@ -603,8 +591,6 @@ impl SystemBackend for Apk {
         ]
     }
 }
-
-// ── FreeBSD ──────────────────────────────────────────────────────────────
 
 /// `freebsd-update`, the base system's updater.
 pub const FREEBSD_UPDATE: &str = "freebsd-update";
@@ -743,8 +729,6 @@ pub fn backend(id: BackendId) -> &'static dyn SystemBackend {
         BackendId::PkgBase => &PkgBase,
     }
 }
-
-// ── Flatpak (as the user) ────────────────────────────────────────────────
 
 /// `flatpak update -y --noninteractive`, run as the user: never root.
 /// System-wide installations are updated through flatpak's own polkit

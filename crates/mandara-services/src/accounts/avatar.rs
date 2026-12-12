@@ -113,8 +113,6 @@ fn save_png(img: &RgbaImage, stem: &str) -> Result<PathBuf, String> {
     Ok(out)
 }
 
-// ───────────────────────────── presets ─────────────────────────────
-
 /// A decorative layer over a preset's gradient.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Motif {
@@ -128,11 +126,8 @@ pub enum Motif {
     Ring,
     /// Sea-glass pebbles.
     Pebbles,
-    /// A limestone arch.
     Arch,
-    /// A crescent moon.
     Crescent,
-    /// A scatter of stars.
     Stars,
 }
 
@@ -361,7 +356,6 @@ mod tests {
         // Focus at the far left edge clamps to the border.
         assert_eq!(crop_rect(400, 200, Crop { zoom: 2.0, center_x: 0.0, center_y: 0.0 }), (0, 0, 100));
         assert_eq!(crop_rect(400, 200, Crop { zoom: 2.0, center_x: 1.0, center_y: 1.0 }), (300, 100, 100));
-        // Zoom is clamped.
         assert_eq!(crop_rect(100, 100, Crop { zoom: 100.0, ..Default::default() }).2, 25);
         assert_eq!(crop_rect(100, 100, Crop { zoom: 0.1, ..Default::default() }), (0, 0, 100));
         // Degenerate images don't panic.

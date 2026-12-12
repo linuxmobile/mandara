@@ -623,7 +623,6 @@ impl Render for SwitcherView {
             let w = sc.thumbnail_width.clamp(THUMB_W_RANGE.0, THUMB_W_RANGE.1);
             (w + CARD_PAD * 2.0, w * THUMB_ASPECT + CARD_PAD * 2.0 + if sc.captions { CAPTION_H } else { 0.0 })
         };
-        // Columns that fit the screen.
         let fit = (((sw - SCREEN_MARGIN * 2.0 - PANEL_PAD * 2.0 + CARD_GAP) / (card_w + CARD_GAP)).floor() as usize).max(1);
         let cols = n.min(max_cols).min(fit);
         let rows = n.div_ceil(cols);

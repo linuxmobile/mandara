@@ -188,8 +188,6 @@ fn toggle(slot: &mut Option<Watcher>, want: bool, start: impl FnOnce() -> Watche
     }
 }
 
-// ── Microphone ───────────────────────────────────────────────────────────
-
 fn prop(props: &protocol::Props, p: protocol::Prop) -> Option<String> {
     props.get(p).map(|b| String::from_utf8_lossy(b.strip_suffix(&[0]).unwrap_or(b)).trim().to_string()).filter(|s| !s.is_empty())
 }
@@ -264,8 +262,6 @@ fn spawn_mic(shared: Arc<Shared>) -> Watcher {
     });
     Watcher(alive)
 }
-
-// ── Camera ───────────────────────────────────────────────────────────────
 
 #[cfg(target_os = "linux")]
 fn video_devices() -> Vec<std::path::PathBuf> {
@@ -404,8 +400,6 @@ fn camera_inotify(shared: &Shared, alive: &AtomicBool, scan: &dyn Fn(&Shared)) -
     }
     Ok(())
 }
-
-// ── Screen sharing ───────────────────────────────────────────────────────
 
 #[derive(Clone, Debug)]
 struct Session {

@@ -202,8 +202,6 @@ pub fn prune_in(root: &Path, keep: &[&str]) -> Vec<PathBuf> {
     removed
 }
 
-// ── Loaded packs ─────────────────────────────────────────────────────────
-
 /// Slot state: nothing tried yet.
 const UNTRIED: u8 = 0;
 /// Slot state: a pack is loaded.

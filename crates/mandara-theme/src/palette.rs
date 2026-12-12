@@ -39,7 +39,6 @@ pub struct MandaraPalette {
     pub name: Arc<str>,
     pub is_dark: bool,
 
-    // Surface hierarchy
     pub surface_dim: Color,
     pub surface_base: Color,
     pub surface_container_low: Color,

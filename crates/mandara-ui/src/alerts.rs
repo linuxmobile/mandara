@@ -397,8 +397,6 @@ pub fn init(cx: &mut App) {
     login_sound(cx);
 }
 
-// ── Commands ─────────────────────────────────────────────────────────────
-
 /// Event keys `sounds preview` offers.
 const SOUND_EVENTS: &[&str] = &[
     "volume-change",

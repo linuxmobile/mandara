@@ -19,7 +19,6 @@ use crate::kit::{text, tokens};
 use super::super::panel_fx::{CHIP_H_PX, SMALL_ICON_PX, meter, percent_text, pill_button, readable, redraw_in, rim};
 use super::{Shared, jobs, Page};
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one strong tone (the header's glyph seat) and one hero
@@ -57,8 +56,6 @@ const STAT_MIN_W: f32 = 76.0;
 /// The dot between two meta values, and a quiet icon's opacity.
 const DOT_PX: f32 = 3.0;
 const QUIET_ALPHA: f32 = 0.5;
-
-// ── Shared pieces ────────────────────────────────────────────────────────
 
 /// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
 /// `ink` at half its side.
@@ -124,8 +121,6 @@ pub(super) fn notice(glyph: &'static str, ink: Color, message: impl Into<SharedS
         .child(seat(glyph, NOTE_SEAT, p.surface_container_high, ink))
         .child(div().flex_1().min_w(px(0.0)).pt(px(tokens::XS)).text_size(px(text::BODY_S)).text_color(ink.hsla()).child(crate::bidi::paragraph(message.to_string())))
 }
-
-// ── Archive view ────────────────────────────────────────────────────────
 
 /// The header: a glyph seat in the panel's one strong tone, the title and
 /// the supporting line, then the settings action.
@@ -266,7 +261,6 @@ pub(super) fn render(model: &Shared, context: &PanelCx, p: &MandaraPalette, wind
             else { super::storage::render(model, selected_page == Page::Maintenance, p, window, cx) }).into_any_element();
     }
 
-    // ── The hero: the archive's health at a glance ──────────────────────
     let rows = history.value.as_deref().map_or(&[][..], Vec::as_slice);
     let newest = rows.first();
     let health = if busy {
@@ -341,7 +335,6 @@ pub(super) fn render(model: &Shared, context: &PanelCx, p: &MandaraPalette, wind
         body = body.child(notice("check", p.success_emerald, summary.restored_to.as_ref().map_or_else(|| t("Completed successfully").to_string(), |path| tf("Copies restored to {path}", &[("path", &path.display())])), p));
     }
 
-    // ── The timeline: calm grouped rows ─────────────────────────────────
     let mut list = div().id("backup-history").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().gap(px(GROUP_GAP));
     if rows.is_empty() {
         list = list.child(empty_archive(preferences.1.archive_ready, busy, history.busy(), history.value.is_none(), model, p));

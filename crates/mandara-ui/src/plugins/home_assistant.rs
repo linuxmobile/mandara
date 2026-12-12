@@ -42,7 +42,6 @@ pub const DEFAULT_REFRESH_SECS: i64 = 30;
 pub const MIN_REFRESH_SECS: i64 = 5;
 pub const MAX_REFRESH_SECS: i64 = 300;
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, grouped rows
 // without dividers, one strong tone (the header's glyph seat), and a hero
@@ -186,8 +185,6 @@ fn state_label(entity: &Entity) -> String {
     }
 }
 
-// ── Panel ────────────────────────────────────────────────────────────────
-
 /// One entity's group in the dashboard, in the order the favourite first
 /// appeared.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -239,7 +236,6 @@ fn grouped(entities: &[Entity]) -> Vec<(Group, Vec<&Entity>)> {
     groups
 }
 
-/// The glyph for an entity's domain.
 fn domain_glyph(domain: &str) -> &'static str {
     match domain {
         "light" => "lightbulb",

@@ -62,7 +62,6 @@ use crate::kit::{icon_button, reveal, text, tokens};
 
 pub const ID: &str = "opencode-go";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, no dividers, one
 // hero (the limit closest to its ceiling) and one strong tone (the header's
@@ -192,8 +191,6 @@ fn group_h(n: usize) -> f32 {
     GROUP_PAD * 2.0 + n as f32 * ROW_H + n.saturating_sub(1) as f32 * ROW_GAP
 }
 
-// ── Timing ───────────────────────────────────────────────────────────────
-
 /// The `refresh_seconds` setting's bounds and its default (30 minutes): the
 /// meters move by a few requests' worth, and the route is rate limited, so
 /// checking more often buys noise rather than information.
@@ -237,8 +234,6 @@ const MAX_BACKOFF: Duration = Duration::from_secs(6 * 3600);
 /// switches between.
 const WARN_PERCENT: f32 = 75.0;
 const SECS_PER_DAY: i64 = 86_400;
-
-// ── Settings ─────────────────────────────────────────────────────────────
 
 /// The settings as read, so a change can be noticed for free.
 #[derive(Clone, Copy, PartialEq)]
@@ -304,8 +299,6 @@ fn kind_name(kind: Kind) -> &'static str {
         Kind::Monthly => t("Monthly window"),
     }
 }
-
-// ── Model ────────────────────────────────────────────────────────────────
 
 /// One limit's labels, formatted once per tick rather than per frame.
 struct Row {
@@ -768,7 +761,6 @@ fn cache_path() -> std::path::PathBuf {
     mandara_config::paths::cache_dir().join("opencode-go-cache.json")
 }
 
-/// The meters as cache JSON.
 fn meters_json(meters: &[Meter]) -> serde_json::Value {
     json!(meters.iter().map(|m| json!({
         "kind": m.kind.id(),
@@ -1538,8 +1530,6 @@ fn keep_alive(m: &Shared, window: &Window, cx: &mut App) {
     }));
 }
 
-// ── Pieces ───────────────────────────────────────────────────────────────
-
 /// A limit's colour: the palette's own ink until it is more than three
 /// quarters spent, amber as it runs out, coral once it refuses.
 fn tone_of(meter: &Meter, palette: &MandaraPalette) -> Color {
@@ -2217,7 +2207,6 @@ fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Share
     let (seat_fill, seat_ink) = state_seat(s.state, s.outcome.as_deref(), palette);
     let mut blocks: Vec<(f32, AnyElement)> = Vec::new();
 
-    // Back row.
     let back_m = m.clone();
     blocks.push((
         DETAIL_TOP_H,
@@ -2444,7 +2433,6 @@ fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Share
         ));
     }
 
-    // Usage tiles.
     let tiles: [(String, String); 4] = [
         (t("Tokens in").to_string(), fmt_compact(s.tokens.input)),
         (t("Output").to_string(), fmt_compact(s.tokens.output)),
@@ -2637,8 +2625,6 @@ fn panel_header(subtitle: String, refresh: AnyElement, palette: &MandaraPalette)
         )
         .child(refresh)
 }
-
-// ── Panel ────────────────────────────────────────────────────────────────
 
 struct View {
     p: PanelCx,
@@ -2840,8 +2826,6 @@ impl View {
     }
 }
 
-// ── Bar chip ─────────────────────────────────────────────────────────────
-
 /// The chip: the plan's glyph and the reading of the chosen limit, in the
 /// colour that limit has earned. Until an answer arrives it is the glyph
 /// alone — and a failed poll keeps the last reading rather than inventing a
@@ -2890,8 +2874,6 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &mut Window, cx: &mut App)
         None => glyph.into_any_element(),
     }
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 /// The sessions as command JSON: state, model, billed and estimated cost,
 /// and context use — the panel's numbers without the panel.

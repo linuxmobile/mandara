@@ -55,8 +55,6 @@ const SIGNAL_QUEUE: usize = 256;
 const UPDATE_QUEUE: usize = 16;
 const COMMAND_QUEUE: usize = 64;
 
-// ── Public model ─────────────────────────────────────────────────────────
-
 /// A straight-alpha RGBA image (converted from the protocol's ARGB32).
 #[derive(Clone, Debug, Serialize)]
 pub struct Pixmap {
@@ -250,7 +248,6 @@ impl MenuNode {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct TrayMenu {
-    /// Item key.
     pub key: String,
     pub revision: u32,
     pub root: MenuNode,
@@ -303,8 +300,6 @@ pub enum TrayCommand {
 }
 
 pub type TrayService = ServiceHandle<TrayState, TrayCommand>;
-
-// ── Watcher object ───────────────────────────────────────────────────────
 
 #[derive(Default)]
 struct WatcherCore {
@@ -411,8 +406,6 @@ impl Watcher {
     #[zbus(signal)]
     async fn status_notifier_host_unregistered(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 }
-
-// ── Value helpers ────────────────────────────────────────────────────────
 
 fn unwrap_variant<'a, 'b>(v: &'a Value<'b>) -> &'a Value<'b> {
     match v {
@@ -578,8 +571,6 @@ fn parse_value_node(v: &Value) -> Option<MenuNode> {
     };
     Some(parse_node(id, &props, &children))
 }
-
-// ── Actor ────────────────────────────────────────────────────────────────
 
 type Layout = (u32, (i32, HashMap<String, OwnedValue>, Vec<OwnedValue>));
 

@@ -107,7 +107,6 @@ impl Saved {
     }
 }
 
-/// An active connection.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Active {
     pub path: String,
@@ -170,8 +169,6 @@ fn update_merged(b: &dyn NmBackend, saved: &Saved, edit: impl FnOnce(&mut Settin
     edit(&mut settings);
     b.update(&saved.path, settings)
 }
-
-// ── VPN ─────────────────────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct VpnInfo {
@@ -358,7 +355,6 @@ fn base_connection(id: &str, kind: &str) -> Settings {
     s
 }
 
-/// NetworkManager settings for a WireGuard profile.
 pub fn wireguard_settings(name: &str, wg: &WgProfile) -> Settings {
     let mut s = base_connection(name, "wireguard");
     set(&mut s, "connection", "interface-name", ov(interface_name(name)));
@@ -558,7 +554,6 @@ pub fn parse_openvpn(text: &str) -> Result<OvpnProfile> {
     Ok(p)
 }
 
-/// Whether NetworkManager's OpenVPN plugin is installed.
 pub fn openvpn_plugin_installed() -> bool {
     VPN_PLUGIN_DIRS.iter().any(|d| Path::new(d).join("nm-openvpn-service.name").is_file())
 }
@@ -662,8 +657,6 @@ pub fn vpn_remove(b: &dyn NmBackend, query: &str) -> Result<String> {
     Ok(s.id())
 }
 
-// ── Saved Wi-Fi networks ────────────────────────────────────────────────────
-
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct SavedWifi {
     pub name: String,
@@ -752,8 +745,6 @@ pub fn connect_hidden(b: &dyn NmBackend, ssid: &str, password: Option<&str>) -> 
     b.add_and_activate(s, &dev)?;
     Ok(ssid.to_string())
 }
-
-// ── Hotspot ─────────────────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct HotspotInfo {
@@ -856,8 +847,6 @@ pub fn hotspot_stop(b: &dyn NmBackend) -> Result<bool> {
     }
 }
 
-// ── IPv4 / DNS ──────────────────────────────────────────────────────────────
-
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Ipv4Settings {
     /// `auto` (DHCP) or `manual`.
@@ -945,8 +934,6 @@ pub fn set_ipv4(b: &dyn NmBackend, query: &str, v4: &Ipv4Settings) -> Result<Str
     })?;
     Ok(s.id())
 }
-
-// ── D-Bus backend ───────────────────────────────────────────────────────────
 
 /// The system-bus NetworkManager.
 pub struct DbusNm {

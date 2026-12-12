@@ -285,7 +285,6 @@ fn mattes(sb: &Sandbox) -> Result<()> {
     Ok(())
 }
 
-/// The demo track.
 pub fn track_path(sb: &Sandbox) -> std::path::PathBuf {
     sb.root.join("demo.wav")
 }

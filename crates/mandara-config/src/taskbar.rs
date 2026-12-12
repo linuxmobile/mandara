@@ -55,7 +55,6 @@ pub enum TaskbarIndicator {
     /// A short line that widens on the focused app.
     #[default]
     Line,
-    /// One dot.
     Dot,
     /// A dot per window, up to three.
     Dots,
@@ -86,7 +85,6 @@ pub enum TaskbarLabels {
     /// Icons only.
     #[default]
     None,
-    /// The focused app.
     Focused,
     /// Every running app.
     Running,

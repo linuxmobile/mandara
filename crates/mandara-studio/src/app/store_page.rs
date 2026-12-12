@@ -52,8 +52,6 @@ use crate::registry::Section;
 use crate::text_field::TextField;
 use crate::tokens::*;
 
-// ── Catalog ──────────────────────────────────────────────────────────────
-
 /// Plugins Studio never lists (internal infrastructure).
 pub(crate) const HIDDEN_PLUGINS: &[&str] = &["compositor"];
 
@@ -97,8 +95,6 @@ const SHELVES: &[Shelf] = &[
 
 /// Featured on the Discover hero, in order (built-ins with cover art).
 const FEATURED: &[&str] = &["media", "wallpaper", "weather", "clipboard", "screenshot", "soundscapes"];
-
-// ── Layout ───────────────────────────────────────────────────────────────
 
 /// The store's inset search field: one M3 search bar.
 const SEARCH_FIELD_H_PX: f32 = M3_SEARCH_H_PX;
@@ -162,15 +158,11 @@ const ROW_TEXT_MIN_W_PX: f32 = DIM_180_PX;
 const STAT_TILE_MIN_W_PX: f32 = 150.0;
 const STAT_VALUE_PX: f32 = 26.0;
 
-// ── Plugin tiles ─────────────────────────────────────────────────────────
-
 /// Artwork tile on a library card.
 const PLUGIN_TILE_PX: f32 = 40.0;
 /// Tile corner radius and glyph size, as fractions of its side.
 const PLUGIN_TILE_RADIUS: f32 = 0.3;
 const PLUGIN_TILE_GLYPH: f32 = 0.48;
-
-// ── Cover art cache ──────────────────────────────────────────────────────
 
 /// Decode widths snap up to this many device pixels, so resizing the
 /// window re-decodes a cover only now and then.
@@ -575,8 +567,6 @@ pub(super) fn rim_overlay(radius: f32, p: &MandaraPalette) -> Div {
     div().absolute().top_0().left_0().size_full().rounded(px(radius)).shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
 }
 
-// ── Buttons, chips, badges ───────────────────────────────────────────────
-
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum ButtonSize {
     Small,
@@ -761,8 +751,6 @@ fn section_head(glyph: &'static str, title: impl Into<SharedString>, count: usiz
         )
         .into_any_element()
 }
-
-// ── State ────────────────────────────────────────────────────────────────
 
 /// A filter chip under the search field.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
@@ -1134,8 +1122,6 @@ impl StudioView {
         strip.with_chevrons("store-chips", row, M3_CHIP_H_PX, p)
     }
 
-    // ── Get / On ─────────────────────────────────────────────────────────
-
     /// The one-click state button of a plugin: Get (off), On (on; a click
     /// turns it off), Add back (a removed built-in), Update (a newer
     /// release), or the "Always on" chip of a core plugin. `scope` keeps
@@ -1256,8 +1242,6 @@ impl StudioView {
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.open_plugin(&detail_id, ModalView::Detail, window, cx)))
             .into_any_element()
     }
-
-    // ── Discover ─────────────────────────────────────────────────────────
 
     /// Discover's category strip (with counts), for the toolbar.
     fn discover_chips(&mut self, all: &[(bool, PluginManifest)], p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
@@ -1663,8 +1647,6 @@ impl StudioView {
             .into_any_element()
     }
 
-    // ── Installed (library) ──────────────────────────────────────────────
-
     fn library(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let manifests = listed(cfg, cx);
         // Removed built-ins leave the library for their own collapsed section.
@@ -2024,8 +2006,6 @@ impl StudioView {
             )
             .into_any_element()
     }
-
-    // ── Updates ──────────────────────────────────────────────────────────
 
     /// Marketplace plugin updates: check, update one or all, and the
     /// result of the last run.

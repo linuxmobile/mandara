@@ -913,7 +913,6 @@ impl StudioView {
         let byline = if m.version.is_empty() { tf("by {author}", &[("author", &author)]) } else { tf("by {author} · v{version}", &[("author", &author), ("version", &m.version)]) };
         let has_settings = has_settings(m);
 
-        // ── Hero ────────────────────────────────────────────────────────
         let wash = || div().size_full().bg(p.primary.with_alpha(ALPHA_45).hsla()).into_any_element();
         let backdrop = store::art_box(art.clone(), width, PRODUCT_HERO_H, scale, store::Detail::Ambient, wash());
         let get = self.get_button("modal", m, enabled, store::ButtonSize::Large, cfg, p, cx);
@@ -971,7 +970,6 @@ impl StudioView {
                     .child(div().row().items_center().gap(px(SPACE_8_PX)).pb(px(SPACE_6_PX)).children(settings_btn).child(get)),
             );
 
-        // ── Info strip ──────────────────────────────────────────────────
         let bar_capable = bar_capable(&m.id);
         let sidebar_capable = mandara_ui::sidebar_tabs::offers_card(m);
         let access: Vec<(Access, &'static str)> = match &m.origin {
@@ -1021,7 +1019,6 @@ impl StudioView {
         ];
         let info_strip = grid::fit(inner_w, INFO_GRID).balanced(cells.len()).render(cells);
 
-        // ── Cover and the "more like this" shelf ────────────────────────
         let related: Vec<PluginManifest> = if builtin {
             let mine = category(m);
             cx.global::<PluginRegistry>().manifests().filter(|o| o.id != m.id && o.origin == PluginOrigin::Builtin && category(o) == mine && store::art_of(o).is_some()).take(RELATED_MAX).cloned().collect()
@@ -1100,7 +1097,6 @@ impl StudioView {
             );
         }
 
-        // ── Privacy & system access ─────────────────────────────────────
         let access_rows = if access.is_empty() { vec![(Access::Sandboxed, tk("Needs no system access beyond drawing its own view"))] } else { access };
         let permission_cards: Vec<AnyElement> = access_rows
             .into_iter()
@@ -1134,7 +1130,6 @@ impl StudioView {
         let permissions = grid::fit(inner_w, PERMISSION_GRID).render(permission_cards);
         let grants = self.plugin_grants(m, cfg, p, cx);
 
-        // ── Settings ────────────────────────────────────────────────────
         let settings_card = {
             let list = if has_settings { plugin_settings(m) } else { Vec::new() };
             let id = m.id.clone();
@@ -1168,7 +1163,6 @@ impl StudioView {
             card
         };
 
-        // ── Where it fits ───────────────────────────────────────────────
         let lane = bar_lane(cfg, &m.id);
         let in_sidebar = cfg.sidebar.has_card(&m.id);
         let mut fits = div().row().flex_wrap().items_center().gap(px(SPACE_6_PX));
@@ -1210,7 +1204,6 @@ impl StudioView {
             };
         }
 
-        // ── Manage ──────────────────────────────────────────────────────
         let mut manage = div().row().flex_wrap().items_center().gap(px(SPACE_8_PX));
         if removed {
             let id = m.id.clone();

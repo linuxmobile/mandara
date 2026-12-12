@@ -71,7 +71,6 @@ pub fn api_base() -> String {
     std::env::var(API_ENV).ok().map(|v| v.trim().trim_end_matches('/').to_string()).filter(|v| v.starts_with("https://") || v.starts_with("http://")).unwrap_or_else(|| DEFAULT_API.to_string())
 }
 
-/// The running build's version.
 pub fn running_version() -> &'static str {
     mandara_version::version()
 }
@@ -392,11 +391,9 @@ pub fn first_shell_announcement(version: &str) -> bool {
 pub enum Method {
     /// Binary patch against the installed version.
     Delta,
-    /// The full archive.
     Full,
 }
 
-/// Update options.
 #[derive(Copy, Clone, Debug, Default)]
 pub struct ApplyOptions {
     /// Skip the patch and download the full archive.
@@ -412,17 +409,14 @@ pub struct ApplyReport {
     pub version: String,
     /// Bytes actually downloaded (a failed patch attempt included).
     pub downloaded: u64,
-    /// Size of the full archive, for comparison.
     pub full_size: u64,
     /// Why the patch wasn't used, when it fell back to the full archive.
     pub fallback: Option<String>,
     pub dry_run: bool,
 }
 
-/// Progress of an update.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Progress {
-    /// A step (translated).
     Step(String),
     /// Bytes downloaded of the current file.
     Bytes { done: u64, total: u64 },

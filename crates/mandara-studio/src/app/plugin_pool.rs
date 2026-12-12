@@ -38,8 +38,6 @@ use super::{PLUGIN_CATEGORIES, StudioView, expressive, grid, plugin_icon, plugin
 use crate::text_field::TextField;
 use crate::tokens::*;
 
-// ── Categories ───────────────────────────────────────────────────────────
-
 /// The launcher button sits with the bar's essentials (the store lists it
 /// on its own).
 const LAUNCHER: &str = "launcher";
@@ -64,8 +62,6 @@ pub(crate) fn category_of(id: &str, third_party: bool) -> &'static str {
 pub(crate) fn category_order() -> impl Iterator<Item = &'static str> {
     PLUGIN_CATEGORIES.iter().map(|(t, _)| *t).filter(|t| *t != THIRD_PARTY_CATEGORY).chain([MORE_CATEGORY, THIRD_PARTY_CATEGORY])
 }
-
-// ── The searchable index ─────────────────────────────────────────────────
 
 /// One plugin, with its searchable strings built once.
 pub(crate) struct PoolEntry {
@@ -193,12 +189,9 @@ pub(crate) fn group(entries: &[PoolEntry], shown: &[usize]) -> Vec<(&'static str
         .collect()
 }
 
-// ── State ────────────────────────────────────────────────────────────────
-
 /// What a click on a plugin opened a menu for.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum MenuFor {
-    /// A pool cell.
     Pool,
     /// A zone item at `index` of a zone holding `len` items.
     Zone { index: usize, len: usize },
@@ -235,8 +228,6 @@ pub struct Designer {
     /// category in instead of snapping to it.
     body: Appear,
 }
-
-// ── Layout ───────────────────────────────────────────────────────────────
 
 /// Equal cells of the pool grid.
 const POOL_GRID: CardGrid = CardGrid { min_w: 190.0, max_w: 320.0, gap: SPACE_6_PX };
@@ -332,7 +323,6 @@ impl StudioView {
         ranked
     }
 
-    /// Opens the plugin menu at the click.
     pub(super) fn open_plugin_menu(&mut self, menu: Menu, cx: &mut Context<Self>) {
         self.designer.menu = Some(menu);
         self.designer.appear.open();
@@ -803,8 +793,6 @@ impl StudioView {
         }))
     }
 }
-
-// ── Zones (pure) ─────────────────────────────────────────────────────────
 
 /// Where `id` sits: a bar zone, or a side bar group while side bars are on.
 pub(crate) fn zone_of(cfg: &ShellConfig, id: &str) -> Option<Lane> {

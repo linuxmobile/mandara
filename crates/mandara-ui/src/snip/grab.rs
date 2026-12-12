@@ -80,7 +80,6 @@ pub fn hit(sel: Rect, p: (f32, f32), reach: f32) -> Option<Grip> {
     }
 }
 
-/// A drag in progress.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub enum Drag {
     /// From a press outside the selection; `live` once it moved far enough
@@ -95,7 +94,6 @@ pub enum Drag {
 /// How a drag ended.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Release {
-    /// The selection to keep.
     pub selection: Option<Rect>,
     /// A new selection was drawn (not a click, not an adjustment): the old
     /// annotations go, and "capture on release" applies.

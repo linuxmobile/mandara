@@ -833,7 +833,6 @@ mod tests {
         assert!(Kiosk::Cage.command().contains(" -m last "));
         assert!(Kiosk::Cage.outdated_command(&format!("cage -s -- {INSTALLED_EXE} greeter")));
         assert!(!Kiosk::Cage.outdated_command(&Kiosk::Cage.command()));
-        // A Niri install with a cage command is stale whatever the kiosk.
         assert!(Kiosk::Niri.outdated_command(&format!("cage -s -- {INSTALLED_EXE} greeter")));
         // The same kiosk without the handoff prefix is stale too.
         assert!(Kiosk::Niri.outdated_command("niri -c /etc/mandara/greeter-niri.kdl"));

@@ -196,7 +196,6 @@ pub struct InputConfig {
     pub mouse: PointerInput,
     pub touchpad: TouchpadInput,
     pub cursor: CursorInput,
-    /// Focus follows the pointer.
     pub focus_follows_mouse: Option<bool>,
 }
 
@@ -744,8 +743,6 @@ pub fn hyprland_lua_sections(input: &InputConfig) -> (Vec<String>, Vec<String>) 
     (sections, env)
 }
 
-// ── Cursor themes ──────────────────────────────────────────────────────────
-
 /// Directories searched for cursor themes, most specific first.
 pub fn icon_dirs() -> Vec<PathBuf> {
     let home = dirs::home_dir().unwrap_or_default();
@@ -1204,9 +1201,6 @@ pub fn ensure_default_cursor_at(path: &Path, theme: &str) -> std::io::Result<boo
     Ok(true)
 }
 
-// ── xkb catalog ─────────────────────────────────────────────────────────────
-
-/// One variant of an xkb layout.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct XkbVariant {
     pub name: String,

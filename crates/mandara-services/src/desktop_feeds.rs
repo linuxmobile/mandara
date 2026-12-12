@@ -36,8 +36,6 @@ pub fn cache_dir() -> PathBuf {
     mandara_config::paths::cache_dir().join("desktop-feeds")
 }
 
-// ── GitHub ───────────────────────────────────────────────────────────────
-
 /// One day of a contribution calendar: its level (0–4, as GitHub shades
 /// it) and its count, when the page says.
 #[derive(Clone, Debug, PartialEq)]
@@ -93,8 +91,6 @@ pub fn parse_contributions(html: &str) -> Vec<ContributionDay> {
     days
 }
 
-// ── Exchange rates ───────────────────────────────────────────────────────
-
 /// Rates against `base`: one unit of `base` in each currency, and when
 /// they were published (Unix seconds).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -134,8 +130,6 @@ pub fn parse_rates(json: &str) -> Result<Rates, String> {
     Ok(Rates { base: r.base_code, rates: r.rates, updated: r.time_last_update_unix })
 }
 
-// ── Steam libraries ──────────────────────────────────────────────────────
-
 /// `"key"  "value"` pairs of a Valve KeyValues text (nesting flattened),
 /// for [`crate::steam_libraries`].
 pub(crate) fn kv_pairs(text: &str) -> Vec<(String, String)> {
@@ -168,8 +162,6 @@ pub(crate) fn kv_pairs(text: &str) -> Vec<(String, String)> {
     }
     out
 }
-
-// ── Claude Code usage ────────────────────────────────────────────────────
 
 /// Tokens of one day, as Claude Code logged them.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

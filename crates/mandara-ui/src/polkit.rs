@@ -296,9 +296,6 @@ fn show_next(cx: &mut App) {
     cx.global_mut::<PolkitUi>().window = handle;
 }
 
-
-// ─────────────────────────────── the dialog ───────────────────────────────
-
 pub struct PolkitDialog {
     request: AuthRequest,
     agent: PolkitAgent,
@@ -757,8 +754,6 @@ impl Render for PolkitDialog {
     }
 }
 
-// ─────────────────────────── the AUR step's sudo ───────────────────────────
-
 /// One password request of the AUR step's askpass, opened on the UI
 /// thread.
 struct AskJob {
@@ -861,8 +856,6 @@ fn open_askpass(job: AskJob, cx: &mut App) {
     pump(agent.clone(), cx);
     handle_event(PolkitEvent::Begin(request), agent, cx);
 }
-
-// ─────────────────────────────── commands ───────────────────────────────
 
 /// A fake agent for `polkit demo`: "wrong" fails, anything else succeeds.
 fn demo_agent() -> (PolkitAgent, AuthRequest) {

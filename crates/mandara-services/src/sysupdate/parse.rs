@@ -177,8 +177,6 @@ fn leading_number(line: &str) -> Option<u32> {
     line[..end].parse().ok()
 }
 
-// ── pacman ───────────────────────────────────────────────────────────────
-
 const PACMAN_VERBS: [(&str, bool); 5] = [("upgrading ", true), ("installing ", true), ("reinstalling ", true), ("downgrading ", true), ("removing ", false)];
 const PACMAN_CHECKS: [&str; 5] = ["checking keyring", "checking package integrity", "loading package files", "checking for file conflicts", "checking available disk space"];
 
@@ -263,8 +261,6 @@ pub fn pacman(step: StepKind, line: &str, t: &mut Tracker) {
     }
 }
 
-// ── apt ──────────────────────────────────────────────────────────────────
-
 /// `dlstatus:` / `pmstatus:` → (item, percent, description). The item may
 /// contain colons (`libc6:amd64`): the percent is the first field after it
 /// that is a number.
@@ -340,8 +336,6 @@ pub fn apt(step: StepKind, line: &str, t: &mut Tracker) {
         t.set_current(l);
     }
 }
-
-// ── dnf / dnf5 ───────────────────────────────────────────────────────────
 
 /// `name-version-release.arch` → `name`.
 fn rpm_name(nevra: &str) -> &str {
@@ -478,8 +472,6 @@ fn transaction(t: &mut Tracker, n: u32, m: u32, verb: &str, nevra: &str, changes
     }
 }
 
-// ── zypper ───────────────────────────────────────────────────────────────
-
 /// zypper `--non-interactive` plain output.
 pub fn zypper(_step: StepKind, line: &str, t: &mut Tracker) {
     let l = line.trim();
@@ -578,8 +570,6 @@ pub fn zypper(_step: StepKind, line: &str, t: &mut Tracker) {
     }
 }
 
-// ── xbps ─────────────────────────────────────────────────────────────────
-
 /// `glibc-2.41_1` → `glibc`.
 fn xbps_name(pkgver: &str) -> &str {
     pkgver.rsplit_once('-').map_or(pkgver, |(n, _)| n)
@@ -656,8 +646,6 @@ pub fn xbps(step: StepKind, line: &str, t: &mut Tracker) {
     let _ = step;
 }
 
-// ── apk ──────────────────────────────────────────────────────────────────
-
 /// `apk upgrade --no-progress`.
 pub fn apk(step: StepKind, line: &str, t: &mut Tracker) {
     let l = line.trim();
@@ -695,8 +683,6 @@ pub fn apk(step: StepKind, line: &str, t: &mut Tracker) {
         t.nothing_to_do = true;
     }
 }
-
-// ── pkg (FreeBSD) ────────────────────────────────────────────────────────
 
 /// pkg's job verbs: (`[n/m] <verb> …`, whether it changes a package).
 const PKG_VERBS: [(&str, bool); 5] = [("Upgrading ", true), ("Installing ", true), ("Reinstalling ", true), ("Downgrading ", true), ("Deinstalling ", false)];
@@ -805,8 +791,6 @@ pub fn pkg(step: StepKind, line: &str, t: &mut Tracker) {
         }
     }
 }
-
-// ── freebsd-update ───────────────────────────────────────────────────────
 
 /// Where the kernel lives: a fetched update that changes it needs a
 /// restart.

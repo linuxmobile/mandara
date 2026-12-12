@@ -371,7 +371,6 @@ fn battery_card(d: &PowerDevice, history: Option<&(Instant, Duration, Vec<Histor
         )
         .child(history_el);
 
-    // Charge limit.
     let limit = d.threshold.as_ref().map(|th| {
         let end = th.end.map(|e| tf("Stops charging at {end}%", &[("end", &e)])).unwrap_or_else(|| t("Stops charging early to slow wear").into());
         let detail = match (th.start, th.supported) {

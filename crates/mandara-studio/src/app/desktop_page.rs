@@ -231,8 +231,6 @@ impl StudioView {
         div().row().flex_col().gap(px(SPACE_22_PX)).child(bar).child(body).into_any_element()
     }
 
-    // ── Context menu ─────────────────────────────────────────────────────
-
     fn context_menu_tab(&mut self, cfg: &ShellConfig, p: &MandaraPalette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let display = mandara_ui::fonts::fonts(cx).display.clone();
         let preview = div().row().justify_center().child(self.context_menu_preview(cfg, p, window, cx));

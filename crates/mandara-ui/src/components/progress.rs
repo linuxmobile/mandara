@@ -163,8 +163,6 @@ pub fn bar(value: f32, h: f32, from: Color, to: Color, track: Color, design: Pro
     )
 }
 
-// ── Rings ────────────────────────────────────────────────────────────────
-
 /// What a ring arc draws.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum ArcKind {

@@ -154,7 +154,6 @@ macro_rules! catppuccin_refind {
 
 /// Every theme, by kind and most popular first.
 pub const CATALOG: &[BootTheme] = &[
-    // ── Boot menus: GRUB ──
     grub2_theme!("vimix", "Vimix", "color", 0x8c4fd8, tk("Soft glass panels over a violet mountain dusk, with coloured OS icons")),
     grub2_theme!("tela", "Tela", "color", 0x3d8be8, tk("A clean blue gradient with rounded selection and coloured OS icons")),
     grub2_theme!("stylish", "Stylish", "color", 0xe0566e, tk("A bold abstract wallpaper and a minimal centred menu")),
@@ -240,7 +239,6 @@ pub const CATALOG: &[BootTheme] = &[
         kind: Kind::Grub,
         variants: &[v("dark", tk("Dark"), "mandara-dracula", 0x282a36, a("https://github.com/dracula/grub/archive/0e721d99dbf0d5d6c4fd489b88248365b7a60d12.tar.gz", "1dc94774d7e0fb149ca7123fbcf99f2a5baa94e7a7cbe26734091167ea120180", 1_194_160), Layout::Folder("grub-0e721d99dbf0d5d6c4fd489b88248365b7a60d12/dracula"))],
     },
-    // ── Boot menus: rEFInd ──
     BootTheme {
         id: "refind-minimal",
         name: "rEFInd minimal",
@@ -263,7 +261,6 @@ pub const CATALOG: &[BootTheme] = &[
         kind: Kind::Refind,
         variants: &[catppuccin_refind!("mocha", "Mocha", 0x1e1e2e), catppuccin_refind!("macchiato", "Macchiato", 0x24273a), catppuccin_refind!("frappe", "Frappé", 0x303446), catppuccin_refind!("latte", "Latte", 0xeff1f5)],
     },
-    // ── Splash: Plymouth ──
     BootTheme {
         id: "adi1090x",
         name: "Plymouth collection",

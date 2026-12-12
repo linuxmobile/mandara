@@ -69,7 +69,6 @@ pub fn set_demo() {
     DEMO.store(true, Ordering::Relaxed);
 }
 
-// ── Layout ──────────────────────────────────────────────────────────────────
 const CARD_AVATAR: f32 = 84.0;
 const DETAIL_AVATAR: f32 = 92.0;
 /// Gradient ring around administrators' avatars, and the gap inside it.
@@ -102,10 +101,8 @@ const ADD_TILE_MIN_H_PX: f32 = DIM_180_PX;
 const HERO_ACTION_H_PX: f32 = M3_TOUCH_TARGET_PX;
 const CARE_ACTION_H_PX: f32 = DIM_40_PX;
 
-// ── Timing ──────────────────────────────────────────────────────────────────
 const NOTICE_TTL: Duration = Duration::from_secs(5);
 
-// ── Relative time ───────────────────────────────────────────────────────────
 const MINUTE: i64 = 60;
 const HOUR: i64 = 60 * MINUTE;
 const DAY: i64 = 24 * HOUR;
@@ -195,8 +192,6 @@ fn set_border(el: &mut impl Styled, w: f32) {
     widths.bottom = Some(w);
     widths.left = Some(w);
 }
-
-// ── Hub layout ─────────────────────────────────────────────────────────────
 
 /// The order of the Everyone grid: the signed-in account first, then
 /// administrators, then everyone else by display name (uid breaks ties).
@@ -447,8 +442,6 @@ fn seat_row(seat: impl IntoElement, text: impl IntoElement) -> gpui::Div {
         .child(seat)
         .child(text)
 }
-
-// ── State ───────────────────────────────────────────────────────────────────
 
 #[derive(Clone, PartialEq)]
 enum Load {
@@ -835,8 +828,6 @@ impl UsersPage {
         );
     }
 
-    // ── Opening dialogs ─────────────────────────────────────────────────────
-
     fn open_editor(&mut self, uid: u64, cx: &mut Context<Self>) {
         let Some(user) = self.user(uid).cloned() else {
             return;
@@ -1102,8 +1093,6 @@ impl UsersPage {
             cx,
         );
     }
-
-    // ── Pieces ──────────────────────────────────────────────────────────────
 
     fn photo_of(&self, user: &UserAccount) -> Option<PathBuf> {
         match self.photo_override.get(&user.uid) {
@@ -1425,8 +1414,6 @@ mod parking_lot_free {
         }
     }
 }
-
-// ── Rendering ───────────────────────────────────────────────────────────────
 
 impl UsersPage {
     fn header(&self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
@@ -2165,8 +2152,6 @@ impl UsersPage {
             )
             .into_any_element()
     }
-
-    // ── Modals ──────────────────────────────────────────────────────────────
 
     #[allow(clippy::too_many_arguments)]
     fn modal(

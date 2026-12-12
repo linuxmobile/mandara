@@ -141,8 +141,6 @@ pub enum WeatherCommand {
 
 pub type WeatherService = ServiceHandle<WeatherState, WeatherCommand>;
 
-// ── Open-Meteo response ──────────────────────────────────────────────────
-
 #[derive(Deserialize)]
 struct Response {
     current: Current,

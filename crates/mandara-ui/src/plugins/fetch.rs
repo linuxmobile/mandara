@@ -52,8 +52,6 @@ use crate::widgets::system::format_bytes;
 
 pub const ID: &str = "fetch";
 
-// ── Settings ─────────────────────────────────────────────────────────────
-
 /// How often the open window re-reads the machine and the live figures
 /// (`refresh_s` in `[plugins.settings.fetch]`).
 pub const DEFAULT_REFRESH_S: i64 = 2;
@@ -65,8 +63,6 @@ fn refresh_every(cx: &App) -> Duration {
     let secs: i64 = crate::state::config(cx).read(cx).snapshot().plugins.setting(ID, "refresh_s", DEFAULT_REFRESH_S);
     Duration::from_secs(secs.clamp(REFRESH_S_RANGE.0, REFRESH_S_RANGE.1) as u64)
 }
-
-// ── Layout (logical px, named so the poster scales as one design) ───────
 
 /// Window size at first open: the poster's natural landscape frame.
 const WINDOW_DEFAULT_W_PX: f32 = 650.0;
@@ -203,8 +199,6 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 const WATCH_DEBOUNCE: Duration = Duration::from_millis(150);
 /// This many clicks is a double-click (drag to move, double to zoom).
 const DOUBLE_CLICK: usize = 2;
-
-// ── Data ─────────────────────────────────────────────────────────────────
 
 /// The machine's static identity, owned (the desktop card's `FetchInfo`
 /// carries a software-canvas logo this window never draws).
@@ -423,8 +417,6 @@ fn battery_state_label(state: ChargeState) -> &'static str {
     }
 }
 
-// ── Plugin surface ───────────────────────────────────────────────────────
-
 pub fn register(r: &mut PluginRegistry) {
     r.register(
         PluginManifest::builtin(ID, tk("Fetch"), tk("Show your system as a poster window you can capture and share"), None).opt_in(),
@@ -530,8 +522,6 @@ fn spawn_mandara(args: &[&str], compositor: Option<String>) {
         Err(err) => tracing::warn!("fetch: spawning {} {}: {err}", mandara_config::paths::self_exe().display(), args.join(" ")),
     }
 }
-
-// ── The window process ───────────────────────────────────────────────────
 
 /// The one fetch window, for the single-instance raise.
 #[derive(Default)]
@@ -772,8 +762,6 @@ pub fn run(close: bool) -> anyhow::Result<()> {
     Ok(())
 }
 
-// ── The poster view ──────────────────────────────────────────────────────
-
 struct FetchView {
     focus: FocusHandle,
     data: FetchData,
@@ -972,7 +960,6 @@ impl Render for FetchView {
         let id = self.data.identity.as_ref();
         let scale_pct = (window.scale_factor() * 100.0).round() as i64;
 
-        // ── header ──
         let header = div()
             .flex()
             .items_center()
@@ -1025,7 +1012,6 @@ impl Render for FetchView {
                 window.remove_window();
             }));
 
-        // ── hostname ──
         let hostname = div().flex().items_end();
         let hostname = match id {
             Some(id) => {
@@ -1075,7 +1061,6 @@ impl Render for FetchView {
             ),
         };
 
-        // ── subline ──
         let subline_left = match id {
             Some(id) => {
                 let mut parts: Vec<String> = Vec::new();
@@ -1119,7 +1104,6 @@ impl Render for FetchView {
                 )
             });
 
-        // ── numerals ──
         let numeral_px = if wide { NUMERAL_PX } else { NUMERAL_COMPACT_PX };
         let cpu_sub = id.map(|i| i.cpu.clone()).unwrap_or_default();
         let gpu_sub = id.map(|i| i.gpu.clone()).unwrap_or_default();
@@ -1132,13 +1116,10 @@ impl Render for FetchView {
             .child(numeral_col("memory", BADGE_MEMORY, TURN_MEMORY, "Memory", self.data.mem.map(|v| percent_text(v).to_string()), mem_sub, &p, numeral_px, &f.mono, &f.display))
             .child(numeral_col("monitor", BADGE_GPU, TURN_GPU, "GPU", self.data.gpu.map(|v| percent_text(v).to_string()), gpu_sub, &p, numeral_px, &f.mono, &f.display));
 
-        // ── primary strip ──
         let strip = strip_section(&p, &self.data, &f.mono);
 
-        // ── identity rows + theme ──
         let rows = rows_section(&p, id, scale_pct, &self.data, &f.mono);
 
-        // ── footer ──
         let footer = div()
             .flex()
             .flex_wrap()

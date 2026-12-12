@@ -290,8 +290,6 @@ impl<'a> Installer<'a> {
         &self.paths
     }
 
-    // ── Output and helpers ──────────────────────────────────────────────
-
     fn say(&mut self, level: Level, text: impl AsRef<str>) {
         self.host.say(level, text.as_ref());
     }
@@ -386,8 +384,6 @@ impl<'a> Installer<'a> {
         source
     }
 
-    // ── Install ─────────────────────────────────────────────────────────
-
     /// `mandara install`.
     pub fn install(&mut self) -> Result<(), String> {
         if self.facts.is_root {
@@ -471,8 +467,6 @@ impl<'a> Installer<'a> {
         self.completion();
         Ok(())
     }
-
-    // ── System packages ─────────────────────────────────────────────────
 
     /// Runtime libraries (required), build tools (source builds, required),
     /// then fonts, portals and services one by one (optional).
@@ -591,8 +585,6 @@ impl<'a> Installer<'a> {
         }
         Ok(())
     }
-
-    // ── A compositor ────────────────────────────────────────────────────
 
     /// Installs a compositor from the distribution's own repositories: the
     /// one `--compositor` names when it is missing (after asking; `--yes`
@@ -800,8 +792,6 @@ impl<'a> Installer<'a> {
             self.say(Level::Warn, format!("compositors need {user} in the {group} group (seatd): run {hint}"));
         }
     }
-
-    // ── Getting the binary ──────────────────────────────────────────────
 
     /// A published binary needs its release's checksum, unless the caller
     /// explicitly opts out. Local source builds have no release to check.
@@ -1095,8 +1085,6 @@ impl<'a> Installer<'a> {
         Ok(src)
     }
 
-    // ── Putting it in place ─────────────────────────────────────────────
-
     fn dry_run_summary(&mut self, exe: &Path) -> Result<(), String> {
         self.say(Level::Step, "Dry run");
         let (bin, desktop, icon) = (self.paths.binary(), self.paths.desktop_entry(), self.paths.icon());
@@ -1175,8 +1163,6 @@ impl<'a> Installer<'a> {
             Err(e) => self.say(Level::Warn, mandara_i18n::tf("Could not update PATH: {error}. Add {line} to your shell profile.", &[("error", &e), ("line", &path_hint(bin_dir))])),
         }
     }
-
-    // ── Interactive setup ───────────────────────────────────────────────
 
     /// The arrow-key setup screen: which compositor to integrate with, and
     /// the autostart and login-screen questions the steps below would
@@ -1648,8 +1634,6 @@ impl<'a> Installer<'a> {
         let bin = canonical(bin);
         pids.split_whitespace().filter_map(|p| p.parse::<i32>().ok()).any(|pid| freebsd_exe(pid).is_some_and(|exe| canonical(&exe) == bin))
     }
-
-    // ── Uninstall ───────────────────────────────────────────────────────
 
     /// `mandara uninstall`: the binary, desktop entry and icon go; the
     /// compositor drop-ins are emptied; settings and data stay.

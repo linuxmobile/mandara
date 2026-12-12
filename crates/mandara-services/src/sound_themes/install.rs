@@ -73,7 +73,6 @@ pub struct Env {
     pub sounds: PathBuf,
     /// Downloads in progress (`~/.cache/mandara/sounds`).
     pub cache: PathBuf,
-    /// The install manifest.
     pub manifest: PathBuf,
 }
 

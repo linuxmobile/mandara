@@ -47,8 +47,6 @@ pub mod defaults {
 /// Bounds offered by Studio and enforced by the notification center.
 pub const HISTORY_SWIPE_RANGE: (f32, f32) = (40.0, 240.0);
 
-// ── Notifications ────────────────────────────────────────────────────────
-
 /// Where notification popups stack.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -237,7 +235,6 @@ pub struct NotificationRule {
     pub block: bool,
     /// Show a popup (off: straight to the history).
     pub popup: bool,
-    /// Keep in the history.
     pub history: bool,
     /// Play the notification sound.
     pub sound: bool,
@@ -275,8 +272,6 @@ impl NotificationRule {
         Self { app: app.to_string(), ..Self::default() }
     }
 }
-
-// ── On-screen displays ───────────────────────────────────────────────────
 
 /// Which events show an on-screen display.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -346,8 +341,6 @@ impl Default for OsdConfig {
         Self { kinds: OsdKinds::default(), hold_ms: defaults::OSD_HOLD_MS, scale: 1.0, opacity: 1.0, show_value: true, offset_x: 0.0, offset_y: 0.0 }
     }
 }
-
-// ── Audio & media ────────────────────────────────────────────────────────
 
 /// Sends new streams of matching apps to a chosen output.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -423,8 +416,6 @@ impl MediaConfig {
     }
 }
 
-// ── Sounds ───────────────────────────────────────────────────────────────
-
 /// Shell event sounds from the freedesktop sound theme.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -447,7 +438,6 @@ pub struct SoundsConfig {
     pub lock: bool,
     /// A drive or other device plugged in / removed.
     pub devices: bool,
-    /// Emptying the Trash.
     pub trash: bool,
     /// A soft tick as the screen brightness moves.
     pub brightness_change: bool,
@@ -489,8 +479,6 @@ impl Default for SoundsConfig {
         }
     }
 }
-
-// ── Privacy indicators ───────────────────────────────────────────────────
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

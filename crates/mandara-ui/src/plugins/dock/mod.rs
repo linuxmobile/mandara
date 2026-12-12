@@ -222,8 +222,6 @@ const CLOSED_CAP: usize = 24;
 /// Launcher usage rows read for recent apps.
 const USAGE_ROWS: usize = 24;
 
-// ── Shared state ─────────────────────────────────────────────────────────
-
 /// State every dock shares (one per shell, not per display).
 #[derive(Default)]
 struct Shared {
@@ -471,8 +469,6 @@ pub(crate) fn follow_installs(cx: &mut App) {
     sync(cx);
 }
 
-// ── Geometry ─────────────────────────────────────────────────────────────
-
 /// Cross-axis size of the surface: margin, dock, magnified overflow and
 /// tooltip / bounce room.
 fn surface_thickness(cfg: &DockConfig) -> f32 {
@@ -519,8 +515,6 @@ fn axis_centre(pos: DockPosition, r: (f32, f32, f32, f32)) -> f32 {
         _ => r.1 + r.3 / 2.0,
     }
 }
-
-// ── View ─────────────────────────────────────────────────────────────────
 
 struct Drag {
     key: String,
@@ -1525,7 +1519,6 @@ impl Render for DockView {
             let size_px = base * f.scale;
             let sized = size_px * f.size;
             let drawn = sized * (1.0 + f.nudge.grow);
-            // Bounces and the Lift hover raise it.
             let lift = f.nudge.lift * base * model::HOP_FRAC + f.hover * hover_lift(cfg);
             let slot_px = if it.kind == Kind::Media { media_len } else { size_px };
             let mut centre = along + slot_px * f.slot / 2.0;
@@ -2218,8 +2211,6 @@ fn media_label(cx: &App) -> SharedString {
         None => SharedString::default(),
     }
 }
-
-// ── Surfaces ─────────────────────────────────────────────────────────────
 
 pub(crate) fn layer_options(role: SurfaceRole, layer: Layer, anchor: Anchor, size_px: (f32, f32), exclusive: Option<f32>, keyboard: KeyboardInteractivity, display: Option<gpui::DisplayId>) -> WindowOptions {
     WindowOptions {

@@ -201,7 +201,6 @@ const SELECTED_ALPHA: f32 = 0.14;
 
 /// A tab-menu action on the owning view.
 type MenuAction<V> = Box<dyn Fn(&mut V, &mut Window, &mut Context<V>)>;
-/// An edit of the tab at an index.
 type TabEdit = Box<dyn Fn(&mut SidebarConfig, usize)>;
 type SharedTabEdit = Rc<dyn Fn(&mut SidebarConfig, usize)>;
 
@@ -213,7 +212,6 @@ pub enum Sel {
     Notifications,
 }
 
-/// The tab menu (right-click on a tab).
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum TabMenu {
     Actions(String),
@@ -1136,8 +1134,6 @@ pub fn empty_tab(palette: &MandaraPalette) -> AnyElement {
         )
         .into_any_element()
 }
-
-// ── Commands ──────────────────────────────────────────────────────────────
 
 fn tab_json(t: &SidebarTab) -> serde_json::Value {
     json!({ "id": t.id, "name": t.name, "icon": t.icon, "widgets": t.cards })

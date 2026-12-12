@@ -42,7 +42,6 @@ use crate::kit::{icon_button, reveal, text, tokens};
 
 pub const ID: &str = "git-repos";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, no dividers, one
 // hero (the summary) and one strong tone (the header's glyph seat).
@@ -137,16 +136,12 @@ const CHIP_GAP_PX: f32 = 4.0;
 const CHIP_TEXT_PX: f32 = 12.0;
 const SIZE_EPSILON_PX: f32 = 0.5;
 
-// ── Timing ───────────────────────────────────────────────────────────────
-
 /// Background rescan while the chip is on screen.
 const SCAN_EVERY: Duration = Duration::from_secs(300);
 /// The poller stops once no view rendered for this long past a cycle.
 const IDLE_GRACE: Duration = Duration::from_secs(5);
 /// While a scan or fetch runs, the "Scanning…" line is redrawn this often.
 const BUSY_TICK: Duration = Duration::from_millis(500);
-
-// ── Settings ─────────────────────────────────────────────────────────────
 
 /// The `roots` setting as written (resolved off the UI thread, since that
 /// touches the disk) and the search depth.
@@ -162,8 +157,6 @@ fn scan_blocking(roots: &str, depth: usize) -> (usize, Vec<Repo>) {
     let roots = svc::roots(roots);
     (roots.len(), svc::scan(&roots, depth))
 }
-
-// ── Model ────────────────────────────────────────────────────────────────
 
 /// Labels of one repository, formatted once per scan.
 struct Row {
@@ -370,8 +363,6 @@ fn keep_alive(m: &Shared, window: &Window, cx: &mut App) {
     }));
 }
 
-// ── Actions ──────────────────────────────────────────────────────────────
-
 /// The user's terminal (Studio → Applications), started in `dir`.
 fn open_terminal(dir: &Path, cx: &App) -> Result<(), String> {
     let cmd = crate::state::config(cx).read(cx).get().apps.terminal_command().ok_or_else(|| t("No terminal found — choose one in Studio → Applications").to_string())?;
@@ -407,8 +398,6 @@ fn fetch(m: &Shared, path: PathBuf, cx: &mut App) {
     })
     .detach();
 }
-
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 fn state_color(r: &Repo, palette: &MandaraPalette) -> Color {
     let c = if r.error.is_some() || r.status.conflicts > 0 {
@@ -804,8 +793,6 @@ fn panel_header(subtitle: String, refresh: AnyElement, palette: &MandaraPalette)
         .child(refresh)
 }
 
-// ── Panel ────────────────────────────────────────────────────────────────
-
 struct View {
     p: PanelCx,
     m: Shared,
@@ -933,8 +920,6 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &Window, cx: &mut App) -> 
         })
         .into_any_element()
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 /// Scans on its own thread; the CLI receives the JSON summary.
 fn scan_now(cx: &App) -> Output {

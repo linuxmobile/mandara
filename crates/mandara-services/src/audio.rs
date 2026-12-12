@@ -414,7 +414,6 @@ fn execute(p: &mut Pulse, state: &AudioState, command: AudioCommand, global: &mu
     }
 }
 
-// ── Per-app mixer and device pickers ─────────────────────────────────────
 // Synchronous one-shot calls on their own connection (Studio's mixer page
 // and the `audio streams` / `audio devices` commands); [`watch_mixer`]
 // pushes change notifications.
@@ -615,8 +614,6 @@ pub fn watch_mixer(alive: impl Fn() -> bool + Send + 'static, on_change: impl Fn
         }
     });
 }
-
-// ── Per-app outputs ──────────────────────────────────────────────────────
 
 /// Whether stream properties match a route's app pattern (app name, binary,
 /// app id or media role; case-insensitive).

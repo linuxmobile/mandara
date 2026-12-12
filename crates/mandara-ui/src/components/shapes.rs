@@ -154,7 +154,6 @@ mod tests {
             };
             assert!(inside(shape, tip.0, tip.1), "{shape:?}: its first lobe");
         }
-        // A circle is one disc.
         assert_eq!(unit(Shape::Circle), &[Disc { x: 0.0, y: 0.0, r: 1.0 }]);
     }
 

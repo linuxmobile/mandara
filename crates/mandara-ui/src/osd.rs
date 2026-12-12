@@ -271,7 +271,6 @@ pub struct OsdEvent {
     pub kind: OsdKind,
     /// `0..=1` (volume may go to 1.5 when boosted); `None` hides the bar.
     pub level: Option<f32>,
-    /// Muted / off.
     pub muted: bool,
     /// Free text (keyboard layout name, track, profile…).
     pub label: String,
@@ -699,8 +698,6 @@ fn audio_change(prev: &AudioState, next: &AudioState, labels: &mandara_config::a
     }
     None
 }
-
-// ── View ─────────────────────────────────────────────────────────────────
 
 pub struct OsdView {
     presence: SpringValue<f32>,
@@ -1171,8 +1168,6 @@ fn state_word(label: String, fill: Color, ink: Color, s: f32) -> Div {
         .text_color(ink.hsla())
         .child(label)
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────
 
 /// A brightness pill that says when part of the dimming is software-based.
 fn brightness_event(level: f32, cx: &App) -> OsdEvent {

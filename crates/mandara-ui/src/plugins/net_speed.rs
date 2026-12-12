@@ -47,7 +47,6 @@ pub const ID: &str = "net-speed";
 mod chart_samples;
 use chart_samples::{chart_columns, chart_samples};
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards with generous radii, one strong tone
 // (the header's glyph seat), one hero (the download rate over its history)
@@ -192,8 +191,6 @@ const SIZE_EPSILON_PX: f32 = 0.5;
 /// Arabic descenders, tighter than GPUI's golden-ratio default).
 const TIGHT_LINE: f32 = 1.2;
 
-// ── Timing & units ───────────────────────────────────────────────────────
-
 /// Counter sampling cadence in seconds (`interval_s`).
 pub const DEFAULT_INTERVAL_S: i64 = 1;
 pub const INTERVAL_S_RANGE: (i64, i64) = (1, 10);
@@ -229,8 +226,6 @@ const BITS_PER_MBIT: f64 = 1e6;
 /// Fraction → percent.
 const PERCENT: f32 = 100.0;
 
-// ── Settings ─────────────────────────────────────────────────────────────
-
 fn unit(cfg: &ShellConfig) -> Unit {
     Unit::parse(cfg.plugins.setting_str(ID, "unit").unwrap_or("bytes"))
 }
@@ -244,8 +239,6 @@ fn test_megabytes(cfg: &ShellConfig) -> u64 {
     let mb = cfg.plugins.setting(ID, "speed_test_mb", i64::try_from(ns::DEFAULT_TEST_MEGABYTES).unwrap_or(i64::MAX));
     u64::try_from(mb).unwrap_or(1).clamp(1, ns::MAX_TEST_MEGABYTES)
 }
-
-// ── Live state (one per shell process, shared by every view) ─────────────
 
 #[derive(Clone, Debug, PartialEq)]
 enum PublicIp {
@@ -563,8 +556,6 @@ fn notify_views(cx: &mut App) {
     views.notify(cx);
 }
 
-// ── Type & tone helpers ──────────────────────────────────────────────────
-
 /// Single-line leading: a text box exactly as tall as its text, for rows
 /// with a fixed compact height.
 fn tight<E: Styled>(el: E) -> E {
@@ -658,8 +649,6 @@ fn state_pill(state: LinkState, kind: Option<LinkKind>, palette: &MandaraPalette
         .into_any_element()
 }
 
-// ── Bar ─────────────────────────────────────────────────────────────────
-
 fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
     let l = live();
     keep_sampling(&l, window, cx);
@@ -695,8 +684,6 @@ fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyE
         .when(show_up, |el| el.child(value("arrow-up", up, tx)))
         .into_any_element()
 }
-
-// ── Hero ────────────────────────────────────────────────────────────────
 
 fn normalized(values: impl Iterator<Item = f64>, peak: f64, capacity: usize) -> History {
     let mut h = History::new(capacity);
@@ -848,8 +835,6 @@ fn hero(
         .into_any_element()
 }
 
-// ── Graph ──────────────────────────────────────────────────────────────
-
 /// Mirrored columns: download grows up from the midline, upload down.
 fn mirrored_chart(samples: &VecDeque<(f64, f64)>, capacity: usize, peak: f64, palette: &MandaraPalette) -> AnyElement {
     let ((down, down2), (up, up2)) = colors(palette);
@@ -890,8 +875,6 @@ fn mirrored_chart(samples: &VecDeque<(f64, f64)>, capacity: usize, peak: f64, pa
         .children(cols)
         .into_any_element()
 }
-
-// ── Interfaces & totals ─────────────────────────────────────────────────
 
 /// Interfaces worth listing: physical links and tunnels (busiest first);
 /// bridges and container veths are summarised, not listed.
@@ -1057,8 +1040,6 @@ fn totals(d: &Derived, palette: &MandaraPalette, radius: f32) -> AnyElement {
         .into_any_element()
 }
 
-// ── Speed test ─────────────────────────────────────────────────────────
-
 /// Log position of a rate on the gauge (`0..=1`).
 fn gauge_fraction(bps: f64) -> f32 {
     if bps <= GAUGE_MIN_BPS {
@@ -1209,8 +1190,6 @@ fn speed_card(l: &mut Live, unit: Unit, mb: u64, palette: &MandaraPalette, displ
         .into_any_element()
 }
 
-// ── Panel ──────────────────────────────────────────────────────────────
-
 fn panel_height(ifaces: usize) -> f32 {
     let rows = ifaces.max(1) as f32;
     let list = IFACE_CARD_PAD * 2.0 + rows * IFACE_ROW_H + (rows - 1.0) * IFACE_GAP;
@@ -1250,7 +1229,6 @@ impl View {
             self.size_cell.set(size(px(PANEL_W), px(h)));
         }
 
-        // ── Hero (spring per frame while moving) ─────────────────────────
         let (rx, tx) = lb.total;
         let (sd, su) = {
             let shown = &mut lb.shown;
@@ -1271,7 +1249,6 @@ impl View {
         let public_ip = lb.public_ip.clone();
         let Some(d) = lb.derived.as_ref() else { return div().into_any_element() };
 
-        // ── Header ──────────────────────────────────────────────────────
         let accent = readable(palette.primary, palette);
         let ip_chip: AnyElement = match public_ip {
             PublicIp::Done(ip, _) => {
@@ -1311,7 +1288,6 @@ impl View {
             radius,
         );
 
-        // ── Graph ───────────────────────────────────────────────────────
         let set_window = |long: bool| -> Rc<dyn Fn(&mut Window, &mut App)> {
             Rc::new(move |_, cx| {
                 {
@@ -1365,7 +1341,6 @@ impl View {
                     .into_any_element()
             });
 
-        // ── Interfaces, totals ─────────────────────────────────────────
         let iface_card = glass_card(palette).rounded(px(radius)).p(px(IFACE_CARD_PAD)).flex().flex_col().gap(px(IFACE_GAP));
         let iface_list: AnyElement = if d.ifaces.is_empty() {
             let rows = rows.max(1) as f32;

@@ -47,7 +47,6 @@ use crate::state::{config, shell};
 
 pub const ID: &str = "tray";
 
-// ── Layout ───────────────────────────────────────────────────────────────
 //
 // Material 3 Expressive: tonal cards instead of lines, one strong tone,
 // pill controls, generous radii (20-24 outer, 12-16 inner) and app seats
@@ -163,8 +162,6 @@ const PAGE_REST: f32 = 0.002;
 /// The panel's inner width: a drilled-in page travels at most this far.
 const PAGE_INNER_W: f32 = PANEL_W - PAD * 2.0;
 
-// ── Behaviour ────────────────────────────────────────────────────────────
-
 /// How long after the panel closed the open menu is released (it keeps
 /// showing while the panel morphs away).
 const MENU_RELEASE_DELAY: Duration = Duration::from_millis(600);
@@ -196,8 +193,6 @@ const CHANNEL_MAX: f32 = 255.0;
 /// RGBA / BGRA bytes per pixel and the alpha byte's index.
 const BYTES_PER_PIXEL: usize = 4;
 const ALPHA: usize = 3;
-
-// ── Model ────────────────────────────────────────────────────────────────
 
 /// Tray state shared by every bar surface plus the panel's navigation.
 pub struct TrayModel {
@@ -373,8 +368,6 @@ fn primary(item: &TrayItem, x: f32, y: f32, cx: &mut App) {
     })
     .detach();
 }
-
-// ── Icons ────────────────────────────────────────────────────────────────
 
 /// Which image cache a pixmap belongs to: bar / overview icons live as long
 /// as their items, menu icons only while a menu is open.
@@ -590,8 +583,6 @@ pub fn item_icon(item: &TrayItem, side: f32, tint: Color, monochrome: bool, pale
     super::workspaces::monogram(&item.display_name(), side, palette)
 }
 
-// ── Bar ──────────────────────────────────────────────────────────────────
-
 fn scroll_steps(e: &ScrollEvent) -> (i32, bool) {
     let (dx, dy) = match e.delta {
         ScrollDelta::Lines(p) => (p.x, p.y),
@@ -734,8 +725,6 @@ fn bar_view(palette: &MandaraPalette, window: &mut gpui::Window, cx: &mut App) -
         .children(shelves)
         .into_any_element()
 }
-
-// ── Panel ────────────────────────────────────────────────────────────────
 
 /// Check box / radio indicator for toggle entries.
 fn toggle_mark(kind: ToggleKind, on: Option<bool>, palette: &MandaraPalette) -> AnyElement {
@@ -937,8 +926,6 @@ fn tooltip_line(item: &TrayItem) -> Option<String> {
     let tip = item.tooltip.as_ref()?;
     [tip.title.as_str(), tip.body.as_str()].into_iter().map(str::trim).find(|s| !s.is_empty() && !s.eq_ignore_ascii_case(&name)).map(|s| s.lines().next().unwrap_or(s).to_string())
 }
-
-// ── Tonal building blocks ───────────────────────────────────────────────
 
 /// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
 /// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
@@ -1621,8 +1608,6 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
         col.into_any_element()
     }
 }
-
-// ── Registration ─────────────────────────────────────────────────────────
 
 /// An integer argument clamped into `i32` (no silent wrap-around).
 fn saturate_i32(v: i64) -> i32 {

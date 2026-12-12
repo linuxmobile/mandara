@@ -85,7 +85,6 @@ pub fn rule(user: &str) -> String {
     s
 }
 
-/// The user a Mandara rule allows.
 pub fn rule_user(text: &str) -> Option<&str> {
     if !text.starts_with(MARKER) {
         return None;
