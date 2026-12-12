@@ -29,7 +29,7 @@ use gpui::{
 use mandara_config::ShellConfig;
 use mandara_config::desktop_cards::{self as dc, PluginCardOptions};
 use mandara_config::desktop_widgets::{
-    self as dw, Align, Anchor, Chrome, ClockFace, Depth, DesktopWidget, DesktopWidgetsConfig, Effect, FontRole, Placement, Plate, PlateShape, RingProgress, ShadowKind, Tone, WeatherLayout, WidgetKind, ranges,
+    self as dw, Align, Anchor, Chrome, ClockFace, DesktopWidget, DesktopWidgetsConfig, Effect, FontRole, Placement, Plate, PlateShape, RingProgress, ShadowKind, Tone, WeatherLayout, WidgetKind, ranges,
 };
 use mandara_config::widget_kinds::ranges as kr;
 use mandara_config::widget_settings::{Alignment, TextControls as _};
@@ -237,15 +237,15 @@ fn fonts(cx: &gpui::App) -> FontNames {
 }
 
 /// Applies `f` to widget `id` (migrating an old config first) and keeps
-/// the depth clock's `[wallpaper]` keys in step.
+/// the classic clock's `[wallpaper]` keys in step.
 fn edit(cx: &mut gpui::App, id: &str, f: impl FnOnce(&mut DesktopWidget) + 'static) {
     let id = id.to_string();
     update_config(cx, move |c| {
-        dw::migrate_depth_clock(c);
+        dw::migrate_classic_clock(c);
         if let Some(w) = c.desktop.widgets.get_mut(&id) {
             f(w);
         }
-        dw::sync_depth_clock(c);
+        dw::sync_classic_clock(c);
     });
 }
 
@@ -254,13 +254,13 @@ fn add(cx: &mut gpui::App, widgets: Vec<DesktopWidget>) -> Option<String> {
     let last = Rc::new(std::cell::RefCell::new(None::<String>));
     let out = last.clone();
     update_config(cx, move |c| {
-        dw::migrate_depth_clock(c);
+        dw::migrate_classic_clock(c);
         for w in widgets {
             if let Some(id) = c.desktop.widgets.add_new(w) {
                 *out.borrow_mut() = Some(id);
             }
         }
-        dw::sync_depth_clock(c);
+        dw::sync_classic_clock(c);
     });
     last.take()
 }
@@ -416,7 +416,7 @@ impl StudioView {
         }
         cx.global_mut::<PageState>().density = window.scale_factor();
         let mut cfg = cfg.clone();
-        dw::migrate_depth_clock(&mut cfg);
+        dw::migrate_classic_clock(&mut cfg);
         let items = cfg.desktop.widgets.items.clone();
         let selected = cx.global::<PageState>().selected.clone().filter(|id| items.iter().any(|w| w.id == *id));
         // The sheet and its active face spring in (and the sheet out,
@@ -482,7 +482,7 @@ impl StudioView {
         // Arrange them on the desktop itself (also: right-click the desktop → Edit desktop).
         let edit_here = button("widgets-edit-on-desktop", "pencil", t("Edit on desktop"), true, p).on_click(|_, _, cx| mandara_ui::desktop_edit::enter(cx)).tooltip(tip(t("Or right-click the desktop and choose Edit desktop"), p));
         let hero = page_section(
-            section_head(t("Desktop widgets"), t("Clocks, weather and more on the wallpaper — behind its subject or in front. Each kind comes from a plugin; nothing runs until you add one."), vec![edit_here.into_any_element()], display.clone(), p),
+            section_head(t("Desktop widgets"), t("Clocks, weather and more on the wallpaper. Each kind comes from a plugin; nothing runs until you add one."), vec![edit_here.into_any_element()], display.clone(), p),
             [card(p)
                 .child(div().row().flex_wrap().cross_start().gap(px(SPACE_18_PX)).child(preview).child(div().flex_1().min_w(px(LIST_MIN_W_PX)).child(list)))
                 .child(div().row().items_center().gap(px(SPACE_8_PX)).child(mandara_ui::icons::icon("pointer", ICON_12_PX, p.on_surface_variant)).child(div().flex_1().min_w(px(0.0)).text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(t("Or right-click the desktop and choose Edit desktop")))))
@@ -701,13 +701,13 @@ impl StudioView {
         let pic_w = (fit.card_w - 2.0 * TILE_PAD_PX).max(0.0);
         let pic_h = (pic_w * TILE_ASPECT).floor();
         let kinds: Vec<DesktopWidgetType> = cx.try_global::<PluginRegistry>().map(|r| r.enabled_desktop_widgets(&cfg.plugins).cloned().collect()).unwrap_or_default();
-        let has_depth = cfg.desktop.widgets.items.iter().any(|w| matches!(&w.kind, WidgetKind::Clock(c) if c.face.depth_style().is_some()));
+        let has_classic = cfg.desktop.widgets.items.iter().any(|w| matches!(&w.kind, WidgetKind::Clock(c) if c.face.legacy_style().is_some()));
         // Grouped by the plugin that offers them, in registration order.
         let mut groups: Vec<(String, Vec<AnyElement>)> = Vec::new();
         for t in kinds {
             let widgets = (t.make)();
-            // One depth clock at a time.
-            if has_depth && widgets.iter().any(|w| matches!(&w.kind, WidgetKind::Clock(c) if c.face.depth_style().is_some())) {
+            // One classic clock at a time.
+            if has_classic && widgets.iter().any(|w| matches!(&w.kind, WidgetKind::Clock(c) if c.face.legacy_style().is_some())) {
                 continue;
             }
             let tile = self.tile_image(&t.key(), &widgets, (pic_w, pic_h), p, cx);
@@ -941,9 +941,6 @@ impl StudioView {
                             })),
                     )
                     .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(TEXT_13_PX)).when(on, |el| el.font_weight(FontWeight::MEDIUM)).child(name))
-                    .when(w.place.depth == Depth::Front, |el| {
-                        el.child(div().text_size(px(TEXT_10_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("front")))
-                    })
                     .when(plugin_off, |el| {
                         el.child(div().text_size(px(TEXT_10_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("plugin off")))
                     })
@@ -961,9 +958,9 @@ impl StudioView {
                             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                                 let id = del.clone();
                                 update_config(cx, move |c| {
-                                    dw::migrate_depth_clock(c);
+                                    dw::migrate_classic_clock(c);
                                     c.desktop.widgets.items.retain(|w| w.id != id);
-                                    dw::sync_depth_clock(c);
+                                    dw::sync_classic_clock(c);
                                 });
                                 let s = cx.global_mut::<PageState>();
                                 if s.selected.as_deref() == Some(del.as_str()) {
@@ -983,9 +980,9 @@ impl StudioView {
         let dedupe = (duplicates > 0).then(|| {
             button("dw-remove-duplicates", "trash", tf("Remove duplicates ({n})", &[("n", &duplicates)]), false, p).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
                 update_config(cx, |c| {
-                    dw::migrate_depth_clock(c);
+                    dw::migrate_classic_clock(c);
                     c.desktop.widgets.remove_duplicates();
-                    dw::sync_depth_clock(c);
+                    dw::sync_classic_clock(c);
                 });
                 cx.notify();
             }))
@@ -1018,7 +1015,6 @@ impl StudioView {
         let under = (detail_w - 2.0 * SPACE_6_PX - 2.0 * M3_ROW_PAD_X_PX).max(0.0);
         cx.global_mut::<PageState>().choice_room = Some(((under - ROW_LABEL_W_PX - SPACE_18_PX).max(0.0), under));
         let place = vec![
-            choice_row(t("Depth"), &id, "depth", w.place.depth, &[(Depth::Behind, tk("Behind the subject")), (Depth::Front, tk("In front"))], Rc::new(|w, v| w.place.depth = v), p, cx),
             row(p, t("Anchor"), anchors(&id, w.place.anchor, p)),
             row(p, t("Horizontal offset"), slider(&id, "x", w.place.x, ranges::OFFSET, 0.005, "", Rc::new(|w, v| w.place.x = v), p)),
             row(p, t("Vertical offset"), slider(&id, "y", w.place.y, ranges::OFFSET, 0.005, "", Rc::new(|w, v| w.place.y = v), p)),
@@ -1037,13 +1033,13 @@ impl StudioView {
         let styles = self.style_row(w, p, cx);
         let content = self.content_rows(w, p, cx);
         let look = match &w.kind {
-            WidgetKind::Clock(c) if c.face.depth_style().is_some() => {
+            WidgetKind::Clock(c) if c.face.legacy_style().is_some() => {
                 self.font_rows(&id, &c.look, cfg, p, cx)
             }
             k => k.look().map(|_| self.look_rows(w, cfg, p, cx)).unwrap_or_default(),
         };
         let shape = match &w.kind {
-            WidgetKind::Clock(c) if c.face.depth_style().is_some() => Vec::new(),
+            WidgetKind::Clock(c) if c.face.legacy_style().is_some() => Vec::new(),
             // A face that draws its own shape has no container to shape:
             // its dial controls are its Shape face.
             WidgetKind::Clock(c) if c.face.own_face() => self.face_shape_rows(&id, c, p, cx),
@@ -1125,9 +1121,9 @@ impl StudioView {
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 let id = del.clone();
                 update_config(cx, move |c| {
-                    dw::migrate_depth_clock(c);
+                    dw::migrate_classic_clock(c);
                     c.desktop.widgets.items.retain(|w| w.id != id);
-                    dw::sync_depth_clock(c);
+                    dw::sync_classic_clock(c);
                 });
                 cx.global_mut::<PageState>().selected = None;
                 this.close_widget_editor(cx);
@@ -1431,13 +1427,13 @@ impl StudioView {
         let mut rows: Vec<AnyElement> = Vec::new();
         match &w.kind {
             WidgetKind::Clock(c) => {
-                // The depth clock's only face is Classic now, so there is
+                // The classic clock's only face is Classic now, so there is
                 // no face choice to offer for it.
                 if matches!(c.face, ClockFace::Analog | ClockFace::Classic | ClockFace::Headline) {
                     rows.push(row(p, t("Seconds"), toggle(&id, "seconds", c.seconds, clock_set(|c, v| c.seconds = v), p, cx)));
                 }
                 // Only Headline is offered the row/column choice:
-                // Classic in this editor is the depth clock (its
+                // Classic in this editor is the classic clock (its
                 // live planes stay vertical), so a control there
                 // would promise a layout nothing here can show.
                 if c.face == ClockFace::Headline {
@@ -1458,7 +1454,7 @@ impl StudioView {
                         rows.push(choice_row(t("Percent shows"), &id, "percentof", c.ring_progress, &[(RingProgress::Hour, tk("The hour")), (RingProgress::Day, tk("The day"))], clock_set(|c, v| c.ring_progress = v), p, cx));
                     }
                 }
-                if c.face.depth_style().is_some() || c.face == ClockFace::Analog {
+                if c.face.legacy_style().is_some() || c.face == ClockFace::Analog {
                     rows.push(row(p, if c.face == ClockFace::Analog { t("Date") } else { t("Date pill") }, toggle(&id, "date", c.date, clock_set(|c, v| c.date = v), p, cx)));
                 }
                 // Only the date-and-weather pills style draws weather beside
@@ -1466,10 +1462,10 @@ impl StudioView {
                 if c.face == ClockFace::Analog && c.analog.date_style == dw::DateStyle::Pill {
                     rows.push(row(p, t("Weather"), toggle(&id, "weather", c.weather, clock_set(|c, v| c.weather = v), p, cx)));
                 }
-                if c.face.depth_style().is_some() {
+                if c.face.legacy_style().is_some() {
                     rows.push(row(p, t("Audio ring"), toggle(&id, "ring-audio", c.audio_ring, clock_set(|c, v| c.audio_ring = v), p, cx)));
                 }
-                if c.face.depth_style().is_some() {
+                if c.face.legacy_style().is_some() {
                     rows.push(row(p, t("Weather"), toggle(&id, "weather", c.weather, clock_set(|c, v| c.weather = v), p, cx)));
                 }
                 rows.extend(self.face_content_rows(&id, c, p, cx));
@@ -2243,11 +2239,11 @@ fn drop_drag(pw: f32, ph: f32, cx: &mut Context<StudioView>) {
 fn edit_field(id: &str, f: impl Fn(&mut DesktopWidget, String) + 'static) -> impl Fn(&mut ShellConfig, String) + 'static {
     let id = id.to_string();
     move |c, v| {
-        dw::migrate_depth_clock(c);
+        dw::migrate_classic_clock(c);
         if let Some(w) = c.desktop.widgets.get_mut(&id) {
             f(w, v);
         }
-        dw::sync_depth_clock(c);
+        dw::sync_classic_clock(c);
     }
 }
 

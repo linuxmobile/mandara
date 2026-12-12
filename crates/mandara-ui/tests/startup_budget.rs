@@ -13,7 +13,7 @@ const REGISTRY_LIVE_BUDGET: isize = 4 * 1024 * 1024;
 const REGISTRY_TOTAL_BUDGET: usize = 16 * 1024 * 1024;
 /// Public plugin totals exclude command namespaces without a plugin manifest.
 const BUILTIN_PLUGIN_COUNT: usize = 77;
-const OPT_IN_PLUGIN_COUNT: usize = 46;
+const OPT_IN_PLUGIN_COUNT: usize = 47;
 
 struct Counting;
 

@@ -3,8 +3,8 @@
 //! no input, no exclusive zone) that exists only while a transition plays.
 //!
 //! The renderer thread decides a change should play on the GPU, bakes the
-//! outgoing and incoming desktops (wallpaper, clock layer, subject,
-//! widgets) from pixels it decoded anyway and posts them
+//! outgoing and incoming desktops (wallpaper, clock layer, widgets)
+//! from pixels it decoded anyway and posts them
 //! ([`Request`]); its own planes keep showing the old desktop, untouched.
 //! Here the surface opens on that output and plays the transition from
 //! exactly the old desktop to exactly the new one: the images are uploaded

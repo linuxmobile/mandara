@@ -247,7 +247,6 @@ mod tests {
         "session",
         "tray",
         "wallpaper",
-        "wallpaper-depth",
         "weather",
         "workspaces",
     ];

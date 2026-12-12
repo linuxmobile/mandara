@@ -4,13 +4,10 @@
 //!
 //! Everything is in *physical* pixels of the output. The wallpaper is
 //! scaled once to the output with its fill mode; the clock layer is split
-//! into small planes (halo, digits, date pill, audio ring) and the depth
-//! subject is cropped to where the clock layer can be under it, so a
+//! into small planes (halo, digits, date pill, audio ring), so a
 //! per-minute redraw only touches the digits.
 
-use std::path::Path;
-
-use image::{DynamicImage, GrayImage, RgbImage, RgbaImage};
+use image::{DynamicImage, RgbImage, RgbaImage};
 use mandara_config::desktop::WallpaperFill;
 use mandara_config::{ClockStyle, WallpaperConfig};
 use mandara_core::shm_canvas::{Rect, SCALE_DENOMINATOR, snap};
@@ -31,10 +28,8 @@ pub const HALO_DOWNSCALE: u32 = 8;
 const HALO_HALF_W_EM: f32 = 1.2;
 const HALO_HALF_H_BLOCK: f32 = 0.42;
 const HALO_SIGMA_EM: f32 = 0.9;
-/// How far (in σ) the Gaussian tail is drawn, and how far it can still be
-/// seen under a depth subject (beyond ~2σ the glow is below 1/255).
+/// How far (in σ) the Gaussian tail is drawn.
 const HALO_DRAW_SIGMAS: f32 = 3.0;
-const HALO_VISIBLE_SIGMAS: f32 = 2.0;
 /// Gaussian-integral samples per pixel (as GPUI's shadow shader).
 const HALO_SAMPLES: usize = 4;
 /// Slack around the digits' advance box for glyph overhang, in em.
@@ -205,60 +200,6 @@ fn tone_map(pm: &Pixmap) -> RgbImage {
     })
 }
 
-// ── Depth subject (layer 3) ──────────────────────────────────────────────
-
-/// The subject's pixels (wallpaper × mask alpha, premultiplied) inside its
-/// bounding box, and a small map of the aligned alpha for coverage queries.
-pub struct CutSource {
-    pub rect: Rect,
-    /// `None` once painted: the live canvas releases the pixels (a 4K
-    /// subject is ~25 MiB) and cuts them out again only for a repaint.
-    pub pixmap: Option<Pixmap>,
-    pub map: GrayImage,
-}
-
-impl CutSource {
-    /// The same subject without its pixels (geometry and coverage map only).
-    pub fn released(&self) -> Self {
-        Self { rect: self.rect, pixmap: None, map: self.map.clone() }
-    }
-}
-
-/// Cuts the subject described by `mask` out of the scaled background.
-pub fn cut_source(bg: &Pixmap, mask: &Path) -> Result<Option<CutSource>, String> {
-    // The background is a cover crop of the wallpaper; so is the mask.
-    let alpha = crate::depth::align(&crate::depth::load_alpha(mask)?, (bg.width(), bg.height()), true);
-    Ok(cut_from_alpha(bg, &alpha))
-}
-
-/// Cuts the subject out of the scaled background with `alpha` (the mask
-/// at the background's size).
-pub fn cut_from_alpha(bg: &Pixmap, alpha: &GrayImage) -> Option<CutSource> {
-    let (w, h) = (bg.width(), bg.height());
-    let map_w = crate::depth::COVERAGE_MAP_W;
-    let map = image::imageops::thumbnail(alpha, map_w, (map_w * h / w.max(1)).max(1));
-    let (x, y, cw, ch) = crate::depth::alpha_bounds(alpha)?;
-    let mut pm = Pixmap::new(cw, ch)?;
-    let src = bg.data();
-    let a_raw = alpha.as_raw();
-    let dst = pm.data_mut();
-    for row in 0..ch {
-        for col in 0..cw {
-            let (sx, sy) = (x + col, y + row);
-            let a = a_raw[(sy * w + sx) as usize] as u32;
-            if a == 0 {
-                continue;
-            }
-            let si = ((sy * w + sx) * 4) as usize;
-            let di = ((row * cw + col) * 4) as usize;
-            for c in 0..4 {
-                dst[di + c] = ((src[si + c] as u32 * a + 127) / 255) as u8;
-            }
-        }
-    }
-    Some(CutSource { rect: Rect::new(x as i32, y as i32, cw, ch), pixmap: Some(pm), map })
-}
-
 // ── Clock layer geometry ────────────────────────────────────────────────
 
 /// Font family names (resolved against what is installed).
@@ -360,8 +301,6 @@ pub struct DecorGeometry {
     /// Halo plane: area and its (smaller) buffer size.
     pub halo: Rect,
     pub halo_buffer: (u32, u32),
-    /// Where the halo is still visible (for the depth cut-out).
-    pub halo_visible: Rect,
     pub digits: Rect,
     /// Each digit's place in the stacked block, for tone parity.
     digit_marks: Vec<DigitMark>,
@@ -450,7 +389,6 @@ impl DecorGeometry {
         let (hw, hh, sigma) = (px(l.size * HALO_HALF_W_EM), px(l.block_h * HALO_HALF_H_BLOCK), px(l.size * HALO_SIGMA_EM));
         let around = |sigmas: f32| snap(Rect::from_edges(cx - hw - sigmas * sigma, cy - hh - sigmas * sigma, cx + hw + sigmas * sigma, cy + hh + sigmas * sigma), g).intersect(&output);
         let halo = around(HALO_DRAW_SIGMAS);
-        let halo_visible = around(HALO_VISIBLE_SIGMAS);
         let halo_buffer = (halo.w.div_ceil(HALO_DOWNSCALE).max(1), halo.h.div_ceil(HALO_DOWNSCALE).max(1));
 
         // Digits: each measured on its own and stepped by
@@ -540,35 +478,7 @@ impl DecorGeometry {
         let reach = px(l.ring_r * (1.0 + RING_AMP) + RING_WAVE_WIDTH + AA_MARGIN);
         let ring = snap(Rect::from_edges(cx - reach, cy - reach, cx + reach, cy + reach), g).intersect(&output);
 
-        Self { layout: l, scale: s, output, halo, halo_buffer, halo_visible, digits, digit_marks, pill, pill_items, pill_box, ring }
-    }
-
-    /// The pill's box as fractions of the output (coverage queries).
-    pub fn pill_fraction(&self) -> (f32, f32, f32, f32) {
-        let (w, h) = (self.output.w.max(1) as f32, self.output.h.max(1) as f32);
-        let b = self.pill_box;
-        (b.0 / w, b.1 / h, (b.0 + b.2) / w, (b.1 + b.3) / h)
-    }
-
-    /// The digits' box as fractions of the output (coverage queries).
-    pub fn digits_fraction(&self, style: ClockStyle) -> (f32, f32, f32, f32) {
-        let (lw, lh) = (self.output.w.max(1) as f32 / self.scale, self.output.h.max(1) as f32 / self.scale);
-        let b = desktop::digit_box(&self.layout, style);
-        (b.0 / lw, b.1 / lh, b.2 / lw, b.3 / lh)
-    }
-
-    /// Everything the clock layer can draw over (where a depth subject must
-    /// be redrawn on top): halo, digits, the pill when it sits below the
-    /// subject, and the ring when it is enabled.
-    pub fn reach(&self, pill_below: bool, ring: bool) -> Rect {
-        let mut r = self.halo_visible.union(&self.digits);
-        if pill_below && let Some(p) = self.pill {
-            r = r.union(&p);
-        }
-        if ring {
-            r = r.union(&self.ring);
-        }
-        r
+        Self { layout: l, scale: s, output, halo, halo_buffer, digits, digit_marks, pill, pill_items, pill_box, ring }
     }
 }
 
@@ -740,14 +650,6 @@ pub fn paint_ring(pm: &mut PixmapMut<'_>, geo: &DecorGeometry, bands: &[f32], ri
     }
 }
 
-/// The part of the depth subject inside `rect` (absolute, physical), at
-/// `opacity` (how much of the clock it may hide).
-pub fn paint_cut(pm: &mut PixmapMut<'_>, cut: &CutSource, rect: Rect, opacity: f32) {
-    let Some(pixels) = &cut.pixmap else { return };
-    let paint = PixmapPaint { opacity: opacity.clamp(0.0, 1.0), ..PixmapPaint::default() };
-    pm.draw_pixmap(cut.rect.x - rect.x, cut.rect.y - rect.y, pixels.as_ref(), &paint, Transform::identity(), None);
-}
-
 /// Draws a plane's pixels over a full-output pixmap the way the compositor
 /// composes it (`dest` absolute; a smaller buffer is scaled bilinearly).
 pub fn compose(dst: &mut PixmapMut<'_>, plane: &Pixmap, dest: Rect, opacity: f32) {
@@ -893,20 +795,4 @@ mod tests {
         assert_eq!(sfnt_default_weight(&f, 0), None);
     }
 
-    #[test]
-    fn cut_source_crops_to_the_subject() {
-        let dir = std::env::temp_dir().join(format!("mandara-cut-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let mask = dir.join("m.png");
-        GrayImage::from_fn(40, 20, |_, y| image::Luma([if y >= 10 { 255 } else { 0 }])).save(&mask).unwrap();
-        let mut bg = Pixmap::new(40, 20).unwrap();
-        bg.fill(tiny_skia::Color::from_rgba8(100, 150, 200, 255));
-        let cut = cut_source(&bg, &mask).unwrap().unwrap();
-        assert_eq!(cut.rect, Rect::new(0, 10, 40, 10));
-        assert_eq!(cut.pixmap.as_ref().unwrap().pixel(3, 3).unwrap().green(), 150);
-        let released = cut.released();
-        assert!(released.pixmap.is_none());
-        assert_eq!((released.rect, released.map.dimensions()), (cut.rect, cut.map.dimensions()));
-        let _ = std::fs::remove_dir_all(dir);
-    }
 }

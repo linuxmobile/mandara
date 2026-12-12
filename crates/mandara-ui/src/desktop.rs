@@ -1,13 +1,12 @@
-//! Depth layer 2 of the wallpaper canvas: the typographic desktop clock
+//! The classic desktop clock of the wallpaper canvas: stacked digits
 //! (Alexandria / Cairo / Inter, tabular numerals), a Gregorian date
-//! pill, a compact weather summary and a subtle audio ring around the clock
-//! that breathes with the music — all tucked between the wallpaper and its
-//! foreground subject mask ([`crate::depth`]).
+//! pill, a compact weather summary and a subtle audio ring around the
+//! clock that breathes with the music.
 //!
 //! Layout and ink decisions are plain functions shared by the
 //! GPUI layer (`MANDARA_WALLPAPER_RENDERER=gpui`), the software renderer
 //! ([`crate::backdrop`], the default) and [`render_preview`], which composes
-//! all three layers offscreen with the software renderer's painters
+//! the desktop offscreen with the software renderer's painters
 //! (`mandara msg wallpaper render-preview <png>`).
 
 use std::path::PathBuf;
@@ -26,7 +25,7 @@ use crate::bidi::Bidi as _;
 use crate::fonts::{Fonts, tabular_nums};
 use crate::icons::icon;
 
-/// Advance of one tabular digit, em (the depth clock's digits are tabular,
+/// Advance of one tabular digit, em (the classic clock's digits are tabular,
 /// so every digit steps the same; faces vary a little around this).
 const DIGIT_ADVANCE_EM: f32 = 0.6;
 
@@ -207,8 +206,8 @@ pub struct DateLine {
 /// Today's date line.
 pub fn date_line(cfg: &ShellConfig, show_weather: bool, cx: &App) -> DateLine {
     let now = Local::now().naive_local();
-    // The depth clock's own digits, calendar and language.
-    let clock = cfg.desktop.widgets.depth_clock().map(|(_, c)| c.clone()).unwrap_or_else(|| mandara_config::desktop_widgets::ClockWidget::with_face(mandara_config::desktop_widgets::ClockFace::from_depth_style(cfg.wallpaper.clock_style)));
+    // The classic clock's own digits, calendar and language.
+    let clock = cfg.desktop.widgets.classic_clock().map(|(_, c)| c.clone()).unwrap_or_else(|| mandara_config::desktop_widgets::ClockWidget::with_face(mandara_config::desktop_widgets::ClockFace::from_legacy_style(cfg.wallpaper.clock_style)));
     let l = crate::backdrop::widgets::lingo::Lingo::of(&clock.locale, cfg.general.locale.is_rtl());
     let weather = show_weather
         .then(|| crate::hub::hub(cx).read(cx).weather.weather.clone())
@@ -288,8 +287,7 @@ pub fn pill_box(l: &ClockLayout) -> (f32, f32, f32, f32) {
 }
 
 /// The clock layer (digits, halo, ring) filling its full-output parent,
-/// and the date pill as a separate full-output layer so the caller can lift
-/// it above the subject when the subject would hide it.
+/// and the date pill as a separate full-output layer.
 pub fn element(f: ClockFrame) -> (AnyElement, Option<AnyElement>) {
     let ClockFrame { layout: l, lines, style: _, ink, date, bands, ring, fonts, width } = f;
     let (cx0, cy0) = l.center;
@@ -413,12 +411,7 @@ pub struct PreviewInput {
     pub widgets: crate::backdrop::widgets::WidgetScene,
 }
 
-/// Subject coverage of the date pill above which it is lifted over layer 3.
-/// Any real overlap: the digits may tuck behind the subject, but the date
-/// is text to read, and even a thin antler or spire hides whole words.
-pub const PILL_LIFT: f32 = 0.02;
-
-/// Composes the three depth layers offscreen into a PNG at `input.out`
+/// Composes the desktop offscreen into a PNG at `input.out`
 /// with the live software renderer's painters ([`crate::backdrop`]), so
 /// the preview is what the desktop shows. Returns a JSON summary.
 pub fn render_preview(input: PreviewInput) -> Result<serde_json::Value, String> {
@@ -472,7 +465,7 @@ mod tests {
 
     #[test]
     fn the_clock_stays_on_screen_and_clear_of_the_bar() {
-        // A depth clock pinned near the top edge: its digits must not
+        // A classic clock pinned near the top edge: its digits must not
         // reach under the bar.
         let cfg = WallpaperConfig { clock_style: ClockStyle::Classic, clock_y: 0.07, show_date: true, ..WallpaperConfig::default() };
         for (w, h, zone) in [(1920.0, 1080.0, 40.0), (3840.0, 2160.0, 40.0), (1280.0, 720.0, 32.0)] {

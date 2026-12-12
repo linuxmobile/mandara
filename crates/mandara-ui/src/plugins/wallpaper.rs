@@ -188,35 +188,7 @@ pub fn register(r: &mut PluginRegistry) {
     );
     r.command(
         ID,
-        CommandSpec::new_output("wallpaper depth-mask", mandara_i18n::tk("Show or regenerate the depth mask of the current wallpaper (the depth plugin's `depth status` / `depth regenerate`)"), |a, cx| {
-            let w = config(cx).read(cx).get().wallpaper.clone();
-            let path = w.path.clone().ok_or("no wallpaper is set")?;
-            let request = crate::depth::Request::of(&w);
-            let masks = crate::depth::masks(cx);
-            match a.str(0)? {
-                "regenerate" => {
-                    let request = request.ok_or("the depth effect is off (Mandara Studio → Wallpaper)")?;
-                    let (tx, rx) = async_channel::bounded(1);
-                    masks.update(cx, |m, cx| m.regenerate(&path, request, Some(tx), cx));
-                    Ok(Output::Pending(rx))
-                }
-                _ => {
-                    let status = masks.read(cx).known(&path, request);
-                    Ok(Output::Value(match status {
-                        Some(crate::depth::MaskStatus::Ready(r)) => json!({ "wallpaper": path, "mask": r.path, "source": r.source, "detail": r.detail }),
-                        Some(crate::depth::MaskStatus::Unavailable(why)) => json!({ "wallpaper": path, "mask": null, "reason": why }),
-                        Some(crate::depth::MaskStatus::Pending) => json!({ "wallpaper": path, "mask": null, "reason": "generating" }),
-                        None => json!({ "wallpaper": path, "mask": null, "reason": if w.desktop_clock { "not requested yet" } else { "desktop clock is off" }, "custom_path": crate::depth::user_mask_path(&path) }),
-                    }))
-                }
-            }
-        })
-        .arg(ArgSpec::required("action", ArgKind::Enum, mandara_i18n::tk("what to do")).choices(&["status", "regenerate"]))
-        .example("wallpaper depth-mask regenerate"),
-    );
-    r.command(
-        ID,
-        CommandSpec::new_output("wallpaper render-preview", mandara_i18n::tk("Render the desktop canvas (wallpaper, clock, subject) to a PNG"), |a, cx| {
+        CommandSpec::new_output("wallpaper render-preview", mandara_i18n::tk("Render the desktop canvas (wallpaper, clock) to a PNG"), |a, cx| {
             let cfg = config(cx).read(cx).snapshot();
             let wallpaper = match a.get(2) {
                 Some(p) => mandara_config::paths::expand_tilde(p),

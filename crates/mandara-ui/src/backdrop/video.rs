@@ -28,9 +28,7 @@
 //!   (memory back to a still's), restarting from the first frame later.
 //! * With no video wallpaper nothing here exists: no thread, no timer.
 //!
-//! The depth effect's subject cut-out is skipped for videos (the subject
-//! moves; a mask from one frame would be wrong for the rest), so the clock
-//! and widgets sit on top of the clip.
+//! The clock and widgets sit on top of the clip.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};

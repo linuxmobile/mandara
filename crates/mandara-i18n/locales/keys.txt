@@ -766,7 +766,6 @@ Autoconnect priority (higher wins when several are in range)
 Autologin is on: that login has no password, so keyrings stay locked.
 Automatic
 Automatic (DHCP)
-Automatic depth split
 Automatic login
 Automatic picks GPU Screen Recorder, then wf-recorder, then the built-in encoder (AV1, no sound)
 Automatic sign-in is on for {name}
@@ -862,7 +861,6 @@ Beam: a quick sideways sweep
 Before the end group
 Behaviour
 Behind Fit and Center (hex)
-Behind the subject
 Bell and badge
 Below the hardware floor, dimming is software-based
 Below this, notifications go straight to the history
@@ -913,7 +911,7 @@ Blur the windows behind panels
 Bokeh
 Bold
 Bold ink, paper panels and playful rounded controls.
-Bold palace red: a classic clock behind the subject.
+Bold palace red: a classic clock in the centre.
 Bold, italic and links in notification text
 Boot
 Boot look
@@ -1295,6 +1293,7 @@ City name or time zone, e.g. Tokyo or Europe/Lisbon
 City or place name
 Classic
 Classic (window cards)
+Classic clock
 Classic glass
 Classic glass, or liquid glass: a translucent body with a bright top edge, light gathered inside its edges and a soft lens across the top
 Classic list
@@ -1356,12 +1355,11 @@ Clipboard only
 Clipboard prefix
 Clock
 Clock color
-Clock depth
 Clock formats, calendars, location and weather
 Clock size
 Clock style
 Clocks & time
-Clocks, weather and more on the wallpaper — behind its subject or in front. Each kind comes from a plugin; nothing runs until you add one.
+Clocks, weather and more on the wallpaper. Each kind comes from a plugin; nothing runs until you add one.
 Clocks, weather and more, right on your wallpaper
 Clone or init one in your project folders
 Close
@@ -1796,13 +1794,12 @@ Days until
 Days until (or since) a date
 Dead
 Debug in terminal
-Decide per wallpaper what stands in front of the clock
 Decide what each app can reach
 Decimals
 Deck
 Decoration
 Deep focus
-Deep green: a giant classic clock behind the subject and a dock media chip.
+Deep green: a giant classic clock in the centre and a dock media chip.
 Deep ink and holographic light: a luminous ring around a light clock, and a machined sign-in module on the right with a pill button
 Deep midnight navy with pale citrine, soft lavender and mint.
 DeepL Free
@@ -1866,10 +1863,6 @@ Density
 Deny
 Deprecated
 Depth
-Depth clock
-Depth effect
-Depth model
-Depth · classic
 Describe the active theme
 Describe what you want; the agent turns it into Mandara commands
 Description
@@ -2010,11 +2003,9 @@ Download every subscription again now
 Download failed. Check your connection and try again.
 Download failed: {error}
 Download full update
-Download it now (27 MB, checksum-verified); picking Model also downloads it. Studio → Maintenance lists and removes it
 Download speed
 Download speed test
-Download the depth model (27 MB, checksum-verified) for the model mode
-Downloadable models (OCR, wallpaper depth) and whether they're installed
+Downloadable models (OCR) and whether they're installed
 Downloaded from speed.cloudflare.com only when you press Run test
 Downloaded on demand
 Downloaded once
@@ -2034,7 +2025,6 @@ Downloading {model} ({file}): {error}
 Downloading {percent}% · Cancel
 Downloading {url}: {error}
 Downloading…
-Downloading… {done} of {total} MB
 Downloads
 Downloads only pinned themes from their authors, checked against a checksum; nothing in them is ever run
 Downloads the boot themes you pick from their authors' GitHub archives, checked against a pinned checksum
@@ -2056,12 +2046,10 @@ Drag to reorder. Running apps you keep from the dock's right-click menu show up 
 Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}
 Draw no drop shadow
 Draw the wallpaper
-Draw the wallpaper's foreground subject over the clock (with the Fill mode)
 Draw window decorations
 Drawing order
 Drawing vs filling
 Draws the cursor in software: fixes an invisible or flickering cursor on some GPUs (Hyprland, Umbriel)
-Draws the wallpaper's subject over the desktop clock and widgets: hand-tuned, or with a small depth model downloaded on demand
 Drift in on a slant
 Drift: a slow, eased glide
 Drive
@@ -2438,15 +2426,11 @@ Find it in your apps, or open it now
 Find it on Flathub
 Find my location with
 Find running processes by name or PID and end them
-Find the current wallpaper's subject again (skipped when it isn't confident)
-Find the current wallpaper's subject again with the chosen mode
 Find the feeds a website offers
-Find the subject with
 Find your location now (GeoClue, or one IP lookup) and share it with weather
 Finding installed apps…
 Finding the latest release…
 Finds lines of text in screenshots (PP-OCRv5 mobile)
-Finds what is near and far in a wallpaper for the depth clock (Depth Anything V2 Small)
 Fine
 Fine-tune
 Fine-tune your Studio Look
@@ -2608,7 +2592,6 @@ For the Cards style
 For the Custom quality
 For the Latest notification chip
 For the Lift hover (Motion → Dock)
-For the Model mode
 For the Numbers, Sparkline and Chart chips; the rings follow Refresh every
 For the Ring style
 For the Sketch transition
@@ -2845,8 +2828,6 @@ Halftone dots
 Hand
 Hand width
 Hand-made palettes, Mandara's own and community favourites
-Hand-tuned
-Hand-tuned needs no download and skips wallpapers it isn't sure about. Model downloads a 27 MB depth model once (Depth Anything V2 Small, Apache-2.0) and runs it once per wallpaper at the lowest priority. Your own masks in ~/.local/share/mandara/depth_masks/<wallpaper name>.png win over both
 Hands
 Hands over numerals
 Hangs from the top edge with curved shoulders
@@ -2874,7 +2855,7 @@ Height of each cell in the bar's task light
 Height on the screen
 Height when attached
 Helper
-Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the depth clock behind the wallpaper's subject
+Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the classic stacked-digits clock
 Hibernate
 Hidden
 Hidden apps
@@ -2989,7 +2970,6 @@ How cards stand off their panel; panels and popups keep Shadows and Panel edges
 How chips and choices between options look
 How dark the bar's shadow is
 How far a history card travels before it is dismissed
-How far back the clock sits in the picture: low lets everything but the far background pass in front, high only the nearest things
 How far the icon under the pointer rises with the Lift hover
 How fast the dock slides in and out
 How images that don't match the screen are placed
@@ -3152,7 +3132,6 @@ Improved
 In Mandara
 In Mandara: progress in the panel and Mandara's password dialog. In a terminal: the update command opens there
 In a terminal
-In front
 In logical pixels; apps and the compositor scale it on HiDPI screens
 In the bar
 In the middle
@@ -3304,7 +3283,6 @@ It can talk to other apps and services directly
 It can use your SSH or GPG keys
 It can't be stopped now: packages are being installed
 It crashes or runs past its time budget: {error}
-It draws the wallpaper's subject over the desktop clock; switch the depth effect off in Studio → Wallpaper instead
 It fails to start: {error}
 It holds Mandara Studio, the settings and the session actions
 It holds {count} items. Closed shelves can be brought back with Restore until the cache limit clears them.
@@ -4045,13 +4023,10 @@ Mocha Light
 Mocha Mauve
 Mocha after dark, Latte by day.
 Mode
-Model
 Model memory controls require Ollama and one action at a time
-Model mode only: downloads the depth model once from Hugging Face
-Model mode only: runs the model once per wallpaper in a low-priority helper
 Model or workspace
 Models
-Models for copying text from screenshots and for the wallpaper depth effect's model mode. From Hugging Face, all Apache-2.0; the depth model downloads only when you pick that mode.
+Models for copying text from screenshots. From Hugging Face, all Apache-2.0.
 Models loaded in memory with their VRAM share and unload time (JSON)
 Models run offline on your CPU. Closing the launcher, removing !, or 15 seconds without a new query releases the inference worker.
 Moderator
@@ -4126,8 +4101,6 @@ Move right
 Move tasks to Inbox
 Move the bar to the bottom
 Move the bar to the top
-Move the desktop clock to where the wallpaper's subject rises into it
-Move the desktop clock to where the wallpaper's subject tucks into it
 Move the dock to the bottom
 Move the dock to the left
 Move the dock to the right
@@ -5178,10 +5151,8 @@ PipeWire (pipewire-pulse) or PulseAudio must be running: {error}
 Pixel icons in the style of Windows 98 Second Edition
 Pixel size next to the selection
 Place
-Place clock
 Place in the bar
 Place name
-Place the clock
 Placed by the interface language: left, or right for right-to-left languages.
 Placeholder
 Placement
@@ -5526,7 +5497,6 @@ Reads images from your wallpaper folder
 Reads installed applications
 Reads the focused window's title
 Reads the output level for the spectrum (PipeWire / PulseAudio)
-Reads your wallpaper and caches its subject mask in Mandara's cache folder
 Ready
 Ready to present
 Ready, with a warning
@@ -5615,7 +5585,6 @@ Refreshing {done} of {total}…
 Refusing to move {path} to the Trash
 Refusing to signal init (PID 1)
 Regenerate
-Regenerate depth mask
 Regenerate the drop-in (rules, binds, border colors) and reload
 Regenerated Mandara's drop-in.
 Regenerating the drop-in
@@ -5706,7 +5675,7 @@ Rename in the launcher
 Rename one of your looks
 Renamed to {name}
 Render count and build cost per plugin view since the last reset
-Render the desktop canvas (wallpaper, clock, subject) to a PNG
+Render the desktop canvas (wallpaper, clock) to a PNG
 Rendering at full size…
 Reopen a closed shelf with its items (the last one closed by default)
 Reopen with what you typed last (selected, so typing replaces it)
@@ -6234,7 +6203,6 @@ Set microphone volume in percent
 Set one app stream's volume in percent (0-150)
 Set one display's brightness in percent (built-in or a connector name)
 Set output volume in percent (0-150)
-Set per wallpaper while the automatic split is on
 Set shortcut
 Set the bar layout
 Set the clock from internet time servers (asks for your password)
@@ -6383,7 +6351,6 @@ Show one topic (or all) in the card and panel
 Show only this tag / focus this workspace
 Show or hide every desktop widget at once (none is switched off)
 Show or hide one side bar
-Show or regenerate the depth mask of the current wallpaper (the depth plugin's `depth status` / `depth regenerate`)
 Show or switch what a plugin's bar item shows: its icon or a live chip
 Show over fullscreen apps
 Show over fullscreen windows
@@ -6754,7 +6721,6 @@ Studio shows them in your plugin's settings modal
 Studio → Plugins → OpenCode Go
 Style
 Styles
-Subject first, then the background
 Subscribe in Feeds: {site}
 Subscribe to a feed, or to the feed a website offers (turns Feeds on)
 Subscribe to a site or pick from tested starter feeds
@@ -7136,7 +7102,6 @@ The default of KDE Plasma 6
 The default of deepin
 The default of elementary OS
 The default root NixOS channel was not found. Use your own rebuild command; Flatpak updates remain available.
-The depth effect's mode, model, current mask and last model run
 The desktop's menu
 The displays changed meanwhile; try again
 The dock hides until you touch the screen edge.
@@ -7478,7 +7443,6 @@ This article is no longer in the feed
 This battery's charge limit can't be changed from here
 This build was compiled without local AI
 This build was compiled without text recognition
-This build was compiled without the depth model
 This collection is empty
 This command is too long
 This command needs OpenSSL 3 or newer.
@@ -7779,7 +7743,6 @@ Turn on Show names on hover first
 Turn on Side bars first
 Turn on group or item capsules first
 Turn on names first
-Turn on the depth effect first
 Turn on this side bar first
 Turn on while an app shares your screen, and off again when sharing stops
 Turn on {plugin}
@@ -8154,7 +8117,6 @@ Wallhaven search failed: {error}
 Wallpaper
 Wallpaper change
 Wallpaper colors
-Wallpaper depth
 Wallpaper generator
 Wallpaper palette
 Wallpaper picker
@@ -8694,7 +8656,6 @@ folder to write into (made if missing)
 font archive member has no name
 found twice
 fps
-front
 function / dispatcher / action name, then its arguments
 geoclue or ip (default: the configured mode)
 greetd greeter
@@ -9426,7 +9387,6 @@ your default
 {seconds}s timer
 {settings} fell back to their defaults. Your original file is kept as {file}.
 {setting} must be a number
-{size} MB
 {size} in {secs} s · first byte {ms} ms
 {size} volume
 {size}/s

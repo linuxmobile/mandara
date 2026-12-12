@@ -944,8 +944,7 @@ pub enum WallpaperTransition {
     /// The old image burns away along a noise edge that glows in the
     /// theme's accent.
     Dissolve,
-    /// Line art of the new image (its subject first, when Mandara has a
-    /// mask for it) draws itself, then the image fills in
+    /// Line art of the new image draws itself, then the image fills in
     /// ([`SketchOptions`]).
     Sketch,
     /// Cut without animation.
@@ -1016,10 +1015,11 @@ pub enum SketchInk {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SketchOrder {
-    /// The subject's outline (when Mandara has a mask for the wallpaper),
-    /// then the background's edges, each top to bottom.
+    /// Each line top to bottom. The removed `subject` spelling (the
+    /// subject's outline first, when a depth mask existed) reads as
+    /// TopDown, so an older config still loads.
+    #[serde(alias = "subject")]
     #[default]
-    Subject,
     TopDown,
     /// Outward from the middle of the screen.
     Center,
@@ -1494,7 +1494,7 @@ mod tests {
         assert_eq!(old.wallpaper.crossfade_ms, 900);
         assert_eq!(old.wallpaper.sketch, SketchOptions::default());
         let d = SketchOptions::default();
-        assert_eq!((d.ink, d.draw_order, d.fill_style), (SketchInk::Accent, SketchOrder::Subject, SketchFill::Bleed));
+        assert_eq!((d.ink, d.draw_order, d.fill_style), (SketchInk::Accent, SketchOrder::TopDown, SketchFill::Bleed));
         assert!(d.glow && !d.keep_outline, "a glow by default, no outline left behind");
         assert_eq!((d.line_px(), d.draw()), (defaults::SKETCH_LINE_PX, defaults::SKETCH_DRAW_SHARE));
         // Partial tables keep the other defaults; names are kebab-case.

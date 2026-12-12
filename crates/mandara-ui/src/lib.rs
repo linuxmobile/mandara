@@ -15,9 +15,6 @@ mod panel_capture;
 pub mod card_drafts;
 pub mod cards;
 pub mod corners;
-/// Depth layer 3, now the `wallpaper-depth` plugin (kept under its old
-/// path for the renderers).
-pub use plugins::wallpaper_depth as depth;
 pub mod desktop;
 pub mod desktop_actions;
 pub mod desktop_media;

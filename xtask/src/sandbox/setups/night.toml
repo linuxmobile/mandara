@@ -33,7 +33,6 @@ anchor = "left"
 x = 0.07
 y = -0.08
 scale = 0.95
-depth = "front"
 
 [[desktop.widgets.items]]
 id = "night-weather"
@@ -45,7 +44,6 @@ disc = 240.0
 anchor = "bottom-right"
 x = -0.09
 y = -0.15
-depth = "front"
 
 [dock]
 pinned = [

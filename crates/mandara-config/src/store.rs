@@ -967,7 +967,7 @@ mod tests {
         let path = dir.path().join("nested/config.toml");
         let store = ConfigStore::open(&path).unwrap();
         assert!(path.exists());
-        // A new config starts with the depth clock as a desktop widget.
+        // A new config starts with the classic clock as a desktop widget.
         let mut fresh = ShellConfig::default();
         crate::desktop_widgets::migrate(&mut fresh);
         assert_eq!(*store.get(), fresh);

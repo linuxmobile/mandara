@@ -86,8 +86,7 @@ makes that surface's transitions instant; 1 keeps the global speed; 2 doubles
 it. These controls cover surface opening, closing and movement. Plugin content
 keeps its own animation settings and still respects global reduced motion.
 The dock's own animations have their styles under **Dock** below, and
-**Studio → Dock** still switches the launch and attention feedback off;
-wallpaper depth is controlled by the **Wallpaper depth** plugin.
+**Studio → Dock** still switches the launch and attention feedback off.
 
 Mandara's springs can change target halfway through a transition while keeping
 their velocity. Damping controls overshoot and Animation speed controls timing;
@@ -177,8 +176,7 @@ between them. The GPU wallpaper (`MANDARA_WALLPAPER_RENDERER=gpui`) draws
 them itself. The default software wallpaper opens a temporary GPU surface
 (`mandara-wallpaper-transition`, on the background layer just above the
 wallpaper, with no input and no exclusive zone) only while one plays: its
-first frame is exactly the desktop you had (wallpaper, clock, subject and
-widgets) and its last exactly the new one, after which the planes take the
+first frame is exactly the desktop you had (wallpaper, clock and widgets) and its last exactly the new one, after which the planes take the
 new desktop in one commit and the surface closes with its textures.
 Nothing of it stays in memory or on the GPU. If that surface can't open,
 the planes draw a cheaper equivalent instead: Ripple, Tide and Tear as a
@@ -245,28 +243,22 @@ reveal = "scale"
 **Studio → Wallpaper → Fit & effects**) draws line art of the new
 wallpaper first, over the old one washed in paper or night, then fills the
 image in. The lines are the picture's edges, found per pixel on the GPU.
-When Mandara already has a mask of the wallpaper's subject (one you made, or
-one the depth effect found the last time the wallpaper was shown), the
-subject's contour is drawn first and stronger, and the rest of the lines
-follow outward from it. A small helper image (the subject mask, the distance
-from it and the distance from the nearest line, at half the screen's
-resolution) is made once per change on the job that loads the wallpaper,
-uploaded with the images and dropped.
+A small helper image (the distance from the nearest line, at half the
+screen's resolution) is made once per change on the job that loads the
+wallpaper, uploaded with the images and dropped.
 
 | Setting                | Choices (default first)                                                                      | What it does                                                                         |
 | ---------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | **Line colour**        | _Theme accent_, _Ink black_, _White_, _The wallpaper's own colour_                           | Dark lines draw over a paper-light wash, light ones over a dark wash                 |
 | **Line thickness**     | 2 px (0.5 to 6)                                                                              | How thick the strokes are                                                            |
 | **Glow**               | on                                                                                           | A soft halo under the lines                                                          |
-| **Drawing order**      | _Subject first, then the background_, _Top to bottom_, _From the centre_, _From the pointer_ | Which lines are drawn first                                                          |
+| **Drawing order**      | _Top to bottom_, _From the centre_, _From the pointer_ | Which lines are drawn first                                                          |
 | **Drawing vs filling** | 0.55 (0.2 to 0.85)                                                                           | The share of **Transition length** spent drawing; the rest fills the image in        |
 | **Fill style**         | _Watercolour bleed from the lines_, _Fade in_, _Wipe along the strokes_                      | How the image arrives once its lines are drawn                                       |
 | **Keep the outline**   | off                                                                                          | Leaves a faint copy of the lines over the wallpaper afterwards (it does not animate) |
 
 Sketch reads best with a longer **Transition length** (1.5 to 2 s). With
-reduced motion it is a plain fade. The subject is drawn first only for
-filled or stretched wallpapers (the mask doesn't line up with a centred,
-fitted or tiled one); those draw their edges top to bottom instead. The
+reduced motion it is a plain fade. The
 options live under `[wallpaper.sketch]`:
 
 ```toml
@@ -278,7 +270,7 @@ crossfade_ms = 1800
 ink = "wallpaper" # accent, ink, white, wallpaper
 line_width = 2.5
 glow = true
-draw_order = "subject" # subject, top-down, center, pointer
+draw_order = "top-down" # top-down, center, pointer
 draw_share = 0.55
 fill_style = "bleed" # fade, bleed, wipe
 keep_outline = false

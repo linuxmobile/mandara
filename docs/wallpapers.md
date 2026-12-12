@@ -26,7 +26,7 @@ In Studio, the Wallpaper page (Studio → Wallpaper) opens on the wallpaper curr
 
 ### Sketch transition
 
-Pick **Sketch** as the transition (Studio → Wallpaper → Fit & effects, or Studio → Motion → Wallpaper change) and line art of the new wallpaper draws itself first. The subject's contour draws first when Mandara has a depth mask for it. Then the image fills in: fading, bleeding outward from the lines like watercolour, or wiping along the strokes.
+Pick **Sketch** as the transition (Studio → Wallpaper → Fit & effects, or Studio → Motion → Wallpaper change) and line art of the new wallpaper draws itself first. Then the image fills in: fading, bleeding outward from the lines like watercolour, or wiping along the strokes.
 
 Line colour (theme accent, ink black, white, or the wallpaper's own colour), thickness, glow, drawing order, how long drawing takes against filling, and a faint outline left behind afterwards are its options. [Motion](motion.md#sketch-wallpaper-transition) lists them. Like every transition except fade and wipe, Sketch plays on the GPU, including on the default software wallpaper, through a surface that exists only while it plays. Reduced motion makes it a fade.
 
@@ -54,13 +54,7 @@ From the terminal, `mandara msg wallpaper slideshow status` reports JSON with th
 
 Video wallpapers are AV1 clips (`.webm`, `.mkv`, `.ivf`) that loop seamlessly behind the clock and widgets. Mandara decodes each clip in pure Rust once for every display showing it, and converts it straight into the wallpaper's buffers. Playback pauses, with no decoding and no timers, behind windows, while locked, with the screens off, and on battery. The picker marks video wallpapers with a badge, and Match colors themes the desktop from a frame of the clip.
 
-The depth desktop clock is a big Alexandria / Cairo clock with a Gregorian date pill and a ring that moves with your music, drawn behind the wallpaper's subject. Mandara finds the subject itself in one of two ways: a hand-tuned finder that needs no download and skips cases it is unsure about, or a small depth model downloaded on demand and run once per wallpaper at idle priority. Your own mask works too ([details](plugins.md#wallpaper-depth)). **Place the clock** moves the clock to where the subject rises into its digits, and the date pill comes to the front whenever anything covers it.
-
-<p align="center">
-  <img src="screenshots/wallpaper-depth.webp" alt="The depth clock behind a mountain ridge: the lower digits tuck behind the ridge while the date and weather pill stays in front" width="100%"/>
-  <br/>
-  <sub>The depth clock: the ridge passes in front of the digits, the date stays readable.</sub>
-</p>
+The classic desktop clock is a big Alexandria / Cairo clock with a Gregorian date pill and a ring that moves with your music, drawn on the wallpaper.
 
 ## Wallpaper generator
 

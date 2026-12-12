@@ -8,10 +8,10 @@
 //!
 //! * which transitions use the shader and how the config maps to its
 //!   parameters ([`code`], [`Look`]);
-//! * the helper image ([`build_aux`]): the new wallpaper's subject mask, the
-//!   distance from it and the distance from the nearest line, at half
-//!   resolution, built once per change on the background job that loaded
-//!   the wallpaper, then uploaded and dropped;
+//! * the helper image ([`build_aux`]): the distance from the nearest line
+//!   of the new wallpaper, at half resolution, built once per change on
+//!   the background job that loaded the wallpaper, then uploaded and
+//!   dropped;
 //! * [`Player`] and its element: it uploads the images on the first frame,
 //!   frees their CPU copies at once, plays the transition and removes the
 //!   textures when it ends.
@@ -20,13 +20,12 @@
 //! surface (`backdrop::overlay`); the GPU wallpaper paints them itself.
 
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::{App, Bounds, DevicePixels, Element, ElementId, GlobalElementId, ImageId, InspectorElementId, IntoElement, LayoutId, Pixels, Position, Style, TransitionImage, TransitionParams, Window, size};
 use image::GrayImage;
-use mandara_config::desktop::{SketchFill, SketchInk, SketchOptions, SketchOrder, WallpaperFill, WallpaperTransition};
+use mandara_config::desktop::{SketchFill, SketchInk, SketchOptions, SketchOrder, WallpaperTransition};
 use mandara_theme::Color;
 
 /// Alpha of the faint outline left over the wallpaper
@@ -222,7 +221,6 @@ impl Look {
                 SketchFill::Wipe => 2,
             },
             draw_order: match sk.draw_order {
-                SketchOrder::Subject => 0,
                 SketchOrder::TopDown => 1,
                 SketchOrder::Center => 2,
                 SketchOrder::Pointer => 3,
@@ -267,33 +265,6 @@ pub struct Frames {
     pub from: Image,
     pub to: Image,
     pub aux: Option<Image>,
-}
-
-/// The subject mask Mandara already has for `source`: yours, the one the
-/// depth effect's current mode made, or one the hand-tuned mode made
-/// before. Nothing is generated for a transition (the depth effect does
-/// that, once, after the wallpaper is shown), so a wallpaper's first
-/// change uses its edges alone.
-pub fn existing_mask(source: &Path, depth: Option<crate::depth::Request>) -> Option<PathBuf> {
-    use crate::depth::{Request, generated_path, user_mask_path};
-    if let Some(user) = user_mask_path(source).filter(|p| p.is_file()) {
-        return Some(user);
-    }
-    let hand = Request { mode: mandara_config::DepthMode::HandTuned, split: None };
-    depth.into_iter().chain([hand]).map(|r| generated_path(source, r)).find(|p| p.is_file())
-}
-
-/// `mask` aligned to the helper image of a wallpaper shown with `fill` at
-/// `output` size, if the two line up (a cover crop, a stretch); `None` for
-/// fills where they no longer do.
-pub fn aux_mask(mask: &Path, fill: WallpaperFill, output: (u32, u32)) -> Option<GrayImage> {
-    let cropped = match fill {
-        WallpaperFill::Cover => true,
-        WallpaperFill::Stretch => false,
-        _ => return None,
-    };
-    let alpha = crate::depth::load_alpha(mask).map_err(|e| tracing::debug!("transition mask: {e}")).ok()?;
-    Some(crate::depth::align(&alpha, aux_size(output), cropped))
 }
 
 /// Size of the helper image for an `output` of that size.
@@ -693,7 +664,7 @@ mod tests {
         assert_ne!(p.flags & gpui::TRANSITION_FLAG_SUBJECT, 0);
         assert_ne!(p.flags & gpui::TRANSITION_FLAG_GLOW, 0, "glow is on by default");
         assert_eq!(p.flags & gpui::TRANSITION_FLAG_RTL, 0);
-        assert_eq!((p.fill_style, p.draw_order), (1, 0), "bleed, subject first");
+        assert_eq!((p.fill_style, p.draw_order), (1, 1), "bleed, top to bottom");
         assert_eq!(p.wash[3], WASH_ALPHA);
         let rtl = Look { rtl: true, ..look(WallpaperTransition::Wipe) }.params(0.5, 0.5);
         assert_ne!(rtl.flags & gpui::TRANSITION_FLAG_RTL, 0);

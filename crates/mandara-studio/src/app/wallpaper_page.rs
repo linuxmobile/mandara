@@ -17,7 +17,7 @@
 //!   The engine runs in the shell (`mandara_ui::slideshow`); Studio asks it
 //!   for its status only while this tab shows.
 //! * **Fit & effects**: every other wallpaper setting (fill, transition,
-//!   light / dark wallpapers, video, depth). New wallpaper settings land
+//!   light / dark wallpapers, video). New wallpaper settings land
 //!   here unless a tab claims their group; effects with their own cards
 //!   add them through [`StudioView::wallpaper_effects_sections`].
 //! * **Generator** (with the wallpaper generator plugin on) and **Online**
@@ -1223,10 +1223,9 @@ impl StudioView {
     }
 
     /// Cards of their own under Fit & effects, after the settings folds:
-    /// wallpaper effects that come with more than settings rows (a
-    /// plugin's depth options, previews) add theirs here. Plain settings
-    /// need nothing: any Wallpaper registry group no other tab claims shows
-    /// on this tab by itself.
+    /// wallpaper effects that come with more than settings rows (previews)
+    /// add theirs here. Plain settings need nothing: any Wallpaper
+    /// registry group no other tab claims shows on this tab by itself.
     pub(super) fn wallpaper_effects_sections(&mut self, _cfg: &ShellConfig, _p: &MandaraPalette, _cx: &mut Context<Self>) -> Vec<AnyElement> {
         Vec::new()
     }
@@ -1295,6 +1294,6 @@ mod tests {
         for g in SLIDESHOW_GROUPS.iter().chain([&PICKER_GROUP, &ONLINE_GROUP, &SLIDESHOW_HEAD_GROUP]) {
             assert!(groups.contains(g), "no Wallpaper group {g:?}");
         }
-        assert!(groups.contains("Depth clock") && groups.contains("Desktop") && groups.contains("Video"), "Fit & effects keeps the desktop, video and depth settings");
+        assert!(groups.contains("Desktop") && groups.contains("Video"), "Fit & effects keeps the desktop and video settings");
     }
 }

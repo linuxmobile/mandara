@@ -51,7 +51,6 @@ pub mod diagnostics;
 pub mod dock;
 pub mod wallpaper;
 pub mod wallpaper_generator;
-pub mod wallpaper_depth;
 pub mod wallhaven;
 pub mod weather;
 pub mod session;
@@ -193,7 +192,6 @@ pub fn register_builtin(registry: &mut PluginRegistry) {
     weather::register(registry);
     wallpaper::register(registry);
     wallpaper_generator::register(registry);
-    wallpaper_depth::register(registry);
     wallhaven::register(registry);
     crate::slideshow::register(registry);
     crate::desktop_edit::register(registry);

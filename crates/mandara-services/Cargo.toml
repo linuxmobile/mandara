@@ -26,7 +26,7 @@ ai = [
   "dep:tract-onnx",
   "dep:tract-linalg",
 ]
-# Screen text recognition and the wallpaper depth model (ONNX through tract).
+# Screen text recognition (ONNX through tract, via pure-onnx-ocr).
 vision = ["dep:pure-onnx-ocr", "dep:tract-onnx"]
 # Sandbox tests only, never in a shipped build: also trust the release keys
 # in MANDARA_MOCK_RELEASE_KEYS, so a mock release can be signed locally
@@ -81,8 +81,7 @@ feed-rs = "3"
 # (feed-rs uses url, its quick-xml uses encoding_rs).
 url = "2.5"
 encoding_rs = "0.8"
-# OCR engines and the depth model, behind `vision`; both need `tract-onnx`,
-# which is shared.
+# The OCR engine, behind `vision` (it brings its own tract).
 pure-onnx-ocr = { workspace = true, optional = true }
 tract-onnx = { workspace = true, optional = true }
 # The agent's embedder and its threading benchmark use tract's rayon-backed

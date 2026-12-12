@@ -21,7 +21,6 @@ use serde_json::Value;
 
 pub(crate) mod auth_page;
 mod agent_page;
-mod depth_model_row;
 mod maint_page;
 mod market_page;
 mod motion_page;
@@ -192,7 +191,6 @@ pub struct StudioView {
     native_shortcuts: native_shortcuts::Editor,
     focus: gpui::FocusHandle,
     maint: maint_page::Maint,
-    depth_model: depth_model_row::DepthModelRow,
     recorder_row: recorder_row::RecorderRow,
     /// About → Mandara updates, and marketplace plugin updates.
     updates: updates_card::Updates,
@@ -311,7 +309,7 @@ impl StudioView {
         });
         Self { agent_page: None, motion_preview: None, section: Section::Home, bars_tab: Default::default(), recorder_row: recorder_row::RecorderRow::default(), search, query: String::new(), fields: HashMap::new(), error: None, perf, icon_search, icon_query: String::new(), icon_path, font_selects: HashMap::new(), wallpaper_seeds: None, wallpaper_thumb: None, seeds_loading: None, themes: None,
             app_templates: Default::default(),
-            icon_matches: None, launcher_data: Default::default(), sidebar_tabs: Default::default(), designer: Default::default(), rail: false, stack_rows: false, page: grid::PageMetrics::for_width(crate::DEFAULT_W_PX), list_fields: HashMap::new(), capturing: None, shortcuts_tab: Default::default(), auth_tab: Default::default(), native_shortcuts: Default::default(), focus: cx.focus_handle(), maint: Default::default(), depth_model: Default::default(), updates: Default::default(), about_links: Default::default(), lock_designs: None, credentials: Default::default(), feeds: Default::default(), modal: Default::default(), plugins_tab: Default::default(), store: Default::default(), market: Default::default(), local: Default::default(), content_scroll: Default::default(), nav_focus: cx.focus_handle(), nav_scroll: Default::default(), ui: cx.try_global::<crate::ui_state::UiState>().cloned().unwrap_or_default(), fold_keys: Vec::new(), lang_fills: Default::default(), lang_wake: None, component_preview: component_designs::PREVIEW_VALUE, components: Default::default(), themes_tab: Default::default(), studio_looks: Default::default(), desktop_tab: Default::default(), stash_edges: Default::default(), font_sync_busy: false, font_sync_message: None, fontconfig_diag: None }
+            icon_matches: None, launcher_data: Default::default(), sidebar_tabs: Default::default(), designer: Default::default(), rail: false, stack_rows: false, page: grid::PageMetrics::for_width(crate::DEFAULT_W_PX), list_fields: HashMap::new(), capturing: None, shortcuts_tab: Default::default(), auth_tab: Default::default(), native_shortcuts: Default::default(), focus: cx.focus_handle(), maint: Default::default(), updates: Default::default(), about_links: Default::default(), lock_designs: None, credentials: Default::default(), feeds: Default::default(), modal: Default::default(), plugins_tab: Default::default(), store: Default::default(), market: Default::default(), local: Default::default(), content_scroll: Default::default(), nav_focus: cx.focus_handle(), nav_scroll: Default::default(), ui: cx.try_global::<crate::ui_state::UiState>().cloned().unwrap_or_default(), fold_keys: Vec::new(), lang_fills: Default::default(), lang_wake: None, component_preview: component_designs::PREVIEW_VALUE, components: Default::default(), themes_tab: Default::default(), studio_looks: Default::default(), desktop_tab: Default::default(), stash_edges: Default::default(), font_sync_busy: false, font_sync_message: None, fontconfig_diag: None }
     }
 
     /// Navigates to a section. Entering a page drops what it cached from
@@ -691,7 +689,6 @@ impl StudioView {
                     }
                 }
             }
-            Control::DepthModel => self.depth_model_control(cfg, p, cx),
             Control::Command { button, args } => div()
                 .id(SharedString::from(format!("cmd{}", setting.path)))
                 .h(px(DIM_32_PX))
@@ -2411,7 +2408,7 @@ fn group_order(section: Section) -> Option<&'static [&'static str]> {
         Section::Launcher => &["Size & placement", "Button", "Results", "Grid", "Beacon search bar", "Search providers", "Ranking", "General", "Starting apps", "Pinned & hidden apps"],
         Section::Themes => &["Mode", "Style", "Components", "Tuning", "Accessibility", "Wallpaper colors", "Icons", "Cursor"],
         Section::Templates => &["App themes"],
-        Section::Wallpaper => &["Desktop", "Sketch transition", "Light & dark", "Video", "Depth clock", "Picker", "Slideshow", "Source", "When to change", "Slideshow transition", "Displays", "Wallhaven"],
+        Section::Wallpaper => &["Desktop", "Sketch transition", "Light & dark", "Video", "Picker", "Slideshow", "Source", "When to change", "Slideshow transition", "Displays", "Wallhaven"],
         _ => return None,
     })
 }

@@ -444,53 +444,6 @@
     "values": []
   },
   {
-    "path": "/wallpaper/depth_effect",
-    "section": "Wallpaper",
-    "group": "Depth clock",
-    "label": "Depth effect",
-    "help": "Draw the wallpaper's foreground subject over the clock (with the Fill mode)",
-    "kind": "bool",
-    "minimum": null,
-    "maximum": null,
-    "values": []
-  },
-  {
-    "path": "/wallpaper/depth/mode",
-    "section": "Wallpaper",
-    "group": "Depth clock",
-    "label": "Find the subject with",
-    "help": "Hand-tuned needs no download and skips wallpapers it isn't sure about. Model downloads a 27 MB depth model once (Depth Anything V2 Small, Apache-2.0) and runs it once per wallpaper at the lowest priority. Your own masks in ~/.local/share/mandara/depth_masks/<wallpaper name>.png win over both",
-    "kind": "value-enum",
-    "minimum": null,
-    "maximum": null,
-    "values": [
-      "hand-tuned",
-      "model"
-    ]
-  },
-  {
-    "path": "/wallpaper/depth/auto_split",
-    "section": "Wallpaper",
-    "group": "Depth clock",
-    "label": "Automatic depth split",
-    "help": "Decide per wallpaper what stands in front of the clock",
-    "kind": "bool",
-    "minimum": null,
-    "maximum": null,
-    "values": []
-  },
-  {
-    "path": "/wallpaper/depth/split",
-    "section": "Wallpaper",
-    "group": "Depth clock",
-    "label": "Clock depth",
-    "help": "How far back the clock sits in the picture: low lets everything but the far background pass in front, high only the nearest things",
-    "kind": "number",
-    "minimum": 0.05000000074505806,
-    "maximum": 0.949999988079071,
-    "values": []
-  },
-  {
     "path": "/wallpaper/picker",
     "section": "Wallpaper",
     "group": "Picker",
@@ -4329,7 +4282,6 @@
     "minimum": null,
     "maximum": null,
     "values": [
-      "subject",
       "top-down",
       "center",
       "pointer"

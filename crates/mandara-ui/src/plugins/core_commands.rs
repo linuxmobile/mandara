@@ -866,14 +866,14 @@ pub fn register(r: &mut PluginRegistry) {
             mandara_i18n::tk("JSON value"),
         )),
     );
-    r.command(core, CommandSpec::new_output("models list", mandara_i18n::tk("Downloadable models (OCR, wallpaper depth) and whether they're installed"), |_, _| Ok(model_job(||Ok(json!(mandara_services::models::status()))))));
+    r.command(core, CommandSpec::new_output("models list", mandara_i18n::tk("Downloadable models (OCR) and whether they're installed"), |_, _| Ok(model_job(||Ok(json!(mandara_services::models::status()))))));
     r.command(
         core,
         CommandSpec::new_output("models download", mandara_i18n::tk("Download a model by id, or all of them"), |a, _| {
             let which = a.get(0).unwrap_or("all").to_string();
             let models: Vec<&'static mandara_services::models::Model> = match which.as_str() {
                 // "all" is every model a feature needs up front; on-demand
-                // ones (the depth model) come with their feature.
+                // ones come with their feature.
                 "all" => mandara_services::models::MODELS.iter().filter(|m| !m.on_demand).collect(),
                 id => vec![mandara_services::models::find(id).ok_or_else(|| format!("unknown model {id:?}"))?],
             };

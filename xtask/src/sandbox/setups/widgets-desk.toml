@@ -30,7 +30,6 @@ anchor = "top-left"
 x = 0.05
 y = 0.07
 scale = 1.05
-depth = "front"
 
 [[desktop.widgets.items]]
 id = "desk-month"
@@ -45,7 +44,6 @@ plate_opacity = 0.9
 anchor = "top-right"
 x = -0.05
 y = 0.07
-depth = "front"
 
 [[desktop.widgets.items]]
 id = "desk-agenda"
@@ -57,7 +55,6 @@ rows = 4
 anchor = "bottom-right"
 x = -0.05
 y = -0.13
-depth = "front"
 
 [dock]
 pinned = [

@@ -796,7 +796,7 @@ pub fn live_on(output: &str) -> bool {
 fn clock_visible(cfg: &mandara_config::ShellConfig, monitor: Option<&str>, editing: bool, enabled: bool) -> bool {
     cfg.wallpaper.enabled && cfg.wallpaper.desktop_clock && enabled
         && (!cfg.desktop.widgets.hidden || editing)
-        && cfg.desktop.widgets.depth_clock().is_none_or(|(widget, _)| widget.place.displays.is_empty()
+        && cfg.desktop.widgets.classic_clock().is_none_or(|(widget, _)| widget.place.displays.is_empty()
             || monitor.is_some_and(|monitor| widget.place.displays.iter().any(|display| display.eq_ignore_ascii_case(monitor))))
 }
 
@@ -840,15 +840,8 @@ pub struct WallpaperView {
     /// A change's images for the transition shader, until the next frame
     /// starts playing them, and the transition playing (or, to keep Sketch's
     /// outline, resting on its last frame).
-    frames: Option<(crate::wallpaper_shader::Frames, bool)>,
+    frames: Option<crate::wallpaper_shader::Frames>,
     player: Option<crate::wallpaper_shader::Shared>,
-    /// Depth layer 3: the subject cut-out over the clock (and the one
-    /// fading out).
-    masks: Entity<crate::depth::DepthMasks>,
-    cutout: Option<Cutout>,
-    retired: Option<Cutout>,
-    cutout_key: Option<(PathBuf, PathBuf, u64)>,
-    stale_images: Vec<Arc<gpui::RenderImage>>,
     /// Audio ring: spectrum while music plays and the desktop shows.
     tap: std::rc::Rc<std::cell::RefCell<crate::plugins::panel_fx::SpectrumTap>>,
     ring: f32,
@@ -858,26 +851,6 @@ pub struct WallpaperView {
     /// Wallpaper-plane widgets when this GPUI layer is the desktop (the
     /// software canvas is off). Cards stay on their own surfaces.
     painted: painted::Host,
-}
-
-/// A layer-3 image with its fade.
-struct Cutout {
-    /// The subject's pixels, cropped to its bounding box.
-    image: Arc<gpui::RenderImage>,
-    /// Full displayed image size and the crop within it (for placement).
-    full: (u32, u32),
-    crop: (u32, u32, u32, u32),
-    /// Small aligned alpha: how much of the clock the subject covers.
-    map: Arc<image::GrayImage>,
-    at: Instant,
-    fade: Duration,
-}
-
-impl Cutout {
-    fn progress(&self) -> f32 {
-        let t = (self.at.elapsed().as_secs_f32() / self.fade.as_secs_f32().max(0.001)).clamp(0.0, 1.0);
-        t * t * (3.0 - 2.0 * t)
-    }
 }
 
 impl WallpaperView {
@@ -893,8 +866,6 @@ impl WallpaperView {
     fn with_monitor(monitor: Option<String>, cx: &mut Context<Self>) -> Self {
         let config = config(cx);
         cx.observe(&config, |_, _, cx| cx.notify()).detach();
-        let masks = crate::depth::masks(cx);
-        cx.observe(&masks, |_, _, cx| cx.notify()).detach();
         if let Some(hub) = cx.try_global::<crate::hub::GlobalHub>().map(|g| g.0.clone()) {
             let mut seen = (music_playing(cx), audio_playing(cx));
             cx.observe(&hub, move |_, _, cx| {
@@ -925,11 +896,6 @@ impl WallpaperView {
             tone: None,
             frames: None,
             player: None,
-            masks,
-            cutout: None,
-            retired: None,
-            cutout_key: None,
-            stale_images: Vec::new(),
             tap: Default::default(),
             ring: 0.0,
             ring_at: now,
@@ -957,9 +923,8 @@ impl WallpaperView {
         let sketch = (kind == mandara_config::desktop::WallpaperTransition::Sketch).then(|| {
             let sk = &cfg.wallpaper.sketch;
             let accent = mandara_core::theme_entity(cx).read(cx).target().primary;
-            (shader::existing_mask(&path, crate::depth::Request::of(&cfg.wallpaper)), sk.keep_outline.then_some((sk.ink, accent)))
+            sk.keep_outline.then_some((sk.ink, accent))
         });
-        let sketch_draw = cfg.wallpaper.sketch.draw();
         let task = cx.background_executor().spawn(async move {
             let (shown, shown_size) = crate::wallpaper_fill::prepare(&path, fill, size.0, size.1)?;
             let decoded = image::open(&shown).ok();
@@ -987,77 +952,10 @@ impl WallpaperView {
                     this.origin = None;
                     this.last_transition = Some(picked);
                     this.active_crossfade_ms = crossfade_ms;
-                    // The old subject leaves with its wallpaper (under a
-                    // Sketch, as the wash covers the old image).
-                    let mut fade = Duration::from_millis(crossfade_ms.max(1));
-                    if picked == mandara_config::desktop::WallpaperTransition::Sketch && this.frames.is_some() {
-                        fade = fade.mul_f32(sketch_draw * SKETCH_WASH_RISE);
-                    }
-                    this.retire(fade);
-                    this.cutout_key = None;
                     cx.notify();
                 }
                 Ok(_) => {}
                 Err(err) => tracing::warn!("wallpaper: {err}"),
-            });
-        })
-        .detach();
-    }
-
-    fn retire(&mut self, fade: Duration) {
-        if let Some(old) = self.retired.take() {
-            self.stale_images.push(old.image);
-        }
-        self.retired = self.cutout.take().map(|c| Cutout { at: Instant::now(), fade, ..c });
-    }
-
-    fn clear_cutouts(&mut self) {
-        self.stale_images.extend(self.cutout.take().map(|c| c.image));
-        self.stale_images.extend(self.retired.take().map(|c| c.image));
-        self.cutout_key = None;
-    }
-
-    /// Keeps layer 3 in step with the shown wallpaper and its mask.
-    fn sync_cutout(&mut self, request: Option<crate::depth::Request>, cx: &mut Context<Self>) {
-        let (Some(source), Some(shown)) = (self.target.clone(), self.current.clone()) else { return };
-        if request.is_none() {
-            if self.cutout.is_some() {
-                self.retire(CUTOUT_EXIT_FADE);
-                self.cutout_key = None;
-            }
-            return;
-        }
-        let status = self.masks.update(cx, |m, cx| m.status(&source, request, cx));
-        let crate::depth::MaskStatus::Ready(resolved) = status else {
-            if matches!(status, crate::depth::MaskStatus::Unavailable(_)) && self.cutout.is_some() {
-                self.retire(CUTOUT_EXIT_FADE);
-                self.cutout_key = None;
-            }
-            return;
-        };
-        let key = (shown.clone(), resolved.path.clone(), self.masks.read(cx).generation);
-        if self.cutout_key.as_ref() == Some(&key) {
-            return;
-        }
-        self.cutout_key = Some(key.clone());
-        let mask = resolved.path;
-        let task = cx.background_executor().spawn(async move {
-            crate::depth::cutout(&shown, &source, &mask).map(|c| (Arc::new(gpui::RenderImage::new(smallvec::smallvec![image::Frame::new(c.bgra)])), Arc::new(c.map), c.full, c.crop))
-        });
-        cx.spawn(async move |this, cx| {
-            let result = task.await;
-            let _ = this.update(cx, |this, cx| {
-                if this.cutout_key.as_ref() != Some(&key) {
-                    return;
-                }
-                match result {
-                    Ok((image, map, full, crop)) => {
-                        this.retire(CUTOUT_FADE);
-                        this.cutout = Some(Cutout { image, full, crop, map, at: Instant::now(), fade: CUTOUT_FADE });
-                    }
-                    Err(err) => tracing::warn!("depth cut-out: {err}"),
-                }
-                cx.notify();
             });
         })
         .detach();
@@ -1138,9 +1036,6 @@ impl Render for WallpaperView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Frame timing (`diagnostics frames`), like the shell's own views.
         let _frame = crate::plugins::diagnostics::frame(cx.entity_id().as_u64());
-        for image in self.stale_images.drain(..) {
-            let _ = window.drop_image(image);
-        }
         let cfg = self.config.read(cx).snapshot();
         let live = self.monitor.as_deref().is_some_and(live_on);
         // Live scenes own the desktop; otherwise this GPUI layer *is* the
@@ -1156,8 +1051,6 @@ impl Render for WallpaperView {
             for shown in [self.current.take(), self.previous.take()].into_iter().flatten() {
                 crate::image_cache::evict_path(&shown, window, cx);
             }
-            self.clear_cutouts();
-            for image in self.stale_images.drain(..) { let _ = window.drop_image(image); }
             self.frames = None;
             self.tone = None;
             self.drop_player(window);
@@ -1170,7 +1063,7 @@ impl Render for WallpaperView {
                     crate::desktop_edit::active(cx),
                     crate::desktop_plugins::enabled(mandara_config::desktop_widgets::plugin_ids::CLOCKS, &cfg, cx),
                 );
-            // Own the tap once when the depth clock's ring may listen;
+            // Own the tap once when the classic clock's ring may listen;
             // otherwise let clock_layer open it for the ring alone.
             let spectrum = if show_clock {
                 let keep_ring = cfg.wallpaper.audio_ring && Self::audio_playing(cx) && self.desktop_visible(cx);
@@ -1189,12 +1082,12 @@ impl Render for WallpaperView {
                 let (vw, vh) = (f32::from(vp.width).max(1.0), f32::from(vp.height).max(1.0));
                 let scale = window.scale_factor();
                 let primary = mandara_core::frame_palette(window, cx).primary;
-                let (behind_widgets, front_widgets, wake) =
+                let (front_widgets, wake) =
                     self.painted.elements(&cfg, self.monitor.as_deref(), (vw, vh), scale, primary, window, cx);
                 if let Some(delay) = wake {
                     crate::plugins::panel_fx::redraw_in(delay, window, cx);
                 }
-                root = root.children(behind_widgets).children(front_widgets);
+                root = root.children(front_widgets);
             } else {
                 for image in self.painted.take_retired() {
                     let _ = window.drop_image(image);
@@ -1217,8 +1110,7 @@ impl Render for WallpaperView {
                     if let Some(shown) = self.current.take() {
                         crate::image_cache::evict_path(&shown, window, cx);
                     }
-                    self.clear_cutouts();
-                }
+                        }
             }
         }
         use mandara_config::desktop::WallpaperTransition;
@@ -1238,7 +1130,7 @@ impl Render for WallpaperView {
         let pointer = Some((f32::from(pointer.x), f32::from(pointer.y)));
         let origin = *self.origin.get_or_insert_with(|| if cfg.wallpaper.transition_origin == mandara_config::desktop::TransitionOrigin::Pointer { shader::fraction(pointer, (vw, vh)) } else { [0.5, 0.5] });
         // A change the shader draws starts playing on this frame.
-        if let Some((frames, subject)) = self.frames.take() {
+        if let Some(frames) = self.frames.take() {
             self.drop_player(window);
             if self.previous.is_some() && shader::uses_shader(transition) {
                 let palette = mandara_core::frame_palette(window, cx);
@@ -1255,7 +1147,7 @@ impl Render for WallpaperView {
                     accent: palette.primary,
                     dominant,
                     sketch: cfg.wallpaper.sketch.clone(),
-                    subject,
+                    subject: false,
                 };
                 self.player = Some(std::rc::Rc::new(std::cell::RefCell::new(shader::Player::new(look, frames, fade))));
             }
@@ -1284,15 +1176,8 @@ impl Render for WallpaperView {
         }
         let eased = t * t * (3.0 - 2.0 * t);
 
-        // Layer 2 (clock) needs a wallpaper to sit in; layer 3 needs both.
+        // The clock needs a wallpaper to sit in.
         let clock = self.current.is_some() && clock_visible(&cfg, self.monitor.as_deref(), crate::desktop_edit::active(cx), crate::desktop_plugins::enabled(mandara_config::desktop_widgets::plugin_ids::CLOCKS, &cfg, cx));
-        // The subject cut-out is aligned to a cover-cropped image only.
-        let covers = self.fill == mandara_config::desktop::WallpaperFill::Cover;
-        let editing = crate::desktop_edit::active(cx);
-        let behind_widget = (!cfg.desktop.widgets.hidden || editing)
-            && cfg.desktop.widgets.painted().any(|w| w.place.depth == mandara_config::desktop_widgets::Depth::Behind);
-        let request = if covers && (clock || behind_widget) { crate::depth::Request::of(&cfg.wallpaper) } else { None };
-        self.sync_cutout(request, cx);
         // One SpectrumTap request per frame for the audio ring.
         let keep_ring = cfg.wallpaper.audio_ring && Self::audio_playing(cx) && self.desktop_visible(cx);
         let spectrum = crate::plugins::panel_fx::SpectrumTap::bands(&self.tap, keep_ring, cx);
@@ -1300,27 +1185,7 @@ impl Render for WallpaperView {
             Some((c, p)) => (Some(c), p),
             None => (None, None),
         };
-        let fading = |c: &Cutout| c.progress() < 1.0;
-        if self.cutout.as_ref().is_some_and(fading) || self.retired.as_ref().is_some_and(fading) {
-            window.request_animation_frame();
-        }
-        if self.retired.as_ref().is_some_and(|r| !fading(r))
-            && let Some(r) = self.retired.take() {
-                self.stale_images.push(r.image);
-            }
         let crossfading = self.previous.is_some();
-        // A subject may overlap the clock but never swallow it; the date
-        // pill rises above a subject that would hide it.
-        let clock_layout = crate::desktop::layout(vw, vh, &cfg.wallpaper);
-        let frac = |b: (f32, f32, f32, f32)| (b.0 / vw, b.1 / vh, b.2 / vw, b.3 / vh);
-        let digits = frac(crate::desktop::digit_box(&clock_layout, cfg.wallpaper.clock_style));
-        let limit = |c: &Cutout| -> f32 { crate::depth::overlap_alpha(crate::depth::coverage(&c.map, digits)) };
-        let pill_on_top = self.cutout.as_ref().is_some_and(|c| crate::depth::coverage(&c.map, frac(crate::desktop::pill_box(&clock_layout))) * limit(c) > crate::desktop::PILL_LIFT);
-        let (pill_below, pill_above) = if pill_on_top { (None, pill_el) } else { (pill_el, None) };
-        let cut = |c: &Cutout, alpha: f32| {
-            let (x, y, w, h) = crate::depth::cover_rect(c.full, c.crop, (vw, vh));
-            img(gpui::ImageSource::Render(c.image.clone())).absolute().left(px(x)).top(px(y)).w(px(w)).h(px(h)).object_fit(ObjectFit::Fill).opacity(alpha)
-        };
 
         let scale = window.scale_factor();
         let fill = self.fill;
@@ -1328,18 +1193,6 @@ impl Render for WallpaperView {
         let rtl = cfg.general.locale.is_rtl();
         let fill_bg = (fill != mandara_config::desktop::WallpaperFill::Cover && self.current.is_some()).then(|| crate::wallpaper_fill::fill_color(&cfg.wallpaper.fill_color).hsla());
         let (previous_size, current_size) = (self.previous_size, self.current_size);
-        // The new subject (layer 3) arrives with its image: under a Sketch,
-        // with the fill, not while the lines are drawn.
-        let sketching = self.player.is_some() && transition == WallpaperTransition::Sketch;
-        let subject_in = match (crossfading, sketching) {
-            (false, _) => 1.0,
-            (true, false) => eased,
-            (true, true) => {
-                let draw = cfg.wallpaper.sketch.draw();
-                let f = ((t - draw) / (1.0 - draw).max(f32::EPSILON)).clamp(0.0, 1.0);
-                f * f * (3.0 - 2.0 * f)
-            }
-        };
         let wallpaper: Vec<gpui::AnyElement> = match (self.player.as_ref(), self.current.as_ref(), self.previous.as_ref()) {
             // The shader draws both images (the whole viewport, fill included).
             (Some(player), _, _) => vec![shader::TransitionElement(player.clone()).into_any_element()],
@@ -1355,7 +1208,7 @@ impl Render for WallpaperView {
         // Studio → Desktop → Widgets items: the software canvas paints them
         // when it is running; this GPUI layer must when it is the desktop.
         let primary = mandara_core::frame_palette(window, cx).primary;
-        let (behind_widgets, front_widgets, wake) = self.painted.elements(&cfg, self.monitor.as_deref(), (vw, vh), scale, primary, window, cx);
+        let (front_widgets, wake) = self.painted.elements(&cfg, self.monitor.as_deref(), (vw, vh), scale, primary, window, cx);
         if let Some(delay) = wake {
             crate::plugins::panel_fx::redraw_in(delay, window, cx);
         }
@@ -1368,14 +1221,8 @@ impl Render for WallpaperView {
                 .children(wallpaper)
                 // 2 · clock, date, weather, audio ring
                 .when_some(clock_el, |el, c| el.child(c))
-                .when_some(pill_below, |el, p| el.child(p))
-                // 2b · widgets behind the subject
-                .children(behind_widgets)
-                // 3 · the subject in front of the clock / behind-widgets
-                .when_some(self.retired.as_ref(), |el, c| el.child(cut(c, (1.0 - c.progress()) * limit(c))))
-                .when_some(self.cutout.as_ref(), |el, c| el.child(cut(c, c.progress() * limit(c) * subject_in)))
-                .when_some(pill_above, |el, p| el.child(p))
-                // 4 · wallpaper-plane widgets in front
+                .when_some(pill_el, |el, p| el.child(p))
+                // 3 · wallpaper-plane widgets
                 .children(front_widgets),
             cx,
         )
@@ -1428,38 +1275,32 @@ impl WallpaperView {
 
 /// The shader's images for a change from the shown image `old` (a display
 /// copy) to `new` (decoded), placed for `fill` at output `size`, and
-/// Sketch's helper image; `bool` = it has the subject. Blocking: run on a
-/// background job. `sketch` = (subject mask, keep-the-outline colour).
+/// Sketch's helper image. Blocking: run on a background job. `sketch` =
+/// the keep-the-outline colour, if any.
 fn shader_frames(
     new: image::DynamicImage,
     old: &std::path::Path,
     fill: mandara_config::desktop::WallpaperFill,
     size: (u32, u32),
     fill_color: mandara_theme::Color,
-    sketch: Option<(Option<PathBuf>, Option<(mandara_config::desktop::SketchInk, mandara_theme::Color)>)>,
-) -> Result<(crate::wallpaper_shader::Frames, bool), String> {
+    sketch: Option<Option<(mandara_config::desktop::SketchInk, mandara_theme::Color)>>,
+) -> Result<crate::wallpaper_shader::Frames, String> {
     use crate::wallpaper_shader as shader;
     let mut to = crate::backdrop::paint::background(new, fill, size, fill_color)?;
-    let (mut aux, mut subject) = (None, false);
-    if let Some((mask, keep)) = sketch {
-        let mask = mask.and_then(|m| shader::aux_mask(&m, fill, size));
-        subject = mask.is_some();
+    let mut aux = None;
+    if let Some(keep) = sketch {
         let keep = keep.map(|(ink, accent)| {
             let [r, g, b, _] = shader::sketch_colours(ink, accent, shader::dominant(&to.tone)).0.to_rgba8();
             [r, g, b]
         });
-        aux = Some(shader::build_aux(to.pixmap.data_mut(), size, mask.as_ref(), keep));
+        aux = Some(shader::build_aux(to.pixmap.data_mut(), size, None, keep));
     }
     let to = shader::Image::from_rgba(size, to.pixmap.take());
     let old = image::open(old).map_err(|e| format!("{}: {e}", old.display()))?;
     let from = crate::backdrop::paint::background(old, fill, size, fill_color)?;
     let from = shader::Image::from_rgba(size, from.pixmap.take());
-    Ok((shader::Frames { from, to, aux }, subject))
+    Ok(shader::Frames { from, to, aux })
 }
-
-/// Sketch: share of its drawing phase the wash takes to settle (the old
-/// subject leaves as fast).
-const SKETCH_WASH_RISE: f32 = 0.3;
 
 /// Side of the downscaled copy used to pick clock ink from the wallpaper.
 const TONE_MAP_PX: u32 = 160;
@@ -1474,11 +1315,6 @@ const RING_MAX_DT_S: f32 = 0.25;
 /// the clock redraws (so the new minute is already current).
 const MS_PER_MINUTE: i64 = 60_000;
 const MINUTE_WAKE_SLACK: Duration = Duration::from_millis(20);
-
-/// Fade of a depth cut-out arriving (and of the one it replaces).
-const CUTOUT_FADE: Duration = Duration::from_millis(400);
-/// Fade of a cut-out leaving because depth was switched off / unavailable.
-const CUTOUT_EXIT_FADE: Duration = Duration::from_millis(350);
 
 // ── Picker overlay ───────────────────────────────────────────────────────
 

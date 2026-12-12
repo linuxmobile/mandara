@@ -13,15 +13,15 @@
 //!   release it re-anchors to the nearest of the nine anchors, so it keeps
 //!   its place on other resolutions;
 //! * drag the corner handle to scale it (about the opposite corner; the
-//!   depth clock about its centre);
+//!   classic clock about its centre);
 //! * right-click a widget for Duplicate, Hide, Settings in Studio and
 //!   Remove; right-click empty space to add a widget there;
 //! * the floating toolbar adds a widget, undoes the last edit, opens Studio
 //!   and leaves (so do Esc and Done; Ctrl+Z undoes, Delete removes).
 //!
 //! Every edit goes through [`update_config`] (the backdrop repaints at
-//! once; the depth clock's `[wallpaper]` keys are kept in step with
-//! [`dw::sync_depth_clock`]). Outlines come from the renderer, which
+//! once; the classic clock's `[wallpaper]` keys are kept in step with
+//! [`dw::sync_classic_clock`]). Outlines come from the renderer, which
 //! reports where it painted each widget while edit mode is on
 //! ([`crate::backdrop::OutputBoxes`]); cards are placed by the shell, so
 //! their boxes are computed here with the card host's own geometry.
@@ -118,7 +118,7 @@ const IPC_REQUEST: &str = "desktop edit\n";
 enum Kind {
     /// Painted on the wallpaper.
     Plane,
-    DepthClock,
+    ClassicClock,
     Card { strip: bool },
 }
 
@@ -248,9 +248,9 @@ fn items(output: &str, cfg: &ShellConfig, m: &Model, cx: &App) -> Vec<Item> {
             let (label, icon) = label_of(w);
             out.push((index(&g.id), Item { id: g.id.clone(), label, icon, bounds: g.bounds, outer: g.outer, kind: Kind::Plane, area: safe }));
         }
-        if let (Some(clock), Some((w, _))) = (b.clock, cfg.desktop.widgets.depth_clock()) {
+        if let (Some(clock), Some((w, _))) = (b.clock, cfg.desktop.widgets.classic_clock()) {
             let (label, icon) = label_of(w);
-            out.push((index(&w.id), Item { id: w.id.clone(), label, icon, bounds: clock, outer: clock, kind: Kind::DepthClock, area: safe }));
+            out.push((index(&w.id), Item { id: w.id.clone(), label, icon, bounds: clock, outer: clock, kind: Kind::ClassicClock, area: safe }));
         }
     }
     let rtl = crate::bidi::rtl();
@@ -282,7 +282,7 @@ fn items(output: &str, cfg: &ShellConfig, m: &Model, cx: &App) -> Vec<Item> {
                 (Some(d), _) if d.item.id == it.id && d.output == output => it.bounds = d.preview,
                 // Cards are placed from the config at once; painted widgets
                 // wait for the renderer.
-                (_, Some((id, b, at))) if *id == it.id && now.duration_since(*at) < HELD_FOR && matches!(it.kind, Kind::Plane | Kind::DepthClock) => {
+                (_, Some((id, b, at))) if *id == it.id && now.duration_since(*at) < HELD_FOR && matches!(it.kind, Kind::Plane | Kind::ClassicClock) => {
                     it.outer = remap(it.outer, it.bounds, *b);
                     it.bounds = *b;
                 }
@@ -303,15 +303,15 @@ fn remap(b: Box4, from: Box4, to: Box4) -> Box4 {
 // ── Edits ────────────────────────────────────────────────────────────────
 
 /// Applies `f` to widget `id` (migrating an old config first) and keeps
-/// the depth clock's `[wallpaper]` keys in step — as Studio does.
+/// the classic clock's `[wallpaper]` keys in step — as Studio does.
 fn write(id: &str, f: impl FnOnce(&mut DesktopWidget) + 'static, cx: &mut App) {
     let id = id.to_string();
     update_config(cx, move |c| {
-        dw::migrate_depth_clock(c);
+        dw::migrate_classic_clock(c);
         if let Some(w) = c.desktop.widgets.get_mut(&id) {
             f(w);
         }
-        dw::sync_depth_clock(c);
+        dw::sync_classic_clock(c);
     });
 }
 
@@ -342,7 +342,7 @@ fn undo(cx: &mut App) {
     };
     update_config(cx, move |c| {
         c.desktop.widgets = snapshot;
-        dw::sync_depth_clock(c);
+        dw::sync_classic_clock(c);
     });
 }
 
@@ -378,9 +378,9 @@ pub fn add_at(kind: NewWidget, output: &str, at: Option<(f32, f32)>, cx: &mut Ap
     let added = Rc::new(std::cell::RefCell::new(None));
     let out = added.clone();
     update_config(cx, move |c| {
-        dw::migrate_depth_clock(c);
+        dw::migrate_classic_clock(c);
         *out.borrow_mut() = c.desktop.widgets.add_new(w);
-        dw::sync_depth_clock(c);
+        dw::sync_classic_clock(c);
     });
     let id = added.take();
     m.update(cx, |m, cx| {
@@ -395,9 +395,9 @@ fn remove(id: &str, cx: &mut App) {
     let id = id.to_string();
     let gone = id.clone();
     update_config(cx, move |c| {
-        dw::migrate_depth_clock(c);
+        dw::migrate_classic_clock(c);
         c.desktop.widgets.items.retain(|w| w.id != gone);
-        dw::sync_depth_clock(c);
+        dw::sync_classic_clock(c);
     });
     if let Some(m) = model(cx) {
         m.update(cx, |m, cx| {
@@ -417,9 +417,9 @@ fn duplicate(id: &str, cx: &mut App) {
     let added = Rc::new(std::cell::RefCell::new(None));
     let out = added.clone();
     update_config(cx, move |c| {
-        dw::migrate_depth_clock(c);
+        dw::migrate_classic_clock(c);
         *out.borrow_mut() = c.desktop.widgets.add(copy);
-        dw::sync_depth_clock(c);
+        dw::sync_classic_clock(c);
     });
     if let (Some(m), Some(id)) = (model(cx), added.take()) {
         m.update(cx, |m, cx| {
@@ -440,9 +440,9 @@ fn show_on(id: &str, output: Option<String>, cx: &mut App) {
     write(id, move |w| w.place.displays = output.into_iter().collect(), cx);
 }
 
-/// The depth clock can't be duplicated (only the first depth face shows).
+/// The classic clock can't be duplicated (only the first classic face shows).
 fn can_duplicate(id: &str, cfg: &ShellConfig) -> bool {
-    cfg.desktop.widgets.get(id).is_some_and(|w| !matches!(&w.kind, WidgetKind::Clock(c) if c.face.depth_style().is_some()))
+    cfg.desktop.widgets.get(id).is_some_and(|w| !matches!(&w.kind, WidgetKind::Clock(c) if c.face.legacy_style().is_some()))
 }
 
 fn run_popup(action: Action, popup: &Popup, cx: &mut App) {
@@ -513,7 +513,7 @@ fn start(item: Item, output: &str, mode: Mode, at: (f32, f32), cx: &mut App) {
 fn fixed_point(it: &Item, rtl: bool) -> (f32, f32) {
     let b = it.bounds;
     match it.kind {
-        Kind::DepthClock => (b[0] + b[2] / 2.0, b[1] + b[3] / 2.0),
+        Kind::ClassicClock => (b[0] + b[2] / 2.0, b[1] + b[3] / 2.0),
         _ if rtl => (b[0] + b[2], b[1]),
         _ => (b[0], b[1]),
     }
@@ -549,7 +549,7 @@ fn on_move(output: &str, at: (f32, f32), free: bool, window: &mut Window, cx: &m
                 (place.x, place.y) = geom::offsets(&d.place, d.size, mv.outer);
                 (d.preview, d.outer, guides) = (mv.bounds, mv.outer, mv.guides);
             }
-            Kind::DepthClock => {
+            Kind::ClassicClock => {
                 let mv = geom::drag(it.bounds, it.bounds, (dx, dy), &it.area, free);
                 let (fx, fy) = d.place.anchor.fraction();
                 place.x = (d.place.x + (mv.bounds[0] - it.bounds[0]) / d.size.0.max(1.0)).clamp(-fx, 1.0 - fx);
@@ -586,12 +586,12 @@ fn on_move(output: &str, at: (f32, f32), free: bool, window: &mut Window, cx: &m
         }
     }
     let id = it.id.clone();
-    let place = Placement { displays: d.place.displays.clone(), depth: d.place.depth, opacity: d.place.opacity, ..place };
+    let place = Placement { displays: d.place.displays.clone(), opacity: d.place.opacity, ..place };
     // Wallpaper widgets move in the renderer only until release; cards are
     // their own surfaces, placed from the config. Either way the move is
     // applied once per frame, however many pointer events a frame brings
     // (a 1000 Hz mouse sends sixteen at 60 Hz).
-    let live = matches!(it.kind, Kind::Plane | Kind::DepthClock);
+    let live = matches!(it.kind, Kind::Plane | Kind::ClassicClock);
     let output = output.to_string();
     m.update(cx, |m, cx| {
         m.guides = guides.into_iter().map(|g| (output.clone(), g)).collect();
@@ -672,7 +672,7 @@ fn on_up(cx: &mut App) {
                 let top = held[1] + held[3] / 2.0 < (it.area.y0 + it.area.y1) / 2.0;
                 held[1] = if top { it.area.y0 } else { it.area.y1 - held[3] };
             }
-            Kind::DepthClock => {}
+            Kind::ClassicClock => {}
         }
     }
     let id = it.id.clone();

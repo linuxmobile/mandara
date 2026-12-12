@@ -36,7 +36,6 @@ pub mod crashes;
 pub mod credentials;
 pub mod cursors;
 pub mod ddc;
-pub mod depth_model;
 pub mod desktop_feeds;
 pub mod desktop_notify;
 pub mod drives;

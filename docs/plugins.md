@@ -17,7 +17,7 @@ Switching a plugin off clears its snapshots, and a late refresh cannot bring the
 </tr>
 </table>
 
-The 78 first-party plugins (47 of them ship switched off, marked _opt-in_):
+The 77 first-party plugins (47 of them ship switched off, marked _opt-in_):
 
 | Plugin                        | What it does                                                                                                                                                                                                                                                                                                                                                                       |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -56,7 +56,6 @@ The 78 first-party plugins (47 of them ship switched off, marked _opt-in_):
 | **Pomodoro**                  | Focus timer with breaks and session tracking                                                                                                                                                                                                                                                                                                                                       | _(opt-in)_ |
 | **Weather**                   | Animated current conditions, hourly and 5-day forecast                                                                                                                                                                                                                                                                                                                             |
 | **Wallpaper**                 | Wallpaper picker and desktop background                                                                                                                                                                                                                                                                                                                                            |
-| **Wallpaper depth**           | Draws the wallpaper's subject over the desktop clock and widgets: hand-tuned, or with a small depth model downloaded on demand _(core)_                                                                                                                                                                                                                                            |
 | **Wallhaven**                 | Search and download wallpapers from wallhaven.cc right in the wallpaper picker _(opt-in)_                                                                                                                                                                                                                                                                                          |
 | **Wallpaper generator**       | Procedural wallpapers and seamless AV1 video loops at any size up to 8K: twelve styles, every variable adjustable, on a schedule if you want _(opt-in)_                                                                                                                                                                                                                            |
 | **System tray**               | Status icons and menus of background apps                                                                                                                                                                                                                                                                                                                                          |
@@ -91,7 +90,7 @@ The 78 first-party plugins (47 of them ship switched off, marked _opt-in_):
 | **CI status**                 | GitHub Actions runs of your repositories, with a notification when a run finishes _(opt-in)_                                                                                                                                                                                                                                                                                       |
 | **OpenCode Go**               | How much of your OpenCode Go plan is spent: the 5-hour, weekly and monthly meters with reset countdowns and the headroom left per day. With OpenCode running locally it also shows your live sessions — what each is doing now, its context-window usage and estimated cost — in a detail view you open by clicking a session _(opt-in)_                                                                                                                                                                                                                                   |
 | **Crash reports**             | Apps that crashed this week (systemd-coredump), with the report and a debugger a click away _(opt-in)_                                                                                                                                                                                                                                                                             |
-| **Desktop clocks**            | Hero clocks on the desktop: analog dials, digital faces, and the depth clock in its classic form                                                                                                                                                                                                |
+| **Desktop clocks**            | Hero clocks on the desktop: analog dials, digital faces, and the classic stacked-digits clock                                                                                                                                                                                                |
 | **Now playing card**          | Album art, progress and synced lyrics on the desktop while music plays, plus a player card, a pocket player, a shaped cover, a side pill and lyrics                                                                                                                                                                                                                 |
 | **Calendar card**             | This month on the desktop, with your events, plus a painted month, a week strip, what's coming up and a date tile                                                                                                                                                                                                                                                                  |
 | **Desktop weather**           | The weather and the days ahead on the desktop, a sentence about the sky, a disc and an hourly curve                                                                                                                                                                                                                                                                                |
@@ -123,8 +122,7 @@ runs (bar item, sidebar card, launcher entries and any background polling),
 or **removed**: taken out of the bar and sidebar and parked under
 _Studio → Plugins → Removed Mandara plugins_ until you restore it to where it
 was (`mandara msg plugins disable|enable|remove|restore <id>`). The
-launcher, session menu, main menu and wallpaper depth are core and stay on
-(the depth effect itself has its own switch in Studio → Wallpaper).
+launcher, session menu and main menu are core and stay on.
 
 Mandara is **composable, not minimal**: a fresh install turns on a calm,
 complete desktop (workspaces, active window, clock, keyboard layout and
@@ -344,41 +342,6 @@ nothing and leaves the desktop's sound settings alone.
   `/usr/local/share/sounds` (FreeBSD ports) and `/usr/share/sounds`.
 - Commands: `mandara msg sound list|install|apply|remove|import|play`
   (see [commands](commands.md)).
-
-## Wallpaper depth
-
-The depth clock's subject (the part of your wallpaper drawn _over_ the
-clock and the widgets behind it) comes from the core **Wallpaper depth**
-plugin, in one of two modes (Studio → Wallpaper → Depth clock, or
-`[wallpaper.depth] mode`):
-
-- **Hand-tuned** (the default): Mandara's own sky / subject finder, pure
-  Rust, no download. It is conservative and skips wallpapers it isn't sure
-  about.
-- **Model**: [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small)
-  (Apache-2.0), a 27 MB quantized ONNX file run by the pure-Rust `tract`
-  engine. It is downloaded once, checksum-verified, into
-  `~/.local/share/mandara/models/` when you pick this mode (or press
-  Download, or run `mandara msg depth download`); the binary never ships
-  it. It orders the whole picture from far to near, so it also lets you
-  choose how deep the clock sits: automatically per wallpaper (where the
-  far backdrop ends), or with the **Clock depth** slider.
-
-Picking one turns the other off. A mask you make yourself
-(`~/.local/share/mandara/depth_masks/<wallpaper name>.png`) wins over both.
-**Place the clock** (`mandara msg depth place-clock`) moves the clock to
-where the subject rises into its digits.
-
-The model never runs inside the shell. For each new wallpaper the shell
-starts a short-lived helper (`mandara depth-worker`) at idle priority
-(`SCHED_IDLE`, nice 19), single-threaded, with a 1 GiB data cap, a 45 s
-CPU budget for the model run, a 60 s CPU cap and a 5-minute wall-clock
-limit (at idle priority a busy machine only stretches the run); it runs once on a
-518 × 518 downscale, writes a small depth map to
-`~/.cache/mandara/depth_masks/` and exits, so its memory goes back to the
-system at once. Masks and depth maps are reused until the wallpaper file
-changes; nothing runs at idle and nothing polls. Measurements are in
-[performance](performance.md#wallpaper-depth-model).
 
 ## The plugin system
 

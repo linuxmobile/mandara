@@ -190,8 +190,7 @@ oo7 = { git = "https://github.com/zed-industries/oo7", rev = "731c1215edb6905876
 ] }
 async-io = "2"
 pure-onnx-ocr = "0.3.2"
-# The ONNX engine pure-onnx-ocr runs on (same version, nothing new to
-# build): the wallpaper depth model (mandara-services depth_model.rs).
+# The ONNX engine pure-onnx-ocr and the command agent's embedder run on.
 tract-onnx = "0.23.10"
 ureq = { version = "3.5.1", default-features = false, features = ["rustls"] }
 async-channel = "2.5"

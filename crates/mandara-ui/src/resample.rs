@@ -5,15 +5,14 @@
 //! height` pixels (16 bytes each) before filtering it horizontally. Bringing
 //! a 1920 × 1080 wallpaper to a 4K output allocated 63 MiB for that copy,
 //! a 2880 × 1620 one 95 MiB, on top of the source, a cropped copy of it and
-//! the result, every time a wallpaper smaller than the output loaded (and
-//! 53 MiB more for a 1600 × 900 depth mask brought to the same size).
+//! the result, every time a wallpaper smaller than the output loaded.
 //!
-//! [`triangle`] and [`triangle_gray`] do the same arithmetic in the same
+//! [`triangle`] does the same arithmetic in the same
 //! order (so the pixels are identical) with one filtered row of `f32`s alive
 //! at a time, and read the cropped region in place. They are also faster:
 //! 1920 × 1080 → 3840 × 2160 takes 53 instead of 96 ms.
 
-use image::{DynamicImage, GrayImage, ImageBuffer, Pixel};
+use image::{DynamicImage, ImageBuffer, Pixel};
 
 /// The triangle (bilinear) kernel, as `image` defines it.
 fn kernel(x: f32) -> f32 {
@@ -65,16 +64,6 @@ pub fn triangle(img: &DynamicImage, (x, y, cw, ch): (u32, u32, u32, u32), w: u32
         other if (x, y, cw, ch) == (0, 0, other.width(), other.height()) => other.resize_exact(w, h, image::imageops::FilterType::Triangle),
         other => other.crop_imm(x, y, cw, ch).resize_exact(w, h, image::imageops::FilterType::Triangle),
     }
-}
-
-/// A whole gray image (a depth mask) resized to `w × h`: the pixels of
-/// `imageops::resize(img, w, h, FilterType::Triangle)` (see [`triangle`]).
-pub fn triangle_gray(img: &GrayImage, w: u32, h: u32) -> GrayImage {
-    let (iw, ih) = img.dimensions();
-    if iw == 0 || ih == 0 || w == 0 || h == 0 {
-        return image::imageops::resize(img, w, h, image::imageops::FilterType::Triangle);
-    }
-    resize_px::<1, image::Luma<u8>>(img.as_raw(), iw, (0, 0, iw, ih), w, h)
 }
 
 /// [`triangle`] for `N`-channel 8-bit pixels in `src` (`stride` pixels per
@@ -171,10 +160,6 @@ mod tests {
         ];
         for (seed, &((sw, sh), region, (w, h))) in cases.iter().enumerate() {
             let gray = picture(sw, sh, false, seed as u32 + 100).into_luma8();
-            if (region.0, region.1, region.2, region.3) == (0, 0, sw, sh) {
-                let theirs = image::imageops::resize(&gray, w, h, FilterType::Triangle);
-                assert!(triangle_gray(&gray, w, h) == theirs, "gray {sw}x{sh} -> {w}x{h}: pixels differ");
-            }
             let gray = DynamicImage::ImageLuma8(gray);
             assert!(triangle(&gray, region, w, h).as_bytes() == reference(&gray, region, w, h).as_bytes(), "gray {sw}x{sh} {region:?} -> {w}x{h}: pixels differ");
             for alpha in [false, true] {

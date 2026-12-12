@@ -257,7 +257,7 @@ fn paint(spec: &PaintSpec, size: (u32, u32), text: &mut TextPainter) -> Option<P
     let scene = scene(&cfg, spec);
     let names: [&str; 0] = [];
     let tone = tone(&spec.palette);
-    let output = OutputCx { id: 0, names: &names, logical: (size.0 as f32, size.1 as f32), physical: size, scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: Some(&tone), primary: spec.palette.primary, fonts: &spec.fonts, depth: false, subject: None, safe: Default::default() };
+    let output = OutputCx { id: 0, names: &names, logical: (size.0 as f32, size.1 as f32), physical: size, scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: Some(&tone), primary: spec.palette.primary, fonts: &spec.fonts, safe: Default::default() };
     let now = Local::now();
     for widget in cfg.items.iter().filter(|w| w.enabled) {
         super::compose(&mut canvas.as_mut(), widget, &output, &scene, text, &now);

@@ -468,7 +468,7 @@ impl StudioView {
         let downloads = grouped::section(
             section_head(
                 t("Downloads"),
-                Some(t("Models for copying text from screenshots and for the wallpaper depth effect's model mode. From Hugging Face, all Apache-2.0; the depth model downloads only when you pick that mode.").into()),
+                Some(t("Models for copying text from screenshots. From Hugging Face, all Apache-2.0.").into()),
                 p,
             ),
             grouped::group(downloads, true, p),

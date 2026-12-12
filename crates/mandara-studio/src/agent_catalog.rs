@@ -51,7 +51,7 @@ pub fn derived_metas() -> Vec<SettingMeta> {
                 | Control::Font { .. }
                 | Control::Device { .. }
                 | Control::Display => {}
-                Control::Command { .. } | Control::DepthModel | Control::List { .. } | Control::RecorderBackends | Control::StashEdges => return None,
+                Control::Command { .. } | Control::List { .. } | Control::RecorderBackends | Control::StashEdges => return None,
             }
             Some(meta)
         })

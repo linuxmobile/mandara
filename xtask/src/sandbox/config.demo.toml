@@ -1,5 +1,5 @@
 # `cargo xtask sandbox up --config demo` (the default): the demo desktop —
-# Papirus icons, the dock with demo apps, a stacked depth clock and the
+# Papirus icons, the dock with demo apps, a stacked classic clock and the
 # procedural harbour wallpaper. Everything else keeps the shell's defaults.
 
 [appearance]
@@ -29,7 +29,6 @@ tone = "auto"
 
 [desktop.widgets.items.place]
 anchor = "center"
-depth = "behind"
 displays = []
 opacity = 1.0
 scale = 1.0

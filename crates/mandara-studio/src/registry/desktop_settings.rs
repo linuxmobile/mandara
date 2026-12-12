@@ -76,7 +76,7 @@ pub(super) fn transition_description(t: mandara_config::desktop::WallpaperTransi
 /// Motion page's Wallpaper change card).
 pub(crate) const SKETCH_GROUP: &str = tk("Sketch transition");
 const SKETCH_INK: &[(&str, &str)] = &[("accent", tk("Theme accent")), ("ink", tk("Ink black")), ("white", tk("White")), ("wallpaper", tk("The wallpaper's own colour"))];
-const SKETCH_ORDER: &[(&str, &str)] = &[("subject", tk("Subject first, then the background")), ("top-down", tk("Top to bottom")), ("center", tk("From the centre")), ("pointer", tk("From the pointer"))];
+const SKETCH_ORDER: &[(&str, &str)] = &[("top-down", tk("Top to bottom")), ("center", tk("From the centre")), ("pointer", tk("From the pointer"))];
 const SKETCH_FILL: &[(&str, &str)] = &[("fade", tk("Fade in")), ("bleed", tk("Watercolour bleed from the lines")), ("wipe", tk("Wipe along the strokes"))];
 /// Steps of the Sketch sliders.
 const SKETCH_LINE_STEP: f64 = 0.25;

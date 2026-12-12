@@ -371,9 +371,6 @@ pub enum Control {
     OptionalSlider { min: f64, max: f64, step: f64, unit: &'static str, default: f64 },
     /// A button running a shell command over IPC (`button` is `tk()` text).
     Command { button: &'static str, args: &'static [&'static str] },
-    /// The wallpaper depth model: installed or not, Download with live
-    /// progress, errors with Retry (no value of its own).
-    DepthModel,
     /// A list of strings, edited as comma-separated text.
     List { placeholder: &'static str },
     /// A font family from the searchable picker of installed fonts (any
@@ -397,7 +394,7 @@ pub enum Control {
 impl Control {
     /// Whether the control edits a value (else it is a button or a status).
     pub fn has_value(&self) -> bool {
-        !matches!(self, Control::Command { .. } | Control::DepthModel | Control::RecorderBackends | Control::StashEdges)
+        !matches!(self, Control::Command { .. } | Control::RecorderBackends | Control::StashEdges)
     }
 }
 
@@ -562,8 +559,6 @@ const MENU_DEFAULTS: &[(&str, &str)] = &[("lock", tk("Lock")), ("suspend", tk("S
 const APP_ICON_SHAPES: &[(&str, &str)] = &[("squircle", tk("Squircle")), ("circle", tk("Circle")), ("original", tk("Theme's own"))];
 const BOOL_SCHEMES: &[(&str, &str)] = &[("tonal-spot", tk("Tonal spot")), ("vibrant", tk("Vibrant")), ("expressive", tk("Expressive")), ("fidelity", tk("Fidelity")), ("fruit-salad", tk("Fruit salad")), ("monochrome", tk("Monochrome"))];
 
-/// The depth plugin's group on the Wallpaper page.
-pub const DEPTH_GROUP: &str = tk("Depth clock");
 /// The AUR helper choices (program names are proper nouns).
 const AUR_HELPERS: &[(&str, &str)] = &[(mandara_ui::plugins::updates::AUR_HELPER_AUTO, tk("Automatic")), ("paru", "paru"), ("yay", "yay"), ("pikaur", "pikaur"), ("aura", "Aura"), ("trizen", "trizen"), ("shelly", "Shelly")];
 
@@ -582,9 +577,6 @@ fn aur_helper_locked(raw: Option<&str>) -> Option<&'static str> {
     let helper = raw.and_then(mandara_services::sysupdate::aur::AurHelper::from_id)?;
     (!installed.contains(&helper)).then_some(tk("Not installed"))
 }
-/// Step of the model mode's clock-depth slider.
-const DEPTH_SPLIT_STEP: f64 = 0.05;
-
 /// Every registered setting, built once (the table is static data).
 pub fn settings() -> &'static [Setting] {
     static ALL: OnceLock<Vec<Setting>> = OnceLock::new();
@@ -620,10 +612,6 @@ pub fn in_section(section: Section) -> impl Iterator<Item = &'static Setting> {
 pub fn required_plugin(path: &str) -> Option<&'static str> {
     if path.starts_with("/wallpaper/wallhaven") {
         Some(mandara_config::upgrade::WALLHAVEN_ID)
-    } else if path.starts_with("/wallpaper/depth") {
-        // The depth plugin is core (always on): this only files its rows
-        // under its own product page instead of the wallpaper plugin's.
-        Some(mandara_ui::plugins::wallpaper_depth::ID)
     } else if path.starts_with("/compositor/input/cursor/") {
         Some(mandara_config::upgrade::CURSORS_ID)
     } else if path == "/sounds/desktop_sync" {
@@ -669,10 +657,6 @@ pub fn locked(setting: &Setting, cfg: &ShellConfig) -> Option<&'static str> {
         path if path.starts_with("/desktop/menu/") => context_menu_settings::locked(path, cfg),
         "/wallpaper/transition" => desktop_settings::transition_locked(cfg),
         path if path.starts_with("/wallpaper/sketch/") => desktop_settings::sketch_locked(cfg),
-        "/wallpaper/depth/auto_split" | "/wallpaper/depth/download" if cfg.wallpaper.depth.mode != mandara_config::DepthMode::Model => Some(tk("For the Model mode")),
-        "/wallpaper/depth/split" if cfg.wallpaper.depth.mode != mandara_config::DepthMode::Model => Some(tk("For the Model mode")),
-        "/wallpaper/depth/split" if cfg.wallpaper.depth.auto_split => Some(tk("Set per wallpaper while the automatic split is on")),
-        "/wallpaper/depth/regenerate" | "/wallpaper/depth/place_clock" if !cfg.wallpaper.depth_effect => Some(tk("Turn on the depth effect first")),
         path if path.starts_with("/typography/sync/") && path != "/typography/sync/enabled" && !cfg.typography.sync.enabled => {
             Some(tk("Turn on Apply Mandara fonts to the desktop first"))
         }
@@ -834,17 +818,8 @@ fn build() -> Vec<Setting> {
         // Wallpaper
         s(Wallpaper, tk("Desktop"), "/wallpaper/enabled", tk("Draw the wallpaper"), tk("Mandara paints the desktop background (replaces swww / awww / swaybg)"), Toggle),
         s(Wallpaper, tk("Desktop"), "/wallpaper/crossfade_ms", tk("Transition length"), tk("How long a wallpaper change takes"), slider(0.0, 2000.0, 50.0, " ms")),
-        // The depth clock itself (style, place, date pill, audio ring) is a
-        // desktop widget: Studio → Desktop → Widgets.
-        s(Wallpaper, tk("Depth clock"), "/wallpaper/depth_effect", tk("Depth effect"), tk("Draw the wallpaper's foreground subject over the clock (with the Fill mode)"), Toggle),
-        // The wallpaper-depth plugin's own rows (one group, so the page
-        // can place them as a unit).
-        s(Wallpaper, DEPTH_GROUP, "/wallpaper/depth/mode", tk("Find the subject with"), tk("Hand-tuned needs no download and skips wallpapers it isn't sure about. Model downloads a 27 MB depth model once (Depth Anything V2 Small, Apache-2.0) and runs it once per wallpaper at the lowest priority. Your own masks in ~/.local/share/mandara/depth_masks/<wallpaper name>.png win over both"), Choice(const { &[("hand-tuned", tk("Hand-tuned")), ("model", tk("Model"))] })),
-        s(Wallpaper, DEPTH_GROUP, "/wallpaper/depth/auto_split", tk("Automatic depth split"), tk("Decide per wallpaper what stands in front of the clock"), Toggle),
-        s(Wallpaper, DEPTH_GROUP, "/wallpaper/depth/split", tk("Clock depth"), tk("How far back the clock sits in the picture: low lets everything but the far background pass in front, high only the nearest things"), slider(f64::from(mandara_config::defaults::DEPTH_SPLIT_RANGE.0), f64::from(mandara_config::defaults::DEPTH_SPLIT_RANGE.1), DEPTH_SPLIT_STEP, "")),
-        s(Wallpaper, DEPTH_GROUP, "/wallpaper/depth/download", tk("Depth model"), tk("Download it now (27 MB, checksum-verified); picking Model also downloads it. Studio → Maintenance lists and removes it"), DepthModel),
-        s(Wallpaper, DEPTH_GROUP, "/wallpaper/depth/regenerate", tk("Regenerate depth mask"), tk("Find the current wallpaper's subject again (skipped when it isn't confident)"), Command { button: tk("Regenerate"), args: &["depth", "regenerate"] }),
-        s(Wallpaper, DEPTH_GROUP, "/wallpaper/depth/place_clock", tk("Place the clock"), tk("Move the desktop clock to where the wallpaper's subject rises into it"), Command { button: tk("Place clock"), args: &["depth", "place-clock"] }),
+        // The classic clock itself (style, place, date pill, audio ring) is
+        // a desktop widget: Studio → Desktop → Widgets.
         s(Wallpaper, tk("Picker"), "/wallpaper/picker", tk("Enable wallpaper picker"), tk("The carousel opened from the bar, the main menu or `mandara msg wallpaper picker toggle`"), Toggle),
         s(Wallpaper, tk("Picker"), "/wallpaper/picker_style", tk("Layout"), tk("Slices: slanted strips around a big preview (Omarchy-style). Carousel: floating cards"), Choice(const { &[("slices", tk("Slices")), ("carousel", tk("Carousel"))] })),
         s(Wallpaper, tk("Picker"), "/wallpaper/picker_size", tk("Tile size"), tk("Scales every tile"), slider(0.6, 1.6, 0.05, "×")),

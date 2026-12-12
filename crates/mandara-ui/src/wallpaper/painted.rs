@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use gpui::{AnyElement, App, IntoElement, ObjectFit, RenderImage, Styled as _, StyledImage as _, Window, img, px};
 use mandara_config::ShellConfig;
-use mandara_config::desktop_widgets::{Depth, WidgetKind};
+use mandara_config::desktop_widgets::WidgetKind;
 use mandara_theme::Color;
 
 use crate::backdrop::paint::FontNames;
@@ -47,9 +47,8 @@ impl Host {
         self.layers.drain().map(|(_, layer)| layer.image).collect()
     }
 
-    /// Positions every painted widget on this output. Behind-subject widgets
-    /// come first (under the depth cut-out), then front ones. Also returns
-    /// when to wake again (minute boundary, second).
+    /// Positions every painted widget on this output, in paint order.
+    /// Also returns when to wake again (minute boundary, second).
     pub(super) fn elements(
         &mut self,
         cfg: &ShellConfig,
@@ -59,7 +58,7 @@ impl Host {
         primary: Color,
         window: &mut Window,
         cx: &mut App,
-    ) -> (Vec<AnyElement>, Vec<AnyElement>, Option<Duration>) {
+    ) -> (Vec<AnyElement>, Option<Duration>) {
         let editing = crate::desktop_edit::active(cx);
         if cfg.desktop.widgets.hidden && !editing {
             return self.clear(window);
@@ -116,7 +115,6 @@ impl Host {
         for image in retired {
             let _ = window.drop_image(image);
         }
-        let mut behind = Vec::new();
         let mut front = Vec::new();
         for w in &on_output {
             let Some(layer) = self.layers.get(&w.id) else { continue };
@@ -130,21 +128,17 @@ impl Host {
                 .h(px(r.h as f32 / scale))
                 .object_fit(ObjectFit::Fill)
                 .into_any_element();
-            if w.place.depth == Depth::Behind {
-                behind.push(el);
-            } else {
-                front.push(el);
-            }
+            front.push(el);
         }
         let wake = wake_after(&scene);
-        (behind, front, wake)
+        (front, wake)
     }
 
-    fn clear(&mut self, window: &mut Window) -> (Vec<AnyElement>, Vec<AnyElement>, Option<Duration>) {
+    fn clear(&mut self, window: &mut Window) -> (Vec<AnyElement>, Option<Duration>) {
         for image in self.take_retired() {
             let _ = window.drop_image(image);
         }
-        (Vec::new(), Vec::new(), None)
+        (Vec::new(), None)
     }
 }
 

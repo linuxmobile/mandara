@@ -65,11 +65,6 @@ pub fn themes_cache_dir() -> PathBuf {
     cache_dir().join("themes")
 }
 
-/// Foreground subject alpha masks, `~/.cache/mandara/depth_masks/`.
-pub fn depth_masks_dir() -> PathBuf {
-    cache_dir().join("depth_masks")
-}
-
 /// IPC socket path, `$XDG_RUNTIME_DIR/mandara.sock` (falls back to the cache
 /// dir when no runtime dir is available).
 pub fn ipc_socket() -> PathBuf {
@@ -254,6 +249,5 @@ mod tests {
     fn layout_is_nested_under_mandara() {
         assert!(config_file().ends_with("mandara/config.toml"));
         assert!(generated_dir().ends_with("mandara/generated"));
-        assert!(depth_masks_dir().ends_with("mandara/depth_masks"));
     }
 }

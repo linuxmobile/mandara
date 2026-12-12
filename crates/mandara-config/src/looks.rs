@@ -46,7 +46,7 @@ use crate::bar_styles::BarStyle;
 use crate::components::ComponentPreset;
 use crate::desktop::{AutoHideMode, CornerAction};
 use crate::desktop_cards::{self as cards, CALENDAR, NOW_PLAYING};
-use crate::desktop_widgets::{Anchor, ClockFace, ClockWidget, Depth, DesktopWidget, Placement, WidgetKind};
+use crate::desktop_widgets::{Anchor, ClockFace, ClockWidget, DesktopWidget, Placement, WidgetKind};
 use crate::alerts::ToastPosition;
 use crate::motion::Preset as MotionPreset;
 use crate::{BarLayout, BarPosition, ShellConfig, ThemeMode};
@@ -205,8 +205,8 @@ pub struct LookDef {
     pub calendar: Option<Anchor>,
     /// The desktop clock widget (`None`: no clock).
     pub clock: Option<(ClockFace, Anchor)>,
-    /// The clock sits behind the wallpaper's subject (else in front).
-    pub depth: bool,
+    /// The clock is drawn giant (else at its designed size).
+    pub large_clock: bool,
     pub dock_media_chip: bool,
     /// The component designs the look brings (buttons, toggles, fields,
     /// chips, progress and cards), unless `looks.keep_components`.
@@ -261,7 +261,7 @@ const KEEP: LookDef = LookDef {
     now_playing: None,
     calendar: None,
     clock: None,
-    depth: false,
+    large_clock: false,
     dock_media_chip: false,
     components: ComponentPreset::Classic,
     dock: LookDock::Keep,
@@ -312,7 +312,7 @@ pub const LOOKS: [LookDef; 19] = [
     LookDef {
         id: "montaza-crimson",
         name: "Montaza Crimson",
-        blurb: "Bold palace red: a classic clock behind the subject.",
+        blurb: "Bold palace red: a classic clock in the centre.",
         seed: (0.58, 0.19, 25.0),
         variant: SchemeVariant::Vibrant,
         bar: plain(BarLayout::ContiguousIsland, BarPosition::Top, false, 1.0),
@@ -325,11 +325,11 @@ pub const LOOKS: [LookDef; 19] = [
     LookDef {
         id: "qaitbay-forest",
         name: "Qaitbay Forest",
-        blurb: "Deep green: a giant classic clock behind the subject and a dock media chip.",
+        blurb: "Deep green: a giant classic clock in the centre and a dock media chip.",
         seed: (0.62, 0.12, 150.0),
         bar: plain(BarLayout::MinimalEdge, BarPosition::Top, false, 1.0),
         clock: Some((ClockFace::Classic, Anchor::Center)),
-        depth: true,
+        large_clock: true,
         dock_media_chip: true,
         components: ComponentPreset::MaterialYou,
         ..KEEP
@@ -790,7 +790,7 @@ impl LookDef {
         let target = layer.and_then(|l| l.widgets.clone()).unwrap_or_else(|| self.widgets());
         let widgets = merge_widgets(&mut c, &prev, target);
         c.desktop.widgets.migrated = true;
-        crate::desktop_widgets::sync_depth_clock(&mut c);
+        crate::desktop_widgets::sync_classic_clock(&mut c);
         let wants = self.wants(&placed, &c);
         // What the previous look switched on and this one doesn't need goes
         // back off; what both need stays on (and stays the looks' doing).
@@ -924,9 +924,8 @@ impl LookDef {
             let (fx, fy) = anchor.fraction();
             let inward = |f: f32, d: f32| if f < 0.25 { d } else if f > 0.75 { -d } else { 0.0 };
             let mut p = place(anchor, inward(fx, LOOK_MARGIN.0), inward(fy, LOOK_MARGIN.1));
-            p.depth = if self.depth { Depth::Behind } else { Depth::Front };
-            if self.depth {
-                p.scale = DEPTH_CLOCK_SCALE;
+            if self.large_clock {
+                p.scale = GIANT_CLOCK_SCALE;
             }
             let mut clock = ClockWidget { face, ..ClockWidget::default() };
             if self.inked_widgets {
@@ -972,8 +971,8 @@ const INK_WIDGET_COLOR: &str = "#16131a";
 
 /// Inset of a look's corner / edge widgets (fractions of the display).
 const LOOK_MARGIN: (f32, f32) = (0.04, 0.07);
-/// A clock behind the subject is drawn large.
-const DEPTH_CLOCK_SCALE: f32 = 1.8;
+/// A giant clock is drawn large.
+const GIANT_CLOCK_SCALE: f32 = 1.8;
 
 /// Snapshot of `cfg` to restore later — `None` when a look is already
 /// active (the snapshot of your own setup is kept, not replaced by a look).
@@ -1012,7 +1011,7 @@ pub fn restore(cfg: &ShellConfig, before: &crate::profiles::Profile) -> anyhow::
         }
     }
     c.desktop.widgets.items = yours_now;
-    crate::desktop_widgets::sync_depth_clock(&mut c);
+    crate::desktop_widgets::sync_classic_clock(&mut c);
     // Snapshot positions win even for a hidden rail. Only items added
     // since the snapshot need their current placement merged back in.
     mine.retain(|item| !crate::bar_styles::ItemZone::ALL.iter().any(|zone| zone.get(&c).contains(&item.id)));

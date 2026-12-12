@@ -1,5 +1,5 @@
-//! Downloadable model files the shell uses (OCR, the wallpaper depth
-//! model), with install status and a resumable-safe downloader. Files land
+//! Downloadable model files the shell uses (OCR and the command agent),
+//! with install status and a resumable-safe downloader. Files land
 //! in `$XDG_DATA_HOME/mandara/models/<id>/` and are written to `*.part`
 //! first, then checked against their size and, where known, their SHA-256,
 //! so an interrupted or tampered download never leaves a bad model in place.
@@ -39,8 +39,8 @@ pub struct Model {
     pub source: &'static str,
     /// Icon name in Mandara's icon set.
     pub icon: &'static str,
-    /// Downloaded only when its feature asks for it (the depth model):
-    /// left out of "download all" and of Maintenance's missing-model count.
+    /// Downloaded only when its feature asks for it: left out of
+    /// "download all" and of Maintenance's missing-model count.
     pub on_demand: bool,
     pub files: &'static [ModelFile],
 }
@@ -96,16 +96,6 @@ pub const MODELS: &[Model] = &[
             ModelFile { name: "inference.onnx", url: hf!("arabic_PP-OCRv5_mobile_rec_onnx", "inference.onnx"), size: 7_998_947, sha256: "" },
             ModelFile { name: "inference.yml", url: hf!("arabic_PP-OCRv5_mobile_rec_onnx", "inference.yml"), size: 0, sha256: "" },
         ],
-    },
-    Model {
-        id: crate::depth_model::MODEL_ID,
-        title: tk("Wallpaper depth"),
-        purpose: tk("Finds what is near and far in a wallpaper for the depth clock (Depth Anything V2 Small)"),
-        license: "Apache-2.0",
-        source: crate::depth_model::SOURCE,
-        icon: "image",
-        on_demand: true,
-        files: &[ModelFile { name: crate::depth_model::MODEL_FILE, url: crate::depth_model::URL, size: crate::depth_model::SIZE, sha256: crate::depth_model::SHA256 }],
     },
 ];
 

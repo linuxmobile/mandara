@@ -98,10 +98,10 @@ fn blurb(look: &LookDef) -> String {
             tk("Monochrome ink: a hairline bar dense with stats, a minimal clock and a calendar.")
         }
         "montaza-crimson" => {
-            tk("Bold palace red: a classic clock behind the subject.")
+            tk("Bold palace red: a classic clock in the centre.")
         }
         "qaitbay-forest" => {
-            tk("Deep green: a giant classic clock behind the subject and a dock media chip.")
+            tk("Deep green: a giant classic clock in the centre and a dock media chip.")
         }
         "anfushi-wave" => {
             tk("Open sea: one tiny pill clock in the middle.")
@@ -289,7 +289,7 @@ fn thumbnail(look: &LookDef, lp: &MandaraPalette) -> AnyElement {
     if let Some((_, anchor)) = look.clock {
         let text: SharedString = "12:45".into();
         let (fx, fy) = anchor.fraction();
-        let el = div().absolute().text_size(px(THUMB_CLOCK_PX)).font_weight(FontWeight::BOLD).text_color(lp.on_surface.with_alpha(if look.depth { ALPHA_75 } else { 1.0 }).hsla()).child(text);
+        let el = div().absolute().text_size(px(THUMB_CLOCK_PX)).font_weight(FontWeight::BOLD).text_color(lp.on_surface.hsla()).child(text);
         let el = if fx < 0.25 { el.left(px(left0)) } else if fx > 0.75 { el.right(px(THUMB_INSET_PX)) } else { el.left_0().right_0().row().justify_center() };
         let el = if fy < 0.25 { el.top(px(THUMB_INSET_PX * 2.0)) } else if fy > 0.75 { el.bottom(px(THUMB_INSET_PX)) } else { el.top(px(THUMB_H_PX / 2.0 - THUMB_CLOCK_PX)) };
         root = root.child(el);

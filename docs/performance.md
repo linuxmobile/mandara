@@ -42,7 +42,7 @@ after this workload; thread and idle-CPU checks pass.
 
 The 2026-10-29 optimized build measured under 80 MiB RSS and under 190 MiB
 video memory, about 0.1% idle CPU and 31 threads on a 4K MangoWM desktop at scale
-1.5 with wallpaper, depth clock, bar, sidebar and notifications. Its sampled
+1.5 with wallpaper, classic clock, bar, sidebar and notifications. Its sampled
 frame builds were typically 0.10 ms and 0.22 ms at the 95th percentile.
 That is a historical result from a different build and setup, not evidence
 of an improvement or a current upper bound.
@@ -84,7 +84,7 @@ resources through these controls:
   for other scripts load one face each until text in that script appears
   (2 font files at start instead of 52 for an English desktop), and a
   wallpaper is placed on screen without full-size copies of itself
-  ([numbers](releasing.md#start-up-memory)). A wallpaper or depth mask
+  ([numbers](releasing.md#start-up-memory)). A wallpaper
   smaller than the screen is scaled up one row at a time, not through a
   full-size float copy: a wallpaper switch on a 4K display peaks 80 MiB
   lower ([numbers](releasing.md#settled-memory-video-memory-and-residue)).
@@ -94,27 +94,6 @@ resources through these controls:
   sampling run only while you can see them.
 - **Optimized releases.** Fat LTO, one codegen unit, stripped symbols, and
   `cargo native` for your exact CPU.
-
-## Wallpaper depth model
-
-The depth clock's _Model_ mode ([details](plugins.md#wallpaper-depth)) runs
-Depth Anything V2 Small once per wallpaper, in a helper process the shell
-starts and forgets, so none of its memory is ever the shell's. Measured on a
-Ryzen 9 9950X while the machine was busy compiling (load around 50), with
-the optimized development build in the demo sandbox; the release build's
-in-process model run took about 2.2 s per 4K wallpaper:
-
-|                                                    | 4K JPEG                                                                             | 8K PNG        |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------- |
-| Helper CPU time (one core, decode + model + write) | under 6 s                                                                           | under 7 s     |
-| Helper wall time at idle priority                  | 4–17 s                                                                              | 35 s          |
-| Helper peak memory                                 | under 220 MiB                                                                       | under 360 MiB |
-| Shell after the run                                | no new threads, no helper left, resident memory back under its level before the run | same          |
-
-The wall time is mostly waiting: at `SCHED_IDLE` the helper only gets CPU
-time nothing else wants. The download is 27 MB, once. A cached mask makes
-every later start and wallpaper switch free; changing the clock depth
-re-cuts the cached depth map without running the model.
 
 Clipboard snapshots share immutable history between the service, panels and
 launcher. Editing history creates a private copy; simply opening a panel does

@@ -340,6 +340,13 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **No corner flares without a screen frame.** The edge bar's concave
+  corner curves hung below the strip at the screen's sides even with the
+  screen frame off: a little drip into the wallpaper at each end, gone only
+  by setting the flare radius to zero, which also squared off every panel.
+  Without a frame the bar now ends square at the edge, panels and the flush
+  sidebar keep their flares, and with a frame on the corners still curve
+  into its strips.
 - **Night light turns off the first time after sleep.** Waking the laptop
   could leave the screens warm with the gamma control Mandara was using
   gone (the compositor drops it across sleep, or the connection to it
@@ -595,6 +602,12 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Removed
 
+- **The wallpaper depth effect is gone.** The Wallpaper depth plugin, its
+  depth model download and the `depth` commands have left the shell, and
+  desktop widgets no longer sit behind the wallpaper's subject: every
+  widget, the classic stacked-digits clock included, draws on top of the
+  wallpaper. Existing configs load unchanged; the old depth keys are
+  dropped on the next save.
 - **The word, split-flap, glass-tube and binary clocks are gone.** Saved
   widgets that used them now show as stacked digits, so the time stays
   readable at a glance in every language.

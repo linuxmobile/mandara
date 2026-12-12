@@ -31,7 +31,6 @@ seconds = false
 font = "display"
 
 [desktop.widgets.items.place]
-depth = "front"
 anchor = "top-left"
 x = 0.045
 y = 0.075
@@ -46,7 +45,6 @@ layout = "month"
 plate = "glass"
 
 [desktop.widgets.items.place]
-depth = "front"
 anchor = "top-right"
 x = -0.045
 y = 0.075
@@ -58,7 +56,6 @@ layout = "agenda"
 rows = 4
 
 [desktop.widgets.items.place]
-depth = "front"
 anchor = "bottom-right"
 x = -0.045
 y = -0.13

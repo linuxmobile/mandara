@@ -45,7 +45,6 @@ pub fn copy(widget: &DesktopWidget) -> Option<DesktopWidget> {
     widget.place.scale = crate::widget_kinds::within(widget.place.scale, crate::desktop_widgets::ranges::SCALE, defaults.scale);
     widget.place.opacity = crate::widget_kinds::within(widget.place.opacity, crate::desktop_widgets::ranges::OPACITY, defaults.opacity);
     widget.place.displays.clear();
-    widget.place.depth = crate::desktop_widgets::Depth::Front;
     if let WidgetKind::Date(date) = &mut widget.kind {
         // Calendar accounts and event text are never exported.
         date.event_dots = false;

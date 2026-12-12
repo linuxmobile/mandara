@@ -85,11 +85,11 @@ fn repeated_tabular_figures_share_their_exact_features_and_custom_edits_stay_loc
 
 #[test]
 fn desktop_widget_keys_borrow_strings_and_cover_every_pixel_setting() {
-    use mandara_config::desktop_widgets::{DesktopWidget,Depth,Anchor};
+    use mandara_config::desktop_widgets::{DesktopWidget,Anchor};
     use mandara_ui::backdrop::widgets::content_key;
     let widget = DesktopWidget { id:"clock-with-a-long-header".into(),..Default::default() };
     let old = allocations(|| { for _ in 0..CONSTRUCTIONS {
-        let mut copy = widget.clone();copy.place.x = 0.0;copy.place.y = 0.0;copy.place.displays.clear();copy.place.depth = Depth::Behind;
+        let mut copy = widget.clone();copy.place.x = 0.0;copy.place.y = 0.0;copy.place.displays.clear();copy.place.scale = 1.0;
         black_box(format!("{copy:?}"));
     } });
     let current = allocations(|| { for _ in 0..CONSTRUCTIONS { black_box(content_key(&widget)); } });
@@ -97,7 +97,7 @@ fn desktop_widget_keys_borrow_strings_and_cover_every_pixel_setting() {
     assert_eq!(current,(0,0));
     let key = content_key(&widget);
     let mut moved = widget.clone();
-    moved.place.x = 0.5;moved.place.y = -0.3;moved.place.displays.push("DP-2".into());moved.place.depth = Depth::Front;
+    moved.place.x = 0.5;moved.place.y = -0.3;moved.place.displays.push("DP-2".into());
     assert_eq!(content_key(&moved),key);
     moved.place.anchor = Anchor::TopLeft;assert_ne!(content_key(&moved),key);
     for field in ["scale","opacity","rotation","flip_x","flip_y"] {
@@ -148,7 +148,7 @@ fn unchanged_widget_traversal_allocates_only_its_returned_layer_order() {
     let widget = DesktopWidget { id:"date".into(),kind:WidgetKind::Date(DateWidget::default()),..Default::default() };
     let scene = WidgetScene { items:vec![widget],visible:vec!["DP-1".into()],..Default::default() };
     let fonts = FontNames::default();let names = ["DP-1"];
-    let output = OutputCx { id:1,names:&names,logical:(1920.0,1080.0),physical:(1920,1080),scale120:120,tone:None,primary:mandara_theme::Color::hex("#0088ff"),fonts:&fonts,depth:false,subject:None,safe:Insets::default() };
+    let output = OutputCx { id:1,names:&names,logical:(1920.0,1080.0),physical:(1920,1080),scale120:120,tone:None,primary:mandara_theme::Color::hex("#0088ff"),fonts:&fonts,safe:Insets::default() };
     let mut planes = CachedPlanes { paints:0 };let mut state = OutWidgets::default();
     let mut text = mandara_ui::lock::paint::TextPainter::new();let now = chrono::Local::now();
     widgets::step_static(&mut planes,&mut state,&output,&scene,&mut text,now,0).unwrap();

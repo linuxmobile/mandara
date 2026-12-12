@@ -1,13 +1,12 @@
 //! Desktop widgets (`[desktop.widgets]`): things drawn on the wallpaper
-//! layer — hero clocks, weather, calendars and cards that can sit
-//! *behind* the wallpaper's subject — plus interactive cards hosted on
-//! small layer surfaces.
+//! layer — hero clocks, weather, calendars and cards — plus interactive
+//! cards hosted on small layer surfaces.
 //!
 //! The model is shared by every kind of desktop widget so Studio's
 //! "Desktop widgets" gallery can add, remove and arrange them in one place:
 //!
 //! * [`DesktopWidget`] — one placed widget: a stable `id`, `enabled`, a
-//!   [`Placement`] (displays, anchor, offset, scale, opacity, depth) and its
+//!   [`Placement`] (displays, anchor, offset, scale, opacity) and its
 //!   [`WidgetKind`] with the kind's own settings;
 //! * [`DesktopWidgetsConfig::items`] — the list, in paint order (later on
 //!   top), for every display; a widget lists the displays it shows on
@@ -28,12 +27,12 @@
 //! y = 0.08
 //! ```
 //!
-//! Everything is off by default: an empty list costs nothing. The depth
+//! Everything is off by default: an empty list costs nothing. The classic
 //! clock that predates this model (`[wallpaper] desktop_clock`, its style,
 //! position and date pill) is moved in as the first clock widget by
-//! [`migrate_depth_clock`]; from then on the widget is the source and the
+//! [`migrate_classic_clock`]; from then on the widget is the source and the
 //! old `[wallpaper]` keys are kept in step for older readers
-//! ([`sync_depth_clock`]).
+//! ([`sync_classic_clock`]).
 //!
 //! Kinds may be added; existing names and fields are never renamed (other
 //! surfaces — e.g. the interactive cards — build on them).
@@ -119,9 +118,9 @@ pub struct DesktopWidgetsConfig {
     /// missing in older files.
     #[serde(default)]
     pub version: u32,
-    /// The `[wallpaper]` depth clock has been moved into [`Self::items`].
+    /// The `[wallpaper]` classic clock has been moved into [`Self::items`].
     pub migrated: bool,
-    /// Every widget (the depth clock and the cards too) is hidden for now,
+    /// Every widget (the classic clock and the cards too) is hidden for now,
     /// without switching any off: the desktop menu's "Hide desktop widgets"
     /// (`mandara msg desktop widgets hide`). Edit mode shows them anyway.
     pub hidden: bool,
@@ -168,8 +167,6 @@ pub struct Placement {
     /// 1 = designed size on a 1080 px tall display (scales with height).
     pub scale: f32,
     pub opacity: f32,
-    /// Under the wallpaper's subject (depth effect) or over it.
-    pub depth: Depth,
     /// Turned about its centre, degrees clockwise.
     pub rotation: f32,
     /// Mirrored left to right / top to bottom.
@@ -179,7 +176,7 @@ pub struct Placement {
 
 impl Default for Placement {
     fn default() -> Self {
-        Self { displays: Vec::new(), anchor: Anchor::Center, x: 0.0, y: 0.0, scale: 1.0, opacity: 1.0, depth: Depth::Behind, rotation: 0.0, flip_x: false, flip_y: false }
+        Self { displays: Vec::new(), anchor: Anchor::Center, x: 0.0, y: 0.0, scale: 1.0, opacity: 1.0, rotation: 0.0, flip_x: false, flip_y: false }
     }
 }
 
@@ -294,17 +291,6 @@ impl Anchor {
         let i = Self::ALL.iter().position(|a| *a == self).unwrap_or(4);
         ((i % 3) as f32 * 0.5, (i / 3) as f32 * 0.5)
     }
-}
-
-/// Above or below the wallpaper's subject cut-out.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Depth {
-    /// Between the wallpaper and its subject (needs a depth mask and
-    /// Wallpaper → Fill = Cover; otherwise drawn like `front`).
-    #[default]
-    Behind,
-    Front,
 }
 
 /// A widget's kind and its own settings.
@@ -1039,13 +1025,13 @@ impl Default for TextOptions {
 
 // ── Clock ────────────────────────────────────────────────────────────────
 
-/// Clock layouts. The first is the depth clock that predates desktop
+/// Clock layouts. The first is the classic clock that predates desktop
 /// widgets (with its glow, date pill and audio ring).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ClockFace {
-    /// Depth clock: the hour over the minute as huge stacked digits in
-    /// two tones. The removed `arabic` and depth-`stacked` spellings
+    /// Classic clock: the hour over the minute as huge stacked digits in
+    /// two tones. The removed `arabic` and `stacked` spellings
     /// read as Classic, so an older config still loads.
     #[default]
     #[serde(alias = "arabic", alias = "stacked")]
@@ -1102,8 +1088,8 @@ impl ClockFace {
         Self::Numerals,
     ];
 
-    /// The depth clock's own faces (drawn by its dedicated planes).
-    pub fn depth_style(self) -> Option<ClockStyle> {
+    /// The classic clock's own faces (drawn by its dedicated planes).
+    pub fn legacy_style(self) -> Option<ClockStyle> {
         match self {
             ClockFace::Classic => Some(ClockStyle::Classic),
             _ => None,
@@ -1129,7 +1115,7 @@ impl ClockFace {
         )
     }
 
-    pub fn from_depth_style(s: ClockStyle) -> Self {
+    pub fn from_legacy_style(s: ClockStyle) -> Self {
         match s {
             ClockStyle::Classic => ClockFace::Classic,
         }
@@ -1173,7 +1159,7 @@ pub struct ClockWidget {
     /// Seconds (faces that show them; only that small plane redraws each
     /// second, and only while the desktop is visible).
     pub seconds: bool,
-    /// The date line (and, for the depth faces, the date pill). The
+    /// The date line (and, for the classic face, the date pill). The
     /// minimal face puts it over the time.
     pub date: bool,
     /// Minimal face: how much of the hour (or day, per `ring_progress`)
@@ -1182,7 +1168,7 @@ pub struct ClockWidget {
     /// Current weather where the face has room for it (needs the weather
     /// plugin and a location).
     pub weather: bool,
-    /// Depth faces: the audio ring around the clock.
+    /// Classic face: the audio ring around the clock.
     pub audio_ring: bool,
     pub ring_progress: RingProgress,
     /// Analog face: the hour numbers around the dial.
@@ -1392,14 +1378,10 @@ impl DesktopWidgetsConfig {
         Some(id)
     }
 
-    /// Adds a widget the user just created: in front of the wallpaper's
-    /// subject, so it shows wherever it lands (behind a subject that
-    /// covers the middle of the screen, a fresh widget was invisible until
-    /// dragged clear), and — when it asks for the centre and something
-    /// already sits there — on the first free anchor ([`FREE_ANCHORS`])
-    /// rather than on top of it. Moving it behind is one switch away.
+    /// Adds a widget the user just created: when it asks for the centre
+    /// and something already sits there, on the first free anchor
+    /// ([`FREE_ANCHORS`]) rather than on top of it.
     pub fn add_new(&mut self, mut widget: DesktopWidget) -> Option<String> {
-        widget.place.depth = Depth::Front;
         let centred = widget.place.anchor == Anchor::Center && widget.place.x == 0.0 && widget.place.y == 0.0;
         let card = matches!(widget.kind, WidgetKind::Card(_));
         if centred && !card {
@@ -1442,19 +1424,19 @@ impl DesktopWidgetsConfig {
     }
 
     /// Enabled widgets the wallpaper renderer paints (no cards), capped at
-    /// [`ranges::MAX_WIDGETS`]. The depth clock faces are excluded (they
-    /// have their own planes, see [`Self::depth_clock`]).
+    /// [`ranges::MAX_WIDGETS`]. The classic clock face is excluded (it
+    /// has its own planes, see [`Self::classic_clock`]).
     pub fn painted(&self) -> impl Iterator<Item = &DesktopWidget> {
         self.items
             .iter()
             .take(ranges::MAX_WIDGETS)
-            .filter(|w| w.enabled && w.kind.on_wallpaper_plane() && !matches!(&w.kind, WidgetKind::Clock(c) if c.face.depth_style().is_some()))
+            .filter(|w| w.enabled && w.kind.on_wallpaper_plane() && !matches!(&w.kind, WidgetKind::Clock(c) if c.face.legacy_style().is_some()))
     }
 
-    /// The depth clock: the first enabled clock with a depth face.
-    pub fn depth_clock(&self) -> Option<(&DesktopWidget, &ClockWidget)> {
+    /// The classic clock: the first enabled clock with the classic face.
+    pub fn classic_clock(&self) -> Option<(&DesktopWidget, &ClockWidget)> {
         self.items.iter().filter(|w| w.enabled).find_map(|w| match &w.kind {
-            WidgetKind::Clock(c) if c.face.depth_style().is_some() => Some((w, c)),
+            WidgetKind::Clock(c) if c.face.legacy_style().is_some() => Some((w, c)),
             _ => None,
         })
     }
@@ -1493,18 +1475,18 @@ impl DesktopWidgetsConfig {
     }
 }
 
-// ── The depth clock (predates widgets) ───────────────────────────────────
+// ── The classic clock (predates widgets) ─────────────────────────────────
 
 /// Position / scale differences below this are rounding, not edits.
 const SYNC_EPSILON: f32 = 1e-5;
 
-/// Id of the migrated depth clock.
-pub const DEPTH_CLOCK_ID: &str = "depth-clock";
+/// Id of the migrated classic clock.
+pub const CLASSIC_CLOCK_ID: &str = "depth-clock";
 
-/// Moves the `[wallpaper]` depth clock into `[desktop.widgets]` as the
+/// Moves the `[wallpaper]` classic clock into `[desktop.widgets]` as the
 /// first clock widget (once; disabled when the clock was off, so it can be
 /// switched back on in the gallery). Returns whether anything changed.
-pub fn migrate_depth_clock(cfg: &mut ShellConfig) -> bool {
+pub fn migrate_classic_clock(cfg: &mut ShellConfig) -> bool {
     let w = &mut cfg.desktop.widgets;
     if w.migrated {
         return false;
@@ -1512,7 +1494,7 @@ pub fn migrate_depth_clock(cfg: &mut ShellConfig) -> bool {
     w.migrated = true;
     let wp = &cfg.wallpaper;
     let clock = DesktopWidget {
-        id: DEPTH_CLOCK_ID.into(),
+        id: CLASSIC_CLOCK_ID.into(),
         enabled: wp.desktop_clock,
         place: Placement {
             anchor: Anchor::Center,
@@ -1525,10 +1507,10 @@ pub fn migrate_depth_clock(cfg: &mut ShellConfig) -> bool {
             date: wp.show_date,
             weather: wp.show_weather,
             audio_ring: wp.audio_ring,
-            ..ClockWidget::with_face(ClockFace::from_depth_style(wp.clock_style))
+            ..ClockWidget::with_face(ClockFace::from_legacy_style(wp.clock_style))
         }),
     };
-    if !w.items.iter().any(|i| i.id == DEPTH_CLOCK_ID) {
+    if !w.items.iter().any(|i| i.id == CLASSIC_CLOCK_ID) {
         w.items.insert(0, clock);
     }
     true
@@ -1557,32 +1539,32 @@ pub fn upgrade(w: &mut DesktopWidgetsConfig) -> bool {
     true
 }
 
-/// Everything a loaded config needs: the depth clock moved in (once),
+/// Everything a loaded config needs: the classic clock moved in (once),
 /// widget ids repaired and the old `[wallpaper]` keys brought in step.
 /// Run by [`crate::ConfigStore`] on every load; returns whether anything
 /// changed.
 pub fn migrate(cfg: &mut ShellConfig) -> bool {
-    let moved = migrate_depth_clock(cfg);
+    let moved = migrate_classic_clock(cfg);
     let before = cfg.desktop.widgets.items.iter().map(|w| w.id.clone()).collect::<Vec<_>>();
     cfg.desktop.widgets.normalize();
     let renamed = cfg.desktop.widgets.items.iter().map(|w| &w.id).ne(before.iter());
-    sync_depth_clock(cfg) | moved | renamed
+    sync_classic_clock(cfg) | moved | renamed
 }
 
-/// Writes the depth clock widget back into the `[wallpaper]` keys its
+/// Writes the classic clock widget back into the `[wallpaper]` keys its
 /// renderer (and older tools) read. No-op before migration. Returns
 /// whether anything changed.
-pub fn sync_depth_clock(cfg: &mut ShellConfig) -> bool {
+pub fn sync_classic_clock(cfg: &mut ShellConfig) -> bool {
     if !cfg.desktop.widgets.migrated {
         return false;
     }
     let before = cfg.wallpaper.clone();
     let wp = &mut cfg.wallpaper;
-    match cfg.desktop.widgets.depth_clock() {
+    match cfg.desktop.widgets.classic_clock() {
         Some((w, c)) => {
             let (fx, fy) = w.place.anchor.fraction();
             wp.desktop_clock = true;
-            wp.clock_style = c.face.depth_style().unwrap_or_default();
+            wp.clock_style = c.face.legacy_style().unwrap_or_default();
             // Rounding noise (0.5 + (0.32 − 0.5)) is not a change.
             let set = |v: &mut f32, to: f32| {
                 if (*v - to).abs() > SYNC_EPSILON {
@@ -1676,7 +1658,7 @@ mod tests {
         assert!(matches!(&w.items[4].kind, WidgetKind::Countdown(_)), "pomodoro -> countdown");
         assert!(matches!(&w.items[5].kind, WidgetKind::Media(_)), "games -> media");
         assert!(matches!(&w.items[6].kind, WidgetKind::Clock(c) if c.face == ClockFace::Minimal), "day-block -> minimal");
-        assert!(matches!(&w.items[7].kind, WidgetKind::Clock(c) if c.face == ClockFace::Classic), "depth stacked -> depth classic");
+        assert!(matches!(&w.items[7].kind, WidgetKind::Clock(c) if c.face == ClockFace::Classic), "the removed stacked spelling reads as classic");
         assert!(matches!(&w.items[8].kind, WidgetKind::Clock(c) if c.face == ClockFace::Minimal), "template -> minimal");
         assert!(matches!(&w.items[10].kind, WidgetKind::Clock(c) if c.face == ClockFace::DotMatrix), "pixel -> dot-matrix");
         assert!(matches!(&w.items[11].kind, WidgetKind::Clock(c) if c.face == ClockFace::Analog), "orbit -> analog");
@@ -1694,7 +1676,7 @@ mod tests {
             assert!(!text.contains(gone), "{gone} in:\n{text}");
         }
         assert!(!text.contains("face = \"pixel\""), "pixel saves as dot-matrix:\n{text}");
-        assert!(!text.contains("face = \"stacked\""), "depth stacked saves as classic:\n{text}");
+        assert!(!text.contains("face = \"stacked\""), "the removed stacked spelling saves as classic:\n{text}");
         assert!(text.contains("face = \"classic\""), "{text}");
         for gone in ["word", "split-flap", "nixie", "binary"] {
             assert!(!text.contains(&format!("face = \"{gone}\"")), "{gone} saves as headline:\n{text}");
@@ -1747,14 +1729,14 @@ mod tests {
     }
 
     #[test]
-    fn depth_clock_moves_in_as_the_first_clock() {
+    fn classic_clock_moves_in_as_the_first_clock() {
         let mut cfg: ShellConfig = toml::from_str("[wallpaper]\nclock_style = \"classic\"\nclock_x = 0.25\nclock_y = 0.7\nclock_scale = 1.5\nshow_weather = false\n").unwrap();
         // `ConfigStore` runs this on every load.
         assert!(migrate(&mut cfg));
         assert!(!migrate(&mut cfg), "once");
         assert!(cfg.desktop.widgets.migrated);
         let first = &cfg.desktop.widgets.items[0];
-        assert_eq!(first.id, DEPTH_CLOCK_ID);
+        assert_eq!(first.id, CLASSIC_CLOCK_ID);
         assert!(first.enabled);
         let WidgetKind::Clock(c) = &first.kind else { panic!() };
         assert_eq!(c.face, ClockFace::Classic);
@@ -1764,17 +1746,17 @@ mod tests {
         let (x, y) = first.place.origin((100.0, 100.0), (0.0, 0.0));
         assert!((x - 25.0).abs() < 1e-4 && (y - 70.0).abs() < 1e-4);
         cfg.desktop.widgets.items[0].place.x = 0.1;
-        assert!(sync_depth_clock(&mut cfg));
+        assert!(sync_classic_clock(&mut cfg));
         assert!((cfg.wallpaper.clock_x - 0.6).abs() < 1e-6);
         cfg.desktop.widgets.items[0].enabled = false;
-        sync_depth_clock(&mut cfg);
-        assert!(!cfg.wallpaper.desktop_clock, "no enabled depth clock");
+        sync_classic_clock(&mut cfg);
+        assert!(!cfg.wallpaper.desktop_clock, "no enabled classic clock");
         // A clock that was off migrates disabled; nothing else is added.
         let mut off: ShellConfig = toml::from_str("[wallpaper]\ndesktop_clock = false\n").unwrap();
         migrate(&mut off);
         assert_eq!(off.desktop.widgets.items.len(), 1);
         assert!(!off.desktop.widgets.items[0].enabled);
-        assert!(!sync_depth_clock(&mut off), "still off");
+        assert!(!sync_classic_clock(&mut off), "still off");
         assert_eq!(off.desktop.widgets.painted().count(), 0, "new widgets are all off by default");
     }
 
@@ -1782,14 +1764,14 @@ mod tests {
     fn migration_keeps_existing_widgets_and_runs_once() {
         let mut cfg = ShellConfig::default();
         cfg.desktop.widgets.add(DesktopWidget { kind: WidgetKind::Weather(WeatherWidget::default()), ..Default::default() });
-        assert!(migrate_depth_clock(&mut cfg));
+        assert!(migrate_classic_clock(&mut cfg));
         assert_eq!(cfg.desktop.widgets.items.len(), 2);
-        assert_eq!(cfg.desktop.widgets.items[0].id, DEPTH_CLOCK_ID);
-        assert!(!migrate_depth_clock(&mut cfg));
+        assert_eq!(cfg.desktop.widgets.items[0].id, CLASSIC_CLOCK_ID);
+        assert!(!migrate_classic_clock(&mut cfg));
         assert_eq!(cfg.desktop.widgets.items.len(), 2);
-        // The depth faces have their own planes; the weather is painted.
+        // The classic face has its own planes; the weather is painted.
         assert_eq!(cfg.desktop.widgets.painted().map(|w| w.kind.id()).collect::<Vec<_>>(), ["weather"]);
-        assert_eq!(cfg.desktop.widgets.depth_clock().map(|(w, _)| w.id.as_str()), Some(DEPTH_CLOCK_ID));
+        assert_eq!(cfg.desktop.widgets.classic_clock().map(|(w, _)| w.id.as_str()), Some(CLASSIC_CLOCK_ID));
     }
 
     #[test]
@@ -1809,7 +1791,7 @@ mod tests {
     #[test]
     fn placement_keeps_the_box_on_screen_and_clear_of_the_bar() {
         let bar = Insets { top: 40.0, ..Default::default() };
-        // A centre-anchored box pushed up past the top edge (an old depth
+        // A centre-anchored box pushed up past the top edge (an old classic
         // clock offset) lands just under the bar, at any resolution.
         let up = Placement { anchor: Anchor::Top, y: -0.2, ..Default::default() };
         for (out, size) in [((1920.0, 1080.0), (400.0, 200.0)), ((3840.0, 2160.0), (800.0, 400.0))] {
@@ -1835,12 +1817,11 @@ mod tests {
     }
 
     #[test]
-    fn new_widgets_show_in_front_and_avoid_a_taken_centre() {
+    fn new_widgets_avoid_a_taken_centre() {
         let mut ws = DesktopWidgetsConfig::default();
         let clock = || DesktopWidget { kind: WidgetKind::Clock(ClockWidget::default()), ..DesktopWidget::default() };
         let first = ws.add_new(clock()).unwrap();
         let first = ws.get(&first).unwrap();
-        assert_eq!(first.place.depth, Depth::Front, "a fresh widget is never hidden behind the subject");
         assert_eq!(first.place.anchor, Anchor::Center);
         let second = ws.add_new(DesktopWidget { kind: WidgetKind::Weather(WeatherWidget::default()), ..DesktopWidget::default() }).unwrap();
         let second = ws.get(&second).unwrap();

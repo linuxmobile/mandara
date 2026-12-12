@@ -207,13 +207,6 @@ enum Cmd {
         #[arg(last = true)]
         args: Vec<std::ffi::OsString>,
     },
-    /// Internal: isolated depth inference.
-    #[command(hide = true)]
-    DepthWorker {
-        model: std::path::PathBuf,
-        image: std::path::PathBuf,
-        out: std::path::PathBuf,
-    },
 }
 
 /// Initialize process services and dispatch the shell, Studio or a dedicated CLI worker.
@@ -371,7 +364,6 @@ fn run() -> Result<()> {
             mandara_services::renderer_worker::run(&program, &args)?;
             Ok(())
         }
-        Some(Cmd::DepthWorker { model, image, out }) => std::process::exit(mandara_services::depth_model::worker_main(&model, &image, &out)),
         None => supervisor::supervise(),
     }
 }

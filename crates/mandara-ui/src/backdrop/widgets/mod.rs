@@ -5,8 +5,8 @@
 //! Each widget owns two planes of its output's canvas, sized to what it
 //! draws: a *static* plane (repainted when its content key changes — the
 //! minute for clocks) and a *live* plane for what changes in between
-//! (seconds, a moving progress line). Widgets set `behind` sit between the
-//! wallpaper and the depth subject, the others above it.
+//! (seconds, a moving progress line), stacked over the wallpaper in list
+//! order.
 //!
 //! Nothing here runs without enabled widgets: an empty list adds no plane
 //! and no wake-up. Live work also waits for the desktop to be visible on
@@ -43,7 +43,7 @@ use std::time::{Duration, Instant};
 use chrono::{DateTime, Datelike as _, Local, Timelike as _};
 use image::RgbImage;
 use mandara_config::Units;
-use mandara_config::desktop_widgets::{ClockFace, ClockWidget, Depth, DesktopWidget, Insets, WidgetKind, ranges};
+use mandara_config::desktop_widgets::{ClockFace, ClockWidget, DesktopWidget, Insets, WidgetKind, ranges};
 use mandara_core::shm_canvas::{Place, Planes, Rect, snap};
 use mandara_i18n::tk;
 use mandara_theme::Color;
@@ -56,7 +56,7 @@ use crate::backdrop::paint::FontNames;
 use crate::lock::paint::TextPainter;
 
 /// Plane index of widget `i`'s static plane (its live plane is the next).
-/// The depth clock uses the planes below.
+/// The classic clock uses the planes below.
 pub const PLANE_BASE: usize = super::video::FILL_PLANE + 1;
 /// Slack after a second / minute boundary before redrawing, so the new
 /// value is current.
@@ -84,9 +84,6 @@ const TEMP_GRAPH_HI_C: f32 = 100.0;
 fn temp_fraction(celsius: f32) -> f32 {
     ((celsius - TEMP_GRAPH_LO_C) / (TEMP_GRAPH_HI_C - TEMP_GRAPH_LO_C)).clamp(0.0, 1.0)
 }
-/// Share of a widget the subject may cover before the widget is drawn in
-/// front of it instead of behind.
-const HIDDEN_BEHIND_COVERAGE: f32 = 0.6;
 /// Region around a widget sampled for its automatic ink, as a fraction of
 /// the box (centre ± half).
 const TONE_HALF: f32 = 0.5;
@@ -623,11 +620,6 @@ impl WidgetScene {
         scene
     }
 
-    /// Any widget below the depth subject (the depth mask is needed).
-    pub fn any_behind(&self) -> bool {
-        self.items.iter().any(|w| w.place.depth == Depth::Behind)
-    }
-
     pub fn set_visibility(&mut self, outputs: &[String], screens_off: bool, locked: bool, visible: impl Fn(&str) -> bool) {
         self.visible.clear();
         if !screens_off && !locked {
@@ -691,9 +683,6 @@ struct State {
     /// px) and the two rectangles, before any [`Planes::move_plane`].
     painted_at: (f32, f32),
     painted_rects: (Rect, Rect),
-    /// Where the plane content may reach (grows; the depth cut covers it).
-    envelope: Rect,
-    behind: bool,
     /// The box [`mandara_config::desktop_widgets::Placement::origin_in`]
     /// placed (physical `x, y, w, h`): edit mode moves it.
     outer: (f32, f32, f32, f32),
@@ -791,20 +780,17 @@ fn remove_unused(host: &mut impl Planes, id: u32, layers: &Layers) {
     for i in 0..ranges::MAX_WIDGETS {
         let (a, b) = planes(i);
         for p in [a, b] {
-            if !layers.behind.contains(&p) && !layers.front.contains(&p) && host.has_plane(id, p) {
+            if !layers.front.contains(&p) && host.has_plane(id, p) {
                 host.remove_plane(id, p);
             }
         }
     }
 }
 
-/// Planes the widgets of an output contribute to its stacking order and
-/// the area the depth subject must cover.
+/// Planes the widgets of an output contribute to its stacking order.
 #[derive(Default)]
 pub struct Layers {
-    pub behind: Vec<usize>,
     pub front: Vec<usize>,
-    pub reach: Rect,
 }
 
 /// An output as the widgets see it.
@@ -818,10 +804,6 @@ pub struct OutputCx<'a> {
     pub tone: Option<&'a RgbImage>,
     pub primary: Color,
     pub fonts: &'a FontNames,
-    /// Depth effect available (a subject cut-out is drawn).
-    pub depth: bool,
-    /// The shown subject's coverage map (output fractions), once cut out.
-    pub subject: Option<&'a image::GrayImage>,
     /// Edges widgets keep clear of (the bar, the screen frame), physical px.
     pub safe: Insets,
 }
@@ -1169,8 +1151,8 @@ fn inks_for(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, rect: Rect
 // ── Static pass (from the clock layer, every wake) ───────────────────────
 
 /// Paints every widget's static plane whose content changed (and, after a
-/// layout change, its live plane), and returns the stacking / depth
-/// information. Cheap when nothing changed: one hash per widget.
+/// layout change, its live plane), and returns the stacking information.
+/// Cheap when nothing changed: one hash per widget.
 #[allow(clippy::too_many_arguments)]
 pub fn step_static(host: &mut impl Planes, ws: &mut OutWidgets, o: &OutputCx<'_>, scene: &WidgetScene, text: &mut TextPainter, now: DateTime<Local>, wallpaper_key: u64) -> anyhow::Result<Layers> {
     let mut layers = Layers::default();
@@ -1222,7 +1204,6 @@ pub fn step_static(host: &mut impl Planes, ws: &mut OutWidgets, o: &OutputCx<'_>
                 if slid {
                     (st.rect, st.live_rect) = (r1, l1);
                     st.outer = (at.0, at.1, size.0, size.1);
-                    st.envelope = st.envelope.union(&r1).union(&l1);
                 } else {
                     st.static_key = None;
                 }
@@ -1266,41 +1247,13 @@ pub fn step_static(host: &mut impl Planes, ws: &mut OutWidgets, o: &OutputCx<'_>
                     st.live_key = Some(live_tick_key(w, scene, &now));
                 }
             }
-            st.envelope = st.envelope.union(&rect).union(&live_rect);
         }
-        st.behind = behind_subject(w, o, &st.envelope);
         let live = (!st.live_rect.is_empty()).then_some(p_live);
-        push_layers(&mut layers, st, (!st.rect.is_empty()).then_some(p_static), live);
+        layers.front.extend((!st.rect.is_empty()).then_some(p_static));
+        layers.front.extend(live);
     }
     remove_unused(host, o.id, &layers);
     Ok(layers)
-}
-
-/// Whether `w` is drawn under the wallpaper's subject: set to `behind`,
-/// with a subject to go behind — unless the subject would hide most of it
-/// (then it goes in front, as the depth clock fades a subject that covers
-/// its digits): a widget behind a landscape that fills the lower screen
-/// was invisible.
-fn behind_subject(w: &DesktopWidget, o: &OutputCx<'_>, area: &Rect) -> bool {
-    if w.place.depth != Depth::Behind || !o.depth {
-        return false;
-    }
-    let Some(map) = o.subject else { return true };
-    if area.w == 0 || area.h == 0 {
-        return true;
-    }
-    let (pw, ph) = (o.physical.0.max(1) as f32, o.physical.1.max(1) as f32);
-    let fraction = (area.x as f32 / pw, area.y as f32 / ph, (area.x as f32 + area.w as f32) / pw, (area.y as f32 + area.h as f32) / ph);
-    crate::depth::coverage(map, fraction) < HIDDEN_BEHIND_COVERAGE
-}
-
-fn push_layers(layers: &mut Layers, st: &State, a: Option<usize>, b: Option<usize>) {
-    let list = if st.behind { &mut layers.behind } else { &mut layers.front };
-    list.extend(a);
-    list.extend(b);
-    if st.behind {
-        layers.reach = layers.reach.union(&st.envelope);
-    }
 }
 
 /// The live content's tick: the second (seconds clocks, progress lines).
@@ -1425,25 +1378,14 @@ fn compose_laid(canvas: &mut tiny_skia::PixmapMut<'_>, w: &DesktopWidget, o: &Ou
     }
 }
 
-/// Paints every widget shown on `o` on one side of the depth subject
-/// (`behind` it or in front), as the live canvas stacks them, over
-/// `canvas`; returns the area the ones behind reach (the subject covers
-/// it). A wallpaper crossfade bakes the incoming desktop with this.
+/// Paints every widget shown on `o`, as the live canvas stacks them,
+/// over `canvas`. A wallpaper crossfade bakes the incoming desktop with
+/// this.
 #[allow(clippy::too_many_arguments)]
-pub fn compose_side(canvas: &mut tiny_skia::PixmapMut<'_>, o: &OutputCx<'_>, scene: &WidgetScene, text: &mut TextPainter, now: &DateTime<Local>, behind: bool) -> Rect {
-    let mut reach = Rect::default();
+pub fn compose_all(canvas: &mut tiny_skia::PixmapMut<'_>, o: &OutputCx<'_>, scene: &WidgetScene, text: &mut TextPainter, now: &DateTime<Local>) {
     for w in scene.items.iter().take(ranges::MAX_WIDGETS).filter(|w| shows(w, o)) {
-        let Some(area) = widget_rect(w, o, scene, text, now) else { continue;
-        };
-        if behind_subject(w, o, &area) != behind {
-            continue;
-        }
         compose(canvas, w, o, scene, text, now);
-        if behind {
-            reach = reach.union(&area);
-        }
     }
-    reach
 }
 
 /// Where `w` draws on output `o` (physical px), for Studio's drag boxes.
@@ -1503,8 +1445,6 @@ pub fn live_layer(
         tone: None,
         primary,
         fonts,
-        depth: false,
-        subject: None,
         safe: Insets::default(),
     };
     let now = Local::now();
@@ -1541,7 +1481,7 @@ pub fn live_layer(
 pub fn preview(items: &[DesktopWidget], size: (u32, u32), fonts: &FontNames, primary: Color, text: &mut TextPainter) -> Option<(image::RgbaImage, Vec<WidgetBox>)> {
     let mut canvas = Pixmap::new(size.0.max(1), size.1.max(1))?;
     let names: [&str; 0] = [];
-    let o = OutputCx { id: 0, names: &names, logical: (size.0 as f32, size.1 as f32), physical: size, scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary, fonts, depth: false, subject: None, safe: Insets::default() };
+    let o = OutputCx { id: 0, names: &names, logical: (size.0 as f32, size.1 as f32), physical: size, scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary, fonts, safe: Insets::default() };
     let scene = WidgetScene::preview(items.to_vec());
     let now = Local::now();
     let mut boxes = Vec::new();
@@ -1582,7 +1522,7 @@ fn straight(canvas: Pixmap) -> Option<image::RgbaImage> {
 pub fn thumbnail(w: &DesktopWidget, size: (u32, u32), fonts: &FontNames, primary: Color, text: &mut TextPainter) -> Option<image::RgbaImage> {
     let mut canvas = Pixmap::new(size.0.max(1), size.1.max(1))?;
     let names: [&str; 0] = [];
-    let o = OutputCx { id: 0, names: &names, logical: (size.0 as f32, size.1 as f32), physical: size, scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary, fonts, depth: false, subject: None, safe: Insets::default() };
+    let o = OutputCx { id: 0, names: &names, logical: (size.0 as f32, size.1 as f32), physical: size, scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary, fonts, safe: Insets::default() };
     let scene = WidgetScene::preview(Vec::new());
     compose(&mut canvas.as_mut(), w, &o, &scene, text, &Local::now());
     straight(canvas)
@@ -1621,7 +1561,7 @@ mod tests {
     fn shared_calendar_and_unit_settings_invalidate_cached_widget_planes_immediately() {
         let fonts = FontNames::default();
         let names = ["DP-1"];
-        let output = OutputCx { id:1,names:&names,logical:(1920.0,1080.0),physical:(1920,1080),scale120:120,tone:None,primary:Color::hex("#0088ff"),fonts:&fonts,depth:false,subject:None,safe:Insets::default() };
+        let output = OutputCx { id:1,names:&names,logical:(1920.0,1080.0),physical:(1920,1080),scale120:120,tone:None,primary:Color::hex("#0088ff"),fonts:&fonts,safe:Insets::default() };
         let mut scene = scene(vec![DesktopWidget { id:"date".into(),kind:WidgetKind::Date(Default::default()),..Default::default() }]);
         let mut host = Recorder::default();
         let mut widgets = OutWidgets::default();
@@ -1747,7 +1687,7 @@ mod tests {
         use mandara_config::desktop_widgets::{WeatherLayout, WeatherWidget};
         let fonts = FontNames::default();
         let names = ["DP-1"];
-        let output = OutputCx { id: 1, names: &names, logical: (1920.0, 1080.0), physical: (1920, 1080), scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary: Color::oklch(0.6, 0.15, 200.0), fonts: &fonts, depth: false, subject: None, safe: Insets::default() };
+        let output = OutputCx { id: 1, names: &names, logical: (1920.0, 1080.0), physical: (1920, 1080), scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary: Color::oklch(0.6, 0.15, 200.0), fonts: &fonts, safe: Insets::default() };
         let widget = DesktopWidget { kind: WidgetKind::Weather(WeatherWidget { layout: WeatherLayout::Thermometer, ..Default::default() }), ..Default::default() };
         let mut scene = scene(vec![widget]);
         let before = DateTime::parse_from_rfc3339("2026-11-05T23:59:59Z").unwrap().with_timezone(&Local);
@@ -1778,7 +1718,7 @@ mod tests {
         use mandara_config::desktop_widgets::Anchor;
         let fonts = FontNames::default();
         let names = ["DP-1"];
-        let o = OutputCx { id: 1, names: &names, logical: (1920.0, 1080.0), physical: (1920, 1080), scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary: Color::oklch(0.6, 0.15, 200.0), fonts: &fonts, depth: false, subject: None, safe: Insets::default() };
+        let o = OutputCx { id: 1, names: &names, logical: (1920.0, 1080.0), physical: (1920, 1080), scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary: Color::oklch(0.6, 0.15, 200.0), fonts: &fonts, safe: Insets::default() };
         let mut text = TextPainter::new();
         let mut host = Recorder::default();
         let mut ws = OutWidgets::default();
@@ -1821,8 +1761,6 @@ mod tests {
             tone: None,
             primary: Color::oklch(0.6, 0.15, 200.0),
             fonts: &fonts,
-            depth: false,
-            subject: None,
             safe: Insets::default(),
         };
         let mut host = Recorder::default();
@@ -1854,8 +1792,6 @@ mod tests {
             tone: None,
             primary: Color::oklch(0.6, 0.15, 200.0),
             fonts: &fonts,
-            depth: false,
-            subject: None,
             safe: Insets::default(),
         };
         let mut host = Recorder::default();
@@ -1888,7 +1824,7 @@ mod tests {
         use mandara_config::desktop_widgets::{Anchor, DateWidget, DesktopWidgetsConfig};
         let fonts = FontNames::default();
         let names = ["DP-1"];
-        let o = OutputCx { id: 1, names: &names, logical: (1920.0, 1080.0), physical: (1920, 1080), scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary: Color::oklch(0.6, 0.15, 200.0), fonts: &fonts, depth: false, subject: None, safe: Insets::default() };
+        let o = OutputCx { id: 1, names: &names, logical: (1920.0, 1080.0), physical: (1920, 1080), scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary: Color::oklch(0.6, 0.15, 200.0), fonts: &fonts, safe: Insets::default() };
         let mut text = TextPainter::new();
         let mut host = Recorder::default();
         let mut ws = OutWidgets::default();
@@ -1944,7 +1880,7 @@ mod tests {
         assert_eq!(host.mapped(), [d0, d1]);
         assert_eq!((host.rects[&d0], host.rects[&d1]), (second_rect, first_rect), "planes repainted for their new owners");
 
-        // Remove everything (a look with only the depth clock): no plane,
+        // Remove everything (a look with only the classic clock): no plane,
         // no buffer left.
         cfg.items.clear();
         step(&cfg, &mut host, &mut ws);

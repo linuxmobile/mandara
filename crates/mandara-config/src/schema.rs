@@ -49,11 +49,6 @@ pub mod defaults {
     pub const DESKTOP_CLOCK_Y: f32 = 0.32;
     /// Wallpaper cross-fade, ms.
     pub const WALLPAPER_CROSSFADE_MS: u64 = 700;
-    /// Model depth mode, manual split: where the clock sits in the scene's
-    /// depth (0 = far background, 1 = nearest), and its bounds (the ends
-    /// would put everything or nothing in front).
-    pub const DEPTH_SPLIT: f32 = 0.5;
-    pub const DEPTH_SPLIT_RANGE: (f32, f32) = (0.05, 0.95);
     /// Launcher results shown.
     pub const LAUNCHER_MAX_RESULTS: usize = 7;
     /// Regular body text weight (CSS scale).
@@ -1286,8 +1281,8 @@ pub struct BarConfig {
     /// Horizontal inset of the outermost pills.
     pub side_gap: f32,
     pub corner_radius: f32,
-    /// Concave flare radius where the edge frame meets the screen sides and
-    /// where panels meet the bar.
+    /// Concave flare radius where panels and the sidebar meet the bar, and
+    /// (with a screen frame) where the edge frame meets the frame's strips.
     pub flare_radius: f32,
     /// Bottom corner radius of panels / the expanded dashboard.
     pub panel_radius: f32,
@@ -1664,12 +1659,11 @@ pub struct WallpaperConfig {
     /// wallpaper when your account is picked
     /// ([`crate::paths::LOGIN_WALLPAPER_DIR`]).
     pub share_with_login: bool,
-    pub depth_effect: bool,
     /// Desktop clock anchor as a fraction of the output size.
     pub clock_x: f32,
     pub clock_y: f32,
     pub clock_scale: f32,
-    /// Typographic desktop clock drawn on the wallpaper (depth layer 2).
+    /// Typographic desktop clock drawn on the wallpaper.
     pub desktop_clock: bool,
     pub clock_style: ClockStyle,
     /// Date pill under the desktop clock.
@@ -1678,14 +1672,6 @@ pub struct WallpaperConfig {
     pub show_weather: bool,
     /// Subtle ring around the clock reacting to the music playing.
     pub audio_ring: bool,
-    /// How the foreground subject drawn over the clock (depth layer 3) is
-    /// found: the `wallpaper-depth` plugin's settings.
-    pub depth: WallpaperDepth,
-    /// Before 0.5: where the subject mask came from (`auto`, `custom`,
-    /// `off`). [`crate::upgrade`] turns `off` into `depth_effect = false`,
-    /// then drops the key; your own masks always win now.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub depth_mask: Option<DepthMask>,
     pub crossfade_ms: u64,
     /// Before 0.2: browse Wallhaven in the picker. Wallhaven is now the
     /// opt-in `wallhaven` plugin; [`crate::upgrade`] turns a `true` here
@@ -1729,7 +1715,6 @@ impl Default for WallpaperConfig {
             picker_focus: defaults::WALLPAPER_PICKER_FOCUS,
             picker_names: true,
             path: None,
-            depth_effect: true,
             clock_x: defaults::DESKTOP_CLOCK_X,
             clock_y: defaults::DESKTOP_CLOCK_Y,
             clock_scale: 1.0,
@@ -1738,8 +1723,6 @@ impl Default for WallpaperConfig {
             show_date: true,
             show_weather: true,
             audio_ring: true,
-            depth: WallpaperDepth::default(),
-            depth_mask: None,
             crossfade_ms: defaults::WALLPAPER_CROSSFADE_MS,
             wallhaven: None,
             wallhaven_query: String::new(),
@@ -1775,63 +1758,6 @@ pub enum ClockStyle {
     #[default]
     #[serde(alias = "arabic", alias = "stacked")]
     Classic,
-}
-
-/// Where the foreground subject mask came from before 0.5 (read only to
-/// upgrade old configs, see [`WallpaperConfig::depth_mask`]).
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum DepthMask {
-    /// Your mask when there is one, else one generated from the wallpaper.
-    #[default]
-    Auto,
-    /// Only masks you provide (`~/.local/share/mandara/depth_masks/<stem>.png`).
-    Custom,
-    Off,
-}
-
-/// How the wallpaper's subject is found. The two modes exclude each other;
-/// a mask you provide (`~/.local/share/mandara/depth_masks/<stem>.png`)
-/// wins over both.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum DepthMode {
-    /// Mandara's hand-tuned sky / subject segmentation: no download, skips
-    /// wallpapers it isn't sure about.
-    #[default]
-    HandTuned,
-    /// A small depth-estimation model (Depth Anything V2 Small), downloaded
-    /// once on demand and run once per wallpaper in a low-priority helper.
-    Model,
-}
-
-/// The `wallpaper-depth` plugin's settings (`[wallpaper.depth]`).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct WallpaperDepth {
-    pub mode: DepthMode,
-    /// Model mode: split what is in front of the clock from the background
-    /// automatically (per wallpaper).
-    pub auto_split: bool,
-    /// Model mode with `auto_split` off: how far back the clock sits, from
-    /// 0 (only the far background is behind it) to 1 (only the nearest
-    /// things pass in front). Bounded by [`defaults::DEPTH_SPLIT_RANGE`].
-    pub split: f32,
-}
-
-impl Default for WallpaperDepth {
-    fn default() -> Self {
-        Self { mode: DepthMode::default(), auto_split: true, split: defaults::DEPTH_SPLIT }
-    }
-}
-
-impl WallpaperDepth {
-    /// The manual split clamped to its range, or `None` when automatic.
-    pub fn manual_split(&self) -> Option<f32> {
-        (!self.auto_split).then(|| {
-            self.split.clamp(defaults::DEPTH_SPLIT_RANGE.0, defaults::DEPTH_SPLIT_RANGE.1)
-        })
-    }
 }
 
 /// Wallpaper picker layout.

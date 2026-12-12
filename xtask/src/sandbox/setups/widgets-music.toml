@@ -28,7 +28,6 @@ seconds = false
 anchor = "top-left"
 x = 0.06
 y = 0.08
-depth = "front"
 
 [[desktop.widgets.items]]
 id = "music-record"
@@ -40,7 +39,6 @@ size = 400.0
 anchor = "left"
 x = 0.06
 y = 0.05
-depth = "front"
 
 [[desktop.widgets.items]]
 id = "music-device"
@@ -52,7 +50,6 @@ size = 330.0
 anchor = "center"
 x = 0.06
 y = -0.06
-depth = "front"
 
 [[desktop.widgets.items]]
 id = "music-cover"
@@ -65,7 +62,6 @@ shapes = ["flower"]
 anchor = "top-right"
 x = -0.12
 y = 0.08
-depth = "front"
 
 [[desktop.widgets.items]]
 id = "music-pill"
@@ -77,7 +73,6 @@ size = 300.0
 anchor = "right"
 x = -0.03
 y = 0.08
-depth = "front"
 
 [dock]
 pinned = [

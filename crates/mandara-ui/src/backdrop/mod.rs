@@ -15,7 +15,6 @@
 //! | `HALO` | the clock's legibility glow, 1/8 resolution, scaled by the compositor | when the clock moves or the ink changes |
 //! | `DIGITS` | the time | once a minute |
 //! | `PILL` | Gregorian date · weather | when they change |
-//! | `CUT_A/B` | the depth subject, cropped to where the clock layer can be | when the clock moves or the mask changes |
 //!
 //! A video wallpaper ([`video`]) shows its first frame on the wallpaper
 //! plane like a still, then plays there: each decoded frame is converted
@@ -27,8 +26,8 @@
 //! other transition plays on the GPU, through a temporary surface over the
 //! planes that exists only while it plays ([`overlay`]); without one it
 //! falls back to the planes' fade.
-//! The clock layer sits *between* a wallpaper and its depth subject, and no
-//! stack of per-plane alphas fades such a sandwich as one picture. So during
+//! The clock and widget layers sit over the wallpaper, and no stack of
+//! per-plane alphas fades them as one picture. So during
 //! a transition the live planes keep showing the outgoing desktop, and the
 //! incoming wallpaper plane, on top of them all, carries the whole incoming
 //! desktop baked in once ([`bake`]): the screen is exactly the old desktop
@@ -37,7 +36,7 @@
 //! Static planes keep no copy once the compositor released their buffer.
 //!
 //! The GPUI side ([`init`]) only gathers what the shell knows — config,
-//! theme, fonts, date line, depth masks, whether the desktop is visible and
+//! theme, fonts, date line, whether the desktop is visible and
 //! music plays — into a [`Scene`] and posts it when it changes. Set
 //! `MANDARA_WALLPAPER_RENDERER=gpui` for the old GPUI windows.
 //!
@@ -66,11 +65,11 @@ use mandara_config::desktop::{WallpaperFill, WallpaperTransition, effective_wall
 use mandara_config::outputs::{DisplaysConfig, SurfaceKind, assignment_any};
 use mandara_config::desktop_widgets::Insets;
 use mandara_config::WallpaperConfig;
-use mandara_core::shm_canvas::{CanvasLayer, FRAME_TIMEOUT, Host, OutputInfo, Place, Rect, View, Waker, snap};
+use mandara_core::shm_canvas::{CanvasLayer, FRAME_TIMEOUT, Host, OutputInfo, Place, Rect, View, Waker};
 use mandara_theme::Color;
 
-use self::paint::{CutSource, DecorGeometry, DecorInput, FontNames};
-use crate::desktop::{self, DateLine, PILL_LIFT};
+use self::paint::{DecorGeometry, DecorInput, FontNames};
+use crate::desktop::{self, DateLine};
 use crate::lock::paint::TextPainter;
 
 /// `MANDARA_WALLPAPER_RENDERER=gpui` selects the GPUI windows instead.
@@ -95,7 +94,6 @@ const RING: usize = 2;
 const HALO: usize = 3;
 const DIGITS: usize = 4;
 const PILL: usize = 5;
-const CUT: [usize; 2] = [6, 7];
 
 /// Audio ring: frame period while drawn, poll period while waiting for
 /// sound, easing rate (1/s), rest threshold, longest easing step, the
@@ -115,16 +113,6 @@ const SPECTRUM_RETRY: Duration = Duration::from_secs(2);
 /// the clock redraws (so the new minute is already current).
 const MS_PER_MINUTE: i64 = 60_000;
 const MINUTE_WAKE_SLACK: Duration = Duration::from_millis(20);
-/// Fade of a depth cut-out arriving, and of one leaving because depth was
-/// switched off / became unavailable.
-const CUTOUT_FADE: Duration = Duration::from_millis(400);
-const CUTOUT_EXIT_FADE: Duration = Duration::from_millis(350);
-/// Free the depth subject's pixels once its plane is painted (the
-/// compositor holds the buffer; a repaint cuts them out again). Never
-/// while the desktop is being edited: every drag step repaints the
-/// subject, and cutting it out of a 4K wallpaper again each time held
-/// edit mode to a frame or two a second.
-const RELEASE_CUT_PIXELS: bool = true;
 /// Shortest crossfade honoured, ms.
 const MIN_TRANSITION_MS: u64 = 1;
 /// Gap between the preview's two system samples (rates need a delta).
@@ -155,15 +143,12 @@ pub struct Scene {
     pub primary: Color,
     pub fonts: FontNames,
     pub date: Option<DateLine>,
-    /// Ready depth masks per wallpaper, and the masks' generation.
-    pub masks: HashMap<PathBuf, PathBuf>,
-    pub mask_generation: u64,
     /// Outputs (connector names) whose audio ring should listen.
     pub ring: Vec<String>,
     /// Reduced motion: wallpapers switch without a transition.
     pub reduce_motion: bool,
-    /// Displays the depth clock shows on (empty = all).
-    pub depth_clock_displays: Vec<String>,
+    /// Displays the classic clock shows on (empty = all).
+    pub clock_displays: Vec<String>,
     /// Desktop widgets (`[desktop.widgets]`).
     pub widgets: widgets::WidgetScene,
     /// Edges the clock and widgets keep clear of (logical px) on outputs
@@ -175,19 +160,18 @@ pub struct Scene {
     /// Outputs (connector names) whose video wallpaper may play now
     /// ([`video::may_play`]); empty when no output shows a video.
     pub video_play: Vec<String>,
-    /// The depth clock's own digits and font.
-    pub depth: DepthLook,
+    /// The classic clock's own digits and font.
+    pub clock_look: ClockLook,
     /// Motion intensity (0..1): a transition's displacement and pieces.
     pub intensity: f32,
     /// Transitions may play on a temporary GPU surface ([`overlay`]).
     pub overlay: bool,
 }
 
-/// How the depth clock writes its time.
+/// How the classic clock writes its time.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct DepthLook {
-    /// The family of the stacked and classic digits (`None`: the display
-    /// face).
+pub struct ClockLook {
+    /// The family of the stacked digits (`None`: the display face).
     pub family: Option<String>,
 }
 
@@ -210,7 +194,7 @@ pub struct OutputBoxes {
     pub size: (f32, f32),
     /// What the clock and widgets keep clear of here (logical px).
     pub safe: Insets,
-    /// The depth clock's digits and date pill.
+    /// The classic clock's digits and date pill.
     pub clock: Option<[f32; 4]>,
     pub widgets: Vec<WidgetGeom>,
 }
@@ -377,8 +361,6 @@ pub fn init_on(layer: CanvasLayer, fallback: impl FnOnce(&mut App) + 'static, cx
     cx.observe(&config, |_, cx| refresh(cx)).detach();
     let theme = mandara_core::theme_entity(cx);
     cx.observe(&theme, |_, cx| refresh(cx)).detach();
-    let masks = crate::depth::masks(cx);
-    cx.observe(&masks, |_, cx| refresh(cx)).detach();
     if let Some(hub) = cx.try_global::<crate::hub::GlobalHub>().map(|g| g.0.clone()) {
         // Only the sources a scene reads rebuild it: windows (visibility,
         // playback), audio (Steam/browser playback), media, weather and
@@ -551,17 +533,17 @@ fn build_scene(outputs: &[String], cx: &mut App) -> Scene {
         let c = std::sync::Arc::make_mut(&mut cfg);
         if let Some(w) = c.desktop.widgets.get_mut(&id) {
             w.place = place;
-            mandara_config::desktop_widgets::sync_depth_clock(c);
+            mandara_config::desktop_widgets::sync_classic_clock(c);
         }
         moving = Some(id);
     }
-    // Hidden widgets (the depth clock too) are shown again while editing.
+    // Hidden widgets (the classic clock too) are shown again while editing.
     if cfg.desktop.widgets.hidden && !editing {
         let c = std::sync::Arc::make_mut(&mut cfg);
         c.desktop.widgets.items.clear();
         c.wallpaper.desktop_clock = false;
     }
-    // The clocks plugin switched off takes the depth clock with it.
+    // The clocks plugin switched off takes the classic clock with it.
     if cfg.wallpaper.desktop_clock && !crate::desktop_plugins::enabled(mandara_config::desktop_widgets::plugin_ids::CLOCKS, &cfg, cx) {
         std::sync::Arc::make_mut(&mut cfg).wallpaper.desktop_clock = false;
     }
@@ -569,25 +551,6 @@ fn build_scene(outputs: &[String], cx: &mut App) -> Scene {
     let dark = cfg.theme.mode.is_dark();
     let mut widgets = widget_scene(&cfg, outputs, cx);
     widgets.moving = moving.filter(|_| !widgets.items.is_empty());
-    let depth = (w.desktop_clock || widgets.any_behind()) && w.depth_effect && w.fill == WallpaperFill::Cover;
-    let request = if depth { crate::depth::Request::of(w) } else { None };
-    let entity = crate::depth::masks(cx);
-    let mut masks = HashMap::new();
-    if w.enabled && request.is_some() {
-        let mut paths: Vec<PathBuf> = outputs.iter().filter_map(|o| effective_wallpaper(w.path.as_ref(), &w.variants, Some(o), dark)).collect();
-        if paths.is_empty() {
-            paths.extend(effective_wallpaper(w.path.as_ref(), &w.variants, None, dark));
-        }
-        paths.sort();
-        paths.dedup();
-        // Videos have no depth subject (it moves).
-        paths.retain(|p| !video::is_video(p));
-        for p in paths {
-            if let crate::depth::MaskStatus::Ready(r) = entity.update(cx, |m, cx| m.status(&p, request, cx)) {
-                masks.insert(p, r.path);
-            }
-        }
-    }
     let date = (w.enabled && w.desktop_clock && w.show_date).then(|| desktop::date_line(&cfg, w.show_weather, cx));
     let video_play = video_outputs(&cfg, outputs, dark, cx);
     let ring = if w.enabled && w.desktop_clock && w.audio_ring && crate::wallpaper::audio_playing(cx) {
@@ -596,11 +559,11 @@ fn build_scene(outputs: &[String], cx: &mut App) -> Scene {
         Vec::new()
     };
     let fonts = FontNames::from(&crate::fonts::fonts(cx));
-    let depth = cfg
+    let clock_look = cfg
         .desktop
         .widgets
-        .depth_clock()
-        .map(|(_, c)| DepthLook {
+        .classic_clock()
+        .map(|(_, c)| ClockLook {
             family: (c.look.font != mandara_config::desktop_widgets::FontRole::Display).then(|| widgets::draw::family(&fonts.for_look(Some(&c.look)), c.look.font).to_string()),
         })
         .unwrap_or_default();
@@ -615,7 +578,7 @@ fn build_scene(outputs: &[String], cx: &mut App) -> Scene {
     rules.still_frame = false;
     let live_play = playing(&rules, live.keys().collect(), cx);
     Scene {
-        depth,
+        clock_look,
         enabled: w.enabled,
         wallpaper,
         live,
@@ -628,11 +591,9 @@ fn build_scene(outputs: &[String], cx: &mut App) -> Scene {
         primary: mandara_core::theme_entity(cx).read(cx).target().primary,
         fonts,
         date,
-        masks,
-        mask_generation: entity.read(cx).generation,
         ring,
         reduce_motion: cfg.motion.reduced(mandara_core::spring::system_reduced_motion()),
-        depth_clock_displays: cfg.desktop.widgets.depth_clock().map(|(w, _)| w.place.displays.clone()).unwrap_or_default(),
+        clock_displays: cfg.desktop.widgets.classic_clock().map(|(w, _)| w.place.displays.clone()).unwrap_or_default(),
         widgets,
         safe_bar: widgets::safe_insets(&cfg, true),
         safe_bare: widgets::safe_insets(&cfg, false),
@@ -958,32 +919,13 @@ struct Want {
     size: (u32, u32),
 }
 
-/// A depth mask and the masks' generation it was resolved in.
-type CutKey = (PathBuf, u64);
-
 enum Job {
-    Loaded { out: u32, serial: u64, want: Want, result: Result<(paint::Background, Option<(CutSource, CutKey)>, Option<Box<Prepared>>), String> },
-    Cut { out: u32, want: Want, key: CutKey, result: Result<Option<CutSource>, String> },
-}
-
-#[derive(Copy, Clone, Debug, PartialEq)]
-enum CutFade {
-    Shown,
-    In(Instant),
-    Out(Instant),
+    Loaded { out: u32, serial: u64, want: Want, result: Result<(paint::Background, Option<Box<Prepared>>), String> },
 }
 
 struct Slot {
     want: Want,
     tone: RgbImage,
-    cut: Option<Arc<CutSource>>,
-    cut_key: Option<CutKey>,
-    cut_fade: CutFade,
-    /// A cut-only job for this key is running.
-    cut_loading: Option<CutKey>,
-    /// The cut's pixels were released after painting and a repaint needs
-    /// them again ([`Self::cut_loading`] then re-cuts the same key).
-    cut_refresh: bool,
 }
 
 /// A wallpaper loaded and handed to a transition surface: shown on the
@@ -992,7 +934,6 @@ struct Pending {
     serial: u64,
     want: Want,
     bg: paint::Background,
-    cut: Option<(CutSource, CutKey)>,
     /// Shown without the surface if it hasn't reported by then.
     deadline: Instant,
 }
@@ -1011,23 +952,20 @@ enum Plan {
 
 /// What the load job prepared for a transition surface.
 struct Prepared {
-    /// The outgoing wallpaper's own pixels and its subject, decoded again
-    /// (the planes keep no copy).
+    /// The outgoing wallpaper's own pixels, decoded again (the planes
+    /// keep no copy).
     old: paint::Background,
-    old_cut: Option<CutSource>,
     /// Sketch's helper image ([`crate::wallpaper_shader::build_aux`]).
     aux: Option<crate::wallpaper_shader::Image>,
-    subject: bool,
 }
 
 /// What the load job should prepare for a transition surface.
 #[derive(Clone)]
 struct Prep {
     old: Want,
-    old_cut: Option<CutKey>,
-    /// Sketch: the incoming wallpaper's subject mask, and the line colour
-    /// to leave a faint outline in (keep the outline), if any.
-    sketch: Option<(Option<PathBuf>, Option<(mandara_config::desktop::SketchInk, Color)>)>,
+    /// Sketch: the line colour to leave a faint outline in (keep the
+    /// outline), if any.
+    sketch: Option<Option<(mandara_config::desktop::SketchInk, Color)>>,
 }
 
 /// How long past its length a transition surface may take to report.
@@ -1042,9 +980,6 @@ struct Trans {
     /// The incoming wallpaper's own pixels while its plane shows the baked
     /// incoming desktop ([`bake`]); painted back when the transition ends.
     raw: Option<tiny_skia::Pixmap>,
-    /// The baked desktop includes the incoming depth subject (one cut out
-    /// later fades in once the transition is over).
-    baked_cut: bool,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -1060,7 +995,6 @@ struct Painted {
     halo: Option<u64>,
     digits: Option<u64>,
     pill: Option<u64>,
-    cut: [Option<u64>; 2],
     order: Vec<usize>,
     geo: Option<DecorGeometry>,
     accent: Option<Color>,
@@ -1137,8 +1071,8 @@ impl Out {
         self.slots[self.cur].as_ref()
     }
 
-    /// The slot whose desktop the live planes (clock layer, widgets, depth
-    /// subject) show: the outgoing one during a transition (the incoming
+    /// The slot whose desktop the live planes (clock layer, widgets)
+    /// show: the outgoing one during a transition (the incoming
     /// desktop is baked into its wallpaper plane), the current one otherwise.
     fn live_slot(&self) -> usize {
         self.trans.as_ref().map_or(self.cur, |t| t.from)
@@ -1494,7 +1428,7 @@ impl Renderer {
             // daemon can draw the picture, but still paint Widgets-tab items
             // on it. Clearing them here made Studio's preview look fine
             // (it paints alone) while the live desktop stayed empty (#268).
-            for p in WALLPAPER.into_iter().chain(CUT).chain([RING, HALO, DIGITS, PILL, video::FILL_PLANE]) {
+            for p in WALLPAPER.into_iter().chain([RING, HALO, DIGITS, PILL, video::FILL_PLANE]) {
                 host.hide(id, p);
             }
             out.slots = [None, None];
@@ -1502,7 +1436,6 @@ impl Renderer {
             out.pending = None;
             out.loading = None;
             out.play_transition = None;
-            out.painted.cut = [None, None];
             out.painted.geo = None;
             out.painted.digits = None;
             out.painted.halo = None;
@@ -1524,9 +1457,8 @@ impl Renderer {
             out.loading = Some((out.serial, want.clone()));
             let kind = scene.wallpaper.change_transition(out.last_transition, crate::slideshow::seed());
             out.play_transition = Some(kind);
-            let mask = mask_for(scene, &want);
             let prep = prep_for(scene, out, &want, kind);
-            spawn_load(id, out.serial, want.clone(), mask, prep, self.jobs_tx.clone(), self.waker.clone());
+            spawn_load(id, out.serial, want.clone(), prep, self.jobs_tx.clone(), self.waker.clone());
         }
         // A transition surface that never reported: show its change.
         if out.pending.as_ref().is_some_and(|p| now >= p.deadline) {
@@ -1537,24 +1469,8 @@ impl Renderer {
             settle_pending(host, &mut self.outs[i], scene, self.alpha, &mut cx, &self.events, &mut self.backdrop, &mut self.backdrop_pending)?;
         }
         let out = &mut self.outs[i];
-        // Depth masks of the shown slots.
-        let wanted_cut = out.current().and_then(|s| mask_for(scene, &s.want));
-        let cur = out.cur;
-        if let Some(slot) = out.slots[cur].as_mut() {
-            match &wanted_cut {
-                None if slot.cut.is_some() && !matches!(slot.cut_fade, CutFade::Out(_)) => {
-                    slot.cut_fade = CutFade::Out(if self.alpha { now } else { now.checked_sub(CUTOUT_EXIT_FADE).unwrap_or(now) });
-                    slot.cut_key = None;
-                }
-                Some(k) if slot.cut_key.as_ref() != Some(k) && slot.cut_loading.as_ref() != Some(k) => {
-                    slot.cut_loading = Some(k.clone());
-                    spawn_cut(id, slot.want.clone(), k.clone(), self.jobs_tx.clone(), self.waker.clone());
-                }
-                _ => {}
-            }
-        }
         // Animations and the clock layer.
-        let animating = out.trans.is_some() || out.slots.iter().flatten().any(|s| matches!(s.cut_fade, CutFade::In(_) | CutFade::Out(_)));
+        let animating = out.trans.is_some();
         if animating && !host.frame_ready(id) {
             return Ok(());
         }
@@ -1563,19 +1479,8 @@ impl Renderer {
         decor(host, &mut self.outs[i], scene, text, self.viewport)?;
         // The planes hold the pixels; the next repaint is a minute away.
         text.release_glyphs();
-        let (tx, waker) = (&self.jobs_tx, &self.waker);
-        for slot in self.outs[i].slots.iter_mut().flatten() {
-            if std::mem::take(&mut slot.cut_refresh) && slot.cut_loading.is_none()
-                && let Some(k) = slot.cut_key.clone()
-            {
-                tracing::debug!("depth cut-out: cutting the released subject again for a repaint");
-                slot.cut_loading = Some(k.clone());
-                spawn_cut(id, slot.want.clone(), k, tx.clone(), waker.clone());
-            }
-        }
-        apply_alphas(host, &mut self.outs[i], self.alpha, now);
         let out = &mut self.outs[i];
-        let animating = out.trans.is_some() || out.slots.iter().flatten().any(|s| matches!(s.cut_fade, CutFade::In(_) | CutFade::Out(_)));
+        let animating = out.trans.is_some();
         host.commit(id, animating)?;
         if let Some(serial) = out.swapped.take() {
             let _ = self.events.send_blocking(Event::OverlaySwapped(id, serial));
@@ -1599,7 +1504,7 @@ impl Renderer {
         let ring_bands = Vec::new();
         let text = text_painter(&mut self.text, &mut self.arabic_font, scene);
         let mut cx = BakeCx { text, viewport: self.viewport, ring_bands: &ring_bands };
-        match show(host, &mut self.outs[i], p.want, p.bg, p.cut, scene, self.alpha, &mut cx, plan, &self.events, &mut self.backdrop, &mut self.backdrop_pending) {
+        match show(host, &mut self.outs[i], p.want, p.bg, scene, self.alpha, &mut cx, plan, &self.events, &mut self.backdrop, &mut self.backdrop_pending) {
             Ok(()) if reply == overlay::Reply::Done => self.outs[i].swapped = Some(serial),
             Ok(()) => {}
             Err(err) => {
@@ -1626,7 +1531,7 @@ impl Renderer {
         }
         // No free buffer for the wallpaper's own pixels: the baked desktop
         // stays at full strength and the next frame tries again.
-        if p >= 1.0 && !finish_transition(host, out, alpha)? {
+        if p >= 1.0 && !finish_transition(host, out)? {
             tracing::debug!("wallpaper transition: no buffer to restore the wallpaper yet");
         }
         Ok(())
@@ -1640,7 +1545,7 @@ impl Renderer {
                     return;
                 }
                 self.outs[i].loading = None;
-                let (bg, cut, prepared) = match result {
+                let (bg, prepared) = match result {
                     Ok(v) => v,
                     Err(err) => {
                         tracing::warn!("wallpaper: {err} (trying again in {} s)", LOAD_RETRY.as_secs());
@@ -1662,38 +1567,9 @@ impl Renderer {
                 let mut cx = BakeCx { text, viewport: self.viewport, ring_bands: &ring_bands };
                 let kind = self.outs[i].play_transition.take().unwrap_or(scene.wallpaper.transition);
                 self.outs[i].last_transition = Some(kind);
-                if let Err(err) = show(host, &mut self.outs[i], want, bg, cut, scene, self.alpha, &mut cx, Plan::Auto { prepared, kind }, &self.events, &mut self.backdrop, &mut self.backdrop_pending) {
+                if let Err(err) = show(host, &mut self.outs[i], want, bg, scene, self.alpha, &mut cx, Plan::Auto { prepared, kind }, &self.events, &mut self.backdrop, &mut self.backdrop_pending) {
                     tracing::warn!("wallpaper on {}: {err:#}", self.outs[i].name);
                 }
-            }
-            Job::Cut { out, want, key, result } => {
-                let alpha = self.alpha;
-                let Some(o) = self.outs.iter_mut().find(|o| o.id == out) else { return };
-                let Some(index) = o.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.want == want)) else { return };
-                let Some(slot) = o.slots[index].as_mut() else { return };
-                if slot.cut_loading.as_ref() != Some(&key) {
-                    return;
-                }
-                slot.cut_loading = None;
-                // A re-cut of the shown subject (pixels released) keeps its fade.
-                let refresh = slot.cut_key.as_ref() == Some(&key) && slot.cut.as_ref().is_some_and(|c| c.pixmap.is_none());
-                match result {
-                    Ok(Some(cut)) => {
-                        slot.cut = Some(Arc::new(cut));
-                        if !refresh {
-                            slot.cut_fade = if alpha { CutFade::In(Instant::now()) } else { CutFade::Shown };
-                        }
-                    }
-                    Ok(None) => slot.cut = None,
-                    Err(err) => {
-                        tracing::warn!("depth cut-out: {err}");
-                        slot.cut = None;
-                    }
-                }
-                slot.cut_key = Some(key);
-                // Only this slot's plane changes (the other's key covers
-                // what it depends on).
-                o.painted.cut[index] = None;
             }
         }
     }
@@ -1724,8 +1600,6 @@ impl Renderer {
                 tone: slot.map(|s| &s.tone),
                 primary: scene.primary,
                 fonts: &scene.fonts,
-                depth: scene.wallpaper.depth_effect && scene.wallpaper.fill == WallpaperFill::Cover,
-                subject: slot.and_then(|s| s.cut.as_deref()).map(|c| &c.map),
                 safe: scene.safe_for(&out.aliases).scaled(geom.scale120 as f32 / mandara_core::shm_canvas::SCALE_DENOMINATOR as f32),
             };
             let started = Instant::now();
@@ -1817,7 +1691,7 @@ impl Renderer {
             at(BACKDROP_CONFIGURE_POLL);
         }
         for out in &self.outs {
-            let animating = out.trans.is_some() || out.slots.iter().flatten().any(|s| matches!(s.cut_fade, CutFade::In(_) | CutFade::Out(_)));
+            let animating = out.trans.is_some();
             if animating {
                 // Woken by the frame callback; the timeout covers a hidden desktop.
                 at(if host.frame_ready(out.id) { Duration::ZERO } else { FRAME_TIMEOUT });
@@ -1844,20 +1718,11 @@ impl Renderer {
     }
 }
 
-/// The ready depth mask for `want`, if depth applies to it.
-fn mask_for(scene: &Scene, want: &Want) -> Option<CutKey> {
-    let w = &scene.wallpaper;
-    if want.live || !((w.desktop_clock || scene.widgets.any_behind()) && w.depth_effect && w.fill == WallpaperFill::Cover) || video::is_video(&want.path) {
-        return None;
-    }
-    scene.masks.get(&want.path).map(|m| (m.clone(), scene.mask_generation))
-}
-
 /// What a change from `out`'s shown wallpaper to `want` needs prepared for
 /// a transition surface, if it will play on one. `kind` is the effect
 /// already chosen for this change (random or fixed).
 fn prep_for(scene: &Scene, out: &Out, want: &Want, kind: WallpaperTransition) -> Option<Prep> {
-    use crate::wallpaper_shader::{effective, existing_mask, uses_shader};
+    use crate::wallpaper_shader::{effective, uses_shader};
     let kind = effective(kind, scene.reduce_motion);
     let shown = out.current()?;
     if want.live || shown.want.live || !scene.overlay || !uses_shader(kind) || shown.want.size != want.size || video::is_video(&want.path) || video::is_video(&shown.want.path) {
@@ -1865,64 +1730,41 @@ fn prep_for(scene: &Scene, out: &Out, want: &Want, kind: WallpaperTransition) ->
     }
     let sketch = (kind == WallpaperTransition::Sketch).then(|| {
         let sk = &scene.wallpaper.sketch;
-        let mask = existing_mask(&want.path, crate::depth::Request::of(&scene.wallpaper));
-        (mask, sk.keep_outline.then_some((sk.ink, scene.primary)))
+        sk.keep_outline.then_some((sk.ink, scene.primary))
     });
-    Some(Prep { old: shown.want.clone(), old_cut: shown.cut_key.clone(), sketch })
+    Some(Prep { old: shown.want.clone(), sketch })
 }
 
 /// Loads (on the job) what a transition surface shows besides the new
-/// wallpaper: the old one again, its subject, Sketch's helper image.
+/// wallpaper: the old one again and Sketch's helper image.
 fn prepare(bg: &mut paint::Background, prep: Prep) -> Result<Prepared, String> {
     let size = (bg.pixmap.width(), bg.pixmap.height());
-    let (mut aux, mut subject) = (None, false);
-    if let Some((mask, keep)) = prep.sketch {
-        let mask = mask.and_then(|m| crate::wallpaper_shader::aux_mask(&m, prep.old.fill, size));
-        subject = mask.is_some();
+    let mut aux = None;
+    if let Some(keep) = prep.sketch {
         let keep = keep.map(|(ink, accent)| {
             let (line, _) = crate::wallpaper_shader::sketch_colours(ink, accent, crate::wallpaper_shader::dominant(&bg.tone));
             let [r, g, b, _] = line.to_rgba8();
             [r, g, b]
         });
-        aux = Some(crate::wallpaper_shader::build_aux(bg.pixmap.data_mut(), size, mask.as_ref(), keep));
+        aux = Some(crate::wallpaper_shader::build_aux(bg.pixmap.data_mut(), size, None, keep));
     }
     let old = load_background(&prep.old)?;
-    let old_cut = prep.old_cut.and_then(|k| paint::cut_source(&old.pixmap, &k.0).ok().flatten());
-    Ok(Prepared { old, old_cut, aux, subject })
+    Ok(Prepared { old, aux })
 }
 
-fn spawn_load(out: u32, serial: u64, want: Want, mask: Option<CutKey>, prep: Option<Prep>, tx: mpsc::Sender<Job>, waker: Arc<Waker>) {
+fn spawn_load(out: u32, serial: u64, want: Want, prep: Option<Prep>, tx: mpsc::Sender<Job>, waker: Arc<Waker>) {
     let job = move || {
         let result = (|| {
             let mut bg = load_background(&want)?;
-            let cut = match &mask {
-                Some(k) => paint::cut_source(&bg.pixmap, &k.0).unwrap_or_else(|e| {
-                    tracing::warn!("depth cut-out: {e}");
-                    None
-                }),
-                None => None,
-            }
-            .zip(mask);
             // Without them the change plays on the planes.
             let prepared = prep.and_then(|p| prepare(&mut bg, p).map(Box::new).map_err(|e| tracing::warn!("wallpaper transition: {e}")).ok());
-            Ok((bg, cut, prepared))
+            Ok((bg, prepared))
         })();
         let _ = tx.send(Job::Loaded { out, serial, want, result });
         waker.wake();
     };
     if let Err(err) = std::thread::Builder::new().name("mandara-wp-load".into()).spawn(job) {
         tracing::warn!("wallpaper loader: {err}");
-    }
-}
-
-fn spawn_cut(out: u32, want: Want, key: CutKey, tx: mpsc::Sender<Job>, waker: Arc<Waker>) {
-    let job = move || {
-        let result = load_background(&want).and_then(|bg| paint::cut_source(&bg.pixmap, &key.0));
-        let _ = tx.send(Job::Cut { out, want, key, result });
-        waker.wake();
-    };
-    if let Err(err) = std::thread::Builder::new().name("mandara-wp-cut".into()).spawn(job) {
-        tracing::warn!("depth cut-out loader: {err}");
     }
 }
 
@@ -2051,7 +1893,7 @@ fn settle_pending(
 ) -> anyhow::Result<()> {
     let Some(p) = out.pending.take() else { return Ok(()) };
     let _ = events.send_blocking(Event::OverlayCancel(out.id, p.serial));
-    show(host, out, p.want, p.bg, p.cut, scene, alpha, cx, Plan::Cut, events, backdrop, backdrop_pending)
+    show(host, out, p.want, p.bg, scene, alpha, cx, Plan::Cut, events, backdrop, backdrop_pending)
 }
 
 /// Puts a freshly loaded wallpaper on screen (starting its transition).
@@ -2061,7 +1903,6 @@ fn show(
     out: &mut Out,
     want: Want,
     bg: paint::Background,
-    cut: Option<(CutSource, CutKey)>,
     scene: &Scene,
     alpha: bool,
     cx: &mut BakeCx<'_>,
@@ -2077,7 +1918,7 @@ fn show(
     // get its own pixels back right now, its plane still holds a baked
     // desktop that must not become the outgoing one: cut to the new one.
     let mut cut_in = false;
-    if out.trans.is_some() && !finish_transition(host, out, alpha)? {
+    if out.trans.is_some() && !finish_transition(host, out)? {
         out.trans = None;
         cut_in = true;
     }
@@ -2097,35 +1938,26 @@ fn show(
         Plan::Cut => (WallpaperTransition::None, None, WallpaperTransition::None),
         Plan::Fade => (WallpaperTransition::Fade, None, WallpaperTransition::Fade),
     };
-    let mut cut = cut;
     if let Some(prepared) = prepared {
-        // The incoming slot as it will be, for baking its desktop; its
-        // subject comes back out of it afterwards.
-        let shared = cut.map(|(c, k)| (Arc::new(c), k));
-        let slot = Slot { want: want.clone(), tone: bg.tone.clone(), cut: shared.as_ref().map(|(c, _)| c.clone()), cut_key: shared.as_ref().map(|(_, k)| k.clone()), cut_fade: CutFade::Shown, cut_loading: None, cut_refresh: false };
+        // The incoming slot as it will be, for baking its desktop.
+        let slot = Slot { want: want.clone(), tone: bg.tone.clone() };
         let request = overlay_request(host, out, &slot, &bg, *prepared, wanted, scene, cx);
         drop(slot);
-        cut = shared.and_then(|(c, k)| Arc::try_unwrap(c).ok().map(|c| (c, k)));
         let serial = out.serial;
         let deadline = Instant::now() + Duration::from_millis(scene.wallpaper.crossfade_ms.max(MIN_TRANSITION_MS)) + PENDING_SLACK;
         if let Some(req) = request
             && events.send_blocking(Event::Overlay(Box::new(req))).is_ok()
         {
-            out.pending = Some(Pending { serial, want, bg, cut, deadline });
+            out.pending = Some(Pending { serial, want, bg, deadline });
             return Ok(());
         }
     }
     let instant = want.live || out.current().is_some_and(|s| s.want.live) || cut_in || first || size_changed || kind == WallpaperTransition::None || (kind == WallpaperTransition::Fade && !alpha) || (kind != WallpaperTransition::Fade && !host.supports_viewport());
     let animated = !instant && incoming != from;
     host.hide(id, WALLPAPER[incoming]);
-    host.hide(id, CUT[incoming]);
     host.set_view(id, WALLPAPER[incoming], None);
     host.set_alpha(id, WALLPAPER[incoming], 1.0);
-    let (cut, cut_key) = match cut {
-        Some((c, k)) => (Some(Arc::new(c)), Some(k)),
-        None => (None, None),
-    };
-    let slot = Slot { want: want.clone(), tone: bg.tone, cut, cut_key, cut_fade: CutFade::Shown, cut_loading: None, cut_refresh: false };
+    let slot = Slot { want: want.clone(), tone: bg.tone };
     let pixmap = bg.pixmap;
     // Live scenes sit on Background under a transparent canvas; an opaque
     // root would cover them. Otherwise the root carries the wallpaper for
@@ -2157,13 +1989,11 @@ fn show(
     let raw = baked.is_some().then_some(pixmap);
     out.slots[incoming] = Some(slot);
     out.cur = incoming;
-    out.painted.cut[incoming] = None;
     if !animated {
         out.trans = None;
         host.hide(id, video::FILL_PLANE);
         if incoming != from {
             host.hide(id, WALLPAPER[from]);
-            host.hide(id, CUT[from]);
             out.slots[from] = None;
         }
     } else {
@@ -2173,7 +2003,7 @@ fn show(
             WallpaperTransition::Fade => host.set_alpha(id, WALLPAPER[incoming], 0.0),
             _ => host.set_view(id, WALLPAPER[incoming], Some(reveal(kind, 0.0, geom, scene.rtl))),
         }
-        out.trans = Some(Trans { from, kind, start: Instant::now(), dur, rtl: scene.rtl, raw, baked_cut: baked == Some(true) });
+        out.trans = Some(Trans { from, kind, start: Instant::now(), dur, rtl: scene.rtl, raw });
     }
     Ok(())
 }
@@ -2186,7 +2016,7 @@ fn hyprland_opaque_root() -> Option<[u8; 4]> {
 }
 
 /// The transition surface's request for a change on `out` to `slot`
-/// (`bg`, its subject in `slot`): the outgoing and incoming desktops baked
+/// (with `bg`): the outgoing and incoming desktops baked
 /// whole, as the planes show them, plus the look. `None` without an
 /// output geometry.
 #[allow(clippy::too_many_arguments)]
@@ -2195,11 +2025,11 @@ fn overlay_request(host: &Host, out: &Out, slot: &Slot, bg: &paint::Background, 
     let geom = out.geom?;
     let (w, h) = geom.physical;
     let old_slot = out.current()?;
-    // The outgoing desktop: its wallpaper decoded again and its live planes
-    // (with its subject cut out again: the planes released those pixels).
-    let Prepared { old, old_cut, aux, subject } = prepared;
+    // The outgoing desktop: its wallpaper decoded again and its live
+    // planes.
+    let Prepared { old, aux } = prepared;
     let mut from = old.pixmap.take();
-    let old_slot = Slot { want: old_slot.want.clone(), tone: old_slot.tone.clone(), cut: old_cut.map(Arc::new).or_else(|| old_slot.cut.clone()), cut_key: old_slot.cut_key.clone(), cut_fade: CutFade::Shown, cut_loading: None, cut_refresh: false };
+    let old_slot = Slot { want: old_slot.want.clone(), tone: old_slot.tone.clone() };
     if let Some(mut pm) = tiny_skia::PixmapMut::from_bytes(&mut from, w, h) {
         bake(&mut pm, out, &old_slot, scene, cx);
     }
@@ -2224,7 +2054,7 @@ fn overlay_request(host: &Host, out: &Out, slot: &Slot, bg: &paint::Background, 
         accent: scene.primary,
         dominant: dominant(&slot.tone),
         sketch: scene.wallpaper.sketch.clone(),
-        subject,
+        subject: false,
     };
     Some(overlay::Request {
         out: out.id,
@@ -2241,7 +2071,7 @@ fn overlay_request(host: &Host, out: &Out, slot: &Slot, bg: &paint::Background, 
 /// its own pixels painted back over the baked desktop (the live planes
 /// switch to it in the same commit). `false` while no buffer is free for
 /// that: the transition stays, at its end, for the next frame to finish.
-fn finish_transition(host: &mut Host, out: &mut Out, alpha: bool) -> anyhow::Result<bool> {
+fn finish_transition(host: &mut Host, out: &mut Out) -> anyhow::Result<bool> {
     let id = out.id;
     let Some(t) = out.trans.as_ref() else { return Ok(true) };
     // A plane of another size is replaced by the reload that size change
@@ -2258,21 +2088,8 @@ fn finish_transition(host: &mut Host, out: &mut Out, alpha: bool) -> anyhow::Res
     host.hide(id, video::FILL_PLANE);
     if t.from != out.cur {
         host.hide(id, WALLPAPER[t.from]);
-        host.hide(id, CUT[t.from]);
         out.slots[t.from] = None;
-        out.painted.cut[t.from] = None;
     }
-    // A subject cut out after the desktop was baked was not on screen:
-    // it fades in now, as one arriving at rest does.
-    if !t.baked_cut
-        && alpha
-        && let Some(slot) = out.slots[out.cur].as_mut()
-        && slot.cut.is_some()
-        && !matches!(slot.cut_fade, CutFade::Out(_))
-    {
-        slot.cut_fade = CutFade::In(Instant::now());
-    }
-    out.painted.cut[out.cur] = None;
     Ok(true)
 }
 
@@ -2309,12 +2126,11 @@ fn reveal(kind: WallpaperTransition, e: f32, g: Geom, rtl: bool) -> View {
 }
 
 /// Lays out and paints the clock layer (only the planes whose content
-/// changed) and the depth cut-out over it, for the live slot
-/// ([`Out::live_slot`]).
+/// changed) for the live slot ([`Out::live_slot`]).
 ///
 /// Widgets-tab items need only the output's geometry: they paint even when
 /// the wallpaper slot is not ready yet (still loading, failed, or no image
-/// at all). The depth clock and subject cut-out still wait for a slot.
+/// at all). The classic clock still waits for a slot.
 fn decor(host: &mut Host, out: &mut Out, scene: &Scene, text: &mut TextPainter, viewport: bool) -> anyhow::Result<()> {
     let id = out.id;
     let cfg = &scene.wallpaper;
@@ -2332,7 +2148,7 @@ fn decor(host: &mut Host, out: &mut Out, scene: &Scene, text: &mut TextPainter, 
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     let slot_ready = out.slots[live].is_some();
     let legacy = if clock_shows_here(scene, &names) && slot_ready {
-        depth_clock(host, out, scene, text, viewport, geom)?
+        clock_planes(host, out, scene, text, viewport, geom)?
     } else {
         if out.painted.geo.is_some() || out.painted.digits.is_some() || out.painted.halo.is_some() || out.painted.pill.is_some() {
             for p in [RING, HALO, DIGITS, PILL] {
@@ -2347,78 +2163,19 @@ fn decor(host: &mut Host, out: &mut Out, scene: &Scene, text: &mut TextPainter, 
         None
     };
 
-    // Desktop widgets: their planes, and where the subject must cover them.
-    // Run with an empty list too: the planes of widgets that went away (or
-    // were switched off) are removed there, not just forgotten. Tone and
-    // subject come from the slot when it exists; without one, auto ink
-    // falls back to the theme primary (#268).
+    // Desktop widgets: their planes. Run with an empty list too: the
+    // planes of widgets that went away (or were switched off) are removed
+    // there, not just forgotten. Tone comes from the slot when it exists;
+    // without one, auto ink falls back to the theme primary (#268).
     let layers = {
         let slot = out.slots[live].as_ref();
         let tone = slot.map(|s| &s.tone);
-        let subject = slot.and_then(|s| s.cut.as_deref()).map(|c| &c.map);
         let wallpaper_key = key(slot.map(|s| &s.want.path));
-        let o = output_cx(out, scene, geom, &names, tone, subject);
+        let o = output_cx(out, scene, geom, &names, tone);
         widgets::step_static(host, &mut out.widgets, &o, &scene.widgets, text, chrono::Local::now(), wallpaper_key)?
     };
 
-    // Layer 3: the live slot's subject over the clock layer and the widgets
-    // behind it. The other slot has no plane: during a transition it is
-    // the incoming one, baked into its wallpaper plane.
-    let clock = legacy.as_ref().map(|(geo, _)| geo);
-    let cut_now = out.slots[live].as_ref().and_then(|s| s.cut.as_deref());
-    // While editing, the subject covers all it can at once: a widget
-    // dragged behind it then never makes it cut a larger area again (that
-    // repaint cost most of each drag step at 4K). Drawing the subject over
-    // the wallpaper it comes from changes no pixel.
-    let reach = match cut_now {
-        Some(c) if scene.editing && !layers.behind.is_empty() => layers.reach.union(&c.rect),
-        _ => layers.reach,
-    };
-    let plan = subject_plan(clock, cfg, cut_now, reach, geom);
-    let release = RELEASE_CUT_PIXELS && !scene.editing;
-    for (s, &plane) in CUT.iter().enumerate() {
-        let shown = if s == live { out.slots[s].as_ref().and_then(|slot| slot.cut.clone()) } else { None };
-        let Some(cut) = shown else {
-            host.hide(id, plane);
-            out.painted.cut[s] = None;
-            continue;
-        };
-        let (rect, limit) = (plan.rect, plan.limit);
-        if rect.is_empty() || limit <= 0.0 {
-            host.hide(id, plane);
-            out.painted.cut[s] = None;
-            // Nothing on this layer sits under the subject: don't keep its
-            // pixels (a 4K subject is ~14 MiB); a later overlap cuts it again.
-            if release && cut.pixmap.is_some() && let Some(slot) = out.slots[s].as_mut() {
-                slot.cut = Some(Arc::new(cut.released()));
-            }
-            continue;
-        }
-        let k = out.slots[s].as_ref().map(|slot| key((rect, limit, &slot.want, &slot.cut_key)));
-        if out.painted.cut[s] == k {
-            // Kept through edit mode: freed on the first pass after it.
-            if release && cut.pixmap.is_some() && let Some(slot) = out.slots[s].as_mut() {
-                slot.cut = Some(Arc::new(cut.released()));
-            }
-            continue;
-        }
-        if cut.pixmap.is_none() {
-            // Released after the last paint: the loop re-cuts it (the
-            // plane keeps its previous pixels meanwhile).
-            if let Some(slot) = out.slots[s].as_mut() {
-                slot.cut_refresh = true;
-            }
-            continue;
-        }
-        if host.paint(id, plane, Place::Rect(rect), None, false, true, |pm| paint::paint_cut(pm, &cut, rect, limit))? {
-            out.painted.cut[s] = k;
-            if release && let Some(slot) = out.slots[s].as_mut() {
-                slot.cut = Some(Arc::new(cut.released()));
-            }
-        }
-    }
-
-    let order = stack_order(out.trans.as_ref().map(|t| t.from), out.cur, plan.pill_on_top, &layers.behind, &layers.front);
+    let order = stack_order(out.trans.as_ref().map(|t| t.from), out.cur, &layers.front);
     if out.painted.order != order {
         host.set_order(id, &order);
         out.painted.order = order;
@@ -2436,15 +2193,13 @@ fn decor(host: &mut Host, out: &mut Out, scene: &Scene, text: &mut TextPainter, 
     Ok(())
 }
 
-/// Whether the depth clock shows on the output known by `names`.
+/// Whether the classic clock shows on the output known by `names`.
 fn clock_shows_here(scene: &Scene, names: &[&str]) -> bool {
-    scene.wallpaper.desktop_clock && (scene.depth_clock_displays.is_empty() || scene.depth_clock_displays.iter().any(|d| names.iter().any(|n| n.eq_ignore_ascii_case(d))))
+    scene.wallpaper.desktop_clock && (scene.clock_displays.is_empty() || scene.clock_displays.iter().any(|d| names.iter().any(|n| n.eq_ignore_ascii_case(d))))
 }
 
-/// The output as the desktop widgets see it, over the wallpaper `tone`
-/// with the subject `subject`.
-fn output_cx<'a>(out: &Out, scene: &'a Scene, geom: Geom, names: &'a [&'a str], tone: Option<&'a RgbImage>, subject: Option<&'a image::GrayImage>) -> widgets::OutputCx<'a> {
-    let cfg = &scene.wallpaper;
+/// The output as the desktop widgets see it, over the wallpaper `tone`.
+fn output_cx<'a>(out: &Out, scene: &'a Scene, geom: Geom, names: &'a [&'a str], tone: Option<&'a RgbImage>) -> widgets::OutputCx<'a> {
     widgets::OutputCx {
         id: out.id,
         names,
@@ -2454,59 +2209,22 @@ fn output_cx<'a>(out: &Out, scene: &'a Scene, geom: Geom, names: &'a [&'a str], 
         tone,
         primary: scene.primary,
         fonts: &scene.fonts,
-        depth: cfg.depth_effect && cfg.fill == WallpaperFill::Cover,
-        subject,
         safe: scene.safe_for(&out.aliases).scaled(geom.scale120 as f32 / mandara_core::shm_canvas::SCALE_DENOMINATOR as f32),
     }
 }
 
-/// How a depth subject goes over the clock layer.
-#[derive(Copy, Clone, Debug, PartialEq)]
-struct SubjectPlan {
-    /// The date pill rises above the subject (it would be hidden).
-    pill_on_top: bool,
-    /// The subject plane (physical px; empty = no plane).
-    rect: Rect,
-    /// Its opacity: a subject may overlap the clock, never swallow it.
-    limit: f32,
-}
-
-/// The subject plane for `cut` over the clock `clock` (when it shows here)
-/// and widgets behind the subject reaching `widgets_reach`.
-fn subject_plan(clock: Option<&DecorGeometry>, cfg: &WallpaperConfig, cut: Option<&CutSource>, widgets_reach: Rect, geom: Geom) -> SubjectPlan {
-    let Some(cut) = cut else { return SubjectPlan { pill_on_top: false, rect: Rect::default(), limit: 0.0 } };
-    let limit = match clock {
-        Some(geo) => crate::depth::overlap_alpha(crate::depth::coverage(&cut.map, geo.digits_fraction(cfg.clock_style))),
-        // Widgets alone: the subject is drawn in full.
-        None => 1.0,
-    };
-    let pill_on_top = clock.is_some_and(|geo| geo.pill.is_some() && crate::depth::coverage(&cut.map, geo.pill_fraction()) * limit > PILL_LIFT);
-    let reach = clock.map(|geo| geo.reach(!pill_on_top, cfg.audio_ring)).unwrap_or_default().union(&widgets_reach);
-    let output = Rect::new(0, 0, geom.physical.0, geom.physical.1);
-    SubjectPlan { pill_on_top, rect: snap(reach.intersect(&cut.rect), geom.scale120).intersect(&output), limit }
-}
-
 /// Plane stacking, bottom to top. At rest: the wallpaper, audio ring, halo,
-/// digits, the date pill (below the subject unless lifted), widgets behind
-/// the subject, the subject, widgets in front. During a transition from
-/// slot `from` that is the outgoing desktop, and the incoming wallpaper
-/// plane (the whole incoming desktop baked in, [`bake`]) goes over it all.
-fn stack_order(from: Option<usize>, cur: usize, pill_on_top: bool, behind: &[usize], front: &[usize]) -> Vec<usize> {
+/// digits, the date pill, then the widgets. During a transition from slot
+/// `from` that is the outgoing desktop, and the incoming wallpaper plane
+/// (the whole incoming desktop baked in, [`bake`]) goes over it all.
+fn stack_order(from: Option<usize>, cur: usize, front: &[usize]) -> Vec<usize> {
     let live = from.unwrap_or(cur);
-    let mut order = vec![WALLPAPER[1 - live], WALLPAPER[live], RING, HALO, DIGITS];
+    let mut order = vec![WALLPAPER[1 - live], WALLPAPER[live], RING, HALO, DIGITS, PILL];
     if from.is_some() {
         // The incoming plane goes on top instead.
         order.remove(0);
     }
     order.insert(0, video::FILL_PLANE);
-    if !pill_on_top {
-        order.push(PILL);
-    }
-    order.extend(behind);
-    order.extend([CUT[1 - live], CUT[live]]);
-    if pill_on_top {
-        order.push(PILL);
-    }
     order.extend(front);
     if from.is_some() {
         order.push(WALLPAPER[1 - live]);
@@ -2514,7 +2232,7 @@ fn stack_order(from: Option<usize>, cur: usize, pill_on_top: bool, behind: &[usi
     order
 }
 
-/// The depth clock's layout and ink over a wallpaper.
+/// The classic clock's layout and ink over a wallpaper.
 struct ClockFrame {
     geo: DecorGeometry,
     ink: desktop::Ink,
@@ -2536,7 +2254,7 @@ impl ClockFrame {
         let ink = desktop::ink_for(Some(tone), scene.primary);
         let digits = |s: &String| crate::widgets::clock::western_numerals(s);
         let lines: Vec<String> = desktop::clock_lines(&chrono::Local::now().naive_local(), cfg.clock_style, scene.h24).iter().map(digits).collect();
-        let fonts = FontNames { display: scene.depth.family.clone().unwrap_or_else(|| scene.fonts.display.clone()), ..scene.fonts.clone() };
+        let fonts = FontNames { display: scene.clock_look.family.clone().unwrap_or_else(|| scene.fonts.display.clone()), ..scene.fonts.clone() };
         let input = DecorInput { logical: (lw, lh), scale120: geom.scale120, cfg, lines: &lines, date: scene.date.as_ref(), ink, fonts: &fonts, safe };
         let geo = DecorGeometry::new(&input, text);
         Self { geo, ink, lines, safe, fonts }
@@ -2548,9 +2266,9 @@ impl ClockFrame {
     }
 }
 
-/// The depth clock's planes (glow, digits, date pill); returns its
-/// geometry and ink for the subject and the audio ring.
-fn depth_clock(host: &mut Host, out: &mut Out, scene: &Scene, text: &mut TextPainter, viewport: bool, geom: Geom) -> anyhow::Result<Option<(DecorGeometry, desktop::Ink)>> {
+/// The classic clock's planes (glow, digits, date pill); returns its
+/// geometry and ink for the audio ring.
+fn clock_planes(host: &mut Host, out: &mut Out, scene: &Scene, text: &mut TextPainter, viewport: bool, geom: Geom) -> anyhow::Result<Option<(DecorGeometry, desktop::Ink)>> {
     let id = out.id;
     let cfg = &scene.wallpaper;
     let Some(slot) = out.slots[out.live_slot()].as_ref() else { return Ok(None) };
@@ -2585,13 +2303,11 @@ fn depth_clock(host: &mut Host, out: &mut Out, scene: &Scene, text: &mut TextPai
 }
 
 /// Paints, over `slot`'s wallpaper already in `pm`, everything the live
-/// planes would show for it — audio ring, halo, digits, date pill, widgets
-/// behind the subject, the subject, a lifted pill, widgets in front — with
-/// the painters and decisions of [`decor`], composed as the compositor
-/// stacks those planes ([`paint::compose`]). Run once when a transition
-/// starts; `None` when there is nothing to draw, else whether the subject
-/// was drawn.
-fn bake(pm: &mut tiny_skia::PixmapMut<'_>, out: &Out, slot: &Slot, scene: &Scene, cx: &mut BakeCx<'_>) -> Option<bool> {
+/// planes would show for it — audio ring, halo, digits, date pill and
+/// the widgets — with the painters and decisions of [`decor`], composed
+/// as the compositor stacks those planes ([`paint::compose`]). Run once
+/// when a transition starts; `None` when there is nothing to draw.
+fn bake(pm: &mut tiny_skia::PixmapMut<'_>, out: &Out, slot: &Slot, scene: &Scene, cx: &mut BakeCx<'_>) -> Option<()> {
     let geom = out.geom?;
     let cfg = &scene.wallpaper;
     let has_widgets = !scene.widgets.items.is_empty();
@@ -2600,16 +2316,13 @@ fn bake(pm: &mut tiny_skia::PixmapMut<'_>, out: &Out, slot: &Slot, scene: &Scene
     }
     let names: Vec<&str> = out.aliases.iter().map(String::as_str).collect();
     let clock = clock_shows_here(scene, &names).then(|| ClockFrame::new(scene, &out.aliases, geom, &slot.tone, cx.text));
-    let cut = slot.cut.as_deref();
-    let o = output_cx(out, scene, geom, &names, Some(&slot.tone), cut.map(|c| &c.map));
+    let o = output_cx(out, scene, geom, &names, Some(&slot.tone));
     let now = chrono::Local::now();
     let layer = |r: Rect, paint: &mut dyn FnMut(&mut tiny_skia::PixmapMut<'_>)| {
         let mut plane = tiny_skia::Pixmap::new(r.w.max(1), r.h.max(1))?;
         paint(&mut plane.as_mut());
         Some(plane)
     };
-    let plan_pill = subject_plan(clock.as_ref().map(|c| &c.geo), cfg, cut, Rect::default(), geom).pill_on_top;
-    let mut pill = None;
     if let Some(frame) = &clock {
         let (geo, ink, input) = (&frame.geo, frame.ink, frame.input(scene, geom));
         let text = &mut *cx.text;
@@ -2625,37 +2338,24 @@ fn bake(pm: &mut tiny_skia::PixmapMut<'_>, out: &Out, slot: &Slot, scene: &Scene
         if !geo.digits.is_empty() && let Some(p) = layer(geo.digits, &mut |p| paint::paint_digits(p, text, geo, &input)) {
             paint::compose(pm, &p, geo.digits, 1.0);
         }
-        pill = geo.pill.and_then(|r| layer(r, &mut |p| paint::paint_pill(p, text, geo, &input)).map(|p| (p, r)));
-    }
-    if !plan_pill && let Some((p, r)) = &pill {
-        paint::compose(pm, p, *r, 1.0);
-    }
-    let behind = if has_widgets { widgets::compose_side(pm, &o, &scene.widgets, cx.text, &now, true) } else { Rect::default() };
-    let plan = subject_plan(clock.as_ref().map(|c| &c.geo), cfg, cut, behind, geom);
-    let mut drew_cut = false;
-    if let Some(c) = cut.filter(|c| c.pixmap.is_some())
-        && !plan.rect.is_empty()
-        && plan.limit > 0.0
-        && let Some(p) = layer(plan.rect, &mut |p| paint::paint_cut(p, c, plan.rect, plan.limit))
-    {
-        paint::compose(pm, &p, plan.rect, 1.0);
-        drew_cut = true;
-    }
-    if plan_pill && let Some((p, r)) = &pill {
-        paint::compose(pm, p, *r, 1.0);
+        if let Some(r) = geo.pill
+            && let Some(p) = layer(r, &mut |p| paint::paint_pill(p, text, geo, &input))
+        {
+            paint::compose(pm, &p, r, 1.0);
+        }
     }
     if has_widgets {
-        widgets::compose_side(pm, &o, &scene.widgets, cx.text, &now, false);
+        widgets::compose_all(pm, &o, &scene.widgets, cx.text, &now);
     }
-    Some(drew_cut)
+    Some(())
 }
 
 fn hide_decor(host: &mut Host, out: &mut Out) {
-    for p in [RING, HALO, DIGITS, PILL].into_iter().chain(CUT) {
+    for p in [RING, HALO, DIGITS, PILL] {
         host.hide(out.id, p);
     }
     out.widgets.remove_all(host, out.id);
-    let order = stack_order(out.trans.as_ref().map(|transition| transition.from), out.cur, false, &[], &[]);
+    let order = stack_order(out.trans.as_ref().map(|transition| transition.from), out.cur, &[]);
     if out.painted.order != order {
         host.set_order(out.id, &order);
         out.painted.order = order;
@@ -2664,44 +2364,10 @@ fn hide_decor(host: &mut Host, out: &mut Out) {
     out.painted = Painted { order, ..Painted::default() };
 }
 
-/// Alpha multipliers of the subject planes: their own fade in / out (a
-/// wallpaper transition never fades them: the outgoing desktop stays whole
-/// under the incoming one, [`stack_order`]).
-fn apply_alphas(host: &mut Host, out: &mut Out, alpha: bool, now: Instant) {
-    let id = out.id;
-    for (s, &plane) in CUT.iter().enumerate() {
-        let Some(slot) = out.slots[s].as_mut() else { continue };
-        let fade = match slot.cut_fade {
-            CutFade::Shown => 1.0,
-            CutFade::In(t0) => {
-                let f = now.saturating_duration_since(t0).as_secs_f32() / CUTOUT_FADE.as_secs_f32();
-                if f >= 1.0 {
-                    slot.cut_fade = CutFade::Shown;
-                }
-                smoothstep(f)
-            }
-            CutFade::Out(t0) => {
-                let f = now.saturating_duration_since(t0).as_secs_f32() / CUTOUT_EXIT_FADE.as_secs_f32();
-                if f >= 1.0 {
-                    slot.cut = None;
-                    slot.cut_fade = CutFade::Shown;
-                    host.hide(id, plane);
-                    out.painted.cut[s] = None;
-                    continue;
-                }
-                1.0 - smoothstep(f)
-            }
-        };
-        if alpha {
-            host.set_alpha(id, plane, fade);
-        }
-    }
-}
-
 // ── Offscreen preview (same painters) ────────────────────────────────────
 
 /// Composes exactly what the live canvas shows for `input` (wallpaper,
-/// halo, digits, pill, depth subject; no audio ring) into a PNG.
+/// halo, digits, pill; no audio ring) into a PNG.
 pub fn render_preview(input: &desktop::PreviewInput) -> Result<serde_json::Value, String> {
     let (pw, ph) = input.size;
     let scale120 = ((input.scale.max(0.25)) * mandara_core::shm_canvas::SCALE_DENOMINATOR as f32).round() as u32;
@@ -2714,31 +2380,11 @@ pub fn render_preview(input: &desktop::PreviewInput) -> Result<serde_json::Value
     let fonts = FontNames::from(&input.fonts);
     let mut info = serde_json::json!({ "path": input.out, "size": [pw, ph], "scale": scale, "clock": input.lines, "renderer": "software" });
     let ws = &input.widgets;
-    let behind_widgets = ws.any_behind();
     let mut text = TextPainter::new();
     text.set_arabic_font(&fonts.arabic);
-    let depth = cfg.depth_effect && cfg.fill == WallpaperFill::Cover;
-    let mask = if cfg.desktop_clock || behind_widgets {
-        crate::depth::resolve(&input.wallpaper, if depth { crate::depth::Request::of(cfg) } else { None }, false)
-    } else {
-        Err("no clock or widget behind the subject".to_string())
-    };
-    let cut = match &mask {
-        Ok(r) => paint::cut_source(&bg.pixmap, &r.path)?,
-        Err(_) => None,
-    };
     let now = chrono::Local::now();
     let names: [&str; 0] = [];
-    let o = widgets::OutputCx { id: 0, names: &names, logical: (lw, lh), physical: (pw, ph), scale120, tone: Some(&bg.tone), primary: input.primary, fonts: &fonts, depth, subject: None, safe: Insets::default() };
-    let compose_widgets = |canvas: &mut tiny_skia::Pixmap, text: &mut TextPainter, behind: bool| {
-        for w in ws.items.iter().filter(|w| (w.place.depth == mandara_config::desktop_widgets::Depth::Behind && depth) == behind) {
-            widgets::compose(&mut canvas.as_mut(), w, &o, ws, text, &now);
-        }
-    };
-    let mut limit = 1.0;
-    let mut pill_on_top = false;
-    let mut pill = None;
-    let mut reach = None;
+    let o = widgets::OutputCx { id: 0, names: &names, logical: (lw, lh), physical: (pw, ph), scale120, tone: Some(&bg.tone), primary: input.primary, fonts: &fonts, safe: Insets::default() };
     if cfg.desktop_clock {
         let l = desktop::layout(lw, lh, cfg);
         let tone = desktop::region_tone(&bg.tone, (l.center.0 / lw, l.center.1 / lh), (l.size * TONE_HALF_W_EM / lw, l.block_h * TONE_HALF_H_BLOCK / lh));
@@ -2753,32 +2399,11 @@ pub fn render_preview(input: &desktop::PreviewInput) -> Result<serde_json::Value
         let mut digits = plane(geo.digits.w, geo.digits.h)?;
         paint::paint_digits(&mut digits.as_mut(), &mut text, &geo, &dinput);
         paint::compose(&mut canvas.as_mut(), &digits, geo.digits, 1.0);
-        pill = match geo.pill {
-            Some(r) => {
-                let mut pm = plane(r.w, r.h)?;
-                paint::paint_pill(&mut pm.as_mut(), &mut text, &geo, &dinput);
-                Some((pm, r))
-            }
-            None => None,
-        };
-        // Same decisions as the live canvas: the subject may overlap the
-        // clock but never swallow it; the pill rises above a subject that
-        // would hide it.
-        limit = cut.as_ref().map(|c| crate::depth::overlap_alpha(crate::depth::coverage(&c.map, geo.digits_fraction(cfg.clock_style)))).unwrap_or(0.0);
-        let pill_cover = match (&cut, geo.pill) {
-            (Some(c), Some(_)) => crate::depth::coverage(&c.map, geo.pill_fraction()),
-            _ => 0.0,
-        };
-        pill_on_top = pill_cover * limit > PILL_LIFT;
-        if !pill_on_top && let Some((pm, r)) = &pill {
-            paint::compose(&mut canvas.as_mut(), pm, *r, 1.0);
+        if let Some(r) = geo.pill {
+            let mut pm = plane(r.w, r.h)?;
+            paint::paint_pill(&mut pm.as_mut(), &mut text, &geo, &dinput);
+            paint::compose(&mut canvas.as_mut(), &pm, r, 1.0);
         }
-        reach = Some(geo.reach(!pill_on_top, cfg.audio_ring));
-        let mask_info = match &mask {
-            Ok(r) => serde_json::json!({ "mask": r.path, "source": r.source, "detail": r.detail, "drawn": limit, "pill_coverage": pill_cover, "pill_on_top": pill_on_top }),
-            Err(e) => serde_json::json!({ "mask": null, "reason": e }),
-        };
-        info["depth"] = mask_info;
         info["ink"] = serde_json::json!(if ink.light { "light" } else { "dark" });
         info["planes"] = serde_json::json!({
             "halo": [geo.halo.x, geo.halo.y, geo.halo.w, geo.halo.h, geo.halo_buffer.0, geo.halo_buffer.1],
@@ -2787,24 +2412,7 @@ pub fn render_preview(input: &desktop::PreviewInput) -> Result<serde_json::Value
             "ring": [geo.ring.x, geo.ring.y, geo.ring.w, geo.ring.h],
         });
     }
-    compose_widgets(&mut canvas, &mut text, true);
-    // The subject over the clock layer (all of it when widgets sit behind:
-    // where nothing is under it, it repeats the wallpaper's own pixels).
-    if let Some(c) = &cut {
-        let full = Rect::new(0, 0, pw, ph);
-        let area = if behind_widgets { full } else { reach.unwrap_or_default() };
-        let rect = snap(area.intersect(&c.rect), scale120).intersect(&full);
-        if !rect.is_empty() && limit > 0.0 {
-            let mut pm = tiny_skia::Pixmap::new(rect.w.max(1), rect.h.max(1)).ok_or("bad plane size")?;
-            paint::paint_cut(&mut pm.as_mut(), c, rect, limit);
-            paint::compose(&mut canvas.as_mut(), &pm, rect, 1.0);
-            info["cut_plane"] = serde_json::json!([rect.x, rect.y, rect.w, rect.h]);
-        }
-    }
-    if pill_on_top && let Some((pm, r)) = &pill {
-        paint::compose(&mut canvas.as_mut(), pm, *r, 1.0);
-    }
-    compose_widgets(&mut canvas, &mut text, false);
+    widgets::compose_all(&mut canvas.as_mut(), &o, ws, &mut text, &now);
     info["widgets"] = serde_json::json!(ws.items.iter().map(|w| w.id.clone()).collect::<Vec<_>>());
     // Straight alpha for PNG (the canvas is opaque).
     let out = image::RgbaImage::from_raw(pw, ph, canvas.take()).ok_or("bad output")?;
@@ -2864,8 +2472,8 @@ mod tests {
     /// Largest deviation from the exact blend allowed (8-bit rounding of the
     /// compositor's over operator, twice).
     const BLEND_TOLERANCE: u8 = 2;
-    /// What the old stacking (subjects faded with the transition over a
-    /// shared clock layer) got wrong by, at least, in these scenes.
+    /// What stacking the incoming clock layer unfaded over both
+    /// wallpapers got wrong by, at least, in these scenes.
     const OLD_STACK_ERROR: u8 = 20;
     /// Mid-fade progress values checked.
     const PROGRESS: [f32; 3] = [0.25, 0.5, 0.75];
@@ -2894,35 +2502,24 @@ mod tests {
         pm
     }
 
-    /// One desktop: wallpaper, clock layer (in its ink) and depth subject.
+    /// One desktop: wallpaper and clock layer (in its ink).
     struct Desk {
         wallpaper: tiny_skia::Pixmap,
         halo: tiny_skia::Pixmap,
         digits: tiny_skia::Pixmap,
-        /// The subject plane and where it goes.
-        cut: Option<(tiny_skia::Pixmap, Rect)>,
     }
 
     impl Desk {
-        fn new(wallpaper: tiny_skia::Pixmap, ink: [u8; 3], mask: Option<image::GrayImage>, limit: f32) -> Self {
+        fn new(wallpaper: tiny_skia::Pixmap, ink: [u8; 3]) -> Self {
             let (hw, hh) = (HALO_RECT.w as f32 / 2.0, HALO_RECT.h as f32 / 2.0);
             let halo = plane(HALO_RECT, ink, |x, y| 0.55 * (1.0 - ((x as f32 - hw) / hw).powi(2) - ((y as f32 - hh) / hh).powi(2)));
             let digits = plane(DIGITS_RECT, ink, |x, y| if (x / 3 + y / 4) % 2 == 0 { 1.0 } else { 0.0 });
-            let cut = mask.and_then(|m| paint::cut_from_alpha(&wallpaper, &m)).and_then(|c| {
-                // As the live canvas: the subject only where the clock layer reaches.
-                let rect = snap(HALO_RECT.union(&DIGITS_RECT).intersect(&c.rect), SCALE_1X);
-                let mut pm = tiny_skia::Pixmap::new(rect.w, rect.h)?;
-                paint::paint_cut(&mut pm.as_mut(), &c, rect, limit);
-                Some((pm, rect))
-            });
-            Self { wallpaper, halo, digits, cut }
+            Self { wallpaper, halo, digits }
         }
 
         /// The planes over the wallpaper, bottom to top, by plane index.
-        fn layers(&self, slot: usize) -> Vec<(usize, &tiny_skia::Pixmap, Rect)> {
-            let mut l = vec![(HALO, &self.halo, HALO_RECT), (DIGITS, &self.digits, DIGITS_RECT)];
-            l.extend(self.cut.as_ref().map(|(pm, r)| (CUT[slot], pm, *r)));
-            l
+        fn layers(&self) -> Vec<(usize, &tiny_skia::Pixmap, Rect)> {
+            vec![(HALO, &self.halo, HALO_RECT), (DIGITS, &self.digits, DIGITS_RECT)]
         }
 
         /// The desktop alone, composed as the compositor stacks its planes.
@@ -2933,16 +2530,13 @@ mod tests {
         }
 
         /// What a transition paints on the incoming plane ([`bake`]): the
-        /// clock layer and the subject over the wallpaper already there.
+        /// clock layer over the wallpaper already there.
         fn bake(&self, pm: &mut tiny_skia::Pixmap) {
-            for (_, p, r) in self.layers(0) {
+            for (_, p, r) in self.layers() {
                 paint::compose(&mut pm.as_mut(), p, r, 1.0);
             }
         }
     }
-
-    /// Scale 1 (grid step 1).
-    const SCALE_1X: u32 = mandara_core::shm_canvas::SCALE_DENOMINATOR;
 
     /// The compositor: `planes` (index → pixels, place, alpha multiplier)
     /// stacked in `order` over black.
@@ -2980,98 +2574,69 @@ mod tests {
         new.bake(&mut baked);
         let full = Rect::new(0, 0, W, H);
         let mut planes = vec![(WALLPAPER[from], &old.wallpaper, full, 1.0), (WALLPAPER[cur], &baked, full, e)];
-        planes.extend(old.layers(from).into_iter().map(|(i, p, r)| (i, p, r, 1.0)));
-        screen(&stack_order(Some(from), cur, false, &[], &[]), &planes)
+        planes.extend(old.layers().into_iter().map(|(i, p, r)| (i, p, r, 1.0)));
+        screen(&stack_order(Some(from), cur, &[]), &planes)
     }
 
-    /// What the stacking before baking showed: both wallpapers, one clock
-    /// layer (the incoming ink), each subject faded with the transition.
+    /// What stacking without baking showed: both wallpapers faded, with
+    /// the incoming clock layer at full strength over them.
     fn old_mid_fade(old: &Desk, new: &Desk, e: f32) -> tiny_skia::Pixmap {
         let full = Rect::new(0, 0, W, H);
         let mut planes = vec![(WALLPAPER[0], &old.wallpaper, full, 1.0), (WALLPAPER[1], &new.wallpaper, full, e)];
-        planes.extend(new.layers(1).into_iter().filter(|(i, ..)| !CUT.contains(i)).map(|(i, p, r)| (i, p, r, 1.0)));
-        planes.extend(old.cut.as_ref().map(|(p, r)| (CUT[0], p, *r, 1.0 - e)));
-        planes.extend(new.cut.as_ref().map(|(p, r)| (CUT[1], p, *r, e)));
-        screen(&[WALLPAPER[0], WALLPAPER[1], HALO, DIGITS, CUT[0], CUT[1]], &planes)
+        planes.extend(new.layers().into_iter().map(|(i, p, r)| (i, p, r, 1.0)));
+        screen(&[WALLPAPER[0], WALLPAPER[1], HALO, DIGITS], &planes)
     }
 
-    /// A subject filling the lower part, with a feathered top edge.
-    fn dunes() -> image::GrayImage {
-        image::GrayImage::from_fn(W, H, |x, y| image::Luma([((y as f32 - 14.0 - (x as f32 / 6.0).sin() * 3.0) * 60.0).clamp(0.0, 255.0) as u8]))
-    }
-
-    /// A round subject on the left.
-    fn blob() -> image::GrayImage {
-        image::GrayImage::from_fn(W, H, |x, y| image::Luma([((10.0 - ((x as f32 - 16.0).powi(2) + (y as f32 - 14.0).powi(2)).sqrt()) * 50.0).clamp(0.0, 255.0) as u8]))
-    }
-
-    fn desks(old_mask: Option<image::GrayImage>, new_mask: Option<image::GrayImage>) -> (Desk, Desk) {
+    fn desks() -> (Desk, Desk) {
         let violet = wallpaper(|x, y| [60 + x as u8, 40 + y as u8 * 2, 120]);
         let dune = wallpaper(|x, y| [240 - x as u8, 190 - y as u8 * 3, 150 + (x as u8 % 7) * 5]);
         // Light ink on the dark wallpaper, dark ink on the light one.
-        (Desk::new(violet, [245, 240, 255], old_mask, 1.0), Desk::new(dune, [30, 20, 15], new_mask, 0.8))
+        (Desk::new(violet, [245, 240, 255]), Desk::new(dune, [30, 20, 15]))
     }
 
     #[test]
     fn crossfades_blend_the_whole_desktops() {
         let clock = HALO_RECT.union(&DIGITS_RECT);
         let full = Rect::new(0, 0, W, H);
-        for (name, old_mask, new_mask) in [("to a subject", None, Some(dunes())), ("from a subject", Some(dunes()), None), ("subject to subject", Some(blob()), Some(dunes()))] {
-            let (old, new) = desks(old_mask, new_mask);
-            let (a, b) = (old.composite(), new.composite());
-            let mut old_worst = 0;
-            for e in PROGRESS {
-                let got = mid_fade(&old, &new, e);
-                let d = deviation(&got, &a, &b, e, clock);
-                assert!(d <= BLEND_TOLERANCE, "{name} at {e}: the clock area is {d} levels off the blend");
-                assert!(deviation(&got, &a, &b, e, full) <= BLEND_TOLERANCE, "{name} at {e}: the frame is off the blend");
-                old_worst = old_worst.max(deviation(&old_mid_fade(&old, &new, e), &a, &b, e, clock));
-            }
-            // The check catches the rectangle the old stacking showed.
-            assert!(old_worst >= OLD_STACK_ERROR, "{name}: the old stacking was only {old_worst} levels off");
+        let (old, new) = desks();
+        let (a, b) = (old.composite(), new.composite());
+        let mut old_worst = 0;
+        for e in PROGRESS {
+            let got = mid_fade(&old, &new, e);
+            let d = deviation(&got, &a, &b, e, clock);
+            assert!(d <= BLEND_TOLERANCE, "at {e}: the clock area is {d} levels off the blend");
+            assert!(deviation(&got, &a, &b, e, full) <= BLEND_TOLERANCE, "at {e}: the frame is off the blend");
+            old_worst = old_worst.max(deviation(&old_mid_fade(&old, &new, e), &a, &b, e, clock));
         }
+        // The check catches the rectangle the old stacking showed.
+        assert!(old_worst >= OLD_STACK_ERROR, "the old stacking was only {old_worst} levels off");
     }
 
     #[test]
     fn a_transition_ends_on_the_live_desktop() {
         // At the end the incoming plane gets its own pixels back and the live
         // planes show the new desktop: no pop from the baked picture.
-        for new_mask in [Some(dunes()), None] {
-            let (old, new) = desks(Some(blob()), new_mask);
-            let full = Rect::new(0, 0, W, H);
-            let baked = mid_fade(&old, &new, 1.0);
-            let mut planes = vec![(WALLPAPER[1], &new.wallpaper, full, 1.0)];
-            planes.extend(new.layers(1).into_iter().map(|(i, p, r)| (i, p, r, 1.0)));
-            let live = screen(&stack_order(None, 1, false, &[], &[]), &planes);
-            assert!(deviation(&live, &baked, &baked, 0.0, full) <= BLEND_TOLERANCE);
-        }
-        // A mask cut out mid-fade was not baked: its plane starts the usual
-        // fade-in from nothing, so the first live frame is the baked one.
-        let (old, new) = desks(None, None);
-        let (_, late) = desks(None, Some(dunes()));
-        let baked = mid_fade(&old, &new, 1.0);
+        let (old, new) = desks();
         let full = Rect::new(0, 0, W, H);
-        let (cut, rect) = late.cut.as_ref().unwrap();
-        let fade_in = smoothstep(0.0);
-        let mut planes = vec![(WALLPAPER[1], &new.wallpaper, full, 1.0), (CUT[1], cut, *rect, fade_in)];
-        planes.extend(new.layers(1).into_iter().map(|(i, p, r)| (i, p, r, 1.0)));
-        let live = screen(&stack_order(None, 1, false, &[], &[]), &planes);
+        let baked = mid_fade(&old, &new, 1.0);
+        let mut planes = vec![(WALLPAPER[1], &new.wallpaper, full, 1.0)];
+        planes.extend(new.layers().into_iter().map(|(i, p, r)| (i, p, r, 1.0)));
+        let live = screen(&stack_order(None, 1, &[]), &planes);
         assert!(deviation(&live, &baked, &baked, 0.0, full) <= BLEND_TOLERANCE);
     }
 
     #[test]
     fn stacking_puts_the_baked_incoming_plane_on_top() {
-        let (behind, front) = ([PLANE_A], [PLANE_B]);
-        // At rest: as it always was.
-        assert_eq!(stack_order(None, 1, false, &behind, &front), vec![video::FILL_PLANE, WALLPAPER[0], WALLPAPER[1], RING, HALO, DIGITS, PILL, PLANE_A, CUT[0], CUT[1], PLANE_B]);
-        assert_eq!(stack_order(None, 0, true, &[], &[]), vec![video::FILL_PLANE, WALLPAPER[1], WALLPAPER[0], RING, HALO, DIGITS, CUT[1], CUT[0], PILL]);
+        let front = [PLANE_A, PLANE_B];
+        // At rest: wallpaper, clock planes, then the widgets.
+        assert_eq!(stack_order(None, 1, &front), vec![video::FILL_PLANE, WALLPAPER[0], WALLPAPER[1], RING, HALO, DIGITS, PILL, PLANE_A, PLANE_B]);
+        assert_eq!(stack_order(None, 0, &[]), vec![video::FILL_PLANE, WALLPAPER[1], WALLPAPER[0], RING, HALO, DIGITS, PILL]);
         // Mid-transition from slot 0 to 1: the outgoing desktop, whole, under
         // the incoming wallpaper plane.
-        let order = stack_order(Some(0), 1, false, &behind, &front);
+        let order = stack_order(Some(0), 1, &front);
         assert_eq!(order.first(), Some(&video::FILL_PLANE));
         assert_eq!(order.get(1), Some(&WALLPAPER[0]));
         assert_eq!(order.last(), Some(&WALLPAPER[1]));
-        assert!(order.windows(2).any(|w| w == [CUT[1], CUT[0]]), "the outgoing subject is the top one: {order:?}");
     }
 
     /// Widget plane indices for the stacking test.

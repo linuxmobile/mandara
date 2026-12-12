@@ -34,12 +34,12 @@
 //!   explicit values ([`crate::desktop_widgets::upgrade`]); the removed
 //!   Eastern Arabic numerals and Hijri calendars read as Western and
 //!   Gregorian.
-//! * **`[wallpaper] depth_mask`** — before 0.5 the subject mask was
-//!   `auto`, `custom` (your masks only) or `off`. The depth effect is now
-//!   the `wallpaper-depth` plugin with two exclusive modes (hand-tuned or
-//!   model) and your own masks always win. `off` becomes
-//!   `depth_effect = false` (the effect stays off); `auto` and `custom`
-//!   keep the effect on in hand-tuned mode. The old key is then dropped.
+//! * **The `wallpaper-depth` plugin** — removed with the depth effect.
+//!   Its config keys (`wallpaper.depth_effect`, `[wallpaper.depth]`,
+//!   the pre-0.5 `wallpaper.depth_mask`) and the widgets' old
+//!   `place.depth` are no longer in the schema, so they are ignored on
+//!   load and never written back; the plugin's id is also taken out of
+//!   the `[plugins]` lists.
 //!
 //! * **`[dock] pins_version`** — before version 1 the dock's launcher
 //!   button sat fixed at its start (or, with `launcher_at_end`, its end),
@@ -104,6 +104,8 @@ pub const CURSORS_ID: &str = "cursors";
 pub const ICONS_ID: &str = "icon-themes";
 /// The sound themes plugin's id (Studio → Themes → Sounds, `sound …`).
 pub const SOUND_THEMES_ID: &str = "sound-themes";
+/// The removed wallpaper depth plugin's id (dropped from saved lists).
+const DEPTH_PLUGIN_ID: &str = "wallpaper-depth";
 
 fn push_unique(list: &mut Vec<String>, id: &str) {
     if !list.iter().any(|x| x == id) {
@@ -120,19 +122,25 @@ pub fn upgrade(cfg: &mut ShellConfig) -> bool {
     changed |= upgrade_window_rules(cfg);
     changed |= upgrade_lock_look(cfg);
     changed |= crate::desktop_widgets::upgrade(&mut cfg.desktop.widgets);
-    changed |= upgrade_depth_mask(cfg);
+    changed |= drop_depth_plugin(cfg);
     changed |= cfg.dock.upgrade_launcher_button();
     changed |= crate::bar_styles::upgrade(cfg);
     changed
 }
 
-/// The pre-0.5 subject-mask choice: `off` keeps the depth effect off.
-fn upgrade_depth_mask(cfg: &mut ShellConfig) -> bool {
-    let Some(old) = cfg.wallpaper.depth_mask.take() else { return false };
-    if old == crate::DepthMask::Off {
-        cfg.wallpaper.depth_effect = false;
-    }
-    true
+/// The removed `wallpaper-depth` plugin (with the depth effect) out of
+/// the `[plugins]` lists. Its settings keys are gone from the schema, so
+/// a config that still carries them loads without them and the next
+/// write drops them for good.
+fn drop_depth_plugin(cfg: &mut ShellConfig) -> bool {
+    let p = &mut cfg.plugins;
+    let before = (p.enabled.len(), p.disabled.len(), p.removed.len(), p.removed_places.len(), p.settings.len());
+    p.enabled.retain(|id| id != DEPTH_PLUGIN_ID);
+    p.disabled.retain(|id| id != DEPTH_PLUGIN_ID);
+    p.removed.retain(|id| id != DEPTH_PLUGIN_ID);
+    p.removed_places.retain(|id, _| id != DEPTH_PLUGIN_ID);
+    p.settings.retain(|id, _| id != DEPTH_PLUGIN_ID);
+    before != (p.enabled.len(), p.disabled.len(), p.removed.len(), p.removed_places.len(), p.settings.len())
 }
 
 /// The lock screen blurred and darkened the wallpaper beyond recognition
@@ -286,21 +294,20 @@ disabled = ["notes"]
     }
 
     #[test]
-    fn old_depth_mask_choice_carries_over() {
-        let mut off: ShellConfig = toml::from_str("[wallpaper]\ndepth_mask = \"off\"\n").unwrap();
-        assert!(off.wallpaper.depth_effect);
-        assert!(upgrade(&mut off));
-        assert!(!off.wallpaper.depth_effect, "an effect switched off stays off");
-        assert_eq!(off.wallpaper.depth_mask, None, "the old key is consumed");
-        assert!(!toml::to_string(&off).unwrap().contains("depth_mask"));
-        for old in ["auto", "custom"] {
-            let mut c: ShellConfig = toml::from_str(&format!("[wallpaper]\ndepth_mask = \"{old}\"\n")).unwrap();
-            upgrade(&mut c);
-            assert!(c.wallpaper.depth_effect);
-            assert_eq!(c.wallpaper.depth.mode, crate::DepthMode::HandTuned);
+    fn removed_depth_keys_and_plugin_are_dropped() {
+        // A config from the depth effect's days: its keys are no longer
+        // in the schema, a widget behind the subject loads in front, and
+        // the upgrade takes the plugin out of the saved lists.
+        let old = "[wallpaper]\ndepth_effect = false\ndepth_mask = \"off\"\n[wallpaper.depth]\nmode = \"model\"\nsplit = 0.4\n\n[plugins]\nenabled = [\"wallpaper-depth\", \"dock\"]\ndisabled = [\"wallpaper-depth\"]\nremoved = [\"wallpaper-depth\"]\n[plugins.settings.wallpaper-depth]\nfoo = 1\n\n[desktop.widgets]\nmigrated = true\n\n[[desktop.widgets.items]]\nid = \"clock-1\"\nkind = \"clock\"\nface = \"minimal\"\n[desktop.widgets.items.place]\ndepth = \"behind\"\n";
+        let mut cfg: ShellConfig = toml::from_str(old).unwrap();
+        assert!(upgrade(&mut cfg));
+        let text = toml::to_string(&cfg).unwrap();
+        for gone in ["depth_effect", "depth_mask", "wallpaper-depth", "[wallpaper.depth]", "depth = \"behind\""] {
+            assert!(!text.contains(gone), "{gone} survived:\n{text}");
         }
-        let mut fresh = ShellConfig::default();
-        assert!(!upgrade_depth_mask(&mut fresh), "nothing to do without the old key");
+        assert!(cfg.plugins.enabled.contains(&"dock".to_string()), "the user's other plugins stay on");
+        assert!(!cfg.plugins.enabled.iter().any(|id| id == DEPTH_PLUGIN_ID));
+        assert!(!upgrade(&mut cfg), "runs once");
     }
 
     #[test]

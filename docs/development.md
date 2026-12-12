@@ -178,8 +178,8 @@ FreeBSD runs GPUI's Linux platform (Wayland only, the same layer surfaces),
 so code that differs between the two kernels is small and behind
 `cfg(target_os = "linux")` / `cfg(target_os = "freebsd")`: the supervisor's
 parent-death signal (`prctl` / `procctl`), the worker pool's CPU affinity
-(`sched_setaffinity` / `cpuset_setaffinity`), the depth helper's idle class
-(`SCHED_IDLE` / `rtprio`), the running binary (`/proc/self/exe` /
+(`sched_setaffinity` / `cpuset_setaffinity`), the
+running binary (`/proc/self/exe` /
 `kern.proc.pathname`, `mandara_config::paths::running_image`) and the
 camera watcher's inotify (a timer elsewhere). Tests that drive a private
 Linux desktop through procfs and `SO_PEERCRED` are Linux-only.

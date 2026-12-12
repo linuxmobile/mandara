@@ -247,14 +247,14 @@ fn wallpaper_controls_choose_what_the_desktop_shows() {
     assert_eq!(set(&cfg, fill, Value::from("#1e1e2e")).unwrap().wallpaper.fill_color, "#1e1e2e");
     assert_eq!(mandara_ui::wallpaper_fill::fill_color("#1e1e2e").to_hex(), "#1e1e2e");
 
-    // The depth clock is a desktop widget now: moving it reaches the
+    // The classic clock is a desktop widget now: moving it reaches the
     // clock's layout through the `[wallpaper]` keys kept in step.
     let mut moved = cfg.clone();
     mandara_config::desktop_widgets::migrate(&mut moved);
-    let w = moved.desktop.widgets.get_mut(mandara_config::desktop_widgets::DEPTH_CLOCK_ID).expect("migrated depth clock");
+    let w = moved.desktop.widgets.get_mut(mandara_config::desktop_widgets::CLASSIC_CLOCK_ID).expect("migrated classic clock");
     w.place.x = -0.25;
     w.place.scale = 1.5;
-    mandara_config::desktop_widgets::sync_depth_clock(&mut moved);
+    mandara_config::desktop_widgets::sync_classic_clock(&mut moved);
     let (a, b) = (mandara_ui::desktop::layout(1920.0, 1080.0, &cfg.wallpaper), mandara_ui::desktop::layout(1920.0, 1080.0, &moved.wallpaper));
     assert!((b.center.0 - 0.25 * 1920.0).abs() < 1.0 && b.size > a.size);
     assert!(by_path("/wallpaper/clock_x").is_none(), "edited in the Desktop → Widgets gallery");

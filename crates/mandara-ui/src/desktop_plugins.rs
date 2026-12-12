@@ -44,7 +44,7 @@ fn one(kind: WidgetKind) -> Vec<DesktopWidget> {
 /// The name and icon of a widget in the list (the kind that made it).
 pub fn label(w: &DesktopWidget) -> (&'static str, &'static str) {
     match &w.kind {
-        WidgetKind::Clock(c) if c.face.depth_style().is_some() => (tk("Depth clock"), "clock"),
+        WidgetKind::Clock(c) if c.face.legacy_style().is_some() => (tk("Classic clock"), "clock"),
         WidgetKind::Clock(c) if c.face == ClockFace::Analog => (tk("Analog clock"), "clock"),
         WidgetKind::Clock(_) => (tk("Clock"), "clock"),
         WidgetKind::Weather(_) => (tk("Weather"), "cloud-sun"),
@@ -95,7 +95,7 @@ pub fn label(w: &DesktopWidget) -> (&'static str, &'static str) {
 /// The name of a clock face.
 pub fn face_label(f: ClockFace) -> &'static str {
     match f {
-        ClockFace::Classic => tk("Depth · classic"),
+        ClockFace::Classic => tk("Classic"),
         ClockFace::Headline => tk("Stacked digits"),
         ClockFace::Ring => tk("Ring"),
         ClockFace::Minimal => tk("Minimal"),
@@ -114,7 +114,7 @@ fn plugin(r: &mut PluginRegistry, id: &str, name: &'static str, description: &'s
 
 /// Registers the desktop widget plugins and the kinds they offer.
 pub fn register(r: &mut PluginRegistry) {
-    plugin(r, ids::CLOCKS, tk("Desktop clocks"), tk("Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the depth clock behind the wallpaper's subject"));
+    plugin(r, ids::CLOCKS, tk("Desktop clocks"), tk("Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the classic stacked-digits clock"));
     // One entry per family; a placed widget switches between the family's
     // styles in Studio. Each family's id is its first style's (and each
     // style's id the kind it used to be), so the old ids still add the same
@@ -125,8 +125,8 @@ pub fn register(r: &mut PluginRegistry) {
         let id = styles.first().map(|s| s.id.clone()).unwrap_or_default();
         DesktopWidgetType::family(ids::CLOCKS, &id, name, tk("A clock on the desktop"), "clock", styles)
     };
-    // The depth clock (Classic) behind the wallpaper's subject is not a
-    // gallery family; it stays the wallpaper's own clock.
+    // The classic clock (Classic face) is not a gallery family; it stays
+    // the wallpaper's own clock.
     r.desktop_widget(
         family(tk("Analog"), vec![face(ClockFace::Analog, tk("Dial card")), look("cookie", tk("Cookie"), cookie_clock), face(ClockFace::Numerals, tk("Hands over numerals"))]).in_menu(),
     );
@@ -257,9 +257,9 @@ pub fn register(r: &mut PluginRegistry) {
 pub fn clock_preset(face: ClockFace) -> ClockWidget {
     let mut c = ClockWidget::with_face(face);
     // M3E: a widget is a tonal container around one hero, with a shape from
-    // the library (a dial is a circle, a card a squircle). The depth clock
-    // is the exception: it lives inside the wallpaper's subject.
-    if face.depth_style().is_none() {
+    // the library (a dial is a circle, a card a squircle). The classic
+    // clock is the exception: its bare digits sit on the wallpaper.
+    if face.legacy_style().is_none() {
         c.look.plate = Plate::Solid;
         // Even a round face keeps the squircle card: its art already fills
         // a square box (the ring and the numerals round their dial), and a
@@ -298,7 +298,7 @@ pub fn clock_preset(face: ClockFace) -> ClockWidget {
         ClockFace::Classic => {
             // The bare interlocked digits: no plate behind them, only
             // the soft shadow that lifts them off the wallpaper. (The
-            // depth branch above already leaves the plate off; say it
+            // legacy branch above already leaves the plate off; say it
             // here so the face's own look stays legible.)
             c.look.plate = Plate::None;
             c.look.effect = Effect::Shadow;
@@ -510,7 +510,7 @@ mod tests {
             Some([w]) => w.kind.clone(),
             other => panic!("{key}: {other:?}"),
         };
-        for f in ClockFace::ALL.into_iter().filter(|f| f.depth_style().is_none()) {
+        for f in ClockFace::ALL.into_iter().filter(|f| f.legacy_style().is_none()) {
             assert_eq!(clock(f.id()), WidgetKind::Clock(clock_preset(f)), "{}", f.id());
         }
         assert_eq!(clock("cookie"), WidgetKind::Clock(cookie_clock()));
@@ -579,7 +579,7 @@ mod tests {
         let dots = digital.family.styles.iter().position(|x| x.id == "dot-matrix").expect("dot matrix");
         let WidgetKind::Clock(c) = restyle(&placed(WidgetKind::Clock(clock_preset(ClockFace::Minimal))).kind, &digital.presets[digital.current], &digital.presets[dots]) else { panic!("a clock") };
         assert_eq!((c.face, c.look.font), (ClockFace::DotMatrix, FontRole::Mono));
-        // Kinds without styles have no Style row (the depth clock is one).
+        // Kinds without styles have no Style row (the classic clock is one).
         assert!(style_of(&placed(WidgetKind::Clock(clock_preset(ClockFace::Classic))), &r).is_none());
     }
 
