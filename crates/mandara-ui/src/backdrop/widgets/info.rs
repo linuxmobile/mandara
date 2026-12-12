@@ -79,6 +79,7 @@ const GLYPH_SHARE_SQUARE: f32 = 0.58;
 const GLYPH_SHARE_PILL: f32 = 0.48;
 const GLYPH_SHARE_SUNNY: f32 = 0.46;
 const GLYPH_SHARE_BUN: f32 = 0.5;
+const GLYPH_SHARE_ARCH: f32 = 0.5;
 /// Header row height (the badge's side), and the gap after it.
 const STATS_HEADER_H: f32 = 34.0;
 const STATS_HEADER_GAP: f32 = 10.0;
@@ -343,6 +344,19 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
                 corner: s.gpu_temp_c.map(|c| ("thermometer", temp(c))),
                 graph: graph_values(&s.gpu_history, measure),
             }),
+            StatsMeasure::Shared => s.shared.map(|f| StatCard {
+                measure,
+                icon: "memory",
+                shape: Shape::Arch,
+                glyph_share: GLYPH_SHARE_ARCH,
+                turn: 60,
+                label: l.word(tk("Shared GPU memory")),
+                hero: super::progress::percent(f, l),
+                corner: (s.shared_bytes.1 > 0).then(|| {
+                    ("", l.digits(format!("{} / {}", crate::widgets::system::format_bytes(s.shared_bytes.0), crate::widgets::system::format_bytes(s.shared_bytes.1))))
+                }),
+                graph: graph_values(&s.shared_history, measure),
+            }),
             StatsMeasure::Temperature => s.temp_c.map(|c| StatCard {
                 measure,
                 icon: "thermometer",
@@ -382,6 +396,7 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
                 StatsMeasure::Cpu => s.cpu.map(|f| ("cpu", format!("{} {}", l.word(tk("CPU")), super::progress::percent(f, l)))),
                 StatsMeasure::Memory => s.mem.map(|f| ("memory", format!("{} {}", l.word(tk("RAM")), super::progress::percent(f, l)))),
                 StatsMeasure::Gpu => s.gpu.map(|f| ("monitor", format!("{} {}", l.word(tk("GPU")), super::progress::percent(f, l)))),
+                StatsMeasure::Shared => s.shared.map(|f| ("memory", format!("{} {}", l.word(tk("Shared")), super::progress::percent(f, l)))),
                 StatsMeasure::Temperature => s.temp_c.map(|c| ("thermometer", temp(c))),
                 StatsMeasure::Battery => s.battery.map(|b| ("battery", l.digits(format!("{b}%")))),
             }

@@ -279,13 +279,15 @@ pub enum StatsMeasure {
     Memory,
     /// Graphics use as a percent.
     Gpu,
+    /// Shared (GTT) graphics memory borrowed from system RAM, as a percent.
+    Shared,
     Temperature,
     /// Battery charge as a percent.
     Battery,
 }
 
 impl StatsMeasure {
-    pub const ALL: [StatsMeasure; 5] = [StatsMeasure::Cpu, StatsMeasure::Memory, StatsMeasure::Gpu, StatsMeasure::Temperature, StatsMeasure::Battery];
+    pub const ALL: [StatsMeasure; 6] = [StatsMeasure::Cpu, StatsMeasure::Memory, StatsMeasure::Gpu, StatsMeasure::Shared, StatsMeasure::Temperature, StatsMeasure::Battery];
 
     /// The tiles a stats widget shows when none are picked: the trio it
     /// started with, so a config written before the other measures

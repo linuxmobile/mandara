@@ -254,6 +254,7 @@ struct StatsCache {
     cpu_history: Vec<f32>,
     mem_history: Vec<f32>,
     gpu_history: Vec<f32>,
+    shared_history: Vec<f32>,
     temp_history: Vec<f32>,
     battery_history: Vec<f32>,
 }
@@ -274,6 +275,10 @@ struct StatsRaw {
     gpu: Option<f32>,
     /// That GPU's temperature, Celsius.
     gpu_temp_c: Option<f32>,
+    /// Shared (GTT) GPU memory use as a fraction, when a GPU reports it.
+    shared: Option<f32>,
+    /// Shared GPU memory used and total, bytes (`(0, 0)` when unknown).
+    shared_bytes: (u64, u64),
 }
 
 fn stats_cache() -> &'static Mutex<StatsCache> {
@@ -307,6 +312,7 @@ impl StatsCache {
         push_history(&mut self.cpu_history, cpu_pct);
         push_history(&mut self.mem_history, raw.mem);
         push_history(&mut self.gpu_history, raw.gpu);
+        push_history(&mut self.shared_history, raw.shared);
         push_history(&mut self.temp_history, raw.temp_c.map(temp_fraction));
         push_history(&mut self.battery_history, raw.battery.map(|b| f32::from(b) / 100.0));
         self.readings = StatsInfo {
@@ -316,10 +322,13 @@ impl StatsCache {
             temp_c: raw.temp_c,
             gpu: raw.gpu,
             gpu_temp_c: raw.gpu_temp_c,
+            shared: raw.shared,
+            shared_bytes: raw.shared_bytes,
             mem_bytes: raw.mem_bytes,
             cpu_history: self.cpu_history.clone(),
             mem_history: self.mem_history.clone(),
             gpu_history: self.gpu_history.clone(),
+            shared_history: self.shared_history.clone(),
             temp_history: self.temp_history.clone(),
             battery_history: self.battery_history.clone(),
         };
@@ -357,6 +366,7 @@ pub(crate) fn stats_snapshot(now: Instant) -> StatsInfo {
     let cpu = crate::widgets::system::read_cpu_times();
     let gpu_snap = crate::widgets::gpu_feed::latest(STATS_SAMPLE_EVERY);
     let gpu_pick = gpu_snap.gpus.iter().find(|g| g.load.is_some());
+    let shared_pick = gpu_snap.gpus.iter().find(|g| g.shared_used.is_some() && g.shared_total.is_some_and(|t| t > 0));
     let (raw_cpu, mem, mem_bytes, temp_c) = if crate::plugins::resources::demo::active() {
         use crate::plugins::resources::demo;
         let (used, total, _, _) = demo::meminfo();
@@ -374,7 +384,17 @@ pub(crate) fn stats_snapshot(now: Instant) -> StatsInfo {
     cache.refresh(
         now,
         cpu,
-        StatsRaw { cpu: raw_cpu, mem, mem_bytes, battery, temp_c, gpu: gpu_pick.and_then(|g| g.load), gpu_temp_c: gpu_pick.and_then(|g| g.temp_c) },
+        StatsRaw {
+            cpu: raw_cpu,
+            mem,
+            mem_bytes,
+            battery,
+            temp_c,
+            gpu: gpu_pick.and_then(|g| g.load),
+            gpu_temp_c: gpu_pick.and_then(|g| g.temp_c),
+            shared: shared_pick.and_then(|g| g.shared_used.zip(g.shared_total).map(|(u, t)| u as f32 / t.max(1) as f32)),
+            shared_bytes: shared_pick.and_then(|g| g.shared_used.zip(g.shared_total)).unwrap_or((0, 0)),
+        },
     )
 }
 
@@ -441,11 +461,16 @@ pub struct StatsInfo {
     pub gpu: Option<f32>,
     /// That GPU's temperature, Celsius.
     pub gpu_temp_c: Option<f32>,
+    /// Shared (GTT) GPU memory use as a fraction, when a GPU reports it.
+    pub shared: Option<f32>,
+    /// Shared GPU memory used and total, bytes (`(0, 0)` when unknown).
+    pub shared_bytes: (u64, u64),
     /// Memory used and total, bytes (`(0, 0)` when unknown).
     pub mem_bytes: (u64, u64),
     pub cpu_history: Vec<f32>,
     pub mem_history: Vec<f32>,
     pub gpu_history: Vec<f32>,
+    pub shared_history: Vec<f32>,
     pub temp_history: Vec<f32>,
     pub battery_history: Vec<f32>,
 }

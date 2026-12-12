@@ -1626,6 +1626,7 @@ impl StudioView {
                     (dw::StatsMeasure::Cpu, tk("CPU"), "st-cpu"),
                     (dw::StatsMeasure::Memory, tk("RAM"), "st-memory"),
                     (dw::StatsMeasure::Gpu, tk("GPU"), "st-gpu"),
+                    (dw::StatsMeasure::Shared, tk("Shared"), "st-shared"),
                     (dw::StatsMeasure::Temperature, tk("Temperature"), "st-temp"),
                     (dw::StatsMeasure::Battery, tk("Battery"), "st-battery"),
                 ] {

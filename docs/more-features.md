@@ -255,7 +255,7 @@ appears when units have failed. You get search and filters, state pills, start
 / stop / restart / enable / disable (system units ask through polkit) and each
 unit's recent journal (read with `journalctl`).
 
-Resources shows CPU, memory and every GPU (load, VRAM, temperature, clock),
+Resources shows CPU, memory and every GPU (load, VRAM, shared memory, temperature, clock),
 plus component temperatures in °C or °F, set by the global _Units_ setting
 that the weather follows too.
 

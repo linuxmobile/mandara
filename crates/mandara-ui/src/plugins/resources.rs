@@ -258,7 +258,10 @@ fn panel_height(disks: usize, extra: f32, top_apps: usize) -> f32 {
 }
 
 fn gpu_card_h(g: &Gpu) -> f32 {
-    GPU_BASE_H_PX + if g.vram_total.is_some() { GPU_VRAM_H_PX } else { 0.0 }
+    let mem = |used: Option<u64>, total: Option<u64>| {
+        if used.is_some() && total.is_some() { GPU_VRAM_H_PX } else { 0.0 }
+    };
+    GPU_BASE_H_PX + mem(g.vram_used, g.vram_total) + mem(g.shared_used, g.shared_total)
 }
 
 /// Card height of each GPU row (one card, or two side by side).
@@ -383,6 +386,7 @@ struct GpuLabels {
     temp: Option<SharedString>,
     load: SharedString,
     vram: Option<SharedString>,
+    shared: Option<SharedString>,
 }
 
 struct TopLabels {
@@ -958,6 +962,7 @@ fn build_labels(key: LabelKey, snap: &Snapshot, disks: &[Disk], units: Units) ->
                 temp,
                 load: g.load.map(percent_number).unwrap_or_else(|| "–".into()),
                 vram: g.vram_total.zip(g.vram_used).map(|(total, used)| ltr_isolate(&format!("{} / {}", format_bytes(used), format_bytes(total))).into()),
+                shared: g.shared_total.zip(g.shared_used).map(|(total, used)| ltr_isolate(&format!("{} / {}", format_bytes(used), format_bytes(total))).into()),
             }
         })
         .collect();
@@ -1292,6 +1297,23 @@ fn gpu_card(g: &Gpu, l: &GpuLabels, history: Option<&History>, compact: bool, he
                     .child(div().min_w(px(0.0)).font_features(tabular_nums()).text_color(palette.on_surface_variant.hsla()).truncate().child(usage)),
             )
             .child(div().mt(px(GPU_VRAM_METER_TOP_PX)).child(meter("res-vram", frac, GPU_VRAM_METER_H_PX, accent.with_alpha(GPU_VRAM_ALPHA), partner(accent), palette)))
+        })
+        .when_some(g.shared_total.zip(g.shared_used).zip(l.shared.clone()), |el, ((total, used), usage)| {
+            let frac = used as f32 / total.max(1) as f32;
+            el.child(
+                div()
+                    .mt(px(GPU_VRAM_TOP_PX))
+                    .h(px(GPU_SUB_H_PX))
+                    .line_height(px(GPU_SUB_H_PX))
+                    .row()
+                    .items_center()
+                    .gap(px(ROW_GAP_PX))
+                    .text_size(px(text::BODY_S))
+                    .child(div().flex_none().font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).child(t("Shared")))
+                    .child(div().flex_1())
+                    .child(div().min_w(px(0.0)).font_features(tabular_nums()).text_color(palette.on_surface_variant.hsla()).truncate().child(usage)),
+            )
+            .child(div().mt(px(GPU_VRAM_METER_TOP_PX)).child(meter("res-shared", frac, GPU_VRAM_METER_H_PX, accent.with_alpha(GPU_VRAM_ALPHA), partner(accent), palette)))
         })
 }
 
@@ -1731,6 +1753,8 @@ fn resources_report(units: Units) -> serde_json::Value {
                 "load": g.load,
                 "vram_used_bytes": g.vram_used,
                 "vram_total_bytes": g.vram_total,
+                "shared_used_bytes": g.shared_used,
+                "shared_total_bytes": g.shared_total,
                 "temp_c": g.temp_c.map(round1),
                 "freq_mhz": g.freq_mhz.map(f32::round),
                 "power_w": g.power_w.map(round1),
@@ -1814,6 +1838,8 @@ mod tests {
             load: Some(0.2),
             vram_used: vram.then_some(1),
             vram_total: vram.then_some(2),
+            shared_used: None,
+            shared_total: None,
             temp_c: Some(50.0),
             freq_mhz: None,
             power_w: None,

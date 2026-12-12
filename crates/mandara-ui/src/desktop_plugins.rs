@@ -71,6 +71,7 @@ pub fn label(w: &DesktopWidget) -> (&'static str, &'static str) {
             [StatsMeasure::Cpu] => (tk("CPU load"), "cpu"),
             [StatsMeasure::Memory] => (tk("RAM load"), "memory"),
             [StatsMeasure::Gpu] => (tk("GPU load"), "gauge"),
+            [StatsMeasure::Shared] => (tk("Shared GPU memory"), "memory"),
             [StatsMeasure::Temperature] => (tk("Temperature"), "thermometer"),
             [StatsMeasure::Battery] => (tk("Battery"), "battery"),
             _ => (tk("System stats"), "gauge"),
@@ -182,6 +183,7 @@ pub fn register(r: &mut PluginRegistry) {
         ("stats-cpu", tk("CPU load"), tk("Processor use as a percent, with its recent history"), "cpu", StatsMeasure::Cpu),
         ("stats-memory", tk("RAM load"), tk("Memory use as a percent, with its recent history"), "memory", StatsMeasure::Memory),
         ("stats-gpu", tk("GPU load"), tk("Graphics use as a percent, with its recent history"), "gauge", StatsMeasure::Gpu),
+        ("stats-shared", tk("Shared GPU memory"), tk("Shared graphics memory borrowed from RAM, as a percent, with its recent history"), "memory", StatsMeasure::Shared),
         ("stats-temperature", tk("Temperature"), tk("Processor temperature, with its recent history"), "thermometer", StatsMeasure::Temperature),
         ("stats-battery", tk("Battery"), tk("Battery charge as a percent, with its recent history"), "battery", StatsMeasure::Battery),
     ] {
