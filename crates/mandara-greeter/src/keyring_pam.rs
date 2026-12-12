@@ -1,10 +1,11 @@
-//! Unlock GNOME Keyring and KWallet when you log in through Mandara Login
-//! (`mandara greeter keyring-unlock [--apply|--remove] [--dry-run]`).
+//! Unlock GNOME Keyring, oo7 and KWallet when you log in through Mandara
+//! Login (`mandara greeter keyring-unlock [--apply|--remove] [--dry-run]`).
 //!
-//! Neither keyring has a D-Bus call that takes a password, so the only way
+//! No keyring has a D-Bus call that takes a password, so the only way
 //! to open them without their own dialog is PAM: at login,
-//! `pam_gnome_keyring.so` / `pam_kwallet5.so` keep the password you typed
-//! (auth) and unlock the keyring with it when the session opens (session).
+//! `pam_gnome_keyring.so` / `pam_oo7.so` / `pam_kwallet5.so` keep the
+//! password you typed (auth) and unlock the keyring with it when the
+//! session opens (session).
 //! This module adds those lines to greetd's PAM service file:
 //!
 //! * only for modules that are installed (searched in [`MODULE_DIRS`]) and
@@ -102,15 +103,17 @@ const PAM_HEADER: &str = "#%PAM";
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize)]
 pub enum Keyring {
     Gnome,
+    Oo7,
     KWallet,
 }
 
 impl Keyring {
-    pub const ALL: [Keyring; 2] = [Keyring::Gnome, Keyring::KWallet];
+    pub const ALL: [Keyring; 3] = [Keyring::Gnome, Keyring::Oo7, Keyring::KWallet];
 
     pub fn name(self) -> &'static str {
         match self {
             Keyring::Gnome => "GNOME Keyring",
+            Keyring::Oo7 => "oo7",
             Keyring::KWallet => "KWallet",
         }
     }
@@ -121,6 +124,7 @@ impl Keyring {
     pub fn modules(self) -> &'static [&'static str] {
         match self {
             Keyring::Gnome => &["pam_gnome_keyring.so"],
+            Keyring::Oo7 => &["pam_oo7.so"],
             Keyring::KWallet => &["pam_kwallet5.so", "pam_kwallet6.so", "pam_kwallet.so"],
         }
     }
@@ -130,7 +134,7 @@ impl Keyring {
     /// authentication), so it needs `force_run`.
     fn auth_args(self) -> &'static str {
         match self {
-            Keyring::Gnome => "",
+            Keyring::Gnome | Keyring::Oo7 => "",
             Keyring::KWallet => "force_run",
         }
     }
@@ -138,7 +142,7 @@ impl Keyring {
     /// Arguments of the session line (`auto_start` starts the daemon).
     fn session_args(self) -> &'static str {
         match self {
-            Keyring::Gnome => "auto_start",
+            Keyring::Gnome | Keyring::Oo7 => "auto_start",
             Keyring::KWallet => "auto_start force_run",
         }
     }
@@ -147,6 +151,7 @@ impl Keyring {
     fn daemons(self) -> &'static [&'static str] {
         match self {
             Keyring::Gnome => &["gnome-keyring-daemon"],
+            Keyring::Oo7 => &["oo7-daemon"],
             Keyring::KWallet => &["kwalletd6", "kwalletd5", "ksecretd"],
         }
     }
@@ -160,6 +165,10 @@ impl Keyring {
             (Keyring::Gnome, Family::Gentoo) => "gnome-base/gnome-keyring (USE=pam)",
             (Keyring::Gnome, Family::FreeBSD) => "gnome-keyring",
             (Keyring::Gnome, _) => "gnome-keyring / libpam-gnome-keyring / gnome-keyring-pam",
+            (Keyring::Oo7, Family::Arch) => "oo7",
+            (Keyring::Oo7, Family::Fedora) => "pam_oo7",
+            (Keyring::Oo7, Family::Gentoo) => "app-crypt/oo7 (USE=pam)",
+            (Keyring::Oo7, _) => "oo7 / pam_oo7",
             (Keyring::KWallet, Family::Arch) => "kwallet-pam",
             (Keyring::KWallet, Family::Debian) => "libpam-kwallet5",
             (Keyring::KWallet, Family::Fedora) => "pam-kwallet",
@@ -168,6 +177,14 @@ impl Keyring {
             (Keyring::KWallet, _) => "kwallet-pam / libpam-kwallet5 / pam-kwallet / pam_kwallet6",
         }
     }
+}
+
+/// Whether a keyring's daemon is installed. D-Bus-activated daemons are
+/// not always on PATH: Arch and Fedora put `oo7-daemon` in a lib directory.
+fn daemon_installed(root: &SysRoot, k: Keyring) -> bool {
+    k.daemons().iter().any(|d| {
+        root.has_binary(d) || ["/usr/lib", "/usr/libexec", "/usr/local/lib", "/usr/local/libexec"].iter().any(|dir| root.path(&format!("{dir}/{d}")).is_file())
+    })
 }
 
 /// Whether one stage (auth or session) of the login runs a keyring module.
@@ -517,7 +534,7 @@ fn statuses(root: &SysRoot, text: &str, file: &str, ranges: &[(usize, usize)], f
                 keyring: k,
                 module: installed.as_ref().map(|(m, _)| m.clone()),
                 module_path: installed.map(|(_, p)| p),
-                daemon: k.daemons().iter().any(|d| root.has_binary(d)),
+                daemon: daemon_installed(root, k),
                 auth: hook(AUTH, k),
                 session: hook(SESSION, k),
                 package: k.package(family),
@@ -869,7 +886,7 @@ impl KeyringPlan {
         match self.action {
             Action::Add => {
                 let names: Vec<&str> = self.modules.iter().filter(|m| m.installed()).map(|m| m.keyring.name()).collect();
-                let _ = writeln!(s, "\n{} unlock at your next password login through Mandara Login.", names.join(" and "));
+                let _ = writeln!(s, "\n{} unlock at your next password login through Mandara Login.", join_names(&names));
                 let _ = write!(s, "Undo: sudo mandara greeter keyring-unlock --remove");
             }
             Action::Remove => {
@@ -883,6 +900,15 @@ impl KeyringPlan {
 /// Equal up to a missing final newline (rewrites always end with one).
 fn same_text(a: &str, b: &str) -> bool {
     a.trim_end_matches('\n') == b.trim_end_matches('\n')
+}
+
+/// `GNOME Keyring`, `GNOME Keyring and oo7`, `GNOME Keyring, oo7 and KWallet`.
+fn join_names(names: &[&str]) -> String {
+    match names.len() {
+        0 => String::new(),
+        1 => names[0].to_string(),
+        _ => format!("{} and {}", names[..names.len() - 1].join(", "), names[names.len() - 1]),
+    }
 }
 
 fn elsewhere_note(m: &ModuleStatus) -> String {

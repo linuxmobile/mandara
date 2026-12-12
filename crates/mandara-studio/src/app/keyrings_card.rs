@@ -1,6 +1,6 @@
 //! General → Keyrings & passwords: what unlocks when you log in.
 //!
-//! * GNOME Keyring / KWallet: whether greetd's PAM stack unlocks them at a
+//! * GNOME Keyring / oo7 / KWallet: whether greetd's PAM stack unlocks them at a
 //!   password login ([`mandara_greeter::keyring_pam`], plain file reads on a
 //!   background thread). "Set up" first runs
 //!   `mandara greeter keyring-unlock --dry-run` and shows that plan; "Apply"
@@ -288,6 +288,7 @@ impl Render for KeyringsCard {
                 for m in &plan.modules {
                     let ic = match m.keyring {
                         Keyring::Gnome => "key",
+                        Keyring::Oo7 => "lock",
                         Keyring::KWallet => "shield",
                     };
                     rows.push(Self::entry(&p, ic, m.keyring.name().to_string(), module_line(m), m.unlocks_at_login(), None));
@@ -305,7 +306,7 @@ impl Render for KeyringsCard {
                 let sub = if !plan.errors.is_empty() {
                     t("Needs Mandara Login (greetd): its PAM file wasn't found.").to_string()
                 } else if plan.nothing_installed() {
-                    t("Neither GNOME Keyring's nor KWallet's PAM module is installed.").to_string()
+                    t("No keyring PAM module is installed.").to_string()
                 } else if plan.autologin {
                     t("Autologin is on: that login has no password, so keyrings stay locked.").to_string()
                 } else {

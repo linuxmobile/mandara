@@ -10,6 +10,11 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### New
 
+- **oo7 unlocks at login too.** Studio's Keyrings & passwords card and
+  `mandara greeter keyring-unlock` now recognize oo7 (`pam_oo7.so`) next to
+  GNOME Keyring and KWallet, so systems that use oo7 as their Secret Service
+  daemon see it detected, set up and removed like the others instead of
+  "no keyring PAM module is installed".
 - **The stacked desktop clocks interlock with a cut, and their digits round.** On the classic clock and the stacked-digits clock, the front digits now cut the ones behind them along their own contour, so the wallpaper shows through the gap where they overlap instead of one digit painting flat over the other. The digits tuck closer than before so the cut reads clearly. A new **Rounded numerals** slider in Studio softens the digits' corners (through Google Sans Flex's roundness axis, soft by default); set it to zero for square corners.
 - **Wavy progress glides and travels.** In the Wavy progress design, progress bars now glide smoothly to each new value — the wave extends, settles and flattens instead of jumping — in session context meters, downloads, installs and updates, and the media panel's seek line and now-playing squiggle glide with the playhead the same way. And the wave itself keeps traveling toward the start while one is on screen, even when its value stands still. Usage gauges (disk, VRAM, battery levels) stay still, as they should. Reduced motion keeps every change instant and still.
 - **OpenCode Go shows your live sessions.** When OpenCode runs locally,

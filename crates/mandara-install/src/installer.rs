@@ -1451,9 +1451,9 @@ impl<'a> Installer<'a> {
         }
     }
 
-    /// GNOME Keyring / KWallet open with the login password: their PAM
-    /// lines go into greetd's PAM file (marked, backed up). Offered only
-    /// when a module is installed and the lines are missing.
+    /// Keyrings (GNOME Keyring / oo7 / KWallet) open with the login
+    /// password: their PAM lines go into greetd's PAM file (marked, backed
+    /// up). Offered only when a module is installed and the lines are missing.
     fn keyring_unlock(&mut self, exe: &Path) {
         let Some(plan) = self.probe.keyring_plan() else { return };
         let exe_s = exe.to_string_lossy().into_owned();
@@ -1466,7 +1466,7 @@ impl<'a> Installer<'a> {
             self.as_root(Cmd::new(&[bin.as_str(), "greeter", "keyring-unlock", "--apply"]));
             return;
         }
-        if !self.ask("Unlock GNOME Keyring / KWallet with your login password?", true) {
+        if !self.ask("Unlock your keyrings with your login password?", true) {
             self.say(Level::Info, format!("skipped; set it up any time: {hint}"));
             return;
         }

@@ -653,11 +653,11 @@ under the field, follow-up prompts (OTP codes, "new password") reuse it.
 
 ## Unlock your keyrings at login
 
-GNOME Keyring and KWallet can open with the password you type at the login
-screen, so apps find their saved secrets without a second prompt. Neither
-keyring accepts a password over D-Bus; this works through their PAM modules
-(`pam_gnome_keyring.so`, `pam_kwallet5.so`; KWallet 6 keeps that name),
-which Mandara adds to greetd's PAM service file through
+GNOME Keyring, oo7 and KWallet can open with the password you type at the
+login screen, so apps find their saved secrets without a second prompt.
+None of them accepts a password over D-Bus; this works through their PAM
+modules (`pam_gnome_keyring.so`, `pam_oo7.so`, `pam_kwallet5.so`; KWallet 6
+keeps that name), which Mandara adds to greetd's PAM service file through
 `greeter keyring-unlock`:
 
 ```sh
@@ -669,9 +669,11 @@ sudo mandara greeter keyring-unlock --remove   # take Mandara's lines out again
 - Only installed modules are added: the module directories of every
   distribution are searched (`/usr/lib/security`, `/usr/lib64/security`,
   `/lib/x86_64-linux-gnu/security`, `/usr/lib/aarch64-linux-gnu/security`,
-  …). Packages: Arch `gnome-keyring` / `kwallet-pam`; Debian and Ubuntu
-  `libpam-gnome-keyring` / `libpam-kwallet5`; Fedora `gnome-keyring-pam` /
-  `pam-kwallet`; openSUSE `gnome-keyring-pam` / `pam_kwallet6`.
+  …). Packages: Arch `gnome-keyring` / `kwallet-pam` / `oo7`; Debian and
+  Ubuntu `libpam-gnome-keyring` / `libpam-kwallet5` (oo7 has no Debian
+  package yet); Fedora `gnome-keyring-pam` / `pam-kwallet` / `pam_oo7`;
+  openSUSE `gnome-keyring-pam` / `pam_kwallet6`; Gentoo oo7 as
+  `app-crypt/oo7` with `USE=pam`.
 - Mandara leaves a module the stack already runs alone. The distribution
   may wire it (openSUSE's `pam-config` puts gnome-keyring in
   `common-auth`), or you may wire it by hand. Mandara follows includes
@@ -686,9 +688,14 @@ sudo mandara greeter keyring-unlock --remove   # take Mandara's lines out again
   ```
   # mandara-keyring begin — added by `mandara greeter keyring-unlock`; --remove takes it out
   -auth      optional     pam_gnome_keyring.so
+  -auth      optional     pam_oo7.so
   -auth      optional     pam_kwallet5.so force_run
   # mandara-keyring end
   ```
+
+  oo7 also has a `password` line for `/etc/pam.d/passwd`, which keeps the
+  keyring password in sync when you change your login password. Mandara
+  leaves that file alone; add the line yourself if you want it.
 
   `pam_kwallet5.so` gets `force_run` (and `auto_start` for the session):
   greetd sets `XDG_SESSION_TYPE` only after authentication, so the module

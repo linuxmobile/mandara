@@ -4191,7 +4191,6 @@ Needs the commands permission
 Needs you
 Needs your password
 Needs {count} packages
-Neither GNOME Keyring's nor KWallet's PAM module is installed.
 Network
 Network & Bluetooth
 Network & Bluetooth settings float
@@ -4399,6 +4398,7 @@ No installed app {id}
 No installed app {name} (use its desktop id, e.g. org.gnome.Nautilus)
 No journal entries for this unit
 No key file
+No keyring PAM module is installed.
 No keyring service
 No keyring service: {error}
 No leftovers found.

@@ -743,14 +743,15 @@ divider lines, and expressive controls.
   AES), never in clear text on the bus. Both follow the switch live, and
   both step aside when another agent or prompter (GNOME Shell) is already
   running. Preview with `mandara msg keyring-prompt demo` (`create`,
-  `confirm`). _KeePassXC unlock dialog_ (on by default; the quick-settings
+  `confirm`). This prompter serves gnome-keyring; oo7's daemon prompts on
+  its own, so the toggle does not change oo7's dialogs. _KeePassXC unlock dialog_ (on by default; the quick-settings
   tile and launcher entry appear only when KeePassXC is installed) types a
   KeePassXC database password in Mandara's style; its help text says the
   password reaches KeePassXC in clear text on the session bus (readable only
   by your own programs). _Ask for KeePassXC at login_ opens it once per login
   when KeePassXC runs with a locked database. KWallet's own dialog can't be
   replaced (its D-Bus API takes no password), so the **Unlock at login** card
-  below shows whether GNOME Keyring and KWallet open with your login
+  below shows whether GNOME Keyring, oo7 or KWallet opens with your login
   password through Mandara Login's PAM stack, with _Set up_ / _Remove_
   (the `greeter keyring-unlock` plan first, then `pkexec … --apply` through
   the root-owned admin helper, never your own copy;

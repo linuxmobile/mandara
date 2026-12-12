@@ -74,6 +74,7 @@ fn arch() -> Fixture {
         .file("/etc/pam.d/system-login", ARCH_LOGIN)
         .file("/etc/pam.d/system-auth", ARCH_AUTH)
         .module("/usr/lib/security", "pam_gnome_keyring.so")
+        .module("/usr/lib/security", "pam_oo7.so")
         .module("/usr/lib/security", "pam_kwallet5.so");
     f
 }
@@ -97,6 +98,7 @@ fn fedora() -> Fixture {
         .file("/etc/pam.d/system-auth", FEDORA_SYSTEM_AUTH)
         .file("/etc/pam.d/postlogin", FEDORA_POSTLOGIN)
         .module("/usr/lib64/security", "pam_gnome_keyring.so")
+        .module("/usr/lib64/security", "pam_oo7.so")
         .module("/usr/lib64/security", "pam_kwallet5.so");
     f
 }
@@ -116,6 +118,8 @@ fn suse() -> Fixture {
 
 const GNOME_AUTH: &str = "-auth      optional     pam_gnome_keyring.so";
 const GNOME_SESSION: &str = "-session   optional     pam_gnome_keyring.so auto_start";
+const OO7_AUTH: &str = "-auth      optional     pam_oo7.so";
+const OO7_SESSION: &str = "-session   optional     pam_oo7.so auto_start";
 const KWALLET_AUTH: &str = "-auth      optional     pam_kwallet5.so force_run";
 const KWALLET_SESSION: &str = "-session   optional     pam_kwallet5.so auto_start force_run";
 
@@ -146,15 +150,17 @@ fn round_trip(f: &Fixture, original: &str) -> String {
 }
 
 #[test]
-fn arch_adds_both_keyrings_after_the_login_stack() {
+fn arch_adds_every_installed_keyring_after_the_login_stack() {
     let f = arch();
     let added = round_trip(&f, ARCH_GREETD);
     let include = line_of(&added, "auth       include      system-local-login");
     assert!(added.lines().nth(include + 1).unwrap().starts_with(BEGIN));
     assert_eq!(line_of(&added, GNOME_AUTH), include + 2);
-    assert_eq!(line_of(&added, KWALLET_AUTH), include + 3);
+    assert_eq!(line_of(&added, OO7_AUTH), include + 3);
+    assert_eq!(line_of(&added, KWALLET_AUTH), include + 4);
     assert!(line_of(&added, GNOME_SESSION) > line_of(&added, "session    include      system-local-login"));
-    assert!(line_of(&added, KWALLET_SESSION) > line_of(&added, GNOME_SESSION));
+    assert!(line_of(&added, OO7_SESSION) > line_of(&added, GNOME_SESSION));
+    assert!(line_of(&added, KWALLET_SESSION) > line_of(&added, OO7_SESSION));
     assert!(added.trim_end().ends_with(END));
 }
 
@@ -167,10 +173,13 @@ fn debian_places_lines_after_common_auth_and_common_session() {
     let session = line_of(&added, GNOME_SESSION);
     assert!(session > line_of(&added, "@include common-session"));
     assert!(session < line_of(&added, "@include common-password"));
-    // KWallet isn't installed: no line, a package hint in the status.
+    // KWallet and oo7 aren't installed: no lines, a package hint in the status.
     assert!(!added.contains("pam_kwallet"));
+    assert!(!added.contains("pam_oo7"));
     let kw = KeyringPlan::build(&f.root(), Action::Add).modules.into_iter().find(|m| m.keyring == Keyring::KWallet).unwrap();
     assert_eq!((kw.installed(), kw.package), (false, "libpam-kwallet5"));
+    let oo7 = KeyringPlan::build(&f.root(), Action::Add).modules.into_iter().find(|m| m.keyring == Keyring::Oo7).unwrap();
+    assert_eq!((oo7.installed(), oo7.package), (false, "oo7 / pam_oo7"));
 }
 
 #[test]
@@ -179,8 +188,11 @@ fn fedora_auth_goes_right_after_the_password_substack() {
     let added = round_trip(&f, FEDORA_GREETD);
     let substack = line_of(&added, "auth       substack     system-auth");
     assert_eq!(line_of(&added, GNOME_AUTH), substack + 2, "before `include postlogin`, like GDM's file");
+    assert_eq!(line_of(&added, OO7_AUTH), substack + 3);
     assert!(line_of(&added, KWALLET_AUTH) < line_of(&added, "auth       include      postlogin"));
     assert!(line_of(&added, GNOME_SESSION) > line_of(&added, "session    include      postlogin"));
+    let oo7 = KeyringPlan::build(&f.root(), Action::Add).modules.into_iter().find(|m| m.keyring == Keyring::Oo7).unwrap();
+    assert_eq!(oo7.package, "pam_oo7");
 }
 
 #[test]
@@ -238,9 +250,66 @@ fn hand_added_lines_count_as_set_up() {
     let by_hand = format!("{ARCH_GREETD}auth optional pam_gnome_keyring.so\nsession optional pam_gnome_keyring.so auto_start\n");
     f.file("/etc/pam.d/greetd", &by_hand);
     let plan = KeyringPlan::build(&f.root(), Action::Add);
-    assert_eq!(plan.adding, [KWALLET_AUTH, KWALLET_SESSION], "only KWallet is missing");
+    assert_eq!(plan.adding, [OO7_AUTH, KWALLET_AUTH, OO7_SESSION, KWALLET_SESSION], "only oo7 and KWallet are missing");
     let gnome = plan.modules.iter().find(|m| m.keyring == Keyring::Gnome).unwrap();
     assert_eq!(gnome.session, Hook::Elsewhere("/etc/pam.d/greetd".into()));
+}
+
+/// A system with only oo7 (the common COSMIC / CachyOS setup): the module
+/// in an Arch module directory and the daemon in `/usr/lib` are both found,
+/// and only its two lines are added.
+#[test]
+fn oo7_alone_is_detected_and_wired() {
+    let f = Fixture::new();
+    f.file("/etc/os-release", "ID=cachyos\nID_LIKE=arch\n")
+        .file("/etc/pam.d/greetd", ARCH_GREETD)
+        .file("/etc/pam.d/system-local-login", ARCH_LOCAL)
+        .file("/etc/pam.d/system-login", ARCH_LOGIN)
+        .file("/etc/pam.d/system-auth", ARCH_AUTH)
+        .module("/usr/lib/security", "pam_oo7.so")
+        .file("/usr/lib/oo7-daemon", "ELF");
+    let root = f.root();
+    let plan = KeyringPlan::build(&root, Action::Add);
+    assert!(plan.errors.is_empty(), "{:?}", plan.errors);
+    assert_eq!(plan.adding, [OO7_AUTH, OO7_SESSION]);
+    assert!(plan.describe().contains("oo7"), "{}", plan.describe());
+    let oo7 = plan.modules.iter().find(|m| m.keyring == Keyring::Oo7).unwrap();
+    assert!(oo7.installed() && oo7.daemon);
+    assert_eq!(oo7.package, "oo7");
+    let out = plan.perform(&root).unwrap();
+    assert!(out.contains("oo7 unlock"), "{out}");
+    KeyringPlan::build(&root, Action::Remove).perform(&root).unwrap();
+    assert_eq!(f.read("/etc/pam.d/greetd").as_deref(), Some(ARCH_GREETD));
+}
+
+/// oo7 wired by hand (or by the distribution) without `auto_start` on the
+/// session line still counts as set up; Mandara adds nothing for it.
+#[test]
+fn oo7_wired_by_hand_counts_as_set_up() {
+    let f = arch();
+    let by_hand = format!("{ARCH_GREETD}auth optional pam_oo7.so\nsession optional pam_oo7.so\n");
+    f.file("/etc/pam.d/greetd", &by_hand);
+    let plan = KeyringPlan::build(&f.root(), Action::Add);
+    assert_eq!(plan.adding, [GNOME_AUTH, KWALLET_AUTH, GNOME_SESSION, KWALLET_SESSION], "only GNOME Keyring and KWallet are missing");
+    let oo7 = plan.modules.iter().find(|m| m.keyring == Keyring::Oo7).unwrap();
+    assert!(oo7.unlocks_at_login() && !oo7.by_mandara());
+    assert_eq!(oo7.auth, Hook::Elsewhere("/etc/pam.d/greetd".into()));
+    assert_eq!(oo7.session, Hook::Elsewhere("/etc/pam.d/greetd".into()));
+}
+
+/// The oo7 daemon without its PAM module gets the package hint.
+#[test]
+fn oo7_daemon_without_module_warns() {
+    let f = Fixture::new();
+    f.file("/etc/os-release", "ID=arch\n")
+        .file("/etc/pam.d/greetd", ARCH_GREETD)
+        .file("/etc/pam.d/system-local-login", ARCH_LOCAL)
+        .file("/usr/lib/oo7-daemon", "ELF");
+    let plan = KeyringPlan::build(&f.root(), Action::Add);
+    let oo7 = plan.modules.iter().find(|m| m.keyring == Keyring::Oo7).unwrap();
+    assert!(!oo7.installed() && oo7.daemon);
+    assert!(plan.warnings.iter().any(|w| w.contains("oo7 is installed but its PAM module isn't (package oo7)")), "{:?}", plan.warnings);
+    assert!(plan.nothing_installed() && plan.describe().contains(STATUS_NOTHING));
 }
 
 #[test]
@@ -284,7 +353,7 @@ fn backups_restore_through_greeter_restore() {
     let f = arch();
     let root = f.root();
     let out = KeyringPlan::build(&root, Action::Add).perform(&root).unwrap();
-    assert!(out.contains("GNOME Keyring and KWallet unlock"), "{out}");
+    assert!(out.contains("GNOME Keyring, oo7 and KWallet unlock"), "{out}");
     let restore = RestorePlan::build(&root, "latest").unwrap();
     assert_eq!(restore.manifest.target, BACKUP_TARGET);
     assert!(restore.describe().contains("keyring-unlock"));
@@ -326,6 +395,8 @@ fn freebsd_copies_the_ports_file_and_writes_plain_openpam_lines() {
     assert!(plan.adding.iter().all(|l| !l.starts_with('-')), "OpenPAM would reject the whole file");
     let kw = plan.modules.iter().find(|m| m.keyring == Keyring::KWallet).unwrap();
     assert_eq!((kw.installed(), kw.package), (false, "plasma6-kwallet-pam"));
+    let oo7 = plan.modules.iter().find(|m| m.keyring == Keyring::Oo7).unwrap();
+    assert_eq!((oo7.installed(), oo7.package), (false, "oo7 / pam_oo7"));
     plan.perform(&root).unwrap();
     let copy = f.read("/etc/pam.d/greetd").unwrap();
     assert!(copy.contains("copied from /usr/local/etc/pam.d/greetd"), "{copy}");

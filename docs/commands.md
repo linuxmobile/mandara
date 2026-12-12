@@ -293,7 +293,7 @@ mandara msg keepassxc unlock             # Mandara's KeePassXC unlock dialog (pi
 mandara msg keepassxc unlock Passwords   # …for one database: its name, file name or path
 mandara msg keepassxc lock               # lock every open KeePassXC database
 mandara msg keepassxc status             # installed / running / databases and whether they're locked (JSON)
-mandara greeter keyring-unlock           # GNOME Keyring + KWallet at login: status and plan (sudo … --apply / --remove)
+mandara greeter keyring-unlock           # GNOME Keyring / oo7 / KWallet at login: status and plan (sudo … --apply / --remove)
 ```
 
 The KeePassXC dialog (also in quick settings and the launcher when KeePassXC
@@ -321,7 +321,7 @@ These run directly (not through `msg`); see [login-manager.md](login-manager.md)
 mandara greeter list                       # the active login screen and every choice (Mandara Login is the default)
 mandara greeter use tuigreet --dry-run     # use <name> [--apply] [--install] [--compositor cage|niri|hyprland]; needs sudo to switch; --install first adds what it lacks (greeter, greetd, cage) with your package manager
 sudo mandara greeter restore latest        # undo a switch from its backup (--apply: the display manager too)
-sudo mandara greeter keyring-unlock --apply  # unlock GNOME Keyring / KWallet at a password login (--remove undoes it)
+sudo mandara greeter keyring-unlock --apply  # unlock GNOME Keyring / oo7 / KWallet at a password login (--remove undoes it)
 sudo mandara greeter power-rule --apply     # FreeBSD: the login screen's power buttons through ConsoleKit2, a polkit rule for greetd's user alone (--remove undoes it)
 mandara greeter --demo                     # preview Mandara Login; install, apply-config, uninstall
 ```
