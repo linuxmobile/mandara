@@ -497,6 +497,11 @@ pub fn check(target: Target) -> Report {
 
 /// [`check`] of any config tree.
 pub fn check_with(target: Target, root: &Path, env: &CheckEnv) -> Report {
+    check_with_cwd(target, root, None, env)
+}
+
+/// [`check_with`], resolving relative includes from `cwd` when one is given.
+pub(crate) fn check_with_cwd(target: Target, root: &Path, cwd: Option<&Path>, env: &CheckEnv) -> Report {
     let started = Instant::now();
     let check = checker(target);
     let ctx = ParseContext::new(target, root);
@@ -522,7 +527,7 @@ pub fn check_with(target: Target, root: &Path, env: &CheckEnv) -> Report {
         Some(argv) => argv.iter().map(|a| if a == CONFIG_PLACEHOLDER { root.as_os_str().to_owned() } else { a.clone() }).collect(),
         None => std::iter::once(OsString::from(check.program())).chain(check.args(root)).collect::<Vec<_>>(),
     };
-    let cwd = root.parent().filter(|p| p.is_dir()).unwrap_or(Path::new("/"));
+    let cwd = cwd.filter(|p| p.is_dir()).or_else(|| root.parent().filter(|p| p.is_dir())).unwrap_or(Path::new("/"));
     match run(&argv, cwd, env, check.env()) {
         Err(RunError::NotFound) => report.status = CheckerStatus::NotInstalled,
         Err(RunError::TimedOut) => report.status = CheckerStatus::TimedOut,

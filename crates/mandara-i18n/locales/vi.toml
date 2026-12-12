@@ -10245,3 +10245,5 @@
 "systemd-homed manages this account: enter its current password" = "Tài khoản này do systemd-homed quản lý: hãy nhập mật khẩu hiện tại của nó"
 "Match the desktop" = "Đồng bộ với màn hình"
 "Apps and the desktop switch light or dark with the shell, and the other way round" = "Ứng dụng và màn hình chuyển sáng hoặc tối cùng shell, và ngược lại"
+"creating a private directory for the configuration check" = "tạo thư mục riêng để kiểm tra cấu hình"
+"creating the configuration check file" = "tạo tệp kiểm tra cấu hình"

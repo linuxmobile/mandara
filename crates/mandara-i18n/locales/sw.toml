@@ -10245,3 +10245,5 @@
 "systemd-homed manages this account: enter its current password" = "Akaunti hii inasimamiwa na systemd-homed: weka nenosiri lake la sasa"
 "Match the desktop" = "Linganisha na eneo-kazi"
 "Apps and the desktop switch light or dark with the shell, and the other way round" = "Programu na eneo-kazi hubadilika kuwa angavu au giza pamoja na shell, na kinyume chake"
+"creating a private directory for the configuration check" = "kuunda folda ya faragha kwa ukaguzi wa usanidi"
+"creating the configuration check file" = "kuunda faili ya ukaguzi wa usanidi"

@@ -10557,3 +10557,5 @@
 "systemd-homed manages this account: enter its current password" = "Этой учётной записью управляет systemd-homed: введите её текущий пароль"
 "Match the desktop" = "Согласовать с рабочим столом"
 "Apps and the desktop switch light or dark with the shell, and the other way round" = "Приложения и рабочий стол переключаются на светлую или тёмную тему вместе с оболочкой, и наоборот"
+"creating a private directory for the configuration check" = "создание закрытой папки для проверки конфигурации"
+"creating the configuration check file" = "создание файла проверки конфигурации"

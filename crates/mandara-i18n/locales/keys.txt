@@ -8836,6 +8836,8 @@ coredumpctl printed something unexpected: {error}
 could not capture the screen: {error}
 countdown cancelled
 created {span} ago
+creating a private directory for the configuration check
+creating the configuration check file
 cursor size in px, e.g. 24, 32, 48
 d
 database name or path (unlock)
