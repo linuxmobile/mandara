@@ -102,6 +102,7 @@ mod tests {
             weight: 400,
             tabular: false,
             tracking: 0.0,
+            roundness: 0.0,
         }
     }
 

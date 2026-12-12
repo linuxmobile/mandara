@@ -5849,6 +5849,7 @@ Round flat app icons with long shadows; no longer maintained
 Round flat app icons with soft colors; no longer maintained
 Rounded
 Rounded app icons that blend a Big Sur look with Adwaita
+Rounded numerals
 Rounded screen corners
 Rounded square
 Rounded squares with soft corners

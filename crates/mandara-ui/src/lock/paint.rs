@@ -229,6 +229,9 @@ pub struct Font<'a> {
     pub tabular: bool,
     /// Extra spacing between letters, em fraction.
     pub tracking: f32,
+    /// The face's `ROND` (roundness) variation axis, 0–100; 0 draws the
+    /// face's own corners. Faces without the axis ignore it.
+    pub roundness: f32,
 }
 
 /// Every font parameter that changes shaping (size and tracking quantized).
@@ -238,11 +241,13 @@ struct Style {
     weight: u16,
     tabular: bool,
     tracking: i32,
+    /// Roundness in tenths of an axis unit.
+    roundness: i32,
 }
 
 impl Style {
     fn of(font: &Font<'_>) -> Self {
-        Self { size: (font.size * 64.0) as u32, weight: font.weight, tabular: font.tabular, tracking: (font.tracking * 1000.0) as i32 }
+        Self { size: (font.size * 64.0) as u32, weight: font.weight, tabular: font.tabular, tracking: (font.tracking * 1000.0) as i32, roundness: (font.roundness.clamp(0.0, 100.0) * 10.0).round() as i32 }
     }
 }
 
@@ -266,6 +271,8 @@ const MAX_SHAPED: usize = 96;
 pub struct TextPainter {
     fonts: FontSystem,
     glyphs: SwashCache,
+    /// Scaler context for the rounded (`ROND`) raster path.
+    scaler: swash::scale::ScaleContext,
     shaped: HashMap<ShapeId, Shaped>,
     /// Families for characters the requested family lacks (Arabic in Inter),
     /// best first; see [`crate::fonts::fallback_chain`].
@@ -277,6 +284,8 @@ pub struct TextPainter {
 
 /// The `wght` variation axis.
 const WGHT: [u8; 4] = *b"wght";
+/// The `ROND` (roundness) variation axis.
+const ROND: [u8; 4] = *b"ROND";
 
 impl Default for TextPainter {
     fn default() -> Self {
@@ -296,7 +305,7 @@ impl TextPainter {
         installed.dedup();
         let lang = mandara_i18n::language();
         let fallbacks = crate::fonts::language_chain(lang, &installed);
-        Self { fonts, glyphs: SwashCache::new(), shaped: HashMap::new(), fallbacks, arabic_key: Some((lang, String::new())) }
+        Self { fonts, glyphs: SwashCache::new(), scaler: swash::scale::ScaleContext::new(), shaped: HashMap::new(), fallbacks, arabic_key: Some((lang, String::new())) }
     }
 
     /// Frees the cached glyph bitmaps (the shaped text stays). For painters
@@ -516,6 +525,10 @@ impl TextPainter {
         if opacity <= 0.003 || text.is_empty() {
             return;
         }
+        if font.roundness > 0.0 {
+            self.draw_rounded(pm, text, font, x, y, color, opacity);
+            return;
+        }
         let [r, g, b, a] = color.to_rgba8();
         let base = cosmic_text::Color::rgba(r, g, b, a);
         let (ox, oy) = (x.round() as i32, y.round() as i32);
@@ -529,6 +542,93 @@ impl TextPainter {
         buffer.draw(fonts, glyphs, base, |gx, gy, w, h, c| {
             composite_glyph(data, (pw, ph), (ox + gx, oy + gy, w, h), c, opacity);
         });
+    }
+
+    /// Draws `text` like [`Self::draw`], with the face's `ROND` axis at
+    /// `font.roundness`: cosmic-text's glyph cache key carries no axis
+    /// beyond weight, so rounded glyphs are rasterized here directly
+    /// with the same swash scaler. Shaping and advances are the cached
+    /// buffer's (the axis does not move them); faces without the axis
+    /// draw exactly as [`Self::draw`].
+    fn draw_rounded(&mut self, pm: &mut PixmapMut<'_>, text: &str, font: &Font<'_>, x: f32, y: f32, color: Color, opacity: f32) {
+        use swash::scale::image::Content;
+        use swash::scale::{Render, Source, StrikeWith};
+        use swash::zeno::{Angle, Format, Transform, Vector};
+        let [r, g, b, a] = color.to_rgba8();
+        let base = cosmic_text::Color::rgba(r, g, b, a);
+        let (ox, oy) = (x.round() as i32, y.round() as i32);
+        let (pw, ph) = (pm.width() as i32, pm.height() as i32);
+        let key = self.shape(text, font);
+        let roundness = font.roundness.clamp(0.0, 100.0);
+        let wght = swash::Tag::from_be_bytes(WGHT);
+        let rond = swash::Tag::from_be_bytes(ROND);
+        let Self { fonts, scaler, shaped, .. } = self;
+        let Some(shaped) = shaped.get_mut(&key) else { return };
+        let data = pm.data_mut();
+        for run in shaped.buffer.layout_runs() {
+            for glyph in run.glyphs {
+                let physical = glyph.physical((0.0, run.line_y), 1.0);
+                let ck = physical.cache_key;
+                let Some(handle) = fonts.get_font(ck.font_id, ck.font_weight) else { continue };
+                let face = handle.as_swash();
+                let variations = face.variations();
+                let mut settings: Vec<(swash::Tag, f32)> = Vec::with_capacity(2);
+                if let Some(axis) = variations.find_by_tag(wght) {
+                    settings.push((wght, f32::from(ck.font_weight.0).clamp(axis.min_value(), axis.max_value())));
+                }
+                if let Some(axis) = variations.find_by_tag(rond) {
+                    settings.push((rond, roundness.clamp(axis.min_value(), axis.max_value())));
+                }
+                let mut builder = scaler
+                    .builder(face)
+                    .size(f32::from_bits(ck.font_size_bits))
+                    .hint(!ck.flags.contains(cosmic_text::CacheKeyFlags::DISABLE_HINTING));
+                if !settings.is_empty() {
+                    builder = builder.normalized_coords(variations.normalized_coords(settings));
+                }
+                let mut scale = builder.build();
+                let offset = if ck.flags.contains(cosmic_text::CacheKeyFlags::PIXEL_FONT) {
+                    Vector::new(ck.x_bin.as_float().round(), ck.y_bin.as_float().round())
+                } else {
+                    Vector::new(ck.x_bin.as_float(), ck.y_bin.as_float())
+                };
+                let skew = ck.flags.contains(cosmic_text::CacheKeyFlags::FAKE_ITALIC).then(|| Transform::skew(Angle::from_degrees(14.0), Angle::from_degrees(0.0)));
+                let Some(image) = Render::new(&[Source::ColorOutline(0), Source::ColorBitmap(StrikeWith::BestFit), Source::Outline])
+                    .format(Format::Alpha)
+                    .offset(offset)
+                    .transform(skew)
+                    .render(&mut scale, ck.glyph_id)
+                else {
+                    continue;
+                };
+                let tint = glyph.color_opt.unwrap_or(base);
+                let gx = ox + physical.x + image.placement.left;
+                let gy = oy + physical.y - image.placement.top;
+                let (iw, ih) = (image.placement.width as i32, image.placement.height as i32);
+                match image.content {
+                    Content::Mask => {
+                        for row in 0..ih {
+                            for col in 0..iw {
+                                let cov = image.data[(row * iw + col) as usize];
+                                if cov > 0 {
+                                    composite_glyph(data, (pw, ph), (gx + col, gy + row, 1, 1), cosmic_text::Color::rgba(tint.r(), tint.g(), tint.b(), cov), opacity);
+                                }
+                            }
+                        }
+                    }
+                    Content::Color => {
+                        for row in 0..ih {
+                            for col in 0..iw {
+                                let i = ((row * iw + col) * 4) as usize;
+                                let c = cosmic_text::Color::rgba(image.data[i], image.data[i + 1], image.data[i + 2], image.data[i + 3]);
+                                composite_glyph(data, (pw, ph), (gx + col, gy + row, 1, 1), c, opacity);
+                            }
+                        }
+                    }
+                    Content::SubpixelMask => {}
+                }
+            }
+        }
     }
 
     /// Draws `text` horizontally centered on `cx`; returns its size.
@@ -726,7 +826,7 @@ mod tests {
     #[test]
     fn repeated_shaping_reuses_one_cache_entry() {
         let mut painter = TextPainter::new();
-        let font = Font { family: "Inter", size: 16.0, weight: 400, tabular: true, tracking: 0.0 };
+        let font = Font { family: "Inter", size: 16.0, weight: 400, tabular: true, tracking: 0.0, roundness: 0.0 };
         let id = painter.shape("12:00", &font);
         assert_eq!(painter.shape("12:00", &font), id);
         assert_eq!(painter.shaped.len(), 1);
@@ -745,7 +845,7 @@ mod tests {
     #[test]
     fn the_shape_cache_starts_over_when_full() {
         let mut painter = TextPainter::new();
-        let font = Font { family: "Inter", size: 12.0, weight: 400, tabular: false, tracking: 0.0 };
+        let font = Font { family: "Inter", size: 12.0, weight: 400, tabular: false, tracking: 0.0, roundness: 0.0 };
         for n in 0..=MAX_SHAPED + 1 {
             painter.shape(&n.to_string(), &font);
         }
@@ -758,7 +858,7 @@ mod tests {
         let Some(first) = painter.fallbacks.first().cloned() else { return };
         let sample = "الساعة المظهر";
         for weight in [300, 400, 500, 600, 700] {
-            let font = Font { family: "Inter", size: 16.0, weight, tabular: false, tracking: 0.0 };
+            let font = Font { family: "Inter", size: 16.0, weight, tabular: false, tracking: 0.0, roundness: 0.0 };
             let key = painter.shape(sample, &font);
             let buffer = &painter.shaped[&key].buffer;
             for run in buffer.layout_runs() {
@@ -778,7 +878,7 @@ mod tests {
             return;
         }
         let text = "مجدول: التبديل";
-        let font = Font { family: "Inter", size: 16.0, weight: 600, tabular: false, tracking: 0.0 };
+        let font = Font { family: "Inter", size: 16.0, weight: 600, tabular: false, tracking: 0.0, roundness: 0.0 };
         let key = painter.shape(text, &font);
         let glyphs: Vec<(usize, f32)> =
             painter.shaped[&key].buffer.layout_runs().flat_map(|run| run.glyphs.iter().map(|g| (g.start, g.x))).collect();
@@ -792,7 +892,7 @@ mod tests {
     fn arabic_glued_to_latin_is_shaped_and_ordered() {
         let mut painter = TextPainter::new();
         let Some(first) = painter.fallbacks.first().cloned() else { return };
-        let font = Font { family: "Inter", size: 16.0, weight: 400, tabular: false, tracking: 0.0 };
+        let font = Font { family: "Inter", size: 16.0, weight: 400, tabular: false, tracking: 0.0, roundness: 0.0 };
         for (text, before, after, rtl) in
             [("الشبكة وBluetooth", "الشبكة", "Bluetooth", true), ("MangoWM وHyprland", "MangoWM", "Hyprland", false), ("Alt+Tab وAlt+Shift+Tab", "Alt+Tab", "Alt+Shift+Tab", false)]
         {
@@ -837,13 +937,43 @@ mod tests {
         let mut painter = TextPainter::new();
         let mut pm = tiny_skia::Pixmap::new(160, 60).unwrap();
         pm.fill(tiny_skia::Color::from_rgba8(10, 10, 12, 255));
-        let font = Font { family: "Inter", size: 28.0, weight: 700, tabular: true, tracking: 0.0 };
+        let font = Font { family: "Inter", size: 28.0, weight: 700, tabular: true, tracking: 0.0, roundness: 0.0 };
         let (w, h) = painter.draw_centered_gradient(&mut pm.as_mut(), "12:34", &font, 80.0, 12.0, Color::hex("#ff4444"), Color::hex("#4488ff"), 1.0);
         assert!(w > 20.0 && h > 10.0);
         // Left half leans warmer than right half.
         let left_r: u32 = pm.pixels().iter().enumerate().filter(|(i, p)| i % 160 < 80 && p.red() > 40).map(|(_, p)| u32::from(p.red())).sum();
         let right_b: u32 = pm.pixels().iter().enumerate().filter(|(i, p)| i % 160 >= 80 && p.blue() > 40).map(|(_, p)| u32::from(p.blue())).sum();
         assert!(left_r > 0 && right_b > 0);
+    }
+
+    #[test]
+    fn roundness_rasterizes_the_rond_axis_without_moving_the_advance() {
+        // Google Sans Flex ships bundled (the painter loads it), and
+        // its `ROND` axis rounds the `5`'s terminals: the rounded
+        // raster differs from the square one, while the measured
+        // advance (shaping) is unchanged.
+        let mut painter = TextPainter::new();
+        let square = Font { family: "Google Sans Flex", size: 90.0, weight: 800, tabular: true, tracking: 0.0, roundness: 0.0 };
+        let rounded = Font { roundness: 100.0, ..square.clone() };
+        assert_eq!(painter.measure("5", &square), painter.measure("5", &rounded), "the axis does not move advances");
+        let draw = |painter: &mut TextPainter, font: &Font<'_>| {
+            let mut pm = tiny_skia::Pixmap::new(160, 140).unwrap();
+            painter.draw(&mut pm.as_mut(), "5", font, 20.0, 20.0, Color::hex("#ffffff"), 1.0);
+            pm
+        };
+        let (plain, round) = (draw(&mut painter, &square), draw(&mut painter, &rounded));
+        let ink = |pm: &tiny_skia::Pixmap| pm.pixels().iter().filter(|p| p.alpha() > 0).count();
+        assert!(ink(&plain) > 500 && ink(&round) > 500, "both draw the digit: {} / {}", ink(&plain), ink(&round));
+        let changed = plain.pixels().iter().zip(round.pixels()).filter(|(a, b)| a != b).count();
+        assert!(changed > 50, "rounding changes the raster: {changed} px");
+        // A face without the axis (Inter, when installed) draws the
+        // same at any roundness: the value is simply not applied.
+        if painter.font_system().db().faces().any(|f| f.families.iter().any(|(n, _)| n == "Inter")) {
+            let inter = Font { family: "Inter", size: 90.0, weight: 800, tabular: true, tracking: 0.0, roundness: 0.0 };
+            let inter_round = Font { roundness: 100.0, ..inter.clone() };
+            let (a, b) = (draw(&mut painter, &inter), draw(&mut painter, &inter_round));
+            assert_eq!(a.data(), b.data(), "no ROND axis, no change");
+        }
     }
 }
 

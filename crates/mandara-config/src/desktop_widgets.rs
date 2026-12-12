@@ -90,6 +90,11 @@ pub mod ranges {
     /// Numerals face: the giant numerals' strength.
     pub const NUMERALS: (f32, f32) = (0.05, 1.0);
     pub const NUMERALS_DEFAULT: f32 = 0.35;
+    /// Stacked faces: corner roundness of the digits, the variable
+    /// font's `ROND` axis value (0 is the face's own square corners;
+    /// fonts without the axis ignore it).
+    pub const ROUNDED: (f32, f32) = (0.0, 100.0);
+    pub const ROUNDED_DEFAULT: f32 = 60.0;
 }
 
 /// The `[desktop.widgets]` defaults this build ships (see
@@ -1318,6 +1323,9 @@ pub struct FaceOptions {
     /// (hours, an accent colon, minutes) instead of hours over
     /// minutes. Older configs omit it and stay vertical.
     pub horizontal: bool,
+    /// Stacked-digits faces: how rounded the digits' corners are
+    /// (the face's `ROND` axis, see [`ranges::ROUNDED`]).
+    pub rounded: f32,
 }
 
 impl Default for FaceOptions {
@@ -1328,6 +1336,7 @@ impl Default for FaceOptions {
             moon: true,
             numerals: ranges::NUMERALS_DEFAULT,
             horizontal: false,
+            rounded: ranges::ROUNDED_DEFAULT,
         }
     }
 }
@@ -1338,6 +1347,11 @@ impl FaceOptions {
     }
     pub fn numerals(&self) -> f32 {
         self.numerals.clamp(ranges::NUMERALS.0, ranges::NUMERALS.1)
+    }
+
+    /// The stacked digits' roundness, clamped to the axis range.
+    pub fn rounded(&self) -> f32 {
+        self.rounded.clamp(ranges::ROUNDED.0, ranges::ROUNDED.1)
     }
 }
 
@@ -1710,6 +1724,10 @@ mod tests {
         assert_eq!(FaceOptions { slant: -5.0, ..FaceOptions::default() }.slant(), ranges::SLANT_DEG.0);
         assert_eq!(FaceOptions { slant: 45.0, ..FaceOptions::default() }.slant(), ranges::SLANT_DEG.1);
         assert_eq!(FaceOptions { slant: 12.0, ..FaceOptions::default() }.slant(), 12.0);
+        // Stacked-digit roundness clamps to the `ROND` axis range.
+        assert_eq!(FaceOptions { rounded: -5.0, ..FaceOptions::default() }.rounded(), ranges::ROUNDED.0);
+        assert_eq!(FaceOptions { rounded: 145.0, ..FaceOptions::default() }.rounded(), ranges::ROUNDED.1);
+        assert_eq!(FaceOptions::default().rounded(), ranges::ROUNDED_DEFAULT);
     }
 
     #[test]

@@ -10,6 +10,7 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### New
 
+- **The stacked desktop clocks interlock with a cut, and their digits round.** On the classic clock and the stacked-digits clock, the front digits now cut the ones behind them along their own contour, so the wallpaper shows through the gap where they overlap instead of one digit painting flat over the other. The digits tuck closer than before so the cut reads clearly. A new **Rounded numerals** slider in Studio softens the digits' corners (through Google Sans Flex's roundness axis, soft by default); set it to zero for square corners.
 - **OpenCode Go shows your live sessions.** When OpenCode runs locally,
   the panel leads with what your sessions are doing right now: the busiest
   session as a hero card, the rest as a list — running, waiting for a

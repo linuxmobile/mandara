@@ -14,7 +14,8 @@ use mandara_core::shm_canvas::{Rect, SCALE_DENOMINATOR, snap};
 use mandara_theme::Color;
 use tiny_skia::{FillRule, FilterQuality, Paint, PathBuilder, Pixmap, PixmapMut, PixmapPaint, Transform};
 
-use crate::backdrop::widgets::layout::face::{CLASSIC_DIGIT_STEP, CLASSIC_LINE, HEAVY};
+use crate::backdrop::widgets::draw::{CutPhase, knockout_plane};
+use crate::backdrop::widgets::layout::face::{CLASSIC_DIGIT_STEP, CLASSIC_LINE, HEAVY, STACKED_CUT_GAP_FRAC};
 use crate::desktop::{self, ClockLayout, DateLine, Ink};
 use crate::lock::paint::{self as lp, Font, TextPainter};
 
@@ -361,15 +362,22 @@ fn sfnt_default_weight(data: &[u8], index: u32) -> Option<u16> {
     })
 }
 
+/// The legacy clock's corner roundness: the stacked faces' own
+/// default (the widget the legacy clock migrates into carries the
+/// setting; this layer has no sheet of its own).
+fn legacy_roundness() -> f32 {
+    mandara_config::desktop_widgets::FaceOptions::default().rounded()
+}
+
 /// The stacked digits: the display face at the heavy weight, tabular.
 fn digit_font<'a>(_style: ClockStyle, fonts: &'a FontNames, size: f32, text: &mut TextPainter) -> Font<'a> {
     let (family, weight) = (fonts.display.as_str(), HEAVY);
-    Font { family, size, weight: shown_weight(text, family, weight), tabular: true, tracking: 0.0 }
+    Font { family, size, weight: shown_weight(text, family, weight), tabular: true, tracking: 0.0, roundness: legacy_roundness() }
 }
 
 fn pill_font<'a>(fonts: &'a FontNames, size: f32, text: &mut TextPainter) -> Font<'a> {
     let (family, weight) = (fonts.ui.as_str(), PILL_WEIGHT);
-    Font { family, size, weight: shown_weight(text, family, weight), tabular: true, tracking: 0.0 }
+    Font { family, size, weight: shown_weight(text, family, weight), tabular: true, tracking: 0.0, roundness: 0.0 }
 }
 
 impl DecorGeometry {
@@ -542,11 +550,39 @@ pub fn paint_halo(pm: &mut PixmapMut<'_>, geo: &DecorGeometry, ink: &Ink) {
 }
 
 /// The clock digits into the digits plane: one mark per digit, toned in
-/// checkerboard by place ([`Ink::digit_at`]).
+/// checkerboard by place ([`Ink::digit_at`]), with the stacked cut:
+/// the odd places (the accent tone) knock the even ones out along
+/// their contour, as on the widget faces.
 pub fn paint_digits(pm: &mut PixmapMut<'_>, text: &mut TextPainter, geo: &DecorGeometry, input: &DecorInput<'_>) {
     let font = digit_font(input.cfg.clock_style, input.fonts, geo.layout.size * geo.scale, text);
     let (ox, oy) = (geo.digits.x as f32, geo.digits.y as f32);
-    for mark in &geo.digit_marks {
+    let (backs, fronts): (Vec<&DigitMark>, Vec<&DigitMark>) = geo.digit_marks.iter().partition(|m| (m.row + m.col).is_multiple_of(2));
+    if backs.is_empty() || fronts.is_empty() {
+        for mark in &geo.digit_marks {
+            text.draw(pm, &mark.text, &font, mark.x - ox, mark.y - oy, input.ink.digit_at(mark.row, mark.col), 1.0);
+        }
+        return;
+    }
+    let digit_px = geo.layout.size * geo.scale;
+    let white = Color::hex("#ffffff");
+    knockout_plane(
+        pm,
+        &mut |target, phase| match phase {
+            CutPhase::Back => {
+                for mark in &backs {
+                    text.draw(target, &mark.text, &font, mark.x - ox, mark.y - oy, input.ink.digit_at(mark.row, mark.col), 1.0);
+                }
+            }
+            CutPhase::FrontMask => {
+                for mark in &fronts {
+                    text.draw(target, &mark.text, &font, mark.x - ox, mark.y - oy, white, 1.0);
+                }
+            }
+        },
+        digit_px * STACKED_CUT_GAP_FRAC,
+        digit_px,
+    );
+    for mark in &fronts {
         text.draw(pm, &mark.text, &font, mark.x - ox, mark.y - oy, input.ink.digit_at(mark.row, mark.col), 1.0);
     }
 }

@@ -170,6 +170,7 @@ impl LockScreen {
             weight: tokens.clock_weight,
             tabular: true,
             tracking: -0.01,
+            roundness: 0.0,
         };
         let (time, ampm) = self.time_strings();
         let time = if let Some(ampm) = ampm {

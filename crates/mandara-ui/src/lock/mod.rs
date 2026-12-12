@@ -1057,7 +1057,7 @@ impl LockApp for LockScreen {
         // The date sits over the clock, as on the login screen.
         self.draw_date(pm, cx, L::DATE_TOP * unit + lift, alpha, unit);
         let display = self.fonts.display.clone();
-        let clock_font = Font { family: &display, size: clock_size, weight: if stacked { STACK_WEIGHT } else { L::CLOCK_WEIGHT }, tabular: true, tracking: -0.01 };
+        let clock_font = Font { family: &display, size: clock_size, weight: if stacked { STACK_WEIGHT } else { L::CLOCK_WEIGHT }, tabular: true, tracking: -0.01, roundness: 0.0 };
         let clock_y = L::CLOCK_TOP * unit + lift;
         if stacked {
             // Hours over minutes, centred; the date follows the block.
@@ -1081,7 +1081,7 @@ impl LockApp for LockScreen {
         }
         let (tw, th) = self.text.measure(&time, &clock_font);
         let ui_font = self.fonts.ui.clone();
-        let ampm_font = Font { family: &ui_font, size: clock_size * 0.2, weight: 500, tabular: false, tracking: 0.06 };
+        let ampm_font = Font { family: &ui_font, size: clock_size * 0.2, weight: 500, tabular: false, tracking: 0.06, roundness: 0.0 };
         let ampm_w = ampm.as_ref().map(|a| self.text.measure(a, &ampm_font).0 + 10.0 * s).unwrap_or(0.0);
         let clock_x = cx - (tw + ampm_w) / 2.0;
         // Soft glow behind the digits.
@@ -1241,7 +1241,7 @@ impl LockScreen {
             Some(pattern) => crate::widgets::clock::format_with(&now, pattern, t("%A, %-d %B")),
             None => crate::widgets::clock::localized(&now, t("%A, %-d %B")),
         };
-        let date_font = Font { family: &self.fonts.ui, size: L::DATE_SIZE * unit, weight: L::DATE_WEIGHT, tabular: true, tracking: 0.0 };
+        let date_font = Font { family: &self.fonts.ui, size: L::DATE_SIZE * unit, weight: L::DATE_WEIGHT, tabular: true, tracking: 0.0, roundness: 0.0 };
         self.text.draw_centered(pm, &date, &date_font, cx, y, p.on_surface, alpha * 0.9);
     }
 
@@ -1250,7 +1250,7 @@ impl LockScreen {
     fn draw_info(&mut self, pm: &mut PixmapMut<'_>, cx: f32, y: f32, alpha: f32, s: f32) {
         let p = self.palette.clone();
         if let Some(line) = self.look.info_line() {
-            let info_font = Font { family: &self.fonts.ui, size: 14.0 * s, weight: 450, tabular: true, tracking: 0.01 };
+            let info_font = Font { family: &self.fonts.ui, size: 14.0 * s, weight: 450, tabular: true, tracking: 0.01, roundness: 0.0 };
             self.text.draw_centered(pm, &line, &info_font, cx, y, p.on_surface_variant, alpha * 0.8);
         }
     }
@@ -1285,7 +1285,7 @@ impl LockScreen {
                 None => {
                     let fillp = paint::linear((cx - r, ay - r), (cx + r, ay + r), paint::skia(p.accent_gradient_start, alpha), paint::skia(p.accent_gradient_end, alpha));
                     paint::fill(pm, &avatar_outline, &fillp);
-                    let mono = Font { family: &self.fonts.display, size: r * 0.82, weight: 500, tabular: false, tracking: 0.0 };
+                    let mono = Font { family: &self.fonts.display, size: r * 0.82, weight: 500, tabular: false, tracking: 0.0, roundness: 0.0 };
                     let letters = initials(&self.user.display);
                     let (_, lh) = self.text.measure(&letters, &mono);
                     self.text.draw_centered(pm, &letters, &mono, cx, ay - lh / 2.0, p.on_primary, alpha);
@@ -1295,7 +1295,7 @@ impl LockScreen {
             paint::stroke(pm, &avatar_path(avatar_shape, cx, ay, r + 3.0 * s), &rim, 2.5 * s);
         }
 
-        let name_font = Font { family: &self.fonts.ui, size: tokens.map_or(L::NAME_SIZE, |tokens| tokens.name) * unit, weight: 600, tabular: false, tracking: 0.0 };
+        let name_font = Font { family: &self.fonts.ui, size: tokens.map_or(L::NAME_SIZE, |tokens| tokens.name) * unit, weight: 600, tabular: false, tracking: 0.0, roundness: 0.0 };
         // Without the avatar the card is just the name.
         let name_y = if show_avatar { ay + r + L::NAME_GAP * unit } else { card_top };
         let heading = self.look.resolved_greeting(&self.user.display);
@@ -1424,7 +1424,7 @@ impl LockScreen {
             draw_padlock(pm, seat_cx, mid_y + seat * 0.05, seat * 0.24, tonal.on_primary_container, alpha, s);
 
             let action_h = inner_h;
-            let action_font = Font { family: &self.fonts.ui, size: ACTION_TEXT * s, weight: 600, tabular: false, tracking: 0.01 };
+            let action_font = Font { family: &self.fonts.ui, size: ACTION_TEXT * s, weight: 600, tabular: false, tracking: 0.01, roundness: 0.0 };
             let label = t("Unlock");
             let (label_w, label_h) = self.text.measure(label, &action_font);
             let glyph_r = action_h * ACTION_GLYPH;
@@ -1471,7 +1471,7 @@ impl LockScreen {
             (text_left, text_right.max(text_left + 1.0), false)
         };
         if n == 0 && self.phase == Phase::Idle {
-            let ph_font = Font { family: &self.fonts.ui, size: text_px, weight: 400, tabular: false, tracking: 0.0 };
+            let ph_font = Font { family: &self.fonts.ui, size: text_px, weight: 400, tabular: false, tracking: 0.0, roundness: 0.0 };
             let prompt = self.look.custom_prompt().unwrap_or_else(|| t("Enter password")).to_string();
             let prompt = elide(&prompt, &ph_font, text_right - text_left, &mut self.text);
             let (lw, lh) = self.text.measure(&prompt, &ph_font);
@@ -1492,7 +1492,7 @@ impl LockScreen {
         // module's own message can be long: it is elided to the screen edges
         // instead of running off them.
         let mut y = py + ph + NOTE_TOP * s;
-        let note_font = Font { family: &self.fonts.ui, size: NOTE_TEXT * s, weight: 500, tabular: false, tracking: 0.0 };
+        let note_font = Font { family: &self.fonts.ui, size: NOTE_TEXT * s, weight: 500, tabular: false, tracking: 0.0, roundness: 0.0 };
         let half = cx.min(fw - cx).max(0.0);
         let status_max = (half * 2.0 - 2.0 * STATUS_EDGE * s - NOTE_ICON * s - NOTE_ICON_GAP * s).max(0.0);
         match &self.note {
@@ -1528,7 +1528,7 @@ impl LockScreen {
         }
 
         // Footer: demo hint, keyboard layout.
-        let foot = Font { family: &self.fonts.ui, size: 12.5 * s, weight: 450, tabular: false, tracking: 0.02 };
+        let foot = Font { family: &self.fonts.ui, size: 12.5 * s, weight: 450, tabular: false, tracking: 0.02, roundness: 0.0 };
         if self.demo {
             self.text.draw_centered(pm, t("Preview — any password unlocks · Esc closes"), &foot, cx, fh - 44.0 * s, p.on_surface_variant, 0.8 * alpha);
         }

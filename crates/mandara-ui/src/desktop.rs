@@ -480,7 +480,7 @@ mod tests {
         let l = layout(1920.0, 1080.0, &cfg);
         assert_eq!(l.lines, 2);
         assert!((l.block_h - l.line_h * (1.0 + CLASSIC_LINE)).abs() < 1e-3, "{}", l.block_h);
-        assert!(l.block_h > l.line_h * 1.5, "two rows in the block");
+        assert!(l.block_h > l.line_h * 1.3, "two rows in the block");
         let (x0, y0, x1, y1) = digit_box(&l, cfg.clock_style);
         let want_half = l.size * DIGIT_ADVANCE_EM * (1.0 + CLASSIC_DIGIT_STEP) / 2.0;
         assert!(((x1 - x0) / 2.0 - want_half).abs() < 1e-3, "{x0}..{x1}");

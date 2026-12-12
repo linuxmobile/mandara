@@ -7,7 +7,7 @@ use mandara_core::shape::Shape;
 use mandara_theme::Color;
 use tiny_skia::{FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, PixmapMut, PixmapPaint, Stroke, Transform};
 
-use super::layout::{Composition, InkRole, Mark, MarkKind, Measure, TextStyle};
+use super::layout::{Composition, Cut, InkRole, Mark, MarkKind, Measure, TextStyle};
 use crate::backdrop::paint::{WidgetFonts, icon_pixmap};
 #[cfg(test)]
 use crate::backdrop::paint::FontNames;
@@ -206,7 +206,7 @@ pub struct Measurer<'a, 'fonts> {
 
 impl Measure for Measurer<'_, '_> {
     fn measure(&mut self, text: &str, s: &TextStyle) -> (f32, f32) {
-        let font = Font { family: family(self.fonts, s.role), size: s.size, weight: s.weight, tabular: true, tracking: s.tracking };
+        let font = Font { family: family(self.fonts, s.role), size: s.size, weight: s.weight, tabular: true, tracking: s.tracking, roundness: s.roundness };
         self.text.measure(text, &font)
     }
 }
@@ -323,7 +323,39 @@ pub fn paint(pm: &mut PixmapMut<'_>, text: &mut TextPainter, comp: &Composition,
             None => glow_marks(pm),
         }
     }
+    // The stacked cut: back digits are composited erased under the
+    // front glyphs (see [`knockout_plane`]) at the first cut mark;
+    // front digits then draw over the channel in their turn.
+    let mut cut_done = !(marks.iter().any(|m| m.cut == Cut::Back) && marks.iter().any(|m| matches!(m.cut, Cut::Front { .. })));
     for m in &marks {
+        if m.cut == Cut::Back {
+            if !cut_done {
+                cut_done = true;
+                let flat = Inks::flat(Color::hex("#ffffff"), Color::hex("#ffffff"));
+                let backs: Vec<&Mark> = marks.iter().copied().filter(|m| m.cut == Cut::Back).collect();
+                let fronts: Vec<&Mark> = marks.iter().copied().filter(|m| matches!(m.cut, Cut::Front { .. })).collect();
+                let gap = fronts.iter().filter_map(|m| if let Cut::Front { cut_gap } = m.cut { Some(cut_gap) } else { None }).fold(0.0, f32::max);
+                let digit = fronts.iter().filter_map(|m| if let MarkKind::Text { style, .. } = &m.kind { Some(style.size) } else { None }).fold(0.0, f32::max);
+                knockout_plane(
+                    pm,
+                    &mut |target, phase| match phase {
+                        CutPhase::Back => {
+                            for b in &backs {
+                                draw(target, text, b, shift, &st.inks, &st.fonts, st.opacity);
+                            }
+                        }
+                        CutPhase::FrontMask => {
+                            for f in &fronts {
+                                draw(target, text, f, shift, &flat, &st.fonts, st.opacity);
+                            }
+                        }
+                    },
+                    gap,
+                    digit,
+                );
+            }
+            continue;
+        }
         draw(pm, text, m, shift, &st.inks, &st.fonts, st.opacity);
     }
 }
@@ -353,7 +385,7 @@ fn draw(pm: &mut PixmapMut<'_>, text: &mut TextPainter, m: &Mark, (dx, dy): (f32
     let t = Transform::identity();
     match &m.kind {
         MarkKind::Text { text: s, style, x, y, .. } => {
-            let font = Font { family: family(fonts, style.role), size: style.size, weight: style.weight, tabular: true, tracking: style.tracking };
+            let font = Font { family: family(fonts, style.role), size: style.size, weight: style.weight, tabular: true, tracking: style.tracking, roundness: style.roundness };
             // `trim_top` (the stacked digits' top leading) lifts the
             // glyphs above the mark's top; every pass through this
             // `draw` — main, shadow and glow alike — follows them.
@@ -361,7 +393,7 @@ fn draw(pm: &mut PixmapMut<'_>, text: &mut TextPainter, m: &Mark, (dx, dy): (f32
         }
         MarkKind::SlantText { text: s, style, x, y, w, h, slant } => {
             // Shaped upright into a scratch line, then sheared into place.
-            let font = Font { family: family(fonts, style.role), size: style.size, weight: style.weight, tabular: true, tracking: style.tracking };
+            let font = Font { family: family(fonts, style.role), size: style.size, weight: style.weight, tabular: true, tracking: style.tracking, roundness: style.roundness };
             let Some(mut line) = Pixmap::new(w.ceil().max(1.0) as u32, h.ceil().max(1.0) as u32) else { return;
             };
             text.draw(&mut line.as_mut(), s, &font, 0.0, 0.0, color, 1.0);
@@ -372,7 +404,7 @@ fn draw(pm: &mut PixmapMut<'_>, text: &mut TextPainter, m: &Mark, (dx, dy): (f32
         }
         MarkKind::SideText { text: s, style, x, y, w, h, clockwise } => {
             // Shaped upright into a scratch line, then turned into place.
-            let font = Font { family: family(fonts, style.role), size: style.size, weight: style.weight, tabular: true, tracking: style.tracking };
+            let font = Font { family: family(fonts, style.role), size: style.size, weight: style.weight, tabular: true, tracking: style.tracking, roundness: style.roundness };
             let Some(mut line) = Pixmap::new(h.ceil().max(1.0) as u32, w.ceil().max(1.0) as u32) else { return;
             };
             // Opaque first, faded as a whole: joined glyphs overlap, and
@@ -563,6 +595,83 @@ fn box_blur_with(pm: &mut PixmapMut<'_>, radius: usize, line: &mut Vec<[u32; 4]>
     }
 }
 
+/// Opacity of the soft shadow a cut's front digits cast into the
+/// channel, and its blur and drop as fractions of the digit size: a
+/// whisper under the front edge, never a second shadow of the block.
+const CUT_SHADOW_ALPHA: f32 = 0.35;
+const CUT_SHADOW_BLUR_FRAC: f32 = 0.015;
+const CUT_SHADOW_DY_FRAC: f32 = 0.02;
+/// Feather on the cut edge, px: one box-blur radius, so the channel
+/// meets the back ink without a hard aliased step.
+const CUT_EDGE_FEATHER_PX: usize = 1;
+
+/// Which digits [`knockout_plane`]'s painter draws: the back digits
+/// in their colours, or the front digits as a white mask.
+#[derive(Copy, Clone, PartialEq)]
+pub enum CutPhase {
+    Back,
+    FrontMask,
+}
+
+/// The stacked-digits cut: paints the back digits into a scratch
+/// plane, lays the front glyphs' soft shadow over them, erases both
+/// where the front glyphs (dilated by `gap_px`) cover, and composites
+/// the result over `pm`. The caller draws the front digits over the
+/// channel in their own colours. `digit_px` sizes the shadow.
+pub(crate) fn knockout_plane(pm: &mut PixmapMut<'_>, paint: &mut dyn FnMut(&mut PixmapMut<'_>, CutPhase), gap_px: f32, digit_px: f32) {
+    let (w, h) = (pm.width(), pm.height());
+    let (Some(mut back), Some(mut front)) = (Pixmap::new(w, h), Pixmap::new(w, h)) else { return };
+    paint(&mut back.as_mut(), CutPhase::Back);
+    paint(&mut front.as_mut(), CutPhase::FrontMask);
+    // The front glyphs' shadow, dropped a little and blurred, over
+    // the back ink; the erase below then clears it from the channel.
+    if let Some(mut shadow) = Pixmap::new(w, h) {
+        for (s, f) in shadow.data_mut().as_chunks_mut::<4>().0.iter_mut().zip(front.data().as_chunks::<4>().0) {
+            s[0] = 0;
+            s[1] = 0;
+            s[2] = 0;
+            s[3] = (f32::from(f[3]) * CUT_SHADOW_ALPHA) as u8;
+        }
+        let blur = ((digit_px * CUT_SHADOW_BLUR_FRAC).round() as usize).clamp(1, 12);
+        box_blur(&mut shadow.as_mut(), blur);
+        let dy = (digit_px * CUT_SHADOW_DY_FRAC).round();
+        back.draw_pixmap(0, 0, shadow.as_ref(), &PixmapPaint::default(), Transform::from_translate(0.0, dy), None);
+    }
+    // Erase where the dilated front glyphs cover, feathered a pixel.
+    let radius = gap_px.round().max(0.0) as i32;
+    dilate_alpha(front.data_mut(), w as usize, h as usize, radius);
+    box_blur(&mut front.as_mut(), CUT_EDGE_FEATHER_PX);
+    for (b, f) in back.data_mut().as_chunks_mut::<4>().0.iter_mut().zip(front.pixels()) {
+        let keep = 255 - u32::from(f.alpha());
+        for c in b.iter_mut() {
+            *c = ((*c as u32 * keep + 127) / 255) as u8;
+        }
+    }
+    pm.draw_pixmap(0, 0, back.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
+}
+
+/// Max-filters the alpha channel (premultiplied planes: alpha is the
+/// coverage) with a square window of `radius` px, separably.
+fn dilate_alpha(data: &mut [u8], w: usize, h: usize, radius: i32) {
+    if radius <= 0 || w == 0 || h == 0 {
+        return;
+    }
+    let r = radius as usize;
+    let alpha = |d: &[u8], x: usize, y: usize| d[(y * w + x) * 4 + 3];
+    let mut tmp = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            tmp[y * w + x] = (x.saturating_sub(r)..=(x + r).min(w - 1)).map(|xx| alpha(data, xx, y)).max().unwrap_or(0);
+        }
+    }
+    for y in 0..h {
+        for x in 0..w {
+            let v = (y.saturating_sub(r)..=(y + r).min(h - 1)).map(|yy| tmp[yy * w + x]).max().unwrap_or(0);
+            data[(y * w + x) * 4 + 3] = v;
+        }
+    }
+}
+
 /// Draws `src` rotated by `degrees` about its centre into `pm`, centred
 /// at `(cx, cy)`, at `opacity` (decorations, sideways text).
 pub fn draw_rotated(pm: &mut PixmapMut<'_>, src: &Pixmap, degrees: f32, (cx, cy): (f32, f32), opacity: f32) {
@@ -654,7 +763,7 @@ mod tests {
             Mark::new(
                 MarkKind::Text {
                     text: "0".into(),
-                    style: TextStyle { role: FontRole::Widgets, size: 40.0, weight: 700, tracking: 0.0 },
+                    style: TextStyle { role: FontRole::Widgets, size: 40.0, weight: 700, tracking: 0.0, roundness: 0.0 },
                     x: 10.0,
                     y: 30.0,
                     w: 24.0,
@@ -687,5 +796,54 @@ mod tests {
         assert_eq!(flagged.0, plain.0, "x unchanged: {flagged:?} vs {plain:?}");
         assert_eq!(plain.1 - flagged.1, 12, "glyphs lifted by the trim: {flagged:?} vs {plain:?}");
         assert_eq!(plain.3 - flagged.3, 12, "the whole glyph lifts: {flagged:?} vs {plain:?}");
+    }
+
+    #[test]
+    fn the_stacked_cut_knocks_the_back_digit_out_around_the_front_one() {
+        // Two overlapping digits: the front (accent) tone cuts a
+        // channel in the back (foreground) tone along its contour.
+        let names = FontNames::new("Inter", "Inter", "Inter", "Inter");
+        let back_color = Color::hex("#204060");
+        let front_color = Color::hex("#e8b040");
+        let mut inks = Inks::flat(back_color, front_color);
+        inks.accent = front_color;
+        let style = Style { fonts: names.for_look(None), inks, opacity: 1.0, effect: Effect::None, strength: 1.0, k: 1.0, drop: None };
+        let digit = |x: f32, ink: InkRole, cut: bool| {
+            let mut m = Mark::new(
+                MarkKind::Text {
+                    text: "0".into(),
+                    style: TextStyle { role: FontRole::Widgets, size: 60.0, weight: 700, tracking: 0.0, roundness: 0.0 },
+                    x,
+                    y: 20.0,
+                    w: 36.0,
+                    h: 75.0,
+                },
+                ink,
+            );
+            if cut {
+                m = if ink == InkRole::Fg { m.cut_back() } else { m.cut_front(6.0) };
+            }
+            m
+        };
+        let paint_with = |cut: bool| {
+            let mut pm = Pixmap::new(140, 110).unwrap();
+            let mut painter = TextPainter::new();
+            let comp = Composition { marks: vec![digit(10.0, InkRole::Fg, cut), digit(34.0, InkRole::Accent, cut)], ..Composition::default() };
+            paint(&mut pm.as_mut(), &mut painter, &comp, None, (0.0, 0.0), &style);
+            pm
+        };
+        let (flat, cut) = (paint_with(false), paint_with(true));
+        let opaque_in = |pm: &Pixmap, x0: u32, x1: u32| -> usize {
+            (0..pm.height()).map(|y| (x0..x1).filter(|&x| pm.pixel(x, y).is_some_and(|p| p.alpha() > 128)).count()).sum()
+        };
+        // In the overlap band the cut plane holds strictly less ink:
+        // the channel between the glyphs is wallpaper, not back tone.
+        assert!(opaque_in(&cut, 30, 52) < opaque_in(&flat, 30, 52), "channel cleared: {} against {}", opaque_in(&cut, 30, 52), opaque_in(&flat, 30, 52));
+        // Both tones survive where they do not cross: back ink at the
+        // far left, front ink at the far right of the front glyph.
+        let near = |pm: &Pixmap, x: u32, y: u32, want: Color| pm.pixel(x, y).is_some_and(|p| p.alpha() > 200 && p.red() == want.to_rgba8()[0] && p.green() == want.to_rgba8()[1]);
+        let any_row = |pm: &Pixmap, xs: std::ops::Range<u32>, want: Color| (30..80u32).any(|y| xs.clone().any(|x| near(pm, x, y, want)));
+        assert!(any_row(&cut, 10..24, back_color), "back tone clear of the cut");
+        assert!(any_row(&cut, 56..72, front_color), "front tone over the channel");
     }
 }

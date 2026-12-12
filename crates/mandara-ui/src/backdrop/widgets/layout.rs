@@ -23,6 +23,9 @@ pub struct TextStyle {
     pub weight: u16,
     /// Letter spacing, em.
     pub tracking: f32,
+    /// Corner roundness (the face's `ROND` axis, 0–100; see
+    /// [`Font`][crate::lock::paint::Font]).
+    pub roundness: f32,
 }
 
 /// Measures text: `(advance width, line height)` in physical px.
@@ -132,11 +135,42 @@ pub struct Mark {
     /// Casts the widget's directional shadow (small print doesn't: a hard
     /// shadow under it reads as doubled text).
     pub casts: bool,
+    /// The stacked digits' interlock cut (see [`Cut`]).
+    pub cut: Cut,
+}
+
+/// How a mark takes part in a stacked-digits cut: the front tone's
+/// glyphs knock the back tone's out along their contour, dilated by
+/// the front mark's `cut_gap`, so the wallpaper shows through the
+/// channel between the overlapping digits.
+#[derive(Copy, Clone, Debug, Default, PartialEq)]
+pub enum Cut {
+    /// Drawn as itself, over whatever is behind it.
+    #[default]
+    Flat,
+    /// Erased where a [`Cut::Front`] glyph (dilated) covers it.
+    Back,
+    /// Drawn over the erased back digits, with a soft shadow in the
+    /// channel; `cut_gap` is the dilation in physical px.
+    Front { cut_gap: f32 },
 }
 
 impl Mark {
     pub fn new(kind: MarkKind, ink: InkRole) -> Self {
-        Self { kind, ink, opacity: 1.0, live: false, trim_top: 0.0, casts: true }
+        Self { kind, ink, opacity: 1.0, live: false, trim_top: 0.0, casts: true, cut: Cut::Flat }
+    }
+
+    /// A back digit of the stacked cut (erased under the front glyphs).
+    pub fn cut_back(mut self) -> Self {
+        self.cut = Cut::Back;
+        self
+    }
+
+    /// A front digit of the stacked cut, knocking the back digits out
+    /// `cut_gap` physical px around its contour.
+    pub fn cut_front(mut self, cut_gap: f32) -> Self {
+        self.cut = Cut::Front { cut_gap };
+        self
     }
 
     /// Casts no directional shadow.
@@ -378,18 +412,21 @@ pub use self::face::SEPARATOR;
 /// `crate::backdrop::paint`), so both clocks stack the same way.
 pub(crate) mod face {
     pub const CLASSIC_DIGITS: f32 = 230.0;
-    /// Minutes row top, fraction of the hours line height: below 1 the
-    /// two rows' boxes overlap, so the stacked glyphs interlock.
-    /// Unchanged by the empty-channel pass: at 0.74 the row separation
-    /// (0.74 × the ≥1.25 em measured line) already clears the 0.72 em
-    /// cap by a wide channel, so only the digit step needed loosening.
-    pub const CLASSIC_LINE: f32 = 0.74;
+    /// Minutes row top, fraction of the hours line height. The
+    /// measured line is at least 1.25 em (the painter's floor), so
+    /// 0.52 separates the rows by ≈0.65 em against a ≈0.72 em cap:
+    /// the rows' ink overlaps by about a tenth of the cap, and the
+    /// stacked cut (front digits knocking the back ones out along
+    /// their contour) is what separates them again, with a channel
+    /// of wallpaper — not flat cropping, and not an empty gap the
+    /// glyphs never reach.
+    pub const CLASSIC_LINE: f32 = 0.52;
     /// Step between neighbouring Classic digits, fraction of the first
-    /// digit's measured width: below 1 the boxes still tuck, but the
-    /// ink now clears with a thin empty channel between neighbours —
-    /// at the old 0.85 the depth planes' ink cropped slightly into
-    /// its neighbour, and the painted face shares the metric.
-    pub const CLASSIC_DIGIT_STEP: f32 = 0.88;
+    /// digit's measured width. Wide digits' ink is roughly
+    /// 0.85–0.90 of their advance, so 0.80 overlaps neighbours' ink
+    /// by a few hundredths of an em, which the cut then separates
+    /// the same way it separates the rows.
+    pub const CLASSIC_DIGIT_STEP: f32 = 0.80;
     pub const CLASSIC_SMALL: f32 = 46.0;
     pub const CLASSIC_GAP: f32 = 14.0;
     pub const CLASSIC_SMALL_DROP: f32 = 0.18;
@@ -397,24 +434,16 @@ pub(crate) mod face {
     /// hero's size; the black weight carries the heavy sans of the
     /// face it replaces.
     pub const HEADLINE_DIGITS: f32 = 208.0;
-    /// Minutes row top, fraction of the hours line height. The
-    /// measured line is at least 1.25 em (the painter's floor), so
-    /// 0.60 separates the rows by ≈0.75 em against a ≈0.72 em cap:
-    /// a thin empty channel (≈0.03 em, about 6 ref px at this size)
-    /// between the rows' ink, while the trimmed boxes (cap plus
-    /// cushion, ≈0.80 em) still overlap and tuck. The old 0.46
-    /// separated by only ≈0.58 em, so flat feet and tops cropped
-    /// into the row behind.
-    pub const HEADLINE_LINE: f32 = 0.60;
+    /// Minutes row top, fraction of the hours line height: the same
+    /// interlock as Classic's ([`CLASSIC_LINE`]) — rows separated by
+    /// ≈0.65 em against a ≈0.72 em cap, so the ink overlaps by about
+    /// a tenth of the cap and the stacked cut separates it again.
+    pub const HEADLINE_LINE: f32 = 0.52;
     /// Step between neighbouring stacked digits, fraction of a
-    /// digit's measured width. Wide digits' ink is roughly
-    /// 0.85–0.90 of their advance, so 0.87 overlaps the boxes
-    /// firmly (the reference's nestled block) while the curved
-    /// sides — whose extremes sit at differing heights — keep a
-    /// thin empty channel at the closest approach, instead of the
-    /// old 0.68, whose ink overlapped by about a quarter of a
-    /// digit and cropped flat into its neighbour.
-    pub const HEADLINE_DIGIT_STEP: f32 = 0.87;
+    /// digit's measured width: the same tuck as Classic's
+    /// ([`CLASSIC_DIGIT_STEP`]), a few hundredths of an em of ink
+    /// overlap, separated by the cut.
+    pub const HEADLINE_DIGIT_STEP: f32 = 0.80;
     pub const HEADLINE_SMALL: f32 = 42.0;
     pub const HEADLINE_GAP: f32 = 12.0;
     pub const HEADLINE_SMALL_DROP: f32 = 0.18;
@@ -446,6 +475,12 @@ pub(crate) mod face {
     /// earlier bottom-only trim used 0.55 of the leading here, which
     /// left a smaller margin at the foot.
     pub const STACKED_DIGIT_BOTTOM_CUSHION_FRAC: f32 = 0.15;
+    /// The stacked cut's channel, fraction of the digit size: how far
+    /// a front digit's contour is dilated before it knocks the back
+    /// digits out. About a twentieth of the cap height, so the cut
+    /// reads as a clean gap at any size without eating the back
+    /// digit's strokes where they cross.
+    pub const STACKED_CUT_GAP_FRAC: f32 = 0.03;
     /// Horizontal stacked digits: the step from the last hour
     /// digit's left edge to the first minute digit's, fraction of
     /// the last hour digit's measured width. Wider than the digit
@@ -561,11 +596,16 @@ pub(super) fn stack(lines: Vec<(Vec<Mark>, (f32, f32))>, gap: f32, align: f32) -
 }
 
 pub(super) fn style(role: FontRole, size: f32, weight: u16) -> TextStyle {
-    TextStyle { role, size, weight, tracking: 0.0 }
+    TextStyle { role, size, weight, tracking: 0.0, roundness: 0.0 }
 }
 
 pub(super) fn tracked(mut s: TextStyle, tracking: f32) -> TextStyle {
     s.tracking = tracking;
+    s
+}
+
+pub(super) fn rounded(mut s: TextStyle, roundness: f32) -> TextStyle {
+    s.roundness = roundness;
     s
 }
 
@@ -687,6 +727,9 @@ struct StackedDigits {
     /// Draw every even digit before every odd one, so the odd tone
     /// weaves over its even neighbours where the glyphs overlap.
     weave: bool,
+    /// The interlock cut: even digits are the back tone, odd digits
+    /// the front tone that knocks them out (see [`Cut`]).
+    cut: bool,
     /// One row (hours, colon, minutes) instead of hours over minutes.
     horizontal: bool,
 }
@@ -713,7 +756,15 @@ fn stacked_digits(c: &ClockWidget, s: &ClockStrings, align: f32, rtl: bool, m: &
             let (w, h) = m.measure(&digit, &spec.digits);
             height = height.max(h);
             let ink = if (row + col).is_multiple_of(2) { spec.even } else { spec.odd };
-            marks.push(Mark::new(MarkKind::Text { text: digit, style: spec.digits.clone(), x, y: 0.0, w, h }, ink));
+            let mut mark = Mark::new(MarkKind::Text { text: digit, style: spec.digits.clone(), x, y: 0.0, w, h }, ink);
+            if spec.cut {
+                mark = if (row + col).is_multiple_of(2) {
+                    mark.cut_back()
+                } else {
+                    mark.cut_front(spec.digits.size * face::STACKED_CUT_GAP_FRAC)
+                };
+            }
+            marks.push(mark);
             x += if col + 1 < count { w * spec.step } else { w };
         }
         if marks.is_empty() {
@@ -845,7 +896,7 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
             // and the accent still reaches the middle of the face.
             let dark = if c.look.tone == Tone::Auto { InkRole::Dark } else { InkRole::Fg };
             marks.extend(stacked_digits(c, s, align, rtl, m, &StackedDigits {
-                digits: style(role, px(CLASSIC_DIGITS), HEAVY),
+                digits: rounded(style(role, px(CLASSIC_DIGITS), HEAVY), c.face_options.rounded()),
                 small: style(role, px(CLASSIC_SMALL), SEMIBOLD),
                 line: CLASSIC_LINE,
                 step: CLASSIC_DIGIT_STEP,
@@ -854,6 +905,7 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
                 even: dark,
                 odd: InkRole::Pastel(0),
                 weave: false,
+                cut: true,
                 horizontal: c.face_options.horizontal,
             }));
         }
@@ -869,7 +921,7 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
             // either theme, where Classic's always-dark/always-pale
             // pair can vanish against a like-toned wall.
             marks.extend(stacked_digits(c, s, align, rtl, m, &StackedDigits {
-                digits: style(role, px(HEADLINE_DIGITS), BLACK),
+                digits: rounded(style(role, px(HEADLINE_DIGITS), BLACK), c.face_options.rounded()),
                 small: style(role, px(HEADLINE_SMALL), SEMIBOLD),
                 line: HEADLINE_LINE,
                 step: HEADLINE_DIGIT_STEP,
@@ -878,6 +930,7 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
                 even: InkRole::Fg,
                 odd: InkRole::Accent,
                 weave: true,
+                cut: true,
                 horizontal: c.face_options.horizontal,
             }));
         }
@@ -1739,10 +1792,25 @@ pub(crate) mod tests {
         assert_eq!(marks.iter().map(|(t, _, _, _)| t.as_str()).collect::<Vec<_>>(), ["1", "0", "2", "2"]);
         // The checkerboard: dark, pale, pale, dark by place.
         assert_eq!(marks.iter().map(|(_, ink, _, _)| *ink).collect::<Vec<_>>(), [InkRole::Dark, InkRole::Pastel(0), InkRole::Pastel(0), InkRole::Dark]);
+        // The cut: even places are the back tone, odd places the front
+        // tone that knocks them out, and the digits carry the face's
+        // roundness setting.
+        for m in &c.marks {
+            match (&m.kind, m.cut) {
+                (MarkKind::Text { style, .. }, Cut::Back) => assert_eq!(style.roundness, plain.face_options.rounded(), "back digit rounded: {:?}", m.kind),
+                (MarkKind::Text { style, .. }, Cut::Front { cut_gap }) => {
+                    assert_eq!(style.roundness, plain.face_options.rounded(), "front digit rounded: {:?}", m.kind);
+                    assert!((cut_gap - style.size * face::STACKED_CUT_GAP_FRAC).abs() < 0.01, "cut gap: {cut_gap}");
+                }
+                other => panic!("stacked digit cut: {other:?}"),
+            }
+        }
+        assert_eq!(c.marks.iter().filter(|m| m.cut == Cut::Back).count(), 2, "two back digits: {:?}", c.marks);
+        assert_eq!(c.marks.iter().filter(|m| matches!(m.cut, Cut::Front { .. })).count(), 2, "two front digits: {:?}", c.marks);
         // The step tucks: the second digit starts inside the first's
-        // box width (the boxes overlap, the ink clears between
-        // curved neighbours), and the block is the steps plus the
-        // last full width.
+        // box width (boxes and ink overlap a little, and the cut
+        // separates the ink again), and the block is the steps plus
+        // the last full width.
         let step = digit_w * face::CLASSIC_DIGIT_STEP;
         assert!((marks[1].2.0 - step).abs() < 0.01, "step: {:?}", marks[1].2);
         assert!((c.size.0 - (step + digit_w)).abs() < 0.01, "block width: {:?}", c.size);
@@ -1767,14 +1835,13 @@ pub(crate) mod tests {
         assert!((c.size.1 - (top + ink_h)).abs() < 0.01, "trimmed height: {:?}", c.size);
         assert!(c.size.1 < top + prev_ink_h, "shorter than the bottom-only trim: {:?} vs {}", c.size, top + prev_ink_h);
         assert!(c.size.1 < line_h * (1.0 + face::CLASSIC_LINE), "shorter than the line-box stack: {:?}", c.size);
-        // Classic's ink boxes clear each other (the glyphs interlock
-        // only at the headline's tighter line): minutes ink starts
-        // below the hours ink ends, by exactly `top - ink_h`, and
-        // the painted ink channel (row separation less the cap) is
-        // a positive empty gap, not a crop.
-        assert!(marks[2].2.1 > marks[0].2.3, "ink boxes clear: {:?}", marks.iter().map(|m| m.2).collect::<Vec<_>>());
+        // The rows' ink overlaps by design (the cut separates it
+        // again): minutes ink starts above the hours ink ends, and
+        // the painted overlap (cap less the row separation) is about
+        // a tenth of the cap, so the front contour has ink to cut.
+        assert!(marks[2].2.1 < marks[0].2.3, "ink boxes overlap: {:?}", marks.iter().map(|m| m.2).collect::<Vec<_>>());
         let ink_channel = (marks[2].2.1 - marks[2].3) - (marks[0].2.1 - marks[0].3 + cap);
-        assert!((ink_channel - (top - cap)).abs() < 0.01 && ink_channel > 0.0, "painted ink channel: {ink_channel}");
+        assert!((ink_channel - (top - cap)).abs() < 0.01 && ink_channel < -cap * 0.1, "painted ink overlap: {ink_channel}");
         assert!(inside(&c));
         // At k=2 and right to left everything still fits, the digit
         // order is unchanged, and the superscript flips to the left.
@@ -1875,8 +1942,8 @@ pub(crate) mod tests {
             .collect();
         // Exactly the four digits, in the woven draw order: the even
         // places first (`1` over `3`), then the odd places (`0`, `2`),
-        // so the accent tone is drawn over its foreground neighbours
-        // (the glyphs themselves now clear each other, below). No
+        // so the accent tone is drawn over its foreground neighbours,
+        // and the cut knocks that ink out around it (below). No
         // colon, no date, no percent anywhere.
         assert_eq!(texts.iter().map(|(t, _, _, _)| t.as_str()).collect::<Vec<_>>(), ["1", "3", "0", "2"], "woven order: {:?}", texts);
         assert_eq!(texts.iter().map(|(_, ink, _, _)| *ink).collect::<Vec<_>>(), [InkRole::Fg, InkRole::Fg, InkRole::Accent, InkRole::Accent], "checkerboard by place");
@@ -1888,7 +1955,8 @@ pub(crate) mod tests {
         assert!(c.marks.iter().all(|m| m.casts), "per-digit marks cast the preset's soft shadow");
         // The tuck: neighbours stepped inside the first digit's box
         // width, and the minutes row's box top still above the
-        // hours' box bottom — the boxes overlap, the ink does not.
+        // hours' box bottom — boxes and ink both overlap, and the
+        // cut separates the ink again.
         let one = texts.iter().find(|(t, _, _, _)| t.as_str() == "1").expect("the hour tens").2;
         let zero = texts.iter().find(|(t, _, _, _)| t.as_str() == "0").expect("the hour units").2;
         let two = texts.iter().find(|(t, _, _, _)| t.as_str() == "2").expect("the minute tens").2;
@@ -1911,14 +1979,14 @@ pub(crate) mod tests {
         assert!(c.size.1 < top + prev_ink_h, "shorter than the bottom-only trim: {:?} vs {}", c.size, top + prev_ink_h);
         assert!(c.size.1 < line_h * (1.0 + face::HEADLINE_LINE), "shorter than the line-box stack: {:?}", c.size);
         assert!(two.1 < one.3 && two.1 > one.1, "boxes overlap: {one:?} {two:?}");
-        // The empty channel: the painted ink (draw top plus the
-        // cap) clears between the rows by exactly the separation
-        // less the cap. In this Fixed model the line is 1.2 em, so
-        // the model channel is 0; the painter's 1.25 em floor makes
-        // the real one ≈0.03 em (see [`face::HEADLINE_LINE`]).
+        // The overlap: the painted ink (draw top plus the cap)
+        // crosses between the rows by exactly the cap less the
+        // separation — about a tenth of the cap in the painter's
+        // 1.25 em-floor line (see [`face::HEADLINE_LINE`]), and the
+        // cut knocks the back ink out along the front contour.
         let one_trim = texts.iter().find(|(t, _, _, _)| t.as_str() == "1").expect("the hour tens").3;
         let ink_channel = (two.1 - two_trim) - (one.1 - one_trim + cap);
-        assert!((ink_channel - (top - cap)).abs() < 0.01 && ink_channel >= -0.01, "painted ink channel: {ink_channel}");
+        assert!((ink_channel - (top - cap)).abs() < 0.01 && ink_channel < -cap * 0.1, "painted ink overlap: {ink_channel}");
         assert!(inside(&c));
         // A chosen colour and a custom one both reach the even digits
         // through the foreground ink, as on Classic; the odd places

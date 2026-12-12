@@ -464,7 +464,12 @@ Kinds:
   digits: the hours over the minutes with no colon and no date, each
   digit tucked into the next so the rows interlock, in two tones.
   Its small top-corner mark is the live seconds when `seconds` is on,
-  or AM/PM on a 12-hour clock.
+  or AM/PM on a 12-hour clock. Both stacked faces interlock with a
+  cut: the front tone's digits knock the back tone's out along their
+  contour, so the wallpaper shows through the channel between them.
+  `face_options.rounded` (0–100, default 60) rounds the digits'
+  corners through the typeface's roundness axis; a face without that
+  axis keeps its own corners.
   More faces: `shape` (the time centred in the filled
   `face_options.shape`, shrunk to fit inside it),
   `dot-matrix` (the time as round dots on its plate, with the date under

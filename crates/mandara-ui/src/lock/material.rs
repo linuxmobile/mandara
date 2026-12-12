@@ -199,7 +199,7 @@ impl LockScreen {
                 Some(pattern) => crate::widgets::clock::format_with(&local, pattern, t("%A, %-d %B")),
                 None => crate::widgets::clock::localized(&local, t("%A, %-d %B")),
             };
-            let font = Font { family: &self.fonts.ui, size: DATE_SIZE * unit, weight: 500, tabular: true, tracking: 0.0 };
+            let font = Font { family: &self.fonts.ui, size: DATE_SIZE * unit, weight: 500, tabular: true, tracking: 0.0, roundness: 0.0 };
             self.text.draw_centered(pm, &date, &font, cx, DATE_TOP * unit + lift, p.on_surface, alpha * 0.92);
         }
         let (time, ampm) = self.time_strings();
@@ -209,7 +209,7 @@ impl LockScreen {
         let stacked = time.contains(':') && !self.look.custom_time;
         let logical_size = fitted_clock_size(info.height as f32, self.look.cfg.clock_scale(), stacked, has_chips, avatar);
         let size = logical_size * s;
-        let clock = Font { family: &display, size, weight: clock_weight(if self.look.reduced_motion { 1.0 } else { presence }), tabular: true, tracking: -0.01 };
+        let clock = Font { family: &display, size, weight: clock_weight(if self.look.reduced_motion { 1.0 } else { presence }), tabular: true, tracking: -0.01, roundness: 0.0 };
         let top = CLOCK_TOP * unit + lift;
         let mut bottom = top;
         match time.split_once(':') {
@@ -220,7 +220,7 @@ impl LockScreen {
                 let y = top + size * CLOCK_LINE;
                 let (mw, _) = self.draw_clock_text(pm, minutes, &clock, cx, y, p.on_surface, alpha, true);
                 if let Some(a) = &ampm {
-                    let small = Font { family: &self.fonts.ui, size: size * 0.2, weight: 500, tabular: false, tracking: 0.06 };
+                    let small = Font { family: &self.fonts.ui, size: size * 0.2, weight: 500, tabular: false, tracking: 0.06, roundness: 0.0 };
                     self.text.draw(pm, a, &small, cx + mw / 2.0 + 10.0 * s, y + lh * 0.55, p.on_surface_variant, alpha);
                 }
                 bottom = y + lh;
@@ -263,7 +263,7 @@ impl LockScreen {
             match &self.avatar {
                 Some(img) => paint::image_circle(pm, img, cx, ay + side / 2.0, r, alpha),
                 None => {
-                    let mono = Font { family: &self.fonts.display, size: r * 0.82, weight: 600, tabular: false, tracking: 0.0 };
+                    let mono = Font { family: &self.fonts.display, size: r * 0.82, weight: 600, tabular: false, tracking: 0.0, roundness: 0.0 };
                     let letters = initials(&self.user.display);
                     let (_, lh) = self.text.measure(&letters, &mono);
                     self.text.draw_centered(pm, &letters, &mono, cx, ay + side / 2.0 - lh / 2.0, tonal.on_primary_container, alpha);
@@ -271,7 +271,7 @@ impl LockScreen {
             }
             y += side + GAP * unit;
         }
-        let name = Font { family: &self.fonts.ui, size: NAME_SIZE * unit, weight: 600, tabular: false, tracking: 0.0 };
+        let name = Font { family: &self.fonts.ui, size: NAME_SIZE * unit, weight: 600, tabular: false, tracking: 0.0, roundness: 0.0 };
         let heading = self.look.resolved_greeting(&self.user.display);
         self.text.draw_centered(pm, &heading, &name, cx, y, p.on_surface, alpha);
         y += (NAME_LINE + FIELD_GAP) * unit;
@@ -317,7 +317,7 @@ impl LockScreen {
         let text_px = SYMBOL_TEXT * unit;
         let field_l = field_x + FIELD_PAD * unit;
         let field_r = field_x + field_w - FIELD_PAD * unit;
-        let hint = Font { family: &self.fonts.ui, size: 15.0 * unit, weight: 400, tabular: false, tracking: 0.0 };
+        let hint = Font { family: &self.fonts.ui, size: 15.0 * unit, weight: 400, tabular: false, tracking: 0.0, roundness: 0.0 };
         let mut row_y = y + fh_px / 2.0;
         let prompt = self.look.custom_prompt().unwrap_or_else(|| t("Enter password")).to_string();
         if n == 0 && self.phase == Phase::Idle {
@@ -327,7 +327,7 @@ impl LockScreen {
             self.text.draw(pm, &prompt, &hint, lx, y + (fh_px - lh) / 2.0, p.on_surface_variant, alpha);
         } else {
             // Typing: the hint floats up as a small label.
-            let small = Font { family: &self.fonts.ui, size: LABEL_SIZE * unit, weight: 500, tabular: false, tracking: 0.0 };
+            let small = Font { family: &self.fonts.ui, size: LABEL_SIZE * unit, weight: 500, tabular: false, tracking: 0.0, roundness: 0.0 };
             let (lw, _) = self.text.measure(&prompt, &small);
             let lx = if self.rtl { field_r - lw } else { field_l };
             self.text.draw(pm, &prompt, &small, lx, y + 7.0 * unit, if error { p.urgent_coral } else { p.primary }, alpha);
@@ -368,7 +368,7 @@ impl LockScreen {
         }
 
         // Supporting text under the field, from its start edge.
-        let support = Font { family: &self.fonts.ui, size: SUPPORT_SIZE * unit, weight: 500, tabular: false, tracking: 0.0 };
+        let support = Font { family: &self.fonts.ui, size: SUPPORT_SIZE * unit, weight: 500, tabular: false, tracking: 0.0, roundness: 0.0 };
         let sy = y + fh_px + 6.0 * unit;
         let line: Option<(&str, Color)> = match &self.note {
             Some(Note::Error(m)) => Some((m.as_str(), p.urgent_coral.with_lightness(p.urgent_coral.lightness().max(if p.is_dark { TINT_LIGHTNESS.0 } else { 0.0 })))),
@@ -401,7 +401,7 @@ impl LockScreen {
             self.draw_chip(pm, (x, foot_y), &layout, None, Some(p.outline), p.on_surface, alpha, unit);
         }
         if self.demo {
-            let foot = Font { family: &self.fonts.ui, size: 12.5 * s, weight: 450, tabular: false, tracking: 0.02 };
+            let foot = Font { family: &self.fonts.ui, size: 12.5 * s, weight: 450, tabular: false, tracking: 0.02, roundness: 0.0 };
             self.text.draw_centered(pm, t("Preview — any password unlocks · Esc closes"), &foot, cx, foot_y + 8.0 * unit, p.on_surface_variant, 0.8 * alpha);
             paint::fade(pm, presence);
         }
@@ -436,14 +436,14 @@ impl LockScreen {
     }
 
     fn chip_width(&mut self, text: &str, unit: f32) -> f32 {
-        let font = Font { family: &self.fonts.ui, size: CHIP_TEXT * unit, weight: 500, tabular: true, tracking: 0.0 };
+        let font = Font { family: &self.fonts.ui, size: CHIP_TEXT * unit, weight: 500, tabular: true, tracking: 0.0, roundness: 0.0 };
         self.text.measure(text, &font).0 + 2.0 * CHIP_PAD * unit
     }
 
     /// A Material chip at `(x, y)`: tonal (`fill`) or outlined.
     #[expect(clippy::too_many_arguments, reason = "a chip's place, text and three colours")]
     fn draw_chip(&mut self, pm: &mut PixmapMut<'_>, (x, y): (f32, f32), text: &str, fill: Option<Color>, outline: Option<Color>, ink: Color, alpha: f32, unit: f32) {
-        let font = Font { family: &self.fonts.ui, size: CHIP_TEXT * unit, weight: 500, tabular: true, tracking: 0.0 };
+        let font = Font { family: &self.fonts.ui, size: CHIP_TEXT * unit, weight: 500, tabular: true, tracking: 0.0, roundness: 0.0 };
         let (tw, th) = self.text.measure(text, &font);
         let (w, h) = (tw + 2.0 * CHIP_PAD * unit, CHIP_H * unit);
         let shape = paint::rounded_rect(x, y, w, h, CHIP_RADIUS * unit);

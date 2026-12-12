@@ -1430,6 +1430,13 @@ impl StudioView {
                 if c.face == ClockFace::Headline {
                     rows.push(choice_row(t("Layout"), &id, "orientation", c.face_options.horizontal, &[(false, tk("Vertical")), (true, tk("Horizontal"))], face_set(|f, v| f.horizontal = v), p, cx));
                 }
+                // Both stacked faces' digit corners (the typeface's
+                // roundness axis; a face without it draws its own
+                // corners at every value). In Content, not the face's
+                // Shape rows: neither stacked face reaches those.
+                if matches!(c.face, ClockFace::Classic | ClockFace::Headline) {
+                    rows.push(row(p, t("Rounded numerals"), slider(&id, "rounded", c.face_options.rounded, ranges::ROUNDED, 1.0, "", face_set(|f, v| f.rounded = v), p)));
+                }
                 // Only the dot and tick marks take quarter numbers from
                 // this setting; with no marks, or all twelve numbers,
                 // it would switch nothing.

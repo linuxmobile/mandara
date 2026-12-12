@@ -52,6 +52,9 @@ fontdb = "0.23"
 # Lock screen: libpam is dlopen'ed at runtime; text painted with cosmic-text.
 libc.workspace = true
 cosmic-text = "0.19"
+# The same swash cosmic-text rasterizes with, for the `ROND` axis its
+# cache key cannot carry (rounded stacked digits).
+swash = "0.2"
 # Software wallpaper renderer: bundled SVG icons (same resvg as GPUI).
 resvg = { version = "0.46", default-features = false }
 # Feed picture cache file names (already linked by the services crate).
