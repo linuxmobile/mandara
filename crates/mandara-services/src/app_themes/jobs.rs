@@ -14,6 +14,8 @@ static NETWORK: async_lock::Mutex<()> = async_lock::Mutex::new(());
 static REQUESTS: AtomicUsize = AtomicUsize::new(0);
 /// One transfer runs at a time; at most eight callers retain request metadata.
 const MAX_REQUESTS: usize = 8;
+/// Most catalog sources fetched at once (bounded threads on long lists).
+const MAX_PARALLEL_SOURCES: usize = 4;
 struct Admission<'a>(&'a AtomicUsize);
 impl<'a> Admission<'a> {
     fn acquire(count: &'a AtomicUsize) -> Option<Self> {
@@ -71,14 +73,31 @@ pub async fn discover(
             http: Http::default(),
             cancel,
         };
+        // Results keep source order.
         let mut result = Discovery::default();
-        for source in sources {
+        for chunk in sources.chunks(MAX_PARALLEL_SOURCES) {
             if fetch.cancel.load(Ordering::Acquire) {
                 break;
             }
-            match catalog::list_with(&source, &root, refresh, &fetch) {
-                Ok(entries) => result.entries.extend(entries),
-                Err(error) => result.errors.push(format!("{}: {error:#}", source.name)),
+            let found: Vec<Result<Vec<Entry>, String>> = std::thread::scope(|scope| {
+                chunk
+                    .iter()
+                    .map(|source| {
+                        let fetch = &fetch;
+                        let root = &root;
+                        scope.spawn(move || match catalog::list_with(source, root, refresh, fetch) {
+                            Ok(entries) => Ok(entries),
+                            Err(error) => Err(format!("{}: {error:#}", source.name)),
+                        })
+                    })
+                    .map(|h| h.join().unwrap_or_else(|_| Err("catalog: catalog fetch panicked".into())))
+                    .collect()
+            });
+            for entries in found {
+                match entries {
+                    Ok(entries) => result.entries.extend(entries),
+                    Err(error) => result.errors.push(error),
+                }
             }
         }
         result

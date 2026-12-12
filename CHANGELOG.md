@@ -527,6 +527,11 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Improved
 
+- **Studio's Desktop → Widgets page opens without the hitch.** The widget
+  previews and gallery pictures are now painted in the background instead of
+  all at once while the page opens, so the page appears straight away and
+  the pictures fill in a moment later. App template catalogs also load
+  their sources side by side instead of one after another.
 - **The clock panel's header follows the day you picked.** It no longer
   repeats the time at hero size across its own rows: the tile, weekday,
   week and day-of-year now sit in one compact row beside a smaller ticking

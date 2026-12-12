@@ -14,12 +14,16 @@ use mandara_greeter::pacing::{self, Pacing};
 
 /// How often the summary is logged.
 const LOG_EVERY: Duration = Duration::from_secs(4);
+/// Render-to-paint time logged at once as a slow frame (three 60 Hz frames;
+/// the periodic summary's p99 would hide a single one).
+const SLOW_FRAME: Duration = Duration::from_millis(50);
 
 struct Meter {
     pacing: Pacing,
     logged_at: Instant,
     /// When the current frame's root render began.
     started: Option<Instant>,
+    label: String,
 }
 
 thread_local! {
@@ -27,19 +31,22 @@ thread_local! {
 }
 
 /// Whether [`pacing::STATS_ENV`] is set (read once).
-fn enabled() -> bool {
+pub(super) fn enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(pacing::enabled)
 }
 
-/// Marks the start of a frame (call first thing in the root render).
-pub(super) fn begin() {
+/// Marks the start of a frame. `label` names the page; empty when off.
+pub(super) fn begin(label: &str) {
     if !enabled() {
         return;
     }
     METER.with(|m| {
         let now = Instant::now();
-        m.borrow_mut().get_or_insert_with(|| Meter { pacing: Pacing::new(), logged_at: now, started: None }).started = Some(now);
+        let mut binding = m.borrow_mut();
+        let meter = binding.get_or_insert_with(|| Meter { pacing: Pacing::new(), logged_at: now, started: None, label: String::new() });
+        meter.started = Some(now);
+        meter.label = label.to_string();
     });
 }
 
@@ -58,7 +65,11 @@ pub(super) fn end() -> Option<AnyElement> {
                             let Some(m) = m.as_mut() else { return };
                             let Some(start) = m.started.take() else { return };
                             let now = Instant::now();
-                            m.pacing.record(start, now.saturating_duration_since(start));
+                            let build = now.saturating_duration_since(start);
+                            if build >= SLOW_FRAME {
+                                tracing::warn!("studio slow frame: {} took {:.1} ms (render to paint)", if m.label.is_empty() { "?" } else { &m.label }, build.as_secs_f64() * 1000.0);
+                            }
+                            m.pacing.record(start, build);
                             if now.saturating_duration_since(m.logged_at) >= LOG_EVERY {
                                 m.logged_at = now;
                                 tracing::info!("studio frames: {}", m.pacing.summary());

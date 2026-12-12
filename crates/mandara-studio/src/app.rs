@@ -2034,7 +2034,8 @@ impl StudioView {
 impl Render for StudioView {
     /// Render the selected Studio page and its active dialogs from the current config.
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        frame_meter::begin();
+        let frame_label = if frame_meter::enabled() { format!("{:?}/{:?}", self.section, self.desktop_tab) } else { String::new() };
+        frame_meter::begin(&frame_label);
         let p = mandara_core::frame_palette(window, cx);
         let cfg = config(cx).read(cx).snapshot();
         // Disclosure morphs (folds, nav groups, bespoke editors) step

@@ -17,7 +17,7 @@
 //!   compare, serialise and mirror the whole config.
 
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -145,11 +145,27 @@ impl EditorTab {
     }
 }
 
+enum PaintJob {
+    Layer { id: String, key: u64, widget: DesktopWidget, frame: (u32, u32), primary: mandara_theme::Color },
+    Tile { tile: String, key: u64, widgets: Vec<DesktopWidget>, size: (u32, u32), palette: MandaraPalette },
+}
+
+enum Painted {
+    Layer { id: String, key: u64, picture: Option<(image::RgbaImage, PreviewLayer)> },
+    Tile { tile: String, key: u64, picture: Option<image::RgbaImage> },
+}
+
 /// The page's state (kept across renders; one Studio process).
 struct PageState {
     selected: Option<String>,
     drag: Option<Drag>,
-    painter: Option<TextPainter>,
+    queue: Vec<PaintJob>,
+    painting: bool,
+    /// Jobs the running batch is painting; renders must not re-queue them.
+    inflight: HashSet<String>,
+    /// Created inside the first background batch, so loading the font
+    /// database stays off the UI thread.
+    painter: Arc<std::sync::Mutex<Option<TextPainter>>>,
     /// Each gallery kind's tile (by kind key) and the key it was painted for.
     tiles: HashMap<String, (u64, Arc<RenderImage>)>,
     density: f32,
@@ -190,7 +206,10 @@ impl Default for PageState {
         Self {
             selected: None,
             drag: None,
-            painter: None,
+            queue: Vec::new(),
+            painting: false,
+            inflight: HashSet::new(),
+            painter: Arc::new(std::sync::Mutex::new(None)),
             tiles: HashMap::new(),
             density: 0.0,
             layers: HashMap::new(),
@@ -229,6 +248,29 @@ fn key(v: impl std::fmt::Debug) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     format!("{v:?}").hash(&mut h);
     h.finish()
+}
+
+/// Gallery/style tiles key by cache name; detail tiles by widget, so a
+/// drag's newest picture wins.
+fn job_dedupe(job: &PaintJob) -> String {
+    match job {
+        PaintJob::Layer { id, .. } => format!("layer:{id}"),
+        PaintJob::Tile { tile, .. } if tile.ends_with("#detail") => format!("detail:{}", tile.split('#').next().unwrap_or(tile.as_str())),
+        PaintJob::Tile { tile, .. } => format!("tile:{tile}"),
+    }
+}
+
+/// Keeps the newest job per picture (`job_dedupe`).
+fn coalesce(jobs: Vec<PaintJob>) -> Vec<PaintJob> {
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut kept: Vec<PaintJob> = Vec::with_capacity(jobs.len());
+    for job in jobs.into_iter().rev() {
+        if seen.insert(job_dedupe(&job)) {
+            kept.push(job);
+        }
+    }
+    kept.reverse();
+    kept
 }
 
 /// The shell's families as installed (the configured names fall back).
@@ -469,11 +511,14 @@ impl StudioView {
         if cx.global::<PageState>().editing
             && let Some(w) = selected.as_ref().and_then(|id| items.iter().find(|w| &w.id == id))
         {
-            return self.widget_detail(w, &items, &cfg, p, &mandara_ui::fonts::fonts(cx).display.clone(), cx);
+            let detail = self.widget_detail(w, &items, &cfg, p, &mandara_ui::fonts::fonts(cx).display.clone(), cx);
+            self.kick_paint(cx);
+            return detail;
         }
         let display = mandara_ui::fonts::fonts(cx).display.clone();
         let preview = self.widgets_preview(&cfg, p, cx);
         let gallery = self.widgets_gallery(&cfg, p, &display, cx);
+        self.kick_paint(cx);
         let list = self.widgets_list(&items, selected.as_deref(), p, cx);
         // Arrange them on the desktop itself (also: right-click the desktop → Edit desktop).
         let edit_here = button("widgets-edit-on-desktop", "pencil", t("Edit on desktop"), true, p).on_click(|_, _, cx| mandara_ui::desktop_edit::enter(cx)).tooltip(tip(t("Or right-click the desktop and choose Edit desktop"), p));
@@ -518,8 +563,6 @@ impl StudioView {
         .detach();
     }
 
-    /// Paints the pictures of the widgets that changed (and drops those of
-    /// widgets that went away).
     fn refresh_layers(&mut self, painted: &[DesktopWidget], frame: (u32, u32), cx: &mut Context<Self>) {
         let primary = mandara_core::theme_entity(cx).read(cx).target().primary;
         let fonts = fonts(cx);
@@ -539,29 +582,102 @@ impl StudioView {
             if s.layers.get(&w.id).is_some_and(|l| l.key == k) {
                 continue;
             }
-            let text = s.painter.get_or_insert_with(TextPainter::new);
-            text.set_arabic_font(&fonts.arabic);
-            match mandara_ui::backdrop::widgets::preview_layer(w, frame, &fonts, primary, text) {
-                Some((rgba, geom)) => {
-                    let image = render_image(rgba);
-                    if let Some(old) = s.layers.insert(w.id.clone(), Layer { key: k, image, geom }) {
-                        retired.push(old.image);
-                    }
-                }
-                None => {
-                    if let Some(old) = s.layers.remove(&w.id) {
-                        retired.push(old.image);
-                    }
-                }
+            let mine = format!("layer:{}", w.id);
+            if !s.inflight.contains(&mine) && !s.queue.iter().any(|j| job_dedupe(j) == mine) {
+                s.queue.push(PaintJob::Layer { id: w.id.clone(), key: k, widget: w.clone(), frame, primary });
             }
-        }
-        if let Some(text) = s.painter.as_mut() {
-            text.release_glyphs();
         }
         // Replaced pictures leave the GPU atlas at once.
         for image in retired {
             cx.drop_image(image, None);
         }
+    }
+
+    /// Publishes on the UI thread. Work queued during a batch starts the next one.
+    fn kick_paint(&mut self, cx: &mut Context<Self>) {
+        let fonts = fonts(cx);
+        let (jobs, painter) = {
+            let s = cx.global_mut::<PageState>();
+            if s.painting || s.queue.is_empty() {
+                return;
+            }
+            s.painting = true;
+            let jobs = coalesce(std::mem::take(&mut s.queue));
+            s.inflight = jobs.iter().map(job_dedupe).collect();
+            (jobs, s.painter.clone())
+        };
+        let task = cx.background_executor().spawn(async move {
+            let mut guard = painter.lock().unwrap_or_else(|e| e.into_inner());
+            let text = guard.get_or_insert_with(TextPainter::new);
+            let mut painted = Vec::with_capacity(jobs.len());
+            for job in jobs {
+                text.set_arabic_font(&fonts.arabic);
+                match job {
+                    PaintJob::Layer { id, key, widget, frame, primary } => {
+                        let picture = mandara_ui::backdrop::widgets::preview_layer(&widget, frame, &fonts, primary, text);
+                        painted.push(Painted::Layer { id, key, picture });
+                    }
+                    PaintJob::Tile { tile, key, widgets, size, palette } => {
+                        let picture = if let [widget] = widgets.as_slice() {
+                            mandara_ui::backdrop::widgets::gallery::thumbnail(widget, size, &fonts, &palette, text)
+                        } else {
+                            let shown: Vec<_> = widgets.iter().enumerate().map(|(i, widget)| {
+                                let mut widget = widget.clone();
+                                widget.id = format!("{tile}-{i}");
+                                widget
+                            }).collect();
+                            mandara_ui::backdrop::widgets::preview(&shown, size, &fonts, palette.primary, text).map(|(rgba, _)| rgba)
+                        };
+                        painted.push(Painted::Tile { tile, key, picture });
+                    }
+                }
+                text.release_glyphs();
+            }
+            painted
+        });
+        cx.spawn(async move |this, cx| {
+            let painted = task.await;
+            let _ = this.update(cx, |this, cx| {
+                let mut retired = Vec::new();
+                let s = cx.global_mut::<PageState>();
+                s.painting = false;
+                for item in painted {
+                    let mine = match &item {
+                        Painted::Layer { id, .. } => format!("layer:{id}"),
+                        Painted::Tile { tile, .. } if tile.ends_with("#detail") => format!("detail:{}", tile.split('#').next().unwrap_or(tile.as_str())),
+                        Painted::Tile { tile, .. } => format!("tile:{tile}"),
+                    };
+                    s.inflight.remove(&mine);
+                    match item {
+                        Painted::Layer { id, key, picture } => match picture {
+                            Some((rgba, geom)) => {
+                                if let Some(old) = s.layers.insert(id.clone(), Layer { key, image: render_image(rgba), geom }) {
+                                    retired.push(old.image);
+                                }
+                            }
+                            None => {
+                                if let Some(old) = s.layers.remove(&id) {
+                                    retired.push(old.image);
+                                }
+                            }
+                        },
+                        Painted::Tile { tile, key, picture } => {
+                            if let Some(rgba) = picture
+                                && let Some((_, old)) = s.tiles.insert(tile, (key, render_image(rgba)))
+                            {
+                                retired.push(old);
+                            }
+                        }
+                    }
+                }
+                for image in retired {
+                    cx.drop_image(image, None);
+                }
+                this.kick_paint(cx);
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn widgets_preview(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
@@ -668,25 +784,11 @@ impl StudioView {
             return Some(img.clone());
         }
         let s = cx.global_mut::<PageState>();
-        let text = s.painter.get_or_insert_with(TextPainter::new);
-        text.set_arabic_font(&fonts.arabic);
-        let rgba = if let [widget] = widgets {
-            mandara_ui::backdrop::widgets::gallery::thumbnail(widget, size, &fonts, p, text)?
-        } else {
-            let shown: Vec<_> = widgets.iter().enumerate().map(|(i, widget)| {
-                let mut widget = widget.clone();
-                widget.id = format!("{tile}-{i}");
-                widget
-            }).collect();
-            mandara_ui::backdrop::widgets::preview(&shown, size, &fonts, primary, text)?.0
-        };
-        text.release_glyphs();
-        let image = render_image(rgba);
-        // The tile it replaces leaves the GPU atlas.
-        if let Some((_, old)) = s.tiles.insert(tile.to_string(), (k, image.clone())) {
-            cx.drop_image(old, None);
+        let mine = if let Some(widget) = tile.strip_suffix("#detail").and_then(|t| t.split('#').next()) { format!("detail:{widget}") } else { format!("tile:{tile}") };
+        if !s.inflight.contains(&mine) && !s.queue.iter().any(|j| job_dedupe(j) == mine) {
+            s.queue.push(PaintJob::Tile { tile: tile.to_string(), key: k, widgets: widgets.to_vec(), size, palette: p.clone() });
         }
-        Some(image)
+        None
     }
 
     /// Add a widget: the kinds of the plugins that are on, grouped by

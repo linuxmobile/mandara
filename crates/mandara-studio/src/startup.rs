@@ -42,12 +42,30 @@ fn send_to_running_studio(sock: &std::path::Path, section: &str) -> bool {
     stream.write_all(format!("{section}\n").as_bytes()).is_ok()
 }
 
+/// Startup step spans under `MANDARA_FRAME_STATS`: the step's span and the
+/// total since [`run`] was entered, in milliseconds.
+fn mark(started: std::time::Instant, last: &std::cell::Cell<std::time::Instant>, label: &str) {
+    let now = std::time::Instant::now();
+    if mandara_greeter::pacing::enabled() {
+        tracing::info!(
+            "studio start: {label} +{:.1} ms (total {:.1} ms)",
+            now.duration_since(last.get()).as_secs_f64() * 1000.0,
+            now.duration_since(started).as_secs_f64() * 1000.0
+        );
+    }
+    last.set(now);
+}
+
 /// Opens Studio: the window, its config mirror and the single-instance socket.
 ///
 /// This is `mandara studio`'s body, here rather than in the shell so the shell
 /// binary does not link Studio (docs/architecture/binaries.md). `demo` seeds
 /// Studio's demo data before the window opens.
 pub fn run(section: Option<String>, demo: bool) -> Result<()> {
+    mandara_shell::init_logging();
+    let started = std::time::Instant::now();
+    let last = std::cell::Cell::new(started);
+    mark(started, &last, "entered run");
     if demo {
         crate::app::set_users_demo();
         crate::app::set_time_demo();
@@ -102,7 +120,9 @@ pub fn run(section: Option<String>, demo: bool) -> Result<()> {
     })?;
 
     let store = mandara_config::ConfigStore::open_default().context("opening config")?;
+    mark(started, &last, "config opened");
     let watcher = store.watch(mandara_shell::CONFIG_WATCH_DEBOUNCE).context("watching config")?;
+    mark(started, &last, "config watcher started");
     let shell_sock = paths::ipc_socket();
     // Whether the shell answers decides who saves the config. Asked off the
     // startup path (a hung shell would otherwise hold the window back for the
@@ -118,16 +138,22 @@ pub fn run(section: Option<String>, demo: bool) -> Result<()> {
     }
 
     let mirror = mandara_shell::config_mirror::Mirror::start(shell_sock.clone(), shell_alive.clone())?;
+    mark(started, &last, "config mirror started");
 
     let studio_ui = crate::ui_state::load();
+    mark(started, &last, "ui state loaded");
     let registry = mandara_shell::build_registry();
+    mark(started, &last, "plugin registry built");
 
+    mark(started, &last, "reached gpui run closure");
     mandara_shell::application().with_assets(mandara_ui::MandaraAssets).run(move |cx: &mut App| {
         mandara_core::set_build_info(cx, mandara_shell::build_info());
         let cfg = store.snapshot();
         cx.set_global(mandara_ui::Fonts::resolve(&studio_typography(&cfg), cx));
+        mark(started, &last, "fonts resolved");
         cx.set_global(registry);
         let (config, _shell) = mandara_ui::init_state(store, cx);
+        mark(started, &last, "state initialized (theme)");
         mandara_ui::icon_theme::set_theme_override(cfg.appearance.icon_theme.clone());
         let mut typography = studio_typography(&cfg);
         cx.observe(&config, move |config, cx| {
@@ -183,7 +209,9 @@ pub fn run(section: Option<String>, demo: bool) -> Result<()> {
                 },
             )));
 
+        mark(started, &last, "shell hooks installed (plugin relay)");
         crate::run(section.as_deref(), studio_ui, cx);
+        mark(started, &last, "window opened (crate::run returned)");
 
         let changes = watcher.receiver();
         cx.spawn(async move |cx| {

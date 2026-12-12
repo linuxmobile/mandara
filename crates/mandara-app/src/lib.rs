@@ -215,6 +215,29 @@ pub fn main_entry() -> Result<()> {
     run().inspect_err(|error| tracing::error!("{error:#}"))
 }
 
+/// Installs the tracing subscriber once and returns the leaked long version
+/// string. The standalone Studio binary calls this from its startup;
+/// without it its warnings and frame stats have no subscriber.
+pub fn init_logging() -> &'static str {
+    static LONG: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+    LONG.get_or_init(|| {
+        use tracing_subscriber::util::SubscriberInitExt as _;
+        let long = Box::leak(mandara_version::long_version().into_boxed_str()) as &'static str;
+        let journal = journal::Journal::connect(long);
+        let route = logging::route(logging::stderr_is_vt(), journal.is_some());
+        logging::subscriber(
+            std::io::stderr,
+            journal,
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "info,naga=warn,wgpu=warn,wgpu_hal=error,blade=warn".into()),
+            route,
+        )
+        .try_init()
+        .ok();
+        long
+    })
+}
+
 fn run() -> Result<()> {
     alloc::init();
     if mandara_services::app_themes::firefox::launched(std::env::args().skip(1)) {
@@ -235,18 +258,7 @@ fn run() -> Result<()> {
             }
         }
     }
-    use tracing_subscriber::util::SubscriberInitExt as _;
-    let long = Box::leak(mandara_version::long_version().into_boxed_str()) as &'static str;
-    let journal = journal::Journal::connect(long);
-    let route = logging::route(logging::stderr_is_vt(), journal.is_some());
-    logging::subscriber(
-        std::io::stderr,
-        journal,
-        tracing_subscriber::EnvFilter::try_from_default_env()
-            .unwrap_or_else(|_| "info,naga=warn,wgpu=warn,wgpu_hal=error,blade=warn".into()),
-        route,
-    )
-        .init();
+    let long = init_logging();
     mandara_plugins::install_panic_hook();
     // A write past RLIMIT_FSIZE (e.g. a large screencopy buffer under a
     // restrictive ulimit) must fail with EFBIG, not kill the shell.
