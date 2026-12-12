@@ -166,6 +166,9 @@ pub struct ShellView {
     /// A press landed inside the open panel: it now stays until a click
     /// outside, Esc or its bar button — never on pointer drift.
     panel_committed: bool,
+    /// Focused window at open: stale while this surface holds the keyboard,
+    /// so only a change from it proves a real switch (see [`Self::focused_elsewhere`]).
+    panel_focus_at_open: Option<u64>,
     /// Where the open panel rested before its content resized it: a leave
     /// or an outside press inside it was caused by the panel moving.
     panel_shadow: crate::dismiss::ResizeShadow,
@@ -502,25 +505,7 @@ impl ShellView {
                 this.deactivate_task = None;
                 return;
             }
-            this.deactivate_task = Some(cx.spawn_in(window, async move |this, cx| {
-                cx.background_executor().timer(DEACTIVATE_SETTLE).await;
-                let _ = this.update_in(cx, |this, window, cx| {
-                    this.deactivate_task = None;
-                    if !window.is_window_active() {
-                        // The compositor keeps reporting the last window as
-                        // focused while this surface has the keyboard, so a
-                        // focused client is no sign that one took it: only the
-                        // pointer tells (another window really taking focus is
-                        // the hub's "another window focused" below).
-                        let pointer = window.mouse_position();
-                        let in_shadow = window.is_window_hovered() && this.panel_shadow.holds(f32::from(pointer.x), f32::from(pointer.y));
-                        let inside = this.pointer_on_panel(window) || in_shadow || this.pointer_on_sidebar(window);
-                        if crate::dismiss::deactivation_dismisses(this.last_press, Instant::now(), inside) {
-                            this.dismiss("focus moved to another window", cx);
-                        }
-                    }
-                });
-            }));
+            this.schedule_focus_dismiss(window, cx, "focus moved to another window");
         })
         .detach();
         // Backup for panels opened by keybind/IPC (never focused): when a
@@ -548,14 +533,14 @@ impl ShellView {
         // same window after a click on Mandara is not a change.
         let mut last_window = hub.read(cx).focused.as_ref().map(|c| c.id);
         // (Notification popups live on their own surface: `crate::toasts`.)
-        cx.observe(&hub, move |this: &mut Self, hub, cx| {
+        cx.observe_in(&hub, window, move |this: &mut Self, hub, window, cx| {
             let Some(focus) = hub.read(cx).focused.as_ref().map(|c| c.id) else { return };
             tracing::debug!(target: "mandara::dismiss", "focused client {focus} (last window {last_window:?})");
             if Some(focus) == last_window {
                 return;
             }
             last_window = Some(focus);
-            this.dismiss("another window focused", cx);
+            this.dismiss(window, "another window focused", cx);
         })
         .detach();
         let zero = Bounds::default();
@@ -604,6 +589,7 @@ impl ShellView {
             keyboard_grabbed: false,
             panel_entered: false,
             panel_committed: false,
+            panel_focus_at_open: None,
             panel_shadow: Default::default(),
             panel_hovered: false,
             tab_hovered: false,
@@ -1146,6 +1132,7 @@ impl ShellView {
                     self.tab_hovered = false;
                     self.panel_entered = false;
                     self.panel_committed = false;
+                    self.panel_focus_at_open = crate::hub::try_hub(cx).and_then(|h| h.read(cx).focused.as_ref().map(|c| c.id));
                     self.panel_shadow.clear();
                     // A close scheduled for the previous panel must never
                     // hit the one just opened.
@@ -1158,6 +1145,7 @@ impl ShellView {
                     }
                     self.panel_entered = false;
                     self.panel_committed = false;
+                    self.panel_focus_at_open = crate::hub::try_hub(cx).and_then(|h| h.read(cx).focused.as_ref().map(|c| c.id));
                     self.panel_shadow.clear();
                     self.leave_task = None;
                 } else if self.panel.target() != expanded && !self.panel.is_animating() {
@@ -1183,6 +1171,7 @@ impl ShellView {
                 self.panel_hovered = false;
                 self.tab_hovered = false;
                 self.panel_committed = false;
+                self.panel_focus_at_open = None;
                 self.panel_shadow.clear();
                 self.leave_task = None;
                 // It folds back into the bar in one motion: an exit target
@@ -1301,10 +1290,15 @@ impl ShellView {
                 }) {
                     Ok(LeaveState::StillInside) => wait = leave_recheck_wait(delay),
                     Ok(LeaveState::Left) => break,
-                    Ok(LeaveState::Abort) | Err(_) => return,
+                    Ok(LeaveState::Abort) => {
+                        let _ = this.update(cx, |this, _| this.leave_task = None);
+                        return;
+                    }
+                    Err(_) => return,
                 }
             }
             let _ = this.update(cx, |this, cx| {
+                this.leave_task = None;
                 tracing::info!(target: "mandara::dismiss", "pointer left panel");
                 this.shell.update(cx, |s, cx| {
                     s.dismiss_panel(cx);
@@ -1322,9 +1316,9 @@ impl ShellView {
     /// the sidebar under it, so losing the hover isn't proof of leaving: at
     /// the screen edge that closed the sidebar, the edge trigger reopened
     /// it, and the two took turns.
-    fn schedule_sidebar_leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn schedule_sidebar_leave(&mut self, cx: &mut Context<Self>) {
         let delay = crate::state::config(cx).read(cx).snapshot().panels.leave_delay();
-        self.leave_task = Some(cx.spawn_in(window, async move |this, cx| {
+        self.leave_task = Some(cx.spawn(async move |this, cx| {
             let mut wait = leave_initial_wait(delay);
             loop {
                 cx.background_executor().timer(wait).await;
@@ -1339,12 +1333,56 @@ impl ShellView {
                 }) {
                     Ok(LeaveState::StillInside) => wait = leave_recheck_wait(delay),
                     Ok(LeaveState::Left) => break,
-                    Ok(LeaveState::Abort) | Err(_) => return,
+                    Ok(LeaveState::Abort) => {
+                        let _ = this.update(cx, |this, _| this.leave_task = None);
+                        return;
+                    }
+                    Err(_) => return,
                 }
             }
             let _ = this.update(cx, |this, cx| {
+                this.leave_task = None;
                 tracing::info!(target: "mandara::dismiss", "pointer left sidebar");
                 this.shell.update(cx, |s, cx| s.set_sidebar_hover(false, cx));
+            });
+        }));
+    }
+
+    /// Surface exit: another output has no catcher/hover path to this
+    /// panel, so this is the cross-output equivalent (leave-delay re-check).
+    fn pointer_left_surface(&mut self, cx: &mut Context<Self>) {
+        tracing::debug!(target: "mandara::dismiss", "pointer left surface {} (leave task pending: {})", self.monitor, self.leave_task.is_some());
+        if self.leave_task.is_some() {
+            return;
+        }
+        let (panel, sidebar) = {
+            let state = self.shell.read(cx);
+            (
+                self.panel_visible && !state.panel_pinned && state.panel_on(&self.monitor).is_some(),
+                state.sidebar_visible_on(&self.monitor),
+            )
+        };
+        if panel {
+            self.schedule_panel_departure(cx);
+        } else if sidebar {
+            self.schedule_sidebar_leave(cx);
+        }
+    }
+
+    /// Leaving the output closes even a committed panel: its keyboard grab
+    /// blocks typing where the pointer now is.
+    fn schedule_panel_departure(&mut self, cx: &mut Context<Self>) {
+        let delay = crate::state::config(cx).read(cx).snapshot().panels.leave_delay();
+        self.leave_task = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(leave_initial_wait(delay)).await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.leave_task = None;
+                if this.panel_visible && (!window.is_window_hovered() || this.focused_elsewhere(cx)) {
+                    tracing::info!(target: "mandara::dismiss", "pointer left the panel's output");
+                    this.shell.update(cx, |s, cx| {
+                        s.dismiss_panel(cx);
+                    });
+                }
             });
         }));
     }
@@ -1408,14 +1446,21 @@ impl ShellView {
         });
     }
 
-    /// Collapses the open panel and the (unpinned) sidebar — ignored while
-    /// the pointer is over Mandara's own UI.
-    fn dismiss(&mut self, reason: &str, cx: &mut Context<Self>) {
+    fn focused_elsewhere(&self, cx: &App) -> bool {
+        let Some(focused) = crate::hub::try_hub(cx).and_then(|h| h.read(cx).focused.clone()) else { return false };
+        !focused.monitor.is_empty()
+            && !focused.monitor.eq_ignore_ascii_case(&self.monitor)
+            && Some(focused.id) != self.panel_focus_at_open
+    }
+
+    /// Grace-blocked losses defer via [`Self::schedule_focus_dismiss`], never drop.
+    fn dismiss(&mut self, window: &mut Window, reason: &'static str, cx: &mut Context<Self>) {
         // A window that takes focus right after a press on Mandara (pressing
         // play raises the player, a notification action opens its app) is a
         // consequence of using the panel, not a click elsewhere.
         if !crate::dismiss::focus_loss_dismisses(self.last_press, Instant::now()) {
-            tracing::info!(target: "mandara::dismiss", "ignored ({reason}) within press grace");
+            tracing::info!(target: "mandara::dismiss", "deferred ({reason}) within press grace");
+            self.schedule_focus_dismiss(window, cx, reason);
             return;
         }
         let state = self.shell.read(cx);
@@ -1426,6 +1471,39 @@ impl ShellView {
                 s.set_sidebar(false, cx);
             });
         }
+    }
+
+    /// Settle- and grace-aware focus-loss dismissal; a changed focus on
+    /// another output overrides a stale pointer-on-panel reading.
+    fn schedule_focus_dismiss(&mut self, window: &mut Window, cx: &mut Context<Self>, reason: &'static str) {
+        self.deactivate_task = Some(cx.spawn_in(window, async move |this, cx| {
+            let mut wait = DEACTIVATE_SETTLE;
+            loop {
+                cx.background_executor().timer(wait).await;
+                let outcome = this.update_in(cx, |this, window, cx| {
+                    if window.is_window_active() && !this.focused_elsewhere(cx) {
+                        return None;
+                    }
+                    let pointer = window.mouse_position();
+                    let in_shadow = window.is_window_hovered() && this.panel_shadow.holds(f32::from(pointer.x), f32::from(pointer.y));
+                    let inside = !this.focused_elsewhere(cx)
+                        && (this.pointer_on_panel(window) || in_shadow || this.pointer_on_sidebar(window));
+                    if crate::dismiss::deactivation_dismisses(this.last_press, Instant::now(), inside) {
+                        this.dismiss(window, reason, cx);
+                        None
+                    } else if inside {
+                        None
+                    } else {
+                        crate::dismiss::focus_loss_remaining(this.last_press, Instant::now())
+                    }
+                });
+                match outcome {
+                    Ok(Some(remaining)) => wait = remaining,
+                    _ => break,
+                }
+            }
+            let _ = this.update(cx, |this, _| this.deactivate_task = None);
+        }));
     }
 }
 
@@ -1753,10 +1831,17 @@ impl Render for ShellView {
                     |_, _, _| {},
                     move |_, _, window, _| {
                         let this = this.clone();
+                        let exits = this.clone();
                         window.on_mouse_event(move |_: &gpui::MouseDownEvent, phase, _, cx| {
                             if phase == gpui::DispatchPhase::Capture {
                                 tracing::debug!(target: "mandara::dismiss", "press");
                                 let _ = this.update(cx, |this, _| this.last_press = Some(Instant::now()));
+                            }
+                        });
+                        // Window-wide: cross-output exit may not clear element hover.
+                        window.on_mouse_event(move |_: &gpui::MouseExitEvent, phase, _, cx| {
+                            if phase == gpui::DispatchPhase::Bubble {
+                                let _ = exits.update(cx, |this, cx| this.pointer_left_surface(cx));
                             }
                         });
                     },
@@ -2104,7 +2189,7 @@ impl Render for ShellView {
                         if *hovered {
                             this.cancel_leave();
                         } else if !this.shell.read(cx).sidebar_open && !crate::state::config(cx).read(cx).get().sidebar.pinned() {
-                            this.schedule_sidebar_leave(window, cx);
+                            this.schedule_sidebar_leave(cx);
                         }
                     }))
                     .child({
@@ -2572,12 +2657,19 @@ impl Render for ShellView {
                             }
                             this.panel_shadow.clear();
                             this.cancel_leave();
-                        } else if this.panel_entered && !this.panel_committed && !this.tab_hovered {
-                            let pointer = window.mouse_position();
-                            if this.panel_shadow.leave_counts(f32::from(pointer.x), f32::from(pointer.y)) {
-                                this.schedule_panel_leave(window, cx);
+                        } else if this.panel_entered && !this.tab_hovered {
+                            if this.panel_committed {
+                                // Committed: only leaving the output closes it.
+                                if !this.shell.read(cx).panel_pinned && this.leave_task.is_none() {
+                                    this.schedule_panel_departure(cx);
+                                }
                             } else {
-                                tracing::debug!(target: "mandara::dismiss", "leave deferred: the panel resized under the pointer");
+                                let pointer = window.mouse_position();
+                                if this.panel_shadow.leave_counts(f32::from(pointer.x), f32::from(pointer.y)) {
+                                    this.schedule_panel_leave(window, cx);
+                                } else {
+                                    tracing::debug!(target: "mandara::dismiss", "leave deferred: the panel resized under the pointer");
+                                }
                             }
                         }
                     }))
@@ -2686,8 +2778,14 @@ impl Render for ShellView {
                         this.tab_hovered = *hovered;
                         if *hovered {
                             this.cancel_leave();
-                        } else if this.panel_entered && !this.panel_committed && !this.panel_hovered {
-                            this.schedule_panel_leave(window, cx);
+                        } else if this.panel_entered && !this.panel_hovered {
+                            if this.panel_committed {
+                                if !this.shell.read(cx).panel_pinned && this.leave_task.is_none() {
+                                    this.schedule_panel_departure(cx);
+                                }
+                            } else {
+                                this.schedule_panel_leave(window, cx);
+                            }
                         }
                         cx.notify();
                     }))
@@ -2744,7 +2842,7 @@ impl Render for ShellView {
                         if *hovered {
                             this.cancel_leave();
                         } else if !this.shell.read(cx).sidebar_open && !crate::state::config(cx).read(cx).get().sidebar.pinned() {
-                            this.schedule_sidebar_leave(window, cx);
+                            this.schedule_sidebar_leave(cx);
                         }
                     }))
                     .child(self.mask.region()),

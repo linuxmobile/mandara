@@ -2823,17 +2823,27 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
                     }));
                 }
             }
-            wl_pointer::Event::Leave { .. } => {
-                if let Some(focused_window) = state.mouse_focused_window.clone() {
+            wl_pointer::Event::Leave { surface, .. } => {
+                // Mandara patch: `Leave` may arrive after `Enter` for the
+                // next surface; dispatch to the named surface's window.
+                let focused_window = get_window(&mut state, &surface.id())
+                    .or_else(|| state.mouse_focused_window.clone());
+                if let Some(focused_window) = focused_window {
+                    let current = state
+                        .mouse_focused_window
+                        .as_ref()
+                        .is_some_and(|window| window.ptr_eq(&focused_window));
                     let input = PlatformInput::MouseExited(MouseExitEvent {
-                        position: state.mouse_location.unwrap(),
+                        position: state.mouse_location.unwrap_or_default(),
                         pressed_button: state.button_pressed,
                         modifiers: state.modifiers,
                     });
-                    state.mouse_focused_window = None;
-                    state.mouse_location = None;
-                    state.button_pressed = None;
-                    state.cursor_hidden_window = None;
+                    if current {
+                        state.mouse_focused_window = None;
+                        state.mouse_location = None;
+                        state.button_pressed = None;
+                        state.cursor_hidden_window = None;
+                    }
 
                     drop(state);
                     // Mandara patch: mark the window unhovered before sending

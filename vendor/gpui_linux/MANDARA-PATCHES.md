@@ -204,6 +204,15 @@ stale last pointer coordinates inside the surface. Calling
 `focused_window.set_hovered(false)` before `focused_window.handle_input(input)`
 makes `Leave` symmetric with `Enter`.
 
+`Leave` also dispatches to the window its surface names, not to whichever
+window the shared pointer focus currently holds. A compositor may send
+`Enter` for the next surface before `Leave` for the previous one (moving
+the pointer between two outputs' surfaces); dispatching to the currently
+focused window then exited the new window, left the old one's hover stuck
+on, and cleared the new focus and location. The surface's own window now
+gets the exit and only loses the shared focus when it still holds it; an
+unregistered surface keeps the old focused-window fallback.
+
 ## 10. A mapped layer surface takes the keyboard (`wayland/window.rs`)
 
 A layer surface's keyboard interactivity was fixed when it was created, so

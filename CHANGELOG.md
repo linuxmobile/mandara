@@ -342,6 +342,12 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
 
 ### Fixed
 
+- **Panels close when you move to another monitor.** Moving the pointer to
+  another screen, or clicking a window there, now closes a panel opened on
+  this one instead of leaving it open with the keyboard, so typing in the
+  other screen's window works straight away. A pinned panel still stays
+  open, and coming back within the **Close delay** (`panels.leave_delay_ms`)
+  keeps the panel as before.
 - **Player and stats desktop widgets no longer vanish when they have
   nothing to show.** With no player loaded, every player face — the
   player card, pocket player, shaped cover, side pill and lyrics —

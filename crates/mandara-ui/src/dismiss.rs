@@ -40,6 +40,13 @@ pub fn focus_loss_dismisses(last_press: Option<Instant>, now: Instant) -> bool {
     last_press.is_none_or(|t| now.saturating_duration_since(t) >= PRESS_GRACE)
 }
 
+/// Until a grace-blocked focus loss may dismiss (`None` past the grace):
+/// deferred, not dropped, so the keyboard grab always ends.
+pub fn focus_loss_remaining(last_press: Option<Instant>, now: Instant) -> Option<Duration> {
+    let elapsed = now.saturating_duration_since(last_press?);
+    (elapsed < PRESS_GRACE).then(|| PRESS_GRACE - elapsed)
+}
+
 /// Whether losing keyboard focus at `now` may dismiss: never while the
 /// pointer is on the panel or sidebar, and otherwise not within the press
 /// grace.
@@ -239,6 +246,16 @@ mod tests {
         assert!(focus_loss_dismisses(None, t0));
         assert!(!focus_loss_dismisses(Some(t0), t0 + PRESS_GRACE / 2), "a click inside just happened");
         assert!(focus_loss_dismisses(Some(t0), t0 + PRESS_GRACE));
+    }
+
+    #[test]
+    fn a_focus_loss_inside_the_grace_is_deferred_not_dropped() {
+        let t0 = Instant::now();
+        assert_eq!(focus_loss_remaining(None, t0), None, "no press, nothing to wait for");
+        assert_eq!(focus_loss_remaining(Some(t0), t0), Some(PRESS_GRACE));
+        assert_eq!(focus_loss_remaining(Some(t0), t0 + PRESS_GRACE / 2), Some(PRESS_GRACE / 2));
+        assert_eq!(focus_loss_remaining(Some(t0), t0 + PRESS_GRACE), None, "the grace is over");
+        assert_eq!(focus_loss_remaining(Some(t0), t0 + PRESS_GRACE * 2), None);
     }
 
     #[test]
