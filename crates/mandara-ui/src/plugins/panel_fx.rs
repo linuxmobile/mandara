@@ -18,8 +18,8 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, AsyncApp, BoxShadow, Div, EntityId, FontWeight, ParentElement, PathBuilder, SharedString, Styled, Window, canvas, div, point,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, AsyncApp, BoxShadow, Div, ElementId, EntityId, FontWeight, ParentElement, PathBuilder, SharedString, Styled, Window, canvas, div,
+    point, prelude::FluentBuilder as _, px,
 };
 use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui, glass_rim, oklab_gradient};
 use mandara_i18n::tf;
@@ -856,15 +856,27 @@ pub fn line_chart(history: &History, height: f32, current: f32, color: Color, pa
     )
 }
 
+/// A stable element id for a meter keyed by a name (no per-frame
+/// `format!`): the same name always glides the same bar.
+pub fn named_id(prefix: &'static str, key: &str) -> ElementId {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    key.hash(&mut h);
+    ElementId::NamedInteger(SharedString::new_static(prefix), h.finish())
+}
+
 /// A horizontal meter: rounded track plus an OKLab gradient fill, in the
 /// progress design picked under Themes → Components
-/// (`style.progress_design`).
-pub fn meter(value: f32, height: f32, from: Color, to: Color, palette: &MandaraPalette) -> Div {
-    meter_as(crate::style::progress_design(), value, height, from, to, palette)
+/// (`style.progress_design`), drawn at the value as it stands. `id` is
+/// the meter's stable identity (one per row or device). Gauges (disk,
+/// VRAM, battery levels) use this: a level is not progress, so its wave
+/// stays still.
+pub fn meter(id: impl Into<ElementId>, value: f32, height: f32, from: Color, to: Color, palette: &MandaraPalette) -> Div {
+    meter_as(id, crate::style::progress_design(), value, height, from, to, palette)
 }
 
 /// [`meter`] in `design`.
-pub fn meter_as(design: crate::components::ProgressDesign, value: f32, height: f32, from: Color, to: Color, palette: &MandaraPalette) -> Div {
+pub fn meter_as(_id: impl Into<ElementId>, design: crate::components::ProgressDesign, value: f32, height: f32, from: Color, to: Color, palette: &MandaraPalette) -> Div {
     if design != crate::components::ProgressDesign::Classic {
         return crate::components::progress::bar(value, height, from, to, wash(WASH_TRACK, palette), design);
     }
@@ -875,6 +887,31 @@ pub fn meter_as(design: crate::components::ProgressDesign, value: f32, height: f
         .rounded_full()
         .bg(wash(WASH_TRACK, palette).hsla())
         .child(div().h_full().w(gpui::relative(v)).min_w(px(if v > 0.0 { height } else { 0.0 })).rounded_full().bg(oklab_gradient(ANGLE_RIGHT_DEG, from, to)))
+}
+
+/// [`meter`] whose displayed value glides to each new reading and whose
+/// wave keeps traveling while it shows: for progress moving toward done
+/// (session context filling, downloads, installs), not for level gauges
+/// (see [`meter`]).
+pub fn meter_flow(id: impl Into<ElementId>, value: f32, height: f32, from: Color, to: Color, palette: &MandaraPalette) -> Div {
+    meter_flow_as(id, crate::style::progress_design(), value, height, from, to, palette)
+}
+
+/// [`meter_flow`] in `design`.
+pub fn meter_flow_as(id: impl Into<ElementId>, design: crate::components::ProgressDesign, value: f32, height: f32, from: Color, to: Color, palette: &MandaraPalette) -> Div {
+    if design != crate::components::ProgressDesign::Classic {
+        return crate::components::progress::bar_flow(id, value, height, from, to, wash(WASH_TRACK, palette), design, true);
+    }
+    meter_as(id, design, value, height, from, to, palette)
+}
+
+/// [`meter_as`] with the value still: design previews (Studio's picker
+/// cards) show each design as a picture, not a perpetual animation.
+pub fn meter_still(design: crate::components::ProgressDesign, value: f32, height: f32, from: Color, to: Color, palette: &MandaraPalette) -> Div {
+    if design != crate::components::ProgressDesign::Classic {
+        return crate::components::progress::bar(value, height, from, to, wash(WASH_TRACK, palette), design);
+    }
+    meter_as("progress-still", design, value, height, from, to, palette)
 }
 
 /// The leading dot of a [`dot_ring`] is this much larger than the others.

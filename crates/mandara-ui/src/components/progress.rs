@@ -9,16 +9,23 @@
 //! - **Wavy**: Material 3 Expressive's wavy indicator: the fill drawn as a
 //!   wave (flat near empty and full), then the gap and the track. The wave
 //!   swings inside the bar's own height (a thinner stroke leaves it room),
-//!   so a wavy bar takes exactly a classic bar's space; it never moves on
-//!   its own.
+//!   so a wavy bar takes exactly a classic bar's space. [`bar_flow`]
+//!   glides the displayed value to each new target and keeps the wave
+//!   traveling toward the reading start while the bar shows — the snake
+//!   keeps moving even when the value stands still; [`bar`] draws both
+//!   still.
 //! - **Segmented**: ten rounded steps.
 //!
 //! [`pieces`] and [`wave`] are the pure geometry, in px from the bar's
 //! reading start and top (mirrored right to left when painted), fixed-size
 //! iterators that allocate nothing.
 
-use gpui::{Bounds, Div, ParentElement as _, Pixels, Styled, canvas, div, point, px};
-use mandara_core::{ToGpui as _, oklab_gradient};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use gpui::{Bounds, Div, ElementId, ParentElement as _, Pixels, Styled, canvas, div, point, px};
+use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui as _, oklab_gradient};
 use mandara_theme::Color;
 
 use super::ProgressDesign;
@@ -48,10 +55,12 @@ const WAVE_LENGTH_SHARE: f32 = 4.0;
 /// gentle wave.
 const WAVE_LENGTH_MIN_PX: f32 = 20.0;
 const WAVE_STEP_PX: f32 = 1.0;
-/// The wave flattens below and above these values (Material's amplitude
-/// function), easing over this much of the bar.
-const WAVE_FLAT: (f32, f32) = (0.1, 0.95);
-const WAVE_EASE: f32 = 0.05;
+/// The wave flattens only in these narrow windows at the exact ends,
+/// easing over this much of the bar: even a short played part zigzags
+/// at full swing, as in the reference slider, instead of sitting flat
+/// for the first tenth of the track.
+const WAVE_FLAT: (f32, f32) = (0.02, 0.98);
+const WAVE_EASE: f32 = 0.02;
 /// Gradient angle along the reading direction.
 const ANGLE_START_TO_END_DEG: f32 = 90.0;
 const HALF_TURN_DEG: f32 = 180.0;
@@ -109,10 +118,43 @@ pub fn pieces(design: ProgressDesign, w: f32, h: f32, v: f32) -> impl Iterator<I
     track.into_iter().chain(fill).chain(stop).chain(steps)
 }
 
-/// The wavy design's fill: centres of the SDF dots that draw it, and their
-/// diameter, for a bar `w` wide with a stroke `h` thick at `v`. The wave
-/// swings inside the bar's box and flattens near empty and full.
+/// The wave's travel: one wavelength flows by in this many seconds
+/// toward the reading start (measured off a media slider at a steady
+/// value: just over one wavelength per second, crests streaming
+/// backward), at the global motion speed.
+const WAVE_TRAVEL_S: f32 = 0.9;
+const WAVE_FLOW_RAD_S: f32 = std::f32::consts::TAU / WAVE_TRAVEL_S;
+
+/// The shared epoch flowing waves phase from: every traveling wave on
+/// screen moves in step, recomputed per frame from the clock, so no
+/// per-bar phase state is kept.
+static WAVE_EPOCH: std::sync::LazyLock<Instant> = std::sync::LazyLock::new(Instant::now);
+
+/// [`wave_clock_phase`] under an explicit elapsed time and motion speed.
+fn wave_epoch_phase(elapsed: Duration, scale: f32) -> f32 {
+    (elapsed.as_secs_f32() * WAVE_FLOW_RAD_S * scale) % std::f32::consts::TAU
+}
+
+/// The travel phase at `now` (the resting wave under reduced motion):
+/// add it inside the sine (`sin(kx + phase)`) and the pattern streams
+/// toward the reading start.
+pub fn wave_clock_phase(now: Instant) -> f32 {
+    if mandara_core::spring::motion_profile().reduce {
+        return 0.0;
+    }
+    wave_epoch_phase(now.saturating_duration_since(*WAVE_EPOCH), mandara_core::spring::time_scale())
+}
+
+/// The wavy design's fill at rest: [`wave_at`] with phase `0`.
 pub fn wave(w: f32, h: f32, v: f32) -> (impl Iterator<Item = (f32, f32)>, f32) {
+    wave_at(w, h, v, 0.0)
+}
+
+/// The wavy design's fill shifted by `phase` radians (the traveling
+/// snake): centres of the SDF dots that draw it, and their diameter, for
+/// a bar `w` wide with a stroke `h` thick at `v`. The wave swings inside
+/// the bar's box and flattens near empty and full.
+pub fn wave_at(w: f32, h: f32, v: f32, phase: f32) -> (impl Iterator<Item = (f32, f32)>, f32) {
     let v = if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 };
     let stroke = wave_stroke(h);
     let box_h = h;
@@ -125,19 +167,86 @@ pub fn wave(w: f32, h: f32, v: f32) -> (impl Iterator<Item = (f32, f32)>, f32) {
     let cy = box_h / 2.0;
     ((0..n).map(move |i| {
         let x = (x0 + i as f32 * WAVE_STEP_PX).min(x1);
-        (x, cy + amp * (k * x).sin())
+        (x, cy + amp * (k * x + phase).sin())
     }), stroke)
 }
 
+/// Stiffness of the critically damped glide between value updates (the
+/// house glide `progress_fill` uses for download fills).
+pub(crate) const GLIDE_STIFFNESS: f32 = 140.0;
+/// A glide whose bar has not been drawn for this long is forgotten (its
+/// next showing snaps to the value, like a first sight): session and
+/// task ids churn over a long run, and panel polls are far rarer than
+/// this, so nothing live is ever pruned.
+const GLIDE_KEEP: Duration = Duration::from_secs(600);
+
+/// One flowing bar's glide spring and frame clock.
+struct Glide {
+    spring: SpringValue<f32>,
+    clock: FrameClock,
+    last: Instant,
+}
+
+thread_local! {
+    /// Glide springs of flowing bars, by the caller's stable element id.
+    static GLIDES: RefCell<HashMap<ElementId, Glide>> = RefCell::new(HashMap::new());
+}
+
+/// The displayed value for the flowing bar `id`, gliding toward `target`:
+/// the value snapped on first sight, then springing to each new target
+/// (instant under reduced motion). Returns the value to draw and whether
+/// it still moves (the caller keeps frames coming, and only then).
+pub fn glided(id: &ElementId, target: f32) -> (f32, bool) {
+    glided_in(id, target, Instant::now(), &mandara_core::spring::motion_profile())
+}
+
+/// [`glided`] under an explicit instant and motion profile.
+fn glided_in(id: &ElementId, target: f32, now: Instant, profile: &mandara_core::spring::MotionProfile) -> (f32, bool) {
+    let target = if target.is_finite() { target.clamp(0.0, 1.0) } else { 0.0 };
+    GLIDES.with(|m| {
+        let mut m = m.borrow_mut();
+        m.retain(|_, g| now.saturating_duration_since(g.last) < GLIDE_KEEP);
+        let entry = m.entry(id.clone()).or_insert_with(|| Glide { spring: SpringValue::new(target, SpringConfig::critical(GLIDE_STIFFNESS)), clock: FrameClock::new(), last: now });
+        entry.last = now;
+        entry.spring.set_target(target);
+        let dt = entry.clock.tick(now);
+        let moving = entry.spring.step_in(dt, profile);
+        if !moving {
+            entry.clock.idle();
+        }
+        (entry.spring.value().clamp(0.0, 1.0), moving)
+    })
+}
+
 /// A bar `h` thick in a non-classic `design` at `value`, its fill running
-/// `from → to` over the `track` colour, as wide as its parent.
+/// `from → to` over the `track` colour, as wide as its parent, drawn at
+/// the value as it stands.
 pub fn bar(value: f32, h: f32, from: Color, to: Color, track: Color, design: ProgressDesign) -> Div {
+    bar_flow("progress-still", value, h, from, to, track, design, false)
+}
+
+/// [`bar`] whose displayed value glides to each new `value` and whose
+/// wave keeps traveling toward the reading start while it shows (even
+/// when the value stands still): `id` is the bar's stable identity (one
+/// per row or job), and while `flowing` the canvas requests frames only
+/// while the glide moves or the wave actually swings. Previews draw
+/// [`bar`] instead.
+pub fn bar_flow(id: impl Into<ElementId>, value: f32, h: f32, from: Color, to: Color, track: Color, design: ProgressDesign, flowing: bool) -> Div {
+    let id: ElementId = id.into();
     let rtl = crate::bidi::rtl();
     let angle = if rtl { ANGLE_START_TO_END_DEG + HALF_TURN_DEG } else { ANGLE_START_TO_END_DEG };
+    let (shown, moving) = if flowing { glided(&id, value) } else { (value, false) };
+    let phase = if flowing { wave_clock_phase(Instant::now()) } else { 0.0 };
+    let traveling = flowing
+        && design == ProgressDesign::Wavy
+        && shown.is_finite()
+        && shown > WAVE_FLAT.0
+        && shown < WAVE_FLAT.1
+        && !mandara_core::spring::motion_profile().reduce;
     div().w_full().h(px(height(design, h))).child(
         canvas(|_, _, _| {}, move |bounds: Bounds<Pixels>, _, window, _| {
             let w = f32::from(bounds.size.width);
-            for piece in pieces(design, w, h, value) {
+            for piece in pieces(design, w, h, shown) {
                 let (b, corners) = (piece.bounds(bounds.origin, w, rtl), piece.corners(rtl));
                 let background: gpui::Background = match piece.kind {
                     PieceKind::Rest => track.hsla().into(),
@@ -148,15 +257,18 @@ pub fn bar(value: f32, h: f32, from: Color, to: Color, track: Color, design: Pro
                 window.paint_quad(gpui::fill(b, background).corner_radii(corners));
             }
             if design == ProgressDesign::Wavy {
-                let (dots, d) = wave(w, h, value);
+                let (dots, d) = wave_at(w, h, shown, phase);
                 let r = d / 2.0;
-                let span = (value.clamp(0.0, 1.0) * w).max(1.0);
+                let span = (shown.clamp(0.0, 1.0) * w).max(1.0);
                 for (x, y) in dots {
                     let color = from.mix(to, (x / span).clamp(0.0, 1.0));
                     let x = if rtl { w - x } else { x };
                     let dot = Bounds::new(point(bounds.origin.x + px(x - r), bounds.origin.y + px(y - r)), gpui::size(px(d), px(d)));
                     window.paint_subpixel_quad(gpui::fill(dot, color.hsla()).corner_radii(px(r)));
                 }
+            }
+            if moving || traveling {
+                window.request_animation_frame();
             }
         })
         .size_full(),
@@ -314,9 +426,67 @@ mod tests {
         assert!(!pieces(ProgressDesign::Material, w, h, 1.0).any(|p| p.kind == PieceKind::Knob), "no dot when full");
         // Flat near empty and full, swinging in between.
         let swing = |v| { let (d, _) = wave(w, h, v); d.map(|(_, y)| (y - h / 2.0).abs()).fold(0.0, f32::max) };
-        assert!(swing(0.05) < 1e-3 && swing(0.99) < 1e-3 && swing(0.5) > 1.0);
+        assert!(swing(0.01) < 1e-3 && swing(0.99) < 1e-3 && swing(0.05) > 1.0 && swing(0.5) > 1.0, "flat only at the exact ends");
         for design in ProgressDesign::ALL {
             assert_eq!(height(design, h), h, "{design:?}: a classic bar's height");
+        }
+    }
+
+    /// A flowing bar snaps on first sight, glides to each new target on
+    /// frames, is instant under reduced motion, and forgets bars unseen
+    /// for [`GLIDE_KEEP`].
+    #[test]
+    fn a_flowing_bar_glides_snaps_and_forgets() {
+        use mandara_core::spring::MotionProfile;
+        let profile = MotionProfile::default();
+        let id: ElementId = "glide-test".into();
+        let t0 = Instant::now();
+        assert_eq!(glided_in(&id, 0.3, t0, &profile), (0.3, false), "first sight: the value itself");
+        let (shown, moving) = glided_in(&id, 0.9, t0, &profile);
+        assert!(moving && (shown - 0.3).abs() < 0.02, "gliding from where it was: {shown}");
+        let reduced = MotionProfile { reduce: true, ..Default::default() };
+        assert_eq!(glided_in(&id, 0.2, t0, &reduced), (0.2, false), "reduced motion: instant");
+        let mut at = t0;
+        let mut shown = 0.0;
+        for _ in 0..120 {
+            at += Duration::from_millis(16);
+            let (s, m) = glided_in(&id, 0.9, at, &profile);
+            shown = s;
+            if !m {
+                break;
+            }
+        }
+        assert!((shown - 0.9).abs() < 0.01, "settles on the target: {shown}");
+        let late = at + GLIDE_KEEP + Duration::from_secs(1);
+        let other: ElementId = "glide-test-other".into();
+        glided_in(&other, 0.5, late, &profile);
+        assert!(GLIDES.with(|m| !m.borrow().contains_key(&id)), "unseen bars are forgotten");
+    }
+
+    /// A phase shift travels the wave: half a turn flips every dot about
+    /// the midline, phase `0` is the resting wave, and the clock phase
+    /// advances one wavelength per [`WAVE_TRAVEL_S`] (faster at higher
+    /// motion speeds), always inside one turn.
+    #[test]
+    fn a_phase_shift_travels_the_wave() {
+        let (w, h, v) = (200.0, 8.0, 0.5);
+        let rest: Vec<(f32, f32)> = wave(w, h, v).0.collect();
+        let still: Vec<(f32, f32)> = wave_at(w, h, v, 0.0).0.collect();
+        assert_eq!(rest, still, "phase 0 is the resting wave");
+        assert!(rest.len() > 10, "dots to compare");
+        let flipped: Vec<(f32, f32)> = wave_at(w, h, v, std::f32::consts::PI).0.collect();
+        assert_eq!(rest.len(), flipped.len(), "same dots, shifted");
+        for ((x0, y0), (x1, y1)) in rest.iter().zip(&flipped) {
+            assert!((x0 - x1).abs() < 1e-3, "same x: {x0} vs {x1}");
+            assert!(((y0 - h / 2.0) + (y1 - h / 2.0)).abs() < 1e-3, "mirrored about the midline: {y0} vs {y1}");
+        }
+        let quarter = wave_epoch_phase(Duration::from_millis(225), 1.0);
+        assert!((quarter - std::f32::consts::FRAC_PI_2).abs() < 1e-4, "{quarter}");
+        let double = wave_epoch_phase(Duration::from_millis(225), 2.0);
+        assert!((double - std::f32::consts::PI).abs() < 1e-4, "{double}");
+        for ms in [0, 1, 899, 900, 86_400_000] {
+            let phase = wave_epoch_phase(Duration::from_millis(ms), 4.0);
+            assert!((0.0..std::f32::consts::TAU).contains(&phase), "{ms} ms: {phase}");
         }
     }
 }

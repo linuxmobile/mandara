@@ -20,7 +20,7 @@ use mandara_services::power::{self, HistoryPoint, PowerDevice, Profiles};
 use mandara_theme::{Color, MandaraPalette};
 
 use super::super::panel_fx::{
-    ANGLE_DIAGONAL_DEG, PARTNER_HUE_DEG, SMALL_ICON_PX, WASH_FAINT, alpha, chip, dot_ring, glass_card, glow, icon_chip, meter, percent_text, readable,
+    ANGLE_DIAGONAL_DEG, PARTNER_HUE_DEG, SMALL_ICON_PX, WASH_FAINT, alpha, chip, dot_ring, glass_card, glow, icon_chip, meter, named_id, percent_text, readable,
     section, switch,
 };
 use super::{
@@ -323,7 +323,7 @@ fn battery_card(d: &PowerDevice, history: Option<&(Instant, Duration, Vec<Histor
     let health_meter = health.map(|h| {
         div()
             .w(px(HEALTH_METER_W_PX))
-            .child(meter(h as f32, HEALTH_METER_H_PX, readable(health_tint.0, palette), readable(health_tint.1, palette), palette))
+            .child(meter(named_id("power-health", &d.path), h as f32, HEALTH_METER_H_PX, readable(health_tint.0, palette), readable(health_tint.1, palette), palette))
             .into_any_element()
     });
     let energy: SharedString =

@@ -27,7 +27,7 @@ use mandara_theme::{Color, MandaraPalette};
 
 use super::super::panel_fx::{
     PILL_H_PX, SECTION_H_PX, SMALL_ICON_PX, TINT_FILL, TINT_HOVER, WASH_SOFT,
-    alpha, meter, percent_text, pill_button, readable, section, wash,
+    alpha, meter_flow, percent_text, pill_button, readable, section, wash,
 };
 use super::{Shared, alive, notify, seat, tonal_card};
 use crate::bidi::{Bidi as _, ltr_isolate};
@@ -575,7 +575,8 @@ fn running_card(
                 )
                 .child(cancel),
         )
-        .child(meter(
+        .child(meter_flow(
+            "updates-system",
             s.overall(),
             BAR_H,
             palette.primary,

@@ -2,7 +2,8 @@
 //! plain surface (accents derived from the album-art palette in OKLCH,
 //! crossfading between tracks): square art, the track's identity and time,
 //! a big flat play seat, and Material 3 Expressive's wavy progress
-//! indicator made seekable, flanked by previous / next; a compact sidebar
+//! indicator made seekable (its wave glides with the playhead and keeps
+//! traveling), flanked by previous / next; a compact sidebar
 //! card. The bar item and the dock chip share one mini pill whose bottom
 //! carries the live audio visualizer wave (fed by
 //! `mandara_services::spectrum`) in the theme accent.
@@ -196,7 +197,8 @@ const TIME_LINE_EXTRA_PX: f32 = 2.0;
 /// share of them), the wave's amplitude as a share of its stroke, the
 /// track's thickness and the stop dot's diameter as shares of the stroke,
 /// the gap share of the width after the wave, and the progress values
-/// where the wave's amplitude flattens toward the ends.
+/// where the wave's amplitude flattens toward the ends (narrow windows
+/// at the exact ends only, so even a short played part zigzags).
 const CURVY_LINE_H: f32 = 32.0;
 const CURVY_STROKE_PX: f32 = 6.0;
 const CURVY_WAVE_CYCLES: f32 = 7.0;
@@ -204,8 +206,8 @@ const CURVY_AMP_STROKES: f32 = 0.85;
 const CURVY_TRACK_FRAC: f32 = 0.5;
 const CURVY_DOT_FRAC: f32 = 0.85;
 const CURVY_GAP_FRAC: f32 = 0.04;
-const CURVY_FLAT: (f32, f32) = (0.1, 0.95);
-const CURVY_FLAT_EASE: f32 = 0.05;
+const CURVY_FLAT: (f32, f32) = (0.02, 0.98);
+const CURVY_FLAT_EASE: f32 = 0.02;
 /// Shown instead of the remaining time when the length is unknown.
 const UNKNOWN_TIME: &str = "--:--";
 /// The live dot's size, and its gap to "Live", as a share of the text size.
@@ -1050,14 +1052,28 @@ fn scrubber(
 /// The panel's curvy row: previous, the curvy seek line, next. The line is
 /// Material 3 Expressive's wavy progress indicator made seekable — the
 /// played portion a sine wave in the theme accent (flattened near empty
-/// and full), then a gap, the straight track and its stop dot — click or
-/// drag seeks, sent on release. It shows position, not levels: the
-/// visualizer wave lives in the bar and dock pills.
+/// and full), then a gap, the straight track and its stop dot. The drawn
+/// position glides toward the playhead (or the scrub preview), so the
+/// wave extends and settles instead of jumping, and the wave itself
+/// keeps traveling toward the start while the row shows, even paused;
+/// click or drag seeks, sent on release. It shows position, not levels:
+/// the visualizer wave lives in the bar and dock pills.
 fn curvy_row(state: &MediaState, palette: &MandaraPalette, drag: Rc<ScrubState>) -> AnyElement {
     let now = Instant::now();
     let length = state.length;
     let seekable = state.can_seek && length.is_some();
     let frac = if length.is_some() { drag.drag.get().filter(|_| seekable).unwrap_or_else(|| state.progress(now)) } else { 0.0 };
+    // The drawn position glides toward the target (the playhead, or the
+    // scrub preview while dragging), instant under reduced motion.
+    let profile = mandara_core::spring::motion_profile();
+    let (shown, moving) = drag.glide(frac, now, &profile);
+    let frac = shown;
+    let ease = |v: f32| v.clamp(0.0, 1.0);
+    let amp_factor = ease((frac - CURVY_FLAT.0) / CURVY_FLAT_EASE) * ease((CURVY_FLAT.1 - frac) / CURVY_FLAT_EASE);
+    // The wave itself keeps traveling toward the start while the row
+    // shows (even paused, wherever it actually swings).
+    let phase = crate::components::progress::wave_clock_phase(now);
+    let traveling = !profile.reduce && amp_factor > 0.0;
     let accent = palette.primary;
     let track = wash(WASH_STRONG, palette);
     let bounds = drag.clone();
@@ -1105,15 +1121,14 @@ fn curvy_row(state: &MediaState, palette: &MandaraPalette, drag: Rc<ScrubState>)
                             // and full, as Material's does.
                             let stroke = CURVY_STROKE_PX;
                             let cy = y0 + h / 2.0;
-                            let ease = |v: f32| v.clamp(0.0, 1.0);
-                            let amp = stroke * CURVY_AMP_STROKES * ease((frac - CURVY_FLAT.0) / CURVY_FLAT_EASE) * ease((CURVY_FLAT.1 - frac) / CURVY_FLAT_EASE);
+                            let amp = stroke * CURVY_AMP_STROKES * amp_factor;
                             let end_x = x0 + w * frac;
                             if frac > 0.0 && end_x > x0 {
                                 let steps = ((end_x - x0) / WAVE_STEP_PX).ceil().max(1.0) as usize;
                                 let mut pb = gpui::PathBuilder::stroke(px(stroke));
                                 for i in 0..=steps {
                                     let x = x0 + (end_x - x0) * i as f32 / steps as f32;
-                                    let y = cy + amp * (std::f32::consts::TAU * CURVY_WAVE_CYCLES * (x - x0) / w).sin();
+                                    let y = cy + amp * (std::f32::consts::TAU * CURVY_WAVE_CYCLES * (x - x0) / w + phase).sin();
                                     let p = point(px(x), px(y));
                                     if i == 0 { pb.move_to(p) } else { pb.line_to(p) }
                                 }
@@ -1124,7 +1139,7 @@ fn curvy_row(state: &MediaState, palette: &MandaraPalette, drag: Rc<ScrubState>)
                                 // a disc of the stroke's diameter at each end.
                                 let r = stroke / 2.0;
                                 for ex in [x0, end_x] {
-                                    let ey = cy + amp * (std::f32::consts::TAU * CURVY_WAVE_CYCLES * (ex - x0) / w).sin();
+                                    let ey = cy + amp * (std::f32::consts::TAU * CURVY_WAVE_CYCLES * (ex - x0) / w + phase).sin();
                                     let cap = gpui::Bounds::new(point(px(ex - r), px(ey - r)), size(px(stroke), px(stroke)));
                                     window.paint_quad(gpui::fill(cap, accent.hsla()).corner_radii(px(r)));
                                 }
@@ -1140,6 +1155,10 @@ fn curvy_row(state: &MediaState, palette: &MandaraPalette, drag: Rc<ScrubState>)
                                     let dot = gpui::Bounds::new(point(px(x0 + w - d), px(cy - r)), size(px(d), px(d)));
                                     window.paint_quad(gpui::fill(dot, accent.hsla()).corner_radii(px(r)));
                                 }
+                            }
+                            // Keeps frames coming only while the glide moves or the wave travels.
+                            if moving || traveling {
+                                window.request_animation_frame();
                             }
                         },
                     )
@@ -2238,4 +2257,5 @@ mod tests {
         gap.resolve(Some(a), t0);
         assert!(gap.resolve(None, t0).0.is_none(), "the player quit");
     }
+
 }

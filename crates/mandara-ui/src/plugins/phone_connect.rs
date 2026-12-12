@@ -254,7 +254,7 @@ fn battery_block(battery: Option<&Battery>, low: u8, p: &MandaraPalette) -> AnyE
                 .child(div().flex_1())
                 .when_some(status, |el, status| el.child(status)),
         )
-        .child(meter(level, HERO_METER_H, ink, ink, p))
+        .child(meter("phone-battery", level, HERO_METER_H, ink, ink, p))
         .into_any_element()
 }
 

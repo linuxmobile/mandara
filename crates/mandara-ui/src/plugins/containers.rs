@@ -895,7 +895,7 @@ fn project_avatar(running: usize, side: f32, palette: &MandaraPalette) -> AnyEle
         .into_any_element()
 }
 
-fn cpu_cell(cpu: Option<f32>, scale: CpuScale, palette: &MandaraPalette) -> AnyElement {
+fn cpu_cell(id: ElementId, cpu: Option<f32>, scale: CpuScale, palette: &MandaraPalette) -> AnyElement {
     let (max_cpu, hot) = (scale.max, cpu.is_some_and(|c| c >= scale.hot));
     let (from, to) = if hot {
         (palette.warning_amber, palette.urgent_coral)
@@ -919,7 +919,7 @@ fn cpu_cell(cpu: Option<f32>, scale: CpuScale, palette: &MandaraPalette) -> AnyE
                 .text_color(if hot { readable(palette.urgent_coral, palette).hsla() } else { palette.on_surface.hsla() })
                 .child(cpu.map(|c| ltr_isolate(&format!("{c:.1}%"))).unwrap_or_else(|| "–".into())),
         )
-        .child(div().w(px(CPU_METER_W_PX)).child(meter(frac, CPU_METER_H_PX, from, to, palette)))
+        .child(div().w(px(CPU_METER_W_PX)).child(meter(id, frac, CPU_METER_H_PX, from, to, palette)))
         .into_any_element()
 }
 
@@ -1151,10 +1151,11 @@ fn container_row(c: &Container, snap: &Snapshot, ui: &UiRc, sh: &Rc<Shared>, pal
     };
     let (ui2, sh2, id2) = (ui.clone(), sh.clone(), c.id.clone());
     let up = c.state == State::Running;
+    let cpu_id = ElementId::NamedInteger("ctr-cpu".into(), id_hash(&c.id));
     row_shell(ElementId::NamedInteger("ctr".into(), id_hash(&c.id)), if child { CHILD_H } else { ROW_H }, radius, false, armed, palette)
         .child(lead)
         .child(div().flex_1().min_w(px(0.0)).flex().flex_col().gap(px(ROW_LINES_GAP_PX)).child(title_line(c, show_project, palette)).child(sub_line(c, snap, now, palette)))
-        .child(if up { cpu_cell(live.and_then(|l| l.cpu), scale, palette) } else { cpu_cell(None, scale, palette) })
+        .child(if up { cpu_cell(cpu_id, live.and_then(|l| l.cpu), scale, palette) } else { cpu_cell(cpu_id, None, scale, palette) })
         .child(mem_cell(live.filter(|_| c.state.is_up()).map(|l| l.mem_used), palette))
         .child(actions(c, ui, sh, palette))
         .on_click(move |_, _, cx| open_logs_id(&ui2, &sh2, &id2, cx))
@@ -1242,7 +1243,7 @@ fn project_rows(g: &Group, snap: &Snapshot, ui: &UiRc, sh: &Rc<Shared>, palette:
                 )
                 .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.with_alpha(MUTED_TEXT_ALPHA).hsla()).truncate().child(tf("Compose project · {detail}", &[("detail", &detail)]))),
         )
-        .child(cpu_cell(cpu, scale, palette))
+        .child(cpu_cell(ElementId::NamedInteger("prj-cpu".into(), id_hash(&name)), cpu, scale, palette))
         .child(mem_cell((mem > 0).then_some(mem), palette))
         .child(div().w(px(ACTIONS_W)).flex_none().row().justify_end().child(group_action))
         .on_click(move |_, _, cx| {

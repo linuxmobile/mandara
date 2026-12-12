@@ -32,7 +32,7 @@ use serde_json::json;
 
 use super::fn_view;
 use super::panel_fx::{
-    ANGLE_DOWN_DEG, EXPIRY_MARGIN, HEADER_H, PILL_H_PX, SECTION_H_PX, SMALL_ICON_PX, TINT_FILL, TINT_HOVER, ViewSet, alpha, empty_state, glow, meter, partner, percent_text,
+    ANGLE_DOWN_DEG, EXPIRY_MARGIN, HEADER_H, PILL_H_PX, SECTION_H_PX, SMALL_ICON_PX, TINT_FILL, TINT_HOVER, ViewSet, alpha, empty_state, glow, meter, named_id, partner, percent_text,
     readable, redraw_in, rim, section,
 };
 use crate::bidi::{Bidi as _, ltr_isolate};
@@ -718,7 +718,7 @@ fn volume_name(v: &Volume) -> String {
 
 /// The usage meter of a volume: its filled share, amber → coral when nearly
 /// full, with the percentage at the reading end.
-fn usage_meter(frac: f32, warn: f32, palette: &MandaraPalette) -> AnyElement {
+fn usage_meter(id: gpui::ElementId, frac: f32, warn: f32, palette: &MandaraPalette) -> AnyElement {
     let nearly_full = frac >= warn;
     let (from, to) = if nearly_full {
         (readable(palette.warning_amber, palette), readable(palette.urgent_coral, palette))
@@ -730,7 +730,7 @@ fn usage_meter(frac: f32, warn: f32, palette: &MandaraPalette) -> AnyElement {
         .row()
         .items_center()
         .gap(px(tokens::SM))
-        .child(div().flex_1().min_w(px(0.0)).child(meter(frac, METER_H, from, to, palette)))
+        .child(div().flex_1().min_w(px(0.0)).child(meter(id, frac, METER_H, from, to, palette)))
         .child(
             div()
                 .w(px(READOUT_W_PX))
@@ -877,7 +877,7 @@ fn volume_row(v: &Volume, m: &Shared, palette: &MandaraPalette, radius: f32, war
                         .truncate()
                         .child(format!("{} · {detail}", ltr_isolate(v.device_name()))),
                 )
-                .when_some(frac, |el, f| el.child(usage_meter(f, warn, palette))),
+                .when_some(frac, |el, f| el.child(usage_meter(named_id("drives-vol", v.device_name()), f, warn, palette))),
         )
         .child(div().flex_none().row().items_center().gap(px(ROW_TITLE_GAP_PX)).children(actions))
         .into_any_element()
@@ -983,14 +983,14 @@ fn storage_hero(drives: &[Drive], show_system: bool, palette: &MandaraPalette, r
             (big, counts, palette.on_surface)
         }
     };
-    let meter_el: Option<AnyElement> = busiest.map(|(_, used, total)| {
+    let meter_el: Option<AnyElement> = busiest.map(|(v, used, total)| {
         let frac = used as f32 / total as f32;
         let (from, to) = if frac >= warn {
             (readable(palette.warning_amber, palette), readable(palette.urgent_coral, palette))
         } else {
             (readable(palette.primary, palette), readable(partner(palette.primary), palette))
         };
-        meter(frac, METER_H_HERO, from, to, palette).into_any_element()
+        meter(named_id("drives-hero", v.device_name()), frac, METER_H_HERO, from, to, palette).into_any_element()
     });
     let foot: Option<AnyElement> = busiest.and_then(|(v, used, total)| {
         let mount = v.primary_mount()?;

@@ -3,9 +3,10 @@
 //! next, and optionally a few synced lyric lines with the current line
 //! glowing (the media panel's karaoke pane).
 //!
-//! Cost: it redraws once a second while playing (the progress), only on
-//! media changes while paused, and runs frames only while its fade or the
-//! lyrics scroll animate. The art is decoded once per track at the card's
+//! Cost: it redraws once a second while playing (the progress) — faster,
+//! at `WAVE_FRAME`, only while its progress glides — only on media changes
+//! while paused, and runs frames only while its fade or the lyrics scroll
+//! animate. The art is decoded once per track at the card's
 //! pixel size and released with the surface.
 
 use std::cell::RefCell;
@@ -57,6 +58,10 @@ const RIM_LIGHT_ALPHA: f32 = 0.14;
 const RIM_SHADOW_ALPHA: f32 = 0.28;
 /// How often the progress redraws while playing.
 const PROGRESS_TICK: Duration = Duration::from_secs(1);
+/// How often the card redraws while its progress glides: a persistent
+/// desktop surface ticks at a calm cadence, not the display's frame rate,
+/// and the one-second progress tick resumes when the glide settles.
+const WAVE_FRAME: Duration = Duration::from_millis(50);
 /// Fade in / out.
 const FADE: SpringConfig = SpringConfig::new(170.0, 26.0, 1.0);
 const FADE_GONE: f32 = 0.02;
@@ -78,6 +83,11 @@ pub struct NowPlayingView {
     lyrics: Rc<RefCell<LyricsPane>>,
     fade: SpringValue<f32>,
     clock: FrameClock,
+    /// The squiggle's glide spring, clock and first-sight flag (the first
+    /// showing snaps to the position, like a bar opening).
+    glide: SpringValue<f32>,
+    glide_clock: FrameClock,
+    glide_seen: bool,
     leaving: bool,
     /// The card rect last given to the compositor as input region.
     input: Option<(f32, f32)>,
@@ -93,7 +103,7 @@ impl NowPlayingView {
         cx.observe(&mandara_core::theme_entity(cx), |_, _, cx| cx.notify()).detach();
         let mut fade = SpringValue::new(0.0, FADE);
         fade.set_target(1.0);
-        Self { widget, cover: Rc::new(RefCell::new(CoverSlot::default())), lyrics: LyricsPane::new(), fade, clock: FrameClock::new(), leaving: false, input: None, last: (NowPlayingOptions::default(), 1.0) }
+        Self { widget, cover: Rc::new(RefCell::new(CoverSlot::default())), lyrics: LyricsPane::new(), fade, clock: FrameClock::new(), glide: SpringValue::new(0.0, SpringConfig::critical(crate::components::progress::GLIDE_STIFFNESS)), glide_clock: FrameClock::new(), glide_seen: false, leaving: false, input: None, last: (NowPlayingOptions::default(), 1.0) }
     }
 
     /// Fades out, then closes the surface (from a task, never inside a
@@ -125,10 +135,11 @@ impl NowPlayingView {
     }
 }
 
-/// The squiggle: played part waves (accent gradient), the rest is a faint
-/// straight track; a knob marks the head. Painted as overlapping round dots
-/// (SDF quads), never a tessellated path.
-fn squiggle(progress: f32, wavy: bool, k: f32, rtl: bool, m: ArtTheme, palette: &MandaraPalette) -> impl IntoElement {
+/// The squiggle: played part waves (accent gradient, gliding with the
+/// progress and traveling by `phase` toward the reading start), the rest
+/// is a faint straight track; a knob marks the head. Painted as
+/// overlapping round dots (SDF quads), never a tessellated path.
+fn squiggle(progress: f32, wavy: bool, phase: f32, k: f32, rtl: bool, m: ArtTheme, palette: &MandaraPalette) -> impl IntoElement {
     let track = palette.on_surface.with_alpha(TRACK_ALPHA).hsla();
     canvas(
         |_, _, _| {},
@@ -147,13 +158,13 @@ fn squiggle(progress: f32, wavy: bool, k: f32, rtl: bool, m: ArtTheme, palette: 
             let step = (DOT_STEP_PX * k).max(MIN_DOT_STEP_PX);
             let mut d = 0.0;
             while d <= head {
-                let y = if wavy { mid + (d / (WAVE_LEN_PX * k) * std::f32::consts::TAU).sin() * WAVE_AMP_PX * k } else { mid };
+                let y = if wavy { mid + (d / (WAVE_LEN_PX * k) * std::f32::consts::TAU + phase).sin() * WAVE_AMP_PX * k } else { mid };
                 let c = m.a.mix(m.b, if w > 0.0 { d / w } else { 0.0 }).hsla();
                 window.paint_quad(fill(Bounds { origin: point(px(at(d) - stroke / 2.0), px(y - stroke / 2.0)), size: size(px(stroke), px(stroke)) }, c).corner_radii(px(stroke / 2.0)));
                 d += step;
             }
             let knob = KNOB_PX * k;
-            let ky = if wavy { mid + (head / (WAVE_LEN_PX * k) * std::f32::consts::TAU).sin() * WAVE_AMP_PX * k } else { mid };
+            let ky = if wavy { mid + (head / (WAVE_LEN_PX * k) * std::f32::consts::TAU + phase).sin() * WAVE_AMP_PX * k } else { mid };
             window.paint_quad(fill(Bounds { origin: point(px(at(head) - knob / 2.0), px(ky - knob / 2.0)), size: size(px(knob), px(knob)) }, m.b.hsla()).corner_radii(px(knob / 2.0)));
         },
     )
@@ -214,9 +225,32 @@ impl Render for NowPlayingView {
             el
         });
         let live = state.is_live();
-        if playing && !live {
+        // The drawn progress glides toward the playhead (instant under
+        // reduced motion), so the wave extends and settles instead of
+        // jumping on each tick; `squiggle` off still glides its line.
+        let profile = mandara_core::spring::motion_profile();
+        let target = if progress.is_finite() { progress.clamp(0.0, 1.0) } else { 0.0 };
+        if !self.glide_seen {
+            self.glide.snap_to(target);
+            self.glide_seen = true;
+        }
+        self.glide.set_target(target);
+        let glide_dt = self.glide_clock.tick(now);
+        let glide_moving = self.glide.step_in(glide_dt, &profile);
+        if !glide_moving {
+            self.glide_clock.idle();
+        }
+        let shown = self.glide.value().clamp(0.0, 1.0);
+        // While playing, the wave itself keeps traveling toward the
+        // reading start (at this card's cadence, not the display's).
+        let phase = crate::components::progress::wave_clock_phase(now);
+        let traveling = opts.squiggle && playing && !live && !profile.reduce;
+        if glide_moving || traveling {
+            crate::plugins::panel_fx::redraw_in(WAVE_FRAME, window, cx);
+        } else if playing && !live {
             // The progress line moves on whole seconds (a live stream has
-            // none, so nothing ticks).
+            // none, so nothing ticks) — the glide's own cadence above
+            // replaces this tick while it moves.
             let frac = state.position_now(now).as_secs_f32().fract();
             crate::plugins::panel_fx::redraw_in(Duration::from_secs_f32((ONE_SECOND - frac).max(0.0)).min(PROGRESS_TICK), window, cx);
         }
@@ -234,7 +268,7 @@ impl Render for NowPlayingView {
             .child(div().h(px(s(TITLE_ROW_PX))).text_size(px(s(TITLE_PX))).font_weight(FontWeight::SEMIBOLD).truncate().child(SharedString::from(state.title.clone())))
             .child(div().h(px(s(ARTIST_ROW_PX))).text_size(px(s(ARTIST_PX))).text_color(m.a.hsla()).truncate().child(SharedString::from(state.artist.clone())))
             // A live stream has no progress: the row keeps its height.
-            .child(if live { div().w_full().h(px(s(SQUIGGLE_ROW_PX))).into_any_element() } else { squiggle(progress, opts.squiggle, k, rtl, m, &palette).into_any_element() })
+            .child(if live { div().w_full().h(px(s(SQUIGGLE_ROW_PX))).into_any_element() } else { squiggle(shown, opts.squiggle, phase, k, rtl, m, &palette).into_any_element() })
             .child(
                 div()
                     .h(px(s(CONTROLS_ROW_PX)))

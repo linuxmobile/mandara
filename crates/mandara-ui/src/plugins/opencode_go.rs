@@ -53,7 +53,7 @@ use serde_json::json;
 
 use super::bar_chip;
 use super::model_view as fn_view;
-use super::panel_fx::{self, empty_state, meter, meter_as, pill_button, readable, redraw_in, rim};
+use super::panel_fx::{self, empty_state, meter_flow, meter_flow_as, pill_button, readable, redraw_in, rim};
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
@@ -1674,7 +1674,7 @@ fn hero_card(limit: &Meter, row: &Row, palette: &MandaraPalette) -> AnyElement {
                     el.child(div().flex_none().font_features(tabular_nums()).child(headroom))
                 }),
         )
-        .child(meter(limit.fraction(), HERO_METER_H, accent, tone, palette))
+        .child(meter_flow("ocg-hero-limit", limit.fraction(), HERO_METER_H, accent, tone, palette))
         .into_any_element()
 }
 
@@ -1757,7 +1757,18 @@ fn limit_row(limit: &Meter, row: &Row, palette: &MandaraPalette) -> AnyElement {
                         }),
                 ),
         )
-        .child(meter(limit.fraction(), ROW_METER_H, accent, tone, palette))
+        .child(meter_flow(
+            match limit.kind {
+                Kind::Rolling => "ocg-limit-rolling",
+                Kind::Weekly => "ocg-limit-weekly",
+                Kind::Monthly => "ocg-limit-monthly",
+            },
+            limit.fraction(),
+            ROW_METER_H,
+            accent,
+            tone,
+            palette,
+        ))
         .into_any_element()
 }
 
@@ -1992,7 +2003,7 @@ fn session_hero(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Shar
                 .child(div().font_features(tabular_nums()).text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(ink_main.hsla()).child(panel_fx::percent_text(frac)))
                 .into_any_element(),
         );
-        children.push(meter_as(crate::components::ProgressDesign::Wavy, frac, SESS_METER_H, palette.primary, palette.primary, palette).into_any_element());
+        children.push(meter_flow_as(panel_fx::named_id("ocg-session", &s.id), crate::components::ProgressDesign::Wavy, frac, SESS_METER_H, palette.primary, palette.primary, palette).into_any_element());
     }
     let cost = s.estimate.unwrap_or(s.billed);
     children.push(
@@ -2159,7 +2170,18 @@ fn plan_card(meters: &[Meter], palette: &MandaraPalette) -> AnyElement {
                 .items_center()
                 .gap(px(CARD_GAP))
                 .child(div().w(px(PLAN_LABEL_W)).flex_none().truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(kind_label(limit.kind)))
-                .child(div().flex_1().min_w(px(0.0)).child(meter(limit.fraction(), ROW_METER_H, accent, tone, palette)))
+                .child(div().flex_1().min_w(px(0.0)).child(meter_flow(
+                    match limit.kind {
+                        Kind::Rolling => "ocg-plan-rolling",
+                        Kind::Weekly => "ocg-plan-weekly",
+                        Kind::Monthly => "ocg-plan-monthly",
+                    },
+                    limit.fraction(),
+                    ROW_METER_H,
+                    accent,
+                    tone,
+                    palette,
+                )))
                 .child(
                     div()
                         .w(px(PLAN_VALUE_W))
@@ -2332,7 +2354,7 @@ fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Share
                 .child(div().flex_1().min_w(px(0.0)).truncate().font_features(tabular_nums()).text_size(px(text::BODY_S)).line_height(px(ROW_TITLE_LINE)).text_color(muted.hsla()).child(of))
                 .into_any_element(),
         ));
-        let mut meter_stack = div().relative().h(px(DETAIL_METER_H)).flex_none().child(meter_as(crate::components::ProgressDesign::Wavy, ctx.frac(), DETAIL_METER_H, readable(palette.primary, palette), palette.primary, palette));
+        let mut meter_stack = div().relative().h(px(DETAIL_METER_H)).flex_none().child(meter_flow_as(panel_fx::named_id("ocg-detail", &s.id), crate::components::ProgressDesign::Wavy, ctx.frac(), DETAIL_METER_H, readable(palette.primary, palette), palette.primary, palette));
         if ctx.trigger > 0 && ctx.limit > 0 {
             meter_stack = meter_stack.child(
                 div()

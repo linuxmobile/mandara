@@ -607,7 +607,7 @@ pub fn notification_card_styled(n: &Notification, palette: &MandaraPalette, styl
                     // The progress design picked under Themes → Components.
                     let design = crate::style::progress_design();
                     if design != crate::components::ProgressDesign::Classic {
-                        return el.child(div().mt(z(TEXT_GAP_PX)).w_full().child(crate::components::progress::bar(v, f32::from(z(PROGRESS_H_PX)), accent, accent, palette.on_surface.with_alpha(COUNT_FILL_ALPHA), design)));
+                        return el.child(div().mt(z(TEXT_GAP_PX)).w_full().child(crate::components::progress::bar_flow(("notif-progress", n.id as usize), v, f32::from(z(PROGRESS_H_PX)), accent, accent, palette.on_surface.with_alpha(COUNT_FILL_ALPHA), design, true)));
                     }
                     el.child(
                         div()

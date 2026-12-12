@@ -307,7 +307,7 @@ fn chip_preview(this: &mut StudioView, index: usize, p: &MandaraPalette, cx: &mu
 fn progress_preview(this: &mut StudioView, index: usize, p: &MandaraPalette, _: &mut Context<StudioView>) -> AnyElement {
     let design = nth(&ProgressDesign::ALL, index);
     let to = mandara_ui::plugins::panel_fx::partner(p.primary).with_lightness(p.primary.lightness());
-    div().w_full().child(mandara_ui::plugins::panel_fx::meter_as(design, this.component_preview, PREVIEW_METER_PX, p.primary, to, p)).into_any_element()
+    div().w_full().child(mandara_ui::plugins::panel_fx::meter_still(design, this.component_preview, PREVIEW_METER_PX, p.primary, to, p)).into_any_element()
 }
 
 /// A small card in corner family `index` (and the current card style).
@@ -398,7 +398,7 @@ impl StudioView {
                 .justify_center()
                 .gap(px(SPACE_10_PX))
                 .child(div().row().items_center().gap(px(SPACE_10_PX)).child(button_as(d.button, "preset-button", "check", t("Apply"), true, p)).child(mandara_ui::plugins::panel_fx::switch_as(d.toggle, true, p)))
-                .child(div().w_full().child(mandara_ui::plugins::panel_fx::meter_as(d.progress, PREVIEW_VALUE, PREVIEW_METER_PX, p.primary, to, p)));
+                .child(div().w_full().child(mandara_ui::plugins::panel_fx::meter_still(d.progress, PREVIEW_VALUE, PREVIEW_METER_PX, p.primary, to, p)));
             div()
                 .id(("component-preset", i))
                 .rounded(px(RADIUS_18_PX))

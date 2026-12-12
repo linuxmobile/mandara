@@ -1106,7 +1106,7 @@ fn level_bar(v: f32, ink: Color, palette: &MandaraPalette, s: f32, vertical: boo
     // Themes → Components; the upright bar keeps its own look.
     let design = crate::style::progress_design();
     if !vertical && design != crate::components::ProgressDesign::Classic {
-        return crate::components::progress::bar(v, h, ink, ink, track_ink, design).into_any_element();
+        return crate::components::progress::bar_flow("osd-level", v, h, ink, ink, track_ink, design, true).into_any_element();
     }
     let track = track_ink.hsla();
     let fill = div().rounded_full().min_w(px(if v > 0.0 { h } else { 0.0 }));

@@ -64,7 +64,7 @@ use serde_json::{Value, json};
 pub use mandara_services::app_install::Phase as JobPhase;
 
 use super::extras::search_box;
-use super::panel_fx::{empty_state, meter, percent_text};
+use super::panel_fx::{empty_state, meter_flow, percent_text};
 use super::{fn_view, follow};
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::fonts::tabular_nums;
@@ -1154,7 +1154,7 @@ fn job_row(j: &Job, focused: bool, state: &PanelState, p: &MandaraPalette) -> An
                 }),
         )
         .when(!support.is_empty(), |el| el.child(div().truncate().text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).child(support)))
-        .when(show_meter, |el| el.child(meter(fraction, METER_H, p.primary, p.primary, p)));
+        .when(show_meter, |el| el.child(meter_flow(("app-installer-meter", id), fraction, METER_H, p.primary, p.primary, p)));
     div()
         .id(("app-installer-job", id))
         .min_h(px(if show_meter { ROW_METER_H } else { ROW_H }))

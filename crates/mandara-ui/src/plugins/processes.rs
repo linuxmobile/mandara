@@ -704,7 +704,7 @@ fn badge(label: impl Into<SharedString>, tint: Color, palette: &MandaraPalette) 
 }
 
 /// CPU column: tabular percent over a slim gradient meter.
-fn cpu_cell(cpu: f32, scale: CpuScale, primed: bool, palette: &MandaraPalette) -> AnyElement {
+fn cpu_cell(id: ElementId, cpu: f32, scale: CpuScale, primed: bool, palette: &MandaraPalette) -> AnyElement {
     let (max_cpu, hot) = (scale.max, cpu >= scale.hot);
     let (from, to) = if hot {
         (palette.warning_amber, palette.urgent_coral)
@@ -728,12 +728,12 @@ fn cpu_cell(cpu: f32, scale: CpuScale, primed: bool, palette: &MandaraPalette) -
                 .text_color(if hot { readable(palette.urgent_coral, palette).hsla() } else { palette.on_surface.hsla() })
                 .child(if primed { SharedString::from(ltr_isolate(&format!("{cpu:.1}%"))) } else { SharedString::new_static("–") }),
         )
-        .child(div().w(px(CPU_METER_W_PX)).child(meter(frac, CPU_METER_H_PX, from, to, palette)))
+        .child(div().w(px(CPU_METER_W_PX)).child(meter(id, frac, CPU_METER_H_PX, from, to, palette)))
         .into_any_element()
 }
 
 /// Memory column: tabular usage over a meter of the machine's memory.
-fn mem_cell(rss: u64, total: u64, palette: &MandaraPalette) -> AnyElement {
+fn mem_cell(id: ElementId, rss: u64, total: u64, palette: &MandaraPalette) -> AnyElement {
     let frac = if total > 0 { (rss as f32 / total as f32).clamp(0.0, 1.0) } else { 0.0 };
     let from = readable(palette.tertiary, palette).with_alpha(CPU_FROM_ALPHA);
     let to = readable(partner(palette.tertiary), palette);
@@ -751,7 +751,7 @@ fn mem_cell(rss: u64, total: u64, palette: &MandaraPalette) -> AnyElement {
                 .text_color(palette.on_surface_variant.hsla())
                 .child(ltr_isolate(&format_bytes(rss))),
         )
-        .child(div().w(px(CPU_METER_W_PX)).child(meter(frac, CPU_METER_H_PX, from, to, palette)))
+        .child(div().w(px(CPU_METER_W_PX)).child(meter(id, frac, CPU_METER_H_PX, from, to, palette)))
         .into_any_element()
 }
 
@@ -1033,7 +1033,7 @@ fn single_row(p: &Process, h: &Shared, palette: &MandaraPalette, scale: CpuScale
                 })
                 .child(sub_line(cmd, palette)),
         )
-        .child(figures(shows_fig, ElementId::from(("proc-fig", p.pid as usize)), cpu_cell(p.cpu, scale, primed, palette), mem_cell(p.rss, mem_total, palette)))
+        .child(figures(shows_fig, ElementId::from(("proc-fig", p.pid as usize)), cpu_cell(ElementId::from(("proc-cpu", p.pid as usize)), p.cpu, scale, primed, palette), mem_cell(ElementId::from(("proc-mem", p.pid as usize)), p.rss, mem_total, palette)))
         .child(action(key, &p.name, vec![p.pid], h, palette, pinned))
         .on_hover(move |hovered, _, cx| {
             let changed = {
@@ -1112,7 +1112,7 @@ fn group_row(g: &Group, results: &[Process], h: &Shared, palette: &MandaraPalett
                 .child(div().row().items_center().gap(px(CHEVRON_GAP_PX)).min_w(px(0.0)).child(title_line(&g.name, g.members.len(), owner, None, palette)).child(chevron))
                 .child(sub_line(&detail, palette)),
         )
-        .child(figures(shows_fig, name_id("proc-fig", &g.name), cpu_cell(g.cpu, scale, primed, palette), mem_cell(g.rss, mem_total, palette)))
+        .child(figures(shows_fig, name_id("proc-fig", &g.name), cpu_cell(name_id("proc-cpu", &g.name), g.cpu, scale, primed, palette), mem_cell(name_id("proc-mem", &g.name), g.rss, mem_total, palette)))
         .child(action(key, &g.name, g.pids(results), h, palette, pinned))
         .on_hover(move |hovered, _, cx| {
             let changed = {

@@ -16,7 +16,7 @@ use crate::fonts::tabular_nums;
 use crate::icons::icon;
 use crate::kit::{text, tokens};
 
-use super::super::panel_fx::{CHIP_H_PX, SMALL_ICON_PX, meter, percent_text, pill_button, readable, redraw_in, rim};
+use super::super::panel_fx::{CHIP_H_PX, SMALL_ICON_PX, meter_flow, percent_text, pill_button, readable, redraw_in, rim};
 use super::{Shared, jobs, Page};
 
 //
@@ -288,7 +288,7 @@ pub(super) fn render(model: &Shared, context: &PanelCx, p: &MandaraPalette, wind
         let progress = state.progress.lock().unwrap_or_else(|error| error.into_inner());
         hero = hero.child(div().text_size(px(HERO_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(t(state.status)));
         if progress.total_files > 0 {
-            hero = hero.child(meter(progress.percent_done as f32, PROGRESS_H, p.primary, p.secondary, p))
+            hero = hero.child(meter_flow("backups-progress", progress.percent_done as f32, PROGRESS_H, p.primary, p.secondary, p))
                 .child(div().row().items_center().gap(px(tokens::SM))
                     .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(tf("{done} of {total} files", &[("done", &progress.files_done), ("total", &progress.total_files)])))
                     .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(readable(p.primary, p).hsla()).child(ltr_isolate(&percent_text(progress.percent_done as f32)))));

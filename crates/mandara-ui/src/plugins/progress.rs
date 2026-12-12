@@ -49,7 +49,7 @@ use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
 use super::extras::caption;
-use super::panel_fx::{EXPIRY_MARGIN, duration_short, empty_state, meter, partner, percent_text, pill_button, readable, redraw_in, rim, wash, WASH_TRACK};
+use super::panel_fx::{EXPIRY_MARGIN, duration_short, empty_state, meter_flow, named_id, partner, percent_text, pill_button, readable, redraw_in, rim, wash, WASH_TRACK};
 use super::{fn_view, follow, json};
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
@@ -220,9 +220,9 @@ fn clock_s() -> f32 {
 
 /// A task's progress track: the designed meter when the amount is known, or a
 /// shimmer sweeping the track while it is not.
-fn progress_bar(fraction: Option<f64>, color: Color, palette: &MandaraPalette, height: f32) -> AnyElement {
+fn progress_bar(id: &str, fraction: Option<f64>, color: Color, palette: &MandaraPalette, height: f32) -> AnyElement {
     if let Some(f) = fraction {
-        return meter(f as f32, height, color, partner(color).with_lightness(color.lightness()), palette).into_any_element();
+        return meter_flow(named_id("progress-task", id), f as f32, height, color, partner(color).with_lightness(color.lightness()), palette).into_any_element();
     }
     let track = div().relative().w_full().h(px(height)).rounded_full().overflow_hidden().bg(wash(WASH_TRACK, palette).hsla());
     let fill = color.hsla();
@@ -355,7 +355,7 @@ fn hero(i: usize, r: &RowText, now: i64, palette: &MandaraPalette) -> AnyElement
                 .items_center()
                 .gap(px(GAP))
                 .child(div().flex_none().font_features(tabular_nums()).text_size(px(text::HEADLINE)).line_height(relative(1.0)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).child(ltr_isolate(&value)))
-                .child(div().flex_1().min_w(px(0.0)).child(progress_bar(r.fraction, ink, palette, HERO_TRACK_H))),
+                .child(div().flex_1().min_w(px(0.0)).child(progress_bar(&r.id, r.fraction, ink, palette, HERO_TRACK_H))),
         )
         .child(
             div()
@@ -393,7 +393,7 @@ fn compact_row(i: usize, r: &RowText, now: i64, palette: &MandaraPalette, mono: 
                 .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(r.label.clone()))
                 .when_some(percent, |el, p| el.child(div().flex_none().font_features(tabular_nums()).text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).child(ltr_isolate(&p)))),
         )
-        .child(progress_bar(r.fraction, ink, palette, BAR_TRACK_H))
+        .child(progress_bar(&r.id, r.fraction, ink, palette, BAR_TRACK_H))
         .child(
             div()
                 .row()

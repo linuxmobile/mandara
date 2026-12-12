@@ -48,7 +48,7 @@ use serde_json::json;
 use super::fn_view;
 use super::panel_fx::{
     ANGLE_DOWN_DEG, EXPIRY_MARGIN, PARTNER_HUE_DEG, PERCENT_STEP, PanelShape, SECTION_H_PX, SMALL_ICON_PX, TINT_FILL,
-    ViewSet, WASH_FAINT, alpha, empty_state, glow, meter, partner, percent_text, readable, redraw_in, rim, section, switch, wash,
+    ViewSet, WASH_FAINT, alpha, empty_state, glow, meter, named_id, partner, percent_text, readable, redraw_in, rim, section, switch, wash,
 };
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::fonts::tabular_nums;
@@ -1268,7 +1268,7 @@ fn peripheral_row(d: &PowerDevice, low_percent: f64, palette: &MandaraPalette) -
                 .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).truncate().child(d.display_name()))
                 .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(if d.state.is_charging() { tf("{kind} · charging", &[("kind", &kind_label(d.kind))]) } else { kind_label(d.kind) })),
         )
-        .child(div().w(px(PERIPH_METER_W_PX)).flex_none().child(meter(frac, PERIPH_METER_H_PX, from, to, palette)))
+        .child(div().w(px(PERIPH_METER_W_PX)).flex_none().child(meter(named_id("power-periph", &d.path), frac, PERIPH_METER_H_PX, from, to, palette)))
         .child(
             div()
                 .w(px(PERIPH_VALUE_W_PX))

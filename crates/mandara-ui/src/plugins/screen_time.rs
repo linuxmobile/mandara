@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::fn_view;
-use super::panel_fx::{SECTION_H_PX, SMALL_ICON_PX, WASH_FAINT, empty_state, meter, partner, readable, rim, section, wash};
+use super::panel_fx::{SECTION_H_PX, SMALL_ICON_PX, WASH_FAINT, empty_state, meter, named_id, partner, readable, rim, section, wash};
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::tabular_nums;
@@ -485,7 +485,7 @@ fn hero_block(total: u64, top: Option<(&str, u64)>, limit: u32, tracking: bool, 
                 .flex()
                 .flex_col()
                 .gap(px(LIMIT_GAP))
-                .child(meter(total as f32 / cap as f32, LIMIT_METER_H, accent, partner(accent), palette))
+                .child(meter("screen-time-limit", total as f32 / cap as f32, LIMIT_METER_H, accent, partner(accent), palette))
                 .child(
                     div()
                         .h(px(LIMIT_LABEL_H))
@@ -594,7 +594,7 @@ fn app_row(app: &str, secs: u64, max: u64, accent: Color, palette: &MandaraPalet
                         .child(div().truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface.hsla()).child(super::window::app_name(app)))
                         .child(div().flex_none().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(ltr_isolate(&hm(secs)))),
                 )
-                .child(meter(secs as f32 / max as f32, APP_METER_H, accent.with_alpha(0.9), partner(accent), palette)),
+                .child(meter(named_id("screen-app", app), secs as f32 / max as f32, APP_METER_H, accent.with_alpha(0.9), partner(accent), palette)),
         )
         .into_any_element()
 }

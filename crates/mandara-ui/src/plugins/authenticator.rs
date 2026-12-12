@@ -649,7 +649,7 @@ fn hero_row(index: usize, a: &Account, code: SharedString, now: Duration, copied
                 .child(match left {
                     Some(r) => {
                         let tint = readable(if r.urgent { palette.urgent_coral } else { palette.primary }, palette);
-                        div().flex_1().min_w(px(0.0)).child(meter(r.fraction, HERO_BAR_H, tint, tint, palette)).into_any_element()
+                        div().flex_1().min_w(px(0.0)).child(meter("auth-hero", r.fraction, HERO_BAR_H, tint, tint, palette)).into_any_element()
                     }
                     None => match a.kind {
                         OtpKind::Hotp { counter } => counter_chip(counter, palette).into_any_element(),

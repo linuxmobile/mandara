@@ -16,7 +16,7 @@ use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
 use super::fn_view;
-use super::panel_fx::{SMALL_ICON_PX, WASH_SOFT, WASH_STRONG, empty_state, meter, percent_text, readable, rim, wash};
+use super::panel_fx::{SMALL_ICON_PX, WASH_SOFT, WASH_STRONG, empty_state, meter_flow, percent_text, readable, rim, wash};
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::card_drafts::TextDraft;
 use crate::components::surfaces::{CardSurface as _, Fill};
@@ -913,7 +913,7 @@ fn hero(open: usize, done: usize, palette: &MandaraPalette) -> AnyElement {
                 .row()
                 .items_center()
                 .gap(px(tokens::SM))
-                .child(div().flex_1().min_w(px(0.0)).child(meter(frac, HERO_METER_H_PX, tint, partner, palette)))
+                .child(div().flex_1().min_w(px(0.0)).child(meter_flow("todo-hero", frac, HERO_METER_H_PX, tint, partner, palette)))
                 .child(
                     div()
                         .w(px(PERCENT_W_PX))
