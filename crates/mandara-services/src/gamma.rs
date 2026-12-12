@@ -138,14 +138,8 @@ impl Gamma {
         self.poke();
     }
 
-    /// Re-sends `target` at once, even when it matches what shows now.
-    ///
-    /// After sleep (or a dead thread's replacement) the compositor may
-    /// have dropped the ramp, or the control itself, while the target
-    /// never changed: trusting the cache left the screens warm with no
-    /// way to strip them — turning night light off destroyed a control
-    /// that was already gone, and only an off→on→off cycle (which
-    /// recreated it) cleared the tint.
+    /// Re-sends `target` at once, even when unchanged: after sleep the
+    /// compositor may have dropped the ramp or the control unseen.
     pub fn refresh(&self, target: GammaTarget) {
         let _ = self.tx.send(Cmd::Set(target, Duration::ZERO, true));
         self.poke();
@@ -193,7 +187,9 @@ struct State {
 impl State {
     fn add_output(&mut self, registry: &wl_registry::WlRegistry, global: u32, version: u32, qh: &QueueHandle<Self>) {
         let proxy: wl_output::WlOutput = registry.bind(global, version.min(WL_OUTPUT_VERSION), qh, global);
-        self.outputs.push(Output { global, proxy, name: format!("output-{global}"), control: None, size: None, busy: false, strip: false });
+        // A re-added output (after sleep or hotplug) can carry a ramp the
+        // compositor stored earlier; a neutral target must strip it.
+        self.outputs.push(Output { global, proxy, name: format!("output-{global}"), control: None, size: None, busy: false, strip: true });
         self.dirty = true;
     }
 }
@@ -436,10 +432,8 @@ fn apply(state: &mut State, target: GammaTarget, qh: &QueueHandle<State>, scratc
     let neutral = target.is_neutral();
     for o in &mut state.outputs {
         if neutral && o.busy {
-            // We lost this control while tinted (`failed`): take a fresh
-            // one long enough to strip the ramp we left behind. This is
-            // what makes the first `nightlight off` work after sleep,
-            // instead of needing on→off to recreate the control.
+            // Lost while tinted (`failed`): bind a fresh control long
+            // enough to strip the ramp left behind.
             o.busy = false;
             o.strip = true;
         }
@@ -506,10 +500,8 @@ mod tests {
         assert_eq!(ramp_size(0), None);
     }
 
-    /// After sleep the compositor can take the control away (`failed` →
-    /// busy) while its ramp stays on screen. Neutral must then create a
-    /// control and strip an identity ramp, or the first `off` destroys
-    /// nothing and the tint survives until an on→off cycle.
+    /// The ramp outlives a taken control (`failed` → busy): neutral
+    /// creates a fresh control and strips an identity ramp.
     #[test]
     fn neutral_strips_outputs_whose_control_was_taken() {
         // Healthy tinted output going neutral: identity ramp, then release.

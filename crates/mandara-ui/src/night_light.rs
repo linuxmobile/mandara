@@ -128,16 +128,8 @@ enum Plan {
     Send { force: bool },
 }
 
-/// Decides a send from what was sent before (`sent`), what is wanted now
-/// (`target`) and whether the gamma thread died (`gamma_error`).
-///
-/// A dead thread owes the screens a send whenever warmth was showing
-/// through it: the same warm target must go to its replacement (matching
-/// the cache used to skip this forever, leaving the toggle saying "on"
-/// over neutral screens), and a neutral target must reach it so it can
-/// strip the ramp the dead thread left — which is why the first
-/// `nightlight off` after sleep used to do nothing, and only an
-/// on→off cycle (the on respawned the thread) worked.
+/// A dead thread owes a send whenever warmth showed through it: the
+/// warm target goes to its replacement, a neutral target strips.
 fn plan(sent: Option<GammaTarget>, target: GammaTarget, gamma_error: bool) -> Plan {
     if gamma_error {
         return match sent {
@@ -256,16 +248,17 @@ pub fn init(cx: &mut App) {
     .detach();
 }
 
-/// Back from sleep: the compositor may have dropped the ramp, or the
-/// gamma control itself, while the machine was asleep — invisible from
-/// here, since our target never changed. Re-send it (a neutral target
-/// strips instead of destroying a control that is already gone), so
-/// the first `nightlight off` after waking works like any other.
+/// Arms a re-send of the unchanged target at the next evaluation
+/// (only meaningful once a gamma thread exists).
+fn arm_refresh(cx: &mut App) {
+    let st = state(cx);
+    st.refresh = st.gamma.is_some();
+}
+
+/// On wake the compositor may have dropped the ramp or its control
+/// while our target never changed: re-send it (neutral strips).
 pub fn after_resume(cx: &mut App) {
-    {
-        let st = state(cx);
-        st.refresh = st.gamma.is_some();
-    }
+    arm_refresh(cx);
     evaluate(STEP_FADE, cx);
 }
 
@@ -369,6 +362,12 @@ pub fn register(r: &mut PluginRegistry) {
                 }
                 "off" => {
                     state(cx).forced = None;
+                    // Already neutral by our cache, yet turning off was
+                    // asked for: force a strip instead of skipping, in
+                    // case the compositor kept a ramp we no longer own.
+                    if !active(cx) {
+                        state(cx).refresh = true;
+                    }
                     update_config(cx, |c| c.night_light.enabled = false);
                     evaluate(TOGGLE_FADE, cx);
                     announce(false, cx);
@@ -492,11 +491,8 @@ mod tests {
         assert!(blocked_message(&GammaStatus::default(), Vec::new).unwrap().contains("nightlight status"));
     }
 
-    /// Sleep can kill the gamma thread (its compositor connection) while
-    /// `sent` still holds the warm target. The old cache check then
-    /// skipped every later send for that target, and turning off skipped
-    /// the strip a fresh thread owed — so off did nothing until an on
-    /// (flicker: respawn + fade) made the next off work.
+    /// `sent` outlives the gamma thread: the cache must not skip the
+    /// replacement thread's first send, warm or neutral.
     #[test]
     fn dead_gamma_thread_always_owes_a_send() {
         let warm = GammaTarget { temperature: 3400, ..GammaTarget::NEUTRAL };
