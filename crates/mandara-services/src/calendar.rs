@@ -5,14 +5,26 @@
 //! overrides) and loading from `https://` / `webcal://` subscriptions or
 //! local `.ics` files (fetched subscriptions are cached for offline use).
 //!
+//! Account sources read through [`load_source`]: ICS subscriptions and
+//! local files/folders as above, vdir trees recursively, CalDAV servers
+//! directly (`caldav`, app password from the keyring or a password file)
+//! and Google Calendar through the Noctalia OAuth broker (`google`).
+//! Network accounts are read-only and sync a bounded window around today
+//! ([`sync_window`]); their last good sync is cached per account and
+//! served while the server is unreachable.
+//!
 //! Not supported (rare in practice): `BYSETPOS`, `BYWEEKNO`, `BYYEARDAY`,
 //! hourly / minutely frequencies, `RDATE`, `VTODO`.
+
+pub mod caldav;
+pub mod google;
 
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use chrono::{DateTime, Datelike, Days, Local, Months, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc, Weekday};
+use mandara_config::desktop::{CalendarCredentialSource, CalendarKind, CalendarSource};
 
 /// Hard cap on expanded instances per event (guards absurd rules).
 const MAX_INSTANCES: usize = 5000;
@@ -20,6 +32,21 @@ const MAX_INSTANCES: usize = 5000;
 const MAX_ICS_BYTES: u64 = 16 * 1024 * 1024;
 /// Download timeout.
 const FETCH_TIMEOUT: Duration = Duration::from_secs(20);
+/// CalDAV and Google syncs read this many days back from today: enough
+/// for the agenda and recent history without downloading a lifetime.
+const SYNC_PAST_DAYS: i64 = 30;
+/// …and this many days ahead (the panel pages a few months, birthdays
+/// and holidays are yearly-recurring, so a wider window mostly repeats
+/// what the server already expanded once).
+const SYNC_FUTURE_DAYS: i64 = 180;
+/// Deepest vdir level read (collection inside collection, as khal and
+/// vdirsyncer nest them).
+const VDIR_MAX_DEPTH: usize = 5;
+/// Most `.ics` files read from one vdir tree.
+const VDIR_MAX_FILES: usize = 4096;
+/// Largest password file accepted, bytes (an app password is short;
+/// anything bigger is a document pasted by mistake).
+const MAX_PASSWORD_FILE_BYTES: u64 = 64 * 1024;
 /// Seconds per minute / hour / day / week (duration parsing).
 const S_PER_MIN: i64 = 60;
 const S_PER_HOUR: i64 = 3600;
@@ -639,6 +666,284 @@ pub fn load(location: &str) -> Result<String, String> {
         return Ok(text);
     }
     std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// One bounded HTTP round trip for the account clients: status is
+/// reported, not raised, so 401/202/410 keep their meaning to callers.
+/// Plain HTTP is refused except on loopback (a local Radicale), because
+/// these requests carry passwords and tokens.
+pub(super) fn http_round_trip(method: &str, url: &str, headers: &[(&'static str, String)], body: &[u8]) -> Result<(u16, String), String> {
+    if url.strip_prefix("https://").is_none() && !is_loopback_http(url) {
+        return Err(mandara_i18n::t("Use an https:// address for this calendar account").into());
+    }
+    crate::offline::check()?;
+    let method = ureq::http::Method::from_bytes(method.as_bytes()).map_err(|e| e.to_string())?;
+    let mut request = ureq::http::Request::builder().method(method).uri(url).header("User-Agent", concat!("mandara-shell/", env!("CARGO_PKG_VERSION")));
+    for (name, value) in headers {
+        request = request.header(*name, value.as_str());
+    }
+    let request = request.body(body.to_vec()).map_err(|e| e.to_string())?;
+    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(FETCH_TIMEOUT)).http_status_as_error(false).build().into();
+    let mut response = agent.run(request).map_err(|e| e.to_string())?;
+    let status = response.status().as_u16();
+    let text = response.body_mut().with_config().limit(MAX_ICS_BYTES).read_to_string().map_err(|e| e.to_string())?;
+    Ok((status, text))
+}
+
+fn is_loopback_http(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("http://") else { return false };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.rsplit('@').next().unwrap_or(host);
+    host.starts_with("localhost") || host.starts_with("127.") || host.starts_with("[::1]")
+}
+
+/// Percent-encodes every byte outside the RFC 3986 unreserved set (the
+/// Google calendar id in a path is an e-mail address).
+pub(super) fn uri_encode(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for b in value.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// The window network accounts sync: [`SYNC_PAST_DAYS`] back to
+/// [`SYNC_FUTURE_DAYS`] ahead, in UTC.
+pub fn sync_window() -> (DateTime<Utc>, DateTime<Utc>) {
+    let now = Utc::now();
+    (now - chrono::Duration::days(SYNC_PAST_DAYS), now + chrono::Duration::days(SYNC_FUTURE_DAYS))
+}
+
+/// Reads a vdir tree: every `.ics` file under the location, down to
+/// [`VDIR_MAX_DEPTH`] collection levels, in path order (bounded by
+/// [`VDIR_MAX_FILES`]). vdirsyncer/khal nest one folder per calendar, so
+/// a flat read would miss them.
+fn load_vdir(location: &str) -> Result<String, String> {
+    let root = expand(location.trim());
+    if !root.is_dir() {
+        return Err(format!("{}: {}", root.display(), mandara_i18n::t("not a calendar folder")));
+    }
+    let mut files: Vec<PathBuf> = Vec::new();
+    let mut stack: Vec<(PathBuf, usize)> = vec![(root, 0)];
+    while let Some((dir, depth)) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        let mut children: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+        children.sort();
+        for path in children {
+            if path.is_dir() {
+                if depth < VDIR_MAX_DEPTH {
+                    stack.push((path, depth + 1));
+                }
+            } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("ics")) && files.len() < VDIR_MAX_FILES {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    let mut text = String::new();
+    for file in files {
+        text.push_str(&std::fs::read_to_string(&file).unwrap_or_default());
+        text.push('\n');
+    }
+    Ok(text)
+}
+
+/// Reads one password file for a `credential_source = "file"` CalDAV
+/// account: one trailing line ending is stripped, empty or oversized
+/// files are refused. The file is only ever read.
+fn read_password_file(path: &str) -> Result<String, String> {
+    let path = expand(path.trim());
+    let meta = std::fs::metadata(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if !meta.is_file() || meta.len() > MAX_PASSWORD_FILE_BYTES {
+        return Err(mandara_i18n::t("The password file is missing or too large").into());
+    }
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let text = text.strip_suffix("\r\n").or_else(|| text.strip_suffix('\n')).unwrap_or(&text);
+    if text.is_empty() || text.contains('\0') {
+        return Err(mandara_i18n::t("The password file is empty").into());
+    }
+    Ok(text.to_string())
+}
+
+/// The cached last-good sync of one network account, as a small JSON
+/// event list beside the ICS subscription cache. Titles and times are
+/// account data, so this file is account-keyed and removed with the
+/// account; it is never written for ICS/vdir sources (those cache raw
+/// calendar text instead, as before).
+#[derive(serde::Serialize, serde::Deserialize)]
+struct CachedEvent {
+    uid: String,
+    summary: String,
+    location: String,
+    /// RFC 3339 instant, or `YYYY-MM-DD` for an all-day event.
+    start: String,
+    end: String,
+    all_day: bool,
+    alarms: Vec<u64>,
+}
+
+fn account_cache_path(account_key: &str) -> PathBuf {
+    let safe: String = account_key.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
+    mandara_config::paths::cache_dir().join("calendars").join(format!("account-{safe}.json"))
+}
+
+fn write_cached_events(account_key: &str, events: &[Event]) {
+    let cached: Vec<CachedEvent> = events
+        .iter()
+        .map(|e| {
+            let stamp = |w: When| match w {
+                When::Date(d) => d.format("%Y-%m-%d").to_string(),
+                When::Instant(t) => t.to_rfc3339(),
+            };
+            CachedEvent {
+                uid: e.uid.clone(),
+                summary: e.summary.clone(),
+                location: e.location.clone(),
+                start: stamp(e.start),
+                end: stamp(e.end),
+                all_day: matches!(e.start, When::Date(_)),
+                alarms: e.alarms.iter().map(|a| a.as_secs()).collect(),
+            }
+        })
+        .collect();
+    let Ok(text) = serde_json::to_string(&cached) else { return };
+    let path = account_cache_path(account_key);
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(&path, text);
+}
+
+fn read_cached_events(account_key: &str) -> Option<Vec<Event>> {
+    let text = std::fs::read_to_string(account_cache_path(account_key)).ok()?;
+    let cached: Vec<CachedEvent> = serde_json::from_str(&text).ok()?;
+    cached
+        .into_iter()
+        .map(|c| -> Option<Event> {
+            let when = |s: &str, all_day: bool| {
+                if all_day {
+                    NaiveDate::parse_from_str(s, "%Y-%m-%d").ok().map(When::Date)
+                } else {
+                    DateTime::parse_from_rfc3339(s).ok().map(|t| When::Instant(t.with_timezone(&Utc)))
+                }
+            };
+            Some(Event {
+                uid: c.uid,
+                summary: c.summary,
+                location: c.location,
+                description: String::new(),
+                start: when(&c.start, c.all_day)?,
+                end: when(&c.end, c.all_day)?,
+                rrule: None,
+                exdates: Vec::new(),
+                recurrence_id: None,
+                alarms: c.alarms.iter().copied().map(Duration::from_secs).collect(),
+            })
+        })
+        .collect()
+}
+
+/// Drops one account's cached sync (on removal or disconnect).
+pub fn forget_cached_events(account_key: &str) {
+    let _ = std::fs::remove_file(account_cache_path(account_key));
+}
+
+/// Whether a network account is offline-blocked with nothing cached,
+/// or its last sync can be served. Offline mode never touches the network.
+fn offline_events(account_key: &str) -> Result<Option<Vec<Event>>, String> {
+    if !crate::offline::is_offline() {
+        return Ok(None);
+    }
+    read_cached_events(account_key).map(Some).ok_or_else(crate::offline::blocked)
+}
+
+/// Loads every event of one configured source, by kind. Blocking and
+/// network-bound: call from a background task. CalDAV/Google failures
+/// fall back to the account's cached last-good sync.
+pub fn load_source(source: &CalendarSource) -> Result<Vec<Event>, String> {
+    match source.kind {
+        CalendarKind::Ics => Ok(parse_ics(&load(&source.location)?)),
+        CalendarKind::Vdir => Ok(parse_ics(&load_vdir(&source.location)?)),
+        CalendarKind::Caldav => load_caldav(source),
+        CalendarKind::Google => load_google(source),
+    }
+}
+
+fn load_caldav(source: &CalendarSource) -> Result<Vec<Event>, String> {
+    let key = source.account_key();
+    if let Some(events) = offline_events(&key)? {
+        return Ok(events);
+    }
+    let password = match source.credential_source {
+        CalendarCredentialSource::SecretService => crate::credentials::calendar_read(&key, crate::credentials::CALDAV_PASSWORD_PURPOSE, crate::credentials::Access::Quiet)?
+            .ok_or_else(|| mandara_i18n::t("No CalDAV password saved for this account; save one in Studio → Date, time & location").to_string())?,
+        CalendarCredentialSource::File => {
+            let text = read_password_file(&source.password_file)?;
+            crate::credentials::Secret::new_password(text)?
+        }
+    };
+    let server = if source.provider.trim().eq_ignore_ascii_case("icloud") {
+        caldav::ICLOUD_SERVER.to_string()
+    } else {
+        source.location.trim().to_string()
+    };
+    let (from, to) = sync_window();
+    match caldav::load_account(&server, &source.username, password.expose(), &source.calendars, from, to) {
+        Ok(events) => {
+            write_cached_events(&key, &events);
+            Ok(events)
+        }
+        Err(error) => read_cached_events(&key).ok_or(error),
+    }
+}
+
+fn google_access_token(refresh_token: &str) -> Result<String, google::RefreshError> {
+    google::refresh_access_token(refresh_token).map(|tokens| tokens.access_token)
+}
+
+fn load_google(source: &CalendarSource) -> Result<Vec<Event>, String> {
+    let key = source.account_key();
+    if let Some(events) = offline_events(&key)? {
+        return Ok(events);
+    }
+    let refresh = crate::credentials::calendar_read(&key, crate::credentials::GOOGLE_REFRESH_TOKEN_PURPOSE, crate::credentials::Access::Quiet)?
+        .ok_or_else(|| mandara_i18n::t("This Google account is not connected; connect it in Studio → Date, time & location").to_string())?;
+    let (from, to) = sync_window();
+    let attempt = |token: &str| -> Result<Vec<Event>, google::FetchError> {
+        let access = google_access_token(token).map_err(|e| match e {
+            google::RefreshError::Revoked => google::FetchError::Revoked,
+            google::RefreshError::Failed(m) => google::FetchError::Message(m),
+        })?;
+        google::fetch_events(&access, &source.calendars, from, to)
+    };
+    match attempt(refresh.expose()) {
+        Ok(events) => {
+            write_cached_events(&key, &events);
+            Ok(events)
+        }
+        // An access token minted a moment ago was rejected anyway (clock
+        // skew, a broker hiccup): mint one more and retry exactly once.
+        Err(google::FetchError::Unauthorized) => match attempt(refresh.expose()) {
+            Ok(events) => {
+                write_cached_events(&key, &events);
+                Ok(events)
+            }
+            Err(error) => read_cached_events(&key).ok_or_else(|| google_error_text(error)),
+        },
+        Err(error) => read_cached_events(&key).ok_or_else(|| google_error_text(error)),
+    }
+}
+
+fn google_error_text(error: google::FetchError) -> String {
+    match error {
+        google::FetchError::Revoked => mandara_i18n::t("Google revoked this account's access; reconnect it in Studio → Date, time & location").to_string(),
+        google::FetchError::Unauthorized => mandara_i18n::t("Google rejected the account's access token").to_string(),
+        google::FetchError::Message(m) => m,
+    }
 }
 
 #[cfg(test)]

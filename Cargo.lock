@@ -4427,6 +4427,7 @@ dependencies = [
  "qrcodegen",
  "regex",
  "resvg",
+ "roxmltree 0.21.2",
  "rqrr",
  "rustfft",
  "rustix",

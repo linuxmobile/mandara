@@ -201,17 +201,125 @@ impl Weekend {
     }
 }
 
-/// One calendar: an `https://` / `webcal://` ICS subscription or a local
-/// `.ics` file (`~` allowed).
+/// How one calendar source is read. Sources written before account kinds
+/// existed have no `kind` and load as ICS subscriptions, as they always did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CalendarKind {
+    /// An `https://` / `webcal://` ICS subscription or a local `.ics` file
+    /// or folder (`~` allowed); the location is fetched without credentials.
+    #[default]
+    Ics,
+    /// A CalDAV server (Nextcloud, Radicale, iCloud, …): calendars are
+    /// discovered from the location (the discovery root) and read over
+    /// WebDAV `REPORT` with the account's saved app password.
+    Caldav,
+    /// Google Calendar, read through the Noctalia OAuth broker; the
+    /// location is unused (the account is chosen in the browser).
+    Google,
+    /// A local vdir tree (vdirsyncer / khal): collection folders holding
+    /// `.ics` files under the location.
+    Vdir,
+}
+
+/// Where a CalDAV app password comes from. Google refresh tokens always
+/// live in the Secret Service and never in a file.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CalendarCredentialSource {
+    /// The password is an item in the desktop keyring (GNOME Keyring,
+    /// KWallet, KeePassXC), keyed by the account id.
+    #[default]
+    SecretService,
+    /// The password is read from `password_file` on every sync (agenix,
+    /// sops-nix, systemd credentials); Mandara never writes that file.
+    File,
+}
+
+/// One calendar account or subscription.
+///
+/// Credentials are never stored here: a CalDAV password or a Google
+/// refresh token lives in the Secret Service (or, for CalDAV only, in the
+/// file `password_file` points at), scoped by [`CalendarSource::account_key`].
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CalendarSource {
+    /// Stable account id (`[a-z0-9_-]`), assigned when the account is
+    /// created in Studio; scopes its keyring items. Empty on sources that
+    /// predate accounts, whose key derives from kind + location + username.
+    pub id: String,
+    pub kind: CalendarKind,
     pub name: String,
-    /// URL or file path.
+    /// URL or file path: the ICS subscription or folder, the CalDAV
+    /// discovery root, or the vdir directory. Unused for Google.
     pub location: String,
     /// `#rrggbb` dot colour; empty uses the theme accent.
     pub color: String,
     pub enabled: bool,
+    /// CalDAV username or e-mail. Unused by the other kinds.
+    pub username: String,
+    /// CalDAV provider preset: `icloud` uses Apple's discovery address
+    /// and ignores `location`; anything else is a custom server.
+    pub provider: String,
+    /// Calendar collection ids to sync; empty syncs every discovered
+    /// calendar (for Google: the ones ticked in Google Calendar's sidebar).
+    pub calendars: Vec<String>,
+    pub credential_source: CalendarCredentialSource,
+    /// Absolute path (or `~/…`) of the CalDAV password file; only read
+    /// when `credential_source = "file"`.
+    pub password_file: String,
+}
+
+impl CalendarSource {
+    /// The key scoping this account's keyring items and cached events:
+    /// the explicit id when set, else a stable hash of kind, location and
+    /// username (renaming the account must not orphan its password).
+    pub fn account_key(&self) -> String {
+        let id = self.id.trim();
+        if !id.is_empty() {
+            return id.to_string();
+        }
+        use std::collections::hash_map::DefaultHasher;
+        use std::hash::{Hash, Hasher};
+        let mut hasher = DefaultHasher::new();
+        (self.kind.label(), self.location.trim(), self.username.trim()).hash(&mut hasher);
+        format!("{:016x}", hasher.finish())
+    }
+}
+
+impl CalendarKind {
+    /// The config spelling (`ics`, `caldav`, `google`, `vdir`).
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Ics => "ics",
+            Self::Caldav => "caldav",
+            Self::Google => "google",
+            Self::Vdir => "vdir",
+        }
+    }
+}
+
+/// A slug account id for `name` that no source in `taken` already uses:
+/// lowercase letters, digits and dashes, with `-2`, `-3`… on collision.
+pub fn calendar_account_slug(name: &str, taken: &[String]) -> String {
+    let mut slug: String = name
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' })
+        .collect::<String>()
+        .split('-')
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
+    if slug.is_empty() {
+        slug = "calendar".to_string();
+    }
+    let base = slug.clone();
+    let mut n = 2u32;
+    while taken.iter().any(|id| id == &slug) {
+        slug = format!("{base}-{n}");
+        n += 1;
+    }
+    slug
 }
 
 /// Calendar events in the clock panel, with reminders (`[calendar]`).
@@ -1716,6 +1824,23 @@ mod tests {
         assert_eq!(ScreenCorner::parse("middle"), None);
         assert!(ScreenCorner::BottomRight.is_right() && ScreenCorner::BottomRight.is_bottom());
         assert!(!ScreenCorner::TopLeft.is_right() && !ScreenCorner::TopLeft.is_bottom());
+    }
+
+    #[test]
+    fn calendar_sources_without_kinds_stay_ics_accounts() {
+        // A config written before account kinds keep loading as ICS
+        // subscriptions and derive a stable key from location alone.
+        let cfg: CalendarConfig = toml::from_str("[[sources]]\nname = \"Holidays\"\nlocation = \"webcal://example.com/h.ics\"\ncolor = \"\"\nenabled = true\n").unwrap();
+        let source = &cfg.sources[0];
+        assert_eq!(source.kind, CalendarKind::Ics);
+        assert_eq!(source.credential_source, CalendarCredentialSource::SecretService);
+        assert_eq!(source.account_key().len(), 16);
+        let named: CalendarSource = toml::from_str("id = \"work-google\"\nkind = \"google\"\nname = \"Work\"\nlocation = \"\"\nenabled = true\n").unwrap();
+        assert_eq!(named.kind, CalendarKind::Google);
+        assert_eq!(named.account_key(), "work-google");
+        assert_eq!(calendar_account_slug("My Work Calendar!", &[]), "my-work-calendar");
+        assert_eq!(calendar_account_slug("My Work Calendar!", &["my-work-calendar".into()]), "my-work-calendar-2");
+        assert_eq!(calendar_account_slug("!!!", &[]), "calendar");
     }
 
     #[test]

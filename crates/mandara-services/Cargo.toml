@@ -74,6 +74,8 @@ blocking = "1"
 futures.workspace = true
 async-channel.workspace = true
 ureq.workspace = true
+# CalDAV discovery and REPORT replies are WebDAV XML (multistatus).
+roxmltree.workspace = true
 # RSS, Atom and JSON Feed share one parser and link-resolution model.
 feed-rs = "3"
 # Feeds: relative links in articles and discovery pages, and feeds whose

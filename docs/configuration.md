@@ -778,6 +778,40 @@ icon = "folder"
 command = ["nautilus", "--new-window"]
 ```
 
+## Calendar accounts (`[calendar]`)
+
+Studio → Date, time & location → **Calendar accounts** manages the
+sources behind the clock panel, the agenda and reminders. Add an
+account there, or with `mandara msg calendar add`,
+`calendar add-google`, `calendar add-caldav` or `calendar add-vdir`.
+Each entry in `calendar.sources` takes these keys:
+
+| Key                            | What it means                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `kind`                         | `ics` (default), `caldav`, `google` or `vdir`. Sources from before account kinds load as `ics`.       |
+| `id`                           | The account's stable id. It scopes the keyring items and the cached sync; Studio assigns it for you.   |
+| `name`, `color`, `enabled`     | Display name (empty falls back to the address), `#rrggbb` dot colour, and whether the account syncs.  |
+| `location`                     | ICS address or file, CalDAV discovery root, or vdir folder. Unused for Google.                        |
+| `username`                     | CalDAV username or e-mail (your Apple Account e-mail for iCloud).                                     |
+| `provider`                     | `icloud` uses Apple's discovery address and ignores `location`; empty is a custom CalDAV server.      |
+| `calendars`                    | Collection ids to sync. Empty syncs every discovered calendar; for Google, the ones ticked in its sidebar. |
+| `credential_source`            | `secret-service` (default) keeps the CalDAV app password in your desktop keyring. `file` reads it from `password_file` instead. |
+| `password_file`                | Path of the CalDAV password file (read-only to Mandara). Only with `credential_source = "file"`.      |
+
+Accounts are read-only. Google connects through your browser: sign-in
+runs through the Noctalia project's OAuth broker, which holds the
+client secret and stores nothing. Mandara keeps only the refresh
+token, in your keyring under the account id; disconnecting deletes it.
+CalDAV works the same way, with an app password from the keyring or
+the file above.
+
+Network accounts sync 30 days back to 180 days ahead and cache their
+last good sync per account, so events and reminders keep working
+while a server is unreachable or Mandara is offline. ICS
+subscriptions keep their previous behaviour (cached as calendar text).
+Plain HTTP is refused for accounts except on your own machine, because
+these requests carry passwords.
+
 ## Side bar
 
 `bar.position = "left"` or `"right"` puts a slim vertical bar

@@ -251,7 +251,7 @@ pub(super) fn entries() -> Vec<Setting> {
         s(DateTime, tk("Calendar"), "/general/week_start", tk("Week starts on"), tk("First day in calendars"), Choice(super::WEEK)),
         s(DateTime, tk("Calendar"), "/datetime/week_numbers", tk("Week numbers"), tk("ISO week numbers beside each calendar row"), Toggle),
         s(DateTime, tk("Calendar"), "/datetime/weekend", tk("Weekend"), tk("Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week"), Choice(WEEKEND)),
-        s(DateTime, tk("Calendar"), "/calendar/enabled", tk("Show events"), tk("Events from your calendars in the clock panel. Add one with mandara msg calendar add <url or .ics> [name]"), Toggle),
+        s(DateTime, tk("Calendar"), "/calendar/enabled", tk("Show events"), tk("Events from your calendars in the clock panel. Manage accounts above, or with mandara msg calendar add <url or .ics> [name]"), Toggle),
         s(DateTime, tk("Calendar"), "/calendar/agenda_days", tk("Agenda length"), tk("Upcoming days listed under the month"), slider(1.0, 31.0, 1.0, " d")),
         s(DateTime, tk("Calendar"), "/calendar/hide_past", tk("Hide finished events"), tk("Today's events disappear once they end"), Toggle),
         s(DateTime, tk("Calendar"), "/calendar/refresh_minutes", tk("Refresh every"), tk("How often subscriptions are downloaded again"), slider(5.0, 720.0, 5.0, " min")),

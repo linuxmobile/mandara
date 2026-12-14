@@ -21,7 +21,8 @@ impl StudioView {
     /// section (`rows()` groups them exactly as the registry does).
     pub(super) fn date_time_page(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let hero = super::time_card::element(cx);
+        let accounts = self.calendar_accounts_editor(cfg, p, cx);
         let rows = self.rows(registry::in_section(Section::DateTime), cfg, p, cx);
-        div().row().flex_col().gap(px(GROUP_SECTION_GAP_PX)).child(hero).child(rows).into_any_element()
+        div().row().flex_col().gap(px(GROUP_SECTION_GAP_PX)).child(hero).child(accounts).child(rows).into_any_element()
     }
 }

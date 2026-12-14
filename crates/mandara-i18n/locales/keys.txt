@@ -316,6 +316,7 @@ Accent vividness
 Accept
 Access
 Access denied
+Access stays read-only; the refresh token is kept in your keyring.
 Accessibility
 Account
 Account care
@@ -342,6 +343,8 @@ Adaptive
 Adaptive sync
 Add
 Add Alt+Tab and Alt+Shift+Tab to Mandara's compositor drop-in (skipped when your config already uses them)
+Add a CalDAV account (save its app password in Studio: Date, time & location)
+Add a Google Calendar account (finish with: calendar connect <index>)
 Add a boot entry
 Add a calendar in Studio
 Add a city or time zone (best search match)
@@ -358,6 +361,7 @@ Add a header to use text settings with this layout.
 Add a hook
 Add a layout to manage them here; the first one is the default.
 Add a layout: search “arabic”, “german”, “dvorak”…
+Add a local vdir calendar folder (vdirsyncer / khal)
 Add a look from a file (checked strictly; nothing in it is run)
 Add a match
 Add a rule for an app: mute, silent, no-history, allow-dnd, low, critical
@@ -376,12 +380,14 @@ Add an app: search by name
 Add an entry to a collection
 Add an idle command
 Add an item of your own
+Add and connect
 Add any widget to it in Studio → Bars → Sidebars.
 Add app
 Add apps or commands below.
 Add apps to the Dock
 Add app…
 Add back
+Add calendar
 Add checks in Studio → Plugins → Uptime monitor
 Add color
 Add command
@@ -613,6 +619,7 @@ App installer jobs with their phase and progress
 App name
 App name or pattern, then Enter
 App names
+App password (stored in your keyring)
 App permissions
 App permissions are available for Flatpak apps on Linux.
 App permissions supports up to 512 installed Flatpak apps.
@@ -627,6 +634,7 @@ AppImage: a portable app that runs from your home folder. No password needed.
 Appearance
 Append a line to a note
 Append the single include line to your compositor config (backup kept)
+Apple ID mail (iCloud)
 Application launcher (Super+Space)
 Applications
 Applications folder
@@ -1048,10 +1056,17 @@ Cache read
 Caches
 Caches & plugins
 Café murmur
+CalDAV
+CalDAV discovery address, or “icloud”
+CalDAV server address
 Calculator
 Calculators float
 Calendar
+Calendar accounts
+Calendar added
 Calendar card
+Calendar folder, e.g. ~/.local/share/calendars
+Calendars (comma-separated; empty = all)
 Call the bank
 Calls (headset)
 Camera
@@ -1289,6 +1304,7 @@ Choose where to restore a copy
 Choose…
 Choosing Corniche tide, Lighthouse sweep, Felucca drift, Magnetic, Mercury or Raindrop also sets matching dock animations and wallpaper transition
 Choreography
+Chosen in the browser
 Chromatic glass pill, opaque surface card, crisp outline or minimal underline
 Chrome
 Chrome Halo
@@ -1489,6 +1505,8 @@ Confirm uninstall
 Confirm ×{count}
 Confirm: install anyway
 Connect
+Connect Google
+Connect a Google calendar account: opens the browser to approve access, then syncs
 Connect a VPN (the last one used when no name is given)
 Connect a device by name or address
 Connect every trusted device in range
@@ -1506,6 +1524,7 @@ Connect your own Reddit app
 Connected
 Connected displays with modes, position, scale and rotation (wlr-output-management)
 Connected group
+Connected {name}
 Connected · Wi-Fi
 Connected · Wired
 Connecting to the engine…
@@ -1952,6 +1971,7 @@ Discard and refresh
 Discharging
 Disconnect
 Disconnect Wi-Fi
+Disconnect a Google calendar account (deletes its saved refresh token)
 Disconnect a VPN (every connected VPN when no name is given)
 Disconnect a device by name or address
 Disconnect from the tailnet
@@ -2242,7 +2262,7 @@ Event hooks: every event with its rules (JSON)
 Event reminders
 Events
 Events come from Studio → Calendar.
-Events from your calendars in the clock panel. Add one with mandara msg calendar add <url or .ics> [name]
+Events from your calendars in the clock panel. Manage accounts above, or with mandara msg calendar add <url or .ics> [name]
 Events today
 Every
 Every account has a password, and none is locked
@@ -2565,6 +2585,7 @@ Folder (empty for none)
 Folder (empty: Generated in your wallpaper folder)
 Folder and file-type icons that pair with the Vertex look; no app icons
 Folder for AppImages and portable apps; empty uses ~/.local/share/mandara/apps
+Folder holding the calendar collections
 Folder to put it in
 Folder, file and action icons made to match the Arc look; no longer maintained
 Folders
@@ -2781,7 +2802,10 @@ GitHub's rate limit was reached; checking again in {minutes} min
 Give an app your own icon (theme icon name or image path; empty restores it)
 Give one display its own wallpaper (clear = follow the main one)
 Give one side bar a bar style's item look (shapes, colour and inset), or none for the shared side bar look
+Give the CalDAV server address
+Give the CalDAV username (your e-mail for iCloud)
 Give the bar a style preset's look (your items stay), or none for the plain bar
+Give the calendar address or folder
 Give the edge to the new setting
 Give the file's full path
 Give the item a name
@@ -2806,8 +2830,17 @@ Good
 Good afternoon
 Good evening
 Good morning
+Google
 Google Authenticator export codes aren't supported yet; export accounts one by one
+Google Calendar answered HTTP {code}
+Google Calendar did not answer for any calendar
+Google answered something unreadable
+Google offered no calendars to read
+Google rejected the account's access token
+Google revoked this account's access; reconnect it in Studio → Date, time & location
+Google sign-in finished without a refresh token; try connecting again
 Google's Material Design product sounds as a desktop theme
+Google, CalDAV, ICS subscriptions and local folders. Sign-in stays in your browser and your keyring; nothing secret is written to the config file.
 Grace period after the pointer leaves
 Gradient angle
 Gradient group tabs
@@ -3082,6 +3115,7 @@ Hyprland layout & groups
 Hyprland only
 Hyprland, Niri and Umbriel switch it per fullscreen window; MangoWM and Sway treat it as on
 IANA name, e.g. Africa/Cairo
+ICS subscription
 INTERFACES
 IP & DNS
 IP address lookup
@@ -3174,6 +3208,7 @@ Include nearby devices that can be paired; pairing always needs your confirmatio
 Include the pointer
 Included with Mandara, no download needed
 Index (see calendar sources) or name
+Index (see calendar sources), name or account id
 Index lines
 Indicators
 Initial target language code; choose from the provider's language list in the panel
@@ -3673,6 +3708,7 @@ Local AI Agent models are not installed
 Local GTK styles also reach Celluloid and Rufin Flatpaks. In Rufin, choose System for both theme and accent. Personal CSS is backed up and restored.
 Local Git repositories with branch, ahead / behind, changes and last commit (most recent first)
 Local IP addresses by interface
+Local folder
 Local snapshot folder
 Local snapshot source
 Local time
@@ -4092,6 +4128,7 @@ More actions
 More like this
 More than one API key matches this server; save the key again
 More than one managed shortcut file is included. Run Config doctor before editing shortcuts.
+More than one saved secret matches this calendar account; save it again
 More wait their turn; all of them are in the history
 More wallpapers
 More widgets
@@ -4175,6 +4212,7 @@ NSFW
 NSFW posts
 NVMe {n}
 Name
+Name (empty uses the address)
 Name (empty uses the feed's own)
 Name (optional)
 Name a VPN: no VPN was used yet
@@ -4254,6 +4292,7 @@ New
 New & updated
 New Window
 New Year
+New app password
 New chat
 New collection
 New columns' share of the screen width
@@ -4313,6 +4352,7 @@ No
 No API key saved for this server
 No AUR helper is installed (paru, yay, pikaur, Aura, trizen or Shelly)
 No Bluetooth adapter
+No CalDAV password saved for this account; save one in Studio → Date, time & location
 No DDC/CI monitor answered
 No DDC/CI monitors answered
 No Docker or Podman socket found
@@ -4358,6 +4398,7 @@ No boot theme was found in it (a GRUB theme.txt, a Plymouth .plymouth file or a 
 No boxes: your name and password ride on one hairline across a calm dawn field, over enormous whisper-thin numerals; light or dark
 No calendar “{name}”
 No calendars yet
+No calendars yet. Add one above; Google asks you to approve access in your browser.
 No calendars yet: add one in Studio → Date, time & location
 No changes while the screen is locked or off
 No changes yet
@@ -4576,6 +4617,8 @@ No {what} to change here
 Node fields
 None
 None of the readings you picked are available on this machine
+None of the selected Google calendars exist
+None of the selected calendars exist on this server
 Nord
 Normal
 Normal and critical
@@ -4807,6 +4850,8 @@ Only HOTP accounts have a counter
 Only Mandara restarts · apps keep running
 Only Mandara's own plugins are removed this way; uninstall third-party plugins from their page in Studio → Plugins
 Only Reddit's own images are loaded
+Only a Google calendar account connects through the browser
+Only a Google calendar account is disconnected; remove CalDAV accounts instead
 Only a top or bottom bar joins the side bars
 Only a wide rail of flower buttons in a coral screen frame, giant numerals and a calendar.
 Only at certain times
@@ -5056,10 +5101,12 @@ Password (empty for open networks)
 Password changed
 Password dialog width
 Password prompts float
+Password saved in your keyring
 Password symbols
 Passwords don't match
 Passwords match
 Paste (right-click copies)
+Paste a password without line breaks
 Paste after copying
 Paste an API key
 Paste an API key without spaces or line breaks
@@ -5396,6 +5443,7 @@ Progress reported by an app's notifications, on its icon
 Project
 Projects
 Provider
+Provider (empty, or icloud)
 PrtSc
 Public IP copied
 Public IP service
@@ -5997,6 +6045,7 @@ Save how things look now — say “Work” and “Night” — and switch with 
 Save key
 Save or cancel this edit before selecting another shortcut.
 Save or cancel this edit before using Undo.
+Save password
 Save photo
 Save profile
 Save the current arrangement as a profile (applied automatically when the same monitors connect)
@@ -6486,6 +6535,9 @@ Sidebar width
 Sidebars
 Sidebars & hover
 Sign in without a password when the computer starts.
+Sign-in finished without an access token
+Sign-in timed out; try connecting again
+Sign-in took too long and expired; try connecting again
 Signal strength
 Signed in just now
 Signed in through the gh CLI
@@ -7026,6 +7078,11 @@ The Bluetooth icon with how many devices are connected, or the connected device'
 The Btrfs default subvolume could not be read.
 The Btrfs snapshot list is incomplete or invalid.
 The COSMIC desktop's set, from Pop!_OS
+The CalDAV server answered HTTP {code}
+The CalDAV server did not answer for any calendar
+The CalDAV server offered no calendars
+The CalDAV server rejected the username or app password
+The CalDAV server's reply could not be read ({error})
 The Dracula emblem with spinning coloured stripes
 The Dracula palette's purple and pink on deep night
 The Flatpak permission data is invalid or too large.
@@ -7099,6 +7156,8 @@ The built-in encoder records no sound
 The built-in encoder scales recordings down to at most this width
 The built-in encoder writes WebM only
 The cache location overlaps personal data. Cleanup is unavailable for this location.
+The calendar sign-in service answered HTTP {code}
+The calendar sign-in service answered something unreadable
 The cards always open in the middle of the screen
 The carousel opened from the bar, the main menu or `mandara msg wallpaper picker toggle`
 The centre
@@ -7297,6 +7356,8 @@ The panel that drops from the bar item, or none.
 The password check failed — try again
 The password check took too long — try again
 The password dialog was cancelled, so the AUR packages weren't installed.
+The password file is empty
+The password file is missing or too large
 The password is empty
 The password needs 8–63 characters
 The passwords don't match
@@ -7360,6 +7421,7 @@ The saved feed belongs to another address
 The saved feed could not be read; refresh it to download a new copy
 The saved feed is too large to read
 The saved feed is too large to write
+The saved secret is not text
 The screen fades out this long before it locks or turns off; any input cancels
 The screen frame already joins the bar to the edges
 The screen recorded; Focused display follows the focused window
@@ -7401,6 +7463,9 @@ The sidebar card lists the newest unread articles of this folder; empty lists ev
 The sidebar keeps at least one tab
 The sidebar opens on hover here
 The sidebar's tabs and their widgets
+The sign-in service sent no access token
+The sign-in service sent no address to open
+The sign-in service sent no way to finish sign-in
 The signed release has no unique checksum for this archive.
 The slideshow playlist is empty
 The slideshow's settings, source size, next change and pause
@@ -7491,13 +7556,17 @@ Third-party plugins
 Third-party plugins already installed from the marketplace or your plugin folders
 This AppImage's runtime isn't a valid program
 This Aqueous entry needs to be edited in its source configuration.
+This CalDAV account has no app password
+This CalDAV account has no username
 This Flatpak file doesn't name an app
 This GitHub download is no longer available. Check for updates again.
+This Google account is not connected; connect it in Studio → Date, time & location
 This Lua configuration is too complex to inspect safely. Edit its shortcuts in your text editor.
 This OPML file is too large
 This OPML file lists no feeds
 This SVG loads other files or runs scripts, so it can't be used at boot
 This account has no password.
+This account reads its password from {path} (credential_source = "file")
 This address is a web page without a feed; find its RSS or Atom link
 This app doesn't share a menu with the shell
 This app has no command to run
@@ -7508,6 +7577,7 @@ This article is no longer in the feed
 This battery's charge limit can't be changed from here
 This build was compiled without local AI
 This build was compiled without text recognition
+This calendar account has no id
 This collection is empty
 This command is too long
 This command needs OpenSSL 3 or newer.
@@ -7840,6 +7910,7 @@ Type /trigger and your words in the launcher. Actions: url:<address with {query}
 Type a database password in Mandara's dialog
 Type a natural language shell command…
 Type the PIN for {device} (often 0000 or 1234, or shown on its screen).
+Type the app password first
 Type the program to run
 Type the six-digit code shown on {device}.
 Type this code on the device
@@ -8043,6 +8114,7 @@ Use an API key
 Use an absolute path: {path}
 Use an http:// or https:// feed address without a password
 Use an http:// or https:// server address without a password
+Use an https:// address for this calendar account
 Use an https:// address, or a local IP address, when sending an API key
 Use an inspect request to read snapshots.
 Use another adapter (auto = the first)
@@ -8079,6 +8151,7 @@ Used with the Image background
 User
 Username
 Username (OpenVPN, optional)
+Username or e-mail
 Usernames can be at most 32 characters
 Users
 Users install it
@@ -8751,6 +8824,8 @@ how many recent lines
 how to go through the wallpapers
 https://… a link to a .tar.gz, .tar.xz or .zip
 https://… link to a .tar.gz, .tar.xz or .zip
+https://…/calendar.ics or a .ics file
+iCloud
 icon name or image path
 id must be a number (see `clipboard list`)
 id must be a number (see `window list`)
@@ -8863,6 +8938,7 @@ no sound
 no supported compositor detected
 none
 none found
+not a calendar folder
 not a usable theme name
 not checked yet
 not installed

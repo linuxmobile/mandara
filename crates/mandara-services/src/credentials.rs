@@ -66,6 +66,18 @@ impl Secret {
         Ok(Self(Zeroizing::new(trimmed.to_owned())))
     }
 
+    /// A calendar app password or refresh token: trimmed at the ends and
+    /// bounded like an API key, but internal spaces are kept (some
+    /// providers display app passwords in space-separated groups).
+    pub fn new_password(value: String) -> Result<Self, String> {
+        let value = Zeroizing::new(value);
+        let trimmed = value.trim();
+        if trimmed.is_empty() || trimmed.len() > MAX_KEY_BYTES || trimmed.chars().any(char::is_control) {
+            return Err(t("Paste a password without line breaks").into());
+        }
+        Ok(Self(Zeroizing::new(trimmed.to_owned())))
+    }
+
     /// Only the request header or keyring write needs the clear value.
     pub fn expose(&self) -> &str { &self.0 }
 }
@@ -152,6 +164,74 @@ impl Store for Keyring {
     }
 }
 
+/// Purpose of a CalDAV account's app password in the keyring.
+pub const CALDAV_PASSWORD_PURPOSE: &str = "caldav-password";
+/// Purpose of a Google account's refresh token in the keyring. Access
+/// tokens are never stored: they live in memory for one sync only.
+pub const GOOGLE_REFRESH_TOKEN_PURPOSE: &str = "google-refresh-token";
+
+fn calendar_attributes<'a>(account: &'a str, purpose: &'a str) -> [(&'a str, &'a str); 3] {
+    [("application", APPLICATION), ("purpose", purpose), ("account", account)]
+}
+
+/// Reads one calendar secret (a CalDAV password or a Google refresh
+/// token) for `account`, prompting to unlock only when `access` allows.
+pub fn calendar_read(account: &str, purpose: &str, access: Access) -> Result<Option<Secret>, String> {
+    if account.trim().is_empty() {
+        return Err(t("This calendar account has no id").into());
+    }
+    crate::runtime::block_on(async {
+        let collection = collection(access).await?;
+        let items = collection.search_items(&calendar_attributes(account, purpose)).await.map_err(failed)?;
+        let Some(item) = items.first() else { return Ok(None) };
+        if items.len() != 1 {
+            return Err(t("More than one saved secret matches this calendar account; save it again").into());
+        }
+        if item.is_locked().await.map_err(failed)? {
+            match access {
+                Access::Quiet => return Err(t("The keyring is locked").into()),
+                Access::Prompt => item.unlock(None).await.map_err(failed)?,
+            }
+        }
+        let value = item.secret().await.map_err(failed)?;
+        let value = std::str::from_utf8(value.as_bytes()).map_err(|_| t("The saved secret is not text").to_string())?;
+        Secret::new_password(value.to_owned()).map(Some)
+    })
+}
+
+/// Replaces one calendar secret for `account` and removes older duplicates.
+pub fn calendar_save(account: &str, purpose: &str, secret: &Secret) -> Result<(), String> {
+    if account.trim().is_empty() {
+        return Err(t("This calendar account has no id").into());
+    }
+    crate::runtime::block_on(mutation(async {
+        let collection = collection(Access::Prompt).await?;
+        let label = format!("Mandara · Calendar · {account}");
+        let saved = collection.create_item(&label, &calendar_attributes(account, purpose), oo7::Secret::text(secret.expose()), true, None).await.map_err(failed)?;
+        for item in collection.search_items(&calendar_attributes(account, purpose)).await.map_err(failed)? {
+            if item.path() != saved.path() {
+                item.delete(None).await.map_err(failed)?;
+            }
+        }
+        Ok(())
+    }))
+}
+
+/// Deletes every calendar secret of one kind for `account` (disconnecting
+/// a Google account, or removing a CalDAV account). Absent is not an error.
+pub fn calendar_remove(account: &str, purpose: &str) -> Result<(), String> {
+    if account.trim().is_empty() {
+        return Err(t("This calendar account has no id").into());
+    }
+    crate::runtime::block_on(mutation(async {
+        let collection = collection(Access::Prompt).await?;
+        for item in collection.search_items(&calendar_attributes(account, purpose)).await.map_err(failed)? {
+            item.delete(None).await.map_err(failed)?;
+        }
+        Ok(())
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -183,6 +263,15 @@ mod tests {
             assert!(mutation(async { Err("fixture failure".into()) }).await.is_err());
             mutation(async { Ok(()) }).await.unwrap();
         });
+    }
+
+    #[test]
+    fn calendar_passwords_keep_grouping_spaces_but_no_line_breaks() {
+        // App passwords are often displayed in groups; a Google refresh
+        // token has no spaces at all. Both are trimmed and bounded.
+        assert_eq!(Secret::new_password("  abcd efgh ijkl  ".into()).unwrap().expose(), "abcd efgh ijkl");
+        assert!(Secret::new_password("abcd\nefgh".into()).is_err());
+        assert_eq!(calendar_attributes("work", GOOGLE_REFRESH_TOKEN_PURPOSE)[2], ("account", "work"));
     }
 
     /// Trimming a pasted key must not expose it through Debug or accept embedded whitespace.

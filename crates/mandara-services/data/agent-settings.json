@@ -5011,7 +5011,7 @@
     "section": "Date, Time & Location",
     "group": "Calendar",
     "label": "Show events",
-    "help": "Events from your calendars in the clock panel. Add one with mandara msg calendar add <url or .ics> [name]",
+    "help": "Events from your calendars in the clock panel. Manage accounts above, or with mandara msg calendar add <url or .ics> [name]",
     "kind": "bool",
     "minimum": null,
     "maximum": null,

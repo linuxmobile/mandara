@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use chrono::{DateTime, Local};
 use gpui::{App, AppContext as _, Context, Entity, Global, Task};
-use mandara_config::desktop::{CalendarConfig, CalendarSource};
+use mandara_config::desktop::{CalendarConfig, CalendarKind, CalendarSource, calendar_account_slug};
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PluginRegistry};
 use mandara_services::calendar::{self, Event, Occurrence};
@@ -98,11 +98,11 @@ impl CalendarStore {
             let mut events = Vec::new();
             let mut errors = Vec::new();
             for (i, s) in sources.iter().enumerate() {
-                // Offline mode: the last cached copy only, no request.
-                let offline = calendar::is_remote(&s.location) && mandara_services::offline::is_offline();
-                let text = if offline { calendar::load_cached(&s.location).ok_or_else(mandara_services::offline::blocked) } else { calendar::load(&s.location) };
-                match text {
-                    Ok(text) => events.extend(calendar::parse_ics(&text).into_iter().map(|e| (i, e))),
+                // By kind: ICS subscriptions and files (cached offline),
+                // vdir trees, CalDAV and Google accounts (last-good sync
+                // cached per account while the server is unreachable).
+                match calendar::load_source(s) {
+                    Ok(loaded) => events.extend(loaded.into_iter().map(|e| (i, e))),
                     Err(err) => errors.push((i, err)),
                 }
             }
@@ -256,6 +256,40 @@ pub fn source_label(s: &CalendarSource) -> String {
     loc.rsplit('/').next().unwrap_or(loc).to_string()
 }
 
+/// Finds a source by index, display name, location or account id.
+fn source_index(sources: &[CalendarSource], key: &str) -> Option<usize> {
+    let key = key.trim();
+    key.parse::<usize>().ok().filter(|i| *i < sources.len()).or_else(|| {
+        sources.iter().position(|s| source_label(s).eq_ignore_ascii_case(key) || s.location == key || s.account_key() == key)
+    })
+}
+
+fn taken_ids(sources: &[CalendarSource]) -> Vec<String> {
+    sources.iter().map(|s| if s.id.trim().is_empty() { s.account_key() } else { s.id.clone() }).collect()
+}
+
+/// Erases an account's keyring secrets and cached sync off the UI thread.
+fn forget_secrets(cx: &App, source: &CalendarSource) {
+    let key = source.account_key();
+    cx.background_executor()
+        .spawn(async move {
+            let _ = mandara_services::credentials::calendar_remove(&key, mandara_services::credentials::GOOGLE_REFRESH_TOKEN_PURPOSE);
+            let _ = mandara_services::credentials::calendar_remove(&key, mandara_services::credentials::CALDAV_PASSWORD_PURPOSE);
+            calendar::forget_cached_events(&key);
+        })
+        .detach();
+}
+
+/// Reloads every source in the store (after a connect or disconnect).
+fn reload_store(cx: &mut App) {
+    if let Some(store) = store(cx) {
+        store.update(cx, |s, cx| {
+            let cfg = config(cx).read(cx).snapshot();
+            s.reload(&cfg.calendar, cx);
+        });
+    }
+}
+
 pub fn register(r: &mut PluginRegistry) {
     let owner = crate::plugins::clock::ID;
     r.command(
@@ -282,7 +316,7 @@ pub fn register(r: &mut PluginRegistry) {
                 .map(|(i, s)| {
                     let loaded_index = enabled.iter().position(|e| std::ptr::eq(*e, s));
                     let error = loaded_index.and_then(|li| errors.iter().find(|(e, _)| *e == li).map(|(_, m)| m.clone()));
-                    json!({ "index": i, "name": source_label(s), "location": s.location, "enabled": s.enabled, "color": s.color, "error": error })
+                    json!({ "index": i, "id": s.account_key(), "kind": s.kind.label(), "name": source_label(s), "location": s.location, "username": s.username, "provider": s.provider, "enabled": s.enabled, "color": s.color, "error": error })
                 })
                 .collect::<Vec<_>>()))
         })
@@ -293,7 +327,7 @@ pub fn register(r: &mut PluginRegistry) {
         CommandSpec::new("calendar add", tk("Subscribe to an ICS calendar (https / webcal URL, .ics file or folder)"), |a, cx| {
             let location = a.str(0)?.to_string();
             let name = a.rest(1);
-            let entry = CalendarSource { name, location, color: String::new(), enabled: true };
+            let entry = CalendarSource { name, location, color: String::new(), enabled: true, ..CalendarSource::default() };
             let label = source_label(&entry);
             update_config(cx, move |c| {
                 if !c.calendar.sources.iter().any(|s| s.location == entry.location) {
@@ -309,11 +343,147 @@ pub fn register(r: &mut PluginRegistry) {
     );
     r.command(
         owner,
+        CommandSpec::new("calendar add-google", tk("Add a Google Calendar account (finish with: calendar connect <index>)"), |a, cx| {
+            let name = a.rest(0);
+            let sources = config(cx).read(cx).get().calendar.sources.clone();
+            let id = calendar_account_slug(if name.trim().is_empty() { "Google" } else { &name }, &taken_ids(&sources));
+            let index = sources.len();
+            let entry = CalendarSource { id: id.clone(), kind: CalendarKind::Google, name, enabled: true, ..CalendarSource::default() };
+            let label = source_label(&entry);
+            update_config(cx, move |c| c.calendar.sources.push(entry));
+            Ok(json!({ "added": label, "id": id, "index": index, "connect": format!("calendar connect {index}") }))
+        })
+        .arg(ArgSpec::optional("name", ArgKind::String, tk("Display name")))
+        .example("calendar add-google Work"),
+    );
+    r.command(
+        owner,
+        CommandSpec::new("calendar add-caldav", tk("Add a CalDAV account (save its app password in Studio: Date, time & location)"), |a, cx| {
+            let location = a.str(0)?.to_string();
+            let username = a.str(1)?.to_string();
+            let name = a.rest(2);
+            let sources = config(cx).read(cx).get().calendar.sources.clone();
+            let icloud = location.eq_ignore_ascii_case("icloud");
+            let id = calendar_account_slug(if name.trim().is_empty() { &username } else { &name }, &taken_ids(&sources));
+            let index = sources.len();
+            let entry = CalendarSource {
+                id: id.clone(),
+                kind: CalendarKind::Caldav,
+                name,
+                location: if icloud { String::new() } else { location },
+                provider: if icloud { "icloud".to_string() } else { String::new() },
+                username,
+                enabled: true,
+                ..CalendarSource::default()
+            };
+            let label = source_label(&entry);
+            update_config(cx, move |c| c.calendar.sources.push(entry));
+            Ok(json!({ "added": label, "id": id, "index": index }))
+        })
+        .arg(ArgSpec::required("server", ArgKind::String, tk("CalDAV discovery address, or “icloud”")))
+        .arg(ArgSpec::required("username", ArgKind::String, tk("Username or e-mail")))
+        .arg(ArgSpec::optional("name", ArgKind::String, tk("Display name")))
+        .example("calendar add-caldav https://cloud.example.com/remote.php/dav/ me Home")
+        .example("calendar add-caldav icloud me@example.com Personal"),
+    );
+    r.command(
+        owner,
+        CommandSpec::new("calendar add-vdir", tk("Add a local vdir calendar folder (vdirsyncer / khal)"), |a, cx| {
+            let location = a.str(0)?.to_string();
+            let name = a.rest(1);
+            let sources = config(cx).read(cx).get().calendar.sources.clone();
+            let id = calendar_account_slug(if name.trim().is_empty() { "Local" } else { &name }, &taken_ids(&sources));
+            let index = sources.len();
+            let entry = CalendarSource { id: id.clone(), kind: CalendarKind::Vdir, name, location, enabled: true, ..CalendarSource::default() };
+            let label = source_label(&entry);
+            update_config(cx, move |c| c.calendar.sources.push(entry));
+            Ok(json!({ "added": label, "id": id, "index": index }))
+        })
+        .arg(ArgSpec::required("folder", ArgKind::String, tk("Folder holding the calendar collections")))
+        .arg(ArgSpec::optional("name", ArgKind::String, tk("Display name")))
+        .example("calendar add-vdir ~/.local/share/calendars Local"),
+    );
+    r.command(
+        owner,
+        CommandSpec::new_output("calendar connect", tk("Connect a Google calendar account: opens the browser to approve access, then syncs"), |a, cx| {
+            let key = a.rest(0);
+            let sources = config(cx).read(cx).get().calendar.sources.clone();
+            let index = source_index(&sources, &key).ok_or_else(|| tf("No calendar “{name}”", &[("name", &key)]))?;
+            let source = sources[index].clone();
+            if source.kind != CalendarKind::Google {
+                return Err(t("Only a Google calendar account connects through the browser").into());
+            }
+            let label = source_label(&source);
+            let account = source.account_key();
+            let reply_label = label.clone();
+            let (tx, rx) = async_channel::bounded(REPLY_QUEUE);
+            cx.spawn(async move |cx| {
+                let task = cx.background_executor().spawn(async move {
+                    let tokens = calendar::google::connect_blocking(mandara_services::session::open_uri)?;
+                    let refresh = tokens.refresh_token.ok_or_else(|| t("Google sign-in finished without a refresh token; try connecting again").to_string())?;
+                    let secret = mandara_services::credentials::Secret::new_password(refresh)?;
+                    mandara_services::credentials::calendar_save(&account, mandara_services::credentials::GOOGLE_REFRESH_TOKEN_PURPOSE, &secret)?;
+                    Ok::<String, String>(label)
+                });
+                let result = task.await;
+                let text = match &result {
+                    Ok(_) => {
+                        cx.update(reload_store);
+                        Ok(json!({ "connected": reply_label }).to_string())
+                    }
+                    Err(e) => Err(e.clone()),
+                };
+                let _ = tx.send(text).await;
+            })
+            .detach();
+            Ok(Output::Pending(rx))
+        })
+        .arg(ArgSpec::required("calendar", ArgKind::String, tk("Index (see calendar sources), name or account id")))
+        .example("calendar connect 0"),
+    );
+    r.command(
+        owner,
+        CommandSpec::new_output("calendar disconnect", tk("Disconnect a Google calendar account (deletes its saved refresh token)"), |a, cx| {
+            let key = a.rest(0);
+            let sources = config(cx).read(cx).get().calendar.sources.clone();
+            let index = source_index(&sources, &key).ok_or_else(|| tf("No calendar “{name}”", &[("name", &key)]))?;
+            let source = sources[index].clone();
+            if source.kind != CalendarKind::Google {
+                return Err(t("Only a Google calendar account is disconnected; remove CalDAV accounts instead").into());
+            }
+            let label = source_label(&source);
+            let account = source.account_key();
+            let reply_label = label.clone();
+            let (tx, rx) = async_channel::bounded(REPLY_QUEUE);
+            cx.spawn(async move |cx| {
+                let task = cx.background_executor().spawn(async move {
+                    mandara_services::credentials::calendar_remove(&account, mandara_services::credentials::GOOGLE_REFRESH_TOKEN_PURPOSE)?;
+                    calendar::forget_cached_events(&account);
+                    Ok::<String, String>(label)
+                });
+                let result = task.await;
+                let text = match &result {
+                    Ok(_) => {
+                        cx.update(reload_store);
+                        Ok(json!({ "disconnected": reply_label }).to_string())
+                    }
+                    Err(e) => Err(e.clone()),
+                };
+                let _ = tx.send(text).await;
+            })
+            .detach();
+            Ok(Output::Pending(rx))
+        })
+        .arg(ArgSpec::required("calendar", ArgKind::String, tk("Index (see calendar sources), name or account id")))
+        .example("calendar disconnect 0"),
+    );
+    r.command(
+        owner,
         CommandSpec::new("calendar remove", tk("Remove a calendar by index or name"), |a, cx| {
             let key = a.rest(0);
             let sources = config(cx).read(cx).get().calendar.sources.clone();
-            let index = key.parse::<usize>().ok().filter(|i| *i < sources.len()).or_else(|| sources.iter().position(|s| source_label(s).eq_ignore_ascii_case(&key) || s.location == key));
-            let index = index.ok_or_else(|| tf("No calendar “{name}”", &[("name", &key)]))?;
+            let index = source_index(&sources, &key).ok_or_else(|| tf("No calendar “{name}”", &[("name", &key)]))?;
+            forget_secrets(cx, &sources[index]);
             update_config(cx, move |c| {
                 if index < c.calendar.sources.len() {
                     c.calendar.sources.remove(index);
