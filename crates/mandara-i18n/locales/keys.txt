@@ -339,6 +339,7 @@ Activate a tray item (its primary action)
 Active
 Active now
 Active window
+Adapter
 Adapter state and devices
 Adaptive
 Adaptive sync
@@ -865,9 +866,11 @@ Battery charged
 Battery critically low
 Battery details need the upower service
 Battery health, cycles, rate and time estimates (JSON)
+Battery is nearly empty
 Battery level
 Battery low
 Battery warning at
+Battery · low
 Be the first: publish yours by tagging the repository mandara-plugin (see PLUGINS.md).
 Beacon
 Beacon (centred search bar)
@@ -904,9 +907,9 @@ Blue Light
 Blue Light, dark panel
 Bluetooth
 Bluetooth adapters and which one Mandara uses
+Bluetooth device
 Bluetooth devices
 Bluetooth did not respond in time
-Bluetooth is off
 Bluetooth isn't available
 Bluetooth needs the shell
 Bluetooth off
@@ -1354,7 +1357,9 @@ Click
 Click a VPN row to toggle it
 Click a code to copy it
 Click a code to copy it · the clipboard clears after {n} s
+Click a device to connect
 Click a network to connect
+Click a paired device to connect it
 Click a plugin to place it, or drag it onto the bar. Drop one here to take it off the bar.
 Click a repository — or the strip — to open a page
 Click a run to see its jobs and steps
@@ -1536,6 +1541,7 @@ Connected
 Connected displays with modes, position, scale and rotation (wlr-output-management)
 Connected group
 Connected {name}
+Connected · Paired
 Connected · Wi-Fi
 Connected · Wired
 Connecting
@@ -1954,6 +1960,7 @@ Device id from phone devices
 Device name
 Device removed
 Devices
+Devices appear here as they're found
 Devices you add to your tailnet appear here
 Devices · {online} of {total} online
 Diagonal band
@@ -4224,7 +4231,6 @@ Mute the recorded microphone
 Muted
 My command
 My recipe, new layout
-NEARBY
 NEXT LONG BREAK
 NSFW
 NSFW posts
@@ -5057,7 +5063,6 @@ Override the unit for wind
 Overview
 Own systemd scope per app
 Owned by another user
-PAIRED
 PAM is not available on this system (libpam.so.0 not found)
 PID of the crashed process
 PID {pid}
@@ -5934,6 +5939,7 @@ Right tile
 Right-click empty bar space
 Right-click empty desktop to open it; changes apply the next time it opens.
 Right-click on empty bar space
+Right-click the bar icon toggles power
 Right-clicking between a split bar's pieces opens the main menu; the rest of the desktop, and Main menu → Apps & tools → Desktop menu, still open the desktop's menu
 Right-clicking empty bar space opens the desktop's menu
 Rim brightness
@@ -6223,6 +6229,7 @@ Search icon themes…
 Search installed apps
 Search languages
 Search looks at names, ids and descriptions.
+Search looks for devices nearby
 Search models or workspaces
 Search places by name (Open-Meteo geocoding)
 Search plugins…
@@ -6244,6 +6251,7 @@ Search widgets
 Search your installed apps; checked apps stay in the dock.
 Search, e.g. Cairo or Europe
 Searches wallhaven.cc and downloads the wallpapers you pick
+Searching
 Searching GitHub…
 Searching Wallhaven…
 Searching for devices…
@@ -7378,6 +7386,7 @@ The old image breaks into shards that fall away
 The old image burns away along a glowing edge
 The old image rips along a jagged seam and peels away
 The oldest go first
+The only device connected
 The outline is drawn first, then the image fills in
 The package manager asks for a restart
 The package manager is busy
@@ -8764,6 +8773,7 @@ commands separated by ;  e.g. notifications dnd on; pomodoro start
 comment or remove (your files), regenerate (Mandara's drop-in)
 community name
 compaction {n}
+connected
 connection name (default: the file name)
 connection name or UUID
 connection refused
@@ -9300,10 +9310,12 @@ your default
 {count} contributions in the last year · {days}-day streak
 {count} databases
 {count} days
+{count} devices also connected
 {count} displays
 {count} entries for other desktops (not started here)
 {count} failed
 {count} files selected
+{count} found
 {count} h
 {count} ignored
 {count} images
@@ -9466,6 +9478,7 @@ your default
 {ms} ms
 {m} min
 {m}m
+{name} also connected
 {name} and {count} more
 {name} doesn't answer DDC/CI (enable it in the monitor's menu)
 {name} has no password
