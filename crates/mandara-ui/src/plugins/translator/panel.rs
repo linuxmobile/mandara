@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{AnyElement, App, AppContext as _, Div, Entity, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, div, prelude::FluentBuilder as _, px};
+use gpui::{Animation, AnimationExt as _, AnyElement, App, AppContext as _, Div, Entity, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, canvas, div, prelude::FluentBuilder as _, px};
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf};
 use mandara_plugins::PanelCx;
@@ -12,13 +12,13 @@ use mandara_services::translator::{self as service, Backend as _, Language, Tran
 use mandara_theme::{Color, MandaraPalette};
 
 use super::{Preferences, settings};
-use crate::bidi::{Bidi as _, dir_icon, ltr_isolate};
+use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
-use crate::fonts::tabular_nums;
+use crate::fonts::{UNBOUNDED, fonts, tabular_nums};
 use crate::icons::icon;
-use crate::kit::{alpha, text, tokens};
+use crate::kit::{alpha, icon_button, text, tokens};
 use crate::plugins::integration::{self, Data};
-use crate::plugins::panel_fx::{pill_button, readable, rim};
+use crate::plugins::panel_fx::{BadgeFit, pill_button, readable, rim, shape_badge};
 use crate::state::shell;
 use crate::text_field::TextField;
 
@@ -26,51 +26,102 @@ use crate::text_field::TextField;
 const CATALOG_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 /// Keep menu construction bounded; search reaches every advertised language.
 const VISIBLE_LANGUAGES: usize = 40;
-/// The input keeps room for several lines without pushing the result away.
-const INPUT_H: f32 = 140.0;
+/// The input card's height: card padding (24) + the field's top padding
+/// (8) + seven of the field's own 19px lines — whole lines at the fold,
+/// and a writing area that matches the strip's scale.
+const INPUT_H: f32 = 32.0 + 19.0 * 7.0;
 
-//
-// Material 3 Expressive: tonal cards with generous radii, grouped content
-// without dividers, one strong tone (the header's glyph seat) and the
-// translation itself as the hero.
+// Fetch's poster stack (see plugins/fetch.rs): a flat column on the surface,
+// mono eyebrows, giant display type, and one full-bleed primary strip whose
+// translation is the hero. No cards around cards.
 
-/// The panel's inner padding and the gap between its blocks.
-const PAD: f32 = tokens::LG;
-const GAP: f32 = tokens::MD;
-/// Outer cards (language pair, editor, result): the M3E large corner.
-const CARD_RADIUS: f32 = tokens::XL;
+/// Page padding and the air between poster sections.
+const PAD: f32 = 18.0;
+const GAP: f32 = 8.0;
+/// The strip's corner and padding; the input field shares the corner.
+const CARD_RADIUS: f32 = 17.0;
+const STRIP_PAD: f32 = 14.0;
 /// Nested corners (glyph seats, list rows): one step past the medium token.
 const INNER_RADIUS: f32 = tokens::MD + 2.0;
-/// A glyph seat's glyph as a share of the seat's side.
-const SEAT_GLYPH_SHARE: f32 = 0.48;
-/// The header's height, glyph seat and the gap to its titles.
-const HEADER_H: f32 = 44.0;
-const HEADER_SEAT: f32 = 40.0;
-const HEADER_GAP: f32 = tokens::MD;
-/// The language pair: each picker's height, the direction seat between them
-/// and that seat's glyph.
-const LANG_PILL_H: f32 = 40.0;
-const DIRECTION_SEAT: f32 = 28.0;
-const DIRECTION_GLYPH: f32 = 14.0;
-/// The picker: its search bar, and a language row with its seat and glyphs.
+/// The header arch badge's side (Fetch's header badge).
+const HEADER_BADGE: f32 = 28.0;
+/// Mono eyebrow size (Fetch's labels) and the hero's leading.
+const EYEBROW_PX: f32 = 11.0;
+const DISPLAY_LEADING: f32 = 1.08;
+/// The language hero: shared display size bounds, Unbounded's average glyph
+/// advance as a share of its size, the arrow's share of the name size, and
+/// the gaps around it (mirrors Fetch's hostname fitting).
+const HERO_MAX_PX: f32 = 42.0;
+const HERO_MIN_PX: f32 = 16.0;
+const HERO_CHAR_W: f32 = 0.82;
+const HERO_ARROW_SHARE: f32 = 0.8;
+const HERO_GAP: f32 = 16.0;
+const HERO_SUB_GAP: f32 = 7.0;
+/// Pastel ticks under the hero names (Fetch's numeral ticks).
+const TICK_W: f32 = 26.0;
+const TICK_H: f32 = 5.0;
+/// Pastel turns: source takes the CPU turn, target the GPU turn, the strip's
+/// words block the battery turn (the desktop stats cards' own turns).
+const TURN_HEADER: u32 = 0;
+const TURN_SOURCE: u32 = 0;
+const TURN_TARGET: u32 = 240;
+const TURN_WORDS: u32 = 130;
+/// Badge fits, one shape per kind: source a four-sided cookie, target a
+/// diagonal pill, the strip's words a bun (panel_fx's measured fits).
+const BADGE_SOURCE: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0);
+const BADGE_TARGET: BadgeFit = (mandara_core::shape::Shape::Pill, 0.48, 0.0);
+const BADGE_WORDS: BadgeFit = (mandara_core::shape::Shape::Bun, 0.5, 0.0);
+/// The translation strip: text size and leading, the empty dash, the
+/// translating skeleton's bars and the decorative sunny's bleed and wash.
+const RESULT_TEXT: f32 = 20.0;
+const RESULT_LEADING: f32 = 1.35;
+/// Lines the strip's scroll body shows at once: a whole number, so the
+/// fold lands between lines instead of through one (slack goes below the
+/// body, above the pill, where the strip's own fill hides it).
+const RESULT_LINES: f32 = 3.0;
+const RESULT_BODY_H: f32 = RESULT_TEXT * RESULT_LEADING * RESULT_LINES;
+const EMPTY_DASH_PX: f32 = 30.0;
+const SKELETON_H: f32 = 13.0;
+const SKELETON_GAP: f32 = 9.0;
+const SKELETON_W: [f32; 3] = [292.0, 248.0, 171.0];
+const SUNNY_PX: f32 = 170.0;
+const SUNNY_BLEED_X: f32 = 58.0;
+const SUNNY_BLEED_Y: f32 = 66.0;
+const SUNNY_ALPHA: f32 = 0.12;
+const STRIP_EYEBROW_ALPHA: f32 = 0.72;
+const EMPTY_DASH_ALPHA: f32 = 0.42;
+const SKELETON_ALPHA: f32 = 0.22;
+/// The strip's side block (Fetch's battery slot): width and figure size.
+const STRIP_SIDE_W: f32 = 86.0;
+const WORDS_FIG_PX: f32 = 32.0;
+/// Oversized footer pills (Fetch's action buttons), hint leading, and the
+/// opacity of a footer action with nothing to act on yet.
+const FOOTER_BTN_H: f32 = 38.0;
+const FOOTER_BTN_PAD: f32 = 16.0;
+const FOOTER_BTN_GAP: f32 = 8.0;
+const FOOTER_ICON: f32 = 14.0;
+const FOOTER_TEXT: f32 = 13.0;
+const HINT_LEADING: f32 = 1.3;
+const DISABLED_OPACITY: f32 = 0.38;
+/// The picker sheet: height, M3E extra-large top corner, title size, the
+/// scrim's dim and the open animations (spatial for the sheet, effects for
+/// the scrim), in milliseconds so no duration is a bare literal.
+const SHEET_H: f32 = 438.0;
+const SHEET_RADIUS: f32 = 28.0;
+const SHEET_MS: u64 = 430;
+const SCRIM_MS: u64 = 230;
+const SCRIM_ALPHA: f32 = 0.52;
+const SHEET_TITLE_PX: f32 = 26.0;
+const HANDLE_W: f32 = 32.0;
+const HANDLE_H: f32 = 4.0;
+/// The picker: its search bar, a language row with its badge and glyphs, and
+/// the sheet head's close button.
 const SEARCH_H: f32 = 44.0;
 const SEARCH_ICON: f32 = 16.0;
 const LANGUAGE_ROW_H: f32 = 44.0;
-const LANGUAGE_SEAT: f32 = 32.0;
-const LANGUAGE_GLYPH: f32 = 16.0;
+const LANGUAGE_BADGE: f32 = 28.0;
 const CHECK_ICON: f32 = 16.0;
-/// The result: a whisper of the accent marks it as the hero; its text is
-/// larger than body copy with a generous leading, and its header seat.
-const RESULT_TINT: f32 = 0.05;
-const RESULT_TEXT: f32 = 20.0;
-const RESULT_LEADING: f32 = 1.4;
-const RESULT_SEAT: f32 = 28.0;
-/// The empty result's seat.
-const EMPTY_SEAT: f32 = 44.0;
-/// The status line's height and glyph, the hint's glyph and an error's.
-const STATUS_H: f32 = 22.0;
-const STATUS_ICON: f32 = 13.0;
-const HINT_ICON: f32 = 13.0;
+const CLOSE_BTN: f32 = 34.0;
 const ERROR_ICON: f32 = 16.0;
 
 #[derive(Clone, Copy)]
@@ -106,7 +157,7 @@ impl State {
     pub fn new(cx: &mut App) -> Self {
         let model = Rc::new(RefCell::new(Model { preferences: None, source: None, target: super::DEFAULT_TARGET.into(), picker: None, query: String::new(), catalog: Rc::default(), output: Rc::default(), requested: None, timer: None, paste_after: false }));
         let change = model.clone();
-        let input = cx.new(|cx| TextField::new(String::new(), t("Text to translate"), true, Rc::new(move |_, _, cx| notify(&change, cx)), cx).multiline());
+        let input = cx.new(|cx| TextField::new(String::new(), t("Text to translate"), true, Rc::new(move |_, _, cx| notify(&change, cx)), cx).multiline().bare());
         let change = model.clone();
         let search = cx.new(|cx| TextField::new(String::new(), t("Search languages"), true, Rc::new(move |value, _, cx| {
             change.borrow_mut().query = value;
@@ -174,73 +225,72 @@ fn name(languages: &[Language], code: Option<&str>) -> String {
         .unwrap_or_else(|| t("Detect automatically").into())
 }
 
-/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`
-/// at [`SEAT_GLYPH_SHARE`] of its side.
-fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
-    div()
-        .size(px(side))
-        .flex_none()
-        .rounded(px(crate::style::radius(INNER_RADIUS)))
-        .bg(fill.hsla())
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
-}
-
 /// A tonal card: the shared card designs (corners, elevation, grain) over a
 /// flat palette fill.
 fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
     div().clipped_card_surface(crate::style::radius(CARD_RADIUS), Fill(fill, None), rim(palette), palette)
 }
 
-/// The panel's header: the glyph seat in the one strong tone, the title and
-/// the supporting line, and the settings action at the end.
-fn panel_header(accent: Color, palette: &MandaraPalette, trailing: Option<AnyElement>) -> Div {
+/// The provider's display name, the header sub-line's one home for it.
+fn provider_name(provider: service::Provider) -> &'static str {
+    match provider {
+        service::Provider::DeepLFree => t("DeepL Free"),
+        service::Provider::DeepLPro => t("DeepL Pro"),
+        service::Provider::LibreTranslate => t("LibreTranslate"),
+    }
+}
+
+/// Fetch's header: the arch badge in its pastel, a mono eyebrow over the
+/// provider, and the settings action at the end.
+fn poster_header(palette: &MandaraPalette, mono: SharedString, provider: &'static str, trailing: Option<AnyElement>) -> Div {
     div()
-        .h(px(HEADER_H))
+        .flex_none()
         .row()
         .items_center()
-        .gap(px(HEADER_GAP))
-        .child(seat("translate", HEADER_SEAT, palette.primary_container, accent))
+        .gap(px(tokens::MD))
+        .child(shape_badge("translate", HEADER_BADGE, crate::plugins::panel_fx::BADGE_APP, TURN_HEADER, palette))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("Translator")))
-                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(t("Text translation"))),
+                .child(div().font_family(mono.clone()).text_size(px(EYEBROW_PX)).font_weight(FontWeight::BOLD).whitespace_nowrap().truncate().text_color(palette.on_surface_variant.hsla()).child(t("Text translation").to_uppercase()))
+                .child(div().text_size(px(text::BODY)).text_color(palette.on_surface_variant.hsla()).truncate().child(provider)),
         )
         .when_some(trailing, |el, action| el.child(action))
 }
 
-/// The reading-direction arrow between the two language pickers.
-fn direction_seat(palette: &MandaraPalette) -> Div {
-    div()
-        .size(px(DIRECTION_SEAT))
-        .flex_none()
-        .rounded_full()
-        .bg(palette.surface_container_high.hsla())
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(dir_icon("chevron-right"), DIRECTION_GLYPH, palette.on_surface_variant))
+/// The hero names' shared size: both names shrink together until the pair
+/// (arrow and gaps included) fits the panel width, as Fetch fits its
+/// hostname to the window.
+fn hero_px(source: &str, target: &str) -> f32 {
+    let avail = super::PANEL_W - PAD * 2.0 - HERO_GAP * 2.0;
+    let ems = (source.chars().count() + target.chars().count()) as f32 * HERO_CHAR_W + HERO_ARROW_SHARE;
+    (avail / ems).clamp(HERO_MIN_PX, HERO_MAX_PX)
 }
 
-/// One searchable language: a tonal row with its seat, name, code and a
-/// check when it is the chosen one.
+/// Open the picker sheet on `side` with a fresh search, keyboard in it.
+fn open_picker(model: &Rc<RefCell<Model>>, search: &Entity<TextField>, side: Side, window: &mut Window, cx: &mut App) {
+    { let mut model = model.borrow_mut(); model.picker = Some(side); model.query.clear(); }
+    search.update(cx, |field, cx| { field.set(""); field.focus(window, cx); cx.notify(); });
+    notify(model, cx);
+}
+
+/// One searchable language: a tonal row with its shape badge, name, code
+/// and a check when it is the chosen one.
 fn language_row(
     id: impl Into<gpui::ElementId>,
     name: String,
     code: Option<String>,
     selected: bool,
-    glyph: &'static str,
+    fit: BadgeFit,
+    turn: u32,
     palette: &MandaraPalette,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> gpui::Stateful<Div> {
     let accent = readable(palette.primary, palette);
-    let fill = if selected { accent.with_alpha(alpha::SELECTED) } else { palette.surface_container_high };
+    let fill = if selected { accent.with_alpha(alpha::SELECTED) } else { palette.surface_container };
     let hover = palette.on_surface.with_alpha(alpha::HOVER);
     div()
         .id(id)
@@ -254,17 +304,7 @@ fn language_row(
         .row()
         .items_center()
         .gap(px(tokens::SM))
-        .child(
-            div()
-                .size(px(LANGUAGE_SEAT))
-                .flex_none()
-                .rounded(px(crate::style::radius(INNER_RADIUS)))
-                .bg((if selected { accent.with_alpha(alpha::SELECTED) } else { palette.surface_container }).hsla())
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(icon(glyph, LANGUAGE_GLYPH, if selected { accent } else { palette.on_surface_variant })),
-        )
+        .child(shape_badge("globe", LANGUAGE_BADGE, fit, turn, palette))
         .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(if selected { FontWeight::SEMIBOLD } else { FontWeight::NORMAL }).text_color((if selected { accent } else { palette.on_surface }).hsla()).child(name))
         .when_some(code, |el, code| el.child(div().flex_none().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(ltr_isolate(&code.to_uppercase()))))
         .when(selected, |el| el.child(icon("check", CHECK_ICON, accent)))
@@ -281,26 +321,34 @@ fn empty_picker(note: &str, palette: &MandaraPalette) -> Div {
         .flex_col()
         .items_center()
         .gap(px(tokens::SM))
-        .child(seat("globe", EMPTY_SEAT, palette.surface_container_high, palette.on_surface_variant))
+        .child(shape_badge("globe", LANGUAGE_BADGE + tokens::XL, BADGE_SOURCE, TURN_SOURCE, palette))
         .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(note.to_string()))
 }
 
-/// The result card before anything is translated: a quiet glyph and the
-/// promise of where the text will appear.
-fn result_empty(palette: &MandaraPalette) -> Div {
-    div()
-        .flex_1()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(tokens::SM))
-        .child(seat("translate", EMPTY_SEAT, palette.surface_container_high, palette.on_surface_variant))
-        .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(t("Your translation appears here")))
+/// Fetch's decorative sunny wash bleeding off the strip's top-right corner:
+/// a six-lobed cookie in the on-primary ink at low alpha, cropped by the
+/// strip's rounded clip.
+fn sunny_div(palette: &MandaraPalette) -> Div {
+    let fill = palette.on_primary.with_alpha(SUNNY_ALPHA);
+    let shape = mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 };
+    div().relative().size(px(SUNNY_PX)).flex_none().child(
+        canvas(
+            move |_, _, _| {},
+            move |b, _, window, _| {
+                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
+                    window.paint_path(path, fill.hsla());
+                }
+            },
+        )
+        .absolute()
+        .inset_0(),
+    )
+    .absolute()
+    .right(px(-SUNNY_BLEED_X))
+    .top(px(-SUNNY_BLEED_Y))
 }
 
-/// The searchable language list: a search pill, grouped tonal results and
-/// the way back.
+/// The sheet's searchable list: a search pill and grouped tonal results.
 fn picker(state: &State, side: Side, languages: &[Language], p: &MandaraPalette, search_focused: bool, loading: bool) -> AnyElement {
     let accent = readable(p.primary, p);
     let model = state.model.borrow();
@@ -314,23 +362,23 @@ fn picker(state: &State, side: Side, languages: &[Language], p: &MandaraPalette,
             notify(&model, cx);
         }
     };
+    let (fit, turn) = match side { Side::Source => (BADGE_SOURCE, TURN_SOURCE), Side::Target => (BADGE_TARGET, TURN_TARGET) };
     let mut rows = div().id("translator-languages").flex_1().min_h_0().overflow_y_scroll().row().flex_col().gap(px(tokens::XS));
     if matches!(side, Side::Source) {
-        rows = rows.child(language_row("translation-auto", t("Detect automatically").to_string(), None, model.source.is_none(), "globe", p, choose(None)));
+        rows = rows.child(language_row("translation-auto", t("Detect automatically").to_string(), None, model.source.is_none(), fit, turn, p, choose(None)));
     }
     for language in matching.iter().take(VISIBLE_LANGUAGES) {
         let selected = match side {
             Side::Source => model.source.as_deref().is_some_and(|code| code.eq_ignore_ascii_case(&language.code)),
             Side::Target => model.target.eq_ignore_ascii_case(&language.code),
         };
-        rows = rows.child(language_row(SharedString::from(format!("translation-language-{}", language.code)), language.name.clone(), Some(language.code.clone()), selected, "globe", p, choose(Some(language.code.clone()))));
+        rows = rows.child(language_row(SharedString::from(format!("translation-language-{}", language.code)), language.name.clone(), Some(language.code.clone()), selected, fit, turn, p, choose(Some(language.code.clone()))));
     }
     if matching.is_empty() {
         rows = rows.child(empty_picker(if loading { t("Loading…") } else { t("No matches") }, p));
     } else if matching.len() > VISIBLE_LANGUAGES {
         rows = rows.child(div().px(px(tokens::SM)).text_size(px(text::BODY_S)).text_color(p.on_surface_variant.hsla()).child(t("Search to find more languages")));
     }
-    let close = state.model.clone();
     div()
         .flex_1()
         .min_h_0()
@@ -359,13 +407,162 @@ fn picker(state: &State, side: Side, languages: &[Language], p: &MandaraPalette,
                 .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(ltr_isolate(&matching.len().to_string()))),
         )
         .child(rows)
-        .child(pill_button("translation-picker-close", Some("close"), t("Back"), accent, p, move |_, cx| { close.borrow_mut().picker = None; notify(&close, cx); }).focusable().tab_index(0))
         .into_any_element()
 }
 
-/// Count Unicode characters against the provider's limit as one counter value.
-fn counter(text: &str) -> String {
-    tf("{counter}", &[("counter", &format!("{} / {}", text.chars().count(), service::MAX_TEXT_CHARS))])
+/// Paste `work`'s translation now if it has landed; otherwise queue it to
+/// paste the moment it does (the Enter key and the Paste pill share this).
+fn paste_request(model: &Rc<RefCell<Model>>, output: &Rc<RefCell<Data<Work, Translation>>>, input: &Entity<TextField>, work: &Work, cx: &mut App) {
+    if let Some(value) = output.borrow().ready(work) {
+        input.update(cx, |field, cx| { field.set(""); cx.notify(); });
+        let target = crate::plugins::previous_window(cx);
+        paste_translation(value.text.clone(), target, cx);
+    } else {
+        // The idle timer would only ask for the same text again.
+        let mut model = model.borrow_mut();
+        model.paste_after = true;
+        model.timer = None;
+        translate_work(output, work, cx);
+    }
+}
+
+/// An oversized footer pill action (Fetch's footer pair), dimmed while it
+/// has nothing to act on.
+fn footer_pill(
+    id: &'static str,
+    icon_name: &'static str,
+    label: &'static str,
+    fill: Color,
+    ink: Color,
+    enabled: bool,
+    on_click: impl Fn(&mut Window, &mut App) + 'static,
+) -> gpui::Stateful<Div> {
+    div()
+        .id(id)
+        .occlude()
+        .h(px(FOOTER_BTN_H))
+        .px(px(FOOTER_BTN_PAD))
+        .rounded_full()
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .gap(px(FOOTER_BTN_GAP))
+        .cursor_pointer()
+        .when(!enabled, |el| el.opacity(DISABLED_OPACITY))
+        .child(icon(icon_name, FOOTER_ICON, ink))
+        .child(div().text_size(px(FOOTER_TEXT)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).child(label))
+        .on_click(move |_, window, cx| on_click(window, cx))
+}
+
+/// The translation strip: Fetch's full-bleed primary band carrying the
+/// result at reading size, its detected-language pill, and the words count
+/// in the battery slot. The last result stays up while a new one flies.
+fn translation_strip(palette: &MandaraPalette, mono: SharedString, busy: bool, text: Option<String>, pill: Option<String>, words: usize) -> Div {
+    let on_tint = palette.on_primary.with_alpha(STRIP_EYEBROW_ALPHA);
+    let mut body = div().id("translation-result").h(px(RESULT_BODY_H)).flex_none().overflow_y_scroll().flex().flex_col();
+    if let Some(text) = &text {
+        body = body.child(div().line_height(gpui::relative(RESULT_LEADING)).text_size(px(RESULT_TEXT)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_primary.hsla()).child(crate::bidi::paragraph(text.clone())));
+    } else if busy {
+        body = body.child(div().flex().flex_col().gap(px(SKELETON_GAP)).children(SKELETON_W.iter().map(|w| {
+            div().w(px(*w)).h(px(SKELETON_H)).rounded_full().bg(palette.on_primary.with_alpha(SKELETON_ALPHA).hsla()).flex_none()
+        })));
+    } else {
+        body = body
+            .child(div().font_family(UNBOUNDED).text_size(px(EMPTY_DASH_PX)).line_height(px(EMPTY_DASH_PX * DISPLAY_LEADING)).font_weight(FontWeight::BLACK).text_color(palette.on_primary.with_alpha(EMPTY_DASH_ALPHA).hsla()).child("—"))
+            .child(div().mt(px(tokens::XS)).text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(on_tint.hsla()).child(t("Your translation appears here")));
+    }
+    let mut main = div()
+        .flex_1()
+        .min_w(px(0.0))
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .gap(px(tokens::SM))
+        .child(div().font_family(mono.clone()).text_size(px(EYEBROW_PX)).font_weight(FontWeight::BOLD).text_color(on_tint.hsla()).child(if busy { t("Translating…").to_uppercase() } else { t("Translation").to_uppercase() }))
+        .child(body)
+        .child(div().flex_1().min_h_0());
+    if text.is_some()
+        && let Some(label) = &pill
+    {
+        main = main.child(
+            div().flex().row().child(
+                div()
+                    .flex_none()
+                    .rounded_full()
+                    .bg(palette.on_primary.hsla())
+                    .px(px(tokens::LG))
+                    .py(px(tokens::SM))
+                    .flex()
+                    .items_center()
+                    .gap(px(tokens::SM))
+                    .child(div().text_size(px(FOOTER_TEXT)).font_weight(FontWeight::SEMIBOLD).text_color(palette.primary.hsla()).child(label.clone())),
+            ),
+        );
+    }
+    div()
+        .relative()
+        .overflow_hidden()
+        .rounded(px(crate::style::radius(CARD_RADIUS)))
+        .bg(palette.primary.hsla())
+        .flex_1()
+        .min_h_0()
+        .flex()
+        .gap(px(tokens::MD))
+        .p(px(STRIP_PAD))
+        .child(sunny_div(palette))
+        .child(main)
+        .child(
+            div()
+                .w(px(STRIP_SIDE_W))
+                .flex_none()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(tokens::XS))
+                .child(shape_badge("note", HEADER_BADGE, BADGE_WORDS, TURN_WORDS, palette))
+                .child(div().font_family(mono.clone()).text_size(px(EYEBROW_PX)).font_weight(FontWeight::BOLD).text_color(on_tint.hsla()).child(t("Words").to_uppercase()))
+                .child(div().font_family(UNBOUNDED).text_size(px(WORDS_FIG_PX)).line_height(px(WORDS_FIG_PX * DISPLAY_LEADING)).font_weight(FontWeight::BLACK).font_features(tabular_nums()).text_color(palette.on_primary.hsla()).child(words.to_string()))
+                .child(div().font_family(mono).text_size(px(EYEBROW_PX)).font_weight(FontWeight::BOLD).text_color(on_tint.hsla()).child(t("In result").to_uppercase())),
+        )
+}
+
+/// One hero name: the source or the target, in the display face, opening
+/// its picker sheet when clicked.
+fn hero_name(id: &'static str, label: String, size: f32, ink: Color, on_click: impl Fn(&mut Window, &mut App) + 'static) -> gpui::Stateful<Div> {
+    div()
+        .id(id)
+        .flex_none()
+        .cursor_pointer()
+        .focusable()
+        .tab_index(0)
+        .occlude()
+        .child(
+            div()
+                .font_family(UNBOUNDED)
+                .font_weight(FontWeight::BLACK)
+                .text_size(px(size))
+                .line_height(px(size * DISPLAY_LEADING))
+                .whitespace_nowrap()
+                .text_color(ink.hsla())
+                .child(label),
+        )
+        .on_click(move |_, window, cx| on_click(window, cx))
+}
+
+/// A hero sub-line: a pastel tick and its mono fact (the mode, or the code).
+fn tick_row(tick: Color, label: String, palette: &MandaraPalette, mono: SharedString) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(tokens::SM))
+        .child(div().w(px(TICK_W)).h(px(TICK_H)).rounded_full().bg(tick.hsla()).flex_none())
+        .child(div().font_family(mono).text_size(px(EYEBROW_PX)).text_color(palette.on_surface_variant.hsla()).child(label))
+}
+
+/// Ease-out quint for the sheet's rise: fast, then a long soft settle.
+fn sheet_ease(t: f32) -> f32 {
+    let u = 1.0 - t.clamp(0.0, 1.0);
+    1.0 - u * u * u * u * u
 }
 
 /// Preserve typed input while service work runs and submit only from explicit controls.
@@ -426,36 +623,81 @@ pub(super) fn render(state: &State, context: &PanelCx, p: &MandaraPalette, windo
         cx.defer(move |cx| paste_translation(text, target, cx));
     }
     let accent = readable(p.primary, p);
+    let mono = fonts(cx).mono;
     let setup = pill_button("translator-settings", Some("sliders"), t("Settings"), accent, p, |_, cx| crate::state::open_studio_at(Some("plugins/translator/settings".into()), cx)).focusable().tab_index(0).into_any_element();
-    let mut column = div().size_full().p(px(PAD)).flex().flex_col().gap(px(GAP)).child(panel_header(accent, p, Some(setup)));
-    if let Some(side) = picker_side {
-        let loading = { let catalog = catalog.borrow(); catalog.value.is_none() && catalog.busy() };
-        let search_focused = state.search.read(cx).is_focused(window);
-        return column.child(picker(state, side, &languages, p, search_focused, loading)).into_any_element();
-    }
-    let catalog_error = catalog.borrow().error.clone();
-    // The language pair: two pill pickers joined by the reading-direction
-    // arrow, in one tonal group.
-    let choices = [(Side::Source, "translation-source", name(&languages, source.as_deref())), (Side::Target, "translation-target", name(&languages, Some(&target)))];
-    let mut selectors = div().row().items_center().gap(px(tokens::XS));
-    for (index, (side, id, label)) in choices.into_iter().enumerate() {
-        if index > 0 {
-            selectors = selectors.child(direction_seat(p));
-        }
+    let mut column = div()
+        .size_full()
+        .overflow_hidden()
+        .p(px(PAD))
+        .flex()
+        .flex_col()
+        .gap(px(GAP))
+        .child(poster_header(p, mono.clone(), provider_name(preferences.connection.provider), Some(setup)));
+
+    // The language hero: source pinned left, target right, the arrow between
+    // them where the old direction seat sat. Each name opens its sheet.
+    let source_name = match source.as_deref() {
+        Some(code) => name(&languages, Some(code)),
+        None => t("Auto").to_string(),
+    };
+    let target_name = name(&languages, Some(&target));
+    let hero = hero_px(&source_name, &target_name);
+    let open_source = {
         let model = state.model.clone();
         let search = state.search.clone();
-        selectors = selectors.child(pill_button(id, Some("globe"), label, accent, p, move |window, cx| {
-            { let mut model = model.borrow_mut(); model.picker = Some(side); model.query.clear(); }
-            search.update(cx, |field, cx| { field.set(""); field.focus(window, cx); cx.notify(); });
-            notify(&model, cx);
-        }).h(px(LANG_PILL_H)).flex_1().min_w_0().truncate().focusable().tab_index(0));
-    }
-    column = column.child(tonal_card(p.surface_container_low, p).p(px(tokens::SM)).child(selectors));
+        move |window: &mut Window, cx: &mut App| open_picker(&model, &search, Side::Source, window, cx)
+    };
+    let open_target = {
+        let model = state.model.clone();
+        let search = state.search.clone();
+        move |window: &mut Window, cx: &mut App| open_picker(&model, &search, Side::Target, window, cx)
+    };
+    let source_sub = match source.as_deref() {
+        Some(code) => ltr_isolate(&code.to_uppercase()),
+        None => t("Detect automatically").to_string(),
+    };
+    column = column.child(
+        div()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .gap(px(HERO_SUB_GAP))
+            .child(
+                div()
+                    .row()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(HERO_GAP))
+                    .child(hero_name("translation-source", source_name, hero, p.on_surface, open_source))
+                    .child(
+                        div()
+                            .flex_none()
+                            .font_family(UNBOUNDED)
+                            .font_weight(FontWeight::BLACK)
+                            .text_size(px(hero * HERO_ARROW_SHARE))
+                            .line_height(px(hero * DISPLAY_LEADING))
+                            .text_color(p.primary.hsla())
+                            .child("→"),
+                    )
+                    .child(hero_name("translation-target", target_name, hero, p.primary, open_target)),
+            )
+            .child(
+                div()
+                    .row()
+                    .items_center()
+                    .justify_between()
+                    .child(tick_row(crate::plugins::panel_fx::pastel(p, TURN_SOURCE), source_sub, p, mono.clone()))
+                    .child(tick_row(crate::plugins::panel_fx::pastel(p, TURN_TARGET), ltr_isolate(&target.to_uppercase()), p, mono.clone())),
+            ),
+    );
+
+    let catalog_error = catalog.borrow().error.clone();
     if let Some(error) = catalog_error {
         let model = state.model.clone();
         let preferences = preferences.clone();
         column = column.child(
             tonal_card(p.surface_container_low, p)
+                .flex_none()
                 .p(px(tokens::MD))
                 .flex()
                 .flex_col()
@@ -471,14 +713,39 @@ pub(super) fn render(state: &State, context: &PanelCx, p: &MandaraPalette, windo
                 .child(pill_button("translator-reload", Some("refresh"), t("Reload languages"), accent, p, move |_, cx| load_languages(&model, preferences.clone(), true, cx)).focusable().tab_index(0)),
         );
     }
-    column = column.child(tonal_card(p.surface_container_low, p).id("translation-input").h(px(INPUT_H)).flex_none().p(px(tokens::SM)).overflow_y_scroll().child(state.input.clone()));
+
+    column = column.child(
+        div()
+            .flex_none()
+            .overflow_hidden()
+            .flex()
+            .flex_col()
+            .gap(px(tokens::SM))
+            .child(div().font_family(mono.clone()).text_size(px(EYEBROW_PX)).font_weight(FontWeight::BOLD).text_color(p.on_surface_variant.hsla()).child(t("Your text").to_uppercase()))
+            .child(
+                div()
+                    .id("translation-input")
+                    .h(px(INPUT_H))
+                    .flex_none()
+                    .rounded(px(crate::style::radius(CARD_RADIUS)))
+                    .bg(p.surface_container_low.hsla())
+                    .border_1()
+                    .border_color((if state.input.read(cx).is_focused(window) { p.primary } else { p.surface_container_high }).hsla())
+                    .p(px(tokens::MD))
+                    .pr(px(tokens::LG))
+                    .overflow_y_scroll()
+                    .child(state.input.clone()),
+            ),
+    );
+
     let (error, value, busy) = {
         let result = output.borrow();
-        (result.error.clone(), result.value.as_ref().map(|value| value.text.clone()), result.busy())
+        (result.error.clone(), result.value.as_ref().map(|value| (value.text.clone(), value.source.clone())), result.busy())
     };
     if let Some(error) = error {
         column = column.child(
             div()
+                .flex_none()
                 .row()
                 .items_center()
                 .gap(px(tokens::SM))
@@ -490,81 +757,139 @@ pub(super) fn render(state: &State, context: &PanelCx, p: &MandaraPalette, windo
                 .child(div().flex_1().min_w(px(0.0)).text_size(px(text::BODY_S)).text_color(p.on_surface.hsla()).child(crate::bidi::paragraph(error))),
         );
     }
-    // The result is the hero: a tonal card tinted by the accent, its text set
-    // large, with the copy action in its header.
-    let mut result_head = div()
-        .row()
-        .items_center()
-        .gap(px(tokens::SM))
-        .child(seat("translate", RESULT_SEAT, p.surface_container_high, p.on_surface_variant))
-        .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface_variant.hsla()).child(t("Translation")));
-    let mut result_body = div().id("translation-result-scroll").flex_1().min_h_0().overflow_y_scroll().flex().flex_col();
-    if let Some(text) = value {
-        let copy = text.clone();
-        result_head = result_head.child(pill_button("translation-copy", Some("copy"), t("Copy"), accent, p, move |_, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()))).focusable().tab_index(0));
-        result_body = result_body.child(div().line_height(gpui::relative(RESULT_LEADING)).text_size(px(RESULT_TEXT)).text_color(p.on_surface.hsla()).child(crate::bidi::paragraph(text)));
-    } else {
-        result_body = result_body.child(result_empty(p));
-    }
-    column = column.child(
-        tonal_card(p.surface_container_low.mix(p.primary, RESULT_TINT), p)
-            .id("translation-result")
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .flex_col()
-            .gap(px(tokens::SM))
-            .p(px(tokens::MD))
-            .child(result_head)
-            .child(result_body),
-    );
-    // Where the work shows: what is going out, and how much of it.
-    let status = if busy {
-        div()
-            .h(px(STATUS_H))
-            .row()
-            .items_center()
-            .gap(px(tokens::XS))
-            .rounded_full()
-            .px(px(tokens::SM))
-            .bg(accent.with_alpha(alpha::SELECTED).hsla())
-            .child(icon("translate", STATUS_ICON, accent))
-            .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::MEDIUM).text_color(accent.hsla()).child(t("Translating…")))
-    } else {
-        div().h(px(STATUS_H))
+
+    // The detected language the provider reported (or the chosen source):
+    // the strip pill's one statement.
+    let pill_label = value.as_ref().and_then(|(_, detected)| {
+        let code = detected.as_ref().or(source.as_ref())?;
+        let lang_name = languages.iter().find(|language| language.code.eq_ignore_ascii_case(code))?;
+        Some(tf("Detected: {language}", &[("language", &lang_name.name)]))
+    });
+    let words = value.as_ref().map_or(0, |(text, _)| text.split_whitespace().count());
+    let result_text = value.as_ref().map(|(text, _)| text.clone());
+    column = column.child(translation_strip(p, mono.clone(), busy, result_text.clone(), pill_label, words));
+
+    // Footer: the hint sits on the buttons' baseline; Copy is tonal, Paste
+    // (Enter's visible twin) is the one filled action.
+    let paste_click = {
+        let model = state.model.clone();
+        let output = output.clone();
+        let input = state.input.clone();
+        let request = work.clone();
+        move |_: &mut Window, cx: &mut App| paste_request(&model, &output, &input, &request, cx)
     };
-    column = column.child(div().row().items_center().justify_between().child(status).child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(ltr_isolate(&counter(&work.text)))));
+    let copy_text = result_text.clone();
     column = column.child(
         div()
+            .flex_none()
             .row()
-            .items_start()
-            .gap(px(tokens::XS))
-            .child(icon("keyboard", HINT_ICON, p.on_surface_variant))
-            .child(div().flex_1().text_size(px(text::LABEL)).text_color(p.on_surface_variant.hsla()).child(crate::bidi::paragraph(t("Translated as you type. Enter pastes it into the window you came from.")))),
+            .items_end()
+            .gap(px(tokens::MD))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .font_family(mono.clone())
+                    .text_size(px(EYEBROW_PX))
+                    .line_height(gpui::relative(HINT_LEADING))
+                    .text_color(p.on_surface_variant.hsla())
+                    .child(crate::bidi::paragraph(t("Translated as you type. Enter pastes back"))),
+            )
+            .child(footer_pill("translation-copy", "copy", t("Copy"), p.surface_container_high, p.on_surface, result_text.is_some(), move |_, cx| {
+                if let Some(text) = &copy_text {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
+                }
+            }))
+            .child(footer_pill("translation-paste", "undo", t("Paste translation"), p.primary, p.on_primary, result_text.is_some(), paste_click)),
     );
-    let enter = {
+
+    let keys = {
         let model = state.model.clone();
         let output = output.clone();
         let input = state.input.clone();
         let request = work.clone();
         move |event: &KeyDownEvent, _: &mut Window, cx: &mut App| {
-            // Shift+Enter is a new line; plain Enter pastes.
+            // Esc closes the picker sheet; plain Enter pastes (Shift+Enter
+            // stays a new line, and an empty editor never pastes).
+            if event.keystroke.key == "escape" && picker_side.is_some() {
+                cx.stop_propagation();
+                { model.borrow_mut().picker = None; }
+                notify(&model, cx);
+                return;
+            }
             if event.keystroke.key != "enter" || event.keystroke.modifiers.modified() || request.text.trim().is_empty() { return; }
             cx.stop_propagation();
-            if let Some(value) = output.borrow().ready(&request) {
-                input.update(cx, |field, cx| { field.set(""); cx.notify(); });
-                let target = crate::plugins::previous_window(cx);
-                paste_translation(value.text.clone(), target, cx);
-            } else {
-                // The idle timer would only ask for the same text again.
-                let mut model = model.borrow_mut();
-                model.paste_after = true;
-                model.timer = None;
-                translate_work(&output, &request, cx);
-            }
+            paste_request(&model, &output, &input, &request, cx);
         }
     };
-    column.capture_key_down(enter).into_any_element()
+    column = column.capture_key_down(keys);
+    let Some(side) = picker_side else { return column.into_any_element(); };
+
+    // The picker sheet springs over the column's lower half; the hero names
+    // stay visible above it under the scrim.
+    let loading = { let catalog = catalog.borrow(); catalog.value.is_none() && catalog.busy() };
+    let search_focused = state.search.read(cx).is_focused(window);
+    let reduce = mandara_core::spring::motion_profile().reduce;
+    let sheet_anim = if reduce { Duration::ZERO } else { Duration::from_millis(SHEET_MS) };
+    let scrim_anim = if reduce { Duration::ZERO } else { Duration::from_millis(SCRIM_MS) };
+    let close_scrim = state.model.clone();
+    let scrim = div()
+        .id("translator-sheet-scrim")
+        .absolute()
+        .inset_0()
+        .bg(gpui::black().opacity(SCRIM_ALPHA))
+        .occlude()
+        .on_click(move |_, _, cx| {
+            close_scrim.borrow_mut().picker = None;
+            notify(&close_scrim, cx);
+        })
+        .with_animation("translator-scrim", Animation::new(scrim_anim), |el, delta| el.opacity(delta));
+    let close_head = state.model.clone();
+    let (side_label, side_title) = match side {
+        Side::Source => (t("Source language"), match source.as_deref() {
+            Some(code) => name(&languages, Some(code)),
+            None => t("Auto").to_string(),
+        }),
+        Side::Target => (t("Target language"), name(&languages, Some(&target))),
+    };
+    let sheet = div()
+        .absolute()
+        .left_0()
+        .right_0()
+        .bottom(px(0.0))
+        .h(px(SHEET_H))
+        .rounded_t(px(crate::style::radius(SHEET_RADIUS)))
+        .bg(p.surface_container_low.hsla())
+        .flex()
+        .flex_col()
+        .gap(px(tokens::SM))
+        .p(px(PAD))
+        .pt(px(tokens::SM))
+        .child(div().w_full().flex().justify_center().child(div().w(px(HANDLE_W)).h(px(HANDLE_H)).rounded_full().bg(p.surface_container_high.hsla())))
+        .child(
+            div()
+                .w_full()
+                .row()
+                .items_start()
+                .justify_between()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .child(div().font_family(mono.clone()).text_size(px(EYEBROW_PX)).font_weight(FontWeight::BOLD).text_color(p.on_surface_variant.hsla()).child(side_label.to_uppercase()))
+                        .child(div().font_family(UNBOUNDED).font_weight(FontWeight::BLACK).text_size(px(SHEET_TITLE_PX)).line_height(px(SHEET_TITLE_PX * DISPLAY_LEADING)).text_color(p.on_surface.hsla()).child(side_title))
+                        .child(div().font_family(mono.clone()).text_size(px(EYEBROW_PX)).text_color(p.on_surface_variant.hsla()).child(provider_name(preferences.connection.provider))),
+                )
+                .child(icon_button("translator-sheet-close", "close", CLOSE_BTN, p.on_surface_variant, Some(p.surface_container_high), move |_, cx| {
+                    close_head.borrow_mut().picker = None;
+                    notify(&close_head, cx);
+                })),
+        )
+        .child(picker(state, side, &languages, p, search_focused, loading))
+        .with_animation("translator-sheet", Animation::new(sheet_anim).with_easing(sheet_ease), |el, delta| el.bottom(px(-SHEET_H * (1.0 - delta))));
+    div().relative().size_full().child(column).child(scrim).child(sheet).into_any_element()
 }
 
 #[cfg(test)]
@@ -572,11 +897,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_counter_counts_characters_and_fills_its_single_placeholder() {
-        let _language = mandara_i18n::scoped(Some(mandara_i18n::Lang::En));
-        assert_eq!(counter("Hi مرحبا"), "8 / 5000");
-        assert_eq!(counter(""), "0 / 5000");
-        assert!(!counter("界").contains('{'));
+    fn hero_names_shrink_together_and_never_below_the_floor() {
+        let short = hero_px("Auto", "Spanish");
+        assert!(short <= HERO_MAX_PX && short > HERO_MIN_PX, "{short}");
+        let long = hero_px("Portuguese", "Japanese");
+        assert!(long < short && long >= HERO_MIN_PX, "{long}");
+        assert!(hero_px("Chinese (Simplified)", "Portuguese") >= HERO_MIN_PX);
     }
 
     #[test]

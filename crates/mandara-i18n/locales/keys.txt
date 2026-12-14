@@ -1893,6 +1893,7 @@ Details
 Detect automatically
 Detected compositor and drop-in state
 Detected package sources, their checkers and update commands
+Detected: {language}
 Detecting login managers…
 Develop
 Developer tools
@@ -3133,6 +3134,7 @@ In Mandara
 In Mandara: progress in the panel and Mandara's password dialog. In a terminal: the update command opens there
 In a terminal
 In logical pixels; apps and the compositor scale it on HiDPI screens
+In result
 In the bar
 In the middle
 In the slideshow playlist: click to remove
@@ -5020,6 +5022,7 @@ Paste (right-click copies)
 Paste after copying
 Paste an API key
 Paste an API key without spaces or line breaks
+Paste translation
 Pause
 Pause 1 h
 Pause behind windows
@@ -6549,6 +6552,7 @@ Soundscapes
 Source
 Source code
 Source folders
+Source language
 Space
 Space above and below each item's content
 Space between a floating bar and its panels
@@ -6868,6 +6872,7 @@ Tap to click
 Tap, then slide to drag
 Tape angle
 Tape colour
+Target language
 Target language code
 Task progress
 Taskbar
@@ -7677,7 +7682,7 @@ Transition origin
 Translate after typing stops
 Translate text into a language with your configured provider
 Translate text with your chosen provider
-Translated as you type. Enter pastes it into the window you came from.
+Translated as you type. Enter pastes back
 Translating…
 Translation
 Translations of your labels
@@ -8341,6 +8346,7 @@ With your approval each time: backs up and changes the boot menu and splash file
 With your password through Mandara Login (not autologin). Each keyring's password must be your login password.
 Without your own Reddit app, Mandara reads Reddit's public feeds: one request a minute, and no scores, comment counts or reply threads.
 Won't join automatically
+Words
 Working
 Working day ends
 Working day starts
@@ -8487,6 +8493,7 @@ Your subscriptions with their folders and unread counts
 Your system's location service (GeoClue) couldn't find you. Many Linux systems ship it without a lookup service. Choose IP lookup, or type your city and press Find.
 Your tailnet: this device, exit node and peers with their paths
 Your templates
+Your text
 Your time in each app shows up here as you use them
 Your to-do list and recent notes: tick, delete and open one where it sits
 Your translation appears here
@@ -9096,7 +9103,6 @@ your default
 {compositor}'s checker didn't finish in time.
 {cores} cores · {running} running
 {corner}: {what}. Catchers leave a gap there.
-{counter}
 {count} answering slowly
 {count} apps
 {count} apps crashed
