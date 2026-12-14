@@ -1,10 +1,13 @@
-//! Clipboard history utility: a bar button and a panel that sorts what you
-//! copy. Every entry is classified when it is copied (text, link, Markdown,
-//! code with its language, CSS, colour, image or screenshot, files) and
-//! drawn by kind ([`rows`]): colour swatches, image thumbnails, tinted code,
-//! rendered Markdown, file icons with their folder, links by host. A search
-//! box and filter chips (all, pinned, each kind present, each collection)
-//! narrow the list; collections group entries by hand and survive clears.
+//! Clipboard history utility: a bar button and a poster panel that sorts
+//! what you copy. The panel names what is showing in one giant word, a
+//! primary strip spotlights the newest copy (or the keyboard's row), and
+//! the history follows as separated pill rows. Every entry is classified
+//! when it is copied (text, link, Markdown, code with its language, CSS,
+//! colour, image or screenshot, files) and drawn by kind ([`rows`]):
+//! colour swatches, image thumbnails, tinted code, rendered Markdown,
+//! file icons with their folder, links by host. A search box and filter
+//! chips (all, pinned, each kind present, each collection) narrow the
+//! list; collections group entries by hand and survive clears.
 //!
 //! Click copies (or pastes, per `[clipboard] click_action`), right-click
 //! does the other, the folder adds an entry to collections, the pin keeps it
@@ -30,20 +33,21 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, AppContext as _, BoxShadow, Entity, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, RenderImage, ScrollDelta, ScrollEvent,
-    SharedString, StatefulInteractiveElement, Styled, Task, Window, div, point, prelude::FluentBuilder as _, px, size,
+    AnyElement, App, AppContext as _, BoxShadow, Div, Entity, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, RenderImage, ScrollDelta, ScrollEvent,
+    SharedString, StatefulInteractiveElement, Styled, Task, Window, canvas, div, point, prelude::FluentBuilder as _, px, size,
 };
 use mandara_config::workflow::ClipboardConfig;
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk, tr};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
-use mandara_services::clipboard::{ClipCollection, ClipContent, ClipEntry, ClipboardCommand, Kind};
+use mandara_services::clipboard::{ClipClass, ClipCollection, ClipContent, ClipEntry, ClipboardCommand, Kind};
 use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
-use self::rows::{PICKER_H, RowCx, RowText, THUMB_H_PX, THUMB_W_PX, Thumb, collection_tint, entry_row, kind_icon, kind_label, row_h};
+use self::rows::{PICKER_H, RowCx, RowText, THUMB_H_PX, THUMB_W_PX, Thumb, ago, collection_tint, entry_row, kind_icon, kind_label, lang_name, row_h};
 use super::domain_view;
-use super::panel_fx::{ViewSet, WASH_SOFT, alpha, empty_state, pill_button, readable, rim, wash};
+use super::panel_fx::{BADGE_APP, ViewSet, WASH_SOFT, empty_state, pill_button, readable, shape_badge, wash};
+use crate::fonts::UNBOUNDED;
 use crate::bidi::{Bidi as _, dir_icon, ltr_isolate};
 use crate::hub::Domains;
 use crate::hub::hub;
@@ -58,10 +62,11 @@ pub const ID: &str = "clipboard";
 /// History rows per page at most.
 const PAGE: usize = 8;
 /// Height a page of rows may take (taller rows mean fewer per page), so
-/// the panel fits a 1080p screen with pinned rows and the controls above.
+/// the panel fits a 1080p screen with pinned rows and the poster blocks
+/// above (giant word, strip, search, chips and footer).
 const PAGE_BUDGET_H: f32 = PAGE_BUDGET_ROWS * rows::IMAGE_H;
-/// Image rows that fit [`PAGE_BUDGET_H`].
-const PAGE_BUDGET_ROWS: f32 = 5.0;
+/// Image rows that fit [`PAGE_BUDGET_H`] beside those blocks.
+const PAGE_BUDGET_ROWS: f32 = 3.0;
 /// Wheel notches that turn one page: a wheel click is one notch, touchpads
 /// send fractions, so a nudge does not skip a page.
 const WHEEL_NOTCHES_PER_PAGE: f32 = 2.0;
@@ -79,14 +84,16 @@ const DECODE_RESULTS_QUEUED: usize = 1;
 /// Previews are dropped this long after the panel closes (after its close
 /// animation, so it never flashes placeholders).
 const DROP_AFTER_CLOSE: Duration = Duration::from_millis(600);
-const PANEL_W: f32 = 400.0;
+/// Poster width, as in Fetch / Translator / CI / Clock.
+const PANEL_W: f32 = 500.0;
 const PAD: f32 = tokens::LG;
 const GAP: f32 = tokens::MD;
 const EMPTY_H: f32 = 176.0;
 /// Panel height before the first render measures the list.
 const INITIAL_H: f32 = 260.0;
-/// Gap between a section label and its group.
-const LIST_GAP: f32 = tokens::XS;
+/// Gap between a section label and its rows, and between the separated
+/// rows themselves.
+const LIST_GAP: f32 = tokens::SM;
 /// Gap between the controls (search, chips, hint, naming row).
 const CONTROL_GAP: f32 = tokens::SM;
 /// Bar glyph size.
@@ -95,27 +102,21 @@ const BAR_ICON_PX: f32 = 15.0;
 const RGBA_CHANNELS: usize = 4;
 
 //
-// Cards are rounded rectangles, controls are pills and one strong tone (the
-// header's glyph seat) carries the panel. History rows group in one tonal
-// card with small inner gaps, and the newest entry is the hero.
+// Poster panel: controls are pills, rows are separated pill buttons and
+// one strong tone (the strip's primary fill) carries the panel.
 
 /// The panel header: its height, glyph seat, the gap to the titles and
 /// between them.
 const HEADER_H_PX: f32 = 44.0;
-const HEADER_SEAT_PX: f32 = 40.0;
-const HEADER_GLYPH_PX: f32 = 21.0;
+/// The header's shape badge: the arch, at the primary hue unturned.
+const HEADER_BADGE_PX: f32 = 34.0;
+const HEADER_TURN: u32 = 0;
 const HEADER_GAP_PX: f32 = tokens::MD;
 const HEADER_TITLE_GAP_PX: f32 = 2.0;
 /// A status glyph on the header's supporting line.
 const SUBTITLE_ICON_PX: f32 = 12.0;
-/// Radius of a glyph seat or another block nested in a card.
-const SEAT_RADIUS_PX: f32 = tokens::MD + 2.0;
 
-/// The grouped list: its card radius, padding, the gap between rows inside
-/// it and the height of a section label.
-const GROUP_RADIUS_PX: f32 = 20.0;
-const GROUP_PAD_PX: f32 = 6.0;
-const GROUP_GAP_PX: f32 = 2.0;
+/// Height of a section label (and of the footer row).
 const SECTION_H: f32 = 28.0;
 
 // Search box and naming row.
@@ -138,9 +139,9 @@ const CHIP_INNER_GAP_PX: f32 = 6.0;
 const CHIP_ICON_PX: f32 = 14.0;
 const CHIP_DOT_PX: f32 = 8.0;
 const CHIP_COUNT_ALPHA: f32 = 0.7;
-/// Fill of the active filter chip and of its hover (dark, light).
-const ACTIVE_CHIP_ALPHA: (f32, f32) = (0.2, 0.16);
-const ACTIVE_CHIP_HOVER_ALPHA: (f32, f32) = (0.28, 0.22);
+/// How far the active chip's fill lightens on hover, in OKLCH lightness:
+/// its own fill lifted, never a different container swapped in.
+const CHIP_HOVER_LIFT: f32 = 0.04;
 
 /// Section actions (rename / delete a collection).
 const SECTION_BUTTON_PX: f32 = 24.0;
@@ -157,6 +158,63 @@ const PAGER_DISABLED_ALPHA: f32 = 0.35;
 
 /// The keyboard glyph of the hint line.
 const HINT_ICON_PX: f32 = 14.0;
+
+// The poster: a giant word naming what is showing, then a primary strip
+// spotlighting the newest copy (or the keyboard's row). Sizes mirror the
+// shipped posters (Clock's giant and strip) so the blocks line up.
+
+/// The giant word: eyebrow row, the gap under it, the display line's
+/// leading and the character-width estimate that sizes the word to the
+/// panel, and the sub-row under it with its tick.
+const EYEBROW_H_PX: f32 = 16.0;
+const GIANT_EYEBROW_GAP_PX: f32 = tokens::SM;
+const GIANT_LEADING: f32 = 1.15;
+const GIANT_CHAR_W: f32 = 0.86;
+const GIANT_MIN_PX: f32 = 24.0;
+const GIANT_MAX_PX: f32 = 44.0;
+const SUBROW_GAP_PX: f32 = 6.0;
+const SUBROW_H_PX: f32 = 18.0;
+const TICK_W_PX: f32 = 26.0;
+const TICK_H_PX: f32 = 5.0;
+
+/// The strip: padding, radius, its big age figure, the statement pill,
+/// the side figure, the shape bleeding off its corner clear of the
+/// figure, and the width estimates that drop the pill under the figure
+/// when a long identity would squeeze it. Eyebrows and the side sub are
+/// written in the ink at this alpha.
+const STRIP_PAD_PX: f32 = 14.0;
+const STRIP_RADIUS_PX: f32 = 17.0;
+const STRIP_EYEBROW_H_PX: f32 = 16.0;
+const STRIP_BIG_PX: f32 = 42.0;
+const STRIP_BIG_ROW_H_PX: f32 = 46.0;
+const STRIP_MAIN_H_PX: f32 = STRIP_EYEBROW_H_PX + tokens::XS + STRIP_BIG_ROW_H_PX;
+const STRIP_PILL_TEXT_PX: f32 = 13.0;
+const STRIP_PILL_PAD_X_PX: f32 = 14.0;
+const STRIP_PILL_ROW_H_PX: f32 = 34.0;
+const STRIP_PILL_GAP_PX: f32 = tokens::SM;
+const STRIP_MAIN_WRAPPED_H_PX: f32 = STRIP_MAIN_H_PX + STRIP_PILL_GAP_PX + STRIP_PILL_ROW_H_PX;
+const STRIP_SIDE_BIG_PX: f32 = 34.0;
+const STRIP_SIDE_SMALL_PX: f32 = 20.0;
+const STRIP_SIDE_SUB_PX: f32 = 9.5;
+const STRIP_SUNNY_PX: f32 = 200.0;
+const STRIP_SUNNY_BLEED_PX: f32 = 46.0;
+const STRIP_SUNNY_ALPHA: f32 = 0.16;
+const STRIP_BIG_CHAR_W: f32 = 0.78;
+const STRIP_PILL_CHAR_W: f32 = 0.5;
+/// The least room the side figure gets in the wrap estimate: its longest
+/// form (a colour's channel triple) plus its labels.
+const STRIP_SIDE_EST_W: f32 = 150.0;
+const STRIP_TINT_ALPHA: f32 = 0.62;
+
+/// Retarget springs: how long the strip and the selected row take to
+/// settle after the subject changes, the distance the strip travels and
+/// the opacity it starts from.
+/// Longest source-app id the giant sub-row names in full; longer ids
+/// would squeeze the click rule, so only the kind is shown for them.
+const SUBROW_APP_MAX_CHARS: usize = 18;
+const STRIP_ANIM: Duration = Duration::from_millis(420);
+const ANIM_OFFSET_PX: f32 = 6.0;
+const ANIM_MIN_OPACITY: f32 = 0.35;
 
 fn send(cx: &mut App, command: ClipboardCommand) {
     if let Some(s) = hub(cx).read(cx).clipboard_service.clone() {
@@ -420,6 +478,13 @@ struct Ui {
     chips_shown: Option<Filter>,
     /// The entry the keyboard is on, if any.
     selected: Option<u64>,
+    /// Strip and selection animation tracking: the entry the strip
+    /// spotlighted and the selection last seen, with the instants they
+    /// changed, so a retarget springs once instead of snapping.
+    anim_strip: Option<u64>,
+    anim_strip_since: Option<Instant>,
+    anim_sel: Option<Option<u64>>,
+    anim_sel_since: Option<Instant>,
     /// Entry ids in the order the panel draws them: the pinned rows, then
     /// the whole filtered history, pages included, so the arrows can walk
     /// past a page's end and take the list with them.
@@ -526,6 +591,10 @@ impl Ui {
         self.page_of.shrink_to_fit();
         self.pages = 0;
         self.wheel = 0.0;
+        self.anim_strip = None;
+        self.anim_strip_since = None;
+        self.anim_sel = None;
+        self.anim_sel_since = None;
         mandara_services::memory::request_trim();
     }
 
@@ -902,28 +971,114 @@ fn pager(ui: &Shared, pages: &[Range<usize>], page: usize, n: usize, palette: &M
         .into_any_element()
 }
 
-/// A section label with dynamic text (kinds, collection names).
-fn section_label(label: SharedString, palette: &MandaraPalette, trailing: Option<AnyElement>) -> AnyElement {
+/// A section label with dynamic text (kinds, collection names): the
+/// poster's mono eyebrow row.
+fn section_label(label: SharedString, mono: &SharedString, palette: &MandaraPalette, trailing: Option<AnyElement>) -> AnyElement {
     use crate::bidi::Bidi as _;
     div()
         .row()
         .items_center()
         .justify_between()
         .h(px(SECTION_H))
-        .child(div().min_w(px(0.0)).truncate().text_start().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(label))
+        .child(
+            div()
+                .min_w(px(0.0))
+                .truncate()
+                .text_start()
+                .font_family(mono.clone())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.on_surface_variant.hsla())
+                .child(label.to_uppercase()),
+        )
         .when_some(trailing, |el, t| el.child(t))
         .into_any_element()
+}
+
+/// A mono eyebrow with its figure at the right (the giant word's row).
+fn eyebrow_row(label: String, fig: &str, mono: &SharedString, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(EYEBROW_H_PX))
+        .flex_none()
+        .row()
+        .items_center()
+        .justify_between()
+        .child(
+            div()
+                .font_family(mono.clone())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.on_surface_variant.hsla())
+                .child(label.to_uppercase()),
+        )
+        .child(
+            div()
+                .font_family(mono.clone())
+                .font_features(crate::fonts::tabular_nums())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.on_surface.hsla())
+                .child(ltr_isolate(fig)),
+        )
+}
+
+/// The pastel tick under a giant word's halves.
+fn tick(color: Color) -> Div {
+    div().w(px(TICK_W_PX)).h(px(TICK_H_PX)).flex_none().rounded_full().bg(color.hsla())
+}
+
+/// A bare filled shape (the strip's decorative sunny), painted into its
+/// box without a glyph.
+fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+    div().relative().size(px(side)).flex_none().child(
+        canvas(
+            move |_, _, _| {},
+            move |b, _, window, _| {
+                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
+                    window.paint_path(path, fill.hsla());
+                }
+            },
+        )
+        .absolute()
+        .inset_0(),
+    )
+}
+
+/// The strip's statement pill: contrasting fill, one line naming the
+/// entry (truncated inside its slot when the line runs long).
+fn strip_pill(text: String, fill: Color, ink: Color) -> Div {
+    div()
+        .min_w(px(0.0))
+        .overflow_hidden()
+        .rounded_full()
+        .bg(fill.hsla())
+        .px(px(STRIP_PILL_PAD_X_PX))
+        .py(px(tokens::SM))
+        .child(div().min_w(px(0.0)).truncate().text_size(px(STRIP_PILL_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).child(text))
+}
+
+/// Cubic ease-out over `t` in 0..=1: fast at the start of a retarget,
+/// settled at the end.
+fn ease_out(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t)
 }
 
 /// One filter chip in the connected pill group: the active filter wears the
 /// primary tint, the others rest on a tonal container.
 fn chip(id: impl Into<gpui::ElementId>, marker: AnyElement, label: SharedString, count: usize, active: bool, palette: &MandaraPalette, on_click: impl Fn(&mut App) + 'static) -> gpui::Stateful<gpui::Div> {
+    // The active filter is the one filled primary chip; its hover lifts
+    // its own fill in OKLCH instead of swapping in another container.
     let (bg, ink) = if active {
-        (palette.primary.with_alpha(alpha(ACTIVE_CHIP_ALPHA, palette)), palette.on_surface)
+        (palette.primary, palette.on_primary)
     } else {
         (palette.surface_container_high, palette.on_surface_variant)
     };
-    let hover = if active { palette.primary.with_alpha(alpha(ACTIVE_CHIP_HOVER_ALPHA, palette)) } else { palette.surface_container };
+    let hover = if active {
+        palette.primary.with_lightness((palette.primary.lightness() + CHIP_HOVER_LIFT).min(1.0))
+    } else {
+        palette.surface_container
+    };
     div()
         .id(id)
         .h(px(CHIP_H_PX))
@@ -939,6 +1094,7 @@ fn chip(id: impl Into<gpui::ElementId>, marker: AnyElement, label: SharedString,
         .bg(bg.hsla())
         .text_color(ink.hsla())
         .hover(move |s| s.bg(hover.hsla()))
+        .active(|s| s.rounded(px(crate::style::radius(tokens::MD))))
         .child(marker)
         .child(label)
         .when(count > 0, |el| {
@@ -1071,32 +1227,16 @@ fn field_row(lead_icon: &'static str, field: &Entity<TextField>, trailing: Vec<A
         .into_any_element()
 }
 
-/// A tonal card: the shared card designs (corners, rim) over a flat palette
-/// fill, without a glass sheen.
-fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> gpui::Div {
-    use crate::components::surfaces::{CardSurface as _, Fill};
-    div().clipped_card_surface(crate::style::radius(radius), Fill(fill, None), rim(palette), palette)
-}
-
-/// The panel's header: the glyph seat in the panel's one strong tone, the
-/// title and supporting line, and the clear action at the end.
-fn panel_header(subtitle: SharedString, subtitle_icon: Option<&'static str>, trailing: Option<AnyElement>, palette: &MandaraPalette) -> gpui::Div {
+/// The panel's header: the arch badge on its pastel, the mono eyebrow
+/// and supporting line, and the clear action at the end.
+fn panel_header(subtitle: SharedString, subtitle_icon: Option<&'static str>, trailing: Option<AnyElement>, mono: &SharedString, palette: &MandaraPalette) -> gpui::Div {
+    let paused = subtitle_icon.is_some();
     div()
         .h(px(HEADER_H_PX))
         .row()
         .items_center()
         .gap(px(HEADER_GAP_PX))
-        .child(
-            div()
-                .size(px(HEADER_SEAT_PX))
-                .flex_none()
-                .rounded(px(crate::style::radius(SEAT_RADIUS_PX)))
-                .bg(palette.primary_container.hsla())
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(icon("clipboard", HEADER_GLYPH_PX, palette.primary)),
-        )
+        .child(shape_badge("clipboard", HEADER_BADGE_PX, BADGE_APP, HEADER_TURN, palette))
         .child(
             div()
                 .flex_1()
@@ -1105,7 +1245,16 @@ fn panel_header(subtitle: SharedString, subtitle_icon: Option<&'static str>, tra
                 .flex_col()
                 .gap(px(HEADER_TITLE_GAP_PX))
                 .text_start()
-                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("Clipboard")))
+                .child(
+                    div()
+                        .font_family(mono.clone())
+                        .text_size(px(text::CAPTION))
+                        .font_weight(FontWeight::BOLD)
+                        .whitespace_nowrap()
+                        .truncate()
+                        .text_color(palette.on_surface_variant.hsla())
+                        .child(t("Clipboard").to_uppercase()),
+                )
                 // A paused history says so with a glyph and the words, never
                 // the words alone.
                 .child(
@@ -1113,11 +1262,326 @@ fn panel_header(subtitle: SharedString, subtitle_icon: Option<&'static str>, tra
                         .row()
                         .items_center()
                         .gap(px(tokens::XS))
-                        .when_some(subtitle_icon, |el, glyph| el.child(icon(glyph, SUBTITLE_ICON_PX, palette.on_surface_variant)))
-                        .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(subtitle)),
+                        .when_some(subtitle_icon, |el, glyph| el.child(icon(glyph, SUBTITLE_ICON_PX, readable(palette.urgent_coral, palette))))
+                        .child(
+                            div()
+                                .min_w(px(0.0))
+                                .truncate()
+                                .text_size(px(text::BODY_S))
+                                .font_weight(if paused { FontWeight::SEMIBOLD } else { FontWeight::NORMAL })
+                                .text_color(if paused { readable(palette.urgent_coral, palette).hsla() } else { palette.on_surface_variant.hsla() })
+                                .child(subtitle),
+                        ),
                 ),
         )
         .when_some(trailing, |el, action| el.child(action))
+}
+
+/// The strip's right-hand figure for one entry: its size — lines,
+/// characters, files, dimensions, or a colour's other notation — with
+/// the unit word under it. `small` marks figures set at the small size.
+struct StripSide {
+    eyebrow: String,
+    big: String,
+    sub: String,
+    small: bool,
+}
+
+fn entry_chars(e: &ClipEntry) -> usize {
+    match &e.content {
+        ClipContent::Text { text } => text.chars().count(),
+        ClipContent::TextFile { chars, .. } => *chars,
+        _ => 0,
+    }
+}
+
+fn entry_lines(e: &ClipEntry) -> usize {
+    match &e.content {
+        ClipContent::Text { text } => text.lines().count().max(1),
+        ClipContent::TextFile { lines, .. } => (*lines).max(1),
+        _ => 1,
+    }
+}
+
+fn strip_side(e: &ClipEntry) -> StripSide {
+    match &e.class {
+        ClipClass::Code { .. } | ClipClass::Css => StripSide { eyebrow: t("In entry").into(), big: entry_lines(e).to_string(), sub: t("Lines").into(), small: false },
+        ClipClass::Color { notation, rgba } => {
+            // The other notation, as the row's meta line states it.
+            let hex = format!("#{:02x}{:02x}{:02x}", rgba[0], rgba[1], rgba[2]);
+            let (big, sub) = if notation == "hex" {
+                (format!("{} {} {}", rgba[0], rgba[1], rgba[2]), "RGB".to_string())
+            } else {
+                (hex, "HEX".to_string())
+            };
+            StripSide { eyebrow: notation.to_uppercase(), big, sub, small: true }
+        }
+        ClipClass::Image { width, height, .. } => {
+            let format = match &e.content {
+                ClipContent::Image { mime, .. } => mime.trim_start_matches("image/").to_uppercase(),
+                _ => String::new(),
+            };
+            if *width > 0 {
+                StripSide { eyebrow: t("Size").into(), big: format!("{width}×{height}"), sub: format, small: true }
+            } else {
+                StripSide { eyebrow: t("Size").into(), big: format, sub: t("Image").into(), small: false }
+            }
+        }
+        ClipClass::Files { count } => StripSide { eyebrow: t("In entry").into(), big: count.to_string(), sub: tr(kind_label(Kind::Files)), small: false },
+        _ => StripSide { eyebrow: t("In entry").into(), big: entry_chars(e).to_string(), sub: t("Chars").into(), small: false },
+    }
+}
+
+/// The strip pill's identity line for one entry: what it holds, in the
+/// shape its row already uses (a language, a host, a colour value, a
+/// first file). `title` is the row's cached title, for kinds whose
+/// identity is their text. A paused history names itself instead.
+fn strip_pill_text(e: &ClipEntry, paused: bool, title: Option<&str>) -> String {
+    if paused {
+        return t("History paused").to_string();
+    }
+    let kind_detail = |kind: &str, detail: &str| -> String {
+        if detail.is_empty() {
+            kind.to_string()
+        } else {
+            tf("{kind} · {detail}", &[("kind", &kind), ("detail", &detail)])
+        }
+    };
+    match &e.class {
+        ClipClass::Code { lang } => kind_detail(t("Code"), &lang_name(lang)),
+        ClipClass::Css => kind_detail(t("CSS"), &e.preview(24)),
+        ClipClass::Color { .. } => match &e.content {
+            ClipContent::Text { text } | ClipContent::TextFile { preview: text, .. } => text.trim().trim_end_matches(';').trim().to_string(),
+            _ => title.unwrap_or_default().to_string(),
+        },
+        ClipClass::Link { host } => host.clone(),
+        ClipClass::Image { screenshot, .. } => {
+            let format = match &e.content {
+                ClipContent::Image { mime, .. } => mime.trim_start_matches("image/").to_uppercase(),
+                _ => String::new(),
+            };
+            kind_detail(if *screenshot { t("Screenshot") } else { t("Image") }, &format)
+        }
+        ClipClass::Files { .. } => {
+            let paths: Vec<PathBuf> = match &e.content {
+                ClipContent::Files { .. } => e.file_paths(),
+                ClipContent::Text { text } | ClipContent::TextFile { preview: text, .. } => text.lines().map(str::trim).filter(|l| !l.is_empty()).map(mandara_services::clipboard::kind::uri_path).collect(),
+                _ => Vec::new(),
+            };
+            let first = paths.first().cloned().unwrap_or_default();
+            let name = first.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| first.display().to_string());
+            if paths.len() > 1 {
+                tf("{name} and {count} more", &[("name", &name), ("count", &(paths.len() - 1))])
+            } else {
+                name
+            }
+        }
+        _ => title.map(str::to_string).unwrap_or_else(|| e.preview(48)),
+    }
+}
+
+/// The primary strip: the spotlighted entry's age as the big figure, its
+/// identity in the dark pill, and its size figure at the right, over the
+/// primary fill with the shape bleeding off the top-right corner clear
+/// of the figure. Returns the element and its exact height; a long
+/// identity drops the pill under the figure (see [`STRIP_SIDE_EST_W`]).
+fn strip_el(target: &ClipEntry, eyebrow: String, pill_text: String, side: &StripSide, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
+    let fill = palette.primary;
+    let ink = palette.on_primary;
+    let on_tint = ink.with_alpha(STRIP_TINT_ALPHA);
+    let big = ago(target.copied_at);
+    let big_w = big.chars().count() as f32 * STRIP_BIG_PX * STRIP_BIG_CHAR_W;
+    let pill_w = pill_text.chars().count() as f32 * STRIP_PILL_TEXT_PX * STRIP_PILL_CHAR_W + STRIP_PILL_PAD_X_PX * 2.0;
+    let side_big_px = if side.small { STRIP_SIDE_SMALL_PX } else { STRIP_SIDE_BIG_PX };
+    let side_w = (side.big.chars().count() as f32 * side_big_px * STRIP_BIG_CHAR_W)
+        .max(side.eyebrow.chars().count() as f32 * STRIP_SIDE_SUB_PX * 0.6)
+        .max(side.sub.chars().count() as f32 * STRIP_SIDE_SUB_PX * 0.6)
+        .max(STRIP_SIDE_EST_W);
+    let inner_w = PANEL_W - PAD * 2.0 - STRIP_PAD_PX * 2.0;
+    let wrapped = big_w + tokens::MD + pill_w + side_w > inner_w;
+    let pill = strip_pill(pill_text, palette.on_primary, palette.primary);
+    let big_el = div()
+        .flex_none()
+        .font_family(UNBOUNDED)
+        .text_size(px(STRIP_BIG_PX))
+        .line_height(px(STRIP_BIG_ROW_H_PX))
+        .font_weight(FontWeight::BLACK)
+        .font_features(crate::fonts::tabular_nums())
+        .text_color(ink.hsla())
+        .child(ltr_isolate(&big));
+    let eyebrow_el = div()
+        .h(px(STRIP_EYEBROW_H_PX))
+        .flex_none()
+        .font_family(mono.clone())
+        .text_size(px(text::CAPTION))
+        .font_weight(FontWeight::BOLD)
+        .text_color(on_tint.hsla())
+        .whitespace_nowrap()
+        .truncate()
+        .child(eyebrow.to_uppercase());
+    let main_h = if wrapped { STRIP_MAIN_WRAPPED_H_PX } else { STRIP_MAIN_H_PX };
+    let (bigrow_children, pill_row): (Vec<AnyElement>, Option<AnyElement>) = if wrapped {
+        (
+            vec![big_el.into_any_element()],
+            Some(
+                div()
+                    .mt(px(STRIP_PILL_GAP_PX))
+                    .h(px(STRIP_PILL_ROW_H_PX))
+                    .flex_none()
+                    .row()
+                    .items_center()
+                    .child(div().flex_1().min_w(px(0.0)).flex().child(pill))
+                    .into_any_element(),
+            ),
+        )
+    } else {
+        (vec![big_el.into_any_element(), div().flex_1().min_w(px(0.0)).flex().child(pill).into_any_element()], None)
+    };
+    let mut main_children: Vec<AnyElement> = vec![
+        eyebrow_el.into_any_element(),
+        div()
+            .mt(px(tokens::XS))
+            .h(px(STRIP_BIG_ROW_H_PX))
+            .flex_none()
+            .row()
+            .items_center()
+            .gap(px(tokens::MD))
+            .children(bigrow_children)
+            .into_any_element(),
+    ];
+    if let Some(row) = pill_row {
+        main_children.push(row);
+    }
+    let main = div().flex_1().min_w(px(0.0)).h(px(main_h)).flex().flex_col().children(main_children);
+    let side_h = STRIP_EYEBROW_H_PX + tokens::XS + side_big_px + STRIP_SIDE_SUB_PX;
+    let side_el = div()
+        .flex_none()
+        .flex()
+        .flex_col()
+        .items_end()
+        .child(
+            div()
+                .h(px(STRIP_EYEBROW_H_PX))
+                .flex_none()
+                .font_family(mono.clone())
+                .text_size(px(STRIP_SIDE_SUB_PX))
+                .font_weight(FontWeight::BOLD)
+                .text_color(on_tint.hsla())
+                .whitespace_nowrap()
+                .child(side.eyebrow.to_uppercase()),
+        )
+        .child(
+            div()
+                .mt(px(tokens::XS))
+                .flex_none()
+                .font_family(UNBOUNDED)
+                .text_size(px(side_big_px))
+                .line_height(px(side_big_px))
+                .font_weight(FontWeight::BLACK)
+                .font_features(crate::fonts::tabular_nums())
+                .text_color(ink.hsla())
+                .child(ltr_isolate(&side.big)),
+        )
+        .child(
+            div()
+                .mt(px(tokens::XS))
+                .flex_none()
+                .font_family(mono.clone())
+                .text_size(px(STRIP_SIDE_SUB_PX))
+                .font_weight(FontWeight::BOLD)
+                .text_color(on_tint.hsla())
+                .whitespace_nowrap()
+                .child(side.sub.to_uppercase()),
+        );
+    let strip_h = STRIP_PAD_PX * 2.0 + main_h.max(side_h);
+    let el = div()
+        .relative()
+        .overflow_hidden()
+        .h(px(strip_h))
+        .flex_none()
+        .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
+        .bg(fill.hsla())
+        .child(
+            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+                .absolute()
+                .right(px(-STRIP_SUNNY_BLEED_PX))
+                .top(px(-STRIP_SUNNY_BLEED_PX)),
+        )
+        .child(div().relative().h_full().p(px(STRIP_PAD_PX)).row().items_center().child(main).child(side_el));
+    (el.into_any_element(), strip_h)
+}
+
+/// The giant word: what is showing → how many, sized to the panel, with
+/// the click rule (or the paused consequence) in the sub-row against the
+/// spotlighted entry's kind and source app. Returns the element and its
+/// exact height.
+fn giant_block(word: String, right: String, fig: String, sub_left: String, sub_right: Option<String>, paused: bool, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
+    let chars = word.chars().count() + right.chars().count() + 4;
+    let inner_w = PANEL_W - PAD * 2.0;
+    let size_px = (inner_w / (GIANT_CHAR_W * chars as f32)).clamp(GIANT_MIN_PX, GIANT_MAX_PX);
+    let giant_h = size_px * GIANT_LEADING;
+    let accent = readable(palette.primary, palette);
+    let tick_color = if paused { readable(palette.urgent_coral, palette) } else { accent };
+    // A long word (a collection name) truncates inside its flex share;
+    // an ordinary one hugs its text so the arrow stays beside it.
+    let long = chars as f32 * GIANT_MIN_PX * GIANT_CHAR_W > inner_w;
+    let word_el = if long {
+        div().flex_1().min_w(px(0.0)).truncate().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(word)
+    } else {
+        div().flex_none().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(word)
+    };
+    let el = div()
+        .flex()
+        .flex_col()
+        .child(eyebrow_row(t("Showing").into(), &fig, mono, palette))
+        .child(
+            div()
+                .mt(px(GIANT_EYEBROW_GAP_PX))
+                .h(px(giant_h))
+                .flex_none()
+                .row()
+                .items_center()
+                .gap(px(tokens::SM))
+                .font_family(UNBOUNDED)
+                .text_size(px(size_px))
+                .line_height(px(giant_h))
+                .font_weight(FontWeight::BLACK)
+                .child(word_el)
+                .child(div().flex_none().text_color(accent.hsla()).child("→"))
+                .child(div().flex_none().whitespace_nowrap().text_color(accent.hsla()).child(ltr_isolate(&right))),
+        )
+        .child(
+            div()
+                .mt(px(SUBROW_GAP_PX))
+                .h(px(SUBROW_H_PX))
+                .flex_none()
+                .row()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::SM))
+                        .child(tick(tick_color))
+                        .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(sub_left)),
+                )
+                .when_some(sub_right, |el, right| {
+                    el.child(
+                        div()
+                            .flex_none()
+                            .font_family(mono.clone())
+                            .text_size(px(text::CAPTION))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(palette.on_surface_variant.hsla())
+                            .child(right),
+                    )
+                }),
+        );
+    let hgt = EYEBROW_H_PX + GIANT_EYEBROW_GAP_PX + giant_h + SUBROW_GAP_PX + SUBROW_H_PX;
+    (el.into_any_element(), hgt)
 }
 
 /// Creates or renames a collection from the name field's text.
@@ -1297,16 +1761,15 @@ impl View {
             })
             .into_any_element()
         });
-        // A count is a number with a unit: kept left to right in RTL.
-        let count = ltr_isolate(&n.to_string());
+        // The count and the click rule moved: the giant word carries the
+        // count, its sub-row the rule. The header only says how the
+        // history is kept.
         let subtitle: SharedString = if !look.recording {
             t("History paused").into()
         } else if n == 0 {
             t("History is empty").into()
-        } else if look.click_pastes {
-            tf("{n} items · right-click copies", &[("n", &count)]).into()
         } else {
-            tf("{n} items · right-click pastes", &[("n", &count)]).into()
+            t("Sorted by kind · newest first").into()
         };
 
         // Search, chips, naming.
@@ -1353,6 +1816,113 @@ impl View {
         } else {
             None
         };
+        // The strip's subject: the keyboard's row when there is one,
+        // else the newest copy on screen — what is on the clipboard
+        // right now. A retarget (or a selection change) springs once:
+        // record the change here and repaint when it settles.
+        let selected_now = ui.borrow().selected;
+        let target_id = selected_now
+            .or(hero)
+            .or_else(|| page_rows.first().map(|e| e.id))
+            .or_else(|| listing.pinned.first().map(|e| e.id));
+        let target = target_id.and_then(|id| entries.iter().find(|e| e.id == id));
+        let reduced = cx.reduce_motion() || crate::state::config(cx).read(cx).get().motion.reduced(mandara_core::spring::system_reduced_motion());
+        let anim_changed = {
+            let mut u = ui.borrow_mut();
+            let changed_strip = u.anim_strip != target_id;
+            if changed_strip {
+                u.anim_strip = target_id;
+                u.anim_strip_since = Some(Instant::now());
+            }
+            let changed_sel = u.anim_sel != Some(selected_now);
+            if changed_sel {
+                u.anim_sel = Some(selected_now);
+                u.anim_sel_since = Some(Instant::now());
+            }
+            changed_strip || changed_sel
+        };
+        if anim_changed && !reduced {
+            let views = ui.borrow().views.clone();
+            cx.spawn(async move |cx| {
+                cx.background_executor().timer(STRIP_ANIM).await;
+                views.notify_async(cx);
+            })
+            .detach();
+        }
+        let anim_progress = |since: Option<Instant>| -> f32 {
+            if reduced {
+                return 1.0;
+            }
+            match since {
+                Some(t) => ease_out(t.elapsed().as_secs_f32() / STRIP_ANIM.as_secs_f32()),
+                None => 1.0,
+            }
+        };
+        let sel_progress = anim_progress(ui.borrow().anim_sel_since);
+        let strip_progress = anim_progress(ui.borrow().anim_strip_since);
+
+        // The giant word: the filter (or the search) → how many match,
+        // with the page range over the main list as the eyebrow figure.
+        let searching = !query.trim().is_empty();
+        let pinned_total = entries.iter().filter(|e| e.pinned).count();
+        let (giant_word, giant_right): (SharedString, String) = if searching {
+            (t("Found").into(), (listing.pinned.len() + listing.main.len()).to_string())
+        } else {
+            match filter {
+                Filter::All => (t("History").into(), n.to_string()),
+                Filter::Pinned => (t("Pinned").into(), pinned_total.to_string()),
+                Filter::Kind(k) => (tr(kind_label(k)).into(), entries.iter().filter(|e| e.class.kind() == k).count().to_string()),
+                Filter::Collection(id) => {
+                    let c = collections.iter().find(|c| c.id == id);
+                    (c.map(|c| c.name.clone().into()).unwrap_or_default(), entries.iter().filter(|e| e.collections.contains(&id)).count().to_string())
+                }
+            }
+        };
+        let range = pages.get(page).cloned().unwrap_or(0..0);
+        let giant_fig = if listing.main.is_empty() {
+            format!("0 / {}", if searching { n } else { listing.main.len() })
+        } else {
+            format!("{}–{} / {}", range.start + 1, range.end, listing.main.len())
+        };
+        let sub_left: SharedString = if !look.recording {
+            t("Recording is off · the clipboard is unchanged").into()
+        } else if look.click_pastes {
+            t("Click pastes · right-click copies").into()
+        } else {
+            t("Click copies · right-click pastes").into()
+        };
+        let sub_right: Option<String> = target.map(|e| {
+            let kind = tr(kind_label(e.class.kind())).to_uppercase();
+            if e.app_id.is_empty() || e.app_id.chars().count() > SUBROW_APP_MAX_CHARS {
+                kind
+            } else {
+                format!("{kind} · {}", e.app_id.to_uppercase())
+            }
+        });
+        let (giant_el, giant_h) = giant_block(giant_word.to_string(), giant_right, giant_fig, sub_left.to_string(), sub_right, !look.recording, palette, &mono);
+        let (strip_shown, strip_h) = match target {
+            Some(e) => {
+                let eyebrow = if selected_now == Some(e.id) {
+                    t("Selected").to_string()
+                } else if hero == Some(e.id) {
+                    t("Newest").to_string()
+                } else {
+                    tr(kind_label(e.class.kind())).to_string()
+                };
+                let title = ui.borrow().rows.get(&e.id).map(|r| r.title.to_string());
+                let side = strip_side(e);
+                let (el, h) = strip_el(e, eyebrow, strip_pill_text(e, !look.recording, title.as_deref()), &side, palette, &mono);
+                // Retarget spring: the strip travels and fades in from
+                // the previous subject instead of snapping.
+                let el = if strip_progress < 1.0 {
+                    div().relative().top(px((1.0 - strip_progress) * ANIM_OFFSET_PX)).opacity(ANIM_MIN_OPACITY + (1.0 - ANIM_MIN_OPACITY) * strip_progress).child(el).into_any_element()
+                } else {
+                    el
+                };
+                (Some(el), h)
+            }
+            None => (None, 0.0),
+        };
         let row_with_picker = |e: &ClipEntry, index: usize, u: &Ui| -> AnyElement {
             let rcx = RowCx {
                 index,
@@ -1363,7 +1933,7 @@ impl View {
                 can_edit: look.can_edit,
                 picking: picker == Some(e.id),
                 selected: u.selected == Some(e.id),
-                hero: hero == Some(e.id),
+                sel_progress,
             };
             let row = entry_row(e, &rcx, palette, Actions::new(ui, e, look.click_pastes));
             if picker != Some(e.id) {
@@ -1380,7 +1950,7 @@ impl View {
             if rows.is_empty() {
                 0.0
             } else {
-                SECTION_H + LIST_GAP + GROUP_PAD_PX * 2.0 + rows.iter().map(|e| row_h(e, look.preview_lines) + picker_h(e)).sum::<f32>() + GROUP_GAP_PX * rows.len().saturating_sub(1) as f32
+                SECTION_H + LIST_GAP + rows.iter().map(|e| row_h(e, look.preview_lines) + picker_h(e)).sum::<f32>() + LIST_GAP * rows.len().saturating_sub(1) as f32
             }
         };
         let empty = listing.pinned.is_empty() && page_rows.is_empty();
@@ -1389,8 +1959,8 @@ impl View {
         } else {
             block_h(&listing.pinned) + block_h(page_rows) + if listing.pinned.is_empty() || page_rows.is_empty() { 0.0 } else { GAP - LIST_GAP }
         };
-        let controls_h = FIELD_H + CONTROL_GAP + CHIPS_H + CONTROL_GAP + SECTION_H + if naming.is_some() { CONTROL_GAP + FIELD_H } else { 0.0 };
-        self.size_cell.set(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H_PX + GAP + controls_h + GAP + list_h)));
+        let controls_h = FIELD_H + if strip_shown.is_some() { CONTROL_GAP + strip_h } else { 0.0 } + CONTROL_GAP + CHIPS_H + if naming.is_some() { CONTROL_GAP + FIELD_H } else { 0.0 };
+        self.size_cell.set(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H_PX + GAP + giant_h + GAP + controls_h + GAP + list_h + GAP + SECTION_H)));
 
         let body = if empty {
             let (title, hint) = match (n, filter, query.trim().is_empty(), spilled_pending) {
@@ -1402,13 +1972,12 @@ impl View {
             empty_state("clipboard", title, hint, EMPTY_H, palette).into_any_element()
         } else {
             let u = ui.borrow();
-            // Related rows sit in one tonal card, a hair apart.
+            // Separated pill rows, one per entry, a gap apart.
             let group = |rows: &[&ClipEntry], start: usize| -> AnyElement {
-                tonal_card(palette.surface_container_low, GROUP_RADIUS_PX, palette)
-                    .p(px(GROUP_PAD_PX))
+                div()
                     .flex()
                     .flex_col()
-                    .gap(px(GROUP_GAP_PX))
+                    .gap(px(LIST_GAP))
                     .children(rows.iter().enumerate().map(|(i, e)| row_with_picker(e, start + i, &u)))
                     .into_any_element()
             };
@@ -1419,13 +1988,12 @@ impl View {
                         .flex()
                         .flex_col()
                         .gap(px(LIST_GAP))
-                        .child(section_label(t("PINNED").into(), palette, None))
+                        .child(section_label(t("PINNED").into(), &mono, palette, None))
                         .child(group(&listing.pinned, 0)),
                 );
             }
             if !page_rows.is_empty() {
                 let at = listing.pinned.len();
-                let paged = (pages.len() > 1).then(|| pager(ui, pages, page, listing.main.len(), palette));
                 let label: SharedString = match filter {
                     Filter::All => t("RECENT").into(),
                     Filter::Pinned => t("PINNED").into(),
@@ -1433,8 +2001,8 @@ impl View {
                     Filter::Collection(id) => collections.iter().find(|c| c.id == id).map(|c| c.name.to_uppercase()).unwrap_or_default().into(),
                 };
                 let trailing = match filter {
-                    Filter::Collection(id) => Some(self.collection_actions(id, collections, paged, palette)),
-                    _ => paged,
+                    Filter::Collection(id) => Some(self.collection_actions(id, collections, palette)),
+                    _ => None,
                 };
                 col = col.child(
                     div()
@@ -1442,27 +2010,42 @@ impl View {
                         .flex_col()
                         .gap(px(LIST_GAP))
                         .when(!listing.pinned.is_empty(), |el| el.pt(px(GAP - LIST_GAP)))
-                        .child(section_label(label, palette, trailing))
+                        .child(section_label(label, &mono, palette, trailing))
                         .child(group(page_rows, at)),
                 );
             }
             col.into_any_element()
         };
-        let hint = div()
+        // The footer: the keyboard hint at the left, the pager opposite.
+        let footer = div()
             .h(px(SECTION_H))
             .row()
             .items_center()
+            .justify_between()
             .gap(px(tokens::SM))
-            .child(icon("keyboard", HINT_ICON_PX, palette.on_surface_variant))
             .child(
                 div()
+                    .flex_1()
                     .min_w(px(0.0))
-                    .truncate()
-                    .text_size(px(text::LABEL))
-                    .text_color(palette.on_surface_variant.hsla())
-                    .child(crate::bidi::paragraph(t("Tab: results · ↑↓: select · Enter: paste"))),
-            );
-        let mut controls = div().flex().flex_col().gap(px(CONTROL_GAP)).child(search).child(chips).child(hint);
+                    .row()
+                    .items_center()
+                    .gap(px(tokens::SM))
+                    .child(icon("keyboard", HINT_ICON_PX, palette.on_surface_variant))
+                    .child(
+                        div()
+                            .min_w(px(0.0))
+                            .truncate()
+                            .text_size(px(text::LABEL))
+                            .text_color(palette.on_surface_variant.hsla())
+                            .child(crate::bidi::paragraph(t("Tab: results · ↑↓: select · Enter: paste"))),
+                    ),
+            )
+            .when(pages.len() > 1, |el| el.child(pager(ui, pages, page, listing.main.len(), palette)));
+        let mut controls = div().flex().flex_col().gap(px(CONTROL_GAP)).child(search);
+        if let Some(strip) = strip_shown {
+            controls = controls.child(strip);
+        }
+        controls = controls.child(chips);
         if let Some(row) = naming_row {
             controls = controls.child(row);
         }
@@ -1513,16 +2096,20 @@ impl View {
                 }
             })
             // Nothing shrinks when the panel is taller than the screen.
-            .child(div().flex_none().child(reveal(&self.p, 0, panel_header(subtitle, (!look.recording).then_some("pause"), clear, palette))))
+            .child(div().flex_none().child(reveal(&self.p, 0, panel_header(subtitle, (!look.recording).then_some("pause"), clear, &mono, palette))))
             .child(div().flex_none().h(px(GAP)))
-            .child(div().flex_none().child(reveal(&self.p, 1, controls)))
+            .child(div().flex_none().child(reveal(&self.p, 1, giant_el)))
             .child(div().flex_none().h(px(GAP)))
-            .child(div().flex_none().child(reveal(&self.p, 2, body)))
+            .child(div().flex_none().child(reveal(&self.p, 2, controls)))
+            .child(div().flex_none().h(px(GAP)))
+            .child(div().flex_none().child(reveal(&self.p, 3, body)))
+            .child(div().flex_none().h(px(GAP)))
+            .child(div().flex_none().child(footer))
             .into_any_element()
     }
 
-    /// Rename / delete buttons for the collection on screen, then the pager.
-    fn collection_actions(&self, id: u32, collections: &[ClipCollection], pager: Option<AnyElement>, palette: &MandaraPalette) -> AnyElement {
+    /// Rename / delete buttons for the collection on screen.
+    fn collection_actions(&self, id: u32, collections: &[ClipCollection], palette: &MandaraPalette) -> AnyElement {
         let name = collections.iter().find(|c| c.id == id).map(|c| c.name.clone()).unwrap_or_default();
         let armed = self.ui.borrow().confirm_delete.is_some_and(|(c, until)| c == id && Instant::now() < until);
         let (ui_r, field) = (self.ui.clone(), self.name.clone());
@@ -1563,7 +2150,6 @@ impl View {
                         }
                     }),
             )
-            .children(pager)
             .into_any_element()
     }
 }
@@ -1952,7 +2538,12 @@ mod tests {
     #[test]
     fn pages_fill_by_count_and_height() {
         assert_eq!((paginate(&[]).len(), paginate(&[]).first().cloned()), (1, Some(0..0)));
-        assert_eq!(paginate(&[rows::TEXT_H; PAGE + 1]), [0..PAGE, PAGE..PAGE + 1]);
+        // Text rows fill by height first (the poster's blocks come off
+        // the budget), then by count.
+        let per_page = ((PAGE_BUDGET_H / rows::TEXT_H) as usize).min(PAGE);
+        let pages = paginate(&[rows::TEXT_H; PAGE + 1]);
+        assert_eq!(pages[0], 0..per_page);
+        assert_eq!(pages.iter().map(|r| r.end - r.start).sum::<usize>(), PAGE + 1);
         // Tall rows make shorter pages; a row taller than the budget still
         // gets a page of its own.
         let tall = PAGE_BUDGET_H / 2.0 + 1.0;
@@ -1963,15 +2554,17 @@ mod tests {
     /// One layout drives preview retention and keyboard selection as pages change.
     #[test]
     fn visible_rows_reuse_the_layout_for_previews_and_selection() {
+        // One full page of text rows (height-bound) plus one more.
+        let per_page = ((PAGE_BUDGET_H / rows::TEXT_H) as usize).min(PAGE);
         let mut entries = vec![entry(1, "pinned")];
         entries[0].pinned = true;
-        entries.extend((0..PAGE + 1).map(|i| entry(i as u64 + 2, "plain text")));
+        entries.extend((0..per_page + 1).map(|i| entry(i as u64 + 2, "plain text")));
         let entries = Arc::new(entries);
         let ui = Shared::default();
         let look = Look::of(&ClipboardConfig::default());
         let first = layout(&ui, &entries, &[], &look, "");
         let visible = first.shown().map(|entry| entry.id).collect::<Vec<_>>();
-        assert_eq!(visible.len(), PAGE + 1);
+        assert_eq!(visible.len(), per_page + 1);
         assert!(sync_cache(&ui, &entries, first.shown(), look.preview_lines, |_| {}).is_empty());
         ui.borrow_mut().reconcile_selection(&first);
         assert!(visible.iter().all(|id| ui.borrow().rows.contains_key(id)));
@@ -1981,7 +2574,7 @@ mod tests {
         let next = layout(&ui, &entries, &[], &look, "");
         let page = next.page_rows();
         assert_eq!(page.len(), 1);
-        assert!(std::ptr::eq(page.as_ptr(), next.listing.main[PAGE..].as_ptr()));
+        assert!(std::ptr::eq(page.as_ptr(), next.listing.main[per_page..].as_ptr()));
         assert!(sync_cache(&ui, &entries, next.shown(), look.preview_lines, |_| {}).is_empty());
         ui.borrow_mut().reconcile_selection(&next);
         assert!(ui.borrow().selected.is_none(), "a hidden row cannot be activated");
@@ -2100,6 +2693,65 @@ mod tests {
         assert_eq!(cache.main, [0]);
         assert_eq!(Arc::strong_count(&entries), 1, "the search key does not retain history");
         eprintln!("clipboard: SearchCache={} B, row Actions={} B", size_of::<SearchCache>(), size_of::<Actions>());
+    }
+
+    #[test]
+    fn strip_figures_name_the_entry_and_its_size() {
+        let code = entry(1, "fn main() {\n    println!(\"hi\");\n}");
+        let side = strip_side(&code);
+        assert_eq!((side.big.as_str(), side.sub.as_str()), ("3", "Lines"));
+        assert!(!side.small);
+        assert!(strip_pill_text(&code, false, None).contains("Rust"), "{}", strip_pill_text(&code, false, None));
+        assert_eq!(strip_pill_text(&code, true, None), t("History paused"));
+
+        let colour = entry(2, "#cba6f7");
+        let side = strip_side(&colour);
+        assert_eq!((side.eyebrow.as_str(), side.big.as_str(), side.sub.as_str()), ("HEX", "203 166 247", "RGB"));
+        assert!(side.small);
+        assert_eq!(strip_pill_text(&colour, false, None), "#cba6f7");
+
+        let link = entry(3, "https://github.com/theHamdiz/mandara");
+        assert_eq!(strip_side(&link).big, "36");
+        assert_eq!(strip_pill_text(&link, false, None), "github.com");
+
+        let text = entry(4, "hello there");
+        assert_eq!((strip_side(&text).big.as_str(), strip_side(&text).sub.as_str()), ("11", "Chars"));
+        assert_eq!(strip_pill_text(&text, false, Some("hello there")), "hello there");
+
+        let image = ClipEntry {
+            id: 5,
+            content: ClipContent::Image { path: PathBuf::from("/tmp/shot.png"), mime: "image/png".into() },
+            copied_at: 0,
+            pinned: false,
+            app_id: String::new(),
+            class: ClipClass::Image { width: 1920, height: 1080, screenshot: true },
+            collections: Vec::new(),
+        };
+        let side = strip_side(&image);
+        assert_eq!((side.big.as_str(), side.sub.as_str()), ("1920×1080", "PNG"));
+        assert!(side.small);
+        assert_eq!(strip_pill_text(&image, false, None), "Screenshot · PNG");
+
+        let files = ClipEntry {
+            id: 6,
+            content: ClipContent::Files { uris: vec!["file:///srv/demo/harbour.png".into(), "file:///srv/demo/notes.md".into()] },
+            copied_at: 0,
+            pinned: false,
+            app_id: String::new(),
+            class: ClipClass::Files { count: 2 },
+            collections: Vec::new(),
+        };
+        assert_eq!(strip_side(&files).big, "2");
+        assert_eq!(strip_pill_text(&files, false, None), "harbour.png and 1 more");
+    }
+
+    #[test]
+    fn ease_out_settles_at_its_ends() {
+        assert_eq!(ease_out(0.0), 0.0);
+        assert_eq!(ease_out(1.0), 1.0);
+        assert!(ease_out(0.5) > 0.5, "fast at the start");
+        assert_eq!(ease_out(-1.0), 0.0);
+        assert_eq!(ease_out(2.0), 1.0);
     }
 
     #[test]

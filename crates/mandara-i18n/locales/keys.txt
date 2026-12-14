@@ -1204,6 +1204,7 @@ Charger unplugged
 Charging
 Charging rate
 Charging — critical action cancelled
+Chars
 Chassis
 Chat
 Chat with local AI servers, with Ollama model and memory controls
@@ -1360,10 +1361,12 @@ Click again to delete this VPN
 Click again to reset
 Click an entry of the loaded tray menu by id
 Click anywhere to capture the whole screen · Ctrl+C copy · {enter}
+Click copies · right-click pastes
 Click only while the dock is on
 Click opens the app
 Click or drag
 Click or scroll to set them
+Click pastes · right-click copies
 Click the Stash bar item, or the shelf's icon in the tray, to bring them back
 Click the bin again to remove this account
 Click through empty space
@@ -3191,6 +3194,7 @@ Improved
 In Mandara
 In Mandara: progress in the panel and Mandara's password dialog. In a terminal: the update command opens there
 In a terminal
+In entry
 In logical pixels; apps and the compositor scale it on HiDPI screens
 In result
 In the bar
@@ -5646,6 +5650,7 @@ Recording
 Recording failed
 Recording files
 Recording indicator
+Recording is off · the clipboard is unchanged
 Recording saved
 Recording sound
 Recording video
@@ -6490,6 +6495,7 @@ Show the value
 Show the volume display
 Show video wallpapers as a still image: no decoding, no extra power
 Show your system as a poster window you can capture and share
+Showing
 Showing and hiding
 Showing the {shown} most-starred of {total} plugins. Search to narrow it down.
 Shown
@@ -6648,6 +6654,7 @@ Sort by
 Sort by hot, new, top or rising
 Sort posts by
 Sort tasks
+Sorted by kind · newest first
 Sound
 Sound isn't available
 Sound output
@@ -9402,6 +9409,7 @@ your default
 {kind} · 1 line
 {kind} · charging
 {kind} · {chars} chars
+{kind} · {detail}
 {kind} · {lines} lines
 {language} · follows your desktop
 {layout}: choose a variant
@@ -9456,8 +9464,6 @@ your default
 {n} finished
 {n} found
 {n} items
-{n} items · right-click copies
-{n} items · right-click pastes
 {n} lines
 {n} min
 {n} need attention

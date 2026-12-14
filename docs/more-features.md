@@ -85,6 +85,12 @@ them or the app you copied from) and files copied in a file manager (icon,
 name and folder; pasting them back works in file managers too). Short
 all-digit hex like `#123` stays text, since it's usually an issue number.
 
+The panel is a poster. One giant word names what is showing (`Code → 7`),
+and a primary strip spotlights the newest copy — what is on your clipboard
+right now — with its age, what it holds and how big it is. Pressing Arrow
+Up or Down springs the strip to the row the keyboard is on, which fills
+primary as it settles.
+
 Chips filter by kind, pins or a collection, and the search box matches text,
 kinds, languages, sites, apps and collection names. Collections are your own
 groups. The folder button on an entry adds it to one (or makes a new one). A

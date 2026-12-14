@@ -6,7 +6,7 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, give the session menu a Poster style of separated pill buttons in Fetch's poster language, redesign the Translator panel as a Fetch-style poster with its languages in one giant hero line and a springing picker sheet, redesign the CI status panel as a poster with a page per repository and a page per run showing its jobs and steps (and keep its last check on disk so reopening it is instant), redesign the Clock panel as a poster with the selected day as one giant word and the ticking time and what's next on a primary strip, redesign the notification popups as posters with an app masthead and a coral strip for critical ones, connect Google and CalDAV calendar accounts in Studio → Date, time & location so their events sit beside your subscriptions, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, desktop clocks freezing while a minimized window sat on the workspace or seconds clocks standing still until the next minute when no wallpaper picture was loaded, Arabic font syncing, night light staying warm after sleep until toggled off, on and off again, Stash reliability, Clipboard memory usage and click-paste, VPN switches crashing the shell, dock clicks bouncing between two windows, systemd-homed users missing from the login and lock screens, and GTK 3 apps ignoring Mandara's colours.
+Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, give the session menu a Poster style of separated pill buttons in Fetch's poster language, redesign the Translator panel as a Fetch-style poster with its languages in one giant hero line and a springing picker sheet, redesign the CI status panel as a poster with a page per repository and a page per run showing its jobs and steps (and keep its last check on disk so reopening it is instant), redesign the Clock panel as a poster with the selected day as one giant word and the ticking time and what's next on a primary strip, redesign the notification popups as posters with an app masthead and a coral strip for critical ones, redesign the Clipboard panel as a poster with the newest copy on a primary strip, connect Google and CalDAV calendar accounts in Studio → Date, time & location so their events sit beside your subscriptions, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, desktop clocks freezing while a minimized window sat on the workspace or seconds clocks standing still until the next minute when no wallpaper picture was loaded, Arabic font syncing, night light staying warm after sleep until toggled off, on and off again, Stash reliability, Clipboard memory usage and click-paste, VPN switches crashing the shell, dock clicks bouncing between two windows, systemd-homed users missing from the login and lock screens, and GTK 3 apps ignoring Mandara's colours.
 
 ### New
 
@@ -38,6 +38,13 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   applies in the joined-to-the-bar drawer and ink-bubble styles too;
   the notification center keeps its cards, and every popup setting —
   width, scale, timeouts, compact, privacy — works as before.
+- **The Clipboard panel is a poster.** At poster width, the newest
+  copy — what is on your clipboard right now — sits on a primary strip
+  with its age, what it holds and how big it is, and pressing ↑↓ springs
+  the strip to the row the keyboard is on. One giant word names what is
+  showing and how many entries match (`Code → 7`), entries are separated
+  pill rows with a shape badge per kind, and search, filter chips,
+  collections, the collection picker and paging all work as before.
 - **Calendar accounts: Google, CalDAV and local folders.** Studio →
   Date, time & location gains account management above the calendar
   settings. Google connects through your browser (read-only; sign-in
