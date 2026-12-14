@@ -28,7 +28,7 @@ const TOKEN_TTL: Duration = Duration::from_secs(600);
 const MAX_NAME_LEN: usize = 100;
 
 /// Where the request's credentials came from (never the token itself).
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum AuthSource {
     GhCli,
@@ -88,7 +88,7 @@ pub fn auth(use_gh: bool) -> Auth {
 }
 
 /// Where a run is.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Phase {
     /// Queued, waiting or in progress.
@@ -100,7 +100,7 @@ pub enum Phase {
 }
 
 /// One workflow run.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Run {
     pub id: u64,
     pub workflow: String,
@@ -130,6 +130,66 @@ impl Run {
 
     pub fn finished(&self) -> bool {
         self.phase != Phase::Running
+    }
+}
+
+/// One step of a job, in the order it ran.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Step {
+    pub name: String,
+    pub number: u64,
+    pub phase: Phase,
+    /// Unix seconds; 0 until the step starts.
+    pub started_at: i64,
+    /// Unix seconds; 0 until the step ends.
+    pub completed_at: i64,
+}
+
+impl Step {
+    /// Seconds it took (finished) or has taken so far (running, at `now`).
+    pub fn duration(&self, now: i64) -> i64 {
+        if self.started_at == 0 {
+            return 0;
+        }
+        let end = if self.phase == Phase::Running { now } else { self.completed_at };
+        (end - self.started_at).max(0)
+    }
+}
+
+/// One job of a run (each matrix variant is its own job), with its steps.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Job {
+    pub name: String,
+    pub phase: Phase,
+    /// GitHub's `status` (`queued`, `in_progress`, `completed`, …).
+    pub status: String,
+    /// GitHub's `conclusion` once completed.
+    pub conclusion: Option<String>,
+    pub html_url: String,
+    /// Unix seconds; 0 until the job starts.
+    pub started_at: i64,
+    /// Unix seconds; 0 until the job ends.
+    pub completed_at: i64,
+    pub steps: Vec<Step>,
+}
+
+impl Job {
+    /// Seconds it took (finished) or has taken so far (running, at `now`).
+    pub fn duration(&self, now: i64) -> i64 {
+        if self.started_at == 0 {
+            return 0;
+        }
+        let end = if self.phase == Phase::Running { now } else { self.completed_at };
+        (end - self.started_at).max(0)
+    }
+
+    pub fn finished(&self) -> bool {
+        self.phase != Phase::Running
+    }
+
+    /// `(done, total)` steps: done is passed or failed, total is every step.
+    pub fn steps_done(&self) -> (usize, usize) {
+        (self.steps.iter().filter(|s| s.phase != Phase::Running && s.started_at != 0).count(), self.steps.len())
     }
 }
 
@@ -224,6 +284,84 @@ pub fn parse_runs(json: &str) -> Result<Vec<Run>, String> {
     Ok(runs)
 }
 
+#[derive(Deserialize)]
+struct RawJobs {
+    #[serde(default)]
+    jobs: Vec<RawJob>,
+}
+
+#[derive(Deserialize)]
+struct RawJob {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
+    conclusion: Option<String>,
+    #[serde(default)]
+    html_url: String,
+    #[serde(default)]
+    started_at: Option<String>,
+    #[serde(default)]
+    completed_at: Option<String>,
+    #[serde(default)]
+    steps: Vec<RawStep>,
+}
+
+#[derive(Deserialize)]
+struct RawStep {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    number: u64,
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
+    conclusion: Option<String>,
+    #[serde(default)]
+    started_at: Option<String>,
+    #[serde(default)]
+    completed_at: Option<String>,
+}
+
+/// Maps one run's jobs JSON to jobs, in the order GitHub lists them (steps
+/// in the order they ran).
+pub fn parse_jobs(json: &str) -> Result<Vec<Job>, String> {
+    let raw: RawJobs = serde_json::from_str(json).map_err(|e| tf("GitHub sent something unexpected: {error}", &[("error", &e)]))?;
+    Ok(raw
+        .jobs
+        .into_iter()
+        .map(|j| {
+            let status = j.status.unwrap_or_else(|| "queued".into());
+            let mut steps: Vec<Step> = j
+                .steps
+                .into_iter()
+                .map(|s| {
+                    let s_status = s.status.unwrap_or_else(|| "queued".into());
+                    Step {
+                        name: s.name,
+                        number: s.number,
+                        phase: phase(&s_status, s.conclusion.as_deref()),
+                        started_at: unix(s.started_at.as_deref()).unwrap_or(0),
+                        completed_at: unix(s.completed_at.as_deref()).unwrap_or(0),
+                    }
+                })
+                .collect();
+            steps.sort_by_key(|s| s.number);
+            Job {
+                name: j.name,
+                phase: phase(&status, j.conclusion.as_deref()),
+                status,
+                conclusion: j.conclusion,
+                html_url: j.html_url,
+                started_at: unix(j.started_at.as_deref()).unwrap_or(0),
+                completed_at: unix(j.completed_at.as_deref()).unwrap_or(0),
+                steps,
+            }
+        })
+        .collect())
+}
+
 /// Whether `repo` looks like `owner/name` (letters, digits, `-`, `_`, `.`).
 pub fn valid_repo(repo: &str) -> bool {
     let part = |s: &str| !s.is_empty() && s.len() <= MAX_NAME_LEN && s != "." && s != ".." && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
@@ -241,6 +379,17 @@ pub fn parse_repos(setting: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// The result of one jobs request.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FetchJobs {
+    /// The jobs since the given `ETag` are unchanged.
+    NotModified,
+    Jobs { jobs: Vec<Job>, etag: Option<String> },
+    /// Rate limited: try again after this many seconds.
+    RateLimited(u64),
+    Failed(String),
 }
 
 /// The result of one request.
@@ -267,18 +416,21 @@ pub fn fetch(repo: &str, auth: &Auth, etag: Option<&str>) -> Fetch {
     fetch_with(&agent(), repo, auth, etag)
 }
 
-/// [`fetch`] on a shared `agent` (see [`agent`]), for polling many
-/// repositories at once.
-pub fn fetch_with(agent: &ureq::Agent, repo: &str, auth: &Auth, etag: Option<&str>) -> Fetch {
-    if !valid_repo(repo) {
-        return Fetch::Failed(tf("“{repo}” isn't an owner/name repository", &[("repo", &repo)]));
-    }
-    if let Err(e) = crate::offline::check() {
-        return Fetch::Failed(e);
-    }
-    let url = format!("{API}/repos/{repo}/actions/runs?per_page={RUNS_PER_REPO}");
+/// How one request to the API ended, before the caller maps it to its own
+/// result type (`Status` carries the unexpected answer's code).
+enum Answered {
+    Body(String, Option<String>),
+    NotModified,
+    RateLimited(u64),
+    Status(StatusCode),
+    Failed(String),
+}
+
+/// One GET against the API with the shared headers, token and `ETag`
+/// handling; the body is capped at [`MAX_JSON_BYTES`].
+fn request(agent: &ureq::Agent, url: &str, auth: &Auth, etag: Option<&str>) -> Answered {
     let mut req = agent
-        .get(&url)
+        .get(url)
         .header("User-Agent", concat!("mandara-shell/", env!("CARGO_PKG_VERSION")))
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28");
@@ -290,29 +442,84 @@ pub fn fetch_with(agent: &ureq::Agent, repo: &str, auth: &Auth, etag: Option<&st
     }
     let mut r = match req.call() {
         Ok(r) => r,
-        Err(e) => return Fetch::Failed(tf("Couldn't reach GitHub: {error}", &[("error", &e)])),
+        Err(e) => return Answered::Failed(tf("Couldn't reach GitHub: {error}", &[("error", &e)])),
     };
     if let Some(seconds) = crate::marketplace::rate_limit_wait(&r) {
-        return Fetch::RateLimited(seconds);
+        return Answered::RateLimited(seconds);
     }
     match r.status() {
-        StatusCode::NOT_MODIFIED => return Fetch::NotModified,
-        StatusCode::NOT_FOUND => {
-            let why = if auth.token.is_some() { t("Not found: check the name, and that your token can see it") } else { t("Not found: check the name; private repositories need the gh CLI signed in or GITHUB_TOKEN") };
-            return Fetch::Failed(why.into());
-        }
-        StatusCode::UNAUTHORIZED => return Fetch::Failed(t("GitHub refused the token: sign in again with gh auth login").into()),
-        s if !s.is_success() => return Fetch::Failed(tf("GitHub answered {status}", &[("status", &s)])),
+        StatusCode::NOT_MODIFIED => return Answered::NotModified,
+        s if !s.is_success() => return Answered::Status(s),
         _ => {}
     }
     let etag = r.headers().get("etag").and_then(|v| v.to_str().ok()).map(str::to_string);
-    let body = match r.body_mut().with_config().limit(MAX_JSON_BYTES).read_to_string() {
-        Ok(b) => b,
-        Err(e) => return Fetch::Failed(tf("Couldn't reach GitHub: {error}", &[("error", &e)])),
-    };
-    match parse_runs(&body) {
-        Ok(runs) => Fetch::Runs { runs, etag },
-        Err(e) => Fetch::Failed(e),
+    match r.body_mut().with_config().limit(MAX_JSON_BYTES).read_to_string() {
+        Ok(body) => Answered::Body(body, etag),
+        Err(e) => Answered::Failed(tf("Couldn't reach GitHub: {error}", &[("error", &e)])),
+    }
+}
+
+/// The failure for an unexpected answer's status (the runs list's wording:
+/// a missing repository is the usual cause).
+fn status_failed(s: StatusCode, auth: &Auth) -> String {
+    match s {
+        StatusCode::NOT_FOUND => {
+            if auth.token.is_some() {
+                t("Not found: check the name, and that your token can see it").into()
+            } else {
+                t("Not found: check the name; private repositories need the gh CLI signed in or GITHUB_TOKEN").into()
+            }
+        }
+        StatusCode::UNAUTHORIZED => t("GitHub refused the token: sign in again with gh auth login").into(),
+        _ => tf("GitHub answered {status}", &[("status", &s)]),
+    }
+}
+
+/// [`fetch`] on a shared `agent` (see [`agent`]), for polling many
+/// repositories at once.
+pub fn fetch_with(agent: &ureq::Agent, repo: &str, auth: &Auth, etag: Option<&str>) -> Fetch {
+    if !valid_repo(repo) {
+        return Fetch::Failed(tf("“{repo}” isn't an owner/name repository", &[("repo", &repo)]));
+    }
+    if let Err(e) = crate::offline::check() {
+        return Fetch::Failed(e);
+    }
+    let url = format!("{API}/repos/{repo}/actions/runs?per_page={RUNS_PER_REPO}");
+    match request(agent, &url, auth, etag) {
+        Answered::Body(body, etag) => match parse_runs(&body) {
+            Ok(runs) => Fetch::Runs { runs, etag },
+            Err(e) => Fetch::Failed(e),
+        },
+        Answered::NotModified => Fetch::NotModified,
+        Answered::RateLimited(secs) => Fetch::RateLimited(secs),
+        Answered::Status(s) => Fetch::Failed(status_failed(s, auth)),
+        Answered::Failed(e) => Fetch::Failed(e),
+    }
+}
+
+/// Jobs fetched per run (a run rarely has more; the API caps at 100 a page).
+pub const JOBS_PER_RUN: u32 = 100;
+
+/// The jobs (and their steps) of one run of `repo`, on a shared `agent`.
+/// One request answers the whole run page; `etag` makes an unchanged
+/// answer a cheap `304`.
+pub fn fetch_jobs_with(agent: &ureq::Agent, repo: &str, run_id: u64, auth: &Auth, etag: Option<&str>) -> FetchJobs {
+    if !valid_repo(repo) {
+        return FetchJobs::Failed(tf("“{repo}” isn't an owner/name repository", &[("repo", &repo)]));
+    }
+    if let Err(e) = crate::offline::check() {
+        return FetchJobs::Failed(e);
+    }
+    let url = format!("{API}/repos/{repo}/actions/runs/{run_id}/jobs?per_page={JOBS_PER_RUN}");
+    match request(agent, &url, auth, etag) {
+        Answered::Body(body, etag) => match parse_jobs(&body) {
+            Ok(jobs) => FetchJobs::Jobs { jobs, etag },
+            Err(e) => FetchJobs::Failed(e),
+        },
+        Answered::NotModified => FetchJobs::NotModified,
+        Answered::RateLimited(secs) => FetchJobs::RateLimited(secs),
+        Answered::Status(s) => FetchJobs::Failed(status_failed(s, auth)),
+        Answered::Failed(e) => FetchJobs::Failed(e),
     }
 }
 
@@ -407,6 +614,56 @@ mod tests {
         let docs = &runs[3];
         assert_eq!((docs.phase, docs.started_at), (Phase::Cancelled, docs.created_at), "a missing start time falls back to creation");
         assert!(docs.finished() && !release.finished());
+    }
+
+    /// Trimmed from a real `actions/runs/{id}/jobs` response: one passed
+    /// job, the running one mid-steps, one still queued.
+    const JOBS_SAMPLE: &str = r#"{
+  "total_count": 3,
+  "jobs": [
+    {
+      "id": 11, "name": "build", "status": "completed", "conclusion": "success",
+      "html_url": "https://github.com/o/r/actions/runs/99/job/11",
+      "started_at": "2026-10-30T09:12:10Z", "completed_at": "2026-10-30T09:13:52Z",
+      "steps": [
+        { "name": "Set up job", "status": "completed", "conclusion": "success", "number": 1, "started_at": "2026-10-30T09:12:10Z", "completed_at": "2026-10-30T09:12:16Z" },
+        { "name": "cargo build", "status": "completed", "conclusion": "success", "number": 2, "started_at": "2026-10-30T09:12:16Z", "completed_at": "2026-10-30T09:13:52Z" }
+      ]
+    },
+    {
+      "id": 12, "name": "integration tests", "status": "in_progress", "conclusion": null,
+      "html_url": "https://github.com/o/r/actions/runs/99/job/12",
+      "started_at": "2026-10-30T09:14:00Z", "completed_at": null,
+      "steps": [
+        { "name": "Checkout", "status": "completed", "conclusion": "success", "number": 1, "started_at": "2026-10-30T09:14:00Z", "completed_at": "2026-10-30T09:14:08Z" },
+        { "name": "cargo test --workspace", "status": "in_progress", "conclusion": null, "number": 2, "started_at": "2026-10-30T09:14:08Z", "completed_at": null },
+        { "name": "Upload artifact", "status": "queued", "conclusion": null, "number": 3, "started_at": null, "completed_at": null }
+      ]
+    },
+    {
+      "id": 13, "name": "lint", "status": "queued", "conclusion": null,
+      "html_url": "https://github.com/o/r/actions/runs/99/job/13",
+      "started_at": null, "completed_at": null, "steps": []
+    }
+  ]
+}"#;
+
+    #[test]
+    fn maps_the_jobs_json_and_counts_steps() {
+        let jobs = parse_jobs(JOBS_SAMPLE).unwrap();
+        assert_eq!(jobs.iter().map(|j| j.name.as_str()).collect::<Vec<_>>(), ["build", "integration tests", "lint"]);
+        let build = &jobs[0];
+        assert_eq!((build.phase, build.duration(0)), (Phase::Success, 102));
+        assert_eq!(build.steps_done(), (2, 2));
+        let running = &jobs[1];
+        assert_eq!(running.phase, Phase::Running);
+        assert_eq!(running.steps_done(), (1, 3));
+        assert_eq!(running.steps[1].duration(running.steps[1].started_at + 90), 90, "a running step's duration grows with now");
+        assert_eq!(running.steps[2].duration(i64::MAX), 0, "a step that never started took no time");
+        let queued = &jobs[2];
+        assert_eq!((queued.phase, queued.started_at, queued.duration(i64::MAX)), (Phase::Running, 0, 0));
+        assert!(parse_jobs("<html>").is_err());
+        assert!(parse_jobs("{}").unwrap().is_empty());
     }
 
     #[test]

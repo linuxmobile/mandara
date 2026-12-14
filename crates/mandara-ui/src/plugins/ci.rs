@@ -1,17 +1,28 @@
-//! CI status: GitHub Actions runs of a few repositories. The bar chip is a
-//! workflow glyph with a rotating ring of dots while any run is queued or
-//! in progress and a success-emerald or urgent-coral mark for the latest
-//! finished run (a muted glyph until repositories are set). The panel sets
-//! the overall state as one hero (a named state and the passing count) and
-//! lists one card per repository with its latest runs (state, workflow,
-//! branch, commit title, duration and age); a click opens the run on GitHub.
-//! A desktop notification says when a run you saw in progress finishes.
+//! CI status: GitHub Actions runs of a few repositories, as poster pages.
+//! The bar chip is a workflow glyph with a rotating ring of dots while any
+//! run is queued or in progress and a success-emerald or urgent-coral mark
+//! for the latest finished run (a muted glyph until repositories are set).
+//! The panel opens on Fetch's poster: the overall state as one giant word,
+//! a primary strip carrying the run that matters (live while it runs, the
+//! latest finished run otherwise), and one separated pill button per
+//! repository. A repository opens its own page of runs; a run opens its
+//! own page with every job and the steps of the job that is running (or
+//! failed), in full. ‹ pills return straight to the overview, as does
+//! closing the panel — the same page navigation OpenCode Go's
+//! session detail uses. A desktop notification says when a run you saw
+//! in progress finishes.
 //!
 //! Data comes from `GET /repos/{owner}/{repo}/actions/runs`
 //! ([`mandara_services::ci`]), polled off the UI thread every 30 s while a
 //! run is going and every 5 minutes otherwise, only while the chip or the
-//! panel is on screen; unchanged lists cost a `304`. Rate limits pause
-//! polling until GitHub's reset and say so in the cards. Settings
+//! panel is on screen; unchanged lists cost a `304`. A run page's jobs
+//! come from `GET .../actions/runs/{id}/jobs` — one request per unfolded
+//! run, re-checked on the fast cadence while it runs and once only when
+//! it has finished (its jobs never change again). The model lives for
+//! the shell's life and the last poll is kept in a small disk cache, so
+//! reopening the panel (or restarting the shell) opens on last-known
+//! data while a fresh poll runs. Rate limits pause polling until
+//! GitHub's reset and say so in the panel. Settings
 //! (`[plugins.settings.ci]`): `repos` (comma-separated `owner/name`),
 //! `use_gh_token` (use `gh auth token` when the gh CLI is signed in; else
 //! `GITHUB_TOKEN`; else anonymous), `notify`. Commands: `ci status`,
@@ -22,74 +33,120 @@ mod ring;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window,
-    div, prelude::FluentBuilder as _, px, size,
+    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, canvas, div,
+    prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::{ToGpui, oklab_gradient};
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
-use mandara_services::ci::{self as svc, AuthSource, Fetch, Phase, Run};
+use mandara_services::ci::{self as svc, AuthSource, Fetch, FetchJobs, Job, Phase, Run};
 use mandara_theme::{Color, MandaraPalette};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::extras::caption;
 use super::model_view as fn_view;
-use super::panel_fx::{ANGLE_DOWN_DEG, ViewSet, alpha, empty_state, glow, readable, redraw_in, rim};
-use crate::bidi::{Bidi as _, ltr_isolate};
-use crate::components::surfaces::{CardSurface as _, Fill};
-use crate::fonts::tabular_nums;
+use super::panel_fx::{
+    ANGLE_DOWN_DEG, BADGE_APP, BadgeFit, PILL_H_PX, ViewSet, alpha, empty_state, on_pastel, pill_button, readable, redraw_in, shape_badge,
+};
+use crate::bidi::{Bidi as _, dir_icon, ltr_isolate};
+use crate::fonts::{UNBOUNDED, fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::{format_duration, icon_button, reveal, text, tokens};
 
 pub const ID: &str = "ci";
 
 //
-// Material 3 Expressive: tonal cards with generous radii, grouped rows
-// without dividers, one strong tone (the header's glyph seat), and one hero
-// (the overall state and its passing count).
+// Material 3 Expressive poster pages: a giant display word, one primary
+// strip, separated pill buttons, pastel shape badges, and page
+// navigation with a back pill — one expressive hero per page.
 
 const PANEL_W: f32 = 500.0;
 const PAD: f32 = tokens::LG;
-const GAP: f32 = tokens::MD;
-/// The gap between the blocks inside the content column.
+/// The gap between the blocks inside a page column.
 const BLOCK_GAP: f32 = tokens::SM;
 
-/// The header row, its glyph seat and the gap to the titles.
+/// The overview header row and its trailing refresh action.
 const HEADER_ROW_H: f32 = 44.0;
-const HEADER_SEAT_PX: f32 = 40.0;
+const HEADER_BADGE_PX: f32 = 28.0;
 const HEADER_GAP_PX: f32 = tokens::MD;
-/// A seat's corner radius and the share of its side its glyph takes.
-const SEAT_RADIUS_PX: f32 = tokens::MD + 2.0;
-const SEAT_GLYPH_SHARE: f32 = 0.5;
-/// The header's trailing action.
 const REFRESH_BTN_PX: f32 = 36.0;
+const HEADER_TITLE_PX: f32 = 15.0;
 
-/// The hero card: padding, the row inside, its seat and the gap between
-/// the state and its figure.
-const HERO_PAD_PX: f32 = tokens::MD;
-const HERO_ROW_H: f32 = 64.0;
-const HERO_H: f32 = HERO_PAD_PX * 2.0 + HERO_ROW_H;
-const HERO_SEAT_PX: f32 = 44.0;
-const HERO_GAP_PX: f32 = tokens::MD;
-const HERO_LINE_GAP_PX: f32 = 2.0;
+/// The eyebrow row above the giant word (and its figure at the right),
+/// and the sub-line under the giant word with its pastel ticks.
+const EYEBROW_H: f32 = 16.0;
+const GIANT_LEADING: f32 = 1.15;
+const GIANT_CHAR_W: f32 = 0.86;
+const GIANT_MIN_PX: f32 = 24.0;
+const GIANT_MAX_PX: f32 = 40.0;
+const SUBROW_GAP_PX: f32 = 6.0;
+const SUBROW_H: f32 = 18.0;
+const TICK_W_PX: f32 = 26.0;
+const TICK_H_PX: f32 = 5.0;
 
-/// The section eyebrow above the repository cards.
-const SECTION_H: f32 = 20.0;
+/// The primary strip: Fetch's band, radius, padding and decorative shape.
+const STRIP_RADIUS_PX: f32 = 17.0;
+const STRIP_PAD_PX: f32 = 14.0;
+const STRIP_EYEBROW_H: f32 = 15.0;
+const STRIP_EYEBROW_GAP_PX: f32 = 4.0;
+const STRIP_BIG_PX: f32 = 40.0;
+const STRIP_BIG_ROW_H: f32 = 48.0;
+const STRIP_MAIN_H: f32 = STRIP_EYEBROW_H + STRIP_EYEBROW_GAP_PX + STRIP_BIG_ROW_H;
+/// The side eyebrow's cap: a long repository name truncates instead of
+/// pushing the side column into the strip's main column.
+const STRIP_SIDE_EYEBROW_MAX_W: f32 = 132.0;
+const STRIP_SIDE_BADGE_PX: f32 = 30.0;
+const STRIP_SIDE_BIG_PX: f32 = 30.0;
+const STRIP_SIDE_BIG_H: f32 = 38.0;
+const STRIP_SIDE_SUB_H: f32 = 13.0;
+const STRIP_SIDE_GAP_PX: f32 = 2.0;
+const STRIP_SIDE_H: f32 = STRIP_SIDE_BADGE_PX + STRIP_SIDE_GAP_PX + STRIP_SIDE_BIG_H + STRIP_SIDE_GAP_PX + STRIP_SIDE_SUB_H;
+const STRIP_H: f32 = STRIP_PAD_PX * 2.0 + STRIP_SIDE_H;
+const STRIP_SUNNY_PX: f32 = 200.0;
+const STRIP_SUNNY_BLEED_PX: f32 = 46.0;
+const STRIP_SUNNY_ALPHA: f32 = 0.16;
+/// The failed strip's pastel: the urgent coral at strip lightness, and
+/// the dark ink written on it (both at the coral's hue).
+const STRIP_BAD_L: f32 = 0.8;
+const STRIP_BAD_C: f32 = 0.09;
+const STRIP_BAD_INK_L: f32 = 0.27;
+const STRIP_BAD_INK_C: f32 = 0.05;
+const STRIP_HOVER_LIFT: f32 = 0.04;
 
-/// Repository cards: radius, padding, head row, the gap under the head and
-/// between cards, the head's inner gap and its seat.
-const CARD_RADIUS_PX: f32 = 20.0;
-const CARD_PAD_PX: f32 = tokens::MD;
-const CARD_HEAD_H: f32 = 32.0;
-const CARD_GAP: f32 = tokens::SM;
-const CARD_HEAD_GAP_PX: f32 = tokens::SM;
-const CARD_SEAT_PX: f32 = 32.0;
+/// Separated pill buttons: repositories on the overview, runs on a
+/// repository page. The badge seats and the right-hand meta column.
+const REPO_PILL_H: f32 = 54.0;
+const REPO_PILL_GAP: f32 = 8.0;
+const REPO_BADGE_PX: f32 = 34.0;
+const RUN_PILL_H: f32 = 58.0;
+const RUN_PILL_GAP: f32 = 8.0;
+const RUN_BADGE_PX: f32 = 32.0;
+const RUN_META_W_PX: f32 = 68.0;
+const PILL_HOVER: (f32, f32) = (0.06, 0.05);
+const LINE_GAP_PX: f32 = 2.0;
+const PHASE_DOT_PX: f32 = 7.0;
+const CHEVRON_PX: f32 = 15.0;
 
-/// Notes inside a card (an error, the rate limit, loading, no runs).
+/// A page identity block: the big badge, eyebrow, title and sub-line.
+const IDENTITY_BADGE_PX: f32 = 42.0;
+const IDENTITY_TITLE_PX: f32 = 20.0;
+const IDENTITY_LEADING: f32 = 1.25;
+const RUN_TITLE_PX: f32 = 18.0;
+const RUN_TITLE_LINE_H: f32 = 23.0;
+/// Characters of a run title per line at [`RUN_TITLE_PX`] (the identity
+/// column's width): the page height is estimated from it, one line high
+/// at a time, and a title never shows more than three.
+const RUN_TITLE_CHARS: usize = 38;
+const RUN_TITLE_MAX_LINES: usize = 3;
+/// The identity sub-line's height (one `BODY_S` line).
+const IDENTITY_SUB_H: f32 = 17.0;
+
+/// Notes inside a page (an error, the rate limit, loading, no runs).
 const NOTE_H: f32 = 32.0;
 const NOTE_PAD_X_PX: f32 = tokens::SM;
 const NOTE_GAP_PX: f32 = 6.0;
@@ -97,40 +154,48 @@ const NOTE_ICON_PX: f32 = 14.0;
 const NOTE_RADIUS_PX: f32 = 12.0;
 const NOTE_FILL: (f32, f32) = (0.12, 0.1);
 
-/// Run rows.
-const RUN_H: f32 = 56.0;
-const RUN_GAP: f32 = 2.0;
-const RUN_PAD_X_PX: f32 = tokens::SM;
-const RUN_INNER_GAP_PX: f32 = 10.0;
-const RUN_HOVER: (f32, f32) = (0.06, 0.05);
-const RUN_RADIUS_PX: f32 = 14.0;
-const LINE_GAP_PX: f32 = 2.0;
-const META_W_PX: f32 = 58.0;
+/// Job rows and their steps on a run page.
+const JOB_ROW_H: f32 = 38.0;
+const JOB_GAP: f32 = 4.0;
+const JOB_BADGE_PX: f32 = 26.0;
+const JOB_INNER_GAP_PX: f32 = 10.0;
+const JOB_RADIUS_PX: f32 = 13.0;
+const STEP_ROW_H: f32 = 29.0;
+const STEP_GLYPH_PX: f32 = 14.0;
+const STEP_GAP_PX: f32 = tokens::SM;
+const STEP_TOP_GAP_PX: f32 = 2.0;
+/// A queued step's ink alpha over the muted colour.
+const STEP_PENDING_ALPHA: f32 = 0.7;
+/// Steps indent to their job's name (badge plus the row's inner gap).
+const STEP_INDENT_PX: f32 = JOB_BADGE_PX + JOB_INNER_GAP_PX;
 
-/// A run's state pill: height, padding, gap, dot, fill and the dot's glow.
-const STATE_H_PX: f32 = 24.0;
-const STATE_PAD_X_PX: f32 = 9.0;
-const STATE_GAP_PX: f32 = 6.0;
-const STATE_DOT_PX: f32 = 6.0;
-const STATE_FILL: (f32, f32) = (0.16, 0.12);
-const DOT_GLOW: (f32, f32) = (0.5, 6.0);
+/// The footer: oversized Fetch pills (tonal Refresh, filled Open) and
+/// the mono hint on their baseline.
+const FOOTER_BTN_H: f32 = 38.0;
+const FOOTER_BTN_PAD: f32 = 16.0;
+const FOOTER_BTN_GAP: f32 = 8.0;
+const FOOTER_ICON_PX: f32 = 14.0;
+const FOOTER_TEXT_PX: f32 = 13.0;
+const FOOTER_HINT_PX: f32 = 11.0;
+const FOOTER_HINT_LEADING: f32 = 1.45;
 
-/// The Open pill at a run row's end.
-const OPEN_H_PX: f32 = 24.0;
-const OPEN_PAD_X_PX: f32 = 9.0;
-const OPEN_GAP_PX: f32 = 5.0;
-const OPEN_ICON_PX: f32 = 11.0;
-
-/// The overall pill in a repository card's head.
-const PILL_H_PX: f32 = 22.0;
-const PILL_PAD_X_PX: f32 = 8.0;
-const PILL_GAP_PX: f32 = 5.0;
-
-/// Cards visible before the list scrolls.
-const CARDS_MAX_H: f32 = 420.0;
+/// List rows visible before the page's list scrolls.
+const LIST_MAX_H: f32 = 420.0;
 const LIST_FADE_PX: f32 = 22.0;
 const EMPTY_H: f32 = 170.0;
 const FOOTER_H: f32 = 16.0;
+
+/// Phase badges: one shape per state, on every surface (running a sunny
+/// cookie, passed a four-sided one, failed a flower burst — the poster
+/// kinds' own fits), filled with the state's pastel.
+const BADGE_RUNNING: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, 0.52, 0.0);
+const BADGE_PASSED: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0);
+const BADGE_FAILED: BadgeFit = (mandara_core::shape::Shape::Flower { petals: 8, depth: 0.35 }, 0.5, 0.0);
+const BADGE_QUEUED: BadgeFit = (mandara_core::shape::Shape::Rect { radius: 9.0 }, 0.58, 0.0);
+const BADGE_CANCELLED: BadgeFit = (mandara_core::shape::Shape::Circle, 0.5, 0.0);
+/// A phase pastel's lightness and chroma (the desktop stats cards').
+const PASTEL_L: f32 = 0.88;
+const PASTEL_C: f32 = 0.07;
 
 /// Bar chip: the glyph box, the glyph, the dots of the ring and the mark.
 const CHIP_BOX_PX: f32 = 20.0;
@@ -148,11 +213,25 @@ const FAST_EVERY: Duration = Duration::from_secs(30);
 const SLOW_EVERY: Duration = Duration::from_secs(300);
 /// An opened panel refreshes data older than this.
 const PANEL_FRESH: Duration = FAST_EVERY;
+/// A run page's jobs re-check at most this often while its run goes (one
+/// request per check, a `304` when nothing moved; a finished run's jobs
+/// are fetched once and never again).
+const JOBS_FRESH: Duration = FAST_EVERY;
 /// The poller stops once no view rendered for this long past a cycle.
 const IDLE_GRACE: Duration = Duration::from_secs(5);
 /// Running durations in the open panel tick this often.
 const PANEL_TICK: Duration = Duration::from_secs(1);
 const SECS_PER_MIN: u64 = 60;
+
+/// Page navigation: the slide-and-fade travel and its frame step (the
+/// OpenCode Go session detail's own motion).
+const NAV_TRAVEL_PX: f32 = 14.0;
+const NAV_DUR: Duration = Duration::from_millis(240);
+const NAV_STEP: Duration = Duration::from_millis(16);
+
+/// The disk cache: file name under the app cache dir, and its version.
+const CACHE_FILE: &str = "ci-cache.json";
+const CACHE_VERSION: u32 = 1;
 
 /// The settings as written (`repos` is parsed only when it changed).
 struct Settings {
@@ -182,11 +261,37 @@ struct RepoState {
     error: Option<String>,
 }
 
+/// One run page's jobs, as last fetched (a finished run's never change).
+#[derive(Default)]
+struct JobState {
+    jobs: Vec<Job>,
+    etag: Option<String>,
+    fetched_at: Option<Instant>,
+    loading: bool,
+    error: Option<String>,
+}
+
+/// Which page the panel shows; closing the panel returns to the overview.
+#[derive(Clone, Debug, PartialEq)]
+enum Page {
+    Overview,
+    Repo(String),
+    Run(String, u64),
+}
+
+/// Where a page's back pill goes: always the overview (the panel's
+/// home), never an intermediate page.
+fn parent_page(_page: &Page) -> Page {
+    Page::Overview
+}
+
 struct Model {
     /// The `repos` setting as last read (raw, to notice edits cheaply).
     raw: String,
     repos: Vec<String>,
     states: HashMap<String, RepoState>,
+    /// Jobs per `(repo, run id)`, fetched only for runs a page shows.
+    jobs: HashMap<(String, u64), JobState>,
     auth: Option<AuthSource>,
     polled_at: Option<Instant>,
     polling: bool,
@@ -203,6 +308,11 @@ struct Model {
     opened: bool,
     /// The panel height last rendered, so a reopen morphs straight to size.
     panel_h: Option<f32>,
+    /// The page on show, and when the last swap happened (its transition).
+    page: Page,
+    nav_at: Option<Instant>,
+    /// True when the last swap opened a page, false when it went back.
+    nav_to_page: bool,
     views: ViewSet,
 }
 
@@ -212,6 +322,7 @@ impl Model {
             raw: String::new(),
             repos: Vec::new(),
             states: HashMap::new(),
+            jobs: HashMap::new(),
             auth: None,
             polled_at: None,
             polling: false,
@@ -224,6 +335,9 @@ impl Model {
             close_watch: Rc::default(),
             opened: false,
             panel_h: None,
+            page: Page::Overview,
+            nav_at: None,
+            nav_to_page: false,
             views: ViewSet::default(),
         }
     }
@@ -245,8 +359,43 @@ impl Model {
         self.states.values().flat_map(|s| &s.runs).filter(|r| r.finished()).max_by_key(|r| r.updated_at)
     }
 
+    /// One run by repository and id, with its labels.
+    fn run_of(&self, repo: &str, id: u64) -> Option<(&Run, &RunRow)> {
+        let st = self.states.get(repo)?;
+        st.runs.iter().zip(&st.rows).find(|(r, _)| r.id == id)
+    }
+
+    /// The run the overview strip carries: the most recently started one
+    /// still going, else the latest finished.
+    fn strip_run(&self) -> Option<(String, u64)> {
+        let mut best: Option<(String, &Run)> = None;
+        for repo in &self.repos {
+            if let Some(st) = self.states.get(repo) {
+                for r in st.runs.iter().filter(|r| r.phase == Phase::Running) {
+                    if best.as_ref().is_none_or(|(_, b)| (r.started_at, r.created_at) >= (b.started_at, b.created_at)) {
+                        best = Some((repo.clone(), r));
+                    }
+                }
+            }
+        }
+        if let Some((repo, r)) = best {
+            return Some((repo, r.id));
+        }
+        let mut best: Option<(String, &Run)> = None;
+        for repo in &self.repos {
+            if let Some(st) = self.states.get(repo) {
+                for r in st.runs.iter().filter(|r| r.finished()) {
+                    if best.as_ref().is_none_or(|(_, b)| r.updated_at >= b.updated_at) {
+                        best = Some((repo.clone(), r));
+                    }
+                }
+            }
+        }
+        best.map(|(repo, r)| (repo, r.id))
+    }
+
     /// Folds one poll's answers in; returns the watched runs that finished
-    /// (`(repo, run)`).
+    /// (`(repo, run)`). Cached jobs for runs no longer listed are dropped.
     fn absorb(&mut self, auth: AuthSource, results: Vec<(String, Fetch)>) -> Vec<(String, Run)> {
         self.auth = Some(auth);
         let mut finished = Vec::new();
@@ -271,9 +420,33 @@ impl Model {
         let repos = &self.repos;
         self.states.retain(|k, _| repos.contains(k));
         self.watching = self.states.values().flat_map(|s| &s.runs).filter(|r| r.phase == Phase::Running).map(|r| r.id).collect();
+        let listed: HashSet<(String, u64)> = self.states.iter().flat_map(|(repo, st)| st.runs.iter().map(move |r| (repo.clone(), r.id))).collect();
+        self.jobs.retain(|k, _| listed.contains(k));
         self.polled_at = Some(Instant::now());
         self.polling = false;
         finished
+    }
+
+    /// Folds one jobs answer in.
+    fn absorb_jobs(&mut self, key: &(String, u64), fetch: FetchJobs) {
+        let st = self.jobs.entry(key.clone()).or_default();
+        match fetch {
+            FetchJobs::Jobs { jobs, etag } => {
+                st.jobs = jobs;
+                st.etag = etag;
+                st.fetched_at = Some(Instant::now());
+                st.error = None;
+            }
+            FetchJobs::NotModified => {
+                st.fetched_at = Some(Instant::now());
+                st.error = None;
+            }
+            FetchJobs::RateLimited(secs) => {
+                self.limited_until = Some(Instant::now() + Duration::from_secs(secs));
+            }
+            FetchJobs::Failed(e) => st.error = Some(e),
+        }
+        st.loading = false;
     }
 
     fn status_json(&self) -> serde_json::Value {
@@ -289,15 +462,19 @@ impl Model {
     }
 }
 
-fn status_label(r: &Run) -> &'static str {
-    match r.phase {
-        Phase::Running if r.status == "in_progress" => t("Running"),
+fn phase_label(phase: Phase, conclusion: Option<&str>, in_progress: bool) -> &'static str {
+    match phase {
+        Phase::Running if in_progress => t("Running"),
         Phase::Running => t("Queued"),
         Phase::Success => t("Passed"),
         Phase::Failure => t("Failed"),
-        Phase::Cancelled if r.conclusion.as_deref() == Some("skipped") => t("Skipped"),
+        Phase::Cancelled if conclusion == Some("skipped") => t("Skipped"),
         Phase::Cancelled => t("Cancelled"),
     }
+}
+
+fn status_label(r: &Run) -> &'static str {
+    phase_label(r.phase, r.conclusion.as_deref(), r.status == "in_progress")
 }
 
 fn run_row(r: &Run) -> RunRow {
@@ -315,19 +492,142 @@ fn now_unix() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
+/// `m:ss` (or `h:mm:ss`) for a strip clock that ticks every second.
+fn clock(secs: i64) -> String {
+    let secs = secs.max(0);
+    let h = secs / 3600;
+    let m = (secs % 3600) / 60;
+    let s = secs % 60;
+    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+}
+
 type Shared = Rc<RefCell<Model>>;
 
 thread_local! {
-    static MODEL: RefCell<Weak<RefCell<Model>>> = const { RefCell::new(Weak::new()) };
+    /// The one model, held for the shell's life: a panel that closes and
+    /// reopens keeps its data (a stale answer revalidates in the
+    /// background instead of starting from "Checking…").
+    static MODEL: RefCell<Option<Shared>> = const { RefCell::new(None) };
 }
 
 fn model() -> Shared {
-    if let Some(m) = MODEL.with(|w| w.borrow().upgrade()) {
-        return m;
+    MODEL.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        if let Some(m) = slot.as_ref() {
+            return m.clone();
+        }
+        let mut fresh = Model::new();
+        seed_from_disk(&mut fresh);
+        let m = Rc::new(RefCell::new(fresh));
+        *slot = Some(m.clone());
+        m
+    })
+}
+
+fn existing_model() -> Option<Shared> {
+    MODEL.with(|slot| slot.borrow().clone())
+}
+
+/// The disk cache file: the last poll (runs, ETags, jobs) under the app
+/// cache dir, written atomically by rename on a worker thread.
+fn cache_path() -> std::path::PathBuf {
+    mandara_config::paths::cache_dir().join(CACHE_FILE)
+}
+
+#[derive(Serialize, Deserialize)]
+struct CacheRepo {
+    repo: String,
+    etag: Option<String>,
+    error: Option<String>,
+    runs: Vec<Run>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct CacheJobs {
+    repo: String,
+    run_id: u64,
+    etag: Option<String>,
+    jobs: Vec<Job>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct CacheFile {
+    v: u32,
+    checked_at: i64,
+    auth: Option<AuthSource>,
+    repos: Vec<CacheRepo>,
+    jobs: Vec<CacheJobs>,
+}
+
+/// The model as cache JSON text (repositories in the watched order).
+fn cache_text(mb: &Model) -> Option<String> {
+    let repos: Vec<CacheRepo> = mb
+        .repos
+        .iter()
+        .map(|repo| {
+            let st = mb.states.get(repo);
+            CacheRepo {
+                repo: repo.clone(),
+                etag: st.and_then(|s| s.etag.clone()),
+                error: st.and_then(|s| s.error.clone()),
+                runs: st.map(|s| s.runs.clone()).unwrap_or_default(),
+            }
+        })
+        .collect();
+    let mut jobs: Vec<CacheJobs> = mb
+        .jobs
+        .iter()
+        .filter(|(_, st)| !st.jobs.is_empty())
+        .map(|((repo, id), st)| CacheJobs { repo: repo.clone(), run_id: *id, etag: st.etag.clone(), jobs: st.jobs.clone() })
+        .collect();
+    jobs.sort_by(|a, b| (a.repo.as_str(), a.run_id).cmp(&(b.repo.as_str(), b.run_id)));
+    serde_json::to_string(&CacheFile { v: CACHE_VERSION, checked_at: now_unix(), auth: mb.auth, repos, jobs }).ok()
+}
+
+fn parse_cache(text: &str) -> Option<CacheFile> {
+    let file: CacheFile = serde_json::from_str(text).ok()?;
+    if file.v != CACHE_VERSION { None } else { Some(file) }
+}
+
+/// Writes the current model to the disk cache on its own thread.
+fn write_disk_cache(m: &Shared) {
+    let Some(text) = cache_text(&m.borrow()) else { return };
+    let _ = std::thread::Builder::new().name("mandara-ci-cache".into()).spawn(move || {
+        let path = cache_path();
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let tmp = path.with_extension("json.tmp");
+        if std::fs::write(&tmp, text).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    });
+}
+
+/// Seeds a fresh model from the disk cache: last-known runs and jobs,
+/// with the poll's age restored so the usual staleness rules apply.
+fn seed_from_disk(mb: &mut Model) {
+    let Some(file) = std::fs::read_to_string(cache_path()).ok().and_then(|text| parse_cache(&text)) else { return };
+    let age = (now_unix() - file.checked_at).max(0) as u64;
+    let polled = Instant::now().checked_sub(Duration::from_secs(age));
+    mb.auth = file.auth;
+    if !file.repos.is_empty() {
+        mb.polled_at = polled;
     }
-    let m = Rc::new(RefCell::new(Model::new()));
-    MODEL.with(|w| *w.borrow_mut() = Rc::downgrade(&m));
-    m
+    for repo in file.repos {
+        mb.states.insert(
+            repo.repo.clone(),
+            RepoState { rows: repo.runs.iter().map(run_row).collect(), runs: repo.runs, etag: repo.etag, error: repo.error },
+        );
+    }
+    mb.watching = mb.states.values().flat_map(|s| &s.runs).filter(|r| r.phase == Phase::Running).map(|r| r.id).collect();
+    for cached in file.jobs {
+        let finished = mb.states.get(&cached.repo).and_then(|s| s.runs.iter().find(|r| r.id == cached.run_id)).is_some_and(|r| r.finished());
+        mb.jobs.insert(
+            (cached.repo, cached.run_id),
+            JobState { jobs: cached.jobs, etag: cached.etag, fetched_at: if finished { Some(Instant::now()) } else { polled }, loading: false, error: None },
+        );
+    }
 }
 
 /// Notifies about runs that finished since they were seen running.
@@ -386,6 +686,7 @@ fn poll(m: &Shared, force: bool, cx: &mut App) {
         let repos = mb.repos.clone();
         if repos.is_empty() {
             mb.states.clear();
+            mb.jobs.clear();
             mb.watching.clear();
             mb.polled_at = Some(Instant::now());
             let waiters = std::mem::take(&mut mb.waiters);
@@ -422,6 +723,7 @@ fn poll(m: &Shared, force: bool, cx: &mut App) {
             if notify {
                 announce(&finished, cx);
             }
+            write_disk_cache(&m);
             views.notify(cx);
         });
     })
@@ -468,6 +770,94 @@ fn keep_alive(m: &Shared, window: &Window, cx: &mut App) {
     }));
 }
 
+/// Fetches one run's jobs off the UI thread when stale (or `force`d): a
+/// finished run's jobs are fetched once, a running one's re-check on the
+/// fast cadence, each with its `ETag`.
+fn fetch_jobs(m: &Shared, repo: &str, id: u64, force: bool, cx: &mut App) {
+    let use_gh = settings(cx).use_gh;
+    let key = (repo.to_string(), id);
+    let etag = {
+        let mut mb = m.borrow_mut();
+        let finished = mb.states.get(repo).and_then(|s| s.runs.iter().find(|r| r.id == id)).is_some_and(|r| r.finished());
+        let st = mb.jobs.entry(key.clone()).or_default();
+        if st.loading {
+            return;
+        }
+        if !force && ((finished && st.fetched_at.is_some()) || st.fetched_at.is_some_and(|t| t.elapsed() < JOBS_FRESH)) {
+            return;
+        }
+        st.loading = true;
+        st.etag.clone()
+    };
+    m.borrow().views.notify(cx);
+    let m = m.clone();
+    let thread_key = key.clone();
+    cx.spawn(async move |cx| {
+        let (tx, rx) = async_channel::bounded(1);
+        let _ = std::thread::Builder::new().name("mandara-ci-jobs".into()).spawn(move || {
+            let auth = svc::auth(use_gh);
+            let fetch = svc::fetch_jobs_with(&svc::agent(), &thread_key.0, thread_key.1, &auth, etag.as_deref());
+            let _ = tx.send_blocking((thread_key, fetch));
+        });
+        let Ok((key, fetch)) = rx.recv().await else {
+            m.borrow_mut().jobs.entry(key).or_default().loading = false;
+            return;
+        };
+        cx.update(|cx| {
+            let views = {
+                let mut mb = m.borrow_mut();
+                mb.absorb_jobs(&key, fetch);
+                mb.views.clone()
+            };
+            write_disk_cache(&m);
+            views.notify(cx);
+        });
+    })
+    .detach();
+}
+
+/// Opens a repository's page in place of the overview.
+fn open_repo(m: &Shared, repo: String, cx: &mut App) {
+    let mut mb = m.borrow_mut();
+    mb.page = Page::Repo(repo);
+    mb.nav_at = Some(Instant::now());
+    mb.nav_to_page = true;
+    drop(mb);
+    m.borrow().views.notify(cx);
+}
+
+/// Opens a run's page (fetching its jobs) in place of the current page.
+fn open_run(m: &Shared, repo: String, id: u64, cx: &mut App) {
+    {
+        let mut mb = m.borrow_mut();
+        mb.page = Page::Run(repo.clone(), id);
+        mb.nav_at = Some(Instant::now());
+        mb.nav_to_page = true;
+    }
+    fetch_jobs(m, &repo, id, false, cx);
+    m.borrow().views.notify(cx);
+}
+
+/// Returns from the current page to the one above it.
+fn go_back(m: &Shared, cx: &mut App) {
+    let mut mb = m.borrow_mut();
+    mb.page = parent_page(&mb.page);
+    mb.nav_at = Some(Instant::now());
+    mb.nav_to_page = false;
+    drop(mb);
+    m.borrow().views.notify(cx);
+}
+
+/// Wraps a page body with the navigation transition's offset and fade.
+fn nav_wrap(el: AnyElement, dx: f32, opacity: f32) -> AnyElement {
+    div()
+        .relative()
+        .when(dx != 0.0, |el| el.left(px(dx)))
+        .when(opacity < 1.0, |el| el.opacity(opacity))
+        .child(el)
+        .into_any_element()
+}
+
 fn phase_color(p: Phase, palette: &MandaraPalette) -> Color {
     readable(
         match p {
@@ -489,161 +879,80 @@ fn phase_icon(p: Phase) -> &'static str {
     }
 }
 
-/// A tonal card in the current card design: a flat palette fill, the rounded
-/// corners and the specular rim, without [`super::panel_fx::glass_card`]'s
-/// sheen.
-fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> Div {
-    div().clipped_card_surface(crate::style::radius(radius), Fill(fill, None), rim(palette), palette)
+fn phase_fit(p: Phase) -> BadgeFit {
+    match p {
+        Phase::Running => BADGE_RUNNING,
+        Phase::Success => BADGE_PASSED,
+        Phase::Failure => BADGE_FAILED,
+        Phase::Cancelled => BADGE_CANCELLED,
+    }
 }
 
-/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in `ink`
-/// at [`SEAT_GLYPH_SHARE`] of its side.
-fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
+/// A state's pastel: its colour at the desktop stats cards' lightness.
+fn phase_pastel(p: Phase, palette: &MandaraPalette) -> Color {
+    let base = match p {
+        Phase::Running => palette.primary,
+        Phase::Success => palette.success_emerald,
+        Phase::Failure => palette.urgent_coral,
+        Phase::Cancelled => palette.on_surface_variant,
+    };
+    Color::oklch(PASTEL_L, PASTEL_C, base.hue())
+}
+
+/// A glyph fitted into its state's shape on the state's pastel, with dark
+/// ink in both themes (the shared badge drawing, with this fill).
+fn phase_badge(p: Phase, icon_name: &'static str, side: f32, palette: &MandaraPalette) -> Div {
+    badge_in_fit(phase_fit(p), phase_pastel(p, palette), icon_name, side)
+}
+
+/// [`phase_badge`] with a chosen fit (a queued job wears the queued
+/// square while its phase is still running).
+fn badge_in_fit(fit: BadgeFit, fill: Color, icon_name: &'static str, side: f32) -> Div {
+    let (shape, share, dy) = fit;
+    let glyph = side * share;
     div()
+        .relative()
         .size(px(side))
         .flex_none()
-        .rounded(px(crate::style::radius(SEAT_RADIUS_PX)))
-        .bg(fill.hsla())
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
-}
-
-/// A run's state: a dot and the state word. The word carries the meaning;
-/// the tint only reinforces it.
-fn state_pill(label: SharedString, p: Phase, palette: &MandaraPalette) -> AnyElement {
-    let tint = phase_color(p, palette);
-    div()
-        .flex_none()
-        .h(px(STATE_H_PX))
-        .px(px(STATE_PAD_X_PX))
-        .rounded_full()
-        .row()
-        .items_center()
-        .gap(px(STATE_GAP_PX))
-        .bg(tint.with_alpha(alpha(STATE_FILL, palette)).hsla())
-        .text_size(px(text::CAPTION))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(tint.hsla())
         .child(
-            div()
-                .size(px(STATE_DOT_PX))
-                .flex_none()
-                .rounded_full()
-                .bg(tint.hsla())
-                .when(p == Phase::Running, |el| el.shadow(vec![glow(tint.with_alpha(DOT_GLOW.0), DOT_GLOW.1, 0.0, 0.0)])),
-        )
-        .child(label)
-        .into_any_element()
-}
-
-/// The overall pill in a repository card's head: the state's glyph and word.
-fn head_pill(label: SharedString, p: Phase, palette: &MandaraPalette) -> AnyElement {
-    let tint = phase_color(p, palette);
-    div()
-        .flex_none()
-        .h(px(PILL_H_PX))
-        .px(px(PILL_PAD_X_PX))
-        .rounded_full()
-        .row()
-        .items_center()
-        .gap(px(PILL_GAP_PX))
-        .bg(tint.with_alpha(alpha(STATE_FILL, palette)).hsla())
-        .text_size(px(text::CAPTION))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(tint.hsla())
-        .child(icon(phase_icon(p), NOTE_ICON_PX, tint))
-        .child(label)
-        .into_any_element()
-}
-
-/// The trailing affordance of a run row: the whole row opens the run, and
-/// the pill says so.
-fn open_pill(palette: &MandaraPalette) -> Div {
-    div()
-        .flex_none()
-        .h(px(OPEN_H_PX))
-        .px(px(OPEN_PAD_X_PX))
-        .rounded_full()
-        .row()
-        .items_center()
-        .gap(px(OPEN_GAP_PX))
-        .bg(palette.surface_container_high.hsla())
-        .text_size(px(text::CAPTION))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(palette.on_surface_variant.hsla())
-        .child(icon("external", OPEN_ICON_PX, palette.on_surface_variant))
-        .child(t("Open"))
-}
-
-fn run_element(repo: &str, i: usize, run: &Run, row: &RunRow, palette: &MandaraPalette, now: i64) -> AnyElement {
-    let muted = palette.on_surface_variant;
-    let hover = palette.on_surface.with_alpha(alpha(RUN_HOVER, palette));
-    // Running durations tick in the open panel; finished ones are fixed.
-    let duration: SharedString = if run.phase == Phase::Running { format_duration(run.duration(now) as u64).into() } else { row.duration.clone() };
-    let url = run.html_url.clone();
-    let id = {
-        use std::hash::{Hash as _, Hasher as _};
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        (repo, i, run.id).hash(&mut h);
-        ElementId::NamedInteger(SharedString::new_static("ci-run"), h.finish())
-    };
-    div()
-        .id(id)
-        .h(px(RUN_H))
-        .flex_none()
-        .px(px(RUN_PAD_X_PX))
-        .rounded(px(crate::style::radius(RUN_RADIUS_PX)))
-        .row()
-        .items_center()
-        .gap(px(RUN_INNER_GAP_PX))
-        .cursor_pointer()
-        .hover(move |s| s.bg(hover.hsla()))
-        .child(state_pill(row.status.clone(), run.phase, palette))
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .gap(px(LINE_GAP_PX))
-                .child(
-                    div()
-                        .min_w(px(0.0))
-                        .truncate()
-                        .text_size(px(text::BODY_S))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(palette.on_surface.hsla())
-                        .child(row.title.clone()),
-                )
-                .child(div().min_w(px(0.0)).truncate().text_size(px(text::LABEL)).text_color(muted.hsla()).child(row.meta.clone())),
-        )
-        .child(
-            div()
-                .w(px(META_W_PX))
-                .flex_none()
-                .flex()
-                .flex_col()
-                .cross_end()
-                .gap(px(LINE_GAP_PX))
-                .font_features(tabular_nums())
-                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface.hsla()).child(ltr_isolate(&duration)))
-                .child(div().text_size(px(text::LABEL)).text_color(muted.hsla()).child(row.when.clone())),
-        )
-        .child(open_pill(palette))
-        .on_click(move |_, _, _| {
-            let url = url.clone();
-            std::thread::spawn(move || {
-                if let Err(err) = mandara_services::session::open_uri(&url) {
-                    tracing::warn!("ci: opening {url}: {err}");
+            canvas(move |_, _, _| {}, move |b, _, window, _| {
+                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
+                    window.paint_path(path, fill.hsla());
                 }
-            });
-        })
-        .into_any_element()
+            })
+            .absolute()
+            .inset_0(),
+        )
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .top(px(side * (0.5 + dy) - glyph / 2.0))
+                .flex()
+                .justify_center()
+                .child(icon(icon_name, glyph, on_pastel())),
+        )
 }
 
-/// A quiet tonal line inside a card (an error, the rate limit, loading).
+/// A bare filled shape (the strip's decorative sunny), painted into its
+/// box without a glyph.
+fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+    div().relative().size(px(side)).flex_none().child(
+        canvas(
+            move |_, _, _| {},
+            move |b, _, window, _| {
+                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
+                    window.paint_path(path, fill.hsla());
+                }
+            },
+        )
+        .absolute()
+        .inset_0(),
+    )
+}
+
+/// A quiet tonal line inside a page (an error, the rate limit, loading).
 fn note(glyph: &'static str, msg: String, tint: Color, palette: &MandaraPalette) -> AnyElement {
     div()
         .h(px(NOTE_H))
@@ -660,69 +969,386 @@ fn note(glyph: &'static str, msg: String, tint: Color, palette: &MandaraPalette)
         .into_any_element()
 }
 
-/// One repository's card and its height.
-fn card(repo: &str, mb: &Model, palette: &MandaraPalette, now: i64) -> (AnyElement, f32) {
-    let st = mb.states.get(repo);
-    let (owner, name) = repo.split_once('/').unwrap_or(("", repo));
-    let latest = st.and_then(|s| s.runs.first().zip(s.rows.first()));
-    let mut h = CARD_PAD_PX * 2.0 + CARD_HEAD_H + CARD_GAP;
-    let head = div()
-        .h(px(CARD_HEAD_H))
-        .row()
-        .items_center()
-        .gap(px(CARD_HEAD_GAP_PX))
-        .child(seat("github", CARD_SEAT_PX, palette.surface_container_high, palette.on_surface_variant))
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .ltr_row()
-                .items_center()
-                .gap(px(tokens::XS))
-                .child(div().flex_none().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(format!("{owner}/")))
-                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(name.to_string())),
-        )
-        .when_some(latest, |el, (run, row)| el.child(head_pill(row.status.clone(), run.phase, palette)));
-    let mut body = div().flex().flex_col().gap(px(RUN_GAP));
-    let warn = readable(palette.warning_amber, palette);
-    if let Some(wait) = mb.limited() {
-        let minutes = wait.as_secs().div_ceil(SECS_PER_MIN).max(1);
-        body = body.child(note("timer", tf("GitHub's rate limit was reached; checking again in {minutes} min", &[("minutes", &minutes)]), warn, palette));
-        h += NOTE_H + RUN_GAP;
-    }
-    match st {
-        Some(s) => {
-            if let Some(e) = &s.error {
-                body = body.child(note("alert", e.clone(), readable(palette.urgent_coral, palette), palette));
-                h += NOTE_H + RUN_GAP;
-            }
-            if s.runs.is_empty() && s.error.is_none() && mb.polled_at.is_some() {
-                body = body.child(note("workflow", t("No workflow runs yet").into(), palette.on_surface_variant, palette));
-                h += NOTE_H + RUN_GAP;
-            }
-            for (i, (run, row)) in s.runs.iter().zip(&s.rows).enumerate() {
-                body = body.child(run_element(repo, i, run, row, palette, now));
-                h += RUN_H + RUN_GAP;
-            }
-        }
-        None => {
-            body = body.child(note("timer", t("Checking…").into(), palette.on_surface_variant, palette));
-            h += NOTE_H + RUN_GAP;
-        }
-    }
-    let el = tonal_card(palette.surface_container_low, CARD_RADIUS_PX, palette)
-        .p(px(CARD_PAD_PX))
-        .flex()
-        .flex_col()
-        .gap(px(CARD_GAP))
-        .child(head)
-        .child(body)
-        .into_any_element();
-    (el, h)
+/// The rate-limit note, while GitHub's reset is still ahead.
+fn limit_note(mb: &Model, palette: &MandaraPalette) -> Option<AnyElement> {
+    let wait = mb.limited()?;
+    let minutes = wait.as_secs().div_ceil(SECS_PER_MIN).max(1);
+    Some(note("timer", tf("GitHub's rate limit was reached; checking again in {minutes} min", &[("minutes", &minutes)]), readable(palette.warning_amber, palette), palette))
 }
 
-/// The hero's numbers: repositories whose latest run passed or failed, and
-/// the runs going right now.
+/// A mono eyebrow with its figure at the right (the poster's section row).
+fn eyebrow_row(label: String, fig: Option<String>, mono: &SharedString, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(EYEBROW_H))
+        .flex_none()
+        .row()
+        .items_center()
+        .justify_between()
+        .child(
+            div()
+                .font_family(mono.clone())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.on_surface_variant.hsla())
+                .child(label.to_uppercase()),
+        )
+        .when_some(fig, |el, fig| {
+            el.child(
+                div()
+                    .font_family(mono.clone())
+                    .font_features(tabular_nums())
+                    .text_size(px(text::CAPTION))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(palette.on_surface.hsla())
+                    .child(ltr_isolate(&fig)),
+            )
+        })
+}
+
+/// The pastel tick under a giant word's halves.
+fn tick(color: Color) -> Div {
+    div().w(px(TICK_W_PX)).h(px(TICK_H_PX)).flex_none().rounded_full().bg(color.hsla())
+}
+
+/// The strip's colours for a run: primary (Fetch's band) unless it
+/// failed, when the coral at strip lightness carries it.
+fn strip_colors(run: &Run, palette: &MandaraPalette) -> (Color, Color, bool) {
+    if run.phase == Phase::Failure {
+        let hue = palette.urgent_coral.hue();
+        (Color::oklch(STRIP_BAD_L, STRIP_BAD_C, hue), Color::oklch(STRIP_BAD_INK_L, STRIP_BAD_INK_C, hue), true)
+    } else {
+        (palette.primary, palette.on_primary, false)
+    }
+}
+
+/// The strip statement pill: contrasting fill, one line naming the run
+/// (truncated inside its slot when the line runs long).
+fn strip_pill(text: String, fill: Color, ink: Color) -> Div {
+    div()
+        .min_w(px(0.0))
+        .overflow_hidden()
+        .rounded_full()
+        .bg(fill.hsla())
+        .px(px(FOOTER_BTN_PAD))
+        .py(px(tokens::SM))
+        .child(div().min_w(px(0.0)).truncate().text_size(px(FOOTER_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).child(text))
+}
+
+/// The primary strip: one run at poster size — its clock or duration,
+/// a dark pill naming it, and the figure that matters at the right
+/// (job progress while it runs, its number once finished). Clickable on
+/// the overview, where it opens the run's page.
+fn strip_el(
+    repo: &str,
+    run: &Run,
+    row: &RunRow,
+    mb: &Model,
+    palette: &MandaraPalette,
+    mono: &SharedString,
+    now: i64,
+    clickable: bool,
+    m: &Shared,
+) -> AnyElement {
+    let (fill, ink, bad) = strip_colors(run, palette);
+    let on_tint = ink.with_alpha(0.62);
+    let jobs = mb.jobs.get(&(repo.to_string(), run.id)).filter(|st| !st.jobs.is_empty());
+    let eyebrow = match run.phase {
+        Phase::Running => t("Running now").to_uppercase(),
+        Phase::Success => if clickable { t("Latest run · passed").to_uppercase() } else { t("Passed").to_uppercase() },
+        Phase::Failure => if clickable { t("Latest run · failed").to_uppercase() } else { t("Failed").to_uppercase() },
+        Phase::Cancelled => if clickable { t("Latest run · cancelled").to_uppercase() } else { t("Cancelled").to_uppercase() },
+    };
+    let big = if run.phase == Phase::Running { clock(run.duration(now)) } else { format_duration(run.duration(0).max(0) as u64) };
+    // The pill stays short enough for the strip's main column: while
+    // running it names the workflow and number (the sub-line under the
+    // giant word carries the branch), once finished it just states the
+    // verdict and when (the side big shows the number).
+    let pill_text = if run.phase == Phase::Running {
+        format!("{} · #{}", run.workflow, run.run_number)
+    } else if run.phase == Phase::Failure {
+        let failed_step = jobs.and_then(|st| st.jobs.iter().find(|j| j.phase == Phase::Failure)).and_then(|j| j.steps.iter().find(|s| s.phase == Phase::Failure));
+        match failed_step {
+            Some(step) => tf("Failed at {step}", &[("step", &step.name)]),
+            None => format!("{} {}", t("Failed"), row.when),
+        }
+    } else if run.phase == Phase::Success {
+        tf("Passed {when}", &[("when", &row.when)])
+    } else {
+        tf("Cancelled {when}", &[("when", &row.when)])
+    };
+    let (side_eyebrow, side_big, side_sub) = if run.phase == Phase::Running {
+        let progress = jobs.and_then(|st| {
+            let running = st.jobs.iter().find(|j| j.phase == Phase::Running)?;
+            let (done, total) = running.steps_done();
+            let current = running.steps.iter().position(|s| s.phase == Phase::Running).map(|i| i + 1).unwrap_or(done);
+            Some((tf("Step {n} of {total}", &[("n", &current), ("total", &total)]), if total == 0 { 0 } else { done * 100 / total.max(1) }))
+        });
+        match progress {
+            Some((sub, pct)) => (t("Job progress").to_uppercase(), format!("{pct}%"), sub.to_uppercase()),
+            None => match jobs {
+                Some(st) => {
+                    let done = st.jobs.iter().filter(|j| j.finished()).count();
+                    let total = st.jobs.len();
+                    let pct = if total == 0 { 0 } else { done * 100 / total.max(1) };
+                    (t("Job progress").to_uppercase(), format!("{pct}%"), tf("{done} of {total} jobs", &[("done", &done), ("total", &total)]).to_uppercase())
+                }
+                None => (t("Job progress").to_uppercase(), "—".to_string(), t("Reading jobs…").to_uppercase()),
+            },
+        }
+    } else {
+        (repo.rsplit('/').next().unwrap_or(repo).to_uppercase(), format!("#{}", run.run_number), tf("{event} event", &[("event", &run.event)]).to_uppercase())
+    };
+    let pill = if bad { strip_pill(pill_text, ink, fill) } else { strip_pill(pill_text, palette.on_primary, palette.primary) };
+    let main = div()
+        .flex_1()
+        .min_w(px(0.0))
+        .h(px(STRIP_MAIN_H))
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .h(px(STRIP_EYEBROW_H))
+                .font_family(mono.clone())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(on_tint.hsla())
+                .child(eyebrow),
+        )
+        .child(
+            div()
+                .mt(px(STRIP_EYEBROW_GAP_PX))
+                .h(px(STRIP_BIG_ROW_H))
+                .row()
+                .items_center()
+                .gap(px(tokens::MD))
+                .child(
+                    div()
+                        .flex_none()
+                        .font_family(UNBOUNDED)
+                        .text_size(px(STRIP_BIG_PX))
+                        .line_height(px(STRIP_BIG_ROW_H))
+                        .font_weight(FontWeight::BLACK)
+                        .font_features(tabular_nums())
+                        .text_color(ink.hsla())
+                        .child(ltr_isolate(&big)),
+                )
+                .child(div().flex_1().min_w(px(0.0)).flex().child(pill)),
+        );
+    let side = div()
+        .flex_none()
+        .h(px(STRIP_SIDE_H))
+        .flex()
+        .flex_col()
+        .items_end()
+        .child(
+            div()
+                .h(px(STRIP_SIDE_BADGE_PX))
+                .row()
+                .items_center()
+                .gap(px(tokens::SM))
+                .child(phase_badge(run.phase, phase_icon(run.phase), STRIP_SIDE_BADGE_PX, palette))
+                .child(
+                    div()
+                        .min_w(px(0.0))
+                        .max_w(px(STRIP_SIDE_EYEBROW_MAX_W))
+                        .truncate()
+                        .font_family(mono.clone())
+                        .text_size(px(text::CAPTION))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(on_tint.hsla())
+                        .child(side_eyebrow),
+                ),
+        )
+        .child(
+            div()
+                .mt(px(STRIP_SIDE_GAP_PX))
+                .h(px(STRIP_SIDE_BIG_H))
+                .font_family(UNBOUNDED)
+                .text_size(px(STRIP_SIDE_BIG_PX))
+                .line_height(px(STRIP_SIDE_BIG_H))
+                .font_weight(FontWeight::BLACK)
+                .font_features(tabular_nums())
+                .text_color(ink.hsla())
+                .child(ltr_isolate(&side_big)),
+        )
+        .child(
+            div()
+                .mt(px(STRIP_SIDE_GAP_PX))
+                .h(px(STRIP_SIDE_SUB_H))
+                .font_family(mono.clone())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(on_tint.hsla())
+                .child(side_sub),
+        );
+    let base = div()
+        .relative()
+        .overflow_hidden()
+        .h(px(STRIP_H))
+        .flex_none()
+        .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
+        .bg(fill.hsla())
+        .child(
+            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+                .absolute()
+                .right(px(-STRIP_SUNNY_BLEED_PX))
+                .top(px(-STRIP_SUNNY_BLEED_PX)),
+        )
+        .child(div().relative().h_full().p(px(STRIP_PAD_PX)).row().items_center().child(main).child(side));
+    if clickable {
+        let hover_fill = if bad {
+            Color::oklch((STRIP_BAD_L + STRIP_HOVER_LIFT).min(0.95), STRIP_BAD_C, palette.urgent_coral.hue())
+        } else {
+            Color::oklch((palette.primary.lightness() + STRIP_HOVER_LIFT).min(0.95), palette.primary.chroma(), palette.primary.hue())
+        };
+        let click_m = m.clone();
+        let click_repo = repo.to_string();
+        let click_id = run.id;
+        base.id(named_id("ci-strip", repo, run.id))
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover_fill.hsla()))
+            .on_click(move |_, _, cx| open_run(&click_m, click_repo.clone(), click_id, cx))
+            .into_any_element()
+    } else {
+        base.into_any_element()
+    }
+}
+
+/// The overall state as the poster's giant word: the state at the left,
+/// its figure at the right, the sub-line underneath saying where the
+/// strip's run stands.
+fn giant_word(mb: &Model, mono: &SharedString, palette: &MandaraPalette, now: i64) -> (AnyElement, f32) {
+    let total = mb.repos.len();
+    let (passing, failing, running) = summary(mb);
+    let errored = mb.repos.iter().filter(|repo| mb.states.get(*repo).is_some_and(|s| s.error.is_some())).count();
+    let checked = mb.polled_at.map(|t| tf("checked {span} ago", &[("span", &super::panel_fx::duration_short(t.elapsed().as_secs() as i64))]));
+    let fig = format!("{passing:02} / {total:02}");
+    let strip = mb.strip_run().and_then(|(repo, id)| mb.run_of(&repo, id).map(|(run, row)| (repo, run, row)));
+    let (word, right, bad, fig_text, sub_left, sub_right) = if total == 0 {
+        ("Nothing watched".to_string(), t("yet").to_string(), false, "00 / 00".to_string(), t("Studio → Plugins → CI status").to_string(), t("Studio").to_uppercase())
+    } else if failing > 0 {
+        let failed_repo = mb.repos.iter().find(|repo| mb.states.get(*repo).and_then(|s| s.runs.first()).is_some_and(|r| r.phase == Phase::Failure));
+        let sub_left = failed_repo
+            .and_then(|repo| mb.states.get(repo).and_then(|s| s.rows.first()).map(|row| (repo.clone(), row.when.to_string())))
+            .map(|(repo, when)| format!("{repo} · {when}"))
+            .unwrap_or_default();
+        (
+            t("Failing").to_string(),
+            tf("{count} of {total}", &[("count", &failing), ("total", &total)]),
+            true,
+            fig.clone(),
+            sub_left,
+            tf("{count} failed", &[("count", &failing)]).to_uppercase(),
+        )
+    } else if errored > 0 {
+        let sub_left = mb
+            .repos
+            .iter()
+            .find_map(|repo| mb.states.get(repo).and_then(|s| s.error.clone()))
+            .unwrap_or_default();
+        (t("Attention").to_string(), fig.clone(), true, fig.clone(), sub_left, t("Attention").to_uppercase())
+    } else if running > 0 {
+        let sub_left = strip
+            .as_ref()
+            .map(|(_, run, row)| format!("{} · {}", row.meta, clock(run.duration(now))))
+            .unwrap_or_default();
+        let repos_running = mb
+            .repos
+            .iter()
+            .filter(|repo| mb.states.get(*repo).is_some_and(|s| s.runs.iter().any(|r| r.phase == Phase::Running)))
+            .count();
+        (t("Running").to_string(), tf("{count} live", &[("count", &running)]), false, format!("{repos_running:02} / {total:02}"), sub_left, t("Running").to_uppercase())
+    } else if mb.polled_at.is_none() {
+        (t("Checking…").to_string(), fig.clone(), false, fig.clone(), t("Checking your repositories").to_string(), t("GitHub Actions").to_uppercase())
+    } else if passing == total {
+        (
+            t("All good").to_string(),
+            fig.clone(),
+            false,
+            fig.clone(),
+            checked.clone().map(|c| tf("Nothing running · {checked}", &[("checked", &c)])).unwrap_or_else(|| t("Nothing running").to_string()),
+            t("Passed").to_uppercase(),
+        )
+    } else {
+        (
+            t("Nothing running").to_string(),
+            fig.clone(),
+            false,
+            fig.clone(),
+            checked.clone().map(|c| tf("Nothing running · {checked}", &[("checked", &c)])).unwrap_or_else(|| t("Nothing running").to_string()),
+            t("Passed").to_uppercase(),
+        )
+    };
+    let chars = word.chars().count() + right.chars().count() + 4;
+    let inner_w = PANEL_W - PAD * 2.0;
+    let size_px = (inner_w / (GIANT_CHAR_W * chars as f32)).clamp(GIANT_MIN_PX, GIANT_MAX_PX);
+    let giant_h = size_px * GIANT_LEADING;
+    let right_color = if bad { readable(palette.urgent_coral, palette) } else { readable(palette.primary, palette) };
+    let el = div()
+        .flex()
+        .flex_col()
+        .child(eyebrow_row(t("Overall state").to_string(), Some(fig_text), mono, palette))
+        .child(
+            div()
+                .mt(px(BLOCK_GAP))
+                .h(px(giant_h))
+                .flex_none()
+                .row()
+                .items_center()
+                .gap(px(tokens::SM))
+                .font_family(UNBOUNDED)
+                .text_size(px(size_px))
+                .line_height(px(giant_h))
+                .font_weight(FontWeight::BLACK)
+                .child(div().flex_none().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(word))
+                .child(div().flex_none().text_color(right_color.hsla()).child("→"))
+                .child(div().flex_none().whitespace_nowrap().text_color(right_color.hsla()).child(ltr_isolate(&right))),
+        )
+        .child(
+            div()
+                .mt(px(SUBROW_GAP_PX))
+                .h(px(SUBROW_H))
+                .flex_none()
+                .row()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::SM))
+                        .child(tick(if bad { readable(palette.urgent_coral, palette) } else { readable(palette.primary, palette) }))
+                        .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(sub_left)),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::SM))
+                        .child(tick(pastel(palette, 70)))
+                        .child(
+                            div()
+                                .font_family(mono.clone())
+                                .text_size(px(text::CAPTION))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(palette.on_surface_variant.hsla())
+                                .child(sub_right),
+                        ),
+                ),
+        );
+    let h = EYEBROW_H + BLOCK_GAP + giant_h + SUBROW_GAP_PX + SUBROW_H;
+    (el.into_any_element(), h)
+}
+
+/// A pastel by hue turn from the accent (the right sub-line's tick).
+fn pastel(palette: &MandaraPalette, turn: u32) -> Color {
+    mandara_theme::Color::oklch(0.82, 0.09, palette.primary.hue() + turn as f32)
+}
+
+/// The repositories' numbers: latest-passed, latest-failed, runs going.
 fn summary(mb: &Model) -> (usize, usize, usize) {
     let (mut passing, mut failing) = (0, 0);
     for repo in &mb.repos {
@@ -735,70 +1361,640 @@ fn summary(mb: &Model) -> (usize, usize, usize) {
     (passing, failing, mb.running())
 }
 
-/// The panel's one hero: the overall state and the passing repositories
-/// over the watched ones, on a tonal card.
-fn hero(mb: &Model, palette: &MandaraPalette, radius: f32) -> AnyElement {
-    let total = mb.repos.len();
-    let (passing, failing, running) = summary(mb);
-    let errored = mb.repos.iter().any(|repo| mb.states.get(repo).is_some_and(|s| s.error.is_some()));
-    let (glyph, word, tint) = if failing > 0 {
-        ("close", t("Needs attention"), readable(palette.urgent_coral, palette))
-    } else if errored {
-        ("alert", t("Needs attention"), readable(palette.urgent_coral, palette))
-    } else if running > 0 {
-        ("timer", t("Running"), readable(palette.primary, palette))
-    } else if mb.polled_at.is_none() {
-        ("timer", t("Checking…"), readable(palette.primary, palette))
-    } else if passing == total {
-        ("check", t("All good"), readable(palette.success_emerald, palette))
-    } else {
-        ("workflow", t("Nothing running"), palette.on_surface_variant)
-    };
-    let figure = format!("{passing}/{total}");
-    tonal_card(palette.surface_container, radius, palette)
-        .h(px(HERO_H))
-        .p(px(HERO_PAD_PX))
+/// Stable element ids for the clickable rows (state lives in the model).
+fn named_id(prefix: &'static str, key: &str, n: u64) -> ElementId {
+    use std::hash::{Hash as _, Hasher as _};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (key, n).hash(&mut h);
+    ElementId::NamedInteger(SharedString::new_static(prefix), h.finish())
+}
+
+/// Opens a URL in the browser, off the UI thread.
+fn open_url(url: String) {
+    std::thread::spawn(move || {
+        if let Err(err) = mandara_services::session::open_uri(&url) {
+            tracing::warn!("ci: opening {url}: {err}");
+        }
+    });
+}
+
+/// An oversized footer pill (Fetch's footer pair): tonal for Refresh,
+/// filled primary for the page's Open action.
+fn footer_pill(id: &'static str, icon_name: &'static str, label: String, fill: Color, ink: Color, on_click: impl Fn(&mut Window, &mut App) + 'static) -> gpui::Stateful<Div> {
+    div()
+        .id(id)
+        .occlude()
+        .h(px(FOOTER_BTN_H))
+        .px(px(FOOTER_BTN_PAD))
+        .rounded_full()
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .gap(px(FOOTER_BTN_GAP))
+        .cursor_pointer()
+        .child(icon(icon_name, FOOTER_ICON_PX, ink))
+        .child(div().text_size(px(FOOTER_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).whitespace_nowrap().child(label))
+        .on_click(move |_, window, cx| on_click(window, cx))
+}
+
+/// A page footer: the mono hint at the left, the pill pair at the right.
+fn footer_row(hint: String, mono: &SharedString, palette: &MandaraPalette, buttons: Vec<AnyElement>) -> AnyElement {
+    div()
+        .h(px(FOOTER_BTN_H))
+        .flex_none()
         .row()
         .items_center()
-        .gap(px(HERO_GAP_PX))
-        .child(seat(glyph, HERO_SEAT_PX, palette.surface_container_high, tint))
+        .gap(px(tokens::MD))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .font_family(mono.clone())
+                .text_size(px(FOOTER_HINT_PX))
+                .line_height(gpui::relative(FOOTER_HINT_LEADING))
+                .text_color(palette.on_surface_variant.hsla())
+                .child(crate::bidi::paragraph(hint)),
+        )
+        .children(buttons)
+        .into_any_element()
+}
+
+/// A Refresh pill (tonal) for a page footer.
+fn refresh_pill(id: &'static str, label: String, m: &Shared, palette: &MandaraPalette) -> AnyElement {
+    let m = m.clone();
+    footer_pill(id, "refresh", label, palette.surface_container_high, palette.on_surface, move |_, cx| poll(&m, true, cx)).into_any_element()
+}
+
+/// A column of page blocks, `BLOCK_GAP` apart, with its exact height.
+fn column(blocks: Vec<(AnyElement, f32)>) -> (AnyElement, f32) {
+    let h: f32 = blocks.iter().map(|b| b.1).sum::<f32>() + BLOCK_GAP * blocks.len().saturating_sub(1) as f32;
+    (
+        div().flex().flex_col().gap(px(BLOCK_GAP)).children(blocks.into_iter().map(|b| b.0)).into_any_element(),
+        h,
+    )
+}
+
+/// A page identity: big badge, mono eyebrow, title, sub-line.
+#[allow(clippy::too_many_arguments)]
+fn identity(
+    badge: Div,
+    eyebrow: String,
+    title: String,
+    sub: String,
+    mono: &SharedString,
+    palette: &MandaraPalette,
+    title_px: f32,
+    title_line_h: f32,
+    lines: usize,
+    sub_mono: bool,
+) -> (AnyElement, f32) {
+    let col_h = EYEBROW_H + BLOCK_GAP / 2.0 + title_line_h * lines as f32 + BLOCK_GAP / 2.0 + IDENTITY_SUB_H;
+    let h = IDENTITY_BADGE_PX.max(col_h);
+    let sub_el = div()
+        .mt(px(BLOCK_GAP / 2.0))
+        .h(px(IDENTITY_SUB_H))
+        .text_size(px(text::BODY_S))
+        .text_color(palette.on_surface_variant.hsla())
+        .truncate()
+        .when(sub_mono, |el| el.font_family(mono.clone()))
+        .child(sub);
+    let el = div()
+        .h(px(h))
+        .flex_none()
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(badge)
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .h(px(EYEBROW_H))
+                        .font_family(mono.clone())
+                        .text_size(px(text::CAPTION))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(palette.on_surface_variant.hsla())
+                        .child(eyebrow.to_uppercase()),
+                )
+                .child(
+                    div()
+                        .mt(px(BLOCK_GAP / 2.0))
+                        .text_size(px(title_px))
+                        .line_height(px(title_line_h))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
+                        .child(title),
+                )
+                .child(sub_el),
+        )
+        .into_any_element();
+    (el, h)
+}
+
+/// The back pill row at a detail page's top (OpenCode Go's own shape).
+fn back_row(label: String, m: &Shared, palette: &MandaraPalette) -> (AnyElement, f32) {
+    let back_m = m.clone();
+    let el = div()
+        .h(px(PILL_H_PX))
+        .flex_none()
+        .row()
+        .items_center()
+        .child(pill_button("ci-back", Some(dir_icon("chevron-left")), label, readable(palette.primary, palette), palette, move |_, cx| go_back(&back_m, cx)))
+        .into_any_element();
+    (el, PILL_H_PX)
+}
+
+/// One repository as a separated pill button on the overview.
+fn repo_pill(repo: &str, mb: &Model, palette: &MandaraPalette, mono: &SharedString, m: &Shared) -> AnyElement {
+    let st = mb.states.get(repo);
+    let (phase, glyph, word) = match st.and_then(|s| s.runs.first().zip(s.rows.first())) {
+        Some((run, row)) => (run.phase, phase_icon(run.phase), row.status.to_string()),
+        None => (
+            Phase::Cancelled,
+            "workflow",
+            if mb.polled_at.is_none() {
+                t("Checking…").to_string()
+            } else if st.is_some_and(|s| s.error.is_some()) {
+                t("Couldn't check").to_string()
+            } else {
+                t("No runs yet").to_string()
+            },
+        ),
+    };
+    let (owner, name) = repo.split_once('/').unwrap_or(("", repo));
+    let hover = palette.on_surface.with_alpha(alpha(PILL_HOVER, palette));
+    let click_m = m.clone();
+    let click_repo = repo.to_string();
+    div()
+        .id(named_id("ci-repo", repo, 0))
+        .h(px(REPO_PILL_H))
+        .flex_none()
+        .px(px(tokens::SM))
+        .pr(px(tokens::MD))
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .bg(palette.surface_container_high.hsla())
+        .cursor_pointer()
+        .hover(move |s| s.bg(hover.hsla()))
+        .on_click(move |_, _, cx| open_repo(&click_m, click_repo.clone(), cx))
+        .child(phase_badge(phase, glyph, REPO_BADGE_PX, palette))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .ltr_row()
+                .items_center()
+                .gap(px(tokens::XS))
+                .child(div().flex_none().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(format!("{owner}/")))
+                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::TITLE)).font_weight(FontWeight::BOLD).text_color(palette.on_surface.hsla()).child(name.to_string())),
+        )
+        .child(
+            div()
+                .flex_none()
+                .font_family(mono.clone())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.on_surface_variant.hsla())
+                .child(word.to_uppercase()),
+        )
+        .child(icon(dir_icon("chevron-right"), CHEVRON_PX, palette.on_surface_variant))
+        .into_any_element()
+}
+
+/// The status dot and word at a run pill's right (meaning never by
+/// colour alone: the word is always there).
+fn run_word(phase: Phase, word: &str, mono: &SharedString, palette: &MandaraPalette) -> Div {
+    let tint = phase_color(phase, palette);
+    div()
+        .row()
+        .items_center()
+        .gap(px(tokens::XS))
+        .child(div().size(px(PHASE_DOT_PX)).flex_none().rounded_full().bg(tint.hsla()))
+        .child(div().font_family(mono.clone()).text_size(px(text::CAPTION)).font_weight(FontWeight::BOLD).text_color(tint.hsla()).child(word.to_uppercase()))
+}
+
+/// One run as a separated pill button on a repository page.
+fn run_pill(repo: &str, run: &Run, row: &RunRow, palette: &MandaraPalette, mono: &SharedString, now: i64, m: &Shared) -> AnyElement {
+    let hover = palette.on_surface.with_alpha(alpha(PILL_HOVER, palette));
+    // Running durations tick in the open panel; finished ones are fixed.
+    let duration: SharedString = if run.phase == Phase::Running { clock(run.duration(now)).into() } else { row.duration.clone() };
+    let click_m = m.clone();
+    let click_repo = repo.to_string();
+    let click_id = run.id;
+    div()
+        .id(named_id("ci-run", repo, run.id))
+        .h(px(RUN_PILL_H))
+        .flex_none()
+        .px(px(tokens::SM))
+        .pr(px(tokens::MD))
+        .rounded_full()
+        .row()
+        .items_center()
+        .gap(px(tokens::SM))
+        .bg(palette.surface_container_high.hsla())
+        .cursor_pointer()
+        .hover(move |s| s.bg(hover.hsla()))
+        .on_click(move |_, _, cx| open_run(&click_m, click_repo.clone(), click_id, cx))
+        .child(phase_badge(run.phase, phase_icon(run.phase), RUN_BADGE_PX, palette))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(LINE_GAP_PX))
+                .child(
+                    div()
+                        .min_w(px(0.0))
+                        .truncate()
+                        .text_size(px(text::BODY))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
+                        .child(row.title.clone()),
+                )
+                .child(div().min_w(px(0.0)).truncate().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(row.meta.clone())),
+        )
+        .child(
+            div()
+                .w(px(RUN_META_W_PX))
+                .flex_none()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(LINE_GAP_PX))
+                .font_features(tabular_nums())
+                .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(ltr_isolate(&duration)))
+                .child(run_word(run.phase, &row.status, mono, palette)),
+        )
+        .child(icon(dir_icon("chevron-right"), CHEVRON_PX, palette.on_surface_variant))
+        .into_any_element()
+}
+
+/// One step row under its job.
+fn step_row(step: &svc::Step, palette: &MandaraPalette, mono: &SharedString, now: i64) -> AnyElement {
+    let (glyph, glyph_color, name_color, name_weight, time) = match step.phase {
+        Phase::Success => (
+            "check",
+            readable(palette.success_emerald, palette),
+            palette.on_surface_variant,
+            FontWeight::NORMAL,
+            format_duration(step.duration(now).max(0) as u64),
+        ),
+        Phase::Failure => (
+            "close",
+            readable(palette.urgent_coral, palette),
+            palette.on_surface,
+            FontWeight::SEMIBOLD,
+            format_duration(step.duration(now).max(0) as u64),
+        ),
+        Phase::Running => (
+            "timer",
+            readable(palette.primary, palette),
+            palette.on_surface,
+            FontWeight::SEMIBOLD,
+            clock(step.duration(now)),
+        ),
+        Phase::Cancelled => ("minus", palette.on_surface_variant, palette.on_surface_variant.with_alpha(STEP_PENDING_ALPHA), FontWeight::NORMAL, "—".to_string()),
+    };
+    let time_color = if step.phase == Phase::Running { readable(palette.primary, palette) } else { palette.on_surface_variant };
+    div()
+        .h(px(STEP_ROW_H))
+        .flex_none()
+        .row()
+        .items_center()
+        .gap(px(STEP_GAP_PX))
+        .child(icon(glyph, STEP_GLYPH_PX, glyph_color))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .truncate()
-                .text_size(px(text::HEADLINE))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(palette.on_surface.hsla())
-                .child(word),
+                .text_size(px(text::BODY_S))
+                .font_weight(name_weight)
+                .text_color(name_color.hsla())
+                .child(step.name.clone()),
         )
         .child(
             div()
                 .flex_none()
-                .flex()
-                .flex_col()
-                .cross_end()
-                .gap(px(HERO_LINE_GAP_PX))
-                .child(
-                    div()
-                        .font_features(tabular_nums())
-                        .text_size(px(text::HEADLINE))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(tint.hsla())
-                        .child(ltr_isolate(&figure)),
-                )
-                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(t("Passed"))),
+                .font_family(mono.clone())
+                .font_features(tabular_nums())
+                .text_size(px(text::CAPTION))
+                .text_color(time_color.hsla())
+                .child(ltr_isolate(&time)),
         )
         .into_any_element()
 }
 
-/// The eyebrow above the repository cards.
-fn section_label(palette: &MandaraPalette) -> Div {
-    div()
-        .h(px(SECTION_H))
+/// A run's jobs: one row per job, steps under the job that is running
+/// or failed, with the column's exact height.
+fn job_rows(jobs: &[Job], palette: &MandaraPalette, mono: &SharedString, now: i64) -> (AnyElement, f32) {
+    let mut blocks: Vec<(AnyElement, f32)> = Vec::with_capacity(jobs.len());
+    for job in jobs {
+        let dur = if job.started_at == 0 { "—".to_string() } else if job.phase == Phase::Running { clock(job.duration(now)) } else { format_duration(job.duration(now).max(0) as u64) };
+        let word = phase_label(job.phase, job.conclusion.as_deref(), job.status == "in_progress");
+        let row = div()
+            .h(px(JOB_ROW_H))
+            .flex_none()
+            .px(px(tokens::SM))
+            .rounded(px(crate::style::radius(JOB_RADIUS_PX)))
+            .row()
+            .items_center()
+            .gap(px(JOB_INNER_GAP_PX))
+            .bg(palette.surface_container_low.hsla())
+            .child(if job.status == "queued" {
+                badge_in_fit(BADGE_QUEUED, phase_pastel(job.phase, palette), "clock", JOB_BADGE_PX)
+            } else {
+                phase_badge(job.phase, phase_icon(job.phase), JOB_BADGE_PX, palette)
+            })
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .truncate()
+                    .text_size(px(text::BODY_S))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(palette.on_surface.hsla())
+                    .child(job.name.clone()),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .row()
+                    .items_baseline()
+                    .gap(px(tokens::SM))
+                    .child(
+                        div()
+                            .font_family(mono.clone())
+                            .text_size(px(text::CAPTION))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(palette.on_surface_variant.hsla())
+                            .child(word.to_uppercase()),
+                    )
+                    .child(
+                        div()
+                            .font_features(tabular_nums())
+                            .text_size(px(text::BODY_S))
+                            .text_color(palette.on_surface.hsla())
+                            .child(ltr_isolate(&dur)),
+                    ),
+            )
+            .into_any_element();
+        if matches!(job.phase, Phase::Running | Phase::Failure) && !job.steps.is_empty() {
+            let steps_h = STEP_TOP_GAP_PX + STEP_ROW_H * job.steps.len() as f32;
+            let steps = div()
+                .ml(px(STEP_INDENT_PX))
+                .mt(px(STEP_TOP_GAP_PX))
+                .flex()
+                .flex_col()
+                .children(job.steps.iter().map(|s| step_row(s, palette, mono, now)))
+                .into_any_element();
+            blocks.push((div().flex().flex_col().child(row).child(steps).into_any_element(), JOB_ROW_H + steps_h));
+        } else {
+            blocks.push((row, JOB_ROW_H));
+        }
+    }
+    let h: f32 = blocks.iter().map(|b| b.1).sum::<f32>() + JOB_GAP * blocks.len().saturating_sub(1) as f32;
+    (
+        div().flex().flex_col().gap(px(JOB_GAP)).children(blocks.into_iter().map(|b| b.0)).into_any_element(),
+        h,
+    )
+}
+
+/// The overview page: header, giant word, strip, repositories, footer.
+fn overview_view(mb: &Model, palette: &MandaraPalette, mono: &SharedString, now: i64, m: &Shared) -> (AnyElement, f32) {
+    let mut blocks: Vec<(AnyElement, f32)> = Vec::new();
+    let checked = mb.polled_at.map(|t| tf("checked {span} ago", &[("span", &super::panel_fx::duration_short(t.elapsed().as_secs() as i64))]));
+    let subtitle = match (mb.repos.is_empty(), mb.running(), &checked) {
+        (true, _, _) => t("No repositories yet").to_string(),
+        (false, _, None) => t("Checking…").to_string(),
+        (false, 0, Some(c)) => tf("Nothing running · {checked}", &[("checked", c)]),
+        (false, n, Some(c)) => tf("{count} running · {checked}", &[("count", &n), ("checked", c)]),
+    };
+    let refresh_m = m.clone();
+    let head = div()
+        .h(px(HEADER_ROW_H))
+        .flex_none()
         .row()
         .items_center()
-        .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(t("Repositories")))
+        .gap(px(HEADER_GAP_PX))
+        .child(shape_badge("workflow", HEADER_BADGE_PX, BADGE_APP, 0, palette))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .font_family(mono.clone())
+                        .text_size(px(text::CAPTION))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(palette.on_surface_variant.hsla())
+                        .child(t("GitHub Actions").to_uppercase()),
+                )
+                .child(
+                    div()
+                        .text_size(px(HEADER_TITLE_PX))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .whitespace_nowrap()
+                        .truncate()
+                        .text_color(palette.on_surface.hsla())
+                        .child(subtitle),
+                ),
+        )
+        .child(icon_button("ci-refresh", "refresh", REFRESH_BTN_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |_, cx| poll(&refresh_m, true, cx)))
+        .into_any_element();
+    blocks.push((head, HEADER_ROW_H));
+
+    let (giant, giant_h) = giant_word(mb, mono, palette, now);
+    blocks.push((giant, giant_h));
+
+    if let Some((repo, id)) = mb.strip_run()
+        && let Some((run, row)) = mb.run_of(&repo, id)
+    {
+        blocks.push((strip_el(&repo, run, row, mb, palette, mono, now, true, m), STRIP_H));
+    }
+    if let Some(note_el) = limit_note(mb, palette) {
+        blocks.push((note_el, NOTE_H));
+    }
+
+    if mb.repos.is_empty() {
+        blocks.push((empty_state("workflow", t("No repositories to watch"), t("Add owner/name repositories in Studio → Plugins → CI status"), EMPTY_H, palette).into_any_element(), EMPTY_H));
+        blocks.push((
+            footer_row(t("Repositories come from Studio settings").to_string(), mono, palette, vec![refresh_pill("ci-foot-refresh", t("Refresh").to_string(), m, palette)]),
+            FOOTER_BTN_H,
+        ));
+    } else {
+        blocks.push((eyebrow_row(t("Repositories").to_string(), Some(format!("{:02}", mb.repos.len())), mono, palette).into_any_element(), EYEBROW_H));
+        let pills: Vec<AnyElement> = mb.repos.iter().map(|repo| repo_pill(repo, mb, palette, mono, m)).collect();
+        let total = REPO_PILL_H * pills.len() as f32 + REPO_PILL_GAP * pills.len().saturating_sub(1) as f32;
+        let shown = total.min(LIST_MAX_H);
+        let fill = crate::shell::frame_color(palette);
+        let list = div()
+            .relative()
+            .h(px(shown))
+            .flex_none()
+            .child(div().id("ci-repos").size_full().overflow_y_scroll().flex().flex_col().gap(px(REPO_PILL_GAP)).children(pills))
+            .when(total > LIST_MAX_H + SIZE_EPSILON_PX, |el| el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill))))
+            .into_any_element();
+        blocks.push((list, shown));
+        blocks.push((
+            footer_row(t("Click a repository — or the strip — to open a page").to_string(), mono, palette, vec![refresh_pill("ci-foot-refresh", t("Refresh").to_string(), m, palette)]),
+            FOOTER_BTN_H,
+        ));
+    }
+    if let Some(line) = match mb.auth {
+        Some(AuthSource::GhCli) => Some(t("Signed in through the gh CLI")),
+        Some(AuthSource::Env) => Some(t("Using the GITHUB_TOKEN variable")),
+        Some(AuthSource::Anonymous) => Some(t("Anonymous: public repositories, 60 requests an hour")),
+        None => None,
+    } {
+        blocks.push((div().h(px(FOOTER_H)).flex_none().flex().justify_center().child(caption(line, palette)).into_any_element(), FOOTER_H));
+    }
+    column(blocks)
+}
+
+/// A repository's page: back pill, identity, its recent runs as pills.
+fn repo_view(mb: &Model, repo: &str, palette: &MandaraPalette, mono: &SharedString, now: i64, m: &Shared) -> (AnyElement, f32) {
+    let mut blocks: Vec<(AnyElement, f32)> = Vec::new();
+    blocks.push(back_row(t("CI status").to_string(), m, palette));
+    let st = mb.states.get(repo);
+    let latest = st.and_then(|s| s.runs.first().zip(s.rows.first()));
+    let (phase, glyph) = latest.map(|(run, _)| (run.phase, phase_icon(run.phase))).unwrap_or((Phase::Cancelled, "workflow"));
+    let (owner, name) = repo.split_once('/').unwrap_or(("", repo));
+    let sub = match latest {
+        Some((run, _)) => tf(
+            "{count} recent runs · latest {status}",
+            &[("count", &st.map(|s| s.runs.len()).unwrap_or(0)), ("status", &status_label(run).to_lowercase())],
+        ),
+        None => t("No runs yet").to_string(),
+    };
+    blocks.push(identity(phase_badge(phase, glyph, IDENTITY_BADGE_PX, palette), owner.to_string(), name.to_string(), sub, mono, palette, IDENTITY_TITLE_PX, IDENTITY_TITLE_PX * IDENTITY_LEADING, 1, false));
+    if let Some(note_el) = limit_note(mb, palette) {
+        blocks.push((note_el, NOTE_H));
+    }
+    if let Some(e) = st.and_then(|s| s.error.clone()) {
+        blocks.push((note("alert", e, readable(palette.urgent_coral, palette), palette), NOTE_H));
+    }
+    let count = st.map(|s| s.runs.len()).unwrap_or(0);
+    blocks.push((eyebrow_row(t("Recent runs").to_string(), Some(format!("{count:02}")), mono, palette).into_any_element(), EYEBROW_H));
+    match st {
+        Some(s) if !s.runs.is_empty() => {
+            let pills: Vec<AnyElement> = s.runs.iter().zip(&s.rows).map(|(run, row)| run_pill(repo, run, row, palette, mono, now, m)).collect();
+            let h = RUN_PILL_H * pills.len() as f32 + RUN_PILL_GAP * pills.len().saturating_sub(1) as f32;
+            blocks.push((div().flex().flex_col().gap(px(RUN_PILL_GAP)).children(pills).into_any_element(), h));
+        }
+        Some(_) => blocks.push((note("workflow", t("No workflow runs yet").into(), palette.on_surface_variant, palette), NOTE_H)),
+        None => blocks.push((note("timer", t("Checking…").into(), palette.on_surface_variant, palette), NOTE_H)),
+    }
+    let repo_url = format!("https://github.com/{repo}/actions");
+    blocks.push((
+        footer_row(
+            t("Click a run to see its jobs and steps").to_string(),
+            mono,
+            palette,
+            vec![
+                refresh_pill("ci-repo-refresh", t("Refresh").to_string(), m, palette),
+                footer_pill("ci-repo-open", "external", t("Open repository").to_string(), palette.primary, palette.on_primary, move |_, _| open_url(repo_url.clone())).into_any_element(),
+            ],
+        ),
+        FOOTER_BTN_H,
+    ));
+    column(blocks)
+}
+
+/// A run's page: back pill, identity, the run's own strip, and its jobs
+/// with the running (or failed) job's steps — fetched on demand, cached
+/// once finished.
+fn run_view(mb: &Model, repo: &str, id: u64, palette: &MandaraPalette, mono: &SharedString, now: i64, m: &Shared) -> (AnyElement, f32) {
+    let (run, row) = mb.run_of(repo, id).expect("validated by the caller");
+    let mut blocks: Vec<(AnyElement, f32)> = Vec::new();
+    blocks.push(back_row(t("CI status").to_string(), m, palette));
+    let title: String = row.title.chars().take(RUN_TITLE_CHARS * RUN_TITLE_MAX_LINES).collect();
+    let lines = (row.title.chars().count().div_ceil(RUN_TITLE_CHARS)).clamp(1, RUN_TITLE_MAX_LINES);
+    let eyebrow = if run.branch.is_empty() { repo.to_string() } else { format!("{repo} · {}", run.branch) };
+    let sub = format!("{} · #{} · {}", run.event, run.run_number, row.when);
+    blocks.push(identity(phase_badge(run.phase, phase_icon(run.phase), IDENTITY_BADGE_PX, palette), eyebrow, title, sub, mono, palette, RUN_TITLE_PX, RUN_TITLE_LINE_H, lines, true));
+    blocks.push((strip_el(repo, run, row, mb, palette, mono, now, false, m), STRIP_H));
+
+    let key = (repo.to_string(), id);
+    let entry = mb.jobs.get(&key);
+    let summary = entry.and_then(|st| {
+        if st.jobs.is_empty() {
+            None
+        } else {
+            let count = |pred: &dyn Fn(&Job) -> bool| st.jobs.iter().filter(|j| pred(j)).count();
+            let mut parts: Vec<String> = Vec::new();
+            for (n, label) in [
+                (count(&|j: &Job| j.phase == Phase::Success), t("Passed")),
+                (count(&|j: &Job| j.phase == Phase::Failure), t("Failed")),
+                (count(&|j: &Job| j.phase == Phase::Running && j.status != "queued"), t("Running")),
+                (count(&|j: &Job| j.phase == Phase::Running && j.status == "queued"), t("Queued")),
+                (count(&|j: &Job| j.phase == Phase::Cancelled), t("Cancelled")),
+            ] {
+                if n > 0 {
+                    parts.push(format!("{n} {}", label.to_lowercase()));
+                }
+            }
+            Some(parts.join(" · "))
+        }
+    });
+    blocks.push((eyebrow_row(t("Jobs").to_string(), summary, mono, palette).into_any_element(), EYEBROW_H));
+
+    match entry {
+        Some(st) if !st.jobs.is_empty() => {
+            let (jobs_el, jobs_h) = job_rows(&st.jobs, palette, mono, now);
+            let mut inner: Vec<(AnyElement, f32)> = Vec::new();
+            if let Some(e) = &st.error {
+                inner.push((note("alert", e.clone(), readable(palette.urgent_coral, palette), palette), NOTE_H));
+            }
+            if jobs_h > LIST_MAX_H + SIZE_EPSILON_PX {
+                let fill = crate::shell::frame_color(palette);
+                let list = div()
+                    .relative()
+                    .h(px(LIST_MAX_H))
+                    .flex_none()
+                    .child(div().id("ci-jobs").size_full().overflow_y_scroll().child(jobs_el))
+                    .child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill)))
+                    .into_any_element();
+                inner.push((list, LIST_MAX_H));
+            } else {
+                inner.push((jobs_el, jobs_h));
+            }
+            let (el, h) = column(inner);
+            blocks.push((el, h));
+        }
+        Some(st) if st.loading => blocks.push((note("timer", t("Reading jobs…").into(), palette.on_surface_variant, palette), NOTE_H)),
+        Some(st) => blocks.push((
+            note("alert", st.error.clone().unwrap_or_else(|| t("Couldn't read this run's jobs").to_string()), readable(palette.urgent_coral, palette), palette),
+            NOTE_H,
+        )),
+        None => blocks.push((note("timer", t("Reading jobs…").into(), palette.on_surface_variant, palette), NOTE_H)),
+    }
+
+    let refresh_m = m.clone();
+    let run_repo = repo.to_string();
+    let url = run.html_url.clone();
+    blocks.push((
+        footer_row(
+            t("Jobs load on demand — one request").to_string(),
+            mono,
+            palette,
+            vec![
+                footer_pill("ci-run-refresh", "refresh", t("Refresh jobs").to_string(), palette.surface_container_high, palette.on_surface, move |_, cx| fetch_jobs(&refresh_m, &run_repo, id, true, cx)).into_any_element(),
+                footer_pill("ci-run-open", "external", t("Open run").to_string(), palette.primary, palette.on_primary, move |_, _| open_url(url.clone())).into_any_element(),
+            ],
+        ),
+        FOOTER_BTN_H,
+    ));
+    column(blocks)
 }
 
 struct View {
@@ -818,99 +2014,69 @@ impl View {
             } else {
                 poll(m, false, cx);
             }
+            // The overview strip's live run and an open run page keep
+            // their jobs fresh (one request per check, gated inside).
+            let want_jobs = {
+                let mb = m.borrow();
+                match &mb.page {
+                    Page::Run(repo, id) => Some((repo.clone(), *id)),
+                    Page::Overview => mb.strip_run().filter(|(repo, id)| mb.run_of(repo, *id).is_some_and(|(run, _)| run.phase == Phase::Running)),
+                    Page::Repo(_) => None,
+                }
+            };
+            if let Some((repo, id)) = want_jobs {
+                fetch_jobs(m, &repo, id, false, cx);
+            }
             let watch = m.borrow().close_watch.clone();
             if !watch.get() {
                 let closed = m.clone();
-                super::processes::on_panel_close(&self.p, &watch, cx, move |_| closed.borrow_mut().opened = false);
-            }
-            if m.borrow().running() > 0 {
-                redraw_in(PANEL_TICK, window, cx);
+                super::processes::on_panel_close(&self.p, &watch, cx, move |_| {
+                    let mut mb = closed.borrow_mut();
+                    mb.opened = false;
+                    mb.page = Page::Overview;
+                    mb.nav_at = None;
+                });
             }
         }
         let now = now_unix();
+        let mono = fonts(cx).mono;
         let mb = m.borrow();
-        let running = mb.running();
-        let accent = readable(palette.primary, palette);
-        let checked = mb.polled_at.map(|t| tf("checked {span} ago", &[("span", &super::panel_fx::duration_short(t.elapsed().as_secs() as i64))]));
-        let subtitle = match (mb.repos.is_empty(), running, checked) {
-            (true, _, _) => t("No repositories yet").to_string(),
-            (false, _, None) => t("Checking…").to_string(),
-            (false, 0, Some(c)) => tf("Nothing running · {checked}", &[("checked", &c)]),
-            (false, n, Some(c)) => tf("{count} running · {checked}", &[("count", &n), ("checked", &c)]),
+        let reduced = cx.reduce_motion() || crate::state::config(cx).read(cx).get().motion.reduced(mandara_core::spring::system_reduced_motion());
+        let (content, content_h) = match &mb.page {
+            Page::Overview => overview_view(&mb, palette, &mono, now, m),
+            Page::Repo(repo) if mb.repos.contains(repo) => repo_view(&mb, repo, palette, &mono, now, m),
+            Page::Run(repo, id) if mb.run_of(repo, *id).is_some() => run_view(&mb, repo, *id, palette, &mono, now, m),
+            Page::Run(repo, _) if mb.repos.contains(repo) => repo_view(&mb, repo, palette, &mono, now, m),
+            _ => overview_view(&mb, palette, &mono, now, m),
         };
-        let refresh = {
-            let m = m.clone();
-            icon_button("ci-refresh", "refresh", REFRESH_BTN_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |_, cx| poll(&m, true, cx)).into_any_element()
-        };
-        let head = div()
-            .h(px(HEADER_ROW_H))
-            .row()
-            .items_center()
-            .gap(px(HEADER_GAP_PX))
-            .child(seat("workflow", HEADER_SEAT_PX, palette.primary_container, accent))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(0.0))
-                    .flex()
-                    .flex_col()
-                    .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("CI status")))
-                    .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
-            )
-            .child(refresh);
-
-        let (content, content_h): (AnyElement, f32) = if mb.repos.is_empty() {
-            (empty_state("workflow", t("No repositories to watch"), t("Add owner/name repositories in Studio → Plugins → CI status"), EMPTY_H, palette).into_any_element(), EMPTY_H)
+        let (nav_dx, nav_opacity, animating) = if reduced {
+            (0.0, 1.0, false)
+        } else if let Some(at) = mb.nav_at {
+            let t = (at.elapsed().as_secs_f32() / NAV_DUR.as_secs_f32()).clamp(0.0, 1.0);
+            let eased = 1.0 - (1.0 - t).powi(3);
+            let dir = if mb.nav_to_page { 1.0 } else { -1.0 };
+            ((1.0 - eased) * NAV_TRAVEL_PX * dir, eased, t < 1.0)
         } else {
-            let mut total = 0.0;
-            let mut cards = Vec::with_capacity(mb.repos.len());
-            for repo in &mb.repos {
-                let (el, h) = card(repo, &mb, palette, now);
-                total += h + CARD_GAP;
-                cards.push(el);
-            }
-            let total = total - CARD_GAP;
-            let shown = total.min(CARDS_MAX_H);
-            let fill = crate::shell::frame_color(palette);
-            let list = div()
-                .relative()
-                .h(px(shown))
-                .child(div().id("ci-cards").size_full().overflow_y_scroll().flex().flex_col().gap(px(CARD_GAP)).children(cards))
-                .when(total > CARDS_MAX_H + SIZE_EPSILON_PX, |el| el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill))))
-                .into_any_element();
-            let content = div()
-                .flex()
-                .flex_col()
-                .gap(px(BLOCK_GAP))
-                .child(hero(&mb, palette, CARD_RADIUS_PX))
-                .child(section_label(palette))
-                .child(list)
-                .into_any_element();
-            (content, HERO_H + BLOCK_GAP + SECTION_H + BLOCK_GAP + shown)
+            (0.0, 1.0, false)
         };
-        let auth_line = match mb.auth {
-            Some(AuthSource::GhCli) => Some(t("Signed in through the gh CLI")),
-            Some(AuthSource::Env) => Some(t("Using the GITHUB_TOKEN variable")),
-            Some(AuthSource::Anonymous) => Some(t("Anonymous: public repositories, 60 requests an hour")),
-            None => None,
-        };
+        let running = mb.running();
         drop(mb);
-        let footer_h = if auth_line.is_some() { GAP + FOOTER_H } else { 0.0 };
-        let height = PAD * 2.0 + HEADER_ROW_H + GAP + content_h + footer_h;
+        if self.p.progress() > 0.0 {
+            if animating {
+                redraw_in(NAV_STEP, window, cx);
+            } else if running > 0 {
+                redraw_in(PANEL_TICK, window, cx);
+            }
+        }
+        let height = PAD * 2.0 + content_h;
         if (f32::from(self.size_cell.get().height) - height).abs() > SIZE_EPSILON_PX {
             self.size_cell.set(size(px(PANEL_W), px(height)));
             m.borrow_mut().panel_h = Some(height);
         }
-        let p = &self.p;
         div()
             .size_full()
             .p(px(PAD))
-            .flex()
-            .flex_col()
-            .gap(px(GAP))
-            .child(reveal(p, 0, head))
-            .child(reveal(p, 1, content))
-            .when_some(auth_line, |el, line| el.child(reveal(p, 2, div().h(px(FOOTER_H)).flex().justify_center().child(caption(line, palette)))))
+            .child(nav_wrap(reveal(&self.p, 0, content), nav_dx, nav_opacity))
             .into_any_element()
     }
 }
@@ -973,7 +2139,7 @@ pub fn register(r: &mut PluginRegistry) {
         let bar_model = m.clone();
         let bar = fn_view(None, move |palette, window, cx| chip(&bar_model, palette, window, cx), window, cx);
         // Reopen at the height last rendered, not the empty state's.
-        let first_h = m.borrow().panel_h.unwrap_or(PAD * 2.0 + HEADER_ROW_H + GAP + EMPTY_H);
+        let first_h = m.borrow().panel_h.unwrap_or(PAD * 2.0 + EMPTY_H);
         let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(first_h))));
         let view = View { p: panel_cx.clone(), m, size_cell: size_cell.clone() };
         let panel = fn_view(None, move |palette, window, cx| view.render(palette, window, cx), window, cx);
@@ -982,7 +2148,7 @@ pub fn register(r: &mut PluginRegistry) {
     r.command(
         ID,
         CommandSpec::new_output("ci status", tk("Latest GitHub Actions runs of the watched repositories"), |_, cx| {
-            if let Some(m) = MODEL.with(|w| w.borrow().upgrade()) {
+            if let Some(m) = existing_model() {
                 let mb = m.borrow();
                 if mb.polled_at.is_some_and(|t| t.elapsed() < mb.cadence()) && mb.raw == settings(cx).raw {
                     return Ok(Output::Value(mb.status_json()));
@@ -995,7 +2161,7 @@ pub fn register(r: &mut PluginRegistry) {
     r.command(
         ID,
         CommandSpec::new_output("ci refresh", tk("Check the watched repositories now"), |_, cx| {
-            let Some(m) = MODEL.with(|w| w.borrow().upgrade()) else { return Ok(fetch_now(cx)) };
+            let Some(m) = existing_model() else { return Ok(fetch_now(cx)) };
             let (tx, rx) = async_channel::bounded(1);
             m.borrow_mut().waiters.push(tx);
             poll(&m, true, cx);
@@ -1059,5 +2225,74 @@ mod tests {
         let j = m.status_json();
         assert_eq!(j["auth"], "gh-cli");
         assert_eq!(j["repos"][0]["error"], "Not found");
+    }
+
+    fn job(name: &str, phase: Phase, steps: Vec<svc::Step>) -> Job {
+        Job {
+            name: name.into(),
+            phase,
+            status: if phase == Phase::Running { "in_progress".into() } else { "completed".into() },
+            conclusion: match phase {
+                Phase::Success => Some("success".into()),
+                Phase::Failure => Some("failure".into()),
+                _ => None,
+            },
+            html_url: format!("https://github.com/o/r/actions/runs/1/job/{name}"),
+            started_at: 100,
+            completed_at: if phase == Phase::Running { 0 } else { 190 },
+            steps,
+        }
+    }
+
+    #[test]
+    fn jobs_land_in_the_model_and_prune_with_their_run() {
+        let mut m = Model::new();
+        m.repos = vec!["o/r".into()];
+        m.absorb(AuthSource::Anonymous, vec![("o/r".into(), Fetch::Runs { runs: vec![run(2, Phase::Running, 100), run(1, Phase::Success, 50)], etag: None })]);
+        let key = ("o/r".to_string(), 1);
+        m.absorb_jobs(
+            &key,
+            FetchJobs::Jobs {
+                jobs: vec![job(
+                    "test",
+                    Phase::Success,
+                    vec![svc::Step { name: "cargo test".into(), number: 1, phase: Phase::Success, started_at: 100, completed_at: 190 }],
+                )],
+                etag: Some("\"j\"".into()),
+            },
+        );
+        let st = &m.jobs[&key];
+        assert_eq!(st.jobs[0].steps_done(), (1, 1));
+        assert!(st.fetched_at.is_some() && !st.loading && st.error.is_none());
+        m.absorb_jobs(&key, FetchJobs::NotModified);
+        assert_eq!(m.jobs[&key].jobs.len(), 1, "a 304 keeps the jobs");
+        // A later poll without run 1 drops its cached jobs.
+        m.absorb(AuthSource::Anonymous, vec![("o/r".into(), Fetch::Runs { runs: vec![run(2, Phase::Running, 100)], etag: None })]);
+        assert!(!m.jobs.contains_key(&key), "jobs of unlisted runs are dropped");
+    }
+
+    #[test]
+    fn back_always_goes_to_the_overview() {
+        assert_eq!(parent_page(&Page::Run("o/r".into(), 7)), Page::Overview);
+        assert_eq!(parent_page(&Page::Repo("o/r".into())), Page::Overview);
+        assert_eq!(parent_page(&Page::Overview), Page::Overview);
+    }
+
+    #[test]
+    fn the_disk_cache_round_trips_runs_and_jobs() {
+        let mut m = Model::new();
+        m.repos = vec!["o/r".into()];
+        m.absorb(AuthSource::GhCli, vec![("o/r".into(), Fetch::Runs { runs: vec![run(1, Phase::Success, 50)], etag: Some("\"a\"".into()) })]);
+        m.absorb_jobs(&("o/r".to_string(), 1), FetchJobs::Jobs { jobs: vec![job("build", Phase::Success, vec![])], etag: Some("\"j\"".into()) });
+        let text = cache_text(&m).expect("cache text");
+        let file = parse_cache(&text).expect("cache parses");
+        assert_eq!(file.v, CACHE_VERSION);
+        assert_eq!(file.auth, Some(AuthSource::GhCli));
+        assert_eq!(file.repos.len(), 1);
+        assert_eq!(file.repos[0].runs[0].id, 1);
+        assert_eq!(file.repos[0].etag.as_deref(), Some("\"a\""));
+        assert_eq!(file.jobs.len(), 1);
+        assert_eq!(file.jobs[0].jobs[0].name, "build");
+        assert!(parse_cache("{}").is_none() && parse_cache("<html>").is_none(), "junk reads as no cache");
     }
 }

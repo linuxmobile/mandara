@@ -1072,6 +1072,7 @@ Cancel Mandara's active storage operation or review
 Cancel an install job (rootless installs roll back)
 Cancel download
 Cancelled
+Cancelled {when}
 Cancelled — nothing was changed.
 Cancelling…
 Capacity
@@ -1223,6 +1224,7 @@ Checking the release signature…
 Checking which codecs your graphics card encodes…
 Checking who installed it…
 Checking your installation…
+Checking your repositories
 Checking your {compositor} config…
 Checking…
 Checks
@@ -1327,6 +1329,8 @@ Click
 Click a code to copy it
 Click a code to copy it · the clipboard clears after {n} s
 Click a plugin to place it, or drag it onto the bar. Drop one here to take it off the bar.
+Click a repository — or the strip — to open a page
+Click a run to see its jobs and steps
 Click a running app
 Click a window to match its app; “App + title” matches that exact title too.
 Click a window to pick it, again to capture · {enter}
@@ -1629,6 +1633,7 @@ Could not update PATH: {error}. Add {line} to your shell profile.
 Could not verify this binary: {reason}. Mandara was not installed. Check your connection and try again.
 Could not write {path}: {error}
 Couldn't change the microphone: {error}
+Couldn't check
 Couldn't create {path}: {error}
 Couldn't download {language}: {error}
 Couldn't fetch the picture: {error}
@@ -1659,6 +1664,7 @@ Couldn't read the clipboard: {error}
 Couldn't read the clock: {error}
 Couldn't read the crash log
 Couldn't read the keyring
+Couldn't read this run's jobs
 Couldn't read which codecs your graphics card encodes, so all of them are offered
 Couldn't remove Mandara's fontconfig drop-in at {path} ({reason}).
 Couldn't save: {error}
@@ -2347,9 +2353,11 @@ Fade the mix out and stop
 Fading out…
 Fading — move the mouse to end it
 Failed
+Failed at {step}
 Failed to load
 Failed units on the system and user managers
 Failed-unit alert
+Failing
 Fair
 Families
 Family
@@ -2756,6 +2764,7 @@ Ghostline
 Git isn't installed
 Git repositories
 GitHub
+GitHub Actions
 GitHub Actions runs of your repositories, with a note when a run finishes
 GitHub answered {status}
 GitHub contributions
@@ -3326,7 +3335,10 @@ JSON create, delete or maintenance request to review
 JSON inspect request containing a current mount
 JSON pointer, e.g. /bar/height
 JSON value
+Job progress
 Job {id} has no file left to move to the Trash
+Jobs
+Jobs load on demand — one request
 Join
 Join a hidden network
 Join a saved network automatically, or not
@@ -3473,6 +3485,9 @@ Latest Arch Linux news headlines
 Latest GitHub Actions runs of the watched repositories
 Latest archlinux.org news headline (fetched only while the panel is open)
 Latest notification
+Latest run · cancelled
+Latest run · failed
+Latest run · passed
 Latest screenshot
 Latin text recognition
 Latin · English, Español, Français
@@ -4481,6 +4496,7 @@ No repository named {repo} in your project folders
 No result #{index} for {query} ({count} results)
 No results
 No rules yet
+No runs yet
 No saved connection "{name}"
 No saved networks
 No screen took the warmer colours. Run `mandara msg nightlight status` to see what Mandara found.
@@ -4848,6 +4864,8 @@ Open notes as preview
 Open on hover
 Open or close the main menu
 Open or close the shortcuts cheatsheet (bind this to a key yourself)
+Open repository
+Open run
 Open sea: one tiny pill clock in the middle.
 Open settings
 Open shelves hold {size}, over Stash's cache limit. Remove items or raise the limit.
@@ -4953,6 +4971,7 @@ Outputs
 Outputs as the compositor sees them
 Over fullscreen apps
 Over the bottom group
+Overall state
 Overlay
 Override
 Override the unit for wind
@@ -5019,6 +5038,7 @@ Part of Mandara's core, so it is always on. {reason}
 Partial restored copies are kept.
 Partly cloudy
 Passed
+Passed {when}
 Passphrase
 Password
 Password (8+ characters; empty keeps or makes one)
@@ -5486,6 +5506,7 @@ Reading drives…
 Reading filesystems…
 Reading generations…
 Reading history…
+Reading jobs…
 Reading local snapshots…
 Reading network devices…
 Reading power state…
@@ -5594,6 +5615,7 @@ Refresh every
 Refresh feeds
 Refresh in the background
 Refresh interval
+Refresh jobs
 Refresh rate
 Refresh the app permissions before changing this grant.
 Refresh this feed before marking it read
@@ -5713,6 +5735,7 @@ Report a problem
 Report an issue
 Report written to {file} (personal values redacted) — attach it to your bug report
 Repositories
+Repositories come from Studio settings
 Repository details are missing IDs required by the store policy.
 Request failed: {error}
 Required
@@ -5922,6 +5945,7 @@ Running hooks
 Running hot — performance is limited
 Running indicator
 Running indicators
+Running now
 Running processes matching a name, command or PID (CPU order)
 Running · locked
 Running · unlocked
@@ -6745,6 +6769,7 @@ Studio isn't running inside a Wayland session.
 Studio look id (see studio look list)
 Studio runs as its own process, so its usage is measured separately and never counted in the shell figures above.
 Studio shows them in your plugin's settings modal
+Studio → Plugins → CI status
 Studio → Plugins → OpenCode Go
 Style
 Styles
@@ -9087,6 +9112,7 @@ wpa_supplicant didn't add the network
 wpa_supplicant isn't running, or its control socket isn't open to you (ctrl_interface_group in wpa_supplicant.conf)
 wpa_supplicant refused {ssid}
 yes
+yet
 your compositor
 your default
 {account} is already added
@@ -9147,6 +9173,7 @@ your default
 {count} days
 {count} displays
 {count} entries for other desktops (not started here)
+{count} failed
 {count} files selected
 {count} h
 {count} ignored
@@ -9158,6 +9185,7 @@ your default
 {count} items stay untouched
 {count} lines · {errors} on stderr
 {count} listening · {exposed} reachable from the network
+{count} live
 {count} min
 {count} modified
 {count} more folders
@@ -9165,6 +9193,7 @@ your default
 {count} new articles
 {count} notifications
 {count} of {max} feeds
+{count} of {total}
 {count} of {total} down
 {count} on
 {count} open
@@ -9180,6 +9209,7 @@ your default
 {count} problems — checked {when} with {compositor}
 {count} processes · PIDs {pids}{more}
 {count} ready to install
+{count} recent runs · latest {status}
 {count} replies hidden
 {count} running
 {count} running · checked {span} ago
@@ -9220,6 +9250,7 @@ your default
 {device} wants to use: {service}.
 {done} of {total}
 {done} of {total} files
+{done} of {total} jobs
 {downloaded} instead of {full}
 {download} file · {installed} installed
 {drives} drives · {mounted} mounted
@@ -9232,6 +9263,7 @@ your default
 {d} d {h} h
 {edge}: the edge catcher is paused
 {edge}: {reason}
+{event} event
 {event} in {minutes} min
 {event} now
 {expression} · Enter copies

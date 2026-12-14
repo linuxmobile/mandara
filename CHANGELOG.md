@@ -6,10 +6,20 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, give the session menu a Poster style of separated pill buttons in Fetch's poster language, redesign the Translator panel as a Fetch-style poster with its languages in one giant hero line and a springing picker sheet, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, desktop clocks freezing while a minimized window sat on the workspace or seconds clocks standing still until the next minute when no wallpaper picture was loaded, Arabic font syncing, night light staying warm after sleep until toggled off, on and off again, Stash reliability, Clipboard memory usage and click-paste, VPN switches crashing the shell, dock clicks bouncing between two windows, systemd-homed users missing from the login and lock screens, and GTK 3 apps ignoring Mandara's colours.
+Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, give the session menu a Poster style of separated pill buttons in Fetch's poster language, redesign the Translator panel as a Fetch-style poster with its languages in one giant hero line and a springing picker sheet, redesign the CI status panel as a poster with a page per repository and a page per run showing its jobs and steps (and keep its last check on disk so reopening it is instant), and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, desktop clocks freezing while a minimized window sat on the workspace or seconds clocks standing still until the next minute when no wallpaper picture was loaded, Arabic font syncing, night light staying warm after sleep until toggled off, on and off again, Stash reliability, Clipboard memory usage and click-paste, VPN switches crashing the shell, dock clicks bouncing between two windows, systemd-homed users missing from the login and lock screens, and GTK 3 apps ignoring Mandara's colours.
 
 ### New
 
+- **CI status is a poster with pages.** The panel now opens in Fetch's
+  poster language: the overall state as one giant word (`Running →
+  1 live`), a primary strip carrying the run that matters — ticking
+  while it runs, job progress at its right — and one separated pill
+  button per repository. Clicking a repository opens its page of runs;
+  clicking a run opens its page with every job and the steps of the job
+  that is running (or failed), fetched on demand in a single request
+  and cached once the run finishes. ‹ pills go back, closing the panel
+  returns to the overview, and the last check is kept on disk, so the
+  panel opens instantly on last-known data instead of reloading.
 - **The session menu gains a Poster style.** Studio → Power & idle →
   Session menu → Style now offers **Poster** beside Edge dock, Grid and
   Cards: one centred poster card in Fetch's language — arch badge, mono
