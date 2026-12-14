@@ -3863,6 +3863,9 @@
 "Rename apps or give them your own icon" = "アプリの名前を変更、または独自のアイコンを設定"
 "Renamed to {name}" = "{name} に名前を変更しました"
 "Reopen with what you typed last (selected, so typing replaces it)" = "最後に入力した内容で再度開く（選択状態なので入力すると置き換わります）"
+"Type in the overview" = "オーバービューで入力"
+"Niri and Umbriel only: other compositors don't report when their overview opens" = "Niri と Umbriel のみ: ほかのコンポジターはオーバービューを開いたことを通知しません"
+"Typing while the compositor's overview is open (Niri, Umbriel) opens the launcher with what you typed; the arrow keys still move through the overview" = "コンポジターのオーバービューを開いている間に入力すると (Niri、Umbriel)、入力した文字でランチャーが開きます。矢印キーは引き続きオーバービュー内を移動します"
 "Repeat delay" = "リピート開始までの時間"
 "Repeat rate" = "リピート速度"
 "Replace my settings?" = "現在の設定を置き換えますか？"
@@ -6404,6 +6407,7 @@
 "When to change" = "切り替えのタイミング"
 "where the wallpapers come from" = "壁紙の取得元"
 "which option" = "どのオプション"
+"Turn on the launcher first" = "先にランチャーをオンにしてください"
 
 # ── Desktop widget shapes, clocks and productivity ──
 "A scalloped dial, dots for hours, blade hands and the day in a bubble" = "波形の文字盤、時刻の点、ブレード針、泡の中の日付"
@@ -7858,7 +7862,7 @@
 
 "Text is sent only when you press Translate" = "「翻訳」を押したときだけテキストを送信します"
 
-"Text is sent only when you press Translate." = "「翻訳」を押したときだけテキストを送信します。"
+"Text is sent only when you press Translate or Enter. Shift+Enter starts a new line." = "テキストは「翻訳」または Enter を押したときにだけ送信されます。Shift+Enter で改行します。"
 
 "Text to send" = "送信するテキスト"
 

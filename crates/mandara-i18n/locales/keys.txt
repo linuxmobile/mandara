@@ -4385,6 +4385,7 @@ Night light uses wlr-gamma-control, which MangoWM, Hyprland and Sway offer. Niri
 Night light: on (warm now and follow the schedule), off, toggle until the next change, or auto (drop the toggle)
 Night temperature
 Niri
+Niri and Umbriel only: other compositors don't report when their overview opens
 Niri, Umbriel
 NixOS
 NixOS system generations (and home-manager's), newest first
@@ -7094,6 +7095,7 @@ Text fields
 Text fields in Studio and the shell, and the search boxes in panels
 Text goes to this provider once you stop typing
 Text is sent once you stop typing for this long; Enter pastes the translation into the window you came from
+Text is sent only when you press Translate or Enter. Shift+Enter starts a new line.
 Text recognition
 Text recognition failed: {error}
 Text recognition models aren't installed yet ({models}) — download them in Studio → Maintenance
@@ -7948,6 +7950,7 @@ Turn on Show names on hover first
 Turn on Side bars first
 Turn on group or item capsules first
 Turn on names first
+Turn on the launcher first
 Turn on this side bar first
 Turn on while an app shares your screen, and off again when sharing stops
 Turn on {plugin}
@@ -7980,6 +7983,7 @@ Type /trigger and your words in the launcher. Actions: url:<address with {query}
 Type a database password in Mandara's dialog
 Type a natural language shell command…
 Type a word — the strip is what Enter does
+Type in the overview
 Type the PIN for {device} (often 0000 or 1234, or shown on its screen).
 Type the app password first
 Type the program to run
@@ -7995,6 +7999,7 @@ Typed first to search only the clipboard history
 Typed first to search only wallpapers
 Typeface of the note editor
 Typing delay
+Typing while the compositor's overview is open (Niri, Umbriel) opens the launcher with what you typed; the arrow keys still move through the overview
 Typography
 UDP
 UDisks2 is not available

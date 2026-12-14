@@ -44,7 +44,7 @@ Right-click any icon for its windows, New Window, and the app's own actions, plu
 
 ### Adding and moving apps
 
-**Add app…** (Studio → Dock, or right-click the dock) searches your installed apps. Drag icons to reorder them. Drag a running app in to keep it. Drag one away from the dock to remove it, poof and all.
+**Add app…** (Studio → Dock, or right-click the dock) searches your installed apps. Drag icons to reorder them. Drag a running app in to keep it. Drag one away from the dock to remove it, poof and all. Running apps that are not pinned can be dragged among themselves too. The dock keeps that order until they quit.
 
 The launcher button behaves like a pinned app. It starts first by default. Drag it anywhere among your pinned apps, or run `mandara msg dock move launcher 2`. Remove it from its right-click menu, or by dragging it away. Bring it back with **Keep the launcher in the Dock** in the dock's own right-click menu, or **Add the launcher** in Studio → Dock. It opens the launcher and wears the bar's launcher icon. Docks from before 0.23 keep their button where it was: first, or after the pinned apps when it sat at the end.
 
@@ -71,6 +71,8 @@ Scripts have their own commands: `mandara msg dock pin|unpin|toggle-pin|move <ap
 Super+Space opens the launcher. It searches apps, settings, every plugin and command, and a calculator. Slash commands (`/g`, `/yt`, `/wiki`, `/gh`, `/todo`, `/note`, and your own) and skills, which are named routines, live there too.
 
 Providers take their own prefixes: `:` for emoji, with English or Arabic names; `@` for open windows; `#` for clipboard history; `*` for wallpapers; and `~` for files.
+
+**Type in the overview** (Studio → Launcher, off by default) works on Niri and Umbriel. Typing while the compositor's own overview is open opens the launcher with what you typed. The arrow keys still move through the overview. Esc and Enter close it. Leaving the overview closes that launcher.
 
 An empty search field lists what a query can start with. You get `/` and `=`, then `!` for the AI Shell Agent while it is switched on ([Local shell commands](command-agent.md)), then each provider that is on, with the prefix you gave it. The list is the same in every look, and it follows Studio while the launcher stays open.
 

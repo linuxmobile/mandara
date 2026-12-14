@@ -3812,6 +3812,9 @@
 "Rename apps or give them your own icon" = "Renommer les applications ou leur donner votre propre icône"
 "Renamed to {name}" = "Renommé en {name}"
 "Reopen with what you typed last (selected, so typing replaces it)" = "Rouvrir avec votre dernière saisie (sélectionnée, pour qu'une nouvelle saisie la remplace)"
+"Type in the overview" = "Taper dans la vue d’ensemble"
+"Niri and Umbriel only: other compositors don't report when their overview opens" = "Niri et Umbriel uniquement : les autres compositeurs ne signalent pas l’ouverture de leur vue d’ensemble"
+"Typing while the compositor's overview is open (Niri, Umbriel) opens the launcher with what you typed; the arrow keys still move through the overview" = "Taper quand la vue d’ensemble du compositeur est ouverte (Niri, Umbriel) ouvre le lanceur avec ce que vous avez tapé ; les flèches continuent de parcourir la vue d’ensemble"
 "Repeat delay" = "Délai de répétition"
 "Repeat rate" = "Vitesse de répétition"
 "Replace my settings?" = "Remplacer mes paramètres ?"
@@ -6404,6 +6407,7 @@
 "When to change" = "Quand changer"
 "where the wallpapers come from" = "provenance des fonds d'écran"
 "which option" = "quelle option"
+"Turn on the launcher first" = "Activez d’abord le lanceur"
 
 # ── Desktop widget shapes, clocks and productivity ──
 "A scalloped dial, dots for hours, blade hands and the day in a bubble" = "Un cadran festonné, des points pour les heures, des aiguilles lame et le jour dans une bulle"
@@ -7858,7 +7862,7 @@
 
 "Text is sent only when you press Translate" = "Le texte n’est envoyé qu’en appuyant sur Traduire"
 
-"Text is sent only when you press Translate." = "Le texte n’est envoyé qu’en appuyant sur Traduire."
+"Text is sent only when you press Translate or Enter. Shift+Enter starts a new line." = "Le texte n’est envoyé qu’en appuyant sur Traduire ou Entrée. Maj+Entrée commence une nouvelle ligne."
 
 "Text to send" = "Texte à envoyer"
 

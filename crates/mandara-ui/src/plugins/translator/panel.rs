@@ -1,6 +1,6 @@
 //! The translation editor and searchable provider language picker.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -136,6 +136,8 @@ struct Model {
     target: String,
     picker: Option<Side>,
     query: String,
+    /// Enter was pressed in the editor: translate on the next frame.
+    submit: bool,
     catalog: Rc<RefCell<Data<Preferences, Vec<Language>>>>,
     output: Rc<RefCell<Data<Work, Translation>>>,
     /// The work the timer or the last request was for.
@@ -150,6 +152,12 @@ pub(super) struct State {
     model: Rc<RefCell<Model>>,
     input: Entity<TextField>,
     search: Entity<TextField>,
+    /// The panel opening ([`PanelCx::opening`]) the editor last took the
+    /// keyboard on: once per opening, however the panel closed.
+    focused: Cell<u32>,
+    /// The language picker was open on the last render: the editor takes
+    /// the keyboard back once it closes (a language chosen, or Back).
+    picking: Cell<bool>,
 }
 
 impl State {
@@ -563,6 +571,21 @@ fn tick_row(tick: Color, label: String, palette: &MandaraPalette, mono: SharedSt
 fn sheet_ease(t: f32) -> f32 {
     let u = 1.0 - t.clamp(0.0, 1.0);
     1.0 - u * u * u * u * u
+}
+
+/// Sends `request` to the provider (the Translate button and Enter).
+fn translate(output: &Rc<RefCell<Data<Work, Translation>>>, request: Work, cx: &mut App) {
+    integration::load(output, request.clone(), true, Duration::ZERO, move |_| super::translate(&request.preferences, &request.text, request.source.as_deref(), &request.target), cx);
+}
+
+/// Copies through the clipboard service, which owns the selection itself:
+/// a copy from a panel that is closing must not depend on its keyboard
+/// focus. Falls back to the surface's own clipboard.
+fn copy(text: &str, cx: &mut App) {
+    if let Err(error) = mandara_services::clipboard::serve(text.as_bytes().to_vec(), None) {
+        tracing::debug!("translator copy through the clipboard service failed: {error}");
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.to_string()));
+    }
 }
 
 /// Preserve typed input while service work runs and submit only from explicit controls.

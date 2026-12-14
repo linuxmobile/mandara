@@ -104,7 +104,9 @@ In Studio → Plugins → Clipboard, you can set _Filter by kind_ (the chips),
 _Preview lines_ (lines of code, CSS and Markdown a row shows, 0 = one line)
 and _Entries in collections_ (how many are kept).
 
-Alt+V opens the clipboard history (as does Super+Shift+V). Arrow Up and Down
+Alt+V opens the clipboard history (as does Super+Shift+V). Start typing
+anywhere in the panel to search it. Down or Tab moves from the search
+field to the list. Arrow Up and Down
 move through the list, turning the page when they reach its end. Enter copies
 the selected entry (or pastes it, where the panel is set to paste), and the
 wheel turns pages. Fast wheel movements can turn several pages at once, and
@@ -407,7 +409,8 @@ clicking it opens the panel that lists every app, and each menu opens from
 there.
 
 Brightness is a slider in the sidebar's quick settings (also available as a
-sun-and-percentage chip if you add _Quick settings_ to your bar items). The
+sun-and-percentage chip if you add _Quick settings_ to your bar items;
+scroll over the chip to change the brightness). The
 laptop brightness keys work out of the box (`mandara msg brightness up|down`
 through logind, no root needed; a key your compositor config already binds is
 left alone). External monitors follow over DDC/CI.

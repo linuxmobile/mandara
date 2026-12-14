@@ -3812,6 +3812,9 @@
 "Rename apps or give them your own icon" = "Uygulamaları yeniden adlandırın veya onlara kendi simgenizi verin"
 "Renamed to {name}" = "{name} olarak yeniden adlandırıldı"
 "Reopen with what you typed last (selected, so typing replaces it)" = "Son yazdığınızla yeniden açılır (seçili olarak, yazmak onu değiştirir)"
+"Type in the overview" = "Genel bakışta yaz"
+"Niri and Umbriel only: other compositors don't report when their overview opens" = "Yalnızca Niri ve Umbriel: diğer bileşiciler genel bakışlarının açıldığını bildirmez"
+"Typing while the compositor's overview is open (Niri, Umbriel) opens the launcher with what you typed; the arrow keys still move through the overview" = "Bileşicinin genel bakışı açıkken (Niri, Umbriel) yazmak, yazdıklarınızla başlatıcıyı açar; ok tuşları genel bakışta gezinmeye devam eder"
 "Repeat delay" = "Tekrar gecikmesi"
 "Repeat rate" = "Tekrar hızı"
 "Replace my settings?" = "Ayarlarım değiştirilsin mi?"
@@ -6403,6 +6406,7 @@
 "When to change" = "Ne zaman değişsin"
 "where the wallpapers come from" = "duvar kağıtlarının nereden geldiği"
 "which option" = "hangi seçenek"
+"Turn on the launcher first" = "Önce başlatıcıyı açın"
 
 # ── Desktop widget shapes, clocks and productivity ──
 "A scalloped dial, dots for hours, blade hands and the day in a bubble" = "Dalgalı kadran, saatler için noktalar, bıçak akrep-yelkovan ve balonda gün"
@@ -7857,7 +7861,7 @@
 
 "Text is sent only when you press Translate" = "Metin yalnızca Çevir’e bastığınızda gönderilir"
 
-"Text is sent only when you press Translate." = "Metin yalnızca Çevir’e bastığınızda gönderilir."
+"Text is sent only when you press Translate or Enter. Shift+Enter starts a new line." = "Metin yalnızca Çevir'e veya Enter'a bastığınızda gönderilir. Shift+Enter yeni bir satır başlatır."
 
 "Text to send" = "Gönderilecek metin"
 

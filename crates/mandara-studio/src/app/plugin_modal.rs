@@ -182,7 +182,7 @@ const PERMISSION_TILE: f32 = 34.0;
 const OWNED_SETTINGS: &[(&str, &[&str])] = &[
     ("weather", &["/general/units", "/weather/", "/location/shared"]),
     ("privacy", &["/privacy/"]),
-    ("clock", &["/general/clock_24h", "/general/week_start", "/bar/show_seconds", "/datetime/week_numbers", "/datetime/weekend"]),
+    ("clock", &["/general/clock_24h", "/general/week_start", "/datetime/leading_zero_12h", "/bar/show_seconds", "/datetime/bar_show_date", "/datetime/bar_time_format", "/datetime/bar_date_format", "/datetime/time_locale", "/datetime/week_numbers", "/datetime/weekend"]),
     ("wallpaper", &["/wallpaper/"]),
     ("launcher", &["/launcher/", "/appearance/launcher_icon", "/appearance/launcher_icons", "/edges/launcher_bottom"]),
     ("clipboard", &["/clipboard/"]),

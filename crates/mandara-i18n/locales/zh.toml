@@ -3859,6 +3859,9 @@
 "Rename apps or give them your own icon" = "重命名应用或为其指定自定义图标"
 "Renamed to {name}" = "已重命名为 {name}"
 "Reopen with what you typed last (selected, so typing replaces it)" = "重新打开时保留上次输入的内容（已选中，输入即可替换）"
+"Type in the overview" = "在概览中输入"
+"Niri and Umbriel only: other compositors don't report when their overview opens" = "仅限 Niri 和 Umbriel：其他合成器不会报告其概览何时打开"
+"Typing while the compositor's overview is open (Niri, Umbriel) opens the launcher with what you typed; the arrow keys still move through the overview" = "合成器的概览打开时（Niri、Umbriel）输入，会以所输入的内容打开启动器；方向键仍在概览中移动"
 "Repeat delay" = "重复延迟"
 "Repeat rate" = "重复速率"
 "Replace my settings?" = "替换我的设置？"
@@ -6398,6 +6401,7 @@
 "When to change" = "何时更换"
 "where the wallpapers come from" = "壁纸从哪里来"
 "which option" = "哪个选项"
+"Turn on the launcher first" = "请先开启启动器"
 
 # ── Desktop widget shapes, clocks and productivity ──
 "A scalloped dial, dots for hours, blade hands and the day in a bubble" = "波浪形表盘、点状刻度、刀形指针和气泡中的日期"
@@ -7852,7 +7856,7 @@
 
 "Text is sent only when you press Translate" = "仅在按下“翻译”时发送文本"
 
-"Text is sent only when you press Translate." = "仅在按下“翻译”时发送文本。"
+"Text is sent only when you press Translate or Enter. Shift+Enter starts a new line." = "只有在按下“翻译”或 Enter 时才会发送文本。Shift+Enter 换行。"
 
 "Text to send" = "要发送的文本"
 

@@ -1320,6 +1320,7 @@ height = 560.0 # attached, tallest it grows (240–1000)
 center_width = 720.0 # the floating card (480–1280)
 center_height = 640.0 # (240–1000)
 dim = 0.0 # 0–0.7; a bar the launcher hangs from stays bright
+type_in_overview = false # typing in Niri's or Umbriel's overview opens the launcher with it
 ```
 
 - **Attached at the bar's edge** it grows out of the bar exactly like a
