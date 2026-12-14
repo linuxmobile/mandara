@@ -1347,8 +1347,10 @@ Clear them
 Clear when locking
 Clears today's screen time
 Click
+Click a VPN row to toggle it
 Click a code to copy it
 Click a code to copy it · the clipboard clears after {n} s
+Click a network to connect
 Click a plugin to place it, or drag it onto the bar. Drop one here to take it off the bar.
 Click a repository — or the strip — to open a page
 Click a run to see its jobs and steps
@@ -1369,6 +1371,7 @@ Click or scroll to set them
 Click pastes · right-click copies
 Click the Stash bar item, or the shelf's icon in the tray, to bring them back
 Click the bin again to remove this account
+Click the scan button to look again
 Click through empty space
 Click to end and put everything back
 Click to pick · arrows nudge a pixel · scroll zooms · Esc cancels
@@ -1531,6 +1534,7 @@ Connected group
 Connected {name}
 Connected · Wi-Fi
 Connected · Wired
+Connecting
 Connecting to the engine…
 Connecting to the shell…
 Connecting {name}…
@@ -1749,6 +1753,7 @@ Current cache and Trash items eligible for a reviewed cleanup
 Current codes of accounts matching a query
 Current conditions and forecast as JSON
 Current conditions under the date
+Current connection
 Current download / upload rates (bytes per second) and per-interface figures
 Current local date and time
 Current theme
@@ -1850,6 +1855,7 @@ Default apps, autostart and preferred apps
 Default column width
 Default items
 Default list
+Default route
 Default search
 Default source
 Default target language
@@ -2032,6 +2038,7 @@ Dots
 Dots grow in when an app opens a window and shrink away when it closes one
 Dotted ring
 Down
+Down now
 Download
 Download a catalog boot theme, check its pinned SHA-256 and prepare it in Mandara's cache (nothing on the system changes until you apply it)
 Download a catalog cursor theme from its GitHub release, verify its SHA-256 and install it to ~/.local/share/icons
@@ -4212,7 +4219,6 @@ Muted
 My command
 My recipe, new layout
 NEARBY
-NETWORKS
 NEXT LONG BREAK
 NSFW
 NSFW posts
@@ -4279,6 +4285,7 @@ Network, sound, power and upkeep, one click away
 NetworkManager isn't reachable
 NetworkManager's OpenVPN plugin isn't installed (networkmanager-openvpn)
 Networking isn't available
+Networks
 Networks shown
 Networks you join appear here.
 Neutral
@@ -4422,6 +4429,7 @@ No comments yet
 No compositor configuration was found at {path}.
 No config file yet — defaults are in use
 No connected external monitor named {name}
+No connection
 No container engine
 No container matches “{query}”
 No container named “{name}”
@@ -5511,6 +5519,7 @@ RAM load
 RECENT
 RSS, Atom or JSON feed address
 RTL
+Radio off
 Radius
 Rail
 Rail height
@@ -6831,6 +6840,7 @@ Strength of the highlight and shade
 Strength of the liquid glass's edge highlights
 Stretch
 Strong
+Strongest signal
 Studio
 Studio design
 Studio design: Themes → Studio
@@ -8422,6 +8432,8 @@ Whose sound is recorded as system sound
 Wi-Fi
 Wi-Fi and wired connectivity
 Wi-Fi is off
+Wi-Fi on
+Wi-Fi radio
 Wi-Fi, Bluetooth, do not disturb and more; shapes that change when on
 Wi-Fi, VPN, hotspot and Bluetooth devices
 Widest name
@@ -9254,6 +9266,7 @@ your default
 {compositor}'s checker didn't finish in time.
 {cores} cores · {running} running
 {corner}: {what}. Catchers leave a gap there.
+{count} NEARBY
 {count} answering slowly
 {count} apps
 {count} apps crashed
