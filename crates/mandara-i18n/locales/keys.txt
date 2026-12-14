@@ -78,6 +78,7 @@
 3D
 4K
 5 GHz (speed)
+5-day forecast
 5-hour window
 5K
 5h
@@ -1762,6 +1763,7 @@ Current
 Current Mandara shortcut preferences for the native editor
 Current cache and Trash items eligible for a reviewed cleanup
 Current codes of accounts matching a query
+Current conditions
 Current conditions and forecast as JSON
 Current conditions under the date
 Current connection
@@ -2426,7 +2428,7 @@ Feeds · History
 Feeds · Reading
 Feeds · Refreshing
 Feeds · Sidebar card
-Feels
+Feels like {feels} · Humidity {humidity} · {sun} {time}
 Felucca drift
 Fetch
 Fetch every calendar again now
@@ -4351,6 +4353,7 @@ News headlines
 News unavailable
 Next
 Next boot
+Next hours
 Next theme
 Next to the edge
 Next track
@@ -4993,6 +4996,7 @@ Open, close or toggle the launcher
 Open, close or toggle the left sidebar
 Open, close or toggle the session dock
 Open, close or toggle the wallpaper picker
+Open-Meteo · every {minutes} min
 Open-source cursors in the style of macOS, with the spinning wait wheel
 OpenAI-compatible
 OpenCode Go
@@ -5395,6 +5399,7 @@ Power saver / balanced / performance
 Power saver at low battery
 Powers off
 Prebuilt releases require Linux on an x86_64 or aarch64 CPU, or FreeBSD on x86_64.
+Precipitation chance
 Precision
 Preferred apps
 Prepare a theme from an archive, a folder or an https link (unverified: add --yes), or make a splash, a GRUB theme and a Limine wallpaper from your SVG or PNG
@@ -5549,6 +5554,7 @@ Radius
 Rail
 Rail height
 Rain
+Rain chance
 Rain today. Don't forget an umbrella.
 Raindrop
 Rainy study
@@ -6663,6 +6669,7 @@ Snappy
 Snapshots
 Snooze {n} min
 Snow
+Snow chance
 Snow is falling. Wrap up warm.
 Snug
 So a see-through bar or dock still shows the blur
@@ -9283,6 +9290,7 @@ your default
 {app}: daily limit reached
 {bytes} / 8192 bytes
 {call} ms per call, {init} ms for init
+{chance} · peak {time}
 {changed} of {count} changed
 {city} is already on the clock
 {city} is not on the clock
@@ -9329,6 +9337,7 @@ your default
 {count} files selected
 {count} found
 {count} h
+{count} hours
 {count} ignored
 {count} images
 {count} in the last 7 days
@@ -9583,6 +9592,7 @@ your default
 {percent}% — you can unplug the charger
 {phase} · {manager}
 {place} is in {zone} ({offset}), but your clock uses {system} ({system_offset})
+{place} · checked {time}
 {plugin} can't run on this system: {reason}
 {plugin} failed to start
 {plugin} has no panel
@@ -9645,6 +9655,7 @@ your default
 {theme}: {error}
 {time} left
 {time} today
+{time} · {temp}
 {tool} couldn't add the packages. Add them later with: {command}
 {tool} isn't installed, so Mandara can't add system packages. Add these with your system's own tools: {packages}
 {tool} rejected the result, so nothing was changed: {report}
