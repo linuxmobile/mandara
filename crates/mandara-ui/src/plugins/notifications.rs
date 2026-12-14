@@ -26,13 +26,13 @@ use mandara_services::{Notification, NotificationCommand, NotificationsState, Ur
 use mandara_theme::MandaraPalette;
 
 use super::panel_fx::{
-    self, EXPIRY_MARGIN, LINK_H_PX, LINK_HOVER_ALPHA, PILL_H_PX, PanelShape, SMALL_ICON_PX, empty_state, pill_button, readable,
-    redraw_in, rim,
+    self, EXPIRY_MARGIN, LINK_H_PX, LINK_HOVER_ALPHA, PanelShape, SMALL_ICON_PX, empty_state, pill_button, readable,
+    redraw_in,
 };
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::hub::Domains;
 use super::{domain_view, domain_view_observing, json};
-use crate::fonts::tabular_nums;
+use crate::fonts::{UNBOUNDED, tabular_nums};
 use crate::hub::hub;
 use crate::icons::icon;
 use crate::kit::{card, icon_button, reveal, text, tokens};
@@ -43,7 +43,7 @@ mod swipe;
 
 pub const ID: &str = "notifications";
 
-const PANEL_W: f32 = 404.0;
+const PANEL_W: f32 = 500.0;
 /// The panel's inner padding (a Material 3 Expressive panel breathes).
 const PAD: f32 = tokens::LG;
 const EMPTY_H: f32 = 180.0;
@@ -92,23 +92,15 @@ const THUMB_IDLE: Duration = Duration::from_secs(300);
 // every control.
 
 // Notification card.
-/// Corner radius of a notification card, nested in its app group.
-const CARD_RADIUS_PX: f32 = 16.0;
 const CARD_PAD_PX: f32 = 12.0;
 const CARD_GAP_PX: f32 = 10.0;
-/// The app identity seat.
-const CARD_ICON_PX: f32 = 40.0;
 /// App icon corner radius as a fraction of its side; glyph fallback size.
 const ICON_RADIUS_FRAC: f32 = 0.3;
 const ICON_GLYPH_FRAC: f32 = 0.5;
 /// Fallback icon fill: the accent at this alpha on the card surface.
 const ICON_FILL: f32 = 0.2;
-/// Critical notifications: the coral wash alpha over the card.
-const CRITICAL_FILL: f32 = 0.2;
 const TEXT_GAP_PX: f32 = 3.0;
 const TITLE_GAP_PX: f32 = 8.0;
-/// Title row keeps clear of the dismiss button.
-const DISMISS_CLEARANCE_PX: f32 = 30.0;
 const UNREAD_DOT_PX: f32 = 7.0;
 const BODY_LINE_PX: f32 = 17.0;
 const BODY_LINES_COMPACT: usize = 2;
@@ -117,8 +109,6 @@ const BODY_LINES_FULL: usize = 5;
 const BODY_LINES_TOAST_COMPACT: usize = 1;
 /// Toast size multiplier bounds.
 pub const TOAST_SCALE: (f32, f32) = (0.75, 1.5);
-/// App name line above the summary.
-const APP_NAME_TEXT_PX: f32 = text::LABEL;
 /// `value` hint progress bar.
 const PROGRESS_H_PX: f32 = 4.0;
 const PERCENT: f32 = 100.0;
@@ -129,7 +119,6 @@ const ACTION_PAD_X_PX: f32 = 12.0;
 const ACTION_TEXT_PX: f32 = text::LABEL + 0.5;
 const ACTION_FILL_ALPHA: f32 = 0.14;
 const ACTION_HOVER_ALPHA: f32 = 0.22;
-const DISMISS_INSET_PX: f32 = 6.0;
 const DISMISS_PX: f32 = 26.0;
 
 /// Poster popup (toasts): shape-xl corners at toast scale, roomier pads.
@@ -163,13 +152,77 @@ const POSTER_HOVER_LIFT: f32 = 0.04;
 /// The no-icon fallback badge's pastel turn: one kind, one pastel.
 const POSTER_BADGE_TURN: u32 = 0;
 
+// Poster centre panel (the curtain): the giant word, the newest-arrival
+// strip and separated pill rows, in the shipped posters' anatomy.
+const CENTRE_GAP_PX: f32 = tokens::MD;
+const POSTER_HEADER_H_PX: f32 = 36.0;
+const POSTER_BANNER_H_PX: f32 = 60.0;
+const GIANT_EYEBROW_GAP_PX: f32 = tokens::SM;
+const GIANT_LEADING: f32 = 1.15;
+const GIANT_CHAR_W: f32 = 0.86;
+const GIANT_MIN_PX: f32 = 20.0;
+const GIANT_MAX_PX: f32 = 44.0;
+const EYEBROW_H_PX: f32 = 16.0;
+const SUBROW_GAP_PX: f32 = 6.0;
+const SUBROW_H_PX: f32 = 18.0;
+const STRIP_PAD_PX: f32 = 14.0;
+const STRIP_RADIUS_PX: f32 = 17.0;
+const STRIP_EYEBROW_H_PX: f32 = 16.0;
+/// The strip's big word by kind: a summary wraps, an until-time is a numeral.
+const STRIP_BIG_TEXT_PX: f32 = 27.0;
+const STRIP_BIG_TEXT_ROW_H_PX: f32 = 34.0;
+const STRIP_BIG_TIME_PX: f32 = 44.0;
+const STRIP_BIG_TIME_ROW_H_PX: f32 = 50.0;
+const STRIP_BIG_REASON_PX: f32 = 23.0;
+const STRIP_BIG_REASON_ROW_H_PX: f32 = 30.0;
+const STRIP_PILL_H_PX: f32 = 32.0;
+const STRIP_PILL_PAD_X_PX: f32 = 14.0;
+const STRIP_PILL_TEXT_PX: f32 = 12.5;
+const STRIP_PILL_CHAR_W: f32 = 0.55;
+const STRIP_BIG_CHAR_W: f32 = 0.72;
+const STRIP_SIDE_BIG_PX: f32 = 34.0;
+const STRIP_SIDE_SUB_PX: f32 = 9.5;
+const STRIP_SIDE_EST_W_PX: f32 = 96.0;
+const STRIP_TINT_ALPHA: f32 = 0.62;
+const STRIP_SUNNY_PX: f32 = 200.0;
+const STRIP_SUNNY_BLEED_PX: f32 = 46.0;
+const STRIP_SUNNY_ALPHA: f32 = 0.16;
+/// The bad strip's pill: dark coral fill, pale ink (the popup strip's pair).
+const STRIP_BAD_PILL_L: f32 = 0.3;
+const STRIP_BAD_PILL_INK_L: f32 = 0.92;
+/// Separated pill rows in the centre and the sidebar tab.
+const LIST_ROW_RADIUS_PX: f32 = 20.0;
+const LIST_ROW_PAD_Y_PX: f32 = 11.0;
+const LIST_ROW_PAD_Y_SIDEBAR_PX: f32 = 9.0;
+const LIST_ROW_PAD_R_PX: f32 = 14.0;
+const LIST_ROW_PAD_L_PX: f32 = 10.0;
+const LIST_BADGE_PX: f32 = 38.0;
+const LIST_BADGE_SIDEBAR_PX: f32 = 34.0;
+const LIST_ACTION_H_PX: f32 = 30.0;
+const LIST_RIGHT_W_PX: f32 = 52.0;
+/// The right column's height: its ago line, the dot row and the dismiss
+/// button with their gaps — it, not the title stack, sets a short row.
+const LIST_RIGHT_H_PX: f32 = 14.0 + 6.0 + 7.0 + 6.0 + 26.0;
+const LIST_GROUP_HEAD_H_PX: f32 = 26.0;
+const LIST_GAP_PX: f32 = tokens::SM;
+const EMPTY_ROW_H_PX: f32 = 78.0;
+const FOOTER_PILL_H_PX: f32 = 38.0;
+const FOOTER_PILL_TEXT_PX: f32 = 13.0;
+/// The strip's retarget spring, and how far it travels while settling.
+const STRIP_ANIM: Duration = Duration::from_millis(420);
+const ANIM_OFFSET_PX: f32 = 6.0;
+const ANIM_MIN_OPACITY: f32 = 0.35;
+const TICK_W_PX: f32 = 26.0;
+const TICK_H_PX: f32 = 5.0;
+const EMPTY_BADGE_PX: f32 = 46.0;
+const FOOTER_ICON_PX: f32 = 14.0;
+const STRIP_PILL_GAP_PX: f32 = tokens::SM;
+
 // Card height estimate (sizes the panel before layout).
-const EST_PAD_H: f32 = CARD_PAD_PX * 2.0;
-const EST_TITLE_H: f32 = 18.0;
+const EST_TITLE_H: f32 = 20.0;
 const EST_BODY_GAP_H: f32 = 3.0;
 /// Characters per body line at the card width.
 const EST_CHARS_PER_LINE: f32 = 44.0;
-const EST_ACTIONS_H: f32 = 32.0;
 const EST_MIN_CARD_H: f32 = 64.0;
 
 // Header.
@@ -182,21 +235,9 @@ const HEADER_TITLE_GAP_PX: f32 = 1.0;
 const SEAT_RADIUS_SHARE: f32 = 0.32;
 const SEAT_GLYPH_SHARE: f32 = 0.5;
 
-// App group.
-/// The grouped card holding one app's notifications.
-const GROUP_RADIUS_PX: f32 = 20.0;
-const GROUP_PAD_PX: f32 = 8.0;
-/// Gap between the rows of a group (its header included).
-const GROUP_GAP_PX: f32 = 6.0;
-const GROUP_HEAD_H: f32 = 32.0;
+// App group eyebrow.
 const GROUP_HEAD_GAP_PX: f32 = 8.0;
 const GROUP_HEAD_PAD_X_PX: f32 = 4.0;
-/// The app seat in a group header and the icon inside it.
-const GROUP_SEAT_PX: f32 = 30.0;
-const GROUP_ICON_PX: f32 = 18.0;
-const GROUP_ICON_RADIUS_PX: f32 = 6.0;
-const GROUP_GLYPH_PX: f32 = 14.0;
-const GROUP_APP_TEXT_PX: f32 = text::BODY_S;
 const COUNT_PAD_X_PX: f32 = 7.0;
 const COUNT_H_PX: f32 = 18.0;
 const COUNT_TEXT_PX: f32 = text::CAPTION;
@@ -436,8 +477,10 @@ pub struct CardStyle {
     pub hide_body: bool,
     /// Clicking the body invokes the sender's default action or opens its app.
     pub click_action: bool,
-    /// The poster popup layout (toasts only; lists keep the classic card).
+    /// The poster popup layout (toasts only).
     pub poster: bool,
+    /// The poster list row layout (centre and sidebar; toasts use `poster`).
+    pub poster_list: bool,
     /// The configured mono family, for the poster's eyebrows (toasts only).
     pub mono: SharedString,
 }
@@ -454,6 +497,7 @@ impl CardStyle {
             hide_body: false,
             click_action: true,
             poster: false,
+            poster_list: true,
             mono: SharedString::default(),
         }
     }
@@ -469,6 +513,7 @@ impl CardStyle {
             hide_body: cfg.privacy,
             click_action: cfg.click_action,
             poster: true,
+            poster_list: false,
             mono,
         }
     }
@@ -521,167 +566,11 @@ pub fn notification_card_styled(n: &Notification, palette: &MandaraPalette, styl
     if style.poster {
         return poster_card(n, palette, style);
     }
-    let id = n.id;
-    let s = style.scale;
-    let z = |v: f32| px(v * s);
-    let critical = n.urgency == Urgency::Critical;
-    let accent = readable(palette.primary, palette);
-    let mut actions = div().row().flex_wrap().gap(z(ACTION_GAP_PX));
-    let reply = n.can_reply();
-    for (i, (key, label)) in n.actions.iter().filter(|(k, _)| k != "default" && k != mandara_services::notifications::INLINE_REPLY).take(MAX_ACTIONS).enumerate() {
-        let key = key.clone();
-        // An action button in the button design picked under Themes →
-        // Components (tonal in the accent, as always).
-        let action_id = ElementId::NamedChild(Arc::new(ElementId::from(("act", id))), SharedString::from(i.to_string()));
-        let ink = crate::components::buttons::Ink { bg: Some(accent.with_alpha(ACTION_FILL_ALPHA)), hover: accent.with_alpha(ACTION_HOVER_ALPHA), outline: None };
-        let el = div().id(action_id.clone()).px(z(ACTION_PAD_X_PX)).h(z(PILL_H_PX));
-        let el = crate::components::buttons::designed(el, action_id, f32::from(z(PILL_H_PX)), false, ink, Some(palette), |el| {
-            el.rounded_full().bg(accent.with_alpha(ACTION_FILL_ALPHA).hsla()).hover(move |s| s.bg(accent.with_alpha(ACTION_HOVER_ALPHA).hsla()))
-        });
-        actions = actions.child(
-            el.flex()
-                .items_center()
-                .cursor_pointer()
-                .text_color(accent.hsla())
-                .text_size(z(ACTION_TEXT_PX))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(label.clone())
-                .on_click(move |_, _, cx| {
-                    cx.stop_propagation();
-                    send(cx, NotificationCommand::Invoke { id, action: key.clone() })
-                }),
-        );
-    }
-    if reply {
-        // Inline replies are typed in the notification center.
-        // An outlined button in the current button design.
-        let reply_id = ElementId::from(("reply", id));
-        let ink = crate::components::buttons::Ink { bg: None, hover: accent.with_alpha(ACTION_FILL_ALPHA), outline: Some(accent.with_alpha(ACTION_HOVER_ALPHA)) };
-        let el = div().id(reply_id.clone()).px(z(ACTION_PAD_X_PX)).h(z(PILL_H_PX));
-        let el = crate::components::buttons::designed(el, reply_id, f32::from(z(PILL_H_PX)), false, ink, Some(palette), |el| {
-            el.rounded_full().border_1().border_color(accent.with_alpha(ACTION_HOVER_ALPHA).hsla()).hover(move |s| s.bg(accent.with_alpha(ACTION_FILL_ALPHA).hsla()))
-        });
-        actions = actions.child(
-            el.flex()
-                .items_center()
-                .gap(z(TITLE_GAP_PX / 2.0))
-                .cursor_pointer()
-                .text_color(accent.hsla())
-                .text_size(z(ACTION_TEXT_PX))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(t("Reply"))
-                .on_click(move |_, _, cx| {
-                    cx.stop_propagation();
-                    begin_reply(id, cx);
-                }),
-        );
-    }
-    let has_actions = style.show_actions && (reply || n.actions.iter().any(|(k, _)| k != "default"));
-    let can_open = style.click_action && activation::available(n);
-    let target = activation::Source::from(n);
-    let base = panel_fx::glass_card(palette).rounded(z(CARD_RADIUS_PX));
-    let base = if critical {
-        base.bg(palette.urgent_coral.with_alpha(CRITICAL_FILL).hsla())
-    } else {
-        base
-    };
-    let show_body = !n.body.is_empty() && !style.hide_body;
-    base.id(("notification", id))
-        .relative()
-        .p(z(CARD_PAD_PX))
-        .row()
-        .items_start()
-        .gap(z(CARD_GAP_PX))
-        .when(can_open, |el| el.cursor_pointer())
-        .on_click(move |_, _, cx| {
-            if can_open { activation::open(target.clone(), cx); }
-        })
-        .child(notification_icon(n, CARD_ICON_PX * s, palette))
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .gap(z(TEXT_GAP_PX))
-                .when(style.show_app_name && !n.app_name.is_empty(), |el| {
-                    el.child(div().pad_end(z(DISMISS_CLEARANCE_PX)).truncate().text_size(z(APP_NAME_TEXT_PX)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface_variant.hsla()).child(n.app_name.clone()))
-                })
-                .child(
-                    div()
-                        .row()
-                        .items_center()
-                        .gap(z(TITLE_GAP_PX))
-                        .pad_end(z(DISMISS_CLEARANCE_PX))
-                        .when(!n.read, |el| el.child(div().size(z(UNREAD_DOT_PX)).flex_none().rounded_full().bg(accent.hsla())))
-                        .child(div().flex_1().min_w(px(0.0)).truncate().font_weight(FontWeight::SEMIBOLD).text_size(z(text::BODY)).text_color(palette.on_surface.hsla()).child(n.summary.clone()))
-                        .when(n.repeats > 0, |el| {
-                            el.child(
-                                div()
-                                    .flex_none()
-                                    .px(z(COUNT_PAD_X_PX))
-                                    .rounded_full()
-                                    .bg(palette.on_surface.with_alpha(COUNT_FILL_ALPHA).hsla())
-                                    .text_size(z(COUNT_TEXT_PX))
-                                    .font_features(tabular_nums())
-                                    .child(ltr_isolate(&format!("×{}", n.repeats + 1))),
-                            )
-                        })
-                        // Urgency in a word as well as the coral wash.
-                        .when(critical, |el| {
-                            let ink = readable(palette.urgent_coral, palette);
-                            el.child(
-                                div()
-                                    .flex_none()
-                                    .h(z(COUNT_H_PX))
-                                    .px(z(COUNT_PAD_X_PX))
-                                    .rounded_full()
-                                    .flex()
-                                    .items_center()
-                                    .gap(z(TITLE_GAP_PX / 2.0))
-                                    .bg(palette.urgent_coral.with_alpha(ACTION_FILL_ALPHA).hsla())
-                                    .text_size(z(COUNT_TEXT_PX))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(ink.hsla())
-                                    .child(icon("alert", SMALL_ICON_PX * s, ink))
-                                    .child(t("Critical")),
-                            )
-                        })
-                        .child(div().flex_none().text_size(z(text::LABEL)).font_features(tabular_nums()).text_color(palette.on_surface_variant.hsla()).child(ltr_isolate(&ago(n.timestamp)))),
-                )
-                .when(show_body, |el| {
-                    el.child(div().text_size(z(text::BODY_S)).line_height(z(BODY_LINE_PX)).text_color(palette.on_surface_variant.hsla()).line_clamp(style.body_lines).child(body_text(n, accent, style.markup)))
-                })
-                .when_some(n.progress, |el, pct| {
-                    let v = f32::from(pct) / PERCENT;
-                    // The progress design picked under Themes → Components.
-                    let design = crate::style::progress_design();
-                    if design != crate::components::ProgressDesign::Classic {
-                        return el.child(div().mt(z(TEXT_GAP_PX)).w_full().child(crate::components::progress::bar_flow(("notif-progress", n.id as usize), v, f32::from(z(PROGRESS_H_PX)), accent, accent, palette.on_surface.with_alpha(COUNT_FILL_ALPHA), design, true)));
-                    }
-                    el.child(
-                        div()
-                            .mt(z(TEXT_GAP_PX))
-                            .w_full()
-                            .h(z(PROGRESS_H_PX))
-                            .rounded_full()
-                            .bg(palette.on_surface.with_alpha(COUNT_FILL_ALPHA).hsla())
-                            .child(div().h_full().w(gpui::relative(v)).rounded_full().bg(accent.hsla())),
-                    )
-                })
-                .when(has_actions, |el| el.child(div().pt(z(ACTIONS_TOP_PX)).child(actions))),
-        )
-        .child(
-            div().absolute().top(z(DISMISS_INSET_PX)).inset_end(z(DISMISS_INSET_PX)).child(icon_button(("dismiss", id), "close", DISMISS_PX * s, palette.on_surface_variant, Some(palette.surface_container_high), move |_, cx| {
-                cx.stop_propagation();
-                send(cx, NotificationCommand::Dismiss(id))
-            })),
-        )
-        .into_any_element()
+    poster_list_card(n, palette, style, false)
 }
 
 /// A bare filled shape painted into its box (the critical strip's flower).
-fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: mandara_theme::Color) -> Div {
+pub(crate) fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: mandara_theme::Color) -> Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
@@ -1018,7 +907,236 @@ fn poster_card(n: &Notification, palette: &MandaraPalette, style: &CardStyle) ->
         .into_any_element()
 }
 
-/// Rough rendered height of a card (for sizing the panel to its content).
+/// One shape per app kind for the list rows' fallback badges, rotated by
+/// the app's own turn below.
+const LIST_BADGE_FITS: [panel_fx::BadgeFit; 4] = [
+    panel_fx::BADGE_APP,
+    (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0),
+    (mandara_core::shape::Shape::Squircle, 0.55, 0.0),
+    (mandara_core::shape::Shape::Cookie { lobes: 12, depth: 0.3 }, 0.5, 0.0),
+];
+
+/// An app's stable badge turn: a small byte hash of its name, so the same
+/// app keeps the same pastel turn on every surface without stored state.
+fn app_turn(app: &str) -> u32 {
+    let mut h: u32 = 0;
+    for b in app.bytes() {
+        h = h.wrapping_mul(31).wrapping_add(u32::from(b));
+    }
+    (h % 9) * 40
+}
+
+/// The list row's app seat: the real app icon when there is one (identity
+/// is never replaced by a random shape); a shell glyph on the app's own
+/// pastel shape badge when there is not.
+fn list_badge(n: &Notification, side: f32, palette: &MandaraPalette) -> AnyElement {
+    let path = n.icon.strip_prefix("file://").unwrap_or(&n.icon);
+    match resolve_icon(path, &n.app_name) {
+        Some(p) => img(thumbnail_source(p))
+            .size(px(side))
+            .flex_none()
+            .rounded(px(crate::style::radius(side * ICON_RADIUS_FRAC)))
+            .object_fit(ObjectFit::Cover)
+            .into_any_element(),
+        None => {
+            let glyph = crate::icons::ICON_NAMES.iter().find(|name| **name == path).copied().unwrap_or("bell");
+            let turn = app_turn(&n.app_name);
+            let fit = LIST_BADGE_FITS[(turn / 40) as usize % LIST_BADGE_FITS.len()];
+            panel_fx::shape_badge(glyph, side, fit, turn, palette).into_any_element()
+        }
+    }
+}
+
+/// One notification as a separated pill row in the centre (or, tighter, in
+/// the sidebar tab): the app's badge, one bold title line, the body, and
+/// the age, unread dot and dismiss in a right column. The first action is
+/// the row's one filled button (coral on a critical row).
+fn poster_list_card(n: &Notification, palette: &MandaraPalette, style: &CardStyle, sidebar: bool) -> AnyElement {
+    let id = n.id;
+    let critical = n.urgency == Urgency::Critical;
+    let accent = readable(palette.primary, palette);
+    let coral_ink = readable(palette.urgent_coral, palette);
+    let reply = n.can_reply();
+    let sender: Vec<(String, String)> = n
+        .actions
+        .iter()
+        .filter(|(k, _)| k != "default" && k != mandara_services::notifications::INLINE_REPLY)
+        .take(MAX_ACTIONS)
+        .cloned()
+        .collect();
+    let has_actions = style.show_actions && (reply || !sender.is_empty());
+    // Reply first, then the sender's actions; the first pill is filled.
+    let mut buttons: Vec<AnyElement> = Vec::new();
+    let pill = |label: String, filled: bool, action_id: ElementId, on_click: Box<dyn Fn(&mut Window, &mut App)>| {
+        let (fill, hover, ink) = if filled && critical {
+            (palette.urgent_coral, palette.urgent_coral.lighten(POSTER_HOVER_LIFT), coral_ink)
+        } else if filled {
+            (palette.primary, palette.primary.lighten(POSTER_HOVER_LIFT), palette.on_primary)
+        } else {
+            (accent.with_alpha(ACTION_FILL_ALPHA), accent.with_alpha(ACTION_HOVER_ALPHA), accent)
+        };
+        let ink_spec = crate::components::buttons::Ink { bg: Some(fill), hover, outline: None };
+        let el = div().id(action_id.clone()).px(px(ACTION_PAD_X_PX)).h(px(LIST_ACTION_H_PX));
+        let el = crate::components::buttons::designed(el, action_id, LIST_ACTION_H_PX, false, ink_spec, Some(palette), |el| el.rounded_full());
+        el.flex()
+            .items_center()
+            .cursor_pointer()
+            .text_size(px(ACTION_TEXT_PX))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(ink.hsla())
+            .child(label)
+            .on_click(move |_, window, cx| on_click(window, cx))
+            .into_any_element()
+    };
+    if reply {
+        let on_reply = move |_: &mut Window, cx: &mut App| begin_reply(id, cx);
+        buttons.push(pill(t("Reply").to_string(), true, ElementId::from(("reply", id)), Box::new(on_reply)));
+    }
+    for (i, (key, label)) in sender.into_iter().enumerate() {
+        let filled = !reply && i == 0;
+        let action_id = ElementId::NamedChild(Arc::new(ElementId::from(("act", id))), SharedString::from(i.to_string()));
+        let invoke = move |_: &mut Window, cx: &mut App| {
+            cx.stop_propagation();
+            send(cx, NotificationCommand::Invoke { id, action: key.clone() });
+        };
+        buttons.push(pill(label, filled, action_id, Box::new(invoke)));
+    }
+    let can_open = style.click_action && activation::available(n);
+    let target = activation::Source::from(n);
+    let show_body = !n.body.is_empty() && !style.hide_body;
+    let badge_side = if sidebar { LIST_BADGE_SIDEBAR_PX } else { LIST_BADGE_PX };
+    let pad_y = if sidebar { LIST_ROW_PAD_Y_SIDEBAR_PX } else { LIST_ROW_PAD_Y_PX };
+    div()
+        .id(("notification", id))
+        .relative()
+        .rounded(px(crate::style::radius(LIST_ROW_RADIUS_PX)))
+        .bg(palette.surface_container_low.hsla())
+        .hover(move |s| s.bg(palette.surface_container.hsla()))
+        .active(|s| s.rounded(px(crate::style::radius(tokens::MD))))
+        .pt(px(pad_y))
+        .pb(px(pad_y))
+        .pl(px(LIST_ROW_PAD_L_PX))
+        .pr(px(LIST_ROW_PAD_R_PX))
+        .row()
+        .items_start()
+        .gap(px(tokens::MD))
+        .when(can_open, |el| el.cursor_pointer())
+        .on_click(move |_, _, cx| {
+            if can_open {
+                activation::open(target.clone(), cx);
+            }
+        })
+        .child(list_badge(n, badge_side, palette))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(TEXT_GAP_PX))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(TITLE_GAP_PX))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .truncate()
+                                .font_weight(if n.read { FontWeight::SEMIBOLD } else { FontWeight::BOLD })
+                                .text_size(px(if sidebar { text::BODY_S } else { text::BODY }))
+                                .text_color(if n.read { palette.on_surface_variant } else { palette.on_surface }.hsla())
+                                .child(n.summary.clone()),
+                        )
+                        .when(n.repeats > 0, |el| {
+                            el.child(
+                                div()
+                                    .flex_none()
+                                    .px(px(COUNT_PAD_X_PX))
+                                    .h(px(COUNT_H_PX))
+                                    .rounded_full()
+                                    .flex()
+                                    .items_center()
+                                    .bg(palette.on_surface.with_alpha(COUNT_FILL_ALPHA).hsla())
+                                    .text_size(px(COUNT_TEXT_PX))
+                                    .font_features(tabular_nums())
+                                    .text_color(palette.on_surface_variant.hsla())
+                                    .child(ltr_isolate(&format!("×{}", n.repeats + 1))),
+                            )
+                        })
+                        .when(critical, |el| {
+                            el.child(
+                                div()
+                                    .flex_none()
+                                    .font_family(style.mono.clone())
+                                    .font_features(tabular_nums())
+                                    .text_size(px(text::CAPTION))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(readable(palette.urgent_coral, palette).hsla())
+                                    .child(t("Critical").to_uppercase()),
+                            )
+                        }),
+                )
+                .when(show_body, |el| {
+                    el.child(div().text_size(px(text::BODY_S)).line_height(px(BODY_LINE_PX)).text_color(palette.on_surface_variant.hsla()).line_clamp(style.body_lines).child(body_text(n, accent, style.markup)))
+                })
+                .when_some(n.progress, |el, pct| {
+                    let v = f32::from(pct) / PERCENT;
+                    let design = crate::style::progress_design();
+                    if design != crate::components::ProgressDesign::Classic {
+                        return el.child(div().mt(px(TEXT_GAP_PX)).w_full().child(crate::components::progress::bar_flow(("notif-progress", n.id as usize), v, PROGRESS_H_PX, accent, accent, palette.on_surface.with_alpha(COUNT_FILL_ALPHA), design, true)));
+                    }
+                    el.child(
+                        div()
+                            .mt(px(TEXT_GAP_PX))
+                            .w_full()
+                            .h(px(PROGRESS_H_PX))
+                            .rounded_full()
+                            .bg(palette.on_surface.with_alpha(COUNT_FILL_ALPHA).hsla())
+                            .child(div().h_full().w(gpui::relative(v)).rounded_full().bg(accent.hsla())),
+                    )
+                })
+                .when(has_actions, |el| {
+                    el.child(
+                        div()
+                            .pt(px(ACTIONS_TOP_PX))
+                            .child(div().row().flex_wrap().gap(px(ACTION_GAP_PX)).children(buttons)),
+                    )
+                }),
+        )
+        .child(
+            div()
+                .w(px(LIST_RIGHT_W_PX))
+                .flex_none()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(ACTION_GAP_PX))
+                .child(
+                    div()
+                        .font_family(style.mono.clone())
+                        .font_features(tabular_nums())
+                        .text_size(px(text::CAPTION))
+                        .text_color(palette.on_surface_variant.hsla())
+                        .child(ltr_isolate(&ago(n.timestamp))),
+                )
+                .child(
+                    div()
+                        .h(px(UNREAD_DOT_PX))
+                        .flex()
+                        .items_center()
+                        .when(!n.read, |el| el.child(div().size(px(UNREAD_DOT_PX)).rounded_full().bg(accent.hsla()))),
+                )
+                .child(icon_button(("dismiss", id), "close", DISMISS_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |_, cx| {
+                    cx.stop_propagation();
+                    send(cx, NotificationCommand::Dismiss(id));
+                })),
+        )
+        .into_any_element()
+}
+
+/// Rough rendered height of a poster list row (for sizing the panel).
 fn card_height(n: &Notification) -> f32 {
     /// A body takes at least one and at most the compact clamp of lines.
     const BODY_LINES: (f32, f32) = (1.0, BODY_LINES_COMPACT as f32);
@@ -1027,47 +1145,43 @@ fn card_height(n: &Notification) -> f32 {
     } else {
         EST_BODY_GAP_H + BODY_LINE_PX * (n.body.chars().count() as f32 / EST_CHARS_PER_LINE).ceil().clamp(BODY_LINES.0, BODY_LINES.1)
     };
-    let actions = if n.actions.iter().any(|(k, _)| k != "default") { EST_ACTIONS_H } else { 0.0 };
-    (EST_PAD_H + EST_TITLE_H + body + actions).max(EST_MIN_CARD_H)
+    let actions = if n.can_reply() || n.actions.iter().any(|(k, _)| k != "default") {
+        ACTIONS_TOP_PX + LIST_ACTION_H_PX
+    } else {
+        0.0
+    };
+    let progress = if n.progress.is_some() { TEXT_GAP_PX + PROGRESS_H_PX } else { 0.0 };
+    // Vertical padding plus the taller of the title stack and the right
+    // column (age, dot, dismiss), which sets every short row's height.
+    let main = EST_TITLE_H + body + progress + actions;
+    (LIST_ROW_PAD_Y_PX * 2.0 + main.max(LIST_RIGHT_H_PX)).max(EST_MIN_CARD_H)
 }
 
-fn group_header(gi: usize, app: &str, list: &[&Notification], palette: &MandaraPalette) -> impl IntoElement {
+/// One app group's eyebrow over its separated rows: the app's name in mono
+/// caps, how many it has, and Clear for the whole group.
+fn group_eyebrow(gi: usize, app: &str, count: usize, palette: &MandaraPalette, mono: &SharedString) -> impl IntoElement {
     let app_clear = app.to_string();
     let accent = readable(palette.primary, palette);
-    let app_icon = list.first().and_then(|n| resolve_icon("", &n.app_name));
     div()
-        .h(px(GROUP_HEAD_H))
+        .h(px(LIST_GROUP_HEAD_H_PX))
         .row()
         .items_center()
         .gap(px(GROUP_HEAD_GAP_PX))
         .px(px(GROUP_HEAD_PAD_X_PX))
-        // The app's identity seat, then its name, how many it has, and Clear.
-        .child(
-            div()
-                .size(px(GROUP_SEAT_PX))
-                .flex_none()
-                .rounded(px(crate::style::radius(GROUP_SEAT_PX * SEAT_RADIUS_SHARE)))
-                .bg(palette.surface_container_high.hsla())
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(match app_icon {
-                    Some(p) => img(thumbnail_source(p)).size(px(GROUP_ICON_PX)).rounded(px(crate::style::radius(GROUP_ICON_RADIUS_PX))).object_fit(ObjectFit::Cover).into_any_element(),
-                    None => icon("bell", GROUP_GLYPH_PX, palette.on_surface_variant).into_any_element(),
-                }),
-        )
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .truncate()
-                .text_size(px(GROUP_APP_TEXT_PX))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(palette.on_surface.hsla())
+                .font_family(mono.clone())
+                .font_features(tabular_nums())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.on_surface_variant.hsla())
                 .child(if app.is_empty() {
-                    SharedString::from(t("System"))
+                    t("System").to_uppercase()
                 } else {
-                    SharedString::from(app.to_string())
+                    app.to_uppercase()
                 }),
         )
         .child(
@@ -1082,7 +1196,7 @@ fn group_header(gi: usize, app: &str, list: &[&Notification], palette: &MandaraP
                 .text_size(px(COUNT_TEXT_PX))
                 .font_features(tabular_nums())
                 .text_color(palette.on_surface_variant.hsla())
-                .child(ltr_isolate(&list.len().to_string())),
+                .child(ltr_isolate(&count.to_string())),
         )
         .child(
             div()
@@ -1093,6 +1207,7 @@ fn group_header(gi: usize, app: &str, list: &[&Notification], palette: &MandaraP
                 .rounded_full()
                 .flex()
                 .items_center()
+                .justify_center()
                 .text_size(px(text::LABEL))
                 .font_weight(FontWeight::MEDIUM)
                 .cursor_pointer()
@@ -1116,11 +1231,652 @@ fn seat(icon_name: &'static str, side: f32, fill: mandara_theme::Color, ink: man
         .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
 }
 
-/// A flat tonal card in the shell's current surface design (corner family,
-/// elevation): the grouped app sections. Tone, not lines.
-fn tonal_card(fill: mandara_theme::Color, radius: f32, palette: &MandaraPalette) -> gpui::Div {
-    use crate::components::surfaces::{CardSurface as _, Fill};
-    div().clipped_card_surface(crate::style::radius(radius), Fill(fill, None), rim(palette), palette)
+/// Which moment the strip carries: the newest arrival, the time quiet
+/// ends, or the reason quiet holds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum StripKind {
+    Newest,
+    QuietUntil,
+    QuietReason,
+}
+
+/// The strip's facts: one item (or the quiet state) spotlit, the side
+/// figure that belongs with it. Every fact here appears nowhere else in
+/// the panel; the hero row below repeats the item, as posters do.
+#[derive(Clone, Debug, PartialEq)]
+struct StripFacts {
+    kind: StripKind,
+    bad: bool,
+    eyebrow: String,
+    big: String,
+    pill: String,
+    side_label: String,
+    side_big: String,
+    side_sub: Option<String>,
+}
+
+/// The centre panel's chrome facts: the giant word, its sub-row and the
+/// strip, each fact in exactly one seat.
+#[derive(Clone, Debug, PartialEq)]
+struct PosterFacts {
+    giant_left: String,
+    giant_right: String,
+    giant_quiet: bool,
+    fig_apps: String,
+    subrow_sentence: String,
+    tick_coral: bool,
+    strip: Option<StripFacts>,
+}
+
+/// What the strip's dark pill offers on the newest arrival: a reply when
+/// one is possible, else its first action, its progress, else its app.
+fn newest_pill(n: &Notification) -> String {
+    if n.can_reply() {
+        return t("Reply available").to_string();
+    }
+    if let Some((_, label)) = n.actions.iter().find(|(k, _)| k != "default" && k != mandara_services::notifications::INLINE_REPLY) {
+        return label.clone();
+    }
+    if let Some(pct) = n.progress {
+        return format!("{pct}%");
+    }
+    if n.app_name.is_empty() {
+        t("System").to_string()
+    } else {
+        n.app_name.clone()
+    }
+}
+
+/// The strip retargets (and springs) when its subject changes: the newest
+/// arrival, or the quiet state it swaps to.
+fn strip_key(state: &NotificationsState) -> String {
+    format!(
+        "{}|{}|{}|{:?}",
+        state.items.first().map_or(0, |n| n.id),
+        if state.quiet() { "q" } else { "" },
+        state.dnd_until.unwrap_or(0),
+        state.auto_dnd.first()
+    )
+}
+
+fn poster_facts(state: &NotificationsState) -> PosterFacts {
+    let total = state.items.len();
+    let unread = state.unread();
+    let mut apps: Vec<&str> = Vec::new();
+    for n in &state.items {
+        if !apps.contains(&n.app_name.as_str()) {
+            apps.push(&n.app_name);
+        }
+    }
+    // Kept criticals, not unread ones: opening the panel marks all read,
+    // so an unread figure here would always fall to zero under the reader.
+    let critical_kept = state.items.iter().filter(|n| n.urgency == Urgency::Critical).count();
+    let fig_apps = tf("{count} apps", &[("count", &format!("{:02}", apps.len()))]);
+    let newest = state.items.first();
+    let snippet = newest
+        .and_then(|n| n.body.lines().next())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    // An empty body leaves the unread count as the sub-row's only sentence.
+    let snippet_or_unread = snippet.clone().unwrap_or_else(|| tf("{n} unread", &[("n", &unread)]));
+    let kept_sub = tf("{count} kept", &[("count", &total)]);
+    if state.quiet() {
+        if let Some(until) = state.dnd_until {
+            let time = Local.timestamp_opt(until, 0).single().map(|d| d.format("%H:%M").to_string()).unwrap_or_default();
+            let pill = state.auto_dnd.first().map(|r| auto_reason(*r)).unwrap_or_else(|| t("Do not disturb").to_string());
+            let strip = StripFacts {
+                kind: StripKind::QuietUntil,
+                bad: false,
+                eyebrow: t("Quiet until").to_string(),
+                big: time,
+                pill,
+                side_label: t("Critical").to_string(),
+                side_big: critical_kept.to_string(),
+                side_sub: Some(kept_sub),
+            };
+            return PosterFacts {
+                giant_left: t("Quiet").to_string(),
+                giant_right: t("on").to_string(),
+                giant_quiet: true,
+                fig_apps,
+                subrow_sentence: t("Do not disturb is on").to_string(),
+                tick_coral: critical_kept > 0,
+                strip: Some(strip),
+            };
+        }
+        let big = state.auto_dnd.first().map(|r| auto_reason(*r)).unwrap_or_else(|| t("Do not disturb").to_string());
+        let strip = StripFacts {
+            kind: StripKind::QuietReason,
+            bad: false,
+            eyebrow: t("Quiet now").to_string(),
+            big,
+            pill: t("Held silent").to_string(),
+            side_label: t("Critical").to_string(),
+            side_big: critical_kept.to_string(),
+            side_sub: Some(kept_sub),
+        };
+        let sentence = if newest.is_some() {
+            snippet_or_unread
+        } else {
+            t("Do not disturb is on").to_string()
+        };
+        return PosterFacts {
+            giant_left: t("Quiet").to_string(),
+            giant_right: t("on").to_string(),
+            giant_quiet: true,
+            fig_apps,
+            subrow_sentence: sentence,
+            tick_coral: critical_kept > 0,
+            strip: Some(strip),
+        };
+    }
+    let Some(n) = newest else {
+        return PosterFacts {
+            giant_left: t("All caught").to_string(),
+            giant_right: t("Done").to_string(),
+            giant_quiet: false,
+            fig_apps,
+            subrow_sentence: t("You're all caught up").to_string(),
+            tick_coral: false,
+            strip: None,
+        };
+    };
+    let app_display = if n.app_name.is_empty() {
+        t("System").to_string()
+    } else {
+        n.app_name.clone()
+    };
+    let pill = newest_pill(n);
+    let side_sub = (pill != app_display).then_some(app_display);
+    let strip = StripFacts {
+        kind: StripKind::Newest,
+        bad: n.urgency == Urgency::Critical,
+        eyebrow: tf("Newest · {ago}", &[("ago", &ago(n.timestamp))]),
+        big: n.summary.clone(),
+        pill,
+        side_label: t("Critical").to_string(),
+        side_big: critical_kept.to_string(),
+        side_sub,
+    };
+    PosterFacts {
+        giant_left: t("Kept").to_string(),
+        giant_right: total.to_string(),
+        giant_quiet: false,
+        fig_apps,
+        subrow_sentence: snippet_or_unread,
+        tick_coral: critical_kept > 0,
+        strip: Some(strip),
+    }
+}
+
+/// The pastel tick under the giant word.
+fn tick(color: mandara_theme::Color) -> Div {
+    div().w(px(TICK_W_PX)).h(px(TICK_H_PX)).flex_none().rounded_full().bg(color.hsla())
+}
+
+/// The eyebrow row over the giant word: its label at the left, the
+/// figure at the right.
+fn eyebrow_row(label: &str, fig: &str, mono: &SharedString, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(EYEBROW_H_PX))
+        .flex_none()
+        .row()
+        .items_center()
+        .justify_between()
+        .child(
+            div()
+                .font_family(mono.clone())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.on_surface_variant.hsla())
+                .child(label.to_uppercase()),
+        )
+        .child(
+            div()
+                .flex_none()
+                .font_family(mono.clone())
+                .font_features(tabular_nums())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.on_surface.hsla())
+                .child(ltr_isolate(&fig.to_uppercase())),
+        )
+}
+
+/// The giant word: the kept total (or the quiet / caught-up word) sized
+/// to the panel, with its sub-row. Returns the element and its height.
+fn giant_block(facts: &PosterFacts, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
+    let chars = facts.giant_left.chars().count() + facts.giant_right.chars().count() + 4;
+    let inner_w = PANEL_W - PAD * 2.0;
+    let size_px = (inner_w / (GIANT_CHAR_W * chars as f32)).clamp(GIANT_MIN_PX, GIANT_MAX_PX);
+    let giant_h = size_px * GIANT_LEADING;
+    let accent = readable(palette.primary, palette);
+    let tick_color = if facts.tick_coral {
+        readable(palette.urgent_coral, palette)
+    } else if facts.giant_quiet {
+        palette.on_surface_variant
+    } else {
+        accent
+    };
+    let right_color = if facts.giant_quiet { palette.on_surface_variant } else { accent };
+    let el = div()
+        .flex()
+        .flex_col()
+        .child(eyebrow_row(t("Inbox"), &facts.fig_apps, mono, palette))
+        .child(
+            div()
+                .mt(px(GIANT_EYEBROW_GAP_PX))
+                .h(px(giant_h))
+                .flex_none()
+                .row()
+                .items_center()
+                .gap(px(tokens::SM))
+                .font_family(UNBOUNDED)
+                .text_size(px(size_px))
+                .line_height(px(giant_h))
+                .font_weight(FontWeight::BLACK)
+                .child(div().flex_none().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(facts.giant_left.clone()))
+                .child(div().flex_none().text_color(accent.hsla()).child("→"))
+                .child(div().flex_none().whitespace_nowrap().text_color(right_color.hsla()).child(ltr_isolate(&facts.giant_right))),
+        )
+        .child(
+            div()
+                .mt(px(SUBROW_GAP_PX))
+                .h(px(SUBROW_H_PX))
+                .flex_none()
+                .row()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::SM))
+                        .child(tick(tick_color))
+                        .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(facts.subrow_sentence.clone())),
+                ),
+        );
+    let hgt = EYEBROW_H_PX + GIANT_EYEBROW_GAP_PX + giant_h + SUBROW_GAP_PX + SUBROW_H_PX;
+    (el.into_any_element(), hgt)
+}
+
+/// Cubic ease-out over `t` in 0..=1 (the strip's retarget spring).
+fn ease_out(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    1.0 - (1.0 - t).powi(3)
+}
+
+/// The strip's statement pill: contrasting fill, one line.
+fn strip_pill_centre(text: String, fill: mandara_theme::Color, ink: mandara_theme::Color) -> Div {
+    div()
+        .h(px(STRIP_PILL_H_PX))
+        .flex_none()
+        .rounded_full()
+        .bg(fill.hsla())
+        .px(px(STRIP_PILL_PAD_X_PX))
+        .flex()
+        .items_center()
+        .child(
+            div()
+                .min_w(px(0.0))
+                .truncate()
+                .text_size(px(STRIP_PILL_TEXT_PX))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(ink.hsla())
+                .child(text),
+        )
+}
+
+/// The primary strip: the newest arrival (or the quiet state) spotlit,
+/// its offer in the dark pill, the unread count at the right, over the
+/// primary fill (coral pastel when the newest is critical) with the
+/// sunny shape bleeding off the top-right corner clear of the figure.
+/// Returns the element and its estimated height; a long big word drops
+/// the pill under it at full width instead of squeezing either.
+fn strip_el(facts: &StripFacts, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
+    let hue = palette.urgent_coral.hue();
+    let (fill, ink, pill_fill, pill_ink) = if facts.bad {
+        (
+            mandara_theme::Color::oklch(POSTER_STRIP_FILL_L, POSTER_STRIP_CHROMA, hue),
+            mandara_theme::Color::oklch(POSTER_STRIP_INK_L, 0.05, hue),
+            mandara_theme::Color::oklch(STRIP_BAD_PILL_L, POSTER_STRIP_CHROMA, hue),
+            mandara_theme::Color::oklch(STRIP_BAD_PILL_INK_L, 0.04, hue),
+        )
+    } else {
+        (palette.primary, palette.on_primary, palette.on_primary, palette.primary)
+    };
+    let tint = ink.with_alpha(STRIP_TINT_ALPHA);
+    let (big_px, row_h, nowrap) = match facts.kind {
+        StripKind::QuietUntil => (STRIP_BIG_TIME_PX, STRIP_BIG_TIME_ROW_H_PX, true),
+        StripKind::QuietReason => (STRIP_BIG_REASON_PX, STRIP_BIG_REASON_ROW_H_PX, false),
+        StripKind::Newest => (STRIP_BIG_TEXT_PX, STRIP_BIG_TEXT_ROW_H_PX, false),
+    };
+    let inner_w = PANEL_W - PAD * 2.0 - STRIP_PAD_PX * 2.0 - STRIP_SIDE_EST_W_PX - tokens::MD;
+    let big_w = facts.big.chars().count() as f32 * big_px * STRIP_BIG_CHAR_W;
+    let pill_w = facts.pill.chars().count() as f32 * STRIP_PILL_TEXT_PX * STRIP_PILL_CHAR_W + STRIP_PILL_PAD_X_PX * 2.0;
+    let beside = big_w + pill_w + tokens::MD <= inner_w;
+    let avail = if beside { inner_w - pill_w - tokens::MD } else { inner_w }.max(1.0);
+    let lines = if nowrap { 1.0 } else { (big_w / avail).ceil().clamp(1.0, 3.0) };
+    let main_h = STRIP_EYEBROW_H_PX + tokens::XS + lines * row_h + if beside { 0.0 } else { STRIP_PILL_GAP_PX + STRIP_PILL_H_PX };
+    let side_h = STRIP_EYEBROW_H_PX + tokens::XS + STRIP_SIDE_BIG_PX + facts.side_sub.as_ref().map_or(0.0, |_| tokens::XS + STRIP_SIDE_SUB_PX);
+    let est_h = STRIP_PAD_PX * 2.0 + main_h.max(side_h);
+    let make_pill = || strip_pill_centre(facts.pill.clone(), pill_fill, pill_ink);
+    let big_el = div()
+        .font_family(UNBOUNDED)
+        .text_size(px(big_px))
+        .line_height(px(row_h))
+        .font_weight(FontWeight::BLACK)
+        .text_color(ink.hsla())
+        .when(nowrap, |el| el.flex_none().whitespace_nowrap().font_features(tabular_nums()).child(ltr_isolate(&facts.big)))
+        .when(!nowrap, |el| el.flex_1().min_w(px(0.0)).child(facts.big.clone()));
+    let mut main_children: Vec<AnyElement> = vec![
+        div()
+            .h(px(STRIP_EYEBROW_H_PX))
+            .flex_none()
+            .font_family(mono.clone())
+            .text_size(px(text::CAPTION))
+            .font_weight(FontWeight::BOLD)
+            .text_color(tint.hsla())
+            .whitespace_nowrap()
+            .truncate()
+            .child(facts.eyebrow.to_uppercase())
+            .into_any_element(),
+        div()
+            .mt(px(tokens::XS))
+            .flex_none()
+            .row()
+            .items_center()
+            .gap(px(tokens::MD))
+            .child(big_el)
+            .when(beside, |el| el.child(make_pill()))
+            .into_any_element(),
+    ];
+    if !beside {
+        main_children.push(
+            div()
+                .mt(px(STRIP_PILL_GAP_PX))
+                .h(px(STRIP_PILL_H_PX))
+                .flex_none()
+                .row()
+                .items_center()
+                .child(div().flex_1().min_w(px(0.0)).flex().child(make_pill()))
+                .into_any_element(),
+        );
+    }
+    let main = div().flex_1().min_w(px(0.0)).flex().flex_col().children(main_children);
+    let side = div()
+        .flex_none()
+        .flex()
+        .flex_col()
+        .items_end()
+        .child(
+            div()
+                .h(px(STRIP_EYEBROW_H_PX))
+                .flex_none()
+                .font_family(mono.clone())
+                .text_size(px(STRIP_SIDE_SUB_PX))
+                .font_weight(FontWeight::BOLD)
+                .text_color(tint.hsla())
+                .whitespace_nowrap()
+                .child(facts.side_label.to_uppercase()),
+        )
+        .child(
+            div()
+                .mt(px(tokens::XS))
+                .flex_none()
+                .font_family(UNBOUNDED)
+                .text_size(px(STRIP_SIDE_BIG_PX))
+                .line_height(px(STRIP_SIDE_BIG_PX))
+                .font_weight(FontWeight::BLACK)
+                .text_color(ink.hsla())
+                .child(ltr_isolate(&facts.side_big)),
+        )
+        .when_some(facts.side_sub.clone(), |el, sub| {
+            el.child(
+                div()
+                    .mt(px(tokens::XS))
+                    .flex_none()
+                    .font_family(mono.clone())
+                    .text_size(px(STRIP_SIDE_SUB_PX))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(tint.hsla())
+                    .whitespace_nowrap()
+                    .child(sub.to_uppercase()),
+            )
+        });
+    let el = div()
+        .relative()
+        .overflow_hidden()
+        .flex_none()
+        .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
+        .bg(fill.hsla())
+        .child(
+            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+                .absolute()
+                .right(px(-STRIP_SUNNY_BLEED_PX))
+                .top(px(-STRIP_SUNNY_BLEED_PX)),
+        )
+        .child(div().relative().p(px(STRIP_PAD_PX)).row().items_start().gap(px(tokens::MD)).child(main).child(side));
+    (el.into_any_element(), est_h)
+}
+
+/// The poster panel's header: the arch bell badge (the moon, muted, while
+/// quiet), the mono eyebrow and the one sorting sub-line.
+fn poster_header(quiet: bool, palette: &MandaraPalette, mono: &SharedString) -> Div {
+    let badge: AnyElement = if quiet {
+        div()
+            .size(px(POSTER_HEADER_H_PX))
+            .flex_none()
+            .rounded(px(crate::style::radius(tokens::MD)))
+            .bg(palette.surface_container_high.hsla())
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(icon("moon", POSTER_HEADER_H_PX * 0.5, palette.on_surface_variant))
+            .into_any_element()
+    } else {
+        panel_fx::shape_badge("bell", POSTER_HEADER_H_PX, panel_fx::BADGE_APP, POSTER_BADGE_TURN, palette).into_any_element()
+    };
+    div()
+        .h(px(POSTER_HEADER_H_PX))
+        .flex_none()
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(badge)
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .font_family(mono.clone())
+                        .text_size(px(text::CAPTION))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(palette.on_surface_variant.hsla())
+                        .child(t("Notifications").to_uppercase()),
+                )
+                .child(
+                    div()
+                        .text_size(px(text::BODY_S))
+                        .text_color(palette.on_surface_variant.hsla())
+                        .truncate()
+                        .child(t("Newest first, grouped by app")),
+                ),
+        )
+}
+
+/// The "another daemon" note: the warning seat and the exact sentence,
+/// as a pill in the poster panel and the older block in the sidebar.
+fn daemon_banner(palette: &MandaraPalette, poster: bool, radius: f32) -> (AnyElement, f32) {
+    let (hgt, rad, pad_x, pad_y) = if poster {
+        (POSTER_BANNER_H_PX, tokens::LG, STRIP_PAD_PX, tokens::MD)
+    } else {
+        (BANNER_H, radius, BANNER_PAD_X_PX, BANNER_PAD_Y_PX)
+    };
+    let el = div()
+        .flex_none()
+        .px(px(pad_x))
+        .py(px(pad_y))
+        .rounded(px(crate::style::radius(rad)))
+        .bg(palette.warning_amber.with_alpha(BANNER_FILL_ALPHA).hsla())
+        .row()
+        .items_center()
+        .gap(px(BANNER_GAP_PX))
+        .child(
+            div()
+                .size(px(BANNER_SEAT_PX))
+                .flex_none()
+                .rounded(px(crate::style::radius(BANNER_SEAT_PX * SEAT_RADIUS_SHARE)))
+                .bg(palette.warning_amber.with_alpha(BANNER_SEAT_ALPHA).hsla())
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon("bell", BANNER_ICON_PX, readable(palette.warning_amber, palette))),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .text_size(px(text::BODY_S))
+                .text_color(palette.on_surface_variant.hsla())
+                .child(crate::bidi::paragraph(t("Another notification daemon (e.g. mako) is running. Mandara takes over app notifications as soon as it exits."))),
+        );
+    (el.into_any_element(), hgt)
+}
+
+/// The sidebar card's supporting line: the quiet sentence while quiet,
+/// else the unread or total count, as the centre has always said it.
+fn sidebar_subtitle(state: &NotificationsState) -> SharedString {
+    if state.dnd && let Some(until) = state.dnd_until {
+        tf("Do not disturb until {time}", &[("time", &Local.timestamp_opt(until, 0).single().map(|d| d.format("%H:%M").to_string()).unwrap_or_default())]).into()
+    } else if state.dnd {
+        t("Do not disturb is on").into()
+    } else if let Some(reason) = state.auto_dnd.first() {
+        auto_reason(*reason).into()
+    } else if state.items.is_empty() {
+        t("You're all caught up").into()
+    } else if state.unread() > 0 {
+        tf("{n} unread", &[("n", &state.unread())]).into()
+    } else {
+        tf("{n} notifications", &[("n", &state.items.len())]).into()
+    }
+}
+
+/// The panel's empty row: the bell badge with the nothing-new pair of
+/// lines, in one separated pill.
+fn empty_row(palette: &MandaraPalette) -> AnyElement {
+    div()
+        .flex_none()
+        .rounded(px(crate::style::radius(LIST_ROW_RADIUS_PX)))
+        .bg(palette.surface_container_low.hsla())
+        .px(px(STRIP_PAD_PX))
+        .py(px(tokens::MD))
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(panel_fx::shape_badge("bell", EMPTY_BADGE_PX, panel_fx::BADGE_APP, POSTER_BADGE_TURN, palette))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(div().font_weight(FontWeight::BOLD).text_size(px(POSTER_TITLE_PX)).text_color(palette.on_surface.hsla()).child(t("Nothing new")))
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(t("Notifications from your apps land here"))),
+        )
+        .into_any_element()
+}
+
+/// A footer pill button, flex-centred: filled primary while its state
+/// holds, tonal otherwise, corners tightening on press.
+fn footer_pill(
+    id: &'static str,
+    icon_name: &'static str,
+    label: String,
+    filled: bool,
+    palette: &MandaraPalette,
+    on_click: impl Fn(&mut Window, &mut App) + 'static,
+) -> gpui::Stateful<Div> {
+    let fill = if filled { palette.primary } else { palette.surface_container_high };
+    let ink = if filled { palette.on_primary } else { palette.on_surface };
+    let hover_fill = fill.lighten(POSTER_HOVER_LIFT);
+    div()
+        .id(id)
+        .h(px(FOOTER_PILL_H_PX))
+        .px(px(tokens::LG))
+        .flex_none()
+        .rounded_full()
+        .bg(fill.hsla())
+        .hover(move |s| s.bg(hover_fill.hsla()))
+        .active(|s| s.rounded(px(crate::style::radius(tokens::MD))))
+        .row()
+        .items_center()
+        .justify_center()
+        .gap(px(tokens::SM))
+        .cursor_pointer()
+        .text_size(px(FOOTER_PILL_TEXT_PX))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(ink.hsla())
+        .child(icon(icon_name, FOOTER_ICON_PX, ink))
+        .child(label)
+        .on_click(move |_, window, cx| on_click(window, cx))
+}
+
+/// The poster panel's footer: the swipe hint at the left, the
+/// do-not-disturb toggle (filled while quiet) and clear-all at the right.
+fn panel_footer(state: &NotificationsState, palette: &MandaraPalette, mono: &SharedString) -> AnyElement {
+    let dnd = state.dnd;
+    let quiet = state.quiet();
+    let empty = state.items.is_empty();
+    div()
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .font_family(mono.clone())
+                .text_size(px(text::CAPTION))
+                .text_color(palette.on_surface_variant.hsla())
+                .truncate()
+                .child(if empty { String::new() } else { t("Drag sideways to dismiss").to_string() }),
+        )
+        .child(
+            div()
+                .flex_none()
+                .row()
+                .items_center()
+                .gap(px(tokens::SM))
+                .child(footer_pill("notif-dnd", "moon", t("Do not disturb").to_string(), quiet, palette, move |_, cx| {
+                    send(cx, NotificationCommand::SetDnd(!dnd));
+                }))
+                .when(!empty, |el| {
+                    el.child(footer_pill("notif-clear", "trash", t("Clear all").to_string(), false, palette, |_, cx| {
+                        send(cx, NotificationCommand::DismissAll);
+                    }))
+                }),
+        )
+        .into_any_element()
+}
+
+/// Append one block to a centre column, keeping its height account in
+/// step (one centre gap before every block after the first).
+fn add_block(col: Div, h: &mut f32, el: AnyElement, bh: f32, p: Option<&PanelCx>, idx: usize) -> Div {
+    if *h > 0.0 {
+        *h += CENTRE_GAP_PX;
+    }
+    *h += bh;
+    col.child(match p {
+        Some(p) => reveal(p, idx, el),
+        None => el,
+    })
 }
 
 /// The header: the glyph seat in the panel's one strong tone, the title and
@@ -1147,80 +1903,68 @@ fn panel_header(quiet: bool, subtitle: SharedString, palette: &MandaraPalette, c
 }
 
 /// The grouped list used by the panel and the sidebar card, showing at
-/// most `limit` cards. Returns the element, its estimated height and
-/// whether more cards exist past the limit.
-fn center(state: &NotificationsState, palette: &MandaraPalette, p: Option<&PanelCx>, radius: f32, limit: usize, swipe: Option<&swipe::Frame>) -> (AnyElement, f32, bool) {
-    let dnd = state.dnd;
-    let quiet = state.quiet();
-    let accent = readable(palette.primary, palette);
-    let unread = state.unread();
-    let subtitle: SharedString = if dnd && let Some(until) = state.dnd_until {
-        tf("Do not disturb until {time}", &[("time", &Local.timestamp_opt(until, 0).single().map(|d| d.format("%H:%M").to_string()).unwrap_or_default())]).into()
-    } else if dnd {
-        t("Do not disturb is on").into()
-    } else if let Some(reason) = state.auto_dnd.first() {
-        auto_reason(*reason).into()
-    } else if state.items.is_empty() {
-        t("You're all caught up").into()
-    } else if unread > 0 {
-        tf("{n} unread", &[("n", &unread)]).into()
+/// most `limit` cards. The panel is the poster (header, giant, strip,
+/// grouped pill rows); the sidebar keeps its compact header and takes
+/// the same rows tighter. Returns the element, its estimated height
+/// and whether more cards exist past the limit.
+fn center(state: &NotificationsState, palette: &MandaraPalette, mono: &SharedString, p: Option<&PanelCx>, radius: f32, limit: usize, swipe: Option<&swipe::Frame>, strip_progress: f32) -> (AnyElement, f32, bool) {
+    let is_panel = p.is_some();
+    let mut style = CardStyle::list(&mandara_config::alerts::NotificationsConfig::default());
+    style.mono = mono.clone();
+    let mut col = div().flex().flex_col().gap(px(CENTRE_GAP_PX));
+    let mut h = 0.0_f32;
+    let mut idx = 0_usize;
+    if is_panel {
+        let facts = poster_facts(state);
+        col = add_block(col, &mut h, poster_header(state.quiet(), palette, mono).into_any_element(), POSTER_HEADER_H_PX, p, idx);
+        idx += 1;
+        if !state.active {
+            let (banner, bh) = daemon_banner(palette, true, radius);
+            col = add_block(col, &mut h, banner, bh, p, idx);
+            idx += 1;
+        }
+        let (giant_el, giant_h) = giant_block(&facts, palette, mono);
+        col = add_block(col, &mut h, giant_el, giant_h, p, idx);
+        idx += 1;
+        if let Some(strip) = &facts.strip {
+            let (strip_el, strip_h) = strip_el(strip, palette, mono);
+            let strip_el = if strip_progress < 1.0 {
+                div().relative().top(px((1.0 - strip_progress) * ANIM_OFFSET_PX)).opacity(ANIM_MIN_OPACITY + (1.0 - ANIM_MIN_OPACITY) * strip_progress).child(strip_el).into_any_element()
+            } else {
+                strip_el
+            };
+            col = add_block(col, &mut h, strip_el, strip_h, p, idx);
+            idx += 1;
+        }
+        if state.items.is_empty() {
+            col = add_block(col, &mut h, empty_row(palette), EMPTY_ROW_H_PX, p, idx);
+            return (col.into_any_element(), h, false);
+        }
     } else {
-        tf("{n} notifications", &[("n", &state.items.len())]).into()
-    };
-    let controls = div()
-        .row()
-        .items_center()
-        .gap(px(CONTROLS_GAP_PX))
-        .child(pill_button("notif-dnd", Some("moon"), t("Do not disturb"), if dnd { accent } else { palette.on_surface_variant }, palette, move |_, cx| {
-            send(cx, NotificationCommand::SetDnd(!dnd))
-        }))
-        .when(!state.items.is_empty(), |el| {
-            el.child(icon_button("notif-clear", "trash", CLEAR_ALL_PX, palette.on_surface_variant, Some(palette.surface_container_high), |_, cx| send(cx, NotificationCommand::DismissAll)))
-        });
-    let head = panel_header(quiet, subtitle, palette, controls.into_any_element());
-    let mut h = HEADER_H_PX;
-    // Inner blocks stay concentric in the sidebar card and take Material 3
-    // Expressive's generous radius in the roomy panel.
-    let block_radius = if p.is_some() { GROUP_RADIUS_PX } else { radius };
-    let mut col = div().flex().flex_col().gap(px(tokens::MD)).child(match p {
-        Some(p) => reveal(p, 0, head),
-        None => head.into_any_element(),
-    });
-    if !state.active {
-        h += tokens::MD + BANNER_H;
-        col = col.child(
-            div()
-                .px(px(BANNER_PAD_X_PX))
-                .py(px(BANNER_PAD_Y_PX))
-                .rounded(px(block_radius))
-                .bg(palette.warning_amber.with_alpha(BANNER_FILL_ALPHA).hsla())
-                .row()
-                .items_center()
-                .gap(px(BANNER_GAP_PX))
-                .child(
-                    div()
-                        .size(px(BANNER_SEAT_PX))
-                        .flex_none()
-                        .rounded(px(crate::style::radius(BANNER_SEAT_PX * SEAT_RADIUS_SHARE)))
-                        .bg(palette.warning_amber.with_alpha(BANNER_SEAT_ALPHA).hsla())
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(icon("bell", BANNER_ICON_PX, readable(palette.warning_amber, palette))),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .text_size(px(text::BODY_S))
-                        .text_color(palette.on_surface_variant.hsla())
-                        .child(crate::bidi::paragraph(t("Another notification daemon (e.g. mako) is running. Mandara takes over app notifications as soon as it exits."))),
-                ),
-        );
-    }
-    if state.items.is_empty() {
-        h += tokens::MD + EMPTY_H;
-        let empty = empty_state("bell", t("Nothing new"), t("Notifications from your apps land here"), EMPTY_H, palette);
-        return (col.child(empty).into_any_element(), h, false);
+        let dnd = state.dnd;
+        let quiet = state.quiet();
+        let accent = readable(palette.primary, palette);
+        let controls = div()
+            .row()
+            .items_center()
+            .gap(px(CONTROLS_GAP_PX))
+            .child(icon_button("notif-dnd", "moon", CLEAR_ALL_PX, if quiet { accent } else { palette.on_surface_variant }, Some(palette.surface_container_high), move |_, cx| {
+                send(cx, NotificationCommand::SetDnd(!dnd))
+            }))
+            .when(!state.items.is_empty(), |el| {
+                el.child(icon_button("notif-clear", "trash", CLEAR_ALL_PX, palette.on_surface_variant, Some(palette.surface_container_high), |_, cx| send(cx, NotificationCommand::DismissAll)))
+            });
+        col = add_block(col, &mut h, panel_header(quiet, sidebar_subtitle(state), palette, controls.into_any_element()).into_any_element(), HEADER_H_PX, p, idx);
+        idx += 1;
+        if !state.active {
+            let (banner, bh) = daemon_banner(palette, false, radius);
+            col = add_block(col, &mut h, banner, bh, p, idx);
+            idx += 1;
+        }
+        if state.items.is_empty() {
+            col = add_block(col, &mut h, empty_state("bell", t("Nothing new"), t("Notifications from your apps land here"), EMPTY_H, palette).into_any_element(), EMPTY_H, p, idx);
+            return (col.into_any_element(), h, false);
+        }
     }
     // Group by app, preserving newest-first order of first appearance.
     let mut groups: Vec<(&str, Vec<&Notification>)> = Vec::new();
@@ -1230,8 +1974,6 @@ fn center(state: &NotificationsState, palette: &MandaraPalette, p: Option<&Panel
             None => groups.push((&n.app_name, vec![n])),
         }
     }
-    // Each app is one tonal card: its header, then its notifications 2-8 px
-    // apart (no dividers).
     let mut budget = limit;
     let mut hidden = false;
     for (gi, (app, list)) in groups.into_iter().enumerate() {
@@ -1242,24 +1984,19 @@ fn center(state: &NotificationsState, palette: &MandaraPalette, p: Option<&Panel
         }
         budget -= take;
         let shown = &list[..take];
-        h += tokens::MD + GROUP_PAD_PX * 2.0 + GROUP_HEAD_H + GROUP_GAP_PX + shown.iter().map(|n| card_height(n) + GROUP_GAP_PX).sum::<f32>();
-        let mut group = tonal_card(palette.surface_container_low, block_radius, palette)
-            .p(px(GROUP_PAD_PX))
-            .flex()
-            .flex_col()
-            .gap(px(GROUP_GAP_PX))
-            .child(group_header(gi, app, &list, palette));
+        let rows_h: f32 = shown.iter().map(|n| card_height(n)).sum();
+        let gaps_h = LIST_GAP_PX * (shown.len().saturating_sub(1) as f32);
+        let group_h = LIST_GROUP_HEAD_H_PX + LIST_GAP_PX + rows_h + gaps_h;
+        let mut group = div().flex().flex_col().gap(px(LIST_GAP_PX)).child(group_eyebrow(gi, app, list.len(), palette, mono));
         for n in shown {
-            let card = notification_card(n, palette, true);
+            let card = poster_list_card(n, palette, &style, !is_panel);
             group = group.child(match swipe {
                 Some(swipe) => swipe.card(n.id, card),
                 None => card,
             });
         }
-        col = col.child(match p {
-            Some(p) => reveal(p, gi + 1, group),
-            None => group.into_any_element(),
-        });
+        col = add_block(col, &mut h, group.into_any_element(), group_h, p, idx);
+        idx += 1;
     }
     (col.into_any_element(), h, hidden)
 }
@@ -1440,6 +2177,10 @@ pub fn register(r: &mut PluginRegistry) {
         let marked = Rc::new(Cell::new(false));
         // Cards shown in the panel; panel-only state, reset on close.
         let page = Rc::new(Cell::new(PAGE_SIZE));
+        // The strip's subject springs once when it changes (a new arrival,
+        // or quiet starting and ending), panel-only state.
+        let strip_anim: Rc<RefCell<Option<(String, Instant)>>> = Rc::new(RefCell::new(None));
+        let sa = strip_anim.clone();
         // The history's overlay scroll bar (per panel instance).
         let (scroll, scroll_bar) = (gpui::ScrollHandle::new(), crate::scrollbar::ScrollbarState::new());
         let swipe = swipe::Controller::new(cx);
@@ -1471,20 +2212,57 @@ pub fn register(r: &mut PluginRegistry) {
                 let composer = reply_composer(&hub.read(cx).notifications.clone(), palette, window, cx);
                 let alive = swipe.read(cx).id().is_none_or(|id| hub.read(cx).notifications.items.iter().any(|n| n.id == id));
                 let frame = swipe::Controller::frame(&swipe, alive, window, cx);
+                let mono = crate::fonts::fonts(cx).mono;
+                let reduced = cx.reduce_motion() || crate::state::config(cx).read(cx).get().motion.reduced(mandara_core::spring::system_reduced_motion());
+                let key = strip_key(&hub.read(cx).notifications);
+                let changed = {
+                    let mut a = sa.borrow_mut();
+                    if a.as_ref().map(|(k, _)| k.as_str()) != Some(key.as_str()) {
+                        *a = Some((key, Instant::now()));
+                        true
+                    } else {
+                        false
+                    }
+                };
+                if changed && !reduced {
+                    let view = window.current_view();
+                    cx.spawn(async move |cx| {
+                        cx.background_executor().timer(STRIP_ANIM).await;
+                        cx.update(|cx| cx.notify(view));
+                    })
+                    .detach();
+                }
+                let strip_progress = if reduced {
+                    1.0
+                } else {
+                    match &*sa.borrow() {
+                        Some((_, t)) => ease_out(t.elapsed().as_secs_f32() / STRIP_ANIM.as_secs_f32()),
+                        None => 1.0,
+                    }
+                };
                 // Borrow this frame's history instead of cloning it.
-                let (body, h, more) = center(&hub.read(cx).notifications, palette, Some(&p), r, page.get(), Some(&frame));
-                let h = if more { h + MORE_H } else { h } + if composer.is_some() { REPLY_H + tokens::MD } else { 0.0 };
+                let (body, h, more) = center(&hub.read(cx).notifications, palette, &mono, Some(&p), r, page.get(), Some(&frame), strip_progress);
+                let h = if more { h + MORE_H } else { h } + CENTRE_GAP_PX + FOOTER_PILL_H_PX + if composer.is_some() { REPLY_H + tokens::MD } else { 0.0 };
                 sc.set(size(px(PANEL_W), px((PAD * 2.0 + h).min(MAX_PANEL_H))));
                 let list = div()
                     .id("notif-scroll")
                     .size_full()
                     .overflow_y_scroll()
                     .track_scroll(&scroll)
-                    .p(px(PAD))
                     .when_some(composer, |el, c| el.child(div().pb(px(tokens::MD)).child(c)))
                     .child(body)
                     .when(more, |el| el.child(show_more(page.clone(), palette)));
-                crate::scrollbar::with_scrollbar(list, &scroll, &scroll_bar, palette).size_full().children(frame.listeners()).into_any_element()
+                // The footer pins under the scroll area, so the toggles
+                // stay reachable however long the history grows.
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .p(px(PAD))
+                    .child(div().flex_1().min_h(px(0.0)).child(crate::scrollbar::with_scrollbar(list, &scroll, &scroll_bar, palette).size_full()))
+                    .child(div().pt(px(CENTRE_GAP_PX)).child(panel_footer(&hub.read(cx).notifications, palette, &mono)))
+                    .children(frame.listeners())
+                    .into_any_element()
             },
             window,
             cx,
@@ -1502,8 +2280,9 @@ pub fn register(r: &mut PluginRegistry) {
                 }
                 let alive = swipe.read(cx).id().is_none_or(|id| hub.read(cx).notifications.items.iter().any(|n| n.id == id));
                 let frame = swipe::Controller::frame(&swipe, alive, window, cx);
+                let mono = crate::fonts::fonts(cx).mono;
                 card(palette).relative()
-                    .child(center(&hub.read(cx).notifications, palette, None, SIDEBAR_RADIUS_PX, SIDEBAR_LIMIT, Some(&frame)).0)
+                    .child(center(&hub.read(cx).notifications, palette, &mono, None, SIDEBAR_RADIUS_PX, SIDEBAR_LIMIT, Some(&frame), 1.0).0)
                     .children(frame.listeners()).into_any_element()
             },
             window,
@@ -1702,12 +2481,119 @@ mod tests {
     }
 
     #[test]
-    fn toast_style_is_the_poster_and_lists_are_not() {
+    fn toast_style_is_the_poster_and_lists_are_the_poster_row() {
         let cfg = mandara_config::alerts::NotificationsConfig::default();
         let toast = CardStyle::toast(&cfg, SharedString::from("JetBrains Mono"));
         assert!(toast.poster, "popups draw the poster card");
+        assert!(!toast.poster_list);
         assert_eq!(toast.mono.as_ref(), "JetBrains Mono");
-        assert!(!CardStyle::list(&cfg).poster, "the center and sidebar keep the classic card");
+        let list = CardStyle::list(&cfg);
+        assert!(!list.poster, "lists are not popups");
+        assert!(list.poster_list, "the center and sidebar draw poster list rows");
+    }
+
+    fn note(id: u32, app: &str, summary: &str, body: &str, urgency: Urgency, read: bool) -> Notification {
+        Notification {
+            id,
+            app_name: app.into(),
+            summary: summary.into(),
+            body: body.into(),
+            urgency,
+            read,
+            timestamp: Local::now().timestamp(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn busy_facts_give_each_fact_one_seat() {
+        let mut newest = note(2, "Mail", "Flight delayed", "Gate changed to B12.\nBoarding soon.", Urgency::Critical, false);
+        newest.actions.push((mandara_services::notifications::INLINE_REPLY.to_string(), "Reply".into()));
+        let state = NotificationsState {
+            items: vec![newest, note(1, "Calendar", "Review moved", "Room 4.", Urgency::Normal, true)],
+            active: true,
+            ..Default::default()
+        };
+        let f = poster_facts(&state);
+        assert_eq!((f.giant_left.as_str(), f.giant_right.as_str()), ("Kept", "2"));
+        assert_eq!(f.fig_apps, "02 apps");
+        assert_eq!(f.subrow_sentence, "Gate changed to B12.");
+        assert!(f.tick_coral, "a kept critical turns the tick coral");
+        let strip = f.strip.expect("busy has a strip");
+        assert_eq!(strip.kind, StripKind::Newest);
+        assert!(strip.bad, "a critical newest arrival wears the coral strip");
+        assert_eq!(strip.eyebrow, "Newest · now");
+        assert_eq!(strip.big, "Flight delayed");
+        assert_eq!(strip.pill, "Reply available");
+        assert_eq!(strip.side_label, "Critical");
+        assert_eq!(strip.side_big, "1", "one kept critical (unread would clear on open)");
+        assert_eq!(strip.side_sub.as_deref(), Some("Mail"));
+    }
+
+    #[test]
+    fn dnd_until_facts_carry_the_time_only_in_the_strip() {
+        let until = Local::now().timestamp() + 3600;
+        let state = NotificationsState {
+            items: vec![note(1, "Mail", "Flight delayed", "Gate B12.", Urgency::Normal, false)],
+            active: true,
+            dnd: true,
+            dnd_until: Some(until),
+            auto_dnd: vec![AutoDnd::QuietHours],
+            ..Default::default()
+        };
+        let f = poster_facts(&state);
+        assert_eq!((f.giant_left.as_str(), f.giant_right.as_str()), ("Quiet", "on"));
+        assert_eq!(f.subrow_sentence, "Do not disturb is on", "no time repeated beside the strip");
+        assert!(!f.tick_coral);
+        let strip = f.strip.expect("quiet has a strip");
+        assert_eq!(strip.kind, StripKind::QuietUntil);
+        let expect_time = Local.timestamp_opt(until, 0).single().map(|d| d.format("%H:%M").to_string()).unwrap();
+        assert_eq!(strip.big, expect_time);
+        assert_eq!(strip.pill, "Quiet hours");
+        assert_eq!(strip.side_label, "Critical");
+        assert_eq!(strip.side_big, "0");
+        assert_eq!(strip.side_sub.as_deref(), Some("1 kept"));
+    }
+
+    #[test]
+    fn dnd_indefinite_facts_carry_the_reason_only_in_the_strip() {
+        let state = NotificationsState {
+            items: vec![note(1, "Mail", "Flight delayed", "Gate B12.", Urgency::Normal, false)],
+            active: true,
+            dnd: true,
+            ..Default::default()
+        };
+        let f = poster_facts(&state);
+        assert_eq!((f.giant_left.as_str(), f.giant_right.as_str()), ("Quiet", "on"));
+        assert_eq!(f.subrow_sentence, "Gate B12.", "the sub-row keeps the newest body line");
+        let strip = f.strip.expect("quiet has a strip");
+        assert_eq!(strip.kind, StripKind::QuietReason);
+        assert_eq!(strip.big, "Do not disturb");
+        assert_eq!(strip.pill, "Held silent");
+    }
+
+    #[test]
+    fn empty_facts_are_all_caught_up_without_a_strip() {
+        let state = NotificationsState { active: true, ..Default::default() };
+        let f = poster_facts(&state);
+        assert_eq!((f.giant_left.as_str(), f.giant_right.as_str()), ("All caught", "Done"));
+        assert_eq!(f.fig_apps, "00 apps");
+        assert_eq!(f.subrow_sentence, "You're all caught up");
+        assert!(f.strip.is_none());
+    }
+
+    #[test]
+    fn the_strip_key_retargets_on_a_new_arrival_or_quiet() {
+        let mut state = NotificationsState {
+            items: vec![note(1, "Mail", "One", "", Urgency::Normal, false)],
+            active: true,
+            ..Default::default()
+        };
+        let first = strip_key(&state);
+        state.items.insert(0, note(2, "Mail", "Two", "", Urgency::Normal, false));
+        assert_ne!(strip_key(&state), first, "a newer arrival retargets the strip");
+        state.dnd = true;
+        assert_ne!(strip_key(&state), first, "quiet swaps the strip");
     }
 
     #[test]

@@ -475,6 +475,7 @@ Alignment applies to the header in this layout.
 All
 All apps
 All articles
+All caught
 All caught up
 All cleanup items
 All clear
@@ -2099,6 +2100,7 @@ Drag displays to arrange them
 Drag inside the selection to annotate · Ctrl+Z undo · {enter}
 Drag items to reorder them or move them between zones; click one for more
 Drag lock
+Drag sideways to dismiss
 Drag the photo to position it.
 Drag to choose the area to record · Enter to start · Esc to cancel
 Drag to reorder. Running apps you keep from the dock's right-click menu show up here too.
@@ -2935,6 +2937,7 @@ Height in the center
 Height of each cell in the bar's task light
 Height on the screen
 Height when attached
+Held silent
 Helper
 Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the classic stacked-digits clock
 Hibernate
@@ -4341,6 +4344,8 @@ New windows become master
 New-tab button
 Newest
 Newest first
+Newest first, grouped by app
+Newest · {ago}
 News & ideas
 News headlines
 News unavailable
@@ -4840,6 +4845,7 @@ On for {time} · started by screen sharing
 On mains power
 On mains power · {profile}
 On mains power — the mains timeouts apply
+On screen
 On the desktop (later ones on top)
 On this system
 On this tab
@@ -5515,11 +5521,14 @@ Quick look
 Quick settings
 Quick start
 Quick toggles
+Quiet
 Quiet during games, videos and presentations
 Quiet hours
 Quiet hours end
 Quiet hours start
 Quiet in do not disturb
+Quiet now
+Quiet until
 Quiet while a fullscreen app is focused
 Quiet while an app shares or records your screen (screen-cast portal and Mandara's recorder)
 Quiet while media plays
@@ -5818,6 +5827,7 @@ Replace my settings?
 Replace the live configuration with a full JSON document (used by Studio)
 Replay
 Reply
+Reply available
 Reply to {app}: {summary}
 Reply tokens
 Report a problem
@@ -9006,6 +9016,7 @@ of {total}
 of {total} loaded
 off, or HH:MM-HH:MM
 older generation
+on
 on (default) or off
 on / off
 on / off / toggle
@@ -9308,6 +9319,7 @@ your default
 {count} conflicted
 {count} connected
 {count} contributions in the last year · {days}-day streak
+{count} critical
 {count} databases
 {count} days
 {count} devices also connected
@@ -9324,6 +9336,7 @@ your default
 {count} in your list
 {count} items
 {count} items stay untouched
+{count} kept
 {count} lines · {errors} on stderr
 {count} listening · {exposed} reachable from the network
 {count} live

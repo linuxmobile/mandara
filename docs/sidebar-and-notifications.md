@@ -23,9 +23,11 @@ Every Markdown note is a real `.md` file, and every topic is a folder. Point a t
 
 Notification cards spring in from their corner on their own layer surface. Each card opens with its app's name as a small-caps masthead beside the app's icon, and the summary as one bold title line. Other cards close the gap smoothly when one leaves. A card pauses while you hover it — it says Paused above its countdown track instead of just stopping — and a critical notification wears a coral strip across its top that names it. Swipe a card sideways to send it away: it leaves the screen but stays in the notification center. The × dismisses it for good. Only the cards take clicks. The rest of the surface passes clicks through to your windows.
 
+The notification center opens at poster width: the arch bell badge and title, then the kept total as one giant word with the app count as its figure. A primary strip spotlights the newest arrival — its summary as the big word, what it offers (a reply, its first action, its progress) in the dark pill, the kept critical count at its right — coral pastel when the newest is critical. While do not disturb is on, the giant reads Quiet and the strip carries the until-time or the reason instead. Notifications follow as separated pill rows grouped by app, each app keeping its Clear, with Show more paging as before and the Do not disturb and Clear all pills in the footer. The sidebar's Notifications tab keeps its compact header and shows the same rows.
+
 ### Joined to the bar
 
-With **Join the bar** on (Studio → Notifications → Popups, `notifications.joined`, off by default), cards drop out of the bar in one drawer of the bar's own colour, with curved corners where it meets the bar. Bar and notifications then read as one piece. Cards still spring in, pause under your pointer, swipe away, close with ×, and count down. How the drawer joins depends on the bar:
+With **Join the bar** on (Studio → Notifications → Popups, `notifications.joined`, off by default), cards drop out of the bar in one drawer of the bar's own colour, with curved corners where it meets the bar and a mint head strip naming the newest popup and how many are on screen. Bar and notifications then read as one piece. Cards still spring in, pause under your pointer, swipe away, close with ×, and count down. How the drawer joins depends on the bar:
 
 - **Edge frame and hairline:** out of the bar's lower edge, or its upper edge for a bottom bar, clear of the bar's curved screen corners.
 - **Floating frame:** out of the floating bar, on its straight part.

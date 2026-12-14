@@ -11,9 +11,10 @@
 //!
 //! Joined (`notifications.joined`), the stack hangs from the bar (or its
 //! bare screen edge) as one drawer in the bar's colour, with concave flares
-//! where it meets it ([`crate::toast_drawer`]); the surface then reaches
-//! over the bar's reserved band so the drawer can touch the bar, and
-//! follows the bar while it auto-hides ([`publish_bar_slide`]).
+//! where it meets it ([`crate::toast_drawer`]) and a poster head strip
+//! naming the newest popup where it touches the bar; the surface then
+//! reaches over the bar's reserved band so the drawer can touch the bar,
+//! and follows the bar while it auto-hides ([`publish_bar_slide`]).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -23,7 +24,7 @@ use std::time::{Duration, Instant};
 use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer};
 use gpui::{
     AnyElement, App, AppContext as _, BoxShadow, Context, DispatchPhase, Entity, Global, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement,
-    Render, StatefulInteractiveElement as _, Styled, Task, Window, WindowHandle, canvas, div, point, prelude::FluentBuilder as _, px,
+    Render, SharedString, StatefulInteractiveElement as _, Styled, Task, Window, WindowHandle, canvas, div, point, prelude::FluentBuilder as _, px,
 };
 use mandara_config::alerts::{NotificationsConfig, ToastPosition};
 use mandara_config::outputs::SurfaceKind;
@@ -34,6 +35,7 @@ use mandara_i18n::t;
 use mandara_services::{Notification, NotificationCommand};
 use smallvec::SmallVec;
 
+use crate::bidi::Bidi as _;
 use crate::plugins::notifications::{CardStyle, notification_card_styled};
 use crate::plugins::panel_fx::{partner, readable};
 use crate::state::config;
@@ -109,6 +111,20 @@ const SWIPE_FADE: f32 = 0.7;
 /// corners' extra radius, so popup and drawer corners stay concentric),
 /// before scaling.
 const DRAWER_PAD_PX: f32 = 8.0;
+/// Joined: the head strip at the drawer's bar end, naming the newest
+/// popup, before scaling (its text sizes likewise).
+const DRAWER_HEAD_H_PX: f32 = 62.0;
+const DRAWER_HEAD_PAD_X_PX: f32 = 14.0;
+const DRAWER_HEAD_GAP_PX: f32 = 12.0;
+const DRAWER_HEAD_EYEBROW_PX: f32 = 10.5;
+const DRAWER_HEAD_BIG_PX: f32 = 20.0;
+const DRAWER_HEAD_SIDE_PX: f32 = 28.0;
+const DRAWER_HEAD_PILL_H_PX: f32 = 28.0;
+const DRAWER_HEAD_PILL_TEXT_PX: f32 = 12.0;
+const DRAWER_HEAD_TINT_ALPHA: f32 = 0.62;
+const DRAWER_HEAD_SUNNY_PX: f32 = 170.0;
+const DRAWER_HEAD_BLEED_PX: f32 = 52.0;
+const DRAWER_HEAD_SUNNY_ALPHA: f32 = 0.16;
 /// A bar at least this opaque lets the drawer overlap it by a pixel to hide
 /// the seam (a translucent one would show the overlap darker).
 const OPAQUE_ALPHA: f32 = 0.999;
@@ -252,7 +268,10 @@ impl SurfaceKey {
         let output_h = output.map_or_else(first_h, |o| o.height);
         let card_h = TOAST_MAX_H_PX * scale + STACK_GAP_PX;
         let cards = cards_that_fit(cfg.max_visible, card_h, output_h * MAX_SURFACE_SHARE);
-        let stack_h = cards as f32 * card_h + EDGE_GAP_PX * 2.0;
+        let mut stack_h = cards as f32 * card_h + EDGE_GAP_PX * 2.0;
+        if joined.is_some() {
+            stack_h += DRAWER_HEAD_H_PX * scale + STACK_GAP_PX;
+        }
         let display = surface_display(joined.is_some(), || output.and_then(|o| crate::outputs::display_for(&o.name, cx)), || crate::outputs::transient_display(SurfaceKind::Notifications, focused_window_monitor, cx),
         );
         let (w, h, pull) = match joined {
@@ -558,6 +577,132 @@ fn popup_root(fonts: crate::fonts::Fonts) -> gpui::Div {
     div().size_full().relative().font_family(fonts.panels)
 }
 
+/// The joined drawer's head strip: the newest popup named at the bar
+/// end of the drawer, its offer in the dark pill, the on-screen count
+/// at the right — the centre panel's strip, at toast scale.
+fn drawer_head(newest: &Notification, on_screen: usize, palette: &mandara_theme::MandaraPalette, mono: &SharedString, scale: f32) -> AnyElement {
+    let ink = palette.on_primary;
+    let tint = ink.with_alpha(DRAWER_HEAD_TINT_ALPHA);
+    let pill_text = match newest.progress {
+        Some(pct) => format!("{pct}%"),
+        None if newest.app_name.is_empty() => t("System").to_string(),
+        None => newest.app_name.clone(),
+    };
+    div()
+        .relative()
+        .overflow_hidden()
+        .h(px(DRAWER_HEAD_H_PX * scale))
+        .flex_none()
+        .rounded(px(crate::style::radius(TOAST_RADIUS_PX * scale)))
+        .bg(palette.primary.hsla())
+        .child(
+            crate::plugins::notifications::shape_div(
+                mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 },
+                DRAWER_HEAD_SUNNY_PX * scale,
+                ink.with_alpha(DRAWER_HEAD_SUNNY_ALPHA),
+            )
+            .absolute()
+            .right(px(-DRAWER_HEAD_BLEED_PX * scale))
+            .top(px(-DRAWER_HEAD_BLEED_PX * scale)),
+        )
+        .child(
+            div()
+                .relative()
+                .h_full()
+                .px(px(DRAWER_HEAD_PAD_X_PX * scale))
+                .row()
+                .items_center()
+                .gap(px(DRAWER_HEAD_GAP_PX * scale))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .font_family(mono.clone())
+                                .text_size(px(DRAWER_HEAD_EYEBROW_PX * scale))
+                                .font_weight(gpui::FontWeight::BOLD)
+                                .text_color(tint.hsla())
+                                .child(t("In the bar").to_uppercase()),
+                        )
+                        .child(
+                            div()
+                                .mt(px(DRAWER_HEAD_GAP_PX * scale * 0.25))
+                                .row()
+                                .items_center()
+                                .gap(px(DRAWER_HEAD_GAP_PX * scale))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w(px(0.0))
+                                        .truncate()
+                                        .font_family(crate::fonts::UNBOUNDED)
+                                        .text_size(px(DRAWER_HEAD_BIG_PX * scale))
+                                        .font_weight(gpui::FontWeight::BLACK)
+                                        .text_color(ink.hsla())
+                                        .child(newest.summary.clone()),
+                                )
+                                .child(
+                                    div()
+                                        .h(px(DRAWER_HEAD_PILL_H_PX * scale))
+                                        .px(px(DRAWER_HEAD_PAD_X_PX * scale))
+                                        .flex_none()
+                                        .rounded_full()
+                                        .bg(palette.on_primary.hsla())
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .child(
+                                            div()
+                                                .min_w(px(0.0))
+                                                .truncate()
+                                                .text_size(px(DRAWER_HEAD_PILL_TEXT_PX * scale))
+                                                .font_weight(gpui::FontWeight::BOLD)
+                                                .text_color(palette.primary.hsla())
+                                                .child(pill_text),
+                                        ),
+                                ),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .flex()
+                        .flex_col()
+                        .items_end()
+                        .child(
+                            div()
+                                .font_family(mono.clone())
+                                .text_size(px(DRAWER_HEAD_EYEBROW_PX * scale))
+                                .font_weight(gpui::FontWeight::BOLD)
+                                .text_color(tint.hsla())
+                                .child(t("On screen").to_uppercase()),
+                        )
+                        .child(
+                            div()
+                                .font_family(crate::fonts::UNBOUNDED)
+                                .font_features(crate::fonts::tabular_nums())
+                                .text_size(px(DRAWER_HEAD_SIDE_PX * scale))
+                                .line_height(px(DRAWER_HEAD_SIDE_PX * scale))
+                                .font_weight(gpui::FontWeight::BLACK)
+                                .text_color(ink.hsla())
+                                .child(format!("{on_screen:02}")),
+                        )
+                        .child(
+                            div()
+                                .font_family(mono.clone())
+                                .text_size(px(DRAWER_HEAD_EYEBROW_PX * scale))
+                                .font_weight(gpui::FontWeight::BOLD)
+                                .text_color(tint.hsla())
+                                .child(t("Popups").to_uppercase()),
+                        ),
+                ),
+        )
+        .into_any_element()
+}
+
 impl Render for ToastView {
     /// Reconcile notification lifetimes and animate the visible stack using the configured popup typography.
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -603,6 +748,9 @@ impl Render for ToastView {
             None
         };
         let pad = if joined.is_some() { DRAWER_PAD_PX * scale } else { 0.0 };
+        // Joined: the head strip's height plus the gap below it, shifting
+        // every card down (or up, at the bottom) inside the drawer.
+        let head_off = if joined.is_some() { DRAWER_HEAD_H_PX * scale + STACK_GAP_PX } else { 0.0 };
         // (A drawer narrower than the popups, on a small notch, narrows them.)
         let w = match &joined {
             Some(d) => ((ncfg.width * scale + pad * 2.0).min(d.max_width) - pad * 2.0).max(0.0),
@@ -682,7 +830,7 @@ impl Render for ToastView {
         // Joined: how far the drawer reaches from its line right now, and
         // where it starts.
         let drawer = joined.map(|d| {
-            let reach = toast_drawer::extent(self.items.iter().map(|i| (i.slot.value(), heights.get(&i.n.id).copied().unwrap_or(TOAST_GUESS_H_PX * scale), i.presence.value())), pad);
+            let reach = toast_drawer::extent(self.items.iter().map(|i| (i.slot.value() + head_off, heights.get(&i.n.id).copied().unwrap_or(TOAST_GUESS_H_PX * scale), i.presence.value())), pad);
             let dw = w + pad * 2.0;
             let (x, y) = toast_drawer::body_origin(&d, column, bottom, (sw, sh), (dw, reach));
             (d, x, y, dw, reach)
@@ -709,7 +857,7 @@ impl Render for ToastView {
             };
             let (left, top) = match drawer {
                 // Inside the drawer: they come out of the bar's edge.
-                Some((_, _, _, _, reach)) => (pad, if bottom { reach - pad - item.slot.value() - h + travel } else { pad + item.slot.value() - travel }),
+                Some((_, _, _, _, reach)) => (pad, if bottom { reach - pad - head_off - item.slot.value() - h + travel } else { pad + head_off + item.slot.value() - travel }),
                 None => {
                     // A choreography's entrance replaces the slide from the
                     // edge, landing on the spring's overshoot (a Drop
@@ -898,7 +1046,19 @@ impl Render for ToastView {
                 // of the bar's edge and swipe out of the drawer's side.
                 let body = div().absolute().left(px(x)).top(px(y)).w(px(dw)).h(px(reach)).clip_rounded();
                 let body = if bottom { body.rounded_t(px(radius)) } else { body.rounded_b(px(radius)) };
-                root.child(shape).child(body.child(self.mask.region()).children(toasts))
+                let newest = self.items.iter().find(|i| !i.leaving).map(|i| &i.n).or_else(|| self.items.first().map(|i| &i.n));
+                let head = newest.map(|n| {
+                    let on_screen = self.items.iter().filter(|i| !i.leaving).count();
+                    div()
+                        .absolute()
+                        .left(px(pad))
+                        .right(px(pad))
+                        .when(bottom, |el| el.bottom(px(pad)))
+                        .when(!bottom, |el| el.top(px(pad)))
+                        .child(drawer_head(n, on_screen, &palette, &mono, scale))
+                        .into_any_element()
+                });
+                root.child(shape).child(body.child(self.mask.region()).when_some(head, |el, h| el.child(h)).children(toasts))
             }
             Some(_) => root,
             None => root.children(toasts),
