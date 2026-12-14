@@ -106,7 +106,17 @@ const STRIP_SIDE_BIG_H: f32 = 38.0;
 const STRIP_SIDE_SUB_H: f32 = 13.0;
 const STRIP_SIDE_GAP_PX: f32 = 2.0;
 const STRIP_SIDE_H: f32 = STRIP_SIDE_BADGE_PX + STRIP_SIDE_GAP_PX + STRIP_SIDE_BIG_H + STRIP_SIDE_GAP_PX + STRIP_SIDE_SUB_H;
-const STRIP_H: f32 = STRIP_PAD_PX * 2.0 + STRIP_SIDE_H;
+/// When the clock's digits and the pill together outgrow the strip's
+/// main column (an hour-plus clock is seven glyphs), the pill drops to
+/// its own line under the clock instead of truncating mid-number. The
+/// widths are estimates at the set sizes: Unbounded digits and the
+/// pill's semibold line, plus the side column's usual width.
+const STRIP_BIG_CHAR_W: f32 = 0.78;
+const STRIP_PILL_CHAR_W: f32 = 0.48;
+const STRIP_SIDE_EST_W: f32 = 140.0;
+const STRIP_PILL_ROW_H: f32 = 34.0;
+const STRIP_PILL_ROW_GAP: f32 = tokens::SM;
+const STRIP_MAIN_WRAPPED_H: f32 = STRIP_MAIN_H + STRIP_PILL_ROW_GAP + STRIP_PILL_ROW_H;
 const STRIP_SUNNY_PX: f32 = 200.0;
 const STRIP_SUNNY_BLEED_PX: f32 = 46.0;
 const STRIP_SUNNY_ALPHA: f32 = 0.16;
@@ -1048,7 +1058,7 @@ fn strip_el(
     now: i64,
     clickable: bool,
     m: &Shared,
-) -> AnyElement {
+) -> (AnyElement, f32) {
     let (fill, ink, bad) = strip_colors(run, palette);
     let on_tint = ink.with_alpha(0.62);
     let jobs = mb.jobs.get(&(repo.to_string(), run.id)).filter(|st| !st.jobs.is_empty());
@@ -1098,42 +1108,60 @@ fn strip_el(
     } else {
         (repo.rsplit('/').next().unwrap_or(repo).to_uppercase(), format!("#{}", run.run_number), tf("{event} event", &[("event", &run.event)]).to_uppercase())
     };
+    let big_w = big.chars().count() as f32 * STRIP_BIG_PX * STRIP_BIG_CHAR_W;
+    let pill_w = pill_text.chars().count() as f32 * FOOTER_TEXT_PX * STRIP_PILL_CHAR_W + FOOTER_BTN_PAD * 2.0;
+    let inner_w = PANEL_W - PAD * 2.0 - STRIP_PAD_PX * 2.0;
+    let wrapped = big_w + tokens::MD + pill_w + STRIP_SIDE_EST_W > inner_w;
     let pill = if bad { strip_pill(pill_text, ink, fill) } else { strip_pill(pill_text, palette.on_primary, palette.primary) };
-    let main = div()
-        .flex_1()
-        .min_w(px(0.0))
-        .h(px(STRIP_MAIN_H))
-        .flex()
-        .flex_col()
-        .child(
-            div()
-                .h(px(STRIP_EYEBROW_H))
-                .font_family(mono.clone())
-                .text_size(px(text::CAPTION))
-                .font_weight(FontWeight::BOLD)
-                .text_color(on_tint.hsla())
-                .child(eyebrow),
+    let big_el = div()
+        .flex_none()
+        .font_family(UNBOUNDED)
+        .text_size(px(STRIP_BIG_PX))
+        .line_height(px(STRIP_BIG_ROW_H))
+        .font_weight(FontWeight::BLACK)
+        .font_features(tabular_nums())
+        .text_color(ink.hsla())
+        .child(ltr_isolate(&big));
+    let eyebrow_el = div()
+        .h(px(STRIP_EYEBROW_H))
+        .font_family(mono.clone())
+        .text_size(px(text::CAPTION))
+        .font_weight(FontWeight::BOLD)
+        .text_color(on_tint.hsla())
+        .child(eyebrow);
+    let main_h = if wrapped { STRIP_MAIN_WRAPPED_H } else { STRIP_MAIN_H };
+    let (bigrow_children, pill_row): (Vec<AnyElement>, Option<AnyElement>) = if wrapped {
+        (
+            vec![big_el.into_any_element()],
+            Some(
+                div()
+                    .mt(px(STRIP_PILL_ROW_GAP))
+                    .h(px(STRIP_PILL_ROW_H))
+                    .row()
+                    .items_center()
+                    .child(div().flex_1().min_w(px(0.0)).flex().child(pill))
+                    .into_any_element(),
+            ),
         )
-        .child(
-            div()
-                .mt(px(STRIP_EYEBROW_GAP_PX))
-                .h(px(STRIP_BIG_ROW_H))
-                .row()
-                .items_center()
-                .gap(px(tokens::MD))
-                .child(
-                    div()
-                        .flex_none()
-                        .font_family(UNBOUNDED)
-                        .text_size(px(STRIP_BIG_PX))
-                        .line_height(px(STRIP_BIG_ROW_H))
-                        .font_weight(FontWeight::BLACK)
-                        .font_features(tabular_nums())
-                        .text_color(ink.hsla())
-                        .child(ltr_isolate(&big)),
-                )
-                .child(div().flex_1().min_w(px(0.0)).flex().child(pill)),
-        );
+    } else {
+        (vec![big_el.into_any_element(), div().flex_1().min_w(px(0.0)).flex().child(pill).into_any_element()], None)
+    };
+    let mut main_children: Vec<AnyElement> = vec![
+        eyebrow_el.into_any_element(),
+        div()
+            .mt(px(STRIP_EYEBROW_GAP_PX))
+            .h(px(STRIP_BIG_ROW_H))
+            .row()
+            .items_center()
+            .gap(px(tokens::MD))
+            .children(bigrow_children)
+            .into_any_element(),
+    ];
+    if let Some(row) = pill_row {
+        main_children.push(row);
+    }
+    let main = div().flex_1().min_w(px(0.0)).h(px(main_h)).flex().flex_col().children(main_children);
+    let strip_h = STRIP_PAD_PX * 2.0 + main_h.max(STRIP_SIDE_H);
     let side = div()
         .flex_none()
         .h(px(STRIP_SIDE_H))
@@ -1184,7 +1212,7 @@ fn strip_el(
     let base = div()
         .relative()
         .overflow_hidden()
-        .h(px(STRIP_H))
+        .h(px(strip_h))
         .flex_none()
         .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
         .bg(fill.hsla())
@@ -1195,7 +1223,7 @@ fn strip_el(
                 .top(px(-STRIP_SUNNY_BLEED_PX)),
         )
         .child(div().relative().h_full().p(px(STRIP_PAD_PX)).row().items_center().child(main).child(side));
-    if clickable {
+    let el = if clickable {
         let hover_fill = if bad {
             Color::oklch((STRIP_BAD_L + STRIP_HOVER_LIFT).min(0.95), STRIP_BAD_C, palette.urgent_coral.hue())
         } else {
@@ -1211,13 +1239,14 @@ fn strip_el(
             .into_any_element()
     } else {
         base.into_any_element()
-    }
+    };
+    (el, strip_h)
 }
 
 /// The overall state as the poster's giant word: the state at the left,
 /// its figure at the right, the sub-line underneath saying where the
 /// strip's run stands.
-fn giant_word(mb: &Model, mono: &SharedString, palette: &MandaraPalette, now: i64) -> (AnyElement, f32) {
+fn giant_word(mb: &Model, mono: &SharedString, palette: &MandaraPalette) -> (AnyElement, f32) {
     let total = mb.repos.len();
     let (passing, failing, running) = summary(mb);
     let errored = mb.repos.iter().filter(|repo| mb.states.get(*repo).is_some_and(|s| s.error.is_some())).count();
@@ -1248,10 +1277,9 @@ fn giant_word(mb: &Model, mono: &SharedString, palette: &MandaraPalette, now: i6
             .unwrap_or_default();
         (t("Attention").to_string(), fig.clone(), true, fig.clone(), sub_left, t("Attention").to_uppercase())
     } else if running > 0 {
-        let sub_left = strip
-            .as_ref()
-            .map(|(_, run, row)| format!("{} · {}", row.meta, clock(run.duration(now))))
-            .unwrap_or_default();
+        // The strip already carries the run's name, number and ticking
+        // clock; the sub-line says what the run is.
+        let sub_left = strip.as_ref().map(|(_, _, row)| row.title.to_string()).unwrap_or_default();
         let repos_running = mb
             .repos
             .iter()
@@ -1813,13 +1841,13 @@ fn overview_view(mb: &Model, palette: &MandaraPalette, mono: &SharedString, now:
         .into_any_element();
     blocks.push((head, HEADER_ROW_H));
 
-    let (giant, giant_h) = giant_word(mb, mono, palette, now);
+    let (giant, giant_h) = giant_word(mb, mono, palette);
     blocks.push((giant, giant_h));
 
     if let Some((repo, id)) = mb.strip_run()
         && let Some((run, row)) = mb.run_of(&repo, id)
     {
-        blocks.push((strip_el(&repo, run, row, mb, palette, mono, now, true, m), STRIP_H));
+        blocks.push(strip_el(&repo, run, row, mb, palette, mono, now, true, m));
     }
     if let Some(note_el) = limit_note(mb, palette) {
         blocks.push((note_el, NOTE_H));
@@ -1922,7 +1950,7 @@ fn run_view(mb: &Model, repo: &str, id: u64, palette: &MandaraPalette, mono: &Sh
     let eyebrow = if run.branch.is_empty() { repo.to_string() } else { format!("{repo} · {}", run.branch) };
     let sub = format!("{} · #{} · {}", run.event, run.run_number, row.when);
     blocks.push(identity(phase_badge(run.phase, phase_icon(run.phase), IDENTITY_BADGE_PX, palette), eyebrow, title, sub, mono, palette, RUN_TITLE_PX, RUN_TITLE_LINE_H, lines, true));
-    blocks.push((strip_el(repo, run, row, mb, palette, mono, now, false, m), STRIP_H));
+    blocks.push(strip_el(repo, run, row, mb, palette, mono, now, false, m));
 
     let key = (repo.to_string(), id);
     let entry = mb.jobs.get(&key);
