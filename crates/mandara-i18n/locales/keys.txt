@@ -812,6 +812,7 @@ Background blur behind translucent windows (MangoWM, Hyprland, Niri 26.04+)
 Background interval
 Background opacity
 Backing up…
+Backlight
 Backlight devices and levels
 Backs up every file before changing it, and Restore puts everything back in one step
 Backspace
@@ -1008,6 +1009,7 @@ Built for {arch}, but this computer is {host}: it probably won't start.
 Built in
 Built the new generation
 Built-in
+Built-in backlight
 Built-in display
 Built-in encoder
 Built-in encoder width
@@ -1789,6 +1791,7 @@ Cut corners, steps and outlines with a gentle touch
 Cycle through the wallpaper folder, another folder or the playlist
 Cycle to the next preset
 Cycles
+DDC/CI
 DIMM {n}
 DNS
 DNS servers, e.g. 1.1.1.1, 9.9.9.9 (empty = automatic)
@@ -2365,8 +2368,10 @@ Expressive
 Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock.
 Extend
 External brightness
+External monitor
 External monitor brightness is off
 External monitor brightness is off (Studio → Displays)
+External monitor over DDC/CI
 External monitors answering DDC/CI and their brightness (JSON text)
 External monitors need permission for /dev/i2c-* (Studio → Displays explains how)
 External monitors need permission for /dev/i2c-*: add yourself to the {group} group
@@ -4050,7 +4055,6 @@ Microphone
 Microphone in use
 Microphone mute
 Microphone released
-Microphone · {name}
 Microphone: {apps}
 Middle
 Middle click
@@ -4447,6 +4451,8 @@ No cursor theme matches.
 No desktop widget {id}
 No device matching "{query}"
 No devices yet
+No display
+No display can dim
 No display can dim: this machine has no backlight and no monitor answers DDC/CI
 No display named {name}
 No download for this system in the release
@@ -6180,6 +6186,7 @@ Scroll on empty bar space
 Scroll right
 Scroll speed
 Scroll the bar icon for volume · Right-click mutes
+Scroll the bar icon to dim · Middle-click for half
 Scroll up
 Scroller
 Scroller column width
@@ -7667,6 +7674,7 @@ This month with today marked, month paging and your next event
 This name is reserved for the system
 This operation is unavailable for the selected filesystem.
 This package is made for a different kind of Linux. The same app may be on Flathub.
+This panel's backlight
 This pattern {problem}
 This phone does not support that action right now
 This phone is not connected
@@ -7823,6 +7831,7 @@ Top-right corner
 Topic name
 Topics in order, with their folders and note counts
 Torn paper
+Total
 Total and streak
 Touchpad
 Trace trap
@@ -9538,6 +9547,7 @@ your default
 {pct}% · {state}
 {pct}% · {state} · {profile}
 {percent} ctx
+{percent} minimum
 {percent}% a day
 {percent}% left
 {percent}% left — plug in now
