@@ -156,6 +156,7 @@ A folder
 A folder in /usr/share/sounds; empty follows your GTK setting
 A folder, or the wallpapers you picked into the playlist
 A folding Completed group under each list
+A free day
 A freedesktop sound theme: a folder with index.theme and stereo/ sounds, or an archive of one. Only sounds, index.theme and licence files are kept; nothing in it runs.
 A full-length slab
 A full-width bottom taskbar: the launcher and your apps centred, a stacked clock on the right
@@ -342,6 +343,7 @@ Adaptive sync
 Add
 Add Alt+Tab and Alt+Shift+Tab to Mandara's compositor drop-in (skipped when your config already uses them)
 Add a boot entry
+Add a calendar in Studio
 Add a city or time zone (best search match)
 Add a city or time zone…
 Add a color to the history and select it
@@ -489,6 +491,7 @@ All windows
 All your files and the system's
 All {count}
 All, Pinned and app categories above the grid (Tab switches)
+All-day events
 Allow
 Allow above 100 %
 Allow fetching from GitHub to see your year
@@ -1779,6 +1782,7 @@ Darkens the screen corners to draw focus toward the center
 Darkness around the selection
 Database password
 Date
+Date & time
 Date added
 Date and weather pills
 Date in the bar
@@ -1791,8 +1795,8 @@ Date tile
 Date, Time & Location
 Dawn
 Day
+Day of year
 Day temperature
-Day {n}
 Days
 Days ahead
 Days an article stays after it has left its feed; saved articles stay until you remove them
@@ -2239,6 +2243,7 @@ Event reminders
 Events
 Events come from Studio → Calendar.
 Events from your calendars in the clock panel. Add one with mandara msg calendar add <url or .ics> [name]
+Events today
 Every
 Every account has a password, and none is locked
 Every app as a large icon in a card in the middle of the screen, with category chips
@@ -2463,6 +2468,7 @@ Firmware setup restarts are supported here
 First check after
 First day in calendars
 First display
+First event at {time}
 First frame only
 First match wins: when the same id is in several folders, the one higher in this list is used and the others are skipped.
 First shape
@@ -4279,6 +4285,7 @@ Next boot
 Next theme
 Next to the edge
 Next track
+Next up · {time}
 Next wallpaper
 Next wallpaper at {time} · {count} in the rotation
 Next wallpaper {when}
@@ -4350,6 +4357,7 @@ No boot entry chosen
 No boot theme was found in it (a GRUB theme.txt, a Plymouth .plymouth file or a rEFInd theme.conf)
 No boxes: your name and password ride on one hairline across a calm dawn field, over enormous whisper-thin numerals; light or dark
 No calendar “{name}”
+No calendars yet
 No calendars yet: add one in Studio → Date, time & location
 No changes while the screen is locked or off
 No changes yet
@@ -4692,6 +4700,7 @@ Notify when tasks finish
 Now
 Now playing
 Now playing card
+Now · until {time}
 Now-playing chip
 Now-playing information
 Nudge the current recipe into a variation (amount 0–1, default from the settings)
@@ -6204,6 +6213,7 @@ Select all
 Select an area
 Select area
 Selected
+Selected day
 Selected on open
 Selection outline
 Semi-light
@@ -8229,7 +8239,6 @@ Week
 Week numbers
 Week starts on
 Week strip
-Week {week}
 Weekend
 Weekly budget
 Weekly window
@@ -8633,6 +8642,7 @@ city name or zone id
 city name, Arabic name or zone id
 classic, grid or beacon
 click to copy
+closes
 closes a group it never opened
 collection id or name
 collection name
@@ -8823,7 +8833,9 @@ minutes, or off
 mode, generation, keep or older-than
 model id
 model id from `models list` (default: all)
+month
 motion preset id
+move
 n/a
 name or language, e.g. arabic
 name, command line or PID
@@ -9034,6 +9046,7 @@ time range of top posts
 time span in hours (1–48)
 timed out
 title
+today
 today or all
 today, +N / -N days or YYYY-MM-DD
 today, next, prev, +N / -N days, YYYY-MM or YYYY-MM-DD

@@ -47,6 +47,12 @@ pub fn grid_days(month: NaiveDate, first_weekday: u32) -> [NaiveDate; GRID_DAYS]
     std::array::from_fn(|i| start + TimeDelta::days(i as i64))
 }
 
+/// ISO weeks in `year` (52 or 53): 28 December always falls in the
+/// year's last ISO week.
+pub fn weeks_in_iso_year(year: i32) -> u32 {
+    NaiveDate::from_ymd_opt(year, 12, 28).map_or(52, |d| d.iso_week().week())
+}
+
 /// Days from `today` to `day` (negative in the past).
 pub fn days_from(today: NaiveDate, day: NaiveDate) -> i64 {
     day.signed_duration_since(today).num_days()
@@ -108,6 +114,13 @@ mod tests {
         let feb = grid_days(d(2027, 2, 1), 0);
         assert_eq!(feb[0], d(2027, 2, 1));
         assert!(feb.iter().filter(|x| x.month() == 2).count() == 28);
+    }
+
+    #[test]
+    fn iso_years_have_52_or_53_weeks() {
+        assert_eq!(weeks_in_iso_year(2026), 53);
+        assert_eq!(weeks_in_iso_year(2021), 52);
+        assert_eq!(weeks_in_iso_year(2020), 53);
     }
 
     #[test]
