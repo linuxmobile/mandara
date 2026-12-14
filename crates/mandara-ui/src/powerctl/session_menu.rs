@@ -37,9 +37,10 @@ use crate::components::surfaces::{CardSurface as _, Fill, Surface as _};
 use crate::style::ClipRounded as _;
 use crate::first_frame::{self, FirstFrame, Settle};
 use crate::launcher_place::{self, Join, Placement, Rect};
-use crate::fonts::{fonts, tabular_nums};
-use crate::icons::any_icon;
-use crate::kit::{text, tokens};
+use crate::fonts::{UNBOUNDED, fonts, tabular_nums};
+use crate::icons::{any_icon, icon};
+use crate::kit::{icon_button, text, tokens};
+use crate::plugins::panel_fx::{BADGE_APP, BADGE_CPU, BADGE_GPU, BADGE_MEMORY, BadgeFit, on_pastel, pastel, shape_badge};
 use crate::plugins::main_menu::{Me, me};
 use crate::shell::frame_color;
 use crate::state::{ShellState, config, shell};
@@ -164,6 +165,59 @@ const CARD_SPRING: SpringConfig = SpringConfig::new(340.0, 21.0, 1.0);
 /// elevation (a share of the panels', only while shadows are on).
 const CARD_PLATE_ALPHA: f32 = 0.18;
 const CARD_ELEVATION: f32 = 0.55;
+// Poster geometry (logical px): Fetch's flat stack — an 18px page pad, an
+// arch-badge header, mono eyebrows, then separated pill buttons (pressables
+// are pills; the tile cards above are containers), one detail line, and a
+// footer of hints with one tonal Cancel pill.
+const POSTER_W_PX: f32 = 600.0;
+const POSTER_PAD_PX: f32 = 18.0;
+const POSTER_RADIUS_PX: f32 = 28.0;
+const POSTER_SCREEN_MARGIN_PX: f32 = 24.0;
+const POSTER_HEADER_BADGE_PX: f32 = 30.0;
+const POSTER_HEADER_SUB_PX: f32 = 14.0;
+const POSTER_BADGE_GLYPH_SHARE: f32 = 0.55;
+const POSTER_HEADER_H_PX: f32 = 36.0;
+const POSTER_CLOSE_PX: f32 = 32.0;
+const POSTER_EYEBROW_PX: f32 = 11.0;
+const POSTER_EYEBROW_ROW_H_PX: f32 = 14.0;
+const POSTER_BTN_H_PX: f32 = 58.0;
+const POSTER_BTN_SMALL_H_PX: f32 = 46.0;
+/// A poster button's border, each side: the height formula counts it
+/// (heights here are content-box, so a bordered button stands taller).
+const POSTER_BTN_BORDER_PX: f32 = 1.0;
+const POSTER_STACK_GAP_PX: f32 = 8.0;
+const POSTER_BADGE_PX: f32 = 32.0;
+const POSTER_BADGE_SMALL_PX: f32 = 27.0;
+const POSTER_LABEL_PX: f32 = 19.0;
+const POSTER_SUB_PX: f32 = 10.5;
+const POSTER_CHECK_PX: f32 = 17.0;
+const POSTER_DETAIL_H_PX: f32 = 20.0;
+const POSTER_TICK_W_PX: f32 = 26.0;
+const POSTER_TICK_H_PX: f32 = 5.0;
+const POSTER_FOOTER_BTN_H_PX: f32 = 38.0;
+const POSTER_FOOTER_BTN_PAD_X_PX: f32 = 16.0;
+const POSTER_FOOTER_ICON_PX: f32 = 13.0;
+/// Button corners: a pill at rest (scaled past half the button's height,
+/// so every corner setting reads as a pill), tightening to a rounded rect
+/// when selected, tighter still while pressed or holding.
+const POSTER_RADIUS_PILL_PX: f32 = 100.0;
+const POSTER_RADIUS_SELECTED_PX: f32 = 24.0;
+const POSTER_RADIUS_PRESSED_PX: f32 = 14.0;
+/// The selected button's supporting line, dimmed on the primary fill.
+const POSTER_SELECTED_SUB_ALPHA: f32 = 0.68;
+/// Pastel turns of the kinds Fetch's measures do not already seat (the
+/// Lock, Log out and Restart turns are `panel_fx`'s own).
+const POSTER_TURN_SUSPEND: u32 = 200;
+const POSTER_TURN_HIBERNATE: u32 = 130;
+const POSTER_TURN_SHUTDOWN: u32 = 320;
+const POSTER_TURN_SOFT: u32 = 160;
+const POSTER_TURN_FIRMWARE: u32 = 40;
+const POSTER_TURN_SHELL: u32 = 260;
+const POSTER_TURN_CUSTOM: u32 = 290;
+/// The everyday kinds, in the poster's top stack; Restart and Shut down
+/// sit under their own eyebrow; every other kind is a measurement below.
+const POSTER_TOP_KINDS: [SessionEntryKind; 3] = [SessionEntryKind::Lock, SessionEntryKind::Suspend, SessionEntryKind::Logout];
+const POSTER_STRIP_KINDS: [SessionEntryKind; 2] = [SessionEntryKind::Reboot, SessionEntryKind::Shutdown];
 
 /// The built-in name of an entry kind (English key; display with `t`).
 pub fn kind_label(kind: SessionEntryKind) -> &'static str {
@@ -212,6 +266,84 @@ pub fn entry_label(e: &SessionEntry) -> String {
 /// The icon shown for an entry (a bundled name).
 pub fn entry_icon(e: &SessionEntry) -> String {
     if e.icon.trim().is_empty() { kind_icon(e.kind).to_string() } else { e.icon.trim().to_string() }
+}
+
+/// One shape and one pastel turn per kind, on every surface: Lock a cookie,
+/// Log out a square, Sleep a sunny cookie, Hibernate a bun, Restart the
+/// diagonal pill, Shut down a flower burst, and so on down the list.
+fn kind_badge(kind: SessionEntryKind) -> (BadgeFit, u32) {
+    use mandara_core::shape::Shape;
+    use crate::plugins::panel_fx::{TURN_CPU, TURN_GPU, TURN_MEMORY};
+    match kind {
+        SessionEntryKind::Lock => (BADGE_CPU, TURN_CPU),
+        SessionEntryKind::Logout => (BADGE_MEMORY, TURN_MEMORY),
+        SessionEntryKind::Suspend => ((Shape::Cookie { lobes: 6, depth: 0.15 }, 0.52, 0.0), POSTER_TURN_SUSPEND),
+        SessionEntryKind::Hibernate => ((Shape::Bun, 0.5, 0.0), POSTER_TURN_HIBERNATE),
+        SessionEntryKind::Reboot => (BADGE_GPU, TURN_GPU),
+        SessionEntryKind::Shutdown => ((Shape::Flower { petals: 8, depth: 0.35 }, 0.5, 0.0), POSTER_TURN_SHUTDOWN),
+        SessionEntryKind::SoftReboot => ((Shape::Circle, 0.55, 0.0), POSTER_TURN_SOFT),
+        SessionEntryKind::Firmware => ((Shape::Squircle, 0.58, 0.0), POSTER_TURN_FIRMWARE),
+        SessionEntryKind::BootEntry => ((Shape::Rect { radius: 9.0 }, 0.58, 0.0), POSTER_TURN_FIRMWARE),
+        SessionEntryKind::RestartShell => ((Shape::Flower { petals: 4, depth: 0.3 }, 0.52, 0.0), POSTER_TURN_SHELL),
+        SessionEntryKind::Custom => ((Shape::Semicircle, 0.5, 0.12), POSTER_TURN_CUSTOM),
+    }
+}
+
+/// What an entry does, in one line for the poster's detail row: built-in
+/// copy per kind, except a boot entry or a custom command, whose own text
+/// is the honest line.
+fn kind_support(entry: &SessionEntry) -> SharedString {
+    match entry.kind {
+        SessionEntryKind::BootEntry if !entry.boot_entry.trim().is_empty() => entry.boot_entry.trim().into(),
+        SessionEntryKind::BootEntry => t("Choose a boot entry for this item in Studio → Power & idle").into(),
+        SessionEntryKind::Custom if !entry.command.trim().is_empty() => entry.command.trim().into(),
+        SessionEntryKind::Lock => t("Your apps stay open · unlock to return").into(),
+        SessionEntryKind::Logout => t("You sign out · apps close").into(),
+        SessionEntryKind::Suspend => t("Everything pauses · wakes in moments").into(),
+        SessionEntryKind::Hibernate => t("Saved to disk · wakes where you left off").into(),
+        SessionEntryKind::Reboot => t("Apps close · the machine starts again").into(),
+        SessionEntryKind::Shutdown => t("Everything closes · the machine turns off").into(),
+        SessionEntryKind::SoftReboot => t("Only services restart · kernel stays up").into(),
+        SessionEntryKind::Firmware => t("Restarts into the firmware setup").into(),
+        SessionEntryKind::Custom => t("Your command").into(),
+        SessionEntryKind::RestartShell => t("Only Mandara restarts · apps keep running").into(),
+    }
+}
+
+/// The short mono line at a poster button's trailing side. Boot entries
+/// and custom commands show their own text raw (never uppercased).
+fn kind_sub(entry: &SessionEntry) -> (SharedString, bool) {
+    match entry.kind {
+        SessionEntryKind::Custom if !entry.command.trim().is_empty() => (entry.command.trim().into(), true),
+        SessionEntryKind::BootEntry if !entry.boot_entry.trim().is_empty() => (entry.boot_entry.trim().into(), true),
+        SessionEntryKind::Lock => (t("Stays signed in").into(), false),
+        SessionEntryKind::Logout => (t("Session ends").into(), false),
+        SessionEntryKind::Suspend => (t("Wakes fast").into(), false),
+        SessionEntryKind::Hibernate => (t("Wakes as left").into(), false),
+        SessionEntryKind::Reboot => (t("Comes back up").into(), false),
+        SessionEntryKind::Shutdown => (t("Powers off").into(), false),
+        SessionEntryKind::SoftReboot => (t("Kernel stays up").into(), false),
+        SessionEntryKind::Firmware => (t("Into UEFI setup").into(), false),
+        SessionEntryKind::BootEntry => (t("Boot loader").into(), false),
+        SessionEntryKind::RestartShell => (t("Apps keep running").into(), false),
+        SessionEntryKind::Custom => (t("Your command").into(), false),
+    }
+}
+
+/// The poster's visual order as entry indices: the top stack, then
+/// Restart / Shut down, then everything else — each group in the user's
+/// own order. Arrow keys walk this order; number keys still run by entry.
+fn poster_order(entries: &[SessionEntry]) -> Vec<usize> {
+    let mut order: Vec<usize> = entries.iter().enumerate().filter(|(_, e)| POSTER_TOP_KINDS.contains(&e.kind)).map(|(i, _)| i).collect();
+    order.extend(entries.iter().enumerate().filter(|(_, e)| POSTER_STRIP_KINDS.contains(&e.kind)).map(|(i, _)| i));
+    order.extend(entries.iter().enumerate().filter(|(_, e)| !POSTER_TOP_KINDS.contains(&e.kind) && !POSTER_STRIP_KINDS.contains(&e.kind)).map(|(i, _)| i));
+    order
+}
+
+/// The stacked buttons' height for `n` of them (`POSTER_STACK_GAP_PX` apart,
+/// borders included).
+fn poster_stack_h(n: usize, btn_h: f32) -> f32 {
+    if n == 0 { 0.0 } else { n as f32 * (btn_h + 2.0 * POSTER_BTN_BORDER_PX) + (n - 1) as f32 * POSTER_STACK_GAP_PX }
 }
 
 /// Your avatar in the hero: your picture, else your initials, else a person
@@ -676,7 +808,11 @@ impl SessionView {
         focus.focus(window, cx);
         first_frame::guard("session menu", window, cx, |this| this.first.drawn(), |this, cx| this.close(cx));
         let (entries, selected) = visible(&config(cx).read(cx).get().session_menu);
-        let rest = if config(cx).read(cx).get().session_menu.style == SessionMenuStyle::Cards { CARD_RADIUS_REST_PX } else { RADIUS_REST_PX };
+        let rest = match config(cx).read(cx).get().session_menu.style {
+            SessionMenuStyle::Cards => CARD_RADIUS_REST_PX,
+            SessionMenuStyle::Poster => POSTER_RADIUS_PILL_PX,
+            _ => RADIUS_REST_PX,
+        };
         Self {
             last_press: None,
             deactivate_task: None,
@@ -819,11 +955,18 @@ impl Render for SessionView {
         let hold = Duration::from_millis(menu.hold_ms.max(1));
         let n = self.entries.len();
         let cards = menu.style == SessionMenuStyle::Cards;
+        let poster = menu.style == SessionMenuStyle::Poster;
 
         // Springs.
         self.slide.set_config(if self.closing { SpringConfig::critical(CLOSE_STIFFNESS) } else { OPEN_SPRING });
         self.slide.set_target(if self.closing { 0.0 } else { 1.0 });
-        let (pressed_r, rest_r, focused_r) = if cards { (CARD_RADIUS_PRESSED_PX, CARD_RADIUS_REST_PX, CARD_RADIUS_FOCUSED_PX) } else { (RADIUS_PRESSED_PX, RADIUS_REST_PX, RADIUS_FOCUSED_PX) };
+        let (pressed_r, rest_r, focused_r) = if poster {
+            (POSTER_RADIUS_PRESSED_PX, POSTER_RADIUS_PILL_PX, POSTER_RADIUS_SELECTED_PX)
+        } else if cards {
+            (CARD_RADIUS_PRESSED_PX, CARD_RADIUS_REST_PX, CARD_RADIUS_FOCUSED_PX)
+        } else {
+            (RADIUS_PRESSED_PX, RADIUS_REST_PX, RADIUS_FOCUSED_PX)
+        };
         for (i, r) in self.radii.iter_mut().enumerate() {
             r.set_target(if self.pressed == Some(i) || self.holding.is_some_and(|(h, _)| h == i) {
                 pressed_r
@@ -1004,9 +1147,11 @@ impl Render for SessionView {
             (Some(e), _) => e.clone().into(),
             (None, Some(_)) => t("Keep holding to confirm").into(),
             (None, None) if self.needs_hold(self.selected, cx) => tf("{action} — press and hold", &[("action", &label)]).into(),
-            _ => label,
+            _ => label.clone(),
         };
         let cards_grid = cards.then(|| CardsGrid::within(menu.cards_layout, n, free_area(&cfg, self.bar_here, (sw, sh))));
+        // The poster's arrows walk its visual groups, not the entry order.
+        let poster_visual = poster.then(|| poster_order(&self.entries));
 
         // The dock's place (the grid always opens in the middle).
         let rows_h = n as f32 * (BTN_PX + DOCK_GAP_PX) - DOCK_GAP_PX;
@@ -1043,6 +1188,20 @@ impl Render for SessionView {
                     && let Some(nav) = Nav::from_key(key, e.keystroke.modifiers.shift)
                 {
                     this.selected = grid.step(this.selected, nav, rtl);
+                    cx.notify();
+                    return;
+                }
+                if let Some(order) = &poster_visual
+                    && let Some(nav) = Nav::from_key(key, e.keystroke.modifiers.shift)
+                {
+                    let pos = order.iter().position(|&x| x == this.selected).unwrap_or(0);
+                    let next = match nav {
+                        Nav::Next | Nav::Right | Nav::Down => (pos + 1) % order.len(),
+                        Nav::Prev | Nav::Left | Nav::Up => (pos + order.len() - 1) % order.len(),
+                        Nav::First => 0,
+                        Nav::Last => order.len() - 1,
+                    };
+                    this.selected = order[next];
                     cx.notify();
                     return;
                 }
@@ -1231,6 +1390,288 @@ impl Render for SessionView {
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(hint_ink.hsla())
                                 .child(hint),
+                        ),
+                )
+                .into_any_element();
+        }
+
+        if poster {
+            // One centred poster card: Fetch's flat stack (arch header, mono
+            // eyebrows, a detail line, footer hints) around separated pill
+            // buttons — tonal for the everyday five, outlined for the rest.
+            // The selected button is the screen's one filled button; its
+            // corners morph pill → rounded as the radius spring settles.
+            let in_group = |kinds: &[SessionEntryKind]| -> Vec<usize> {
+                self.entries.iter().enumerate().filter(|(_, e)| kinds.contains(&e.kind)).map(|(i, _)| i).collect()
+            };
+            let top_idx = in_group(&POSTER_TOP_KINDS);
+            let strip_idx = in_group(&POSTER_STRIP_KINDS);
+            let rest_idx: Vec<usize> = (0..n).filter(|i| !top_idx.contains(i) && !strip_idx.contains(i)).collect();
+            let eyebrow_row_h = POSTER_EYEBROW_ROW_H_PX;
+            let mut content_h = POSTER_HEADER_H_PX + tokens::XL + eyebrow_row_h;
+            if !top_idx.is_empty() {
+                content_h += tokens::MD + poster_stack_h(top_idx.len(), POSTER_BTN_H_PX);
+            }
+            if !strip_idx.is_empty() {
+                content_h += tokens::XL + eyebrow_row_h + tokens::SM + poster_stack_h(strip_idx.len(), POSTER_BTN_H_PX);
+            }
+            content_h += tokens::LG + POSTER_DETAIL_H_PX;
+            if !rest_idx.is_empty() {
+                content_h += tokens::XL + eyebrow_row_h + tokens::SM + poster_stack_h(rest_idx.len(), POSTER_BTN_SMALL_H_PX);
+            }
+            content_h += tokens::LG + POSTER_FOOTER_BTN_H_PX;
+            // Centred on the screen like the grid (the scrim dims the bar
+            // and dock alike); clamped to the screen's margins, with the
+            // middle scrolling when even that is not room enough.
+            let w = POSTER_W_PX.min((sw - 2.0 * POSTER_SCREEN_MARGIN_PX).max(1.0));
+            let h = (content_h + POSTER_PAD_PX * 2.0).min((sh - 2.0 * POSTER_SCREEN_MARGIN_PX).max(1.0));
+            let open = p.clamp(0.0, 1.0);
+            let x = (sw - w) / 2.0;
+            let y = (sh - h) / 2.0 + (1.0 - open) * CARD_RISE_PX;
+
+            let poster_button = |i: usize, entry: &SessionEntry, outlined: bool| -> gpui::Stateful<gpui::Div> {
+                let focused = self.selected == i;
+                let progress = self.hold_progress(i, hold);
+                let radius = self.radii.get(i).map(|r| r.value()).unwrap_or(POSTER_RADIUS_PILL_PX);
+                let btn_h = if outlined { POSTER_BTN_SMALL_H_PX } else { POSTER_BTN_H_PX };
+                let (bg, fg, sub_fg) = if focused {
+                    (palette.primary, palette.on_primary, palette.on_primary.with_alpha(POSTER_SELECTED_SUB_ALPHA))
+                } else if outlined {
+                    (palette.surface_container_low.with_alpha(0.0), palette.on_surface_variant, palette.on_surface_variant)
+                } else {
+                    (palette.surface_container_high, palette.on_surface, palette.on_surface_variant)
+                };
+                let edge = if outlined && !focused { palette.outline } else { bg.with_alpha(0.0) };
+                let (fit, turn) = kind_badge(entry.kind);
+                let side = if outlined { POSTER_BADGE_SMALL_PX } else { POSTER_BADGE_PX };
+                let badge_el = if entry.icon.trim().is_empty() {
+                    shape_badge(kind_icon(entry.kind), side, fit, turn, &palette)
+                } else {
+                    div()
+                        .size(px(side))
+                        .flex_none()
+                        .rounded(px(crate::style::radius(tokens::MD)))
+                        .bg(pastel(&palette, turn).hsla())
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(any_icon(&self.icons[i], side * POSTER_BADGE_GLYPH_SHARE, on_pastel()))
+                };
+                let (sub_text, raw) = kind_sub(entry);
+                let sub_shown: SharedString = if raw { sub_text } else { sub_text.to_uppercase().into() };
+                div()
+                    .id(("session-entry", i))
+                    .relative()
+                    .h(px(btn_h))
+                    .w_full()
+                    .flex_none()
+                    .rounded(px(crate::style::radius(radius)))
+                    .clip_rounded()
+                    .bg(bg.hsla())
+                    .border_1()
+                    .border_color(edge.hsla())
+                    .row()
+                    .items_center()
+                    .gap(px(tokens::MD))
+                    .px(px(ROW_PAD_X_PX))
+                    .cursor_pointer()
+                    .when(progress > 0.0, |el| el.child(div().absolute().left_0().bottom_0().w_full().h(px(btn_h * progress)).bg(fg.with_alpha(HOLD_FILL_ALPHA).hsla())))
+                    .child(badge_el)
+                    .child(
+                        div()
+                            .flex_none()
+                            .font_family(UNBOUNDED)
+                            .text_size(px(if outlined { text::TITLE } else { POSTER_LABEL_PX }))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(fg.hsla())
+                            .whitespace_nowrap()
+                            .child(self.labels[i].clone()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .flex()
+                            .justify_end()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .font_family(f.mono.clone())
+                                    .text_size(px(POSTER_SUB_PX))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(sub_fg.hsla())
+                                    .child(sub_shown),
+                            ),
+                    )
+                    .when(focused, |el| el.child(div().flex_none().child(icon("check", POSTER_CHECK_PX, fg))))
+                    .when(menu.show_shortcuts && i < 9, |el| {
+                        el.child(if focused {
+                            div()
+                                .size(px(BADGE_PX))
+                                .flex_none()
+                                .rounded_full()
+                                .bg(fg.hsla())
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_size(px(text::LABEL))
+                                .font_features(tabular_nums())
+                                .text_color(palette.primary.hsla())
+                                .child(SharedString::new_static(DIGITS[i.min(DIGITS.len() - 1)]))
+                                .into_any_element()
+                        } else {
+                            key_hint(i, fg).into_any_element()
+                        })
+                    })
+            };
+            let mut stack = |idxs: &[usize], outlined: bool| -> gpui::Div {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(POSTER_STACK_GAP_PX))
+                    .children(idxs.iter().map(|&i| wire(poster_button(i, &self.entries[i], outlined), i, cx).into_any_element()))
+            };
+            let top_buttons = stack(&top_idx, false);
+            let strip_buttons = stack(&strip_idx, false);
+            let rest_buttons = stack(&rest_idx, true);
+            let sec_head = |text: SharedString, count: usize| -> gpui::Div {
+                div()
+                    .h(px(eyebrow_row_h))
+                    .row()
+                    .items_center()
+                    .justify_between()
+                    .child(div().font_family(f.mono.clone()).text_size(px(POSTER_EYEBROW_PX)).font_weight(FontWeight::BOLD).text_color(palette.on_surface_variant.hsla()).child(text))
+                    .child(div().font_family(f.mono.clone()).text_size(px(POSTER_EYEBROW_PX)).font_weight(FontWeight::BOLD).font_features(tabular_nums()).text_color(palette.on_surface_variant.hsla()).child(SharedString::from(count.to_string())))
+            };
+            let sel_entry = &self.entries[self.selected.min(n - 1)];
+            let (_, sel_turn) = kind_badge(sel_entry.kind);
+            let poster_hint: SharedString = match (&self.error, self.holding) {
+                (Some(e), _) => e.clone().into(),
+                (None, Some(_)) => t("Keep holding to confirm").into(),
+                (None, None) if self.needs_hold(self.selected, cx) => tf("{action} — press and hold", &[("action", &label)]).into(),
+                (None, None) if menu.show_shortcuts => t("↑ ↓ move · number keys run · Esc closes").into(),
+                _ => t("↑ ↓ move · Enter runs · Esc closes").into(),
+            };
+            let hint_alert = self.error.is_some() || self.holding.is_some();
+            let view = cx.entity().downgrade();
+            let mut middle = div().flex().flex_col();
+            if !top_idx.is_empty() {
+                middle = middle.child(div().mt(px(tokens::MD)).child(top_buttons));
+            }
+            if !strip_idx.is_empty() {
+                middle = middle.child(div().mt(px(tokens::XL)).child(sec_head(t("Restart or shut down").to_uppercase().into(), strip_idx.len())));
+                middle = middle.child(div().mt(px(tokens::SM)).child(strip_buttons));
+            }
+            middle = middle.child(
+                div()
+                    .mt(px(tokens::LG))
+                    .h(px(POSTER_DETAIL_H_PX))
+                    .row()
+                    .items_center()
+                    .gap(px(tokens::SM))
+                    .child(div().w(px(POSTER_TICK_W_PX)).h(px(POSTER_TICK_H_PX)).rounded_full().flex_none().bg(pastel(&palette, sel_turn).hsla()))
+                    .child(div().flex_none().text_size(px(text::BODY)).font_weight(FontWeight::BOLD).text_color(palette.on_surface.hsla()).whitespace_nowrap().child(label.clone()))
+                    .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY)).text_color(palette.on_surface_variant.hsla()).child(kind_support(sel_entry)))
+                    .when(menu.show_battery, |el| el.child(battery_line(&palette, cx))),
+            );
+            if !rest_idx.is_empty() {
+                middle = middle.child(div().mt(px(tokens::XL)).child(sec_head(t("More actions").to_uppercase().into(), rest_idx.len())));
+                middle = middle.child(div().mt(px(tokens::SM)).child(rest_buttons));
+            }
+            return root
+                .child(
+                    div()
+                        .id("session-poster")
+                        .absolute()
+                        .left(px(x))
+                        .top(px(y))
+                        .w(px(w))
+                        .h(px(h))
+                        .rounded(px(crate::style::radius(POSTER_RADIUS_PX)))
+                        .bg(fill)
+                        .border_1()
+                        .border_color(palette.specular_rim_light.with_alpha(0.12).hsla())
+                        .opacity(open)
+                        .occlude()
+                        .p(px(POSTER_PAD_PX))
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .h(px(POSTER_HEADER_H_PX))
+                                .flex_none()
+                                .row()
+                                .items_center()
+                                .gap(px(tokens::MD))
+                                .child(shape_badge("power", POSTER_HEADER_BADGE_PX, BADGE_APP, crate::plugins::panel_fx::TURN_CPU, &palette))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w(px(0.0))
+                                        .flex()
+                                        .flex_col()
+                                        .child(div().font_family(f.mono.clone()).text_size(px(POSTER_EYEBROW_PX)).font_weight(FontWeight::BOLD).text_color(palette.on_surface_variant.hsla()).whitespace_nowrap().truncate().child(t("Session menu").to_uppercase()))
+                                        .child(div().text_size(px(POSTER_HEADER_SUB_PX)).text_color(palette.on_surface_variant.hsla()).whitespace_nowrap().truncate().child(ltr_isolate(&identity_place(&self.identity)))),
+                                )
+                                .child(icon_button("session-poster-close", "close", POSTER_CLOSE_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |_, cx| {
+                                    let _ = view.update(cx, |this, cx| this.close(cx));
+                                })),
+                        )
+                        .child(
+                            div()
+                                .mt(px(tokens::XL))
+                                .h(px(eyebrow_row_h))
+                                .flex_none()
+                                .row()
+                                .items_center()
+                                .justify_between()
+                                .child(div().font_family(f.mono.clone()).text_size(px(POSTER_EYEBROW_PX)).font_weight(FontWeight::BOLD).text_color(palette.on_surface_variant.hsla()).child(t("What next?").to_uppercase()))
+                                .child(div().font_family(f.mono.clone()).text_size(px(POSTER_EYEBROW_PX)).font_weight(FontWeight::BOLD).font_features(tabular_nums()).text_color(palette.on_surface.hsla()).child(SharedString::from(format!("{:02} / {:02}", self.selected.min(n - 1) + 1, n)))),
+                        )
+                        .child(
+                            div()
+                                .id("session-poster-scroll")
+                                .flex_1()
+                                .min_h_0()
+                                .overflow_y_scroll()
+                                .flex()
+                                .flex_col()
+                                .child(middle),
+                        )
+                        .child(
+                            div()
+                                .mt(px(tokens::LG))
+                                .h(px(POSTER_FOOTER_BTN_H_PX))
+                                .flex_none()
+                                .row()
+                                .items_end()
+                                .gap(px(tokens::MD))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w(px(0.0))
+                                        .truncate()
+                                        .font_family(f.mono.clone())
+                                        .text_size(px(text::LABEL))
+                                        .text_color(if hint_alert { crate::plugins::panel_fx::readable(palette.urgent_coral, &palette).hsla() } else { palette.on_surface_variant.hsla() })
+                                        .child(poster_hint),
+                                )
+                                .child(
+                                    div()
+                                        .id("session-poster-cancel")
+                                        .h(px(POSTER_FOOTER_BTN_H_PX))
+                                        .flex_none()
+                                        .px(px(POSTER_FOOTER_BTN_PAD_X_PX))
+                                        .rounded_full()
+                                        .bg(palette.surface_container_high.hsla())
+                                        .row()
+                                        .items_center()
+                                        .gap(px(tokens::SM))
+                                        .cursor_pointer()
+                                        .child(icon("close", POSTER_FOOTER_ICON_PX, palette.on_surface))
+                                        .child(div().text_size(px(text::BODY)).font_weight(FontWeight::BOLD).text_color(palette.on_surface.hsla()).child(t("Cancel")))
+                                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.close(cx))),
+                                ),
                         ),
                 )
                 .into_any_element();
@@ -1484,7 +1925,7 @@ pub fn register(r: &mut PluginRegistry) {
                 .iter()
                 .map(|e| json!({ "kind": e.kind.id(), "enabled": e.enabled, "label": entry_label(e), "icon": entry_icon(e), "destructive": e.kind.is_destructive(), "command": e.command, "boot_entry": e.boot_entry }))
                 .collect();
-            Ok(json!({ "style": cfg.session_menu.style, "position": cfg.session_menu.position, "cards_layout": cfg.session_menu.cards_layout, "hold_to_confirm": cfg.session_menu.hold_to_confirm, "hold_ms": cfg.session_menu.hold_ms, "entries": entries }))
+            Ok(json!({ "style": cfg.session_menu.style, "position": cfg.session_menu.position, "cards_layout": cfg.session_menu.cards_layout, "hold_to_confirm": cfg.session_menu.hold_to_confirm, "hold_ms": cfg.session_menu.hold_ms, "show_battery": cfg.session_menu.show_battery, "entries": entries }))
         })
         .example("session entries"),
     );
@@ -1541,6 +1982,20 @@ mod tests {
         assert!(bar_on_target(&cfg, &outputs, Some("DP-2"), (1920.0, 1080.0)));
         assert!(!bar_on_target(&cfg, &outputs, Some("DP-1"), (1920.0, 1080.0)));
         assert!(!bar_on_target(&cfg, &outputs, None, (1920.0, 1080.0)));
+    }
+
+    /// The poster's visual order: Lock, Sleep and Log out first, then
+    /// Restart and Shut down, then everything else — each group in the
+    /// user's own order, whatever order the entries were listed in.
+    #[test]
+    fn poster_groups_the_everyday_kinds_first() {
+        use SessionEntryKind::*;
+        let kinds = [Hibernate, Shutdown, Lock, Custom, Suspend, Reboot, Logout];
+        let entries: Vec<SessionEntry> = kinds.iter().map(|k| SessionEntry::new(*k, true)).collect();
+        assert_eq!(poster_order(&entries), [2, 4, 6, 1, 5, 0, 3]);
+        assert_eq!(poster_stack_h(0, POSTER_BTN_H_PX), 0.0);
+        assert_eq!(poster_stack_h(1, POSTER_BTN_H_PX), POSTER_BTN_H_PX + 2.0 * POSTER_BTN_BORDER_PX);
+        assert_eq!(poster_stack_h(3, POSTER_BTN_H_PX), 3.0 * (POSTER_BTN_H_PX + 2.0 * POSTER_BTN_BORDER_PX) + 2.0 * POSTER_STACK_GAP_PX);
     }
 
     #[test]

@@ -81,6 +81,11 @@ const MARK_DOT_PX: f32 = DIM_10_PX;
 /// Session-menu miniature tiles.
 const MINI_TILE_PX: f32 = 34.0;
 const MINI_ICON_PX: f32 = 15.0;
+/// The poster miniature's pill-button rows (everyday and demoted).
+const MINI_POSTER_ROW_W_PX: f32 = 168.0;
+const MINI_POSTER_ROW_H_PX: f32 = 24.0;
+const MINI_POSTER_ROW_SMALL_H_PX: f32 = 19.0;
+const MINI_POSTER_ICON_PX: f32 = 12.0;
 /// The preview's cards wrap after this many to a line.
 const MINI_CARDS_PER_LINE: usize = 5;
 /// Hook runs listed.
@@ -1743,8 +1748,41 @@ impl StudioView {
                     )
                 })
         });
+        // Poster: separated pill rows — tonal for the everyday kinds,
+        // outlined and shorter for the rest, the default entry filled.
+        let poster_rows: Vec<_> = visible
+            .iter()
+            .enumerate()
+            .map(|(i, e)| {
+                let selected = e.kind.id() == menu.default_action;
+                let everyday = matches!(e.kind, SessionEntryKind::Lock | SessionEntryKind::Suspend | SessionEntryKind::Logout | SessionEntryKind::Reboot | SessionEntryKind::Shutdown);
+                let (bg, fg, edge) = if selected {
+                    (p.primary, p.on_primary, p.primary.with_alpha(0.0))
+                } else if everyday {
+                    (p.surface_container_high, p.on_surface, p.surface_container_high.with_alpha(0.0))
+                } else {
+                    (p.surface_container_low.with_alpha(0.0), p.on_surface_variant, p.outline)
+                };
+                div()
+                    .w(px(MINI_POSTER_ROW_W_PX))
+                    .h(px(if everyday { MINI_POSTER_ROW_H_PX } else { MINI_POSTER_ROW_SMALL_H_PX }))
+                    .flex_none()
+                    .px(px(SPACE_6_PX))
+                    .rounded_full()
+                    .bg(bg.hsla())
+                    .border_1()
+                    .border_color(edge.hsla())
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_4_PX))
+                    .child(any_icon(&entry_icon(e), MINI_POSTER_ICON_PX, fg))
+                    .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(TEXT_12_PX)).font_weight(FontWeight::MEDIUM).text_color(fg.hsla()).child(entry_label(e)))
+                    .when(menu.show_shortcuts && i < 9, |el| el.child(div().text_size(px(TEXT_11_PX)).text_color(fg.hsla()).child((i + 1).to_string())))
+            })
+            .collect();
         let grid = menu.style == SessionMenuStyle::Grid;
         let cards = menu.style == SessionMenuStyle::Cards;
+        let poster = menu.style == SessionMenuStyle::Poster;
         let cols = usize::from(menu.grid_columns).clamp(1, visible.len().max(1));
         // Cards: separate tiles with wider gaps, up to five to a line.
         let per_line = visible.len().clamp(1, MINI_CARDS_PER_LINE);
@@ -1772,6 +1810,7 @@ impl StudioView {
                 .gap(px(SPACE_10_PX))
                 .children(tiles),
             SessionMenuStyle::Dock => div().row().flex_col().gap(px(SPACE_6_PX)).children(tiles),
+            SessionMenuStyle::Poster => div().row().flex_col().gap(px(SPACE_6_PX)).children(poster_rows),
         };
         let hint = match visible.iter().find(|e| e.kind.id() == menu.default_action) {
             Some(e) => tf("Opens on “{entry}”", &[("entry", &entry_label(e))]),
@@ -1785,6 +1824,8 @@ impl StudioView {
                 .find(|(id, _)| *id == menu.cards_layout.id())
                 .map_or("", |(_, label)| t(label));
             format!("{} · {layout}", t("Cards"))
+        } else if poster {
+            t("Poster").to_string()
         } else {
             let position = registry::MENU_POSITIONS
                 .iter()

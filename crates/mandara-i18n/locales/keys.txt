@@ -128,7 +128,7 @@ A dense status line along the bottom: stat blocks, live meters and rates in mono
 A design-first Wayland desktop shell, written entirely in Rust.
 A device battery this low turns amber; Power → peripheral alerts sets when it turns coral
 A distinct alert sound
-A dock on the screen edge, a centered grid, or separate cards floating in the middle of the screen
+A dock on the screen edge, a centered grid, separate cards floating in the middle, or one poster card of separated buttons
 A dot per window
 A drag continues briefly after lifting the finger
 A drag that reaches a screen edge springs a shelf open there. Each catcher is a hairline along the edge that also takes clicks, so only edges nothing else uses can have one
@@ -660,6 +660,8 @@ Apps and packages
 Apps appear here with their own volume while they play.
 Apps asking for attention
 Apps can ask for their own sound
+Apps close · the machine starts again
+Apps keep running
 Apps listed under TOP APPS
 Apps playing sound, with their own volume and mute
 Apps recording sound (meters and visualizers don't count)
@@ -914,6 +916,7 @@ Bold ink, paper panels and playful rounded controls.
 Bold palace red: a classic clock in the centre.
 Bold, italic and links in notification text
 Boot
+Boot loader
 Boot look
 Boot menu
 Booted
@@ -1408,6 +1411,7 @@ Colours, light and dark, shapes and app themes
 Column
 Columns
 Columns & outputs
+Comes back up
 Comic
 Comic burst
 Coming up
@@ -2269,8 +2273,10 @@ Everyday info
 Everyday use: their own files and settings.
 Everyone
 Everything
+Everything closes · the machine turns off
 Everything is up to date
 Everything looks healthy
+Everything pauses · wakes in moments
 Everything rises like a swell, lists rolling in wave after wave
 Everything runs locally on your CPU
 Everything started cleanly
@@ -2594,6 +2600,7 @@ For the Custom quality
 For the Latest notification chip
 For the Lift hover (Motion → Dock)
 For the Numbers, Sparkline and Chart chips; the rings follow Refresh every
+For the Poster style
 For the Ring style
 For the Sketch transition
 For the chips that show the device's name
@@ -3257,6 +3264,7 @@ Interface weight
 Internet
 Interrupt
 Interrupted
+Into UEFI setup
 Invalid PID
 Invalid character {char} in the secret
 Invalid declarations are skipped with a warning; see Validate below.
@@ -3411,6 +3419,7 @@ Kept awake for an hour
 Kept custom startup entry {path}
 Kept in the Dock
 Kernel
+Kernel stays up
 Key
 Key bindings for Mandara and your compositor
 Key file…
@@ -4058,6 +4067,7 @@ Month and weekday names: auto follows the interface, or a locale such as en_GB, 
 Monthly window
 Moon
 More
+More actions
 More like this
 More than one API key matches this server; save the key again
 More than one managed shortcut file is included. Run Config doctor before editing shortcuts.
@@ -4769,6 +4779,7 @@ One tile, two side by side, or all four — the same countdown widget, showing t
 One tiny pill at the top
 Online
 Only HOTP accounts have a counter
+Only Mandara restarts · apps keep running
 Only Mandara's own plugins are removed this way; uninstall third-party plugins from their page in Studio → Plugins
 Only Reddit's own images are loaded
 Only a top or bottom bar joins the side bars
@@ -4783,6 +4794,7 @@ Only https:// links are fetched
 Only https:// links can be installed
 Only in {desktops}
 Only on this display
+Only services restart · kernel stays up
 Only sounds you cause (volume, screenshots) and battery alerts play
 Only split bars have gaps: glass pills, island, micro pill and notch
 Only tags and workspaces with windows (plus the one you are on)
@@ -5248,6 +5260,7 @@ Position
 Position on screen
 Post a notification from the shell (--low / --critical for urgency)
 Post a notification when a task is done or fails
+Poster
 Postpone the break by N minutes (default 5)
 Pours out of the bar with curved flares, like its panels.
 Power
@@ -5268,6 +5281,7 @@ Power profiles, battery health and charge history
 Power saver
 Power saver / balanced / performance
 Power saver at low battery
+Powers off
 Prebuilt releases require Linux on an x86_64 or aarch64 CPU, or FreeBSD on x86_64.
 Precision
 Preferred apps
@@ -5733,6 +5747,7 @@ Restart automatically after a crash
 Restart into {entry}
 Restart into…
 Restart once into a boot-loader entry, or `firmware` for the firmware setup (needs confirm)
+Restart or shut down
 Restart reloads everything from scratch. Quit stops Mandara completely (the supervisor exits too); start it again with `mandara`.
 Restart shell
 Restart targets: firmware setup support and boot-loader entries (JSON)
@@ -5744,6 +5759,7 @@ Restarted {name}
 Restarted {unit}
 Restarting
 Restarting…
+Restarts into the firmware setup
 Restart…
 Restic returned invalid backup progress.
 Resting icon size (56 px by default)
@@ -5976,6 +5992,7 @@ Saved now; {file} is generated the next time Mandara runs under {compositor}.
 Saved profiles
 Saved settings profiles
 Saved setups you can switch between with one click.
+Saved to disk · wakes where you left off
 Saved {count} feeds to {path}
 Saved {name}
 Saved {when}
@@ -6193,6 +6210,7 @@ Server replied with HTTP {status}
 Service accounts belong to your distribution and are shown read-only.
 Services
 Session
+Session ends
 Session menu
 Sessions
 Sessions appear here while OpenCode runs locally
@@ -6325,6 +6343,7 @@ Show an app under your own name (empty name restores it)
 Show an on-screen display with the current value
 Show apps asking for attention
 Show available devices
+Show battery
 Show clearly-labelled demo accounts instead of the keyring (on/off)
 Show code
 Show completed
@@ -6664,6 +6683,7 @@ Status icons and menus of background apps
 Status text
 Stay awake while media plays
 Stays for
+Stays signed in
 Step must be a number
 Step {n}
 Step {n} of {total}
@@ -7047,6 +7067,7 @@ The cache location overlaps personal data. Cleanup is unavailable for this locat
 The cards always open in the middle of the screen
 The carousel opened from the bar, the main menu or `mandara msg wallpaper picker toggle`
 The centre
+The charge and state at the right of the selected action's line in the Poster style. Hidden automatically on a desktop with no battery
 The checker rejected the config without saying why.
 The cleanup age is invalid.
 The cleanup folder must belong to you.
@@ -7257,6 +7278,7 @@ The plugin archive is too large
 The plugin is not available.
 The plugin repository {repository} is unavailable on GitHub.
 The pointer
+The poster always opens in the middle
 The power dock opens from the edge opposite the sidebar.
 The power menu opens from this edge
 The private compositor shortcut checker could not start.
@@ -8118,6 +8140,8 @@ Waiting for you
 Waiting for your password…
 Waiting to discharge
 Wake up on a timer
+Wakes as left
+Wakes fast
 Walk around, drink some water and rest your eyes
 Wallhaven
 Wallhaven returned something that isn't an image
@@ -8202,6 +8226,7 @@ What is open: panel, sidebar, launcher, power menu, wallpaper picker; whether th
 What is shared: link, kind, name, time left and downloads (JSON)
 What it does
 What it touches
+What next?
 What one unit of your currency buys (fetched twice a day once you switch it on)
 What opens when you right-click the bar between and around its items
 What pressing Esc during snipping does
@@ -8404,6 +8429,7 @@ You changed {files} since Mandara did, so they stay as you set them.
 You copy a new plugin.wasm, plugin.toml or translation into the folder
 You declare [[settings]] in plugin.toml
 You have {version}
+You sign out · apps close
 You'll be asked for an administrator password. Every file is backed up first, and Restore on this page puts it back.
 You'll be asked once, by the system, before anything changes
 You're all caught up
@@ -8420,6 +8446,7 @@ Your Wayland desktop. Let’s get it ready.
 Your World clock cities, or a list of its own
 Your account has expired
 Your apps in a Launchpad-style grid, on the right of the dock; drop an app on it to install it
+Your apps stay open · unlock to return
 Your avatar above the password field
 Your backup archive
 Your backups will appear here
@@ -9492,5 +9519,7 @@ your default
 …in its own systemd scope (app-mandara-firefox-<pid>.scope).
 …or a command, e.g. syncthing serve --no-browser
 …or an image path, e.g. ~/Pictures/logo.svg
+↑ ↓ move · Enter runs · Esc closes
+↑ ↓ move · number keys run · Esc closes
 ↑/↓ change · enter select · esc cancel
 ≈ {size}

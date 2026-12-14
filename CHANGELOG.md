@@ -6,10 +6,21 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, redesign the Translator panel as a Fetch-style poster with its languages in one giant hero line and a springing picker sheet, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, desktop clocks freezing while a minimized window sat on the workspace or seconds clocks standing still until the next minute when no wallpaper picture was loaded, Arabic font syncing, night light staying warm after sleep until toggled off, on and off again, Stash reliability, Clipboard memory usage and click-paste, VPN switches crashing the shell, dock clicks bouncing between two windows, systemd-homed users missing from the login and lock screens, and GTK 3 apps ignoring Mandara's colours.
+Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, give the session menu a Poster style of separated pill buttons in Fetch's poster language, redesign the Translator panel as a Fetch-style poster with its languages in one giant hero line and a springing picker sheet, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, desktop clocks freezing while a minimized window sat on the workspace or seconds clocks standing still until the next minute when no wallpaper picture was loaded, Arabic font syncing, night light staying warm after sleep until toggled off, on and off again, Stash reliability, Clipboard memory usage and click-paste, VPN switches crashing the shell, dock clicks bouncing between two windows, systemd-homed users missing from the login and lock screens, and GTK 3 apps ignoring Mandara's colours.
 
 ### New
 
+- **The session menu gains a Poster style.** Studio → Power & idle →
+  Session menu → Style now offers **Poster** beside Edge dock, Grid and
+  Cards: one centred poster card in Fetch's language — arch badge, mono
+  eyebrows, your name, battery — where every action is its own separated
+  pill button. Lock, Sleep and Log out are big tonal buttons, Restart and
+  Shut down sit under their own eyebrow, and everything else (Hibernate,
+  Soft restart, custom commands…) steps back as smaller outlined buttons.
+  The selected action is the one filled button, corners morphing from
+  pill to rounded with a checkmark, and its consequence is spelled out in
+  the line underneath. Hold-to-confirm, number keys and Selected on open
+  work exactly as in the other styles.
 - **oo7 unlocks at login too.** Studio's Keyrings & passwords card and
   `mandara greeter keyring-unlock` now recognize oo7 (`pam_oo7.so`) next to
   GNOME Keyring and KWallet, so systems that use oo7 as their Secret Service

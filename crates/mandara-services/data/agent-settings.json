@@ -1269,14 +1269,15 @@
     "section": "Power & Idle",
     "group": "Session menu",
     "label": "Style",
-    "help": "A dock on the screen edge, a centered grid, or separate cards floating in the middle of the screen",
+    "help": "A dock on the screen edge, a centered grid, separate cards floating in the middle, or one poster card of separated buttons",
     "kind": "value-enum",
     "minimum": null,
     "maximum": null,
     "values": [
       "dock",
       "grid",
-      "cards"
+      "cards",
+      "poster"
     ]
   },
   {
@@ -1366,6 +1367,17 @@
     "group": "Session menu",
     "label": "Number-key hints",
     "help": "Badges 1–9; pressing a number runs that entry",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/session_menu/show_battery",
+    "section": "Power & Idle",
+    "group": "Session menu",
+    "label": "Show battery",
+    "help": "The charge and state at the right of the selected action's line in the Poster style. Hidden automatically on a desktop with no battery",
     "kind": "bool",
     "minimum": null,
     "maximum": null,

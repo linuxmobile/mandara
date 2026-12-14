@@ -446,6 +446,9 @@ pub enum SessionMenuStyle {
     Grid,
     /// Separate floating cards, centred on the screen (`cards_layout`).
     Cards,
+    /// One centred poster card: every entry its own separated pill button,
+    /// the everyday five big (tonal), the rest outlined below.
+    Poster,
 }
 
 /// How the cards style lines its cards up.
@@ -534,6 +537,9 @@ pub struct SessionMenuConfig {
     pub default_action: String,
     /// Number-key hints (1–9 run an entry).
     pub show_shortcuts: bool,
+    /// The poster style's detail line ends with the battery reading
+    /// (hidden anyway on a machine with no battery).
+    pub show_battery: bool,
 }
 
 impl Default for SessionMenuConfig {
@@ -551,6 +557,7 @@ impl Default for SessionMenuConfig {
             hold_ms: defaults::HOLD_MS,
             default_action: Lock.id().into(),
             show_shortcuts: true,
+            show_battery: true,
         }
     }
 }
@@ -809,6 +816,20 @@ mod tests {
         assert_eq!((hand.style, hand.cards_layout, hand.hold_to_confirm), (SessionMenuStyle::Cards, SessionCardsLayout::Column, true));
         assert_eq!(hand.default_action, "lock", "the other settings keep their defaults");
         assert!(toml::from_str::<SessionMenuConfig>("cards_layout = \"diagonal\"\n").is_err(), "an unknown layout is refused, not guessed");
+    }
+
+    #[test]
+    fn session_menu_poster_style_round_trips() {
+        let old: SessionMenuConfig = toml::from_str("style = \"dock\"\n").unwrap();
+        assert!(old.show_battery, "configs from before the setting show the poster's battery");
+        let menu = SessionMenuConfig { style: SessionMenuStyle::Poster, show_battery: false, ..Default::default() };
+        let text = toml::to_string(&menu).unwrap();
+        assert!(text.contains("style = \"poster\"") && text.contains("show_battery = false"), "{text}");
+        let back: SessionMenuConfig = toml::from_str(&text).unwrap();
+        assert_eq!(back, menu);
+        let hand: SessionMenuConfig = toml::from_str("style = \"poster\"\nshow_battery = false\n").unwrap();
+        assert_eq!((hand.style, hand.show_battery, hand.hold_ms), (SessionMenuStyle::Poster, false, defaults::HOLD_MS));
+        assert!(toml::from_str::<SessionMenuConfig>("style = \"banner\"\n").is_err(), "an unknown style is refused, not guessed");
     }
 
     #[test]
