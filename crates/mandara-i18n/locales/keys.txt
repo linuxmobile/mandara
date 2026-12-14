@@ -921,6 +921,7 @@ Blur saturation
 Blur size
 Blur stays under transparency
 Blur the windows behind panels
+Body hidden
 Bokeh
 Bold
 Bold ink, paper panels and playful rounded controls.
@@ -1731,6 +1732,7 @@ Critical battery at
 Critical notifications
 Critical notifications still pop up while do not disturb is on
 Critical only
+Critical · needs attention
 Ctrl
 Ctrl+Enter to send · Enter for a new line
 Ctrl+Shift

@@ -21,7 +21,7 @@ Every Markdown note is a real `.md` file, and every topic is a folder. Point a t
 </tr>
 </table>
 
-Notification cards spring in from their corner on their own layer surface. Other cards close the gap smoothly when one leaves. A card pauses while you hover it and draws a thin countdown line. Swipe a card sideways to send it away: it leaves the screen but stays in the notification center. The × dismisses it for good. Only the cards take clicks. The rest of the surface passes clicks through to your windows.
+Notification cards spring in from their corner on their own layer surface. Each card opens with its app's name as a small-caps masthead beside the app's icon, and the summary as one bold title line. Other cards close the gap smoothly when one leaves. A card pauses while you hover it — it says Paused above its countdown track instead of just stopping — and a critical notification wears a coral strip across its top that names it. Swipe a card sideways to send it away: it leaves the screen but stays in the notification center. The × dismisses it for good. Only the cards take clicks. The rest of the surface passes clicks through to your windows.
 
 ### Joined to the bar
 

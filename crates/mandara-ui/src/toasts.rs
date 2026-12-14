@@ -30,6 +30,7 @@ use mandara_config::outputs::SurfaceKind;
 use mandara_config::surfaces::ranges;
 use mandara_config::{BarPosition, ShellConfig};
 use mandara_core::{Edge, FrameClock, InputMaskRegistry, LayerSurfaceSpec, SpringConfig, SpringValue, SurfaceRole, ToGpui, edge_drawer_snapped, oklab_gradient};
+use mandara_i18n::t;
 use mandara_services::{Notification, NotificationCommand};
 use smallvec::SmallVec;
 
@@ -46,9 +47,10 @@ const EDGE_GAP_PX: f32 = 14.0;
 const STACK_GAP_PX: f32 = 10.0;
 /// Room around the stack for shadows.
 const SHADOW_ROOM_PX: f32 = 16.0;
-/// Height reserved per toast when sizing the surface (the tallest card:
-/// title, two body lines, progress and an action row), before scaling.
-const TOAST_MAX_H_PX: f32 = 168.0;
+/// Height reserved per toast when sizing the surface (the tallest poster
+/// card: critical strip, masthead, title, two body lines, progress and an
+/// action row), before scaling.
+const TOAST_MAX_H_PX: f32 = 224.0;
 /// Height assumed for a toast before its first layout.
 const TOAST_GUESS_H_PX: f32 = 84.0;
 /// The surface never exceeds this share of the output's height.
@@ -65,10 +67,16 @@ const TOAST_RADIUS_PX: f32 = 16.0;
 const SHADOW_ALPHA: f32 = 0.22;
 const SHADOW_Y_PX: f32 = 3.0;
 const SHADOW_BLUR_PX: f32 = 10.0;
-/// Countdown line.
-const PROGRESS_H_PX: f32 = 2.5;
+/// Countdown track along the card's bottom edge.
+const PROGRESS_H_PX: f32 = 3.0;
 const PROGRESS_INSET_PX: f32 = 14.0;
 const PROGRESS_ALPHA: f32 = 0.7;
+/// The hover-paused label above the countdown track.
+const PAUSED_INSET_PX: f32 = 10.0;
+const PAUSED_BOTTOM_PX: f32 = 7.0;
+const PAUSED_PAD_X_PX: f32 = 8.0;
+const PAUSED_PAD_Y_PX: f32 = 3.0;
+const PAUSED_TEXT_PX: f32 = 9.5;
 const ANGLE_RIGHT_DEG: f32 = 90.0;
 /// Presence below which a leaving toast is dropped.
 const GONE: f32 = 0.02;
@@ -584,7 +592,7 @@ impl Render for ToastView {
         }
 
         // Stack: target offsets from measured heights.
-        let style = CardStyle::toast(ncfg);
+        let style = CardStyle::toast(ncfg, crate::fonts::fonts(cx).mono);
         let scale = style.scale;
         // Joined: the drawer on the popups' output, following the bar.
         let joined = if ncfg.joined {
@@ -679,6 +687,7 @@ impl Render for ToastView {
             let (x, y) = toast_drawer::body_origin(&d, column, bottom, (sw, sh), (dw, reach));
             (d, x, y, dw, reach)
         });
+        let mono = crate::fonts::fonts(cx).mono;
         let mut root = popup_root(crate::fonts::fonts(cx));
         let mut toasts: Vec<AnyElement> = Vec::with_capacity(self.items.len());
         let this = cx.entity().downgrade();
@@ -830,6 +839,29 @@ impl Render for ToastView {
                                 .right(px(PROGRESS_INSET_PX * scale))
                                 .h(px(PROGRESS_H_PX))
                                 .child(div().h_full().w(gpui::relative(1.0 - f)).rounded_full().bg(oklab_gradient(ANGLE_RIGHT_DEG, accent.with_alpha(PROGRESS_ALPHA), partner(accent).with_alpha(PROGRESS_ALPHA)))),
+                        )
+                    })
+                    // Hovered, the countdown is paused — say so, instead of
+                    // the track just stopping in silence.
+                    .when(item.hovered_since.is_some(), |el| {
+                        el.child(
+                            div()
+                                .absolute()
+                                .right(px(PAUSED_INSET_PX * scale))
+                                .bottom(px(PAUSED_BOTTOM_PX * scale))
+                                .rounded_full()
+                                .bg(palette.surface_container_high.hsla())
+                                .px(px(PAUSED_PAD_X_PX * scale))
+                                .py(px(PAUSED_PAD_Y_PX * scale))
+                                .child(
+                                    div()
+                                        .font_family(mono.clone())
+                                        .font_features(crate::fonts::tabular_nums())
+                                        .text_size(px(PAUSED_TEXT_PX * scale))
+                                        .font_weight(gpui::FontWeight::BOLD)
+                                        .text_color(accent.hsla())
+                                        .child(t("Paused").to_uppercase()),
+                                ),
                         )
                     })
                     // Measure the laid-out height for the stack.

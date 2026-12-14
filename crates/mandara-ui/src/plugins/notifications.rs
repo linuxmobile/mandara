@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use chrono::{Local, TimeZone};
 use gpui::{
     AnyElement, App, AppContext as _, ElementId, Entity, FontStyle, FontWeight, HighlightStyle, InteractiveElement, IntoElement, ObjectFit, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, StyledImage as _, UnderlineStyle, Window, div, img, prelude::FluentBuilder as _, px, size,
+    StatefulInteractiveElement, Styled, StyledImage as _, UnderlineStyle, Window, canvas, div, Div, img, prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk};
@@ -131,6 +131,37 @@ const ACTION_FILL_ALPHA: f32 = 0.14;
 const ACTION_HOVER_ALPHA: f32 = 0.22;
 const DISMISS_INSET_PX: f32 = 6.0;
 const DISMISS_PX: f32 = 26.0;
+
+/// Poster popup (toasts): shape-xl corners at toast scale, roomier pads.
+const POSTER_RADIUS_PX: f32 = 20.0;
+const POSTER_PAD_PX: f32 = 14.0;
+/// Poster popup: the app icon seat.
+const POSTER_ICON_PX: f32 = 44.0;
+/// Poster title: the text TITLE stepped up — emphasized, still one line.
+const POSTER_TITLE_PX: f32 = text::TITLE + 1.5;
+/// Poster body line height at BODY size.
+const POSTER_BODY_LINE_PX: f32 = 19.0;
+/// Poster action pill height: PILL_H stepped up for a thumb-first surface.
+const POSTER_ACTION_H_PX: f32 = 32.0;
+/// Poster `value` bar height, and the dismiss button's side.
+const POSTER_PROGRESS_H_PX: f32 = 6.0;
+const POSTER_DISMISS_PX: f32 = 28.0;
+/// Critical strip: padding, and the flower bleeding off its top-right
+/// corner (clipped by the card's own rounded clip).
+const POSTER_STRIP_PAD_X_PX: f32 = 14.0;
+const POSTER_STRIP_PAD_Y_PX: f32 = 9.0;
+const POSTER_STRIP_SHAPE_PX: f32 = 64.0;
+const POSTER_STRIP_SHAPE_BLEED_PX: f32 = 22.0;
+const POSTER_STRIP_SHAPE_ALPHA: f32 = 0.15;
+/// The critical strip's pastel fill and its dark ink, at the urgent hue
+/// (CI's bad-strip values): `readable(coral)` would wash out on the band.
+const POSTER_STRIP_FILL_L: f32 = 0.8;
+const POSTER_STRIP_CHROMA: f32 = 0.09;
+const POSTER_STRIP_INK_L: f32 = 0.27;
+/// Hover lift for a filled action: OKLCH lightness added to its own fill.
+const POSTER_HOVER_LIFT: f32 = 0.04;
+/// The no-icon fallback badge's pastel turn: one kind, one pastel.
+const POSTER_BADGE_TURN: u32 = 0;
 
 // Card height estimate (sizes the panel before layout).
 const EST_PAD_H: f32 = CARD_PAD_PX * 2.0;
@@ -391,7 +422,7 @@ pub fn notification_icon(n: &Notification, size_px: f32, palette: &MandaraPalett
 }
 
 /// How a card draws: the panel and sidebar list, or a popup toast.
-#[derive(Copy, Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct CardStyle {
     /// Body lines before it clamps.
     pub body_lines: usize,
@@ -405,16 +436,30 @@ pub struct CardStyle {
     pub hide_body: bool,
     /// Clicking the body invokes the sender's default action or opens its app.
     pub click_action: bool,
+    /// The poster popup layout (toasts only; lists keep the classic card).
+    pub poster: bool,
+    /// The configured mono family, for the poster's eyebrows (toasts only).
+    pub mono: SharedString,
 }
 
 impl CardStyle {
     /// The notification center and sidebar.
     pub fn list(cfg: &mandara_config::alerts::NotificationsConfig) -> Self {
-        Self { body_lines: BODY_LINES_COMPACT, scale: 1.0, show_actions: true, show_app_name: false, markup: cfg.markup, hide_body: false, click_action: true }
+        Self {
+            body_lines: BODY_LINES_COMPACT,
+            scale: 1.0,
+            show_actions: true,
+            show_app_name: false,
+            markup: cfg.markup,
+            hide_body: false,
+            click_action: true,
+            poster: false,
+            mono: SharedString::default(),
+        }
     }
 
-    /// Popup toasts.
-    pub fn toast(cfg: &mandara_config::alerts::NotificationsConfig) -> Self {
+    /// Popup toasts: the poster layout, with the shell's mono family.
+    pub fn toast(cfg: &mandara_config::alerts::NotificationsConfig, mono: SharedString) -> Self {
         Self {
             body_lines: if cfg.compact { BODY_LINES_TOAST_COMPACT } else { BODY_LINES_COMPACT },
             scale: cfg.scale.clamp(TOAST_SCALE.0, TOAST_SCALE.1),
@@ -423,6 +468,8 @@ impl CardStyle {
             markup: cfg.markup,
             hide_body: cfg.privacy,
             click_action: cfg.click_action,
+            poster: true,
+            mono,
         }
     }
 }
@@ -471,6 +518,9 @@ pub fn notification_card(n: &Notification, palette: &MandaraPalette, compact: bo
 
 /// One notification card drawn with `style` (toasts use their settings).
 pub fn notification_card_styled(n: &Notification, palette: &MandaraPalette, style: &CardStyle) -> AnyElement {
+    if style.poster {
+        return poster_card(n, palette, style);
+    }
     let id = n.id;
     let s = style.scale;
     let z = |v: f32| px(v * s);
@@ -626,6 +676,344 @@ pub fn notification_card_styled(n: &Notification, palette: &MandaraPalette, styl
                 cx.stop_propagation();
                 send(cx, NotificationCommand::Dismiss(id))
             })),
+        )
+        .into_any_element()
+}
+
+/// A bare filled shape painted into its box (the critical strip's flower).
+fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: mandara_theme::Color) -> Div {
+    div().relative().size(px(side)).flex_none().child(
+        canvas(
+            move |_, _, _| {},
+            move |b, _, window, _| {
+                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
+                    window.paint_path(path, fill.hsla());
+                }
+            },
+        )
+        .absolute()
+        .inset_0(),
+    )
+}
+
+/// The poster popup's app seat: the real app icon when there is one (identity
+/// is never replaced by a random shape); a shell glyph on its pastel arch
+/// badge when there is not.
+fn poster_icon(n: &Notification, size_px: f32, palette: &MandaraPalette) -> AnyElement {
+    let path = n.icon.strip_prefix("file://").unwrap_or(&n.icon);
+    match resolve_icon(path, &n.app_name) {
+        Some(p) => img(thumbnail_source(p))
+            .size(px(size_px))
+            .flex_none()
+            .rounded(px(crate::style::radius(size_px * ICON_RADIUS_FRAC)))
+            .object_fit(ObjectFit::Cover)
+            .into_any_element(),
+        None => {
+            let glyph = crate::icons::ICON_NAMES.iter().find(|name| **name == path).copied().unwrap_or("bell");
+            panel_fx::shape_badge(glyph, size_px, panel_fx::BADGE_APP, POSTER_BADGE_TURN, palette).into_any_element()
+        }
+    }
+}
+
+/// The popup as a poster: an eyebrow masthead over one emphasized title line,
+/// tonal containment, separated pill actions — and, for a critical
+/// notification only, the coral strip across the top. A toast gets one
+/// second of attention and a stack of four must never shout, so there is no
+/// giant word here; the strip is the one loud moment, reserved for critical.
+fn poster_card(n: &Notification, palette: &MandaraPalette, style: &CardStyle) -> AnyElement {
+    let id = n.id;
+    let s = style.scale;
+    let z = |v: f32| px(v * s);
+    let critical = n.urgency == Urgency::Critical;
+    let accent = readable(palette.primary, palette);
+    let coral_ink = readable(palette.urgent_coral, palette);
+    let strip_fill = mandara_theme::Color::oklch(POSTER_STRIP_FILL_L, POSTER_STRIP_CHROMA, palette.urgent_coral.hue());
+    let strip_ink = mandara_theme::Color::oklch(POSTER_STRIP_INK_L, POSTER_STRIP_CHROMA, palette.urgent_coral.hue());
+    let mut actions = div().row().flex_wrap().gap(z(ACTION_GAP_PX));
+    let reply = n.can_reply();
+    for (i, (key, label)) in n.actions.iter().filter(|(k, _)| k != "default" && k != mandara_services::notifications::INLINE_REPLY).take(MAX_ACTIONS).enumerate() {
+        let key = key.clone();
+        let action_id = ElementId::NamedChild(Arc::new(ElementId::from(("act", id))), SharedString::from(i.to_string()));
+        // The one filled button per toast is a critical toast's first action
+        // (dark coral); every other pill stays tonal in its own ink.
+        let (fill, hover, ink) = if critical && i == 0 {
+            (palette.urgent_coral, palette.urgent_coral.lighten(POSTER_HOVER_LIFT), coral_ink)
+        } else if critical {
+            (palette.urgent_coral.with_alpha(ACTION_FILL_ALPHA), palette.urgent_coral.with_alpha(ACTION_HOVER_ALPHA), coral_ink)
+        } else {
+            (accent.with_alpha(ACTION_FILL_ALPHA), accent.with_alpha(ACTION_HOVER_ALPHA), accent)
+        };
+        let el = div().id(action_id.clone()).px(z(ACTION_PAD_X_PX)).h(z(POSTER_ACTION_H_PX));
+        let button_ink = crate::components::buttons::Ink { bg: Some(fill), hover, outline: None };
+        let el = crate::components::buttons::designed(el, action_id, f32::from(z(POSTER_ACTION_H_PX)), false, button_ink, Some(palette), |el| el.rounded_full());
+        actions = actions.child(
+            el.flex()
+                .items_center()
+                .cursor_pointer()
+                .text_color(ink.hsla())
+                .text_size(z(ACTION_TEXT_PX))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(label.clone())
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    send(cx, NotificationCommand::Invoke { id, action: key.clone() })
+                }),
+        );
+    }
+    if reply {
+        // Inline replies are typed in the notification center; the poster
+        // keeps Reply outlined, as the classic card does.
+        let reply_id = ElementId::from(("reply", id));
+        let outline_ink = if critical { coral_ink } else { accent };
+        let ink = crate::components::buttons::Ink {
+            bg: None,
+            hover: (if critical { palette.urgent_coral } else { accent }).with_alpha(ACTION_FILL_ALPHA),
+            outline: Some(outline_ink.with_alpha(ACTION_HOVER_ALPHA)),
+        };
+        let el = div().id(reply_id.clone()).px(z(ACTION_PAD_X_PX)).h(z(POSTER_ACTION_H_PX));
+        let el = crate::components::buttons::designed(el, reply_id, f32::from(z(POSTER_ACTION_H_PX)), false, ink, Some(palette), |el| el.rounded_full());
+        actions = actions.child(
+            el.flex()
+                .items_center()
+                .gap(z(TITLE_GAP_PX / 2.0))
+                .cursor_pointer()
+                .text_color(outline_ink.hsla())
+                .text_size(z(ACTION_TEXT_PX))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(t("Reply"))
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    begin_reply(id, cx);
+                }),
+        );
+    }
+    let has_actions = style.show_actions && (reply || n.actions.iter().any(|(k, _)| k != "default"));
+    let can_open = style.click_action && activation::available(n);
+    let target = activation::Source::from(n);
+    let show_body = !n.body.is_empty() && !style.hide_body;
+    let mono = style.mono.clone();
+    let eyebrow_ago = ago(n.timestamp);
+    panel_fx::glass_card(palette)
+        .rounded(z(POSTER_RADIUS_PX))
+        .id(("notification", id))
+        .relative()
+        .flex()
+        .flex_col()
+        .when(can_open, |el| el.cursor_pointer())
+        .on_click(move |_, _, cx| {
+            if can_open {
+                activation::open(target.clone(), cx);
+            }
+        })
+        .when(critical, |el| {
+            el.child(
+                div()
+                    .relative()
+                    .overflow_hidden()
+                    .bg(strip_fill.hsla())
+                    .px(z(POSTER_STRIP_PAD_X_PX))
+                    .py(z(POSTER_STRIP_PAD_Y_PX))
+                    .row()
+                    .items_center()
+                    .justify_between()
+                    .gap(z(TITLE_GAP_PX))
+                    .child(
+                        shape_div(
+                            mandara_core::shape::Shape::Flower { petals: 8, depth: 0.35 },
+                            POSTER_STRIP_SHAPE_PX * s,
+                            strip_ink.with_alpha(POSTER_STRIP_SHAPE_ALPHA),
+                        )
+                        .absolute()
+                        .right(z(-POSTER_STRIP_SHAPE_BLEED_PX))
+                        .top(z(-POSTER_STRIP_SHAPE_BLEED_PX)),
+                    )
+                    .child(
+                        div()
+                            .row()
+                            .items_center()
+                            .gap(z(TITLE_GAP_PX / 2.0))
+                            .child(icon("alert", SMALL_ICON_PX * s, strip_ink))
+                            .child(
+                                div()
+                                    .font_family(style.mono.clone())
+                                    .text_size(z(text::CAPTION))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(strip_ink.hsla())
+                                    .child(t("Critical · needs attention").to_uppercase()),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .font_family(mono.clone())
+                            .font_features(tabular_nums())
+                            .text_size(z(text::CAPTION))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(strip_ink.hsla())
+                            .child(ltr_isolate(&eyebrow_ago)),
+                    ),
+            )
+        })
+        .child(
+            div()
+                .p(z(POSTER_PAD_PX))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .row()
+                        .items_start()
+                        .gap(z(CARD_GAP_PX))
+                        .child(poster_icon(n, POSTER_ICON_PX * s, palette))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .flex()
+                                .flex_col()
+                                .when(style.show_app_name && !n.app_name.is_empty(), |el| {
+                                    el.child(
+                                        div()
+                                            .pt(z(POSTER_STRIP_PAD_Y_PX))
+                                            .truncate()
+                                            .font_family(style.mono.clone())
+                                            .text_size(z(text::CAPTION))
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(palette.on_surface_variant.hsla())
+                                            .child(n.app_name.to_uppercase()),
+                                    )
+                                }),
+                        )
+                        .when(!critical, |el| {
+                            el.child(
+                                div()
+                                    .flex_none()
+                                    .pt(z(POSTER_STRIP_PAD_Y_PX))
+                                    .font_family(style.mono.clone())
+                                    .font_features(tabular_nums())
+                                    .text_size(z(text::LABEL))
+                                    .text_color(palette.on_surface_variant.hsla())
+                                    .child(ltr_isolate(&ago(n.timestamp))),
+                            )
+                        })
+                        .child(icon_button(
+                            ("dismiss", id),
+                            "close",
+                            POSTER_DISMISS_PX * s,
+                            palette.on_surface_variant,
+                            Some(palette.surface_container_high),
+                            move |_, cx| {
+                                cx.stop_propagation();
+                                send(cx, NotificationCommand::Dismiss(id));
+                            },
+                        )),
+                )
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(z(TITLE_GAP_PX))
+                        .mt(z(TITLE_GAP_PX))
+                        .when(!n.read, |el| el.child(div().size(z(UNREAD_DOT_PX)).flex_none().rounded_full().bg(accent.hsla())))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .truncate()
+                                .font_weight(FontWeight::BOLD)
+                                .text_size(z(POSTER_TITLE_PX))
+                                .text_color(palette.on_surface.hsla())
+                                .child(n.summary.clone()),
+                        )
+                        .when(n.repeats > 0, |el| {
+                            el.child(
+                                div()
+                                    .flex_none()
+                                    .px(z(COUNT_PAD_X_PX))
+                                    .rounded_full()
+                                    .bg(palette.on_surface.with_alpha(COUNT_FILL_ALPHA).hsla())
+                                    .text_size(z(COUNT_TEXT_PX))
+                                    .font_features(tabular_nums())
+                                    .child(ltr_isolate(&format!("×{}", n.repeats + 1))),
+                            )
+                        }),
+                )
+                .when(show_body, |el| {
+                    el.child(
+                        div()
+                            .mt(z(TEXT_GAP_PX))
+                            .text_size(z(text::BODY))
+                            .line_height(z(POSTER_BODY_LINE_PX))
+                            .text_color(palette.on_surface_variant.hsla())
+                            .line_clamp(style.body_lines)
+                            .child(body_text(n, accent, style.markup)),
+                    )
+                })
+                .when(style.hide_body && !n.body.is_empty(), |el| {
+                    el.child(
+                        div()
+                            .row()
+                            .items_center()
+                            .gap(z(TITLE_GAP_PX / 2.0))
+                            .mt(z(TEXT_GAP_PX))
+                            .child(icon("lock", SMALL_ICON_PX * s, palette.on_surface_variant))
+                            .child(
+                                div()
+                                    .text_size(z(text::BODY_S))
+                                    .text_color(palette.on_surface_variant.hsla())
+                                    .child(t("Body hidden")),
+                            ),
+                    )
+                })
+                .when_some(n.progress, |el, pct| {
+                    let v = f32::from(pct) / PERCENT;
+                    let design = crate::style::progress_design();
+                    let bar_fill = if critical { coral_ink } else { accent };
+                    let bar: AnyElement = if design != crate::components::ProgressDesign::Classic {
+                        div()
+                            .child(crate::components::progress::bar_flow(
+                                ("notif-progress", n.id as usize),
+                                v,
+                                f32::from(z(POSTER_PROGRESS_H_PX)),
+                                bar_fill,
+                                bar_fill,
+                                palette.on_surface.with_alpha(COUNT_FILL_ALPHA),
+                                design,
+                                true,
+                            ))
+                            .into_any_element()
+                    } else {
+                        div()
+                            .h(z(POSTER_PROGRESS_H_PX))
+                            .rounded_full()
+                            .bg(palette.on_surface.with_alpha(COUNT_FILL_ALPHA).hsla())
+                            .child(div().h_full().w(gpui::relative(v)).rounded_full().bg(bar_fill.hsla()))
+                            .into_any_element()
+                    };
+                    el.child(
+                        div()
+                            .mt(z(TEXT_GAP_PX))
+                            .flex()
+                            .flex_col()
+                            .gap(z(TEXT_GAP_PX))
+                            .child(
+                                div()
+                                    .flex()
+                                    .justify_end()
+                                    .child(
+                                        div()
+                                            .font_family(style.mono.clone())
+                                            .font_features(tabular_nums())
+                                            .text_size(z(text::LABEL))
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(bar_fill.hsla())
+                                            .child(ltr_isolate(&format!("{}%", pct))),
+                                    ),
+                            )
+                            .child(div().w_full().child(bar)),
+                    )
+                })
+                .when(has_actions, |el| el.child(div().pt(z(ACTIONS_TOP_PX)).child(actions))),
         )
         .into_any_element()
 }
@@ -1311,6 +1699,15 @@ mod tests {
             assert!(rule_for(e, "app").is_some(), "{e}");
         }
         assert!(rule_for("mute", "x").unwrap().block);
+    }
+
+    #[test]
+    fn toast_style_is_the_poster_and_lists_are_not() {
+        let cfg = mandara_config::alerts::NotificationsConfig::default();
+        let toast = CardStyle::toast(&cfg, SharedString::from("JetBrains Mono"));
+        assert!(toast.poster, "popups draw the poster card");
+        assert_eq!(toast.mono.as_ref(), "JetBrains Mono");
+        assert!(!CardStyle::list(&cfg).poster, "the center and sidebar keep the classic card");
     }
 
     #[test]
