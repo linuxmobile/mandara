@@ -39,6 +39,7 @@
 1 = first
 1 = top (default: bottom)
 1 app
+1 app is playing sound
 1 day
 1 plugin
 1 plugin folder checked
@@ -909,6 +910,7 @@ Bluetooth isn't available
 Bluetooth needs the shell
 Bluetooth off
 Bluetooth on
+Bluetooth · {codec}
 Blur
 Blur behind panels
 Blur brightness
@@ -2299,7 +2301,6 @@ Every monitor
 Every on-screen display kind and whether it is on
 Every opening shows the first tab instead of the one you used last
 Every output and app is silent
-Every output and app is silent; your own mutes are kept
 Every page of Studio, by group
 Every shortcut: chord, keys, action, description, group and source file (JSON)
 Every system package Mandara needs is already part of this system.
@@ -4049,6 +4050,7 @@ Microphone
 Microphone in use
 Microphone mute
 Microphone released
+Microphone · {name}
 Microphone: {apps}
 Middle
 Middle click
@@ -4402,6 +4404,7 @@ No apps in the tray
 No apps match “{query}”
 No articles yet
 No audio server
+No audio server is running
 No bar, just rows of connected tiles under the top edge
 No bar, only islands: rows of connected tiles floating under the top edge, a ring clock, music and a calendar.
 No battery
@@ -5033,6 +5036,8 @@ Output
 Output / input volume and mute
 Output and input devices with your names; the default is marked, hidden ones too
 Output device
+Output is muted
+Output level
 Output volume and mute
 Output, input, per-app volume and media
 Outputs
@@ -6174,6 +6179,7 @@ Scroll method
 Scroll on empty bar space
 Scroll right
 Scroll speed
+Scroll the bar icon for volume · Right-click mutes
 Scroll up
 Scroller
 Scroller column width
@@ -8632,6 +8638,7 @@ Your own config also sets {outputs}; your line may win over the drop-in
 Your own cursors
 Your own icon sets
 Your own mix of designs. A preset sets every component below at once; corner size, shadows, panel edges and the slider handle stay yours
+Your own mutes are kept
 Your own plugins while you build them: enabled automatically and reloaded on every change.
 Your package manager couldn't fit this package with what is already installed.
 Your picture is ~/.face or your account picture.
@@ -9267,9 +9274,11 @@ your default
 {cores} cores · {running} running
 {corner}: {what}. Catchers leave a gap there.
 {count} NEARBY
+{count} OUTPUTS
 {count} answering slowly
 {count} apps
 {count} apps crashed
+{count} apps playing sound
 {count} areas
 {count} available commands
 {count} changed

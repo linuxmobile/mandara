@@ -1246,26 +1246,39 @@ impl SpectrumTap {
 /// Spectrum bars: perceptual curve on levels, minimum bar height / width,
 /// and the alpha range from quiet to loud.
 const SPECTRUM_GAMMA: f32 = 0.85;
-const SPECTRUM_MIN_H_PX: f32 = 3.0;
-const SPECTRUM_MIN_W_PX: f32 = 2.0;
+const SPECTRUM_MIN_H_PX: f32 = 4.0;
+const SPECTRUM_MIN_W_PX: f32 = 3.0;
 const SPECTRUM_ALPHA: (f32, f32) = (0.55, 0.45);
+/// A peak cap: its height, and how far a peak must stand above its bar to
+/// draw (levels, after the curve).
+const SPECTRUM_PEAK_H_PX: f32 = 3.0;
+const SPECTRUM_PEAK_GAP: f32 = 0.04;
+/// Resting bars (silence): a quiet tonal tick row, visible as a baseline
+/// on a tonal card without pretending to move.
+const SPECTRUM_REST_ALPHA: f32 = 0.35;
 
-/// The audio visualizer: one mirrored, rounded bar per band, tinted along
-/// `from → to`. `bands` are live levels `0..=1`; an empty slice draws the
-/// resting baseline (silence / paused / no capture) — never fake motion.
-pub fn spectrum_bars(bands: &[f32], from: Color, to: Color, palette: &MandaraPalette, height: f32, gap: f32) -> Div {
+/// The audio visualizer: one bottom-aligned rounded bar per band, tinted
+/// from `from` to `to` by its own level (louder reads hotter), with a peak
+/// cap held above each bar when `peaks` is given. `bands` are live levels
+/// `0..=1`; an empty slice draws the resting baseline (silence / paused /
+/// no capture) — never fake motion.
+pub fn spectrum_bars(bands: &[f32], peaks: Option<&[f32]>, from: Color, to: Color, palette: &MandaraPalette, height: f32, gap: f32) -> Div {
     let n = if bands.is_empty() { mandara_services::spectrum::BANDS } else { bands.len() };
-    let rest = wash(WASH_IDLE_BAR, palette);
-    div().h(px(height)).w_full().flex().items_center().gap(px(gap)).children((0..n).map(move |i| {
-        let x = i as f32 / (n - 1).max(1) as f32;
-        let (h, c) = match bands.get(i) {
+    let rest = palette.on_surface_variant.with_alpha(SPECTRUM_REST_ALPHA);
+    div().h(px(height)).w_full().flex().items_end().gap(px(gap)).children((0..n).map(move |i| {
+        let (h, c, peak_h) = match bands.get(i) {
             Some(v) => {
                 let v = v.clamp(0.0, 1.0).powf(SPECTRUM_GAMMA);
-                ((v * height).max(SPECTRUM_MIN_H_PX), from.mix(to, x).with_alpha(SPECTRUM_ALPHA.0 + SPECTRUM_ALPHA.1 * v))
+                let peak_h = peaks.and_then(|p| p.get(i)).map(|p| p.clamp(0.0, 1.0).powf(SPECTRUM_GAMMA)).filter(|p| *p > v + SPECTRUM_PEAK_GAP).map(|p| (p * height).max(SPECTRUM_MIN_H_PX));
+                ((v * height).max(SPECTRUM_MIN_H_PX), from.mix(to, v).with_alpha(SPECTRUM_ALPHA.0 + SPECTRUM_ALPHA.1 * v), peak_h)
             }
-            None => (SPECTRUM_MIN_H_PX, rest),
+            None => (SPECTRUM_MIN_H_PX, rest, None),
         };
-        div().flex_1().min_w(px(SPECTRUM_MIN_W_PX)).h(px(h)).rounded_full().bg(c.hsla())
+        let mut col = div().flex_1().min_w(px(SPECTRUM_MIN_W_PX)).h_full().relative();
+        if let Some(ph) = peak_h {
+            col = col.child(div().absolute().left_0().right_0().bottom(px((ph - SPECTRUM_PEAK_H_PX).max(0.0))).h(px(SPECTRUM_PEAK_H_PX)).rounded_full().bg(c.hsla()));
+        }
+        col.child(div().absolute().left_0().right_0().bottom(px(0.0)).h(px(h)).rounded_full().bg(c.hsla()))
     }))
 }
 

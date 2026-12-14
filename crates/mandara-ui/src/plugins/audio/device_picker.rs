@@ -17,27 +17,24 @@ use super::apps::Snapshot;
 use crate::bidi::Bidi as _;
 use crate::kit::{text, tokens};
 
-/// Device rows: Material Expressive's comfortable list row, in the compact
-/// sidebar too.
-const ROW_H: f32 = 44.0;
+/// Device rows: separated pill rows, in the panel and the compact sidebar
+/// alike. The selected row is the one filled primary row (corners morphed
+/// from the pill), its check and DEFAULT word at the right.
+const ROW_H: f32 = 48.0;
+const ROW_RADIUS_PX: f32 = 20.0;
+const ROW_TEXT_PX: f32 = text::BODY + 0.5;
 /// Keep long device lists inside the panel; the rest remain scrollable.
 const VISIBLE_ROWS: usize = 4;
 /// One wrapped service error, with room for a retry below the device name.
 const ERROR_H: f32 = 40.0;
-/// Selection and hover use the same low tonal fill as other audio controls.
-const SELECTED_ALPHA: f32 = 0.14;
-const HOVER_ALPHA: f32 = 0.07;
-/// Keep the selected fill's text contrast; underlining marks keyboard focus.
-const FOCUS_ALPHA: f32 = SELECTED_ALPHA;
-/// The device trigger: a tonal pill the height of a chip.
-const TRIGGER_H: f32 = 28.0;
-/// The expanded list's tonal block: its radius, side padding and the gap
-/// between its rows.
-const LIST_RADIUS: f32 = 16.0;
-const LIST_PAD_X: f32 = 4.0;
-const ROW_GAP: f32 = 2.0;
+/// Keyboard focus tints the row under the underline.
+const FOCUS_ALPHA: f32 = 0.14;
+/// The device trigger: a full pill button naming the current device.
+const TRIGGER_H: f32 = 40.0;
+/// Gap between the separated device rows.
+const ROW_GAP: f32 = tokens::SM;
 /// Picker arrows stay smaller than the device label.
-const ICON_PX: f32 = 14.0;
+const ICON_PX: f32 = 15.0;
 /// Rotate the bundled horizontal chevron for the two disclosure states.
 const DISCLOSURE_ICON: &str = "chevron-right";
 
@@ -192,7 +189,7 @@ pub(super) fn controls(
             .flex_1()
             .min_w_0()
             .h(px(TRIGGER_H))
-            .px(px(tokens::SM))
+            .px(px(tokens::MD))
             .rounded_full()
             .bg(p.surface_container_high.hsla())
             .row()
@@ -200,6 +197,8 @@ pub(super) fn controls(
             .gap(px(tokens::XS))
             .cursor_pointer()
             .focus(|style| style.bg(p.primary.with_alpha(FOCUS_ALPHA).hsla()).underline())
+            .text_size(px(ROW_TEXT_PX))
+            .font_weight(FontWeight::SEMIBOLD)
             .text_color(p.on_surface.hsla())
             .child(div().flex_1().min_w_0().truncate().child(current))
             .child(div().flex_none().child(crate::components::motion::chevron(
@@ -239,9 +238,6 @@ pub(super) fn controls(
         .flex()
         .flex_col()
         .gap(px(ROW_GAP))
-        .px(px(LIST_PAD_X))
-        .rounded(px(crate::style::radius(LIST_RADIUS)))
-        .bg(p.surface_container_high.hsla())
         .overflow_y_scroll();
     for device in visible(kind.list(snapshot), &config.audio) {
         let label = config
@@ -251,8 +247,8 @@ pub(super) fn controls(
         let click_name = device.name.clone();
         let (click, keys) = (state.clone(), state.clone());
         let active = device.is_default;
-        let tint = if active { p.primary } else { p.on_surface_variant };
-        let hover = p.on_surface.with_alpha(HOVER_ALPHA).hsla();
+        let ink = if active { p.on_primary } else { p.on_surface };
+        let hover_fill = if active { p.primary } else { p.surface_container };
         rows = rows.child(
             div()
                 .id(SharedString::from(format!("{id}-{}", device.name)))
@@ -263,24 +259,22 @@ pub(super) fn controls(
                 .tab_index(0)
                 .h(px(ROW_H))
                 .flex_none()
-                .px(px(tokens::SM))
-                .rounded_full()
+                .px(px(tokens::MD))
+                .rounded(px(crate::style::radius(if active { ROW_RADIUS_PX } else { ROW_H / 2.0 })))
                 .row()
                 .items_center()
                 .gap(px(tokens::SM))
                 .cursor_pointer()
-                .when(active, |row| {
-                    row.bg(p.primary.with_alpha(SELECTED_ALPHA).hsla())
-                })
-                .hover(move |style| style.bg(hover))
+                .bg((if active { p.primary } else { p.surface_container_low }).hsla())
+                .hover(move |style| style.bg(hover_fill.hsla()))
                 .focus(|style| style.bg(p.primary.with_alpha(FOCUS_ALPHA).hsla()).underline())
                 .when(busy, |row| row.opacity(super::UNAVAILABLE_OPACITY))
-                .text_color(if active { p.on_surface.hsla() } else { p.on_surface_variant.hsla() })
-                .text_size(px(text::BODY_S))
+                .text_color(ink.hsla())
+                .text_size(px(ROW_TEXT_PX))
                 .font_weight(if active {
-                    FontWeight::MEDIUM
+                    FontWeight::SEMIBOLD
                 } else {
-                    FontWeight::NORMAL
+                    FontWeight::MEDIUM
                 })
                 .child(crate::icons::icon(
                     if active {
@@ -291,9 +285,19 @@ pub(super) fn controls(
                         "mic"
                     },
                     ICON_PX,
-                    tint,
+                    if active { p.on_primary } else { p.on_surface_variant },
                 ))
                 .child(div().flex_1().min_w_0().truncate().child(label))
+                .when(active, |row| {
+                    row.child(
+                        div()
+                            .flex_none()
+                            .opacity(0.62)
+                            .text_size(px(text::LABEL))
+                            .font_weight(FontWeight::BOLD)
+                            .child(t("Default").to_uppercase()),
+                    )
+                })
                 .on_click(move |_, _, cx| select(&click, kind, click_name.clone(), cx))
                 .on_key_down(move |event, window, cx| {
                     if event.keystroke.key == "escape" {
@@ -312,7 +316,9 @@ pub(super) fn controls(
                 .row()
                 .items_center()
                 .gap(px(tokens::SM))
-                .px(px(tokens::SM))
+                .px(px(tokens::MD))
+                .rounded_full()
+                .bg(p.surface_container_low.hsla())
                 .text_size(px(text::BODY_S))
                 .text_color(p.on_surface_variant.hsla())
                 .child(crate::icons::icon(
@@ -330,12 +336,12 @@ pub(super) fn controls(
                 }),
         );
     }
-    let height = list_h + tokens::SM + if error.is_some() { ERROR_H } else { 0.0 };
+    let height = list_h + if error.is_some() { tokens::SM + ERROR_H } else { 0.0 };
     let list = div()
-        .pt(px(tokens::SM))
         .flex_none()
         .flex()
         .flex_col()
+        .gap(px(tokens::SM))
         .child(rows)
         .when_some(error, |list, error| {
             list.child(
@@ -488,12 +494,11 @@ mod tests {
         for theme in mandara_theme::catalog::builtin() {
             for dark in [false, true] {
                 let palette = theme.palette(dark);
-                for surface in [palette.surface_base, palette.surface_container, palette.surface_container_low] {
-                    for alpha in [SELECTED_ALPHA, FOCUS_ALPHA] {
-                        let background = palette.primary.with_alpha(alpha).over(surface);
-                        assert!(palette.on_surface.contrast_ratio(background) >= 4.5, "{} {dark} {alpha}", theme.id);
-                    }
-                }
+                // The selected row is filled primary with on-primary ink.
+                assert!(palette.on_primary.contrast_ratio(palette.primary) >= 4.5, "{} {dark} selected", theme.id);
+                // A focused row tints the primary over its resting surface.
+                let background = palette.primary.with_alpha(FOCUS_ALPHA).over(palette.surface_container_low);
+                assert!(palette.on_surface.contrast_ratio(background) >= 4.5, "{} {dark} focus", theme.id);
             }
         }
     }

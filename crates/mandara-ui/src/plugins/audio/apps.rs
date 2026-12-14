@@ -345,8 +345,8 @@ const SLIDER_H: f32 = 40.0;
 /// The slider alone (the sidebar's app rows draw it without a head).
 pub(super) const ROW_SLIDER_H: f32 = SLIDER_H;
 pub(super) const ROW_H: f32 = ROW_PAD * 2.0 + ROW_HEAD_H + ROW_SLIDER_GAP + SLIDER_H;
-/// Radius of an app's tonal block inside the Apps card.
-const ROW_RADIUS: f32 = 16.0;
+/// Radius of an app's separated tonal block.
+const ROW_RADIUS: f32 = 20.0;
 /// The seat behind an app's icon at the start of its row.
 const APP_SEAT_PX: f32 = 32.0;
 const APP_SEAT_RADIUS: f32 = 10.0;
@@ -578,8 +578,9 @@ pub(super) fn panel_row(g: &AppGroup, rc: &RowCx<'_>, cx: &App) -> AnyElement {
     let (volume, muted) = (shown_volume(g, rc), rc.tap.borrow().muted(g));
     let subtitle = subtitle(g, rc, cx);
     let output = output_button(g, rc);
-    tonal_card(p.surface_container, ROW_RADIUS, p)
-        .h(px(ROW_H))
+    // No fixed height: the card sizes to its content (head, slider), so
+    // the presence wrapper's accounted height always matches.
+    tonal_card(p.surface_container_low, ROW_RADIUS, p)
         .p(px(ROW_PAD))
         .flex()
         .flex_col()
