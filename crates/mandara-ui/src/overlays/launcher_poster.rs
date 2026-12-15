@@ -39,9 +39,15 @@ use crate::plugins::panel_fx::{BADGE_APP, BadgeFit, TURN_CPU, pastel, shape_badg
 const POSTER_PAD: f32 = 18.0;
 /// Air between the poster's blocks.
 const BLOCK_GAP: f32 = tokens::MD;
+/// Base text size the whole poster scales from (before the typography scale).
+const ROOT_TEXT_PX: f32 = 13.0;
 /// The header row: its badge plus the two title lines.
 const HEADER_H: f32 = 30.0;
 const HEADER_BADGE_PX: f32 = 28.0;
+/// The header gear button's square side (the settings entry point).
+const SETTINGS_BUTTON_PX: f32 = 30.0;
+/// The scope line under the header's eyebrow.
+const SCOPE_TEXT_PX: f32 = 12.5;
 /// The hero field's height and horizontal padding.
 const HERO_H: f32 = 64.0;
 const HERO_PAD_X: f32 = 20.0;
@@ -52,12 +58,22 @@ const HERO_MIN_PX: f32 = 16.0;
 /// The hero figure at the field's right end (arrow + count).
 const HERO_FIG_PX: f32 = 26.0;
 const HERO_ARROW_PX: f32 = 22.0;
+const HERO_FIG_GAP: f32 = 8.0;
+/// The routing-prefix token pill inside the hero field.
+const TOKEN_H: f32 = 30.0;
+const TOKEN_PAD_X: f32 = 12.0;
+const TOKEN_GAP: f32 = 6.0;
+const TOKEN_TEXT_PX: f32 = 13.0;
 /// Unbounded's average glyph advance as a share of its size, for fitting
 /// the hero word to the field (the CI giant word's own measure).
 const HERO_CHAR_W: f32 = 0.86;
 /// The eyebrow-size labels (header, strip, groups) and the sub-row.
 const EYEBROW_PX: f32 = 11.0;
+/// The smaller secondary text (badges, the hero count figure, prefix
+/// pills and the footer hints).
+const MICRO_TEXT_PX: f32 = 10.5;
 const SUBROW_H: f32 = 16.0;
+const SUBROW_TEXT_PX: f32 = 12.0;
 const TICK_W_PX: f32 = 26.0;
 const TICK_H_PX: f32 = 5.0;
 /// Prefix pills while the field is empty: one row of height, two reserved
@@ -65,6 +81,8 @@ const TICK_H_PX: f32 = 5.0;
 const PREFIX_PILL_H: f32 = 26.0;
 const PREFIX_GAP: f32 = 6.0;
 const PREFIX_ROWS: f32 = 2.0;
+const PREFIX_PILL_PAD_X: f32 = 10.0;
+const PREFIX_PILL_INNER_GAP: f32 = 5.0;
 /// The primary strip: Fetch's band, radius and padding.
 const STRIP_RADIUS_PX: f32 = 17.0;
 const STRIP_PAD_PX: f32 = 14.0;
@@ -79,6 +97,8 @@ const STRIP_BIG_SMALL_PX: f32 = 26.0;
 /// (then ellipsizes inside the column, never over the figure).
 const STRIP_BIG_MIN_PX: f32 = 14.0;
 const STRIP_BIG_ROW_H: f32 = 46.0;
+/// The strip side label's width cap, so it cannot crowd the eyebrow opposite.
+const STRIP_SIDE_LABEL_MAX_W: f32 = 150.0;
 
 /// The width reserved for the ↘ beside the big word (at the word's own
 /// size, one gap after it): it points at the footer verb.
@@ -100,17 +120,27 @@ const PILL_LEAD_PX: f32 = 34.0;
 const PILL_LEAD_COMPACT_PX: f32 = 26.0;
 /// The selected pill's corners morph in from the full pill (Session's).
 const PILL_SELECTED_RADIUS_PX: f32 = 20.0;
+/// Pill horizontal padding and its trailing kind badge.
+const PILL_PAD_X: f32 = 14.0;
+const PILL_BADGE_PAD_X: f32 = 8.0;
+const PILL_BADGE_H: f32 = 20.0;
 /// Group headings between pill sections.
 const GROUP_HEAD_H: f32 = 18.0;
+const GROUP_HEAD_PAD_BOTTOM: f32 = 4.0;
 const SECTION_GAP: f32 = 12.0;
 /// The no-results block (badge + one hint).
 const EMPTY_H: f32 = 96.0;
+/// The no-results hint's text size.
+const EMPTY_HINT_TEXT_PX: f32 = 13.0;
 /// The footer: hint lines and the one filled verb button.
 const FOOTER_H: f32 = 38.0;
+const FOOTER_HINT_LINE_H: f32 = 15.0;
+const FOOTER_VERB_PAD_X: f32 = 16.0;
 /// Grid tiles: icon-first means no card — the tile is its icon seat (the
 /// icon plus room for the selected halo to bloom past it), the name under.
 const TILE_PAD_TOP: f32 = 10.0;
 const TILE_NAME_GAP: f32 = 10.0;
+const TILE_NAME_PAD_X: f32 = 6.0;
 const TILE_NAME_LINE_H: f32 = 16.0;
 const TILE_NAME_LINES: usize = 2;
 const TILE_PAD_BOTTOM: f32 = 8.0;
@@ -459,7 +489,7 @@ impl LauncherView {
             .id(("poster-row", i))
             .h(px(pill_h))
             .flex_none()
-            .px(px(14.0))
+            .px(px(PILL_PAD_X))
             .rounded_full()
             .flex()
             .items_center()
@@ -482,13 +512,13 @@ impl LauncherView {
                 el.child(
                     div()
                         .flex_none()
-                        .px(px(8.0))
-                        .h(px(20.0))
+                        .px(px(PILL_BADGE_PAD_X))
+                        .h(px(PILL_BADGE_H))
                         .rounded_full()
                         .flex()
                         .items_center()
                         .bg(if selected { fg.with_alpha(0.18).hsla() } else { palette.on_surface.with_alpha(0.06).hsla() })
-                        .text_size(px(10.5))
+                        .text_size(px(MICRO_TEXT_PX))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(if selected { fg.hsla() } else { palette.on_surface_variant.hsla() })
                         .child(b.to_uppercase()),
@@ -563,7 +593,7 @@ impl LauncherView {
                             div()
                                 .mt(px(TILE_NAME_GAP))
                                 .w_full()
-                                .px(px(6.0))
+                                .px(px(TILE_NAME_PAD_X))
                                 .text_center()
                                 .line_clamp(TILE_NAME_LINES)
                                 .text_ellipsis()
@@ -644,7 +674,7 @@ impl LauncherView {
                     .child(
                         div()
                             .min_w(px(0.0))
-                            .max_w(px(150.0))
+                            .max_w(px(STRIP_SIDE_LABEL_MAX_W))
                             .truncate()
                             .font_family(mono.clone())
                             .text_size(px(EYEBROW_PX))
@@ -855,12 +885,12 @@ impl LauncherView {
                     .flex()
                     .flex_col()
                     .child(div().font_family(f.mono.clone()).text_size(px(EYEBROW_PX)).font_weight(FontWeight::BOLD).text_color(palette.on_surface_variant.hsla()).child(t("Launcher").to_uppercase()))
-                    .child(div().truncate().text_size(px(12.5)).text_color(palette.on_surface_variant.hsla()).child(poster_scope(&self.query, &self.ctx.providers, self.agent_enabled))),
+                    .child(div().truncate().text_size(px(SCOPE_TEXT_PX)).text_color(palette.on_surface_variant.hsla()).child(poster_scope(&self.query, &self.ctx.providers, self.agent_enabled))),
             )
             .child(
                 div()
                     .id("poster-settings")
-                    .size(px(30.0))
+                    .size(px(SETTINGS_BUTTON_PX))
                     .flex_none()
                     .rounded_full()
                     .flex()
@@ -895,16 +925,16 @@ impl LauncherView {
         let bad = !empty_query && n == 0;
         let token_el = (!prefix.is_empty()).then(|| {
             div()
-                .h(px(30.0))
-                .px(px(12.0))
+                .h(px(TOKEN_H))
+                .px(px(TOKEN_PAD_X))
                 .flex_none()
                 .rounded_full()
                 .flex()
                 .items_center()
-                .gap(px(6.0))
+                .gap(px(TOKEN_GAP))
                 .bg(palette.primary.hsla())
                 .text_color(palette.on_primary.hsla())
-                .text_size(px(13.0))
+                .text_size(px(TOKEN_TEXT_PX))
                 .font_weight(FontWeight::BOLD)
                 .font_family(f.mono.clone())
                 .child(prefix.clone())
@@ -913,7 +943,7 @@ impl LauncherView {
             div()
                 .flex_none()
                 .font_family(f.mono.clone())
-                .text_size(px(10.5))
+                .text_size(px(MICRO_TEXT_PX))
                 .font_weight(FontWeight::BOLD)
                 .text_color(palette.on_surface_variant.hsla())
                 .child(tf("{count} apps", &[("count", &self.ctx.catalog.apps.len().to_string())]).to_uppercase())
@@ -923,7 +953,7 @@ impl LauncherView {
                 .flex_none()
                 .flex()
                 .items_baseline()
-                .gap(px(8.0))
+                .gap(px(HERO_FIG_GAP))
                 .font_family(UNBOUNDED)
                 .font_weight(FontWeight::BLACK)
                 .font_features(tabular_nums())
@@ -978,7 +1008,7 @@ impl LauncherView {
             .items_center()
             .gap(px(tokens::SM))
             .child(div().w(px(TICK_W_PX)).h(px(TICK_H_PX)).flex_none().rounded_full().bg(if bad { palette.urgent_coral.hsla() } else { palette.primary.hsla() }))
-            .child(div().min_w(px(0.0)).truncate().text_size(px(12.0)).text_color(palette.on_surface_variant.hsla()).child(sub_text));
+            .child(div().min_w(px(0.0)).truncate().text_size(px(SUBROW_TEXT_PX)).text_color(palette.on_surface_variant.hsla()).child(sub_text));
 
         // Prefix pills (empty list browse only; the grid's chips take the row).
         let prefixes_el = show_prefixes.then(|| {
@@ -1013,16 +1043,16 @@ impl LauncherView {
                     div()
                         .id(SharedString::from(format!("poster-prefix-{prefix}")))
                         .h(px(PREFIX_PILL_H))
-                        .px(px(10.0))
+                        .px(px(PREFIX_PILL_PAD_X))
                         .flex_none()
                         .rounded_full()
                         .flex()
                         .items_center()
-                        .gap(px(5.0))
+                        .gap(px(PREFIX_PILL_INNER_GAP))
                         .cursor_pointer()
                         .bg(palette.surface_container_high.with_alpha(0.55).hsla())
                         .font_family(f.mono.clone())
-                        .text_size(px(10.5))
+                        .text_size(px(MICRO_TEXT_PX))
                         .font_weight(FontWeight::BOLD)
                         .text_color(palette.on_surface_variant.hsla())
                         .hover(|s| s.bg(palette.surface_container_high.hsla()))
@@ -1068,7 +1098,7 @@ impl LauncherView {
                 .child(
                     div()
                         .text_center()
-                        .text_size(px(13.0))
+                        .text_size(px(EMPTY_HINT_TEXT_PX))
                         .text_color(palette.on_surface_variant.hsla())
                         .child(t("Every prefix still works — “/” commands, “=” maths, “:” emoji and the rest.")),
                 )
@@ -1095,7 +1125,7 @@ impl LauncherView {
                         .h(px(GROUP_HEAD_H + SECTION_GAP))
                         .flex()
                         .items_end()
-                        .pb(px(4.0))
+                        .pb(px(GROUP_HEAD_PAD_BOTTOM))
                         .font_family(f.mono.clone())
                         .text_size(px(EYEBROW_PX))
                         .font_weight(FontWeight::BOLD)
@@ -1174,8 +1204,8 @@ impl LauncherView {
                     .flex()
                     .items_center()
                     .font_family(f.mono.clone())
-                    .text_size(px(10.5))
-                    .line_height(px(15.0))
+                    .text_size(px(MICRO_TEXT_PX))
+                    .line_height(px(FOOTER_HINT_LINE_H))
                     .text_color(palette.on_surface_variant.hsla())
                     .when(look.hints, |el| el.child(hint_text)),
             )
@@ -1183,7 +1213,7 @@ impl LauncherView {
                 div()
                     .id("poster-open")
                     .h(px(FOOTER_H))
-                    .px(px(16.0))
+                    .px(px(FOOTER_VERB_PAD_X))
                     .flex_none()
                     .rounded_full()
                     .flex()
@@ -1282,7 +1312,7 @@ impl LauncherView {
             .text_start()
             .font_weight(crate::style::body_weight())
             .text_color(palette.on_surface.hsla())
-            .text_size(px(13.0 * cfg.typography.scale))
+            .text_size(px(ROOT_TEXT_PX * cfg.typography.scale))
             .on_key_down(cx.listener(|this, e, window, cx| this.on_key(e, window, cx)))
             .on_mouse_move(cx.listener(move |this, e: &gpui::MouseMoveEvent, _, cx| {
                 let (rx, ry, rw, rh) = this.rect;
