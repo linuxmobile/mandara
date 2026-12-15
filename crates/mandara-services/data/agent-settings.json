@@ -1201,13 +1201,13 @@
     "section": "Power & Idle",
     "group": "Battery alerts",
     "label": "Power panel style",
-    "help": "Classic: profile cards above the battery card. Modern: the battery first with a large charge ring and a charge graph, one profile switch, and the technical details folded away",
+    "help": "Classic: profile cards above the battery card. Poster: the charge as one giant figure, a primary strip with the active profile and battery health, separated profile pills, and the technical details folded away",
     "kind": "value-enum",
     "minimum": null,
     "maximum": null,
     "values": [
       "classic",
-      "modern"
+      "poster"
     ]
   },
   {

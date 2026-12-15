@@ -553,7 +553,7 @@ const MENU_STYLES: &[(&str, &str)] = &[("dock", tk("Edge dock")), ("grid", tk("G
 pub(crate) const MENU_CARD_LAYOUTS: &[(&str, &str)] = &[("row", tk("Row")), ("column", tk("Column"))];
 /// Where the session menu's dock opens (`SessionMenuPosition` ids).
 pub(crate) const MENU_POSITIONS: &[(&str, &str)] = &[("side", tk("Opposite the sidebar")), ("left", tk("Left")), ("right", tk("Right")), ("top", tk("Top center")), ("bottom", tk("Bottom center"))];
-const POWER_PANEL_STYLES: &[(&str, &str)] = &[("classic", tk("Classic")), ("modern", tk("Modern"))];
+const POWER_PANEL_STYLES: &[(&str, &str)] = &[("classic", tk("Classic")), ("poster", tk("Poster"))];
 const MENU_DEFAULTS: &[(&str, &str)] = &[("lock", tk("Lock")), ("suspend", tk("Sleep")), ("logout", tk("Log out")), ("reboot", tk("Restart")), ("shutdown", tk("Shut down"))];
 /// The plate under app icons in the launcher and the dock.
 const APP_ICON_SHAPES: &[(&str, &str)] = &[("squircle", tk("Squircle")), ("circle", tk("Circle")), ("original", tk("Theme's own"))];
@@ -890,7 +890,7 @@ fn build() -> Vec<Setting> {
         s(Power, tk("Battery alerts"), "/power/peripheral_low_percent", tk("Peripheral low at"), tk("Threshold for peripherals (per-device overrides in config.toml under [power.device_thresholds])"), slider(5.0, 50.0, 1.0, "%")),
         s(Power, tk("Battery alerts"), "/power/notify_full", tk("Tell me when charged"), tk("A notice when the battery is full or reaches its charge limit"), Toggle),
         s(Power, tk("Battery alerts"), "/power/critical_pulse", tk("Pulse the battery when critical"), tk("The bar's battery chip breathes coral while the charge is critical"), Toggle),
-        s(Power, tk("Battery alerts"), "/power/panel_style", tk("Power panel style"), tk("Classic: profile cards above the battery card. Modern: the battery first with a large charge ring and a charge graph, one profile switch, and the technical details folded away"), Choice(POWER_PANEL_STYLES)),
+        s(Power, tk("Battery alerts"), "/power/panel_style", tk("Power panel style"), tk("Classic: profile cards above the battery card. Poster: the charge as one giant figure, a primary strip with the active profile and battery health, separated profile pills, and the technical details folded away"), Choice(POWER_PANEL_STYLES)),
         s(Power, tk("Battery alerts"), "/power/charging_pulse", tk("Pulse the battery while charging"), tk("The bar's battery chip breathes gently while it charges (never with Reduce motion)"), Toggle),
         s(Power, tk("Power profiles"), "/power/profile_ac", tk("On mains power"), tk("Switch to this profile when the charger is plugged in"), Choice(PROFILES)),
         s(Power, tk("Power profiles"), "/power/profile_battery", tk("On battery"), tk("Switch to this profile when running on battery"), Choice(PROFILES)),

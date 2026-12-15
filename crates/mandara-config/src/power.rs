@@ -306,10 +306,14 @@ pub enum PowerPanelStyle {
     /// dotted ring, stats row and charge-history bars (the default).
     #[default]
     Classic,
-    /// The battery first: a large charge ring, the time left, a charge
-    /// graph and one profile switch; technical readouts in a folded
-    /// *Details* section.
-    Modern,
+    /// The battery first as a poster: the charge as one giant figure,
+    /// the estimate and state under it, a primary strip spotlighting
+    /// the active profile with battery health at its side, the
+    /// profiles as separated pill buttons, and the technical readouts
+    /// in a folded *Details* section. A config written for the former
+    /// Modern style (`"modern"`) reads as Poster.
+    #[serde(alias = "modern")]
+    Poster,
 }
 
 impl Default for PowerConfig {
@@ -861,7 +865,9 @@ mod tests {
         let classic: PowerConfig = toml::from_str("panel_style = \"classic\"\n").unwrap();
         assert_eq!(classic.panel_style, PowerPanelStyle::Classic);
         let modern: PowerConfig = toml::from_str("panel_style = \"modern\"\n").unwrap();
-        assert_eq!(modern.panel_style, PowerPanelStyle::Modern);
+        assert_eq!(modern.panel_style, PowerPanelStyle::Poster, "a former Modern config reads as Poster");
+        let poster: PowerConfig = toml::from_str("panel_style = \"poster\"\n").unwrap();
+        assert_eq!(poster.panel_style, PowerPanelStyle::Poster);
         assert!(toml::from_str::<PowerConfig>("panel_style = \"retro\"\n").is_err(), "unknown styles are rejected, not guessed");
         let round: PowerConfig = toml::from_str(&toml::to_string(&modern).unwrap()).unwrap();
         assert_eq!(round, modern);

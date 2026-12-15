@@ -339,6 +339,7 @@ Activate a launcher result exactly as Enter would (--index N picks the Nth, --dr
 Activate a tray item (its primary action)
 Active
 Active now
+Active profile
 Active window
 Adapter
 Adapter state and devices
@@ -1197,6 +1198,7 @@ Changing {name} needs membership in the video group
 Channels
 Channels · {channel}
 Characters per second while a key is held
+Charge
 Charge at which the action above runs
 Charge history
 Charge history of the first battery (JSON samples)
@@ -1255,7 +1257,6 @@ Checking your {compositor} config…
 Checking…
 Checks
 Checks with GRUB's, Limine's and Plymouth's own tools before anything is replaced, and rolls back if a step fails
-Chemistry
 Children side by side, gap apart
 Children stacked, gap apart
 Chip design
@@ -1330,7 +1331,7 @@ Classic glass
 Classic glass, or liquid glass: a translucent body with a bright top edge, light gathered inside its edges and a soft lens across the top
 Classic list
 Classic: one surface with the search field and results. Beacon: a centred search bar with results under it once you type
-Classic: profile cards above the battery card. Modern: the battery first with a large charge ring and a charge graph, one profile switch, and the technical details folded away
+Classic: profile cards above the battery card. Poster: the charge as one giant figure, a primary strip with the active profile and battery health, separated profile pills, and the technical details folded away
 Claude Code today
 Claude Code's tokens today and this week, read from its local logs once you switch it on
 Clean
@@ -4122,7 +4123,6 @@ Models for copying text from screenshots. From Hugging Face, all Apache-2.0.
 Models loaded in memory with their VRAM share and unload time (JSON)
 Models run offline on your CPU. Closing the launcher, removing !, or 15 seconds without a new query releases the inference worker.
 Moderator
-Modern
 Modern, melodic and airy, with a full set of device and battery cues
 Modes
 Modifiers
@@ -5941,6 +5941,7 @@ Right tile
 Right-click empty bar space
 Right-click empty desktop to open it; changes apply the next time it opens.
 Right-click on empty bar space
+Right-click the bar battery to cycle profiles
 Right-click the bar icon toggles power
 Right-clicking between a split bar's pieces opens the main menu; the rest of the desktop, and Main menu → Apps & tools → Desktop menu, still open the desktop's menu
 Right-clicking empty bar space opens the desktop's menu
@@ -8544,6 +8545,8 @@ Workspaces
 World clock
 World clock row
 World news
+Worn
+Worn · {capacity}
 Would remove {path}
 Write Mandara's GRUB settings file
 Write a look (built-in or yours) to a small portable file
@@ -8999,7 +9002,6 @@ now
 of one core · avg {average}% · {cores} cores
 of the last {count} frames
 of {cores} cores
-of {design} Wh
 of {limit} daily limit
 of {total}
 of {total} loaded
@@ -9377,6 +9379,7 @@ zero
 {count} waiting · checked {span} ago
 {count} wallpapers · {folder}
 {count} wallpapers, shown in the slideshow's order
+{cycles} cycles
 {days} d ago
 {days} d {hours} h
 {days}d {hours}h

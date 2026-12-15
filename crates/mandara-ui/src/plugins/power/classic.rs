@@ -121,7 +121,7 @@ pub(super) fn subtitle(battery: Option<&PowerDevice>, profile: Option<&str>, rea
     }
 }
 
-fn profile_hint(name: &str) -> String {
+pub(super) fn profile_hint(name: &str) -> String {
     match name {
         "performance" => t("Full speed, more heat").into(),
         "balanced" => t("Speed and efficiency").into(),
