@@ -1,8 +1,9 @@
 //! Brightness plugin: a sun in the bar and a poster panel — the first
-//! display as one giant word with its level, a primary strip spotlighting
-//! it, one separated slider card per display (the machine's own panel
-//! backlight and every external monitor that answers DDC/CI), plus the
-//! reason when DDC/CI can't be reached (the `i2c-dev` module, the `i2c`
+//! display as a light hero (its name, kind and held level stated once,
+//! on a card whose own surface brightens with the level), one compact
+//! slider card per remaining display (the machine's own panel backlight
+//! and every external monitor that answers DDC/CI), plus the reason
+//! when DDC/CI can't be reached (the `i2c-dev` module, the `i2c`
 //! group).
 //!
 //! Cost, which is why this plugin owns no sampler of its own:
@@ -38,7 +39,7 @@ use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
 use super::fn_view;
-use super::panel_fx::{BADGE_APP, BadgeFit, ViewSet, big_slider, percent_text, readable, rim, shape_badge};
+use super::panel_fx::{BADGE_APP, BadgeFit, ViewSet, big_slider, percent_text, rim, shape_badge};
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::{UNBOUNDED, fonts, tabular_nums};
@@ -77,51 +78,28 @@ const HEADER_H_PX: f32 = 36.0;
 const HEADER_BADGE_PX: f32 = 32.0;
 const HEADER_TURN: u32 = 0;
 const HEADER_GAP: f32 = tokens::MD;
-const HEADER_TITLE_GAP_PX: f32 = 2.0;
-// Poster blocks (giant word, primary strip, eyebrows, footer), sized
-// like the shipped posters.
+// The light hero: padding, its top lines (name eyebrow + kind sub), the
+// numeral row, the sun seat and the glow bleeding off its corner. The
+// hero's fill mixes from the surface role to primary by the level, so
+// the card brightens as the screen does; ink flips to dark once the
+// level passes the split (or the fill is already light, in light themes).
 const EYEBROW_H_PX: f32 = 16.0;
-/// The giant word: eyebrow gap, leading, the character-width estimate
-/// that sizes it to the panel, and the sub-row under it with its tick.
-const GIANT_EYEBROW_GAP_PX: f32 = tokens::SM;
-const GIANT_LEADING: f32 = 1.15;
-const GIANT_CHAR_W: f32 = 0.86;
-const GIANT_MIN_PX: f32 = 20.0;
-const GIANT_MAX_PX: f32 = 44.0;
-const SUBROW_GAP_PX: f32 = 6.0;
-const SUBROW_H_PX: f32 = 18.0;
-const TICK_W_PX: f32 = 26.0;
-const TICK_H_PX: f32 = 5.0;
-/// The strip: padding, radius, its big figure (width reserved for the
-/// longest percent, "100%", so dragging never shifts the pill), the
-/// statement pill, the side figure, and the shape bleeding off its
-/// corner clear of the figure. Eyebrows and the side sub are written in
-/// the ink at this alpha.
-const STRIP_PAD_PX: f32 = 14.0;
-const STRIP_RADIUS_PX: f32 = 17.0;
-const STRIP_EYEBROW_H_PX: f32 = 16.0;
-const STRIP_BIG_PX: f32 = 40.0;
-const STRIP_BIG_ROW_H_PX: f32 = 44.0;
-const STRIP_MAIN_H_PX: f32 = STRIP_EYEBROW_H_PX + tokens::XS + STRIP_BIG_ROW_H_PX;
-const STRIP_PILL_TEXT_PX: f32 = 13.0;
-const STRIP_PILL_PAD_X_PX: f32 = 14.0;
-const STRIP_PILL_ROW_H_PX: f32 = 34.0;
-const STRIP_PILL_GAP_PX: f32 = tokens::SM;
-const STRIP_MAIN_WRAPPED_H_PX: f32 = STRIP_MAIN_H_PX + STRIP_PILL_GAP_PX + STRIP_PILL_ROW_H_PX;
-const STRIP_SIDE_BIG_PX: f32 = 34.0;
-const STRIP_SIDE_SUB_PX: f32 = 9.5;
-const STRIP_SUNNY_PX: f32 = 200.0;
-const STRIP_SUNNY_BLEED_PX: f32 = 46.0;
-const STRIP_SUNNY_ALPHA: f32 = 0.16;
-const STRIP_BIG_CHAR_W: f32 = 0.7;
-const STRIP_BIG_FIXED_W_PX: f32 = 118.0;
-const STRIP_PILL_CHAR_W: f32 = 0.5;
-const STRIP_SIDE_EST_W: f32 = 100.0;
-const STRIP_TINT_ALPHA: f32 = 0.62;
-/// The strip's retarget spring: duration, travel and starting opacity.
-const STRIP_ANIM: Duration = Duration::from_millis(420);
-const ANIM_OFFSET_PX: f32 = 6.0;
-const ANIM_MIN_OPACITY: f32 = 0.35;
+const HERO_KIND_GAP_PX: f32 = 2.0;
+const HERO_SUB_H_PX: f32 = 18.0;
+const HERO_TOP_H_PX: f32 = EYEBROW_H_PX + HERO_KIND_GAP_PX + HERO_SUB_H_PX;
+const HERO_NUM_PX: f32 = 64.0;
+const HERO_NUM_ROW_H_PX: f32 = 72.0;
+const HERO_SUN_PX: f32 = 56.0;
+const HERO_SUNNY_PX: f32 = 220.0;
+const HERO_SUNNY_BLEED_PX: f32 = 60.0;
+const HERO_GLOW_ALPHA: f32 = 0.22;
+const HERO_GLOW_FLOOR: f32 = 0.25;
+const HERO_INK_SPLIT_LEVEL: f32 = 0.5;
+const HERO_INK_SPLIT_LIGHTNESS: f32 = 0.62;
+const HERO_DARK_INK_L: f32 = 0.24;
+const HERO_DARK_INK_C: f32 = 0.04;
+const HERO_FLOOR_PILL_ALPHA: f32 = 0.16;
+const HERO_H_PX: f32 = PAD * 2.0 + HERO_TOP_H_PX + tokens::SM + HERO_NUM_ROW_H_PX + tokens::SM + SLIDER_H;
 /// Footer hint row height.
 const FOOTER_H_PX: f32 = 28.0;
 /// A BODY_S note line's leading and height, and how many characters fit a
@@ -131,7 +109,6 @@ const NOTE_LEADING: f32 = 1.5;
 const NOTE_LINE_H: f32 = 18.0;
 const NOTE_CHARS_PER_LINE: f32 = 30.0;
 const NOTE_MAX_LINES: usize = 5;
-
 const BAR_ICON_PX: f32 = 15.0;
 const BAR_GAP_PX: f32 = 5.0;
 /// How often an open panel re-reads the external monitors (`refresh_s`).
@@ -504,74 +481,39 @@ fn bar_view(palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyE
 struct View {
     size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>,
     panel_cx: PanelCx,
-    strip_anim: Rc<RefCell<Option<(String, Instant)>>>,
 }
 
 impl View {
     fn render(&self, palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
         let l = live();
         touch(&l, window, true, cx);
-        let (access, loaded, monitors) = {
+        let (access, loaded) = {
             let lb = l.borrow();
-            (lb.access.clone(), lb.loaded, lb.monitors.len())
+            (lb.access.clone(), lb.loaded)
         };
         let rows = l.borrow_mut().displays();
         let mono = fonts(cx).mono;
         let floor_pct = floor(cx);
-        let hero_held = rows.first().map(held_level);
-        let facts = poster_facts(&rows, floor_pct, &access, loaded, hero_held);
-        // The strip's subject springs once when the first display changes
-        // (a dock, a monitor waking), like Clipboard's retarget.
-        let reduced = cx.reduce_motion() || crate::state::config(cx).read(cx).get().motion.reduced(mandara_core::spring::system_reduced_motion());
-        let strip_key = facts.strip.as_ref().map(|s| s.key.clone());
-        let strip_changed = {
-            let mut a = self.strip_anim.borrow_mut();
-            let old = a.as_ref().map(|(k, _)| k.clone());
-            if old != strip_key {
-                *a = strip_key.clone().map(|k| (k, Instant::now()));
-                strip_key.is_some()
-            } else {
-                false
-            }
-        };
-        if strip_changed && !reduced {
-            let view = window.current_view();
-            cx.spawn(async move |cx| {
-                cx.background_executor().timer(STRIP_ANIM).await;
-                cx.update(|cx| cx.notify(view));
-            })
-            .detach();
-        }
-        let strip_progress = if reduced {
-            1.0
-        } else {
-            match &*self.strip_anim.borrow() {
-                Some((_, t)) => ease_out(t.elapsed().as_secs_f32() / STRIP_ANIM.as_secs_f32()),
-                None => 1.0,
-            }
-        };
-        let (giant_el, giant_h) = giant_block(&facts, palette, &mono);
-        let (strip_el_opt, strip_h) = match &facts.strip {
-            Some(s) => {
-                let (el, h) = strip_el(s, palette, &mono);
-                let el = if strip_progress < 1.0 {
-                    div().relative().top(px((1.0 - strip_progress) * ANIM_OFFSET_PX)).opacity(ANIM_MIN_OPACITY + (1.0 - ANIM_MIN_OPACITY) * strip_progress).child(el).into_any_element()
-                } else {
-                    el
-                };
+        // The hero spotlights the first display: its name and held level
+        // stated once, there. Every other display keeps its own compact
+        // card below, stating its name and level once, there.
+        let hero = rows.first().map(|row| hero_facts(row, floor_pct, held_level(row)));
+        let (hero_el, hero_h) = match (&hero, rows.first()) {
+            (Some(facts), Some(row)) => {
+                let (el, h) = hero_el(facts, row, palette, &mono);
                 (Some(el), h)
             }
-            None => (None, 0.0),
+            _ => (None, 0.0),
         };
-        let subtitle = if monitors > 0 { tf("{count} displays", &[("count", &(rows.len()))]) } else { t("Screen brightness").to_string() };
-        let cards: Vec<AnyElement> = rows.iter().enumerate().map(|(i, row)| display_card(row, i == 0, palette)).collect();
+        let cards: Vec<AnyElement> = rows.iter().skip(1).map(|row| display_card(row, palette, &mono)).collect();
         let note = rows.is_empty().then(|| match access {
             Access::Ready if loaded => t("No display can dim: this machine has no backlight and no monitor answers DDC/CI").to_string(),
             Access::Ready => t("Looking for displays…").to_string(),
             _ => access_note(&access),
         });
         let status_h = note.as_deref().map_or(0.0, note_h);
-        let total_h = PAD * 2.0 + HEADER_H_PX + GAP + giant_h + if strip_el_opt.is_some() { GAP + strip_h } else { 0.0 } + if cards.is_empty() { GAP + status_h } else { 0.0 } + cards.len() as f32 * (GAP + CARD_H_PX) + GAP + FOOTER_H_PX;
+        let head_h = if hero_el.is_some() { hero_h } else { status_h };
+        let total_h = PAD * 2.0 + HEADER_H_PX + GAP + head_h + cards.len() as f32 * (GAP + CARD_H_PX) + GAP + FOOTER_H_PX;
         self.size_cell.set(size(px(PANEL_W), px(total_h)));
         let p = &self.panel_cx;
         let mut col = div()
@@ -579,12 +521,11 @@ impl View {
             .p(px(PAD))
             .flex()
             .flex_col()
-            .child(reveal(p, 0, panel_header(subtitle, palette, &mono)))
-            .child(div().h(px(GAP)))
-            .child(reveal(p, 1, giant_el));
-        let mut next = 2;
-        if let Some(el) = strip_el_opt {
-            col = col.child(div().h(px(GAP))).child(reveal(p, next, el));
+            .child(reveal(p, 0, panel_header(palette, &mono)))
+            .child(div().h(px(GAP)));
+        let mut next = 1;
+        if let Some(el) = hero_el {
+            col = col.child(reveal(p, next, el));
             next += 1;
         }
         for card in cards {
@@ -617,9 +558,10 @@ impl View {
     }
 }
 
-/// The panel header: the arch shape badge with the sun glyph, the mono
-/// eyebrow and the supporting line.
-fn panel_header(subtitle: String, palette: &MandaraPalette, mono: &SharedString) -> Div {
+/// The panel header: the arch shape badge with the sun glyph and the
+/// mono eyebrow. No subtitle: how many displays there are is visible in
+/// the list itself, so it is stated nowhere.
+fn panel_header(palette: &MandaraPalette, mono: &SharedString) -> Div {
     div()
         .h(px(HEADER_H_PX))
         .row()
@@ -630,9 +572,6 @@ fn panel_header(subtitle: String, palette: &MandaraPalette, mono: &SharedString)
             div()
                 .flex_1()
                 .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .gap(px(HEADER_TITLE_GAP_PX))
                 .text_start()
                 .child(
                     div()
@@ -641,8 +580,7 @@ fn panel_header(subtitle: String, palette: &MandaraPalette, mono: &SharedString)
                         .font_weight(FontWeight::BOLD)
                         .text_color(palette.on_surface_variant.hsla())
                         .child(t("Brightness").to_uppercase()),
-                )
-                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).whitespace_nowrap().truncate().child(subtitle)),
+                ),
         )
 }
 
@@ -660,6 +598,13 @@ fn slider_key(row: &Display) -> gpui::ElementId {
 /// A display's slider with its write path, and the readout the panel draws
 /// for it (your value while you hold it, else the hardware's).
 fn slider_row(row: &Display, palette: &MandaraPalette) -> (SharedString, gpui::Stateful<Div>) {
+    slider_row_fill(row, palette, None)
+}
+
+/// As [`slider_row`], with the fill inked for a ground of its own: the
+/// light hero's fill runs toward primary, where the primary slider
+/// fill would vanish into the card.
+fn slider_row_fill(row: &Display, palette: &MandaraPalette, fill: Option<Color>) -> (SharedString, gpui::Stateful<Div>) {
     let key = slider_key(row);
     let value = crate::slider_model::shown(&key, row.level);
     let readout = percent_text(crate::slider_model::held(&key).unwrap_or(value));
@@ -668,42 +613,11 @@ fn slider_row(row: &Display, palette: &MandaraPalette) -> (SharedString, gpui::S
         Kind::BuiltIn => write_builtin(v, cx),
         Kind::External => write_external(id.clone(), v, cx),
     };
-    let slider = big_slider(key, value, row_icon(row), false, palette, writer);
+    let slider = match fill {
+        Some(fill) => crate::slider::slider(key, value, crate::slider::Size::Large, crate::slider::Look { icon: Some(row_icon(row)), fill: Some(fill), ..Default::default() }, palette, writer),
+        None => big_slider(key, value, row_icon(row), false, palette, writer),
+    };
     (readout, slider)
-}
-
-/// A mono eyebrow with its figure at the right.
-fn eyebrow_row(label: String, fig: Option<&str>, mono: &SharedString, palette: &MandaraPalette) -> Div {
-    div()
-        .h(px(EYEBROW_H_PX))
-        .flex_none()
-        .row()
-        .items_center()
-        .justify_between()
-        .child(
-            div()
-                .font_family(mono.clone())
-                .text_size(px(text::CAPTION))
-                .font_weight(FontWeight::BOLD)
-                .text_color(palette.on_surface_variant.hsla())
-                .child(label.to_uppercase()),
-        )
-        .when_some(fig, |el, fig| {
-            el.child(
-                div()
-                    .font_family(mono.clone())
-                    .font_features(tabular_nums())
-                    .text_size(px(text::CAPTION))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(palette.on_surface.hsla())
-                    .child(ltr_isolate(fig)),
-            )
-        })
-}
-
-/// The pastel tick under the giant word.
-fn tick(color: Color) -> Div {
-    div().w(px(TICK_W_PX)).h(px(TICK_H_PX)).flex_none().rounded_full().bg(color.hsla())
 }
 
 /// A bare filled shape (the strip's decorative sunny), painted into its
@@ -723,65 +637,24 @@ fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
     )
 }
 
-/// The strip's statement pill: contrasting fill, one line (truncated
-/// inside its slot when the line runs long).
-fn strip_pill(text: String, fill: Color, ink: Color) -> Div {
-    div()
-        .min_w(px(0.0))
-        .overflow_hidden()
-        .rounded_full()
-        .bg(fill.hsla())
-        .px(px(STRIP_PILL_PAD_X_PX))
-        .py(px(tokens::SM))
-        .child(div().min_w(px(0.0)).truncate().text_size(px(STRIP_PILL_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).child(text))
-}
-
-/// Cubic ease-out over `t` in 0..=1 (the strip's retarget spring).
-fn ease_out(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t)
-}
-
-/// The giant sub-row's tick colour by state.
-#[derive(Copy, Clone, Debug, PartialEq)]
-enum Tick {
-    Primary,
-    Coral,
-    Muted,
-}
-
-/// The strip's right-hand figure: how many displays can dim.
-struct StripSide {
-    eyebrow: String,
-    big: String,
+/// What the light hero states for the first display, each fact in its
+/// one seat: the name (eyebrow), the kind or the floor consequence
+/// (sub-line), the held level (numeral). No percent elsewhere.
+struct HeroFacts {
+    name: String,
     sub: String,
+    percent: String,
+    level: f32,
+    at_floor: bool,
 }
 
-/// What the primary strip spotlights this frame: the first display.
-struct StripFacts {
-    eyebrow: String,
-    big: String,
-    pill: String,
-    side: StripSide,
-    /// Retarget key: the strip springs when the first display changes.
-    key: String,
-}
-
-/// Every poster fact for one frame, each in exactly one home: the giant
-/// (first display → its held level), the sub-row (the floor when it
-/// binds, else the kind sentence), the strip (the first display's level
-/// again — the spotlight — with its kind pill and the display count)
-/// and the header (today's subtitle sentence).
-struct PosterFacts {
-    eyebrow: String,
-    fig: Option<String>,
-    word: String,
-    right: String,
-    right_bad: bool,
-    sub_left: Option<String>,
-    sub_right: Option<String>,
-    tick: Tick,
-    strip: Option<StripFacts>,
+/// The kind word a display's compact card carries at its right.
+fn kind_word(row: &Display) -> String {
+    match row.kind {
+        Kind::BuiltIn => t("Backlight").to_string(),
+        Kind::External => t("DDC/CI").to_string(),
+    }
+    .to_uppercase()
 }
 
 /// The level a display's slider shows: yours while you hold it, else the
@@ -790,274 +663,161 @@ fn held_level(row: &Display) -> f32 {
     crate::slider_model::held(&slider_key(row)).unwrap_or(row.level)
 }
 
-fn poster_facts(rows: &[Display], floor_pct: u32, access: &Access, loaded: bool, hero_held: Option<f32>) -> PosterFacts {
-    let Some(hero) = rows.first() else {
-        let (tick, right_bad) = match access {
-            Access::Ready if loaded => (Tick::Muted, false),
-            Access::Ready => (Tick::Primary, false),
-            _ => (Tick::Coral, true),
-        };
-        return PosterFacts {
-            eyebrow: t("Displays").to_string(),
-            fig: Some("00 / 00".to_string()),
-            word: t("No display").to_string(),
-            right: "—".to_string(),
-            right_bad,
-            sub_left: Some(t("No display can dim").to_string()),
-            sub_right: None,
-            tick,
-            strip: None,
-        };
-    };
-    let held = hero_held.unwrap_or(hero.level).clamp(0.0, 1.0);
-    let held_pct = (held * PERCENT).round() as u32;
-    let at_floor = floor_pct > 1 && held_pct <= floor_pct;
-    let builtin = hero.kind == Kind::BuiltIn;
-    PosterFacts {
-        eyebrow: if rows.len() > 1 { t("First display").to_string() } else { t("Display").to_string() },
-        fig: Some(format!("01 / {:02}", rows.len())),
-        word: hero.label.to_string(),
-        right: percent_text(held).to_string(),
-        right_bad: false,
-        sub_left: Some(if at_floor {
-            tf("{percent} minimum", &[("percent", &format!("{floor_pct}%"))])
-        } else if builtin {
-            t("This panel's backlight").to_string()
+fn hero_facts(row: &Display, floor_pct: u32, held: f32) -> HeroFacts {
+    let level = held.clamp(0.0, 1.0);
+    let at_floor = floor_pct > 1 && (level * PERCENT).round() as u32 <= floor_pct;
+    HeroFacts {
+        name: row.label.to_string(),
+        sub: if at_floor {
+            t("At the minimum").to_string()
         } else {
-            t("External monitor over DDC/CI").to_string()
-        }),
-        sub_right: Some(if builtin { t("Backlight").to_string() } else { t("DDC/CI").to_string() }.to_uppercase()),
-        tick: if at_floor { Tick::Coral } else { Tick::Primary },
-        strip: Some(StripFacts {
-            eyebrow: hero.label.to_string(),
-            big: percent_text(held).to_string(),
-            pill: if builtin { t("Built-in backlight").to_string() } else { t("External monitor").to_string() },
-            side: StripSide { eyebrow: t("Displays").to_string(), big: rows.len().to_string(), sub: t("Total").to_string() },
-            key: format!("{}|{}", hero.id, hero.label),
-        }),
+            match row.kind {
+                Kind::BuiltIn => t("Backlight").to_string(),
+                Kind::External => t("External monitor over DDC/CI").to_string(),
+            }
+        },
+        percent: percent_text(level).to_string(),
+        level,
+        at_floor,
     }
 }
 
-/// The giant word: the first display → its held level, sized to the
-/// panel, with the floor or kind sentence in the sub-row. Returns the
-/// element and its exact height. A long label truncates inside its flex
-/// share; an ordinary one hugs its text so the arrow stays beside it.
-fn giant_block(facts: &PosterFacts, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
-    let (word, right) = (&facts.word, &facts.right);
-    let chars = word.chars().count() + right.chars().count() + 4;
-    let inner_w = PANEL_W - PAD * 2.0;
-    let size_px = (inner_w / (GIANT_CHAR_W * chars as f32)).clamp(GIANT_MIN_PX, GIANT_MAX_PX);
-    let giant_h = size_px * GIANT_LEADING;
-    let accent = readable(palette.primary, palette);
-    let tick_color = match facts.tick {
-        Tick::Primary => accent,
-        Tick::Muted => palette.on_surface_variant,
-        Tick::Coral => readable(palette.urgent_coral, palette),
-    };
-    let long = chars as f32 * GIANT_MIN_PX * GIANT_CHAR_W > inner_w;
-    let word_el = if long {
-        div().flex_1().min_w(px(0.0)).truncate().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(word.clone())
+/// The hero's fill: the surface role mixed toward primary by the level
+/// in OKLCH, so the card itself brightens as the screen does. Returns
+/// the fill and the ink that reads on it (dark once the level passes
+/// the split or the fill is already light, as in light themes).
+fn hero_fill(level: f32, palette: &MandaraPalette) -> (Color, Color) {
+    let fill = palette.surface_container_high.mix(palette.primary, level);
+    let ink = if level >= HERO_INK_SPLIT_LEVEL || fill.lightness() > HERO_INK_SPLIT_LIGHTNESS {
+        Color::oklch(HERO_DARK_INK_L, HERO_DARK_INK_C, palette.primary.hue())
     } else {
-        div().flex_none().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(word.clone())
+        palette.on_surface
     };
-    let right_color = if facts.right_bad { readable(palette.urgent_coral, palette) } else { accent };
-    let has_subrow = facts.sub_left.is_some();
-    let el = div()
-        .flex()
-        .flex_col()
-        .child(eyebrow_row(facts.eyebrow.clone(), facts.fig.as_deref(), mono, palette))
-        .child(
-            div()
-                .mt(px(GIANT_EYEBROW_GAP_PX))
-                .h(px(giant_h))
-                .flex_none()
-                .row()
-                .items_center()
-                .gap(px(tokens::SM))
-                .font_family(UNBOUNDED)
-                .text_size(px(size_px))
-                .line_height(px(giant_h))
-                .font_weight(FontWeight::BLACK)
-                .child(word_el)
-                .when(!right.is_empty(), |el| {
-                    el.child(div().flex_none().text_color(accent.hsla()).child("→"))
-                        .child(div().flex_none().whitespace_nowrap().text_color(right_color.hsla()).child(ltr_isolate(right)))
-                }),
-        )
-        .when_some(facts.sub_left.clone(), |el, sub_left| {
-            el.child(
-                div()
-                    .mt(px(SUBROW_GAP_PX))
-                    .h(px(SUBROW_H_PX))
-                    .flex_none()
-                    .row()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .row()
-                            .items_center()
-                            .gap(px(tokens::SM))
-                            .child(tick(tick_color))
-                            .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(sub_left)),
-                    )
-                    .when_some(facts.sub_right.clone(), |el, right| {
-                        el.child(
-                            div()
-                                .flex_none()
-                                .font_family(mono.clone())
-                                .text_size(px(text::CAPTION))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(palette.on_surface_variant.hsla())
-                                .child(right),
-                        )
-                    }),
-            )
-        });
-    let hgt = EYEBROW_H_PX + GIANT_EYEBROW_GAP_PX + giant_h + if has_subrow { SUBROW_GAP_PX + SUBROW_H_PX } else { 0.0 };
-    (el.into_any_element(), hgt)
+    (fill, ink)
 }
 
-/// Whether the statement pill drops under the big figure: estimated
-/// widths at their set sizes (the reserved big width, the pill's text,
-/// the side figure's longest line at mono advance plus tracking) against
-/// the strip's inner width.
-fn strip_wrapped(facts: &StripFacts) -> bool {
-    let big_w = STRIP_BIG_FIXED_W_PX;
-    let pill_w = facts.pill.chars().count() as f32 * STRIP_PILL_TEXT_PX * STRIP_PILL_CHAR_W + STRIP_PILL_PAD_X_PX * 2.0;
-    let side_w = (facts.side.big.chars().count() as f32 * STRIP_SIDE_BIG_PX * STRIP_BIG_CHAR_W)
-        .max(facts.side.eyebrow.chars().count() as f32 * STRIP_SIDE_SUB_PX * 0.85)
-        .max(facts.side.sub.chars().count() as f32 * STRIP_SIDE_SUB_PX * 0.85)
-        .max(STRIP_SIDE_EST_W);
-    let inner_w = PANEL_W - PAD * 2.0 - STRIP_PAD_PX * 2.0;
-    big_w + tokens::MD + pill_w + side_w > inner_w
-}
+/// The sun seat's shape by level: a many-lobed cookie dim, a rounder
+/// cookie mid, the full sunny bright — the glyph morphs with the level
+/// on top of it ([`level_icon`]).
+const BADGE_SUN_LOW: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 8, depth: 0.25 }, 0.5, 0.0);
+const BADGE_SUN_MID: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, 0.5, 0.0);
 
-/// The primary strip: the first display's held level as the big figure
-/// (its width reserved, so dragging never shifts the pill), its kind in
-/// the statement pill, and the display count at the right, over the
-/// primary fill with the shape bleeding off the top-right corner clear
-/// of the figure. Returns the element and its exact height; a long pill
-/// drops under the figure.
-fn strip_el(facts: &StripFacts, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
-    let fill = palette.primary;
-    let ink = palette.on_primary;
-    let on_tint = ink.with_alpha(STRIP_TINT_ALPHA);
-    let wrapped = strip_wrapped(facts);
-    let pill = strip_pill(facts.pill.clone(), palette.on_primary, palette.primary);
-    let big_el = div()
-        .flex_none()
-        .w(px(STRIP_BIG_FIXED_W_PX))
-        .font_family(UNBOUNDED)
-        .text_size(px(STRIP_BIG_PX))
-        .line_height(px(STRIP_BIG_ROW_H_PX))
-        .font_weight(FontWeight::BLACK)
-        .font_features(tabular_nums())
-        .text_color(ink.hsla())
-        .whitespace_nowrap()
-        .child(ltr_isolate(&facts.big));
-    let eyebrow_el = div()
-        .h(px(STRIP_EYEBROW_H_PX))
-        .flex_none()
-        .font_family(mono.clone())
-        .text_size(px(text::CAPTION))
-        .font_weight(FontWeight::BOLD)
-        .text_color(on_tint.hsla())
-        .whitespace_nowrap()
-        .truncate()
-        .child(facts.eyebrow.to_uppercase());
-    let main_h = if wrapped { STRIP_MAIN_WRAPPED_H_PX } else { STRIP_MAIN_H_PX };
-    let (bigrow_children, pill_row): (Vec<AnyElement>, Option<AnyElement>) = if wrapped {
-        (
-            vec![big_el.into_any_element()],
-            Some(
-                div()
-                    .mt(px(STRIP_PILL_GAP_PX))
-                    .h(px(STRIP_PILL_ROW_H_PX))
-                    .flex_none()
-                    .row()
-                    .items_center()
-                    .child(div().flex_1().min_w(px(0.0)).flex().child(pill))
-                    .into_any_element(),
-            ),
-        )
+fn sun_fit(level: f32) -> BadgeFit {
+    if level <= 0.34 {
+        BADGE_SUN_LOW
+    } else if level >= 0.8 {
+        BADGE_BUILTIN
     } else {
-        (vec![big_el.into_any_element(), div().flex_1().min_w(px(0.0)).flex().child(pill).into_any_element()], None)
-    };
-    let mut main_children: Vec<AnyElement> = vec![
-        eyebrow_el.into_any_element(),
-        div()
-            .mt(px(tokens::XS))
-            .h(px(STRIP_BIG_ROW_H_PX))
-            .flex_none()
-            .row()
-            .items_center()
-            .gap(px(tokens::MD))
-            .children(bigrow_children)
-            .into_any_element(),
-    ];
-    if let Some(row) = pill_row {
-        main_children.push(row);
+        BADGE_SUN_MID
     }
-    let main = div().flex_1().min_w(px(0.0)).h(px(main_h)).flex().flex_col().children(main_children);
-    let side_h = STRIP_EYEBROW_H_PX + tokens::XS + STRIP_SIDE_BIG_PX + STRIP_SIDE_SUB_PX;
-    let side_el = div()
-        .flex_none()
-        .flex()
-        .flex_col()
-        .items_end()
-        .child(
-            div()
-                .h(px(STRIP_EYEBROW_H_PX))
-                .flex_none()
-                .font_family(mono.clone())
-                .text_size(px(STRIP_SIDE_SUB_PX))
-                .font_weight(FontWeight::BOLD)
-                .text_color(on_tint.hsla())
-                .whitespace_nowrap()
-                .child(facts.side.eyebrow.to_uppercase()),
-        )
-        .child(
-            div()
-                .mt(px(tokens::XS))
-                .flex_none()
-                .font_family(UNBOUNDED)
-                .text_size(px(STRIP_SIDE_BIG_PX))
-                .line_height(px(STRIP_SIDE_BIG_PX))
-                .font_weight(FontWeight::BLACK)
-                .font_features(tabular_nums())
-                .text_color(ink.hsla())
-                .child(ltr_isolate(&facts.side.big)),
-        )
-        .child(
-            div()
-                .mt(px(tokens::XS))
-                .flex_none()
-                .font_family(mono.clone())
-                .text_size(px(STRIP_SIDE_SUB_PX))
-                .font_weight(FontWeight::BOLD)
-                .text_color(on_tint.hsla())
-                .whitespace_nowrap()
-                .child(facts.side.sub.to_uppercase()),
-        );
-    let strip_h = STRIP_PAD_PX * 2.0 + main_h.max(side_h);
+}
+
+/// The light hero: name eyebrow and kind sub-line at the top, the held
+/// level as the numeral (with the floor pill beside it when the floor
+/// binds), the sun seat at the top right morphing with the level, a
+/// glow bleeding off that corner, and this display's own slider at the
+/// bottom — the numeral is its readout, so no card repeats it.
+/// Returns the element and its exact height ([`HERO_H_PX`]).
+fn hero_el(facts: &HeroFacts, row: &Display, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
+    let (fill, ink) = hero_fill(facts.level, palette);
+    let glow_alpha = HERO_GLOW_ALPHA * (HERO_GLOW_FLOOR + (1.0 - HERO_GLOW_FLOOR) * facts.level);
+    let (_, slider) = slider_row_fill(row, palette, Some(ink));
     let el = div()
         .relative()
         .overflow_hidden()
-        .h(px(strip_h))
+        .h(px(HERO_H_PX))
         .flex_none()
-        .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
+        .rounded(px(crate::style::radius(CARD_RADIUS)))
         .bg(fill.hsla())
         .child(
-            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, HERO_SUNNY_PX, ink.with_alpha(glow_alpha))
                 .absolute()
-                .right(px(-STRIP_SUNNY_BLEED_PX))
-                .top(px(-STRIP_SUNNY_BLEED_PX)),
+                .right(px(-HERO_SUNNY_BLEED_PX))
+                .top(px(-HERO_SUNNY_BLEED_PX)),
         )
-        .child(div().relative().h_full().p(px(STRIP_PAD_PX)).row().items_center().child(main).child(side_el));
-    (el.into_any_element(), strip_h)
+        .child(
+            div()
+                .relative()
+                .h_full()
+                .p(px(PAD))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .h(px(HERO_TOP_H_PX))
+                        .flex_none()
+                        .row()
+                        .items_start()
+                        .justify_between()
+                        .gap(px(tokens::MD))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .child(
+                                    div()
+                                        .h(px(EYEBROW_H_PX))
+                                        .font_family(mono.clone())
+                                        .text_size(px(text::CAPTION))
+                                        .font_weight(FontWeight::BOLD)
+                                        .text_color(ink.with_alpha(0.66).hsla())
+                                        .truncate()
+                                        .child(facts.name.to_uppercase()),
+                                )
+                                .child(
+                                    div()
+                                        .mt(px(HERO_KIND_GAP_PX))
+                                        .h(px(HERO_SUB_H_PX))
+                                        .text_size(px(text::BODY_S))
+                                        .text_color(ink.with_alpha(0.8).hsla())
+                                        .truncate()
+                                        .child(facts.sub.clone()),
+                                ),
+                        )
+                        .child(shape_badge(level_icon(facts.level), HERO_SUN_PX, sun_fit(facts.level), TURN_BUILTIN, palette)),
+                )
+                .child(
+                    div()
+                        .mt(px(tokens::SM))
+                        .h(px(HERO_NUM_ROW_H_PX))
+                        .flex_none()
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::MD))
+                        .child(
+                            div()
+                                .flex_none()
+                                .font_family(UNBOUNDED)
+                                .text_size(px(HERO_NUM_PX))
+                                .line_height(px(HERO_NUM_ROW_H_PX))
+                                .font_weight(FontWeight::BLACK)
+                                .font_features(tabular_nums())
+                                .text_color(ink.hsla())
+                                .whitespace_nowrap()
+                                .child(ltr_isolate(&facts.percent)),
+                        )
+                        .when(facts.at_floor, |el| {
+                            el.child(
+                                div()
+                                    .flex_none()
+                                    .rounded_full()
+                                    .bg(ink.with_alpha(HERO_FLOOR_PILL_ALPHA).hsla())
+                                    .px(px(tokens::MD))
+                                    .py(px(tokens::SM))
+                                    .child(
+                                        div()
+                                            .text_size(px(text::BODY_S))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(ink.hsla())
+                                            .whitespace_nowrap()
+                                            .child(t("At the minimum")),
+                                    ),
+                            )
+                        }),
+                )
+                .child(div().mt(px(tokens::SM)).child(slider)),
+        );
+    (el.into_any_element(), HERO_H_PX)
 }
 
 /// One shape per display kind: the backlight a many-lobed sunny cookie,
@@ -1077,11 +837,10 @@ fn display_badge(row: &Display) -> (BadgeFit, u32, &'static str) {
     }
 }
 
-/// One display's separated card: its shape badge and name over its
-/// slider. The first display's card carries no percentage readout — the
-/// giant and the strip already state its held level; the others keep
-/// theirs at the right.
-fn display_card(row: &Display, hero: bool, palette: &MandaraPalette) -> AnyElement {
+/// One display's separated card: its shape badge, name, kind word and
+/// level over its slider. The hero display has no card — the hero
+/// already states its name and level once, with its slider inside.
+fn display_card(row: &Display, palette: &MandaraPalette, mono: &SharedString) -> AnyElement {
     let (readout, slider) = slider_row(row, palette);
     let (fit, turn, glyph) = display_badge(row);
     tonal_card(palette.surface_container_low, palette)
@@ -1097,18 +856,25 @@ fn display_card(row: &Display, hero: bool, palette: &MandaraPalette) -> AnyEleme
                 .gap(px(tokens::SM))
                 .child(shape_badge(glyph, BADGE_PX, fit, turn, palette))
                 .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(ROW_TITLE_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(row.label.clone()))
-                .when(!hero, |el| {
-                    el.child(
-                        div()
-                            .w(px(READOUT_W_PX))
-                            .flex_none()
-                            .text_end()
-                            .font_features(tabular_nums())
-                            .text_size(px(text::LABEL))
-                            .text_color(palette.on_surface_variant.hsla())
-                            .child(ltr_isolate(&readout)),
-                    )
-                }),
+                .child(
+                    div()
+                        .flex_none()
+                        .font_family(mono.clone())
+                        .text_size(px(text::CAPTION))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(palette.on_surface_variant.hsla())
+                        .child(kind_word(row)),
+                )
+                .child(
+                    div()
+                        .w(px(READOUT_W_PX))
+                        .flex_none()
+                        .text_end()
+                        .font_features(tabular_nums())
+                        .text_size(px(text::LABEL))
+                        .text_color(palette.on_surface_variant.hsla())
+                        .child(ltr_isolate(&readout)),
+                ),
         )
         .child(slider)
         .into_any_element()
@@ -1169,7 +935,7 @@ pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, tk("Brightness"), tk("Screen brightness for this panel and external monitors"), Some(Zone::Right)), |window, cx, panel_cx| {
         let bar = fn_view(None, bar_view, window, cx);
         let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(INITIAL_PANEL_H_PX))));
-        let view = View { size_cell: size_cell.clone(), panel_cx: panel_cx.clone(), strip_anim: Rc::new(RefCell::new(None)) };
+        let view = View { size_cell: size_cell.clone(), panel_cx: panel_cx.clone() };
         let panel = fn_view(None, move |palette, window, cx| view.render(palette, window, cx), window, cx);
         PluginInstance { bar: Some(bar), panel: Some(PanelSpec { view: panel, size: size_cell }), ..PluginInstance::empty() }
     });
@@ -1393,47 +1159,48 @@ mod tests {
     }
 
     #[test]
-    fn the_giant_and_strip_name_the_first_display() {
+    fn the_hero_names_the_first_display_and_its_level_once() {
         let mut live = live_with(&[(Kind::BuiltIn, "intel_backlight", 0.8), (Kind::External, "DP-1", 0.6), (Kind::External, "HDMI-A-1", 0.35)]);
         let rows = live.displays();
-        let f = poster_facts(&rows, 1, &Access::Ready, true, Some(0.8));
-        assert_eq!((f.word.as_str(), f.right.as_str()), ("Built-in display", "80%"));
-        assert_eq!((f.eyebrow.as_str(), f.fig.as_deref()), ("First display", Some("01 / 03")));
-        assert_eq!(f.sub_left.as_deref(), Some("This panel's backlight"));
-        assert_eq!(f.sub_right.as_deref(), Some("BACKLIGHT"));
-        assert_eq!(f.tick, Tick::Primary);
-        let strip = f.strip.expect("a panel with displays has a strip");
-        assert_eq!((strip.big.as_str(), strip.pill.as_str()), ("80%", "Built-in backlight"));
-        assert_eq!((strip.side.big.as_str(), strip.side.sub.as_str()), ("3", "Total"));
+        let f = hero_facts(&rows[0], 1, 0.8);
+        assert_eq!((f.name.as_str(), f.percent.as_str()), ("Built-in display", "80%"));
+        assert_eq!(f.sub, "Backlight");
+        assert!(!f.at_floor);
+        assert_eq!(kind_word(&rows[0]), "BACKLIGHT");
+        let ext = hero_facts(&rows[1], 1, 0.6);
+        assert_eq!((ext.name.as_str(), ext.sub.as_str()), ("DP-1", "External monitor over DDC/CI"));
+        assert_eq!(kind_word(&rows[1]), "DDC/CI");
     }
 
     #[test]
     fn the_minimum_speaks_only_when_it_binds() {
         let mut live = live_with(&[(Kind::BuiltIn, "intel_backlight", 0.25)]);
         let rows = live.displays();
-        let at = poster_facts(&rows, 25, &Access::Ready, true, Some(0.25));
-        assert_eq!(at.sub_left.as_deref(), Some("25% minimum"));
-        assert_eq!(at.tick, Tick::Coral);
-        let above = poster_facts(&rows, 25, &Access::Ready, true, Some(0.5));
-        assert_eq!(above.sub_left.as_deref(), Some("This panel's backlight"));
-        assert_eq!(above.tick, Tick::Primary);
+        let at = hero_facts(&rows[0], 25, 0.25);
+        assert!(at.at_floor);
+        assert_eq!(at.sub, "At the minimum");
+        let above = hero_facts(&rows[0], 25, 0.5);
+        assert!(!above.at_floor);
+        assert_eq!(above.sub, "Backlight");
         // The 1% default floor never speaks.
-        let quiet = poster_facts(&rows, 1, &Access::Ready, true, Some(0.01));
-        assert_eq!(quiet.tick, Tick::Primary);
+        let quiet = hero_facts(&rows[0], 1, 0.01);
+        assert!(!quiet.at_floor);
     }
 
     #[test]
-    fn no_display_facts_by_access() {
-        let ready = poster_facts(&[], 1, &Access::Ready, true, None);
-        assert_eq!((ready.word.as_str(), ready.right.as_str()), ("No display", "—"));
-        assert_eq!(ready.fig.as_deref(), Some("00 / 00"));
-        assert_eq!(ready.tick, Tick::Muted);
-        assert!(!ready.right_bad && ready.strip.is_none());
-        let broken = poster_facts(&[], 1, &Access::NoModule, true, None);
-        assert_eq!(broken.tick, Tick::Coral);
-        assert!(broken.right_bad);
-        let loading = poster_facts(&[], 1, &Access::Ready, false, None);
-        assert_eq!(loading.tick, Tick::Primary);
+    fn the_hero_fill_runs_from_surface_to_primary() {
+        for theme in mandara_theme::catalog::builtin() {
+            for dark in [false, true] {
+                let palette = theme.palette(dark);
+                let lo = hero_fill(0.0, &palette).0;
+                let hi = hero_fill(1.0, &palette).0;
+                assert!((lo.lightness() - palette.surface_container_high.lightness()).abs() < 0.001, "{} dark={dark} lo endpoint", theme.id);
+                assert!((hi.lightness() - palette.primary.lightness()).abs() < 0.001, "{} dark={dark} hi endpoint", theme.id);
+                if dark {
+                    assert!(hi.lightness() > lo.lightness(), "{} dark: the card brightens with the level", theme.id);
+                }
+            }
+        }
     }
 
     /// The machine's own panel is looked for on the first render, not only
