@@ -45,9 +45,9 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   attention count when something needs you (or the kept total when
   calm). An empty inbox closes with one giant word instead of a card
   saying the same thing three ways. Notifications sit in separated
-  pill rows grouped by app — a newest screenshot fills a strip with
-  the image itself, and other screenshot notifications preview it in
-  their row — with do-not-disturb and clear-all pinned in the footer.
+  pill rows grouped by app — screenshot notifications preview the
+  saved image in their row — with do-not-disturb and clear-all pinned
+  in the footer.
   The sidebar tab takes the same pills and rows, and a
   joined-to-the-bar drawer gains a head strip with just its on-screen
   count. History, grouping, swipe, replies, rules and every

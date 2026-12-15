@@ -9341,6 +9341,7 @@ zero
 {count} in your list
 {count} items
 {count} items stay untouched
+{count} kept
 {count} lines · {errors} on stderr
 {count} listening · {exposed} reachable from the network
 {count} live

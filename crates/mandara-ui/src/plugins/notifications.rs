@@ -81,6 +81,9 @@ const REPLY_H: f32 = 100.0;
 /// on a side (the 40 px card icon at up to 3× scale) — never full size: an
 /// `image-path` hint can point at a whole screenshot.
 const THUMB_PX: u32 = 128;
+/// Preview thumbs decode larger than icon thumbs: a 72px row preview
+/// from a 128px decode reads soft, from 256px it stays sharp.
+const PREVIEW_DECODE_PX: u32 = 256;
 /// Thumbnails kept decoded (LRU; the oldest is dropped, CPU and GPU).
 const THUMB_CACHE_CAP: usize = 48;
 /// Thumbnails unused for this long are dropped on the next sweep.
@@ -171,7 +174,7 @@ const LIST_ROW_PAD_L_PX: f32 = 10.0;
 const LIST_BADGE_PX: f32 = 38.0;
 const LIST_BADGE_SIDEBAR_PX: f32 = 34.0;
 /// An image notification's preview thumb, in place of the badge.
-const PREVIEW_PX: f32 = 64.0;
+const PREVIEW_PX: f32 = 72.0;
 const PREVIEW_SIDEBAR_PX: f32 = 52.0;
 const LIST_ACTION_H_PX: f32 = 30.0;
 const LIST_RIGHT_W_PX: f32 = 64.0;
@@ -192,8 +195,6 @@ const TICK_W_PX: f32 = 26.0;
 const TICK_H_PX: f32 = 5.0;
 const SUBROW_GAP_PX: f32 = 6.0;
 const SUBROW_H_PX: f32 = 18.0;
-/// The newest image's strip: a full-width bite of the picture itself.
-const IMAGE_STRIP_H_PX: f32 = 150.0;
 
 // Card height estimate (sizes the panel before layout).
 const EST_TITLE_H: f32 = 20.0;
@@ -330,16 +331,33 @@ impl gpui::Asset for Thumbnail {
 
     #[allow(clippy::manual_async_fn, reason = "an `async fn` would borrow the `&mut App` argument; GPUI needs a 'static future")]
     fn load(source: Self::Source, _: &mut App) -> impl std::future::Future<Output = Self::Output> + Send + 'static {
-        async move {
-            let fail = |e: String| gpui::ImageCacheError::Asset(SharedString::from(e));
-            let decoded = mandara_theme::material::open_image(&source).map_err(|e| fail(format!("{}: {e}", source.display())))?;
-            let mut thumb = decoded.thumbnail(THUMB_PX, THUMB_PX).into_rgba8();
-            // GPUI's renderer expects BGRA.
-            for px in thumb.pixels_mut() {
-                px.0.swap(0, 2);
-            }
-            Ok(Arc::new(gpui::RenderImage::new(smallvec::smallvec![image::Frame::new(thumb)])))
-        }
+        async move { decode_thumb(&source, THUMB_PX) }
+    }
+}
+
+/// Decodes an image file to a bounded BGRA thumbnail at `max` px.
+fn decode_thumb(source: &Path, max: u32) -> Result<Arc<gpui::RenderImage>, gpui::ImageCacheError> {
+    let fail = |e: String| gpui::ImageCacheError::Asset(SharedString::from(e));
+    let decoded = mandara_theme::material::open_image(source).map_err(|e| fail(format!("{}: {e}", source.display())))?;
+    let mut thumb = decoded.thumbnail(max, max).into_rgba8();
+    // GPUI's renderer expects BGRA.
+    for px in thumb.pixels_mut() {
+        px.0.swap(0, 2);
+    }
+    Ok(Arc::new(gpui::RenderImage::new(smallvec::smallvec![image::Frame::new(thumb)])))
+}
+
+/// A notification image's preview thumb, decoded at preview size (an
+/// icon-sized decode stretched to 72px reads blurred).
+struct PreviewThumbnail;
+
+impl gpui::Asset for PreviewThumbnail {
+    type Source = Arc<Path>;
+    type Output = Result<Arc<gpui::RenderImage>, gpui::ImageCacheError>;
+
+    #[allow(clippy::manual_async_fn, reason = "an `async fn` would borrow the `&mut App` argument; GPUI needs a 'static future")]
+    fn load(source: Self::Source, _: &mut App) -> impl std::future::Future<Output = Self::Output> + Send + 'static {
+        async move { decode_thumb(&source, PREVIEW_DECODE_PX) }
     }
 }
 
@@ -354,6 +372,10 @@ fn evict_thumbnail(path: &Arc<Path>, cx: &mut App) {
         cx.drop_image(image, None);
     }
     cx.remove_asset::<Thumbnail>(path);
+    if let Some(Ok(image)) = cx.fetch_asset::<PreviewThumbnail>(path) {
+        cx.drop_image(image, None);
+    }
+    cx.remove_asset::<PreviewThumbnail>(path);
 }
 
 /// Marks `path` used now; evicts idle thumbnails and the oldest beyond the cap.
@@ -412,6 +434,15 @@ fn thumbnail_source(path: Arc<Path>) -> gpui::ImageSource {
     gpui::ImageSource::Custom(Arc::new(move |window, cx| {
         touch_thumbnail(&path, cx);
         window.use_asset::<Thumbnail>(&path, cx)
+    }))
+}
+
+/// A preview image source, decoded at preview size (icon thumbs stay
+/// at icon size; both share the usage tracking above).
+fn preview_source(path: Arc<Path>) -> gpui::ImageSource {
+    gpui::ImageSource::Custom(Arc::new(move |window, cx| {
+        touch_thumbnail(&path, cx);
+        window.use_asset::<PreviewThumbnail>(&path, cx)
     }))
 }
 
@@ -543,7 +574,7 @@ pub fn notification_card_styled(n: &Notification, palette: &MandaraPalette, styl
     if style.poster {
         return poster_card(n, palette, style);
     }
-    poster_list_card(n, palette, style, false, false, false)
+    poster_list_card(n, palette, style, false, false)
 }
 
 /// A bare filled shape painted into its box (the critical strip's flower).
@@ -898,9 +929,9 @@ fn app_turn(app: &str) -> u32 {
 /// is never replaced by a random shape); a shell glyph on the app's own
 /// pastel arch badge when there is not — the one fit measured for app
 /// glyphs, so the glyph sits centred in its dome.
-fn list_badge(n: &Notification, side: f32, palette: &MandaraPalette, force_glyph: bool) -> AnyElement {
+fn list_badge(n: &Notification, side: f32, palette: &MandaraPalette) -> AnyElement {
     let path = n.icon.strip_prefix("file://").unwrap_or(&n.icon);
-    match if force_glyph { None } else { resolve_icon(path, &n.app_name) } {
+    match resolve_icon(path, &n.app_name) {
         Some(p) => img(thumbnail_source(p))
             .size(px(side))
             .flex_none()
@@ -915,29 +946,25 @@ fn list_badge(n: &Notification, side: f32, palette: &MandaraPalette, force_glyph
 }
 
 /// The row's leading seat: the notification's own image as a preview
-/// thumb when it carries one, else the app badge. The newest row swaps
-/// its thumb for the badge when the image strip above already shows
-/// the picture once.
-fn list_seat(n: &Notification, sidebar: bool, suppress_preview: bool, palette: &MandaraPalette) -> AnyElement {
-    if !suppress_preview && let Some(path) = preview_path(n) {
+/// thumb when it carries one, else the app badge.
+fn list_seat(n: &Notification, sidebar: bool, palette: &MandaraPalette) -> AnyElement {
+    if let Some(path) = preview_path(n) {
         let side = if sidebar { PREVIEW_SIDEBAR_PX } else { PREVIEW_PX };
-        return img(thumbnail_source(Arc::from(path)))
+        return img(preview_source(Arc::from(path)))
             .size(px(side))
             .flex_none()
             .rounded(px(crate::style::radius(side * 0.25)))
             .object_fit(ObjectFit::Cover)
             .into_any_element();
     }
-    // Suppressed (the newest row under its image strip): force the glyph
-    // badge, or the badge would resolve the same file back in as an icon.
-    list_badge(n, if sidebar { LIST_BADGE_SIDEBAR_PX } else { LIST_BADGE_PX }, palette, suppress_preview)
+    list_badge(n, if sidebar { LIST_BADGE_SIDEBAR_PX } else { LIST_BADGE_PX }, palette)
 }
 
 /// One notification as a separated pill row in the centre (or, tighter, in
 /// the sidebar tab): the app's badge, one bold title line, the body, and
 /// the age, unread dot and dismiss in a right column. The first action is
 /// the row's one filled button (coral on a critical row).
-fn poster_list_card(n: &Notification, palette: &MandaraPalette, style: &CardStyle, sidebar: bool, suppress_preview: bool, hide_ago: bool) -> AnyElement {
+fn poster_list_card(n: &Notification, palette: &MandaraPalette, style: &CardStyle, sidebar: bool, hide_ago: bool) -> AnyElement {
     let id = n.id;
     let critical = n.urgency == Urgency::Critical;
     let accent = readable(palette.primary, palette);
@@ -1011,7 +1038,7 @@ fn poster_list_card(n: &Notification, palette: &MandaraPalette, style: &CardStyl
                 activation::open(target.clone(), cx);
             }
         })
-        .child(list_seat(n, sidebar, suppress_preview, palette))
+        .child(list_seat(n, sidebar, palette))
         .child(
             div()
                 .flex_1()
@@ -1155,7 +1182,7 @@ fn poster_list_card(n: &Notification, palette: &MandaraPalette, style: &CardStyl
 }
 
 /// Rough rendered height of a poster list row (for sizing the panel).
-fn card_height(n: &Notification, suppress_preview: bool) -> f32 {
+fn card_height(n: &Notification) -> f32 {
     /// A body takes at least one and at most the compact clamp of lines.
     const BODY_LINES: (f32, f32) = (1.0, BODY_LINES_COMPACT as f32);
     let body = if n.body.is_empty() {
@@ -1172,7 +1199,7 @@ fn card_height(n: &Notification, suppress_preview: bool) -> f32 {
     // Vertical padding plus the taller of the title stack, the right
     // column (age, dot, dismiss) and the leading seat.
     let main = EST_TITLE_H + body + progress + actions;
-    let main = main.max(if !suppress_preview && preview_path(n).is_some() { PREVIEW_PX } else { LIST_BADGE_PX });
+    let main = main.max(if preview_path(n).is_some() { PREVIEW_PX } else { LIST_BADGE_PX });
     (LIST_ROW_PAD_Y_PX * 2.0 + main.max(LIST_RIGHT_H_PX)).max(EST_MIN_CARD_H)
 }
 
@@ -1451,41 +1478,6 @@ fn giant_block(facts: &GiantFacts, palette: &MandaraPalette) -> (AnyElement, f32
             )
         });
     (el.into_any_element(), giant_h + sub_h)
-}
-
-/// The newest notification's own image, full-width: the picture itself
-/// is the strip (its row below keeps the badge and the words, once).
-fn image_strip(path: &Path, palette: &MandaraPalette, mono: &SharedString) -> AnyElement {
-    div()
-        .relative()
-        .overflow_hidden()
-        .h(px(IMAGE_STRIP_H_PX))
-        .flex_none()
-        .rounded(px(crate::style::radius(tokens::LG)))
-        .bg(palette.surface_container_high.hsla())
-        .child(
-            img(thumbnail_source(Arc::from(path.to_path_buf())))
-                .absolute()
-                .inset_0()
-                .size_full()
-                .object_fit(ObjectFit::Cover),
-        )
-        .child(
-            div()
-                .absolute()
-                .left(px(tokens::MD))
-                .top(px(tokens::MD))
-                .rounded_full()
-                .bg(palette.surface_container_high.hsla())
-                .px(px(tokens::SM))
-                .py(px(tokens::XS))
-                .font_family(mono.clone())
-                .text_size(px(text::CAPTION))
-                .font_weight(FontWeight::BOLD)
-                .text_color(palette.on_surface.hsla())
-                .child(t("Newest").to_uppercase()),
-        )
-        .into_any_element()
 }
 
 /// One triage pill: filled primary while selected, tonal otherwise
@@ -1814,7 +1806,7 @@ fn panel_header(quiet: bool, subtitle: SharedString, palette: &MandaraPalette, c
 /// The grouped list used by the panel and the sidebar card, showing at
 /// most `limit` cards in the selected triage slice. The panel's giant
 /// carries the one figure that matters now, the pills their slice
-/// counts, a newest image its strip, and each row its own facts; the
+/// counts, and each row its own facts; the
 /// sidebar keeps its compact header and takes the same pills and rows
 /// tighter. Returns the element, its estimated height and whether
 /// more cards exist past the limit.
@@ -1846,10 +1838,6 @@ fn center(state: &NotificationsState, palette: &MandaraPalette, mono: &SharedStr
         idx += 1;
         if counts.any() {
             col = add_block(col, &mut h, triage_pills(counts, effective, palette, filter_cell), TRIAGE_PILL_H_PX, p, idx);
-            idx += 1;
-        }
-        if let Some(path) = state.items.first().and_then(preview_path) {
-            col = add_block(col, &mut h, image_strip(&path, palette, mono), IMAGE_STRIP_H_PX, p, idx);
             idx += 1;
         }
     } else {
@@ -1891,11 +1879,9 @@ fn center(state: &NotificationsState, palette: &MandaraPalette, mono: &SharedStr
             None => groups.push((&n.app_name, vec![n])),
         }
     }
-    // The newest row defers to the hero above it: its image already
-    // fills the strip, and in the calm state its age already sits in
-    // the giant's sub-row — each said once, in the hero's seat.
+    // In the calm state the newest age already sits in the giant's
+    // sub-row, so the newest row omits its own — said once.
     let newest_id = state.items.first().map(|n| n.id);
-    let strip_newest = if is_panel { state.items.first().filter(|n| preview_path(n).is_some()).map(|n| n.id) } else { None };
     let calm_age_in_subrow = is_panel && !state.quiet() && attention_count(state) == 0;
     let mut budget = limit;
     let mut hidden = false;
@@ -1907,12 +1893,12 @@ fn center(state: &NotificationsState, palette: &MandaraPalette, mono: &SharedStr
         }
         budget -= take;
         let shown = &list[..take];
-        let rows_h: f32 = shown.iter().map(|n| card_height(n, Some(n.id) == strip_newest)).sum();
+        let rows_h: f32 = shown.iter().map(|n| card_height(n)).sum();
         let gaps_h = LIST_GAP_PX * (shown.len().saturating_sub(1) as f32);
         let group_h = LIST_GROUP_HEAD_H_PX + LIST_GAP_PX + rows_h + gaps_h;
         let mut group = div().flex().flex_col().gap(px(LIST_GAP_PX)).child(group_eyebrow(gi, app, list.len(), palette, mono));
         for n in shown {
-            let card = poster_list_card(n, palette, &style, !is_panel, Some(n.id) == strip_newest, calm_age_in_subrow && Some(n.id) == newest_id);
+            let card = poster_list_card(n, palette, &style, !is_panel, calm_age_in_subrow && Some(n.id) == newest_id);
             group = group.child(match swipe {
                 Some(swipe) => swipe.card(n.id, card),
                 None => card,
