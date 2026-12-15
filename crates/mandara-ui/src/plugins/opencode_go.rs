@@ -2,10 +2,11 @@
 //! your local OpenCode sessions are doing right now. The bar chip reports
 //! one limit at a glance (a five-hour, weekly or monthly percentage, amber
 //! and then coral as it runs out) plus how many sessions are running; the
-//! panel leads with the live sessions — the busiest as a hero card, the
-//! rest as a grouped list — and clicking one replaces the panel with its
-//! detail: live state, context-window usage, token tiles and an estimated
-//! cost from the model's list prices. The plan meters follow below.
+//! panel is a poster: a giant state word over a primary strip carrying the
+//! session that matters (its ticking elapsed and wavy context meter), one
+//! pill per session and one per plan limit; clicking a session replaces
+//! the panel with its detail — the same strip as the live state, context
+//! buckets, token tiles and an estimated cost from the model's list prices.cost from the model's list prices. The plan meters follow below.
 //!
 //! Data comes from the local OpenCode service over direct loopback HTTP
 //! (discovered from its registration file; the CLI wrapper is only the
@@ -39,10 +40,10 @@ use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, ClipboardItem, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, div,
+    AnyElement, App, ClipboardItem, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, canvas, div,
     prelude::FluentBuilder as _, px, size,
 };
-use mandara_core::ToGpui as _;
+use mandara_core::{ToGpui as _, oklab_gradient};
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::credentials::{Access, Key, Keyring, Provider, Store as _};
@@ -53,10 +54,10 @@ use serde_json::json;
 
 use super::bar_chip;
 use super::model_view as fn_view;
-use super::panel_fx::{self, empty_state, meter_flow, meter_flow_as, pill_button, readable, redraw_in, rim};
-use crate::bidi::{Bidi as _, ltr_isolate};
+use super::panel_fx::{self, ANGLE_DOWN_DEG, alpha, empty_state, meter_flow, meter_flow_as, on_pastel, pill_button, readable, redraw_in, rim, shape_badge, BadgeFit, BADGE_APP};
+use crate::bidi::{Bidi as _, dir_icon, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
-use crate::fonts::tabular_nums;
+use crate::fonts::{UNBOUNDED, fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::{icon_button, reveal, text, tokens};
 
@@ -68,58 +69,126 @@ pub const ID: &str = "opencode-go";
 // glyph seat). Everything a person could want to change is a setting; what
 // stays fixed is a named constant.
 
-const PANEL_W: f32 = 426.0;
+const PANEL_W: f32 = 500.0;
 /// The panel's inner padding and the gap between its blocks.
 const PAD: f32 = tokens::LG;
+const BLOCK_GAP: f32 = tokens::SM;
+/// The gap between the header, note and content blocks.
 const GAP: f32 = tokens::MD;
 
-/// The header: its height, the glyph seat, and the gap to the titles.
+/// The header row: badge, eyebrow over the supporting line, refresh action.
 const HEADER_H: f32 = 44.0;
-const HEADER_SEAT: f32 = 40.0;
-const HEADER_GAP: f32 = tokens::MD;
-/// The glyph's share of its seat, and a seat's corner radius.
-const SEAT_GLYPH_SHARE: f32 = 0.5;
-const SEAT_RADIUS: f32 = tokens::MD;
+const HEADER_BADGE_PX: f32 = 28.0;
+const HEADER_GAP_PX: f32 = tokens::MD;
+const HEADER_TITLE_PX: f32 = 15.0;
+const REFRESH_BTN_PX: f32 = 36.0;
 
-/// Tonal cards: the Material Expressive radius, their padding and the gap
-/// between a card's blocks.
-const CARD_RADIUS: f32 = tokens::XL;
-const CARD_PAD: f32 = tokens::LG;
-const CARD_GAP: f32 = tokens::SM;
+/// The eyebrow row above the giant word (and its figure at the right),
+/// and the sub-line under the giant word with its pastel ticks.
+const EYEBROW_H: f32 = 16.0;
+const GIANT_LEADING: f32 = 1.15;
+const GIANT_CHAR_W: f32 = 0.86;
+const GIANT_MIN_PX: f32 = 24.0;
+const GIANT_MAX_PX: f32 = 40.0;
+const SUBROW_GAP_PX: f32 = 6.0;
+const SUBROW_H: f32 = 18.0;
+const TICK_W_PX: f32 = 26.0;
+const TICK_H_PX: f32 = 5.0;
 
-/// The hero: its top row, the number line, the supporting line and the meter.
-const HERO_TOP_H: f32 = 40.0;
-const HERO_SEAT: f32 = 36.0;
-const HERO_NUM_PX: f32 = 40.0;
-const HERO_NUM_H: f32 = 44.0;
-const HERO_SUPPORT_H: f32 = 18.0;
-const HERO_METER_H: f32 = 10.0;
-/// The hero's whole height: padding, its four blocks and the three gaps.
-const HERO_H: f32 = CARD_PAD * 2.0 + HERO_TOP_H + HERO_NUM_H + HERO_SUPPORT_H + HERO_METER_H + CARD_GAP * 3.0;
+/// The primary strip: Fetch's band, radius, padding and decorative shape,
+/// with the wavy meter block inside it (caption row over the meter).
+const STRIP_RADIUS_PX: f32 = 17.0;
+const STRIP_PAD_PX: f32 = 14.0;
+const STRIP_EYEBROW_H: f32 = 15.0;
+const STRIP_EYEBROW_GAP_PX: f32 = 4.0;
+const STRIP_BIG_PX: f32 = 40.0;
+const STRIP_BIG_ROW_H: f32 = 48.0;
+const STRIP_MAIN_H: f32 = STRIP_EYEBROW_H + STRIP_EYEBROW_GAP_PX + STRIP_BIG_ROW_H;
+/// The side eyebrow's cap: a long side label truncates instead of pushing
+/// the side column into the strip's main column.
+const STRIP_SIDE_EYEBROW_MAX_W: f32 = 132.0;
+const STRIP_SIDE_BADGE_PX: f32 = 30.0;
+const STRIP_SIDE_BIG_PX: f32 = 30.0;
+const STRIP_SIDE_BIG_H: f32 = 38.0;
+const STRIP_SIDE_SUB_H: f32 = 13.0;
+const STRIP_SIDE_GAP_PX: f32 = 2.0;
+const STRIP_SIDE_H: f32 = STRIP_SIDE_BADGE_PX + STRIP_SIDE_GAP_PX + STRIP_SIDE_BIG_H + STRIP_SIDE_GAP_PX + STRIP_SIDE_SUB_H;
+/// When the big figure and the pill together outgrow the strip's main
+/// column (an hour-plus clock is seven glyphs), the pill drops to its own
+/// line under the figure instead of truncating mid-number. The widths are
+/// estimates at the set sizes: Unbounded digits and the pill's semibold
+/// line, plus the side column's usual width.
+const STRIP_BIG_CHAR_W: f32 = 0.78;
+const STRIP_PILL_CHAR_W: f32 = 0.48;
+const STRIP_SIDE_EST_W: f32 = 140.0;
+const STRIP_PILL_ROW_H: f32 = 34.0;
+const STRIP_PILL_ROW_GAP: f32 = tokens::SM;
+const STRIP_MAIN_WRAPPED_H: f32 = STRIP_MAIN_H + STRIP_PILL_ROW_GAP + STRIP_PILL_ROW_H;
+const STRIP_SUNNY_PX: f32 = 200.0;
+const STRIP_SUNNY_BLEED_PX: f32 = 46.0;
+const STRIP_SUNNY_ALPHA: f32 = 0.16;
+const STRIP_HOVER_LIFT: f32 = 0.04;
+/// The wave block inside the strip: its caption row, the gaps around it
+/// and the meter itself (the traveling-wave design, as before).
+const STRIP_WAVE_CAP_H: f32 = 13.0;
+const STRIP_WAVE_GAP: f32 = 5.0;
+const STRIP_WAVE_TOP_GAP: f32 = 10.0;
+const STRIP_WAVE_H: f32 = 10.0;
+/// Waiting and finished strips' pastels: the amber and the success
+/// emerald at strip lightness, each with its dark ink at the same hue.
+const STRIP_WAIT_L: f32 = 0.86;
+const STRIP_WAIT_C: f32 = 0.09;
+const STRIP_WAIT_INK_L: f32 = 0.3;
+const STRIP_WAIT_INK_C: f32 = 0.05;
+const STRIP_GOOD_L: f32 = 0.85;
+const STRIP_GOOD_C: f32 = 0.07;
+const STRIP_GOOD_INK_L: f32 = 0.27;
+const STRIP_GOOD_INK_C: f32 = 0.05;
+/// The failed strip's pastel: the urgent coral at strip lightness, and
+/// the dark ink written on it (both at the coral's hue).
+const STRIP_BAD_L: f32 = 0.8;
+const STRIP_BAD_C: f32 = 0.09;
+const STRIP_BAD_INK_L: f32 = 0.27;
+const STRIP_BAD_INK_C: f32 = 0.05;
 
-/// A status pill: its height, horizontal padding, glyph and gap.
-const PILL_H: f32 = 26.0;
-const PILL_PAD_X: f32 = 10.0;
-const PILL_GAP: f32 = 5.0;
-const PILL_GLYPH: f32 = 13.0;
-/// The alpha of a pill's tinted fill over its card.
-const PILL_FILL_ALPHA: f32 = 0.16;
+/// Separated pill buttons: sessions on the overview, then the plan limits.
+/// The badge seats and the right-hand meta columns.
+const SESS_PILL_H: f32 = 56.0;
+/// Session pills visible before the overview's list scrolls: the panel
+/// must stay clear of the dock at the screen's bottom edge.
+const SESS_LIST_MAX_H: f32 = 120.0;
+const LIST_FADE_PX: f32 = 22.0;
+const PLAN_PILL_H: f32 = 54.0;
+const PILL_GAP_PX: f32 = 8.0;
+const PILL_BADGE_PX: f32 = 34.0;
+const PLAN_BADGE_PX: f32 = 34.0;
+const PLAN_WAVE_W: f32 = 128.0;
+const PLAN_PCT_W: f32 = 58.0;
+const PLAN_METER_H: f32 = 8.0;
+const PILL_HOVER: (f32, f32) = (0.06, 0.05);
+const LINE_GAP_PX: f32 = 2.0;
+const PHASE_DOT_PX: f32 = 7.0;
+const CHEVRON_PX: f32 = 15.0;
 
-/// A grouped row: its height, the gap between rows, the seat, the gap from
-/// the seat to the text, and the thin meter under the row.
-const ROW_H: f32 = 56.0;
-const ROW_GAP: f32 = 4.0;
-const ROW_SEAT: f32 = 36.0;
-const ROW_GAP_X: f32 = tokens::MD;
-const ROW_PAD_X: f32 = tokens::SM;
-const ROW_TITLE_LINE: f32 = 18.0;
-const ROW_SUB_LINE: f32 = 15.0;
-const ROW_METER_H: f32 = 4.0;
-const ROW_METER_GAP: f32 = 4.0;
-/// The widest the trailing value column gets before its lines ellipsize.
-const ROW_TRAILING_W: f32 = 120.0;
-/// The grouped card's inner padding.
-const GROUP_PAD: f32 = tokens::MD;
+/// The footer: oversized Fetch pills (tonal Refresh) and the mono hint
+/// on their baseline.
+const FOOTER_BTN_H: f32 = 38.0;
+const FOOTER_BTN_PAD: f32 = 16.0;
+const FOOTER_BTN_GAP: f32 = 8.0;
+const FOOTER_ICON_PX: f32 = 14.0;
+const FOOTER_TEXT_PX: f32 = 13.0;
+const FOOTER_HINT_PX: f32 = 11.0;
+const FOOTER_HINT_LEADING: f32 = 1.45;
+
+/// State and kind badges: one shape per state or kind, on every surface
+/// (running a sunny cookie, waiting a flower, limits the Fetch kinds),
+/// filled with the state's pastel at the desktop stats cards' lightness.
+const BADGE_RUNNING: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, 0.52, 0.0);
+const BADGE_SUCCEEDED: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0);
+const BADGE_FAILED: BadgeFit = (mandara_core::shape::Shape::Flower { petals: 8, depth: 0.35 }, 0.5, 0.0);
+const BADGE_IDLE: BadgeFit = (mandara_core::shape::Shape::Rect { radius: 9.0 }, 0.58, 0.0);
+const PASTEL_L: f32 = 0.88;
+const PASTEL_C: f32 = 0.07;
 
 /// A failed poll's card: its height, seat and gap.
 const NOTE_H: f32 = 44.0;
@@ -127,7 +196,6 @@ const NOTE_SEAT: f32 = 28.0;
 const NOTE_GAP: f32 = tokens::SM;
 
 const EMPTY_H: f32 = 150.0;
-const REFRESH_BTN_PX: f32 = 36.0;
 /// Bar chip: the glyph and its gap to the reading.
 const CHIP_ICON_PX: f32 = 15.0;
 const CHIP_GAP_PX: f32 = 5.0;
@@ -138,57 +206,48 @@ const CHIP_LABEL_W_PX: f32 = 64.0;
 const CHIP_DOT_PX: f32 = 7.0;
 const SIZE_EPSILON_PX: f32 = 0.5;
 
-/// Sessions in the overview: the hero card's blocks (eyebrow, title, live
-/// line, context row + meter, facts line, the open pill) and the compact
-/// plan card under them. Heights are the blocks as rendered, gaps counted
-/// in the height functions below.
-const SESS_EYEBROW_H: f32 = 15.0;
-const SESS_TITLE_PX: f32 = 20.0;
-const SESS_TITLE_H: f32 = 25.0;
-const SESS_LIVE_H: f32 = 20.0;
-const SESS_CTX_H: f32 = 16.0;
-const SESS_METER_H: f32 = 10.0;
-const SESS_FACTS_H: f32 = 17.0;
-const SESS_PILL_H: f32 = 28.0;
-/// A section eyebrow over the grouped list / plan.
-const SEC_HEAD_H: f32 = 16.0;
-/// One compact plan row (label, thin meter, percentage).
-const PLAN_ROW_H: f32 = 22.0;
-const PLAN_PAD: f32 = tokens::MD;
-const PLAN_GAP: f32 = tokens::XS;
-/// The compact plan rows' label and value columns.
-const PLAN_LABEL_W: f32 = 52.0;
-const PLAN_VALUE_W: f32 = 40.0;
-/// The detail view's blocks: back row, identity, the status strip, the
-/// context block, the usage tiles, the cost tile, the meta line and the
-/// action pair.
+/// The detail view's blocks: back row, identity, the strip, the context
+/// buckets, the usage tiles with the cost tile and the action pair.
 const DETAIL_GAP: f32 = tokens::MD;
 const DETAIL_TOP_H: f32 = 36.0;
-const DETAIL_SEAT: f32 = 56.0;
-const DETAIL_STRIP_H: f32 = 54.0;
-const DETAIL_STRIP_SEAT: f32 = 36.0;
-const DETAIL_BIG_PX: f32 = 23.0;
-const DETAIL_PCT_PX: f32 = 34.0;
-const DETAIL_PCT_H: f32 = 38.0;
-const DETAIL_METER_H: f32 = 12.0;
-const DETAIL_TRIG_H: f32 = 14.0;
-const DETAIL_SEG_H: f32 = 8.0;
-const DETAIL_LEGEND_H: f32 = 15.0;
+const DETAIL_BADGE_PX: f32 = 42.0;
+const SESS_TITLE_PX: f32 = 20.0;
+const SESS_TITLE_H: f32 = 25.0;
+/// Characters of a detail title per line at [`SESS_TITLE_PX`] (the identity
+/// column's width): the page height is estimated from it, one line high
+/// at a time, and a title never shows more than three.
+const DETAIL_TITLE_CHARS: usize = 34;
+const DETAIL_TITLE_MAX_LINES: usize = 3;
+/// The identity sub-line's height (one `BODY_S` line).
+const IDENTITY_SUB_H: f32 = 17.0;
 const DETAIL_TILE_H: f32 = 50.0;
 const DETAIL_TILE_GAP: f32 = tokens::SM;
 const DETAIL_COST_H: f32 = 56.0;
-const DETAIL_META_H: f32 = 16.0;
+/// The cost amount's size.
+const DETAIL_BIG_PX: f32 = 23.0;
 const DETAIL_ACTION_H: f32 = 28.0;
 const DETAIL_SLACK: f32 = tokens::XS;
-/// The compaction tick on the context meter: a thin amber rule.
+const DETAIL_SEG_H: f32 = 8.0;
+const DETAIL_LEGEND_H: f32 = 15.0;
+/// The gap between a card's inner blocks (legend rows, tile rows).
+const CARD_GAP: f32 = tokens::SM;
+/// Tonal cards (the error note, empty states): radius and padding.
+const CARD_RADIUS: f32 = tokens::XL;
+const CARD_PAD: f32 = tokens::LG;
+/// A tonal seat's corner radius and its glyph's share of the seat.
+const SEAT_RADIUS: f32 = tokens::MD;
+const SEAT_GLYPH_SHARE: f32 = 0.5;
+/// The gap from a badge to its text column.
+const ROW_GAP_X: f32 = tokens::MD;
+/// The compaction tick on the context meter: a thin rule.
 const TRIG_W: f32 = 2.0;
 /// Segmented-bar gaps and legend dots.
 const SEG_GAP: f32 = crate::kit::metrics::NUDGE;
 const LEGEND_DOT: f32 = 7.0;
 
-/// The height of a grouped card holding `n` rows.
-fn group_h(n: usize) -> f32 {
-    GROUP_PAD * 2.0 + n as f32 * ROW_H + n.saturating_sub(1) as f32 * ROW_GAP
+/// The height of `n` separated pills of height `pill_h`.
+fn pills_h(n: usize, pill_h: f32) -> f32 {
+    n as f32 * pill_h + n.saturating_sub(1) as f32 * PILL_GAP_PX
 }
 
 /// The `refresh_seconds` setting's bounds and its default (30 minutes): the
@@ -1552,25 +1611,6 @@ fn tonal_card(fill: Color, palette: &MandaraPalette) -> Div {
     div().clipped_card_surface(crate::style::radius(CARD_RADIUS), Fill(fill, None), rim(palette), palette)
 }
 
-/// A pill that states something in a word next to its glyph, tinted `tint`.
-fn status_pill(glyph: &'static str, label: &'static str, tint: Color, palette: &MandaraPalette) -> Div {
-    let ink = readable(tint, palette);
-    div()
-        .h(px(PILL_H))
-        .flex_none()
-        .px(px(PILL_PAD_X))
-        .rounded_full()
-        .row()
-        .items_center()
-        .gap(px(PILL_GAP))
-        .bg(tint.with_alpha(PILL_FILL_ALPHA).hsla())
-        .text_size(px(text::LABEL))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(ink.hsla())
-        .child(icon(glyph, PILL_GLYPH, ink))
-        .child(label)
-}
-
 /// The limit the panel sets largest: the one closest to its ceiling (the
 /// first of equals), or `None` before any answer.
 fn hero_index(meters: &[Meter]) -> Option<usize> {
@@ -1580,191 +1620,620 @@ fn hero_index(meters: &[Meter]) -> Option<usize> {
     })
 }
 
-/// The supporting line of a limit: when it starts over, else its headroom.
-fn support_of(row: &Row) -> SharedString {
-    if row.reset.as_ref().is_empty() { row.headroom.clone() } else { row.reset.clone() }
-}
-
 /// The trailing extra of a limit: its headroom, when the supporting line
 /// already carries the reset.
 fn headroom_of(row: &Row) -> Option<SharedString> {
     if !row.reset.as_ref().is_empty() && !row.headroom.as_ref().is_empty() { Some(row.headroom.clone()) } else { None }
 }
 
-/// One limit set large: its name and state, its percentage, when it starts
-/// over and the meter itself.
-fn hero_card(limit: &Meter, row: &Row, palette: &MandaraPalette) -> AnyElement {
-    let tone = tone_of(limit, palette);
-    let accent = readable(palette.primary, palette);
-    let muted = palette.on_surface_variant;
-    tonal_card(palette.surface_container_low, palette)
-        .w_full()
-        .h(px(HERO_H))
+/// A bare filled shape (the strip's decorative sunny), painted into its
+/// box without a glyph.
+fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+    div().relative().size(px(side)).flex_none().child(
+        canvas(
+            move |_, _, _| {},
+            move |b, _, window, _| {
+                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
+                    window.paint_path(path, fill.hsla());
+                }
+            },
+        )
+        .absolute()
+        .inset_0(),
+    )
+}
+
+/// A glyph fitted into its kind's shape on a chosen fill, with dark ink in
+/// both themes (the shared badge drawing, with this fill).
+fn badge_in_fit(fit: BadgeFit, fill: Color, icon_name: &'static str, side: f32) -> Div {
+    let (shape, share, dy) = fit;
+    let glyph = side * share;
+    div()
+        .relative()
+        .size(px(side))
         .flex_none()
-        .p(px(CARD_PAD))
+        .child(
+            canvas(move |_, _, _| {}, move |b, _, window, _| {
+                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
+                    window.paint_path(path, fill.hsla());
+                }
+            })
+            .absolute()
+            .inset_0(),
+        )
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .top(px(side * (0.5 + dy) - glyph / 2.0))
+                .flex()
+                .justify_center()
+                .child(icon(icon_name, glyph, on_pastel())),
+        )
+}
+
+/// A state's pastel: its colour at the desktop stats cards' lightness.
+fn state_pastel(s: &SessionCard, palette: &MandaraPalette) -> Color {
+    let base = match s.state {
+        SessState::Running => palette.primary,
+        SessState::Waiting => palette.warning_amber,
+        SessState::Idle => match s.outcome.as_deref() {
+            Some("succeeded") => palette.success_emerald,
+            Some("failed") => palette.urgent_coral,
+            Some(_) => palette.warning_amber,
+            None => palette.on_surface_variant,
+        },
+    };
+    Color::oklch(PASTEL_L, PASTEL_C, base.hue())
+}
+
+/// The shape a session state wears, on every surface.
+fn state_fit(s: &SessionCard) -> BadgeFit {
+    match s.state {
+        SessState::Running => BADGE_RUNNING,
+        SessState::Waiting => BADGE_FAILED,
+        SessState::Idle => match s.outcome.as_deref() {
+            Some("succeeded") => BADGE_SUCCEEDED,
+            Some("failed") => BADGE_FAILED,
+            _ => BADGE_IDLE,
+        },
+    }
+}
+
+/// A session's state badge: its shape on its state's pastel.
+fn state_badge(s: &SessionCard, side: f32, palette: &MandaraPalette) -> Div {
+    badge_in_fit(state_fit(s), state_pastel(s, palette), state_icon(s.state), side)
+}
+
+/// A limit kind's pastel: its colour at the desktop stats cards' lightness.
+fn kind_pastel(kind: Kind, palette: &MandaraPalette) -> Color {
+    let base = match kind {
+        Kind::Rolling => palette.primary,
+        Kind::Weekly => palette.secondary,
+        Kind::Monthly => palette.tertiary,
+    };
+    Color::oklch(PASTEL_L, PASTEL_C, base.hue())
+}
+
+/// The shape a limit kind wears, on every surface.
+fn kind_fit(kind: Kind) -> BadgeFit {
+    match kind {
+        Kind::Rolling => BADGE_SUCCEEDED,
+        Kind::Weekly => BADGE_IDLE,
+        Kind::Monthly => (mandara_core::shape::Shape::Pill, 0.48, 0.0),
+    }
+}
+
+/// A limit kind's badge: its shape on its pastel.
+fn kind_badge(kind: Kind, side: f32, palette: &MandaraPalette) -> Div {
+    badge_in_fit(kind_fit(kind), kind_pastel(kind, palette), kind_icon(kind), side)
+}
+
+/// A mono eyebrow with its figure at the right (the poster's section row).
+fn eyebrow_row(label: String, fig: Option<String>, mono: &SharedString, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(EYEBROW_H))
+        .flex_none()
+        .row()
+        .items_center()
+        .justify_between()
+        .child(
+            div()
+                .font_family(mono.clone())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.on_surface_variant.hsla())
+                .child(label.to_uppercase()),
+        )
+        .when_some(fig, |el, fig| {
+            el.child(
+                div()
+                    .font_family(mono.clone())
+                    .font_features(tabular_nums())
+                    .text_size(px(text::CAPTION))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(palette.on_surface.hsla())
+                    .child(ltr_isolate(&fig)),
+            )
+        })
+}
+
+/// The pastel tick under a giant word's halves.
+fn tick(color: Color) -> Div {
+    div().w(px(TICK_W_PX)).h(px(TICK_H_PX)).flex_none().rounded_full().bg(color.hsla())
+}
+
+/// A pastel by hue turn from the accent (the right sub-line's tick).
+fn tick_pastel(palette: &MandaraPalette, turn: u32) -> Color {
+    Color::oklch(0.82, 0.09, palette.primary.hue() + turn as f32)
+}
+
+/// The strip statement pill: contrasting fill, one line naming the thing
+/// (truncated inside its slot when the line runs long).
+fn strip_pill(text: String, fill: Color, ink: Color) -> Div {
+    div()
+        .min_w(px(0.0))
+        .overflow_hidden()
+        .rounded_full()
+        .bg(fill.hsla())
+        .px(px(FOOTER_BTN_PAD))
+        .py(px(tokens::SM))
+        .child(div().min_w(px(0.0)).truncate().text_size(px(FOOTER_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).child(text))
+}
+
+/// The giant word block: eyebrow row, the word at poster size (white into
+/// its state's colour), and the sub-line with its mono caps word.
+#[allow(clippy::too_many_arguments)]
+fn giant_block(eyebrow: String, fig: String, word: String, right: String, bad: bool, warn: bool, sub_left: String, sub_right: String, mono: &SharedString, palette: &MandaraPalette) -> (AnyElement, f32) {
+    let chars = word.chars().count() + right.chars().count() + 4;
+    let inner_w = PANEL_W - PAD * 2.0;
+    let size_px = (inner_w / (GIANT_CHAR_W * chars as f32)).clamp(GIANT_MIN_PX, GIANT_MAX_PX);
+    let giant_h = size_px * GIANT_LEADING;
+    let right_color = if bad {
+        readable(palette.urgent_coral, palette)
+    } else if warn {
+        readable(palette.warning_amber, palette)
+    } else {
+        readable(palette.primary, palette)
+    };
+    let el = div()
         .flex()
         .flex_col()
-        .gap(px(CARD_GAP))
+        .child(eyebrow_row(eyebrow, Some(fig), mono, palette))
         .child(
             div()
-                .h(px(HERO_TOP_H))
+                .mt(px(BLOCK_GAP))
+                .h(px(giant_h))
                 .flex_none()
                 .row()
                 .items_center()
-                .gap(px(CARD_GAP))
-                .child(seat(kind_icon(limit.kind), HERO_SEAT, palette.surface_container_high, muted))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .truncate()
-                        .text_size(px(text::BODY))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(palette.on_surface.hsla())
-                        .child(row.label.clone()),
-                )
-                .when(limit.exhausted, |el| el.child(status_pill("alert", t("At the limit"), palette.urgent_coral, palette))),
+                .gap(px(tokens::SM))
+                .font_family(UNBOUNDED)
+                .text_size(px(size_px))
+                .line_height(px(giant_h))
+                .font_weight(FontWeight::BLACK)
+                .child(div().flex_none().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(word))
+                .child(div().flex_none().text_color(right_color.hsla()).child("→"))
+                .child(div().flex_none().whitespace_nowrap().text_color(right_color.hsla()).child(ltr_isolate(&right))),
         )
         .child(
             div()
-                .h(px(HERO_NUM_H))
-                .flex_none()
-                .row()
-                .items_center()
-                .font_features(tabular_nums())
-                .line_height(px(HERO_NUM_H))
-                .text_size(px(HERO_NUM_PX))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(tone.hsla())
-                .child(ltr_isolate(&row.used)),
-        )
-        .child(
-            div()
-                .h(px(HERO_SUPPORT_H))
+                .mt(px(SUBROW_GAP_PX))
+                .h(px(SUBROW_H))
                 .flex_none()
                 .row()
                 .items_center()
                 .justify_between()
-                .gap(px(CARD_GAP))
-                .font_features(tabular_nums())
-                .line_height(px(HERO_SUPPORT_H))
-                .text_size(px(text::BODY_S))
-                .text_color(muted.hsla())
-                .child(div().min_w(px(0.0)).truncate().child(support_of(row)))
-                .when_some(headroom_of(row), |el, headroom| {
-                    el.child(div().flex_none().font_features(tabular_nums()).child(headroom))
-                }),
-        )
-        .child(meter_flow("ocg-hero-limit", limit.fraction(), HERO_METER_H, accent, tone, palette))
-        .into_any_element()
-}
-
-/// One limit in the grouped card: seat, name and reset, the percentage and
-/// the daily headroom at the end.
-fn limit_row(limit: &Meter, row: &Row, palette: &MandaraPalette) -> AnyElement {
-    let tone = tone_of(limit, palette);
-    let muted = palette.on_surface_variant;
-    let trailing = if limit.exhausted { None } else { headroom_of(row) };
-    let accent = readable(palette.primary, palette);
-    div()
-        .h(px(ROW_H))
-        .flex_none()
-        .px(px(ROW_PAD_X))
-        .flex()
-        .flex_col()
-        .justify_center()
-        .gap(px(ROW_METER_GAP))
-        .child(
-            div()
-                .row()
-                .items_center()
-                .gap(px(ROW_GAP_X))
-                .child(seat(kind_icon(limit.kind), ROW_SEAT, palette.surface_container_high, muted))
                 .child(
                     div()
                         .flex_1()
                         .min_w(px(0.0))
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div()
-                                .text_size(px(text::BODY))
-                                .line_height(px(ROW_TITLE_LINE))
-                                .font_weight(FontWeight::MEDIUM)
-                                .truncate()
-                                .text_color(palette.on_surface.hsla())
-                                .child(row.label.clone()),
-                        )
-                        .child(
-                            div()
-                                .font_features(tabular_nums())
-                                .text_size(px(text::BODY_S))
-                                .line_height(px(ROW_SUB_LINE))
-                                .truncate()
-                                .text_color(muted.hsla())
-                                .child(support_of(row)),
-                        ),
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::SM))
+                        .child(tick(right_color))
+                        .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(sub_left)),
                 )
                 .child(
                     div()
                         .flex_none()
-                        .max_w(px(ROW_TRAILING_W))
-                        .flex()
-                        .flex_col()
-                        .cross_end()
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::SM))
+                        .child(tick(tick_pastel(palette, 70)))
                         .child(
                             div()
-                                .font_features(tabular_nums())
-                                .text_size(px(text::TITLE))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(tone.hsla())
-                                .child(ltr_isolate(&row.used)),
-                        )
-                        // The state is a word beside its glyph, never colour alone.
-                        .when(limit.exhausted, |el| {
-                            el.child(
-                                div()
-                                    .row()
-                                    .items_center()
-                                    .gap(px(PILL_GAP))
-                                    .text_size(px(text::LABEL))
-                                    .text_color(tone.hsla())
-                                    .child(icon("alert", PILL_GLYPH, tone))
-                                    .child(div().min_w(px(0.0)).truncate().child(t("At the limit"))),
-                            )
-                        })
-                        .when_some(trailing, |el, headroom| {
-                            el.child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(muted.hsla()).truncate().child(headroom))
-                        }),
+                                .font_family(mono.clone())
+                                .text_size(px(text::CAPTION))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(palette.on_surface_variant.hsla())
+                                .child(sub_right),
+                        ),
                 ),
-        )
-        .child(meter_flow(
-            match limit.kind {
-                Kind::Rolling => "ocg-limit-rolling",
-                Kind::Weekly => "ocg-limit-weekly",
-                Kind::Monthly => "ocg-limit-monthly",
-            },
-            limit.fraction(),
-            ROW_METER_H,
-            accent,
-            tone,
-            palette,
-        ))
-        .into_any_element()
+        );
+    let h = EYEBROW_H + BLOCK_GAP + giant_h + SUBROW_GAP_PX + SUBROW_H;
+    (el.into_any_element(), h)
 }
 
-/// The grouped card of the limits the hero doesn't show: one tonal card, a
-/// row per limit, no dividers.
-fn limits_card(rows: &[(&Meter, &Row)], palette: &MandaraPalette) -> AnyElement {
-    tonal_card(palette.surface_container_low, palette)
-        .w_full()
+/// The sessions overview's giant word: a blocked session outranks running
+/// ones, and the sub-line names the spotlight session (the strip carries
+/// its clock and pill, so neither repeats here).
+fn sessions_giant(mb: &Model, mono: &SharedString, palette: &MandaraPalette) -> (AnyElement, f32) {
+    let shown = mb.sessions.len();
+    let live = mb.running() + mb.waiting();
+    let fig = format!("{live:02} / {shown:02}");
+    let named = |s: &SessionCard, with_model: bool| {
+        let mut parts: Vec<String> = Vec::new();
+        if with_model {
+            if !s.project.is_empty() {
+                parts.push(s.project.clone());
+            }
+            if !s.agent.is_empty() {
+                parts.push(s.agent.clone());
+            }
+            let model = model_label(s);
+            if !model.is_empty() {
+                parts.push(model);
+            }
+        } else {
+            if !s.title.is_empty() {
+                parts.push(s.title.clone());
+            }
+            if !s.agent.is_empty() {
+                parts.push(s.agent.clone());
+            }
+        }
+        parts.join(" · ")
+    };
+    if mb.waiting() > 0 {
+        let first = mb.sessions.iter().find(|s| s.state == SessState::Waiting);
+        let sub_left = first.map(|s| named(s, false)).unwrap_or_default();
+        giant_block(
+            t("Live sessions").to_string(),
+            fig,
+            t("Needs you").to_string(),
+            format!("{}", mb.waiting()),
+            true,
+            false,
+            sub_left,
+            elapsed_label(SessState::Waiting).to_uppercase(),
+            mono,
+            palette,
+        )
+    } else if mb.running() > 0 {
+        let first = mb.sessions.iter().find(|s| s.state == SessState::Running);
+        let sub_left = first.map(|s| named(s, true)).unwrap_or_default();
+        giant_block(
+            t("Live sessions").to_string(),
+            fig,
+            t("Running").to_string(),
+            tf("{count} live", &[("count", &live)]),
+            false,
+            false,
+            sub_left,
+            state_word(SessState::Running).to_uppercase(),
+            mono,
+            palette,
+        )
+    } else {
+        giant_block(
+            t("Live sessions").to_string(),
+            fig,
+            t("Idle").to_string(),
+            format!("{shown}"),
+            false,
+            false,
+            t("No session is working right now").to_string(),
+            state_word(SessState::Idle).to_uppercase(),
+            mono,
+            palette,
+        )
+    }
+}
+
+/// The tightest limit's daily headroom as a percentage ("6% a day"'s 6%),
+/// for the meters strip's side figure — its one home on that page.
+fn headroom_pct(meter: &Meter, now: i64) -> Option<String> {
+    let secs = meter.resets_in(now)?;
+    if secs <= 0 {
+        return None;
+    }
+    let days = ((secs + SECS_PER_DAY - 1) / SECS_PER_DAY).max(1) as f32;
+    Some(format!("{:.0}%", meter.remaining() / days))
+}
+
+/// The meters-only giant word: the tightest limit's spend, with the
+/// sub-line saying why it leads (the strip carries its reset and pace).
+fn meters_giant(mb: &Model, mono: &SharedString, palette: &MandaraPalette) -> (AnyElement, f32) {
+    let hero = hero_index(&mb.meters).unwrap_or(0);
+    let (limit, row) = (&mb.meters[hero], &mb.rows[hero]);
+    giant_block(
+        t("Usage limits").to_string(),
+        format!("01 / {:02}", mb.meters.len()),
+        t("Quota").to_string(),
+        row.used.to_string(),
+        limit.exhausted,
+        !limit.exhausted && limit.percent >= WARN_PERCENT,
+        t("The limit closest to refusing a request").to_string(),
+        t("Tightest").to_uppercase(),
+        mono,
+        palette,
+    )
+}
+
+/// The strip's colours for a session: primary while it works, the amber
+/// pastel while a permission waits, its outcome's pastel once finished
+/// (coral when it failed). The pill inverts the pair except on primary,
+/// where it is `on_primary` carrying primary text.
+fn session_strip_colors(s: &SessionCard, palette: &MandaraPalette) -> (Color, Color, Color, Color) {
+    match s.state {
+        SessState::Running => (palette.primary, palette.on_primary, palette.on_primary, palette.primary),
+        SessState::Waiting => {
+            let hue = palette.warning_amber.hue();
+            let fill = Color::oklch(STRIP_WAIT_L, STRIP_WAIT_C, hue);
+            let ink = Color::oklch(STRIP_WAIT_INK_L, STRIP_WAIT_INK_C, hue);
+            (fill, ink, ink, fill)
+        }
+        SessState::Idle => match s.outcome.as_deref() {
+            Some("succeeded") => {
+                let hue = palette.success_emerald.hue();
+                let fill = Color::oklch(STRIP_GOOD_L, STRIP_GOOD_C, hue);
+                let ink = Color::oklch(STRIP_GOOD_INK_L, STRIP_GOOD_INK_C, hue);
+                (fill, ink, ink, fill)
+            }
+            Some("failed") => {
+                let hue = palette.urgent_coral.hue();
+                let fill = Color::oklch(STRIP_BAD_L, STRIP_BAD_C, hue);
+                let ink = Color::oklch(STRIP_BAD_INK_L, STRIP_BAD_INK_C, hue);
+                (fill, ink, ink, fill)
+            }
+            _ => {
+                let hue = palette.warning_amber.hue();
+                let fill = Color::oklch(STRIP_WAIT_L, STRIP_WAIT_C, hue);
+                let ink = Color::oklch(STRIP_WAIT_INK_L, STRIP_WAIT_INK_C, hue);
+                (fill, ink, ink, fill)
+            }
+        },
+    }
+}
+
+/// The compaction line for a wave caption, when the window compacts.
+fn compaction_line(ctx: &SessionCtx) -> String {
+    if ctx.trigger <= 0 {
+        return String::new();
+    }
+    let mut line = tf("Compaction at {n}", &[("n", &fmt_compact(ctx.trigger))]);
+    if ctx.compactions > 0 {
+        line.push_str(" · ");
+        line.push_str(&tf("{n} compactions", &[("n", &ctx.compactions)]));
+    }
+    line
+}
+
+/// The primary strip's frame: the sunny bleed over the side figure, a
+/// main column (eyebrow, big figure and its pill) and the side column,
+/// then the wavy meter block when `wave` is given. Returns the element
+/// and its exact height. A clickable strip carries its id, hover fill
+/// and click handler on this rounded root itself: on a wrapper they
+/// would paint a sharp-cornered hover fill over the strip.
+#[allow(clippy::too_many_arguments)]
+fn strip_frame(
+    eyebrow: String,
+    big: String,
+    pill_text: String,
+    side: Option<(Div, String, String, String)>,
+    wave: Option<(f32, String, String, Option<f32>)>,
+    wave_key: &str,
+    palette: &MandaraPalette,
+    fill: Color,
+    ink: Color,
+    pill_fill: Color,
+    pill_ink: Color,
+    mono: &SharedString,
+    click: Option<(gpui::ElementId, Color, Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>)>,
+) -> (AnyElement, f32) {
+    let big_w = big.chars().count() as f32 * STRIP_BIG_PX * STRIP_BIG_CHAR_W;
+    let pill_w = pill_text.chars().count() as f32 * FOOTER_TEXT_PX * STRIP_PILL_CHAR_W + FOOTER_BTN_PAD * 2.0;
+    let inner_w = PANEL_W - PAD * 2.0 - STRIP_PAD_PX * 2.0;
+    let side_est = if side.is_some() { STRIP_SIDE_EST_W } else { 0.0 };
+    let wrapped = big_w + tokens::MD + pill_w + side_est > inner_w;
+    let pill = strip_pill(pill_text, pill_fill, pill_ink);
+    let big_el = div()
         .flex_none()
-        .p(px(GROUP_PAD))
-        .flex()
-        .flex_col()
-        .gap(px(ROW_GAP))
-        .children(rows.iter().map(|(limit, row)| limit_row(limit, row, palette)))
-        .into_any_element()
+        .font_family(UNBOUNDED)
+        .text_size(px(STRIP_BIG_PX))
+        .line_height(px(STRIP_BIG_ROW_H))
+        .font_weight(FontWeight::BLACK)
+        .font_features(tabular_nums())
+        .text_color(ink.hsla())
+        .child(ltr_isolate(&big));
+    let eyebrow_el = div()
+        .h(px(STRIP_EYEBROW_H))
+        .font_family(mono.clone())
+        .text_size(px(text::CAPTION))
+        .font_weight(FontWeight::BOLD)
+        .text_color(ink.with_alpha(0.62).hsla())
+        .child(eyebrow);
+    let main_h = if wrapped { STRIP_MAIN_WRAPPED_H } else { STRIP_MAIN_H };
+    let (bigrow_children, pill_row): (Vec<AnyElement>, Option<AnyElement>) = if wrapped {
+        (
+            vec![big_el.into_any_element()],
+            Some(
+                div()
+                    .mt(px(STRIP_PILL_ROW_GAP))
+                    .h(px(STRIP_PILL_ROW_H))
+                    .row()
+                    .items_center()
+                    .child(div().flex_1().min_w(px(0.0)).flex().child(pill).into_any_element())
+                    .into_any_element(),
+            ),
+        )
+    } else {
+        (vec![big_el.into_any_element(), div().flex_1().min_w(px(0.0)).flex().child(pill).into_any_element()], None)
+    };
+    let mut main_children: Vec<AnyElement> = vec![
+        eyebrow_el.into_any_element(),
+        div()
+            .mt(px(STRIP_EYEBROW_GAP_PX))
+            .h(px(STRIP_BIG_ROW_H))
+            .row()
+            .items_center()
+            .gap(px(tokens::MD))
+            .children(bigrow_children)
+            .into_any_element(),
+    ];
+    if let Some(row) = pill_row {
+        main_children.push(row);
+    }
+    let main = div().flex_1().min_w(px(0.0)).h(px(main_h)).flex().flex_col().children(main_children);
+    let top_h = main_h.max(STRIP_SIDE_H);
+    let mut col_children: Vec<AnyElement> = vec![];
+    let side_el = side.map(|(badge, side_eyebrow, side_big, side_sub)| {
+        div()
+            .flex_none()
+            .h(px(STRIP_SIDE_H))
+            .flex()
+            .flex_col()
+            .items_end()
+            .child(
+                div()
+                    .h(px(STRIP_SIDE_BADGE_PX))
+                    .row()
+                    .items_center()
+                    .gap(px(tokens::SM))
+                    .child(badge)
+                    .child(
+                        div()
+                            .min_w(px(0.0))
+                            .max_w(px(STRIP_SIDE_EYEBROW_MAX_W))
+                            .truncate()
+                            .font_family(mono.clone())
+                            .text_size(px(text::CAPTION))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(ink.with_alpha(0.62).hsla())
+                            .child(side_eyebrow),
+                    ),
+            )
+            .child(
+                div()
+                    .mt(px(STRIP_SIDE_GAP_PX))
+                    .h(px(STRIP_SIDE_BIG_H))
+                    .font_family(UNBOUNDED)
+                    .text_size(px(STRIP_SIDE_BIG_PX))
+                    .line_height(px(STRIP_SIDE_BIG_H))
+                    .font_weight(FontWeight::BLACK)
+                    .font_features(tabular_nums())
+                    .text_color(ink.hsla())
+                    .child(ltr_isolate(&side_big)),
+            )
+            .child(
+                div()
+                    .mt(px(STRIP_SIDE_GAP_PX))
+                    .h(px(STRIP_SIDE_SUB_H))
+                    .font_family(mono.clone())
+                    .text_size(px(text::CAPTION))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(ink.with_alpha(0.62).hsla())
+                    .child(side_sub),
+            )
+            .into_any_element()
+    });
+    let mut top_children: Vec<AnyElement> = vec![main.into_any_element()];
+    if let Some(side_el) = side_el {
+        top_children.push(side_el);
+    }
+    col_children.push(
+        div()
+            .h(px(top_h))
+            .flex_none()
+            .row()
+            .items_center()
+            .gap(px(tokens::MD))
+            .children(top_children)
+            .into_any_element(),
+    );
+    let mut wave_block_h = 0.0;
+    if let Some((frac, cap_left, cap_right, trig)) = wave {
+        let mut meter_stack = div()
+            .relative()
+            .h(px(STRIP_WAVE_H))
+            .flex_none()
+            .child(meter_flow_as(
+                panel_fx::named_id("ocg-strip-wave", wave_key),
+                crate::components::ProgressDesign::Wavy,
+                frac,
+                STRIP_WAVE_H,
+                ink,
+                ink,
+                palette,
+            ));
+        if let Some(at) = trig {
+            meter_stack = meter_stack.child(
+                div()
+                    .absolute()
+                    .left(gpui::relative(at.clamp(0.0, 1.0)))
+                    .top(px(-SEG_GAP))
+                    .w(px(TRIG_W))
+                    .h(px(STRIP_WAVE_H + SEG_GAP * 2.0))
+                    .rounded_full()
+                    .bg(ink.with_alpha(0.75).hsla()),
+            );
+        }
+        wave_block_h = STRIP_WAVE_TOP_GAP + STRIP_WAVE_CAP_H + STRIP_WAVE_GAP + STRIP_WAVE_H;
+        col_children.push(
+            div()
+                .mt(px(STRIP_WAVE_TOP_GAP))
+                .flex_none()
+                .flex()
+                .flex_col()
+                .gap(px(STRIP_WAVE_GAP))
+                .child(
+                    div()
+                        .h(px(STRIP_WAVE_CAP_H))
+                        .flex_none()
+                        .row()
+                        .items_center()
+                        .justify_between()
+                        .child(div().font_family(mono.clone()).text_size(px(text::CAPTION)).font_weight(FontWeight::BOLD).text_color(ink.with_alpha(0.66).hsla()).child(cap_left.to_uppercase()))
+                        .child(div().font_family(mono.clone()).text_size(px(text::CAPTION)).font_weight(FontWeight::BOLD).text_color(ink.with_alpha(0.66).hsla()).child(cap_right.to_uppercase())),
+                )
+                .child(meter_stack)
+                .into_any_element(),
+        );
+    }
+    let strip_h = STRIP_PAD_PX * 2.0 + top_h + wave_block_h;
+    use crate::style::ClipRounded as _;
+    let el = div()
+        .relative()
+        .clip_rounded()
+        .h(px(strip_h))
+        .flex_none()
+        .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
+        .bg(fill.hsla())
+        .child(
+            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+                .absolute()
+                .right(px(-STRIP_SUNNY_BLEED_PX))
+                .top(px(-STRIP_SUNNY_BLEED_PX)),
+        )
+        .child(div().relative().h_full().p(px(STRIP_PAD_PX)).flex().flex_col().children(col_children));
+    match click {
+        Some((id, hover_fill, on_click)) => (
+            el.id(id)
+                .cursor_pointer()
+                .hover(move |st| st.bg(hover_fill.hsla()))
+                .on_click(move |event, window, cx| on_click(event, window, cx))
+                .into_any_element(),
+            strip_h,
+        ),
+        None => (el.into_any_element(), strip_h),
+    }
+}
+
+/// The strip's hover lift: its own fill lightened in OKLCH.
+fn strip_hover(fill: Color) -> Color {
+    Color::oklch((fill.lightness() + STRIP_HOVER_LIFT).min(0.95), fill.chroma(), fill.hue())
 }
 
 /// A session state's word, for eyebrows and status lines.
@@ -1782,21 +2251,6 @@ fn state_icon(state: SessState) -> &'static str {
         SessState::Running => "zap",
         SessState::Waiting => "shield",
         SessState::Idle => "check",
-    }
-}
-
-/// A session state's seat fill and ink.
-fn state_seat(state: SessState, outcome: Option<&str>, palette: &MandaraPalette) -> (Color, Color) {
-    match state {
-        SessState::Running => (palette.primary_container, readable(palette.primary, palette)),
-        SessState::Waiting => (palette.warning_amber.with_alpha(PILL_FILL_ALPHA), readable(palette.warning_amber, palette)),
-        SessState::Idle => {
-            if outcome == Some("succeeded") {
-                (palette.success_emerald.with_alpha(PILL_FILL_ALPHA), readable(palette.success_emerald, palette))
-            } else {
-                (palette.surface_container_high, palette.on_surface_variant)
-            }
-        }
     }
 }
 
@@ -1861,18 +2315,6 @@ fn elapsed_label(state: SessState) -> &'static str {
     }
 }
 
-/// The eyebrow over a session: state, agent and project, as data.
-fn eyebrow_of(s: &SessionCard) -> String {
-    let mut parts: Vec<String> = vec![state_word(s.state).to_uppercase()];
-    if !s.agent.is_empty() {
-        parts.push(s.agent.to_uppercase());
-    }
-    if !s.project.is_empty() {
-        parts.push(s.project.to_uppercase());
-    }
-    parts.join(" · ")
-}
-
 /// A context bucket's display name: the known ids are translated, the
 /// rest read as the service named them.
 fn bucket_name(id: &str) -> String {
@@ -1922,262 +2364,372 @@ fn open_handler(m: &Shared, id: &str) -> impl Fn(&gpui::ClickEvent, &mut Window,
     }
 }
 
-/// The overview's hero: the busiest live session, set large — its live
-/// state, context meter and a pill into its detail.
-fn session_hero(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Shared) -> AnyElement {
-    // The hero is a tonal card in its state's container colour, text in
-    // the paired on-container ink (the running state's is the palette's
-    // primary container, as in the design).
-    let tonal = crate::components::tonal::Tonal::of(palette);
-    let (card_fill, ink_main, muted) = match s.state {
-        SessState::Running => (
-            palette.primary_container,
-            tonal.on_primary_container,
-            tonal.on_primary_container.with_alpha(crate::kit::alpha::SECONDARY_TEXT),
-        ),
-        SessState::Waiting => (palette.warning_amber.with_alpha(PILL_FILL_ALPHA), palette.on_surface, palette.on_surface_variant),
-        SessState::Idle => (palette.surface_container_low, palette.on_surface, palette.on_surface_variant),
+/// The context side of a session strip: its percentage over the token
+/// counts, when the service measured the window.
+fn ctx_side(s: &SessionCard, palette: &MandaraPalette) -> Option<(Div, String, String, String)> {
+    let ctx = s.ctx.as_ref()?;
+    Some((
+        state_badge(s, STRIP_SIDE_BADGE_PX, palette),
+        t("Context").to_uppercase(),
+        panel_fx::percent_text(ctx.frac()).to_string(),
+        format!("{} / {}", fmt_compact(ctx.measured), fmt_compact(ctx.limit)),
+    ))
+}
+
+/// The primary strip for one session: its state eyebrow, ticking elapsed
+/// and a pill (the title on the overview, the step or permission ask in
+/// detail), the context figure at the right and the wavy context meter
+/// inside the strip. Clickable on the overview, where it opens the
+/// session's detail.
+fn session_strip(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, mono: &SharedString, m: Option<&Shared>, detail: bool) -> (AnyElement, f32) {
+    let (fill, ink, pill_fill, pill_ink) = session_strip_colors(s, palette);
+    let eyebrow = match s.state {
+        SessState::Waiting => t("Permission needed").to_uppercase(),
+        SessState::Running => t("Working now").to_uppercase(),
+        SessState::Idle => session_headline(s).to_uppercase(),
     };
-    let mut children: Vec<AnyElement> = vec![
-        div()
-            .h(px(SESS_EYEBROW_H))
-            .flex_none()
-            .row()
-            .items_center()
-            .gap(px(PILL_GAP))
-            .child(div().size(px(CHIP_DOT_PX)).flex_none().rounded_full().bg(ink_main.hsla()))
-            .child(div().min_w(px(0.0)).truncate().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(muted.hsla()).child(eyebrow_of(s)))
-            .into_any_element(),
-        div()
-            .h(px(SESS_TITLE_H))
-            .flex_none()
-            .row()
-            .items_center()
-            .child(div().min_w(px(0.0)).truncate().text_size(px(SESS_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(ink_main.hsla()).child(s.title.clone()))
-            .into_any_element(),
-        div()
-            .h(px(SESS_LIVE_H))
-            .flex_none()
-            .row()
-            .items_center()
-            .gap(px(PILL_GAP))
-            .child(icon(state_icon(s.state), PILL_GLYPH, ink_main))
-            .child(div().flex_none().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(ink_main.hsla()).child(session_headline(s)))
-            .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(muted.hsla()).child(session_sub(s, now_ms)))
-            .child(div().flex_none().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(muted.hsla()).child(fmt_clock(elapsed_secs(s, now_ms))))
-            .into_any_element(),
-    ];
-    if let Some(ctx) = &s.ctx {
-        let frac = ctx.frac();
-        children.push(
-            div()
-                .h(px(SESS_CTX_H))
-                .flex_none()
-                .row()
-                .items_center()
-                .justify_between()
-                .child(div().text_size(px(text::BODY_S)).text_color(muted.hsla()).child(t("Context")))
-                .child(div().font_features(tabular_nums()).text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(ink_main.hsla()).child(panel_fx::percent_text(frac)))
-                .into_any_element(),
-        );
-        children.push(meter_flow_as(panel_fx::named_id("ocg-session", &s.id), crate::components::ProgressDesign::Wavy, frac, SESS_METER_H, palette.primary, palette.primary, palette).into_any_element());
-    }
-    let cost = s.estimate.unwrap_or(s.billed);
-    children.push(
-        div()
-            .h(px(SESS_FACTS_H))
-            .flex_none()
-            .row()
-            .items_center()
-            .child(
-                div()
-                    .min_w(px(0.0))
-                    .truncate()
-                    .font_features(tabular_nums())
-                    .text_size(px(text::BODY_S))
-                    .text_color(muted.hsla())
-                    .child(tf(
-                        "{input} in · {output} out · {cost}",
-                        &[("input", &fmt_compact(s.tokens.input)), ("output", &fmt_compact(s.tokens.output)), ("cost", &fmt_money(cost))],
-                    )),
-            )
-            .into_any_element(),
-    );
-    let view_m = m.clone();
-    let view_id = s.id.clone();
-    children.push(
-        div()
-            .h(px(SESS_PILL_H))
-            .flex_none()
-            .row()
-            .items_center()
-            .child(pill_button(
-                SharedString::from(format!("ocg-view-{}", s.id)),
-                None,
-                t("View session"),
-                readable(palette.primary, palette),
-                palette,
-                move |_, cx| open_session(&view_m, view_id.clone(), cx),
+    let pill_text = if detail || s.state == SessState::Waiting || s.title.is_empty() {
+        session_sub(s, now_ms)
+    } else {
+        s.title.clone()
+    };
+    let side = ctx_side(s, palette);
+    let wave = s.ctx.as_ref().map(|ctx| {
+        let trig = (ctx.trigger > 0 && ctx.limit > 0).then(|| ctx.trigger as f32 / ctx.limit as f32);
+        let cap_left = if detail {
+            tf("{used} of {limit} tokens", &[("used", &fmt_compact(ctx.measured)), ("limit", &fmt_grouped(ctx.limit))])
+        } else {
+            t("Context window").to_string()
+        };
+        (ctx.frac(), cap_left, compaction_line(ctx), trig)
+    });
+    let click = match m {
+        Some(m) if !detail => {
+            let click_m = m.clone();
+            let click_id = s.id.clone();
+            Some((
+                panel_fx::named_id("ocg-strip", &s.id),
+                strip_hover(fill),
+                Rc::new(move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| open_session(&click_m, click_id.clone(), cx)) as Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>,
             ))
-            .into_any_element(),
-    );
-    tonal_card(card_fill, palette)
-        .id(SharedString::from(format!("ocg-hero-{}", s.id)))
-        .w_full()
-        .flex_none()
-        .p(px(CARD_PAD))
-        .flex()
-        .flex_col()
-        .gap(px(CARD_GAP))
-        .cursor_pointer()
-        .children(children)
-        .on_click(open_handler(m, &s.id))
-        .into_any_element()
+        }
+        _ => None,
+    };
+    strip_frame(
+        eyebrow,
+        fmt_clock(elapsed_secs(s, now_ms)),
+        pill_text,
+        side,
+        wave,
+        &s.id,
+        palette,
+        fill,
+        ink,
+        pill_fill,
+        pill_ink,
+        mono,
+        click,
+    )
 }
 
-/// The hero session card's height, as rendered above.
-fn session_hero_h(s: &SessionCard) -> f32 {
-    let mut blocks = SESS_EYEBROW_H + SESS_TITLE_H + SESS_LIVE_H + SESS_FACTS_H + SESS_PILL_H;
-    let mut gaps = 4.0;
-    if s.ctx.is_some() {
-        blocks += SESS_CTX_H + SESS_METER_H;
-        gaps += 2.0;
-    }
-    CARD_PAD * 2.0 + blocks + gaps * CARD_GAP
+/// The meters-only strip: the tightest limit at poster size — its spend,
+/// when it resets, its daily pace at the right and its wavy meter inside.
+fn meters_strip(meter: &Meter, row: &Row, now: i64, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
+    let (fill, ink, pill_fill, pill_ink) = if meter.exhausted {
+        let hue = palette.urgent_coral.hue();
+        let fill = Color::oklch(STRIP_BAD_L, STRIP_BAD_C, hue);
+        let ink = Color::oklch(STRIP_BAD_INK_L, STRIP_BAD_INK_C, hue);
+        (fill, ink, ink, fill)
+    } else if meter.percent >= WARN_PERCENT {
+        let hue = palette.warning_amber.hue();
+        let fill = Color::oklch(STRIP_WAIT_L, STRIP_WAIT_C, hue);
+        let ink = Color::oklch(STRIP_WAIT_INK_L, STRIP_WAIT_INK_C, hue);
+        (fill, ink, ink, fill)
+    } else {
+        (palette.primary, palette.on_primary, palette.on_primary, palette.primary)
+    };
+    let pill_text = if row.reset.as_ref().is_empty() {
+        kind_name(meter.kind).to_string()
+    } else {
+        row.reset.to_string()
+    };
+    let (side_eyebrow, side_big, side_sub) = match headroom_pct(meter, now) {
+        Some(pct) => (t("Per day").to_uppercase(), pct, t("Left per day").to_uppercase()),
+        None => (
+            t("Remaining").to_uppercase(),
+            format!("{:.0}%", meter.remaining()),
+            t("Of this limit").to_uppercase(),
+        ),
+    };
+    let side = Some((kind_badge(meter.kind, STRIP_SIDE_BADGE_PX, palette), side_eyebrow, side_big, side_sub));
+    strip_frame(
+        tf("Tightest limit · {kind}", &[("kind", &kind_label(meter.kind))]).to_uppercase(),
+        row.used.to_string(),
+        pill_text,
+        side,
+        Some((meter.fraction(), kind_name(meter.kind).to_string(), String::new(), None)),
+        meter.kind.id(),
+        palette,
+        fill,
+        ink,
+        pill_fill,
+        pill_ink,
+        mono,
+        None,
+    )
 }
 
-/// One session in the grouped list: seat, title and state line, and a
-/// trailing badge or readout. Clicking opens its detail.
-fn session_row(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Shared) -> AnyElement {
-    let (fill, ink) = state_seat(s.state, s.outcome.as_deref(), palette);
+/// One session as a separated pill button on the overview: state badge,
+/// title and its one-line facts, the state word and clock (or context)
+/// at the right. Clicking opens its detail.
+fn session_pill(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, mono: &SharedString, m: &Shared) -> AnyElement {
     let muted = palette.on_surface_variant;
-    let trailing: AnyElement = match s.state {
-        SessState::Waiting => status_pill("alert", t("Needs you"), palette.warning_amber, palette).into_any_element(),
-        SessState::Running => div()
-            .flex_none()
-            .font_features(tabular_nums())
-            .text_size(px(text::BODY_S))
-            .text_color(muted.hsla())
-            .child(fmt_clock(elapsed_secs(s, now_ms)))
-            .into_any_element(),
-        SessState::Idle => div()
-            .flex_none()
-            .font_features(tabular_nums())
-            .text_size(px(text::BODY_S))
-            .text_color(muted.hsla())
-            .child(match &s.ctx {
+    let sub: String = match s.state {
+        SessState::Running => {
+            let cost = s.estimate.unwrap_or(s.billed);
+            tf(
+                "{sub} · {input} in · {output} out · {cost}",
+                &[("sub", &session_sub(s, now_ms)), ("input", &fmt_compact(s.tokens.input)), ("output", &fmt_compact(s.tokens.output)), ("cost", &fmt_money(cost))],
+            )
+        }
+        SessState::Waiting => session_sub(s, now_ms),
+        SessState::Idle => match s.outcome.as_deref() {
+            Some("succeeded") | Some("failed") => tf("{outcome} · {sub}", &[("outcome", &outcome_word(s.outcome.as_deref().unwrap_or(""))), ("sub", &session_sub(s, now_ms))]),
+            _ => session_sub(s, now_ms),
+        },
+    };
+    let (word, word_color, below): (String, Color, String) = match s.state {
+        SessState::Waiting => (
+            t("Needs you").to_uppercase(),
+            readable(palette.warning_amber, palette),
+            fmt_clock(elapsed_secs(s, now_ms)),
+        ),
+        SessState::Running => (
+            state_word(s.state).to_uppercase(),
+            readable(palette.primary, palette),
+            fmt_clock(elapsed_secs(s, now_ms)),
+        ),
+        SessState::Idle => {
+            let word = match s.outcome.as_deref() {
+                Some("succeeded") => outcome_word("succeeded"),
+                Some("failed") => outcome_word("failed"),
+                _ => state_word(s.state),
+            };
+            let below = match &s.ctx {
                 Some(ctx) => tf("{percent} ctx", &[("percent", &panel_fx::percent_text(ctx.frac()).to_string())]),
                 None => fmt_compact(s.tokens.input),
-            })
-            .into_any_element(),
+            };
+            (
+                word.to_uppercase(),
+                match s.outcome.as_deref() {
+                    Some("succeeded") => readable(palette.success_emerald, palette),
+                    Some("failed") => readable(palette.urgent_coral, palette),
+                    _ => muted,
+                },
+                below,
+            )
+        }
     };
+    let hover = palette.on_surface.with_alpha(alpha(PILL_HOVER, palette));
     div()
-        .id(SharedString::from(format!("ocg-row-{}", s.id)))
-        .h(px(ROW_H))
+        .id(panel_fx::named_id("ocg-pill", &s.id))
+        .h(px(SESS_PILL_H))
         .flex_none()
-        .px(px(ROW_PAD_X))
+        .px(px(tokens::SM))
+        .pr(px(tokens::MD))
+        .rounded_full()
         .row()
         .items_center()
-        .gap(px(ROW_GAP_X))
+        .gap(px(tokens::MD))
+        .bg(palette.surface_container_high.hsla())
         .cursor_pointer()
-        .child(seat(state_icon(s.state), ROW_SEAT, fill, ink))
+        .hover(move |st| st.bg(hover.hsla()))
+        .on_click(open_handler(m, &s.id))
+        .child(state_badge(s, PILL_BADGE_PX, palette))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
+                .gap(px(LINE_GAP_PX))
                 .child(
                     div()
-                        .text_size(px(text::BODY))
-                        .line_height(px(ROW_TITLE_LINE))
-                        .font_weight(FontWeight::MEDIUM)
+                        .min_w(px(0.0))
                         .truncate()
+                        .text_size(px(text::TITLE))
+                        .font_weight(FontWeight::SEMIBOLD)
                         .text_color(palette.on_surface.hsla())
                         .child(s.title.clone()),
                 )
+                .child(div().min_w(px(0.0)).truncate().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(muted.hsla()).child(sub)),
+        )
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(LINE_GAP_PX))
                 .child(
                     div()
-                        .font_features(tabular_nums())
-                        .text_size(px(text::BODY_S))
-                        .line_height(px(ROW_SUB_LINE))
-                        .truncate()
-                        .text_color(muted.hsla())
-                        .child(session_sub(s, now_ms)),
-                ),
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::XS))
+                        .child(div().size(px(PHASE_DOT_PX)).flex_none().rounded_full().bg(word_color.hsla()))
+                        .child(div().font_family(mono.clone()).text_size(px(text::CAPTION)).font_weight(FontWeight::BOLD).text_color(word_color.hsla()).child(word)),
+                )
+                .child(div().flex_none().font_features(tabular_nums()).text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(ltr_isolate(&below))),
         )
-        .child(trailing)
-        .on_click(open_handler(m, &s.id))
+        .child(icon(dir_icon("chevron-right"), CHEVRON_PX, muted))
         .into_any_element()
 }
 
-/// A section eyebrow with an optional trailing count, over the grouped
-/// list and the plan card.
-fn section_head(label: &str, trailing: Option<String>, palette: &MandaraPalette) -> AnyElement {
+/// One plan limit as a separated pill row: kind badge, name and its reset
+/// and daily headroom, a short wavy meter, and the percentage at the
+/// right (coral with its word when the limit refuses). `hero_kind`'s
+/// headroom is omitted here when set: the meters strip's side already
+/// carries it, and a fact has one home.
+fn plan_pill(limit: &Meter, row: &Row, hero_kind: Option<Kind>, mono: &SharedString, palette: &MandaraPalette) -> AnyElement {
+    let tone = tone_of(limit, palette);
+    let accent = readable(palette.primary, palette);
+    let mut parts: Vec<String> = Vec::new();
+    if !row.reset.as_ref().is_empty() {
+        parts.push(row.reset.to_string());
+    }
+    if !limit.exhausted && Some(limit.kind) != hero_kind && let Some(headroom) = headroom_of(row) {
+        parts.push(headroom.to_string());
+    }
+    let sub = parts.join(" · ");
     div()
-        .h(px(SEC_HEAD_H))
+        .h(px(PLAN_PILL_H))
         .flex_none()
+        .px(px(tokens::SM))
+        .pr(px(tokens::MD))
+        .rounded_full()
         .row()
         .items_center()
-        .justify_between()
-        .gap(px(CARD_GAP))
-        .child(div().flex_none().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).child(label.to_string()))
-        .when_some(trailing, |el, tail| {
-            el.child(div().flex_none().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(tail))
-        })
-        .into_any_element()
-}
-
-/// The plan's meters compressed into one card: a thin row per limit.
-fn plan_card(meters: &[Meter], palette: &MandaraPalette) -> AnyElement {
-    let accent = readable(palette.primary, palette);
-    tonal_card(palette.surface_container_low, palette)
-        .w_full()
-        .flex_none()
-        .p(px(PLAN_PAD))
-        .flex()
-        .flex_col()
-        .gap(px(PLAN_GAP))
-        .children(meters.iter().map(|limit| {
-            let tone = tone_of(limit, palette);
+        .gap(px(tokens::MD))
+        .bg(palette.surface_container_high.hsla())
+        .child(kind_badge(limit.kind, PLAN_BADGE_PX, palette))
+        .child(
             div()
-                .h(px(PLAN_ROW_H))
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(LINE_GAP_PX))
+                .child(
+                    div()
+                        .min_w(px(0.0))
+                        .truncate()
+                        .text_size(px(text::TITLE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
+                        .child(row.label.clone()),
+                )
+                .child(div().min_w(px(0.0)).truncate().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(sub)),
+        )
+        .child(
+            div()
+                .w(px(PLAN_WAVE_W))
                 .flex_none()
-                .row()
-                .items_center()
-                .gap(px(CARD_GAP))
-                .child(div().w(px(PLAN_LABEL_W)).flex_none().truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(kind_label(limit.kind)))
-                .child(div().flex_1().min_w(px(0.0)).child(meter_flow(
+                .child(meter_flow(
                     match limit.kind {
                         Kind::Rolling => "ocg-plan-rolling",
                         Kind::Weekly => "ocg-plan-weekly",
                         Kind::Monthly => "ocg-plan-monthly",
                     },
                     limit.fraction(),
-                    ROW_METER_H,
+                    PLAN_METER_H,
                     accent,
                     tone,
                     palette,
-                )))
+                )),
+        )
+        .child(
+            div()
+                .w(px(PLAN_PCT_W))
+                .flex_none()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(LINE_GAP_PX))
                 .child(
                     div()
-                        .w(px(PLAN_VALUE_W))
-                        .flex_none()
-                        .text_right()
                         .font_features(tabular_nums())
-                        .text_size(px(text::BODY_S))
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(text::TITLE))
+                        .font_weight(FontWeight::BOLD)
                         .text_color(tone.hsla())
-                        .child(ltr_isolate(&panel_fx::percent_text(limit.fraction()))),
+                        .child(ltr_isolate(&row.used)),
                 )
-                .into_any_element()
-        }))
+                .when(limit.exhausted, |el| {
+                    el.child(
+                        div()
+                            .font_family(mono.clone())
+                            .text_size(px(text::CAPTION))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(tone.hsla())
+                            .child(t("At the limit").to_uppercase()),
+                    )
+                }),
+        )
         .into_any_element()
 }
 
-/// The compact plan card's height for `n` meters.
-fn plan_card_h(n: usize) -> f32 {
-    PLAN_PAD * 2.0 + n as f32 * PLAN_ROW_H + n.saturating_sub(1) as f32 * PLAN_GAP
+/// An oversized footer pill (Fetch's footer pair): tonal for Refresh.
+fn footer_pill(id: &'static str, icon_name: &'static str, label: String, fill: Color, ink: Color, on_click: impl Fn(&mut Window, &mut App) + 'static) -> gpui::Stateful<Div> {
+    div()
+        .id(id)
+        .occlude()
+        .h(px(FOOTER_BTN_H))
+        .px(px(FOOTER_BTN_PAD))
+        .rounded_full()
+        .bg(fill.hsla())
+        .flex()
+        .items_center()
+        .gap(px(FOOTER_BTN_GAP))
+        .cursor_pointer()
+        .child(icon(icon_name, FOOTER_ICON_PX, ink))
+        .child(div().text_size(px(FOOTER_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).whitespace_nowrap().child(label))
+        .on_click(move |_, window, cx| on_click(window, cx))
+}
+
+/// A page footer: the mono hint at the left, the pill pair at the right.
+fn footer_row(hint: String, mono: &SharedString, palette: &MandaraPalette, buttons: Vec<AnyElement>) -> AnyElement {
+    div()
+        .h(px(FOOTER_BTN_H))
+        .flex_none()
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .font_family(mono.clone())
+                .text_size(px(FOOTER_HINT_PX))
+                .line_height(gpui::relative(FOOTER_HINT_LEADING))
+                .text_color(palette.on_surface_variant.hsla())
+                .child(crate::bidi::paragraph(hint)),
+        )
+        .children(buttons)
+        .into_any_element()
+}
+
+/// A Refresh pill (tonal) for a page footer.
+fn refresh_pill(id: &'static str, label: String, m: &Shared, palette: &MandaraPalette) -> AnyElement {
+    let m = m.clone();
+    footer_pill(id, "refresh", label, palette.surface_container_high, palette.on_surface, move |_, cx| poll(&m, true, cx)).into_any_element()
+}
+
+/// A column of page blocks, `BLOCK_GAP` apart, with its exact height.
+fn column(blocks: Vec<(AnyElement, f32)>) -> (AnyElement, f32) {
+    let h: f32 = blocks.iter().map(|b| b.1).sum::<f32>() + BLOCK_GAP * blocks.len().saturating_sub(1) as f32;
+    (
+        div().flex().flex_col().gap(px(BLOCK_GAP)).children(blocks.into_iter().map(|b| b.0)).into_any_element(),
+        h,
+    )
 }
 
 /// A session's model as the identity line reads it.
@@ -2189,21 +2741,12 @@ fn model_label(s: &SessionCard) -> String {
     }
 }
 
-/// The status strip's fill by state: quiet tonal, amber-tinted while a
-/// permission waits.
-fn strip_fill(s: &SessionCard, palette: &MandaraPalette) -> Color {
-    match s.state {
-        SessState::Waiting => palette.warning_amber.with_alpha(PILL_FILL_ALPHA),
-        _ => palette.surface_container_low,
-    }
-}
-
 /// A session's detail view, replacing the overview: back pill, identity,
-/// the live status strip, context, usage tiles with the cost tile, and
-/// the action pair. Returns the view and its exact height.
-fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Shared) -> (AnyElement, f32) {
+/// the live strip (its context facts live there), the context buckets,
+/// usage tiles with the cost tile, and the action pair. Returns the view
+/// and its exact height.
+fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, mono: &SharedString, m: &Shared) -> (AnyElement, f32) {
     let muted = palette.on_surface_variant;
-    let (seat_fill, seat_ink) = state_seat(s.state, s.outcome.as_deref(), palette);
     let mut blocks: Vec<(f32, AnyElement)> = Vec::new();
 
     let back_m = m.clone();
@@ -2218,22 +2761,40 @@ fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Share
             .into_any_element(),
     ));
 
-    // Identity.
+    // Identity: agent and project (the strip owns the state), the title
+    // wrapped to three lines at most, and model with its start.
     let started = if s.created_ms > 0 {
         let secs = ((now_ms - s.created_ms).max(0)) / 1000;
         format!(" · {}", tf("started {span} ago", &[("span", &panel_fx::duration_short(secs))]))
     } else {
         String::new()
     };
+    let title_lines = (s.title.chars().count().div_ceil(DETAIL_TITLE_CHARS)).clamp(1, DETAIL_TITLE_MAX_LINES);
+    let eyebrow = {
+        let mut parts: Vec<String> = Vec::new();
+        if !s.agent.is_empty() {
+            parts.push(s.agent.to_uppercase());
+        }
+        if !s.project.is_empty() {
+            parts.push(s.project.to_uppercase());
+        }
+        if parts.is_empty() {
+            state_word(s.state).to_uppercase()
+        } else {
+            parts.join(" · ")
+        }
+    };
+    let col_h = EYEBROW_H + SESS_TITLE_H * title_lines as f32 + IDENTITY_SUB_H + LINE_GAP_PX * 2.0;
+    let identity_h = DETAIL_BADGE_PX.max(col_h);
     blocks.push((
-        DETAIL_SEAT,
+        identity_h,
         div()
-            .h(px(DETAIL_SEAT))
+            .h(px(identity_h))
             .flex_none()
             .row()
             .items_center()
             .gap(px(ROW_GAP_X))
-            .child(seat(state_icon(s.state), DETAIL_SEAT, seat_fill, seat_ink))
+            .child(state_badge(s, DETAIL_BADGE_PX, palette))
             .child(
                 div()
                     .flex_1()
@@ -2242,108 +2803,31 @@ fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Share
                     .flex()
                     .flex_col()
                     .justify_center()
-                    .child(div().truncate().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(muted.hsla()).child(eyebrow_of(s)))
+                    .child(div().h(px(EYEBROW_H)).truncate().font_family(mono.clone()).text_size(px(text::CAPTION)).font_weight(FontWeight::BOLD).text_color(muted.hsla()).child(eyebrow))
                     .child(
                         div()
+                            .mt(px(LINE_GAP_PX))
                             .text_size(px(SESS_TITLE_PX))
                             .line_height(px(SESS_TITLE_H))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .truncate()
                             .text_color(palette.on_surface.hsla())
                             .child(s.title.clone()),
                     )
-                    .child(div().truncate().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(muted.hsla()).child(format!("{}{started}", model_label(s)))),
+                    .child(div().mt(px(LINE_GAP_PX)).h(px(IDENTITY_SUB_H)).truncate().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(muted.hsla()).child(format!("{}{started}", model_label(s)))),
             )
             .into_any_element(),
     ));
 
-    // Live status strip: what it is doing, and for how long, set large.
-    blocks.push((
-        DETAIL_STRIP_H,
-        tonal_card(strip_fill(s, palette), palette)
-            .h(px(DETAIL_STRIP_H))
-            .flex_none()
-            .px(px(CARD_PAD))
-            .py(px(tokens::SM))
-            .flex()
-            .row()
-            .items_center()
-            .gap(px(ROW_GAP_X))
-            .child(seat(state_icon(s.state), DETAIL_STRIP_SEAT, palette.surface_container_high, seat_ink))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(0.0))
-                    .flex()
-                    .flex_col()
-                    .child(div().truncate().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(session_headline(s)))
-                    .child(div().truncate().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(muted.hsla()).child(session_sub(s, now_ms))),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .flex()
-                    .flex_col()
-                    .items_end()
-                    .child(div().font_features(tabular_nums()).text_size(px(DETAIL_BIG_PX)).line_height(px(DETAIL_BIG_PX)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(fmt_clock(elapsed_secs(s, now_ms))))
-                    .child(div().text_size(px(text::LABEL)).text_color(muted.hsla()).child(elapsed_label(s.state))),
-            )
-            .into_any_element(),
-    ));
+    // The live strip: state, ticking elapsed, its step or permission ask,
+    // and the context figure with its wavy meter inside.
+    {
+        let (el, h) = session_strip(s, now_ms, palette, mono, None, true);
+        blocks.push((h, el));
+    }
 
-    // Context block.
+    // Context buckets: the segmented bar and its legend (the window's own
+    // figures already live in the strip above).
     if let Some(ctx) = &s.ctx {
-        let mut inner: Vec<(f32, AnyElement)> = vec![(
-            SEC_HEAD_H,
-            div().h(px(SEC_HEAD_H)).flex_none().row().items_center().child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(muted.hsla()).child(t("Context"))).into_any_element(),
-        )];
-        let mut of = tf("{used} of {limit} tokens", &[("used", &fmt_compact(ctx.measured)), ("limit", &fmt_grouped(ctx.limit))]);
-        if ctx.trigger > 0 {
-            of.push_str(" · ");
-            of.push_str(&tf("Compaction at {n}", &[("n", &fmt_compact(ctx.trigger))]));
-            if ctx.compactions > 0 {
-                of.push_str(" · ");
-                of.push_str(&tf("{n} compactions", &[("n", &ctx.compactions)]));
-            }
-        }
-        inner.push((
-            DETAIL_PCT_H,
-            div()
-                .h(px(DETAIL_PCT_H))
-                .flex_none()
-                .row()
-                .items_center()
-                .gap(px(ROW_GAP_X))
-                .child(div().flex_none().font_features(tabular_nums()).text_size(px(DETAIL_PCT_PX)).line_height(px(DETAIL_PCT_H)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(panel_fx::percent_text(ctx.frac())))
-                .child(div().flex_1().min_w(px(0.0)).truncate().font_features(tabular_nums()).text_size(px(text::BODY_S)).line_height(px(ROW_TITLE_LINE)).text_color(muted.hsla()).child(of))
-                .into_any_element(),
-        ));
-        let mut meter_stack = div().relative().h(px(DETAIL_METER_H)).flex_none().child(meter_flow_as(panel_fx::named_id("ocg-detail", &s.id), crate::components::ProgressDesign::Wavy, ctx.frac(), DETAIL_METER_H, readable(palette.primary, palette), palette.primary, palette));
-        if ctx.trigger > 0 && ctx.limit > 0 {
-            meter_stack = meter_stack.child(
-                div()
-                    .absolute()
-                    .left(gpui::relative((ctx.trigger as f32 / ctx.limit as f32).clamp(0.0, 1.0)))
-                    .top(px(-SEG_GAP))
-                    .w(px(TRIG_W))
-                    .h(px(DETAIL_METER_H + SEG_GAP * 2.0))
-                    .rounded_full()
-                    .bg(readable(palette.warning_amber, palette).hsla()),
-            );
-        }
-        inner.push((DETAIL_METER_H, meter_stack.into_any_element()));
-        if ctx.trigger > 0 {
-            inner.push((
-                DETAIL_TRIG_H,
-                div()
-                    .h(px(DETAIL_TRIG_H))
-                    .flex_none()
-                    .row()
-                    .justify_end()
-                    .child(div().font_features(tabular_nums()).text_size(px(text::LABEL)).text_color(muted.hsla()).child(tf("compaction {n}", &[("n", &fmt_compact(ctx.trigger))])))
-                    .into_any_element(),
-            ));
-        }
         let total: i64 = ctx.buckets.iter().map(|b| b.1).sum();
         if total > 0 {
             const SEG_COLORS: [fn(&MandaraPalette) -> Color; 5] = [
@@ -2353,6 +2837,7 @@ fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Share
                 |p| p.warning_amber,
                 |p| p.on_surface_variant,
             ];
+            let mut inner: Vec<(f32, AnyElement)> = vec![(EYEBROW_H, eyebrow_row(t("Context").to_string(), None, mono, palette).into_any_element())];
             inner.push((
                 DETAIL_SEG_H,
                 div()
@@ -2411,12 +2896,12 @@ fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Share
                 legend_h,
                 div().flex_none().flex().flex_col().gap(px(CARD_GAP)).children(legend_rows).into_any_element(),
             ));
+            let inner_h: f32 = inner.iter().map(|(h, _)| *h).sum::<f32>() + (inner.len() - 1) as f32 * CARD_GAP;
+            blocks.push((
+                inner_h,
+                div().flex_none().flex().flex_col().gap(px(CARD_GAP)).children(inner.into_iter().map(|(_, el)| el)).into_any_element(),
+            ));
         }
-        let inner_h: f32 = inner.iter().map(|(h, _)| *h).sum::<f32>() + (inner.len() - 1) as f32 * CARD_GAP;
-        blocks.push((
-            inner_h,
-            div().flex_none().flex().flex_col().gap(px(CARD_GAP)).children(inner.into_iter().map(|(_, el)| el)).into_any_element(),
-        ));
     }
 
     let tiles: [(String, String); 4] = [
@@ -2448,10 +2933,7 @@ fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Share
             .into_any_element()
     };
     let mut usage_inner: Vec<(f32, AnyElement)> = vec![
-        (
-            SEC_HEAD_H,
-            div().h(px(SEC_HEAD_H)).flex_none().row().items_center().child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(muted.hsla()).child(t("Usage"))).into_any_element(),
-        ),
+        (EYEBROW_H, eyebrow_row(t("Usage").to_string(), None, mono, palette).into_any_element()),
         (DETAIL_TILE_H, tile_row(&tiles[0..2])),
         (DETAIL_TILE_H, tile_row(&tiles[2..4])),
     ];
@@ -2487,24 +2969,6 @@ fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Share
             )
             .into_any_element(),
     ));
-    let mut meta_parts: Vec<String> = Vec::new();
-    if let Some(ctx) = &s.ctx {
-        meta_parts.push(tf("Step {n}", &[("n", &ctx.steps)]));
-    }
-    match s.state {
-        SessState::Idle => meta_parts.push(tf("idle {span}", &[("span", &panel_fx::duration_short(((now_ms - s.updated_ms).max(0)) / 1000))])),
-        _ => meta_parts.push(tf("busy {span}", &[("span", &panel_fx::duration_short(elapsed_secs(s, now_ms)))])),
-    }
-    usage_inner.push((
-        DETAIL_META_H,
-        div()
-            .h(px(DETAIL_META_H))
-            .flex_none()
-            .row()
-            .justify_center()
-            .child(div().truncate().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(muted.hsla()).child(meta_parts.join(" · ")))
-            .into_any_element(),
-    ));
     let usage_h: f32 = usage_inner.iter().map(|(h, _)| *h).sum::<f32>() + (usage_inner.len() - 1) as f32 * CARD_GAP;
     blocks.push((
         usage_h,
@@ -2515,6 +2979,17 @@ fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Share
     let mut actions: Vec<AnyElement> = Vec::new();
     let primary_tint = readable(palette.primary, palette);
     if s.state == SessState::Waiting {
+        actions.push(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .font_family(mono.clone())
+                .text_size(px(FOOTER_HINT_PX))
+                .line_height(gpui::relative(FOOTER_HINT_LEADING))
+                .text_color(muted.hsla())
+                .child(crate::bidi::paragraph(t("Allow once — “always” stays in the terminal").to_string()))
+                .into_any_element(),
+        );
         if let Some(perm) = &s.permission {
             let deny_m = m.clone();
             let (sess, req) = (s.id.clone(), perm.id.clone());
@@ -2554,9 +3029,10 @@ fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, m: &Share
         );
     }
     if !actions.is_empty() {
+        let actions_h = if s.state == SessState::Waiting && s.permission.is_some() { FOOTER_BTN_H } else { DETAIL_ACTION_H };
         blocks.push((
-            DETAIL_ACTION_H,
-            div().h(px(DETAIL_ACTION_H)).flex_none().row().items_center().gap(px(CARD_GAP)).children(actions).into_any_element(),
+            actions_h,
+            div().h(px(actions_h)).flex_none().row().items_center().gap(px(CARD_GAP)).children(actions).into_any_element(),
         ));
     }
 
@@ -2582,16 +3058,17 @@ fn note(message: String, palette: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
-/// The panel header: the one strong tone on its glyph seat, the title, the
-/// supporting line and the refresh action.
-fn panel_header(subtitle: String, refresh: AnyElement, palette: &MandaraPalette) -> Div {
+/// The panel header: a pastel arch badge, the mono eyebrow over the
+/// supporting line (source and check age; the counts live in the giant
+/// word), and the refresh action.
+fn panel_header(subtitle: String, refresh: AnyElement, palette: &MandaraPalette, mono: &SharedString) -> Div {
     div()
         .h(px(HEADER_H))
         .flex_none()
         .row()
         .items_center()
-        .gap(px(HEADER_GAP))
-        .child(seat("gauge", HEADER_SEAT, palette.primary_container, readable(palette.primary, palette)))
+        .gap(px(HEADER_GAP_PX))
+        .child(shape_badge("gauge", HEADER_BADGE_PX, BADGE_APP, 0, palette))
         .child(
             div()
                 .flex_1()
@@ -2600,14 +3077,21 @@ fn panel_header(subtitle: String, refresh: AnyElement, palette: &MandaraPalette)
                 .flex_col()
                 .child(
                     div()
-                        .text_size(px(text::TITLE))
+                        .font_family(mono.clone())
+                        .text_size(px(text::CAPTION))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(palette.on_surface_variant.hsla())
+                        .child(t("OpenCode Go").to_uppercase()),
+                )
+                .child(
+                    div()
+                        .text_size(px(HEADER_TITLE_PX))
                         .font_weight(FontWeight::SEMIBOLD)
                         .whitespace_nowrap()
                         .truncate()
                         .text_color(palette.on_surface.hsla())
-                        .child(t("OpenCode Go")),
-                )
-                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+                        .child(subtitle),
+                ),
         )
         .child(refresh)
 }
@@ -2677,18 +3161,10 @@ impl View {
             t("Add your key in Studio").to_string()
         } else if mb.checked_at.is_none() || (mb.polling && mb.meters.is_empty() && mb.sessions.is_empty()) {
             t("Checking…").to_string()
-        } else if mb.running() > 0 {
-            tf(
-                "{count} running · checked {span} ago",
-                &[("count", &mb.running()), ("span", &panel_fx::duration_short(checked_secs.unwrap_or(0)))],
-            )
-        } else if mb.waiting() > 0 {
-            tf(
-                "{count} waiting · checked {span} ago",
-                &[("count", &mb.waiting()), ("span", &panel_fx::duration_short(checked_secs.unwrap_or(0)))],
-            )
+        } else if mb.source_local {
+            tf("Local service · {checked}", &[("checked", &checked.clone().unwrap_or_default())])
         } else {
-            checked.unwrap_or_else(|| t("Checking…").to_string())
+            tf("Plan meters · {checked}", &[("checked", &checked.clone().unwrap_or_default())])
         };
         let error = mb.error.clone();
         let refresh = {
@@ -2696,66 +3172,86 @@ impl View {
             icon_button("opencode-go-refresh", "refresh", REFRESH_BTN_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |_, cx| poll(&m, true, cx))
                 .into_any_element()
         };
-        let head = panel_header(subtitle, refresh, palette);
+        let mono = fonts(cx).mono;
+        let head = panel_header(subtitle, refresh, palette, &mono);
         let (content, content_h, is_detail) = if let Some(card) = mb.open() {
             // A session's detail replaces the overview wholesale.
-            let (el, h) = detail_view(card, now_ms, palette, m);
+            let (el, h) = detail_view(card, now_ms, palette, &mono, m);
             (el, h, true)
         } else if !mb.sessions.is_empty() {
-            // Live sessions lead: the busiest as the hero, the rest as a
-            // grouped list, the plan meters compressed below.
-            let mut blocks: Vec<(f32, AnyElement)> = Vec::new();
-            let hero_idx = mb
+            // Sessions lead: the giant state word, the strip carrying the
+            // session that matters, one pill per session, then the plan.
+            let mut blocks: Vec<(AnyElement, f32)> = Vec::new();
+            blocks.push(sessions_giant(&mb, &mono, palette));
+            let spotlight = mb
                 .sessions
                 .iter()
-                .position(|s| s.state == SessState::Running)
-                .or_else(|| mb.sessions.iter().position(|s| s.state == SessState::Waiting));
-            let rest: Vec<&SessionCard> = mb.sessions.iter().enumerate().filter(|(i, _)| Some(*i) != hero_idx).map(|(_, s)| s).collect();
-            if let Some(hi) = hero_idx {
-                blocks.push((session_hero_h(&mb.sessions[hi]), session_hero(&mb.sessions[hi], now_ms, palette, m)));
+                .position(|s| s.state == SessState::Waiting)
+                .or_else(|| mb.sessions.iter().position(|s| s.state == SessState::Running));
+            if let Some(i) = spotlight {
+                blocks.push(session_strip(&mb.sessions[i], now_ms, palette, &mono, Some(m), false));
             }
-            if !rest.is_empty() {
-                let trailing = (mb.waiting() > 0).then(|| tf("{count} waiting", &[("count", &mb.waiting())]));
-                blocks.push((SEC_HEAD_H, section_head(t("Needs attention · recent"), trailing, palette)));
-                let card = tonal_card(palette.surface_container_low, palette)
-                    .w_full()
-                    .flex_none()
-                    .p(px(GROUP_PAD))
-                    .flex()
-                    .flex_col()
-                    .gap(px(ROW_GAP))
-                    .children(rest.iter().map(|s| session_row(s, now_ms, palette, m)));
-                blocks.push((group_h(rest.len()), card.into_any_element()));
-            }
+            blocks.push((eyebrow_row(t("Sessions").to_string(), None, &mono, palette).into_any_element(), EYEBROW_H));
+            let pills: Vec<AnyElement> = mb.sessions.iter().map(|s| session_pill(s, now_ms, palette, &mono, m)).collect();
+            let total = pills_h(mb.sessions.len(), SESS_PILL_H);
+            let shown = total.min(SESS_LIST_MAX_H);
+            let fill = crate::shell::frame_color(palette);
+            let list = div()
+                .relative()
+                .h(px(shown))
+                .flex_none()
+                .child(div().id("ocg-sessions").size_full().overflow_y_scroll().flex().flex_col().gap(px(PILL_GAP_PX)).children(pills))
+                .when(total > SESS_LIST_MAX_H + SIZE_EPSILON_PX, |el| {
+                    el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill)))
+                })
+                .into_any_element();
+            blocks.push((list, shown));
             if !mb.meters.is_empty() {
-                let trailing = mb
-                    .limit(Kind::Rolling)
-                    .and_then(|meter| meter.resets_in(now))
-                    .filter(|secs| *secs > 0)
-                    .map(|secs| tf("Resets in {span}", &[("span", &panel_fx::duration_short(secs))]));
-                blocks.push((SEC_HEAD_H, section_head(t("Plan"), trailing, palette)));
-                blocks.push((plan_card_h(mb.meters.len()), plan_card(&mb.meters, palette)));
+                blocks.push((eyebrow_row(t("Plan").to_string(), None, &mono, palette).into_any_element(), EYEBROW_H));
+                let pairs: Vec<(&Meter, &Row)> = mb.meters.iter().zip(&mb.rows).collect();
+                let plan: Vec<AnyElement> = pairs.iter().map(|(limit, row)| plan_pill(limit, row, None, &mono, palette)).collect();
+                blocks.push((
+                    div().flex().flex_col().gap(px(PILL_GAP_PX)).children(plan).into_any_element(),
+                    pills_h(mb.meters.len(), PLAN_PILL_H),
+                ));
             }
-            let height: f32 = blocks.iter().map(|(h, _)| *h).sum::<f32>() + blocks.len().saturating_sub(1) as f32 * GAP;
-            (
-                div().flex().flex_col().gap(px(GAP)).children(blocks.into_iter().map(|(_, el)| el)).into_any_element(),
-                height,
-                false,
-            )
+            blocks.push((
+                footer_row(
+                    t("Click a session — or the strip — for its detail").to_string(),
+                    &mono,
+                    palette,
+                    vec![refresh_pill("ocg-foot-refresh", t("Refresh").to_string(), m, palette)],
+                ),
+                FOOTER_BTN_H,
+            ));
+            let (el, h) = column(blocks);
+            (el, h, false)
         } else if !mb.meters.is_empty() {
             // No local sessions (the remote route, or a quiet machine):
-            // the meters keep the panel, largest limit first.
-            let pairs: Vec<(&Meter, &Row)> = mb.meters.iter().zip(&mb.rows).collect();
+            // the tightest limit leads, at poster size.
             let hero = hero_index(&mb.meters).unwrap_or(0);
+            let pairs: Vec<(&Meter, &Row)> = mb.meters.iter().zip(&mb.rows).collect();
             let (hero_limit, hero_row) = pairs[hero];
-            let rest: Vec<(&Meter, &Row)> = pairs.iter().enumerate().filter(|(i, _)| *i != hero).map(|(_, pair)| *pair).collect();
-            let mut column = div().flex().flex_col().gap(px(GAP)).child(hero_card(hero_limit, hero_row, palette));
-            let mut height = HERO_H;
-            if !rest.is_empty() {
-                column = column.child(limits_card(&rest, palette));
-                height += GAP + group_h(rest.len());
-            }
-            (column.into_any_element(), height, false)
+            let mut blocks: Vec<(AnyElement, f32)> = Vec::new();
+            blocks.push(meters_giant(&mb, &mono, palette));
+            blocks.push(meters_strip(hero_limit, hero_row, now, palette, &mono));
+            blocks.push((eyebrow_row(t("All limits").to_string(), None, &mono, palette).into_any_element(), EYEBROW_H));
+            let plan: Vec<AnyElement> = pairs.iter().map(|(limit, row)| plan_pill(limit, row, Some(hero_limit.kind), &mono, palette)).collect();
+            blocks.push((
+                div().flex().flex_col().gap(px(PILL_GAP_PX)).children(plan).into_any_element(),
+                pills_h(mb.meters.len(), PLAN_PILL_H),
+            ));
+            blocks.push((
+                footer_row(
+                    t("No local sessions right now").to_string(),
+                    &mono,
+                    palette,
+                    vec![refresh_pill("ocg-foot-refresh", t("Refresh").to_string(), m, palette)],
+                ),
+                FOOTER_BTN_H,
+            ));
+            let (el, h) = column(blocks);
+            (el, h, false)
         } else if mb.source_local {
             let card = tonal_card(palette.surface_container_low, palette)
                 .h(px(EMPTY_H))
@@ -2773,7 +3269,7 @@ impl View {
             let card = tonal_card(palette.surface_container_low, palette).h(px(EMPTY_H)).flex_none().child(empty_state(glyph, title, hint, EMPTY_H, palette));
             (card.into_any_element(), EMPTY_H, false)
         };
-        // A note only fits a panel that has cards to sit above, and never
+                // A note only fits a panel that has cards to sit above, and never
         // crowds a session's detail.
         let message = (!is_detail && (!mb.meters.is_empty() || !mb.sessions.is_empty())).then_some(error).flatten();
         // The swap transition: the incoming body slides in from the

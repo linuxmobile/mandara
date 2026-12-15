@@ -30,6 +30,16 @@ Redesign every panel in the poster language — the launcher search as a giant w
   and cached once the run finishes. ‹ pills go back, closing the panel
   returns to the overview, and the last check is kept on disk, so the
   panel opens instantly on last-known data instead of reloading.
+- **OpenCode Go is a poster.** The panel now opens in the poster
+  language: the overall state as one giant word (`Needs you → 1`,
+  `Running → 2 live`, or your tightest limit's spend when no session is
+  running), a primary strip carrying the session that matters — its
+  ticking elapsed clock and the wavy context meter, still travelling,
+  inside the strip — and one separated pill per session and per plan
+  limit, each with its reset countdown. A session's detail keeps the
+  same strip as its live state, with the context buckets, token tiles
+  and cost below it. Settings, commands, the bar chip and polling are
+  unchanged.
 - **The system tray panel is a poster.** It opens at poster width with
   the tray's state as one giant word (`Attention → 01`, `Running →
   now`, `All idle → 02`), the running share as its figure, and every

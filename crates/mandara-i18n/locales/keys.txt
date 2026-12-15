@@ -492,6 +492,7 @@ All good
 All good — checked {when} with {compositor}
 All idle
 All interfaces
+All limits
 All lists
 All plugins
 All processes
@@ -512,6 +513,7 @@ Allow fetching from GitHub to see your year
 Allow fetching rates to see today's prices
 Allow native packages
 Allow once
+Allow once — “always” stays in the terminal
 Allow or deny this grant
 Allow reading Claude Code's local logs to see your tokens
 Allow this connection?
@@ -1379,6 +1381,7 @@ Click a plugin to place it, or drag it onto the bar. Drop one here to take it of
 Click a repository — or the strip — to open a page
 Click a run to see its jobs and steps
 Click a running app
+Click a session — or the strip — for its detail
 Click a window to match its app; “App + title” matches that exact title too.
 Click a window to pick it, again to capture · {enter}
 Click again to delete
@@ -1580,6 +1583,7 @@ Content trails its surface and settles a beat later
 Context
 Context kept
 Context menu
+Context window
 Continue
 Continue this thread
 Continuous
@@ -3626,6 +3630,7 @@ Left item inset
 Left item shape
 Left item style
 Left or right bar only
+Left per day
 Left side bar
 Left-handed
 Legacy display access can expose other applications
@@ -3720,6 +3725,7 @@ Live CPU and memory of running containers (JSON)
 Live audio
 Live preview
 Live previews
+Live sessions
 Live state from the running shell
 Live upload and download rates, public IP and a speed test
 Live wallpaper access is not available to this plugin.
@@ -3760,6 +3766,7 @@ Local GTK styles also reach Celluloid and Rufin Flatpaks. In Rufin, choose Syste
 Local Git repositories with branch, ahead / behind, changes and last commit (most recent first)
 Local IP addresses by interface
 Local folder
+Local service · {checked}
 Local snapshot folder
 Local snapshot source
 Local time
@@ -4300,7 +4307,6 @@ Needs Super, Ctrl or Alt
 Needs a terminal (Studio → Applications)
 Needs a tray material
 Needs attention
-Needs attention · recent
 Needs no system access beyond drawing its own view
 Needs nvidia-smi
 Needs pacman-contrib
@@ -4535,6 +4541,7 @@ No keyring service: {error}
 No leftovers found.
 No load data
 No local network: connect to Wi-Fi or Ethernet first
+No local sessions right now
 No log output yet
 No login manager is enabled
 No longer trusted
@@ -4606,6 +4613,7 @@ No saved connection "{name}"
 No saved networks
 No screen took the warmer colours. Run `mandara msg nightlight status` to see what Mandara found.
 No screenshots in {path} yet
+No session is working right now
 No sessions running
 No sessions yet
 No settings match “{query}”
@@ -4820,6 +4828,7 @@ OUTPUT
 Obsidian
 Ocean
 Of shell sounds only
+Of this limit
 Off
 Off and out of your bar and sidebar. Restore one to bring it back where it was.
 Off by default. Only the list on screen refreshes, and only while the panel is open
@@ -5205,6 +5214,7 @@ Pentagon
 People
 People who use this computer
 People, sign-in, lock and privacy
+Per day
 Per-app notification rules, in order
 Per-app output
 Per-app rules
@@ -5310,6 +5320,7 @@ Placed by the interface language: left, or right for right-to-left languages.
 Placeholder
 Placement
 Plan
+Plan meters · {checked}
 Plasma's secure locker controls this screen. Custom lock widgets are available with Mandara's native locker on supported compositors.
 Plate
 Plate corners
@@ -5564,6 +5575,7 @@ Quit Mandara
 Quit Mandara Shell
 Quit the compositor
 Quit the compositor to log out
+Quota
 RAM
 RAM load
 RECENT
@@ -5766,6 +5778,7 @@ Relief
 Reload config
 Reload languages
 Reload the config
+Remaining
 Remember floating panels
 Remember the last search
 Remember the layout per window
@@ -7387,6 +7400,7 @@ The left bar's own icon colour, or the bar's
 The left bar's own icon shape, or the shared one
 The left bar's own item shape, or the bar's
 The left bar's own items: bare icons, pills or islands, or the shared item style
+The limit closest to refusing a request
 The link has no account name
 The link has no secret
 The link stops working after this long
@@ -7783,6 +7797,8 @@ Thunderstorms around. Better stay in.
 Tick and delete tasks on the card, or click a note to open it. Adding happens in the panel, with the card's +.
 Ticks
 Tide
+Tightest
+Tightest limit · {kind}
 Tile
 Tile dock
 Tile patterns
@@ -8188,6 +8204,7 @@ Urgency
 Urgent
 Usage
 Usage fades after
+Usage limits
 Usage tracking is off
 Use
 Use 8 or more characters; a few words make a strong password
@@ -8295,7 +8312,6 @@ Video of the focused window
 Video of the whole screen
 Videos play in your browser
 View as
-View session
 Views
 Vignette
 Virtual
@@ -8574,6 +8590,7 @@ Words
 Working
 Working day ends
 Working day starts
+Working now
 Working out the plan with your system…
 Working…
 Works in the background
@@ -8795,7 +8812,6 @@ boot entry id (see `session boot-entries`) or firmware
 boot entry id, e.g. windows.conf
 built in
 built-in, a connector such as DP-1, or all
-busy {span}
 by {author}
 by {author} · v{version}
 by {author} · {stars} stars
@@ -8832,7 +8848,6 @@ command, e.g. systemctl --user restart pipewire
 commands separated by ;  e.g. notifications dnd on; pomodoro start
 comment or remove (your files), regenerate (Mandara's drop-in)
 community name
-compaction {n}
 connected
 connection name (default: the file name)
 connection name or UUID
@@ -9432,7 +9447,6 @@ zero
 {count} recent runs · latest {status}
 {count} replies hidden
 {count} running
-{count} running · checked {span} ago
 {count} running · {checked}
 {count} s
 {count} selected
@@ -9450,7 +9464,6 @@ zero
 {count} updates available
 {count} variants
 {count} waiting
-{count} waiting · checked {span} ago
 {count} wallpapers · {folder}
 {count} wallpapers, shown in the slideshow's order
 {count} {kind}
@@ -9529,7 +9542,6 @@ zero
 {id} isn't a backup (see `boot status`)
 {id} · not installed
 {images} images · {volumes} volumes
-{input} in · {output} out · {cost}
 {kind} · 1 line
 {kind} · charging
 {kind} · {chars} chars
@@ -9618,6 +9630,7 @@ zero
 {n}y
 {on} of {total} plugins on
 {option} needs a value
+{outcome} · {sub}
 {outputs} refused the warmer colours: another night-light app may hold them (wlsunset, gammastep, hyprsunset…), or the compositor or display driver doesn't allow it.
 {package} didn't build: {reason}
 {package} is part of your system and can't be removed here
@@ -9691,6 +9704,7 @@ zero
 {stopped} stopped
 {style} controls
 {style} has no parameter {key}; see `wallgen styles`
+{sub} · {input} in · {output} out · {cost}
 {system} is image-based: Mandara goes into your home folder, and only the system packages it lacks are added with {tool}, for the next boot.
 {system} keeps its system image read-only, and the next system update removes packages added to it, so Mandara installs only into your home folder. Not available here: {packages}
 {system} replaces its system files with every update, so the admin helper and Mandara Login are skipped; Studio's administrator actions stay unavailable.
