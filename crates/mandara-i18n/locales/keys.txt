@@ -674,6 +674,7 @@ Approve & restore
 Apps
 Apps & tools
 Apps and packages
+Apps and the desktop switch light or dark with the shell, and the other way round
 Apps appear here with their own volume while they play.
 Apps asking for attention
 Apps can ask for their own sound
@@ -4027,6 +4028,7 @@ Match
 Match colors
 Match colors to wallpaper
 Match display
+Match the desktop
 Match theme
 Match windows by app id, title, layout or output (regular expressions), or by scratchpad, dialog and maximized state, then choose what happens to them. Options a compositor can't do are dimmed for it and left out of its file.
 Match windows to apps

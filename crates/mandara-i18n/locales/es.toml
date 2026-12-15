@@ -10550,3 +10550,5 @@
 "Their home is managed by systemd-homed: it needs their current password too." = "Su carpeta personal la gestiona systemd-homed: también necesita su contraseña actual."
 "Your home is managed by systemd-homed: enter your current password too." = "Tu carpeta personal la gestiona systemd-homed: introduce también tu contraseña actual."
 "systemd-homed manages this account: enter its current password" = "systemd-homed gestiona esta cuenta: introduce su contraseña actual"
+"Match the desktop" = "Igualar el escritorio"
+"Apps and the desktop switch light or dark with the shell, and the other way round" = "Las apps y el escritorio cambian a claro u oscuro con el shell, y al revés"

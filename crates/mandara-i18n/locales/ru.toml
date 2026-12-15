@@ -10555,3 +10555,5 @@
 "Their home is managed by systemd-homed: it needs their current password too." = "Домашним каталогом управляет systemd-homed: нужен и текущий пароль пользователя."
 "Your home is managed by systemd-homed: enter your current password too." = "Вашим домашним каталогом управляет systemd-homed: введите и текущий пароль."
 "systemd-homed manages this account: enter its current password" = "Этой учётной записью управляет systemd-homed: введите её текущий пароль"
+"Match the desktop" = "Согласовать с рабочим столом"
+"Apps and the desktop switch light or dark with the shell, and the other way round" = "Приложения и рабочий стол переключаются на светлую или тёмную тему вместе с оболочкой, и наоборот"

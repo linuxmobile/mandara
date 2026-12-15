@@ -10315,3 +10315,5 @@
 "Their home is managed by systemd-homed: it needs their current password too." = "이 사용자의 홈은 systemd-homed가 관리합니다: 현재 비밀번호도 필요합니다."
 "Your home is managed by systemd-homed: enter your current password too." = "내 홈은 systemd-homed가 관리합니다: 현재 비밀번호도 입력하세요."
 "systemd-homed manages this account: enter its current password" = "이 계정은 systemd-homed가 관리합니다: 현재 비밀번호를 입력하세요"
+"Match the desktop" = "데스크톱과 맞추기"
+"Apps and the desktop switch light or dark with the shell, and the other way round" = "앱과 데스크톱이 셸과 함께 라이트 또는 다크로 바뀌고, 그 반대도 마찬가지입니다"

@@ -10243,3 +10243,5 @@
 "Their home is managed by systemd-homed: it needs their current password too." = "Nyumbani kwake kunasimamiwa na systemd-homed: inahitaji pia nenosiri lake la sasa."
 "Your home is managed by systemd-homed: enter your current password too." = "Nyumbani kwako kunasimamiwa na systemd-homed: weka pia nenosiri lako la sasa."
 "systemd-homed manages this account: enter its current password" = "Akaunti hii inasimamiwa na systemd-homed: weka nenosiri lake la sasa"
+"Match the desktop" = "Linganisha na eneo-kazi"
+"Apps and the desktop switch light or dark with the shell, and the other way round" = "Programu na eneo-kazi hubadilika kuwa angavu au giza pamoja na shell, na kinyume chake"

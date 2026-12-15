@@ -794,6 +794,7 @@ fn build() -> Vec<Setting> {
         s(Themes, tk("Mode"), "/theme/auto", tk("Switch automatically"), tk("Follow the desktop's light/dark preference, or switch at set times every day"), Choice(const { &[("manual", tk("Off")), ("system", tk("Follow system")), ("schedule", tk("Scheduled"))] })),
         s(Themes, tk("Mode"), "/theme/light_at", tk("Light from"), tk("Scheduled: switch to light at this time"), Time),
         s(Themes, tk("Mode"), "/theme/dark_at", tk("Dark from"), tk("Scheduled: switch to dark at this time"), Time),
+        s(Themes, tk("Mode"), "/theme/sync_system", tk("Match the desktop"), tk("Apps and the desktop switch light or dark with the shell, and the other way round"), Toggle),
         s(Themes, tk("Tuning"), "/theme/adjustments/chroma_scale", tk("Accent vividness"), tk("Scales the chroma of every accent"), slider(0.2, 1.8, 0.05, "×")),
         s(Themes, tk("Tuning"), "/theme/adjustments/hue_shift", tk("Hue shift"), tk("Rotates every hue of the palette"), slider(-180.0, 180.0, 1.0, "°")),
         s(Themes, tk("Tuning"), "/theme/adjustments/lightness_shift", tk("Lightness"), tk("Shifts every token's lightness"), slider(-0.15, 0.15, 0.005, "")),

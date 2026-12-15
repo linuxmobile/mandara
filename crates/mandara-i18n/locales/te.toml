@@ -10244,3 +10244,5 @@
 "Their home is managed by systemd-homed: it needs their current password too." = "వారి హోమ్‌ను systemd-homed నిర్వహిస్తుంది: వారి ప్రస్తుత పాస్‌వర్డ్ కూడా అవసరం."
 "Your home is managed by systemd-homed: enter your current password too." = "మీ హోమ్‌ను systemd-homed నిర్వహిస్తుంది: మీ ప్రస్తుత పాస్‌వర్డ్‌ను కూడా నమోదు చేయండి."
 "systemd-homed manages this account: enter its current password" = "ఈ ఖాతాను systemd-homed నిర్వహిస్తుంది: దాని ప్రస్తుత పాస్‌వర్డ్‌ను నమోదు చేయండి"
+"Match the desktop" = "డెస్క్‌టాప్‌తో సరిపోల్చు"
+"Apps and the desktop switch light or dark with the shell, and the other way round" = "యాప్‌లు, డెస్క్‌టాప్ షెల్‌తో పాటు లేత లేదా ముదురుకు మారతాయి, ఇటు నుంచి అటు కూడా"

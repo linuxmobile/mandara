@@ -10243,3 +10243,5 @@
 "Their home is managed by systemd-homed: it needs their current password too." = "Thư mục nhà của họ do systemd-homed quản lý: cần cả mật khẩu hiện tại của họ."
 "Your home is managed by systemd-homed: enter your current password too." = "Thư mục nhà của bạn do systemd-homed quản lý: hãy nhập cả mật khẩu hiện tại."
 "systemd-homed manages this account: enter its current password" = "Tài khoản này do systemd-homed quản lý: hãy nhập mật khẩu hiện tại của nó"
+"Match the desktop" = "Đồng bộ với màn hình"
+"Apps and the desktop switch light or dark with the shell, and the other way round" = "Ứng dụng và màn hình chuyển sáng hoặc tối cùng shell, và ngược lại"

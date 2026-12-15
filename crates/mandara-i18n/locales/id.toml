@@ -10316,3 +10316,5 @@
 "Their home is managed by systemd-homed: it needs their current password too." = "Folder rumahnya dikelola systemd-homed: kata sandinya saat ini juga diperlukan."
 "Your home is managed by systemd-homed: enter your current password too." = "Folder rumah Anda dikelola systemd-homed: masukkan juga kata sandi Anda saat ini."
 "systemd-homed manages this account: enter its current password" = "Akun ini dikelola systemd-homed: masukkan kata sandinya saat ini"
+"Match the desktop" = "Samakan dengan desktop"
+"Apps and the desktop switch light or dark with the shell, and the other way round" = "Aplikasi dan desktop beralih terang atau gelap bersama shell, begitu pula sebaliknya"

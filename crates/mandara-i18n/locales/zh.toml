@@ -10551,3 +10551,5 @@
 "Their home is managed by systemd-homed: it needs their current password too." = "其主目录由 systemd-homed 管理：还需要其当前密码。"
 "Your home is managed by systemd-homed: enter your current password too." = "你的主目录由 systemd-homed 管理：请同时输入当前密码。"
 "systemd-homed manages this account: enter its current password" = "此账户由 systemd-homed 管理：请输入其当前密码"
+"Match the desktop" = "与桌面同步"
+"Apps and the desktop switch light or dark with the shell, and the other way round" = "应用和桌面随外壳切换浅色或深色，反之亦然"

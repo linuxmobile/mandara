@@ -10557,3 +10557,5 @@
 "Their home is managed by systemd-homed: it needs their current password too." = "このユーザーのホームは systemd-homed が管理しています。現在のパスワードも必要です。"
 "Your home is managed by systemd-homed: enter your current password too." = "あなたのホームは systemd-homed が管理しています。現在のパスワードも入力してください。"
 "systemd-homed manages this account: enter its current password" = "このアカウントは systemd-homed が管理しています。現在のパスワードを入力してください"
+"Match the desktop" = "デスクトップに合わせる"
+"Apps and the desktop switch light or dark with the shell, and the other way round" = "アプリとデスクトップがシェルと一緒にライト／ダークを切り替え、その逆も同様です"
