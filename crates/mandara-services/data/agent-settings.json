@@ -51,6 +51,17 @@
     "values": []
   },
   {
+    "path": "/theme/sync_system",
+    "section": "Themes",
+    "group": "Mode",
+    "label": "Match the desktop",
+    "help": "Apps and the desktop switch light or dark with the shell, and the other way round",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
     "path": "/theme/adjustments/chroma_scale",
     "section": "Themes",
     "group": "Tuning",
@@ -8765,6 +8776,17 @@
     "group": "General",
     "label": "Remember the last search",
     "help": "Reopen with what you typed last (selected, so typing replaces it)",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/launcher/look/type_in_overview",
+    "section": "Launcher",
+    "group": "General",
+    "label": "Type in the overview",
+    "help": "Typing while the compositor's overview is open (Niri, Umbriel) opens the launcher with what you typed; the arrow keys still move through the overview",
     "kind": "bool",
     "minimum": null,
     "maximum": null,

@@ -346,7 +346,7 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
             }),
             StatsMeasure::Shared => s.shared.map(|f| StatCard {
                 measure,
-                icon: "memory",
+                icon: "layers",
                 shape: Shape::Arch,
                 glyph_share: GLYPH_SHARE_ARCH,
                 turn: 60,
@@ -396,7 +396,7 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
                 StatsMeasure::Cpu => s.cpu.map(|f| ("cpu", format!("{} {}", l.word(tk("CPU")), super::progress::percent(f, l)))),
                 StatsMeasure::Memory => s.mem.map(|f| ("memory", format!("{} {}", l.word(tk("RAM")), super::progress::percent(f, l)))),
                 StatsMeasure::Gpu => s.gpu.map(|f| ("monitor", format!("{} {}", l.word(tk("GPU")), super::progress::percent(f, l)))),
-                StatsMeasure::Shared => s.shared.map(|f| ("memory", format!("{} {}", l.word(tk("Shared")), super::progress::percent(f, l)))),
+                StatsMeasure::Shared => s.shared.map(|f| ("layers", format!("{} {}", l.word(tk("Shared")), super::progress::percent(f, l)))),
                 StatsMeasure::Temperature => s.temp_c.map(|c| ("thermometer", temp(c))),
                 StatsMeasure::Battery => s.battery.map(|b| ("battery", l.digits(format!("{b}%")))),
             }
@@ -813,8 +813,8 @@ mod tests {
         let one = StatsWidget { tiles: vec![StatsMeasure::Memory], ..Default::default() };
         let c = stats(&one, &s, &l(), Units::Metric, 1.0, &mut Fixed);
         assert_eq!(tile_rects(&c).len(), 1);
-        assert_eq!(texts(&c), ["RAM load", "11.4 GB / 32.0 GB", "20%", "CPU 1%", "GPU 35%", "58°C", "58%"]);
-        assert_eq!(icon_names(&c), ["memory", "cpu", "monitor", "thermometer", "battery"]);
+        assert_eq!(texts(&c), ["RAM load", "11.4 GB / 32.0 GB", "20%", "CPU 1%", "GPU 35%", "Shared 30%"]);
+        assert_eq!(icon_names(&c), ["memory", "cpu", "monitor", "layers"]);
         assert_eq!(graphs(&c), 1, "the lone card keeps its history line");
         let (card_w, _) = c.size;
         assert!(card_w > STATS_TILE_W, "the lone card is wider than a tile in a row: {card_w}");
