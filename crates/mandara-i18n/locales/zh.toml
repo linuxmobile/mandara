@@ -10556,3 +10556,5 @@
 "Apps and the desktop switch light or dark with the shell, and the other way round" = "应用和桌面随外壳切换浅色或深色，反之亦然"
 "creating a private directory for the configuration check" = "为配置检查创建专用文件夹"
 "creating the configuration check file" = "创建配置检查文件"
+"Shared GPU memory" = "共享 GPU 内存"
+"Shared graphics memory borrowed from RAM, as a percent, with its recent history" = "从 RAM 借用的共享显存（按百分比，含近期历史）"

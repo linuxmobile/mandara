@@ -10560,3 +10560,5 @@
 "Apps and the desktop switch light or dark with the shell, and the other way round" = "Приложения и рабочий стол переключаются на светлую или тёмную тему вместе с оболочкой, и наоборот"
 "creating a private directory for the configuration check" = "создание закрытой папки для проверки конфигурации"
 "creating the configuration check file" = "создание файла проверки конфигурации"
+"Shared GPU memory" = "Общая память GPU"
+"Shared graphics memory borrowed from RAM, as a percent, with its recent history" = "Общая графическая память, занятая из ОЗУ, в процентах, с недавней историей"

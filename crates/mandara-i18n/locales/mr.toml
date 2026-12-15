@@ -10249,3 +10249,5 @@
 "Apps and the desktop switch light or dark with the shell, and the other way round" = "अ‍ॅप्स आणि डेस्कटॉप शेलसोबत फिकट किंवा गडद होतात, आणि उलटही"
 "creating a private directory for the configuration check" = "संरचना तपासणीसाठी खाजगी फोल्डर तयार करणे"
 "creating the configuration check file" = "संरचना तपासणी फाइल तयार करणे"
+"Shared GPU memory" = "सामायिक GPU मेमरी"
+"Shared graphics memory borrowed from RAM, as a percent, with its recent history" = "RAM कडून घेतलेली सामायिक ग्राफिक्स मेमरी, टक्केवारीत, अलीकडील इतिहासासह"

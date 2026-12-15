@@ -10248,3 +10248,5 @@
 "Apps and the desktop switch light or dark with the shell, and the other way round" = "Ứng dụng và màn hình chuyển sáng hoặc tối cùng shell, và ngược lại"
 "creating a private directory for the configuration check" = "tạo thư mục riêng để kiểm tra cấu hình"
 "creating the configuration check file" = "tạo tệp kiểm tra cấu hình"
+"Shared GPU memory" = "Bộ nhớ GPU dùng chung"
+"Shared graphics memory borrowed from RAM, as a percent, with its recent history" = "Bộ nhớ đồ họa dùng chung mượn từ RAM, tính theo phần trăm, kèm lịch sử gần đây"

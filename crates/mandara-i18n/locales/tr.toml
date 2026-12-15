@@ -10560,3 +10560,5 @@
 "Apps and the desktop switch light or dark with the shell, and the other way round" = "Uygulamalar ve masaüstü kabukla birlikte açık ya da koyu olur, tersi de geçerli"
 "creating a private directory for the configuration check" = "yapılandırma denetimi için özel bir klasör oluşturma"
 "creating the configuration check file" = "yapılandırma denetim dosyasını oluşturma"
+"Shared GPU memory" = "Paylaşılan GPU belleği"
+"Shared graphics memory borrowed from RAM, as a percent, with its recent history" = "RAM'den ödünç alınan paylaşılan grafik belleği, yüzde olarak, son geçmişiyle"

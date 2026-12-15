@@ -10555,3 +10555,5 @@
 "Apps and the desktop switch light or dark with the shell, and the other way round" = "Las apps y el escritorio cambian a claro u oscuro con el shell, y al revés"
 "creating a private directory for the configuration check" = "crear una carpeta privada para comprobar la configuración"
 "creating the configuration check file" = "crear el archivo de comprobación de la configuración"
+"Shared GPU memory" = "Memoria GPU compartida"
+"Shared graphics memory borrowed from RAM, as a percent, with its recent history" = "Memoria gráfica compartida tomada de la RAM, como porcentaje, con su historial reciente"

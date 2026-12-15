@@ -10562,3 +10562,5 @@
 "Apps and the desktop switch light or dark with the shell, and the other way round" = "アプリとデスクトップがシェルと一緒にライト／ダークを切り替え、その逆も同様です"
 "creating a private directory for the configuration check" = "設定確認用の専用フォルダーを作成"
 "creating the configuration check file" = "設定確認用ファイルを作成"
+"Shared GPU memory" = "共有GPUメモリ"
+"Shared graphics memory borrowed from RAM, as a percent, with its recent history" = "RAMから借りた共有グラフィックスメモリ（パーセント表示、最近の履歴付き）"

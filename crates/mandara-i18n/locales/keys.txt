@@ -6441,8 +6441,10 @@ Share this computer's connection over Wi-Fi
 Share to phone
 Share what the clipboard holds: text, an image or a copied file (JSON with the link)
 Shared
+Shared GPU memory
 Shared IPC
 Shared from Mandara
+Shared graphics memory borrowed from RAM, as a percent, with its recent history
 Shared memory
 Shared resources
 Sharing as {name}
