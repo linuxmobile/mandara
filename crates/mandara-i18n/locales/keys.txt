@@ -752,6 +752,7 @@ At least one administrator must remain
 At least one display must stay on
 At most {n} per call
 At the limit
+At the minimum
 Atmospheric haze
 Attach a release asset
 Attached at the bar's edge, in the zone holding the bar's launcher button: grow out of the button
@@ -915,7 +916,6 @@ Bluetooth isn't available
 Bluetooth needs the shell
 Bluetooth off
 Bluetooth on
-Bluetooth · {codec}
 Blur
 Blur behind panels
 Blur brightness
@@ -1013,7 +1013,6 @@ Built for {arch}, but this computer is {host}: it probably won't start.
 Built in
 Built the new generation
 Built-in
-Built-in backlight
 Built-in display
 Built-in encoder
 Built-in encoder width
@@ -1212,7 +1211,6 @@ Charger unplugged
 Charging
 Charging rate
 Charging — critical action cancelled
-Chars
 Chassis
 Chat
 Chat with local AI servers, with Ollama model and memory controls
@@ -2378,7 +2376,6 @@ Expressive
 Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock.
 Extend
 External brightness
-External monitor
 External monitor brightness is off
 External monitor brightness is off (Studio → Displays)
 External monitor over DDC/CI
@@ -2981,7 +2978,6 @@ Highlight
 Highlighted in each city's local time on the meeting planner
 Hillshade
 History
-History is empty
 History paused
 History size
 Hold a button
@@ -3217,7 +3213,6 @@ Improved
 In Mandara
 In Mandara: progress in the panel and Mandara's password dialog. In a terminal: the update command opens there
 In a terminal
-In entry
 In logical pixels; apps and the compositor scale it on HiDPI screens
 In progress
 In result
@@ -3848,7 +3843,6 @@ MAC
 MB
 MCP
 MEMORY
-MICROPHONE
 MKV survives a crash; MP4 plays everywhere; WebM holds AV1
 MPRIS now playing and controls
 Macchiato
@@ -4464,8 +4458,6 @@ No cursor theme matches.
 No desktop widget {id}
 No device matching "{query}"
 No devices yet
-No display
-No display can dim
 No display can dim: this machine has no backlight and no monitor answers DDC/CI
 No display named {name}
 No download for this system in the release
@@ -5056,8 +5048,6 @@ Output
 Output / input volume and mute
 Output and input devices with your names; the default is marked, hidden ones too
 Output device
-Output is muted
-Output level
 Output volume and mute
 Output, input, per-app volume and media
 Outputs
@@ -6159,7 +6149,6 @@ Scores and comment counts need your own Reddit app (Studio → Plugins → Reddi
 Scratchpad windows
 Screen
 Screen backlight
-Screen brightness
 Screen brightness for this panel and external monitors
 Screen capture
 Screen casts through the desktop portal (tools that capture directly can't be seen)
@@ -6537,7 +6526,6 @@ Show the value
 Show the volume display
 Show video wallpapers as a still image: no decoding, no extra power
 Show your system as a poster window you can capture and share
-Showing
 Showing and hiding
 Showing the {shown} most-starred of {total} plugins. Search to narrow it down.
 Shown
@@ -6697,9 +6685,9 @@ Sort by
 Sort by hot, new, top or rising
 Sort posts by
 Sort tasks
-Sorted by kind · newest first
 Sound
 Sound isn't available
+Sound off
 Sound output
 Sound theme
 Sound theme archives
@@ -7696,7 +7684,6 @@ This month with today marked, month paging and your next event
 This name is reserved for the system
 This operation is unavailable for the selected filesystem.
 This package is made for a different kind of Linux. The same app may be on Flathub.
-This panel's backlight
 This pattern {problem}
 This phone does not support that action right now
 This phone is not connected
@@ -7853,7 +7840,6 @@ Top-right corner
 Topic name
 Topics in order, with their folders and note counts
 Torn paper
-Total
 Total and streak
 Touchpad
 Trace trap
@@ -9327,7 +9313,6 @@ zero
 {count} databases
 {count} days
 {count} devices also connected
-{count} displays
 {count} entries for other desktops (not started here)
 {count} failed
 {count} files selected
@@ -9470,7 +9455,6 @@ zero
 {kind} · 1 line
 {kind} · charging
 {kind} · {chars} chars
-{kind} · {detail}
 {kind} · {lines} lines
 {language} · follows your desktop
 {layout}: choose a variant
@@ -9578,7 +9562,6 @@ zero
 {pct}% · {state}
 {pct}% · {state} · {profile}
 {percent} ctx
-{percent} minimum
 {percent}% a day
 {percent}% left
 {percent}% left — plug in now

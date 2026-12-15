@@ -89,13 +89,13 @@ const MARK_GAP_PX: f32 = 4.0;
 const MAX_MARK_DOTS: usize = 3;
 /// Code / CSS preview lines: text size and line height, box padding.
 const CODE_TEXT_PX: f32 = text::BODY_S;
-const CODE_LINE_PX: f32 = 17.0;
+pub(super) const CODE_LINE_PX: f32 = 17.0;
 /// Markdown previews keep the notes' line height.
 const MD_LINE_PX: f32 = 20.0;
 /// Gap between Markdown blocks (the notes' block gap).
 const MD_BLOCK_GAP_PX: f32 = tokens::SM;
 const PREVIEW_PAD_X_PX: f32 = 10.0;
-const PREVIEW_PAD_Y_PX: f32 = 6.0;
+pub(super) const PREVIEW_PAD_Y_PX: f32 = 6.0;
 const PREVIEW_RADIUS_PX: f32 = 12.0;
 /// Comment runs are muted this much.
 const COMMENT_ALPHA: f32 = 0.75;
@@ -262,7 +262,7 @@ pub struct RowText {
 
 /// The first `n` lines worth showing of `text`: leading blank lines
 /// skipped, common indentation removed, tabs expanded, long lines cut.
-fn head_lines(text: &str, n: usize) -> Vec<String> {
+pub(super) fn head_lines(text: &str, n: usize) -> Vec<String> {
     let lines: Vec<&str> = text.lines().skip_while(|l| l.trim().is_empty()).take(n).collect();
     let indent = lines.iter().filter(|l| !l.trim().is_empty()).map(|l| l.len() - l.trim_start().len()).min().unwrap_or(0);
     lines
@@ -445,7 +445,7 @@ fn compact(doc: markdown::Doc, n: usize) -> markdown::Doc {
 
 /// Height of a compact Markdown preview of `n` lines: the lines plus, at
 /// most, a block gap between each (list items sit closer).
-fn md_box_h(n: usize) -> f32 {
+pub(super) fn md_box_h(n: usize) -> f32 {
     MD_LINE_PX * n as f32 + MD_BLOCK_GAP_PX * n.saturating_sub(1) as f32
 }
 
@@ -466,11 +466,11 @@ fn previews(e: &ClipEntry, preview_lines: usize) -> bool {
 }
 
 /// A row's height (without an open collection picker).
-pub fn row_h(e: &ClipEntry, preview_lines: usize) -> f32 {
+pub fn row_h(e: &ClipEntry, preview_lines: usize, hero: bool) -> f32 {
     if matches!(e.content, ClipContent::Image { .. }) {
         return IMAGE_H;
     }
-    if !previews(e, preview_lines) {
+    if hero || !previews(e, preview_lines) {
         return TEXT_H;
     }
     let shown = match &e.content {
@@ -501,6 +501,9 @@ pub struct RowCx<'a> {
     pub picking: bool,
     /// The keyboard selection is on this row.
     pub selected: bool,
+    /// The panel's hero is this entry: the hero already states its age
+    /// and detail, so the row draws title only beside its marks.
+    pub hero: bool,
     /// Selection morph progress (0 = pill, 1 = settled): the panel owns
     /// the spring and reports where it has got to.
     pub sel_progress: f32,
@@ -535,7 +538,7 @@ fn tok_color(tok: Tok, palette: &MandaraPalette, selected: bool) -> Color {
     }
 }
 
-fn preview_box(e: &ClipEntry, r: &RowText, rcx: &RowCx, palette: &MandaraPalette) -> AnyElement {
+pub(super) fn preview_box(e: &ClipEntry, r: &RowText, rcx: &RowCx, palette: &MandaraPalette) -> AnyElement {
     // As many lines as the entry has, up to the setting (see `row_h`).
     let n = r.lines.len().clamp(1, rcx.preview_lines.max(1)) as f32;
     // A nested tonal block: one step above the row's own surface.
@@ -607,7 +610,7 @@ pub fn entry_row(e: &ClipEntry, rcx: &RowCx, palette: &MandaraPalette, actions: 
     let meta_ink = if selected { ink.with_alpha(SELECTED_META_ALPHA) } else { palette.on_surface_variant };
     let hover = if selected { palette.primary } else { palette.surface_container };
     let is_image = matches!(e.content, ClipContent::Image { .. });
-    let preview = previews(e, rcx.preview_lines);
+    let preview = !rcx.hero && previews(e, rcx.preview_lines);
     // The age is a number with a unit: tabular and kept left to right in
     // right-to-left layouts.
     let age = ltr_isolate(&ago(e.copied_at));
@@ -637,6 +640,7 @@ pub fn entry_row(e: &ClipEntry, rcx: &RowCx, palette: &MandaraPalette, actions: 
         .child(title);
     let body = match rcx.text {
         Some(r) if preview => div().flex_1().min_w(px(0.0)).flex().flex_col().gap(px(ROW_TEXT_GAP_PX)).child(preview_box(e, r, rcx, palette)).child(meta_el),
+        _ if rcx.hero => div().flex_1().min_w(px(0.0)).child(title_el),
         _ => div().flex_1().min_w(px(0.0)).flex().flex_col().gap(px(ROW_TEXT_GAP_PX)).child(title_el).child(meta_el),
     };
     let quiet = palette.on_surface_variant.with_alpha(BUTTON_ALPHA);
@@ -666,24 +670,28 @@ pub fn entry_row(e: &ClipEntry, rcx: &RowCx, palette: &MandaraPalette, actions: 
                 .when(selected, |el| el.child(div().opacity(rcx.sel_progress).flex_none().child(icon("check", CHECK_ICON_PX, ink))))
                 .when(e.pinned, |el| el.child(icon("pin", MARK_ICON_PX, if selected { ink } else { accent })))
                 .children(e.collections.iter().take(MAX_MARK_DOTS).map(|c| div().size(px(MARK_DOT_PX)).flex_none().rounded_full().bg(collection_tint(*c, palette).hsla())))
-                .child(
-                    div()
-                        .font_family(rcx.mono.clone())
-                        .font_features(tabular_nums())
-                        .text_size(px(ROW_AGE_TEXT_PX))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(ink.hsla())
-                        .child(age),
-                ),
+                .when(!rcx.hero, |el| {
+                    el.child(
+                        div()
+                            .font_family(rcx.mono.clone())
+                            .font_features(tabular_nums())
+                            .text_size(px(ROW_AGE_TEXT_PX))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(ink.hsla())
+                            .child(age),
+                    )
+                }),
         )
-        .child(
-            div()
-                .font_family(rcx.mono.clone())
-                .text_size(px(KINDWORD_TEXT_PX))
-                .font_weight(FontWeight::BOLD)
-                .text_color(meta_ink.hsla())
-                .child(tr(kind_label(e.class.kind())).to_uppercase()),
-        );
+        .when(!rcx.hero, |el| {
+            el.child(
+                div()
+                    .font_family(rcx.mono.clone())
+                    .text_size(px(KINDWORD_TEXT_PX))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(meta_ink.hsla())
+                    .child(tr(kind_label(e.class.kind())).to_uppercase()),
+            )
+        });
     let actions_pill = div()
         .row()
         .items_center()
@@ -741,7 +749,7 @@ pub fn entry_row(e: &ClipEntry, rcx: &RowCx, palette: &MandaraPalette, actions: 
         .id(("clip", i))
         .group(group.clone())
         .relative()
-        .h(px(row_h(e, rcx.preview_lines)))
+        .h(px(row_h(e, rcx.preview_lines, rcx.hero)))
         .px(px(ROW_PAD_X_PX))
         .when(preview, |el| el.py(px(ROW_PAD_Y_PX)))
         .rounded(px(crate::style::radius(radius)))
@@ -840,12 +848,12 @@ mod tests {
         let r = RowText::of(&code, 2);
         assert_eq!(r.lines.iter().map(|l| l.text.to_string()).collect::<Vec<_>>(), ["fn main() {", "    println!(\"hi\");"]);
         assert!(r.lines[0].runs.iter().any(|(_, t)| *t == Tok::Keyword));
-        assert!(row_h(&code, 2) > TEXT_H && row_h(&code, 0) == TEXT_H);
+        assert!(row_h(&code, 2, false) > TEXT_H && row_h(&code, 0, false) == TEXT_H);
         let colour = entry("oklch(70% 0.15 250);");
         let r = RowText::of(&colour, 3);
         assert_eq!(r.title.as_ref(), "oklch(70% 0.15 250)");
         assert!(r.meta.starts_with("OKLCH · #"));
-        assert_eq!(row_h(&colour, 3), TEXT_H);
+        assert_eq!(row_h(&colour, 3, false), TEXT_H);
         let link = entry("https://github.com/theHamdiz/mandara");
         let r = RowText::of(&link, 3);
         assert_eq!((r.title.as_ref(), r.meta.as_ref()), ("github.com", "github.com/theHamdiz/mandara"));
@@ -879,7 +887,7 @@ mod tests {
         };
         let r = RowText::of(&spilled, 2);
         assert!(r.meta.contains("420"), "spilled code row reports true line count: {}", r.meta);
-        assert!(row_h(&spilled, 2) > TEXT_H);
+        assert!(row_h(&spilled, 2, false) > TEXT_H);
     }
 
     #[test]
