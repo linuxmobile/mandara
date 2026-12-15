@@ -1,8 +1,10 @@
 //! On-screen displays: a small `mandara-osd` layer surface showing a
-//! compact tonal card (a glyph seat, the label, a large tabular value and a
-//! real meter for levels). It springs in, follows live changes, fades out
+//! compact tonal card whose background *is* the level meter — a wave
+//! fill along the card's length to the value (amber past 100 %, dim
+//! grey while muted), a shape seat per kind, a mono eyebrow and one
+//! display-face figure. It springs in, follows live changes, fades out
 //! after `osd.hold_ms` and then the surface is destroyed (nothing stays
-//! mapped).
+//! mapped, and the wave only travels while it is on screen).
 //!
 //! Kinds: volume, microphone, brightness, keyboard layout, Caps / Num /
 //! Scroll Lock, keyboard backlight, now playing, power profile, do not
@@ -24,7 +26,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer};
-use gpui::{AnyElement, App, AppContext as _, Context, Div, Entity, FontWeight, Global, IntoElement, ParentElement, Render, Styled, Window, WindowHandle, div, prelude::FluentBuilder as _, px};
+use gpui::{App, AppContext as _, Context, Div, Entity, FontWeight, Global, IntoElement, ParentElement, PathBuilder, Render, SharedString, Styled, Window, WindowHandle, canvas, div, point, prelude::FluentBuilder as _, px};
 use mandara_config::{OsdPosition, ShellConfig};
 use mandara_core::{FrameClock, InputMaskRegistry, LayerSurfaceSpec, SpringConfig, SpringValue, SurfaceRole, ToGpui};
 use mandara_i18n::{t, tf, tk};
@@ -41,6 +43,7 @@ use crate::icons::{ICON_NAMES, icon};
 use crate::kit::text;
 use crate::plugins::panel_fx::{elevation, readable, surface_edge};
 use crate::state::config;
+use crate::style::ClipRounded as _;
 
 /// Volume changes smaller than this (fraction of 100 %) don't pop the OSD.
 const VOLUME_EPSILON: f32 = 0.004;
@@ -54,37 +57,51 @@ const PRESENCE_OVERSHOOT_MAX: f32 = 1.2;
 const ENTER_TRAVEL_PX: f32 = 18.0;
 const CENTER_TRAVEL_FACTOR: f32 = 0.5;
 /// The floating card's metrics at scale 1: the outer corner radius
-/// (Material 3 Expressive's rounded-rectangle card), the glyph seat's
-/// radius / side and the glyph inside it.
+/// (Material 3 Expressive's rounded-rectangle card) and the glyph seat's
+/// side (the glyph inside it is fitted per shape, see `seat_fit`).
 const CARD_RADIUS_PX: f32 = 24.0;
-const SEAT_RADIUS_PX: f32 = 14.0;
 const SEAT_PX: f32 = 38.0;
-const SEAT_GLYPH_PX: f32 = 20.0;
-/// Muted level-bar tints (from → to).
-const MUTED_BAR_ALPHA: f32 = 0.40;
 /// Levels above 100 % (+ this slack) render as "boosted" (amber).
 const BOOST_THRESHOLD: f32 = 1.0005;
 /// Highest level drawn (boosted volume).
 const MAX_LEVEL: f32 = 1.5;
-/// Value column min width and the card's inner gaps, in px: the seat to the
-/// text column, between text lines, and between the title row and its meter.
-const VALUE_MIN_W_PX: f32 = 44.0;
+/// The wave meter: shore amplitude and wavelength at scale 1, the
+/// sampling step along the shore, how fast the phase travels while the
+/// OSD is on screen (radians per second: a full wavelength passes in
+/// under a second, so the travel reads as motion, not drift), and how
+/// quickly
+/// the shore's amplitude grows with the level
+/// (full amplitude by a third, flat into the edge below that).
+const WAVE_AMP_PX: f32 = 3.5;
+const WAVE_WAVELENGTH_PX: f32 = 38.0;
+const WAVE_STEP_PX: f32 = 1.5;
+const WAVE_PHASE_SPEED: f32 = 7.2;
+const WAVE_GROWTH_PER_LEVEL: f32 = 3.0;
+/// Muted wave tint and the furthest the boosted flood mixes the primary
+/// container toward amber (past 100 %, by overage): capped so the card
+/// stays a container tone the on-surface ink reads on.
+const WAVE_MUTED_ALPHA: f32 = 0.30;
+const BOOST_WAVE_MIX_MAX: f32 = 0.55;
+/// The hero numeral (Unbounded): horizontal size and the smaller
+/// raised percent run beside it, as shares of the numeral size so the
+/// vertical pill's smaller figure keeps the same proportions.
+const NUMERAL_PX: f32 = 25.0;
+const VNUMERAL_PX: f32 = 16.0;
+const NUMERAL_PCT_SHARE: f32 = 0.52;
+const NUMERAL_PCT_RISE_SHARE: f32 = 0.32;
+const NUMERAL_WORD_SHARE: f32 = 0.6;
+const NUMERAL_MIN_W_PX: f32 = 80.0;
+const NUMERAL_LEADING: f32 = 1.0;
+/// The seat to the text column gap and the title/detail gaps, in px.
 const SEAT_GAP_PX: f32 = 12.0;
 const TITLE_GAP_PX: f32 = 1.0;
 const BODY_GAP_PX: f32 = 4.0;
-/// The hero numeral's line height: tight, so headline-size digits fit the
-/// card beside the meter. Stacked lines use a tighter leading than GPUI's
-/// default golden one for the same reason.
-const HERO_LEADING: f32 = 1.0;
+/// Stacked lines use a tighter leading than GPUI's default golden one
+/// so headline-size text fits the card beside its detail.
 const COMPACT_LEADING: f32 = 1.25;
 /// Card padding (seat side / far side), in px.
 const PILL_PAD_START_PX: f32 = 8.0;
 const PILL_PAD_END_PX: f32 = 16.0;
-/// (The pill is one flat tonal fill: see [`pill_fill`].)
-/// Level bar: thickness and track alpha (dark / light).
-const LEVEL_BAR_H_PX: f32 = 6.0;
-const TRACK_ALPHA_DARK: f32 = 0.10;
-const TRACK_ALPHA_LIGHT: f32 = 0.08;
 /// State pill metrics: height, side padding, status glyph and its gap, and
 /// the text bump over a label.
 const BADGE_H_PX: f32 = 24.0;
@@ -92,8 +109,6 @@ const BADGE_PAD_PX: f32 = 9.0;
 const BADGE_ICON_PX: f32 = 12.0;
 const BADGE_GAP_PX: f32 = 4.0;
 const BADGE_TEXT_BUMP_PX: f32 = 0.5;
-/// Tint behind a "Low" state pill.
-const WARN_TINT_ALPHA: f32 = 0.16;
 /// Default brightness step and percent scale for the commands.
 const DEFAULT_STEP_PERCENT: f32 = 5.0;
 const PERCENT: f32 = 100.0;
@@ -705,6 +720,9 @@ pub struct OsdView {
     clock: FrameClock,
     mask: InputMaskRegistry,
     last_kind: Option<OsdKind>,
+    /// The wave shore's phase, advanced only while the OSD is visible
+    /// (the surface is destroyed when hidden, so nothing animates idle).
+    wave_phase: f32,
 }
 
 impl OsdView {
@@ -713,7 +731,7 @@ impl OsdView {
             cx.observe(&o, |_, _, cx| cx.notify()).detach();
         }
         cx.observe(&mandara_core::theme_entity(cx), |_, _, cx| cx.notify()).detach();
-        Self { presence: SpringValue::new(0.0, PRESENCE_SPRING), level: SpringValue::new(0.0, LEVEL_SPRING), clock: FrameClock::new(), mask: InputMaskRegistry::new(), last_kind: None }
+        Self { presence: SpringValue::new(0.0, PRESENCE_SPRING), level: SpringValue::new(0.0, LEVEL_SPRING), clock: FrameClock::new(), mask: InputMaskRegistry::new(), last_kind: None, wave_phase: 0.0 }
     }
 }
 
@@ -757,6 +775,11 @@ impl Render for OsdView {
         let dt = self.clock.tick(Instant::now());
         let a = self.presence.step(dt);
         let b = self.level.step(dt);
+        if reduce {
+            self.wave_phase = 0.0;
+        } else if visible {
+            self.wave_phase += dt * WAVE_PHASE_SPEED;
+        }
         if !visible && self.presence.value() <= CLOSE_PRESENCE && !a {
             entity.update(cx, |o, _| {
                 o.window = None;
@@ -765,7 +788,7 @@ impl Render for OsdView {
             window.remove_window();
             return div().into_any_element();
         }
-        if a || b {
+        if a || b || (visible && !reduce) {
             window.request_animation_frame();
         } else {
             self.clock.idle();
@@ -800,8 +823,10 @@ impl Render for OsdView {
         };
         let top = (g.surface.1 - ph) / 2.0;
         let f = fonts(cx);
-        let look = Look { scale: s, opacity: cfg.osd.opacity.clamp(0.0, 1.0), show_value: cfg.osd.show_value, rim: cfg.theme.adjustments.rim_intensity };
-        let body = if vertical { vertical_pill(&event, self.level.value(), p, &palette, look).into_any_element() } else { pill(&event, self.level.value(), p, &palette, look).into_any_element() };
+        let look = Look { scale: s, opacity: cfg.osd.opacity.clamp(0.0, 1.0), show_value: cfg.osd.show_value, rim: cfg.theme.adjustments.rim_intensity, mono: f.mono.clone(), display: f.display.clone() };
+        let rtl = crate::bidi::rtl();
+        let phase = self.wave_phase;
+        let body = if vertical { vertical_pill(&event, self.level.value(), p, &palette, look, phase, rtl).into_any_element() } else { pill(&event, self.level.value(), p, &palette, look, phase, rtl).into_any_element() };
         div()
             .size_full()
             .font_family(f.ui.clone())
@@ -814,46 +839,221 @@ impl Render for OsdView {
 }
 
 /// Look settings shared by both card shapes.
-#[derive(Copy, Clone)]
+#[derive(Clone)]
 struct Look {
     scale: f32,
     opacity: f32,
     show_value: bool,
     rim: f32,
+    mono: SharedString,
+    display: SharedString,
 }
 
-/// The glyph seat: the card's one strong tone (the primary container with
-/// the primary glyph) while the OSD is on, and a quiet high surface with a
-/// muted glyph when it is off or muted (the value says so in words too).
-fn seat(event: &OsdEvent, palette: &MandaraPalette, s: f32) -> impl IntoElement {
-    let (fill, ink) = if event.muted {
+/// Whether this battery event reads as low (not charging, at or below
+/// the low threshold): its `muted` flag carries the warning.
+fn low_battery(event: &OsdEvent) -> bool {
+    event.kind == OsdKind::Battery && event.muted
+}
+
+/// Whether a level reads as a warning: boosted past 100 %, or a low battery.
+fn level_warn(event: &OsdEvent, level: f32) -> bool {
+    level > BOOST_THRESHOLD || low_battery(event)
+}
+
+/// The seat's shape per kind (one shape per kind of thing, kept
+/// consistent): `(shape, glyph share of the seat, glyph centre offset)`.
+/// Brightness is the one seat whose shape morphs with its level
+/// (setting sun → sun → sunny), as in the Brightness panel; every other
+/// glyph is static — kind lives in the shape, never re-stated by the icon.
+fn seat_fit(event: &OsdEvent, level: f32) -> (mandara_core::shape::Shape, f32, f32) {
+    use mandara_core::shape::Shape;
+    match event.kind {
+        OsdKind::Volume => (Shape::Cookie { lobes: 9, depth: 0.18 }, 0.52, 0.0),
+        OsdKind::Mic => (Shape::Stadium, 0.5, 0.0),
+        OsdKind::Brightness => {
+            if level < 0.25 {
+                (Shape::Flower { petals: 8, depth: 0.15 }, 0.48, 0.0)
+            } else if level < 0.65 {
+                (Shape::Cookie { lobes: 11, depth: 0.22 }, 0.5, 0.0)
+            } else {
+                (Shape::Cookie { lobes: 14, depth: 0.3 }, 0.5, 0.0)
+            }
+        }
+        OsdKind::Layout | OsdKind::KeyboardBacklight => (Shape::Rect { radius: 9.0 }, 0.58, 0.0),
+        OsdKind::CapsLock | OsdKind::NumLock | OsdKind::ScrollLock => (Shape::Arch, 0.5, 0.05),
+        OsdKind::Media => (Shape::Squircle, 0.55, 0.0),
+        OsdKind::PowerProfile => (Shape::Polygon { sides: 5, radius: 6.0 }, 0.5, 0.0),
+        OsdKind::DoNotDisturb => (Shape::Circle, 0.55, 0.0),
+        OsdKind::NightLight => (Shape::Flower { petals: 8, depth: 0.22 }, 0.5, 0.0),
+        OsdKind::Privacy => (Shape::Polygon { sides: 4, radius: 4.0 }, 0.5, 0.0),
+        OsdKind::OutputDevice => (Shape::Stadium, 0.48, 0.0),
+        OsdKind::Battery => (Shape::Stadium, 0.6, 0.0),
+        OsdKind::Custom => (Shape::Cookie { lobes: 6, depth: 0.14 }, 0.5, 0.0),
+    }
+}
+
+/// The glyph seat: the kind's shape filled with solid primary (the
+/// card's one strong tone, and the only fill that stays distinct from
+/// the wave's container tint behind it) while the OSD is on, and a
+/// quiet high surface when it is off or muted (the state is said in
+/// words beside it). A low battery keeps the strong seat: its warning
+/// is the figure's.
+fn seat(event: &OsdEvent, level: f32, palette: &MandaraPalette, s: f32) -> impl IntoElement {
+    let (shape, share, dy) = seat_fit(event, level);
+    let quiet = event.muted && !low_battery(event);
+    let (fill, ink) = if quiet {
         (palette.surface_container_high, palette.on_surface_variant)
     } else {
-        (palette.primary_container, readable(palette.primary, palette))
+        (palette.primary, palette.on_primary)
     };
+    let side = SEAT_PX * s;
+    let glyph = side * share;
     div()
-        .size(px(SEAT_PX * s))
+        .relative()
+        .size(px(side))
         .flex_none()
-        .rounded(px(crate::style::radius(SEAT_RADIUS_PX) * s))
-        .bg(fill.hsla())
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(event.icon(), SEAT_GLYPH_PX * s, ink))
+        .child(
+            canvas(move |_, _, _| {}, move |b, _, window, _| {
+                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
+                    window.paint_path(path, fill.hsla());
+                }
+            })
+            .absolute()
+            .inset_0(),
+        )
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .top(px(side * (0.5 + dy) - glyph / 2.0))
+                .flex()
+                .justify_center()
+                .child(icon(event.icon(), glyph, ink)),
+        )
 }
 
-/// The level bar's flat ink: muted grey, boosted amber, else the accent.
-/// The second value warns (boosted or low battery) for the readout's ink.
-fn level_color(event: &OsdEvent, level: f32, palette: &MandaraPalette) -> (Color, bool) {
-    let boosted = level > BOOST_THRESHOLD;
-    let low_battery = event.kind == OsdKind::Battery && event.muted;
-    if event.muted && !low_battery {
-        (palette.on_surface_variant.with_alpha(MUTED_BAR_ALPHA), boosted)
-    } else if boosted || low_battery {
-        (if boosted { palette.warning_amber } else { palette.primary }, true)
+/// The wave meter along the card's length: boundary points in local
+/// coordinates (the filled region runs from the reading-start edge to
+/// the shore). Horizontal fills from the start edge across `w`; vertical
+/// rises from the bottom across `h`. The shore is a sine whose amplitude
+/// grows with the level and whose phase travels while visible.
+fn wave_points(level: f32, vertical: bool, phase: f32, s: f32, rtl: bool, w: f32, h: f32) -> Vec<(f32, f32)> {
+    let lv = level.clamp(0.0, 1.0);
+    let amp = WAVE_AMP_PX * s * (lv * WAVE_GROWTH_PER_LEVEL).min(1.0);
+    let wl = WAVE_WAVELENGTH_PX * s;
+    let step = WAVE_STEP_PX * s;
+    let tau = std::f32::consts::TAU;
+    let mut pts = Vec::new();
+    if vertical {
+        let by = h * (1.0 - lv);
+        pts.push((0.0, h));
+        let steps = ((w / step).ceil() as usize).max(1);
+        for i in 0..=steps {
+            let x = w * i as f32 / steps as f32;
+            let y = (by + (x / wl * tau + phase).sin() * amp).clamp(0.0, h);
+            pts.push((x, y));
+        }
+        pts.push((w, h));
     } else {
-        (palette.primary, false)
+        let bx = if rtl { w * (1.0 - lv) } else { w * lv };
+        let edge = if rtl { w } else { 0.0 };
+        pts.push((edge, 0.0));
+        let steps = ((h / step).ceil() as usize).max(1);
+        for i in 0..=steps {
+            let y = h * i as f32 / steps as f32;
+            let x = (bx + (y / wl * tau + phase).sin() * amp).clamp(0.0, w);
+            pts.push((x, y));
+        }
+        pts.push((edge, h));
     }
+    pts
+}
+
+/// The wave's fill: the primary container, warming toward amber past
+/// 100 % by overage (capped), dim grey while muted. A low battery keeps
+/// the calm primary — its warning is the figure's and the eyebrow's.
+fn wave_color(event: &OsdEvent, level: f32, palette: &MandaraPalette) -> Color {
+    if level > BOOST_THRESHOLD {
+        let over = ((level - 1.0) / (MAX_LEVEL - 1.0)).clamp(0.0, 1.0) * BOOST_WAVE_MIX_MAX;
+        palette.primary_container.mix(palette.warning_amber, over)
+    } else if event.muted && !low_battery(event) {
+        palette.on_surface_variant.with_alpha(WAVE_MUTED_ALPHA)
+    } else {
+        palette.primary_container
+    }
+}
+
+/// The wave-filled region behind the card's content, clipped to the
+/// card's rounded shape by the caller.
+fn wave_fill(event: &OsdEvent, level: f32, phase: f32, s: f32, rtl: bool, vertical: bool, palette: &MandaraPalette) -> impl IntoElement {
+    let fill = wave_color(event, level, palette);
+    canvas(move |_, _, _| {}, move |bounds, _, window, _| {
+        let w = f32::from(bounds.size.width);
+        let h = f32::from(bounds.size.height);
+        let pts = wave_points(level, vertical, phase, s, rtl, w, h);
+        if pts.len() < 2 {
+            return;
+        }
+        let mut builder = PathBuilder::fill();
+        builder.move_to(point(bounds.origin.x + px(pts[0].0), bounds.origin.y + px(pts[0].1)));
+        for &(x, y) in &pts[1..] {
+            builder.line_to(point(bounds.origin.x + px(x), bounds.origin.y + px(y)));
+        }
+        builder.close();
+        if let Ok(path) = builder.build() {
+            window.paint_path(path, fill.hsla());
+        }
+    })
+    .absolute()
+    .inset_0()
+}
+
+/// The hero numeral in the display face: the figure at `main_px`, with
+/// the percent raised smaller beside it; a word value ("Muted") takes
+/// the same seat at a smaller share. `min_w` holds the figure's column
+/// so stepping never shifts what precedes it.
+fn numeral(value: &str, ink: Color, look: &Look, s: f32, main_px: f32, min_w: Option<f32>) -> Div {
+    let main = if value.ends_with('%') && value.len() > 1 {
+        let (number, _) = value.split_at(value.len() - 1);
+        div().row().items_start()
+            .child(
+                div()
+                    .font_family(look.display.clone())
+                    .font_weight(FontWeight::BLACK)
+                    .font_features(tabular_nums())
+                    .line_height(gpui::relative(NUMERAL_LEADING))
+                    .text_size(px(main_px * s))
+                    .text_color(ink.hsla())
+                    .child(number.to_string()),
+            )
+            .child(
+                div()
+                    .relative()
+                    .top(px(-main_px * NUMERAL_PCT_RISE_SHARE * s))
+                    .font_family(look.display.clone())
+                    .font_weight(FontWeight::BOLD)
+                    .line_height(gpui::relative(NUMERAL_LEADING))
+                    .text_size(px(main_px * NUMERAL_PCT_SHARE * s))
+                    .text_color(ink.hsla())
+                    .child("%"),
+            )
+    } else {
+        div().child(
+            div()
+                .font_family(look.display.clone())
+                .font_weight(FontWeight::BLACK)
+                .line_height(gpui::relative(NUMERAL_LEADING))
+                .text_size(px(main_px * NUMERAL_WORD_SHARE * s))
+                .text_color(ink.hsla())
+                .child(value.to_string()),
+        )
+    };
+    let mut wrap = div().flex_none().flex().row();
+    if let Some(w) = min_w {
+        wrap = wrap.min_w(px(w * s)).justify_end();
+    }
+    wrap.child(main)
 }
 
 /// The card's fill: the low tonal surface at the person's opacity.
@@ -861,16 +1061,17 @@ fn pill_fill(palette: &MandaraPalette, opacity: f32) -> Color {
     palette.surface_container_low.with_alpha(opacity.clamp(0.0, 1.0))
 }
 
-fn pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraPalette, look: Look) -> impl IntoElement {
+fn pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraPalette, look: Look, phase: f32, rtl: bool) -> impl IntoElement {
     let s = look.scale;
     let sz = |v: f32| px(v * s);
     let body = match event.body() {
         Body::Label => label_body(event, palette, s),
-        Body::Toggle => toggle_body(event, palette, s),
-        Body::Level => level_body(event, level, palette, look, s),
+        Body::Toggle => toggle_body(event, palette, &look, s),
+        Body::Level => level_body(event, level, palette, &look, s),
     };
+    let fill_level = event.body() == Body::Level;
     let fill = pill_fill(palette, look.opacity);
-    div()
+    let mut card = div()
         .w(sz(PILL_W))
         .h(sz(PILL_H))
         .rounded(px(crate::style::radius(CARD_RADIUS_PX) * s))
@@ -883,8 +1084,11 @@ fn pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraPalette, l
         .row()
         .items_center()
         .gap(sz(SEAT_GAP_PX))
-        .child(seat(event, palette, s))
-        .child(body)
+        .clip_rounded();
+    if fill_level {
+        card = card.child(wave_fill(event, level, phase, s, rtl, false, palette));
+    }
+    card.child(seat(event, level, palette, s)).child(body)
 }
 
 /// A title and its detail: the detail is the hero, except for now playing,
@@ -951,7 +1155,7 @@ fn label_body(event: &OsdEvent, palette: &MandaraPalette, s: f32) -> Div {
 }
 
 /// A title, an optional detail and the state as an icon-and-word pill.
-fn toggle_body(event: &OsdEvent, palette: &MandaraPalette, s: f32) -> Div {
+fn toggle_body(event: &OsdEvent, palette: &MandaraPalette, look: &Look, s: f32) -> Div {
     div()
         .flex_1()
         .min_w(px(0.0))
@@ -969,12 +1173,13 @@ fn toggle_body(event: &OsdEvent, palette: &MandaraPalette, s: f32) -> Div {
                 .text_start()
                 .child(
                     div()
+                        .font_family(look.mono.clone())
                         .line_height(gpui::relative(COMPACT_LEADING))
-                        .text_size(px(text::TITLE * s))
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(text::LABEL * s))
+                        .font_weight(FontWeight::BOLD)
                         .text_color(palette.on_surface.hsla())
                         .truncate()
-                        .child(event.title()),
+                        .child(event.title().to_uppercase()),
                 )
                 .when(!event.label.is_empty(), |el| {
                     // The night light's temperature is a number with a unit:
@@ -993,20 +1198,18 @@ fn toggle_body(event: &OsdEvent, palette: &MandaraPalette, s: f32) -> Div {
         .child(state_badge(event.value(), !event.muted, palette, s))
 }
 
-/// A title row with the hero numeral and a real meter underneath.
-fn level_body(event: &OsdEvent, level: f32, palette: &MandaraPalette, look: Look, s: f32) -> Div {
-    let (ink_fill, warn) = level_color(event, level, palette);
-    let low = event.kind == OsdKind::Battery && event.muted;
-    let value = event.value();
+/// The kind as a mono eyebrow, the hero numeral at the right; the wave
+/// behind the card is the meter. A low battery's eyebrow carries the
+/// warning word in amber (no pill wedged into the line); a muted level
+/// without the numeric readout keeps its small word pill.
+fn level_body(event: &OsdEvent, level: f32, palette: &MandaraPalette, look: &Look, s: f32) -> Div {
+    let warn = level_warn(event, level);
+    let low = low_battery(event);
+    let eyebrow = if low { format!("{} · {}", t("Battery"), t("Low")) } else { event.title() };
+    let eyebrow_ink = if low { readable(palette.warning_amber, palette) } else { palette.on_surface_variant };
     let ink = if warn && !event.muted { readable(palette.warning_amber, palette) } else { palette.on_surface };
-    // A percentage is the hero at headline size; a word ("Muted") stays at
-    // title size so a long translation never crowds the label out.
-    let hero_px = if value.ends_with('%') { text::HEADLINE } else { text::TITLE };
-    // Without the numeric readout the state still needs its word: a low
-    // battery and a muted level keep a small pill.
-    let state = if low {
-        Some(state_word(t("Low").to_string(), palette.warning_amber.with_alpha(WARN_TINT_ALPHA), readable(palette.warning_amber, palette), s))
-    } else if event.muted && !look.show_value {
+    let value = event.value();
+    let state = if event.muted && !low && !look.show_value {
         Some(state_word(value.clone(), palette.surface_container_high, palette.on_surface_variant, s))
     } else {
         None
@@ -1014,59 +1217,40 @@ fn level_body(event: &OsdEvent, level: f32, palette: &MandaraPalette, look: Look
     div()
         .flex_1()
         .min_w(px(0.0))
-        .flex()
-        .flex_col()
+        .row()
+        .items_center()
+        .justify_between()
         .gap(px(BODY_GAP_PX * s))
         .child(
             div()
+                .flex_1()
+                .min_w(px(0.0))
                 .row()
                 .items_center()
-                .justify_between()
                 .gap(px(BODY_GAP_PX * s))
                 .child(
                     div()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .row()
-                        .items_center()
-                        .gap(px(BODY_GAP_PX * s))
-                        .child(
-                            div()
-                                .text_size(px(text::BODY_S * s))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(palette.on_surface_variant.hsla())
-                                .text_start()
-                                .truncate()
-                                .child(event.title()),
-                        )
-                        .when_some(state, |el, chip| el.child(chip)),
+                        .font_family(look.mono.clone())
+                        .text_size(px(text::LABEL * s))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(eyebrow_ink.hsla())
+                        .text_start()
+                        .truncate()
+                        .child(ltr_isolate(&eyebrow.to_uppercase())),
                 )
-                .when(look.show_value, |el| {
-                    el.child(
-                        div()
-                            .flex_none()
-                            .min_w(px(VALUE_MIN_W_PX * s))
-                            .text_end()
-                            .font_features(tabular_nums())
-                            .line_height(gpui::relative(HERO_LEADING))
-                            .text_size(px(hero_px * s))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(ink.hsla())
-                            .child(ltr_isolate(&value)),
-                    )
-                }),
+                .when_some(state, |el, chip| el.child(chip)),
         )
-        .child(level_bar(level.clamp(0.0, 1.0), ink_fill, palette, s, false))
+        .when(look.show_value, |el| el.child(numeral(&value, ink, look, s, NUMERAL_PX, Some(NUMERAL_MIN_W_PX))))
 }
 
-/// Left / right: the seat on top, a vertical meter filling the card, the
-/// value at the bottom.
-fn vertical_pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraPalette, look: Look) -> impl IntoElement {
+/// Left / right: the seat on top, the wave rising from the bottom to
+/// the level along the card's height, the figure at the foot.
+fn vertical_pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraPalette, look: Look, phase: f32, rtl: bool) -> impl IntoElement {
     let s = look.scale;
-    let (ink_fill, warn) = level_color(event, level, palette);
+    let warn = level_warn(event, level);
     let fill = pill_fill(palette, look.opacity);
     let ink = if warn && !event.muted { readable(palette.warning_amber, palette) } else { palette.on_surface };
-    div()
+    let mut card = div()
         .w(px(VPILL_W * s))
         .h(px(VPILL_H * s))
         .rounded(px(crate::style::radius(CARD_RADIUS_PX) * s))
@@ -1079,58 +1263,14 @@ fn vertical_pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraP
         .flex_col()
         .items_center()
         .gap(px(VPILL_GAP_PX * s))
-        .child(seat(event, palette, s))
-        .child(div().flex_1().min_h(px(0.0)).child(level_bar(level.clamp(0.0, 1.0), ink_fill, palette, s, true)))
-        .when(look.show_value, |el| {
-            el.child(
-                div()
-                    .w_full()
-                    .text_center()
-                    .truncate()
-                    .font_features(tabular_nums())
-                    .text_size(px(text::BODY * s))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(ink.hsla())
-                    .child(ltr_isolate(&event.value())),
-            )
-        })
-}
-
-/// A slim rounded track with a flat fill. The fill starts at the reading
-/// start (the right in RTL).
-fn level_bar(v: f32, ink: Color, palette: &MandaraPalette, s: f32, vertical: bool) -> AnyElement {
-    let h = LEVEL_BAR_H_PX * s;
-    let v = v.clamp(0.0, 1.0);
-    let track_ink = palette.on_surface.with_alpha(if palette.is_dark { TRACK_ALPHA_DARK } else { TRACK_ALPHA_LIGHT });
-    // A level across the OSD follows the progress design picked under
-    // Themes → Components; the upright bar keeps its own look.
-    let design = crate::style::progress_design();
-    if !vertical && design != crate::components::ProgressDesign::Classic {
-        return crate::components::progress::bar_flow("osd-level", v, h, ink, ink, track_ink, design, true).into_any_element();
+        .clip_rounded();
+    card = card.child(wave_fill(event, level, phase, s, rtl, true, palette));
+    card = card.child(seat(event, level, palette, s));
+    card = card.child(div().flex_1().min_h(px(0.0)));
+    if look.show_value {
+        card = card.child(numeral(&event.value(), ink, &look, s, VNUMERAL_PX, None));
     }
-    let track = track_ink.hsla();
-    let fill = div().rounded_full().min_w(px(if v > 0.0 { h } else { 0.0 }));
-    if vertical {
-        div()
-            .w(px(h))
-            .h_full()
-            .rounded_full()
-            .bg(track)
-            .flex()
-            .flex_col()
-            .justify_end()
-            .child(fill.w_full().h(gpui::relative(v)).min_h(px(if v > 0.0 { h } else { 0.0 })).bg(ink.hsla()))
-            .into_any_element()
-    } else {
-        div()
-            .w_full()
-            .h(px(h))
-            .rounded_full()
-            .bg(track)
-            .row()
-            .child(fill.h_full().w(gpui::relative(v)).bg(ink.hsla()))
-            .into_any_element()
-    }
+    card
 }
 
 /// The on / off state as an icon and a word in a tonal pill (never colour
@@ -1501,5 +1641,44 @@ mod tests {
         assert!(OsdKind::Battery.enabled_in(&ShellConfig::default()));
         let on = OsdEvent::night_light(true, Some(4000));
         assert_eq!(on.kind, OsdKind::NightLight);
+    }
+
+    #[test]
+    fn wave_shore_sits_at_the_level_and_travels() {
+        // LTR, half level: the shore oscillates around the card's middle.
+        let pts = wave_points(0.5, false, 0.0, 1.0, false, 300.0, 54.0);
+        assert_eq!(pts.first(), Some(&(0.0, 0.0)));
+        assert_eq!(pts.last(), Some(&(0.0, 54.0)));
+        let shore: Vec<f32> = pts[1..pts.len() - 1].iter().map(|p| p.0).collect();
+        assert!(shore.iter().all(|x| (x - 150.0).abs() <= WAVE_AMP_PX + 0.01), "shore hugs the half: {shore:?}");
+        assert!(shore.iter().max_by(|a, b| a.partial_cmp(b).unwrap()) > shore.iter().min_by(|a, b| a.partial_cmp(b).unwrap()), "the sine actually swings");
+        // A later phase moves the shore.
+        let later = wave_points(0.5, false, 1.7, 1.0, false, 300.0, 54.0);
+        assert_ne!(pts, later);
+        // Zero level: no amplitude, the region collapses onto the edge.
+        let zero = wave_points(0.0, false, 0.9, 1.0, false, 300.0, 54.0);
+        assert!(zero.iter().all(|p| p.0 == 0.0));
+        // RTL fills from the right edge.
+        let rtl = wave_points(0.25, false, 0.0, 1.0, true, 300.0, 54.0);
+        assert_eq!(rtl.first(), Some(&(300.0, 0.0)));
+        assert!(rtl[1..rtl.len() - 1].iter().all(|p| (p.0 - 225.0).abs() <= WAVE_AMP_PX + 0.01));
+        // Vertical rises from the bottom: a quarter level shores a quarter from the foot.
+        let vert = wave_points(0.25, true, 0.0, 1.0, false, 54.0, 212.0);
+        assert_eq!(vert.first(), Some(&(0.0, 212.0)));
+        assert!(vert[1..vert.len() - 1].iter().all(|p| (p.1 - 159.0).abs() <= WAVE_AMP_PX + 0.01));
+        // Boosted clamps to the full card.
+        let full = wave_points(1.5, false, 0.0, 1.0, false, 300.0, 54.0);
+        assert!(full.iter().all(|p| p.0 <= 300.0));
+    }
+
+    #[test]
+    fn low_battery_is_the_warning_not_the_muted_seat() {
+        let low = OsdEvent::battery(0.1, false, 0.2);
+        assert!(low_battery(&low) && level_warn(&low, 0.1));
+        assert_eq!(low.value(), "10%");
+        let charging = OsdEvent::battery(0.1, true, 0.2);
+        assert!(!low_battery(&charging) && !level_warn(&charging, 0.1));
+        let boosted = OsdEvent::volume(&AudioState { output: mandara_services::audio::Channel { volume: 1.2, ..Default::default() }, ..AudioState::default() });
+        assert!(level_warn(&boosted, 1.2));
     }
 }
