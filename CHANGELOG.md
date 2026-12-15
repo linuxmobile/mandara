@@ -6,7 +6,8 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, give the session menu a Poster style of separated pill buttons in Fetch's poster language, add a Poster look to the launcher (your word as the giant search field, the result Enter opens on a bright strip, icon-first tiles in the Grid layout), redesign the Translator panel as a Fetch-style poster with its languages in one giant hero line and a springing picker sheet, redesign the CI status panel as a poster with a page per repository and a page per run showing its jobs and steps (and keep its last check on disk so reopening it is instant), redesign the Clock panel as a poster with the selected day as one giant word and the ticking time and what's next on a primary strip, redesign the notification popups as posters with an app masthead and a coral strip for critical ones, redesign the Clipboard panel as a poster with the copy in focus as a content hero of its own kind, redesign the Network panel as a poster with the connection as a giant word and the live throughput on a primary strip, redesign the Sound panel as a poster with one output hero carrying its device, level and slider (and the spectrum only while something plays), device rows to switch output and microphone, redesign the Brightness panel as a poster with the first display on a light hero that brightens with its level and a compact slider card per remaining display, redesign the Bluetooth panel as a poster with the first connected device as a giant word and separated pill rows, redesign the notification center curtain with triage filters and screenshot previews, redesign the on-screen displays with a travelling wave background as the level meter and a shape seat per kind, redesign the Power panel as a poster with the charge as a giant figure and a strip carrying the active profile and battery health, redesign the Weather panel as a poster opening on its animated sky, with the temperature as a giant figure and the wettest hour on a primary strip, connect Google and CalDAV calendar accounts in Studio → Date, time & location so their events sit beside your subscriptions, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, desktop clocks freezing while a minimized window sat on the workspace or seconds clocks standing still until the next minute when no wallpaper picture was loaded, Arabic font syncing, night light staying warm after sleep until toggled off, on and off again, Stash reliability, Clipboard memory usage and click-paste, VPN switches crashing the shell, dock clicks bouncing between two windows, systemd-homed users missing from the login and lock screens, and GTK 3 apps ignoring Mandara's colours.
+Redesign every panel in the poster language — the launcher search as a giant word, the clock day, weather, notifications, clipboard, network, sound, brightness and Bluetooth as posters with one hero and separated pill rows, and the Translator as a poster window with a sheet picker — give the session menu a Poster style, make the on-screen displays a travelling wave, connect Google, CalDAV and local calendar accounts in Studio, dim the panel and external monitors separately from the bar, complete a command line with Tab in the launcher, show your live OpenCode sessions, turn your system into a poster window, and fix desktop clocks freezing while a minimised window sat on the workspace, night light staying warm after sleep, panels staying open on the monitor you left, and log spam from zero-size icons.
+
 
 ### New
 
@@ -396,23 +397,6 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   you came from before closing the panel (a click still copies, or pastes,
   according to `clipboard.click_action`). The query clears after a paste, so
   the next open shows the whole history.
-- **Audio visualizers follow Steam games and non-MPRIS audio.** Any unmuted
-  audio stream playing on a live PipeWire / PulseAudio sink (including Steam
-  games and apps that do not expose MPRIS) now activates the desktop audio
-  visualizers, clock audio ring, and the Media panel's **Live audio**
-  spectrum, and automatically follows the active playback sink even when a
-  game sends sound directly to another output device.
-- **Morphing password symbols and lock-screen customization.** Typed password
-  characters on both the lock screen and the login screen (`mandara-greeter`)
-  now default to popping in as distinct shapes before morphing smoothly into dots
-  (`lock.password_symbols = "shapes-to-dots"` and `[password].mask = "shapes-to-dots"`,
-  with configurable hold time via `lock.password_shape_ms` / `[password].shape_hold_ms`),
-  alongside `shapes` and `dots`. Studio → Login & Lock Screens → Lock also adds
-  `lock.clock_scale`, `lock.clock_color` (`surface`, `accent`, `gradient`,
-  `dim`), `lock.vignette`, `lock.field_style` (`glass`, `solid`, `outlined`,
-  `underline`), `lock.field_width`, `lock.avatar_shape` (`circle`, `squircle`,
-  `rounded-square`, `scalloped`), custom `lock.greeting` (supporting `{user}`),
-  and custom `lock.prompt_text`.
 
 - **The Compositor page shows only the desktops you have.** It offers a tab
   per compositor installed on the machine (plus the one running), and with a
@@ -557,23 +541,6 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   to corner diagonal, so they loomed far bigger on the desktop than in
   Studio's gallery. They now sit in the same card shape as the other
   clocks, at the size the face itself was drawn at.
-- **systemd-homed users can log in again.** The login screen now lists every
-  account the system knows, not just `/etc/passwd`, so homed users can pick
-  their name instead of typing it, and the lock screen and main menu get
-  their full name and avatar too. Users are looked up in the background, so
-  a slow directory no longer holds up the login screen, and a list that
-  arrives late never moves your cursor, replaces a name you typed, or
-  overrides a session you picked.
-- **GTK 3 apps read Mandara's colours.** Translucent colours in the generated
-  GTK stylesheet are now written as `rgba()`, which GTK 3 accepts; before,
-  every GTK 3 app warned about the stylesheet and ignored those colours.
-- **Dock clicks now cycle through every window of an app.** Clicking a focused
-  app with three or more open windows used to bounce between the two most
-  recently used ones; it now visits all of them in stable order.
-- **VPN switches no longer crash the shell.** Flipping a VPN's switch in the
-  Network panel restarted Mandara before the VPN was touched, so it never
-  connected. The switch now connects or disconnects the VPN and shows
-  *Connecting…* on its row straight away.
 - **A notification no longer restarts the shell.** Showing a toast — the one a
   finished screenshot posts, for example — could panic the shell and bring it
   back a moment later; notifications now render without that stall, so taking
@@ -639,46 +606,6 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   spaces left it at the end of the last word instead of after them: the shaper
   trims trailing whitespace, so its width was lost. The hint of a focused empty
   field also stays visible now.
-- **Zero panel close delay no longer freezes the shell.** Setting
-  `panels.leave_delay_ms = 0` in Studio → Bars → Drop-down panels no longer
-  spins the UI thread when the pointer leaves the sidebar or a panel; it yields
-  cleanly until the pointer settles outside, and Wayland pointer-leave events
-  clear element hover state before firing mouse-exit callbacks. (#274)
-- **Esc closes the snipping tool immediately.** Pressing `Esc` (or
-  right-clicking) while snipping now closes the screenshot tool by default
-  instead of leaving the compact idle toolbar behind, which required a click
-  first on Hyprland before `Esc` would close it. The **Pause** button on the
-  snipping toolbar still switches to the idle toolbar, and Studio → Plugins →
-  Screenshot → _Escape key_ (`escape = "toolbar"`) brings back the previous
-  behavior. (#275)
-- **Dock, desktop cards, floating panels, and Stash shelves recover across monitor power cycles and hotplug.**
-  The dock now tracks output changes once fresh Wayland geometry is published,
-  reopening missing or re-added monitors after DPMS sleep, suspend, monitor
-  hotplug, scale changes, and delayed multi-monitor startup, while updating
-  shifted monitor origins in place for smart auto-hide. Desktop widget cards,
-  remembered floating panels, and open Stash shelves follow the same output
-  updates and refresh cleanly when displays reconnect. (#277)
-- **Arabic font selection applies across GPUI, lock screen, and Flatpaks.**
-  Changing the Arabic font (such as `Alexandria`) updates GPUI font fallbacks
-  and live windows immediately, prefers the configured Arabic font over generic
-  system fonts covering Arabic glyphs, applies Arabic-script fontconfig
-  rules without overriding scripture fonts (`Amiri`, `Amiri Quran`,
-  `Scheherazade New`) or Latin monospace faces, and syncs fontconfig rules for Flatpak apps.
-  Font sync now works reliably whether `~/.config/fontconfig` is owned by the
-  user or by `root`: failed writes never leave phantom ownership entries or
-  block GTK/Qt/KDE syncing, and Studio → Typography offers one-click elevated
-  setup/removal (`mandara fonts-admin`) when `root` owns the fontconfig folder
-  while keeping `fonts.conf` untouched.
-- **Stash edge-triggering, single-shelf reliability, and memory.** Stash now
-  triggers only while holding or dragging rather than on bare pointer motion or
-  during overview mode, keeps a single shelf window across restores and menu
-  actions, serializes shelf state off the UI thread, caches decoded thumbnails
-  on disk, and releases transient caches when minimized or closed.
-- Updates move both binaries: `mandara install` and `mandara update apply` now
-  place and patch `mandara-studio` too, so `mandara studio` can no longer be left
-  at an older version than the shell it talks to.
-- Building the shell without its local AI and text recognition now works, which
-  makes those optional parts 20 % of the code instead of always-on.
 
 ### Improved
 
@@ -701,11 +628,6 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   everywhere (Any / On / Off, Any / Yes / No), the little compositor-initial
   dots on every option are gone, and **Add rule** and **Pick running window**
   sit above the list, so a rule you add opens and scrolls into view.
-- **Lower Clipboard memory usage.** Large copied text entries spill to disk
-  rather than staying resident, clipboard thumbnails are pre-scaled once on
-  disk and shared with the Launcher instead of warmed eagerly by the bar, pipe
-  reads are bounded by the configured MIME size limits, and freed allocations
-  are returned promptly after trimming or closing.
 - **Less work in every frame.** The spring solver advances all of a value's
   channels from one exact solution instead of re-solving the oscillator for
   each, liquid bar indicators stop testing capsules that cannot affect the
@@ -811,6 +733,273 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   times plugin and its adhan, and the Arabic font and OCR script settings
   were removed. Arabic remains available as an interface language. Older
   saved widgets still load and show as a surviving kind.
+
+## 0.52.0 — 2026-12-15
+
+Light and dark now stay in step with the rest of your desktop, in both
+directions.
+
+### New
+
+- **Light and dark match your desktop.** Where your desktop keeps its
+  light or dark preference in GNOME's settings (`gsettings`), switching the
+  shell between light and dark now sets that preference too, and apps that
+  follow it, such as GTK 4, Qt, browsers and Electron apps, switch with it.
+  The shell also swaps in the light or dark version of your GTK 3 theme when
+  it is installed, and flips the dark-theme switch your GTK settings files
+  already have. When the desktop's preference changes
+  elsewhere, for example in a settings app or with `gsettings`, the shell
+  follows. Apps with their own appearance setting keep it. Turn it off with
+  **Studio → Themes → Match the desktop** (`theme.sync_system`).
+## 0.51.1 — 2026-12-14
+
+A maintenance release: a test that could fail at random on slower build machines is fixed. Nothing changes in the shell itself.
+## 0.51.0 — 2026-12-14
+
+Alt+Tab switches faster and back again reliably, running apps can be arranged in the dock, apps such as Telegram can be pinned again, typing in the Niri or Umbriel overview can open the launcher, and the README is shorter, with fresh desktop and Studio screenshots.
+
+### New
+
+- **Type in the overview.** Turn on Studio → Launcher → Type in the
+  overview, and typing while Niri's or Umbriel's own overview is open
+  opens the launcher with what you typed. The arrow keys still move
+  through the overview, Esc and Enter close it, and your compositor
+  shortcuts keep working. Leaving the overview closes that launcher, and
+  starting an app from it leaves the overview too. Thanks to @ike-fyi for
+  the request (#288).
+
+### Improved
+
+- **Smoother everyday panels.** The Translator's text box is focused when
+  its panel opens, Enter translates and Shift+Enter starts a new line.
+  Typing anywhere in the clipboard panel searches it, and Down moves from
+  the search field to the list. Scrolling over the brightness chip in the
+  bar changes the brightness. The clock widget's own settings now include
+  whether the bar shows the date, and its time and date formats. Thanks
+  to @linuxmobile for the suggestions (#260).
+
+- **Drag running apps into your own order in the dock.** Apps that are
+  running but not pinned can now be dragged among themselves, and the
+  dock keeps that order until they quit. `mandara msg dock status` lists
+  them in the same order. Dropping one on the first running slot no
+  longer pins it by accident: the pinned group now ends at the edge of
+  the last pinned icon. Thanks to @mqrkin for the proposal (#307).
+- **A shorter README.** What sets Mandara apart and Why you'll like it
+  are now quick reads, the common questions live in the FAQ, and the bar
+  presets gallery stays on the website. The hero shows a greeting clock
+  over violet mountain ridges, in dark and light, on the README and the
+  website, and Studio's Login & Lock Screens page has a new screenshot.
+
+### Fixed
+
+- **Quick brightness changes on external monitors.** On a desktop whose
+  monitors are dimmed over DDC/CI, dragging the brightness slider or
+  scrolling the bar chip quickly now always lands on the last level you
+  chose, instead of stopping a step or two short. `mandara msg
+  brightness` reports an error there when no monitor answers.
+- **Alt+Tab switches faster and ping-pongs reliably.** A quick Alt+Tab
+  switches as soon as you let go, instead of waiting up to half a second,
+  once Mandara has checked that no input method such as fcitx5 or IBus is
+  running (the very first switch after login can still take the longer
+  wait, and with an input method running it is still needed). The window you pick with Alt held is
+  focused right away rather than after the closing animation. Tapping Alt+Tab again straight
+  after a switch goes back to the window you came from, instead of
+  jumping to a third window or being ignored. A slightly nudged mouse no
+  longer takes the selection away from the keyboard. Thanks to @mqrkin
+  for the detailed report (#308).
+- **Pinning apps whose id ends in `.desktop`.** Telegram Desktop
+  (`org.telegram.desktop`) and other apps whose id is `.desktop` after a
+  two-part prefix can be kept in the dock again, and "Open at login" uses the right file
+  for them. A pin that an earlier version saved cut short is recognised
+  automatically, so there is nothing to re-pin. Thanks to @mqrkin for the
+  report (#306).
+## 0.50.0 — 2026-12-14
+
+The snipping tool now lets you choose which windows to include before
+taking a screenshot.
+
+### Improved
+
+- **Pick multiple windows in one screenshot.** Click each window to select
+  it or click again to deselect it. Press Enter when ready. Gaps between
+  selected windows are transparent in the PNG.
+## 0.49.2 — 2026-12-13
+
+App icons that come in only one unusual size now show up.
+
+### Fixed
+
+- **Icons in one unusual size.** Apps whose icon comes in only one
+  uncommon size, like DevilutionX or Zed from Flathub (512 × 512 only),
+  now show their icon in the launcher, the dock and elsewhere.
+## 0.49.1 — 2026-12-13
+
+The shell holds less memory behind a still wallpaper and after text recognition.
+
+### Improved
+
+- A still wallpaper no longer keeps an extra full-screen copy in memory on compositors other than Umbriel.
+- Text recognition leaves no thread behind once it has gone idle.
+## 0.49.0 — 2026-12-12
+
+Shared GPU memory now shows next to VRAM in the system monitor and Resources.
+
+### Improved
+
+- **Shared GPU memory in the system monitor and Resources.** Both now show
+  the memory a GPU borrows from system RAM (GTT) next to VRAM. On an
+  integrated graphics chip that is the number that actually moves under load:
+  the VRAM carve-out stays small while shared memory grows. In the monitor
+  widget it is its own opt-in reading (*Shared memory*), so existing monitors
+  look the same.
+## 0.48.0 — 2026-12-12
+
+MangoWM seeds and Hyprland workspaces behave better.
+
+### Improved
+
+- **MangoWM's new configs leave out `drag_tile_small`.** A new MangoWM
+  user config copied from the system defaults no longer receives that
+  rejected setting, including a copy the config doctor had commented out.
+  Existing MangoWM configs are not rewritten.
+
+### Fixed
+
+- **Named Hyprland workspaces.** Hyprland workspaces that have a name and
+  no number now appear on the bar, and a window stays with its workspace
+  when you switch away.
+- **Renamed Hyprland workspaces.** A named workspace keeps working after
+  it is renamed, and a shown special workspace still hides the bar when
+  one of its windows is fullscreen.
+- **Workspace numbers stay complete.** A vertical bar shows the whole
+  workspace number, so 12 and 123 stay distinct. Long names, including
+  wide letters, stay inside their pill.
+## 0.47.4 — 2026-12-12
+
+Studio can now change the passwords of systemd-homed users.
+
+### Fixed
+
+- **Passwords of systemd-homed users.** Studio → Users couldn't change the
+  password of an account systemd-homed manages. It now can: enter the
+  current password too, and your login keyring follows the new one, so it
+  still unlocks when you sign in.
+## 0.47.3 — 2026-12-11
+
+systemd-homed users now appear on the login screen right after boot, not
+only after their first logout.
+
+### Fixed
+
+- **systemd-homed users on the first login after boot.** Until a homed
+  user's home is unlocked, the system reports a stand-in shell for them, and
+  the login screen left them out of the list. They are now listed from the
+  first login, not only after logging out.
+## 0.47.2 — 2026-12-11
+
+systemd-homed users can now log in from Mandara's login screen and are
+recognised by the lock screen, and GTK 3 apps read Mandara's colours again.
+
+### Fixed
+
+- **systemd-homed users on the login screen.** The greeter now lists every
+  account the system knows (local, systemd-homed, directory services), not
+  just `/etc/passwd`, so homed users can log in by picking their name
+  instead of typing it. Every login design shows them.
+- **The lock screen and main menu know homed users.** Their full name and
+  home folder (for `~/.face`) now come from the same lookup, so a homed user
+  no longer sees only their login name and a monogram.
+- **A slow user directory no longer holds up the login screen.** Users are
+  looked up in the background; the name field works right away, and when
+  the list arrives it does not move your cursor or replace a session you
+  already picked or a name you already typed. With no desktop session
+  installed, logging in still starts your own login shell, even for a name
+  typed by hand.
+- **Remembered sessions follow the user you log in as.** Typing a name by
+  hand, or switching to Other, now picks that user's last session, unless
+  you chose one yourself.
+- **GTK 3 apps read Mandara's colours.** Translucent colours in the
+  generated GTK stylesheet are written as `rgba()`, which GTK 3 accepts;
+  before, every GTK 3 app warned about the stylesheet and ignored those
+  colours.
+## 0.47.1 — 2026-12-10
+
+Clicking a focused app in the dock now cycles through all of its open windows.
+
+### Fixed
+
+- **Dock focus-cycle visits every window of an app.** Clicking a focused app
+  with three or more open windows now cycles through all of them in stable
+  window-id order instead of bouncing between the two most recently used
+  windows.
+## 0.46.1 — 2026-12-04
+
+The VPN switches in the Network panel now work instead of restarting the shell.
+
+### Fixed
+
+- **VPN switches no longer crash the shell.** Flipping a VPN's switch in the
+  bar's Network panel restarted Mandara before the VPN was touched, so it
+  never connected. The switch now connects or disconnects the VPN and shows
+  *Connecting…* on its row straight away.
+## 0.46.0 — 2026-12-03
+
+Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, Arabic font syncing, Stash reliability, and Clipboard memory usage.
+
+### New
+
+- **Audio visualizers follow Steam games and non-MPRIS audio.** Any unmuted
+  audio stream playing on a live PipeWire / PulseAudio sink (including Steam
+  games and apps that do not expose MPRIS) now activates the desktop audio
+  visualizers, clock audio ring, and the Media panel's **Live audio**
+  spectrum, and automatically follows the active playback sink even when a
+  game sends sound directly to another output device.
+- **Morphing password symbols and lock-screen customization.** Typed password
+  characters on both the lock screen and the login screen (`mandara-greeter`)
+  now default to popping in as distinct shapes before morphing smoothly into dots
+  (`lock.password_symbols = "shapes-to-dots"` and `[password].mask = "shapes-to-dots"`,
+  with configurable hold time via `lock.password_shape_ms` / `[password].shape_hold_ms`),
+  alongside `shapes` and `dots`. Studio → Login & Lock Screens → Lock also adds
+  `lock.clock_scale`, `lock.clock_color` (`surface`, `accent`, `gradient`,
+  `dim`), `lock.vignette`, `lock.field_style` (`glass`, `solid`, `outlined`,
+  `underline`), `lock.field_width`, `lock.avatar_shape` (`circle`, `squircle`,
+  `rounded-square`, `scalloped`), custom `lock.greeting` (supporting `{user}`),
+  and custom `lock.prompt_text`.
+
+### Fixed
+
+- **Zero panel close delay no longer freezes the shell.** Setting
+  `panels.leave_delay_ms = 0` in Studio → Bars → Drop-down panels no longer
+  spins the UI thread when the pointer leaves the sidebar or a panel; it yields
+  cleanly until the pointer settles outside, and Wayland pointer-leave events
+  clear element hover state before firing mouse-exit callbacks. (#274)
+- **Esc closes the snipping tool immediately.** Pressing `Esc` (or
+  right-clicking) while snipping now closes the screenshot tool by default
+  instead of leaving the compact idle toolbar behind, which required a click
+  first on Hyprland before `Esc` would close it. The **Pause** button on the
+  snipping toolbar still switches to the idle toolbar, and Studio → Plugins →
+  Screenshot → *Escape key* (`escape = "toolbar"`) brings back the previous
+  behavior. (#275)
+- **Dock, desktop cards, floating panels, and Stash shelves recover across monitor power cycles and hotplug.**
+  The dock now tracks output changes once fresh Wayland geometry is published,
+  reopening missing or re-added monitors after DPMS sleep, suspend, monitor
+  hotplug, scale changes, and delayed multi-monitor startup, while updating
+  shifted monitor origins in place for smart auto-hide. Desktop widget cards,
+  remembered floating panels, and open Stash shelves follow the same output
+  updates and refresh cleanly when displays reconnect. (#277)
+- **Stash edge-triggering, single-shelf reliability, and memory.** Stash now
+  triggers only while holding or dragging rather than on bare pointer motion or
+  during overview mode, keeps a single shelf window across restores and menu
+  actions, serializes shelf state off the UI thread, caches decoded thumbnails
+  on disk, and releases transient caches when minimized or closed.
+
+### Improved
+
+- **Lower Clipboard memory usage.** Large copied text entries spill to disk
+  rather than staying resident, clipboard thumbnails are pre-scaled once on
+  disk and shared with the Launcher instead of warmed eagerly by the bar, pipe
+  reads are bounded by the configured MIME size limits, and freed allocations
+  are returned promptly after trimming or closing.
 
 ## 0.45.0 — 2026-12-01
 
