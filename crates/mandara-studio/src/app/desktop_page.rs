@@ -297,6 +297,35 @@ impl StudioView {
                 .child(list)
                 .into_any_element();
         }
+        if cfg.desktop.menu.style == MenuStyle::Poster {
+            let rows = st(cx).rows.clone();
+            let hover = st(cx).row;
+            let configured = cfg.desktop.menu.items().len();
+            let mono = mandara_ui::fonts::fonts(cx).mono.clone();
+            let on_pick: mandara_ui::desktop_menu::OnRow<Self> = Rc::new(|_, _, _, _| {});
+            let on_hover: mandara_ui::desktop_menu::OnHover<Self> = Rc::new(|_, i, cx| {
+                if st(cx).row != Some(i) {
+                    st(cx).row = Some(i);
+                    cx.notify();
+                }
+            });
+            let h = mandara_ui::desktop_menu::poster_home_h(&rows);
+            let list = mandara_ui::desktop_menu::poster_preview_card("desktop-menu-preview-row", &rows, hover, configured, 1.0, p, &mono, cx, on_pick, on_hover);
+            return div()
+                .id("desktop-menu-preview")
+                .relative()
+                .w(px(width))
+                .h(px(h + 2.0 * SPACE_26_PX))
+                .rounded(px(RADIUS_16_PX))
+                .overflow_hidden()
+                .bg(backdrop.hsla())
+                .row()
+                .items_center()
+                .justify_center()
+                .child(track)
+                .child(list)
+                .into_any_element();
+        }
         let (sel, replay) = (st(cx).sel.unwrap_or(Sel::None), st(cx).replay);
         let t = replay.map_or(f32::INFINITY, |at| at.elapsed().as_secs_f32() * mandara_core::spring::time_scale());
         // Out of the global while it draws (drawing reads the app).

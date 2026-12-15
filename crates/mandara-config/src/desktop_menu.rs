@@ -1,7 +1,8 @@
 //! `[desktop.menu]`: the desktop's right-click menu.
 //!
 //! The menu is a ring of icon buttons around the click by default
-//! ([`MenuStyle::Ring`]), or the classic glass list. Its items keep their
+//! ([`MenuStyle::Ring`]), the classic glass list, or the poster card:
+//! grouped pill rows in tonal containers, opening at the click. Its items keep their
 //! order and on/off state here; the built-in actions are always in the
 //! list (a missing one is put back at the end, switched on), so an action
 //! added in a later version shows up in a menu someone already arranged.
@@ -54,6 +55,8 @@ pub enum MenuStyle {
     Ring,
     /// The glass list of rows.
     Classic,
+    /// The poster card: grouped pill rows in tonal containers.
+    Poster,
 }
 
 /// Where the ring names its items.

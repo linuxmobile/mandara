@@ -40,6 +40,7 @@ use gpui::{
     MouseUpEvent, ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Subscription, Window, WindowHandle, div, prelude::FluentBuilder as _, px,
 };
 use mandara_config::ShellConfig;
+use mandara_config::desktop_menu::MenuStyle;
 use mandara_config::desktop_cards::{self as dc};
 use mandara_config::desktop_widgets::{self as dw, Anchor, DesktopWidget, DesktopWidgetsConfig, Insets, Placement, WidgetKind};
 use mandara_core::{FrameClock, SpringConfig, SpringValue, SurfaceRole, ToGpui};
@@ -167,6 +168,9 @@ struct Popup {
     hover: Option<usize>,
     /// Opens above `at` (from the toolbar).
     up: bool,
+    /// The poster Add popup's page: 0 the shelves, 1 the kinds of `shelf`.
+    page: u8,
+    shelf: usize,
 }
 
 #[derive(Clone, Default)]
@@ -754,7 +758,7 @@ pub fn enter_on(output: Option<&str>, cx: &mut App) {
                     focus.focus(window, cx);
                 }
                 let sub = cx.observe(&m, |_, _, cx| cx.notify());
-                EditView { output: name, model: m, focus, appear: SpringValue::new(0.0, APPEAR_SPRING), clock: FrameClock::new(), _sub: sub }
+                EditView { output: name, model: m, focus, appear: SpringValue::new(0.0, APPEAR_SPRING), clock: FrameClock::new(), pop_h: SpringValue::new(0.0, menu::OPEN_SPRING), pop_h_clock: FrameClock::new(), pop_fade: SpringValue::new(1.0, menu::SUB_SPRING), pop_fade_clock: FrameClock::new(), pop_seen: None, _sub: sub }
             })
         });
         match opened {
@@ -781,12 +785,30 @@ pub fn exit(cx: &mut App) {
     crate::cards::refresh(cx);
 }
 
+/// Which popup (and poster page) the springs last drew, so a new popup
+/// snaps its height while a drill springs to the next page's.
+#[derive(Clone, PartialEq)]
+struct PopupMark {
+    kind: PopupKind,
+    at: (f32, f32),
+    up: bool,
+    page: u8,
+    shelf: usize,
+}
+
 struct EditView {
     output: String,
     model: Entity<Model>,
     focus: FocusHandle,
     appear: SpringValue<f32>,
     clock: FrameClock,
+    /// The poster popup's height, springing between pages.
+    pop_h: SpringValue<f32>,
+    pop_h_clock: FrameClock,
+    /// The poster popup's fade/slide-in (open and drill alike).
+    pop_fade: SpringValue<f32>,
+    pop_fade_clock: FrameClock,
+    pop_seen: Option<PopupMark>,
     _sub: Subscription,
 }
 
@@ -821,7 +843,7 @@ impl EditView {
             if let PopupKind::Widget(id) = &kind {
                 m.selected = Some(id.clone());
             }
-            m.popup = Some(Popup { output, at, kind, hover: None, up });
+            m.popup = Some(Popup { output, at, kind, hover: None, up, page: 0, shelf: 0 });
             cx.notify();
         });
     }
@@ -1043,19 +1065,53 @@ impl Render for EditView {
             Guide::Vertical(x) => div().absolute().top_0().left(px(x - GUIDE_W / 2.0)).w(px(GUIDE_W)).h(px(size.1)).bg(accent.with_alpha(GUIDE_ALPHA).hsla()),
             Guide::Horizontal(y) => div().absolute().left_0().top(px(y - GUIDE_W / 2.0)).h(px(GUIDE_W)).w(px(size.0)).bg(accent.with_alpha(GUIDE_ALPHA).hsla()),
         });
+        if popup.is_none() {
+            self.pop_seen = None;
+        }
         let popup_el = popup.map(|pp| {
-            let entries = popup_entries(&pp.kind, &pp.output, &cfg, cx);
-            let h = menu::height(&entries);
-            let w = menu::MENU_W;
-            let at = if pp.up { (pp.at.0 - w / 2.0, pp.at.1) } else { pp.at };
-            let ((x, y), _) = menu::place(at, (w, h), size, crate::bidi::rtl() && !pp.up, pp.up);
             let pick: OnRow<Self> = Rc::new(move |this, i, _, cx| {
                 let Some(pp) = this.model.read(cx).popup.clone() else { return };
                 let cfg = config(cx).read(cx).snapshot();
-                if let Some(e) = popup_entries(&pp.kind, &pp.output, &cfg, cx).get(i).filter(|e| e.enabled) {
-                    let action = e.action.clone();
-                    cx.defer(move |cx| run_popup(action, &pp, cx));
+                if cfg.desktop.menu.style == MenuStyle::Poster {
+                    match &pp.kind {
+                        PopupKind::Add(_) => {
+                            let levels = menu::add_tree(cx);
+                            if pp.page == 1 {
+                                if let Some(kid) = levels.get(pp.shelf).and_then(|(_, kids)| kids.get(i)).filter(|e| e.enabled) {
+                                    let action = kid.action.clone();
+                                    cx.defer(move |cx| run_popup(action, &pp, cx));
+                                }
+                            } else if let Some((entry, kids)) = levels.get(i) {
+                                if kids.is_empty() {
+                                    if entry.enabled {
+                                        let action = entry.action.clone();
+                                        cx.defer(move |cx| run_popup(action, &pp, cx));
+                                    }
+                                } else {
+                                    this.model.update(cx, |m, cx| {
+                                        if let Some(p) = m.popup.as_mut() {
+                                            p.page = 1;
+                                            p.shelf = i;
+                                            p.hover = Some(0);
+                                        }
+                                        cx.notify();
+                                    });
+                                }
+                            }
+                        }
+                        PopupKind::Widget(_) => {
+                            if let Some(e) = popup_entries(&pp.kind, &pp.output, &cfg, cx).get(i).filter(|e| e.enabled) {
+                                let action = e.action.clone();
+                                cx.defer(move |cx| run_popup(action, &pp, cx));
+                            }
+                        }
+                    }
+                    return;
                 }
+                let entries = popup_entries(&pp.kind, &pp.output, &cfg, cx);
+                let Some(e) = entries.get(i).filter(|e| e.enabled) else { return };
+                let action = e.action.clone();
+                cx.defer(move |cx| run_popup(action, &pp, cx));
             });
             let hover: OnHover<Self> = Rc::new(|this, i, cx| {
                 this.model.update(cx, |m, cx| {
@@ -1067,7 +1123,73 @@ impl Render for EditView {
                     }
                 });
             });
-            menu::card("edit-popup-row", &entries, pp.hover, w, 1.0, &palette, cx, pick, hover).id("edit-popup").occlude().absolute().left(px(x)).top(px(y))
+            let poster = cfg.desktop.menu.style == MenuStyle::Poster;
+            let mut fade_v = 1.0;
+            let (el, w, h) = if poster {
+                let target_h = match &pp.kind {
+                    PopupKind::Add(_) => {
+                        let levels = menu::add_tree(cx);
+                        match (pp.page == 1).then_some(pp.shelf) {
+                            Some(s) => menu::poster_drill_h(levels.get(s).map_or(0, |(_, kids)| kids.len())),
+                            None => menu::poster_add_h(levels.len()),
+                        }
+                    }
+                    PopupKind::Widget(_) => menu::poster_widget_h(&popup_entries(&pp.kind, &pp.output, &cfg, cx)),
+                };
+                // A new popup snaps to its height and fades/slides in; a
+                // drill keeps the popup and springs height and fade.
+                let mark = PopupMark { kind: pp.kind.clone(), at: pp.at, up: pp.up, page: pp.page, shelf: pp.shelf };
+                let same_popup = self.pop_seen.as_ref().is_some_and(|p| p.kind == mark.kind && p.at == mark.at && p.up == mark.up);
+                let same_page = self.pop_seen.as_ref() == Some(&mark);
+                if !same_popup {
+                    self.pop_h.snap_to(target_h);
+                }
+                if !same_page {
+                    self.pop_h.set_target(target_h);
+                    self.pop_fade.snap_to(0.0);
+                    self.pop_fade.set_target(1.0);
+                }
+                self.pop_seen = Some(mark);
+                self.pop_h.set_instant(reduce);
+                self.pop_fade.set_instant(reduce);
+                let moving_h = self.pop_h.step(self.pop_h_clock.tick(Instant::now()));
+                let moving_f = self.pop_fade.step(self.pop_fade_clock.tick(Instant::now()));
+                if moving_h || moving_f {
+                    window.request_animation_frame();
+                } else {
+                    self.pop_h_clock.idle();
+                    self.pop_fade_clock.idle();
+                }
+                fade_v = self.pop_fade.value().clamp(0.0, 1.0);
+                let anim_h = self.pop_h.value();
+                match &pp.kind {
+                    PopupKind::Add(_) => {
+                        let levels = menu::add_tree(cx);
+                        let kinds_of = (pp.page == 1).then_some(pp.shelf);
+                        let back: Rc<dyn Fn(&mut Self, &mut Context<Self>)> = Rc::new(|this, cx| {
+                            this.model.update(cx, |m, cx| {
+                                if let Some(p) = m.popup.as_mut() {
+                                    p.page = 0;
+                                    p.hover = Some(p.shelf);
+                                }
+                                cx.notify();
+                            });
+                        });
+                        (menu::poster_add_card("edit-popup-row", &levels, kinds_of, pp.hover, anim_h, 1.0, &palette, &f.mono, cx, pick, back, hover), menu::POSTER_W, target_h)
+                    }
+                    PopupKind::Widget(_) => {
+                        let entries = popup_entries(&pp.kind, &pp.output, &cfg, cx);
+                        (menu::poster_popup_card("edit-popup-row", &entries, pp.hover, None, anim_h, 1.0, &palette, &f.mono, cx, pick, hover), menu::POSTER_W, target_h)
+                    }
+                }
+            } else {
+                let entries = popup_entries(&pp.kind, &pp.output, &cfg, cx);
+                (menu::card("edit-popup-row", &entries, pp.hover, menu::MENU_W, 1.0, &palette, cx, pick, hover), menu::MENU_W, menu::height(&entries))
+            };
+            let at = if pp.up { (pp.at.0 - w / 2.0, pp.at.1) } else { pp.at };
+            let ((x, y), down) = menu::place(at, (w, h), size, crate::bidi::rtl() && !pp.up, pp.up);
+            let slide = (1.0 - fade_v) * menu::OPEN_SLIDE * if down { -1.0 } else { 1.0 };
+            el.id("edit-popup").occlude().absolute().left(px(x)).top(px(y + slide)).opacity(fade_v)
         });
         let output = self.output.clone();
         div()

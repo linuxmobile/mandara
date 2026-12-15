@@ -10,7 +10,7 @@ use super::{Control::Choice, Section::Desktop, Setting, s, span};
 /// The settings' group on the tab (and in search results).
 pub const CONTEXT_MENU: &str = tk("Context menu");
 
-const STYLE: &[(&str, &str)] = &[("ring", tk("Ring")), ("classic", tk("Classic list"))];
+const STYLE: &[(&str, &str)] = &[("ring", tk("Ring")), ("classic", tk("Classic list")), ("poster", tk("Poster"))];
 const LABELS: &[(&str, &str)] = &[("hub", tk("In the middle")), ("around", tk("Beside the ring")), ("always", tk("Always"))];
 const GESTURE: &[(&str, &str)] = &[("both", tk("Click or drag")), ("click", tk("Click")), ("drag", tk("Press, drag and release"))];
 const SUBMENU: &[(&str, &str)] = &[("hover", tk("When pointed at")), ("click", tk("When clicked"))];
@@ -18,7 +18,7 @@ const ANIMATION: &[(&str, &str)] = &[("follow", tk("Follow Motion")), ("own", tk
 
 pub(super) fn entries() -> Vec<Setting> {
     vec![
-        s(Desktop, CONTEXT_MENU, "/desktop/menu/style", tk("Style"), tk("A ring of icons around the pointer, or the classic list"), Choice(STYLE)),
+        s(Desktop, CONTEXT_MENU, "/desktop/menu/style", tk("Style"), tk("A ring of icons around the pointer, the classic list, or the poster card"), Choice(STYLE)),
         s(Desktop, CONTEXT_MENU, "/desktop/menu/labels", tk("Labels"), tk("Where the ring names its items"), Choice(LABELS)),
         s(Desktop, CONTEXT_MENU, "/desktop/menu/gesture", tk("Open with"), tk("Hold the right button, move toward an item and let go to pick it in one motion"), Choice(GESTURE)),
         s(Desktop, CONTEXT_MENU, "/desktop/menu/submenu", tk("Add widget opens"), tk("When the outer ring of widgets appears"), Choice(SUBMENU)),
@@ -37,7 +37,7 @@ pub(super) fn locked(path: &str, cfg: &mandara_config::ShellConfig) -> Option<&'
     let rest = path.strip_prefix("/desktop/menu/")?;
     match rest {
         "style" => None,
-        _ if m.style == MenuStyle::Classic => Some(tk("For the Ring style")),
+        _ if m.style != MenuStyle::Ring => Some(tk("For the Ring style")),
         "speed" if m.animation == MenuAnimation::Follow => Some(tk("Follows Studio → Motion")),
         _ => None,
     }
@@ -61,6 +61,9 @@ mod tests {
         assert_eq!(locked("/desktop/menu/speed", &cfg), None);
         cfg.desktop.menu.style = mandara_config::desktop_menu::MenuStyle::Classic;
         assert_eq!(locked("/desktop/menu/radius", &cfg), Some(tk("For the Ring style")));
+        cfg.desktop.menu.style = mandara_config::desktop_menu::MenuStyle::Poster;
+        assert_eq!(locked("/desktop/menu/radius", &cfg), Some(tk("For the Ring style")), "the poster card has no ring to size");
+        assert_eq!(locked("/desktop/menu/style", &cfg), None);
         assert_eq!(locked("/desktop/menu/style", &cfg), None, "the style itself never locks");
         assert_eq!(locked("/bar/height", &cfg), None);
     }

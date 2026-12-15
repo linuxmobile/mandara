@@ -5896,13 +5896,14 @@
     "section": "Desktop",
     "group": "Context menu",
     "label": "Style",
-    "help": "A ring of icons around the pointer, or the classic list",
+    "help": "A ring of icons around the pointer, the classic list, or the poster card",
     "kind": "value-enum",
     "minimum": null,
     "maximum": null,
     "values": [
       "ring",
-      "classic"
+      "classic",
+      "poster"
     ]
   },
   {

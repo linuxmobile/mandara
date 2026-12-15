@@ -39,6 +39,17 @@ Redesign every panel in the poster language — the launcher search as a giant w
   no strip, so there is none. Each app's menu opens as its own page,
   exactly as before, and the bar icons, clicks, wheel scrolling,
   settings and `tray` commands are unchanged.
+- **The desktop's right-click menu has a Poster style.** Beside the ring
+  and the classic list, the menu can now open as a compact poster card
+  at the click: the same items as pill rows in tonal groups, each with
+  its icon on a pastel shape badge, the row under the pointer filled as
+  the one primary pill. Add widget opens as pages (shelves, then kinds)
+  inside the card instead of a flyout beside it, and the same goes for
+  Edit desktop's own popups (a widget's menu, and adding a widget there),
+  springing open at the click and between pages just like the menu.
+  Items, order, custom
+  programs, keybind hints, keyboard navigation and placement at screen
+  edges work exactly as in the other styles; the ring stays the default.
 - **The Clock panel is a poster.** The selected day is one giant word
   (`Saturday → 12`, its ISO week as the figure), and the ticking local
   time sits on a primary strip with the event in progress or next up

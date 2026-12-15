@@ -8,7 +8,9 @@
 //!
 //! `[desktop.menu]` picks the look: the ring ([`ring`], the default: icon
 //! buttons round the click, a marking-menu drag, an outer ring for "Add
-//! widget") or the classic list below. Both show the same items, in the
+//! widget"), the classic list below, or the poster card: the same rows as
+//! grouped pill segments in tonal containers, with "Add widget" drilled
+//! into as pages instead of a flyout. All show the same items, in the
 //! order and with the custom programs set there.
 //!
 //! * Edit desktop · Add widget ▸ · Show / hide desktop widgets
@@ -44,7 +46,7 @@ use crate::bidi::Bidi as _;
 use crate::icons::icon;
 use crate::kit::text;
 use crate::plugins::dock::sheet::Sheet;
-use crate::plugins::panel_fx::{ANGLE_DOWN_DEG, elevation, readable, rim};
+use crate::plugins::panel_fx::{ANGLE_DOWN_DEG, BADGE_APP, BADGE_CPU, BADGE_GPU, BADGE_MEMORY, BadgeFit, elevation, readable, rim, shape_badge};
 use crate::state::{config, update_config};
 
 pub mod ring;
@@ -86,12 +88,59 @@ const GLASS_ALPHA: f32 = 0.96;
 const SHEEN: (f32, f32) = (0.022, -0.006);
 /// Opening choreography: the card slides this far from the pointer as it
 /// springs open; the flyout rises from this opacity.
-const OPEN_SLIDE: f32 = 8.0;
-const OPEN_SPRING: SpringConfig = SpringConfig::new(520.0, 34.0, 1.0);
-const SUB_SPRING: SpringConfig = SpringConfig::new(640.0, 40.0, 1.0);
+pub(crate) const OPEN_SLIDE: f32 = 8.0;
+pub(crate) const OPEN_SPRING: SpringConfig = SpringConfig::new(520.0, 34.0, 1.0);
+pub(crate) const SUB_SPRING: SpringConfig = SpringConfig::new(640.0, 40.0, 1.0);
 /// The snipping tool captures the screen as it opens: the menu's surface
 /// must be gone by then.
 const SCREENSHOT_SETTLE: Duration = Duration::from_millis(160);
+
+/// The poster card: the classic list's footprint grown a little for its
+/// key caps, with compact rows (the mockup's 320 × 34). Heights are
+/// hand-summed per page below, as in the other poster panels.
+pub const POSTER_W: f32 = 320.0;
+const POSTER_PAD_TOP: f32 = 12.0;
+const POSTER_PAD_X: f32 = 10.0;
+const POSTER_PAD_BOT: f32 = 10.0;
+const POSTER_GAP: f32 = 8.0;
+const POSTER_HEADER_H: f32 = 30.0;
+const POSTER_ROW_H: f32 = 34.0;
+const POSTER_ROW_GAP: f32 = 2.0;
+const POSTER_GRP_PAD: f32 = 4.0;
+const POSTER_CARD_R: f32 = 22.0;
+const POSTER_GRP_R: f32 = 16.0;
+const POSTER_PILL_R: f32 = 12.0;
+const POSTER_PILL_HOT_R: f32 = 16.0;
+const POSTER_BADGE_PX: f32 = 24.0;
+const POSTER_BACK_H: f32 = 29.0;
+const POSTER_ID_BADGE_PX: f32 = 30.0;
+/// Type: the eyebrow and figure, the pill's mono hint, the identity title.
+const POSTER_EYEBROW_PX: f32 = 10.5;
+const POSTER_FIG_PX: f32 = 11.0;
+const POSTER_HINT_PX: f32 = 9.5;
+const POSTER_ID_TITLE_PX: f32 = 17.0;
+const POSTER_ROW_PAD_L: f32 = 7.0;
+const POSTER_ROW_PAD_R: f32 = 12.0;
+const POSTER_BADGE_GAP: f32 = 9.0;
+const POSTER_BACK_PAD_X: f32 = 12.0;
+const POSTER_ID_SUB_PX: f32 = 12.0;
+/// Badge fits the posters don't already name: a circle for additions and
+/// screenshots, a sunny cookie for Studio, a diamond for the next
+/// wallpaper, a flower for themes, a bun for displays.
+const BADGE_POSTER_CIRCLE: BadgeFit = (mandara_core::shape::Shape::Circle, 0.55, 0.0);
+const BADGE_POSTER_SUNNY: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 12, depth: 0.3 }, 0.5, 0.0);
+const BADGE_POSTER_DIAMOND: BadgeFit = (mandara_core::shape::Shape::Polygon { sides: 4, radius: 2.0 }, 0.48, 0.0);
+const BADGE_POSTER_FLOWER: BadgeFit = (mandara_core::shape::Shape::Flower { petals: 6, depth: 0.3 }, 0.5, 0.0);
+const BADGE_POSTER_BUN: BadgeFit = (mandara_core::shape::Shape::Bun, 0.5, 0.08);
+
+/// Which page of the poster card is showing.
+#[derive(Copy, Clone, PartialEq, Eq)]
+enum PosterPage {
+    Home,
+    Shelves,
+    /// Index into the "Add widget" levels.
+    Kinds(usize),
+}
 
 /// A widget the menus can add: a desktop widget kind of the plugin
 /// registry, by key (`plugin/id`, [`mandara_plugins::DesktopWidgetType::key`],
@@ -442,6 +491,101 @@ pub fn row_top(entries: &[Entry], i: usize) -> f32 {
     PAD + i as f32 * ROW_H + seps * SEP_H
 }
 
+/// One shape and pastel turn per menu kind, kept on every surface: the
+/// shelf each widget kind belongs to picks its shelf's fit.
+fn shelf_fit(cat: AddCategory) -> (BadgeFit, u32) {
+    match cat {
+        AddCategory::Clocks => (BADGE_POSTER_CIRCLE, 0),
+        AddCategory::Media => (BADGE_GPU, 300),
+        AddCategory::System => (BADGE_APP, 140),
+        AddCategory::Weather => (BADGE_POSTER_FLOWER, 240),
+        AddCategory::Tasks => (BADGE_POSTER_BUN, 80),
+        AddCategory::More => (BADGE_POSTER_DIAMOND, 200),
+    }
+}
+
+pub(crate) fn poster_fit(action: &Action) -> (BadgeFit, u32) {
+    match action {
+        Action::EditDesktop | Action::Terminal => (BADGE_APP, 0),
+        Action::AddMenu => (BADGE_POSTER_CIRCLE, 300),
+        Action::AddShelf(cat) => shelf_fit(*cat),
+        Action::Add(kind) => shelf_fit(AddCategory::of(kind.0.split('/').next().unwrap_or_default())),
+        Action::ToggleWidgets => (BADGE_MEMORY, 240),
+        Action::ChangeWallpaper => (BADGE_GPU, 40),
+        Action::NextWallpaper => (BADGE_POSTER_DIAMOND, 140),
+        Action::Themes => (BADGE_POSTER_FLOWER, 200),
+        Action::Displays => (BADGE_POSTER_BUN, 260),
+        Action::Screenshot => (BADGE_POSTER_SUNNY, 320),
+        Action::Studio => (BADGE_CPU, 160),
+        Action::Custom(_) => (BADGE_POSTER_CIRCLE, 280),
+        Action::Duplicate(_) => (BADGE_POSTER_CIRCLE, 200),
+        Action::Hide(_) => (BADGE_MEMORY, 240),
+        Action::ShowOn(..) => (BADGE_POSTER_BUN, 260),
+        Action::WidgetSettings => (BADGE_CPU, 160),
+        Action::Remove(_) => (BADGE_POSTER_FLOWER, 340),
+    }
+}
+
+/// Height of the poster card's group container holding `n` rows.
+fn poster_group_h(n: usize) -> f32 {
+    if n == 0 { 0.0 } else { 2.0 * POSTER_GRP_PAD + n as f32 * POSTER_ROW_H + (n - 1) as f32 * POSTER_ROW_GAP }
+}
+
+/// The grouped containers' height for `entries`: one container per run
+/// of a group (the classic list's groups, without its hairlines).
+fn poster_groups_h(entries: &[Entry]) -> f32 {
+    let mut groups = 0usize;
+    let mut rows_h = 0.0;
+    let mut i = 0;
+    while i < entries.len() {
+        let mut j = i + 1;
+        while j < entries.len() && entries[j].group == entries[i].group {
+            j += 1;
+        }
+        groups += 1;
+        rows_h += poster_group_h(j - i);
+        i = j;
+    }
+    rows_h + groups.saturating_sub(1) as f32 * POSTER_GAP
+}
+
+/// The poster home page's card height: header, then its groups.
+pub fn poster_home_h(entries: &[Entry]) -> f32 {
+    POSTER_PAD_TOP + POSTER_PAD_BOT + POSTER_HEADER_H + POSTER_GAP + poster_groups_h(entries)
+}
+
+/// A headerless poster card's height (edit mode's widget popup): padding
+/// and its groups only.
+pub fn poster_widget_h(entries: &[Entry]) -> f32 {
+    POSTER_PAD_TOP + POSTER_PAD_BOT + poster_groups_h(entries)
+}
+
+/// A drilled poster's page height: back pill, identity, one container.
+pub fn poster_drill_h(rows: usize) -> f32 {
+    POSTER_PAD_TOP + POSTER_PAD_BOT + POSTER_BACK_H + POSTER_GAP + POSTER_ID_BADGE_PX + POSTER_GAP + poster_group_h(rows)
+}
+
+/// Edit mode's Add popup at the shelves: identity, one container (no
+/// back pill, there is nowhere back to).
+pub fn poster_add_h(rows: usize) -> f32 {
+    POSTER_PAD_TOP + POSTER_PAD_BOT + POSTER_ID_BADGE_PX + POSTER_GAP + poster_group_h(rows)
+}
+
+/// The shelves page's rows: one per level, its kind count as the hint
+/// (a shelf of one kind is that kind itself, no count).
+fn poster_shelf_rows(levels: &[(Entry, Vec<Entry>)]) -> Vec<Entry> {
+    levels
+        .iter()
+        .map(|(e, kids)| {
+            let mut e = e.clone();
+            if !kids.is_empty() {
+                e.hint = Some(Hint::Text(tf("{n} kinds", &[("n", &kids.len())]).into()));
+            }
+            e
+        })
+        .collect()
+}
+
 /// Where a `w × h` card opens for a pointer at `at` on a `screen`: below
 /// and to the reading side of the pointer, flipped where it would leave
 /// the screen (`up` prefers above). Returns the top-left and whether it
@@ -578,6 +722,295 @@ pub(super) fn hint_el(h: &Hint, palette: &MandaraPalette) -> gpui::AnyElement {
     }
 }
 
+/// A poster row's right-hand hint: mono caps for a value, key caps for a
+/// keybind, dark ink on the filled (pointed-at) row.
+fn poster_hint_el(h: &Hint, palette: &MandaraPalette, hot: bool, mono: &SharedString) -> gpui::AnyElement {
+    let dim = if hot { palette.on_primary.with_alpha(HINT_ALPHA) } else { palette.on_surface_variant.with_alpha(HINT_ALPHA) };
+    match h {
+        Hint::Text(s) => div()
+            .flex_none()
+            .font_family(mono.clone())
+            .text_size(px(POSTER_HINT_PX))
+            .font_weight(FontWeight::BOLD)
+            .text_color(dim.hsla())
+            .font_features(crate::fonts::tabular_nums())
+            .child(s.to_uppercase())
+            .into_any_element(),
+        Hint::Keys(keys) => {
+            let cap_bg = if hot { palette.on_primary.with_alpha(KEY_ALPHA + 0.09) } else { palette.on_surface.with_alpha(KEY_ALPHA) };
+            let cap_fg = if hot { palette.on_primary } else { palette.on_surface_variant.with_alpha(HINT_ALPHA) };
+            div()
+                .flex_none()
+                .ltr_row()
+                .gap(px(KEY_GAP))
+                .children(keys.iter().cloned().map(|k| {
+                    div()
+                        .h(px(KEY_H))
+                        .px(px(KEY_PAD))
+                        .rounded(px(KEY_RADIUS))
+                        .bg(cap_bg.hsla())
+                        .flex()
+                        .items_center()
+                        .font_family(mono.clone())
+                        .text_size(px(POSTER_HINT_PX))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(cap_fg.hsla())
+                        .child(k)
+                }))
+                .into_any_element()
+        }
+    }
+}
+
+/// One poster row: a pill segment with its kind's shape badge, morphing
+/// to the one filled primary pill while pointed at (or focused).
+#[allow(clippy::too_many_arguments)]
+fn poster_row<V: 'static>(key: &'static str, i: usize, e: &Entry, hot: bool, palette: &MandaraPalette, mono: &SharedString, cx: &mut Context<V>, on_pick: OnRow<V>, on_hover: OnHover<V>) -> impl IntoElement {
+    let (fit, turn) = poster_fit(&e.action);
+    let filled = hot && e.enabled;
+    let fill = if filled { palette.primary } else { palette.surface_container_high.with_alpha(1.0) };
+    let fg = if filled {
+        palette.on_primary
+    } else if e.danger {
+        palette.urgent_coral
+    } else {
+        palette.on_surface
+    };
+    let radius = if filled { POSTER_PILL_HOT_R } else { POSTER_PILL_R };
+    let hint = e.hint.as_ref().map(|h| poster_hint_el(h, palette, filled, mono));
+    div()
+        .id((key, i))
+        .h(px(POSTER_ROW_H))
+        .pl(px(POSTER_ROW_PAD_L))
+        .pr(px(POSTER_ROW_PAD_R))
+        .rounded(px(crate::style::radius(radius)))
+        .row()
+        .items_center()
+        .gap(px(POSTER_BADGE_GAP))
+        .bg(fill.hsla())
+        .when(!e.enabled, |el| el.opacity(DISABLED_ALPHA))
+        .when(e.enabled, |el| el.cursor_pointer())
+        .on_hover(cx.listener(move |this, h: &bool, _, cx| {
+            if *h {
+                on_hover(this, i, cx);
+            }
+        }))
+        .when(e.enabled, |el| el.on_click(cx.listener(move |this, _, window, cx| on_pick(this, i, window, cx))))
+        .child(shape_badge(e.icon, POSTER_BADGE_PX, fit, turn, palette))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .truncate()
+                .text_size(px(text::BODY))
+                .font_weight(if filled { FontWeight::BOLD } else { FontWeight::SEMIBOLD })
+                .text_color(fg.hsla())
+                .child(e.label.clone()),
+        )
+        .children(hint)
+        .when(e.submenu, |el| el.child(icon(crate::bidi::dir_icon("chevron-right"), GLYPH, if filled { palette.on_primary.with_alpha(HINT_ALPHA) } else { palette.on_surface_variant })))
+}
+
+/// The poster home header: the menu's badge, its name, and the one
+/// count (`shown / configured`) at the right.
+fn poster_header(shown: usize, configured: usize, palette: &MandaraPalette, mono: &SharedString) -> Div {
+    div()
+        .h(px(POSTER_HEADER_H))
+        .flex_none()
+        .row()
+        .items_center()
+        .gap(px(POSTER_BADGE_GAP))
+        .child(shape_badge("monitor", POSTER_HEADER_H, BADGE_APP, 0, palette))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .truncate()
+                .font_family(mono.clone())
+                .text_size(px(POSTER_EYEBROW_PX))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.on_surface_variant.hsla())
+                .child(mandara_i18n::tr(tk("Context menu"))),
+        )
+        .child(
+            div()
+                .flex_none()
+                .font_family(mono.clone())
+                .text_size(px(POSTER_FIG_PX))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.on_surface.hsla())
+                .font_features(crate::fonts::tabular_nums())
+                .child(format!("{shown} / {configured}")),
+        )
+}
+
+/// A poster page's rows grouped into tonal containers: consecutive runs
+/// of one group (home), or one container for a drilled page.
+#[allow(clippy::too_many_arguments)]
+fn poster_groups<V: 'static>(key: &'static str, entries: &[Entry], grouped: bool, hover: Option<usize>, palette: &MandaraPalette, mono: &SharedString, cx: &mut Context<V>, on_pick: OnRow<V>, on_hover: OnHover<V>) -> Div {
+    let mut col = div().flex().flex_col().gap(px(POSTER_GAP));
+    let mut start = 0;
+    while start < entries.len() {
+        let mut end = start + 1;
+        if grouped {
+            while end < entries.len() && entries[end].group == entries[start].group {
+                end += 1;
+            }
+        } else {
+            end = entries.len();
+        }
+        let mut grp = div()
+            .flex_none()
+            .rounded(px(crate::style::radius(POSTER_GRP_R)))
+            .bg(palette.surface_container_low.with_alpha(1.0).hsla())
+            .p(px(POSTER_GRP_PAD))
+            .flex()
+            .flex_col()
+            .gap(px(POSTER_ROW_GAP));
+        for (j, e) in entries[start..end].iter().enumerate() {
+            let i = start + j;
+            grp = grp.child(poster_row(key, i, e, hover == Some(i), palette, mono, cx, on_pick.clone(), on_hover.clone()));
+        }
+        col = col.child(grp);
+        start = end;
+    }
+    col
+}
+
+/// A drilled page's head: an optional back pill (naming the page it
+/// returns to) over an identity row (badge, title, one-line sub).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn poster_identity_block<V: 'static>(back: Option<(String, Rc<dyn Fn(&mut V, &mut Context<V>)>)>, glyph: &'static str, fit: BadgeFit, turn: u32, title: String, sub: String, palette: &MandaraPalette, cx: &mut Context<V>) -> Div {
+    let mut col = div().flex().flex_col().gap(px(POSTER_GAP));
+    if let Some((label, on_back)) = back {
+        col = col.child(
+            div().flex().row().child(
+                div()
+                    .id("poster-back")
+                    .h(px(POSTER_BACK_H))
+                    .px(px(POSTER_BACK_PAD_X))
+                    .rounded_full()
+                    .bg(palette.surface_container_high.with_alpha(1.0).hsla())
+                    .flex()
+                    .items_center()
+                    .gap(px(POSTER_ROW_GAP))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| on_back(this, cx)))
+                    .child(icon(crate::bidi::dir_icon("chevron-left"), GLYPH, palette.on_surface_variant))
+                    .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(label)),
+            ),
+        );
+    }
+    col.child(
+        div()
+            .h(px(POSTER_ID_BADGE_PX))
+            .flex_none()
+            .row()
+            .items_center()
+            .gap(px(POSTER_BADGE_GAP))
+            .child(shape_badge(glyph, POSTER_ID_BADGE_PX, fit, turn, palette))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .flex()
+                    .flex_col()
+                    .child(div().truncate().text_size(px(POSTER_ID_TITLE_PX)).font_weight(FontWeight::BOLD).text_color(palette.on_surface.hsla()).child(title))
+                    .child(div().truncate().text_size(px(POSTER_ID_SUB_PX)).text_color(palette.on_surface_variant.hsla()).child(sub)),
+            ),
+    )
+}
+
+/// The poster card's glass shell at a fixed height (the menu itself
+/// springs between pages; previews and edit popups are static).
+fn poster_card_shell(p: f32, palette: &MandaraPalette, height: f32, content: Div) -> Div {
+    let base = glass(palette).with_alpha(1.0);
+    let (lift, drop) = SHEEN;
+    let mut shadow = elevation(palette, p);
+    shadow.extend(rim(palette));
+    div()
+        .w(px(POSTER_W))
+        .h(px(height))
+        .pt(px(POSTER_PAD_TOP))
+        .px(px(POSTER_PAD_X))
+        .pb(px(POSTER_PAD_BOT))
+        .rounded(px(crate::style::radius(POSTER_CARD_R)))
+        .bg(mandara_core::oklab_gradient(ANGLE_DOWN_DEG, base.lighten(lift), base.lighten(drop)))
+        .shadow(shadow)
+        .overflow_hidden()
+        .child(content)
+}
+
+/// The poster card's home page without its springs, for Studio's live
+/// preview (the menu itself animates height and fade between pages).
+#[allow(clippy::too_many_arguments)]
+pub fn poster_preview_card<V: 'static>(key: &'static str, entries: &[Entry], hover: Option<usize>, configured: usize, p: f32, palette: &MandaraPalette, mono: &SharedString, cx: &mut Context<V>, on_pick: OnRow<V>, on_hover: OnHover<V>) -> Div {
+    poster_popup_card(key, entries, hover, Some((entries.len(), configured)), poster_home_h(entries), p, palette, mono, cx, on_pick, on_hover)
+}
+
+/// A static poster card of grouped rows, with the home header when
+/// `header` is given (edit mode's widget popup has none).
+#[allow(clippy::too_many_arguments)]
+pub fn poster_popup_card<V: 'static>(key: &'static str, entries: &[Entry], hover: Option<usize>, header: Option<(usize, usize)>, height: f32, p: f32, palette: &MandaraPalette, mono: &SharedString, cx: &mut Context<V>, on_pick: OnRow<V>, on_hover: OnHover<V>) -> Div {
+    let mut col = div().flex().flex_col().gap(px(POSTER_GAP));
+    if let Some((shown, configured)) = header {
+        col = col.child(poster_header(shown, configured, palette, mono));
+    }
+    col = col.child(poster_groups(key, entries, true, hover, palette, mono, cx, on_pick, on_hover));
+    poster_card_shell(p, palette, height, col)
+}
+
+/// Edit mode's Add popup as poster pages: the shelves (identity, no
+/// back pill), then one shelf's kinds behind `on_back`.
+#[allow(clippy::too_many_arguments)]
+pub fn poster_add_card<V: 'static>(key: &'static str, levels: &[(Entry, Vec<Entry>)], kinds_of: Option<usize>, hover: Option<usize>, height: f32, p: f32, palette: &MandaraPalette, mono: &SharedString, cx: &mut Context<V>, on_pick: OnRow<V>, on_back: Rc<dyn Fn(&mut V, &mut Context<V>)>, on_hover: OnHover<V>) -> Div {
+    let (identity, rows) = match kinds_of {
+        None => {
+            let shelves = levels.iter().filter(|(_, kids)| !kids.is_empty()).count();
+            let kinds: usize = levels.iter().map(|(_, kids)| kids.len().max(1)).sum();
+            let (fit, turn) = poster_fit(&Action::AddMenu);
+            let identity = poster_identity_block(
+                None,
+                "plus",
+                fit,
+                turn,
+                mandara_i18n::tr(tk("Add widget")),
+                tf("{n} shelves · {m} kinds", &[("n", &shelves), ("m", &kinds)]).to_string(),
+                palette,
+                cx,
+            );
+            (identity, poster_shelf_rows(levels))
+        }
+        Some(s) => {
+            let identity = match levels.get(s) {
+                Some((entry, kids)) => {
+                    let (fit, turn) = poster_fit(&entry.action);
+                    poster_identity_block(
+                        Some((mandara_i18n::tr(tk("All shelves")), on_back)),
+                        entry.icon,
+                        fit,
+                        turn,
+                        entry.label.to_string(),
+                        tf("{n} kinds", &[("n", &kids.len())]).to_string(),
+                        palette,
+                        cx,
+                    )
+                }
+                None => poster_identity_block(None, "package", BADGE_MEMORY, 0, String::new(), tf("{n} kinds", &[("n", &0)]).to_string(), palette, cx),
+            };
+            let rows: Vec<Entry> = levels.get(s).map_or_else(Vec::new, |(_, kids)| kids.clone());
+            (identity, rows)
+        }
+    };
+    let col = div()
+        .flex()
+        .flex_col()
+        .gap(px(POSTER_GAP))
+        .child(identity)
+        .child(poster_groups(key, &rows, false, hover, palette, mono, cx, on_pick, on_hover));
+    poster_card_shell(p, palette, height, col)
+}
+
 /// Runs a desktop-menu action for a right-click at `at` on `output` (of
 /// logical size `size`).
 pub fn run(action: &Action, output: &str, at: (f32, f32), size: (f32, f32), cx: &mut App) {
@@ -652,6 +1085,18 @@ pub struct DesktopMenu {
     /// The output's logical size (the surface's).
     size: (f32, f32),
     entries: Vec<Entry>,
+    /// Classic list or poster card (the ring is [`ring::RingMenu`]).
+    style: MenuStyle,
+    /// The poster page showing (unused by the classic list).
+    page: PosterPage,
+    /// Configured menu items, for the poster header's figure.
+    configured: usize,
+    /// The poster card's height, springing between pages.
+    h_anim: SpringValue<f32>,
+    h_clock: FrameClock,
+    /// A drilled page's fade-in.
+    fade: SpringValue<f32>,
+    fade_clock: FrameClock,
     hover: Option<usize>,
     /// The "Add widget" flyout is open (and the row hovered in it).
     sub: bool,
@@ -670,6 +1115,10 @@ impl DesktopMenu {
     fn pick(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(e) = self.entries.get(i).filter(|e| e.enabled) else { return };
         if e.action == Action::AddMenu {
+            if self.style == MenuStyle::Poster {
+                self.poster_nav(PosterPage::Shelves, Some(0), cx);
+                return;
+            }
             self.sub = !self.sub;
             self.sub_hover = self.sub.then_some(0);
             cx.notify();
@@ -699,7 +1148,207 @@ impl DesktopMenu {
         cx.notify();
     }
 
+    /// Drills the poster card to `to`, fading the new page in.
+    fn poster_nav(&mut self, to: PosterPage, hover: Option<usize>, _cx: &mut Context<Self>) {
+        self.page = to;
+        self.hover = hover;
+        self.fade.snap_to(0.0);
+        self.fade.set_target(1.0);
+    }
+
+    fn poster_back(&mut self, cx: &mut Context<Self>) {
+        match self.page {
+            PosterPage::Kinds(s) => self.poster_nav(PosterPage::Shelves, Some(s), cx),
+            PosterPage::Shelves => self.poster_nav(PosterPage::Home, self.add_row(), cx),
+            PosterPage::Home => {}
+        }
+    }
+
+    /// Picks row `i` of the poster page showing.
+    fn pick_poster(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        match self.page {
+            PosterPage::Home => self.pick(i, window, cx),
+            PosterPage::Shelves => {
+                let levels = add_tree(cx);
+                let Some((entry, kids)) = levels.get(i) else { return };
+                if kids.is_empty() {
+                    let action = entry.action.clone();
+                    self.finish(action, window, cx);
+                } else {
+                    self.poster_nav(PosterPage::Kinds(i), Some(0), cx);
+                }
+            }
+            PosterPage::Kinds(s) => {
+                let levels = add_tree(cx);
+                if let Some(kid) = levels.get(s).and_then(|(_, kids)| kids.get(i)) {
+                    let action = kid.action.clone();
+                    self.finish(action, window, cx);
+                }
+            }
+        }
+    }
+
+    fn poster_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let rtl = crate::bidi::rtl();
+        let (open_key, close_key) = if rtl { ("left", "right") } else { ("right", "left") };
+        let levels = add_tree(cx);
+        let n = match self.page {
+            PosterPage::Home => self.entries.len(),
+            PosterPage::Shelves => levels.len(),
+            PosterPage::Kinds(s) => levels.get(s).map_or(0, |(_, kids)| kids.len()),
+        };
+        let step = |cur: Option<usize>, n: usize, up: bool| -> Option<usize> {
+            if n == 0 {
+                return None;
+            }
+            Some(match (cur, up) {
+                (None, false) => 0,
+                (None, true) => n - 1,
+                (Some(c), false) => (c + 1) % n,
+                (Some(c), true) => (c + n - 1) % n,
+            })
+        };
+        let key = e.keystroke.key.as_str();
+        match key {
+            "escape" if self.page != PosterPage::Home => self.poster_back(cx),
+            "escape" => self.sheet.close(),
+            "up" | "down" => self.hover = step(self.hover, n, key == "up"),
+            k if k == open_key => match (self.page, self.hover) {
+                (PosterPage::Home, Some(i)) if self.entries.get(i).is_some_and(|e| e.action == Action::AddMenu) => self.poster_nav(PosterPage::Shelves, Some(0), cx),
+                (PosterPage::Shelves, Some(i)) if levels.get(i).is_some_and(|(_, kids)| !kids.is_empty()) => self.poster_nav(PosterPage::Kinds(i), Some(0), cx),
+                _ => {}
+            },
+            k if k == close_key => self.poster_back(cx),
+            "enter" | "space" => {
+                if let Some(i) = self.hover {
+                    return self.pick_poster(i, window, cx);
+                }
+            }
+            _ => return,
+        }
+        cx.notify();
+    }
+
+    /// A drilled page's head: the back pill (naming the page it returns
+    /// to) over the identity of the shelf or kind list being shown.
+    fn poster_identity(&self, palette: &MandaraPalette, levels: &[(Entry, Vec<Entry>)], cx: &mut Context<Self>) -> Div {
+        let (back_label, glyph_name, fit, turn, title, sub) = match self.page {
+            PosterPage::Shelves => {
+                let shelves = levels.iter().filter(|(_, kids)| !kids.is_empty()).count();
+                let kinds: usize = levels.iter().map(|(_, kids)| kids.len().max(1)).sum();
+                let (fit, turn) = poster_fit(&Action::AddMenu);
+                (
+                    mandara_i18n::tr(tk("Desktop")),
+                    "plus",
+                    fit,
+                    turn,
+                    mandara_i18n::tr(tk("Add widget")),
+                    tf("{n} shelves · {m} kinds", &[("n", &shelves), ("m", &kinds)]).to_string(),
+                )
+            }
+            PosterPage::Kinds(s) => match levels.get(s) {
+                Some((entry, kids)) => {
+                    let (fit, turn) = poster_fit(&entry.action);
+                    (
+                        mandara_i18n::tr(tk("All shelves")),
+                        entry.icon,
+                        fit,
+                        turn,
+                        entry.label.to_string(),
+                        tf("{n} kinds", &[("n", &kids.len())]).to_string(),
+                    )
+                }
+                None => (mandara_i18n::tr(tk("All shelves")), "package", BADGE_MEMORY, 0, String::new(), tf("{n} kinds", &[("n", &0)]).to_string()),
+            },
+            PosterPage::Home => unreachable!("the identity head is only for drilled pages"),
+        };
+        poster_identity_block(
+            Some((back_label, Rc::new(|this: &mut DesktopMenu, cx: &mut Context<DesktopMenu>| this.poster_back(cx)))),
+            glyph_name,
+            fit,
+            turn,
+            title,
+            sub,
+            palette,
+            cx,
+        )
+    }
+
+    /// The poster card at its (springing) page height: header or back
+    /// pill + identity, then the page's rows in tonal containers.
+    fn poster_card(&mut self, palette: &MandaraPalette, mono: &SharedString, target_h: f32, p: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let reduce = mandara_core::spring::motion_profile().reduce;
+        self.h_anim.set_instant(reduce);
+        self.h_anim.set_target(target_h);
+        let moving_h = self.h_anim.step(self.h_clock.tick(std::time::Instant::now()));
+        if moving_h {
+            window.request_animation_frame();
+        } else {
+            self.h_clock.idle();
+        }
+        self.fade.set_instant(reduce);
+        let moving_f = self.fade.step(self.fade_clock.tick(std::time::Instant::now()));
+        if moving_f {
+            window.request_animation_frame();
+        } else {
+            self.fade_clock.idle();
+        }
+        let fade_v = self.fade.value().clamp(0.0, 1.0);
+
+        let on_pick: OnRow<Self> = Rc::new(|this, i, window, cx| this.pick_poster(i, window, cx));
+        let on_hover: OnHover<Self> = Rc::new(|this, i, cx| this.hover_main(i, cx));
+        let levels = if self.page == PosterPage::Home { Vec::new() } else { add_tree(cx) };
+
+        let head: Div = match self.page {
+            PosterPage::Home => poster_header(self.entries.len(), self.configured, palette, mono),
+            PosterPage::Shelves | PosterPage::Kinds(_) => self.poster_identity(palette, &levels, cx),
+        };
+
+        let groups: Div = match self.page {
+            PosterPage::Home => poster_groups("poster-row", &self.entries, true, self.hover, palette, mono, cx, on_pick.clone(), on_hover.clone()),
+            PosterPage::Shelves => {
+                let rows = poster_shelf_rows(&levels);
+                poster_groups("poster-shelf-row", &rows, false, self.hover, palette, mono, cx, on_pick.clone(), on_hover.clone())
+            }
+            PosterPage::Kinds(s) => {
+                let kids: &[Entry] = levels.get(s).map_or(&[], |(_, k)| k.as_slice());
+                poster_groups("poster-kind-row", kids, false, self.hover, palette, mono, cx, on_pick, on_hover)
+            }
+        };
+
+        let base = glass(palette).with_alpha(1.0);
+        let (lift, drop) = SHEEN;
+        let mut shadow = elevation(palette, p);
+        shadow.extend(rim(palette));
+        div()
+            .w(px(POSTER_W))
+            .h(px(self.h_anim.value()))
+            .pt(px(POSTER_PAD_TOP))
+            .px(px(POSTER_PAD_X))
+            .pb(px(POSTER_PAD_BOT))
+            .rounded(px(crate::style::radius(POSTER_CARD_R)))
+            .bg(mandara_core::oklab_gradient(ANGLE_DOWN_DEG, base.lighten(lift), base.lighten(drop)))
+            .shadow(shadow)
+            .overflow_hidden()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(POSTER_GAP))
+                    .opacity(fade_v)
+                    .child(head)
+                    .child(groups),
+            )
+    }
+
     fn hover_main(&mut self, i: usize, cx: &mut Context<Self>) {
+        if self.style == MenuStyle::Poster {
+            if self.hover != Some(i) {
+                self.hover = Some(i);
+                cx.notify();
+            }
+            return;
+        }
         if self.hover != Some(i) || self.sub != (Some(i) == self.add_row()) {
             self.hover = Some(i);
             self.sub = Some(i) == self.add_row();
@@ -709,6 +1358,9 @@ impl DesktopMenu {
     }
 
     fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.style == MenuStyle::Poster {
+            return self.poster_key(e, window, cx);
+        }
         let rtl = crate::bidi::rtl();
         let (open_key, close_key) = if rtl { ("left", "right") } else { ("right", "left") };
         let step = |cur: Option<usize>, n: usize, up: bool| -> Option<usize> {
@@ -764,12 +1416,25 @@ impl Render for DesktopMenu {
         if self.sheet.gone() {
             return div().into_any_element();
         }
-        let h = height(&self.entries);
-        let ((x, y), down) = place(self.at, (MENU_W, h), screen, rtl, false);
+        let poster = self.style == MenuStyle::Poster;
+        let h = if poster {
+            match self.page {
+                PosterPage::Home => poster_home_h(&self.entries),
+                PosterPage::Shelves => poster_drill_h(add_tree(cx).len()),
+                PosterPage::Kinds(s) => poster_drill_h(add_tree(cx).get(s).map_or(0, |(_, kids)| kids.len())),
+            }
+        } else {
+            height(&self.entries)
+        };
+        let ((x, y), down) = place(self.at, (if poster { POSTER_W } else { MENU_W }, h), screen, rtl, false);
         let slide = (1.0 - p.clamp(0.0, 1.0)) * OPEN_SLIDE * if down { -1.0 } else { 1.0 };
         let on_pick: OnRow<Self> = Rc::new(|this, i, window, cx| this.pick(i, window, cx));
         let on_hover: OnHover<Self> = Rc::new(|this, i, cx| this.hover_main(i, cx));
-        let main = card("desktop-menu-row", &self.entries, self.hover, MENU_W, p, &palette, cx, on_pick, on_hover);
+        let main = if poster {
+            self.poster_card(&palette, &f.mono, h, p, window, cx)
+        } else {
+            card("desktop-menu-row", &self.entries, self.hover, MENU_W, p, &palette, cx, on_pick, on_hover)
+        };
 
         // The flyout follows its own (quicker) spring.
         let reduce = mandara_core::spring::motion_profile().reduce;
@@ -905,6 +1570,8 @@ fn open_with(output: &str, at: (f32, f32), known: Option<(f32, f32)>, held: bool
     // keyboard for the arrows and Esc.
     let options = crate::plugins::dock::layer_options(SurfaceRole::DesktopMenu, Layer::Overlay, Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT, size, Some(IGNORE_ZONES), KeyboardInteractivity::Exclusive, display);
     let output = output.to_string();
+    let style = cfg.desktop.menu.style;
+    let configured = cfg.desktop.menu.items().len();
     let shown = if cfg.desktop.menu.style == MenuStyle::Ring {
         let menu = cfg.desktop.menu.clone();
         let motion = cfg.motion.surfaces.panels;
@@ -914,7 +1581,27 @@ fn open_with(output: &str, at: (f32, f32), known: Option<(f32, f32)>, held: bool
             cx.new(|cx| {
                 let focus = cx.focus_handle();
                 focus.focus(window, cx);
-                DesktopMenu { output, at, size, entries, hover: None, sub: false, sub_hover: None, sub_open: SpringValue::new(0.0, SUB_SPRING), sub_clock: FrameClock::new(), focus, sheet: Sheet::new(OPEN_SPRING) }
+                let home_h = poster_home_h(&entries);
+                DesktopMenu {
+                    output,
+                    at,
+                    size,
+                    entries,
+                    style,
+                    page: PosterPage::Home,
+                    configured,
+                    h_anim: SpringValue::new(home_h, OPEN_SPRING),
+                    h_clock: FrameClock::new(),
+                    fade: SpringValue::new(1.0, SUB_SPRING),
+                    fade_clock: FrameClock::new(),
+                    hover: None,
+                    sub: false,
+                    sub_hover: None,
+                    sub_open: SpringValue::new(0.0, SUB_SPRING),
+                    sub_clock: FrameClock::new(),
+                    focus,
+                    sheet: Sheet::new(OPEN_SPRING),
+                }
             })
         })
         .map(Shown::Classic)

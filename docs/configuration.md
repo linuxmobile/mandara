@@ -738,7 +738,7 @@ prioritize the label when a shortcut would crowd it.
 
 | Key         | Values                                                                                                                                                                 | Default             |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `style`     | `ring` (icon buttons round the click) or `classic` (the glass list)                                                                                                    | `ring`              |
+| `style`     | `ring` (icon buttons round the click), `classic` (the glass list) or `poster` (grouped pill rows in a compact card at the click)                                        | `ring`              |
 | `labels`    | `hub` (the middle names the item under the pointer), `around` (a label beside it, outside the ring), `always` (every item named under its icon; the ring grows to fit) | `hub`               |
 | `gesture`   | `both`, `click` (right-click, then click an item), `drag` (hold the right button, move toward an item, let go; letting go anywhere else closes it)                     | `both`              |
 | `submenu`   | when Add widget's outer ring opens: `hover` or `click`                                                                                                                 | `hover`             |
