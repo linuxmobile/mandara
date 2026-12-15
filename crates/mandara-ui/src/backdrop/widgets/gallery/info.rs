@@ -92,10 +92,13 @@ pub fn populate(scene: &mut WidgetScene, widget: &DesktopWidget, palette: Option
                 temp_c: Some(52.0),
                 gpu: Some(0.12),
                 gpu_temp_c: Some(47.0),
+                shared: Some(0.25),
+                shared_bytes: (2_000_000_000, 8_000_000_000),
                 mem_bytes: MEMORY,
                 cpu_history: vec![0.04, 0.05, 0.04, 0.06, 0.08, 0.07, 0.09, 0.12, 0.10, 0.09],
                 mem_history: vec![0.35, 0.36, 0.35, 0.36, 0.36, 0.35, 0.36, 0.36, 0.36, 0.36],
                 gpu_history: vec![0.08, 0.09, 0.11, 0.10, 0.12, 0.14, 0.12, 0.11, 0.12, 0.12],
+                shared_history: vec![0.20, 0.22, 0.21, 0.23, 0.24, 0.25, 0.25, 0.24, 0.25, 0.25],
                 temp_history: vec![0.36, 0.38, 0.39, 0.38, 0.40, 0.41, 0.40, 0.40, 0.40, 0.40],
                 battery_history: vec![0.60, 0.59, 0.59, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58],
             })

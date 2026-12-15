@@ -404,7 +404,7 @@ mod tests {
         let caps = GpuCaps::of(&amd, false);
         assert!(caps.load.available() && caps.temp.available() && caps.power.available());
         assert_eq!(caps.vram, Support::NotReported);
-<        assert_eq!(caps.shared, Support::NotReported);
+        assert_eq!(caps.shared, Support::NotReported);
         for s in [Support::NoGpu, Support::NeedsNvidiaSmi, Support::NotReported] {
             assert!(s.reason().is_some() && s.short_reason().is_some());
         }

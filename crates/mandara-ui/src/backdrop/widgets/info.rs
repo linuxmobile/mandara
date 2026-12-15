@@ -749,10 +749,13 @@ mod tests {
             temp_c: Some(58.0),
             gpu: Some(0.35),
             gpu_temp_c: Some(47.0),
+            shared: Some(0.30),
+            shared_bytes: (1_200_000_000, 4_000_000_000),
             mem_bytes: (11_400_000_000, 32_000_000_000),
             cpu_history: vec![0.01, 0.05, 0.09],
             mem_history: vec![0.20, 0.20],
             gpu_history: vec![0.30, 0.35],
+            shared_history: vec![0.28, 0.30],
             temp_history: vec![0.40, 0.475],
             battery_history: vec![0.58, 0.58],
         };
