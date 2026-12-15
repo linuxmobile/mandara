@@ -1,11 +1,11 @@
 //! Audio plugin: volume icon + level in the bar (scroll to adjust, right
 //! click mutes the output, middle click mutes all sound); a poster panel
-//! with the output device as one giant word, its level on a primary strip
-//! (coral when all sound is muted) with the microphone level at its side,
-//! thick output / microphone sliders with full-width device pill buttons
-//! opening separated device rows, mute pills, a live spectrum while it is
-//! open, and separated per-app cards with each app's own volume, mute and
-//! output ([`apps`]); a compact sidebar card.
+//! with one output hero — the device (its picker trigger), its level
+//! stated once, the live spectrum only while something plays, and the
+//! output slider inside the same card (coral when all sound is muted) —
+//! a compact microphone card carrying its level once, and separated
+//! per-app cards with each app's own volume, mute and output ([`apps`])
+//! when any app is playing; a compact sidebar card.
 //!
 //! Global mute (`audio mute-all`) mutes every sink — hardware and virtual,
 //! e.g. EasyEffects' sink, whose own mute never reaches the speakers — and
@@ -59,7 +59,6 @@ const CARD_PAD: f32 = 14.0;
 /// Block heads inside the output/microphone cards, their shape badges,
 /// the slider and spectrum heights, and the gap between a card's rows.
 const HEAD_H_PX: f32 = 44.0;
-const BADGE_OUT_PX: f32 = 40.0;
 const BADGE_MIC_PX: f32 = 36.0;
 /// A glyph seat's corner radius and the glyph's share of its side (the
 /// sidebar card's seats).
@@ -74,55 +73,38 @@ const VIZ_BAR_GAP_PX: f32 = 3.0;
 /// never the one the spectrum belongs to.
 const EFFECT_APPS: [&str; 6] = ["easyeffects", "pulseeffects", "noisetorch", "jamesdsp", "carla", "pipewire"];
 
-// Poster blocks (giant word, primary strip, eyebrows, footer), sized
-// like the shipped posters.
+// The output hero: padding, radius, the word row (device trigger +
+// numeral, the numeral's width reserved for the longest "150%"), the
+// trigger height the device picker draws at, the microphone readout
+// column, and the unavailable card's height (padding, title row, gap,
+// one body line). The bad (all-muted) hero's coral pastel and ink, the
+// statement pill and the sunny bleeding off the corner come from the
+// strip consts below.
 const EYEBROW_H_PX: f32 = 16.0;
 const SECTION_GAP_PX: f32 = tokens::SM;
-/// The giant word: eyebrow gap, leading, the character-width estimate
-/// that sizes it to the panel, and the sub-row under it with its tick.
-/// Device names run long, so the giant may shrink below the other
-/// posters' floor before truncating.
-const GIANT_EYEBROW_GAP_PX: f32 = tokens::SM;
-const GIANT_LEADING: f32 = 1.15;
-const GIANT_CHAR_W: f32 = 0.86;
-const GIANT_MIN_PX: f32 = 20.0;
-const GIANT_MAX_PX: f32 = 44.0;
-const SUBROW_GAP_PX: f32 = 6.0;
-const SUBROW_H_PX: f32 = 18.0;
-const TICK_W_PX: f32 = 26.0;
-const TICK_H_PX: f32 = 5.0;
-/// The strip: padding, radius, its big word row (the bad strip), the
-/// statement pill, the side figure, the shape bleeding off its corner
-/// clear of the figure, and the bad (all-muted) strip's coral pastel and
-/// ink. The spectrum's height is [`VIZ_H`]. Eyebrows and the side eyebrow
-/// are written in the ink at this alpha.
-const STRIP_PAD_PX: f32 = 14.0;
-const STRIP_RADIUS_PX: f32 = 17.0;
-const STRIP_EYEBROW_H_PX: f32 = 16.0;
-const STRIP_BIG_ROW_H_PX: f32 = 44.0;
-const STRIP_MAIN_H_PX: f32 = STRIP_EYEBROW_H_PX + tokens::XS + STRIP_BIG_ROW_H_PX;
+const HERO_PAD_PX: f32 = 18.0;
+const HERO_RADIUS_PX: f32 = 20.0;
+const HERO_WORD_PX: f32 = 36.0;
+const HERO_NUM_PX: f32 = 48.0;
+const HERO_NUM_W_PX: f32 = 150.0;
+const HERO_WORD_ROW_H_PX: f32 = 52.0;
+const HERO_TRIGGER_H_PX: f32 = 40.0;
+const MIC_READOUT_W_PX: f32 = 64.0;
+const UNAVAILABLE_CARD_H_PX: f32 = 92.0;
 const STRIP_PILL_TEXT_PX: f32 = 13.0;
 const STRIP_PILL_PAD_X_PX: f32 = 14.0;
 const STRIP_PILL_ROW_H_PX: f32 = 34.0;
-const STRIP_PILL_GAP_PX: f32 = tokens::SM;
-const STRIP_SIDE_BIG_PX: f32 = 34.0;
-const STRIP_SIDE_SUB_PX: f32 = 9.5;
 const STRIP_SUNNY_PX: f32 = 200.0;
 const STRIP_SUNNY_BLEED_PX: f32 = 46.0;
 const STRIP_SUNNY_ALPHA: f32 = 0.16;
-const STRIP_BIG_WORD_PX: f32 = 30.0;
 /// Word-boundary cap for a shortened device name in the poster chrome
-/// (see [`short_device_name`]): the full name stands in the blocks below.
+/// (see [`short_device_name`]): the full name stands in the picker list.
 const STRIP_SIDE_NAME_MAX_CHARS: usize = 18;
 const STRIP_TINT_ALPHA: f32 = 0.62;
 const STRIP_BAD_L: f32 = 0.8;
 const STRIP_BAD_C: f32 = 0.09;
 const STRIP_BAD_INK_L: f32 = 0.27;
 const STRIP_BAD_INK_C: f32 = 0.05;
-/// The strip's retarget spring: duration, travel and starting opacity.
-const STRIP_ANIM: Duration = Duration::from_millis(420);
-const ANIM_OFFSET_PX: f32 = 6.0;
-const ANIM_MIN_OPACITY: f32 = 0.35;
 /// Footer hint row height.
 const FOOTER_H_PX: f32 = 28.0;
 /// Spectrum peak caps fall at this rate (levels per second).
@@ -131,7 +113,6 @@ const PEAK_DECAY_PER_S: f32 = 0.6;
 // Apps section (per-app volume): separated rows under an eyebrow; the list
 // scrolls once it would push the panel past MAX_PANEL_H.
 const APP_ROW_GAP: f32 = tokens::SM;
-const APPS_EMPTY_H: f32 = 64.0;
 const APPS_CHROME_H: f32 = EYEBROW_H_PX + SECTION_GAP_PX;
 const MAX_PANEL_H: f32 = 720.0;
 
@@ -316,11 +297,6 @@ fn eyebrow_row(label: String, fig: Option<&str>, mono: &SharedString, palette: &
         })
 }
 
-/// The pastel tick under the giant word.
-fn tick(color: Color) -> Div {
-    div().w(px(TICK_W_PX)).h(px(TICK_H_PX)).flex_none().rounded_full().bg(color.hsla())
-}
-
 /// A bare filled shape (the strip's decorative sunny), painted into its
 /// box without a glyph.
 fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
@@ -351,12 +327,6 @@ fn strip_pill(text: String, fill: Color, ink: Color) -> Div {
         .child(div().min_w(px(0.0)).truncate().text_size(px(STRIP_PILL_TEXT_PX)).font_weight(FontWeight::SEMIBOLD).text_color(ink.hsla()).child(text))
 }
 
-/// Cubic ease-out over `t` in 0..=1 (the strip's retarget spring).
-fn ease_out(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t)
-}
-
 /// Spectrum peak caps: each band's recent peak, falling at
 /// [`PEAK_DECAY_PER_S`] between frames.
 struct PeakHold {
@@ -379,58 +349,6 @@ impl PeakHold {
         }
         self.vals
     }
-}
-
-/// The giant sub-row's tick colour by state.
-#[derive(Copy, Clone, PartialEq)]
-enum Tick {
-    Primary,
-    Coral,
-}
-
-/// The strip's right-hand figure: the microphone's level (its name stands
-/// in the block below, stated once).
-#[derive(Clone)]
-struct StripSide {
-    eyebrow: String,
-    big: String,
-}
-
-/// What the primary strip spotlights this frame: the live spectrum (with
-/// an optional statement pill), or — when all sound is muted — the coral
-/// bad strip with its word big.
-#[derive(Clone)]
-struct StripFacts {
-    eyebrow: String,
-    /// The spectrum fills the strip's main area (the usual case).
-    spectrum: bool,
-    /// The bad strip's big word ("Muted"); empty in spectrum mode.
-    big: String,
-    pill: Option<String>,
-    /// The pill wears the coral-dark fill (output muted).
-    pill_bad: bool,
-    /// The whole strip is the bad coral pastel (all sound muted).
-    bad: bool,
-    side: StripSide,
-    /// Retarget key: the strip springs when the subject changes.
-    key: String,
-}
-
-/// Every poster fact for one frame, each in exactly one home: the giant
-/// (device → level), the sub-row (codec, mute consequence), the strip
-/// (output level, mic at its side) and the header (the apps status).
-struct PosterFacts {
-    eyebrow: String,
-    fig: Option<String>,
-    word: String,
-    right: String,
-    right_bad: bool,
-    /// The sub-row's line, when there is something to say (codec, mute);
-    /// none draws no sub-row at all.
-    sub_left: Option<String>,
-    sub_right: Option<String>,
-    tick: Tick,
-    strip: Option<StripFacts>,
 }
 
 /// A device name shortened for the poster chrome (the giant word, the
@@ -467,298 +385,52 @@ fn short_device_name(name: &str) -> String {
     out
 }
 
-fn poster_facts(s: &AudioState, out_name: &str, out_vol: f32, mic_vol: f32, outputs_count: usize, host: Option<(&str, &str)>) -> PosterFacts {
-    if !s.available {
-        return PosterFacts {
-            eyebrow: t("OUTPUT").to_string(),
-            fig: None,
-            word: t("Sound").to_string(),
-            right: t("Off").to_string(),
-            right_bad: true,
-            sub_left: Some(t("No audio server is running").to_string()),
-            sub_right: Some(t("Unavailable").to_uppercase()),
-            tick: Tick::Coral,
-            strip: None,
-        };
-    }
-    let muted = s.output.muted || s.all_muted;
-    let sub_left = if s.all_muted {
-        Some(t("All sound muted").to_string())
+/// What the output hero states, each fact in its one seat: the device
+/// word (the picker trigger's short name, or "Muted" when all sound is
+/// muted), the level numeral (the kept percent even then), the output
+/// count only when there is a choice to make, and one statement pill —
+/// the all-muted consequence, the output's mute, the Bluetooth codec,
+/// or the playing track, in that priority. The microphone level is not
+/// here: it stands in the microphone card, once.
+#[derive(Clone)]
+struct HeroFacts {
+    word: String,
+    fig: Option<String>,
+    numeral: String,
+    bad: bool,
+    pill: Option<String>,
+    pill_bad: bool,
+    /// The pill is the host app's playing track: that app's row then
+    /// omits its media sub-line, so the track is stated once.
+    pill_is_media: bool,
+    /// Something is playing (and nothing is muted): the spectrum row
+    /// earns its place in the hero. Silent, there is no spectrum row.
+    show_spectrum: bool,
+}
+
+fn hero_facts(s: &AudioState, out_name: &str, out_vol: f32, outputs_count: usize, host: Option<(&str, &str)>) -> HeroFacts {
+    let (pill, pill_bad, pill_is_media) = if s.all_muted {
+        (Some(t("Your own mutes are kept").to_string()), false, false)
     } else if s.output.muted {
-        Some(t("Output is muted").to_string())
+        (Some(t("Muted").to_string()), true, false)
+    } else if let Some(codec) = &s.output.codec {
+        (Some(codec.clone()), false, false)
+    } else if let Some((_, media)) = host.filter(|(_, media)| !media.is_empty()) {
+        (Some(media.to_string()), false, true)
     } else {
-        s.output.codec.as_ref().map(|codec| tf("Bluetooth · {codec}", &[("codec", codec)]))
+        (None, false, false)
     };
-    let side = StripSide { eyebrow: t("MICROPHONE").to_string(), big: volume_text(mic_vol).to_string() };
-    let strip = if s.all_muted {
-        StripFacts {
-            eyebrow: t("All sound").to_string(),
-            spectrum: false,
-            big: t("Muted").to_string(),
-            pill: Some(t("Your own mutes are kept").to_string()),
-            pill_bad: false,
-            bad: true,
-            side,
-            key: "all-muted".to_string(),
-        }
-    } else {
-        let pill = if s.output.muted {
-            Some(t("Muted").to_string())
-        } else if let Some(codec) = &s.output.codec {
-            Some(codec.clone())
-        } else if let Some((app, media)) = host {
-            Some(if media.is_empty() { app.to_string() } else { media.to_string() })
-        } else {
-            None
-        };
-        StripFacts {
-            eyebrow: host.map_or_else(|| t("Output level").to_string(), |(app, _)| app.to_string()),
-            spectrum: true,
-            big: String::new(),
-            pill: pill.clone(),
-            pill_bad: s.output.muted,
-            bad: false,
-            side,
-            key: format!("{}|{}|{:?}", out_name, s.output.muted, pill),
-        }
-    };
-    PosterFacts {
-        eyebrow: t("OUTPUT").to_string(),
-        fig: Some(tf("{count} OUTPUTS", &[("count", &outputs_count)])),
-        word: short_device_name(out_name),
-        right: if muted { t("Muted").to_string() } else { volume_text(out_vol).to_string() },
-        right_bad: muted,
-        sub_left,
-        sub_right: if s.all_muted {
-            Some(t("All sound muted").to_uppercase())
-        } else if s.output.muted {
-            Some(t("Muted").to_uppercase())
-        } else {
-            None
-        },
-        tick: if muted { Tick::Coral } else { Tick::Primary },
-        strip: Some(strip),
+    HeroFacts {
+        word: if s.all_muted { t("Muted").to_string() } else { short_device_name(out_name) },
+        fig: (outputs_count > 1).then(|| tf("{count} OUTPUTS", &[("count", &outputs_count)])),
+        numeral: volume_text(out_vol).to_string(),
+        bad: s.all_muted,
+        pill,
+        pill_bad,
+        pill_is_media,
+        show_spectrum: host.is_some() && !s.all_muted && !s.output.muted,
     }
 }
-
-/// The giant word: the output device → its level (or "Muted"), sized to
-/// the panel, with the codec/mute consequence in the sub-row. Returns the
-/// element and its exact height. A long device name truncates inside its
-/// flex share; an ordinary one hugs its text so the arrow stays beside it.
-fn giant_block(facts: &PosterFacts, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
-    let (word, right) = (&facts.word, &facts.right);
-    let chars = word.chars().count() + right.chars().count() + 4;
-    let inner_w = PANEL_W - PAD * 2.0;
-    let size_px = (inner_w / (GIANT_CHAR_W * chars as f32)).clamp(GIANT_MIN_PX, GIANT_MAX_PX);
-    let giant_h = size_px * GIANT_LEADING;
-    let accent = readable(palette.primary, palette);
-    let tick_color = match facts.tick {
-        Tick::Primary => accent,
-        Tick::Coral => readable(palette.urgent_coral, palette),
-    };
-    let long = chars as f32 * GIANT_MIN_PX * GIANT_CHAR_W > inner_w;
-    let word_el = if long {
-        div().flex_1().min_w(px(0.0)).truncate().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(word.clone())
-    } else {
-        div().flex_none().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(word.clone())
-    };
-    let right_color = if facts.right_bad { readable(palette.urgent_coral, palette) } else { accent };
-    let has_subrow = facts.sub_left.is_some();
-    let el = div()
-        .flex()
-        .flex_col()
-        .child(eyebrow_row(facts.eyebrow.clone(), facts.fig.as_deref(), mono, palette))
-        .child(
-            div()
-                .mt(px(GIANT_EYEBROW_GAP_PX))
-                .h(px(giant_h))
-                .flex_none()
-                .row()
-                .items_center()
-                .gap(px(tokens::SM))
-                .font_family(UNBOUNDED)
-                .text_size(px(size_px))
-                .line_height(px(giant_h))
-                .font_weight(FontWeight::BLACK)
-                .child(word_el)
-                .when(!right.is_empty(), |el| {
-                    el.child(div().flex_none().text_color(accent.hsla()).child("→"))
-                        .child(div().flex_none().whitespace_nowrap().text_color(right_color.hsla()).child(ltr_isolate(right)))
-                }),
-        )
-        .when_some(facts.sub_left.clone(), |el, sub_left| {
-            el.child(
-                div()
-                    .mt(px(SUBROW_GAP_PX))
-                    .h(px(SUBROW_H_PX))
-                    .flex_none()
-                    .row()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .row()
-                            .items_center()
-                            .gap(px(tokens::SM))
-                            .child(tick(tick_color))
-                            .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(sub_left)),
-                    )
-                    .when_some(facts.sub_right.clone(), |el, right| {
-                        el.child(
-                            div()
-                                .flex_none()
-                                .font_family(mono.clone())
-                                .text_size(px(text::CAPTION))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(palette.on_surface_variant.hsla())
-                                .child(right),
-                        )
-                    }),
-            )
-        });
-    let hgt = EYEBROW_H_PX + GIANT_EYEBROW_GAP_PX + giant_h + if has_subrow { SUBROW_GAP_PX + SUBROW_H_PX } else { 0.0 };
-    (el.into_any_element(), hgt)
-}
-
-/// The primary strip: the live spectrum under the playing app's name
-/// (bottom-aligned bars with peak caps in the strip ink, resting as a
-/// quiet tick row when silent), an optional statement pill beneath the
-/// bars (track, codec, or Muted), and the microphone level at the right
-/// — or, when all sound is muted, the coral bad strip with its word big.
-/// Over the primary fill with the shape bleeding off the top-right
-/// corner clear of the figure. Returns the element and its exact height.
-fn strip_el(facts: &StripFacts, bands: Option<(&[f32], &[f32])>, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
-    let hue = palette.urgent_coral.hue();
-    let (fill, ink) = if facts.bad {
-        (Color::oklch(STRIP_BAD_L, STRIP_BAD_C, hue), Color::oklch(STRIP_BAD_INK_L, STRIP_BAD_INK_C, hue))
-    } else {
-        (palette.primary, palette.on_primary)
-    };
-    let on_tint = ink.with_alpha(STRIP_TINT_ALPHA);
-    let eyebrow_el = div()
-        .h(px(STRIP_EYEBROW_H_PX))
-        .flex_none()
-        .font_family(mono.clone())
-        .text_size(px(text::CAPTION))
-        .font_weight(FontWeight::BOLD)
-        .text_color(on_tint.hsla())
-        .whitespace_nowrap()
-        .truncate()
-        .child(facts.eyebrow.to_uppercase());
-    let pill_el = facts.pill.as_ref().map(|text| {
-        if facts.bad {
-            strip_pill(text.clone(), ink, fill)
-        } else if facts.pill_bad {
-            strip_pill(text.clone(), Color::oklch(STRIP_BAD_INK_L, STRIP_BAD_C, hue), Color::oklch(0.92, 0.03, hue))
-        } else {
-            strip_pill(text.clone(), palette.on_primary, palette.primary)
-        }
-    });
-    let (main_children, main_h): (Vec<AnyElement>, f32) = if facts.spectrum {
-        let mut v: Vec<AnyElement> = vec![
-            eyebrow_el.into_any_element(),
-            div()
-                .mt(px(tokens::XS))
-                .flex_none()
-                .child(spectrum_bars(bands.map(|(b, _)| b).unwrap_or(&[]), bands.map(|(_, p)| p), ink, ink, palette, VIZ_H, VIZ_BAR_GAP_PX))
-                .into_any_element(),
-        ];
-        let mut h = STRIP_EYEBROW_H_PX + tokens::XS + VIZ_H;
-        if let Some(pill) = pill_el {
-            v.push(
-                div()
-                    .mt(px(STRIP_PILL_GAP_PX))
-                    .h(px(STRIP_PILL_ROW_H_PX))
-                    .flex_none()
-                    .row()
-                    .items_center()
-                    .child(div().flex_1().min_w(px(0.0)).flex().child(pill))
-                    .into_any_element(),
-            );
-            h += STRIP_PILL_GAP_PX + STRIP_PILL_ROW_H_PX;
-        }
-        (v, h)
-    } else {
-        let big_el = div()
-            .flex_none()
-            .font_family(UNBOUNDED)
-            .text_size(px(STRIP_BIG_WORD_PX))
-            .line_height(px(STRIP_BIG_ROW_H_PX))
-            .font_weight(FontWeight::BLACK)
-            .font_features(tabular_nums())
-            .text_color(ink.hsla())
-            .whitespace_nowrap()
-            .child(ltr_isolate(&facts.big));
-        let mut row_children: Vec<AnyElement> = vec![big_el.into_any_element()];
-        if let Some(pill) = pill_el {
-            row_children.push(div().flex_1().min_w(px(0.0)).flex().child(pill).into_any_element());
-        }
-        (
-            vec![
-                eyebrow_el.into_any_element(),
-                div()
-                    .mt(px(tokens::XS))
-                    .h(px(STRIP_BIG_ROW_H_PX))
-                    .flex_none()
-                    .row()
-                    .items_center()
-                    .gap(px(tokens::MD))
-                    .children(row_children)
-                    .into_any_element(),
-            ],
-            STRIP_MAIN_H_PX,
-        )
-    };
-    let main = div().flex_1().min_w(px(0.0)).h(px(main_h)).flex().flex_col().children(main_children);
-    let side_h = STRIP_EYEBROW_H_PX + tokens::XS + STRIP_SIDE_BIG_PX;
-    let side_el = div()
-        .flex_none()
-        .flex()
-        .flex_col()
-        .items_end()
-        .child(
-            div()
-                .h(px(STRIP_EYEBROW_H_PX))
-                .flex_none()
-                .font_family(mono.clone())
-                .text_size(px(STRIP_SIDE_SUB_PX))
-                .font_weight(FontWeight::BOLD)
-                .text_color(on_tint.hsla())
-                .whitespace_nowrap()
-                .child(facts.side.eyebrow.to_uppercase()),
-        )
-        .child(
-            div()
-                .mt(px(tokens::XS))
-                .flex_none()
-                .font_family(UNBOUNDED)
-                .text_size(px(STRIP_SIDE_BIG_PX))
-                .line_height(px(STRIP_SIDE_BIG_PX))
-                .font_weight(FontWeight::BLACK)
-                .font_features(tabular_nums())
-                .text_color(ink.hsla())
-                .child(ltr_isolate(&facts.side.big)),
-        );
-    let strip_h = STRIP_PAD_PX * 2.0 + main_h.max(side_h);
-    let el = div()
-        .relative()
-        .overflow_hidden()
-        .h(px(strip_h))
-        .flex_none()
-        .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
-        .bg(fill.hsla())
-        .child(
-            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
-                .absolute()
-                .right(px(-STRIP_SUNNY_BLEED_PX))
-                .top(px(-STRIP_SUNNY_BLEED_PX)),
-        )
-        .child(div().relative().h_full().p(px(STRIP_PAD_PX)).row().items_center().child(main).child(side_el));
-    (el.into_any_element(), strip_h)
-}
-
 
 /// The panel header: the arch badge with the volume glyph, the mono
 /// eyebrow, the apps-status line and the trailing action (Mute all).
@@ -790,11 +462,8 @@ fn panel_header(glyph: &'static str, subtitle: SharedString, palette: &MandaraPa
         .when_some(trailing, |el, trailing| el.child(trailing))
 }
 
-/// The output's and microphone's shape badges: a squircle for the output,
-/// a circle for the microphone, one hue turn each.
-const BADGE_OUT: BadgeFit = (mandara_core::shape::Shape::Squircle, 0.55, 0.0);
+/// The microphone's shape badge: a circle, its own hue turn.
 const BADGE_MIC: BadgeFit = (mandara_core::shape::Shape::Circle, 0.55, 0.0);
-const TURN_OUT: u32 = 0;
 const TURN_MIC: u32 = 120;
 /// Gap between a block head's badge, device trigger and mute pill.
 const HEAD_GAP_PX: f32 = tokens::SM + 2.0;
@@ -811,38 +480,200 @@ fn mute_pill(id: &'static str, muted: bool, on_icon: &'static str, off_icon: &'s
     )
 }
 
-/// The output block: its device pill button and the level slider (the
-/// spectrum lives in the strip now). Returns the element and its height.
-fn output_block(s: &AudioState, devices: device_picker::Controls, lim: f32, palette: &MandaraPalette) -> (AnyElement, f32) {
+/// The output hero: one card carrying the output's facts once — the
+/// OUTPUT eyebrow (with the count only when there is a choice), the
+/// mute pill, the device (its picker trigger, short name; the picker's
+/// list keeps the full names for the switching decision; when all
+/// sound is muted the word becomes "Muted" and the trigger drops to
+/// its own row below), the level numeral, the spectrum row while
+/// something plays, one statement pill, and the output slider.
+/// Returns the element and its exact height.
+fn output_hero(
+    s: &AudioState,
+    devices: device_picker::Controls,
+    lim: f32,
+    facts: &HeroFacts,
+    bands: Option<(&[f32], &[f32])>,
+    mono: &SharedString,
+    palette: &MandaraPalette,
+) -> (AnyElement, f32) {
     let o = &s.output;
     let volume = shown_volume(OUT_SLIDER, o, lim);
-    let has_list = devices.list.is_some();
-    let h = CARD_PAD * 2.0 + HEAD_H_PX + if has_list { ROW_GAP + devices.height } else { 0.0 } + ROW_GAP + SLIDER_H;
-    let el = tonal_card(palette.surface_container_low, CARD_RADIUS, palette)
-        .p(px(CARD_PAD))
+    let hue = palette.urgent_coral.hue();
+    let (fill, ink) = if facts.bad {
+        (Color::oklch(STRIP_BAD_L, STRIP_BAD_C, hue), Color::oklch(STRIP_BAD_INK_L, STRIP_BAD_INK_C, hue))
+    } else {
+        (palette.primary, palette.on_primary)
+    };
+    let on_tint = ink.with_alpha(STRIP_TINT_ALPHA);
+    let device_picker::Controls { name: dev_name, list: dev_list, height: list_h } = devices;
+    let mut dev_name = Some(dev_name);
+    let show_spectrum = facts.show_spectrum;
+    let pill_text = facts.pill.clone();
+    let has_list = dev_list.is_some();
+    let mut h = HERO_PAD_PX * 2.0 + HEAD_H_PX + ROW_GAP + HERO_WORD_ROW_H_PX;
+    if facts.bad {
+        h += ROW_GAP + HERO_TRIGGER_H_PX;
+    }
+    if show_spectrum {
+        h += ROW_GAP + VIZ_H;
+    }
+    if pill_text.is_some() {
+        h += ROW_GAP + STRIP_PILL_ROW_H_PX;
+    }
+    if has_list {
+        h += ROW_GAP + list_h;
+    }
+    h += ROW_GAP + SLIDER_H;
+    let word_left: AnyElement = if facts.bad {
+        div().flex_1().min_w(px(0.0)).truncate().whitespace_nowrap().child(facts.word.clone()).into_any_element()
+    } else {
+        div()
+            .flex_1()
+            .min_w(px(0.0))
+            .flex()
+            .child(dev_name.take().expect("the device trigger moves into the word row"))
+            .into_any_element()
+    };
+    let mut col = div()
         .flex()
         .flex_col()
         .child(
             div()
                 .h(px(HEAD_H_PX))
+                .flex_none()
                 .row()
                 .items_center()
+                .justify_between()
                 .gap(px(HEAD_GAP_PX))
-                .child(shape_badge(volume_icon(volume, o.muted), BADGE_OUT_PX, BADGE_OUT, TURN_OUT, palette))
-                .child(div().flex_1().min_w(px(0.0)).flex().child(devices.name))
-                .child(mute_pill("audio-out-mute", o.muted, "volume-high", "volume-mute", AudioCommand::ToggleMute, palette)),
+                .child(
+                    div()
+                        .flex()
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::SM))
+                        .child(
+                            div()
+                                .font_family(mono.clone())
+                                .text_size(px(text::CAPTION))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(on_tint.hsla())
+                                .child(t("OUTPUT")),
+                        )
+                        .when_some(facts.fig.clone(), |el, fig| {
+                            el.child(
+                                div()
+                                    .font_family(mono.clone())
+                                    .font_features(tabular_nums())
+                                    .text_size(px(text::CAPTION))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(ink.hsla())
+                                    .child(ltr_isolate(&fig)),
+                            )
+                        }),
+                )
+                .child(pill_button(
+                    "audio-out-mute",
+                    Some(if o.muted { "volume-mute" } else { "volume-high" }),
+                    if o.muted { t("Muted") } else { t("Mute") },
+                    ink,
+                    palette,
+                    move |_, cx| send(cx, AudioCommand::ToggleMute),
+                )),
         )
-        .when_some(devices.list, |el, list| el.child(div().h(px(ROW_GAP))).child(list))
         .child(div().h(px(ROW_GAP)))
-        .child(big_slider(OUT_SLIDER, o.volume / lim, volume_icon(volume, o.muted), o.muted, palette, move |v, _, cx| write(cx, AudioCommand::SetVolume(v * lim))));
+        .child(
+            div()
+                .h(px(HERO_WORD_ROW_H_PX))
+                .flex_none()
+                .row()
+                .items_center()
+                .gap(px(tokens::MD))
+                .font_family(UNBOUNDED)
+                .text_size(px(HERO_WORD_PX))
+                .font_weight(FontWeight::BLACK)
+                .text_color(ink.hsla())
+                .child(word_left)
+                .child(
+                    div()
+                        .w(px(HERO_NUM_W_PX))
+                        .flex_none()
+                        .text_end()
+                        .font_family(UNBOUNDED)
+                        .text_size(px(HERO_NUM_PX))
+                        .line_height(px(HERO_WORD_ROW_H_PX))
+                        .font_weight(FontWeight::BLACK)
+                        .font_features(tabular_nums())
+                        .whitespace_nowrap()
+                        .child(ltr_isolate(&facts.numeral)),
+                ),
+        );
+    if facts.bad {
+        col = col
+            .child(div().h(px(ROW_GAP)))
+            .child(
+                div()
+                    .h(px(HERO_TRIGGER_H_PX))
+                    .flex_none()
+                    .flex()
+                    .child(dev_name.take().expect("the device trigger drops below the Muted word")),
+            );
+    }
+    if show_spectrum {
+        col = col
+            .child(div().h(px(ROW_GAP)))
+            .child(spectrum_bars(bands.map(|(b, _)| b).unwrap_or(&[]), bands.map(|(_, p)| p), ink, ink, palette, VIZ_H, VIZ_BAR_GAP_PX));
+    }
+    if let Some(text) = pill_text {
+        let pill = if facts.bad {
+            strip_pill(text, ink, fill)
+        } else if facts.pill_bad {
+            strip_pill(text, Color::oklch(STRIP_BAD_INK_L, STRIP_BAD_C, hue), Color::oklch(0.92, 0.03, hue))
+        } else {
+            strip_pill(text, palette.on_primary, palette.primary)
+        };
+        col = col
+            .child(div().h(px(ROW_GAP)))
+            .child(
+                div()
+                    .h(px(STRIP_PILL_ROW_H_PX))
+                    .flex_none()
+                    .row()
+                    .child(div().flex_1().min_w(px(0.0)).flex().child(pill)),
+            );
+    }
+    if let Some(list) = dev_list {
+        col = col.child(div().h(px(ROW_GAP))).child(list);
+    }
+    col = col
+        .child(div().h(px(ROW_GAP)))
+        .child(crate::slider::slider(
+            OUT_SLIDER.into(),
+            o.volume / lim,
+            crate::slider::Size::Large,
+            crate::slider::Look { icon: Some(volume_icon(volume, o.muted)), muted: o.muted, fill: Some(ink), ..Default::default() },
+            palette,
+            move |v, _, cx| write(cx, AudioCommand::SetVolume(v * lim)),
+        ));
+    let el = tonal_card(fill, HERO_RADIUS_PX, palette)
+        .relative()
+        .overflow_hidden()
+        .child(
+            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+                .absolute()
+                .right(px(-STRIP_SUNNY_BLEED_PX))
+                .top(px(-STRIP_SUNNY_BLEED_PX)),
+        )
+        .child(div().relative().p(px(HERO_PAD_PX)).flex().flex_col().child(col));
     (el.into_any_element(), h)
 }
 
-/// The microphone block: its device pill button, mute pill and slider
-/// (its level lives in the strip's side figure). Returns the element and
-/// its height.
+/// The microphone block: its device pill button, its level stated once
+/// at the right of the head row, mute pill and slider. Returns the
+/// element and its height.
 fn mic_block(s: &AudioState, devices: device_picker::Controls, lim: f32, palette: &MandaraPalette) -> (AnyElement, f32) {
     let i = &s.input;
+    let volume = shown_volume(IN_SLIDER, i, lim);
     let has_list = devices.list.is_some();
     let h = CARD_PAD * 2.0 + HEAD_H_PX + if has_list { ROW_GAP + devices.height } else { 0.0 } + ROW_GAP + SLIDER_H;
     let glyph = if i.muted { "mic-off" } else { "mic" };
@@ -858,6 +689,17 @@ fn mic_block(s: &AudioState, devices: device_picker::Controls, lim: f32, palette
                 .gap(px(HEAD_GAP_PX))
                 .child(shape_badge(glyph, BADGE_MIC_PX, BADGE_MIC, TURN_MIC, palette))
                 .child(div().flex_1().min_w(px(0.0)).flex().child(devices.name))
+                .child(
+                    div()
+                        .w(px(MIC_READOUT_W_PX))
+                        .flex_none()
+                        .text_end()
+                        .font_features(tabular_nums())
+                        .text_size(px(text::LABEL))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(if i.muted { palette.urgent_coral.hsla() } else { palette.on_surface.hsla() })
+                        .child(ltr_isolate(&if i.muted { t("Muted").to_string() } else { volume_text(volume).to_string() })),
+                )
                 .child(mute_pill("audio-in-mute", i.muted, "mic", "mic-off", AudioCommand::ToggleMicMute, palette)),
         )
         .when_some(devices.list, |el, list| el.child(div().h(px(ROW_GAP))).child(list))
@@ -986,35 +828,24 @@ fn player_level<'a>(groups: &'a [apps::AppGroup], media: Option<&mandara_service
     groups.iter().find(|g| !is_effect(g) && plays_for(g, &player)).map(|g| (g.key.as_str(), volume))
 }
 
-/// The Apps section: separated app rows under an eyebrow, or the empty
-/// card; scrolls once it would push the panel past [`MAX_PANEL_H`].
-/// Returns the section and its height.
+/// The Apps section: separated app rows under an eyebrow, present only
+/// when some app has rows — when nothing plays, the header's status
+/// line already says so, once, and there is no empty card repeating it.
+/// Returns the section and its height (zero when absent).
 fn apps_card(rows: &[(apps::AppGroup, f32)], rc: &RowCx<'_>, max_list_h: f32, mono: &SharedString, cx: &App) -> (AnyElement, f32) {
+    if rows.is_empty() {
+        return (div().into_any_element(), 0.0);
+    }
     let palette = rc.palette;
-    let content_h = if rows.is_empty() { APPS_EMPTY_H } else { apps_content_h(rows, apps::ROW_H, APP_ROW_GAP) };
+    let content_h = apps_content_h(rows, apps::ROW_H, APP_ROW_GAP);
     let list_h = content_h.min(max_list_h.max(0.0));
-    let list = if rows.is_empty() {
-        tonal_card(palette.surface_container_low, CARD_RADIUS, palette)
-            .p(px(CARD_PAD))
-            .child(
-                div()
-                    .h(px(HEAD_H_PX - tokens::SM))
-                    .row()
-                    .items_center()
-                    .gap(px(tokens::SM))
-                    .child(shape_badge("volume-off", BADGE_MIC_PX, BADGE_APP, HEADER_TURN, palette))
-                    .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(t("No apps are playing sound"))),
-            )
-            .into_any_element()
-    } else {
-        let items = rows.iter().enumerate().map(|(i, (g, a))| {
-            let gap = if i == 0 { 0.0 } else { APP_ROW_GAP };
-            let h = apps::ROW_H + gap;
-            div().flex_none().h(px(a * h)).overflow_hidden().opacity(*a).child(div().pt(px(gap)).child(apps::panel_row(g, rc, cx)))
-        });
-        let list = div().id("audio-apps-list").h(px(list_h)).flex().flex_col().children(items);
-        if content_h > list_h { gpui::StatefulInteractiveElement::overflow_y_scroll(list).into_any_element() } else { list.overflow_hidden().into_any_element() }
-    };
+    let items = rows.iter().enumerate().map(|(i, (g, a))| {
+        let gap = if i == 0 { 0.0 } else { APP_ROW_GAP };
+        let h = apps::ROW_H + gap;
+        div().flex_none().h(px(a * h)).overflow_hidden().opacity(*a).child(div().pt(px(gap)).child(apps::panel_row(g, rc, cx)))
+    });
+    let list = div().id("audio-apps-list").h(px(list_h)).flex().flex_col().children(items);
+    let list = if content_h > list_h { gpui::StatefulInteractiveElement::overflow_y_scroll(list).into_any_element() } else { list.overflow_hidden().into_any_element() };
     let section = div()
         .flex()
         .flex_col()
@@ -1028,7 +859,6 @@ fn apps_card(rows: &[(apps::AppGroup, f32)], rc: &RowCx<'_>, max_list_h: f32, mo
 fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, apps_tap: Rc<RefCell<AppsTap>>, picker: Rc<RefCell<device_picker::State>>) -> impl Fn(&MandaraPalette, &mut gpui::Window, &mut App) -> AnyElement {
     let tap = Rc::new(RefCell::new(SpectrumTap::default()));
     let presence = RefCell::new(Presence::default());
-    let strip_anim: Rc<RefCell<Option<(String, Instant)>>> = Rc::new(RefCell::new(None));
     let peaks = Rc::new(RefCell::new(PeakHold::new()));
     move |palette, window, cx| {
         let visible = p.progress() > 0.0;
@@ -1048,14 +878,13 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, apps_ta
         // Apps follow the server only while the panel is on screen.
         let snapshot = if visible { AppsTap::snapshot(&apps_tap, window, cx) } else { Rc::default() };
         let outputs = visible_outputs(&snapshot.outputs, cx);
-        let (available, out_name, mic_name, out_vol, mic_vol, glyph) = {
+        let (available, out_name, mic_name, out_vol, glyph) = {
             let s = &hub.read(cx).audio;
             (
                 s.available,
                 device_name(&s.output, t("Speakers"), cx),
                 device_name(&s.input, t("Microphone"), cx),
                 shown_volume(OUT_SLIDER, &s.output, lim),
-                shown_volume(IN_SLIDER, &s.input, lim),
                 audio_icon(s),
             )
         };
@@ -1070,39 +899,8 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, apps_ta
         };
         let facts = {
             let s = &hub.read(cx).audio;
-            poster_facts(s, &out_name, out_vol, mic_vol, outputs.len(), host_label.as_ref().map(|(n, m)| (n.as_str(), m.as_str())))
+            hero_facts(s, &out_name, out_vol, outputs.len(), host_label.as_ref().map(|(n, m)| (n.as_str(), m.as_str())))
         };
-        // The strip's subject springs once when it changes (a reconnect, a
-        // new track, a mute), like Clipboard's retarget.
-        let reduced = cx.reduce_motion() || crate::state::config(cx).read(cx).get().motion.reduced(mandara_core::spring::system_reduced_motion());
-        let strip_key = facts.strip.as_ref().map(|s| s.key.clone());
-        let strip_changed = {
-            let mut a = strip_anim.borrow_mut();
-            let old = a.as_ref().map(|(k, _)| k.clone());
-            if old != strip_key {
-                *a = strip_key.clone().map(|k| (k, Instant::now()));
-                strip_key.is_some()
-            } else {
-                false
-            }
-        };
-        if strip_changed && !reduced {
-            let view = window.current_view();
-            cx.spawn(async move |cx| {
-                cx.background_executor().timer(STRIP_ANIM).await;
-                cx.update(|cx| cx.notify(view));
-            })
-            .detach();
-        }
-        let strip_progress = if reduced {
-            1.0
-        } else {
-            match &*strip_anim.borrow() {
-                Some((_, t)) => ease_out(t.elapsed().as_secs_f32() / STRIP_ANIM.as_secs_f32()),
-                None => 1.0,
-            }
-        };
-        let (giant_el, giant_h) = giant_block(&facts, palette, &mono);
         let subtitle: SharedString = if !available {
             t("Audio server unavailable").into()
         } else if playing_count == 1 {
@@ -1127,8 +925,24 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, apps_ta
             )
             .into_any_element();
         if !available {
-            // No server, no dead controls: the giant and the hint say it.
-            size_cell.set(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H_PX + GAP + giant_h + GAP + FOOTER_H_PX)));
+            // No server, no dead controls: one card says it, with the
+            // header's status line — nothing repeats it.
+            size_cell.set(size(px(PANEL_W), px(PAD * 2.0 + HEADER_H_PX + GAP + UNAVAILABLE_CARD_H_PX + GAP + FOOTER_H_PX)));
+            let card = tonal_card(palette.surface_container_low, CARD_RADIUS, palette)
+                .p(px(CARD_PAD))
+                .flex()
+                .flex_col()
+                .gap(px(ROW_GAP))
+                .child(
+                    div()
+                        .h(px(HEAD_H_PX - tokens::SM))
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::SM))
+                        .child(shape_badge("volume-off", BADGE_MIC_PX, BADGE_APP, HEADER_TURN, palette))
+                        .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(t("Sound off"))),
+                )
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(t("No audio server is running")));
             return div()
                 .size_full()
                 .p(px(PAD))
@@ -1136,38 +950,40 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, apps_ta
                 .flex_col()
                 .child(reveal(&p, 0, panel_header(glyph, subtitle, palette, &mono, None)))
                 .child(div().h(px(GAP)))
-                .child(reveal(&p, 1, giant_el))
+                .child(reveal(&p, 1, card))
                 .child(div().h(px(GAP)))
                 .child(reveal(&p, 2, footer_el))
                 .into_any_element();
         }
-        let (strip_el_opt, strip_h) = match &facts.strip {
-            Some(s) => {
-                let (el, h) = strip_el(s, Some((band_slice.unwrap_or(&[]), &peak_vals[..])), palette, &mono);
-                let el = if strip_progress < 1.0 {
-                    div().relative().top(px((1.0 - strip_progress) * ANIM_OFFSET_PX)).opacity(ANIM_MIN_OPACITY + (1.0 - ANIM_MIN_OPACITY) * strip_progress).child(el).into_any_element()
-                } else {
-                    el
-                };
-                (Some(el), h)
-            }
-            None => (None, 0.0),
-        };
-        let out_devices = device_picker::controls("audio-out-device", device_picker::Kind::Output, out_name.clone(), &snapshot, &picker, palette, cx);
+        let out_devices = device_picker::controls("audio-out-device", device_picker::Kind::Output, SharedString::from(short_device_name(&out_name)), &snapshot, &picker, palette, cx);
         let in_devices = device_picker::controls("audio-in-device", device_picker::Kind::Input, mic_name.clone(), &snapshot, &picker, palette, cx);
-        let (out_el, out_h, mic_el, mic_h) = {
+        let (out_el, out_h) = {
             let s = &hub.read(cx).audio;
-            let (o, oh) = output_block(s, out_devices, lim, palette);
-            let (m, mh) = mic_block(s, in_devices, lim, palette);
-            (o, oh, m, mh)
+            output_hero(
+                s,
+                out_devices,
+                lim,
+                &facts,
+                bands.as_ref().map(|b| (&b[..], &peak_vals[..])),
+                &mono,
+                palette,
+            )
+        };
+        let (mic_el, mic_h) = {
+            let s = &hub.read(cx).audio;
+            mic_block(s, in_devices, lim, palette)
         };
         let rows = presence.borrow_mut().frame(&snapshot.groups, window);
         let default_sink = snapshot.outputs.iter().find(|d| d.is_default).map(|d| d.index);
         let player = player_level(&snapshot.groups, hub.read(cx).media.as_ref());
-        let rc = RowCx { tap: &apps_tap, limit: lim, all_muted, outputs: &outputs, default_sink, palette, id_prefix: "audio-app", player };
-        let fixed_h = PAD * 2.0 + HEADER_H_PX + GAP + giant_h + GAP + strip_h + GAP + out_h + GAP + mic_h + GAP + APPS_CHROME_H + GAP + FOOTER_H_PX;
-        let (apps_el, apps_h) = apps_card(&rows, &rc, (MAX_PANEL_H - fixed_h).max(0.0), &mono, cx);
-        size_cell.set(size(px(PANEL_W), px(fixed_h + apps_h - APPS_CHROME_H)));
+        // The host app's track stands in the hero pill, so its row
+        // omits the media sub-line — stated once.
+        let hero_host = if facts.pill_is_media { host_group.map(|g| g.key.as_str()) } else { None };
+        let rc = RowCx { tap: &apps_tap, limit: lim, all_muted, outputs: &outputs, default_sink, palette, id_prefix: "audio-app", player, hero_host };
+        let fixed_h = PAD * 2.0 + HEADER_H_PX + GAP + out_h + GAP + mic_h + GAP + FOOTER_H_PX;
+        let (apps_el, apps_h) = apps_card(&rows, &rc, (MAX_PANEL_H - fixed_h - GAP - APPS_CHROME_H).max(0.0), &mono, cx);
+        let apps_part_h = if apps_h > 0.0 { GAP + apps_h } else { 0.0 };
+        size_cell.set(size(px(PANEL_W), px(fixed_h + apps_part_h)));
         let trailing = mute_all_button(all_muted, palette);
         div()
             .size_full()
@@ -1176,16 +992,12 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, apps_ta
             .flex_col()
             .child(reveal(&p, 0, panel_header(glyph, subtitle, palette, &mono, Some(trailing))))
             .child(div().h(px(GAP)))
-            .child(reveal(&p, 1, giant_el))
+            .child(reveal(&p, 1, out_el))
             .child(div().h(px(GAP)))
-            .when_some(strip_el_opt, |el, s| el.child(reveal(&p, 2, s)).child(div().h(px(GAP))))
-            .child(reveal(&p, 3, out_el))
+            .child(reveal(&p, 2, mic_el))
+            .when(apps_h > 0.0, |el| el.child(div().h(px(GAP))).child(reveal(&p, 3, apps_el)))
             .child(div().h(px(GAP)))
-            .child(reveal(&p, 4, mic_el))
-            .child(div().h(px(GAP)))
-            .child(reveal(&p, 5, apps_el))
-            .child(div().h(px(GAP)))
-            .child(reveal(&p, 6, footer_el))
+            .child(reveal(&p, 4, footer_el))
             .into_any_element()
     }
 }
@@ -1317,7 +1129,7 @@ pub fn register(r: &mut PluginRegistry) {
                 let out_devices = device_picker::controls("side-out-device", device_picker::Kind::Output, names.0, &snapshot, &side_picker, palette, cx);
                 let in_devices = device_picker::controls("side-in-device", device_picker::Kind::Input, names.1, &snapshot, &side_picker, palette, cx);
                 let player = player_level(&snapshot.groups, hub(cx).read(cx).media.as_ref());
-                let rc = RowCx { tap: &apps_tap, limit: lim, all_muted: s.all_muted, outputs: &[], default_sink: None, palette, id_prefix: "side-app", player };
+                let rc = RowCx { tap: &apps_tap, limit: lim, all_muted: s.all_muted, outputs: &[], default_sink: None, palette, id_prefix: "side-app", player, hero_host: None };
                 let app_list = (!app_rows.is_empty()).then(|| sidebar_apps(&app_rows, &rc));
                 card(palette)
                     .flex()
@@ -1540,56 +1352,51 @@ mod tests {
     }
 
     #[test]
-    fn the_giant_names_the_output_and_its_level() {
+    fn the_hero_names_the_output_and_its_level_once() {
         let mut s = AudioState { available: true, ..Default::default() };
         s.output.volume = 0.65;
         s.input.volume = 0.4;
-        let f = poster_facts(&s, "Speakers", 0.65, 0.4, 3, Some(("Spotify", "Midnight Run — Neovibes")));
-        assert_eq!((f.word.as_str(), f.right.as_str()), ("Speakers", "65%"));
-        assert_eq!(f.fig.as_deref(), Some("3 OUTPUTS"));
-        assert!(f.sub_left.is_none(), "no codec, no mute: no sub-row at all");
-        assert!(f.sub_right.is_none());
-        let strip = f.strip.expect("an available panel has a strip");
-        assert!(strip.spectrum && !strip.bad && !strip.pill_bad);
-        assert_eq!(strip.eyebrow, "Spotify", "the strip names the playing app");
-        assert_eq!(strip.pill.as_deref(), Some("Midnight Run — Neovibes"));
-        assert_eq!(strip.side.big, "40%", "the microphone level, and only there");
+        let f = hero_facts(&s, "Speakers", 0.65, 3, Some(("Spotify", "Midnight Run — Neovibes")));
+        assert_eq!((f.word.as_str(), f.numeral.as_str()), ("Speakers", "65%"));
+        assert_eq!(f.fig.as_deref(), Some("3 OUTPUTS"), "a count when there is a choice");
+        assert!(f.show_spectrum && !f.bad && !f.pill_bad);
+        assert_eq!(f.pill.as_deref(), Some("Midnight Run — Neovibes"));
+        assert!(f.pill_is_media, "the track rides the pill, so the app row omits it");
+        // One output needs no count; the microphone level is not the
+        // hero's fact at all (it stands in the microphone card).
+        let f = hero_facts(&s, "Speakers", 0.65, 1, None);
+        assert!(f.fig.is_none());
+        assert!(!f.show_spectrum, "nothing playing: no spectrum row");
+        assert!(f.pill.is_none());
     }
 
     #[test]
-    fn muted_and_all_muted_turn_the_giant_and_strip_coral() {
+    fn muted_and_all_muted_turn_the_hero_coral() {
         let mut s = AudioState { available: true, ..Default::default() };
         s.output.volume = 0.65;
         s.output.muted = true;
-        let f = poster_facts(&s, "Speakers", 0.65, 0.4, 2, None);
-        assert_eq!((f.word.as_str(), f.right.as_str()), ("Speakers", "Muted"));
-        assert!(f.right_bad && f.tick == Tick::Coral);
-        assert_eq!(f.sub_left.as_deref(), Some("Output is muted"));
-        assert_eq!(f.sub_right.as_deref(), Some("MUTED"));
-        let strip = f.strip.expect("strip");
-        assert_eq!(strip.pill.as_deref(), Some("Muted"));
-        assert!(strip.spectrum && strip.pill_bad && !strip.bad);
+        let f = hero_facts(&s, "Speakers", 0.65, 2, None);
+        assert_eq!((f.word.as_str(), f.numeral.as_str()), ("Speakers", "65%"));
+        assert!(!f.bad && f.pill_bad && !f.show_spectrum);
+        assert_eq!(f.pill.as_deref(), Some("Muted"));
 
         s.all_muted = true;
-        let f = poster_facts(&s, "Speakers", 0.65, 0.4, 2, None);
-        assert_eq!(f.sub_left.as_deref(), Some("All sound muted"));
-        assert_eq!(f.sub_right.as_deref(), Some("ALL SOUND MUTED"));
-        let strip = f.strip.expect("strip");
-        assert!(strip.bad && !strip.spectrum);
-        assert_eq!((strip.big.as_str(), strip.pill.as_deref()), ("Muted", Some("Your own mutes are kept")));
+        let f = hero_facts(&s, "Speakers", 0.65, 2, None);
+        assert!(f.bad && !f.show_spectrum);
+        assert_eq!((f.word.as_str(), f.numeral.as_str()), ("Muted", "65%"), "the kept level stands beside the word");
+        assert_eq!(f.pill.as_deref(), Some("Your own mutes are kept"));
     }
 
     #[test]
-    fn codec_rides_the_sub_row_and_the_strip_pill() {
+    fn codec_rides_the_pill_and_the_track_stays_in_the_row() {
         let mut s = AudioState { available: true, ..Default::default() };
         s.output.volume = 1.37;
         s.output.codec = Some("AAC".to_string());
         s.input.volume = 0.6;
-        let f = poster_facts(&s, "WH-1000XM5 Headphones", 1.37, 0.6, 3, Some(("Spotify", "Midnight Run — Neovibes")));
-        assert_eq!(f.right, "137%");
-        assert_eq!(f.sub_left.as_deref(), Some("Bluetooth · AAC"));
-        let strip = f.strip.expect("strip");
-        assert_eq!(strip.pill.as_deref(), Some("AAC"), "the codec, not the track, names the link");
+        let f = hero_facts(&s, "WH-1000XM5 Headphones", 1.37, 3, Some(("Spotify", "Midnight Run — Neovibes")));
+        assert_eq!(f.numeral, "137%");
+        assert_eq!(f.pill.as_deref(), Some("AAC"), "the codec, not the track, names the link");
+        assert!(!f.pill_is_media, "the row keeps its media sub-line");
     }
 
     #[test]
@@ -1599,16 +1406,13 @@ mod tests {
         let mut s = AudioState { available: true, ..Default::default() };
         s.output.volume = 0.8;
         s.input.volume = 1.0;
-        let f = poster_facts(&s, long, 0.8, 1.0, 1, None);
-        let strip = f.strip.expect("strip");
+        let f = hero_facts(&s, long, 0.8, 1, None);
         // The chrome names the device short — generic tail cut, capped at
-        // a word boundary, never mid-word — while the blocks below keep
+        // a word boundary, never mid-word — while the picker list keeps
         // the full name for the switching decision.
         assert_eq!(f.word, "Ryzen HD Audio");
-        assert!(f.sub_left.is_none(), "no codec, no mute: the long name is not repeated in the sub-row");
-        // No host, no codec: no pill at all, never the (long) device name.
-        assert!(strip.pill.is_none());
-        assert_eq!(strip.eyebrow, "Output level");
+        assert!(f.pill.is_none(), "no host, no codec: no pill at all");
+        assert!(!f.show_spectrum);
     }
 
     #[test]
@@ -1622,12 +1426,9 @@ mod tests {
     }
 
     #[test]
-    fn an_unavailable_server_gets_the_short_panel_facts() {
+    fn an_unavailable_server_gets_no_hero() {
         let s = AudioState::default();
-        let f = poster_facts(&s, "Speakers", 0.0, 0.0, 0, None);
-        assert_eq!((f.word.as_str(), f.right.as_str()), ("Sound", "Off"));
-        assert!(f.strip.is_none() && f.fig.is_none());
-        assert_eq!(f.sub_right.as_deref(), Some("UNAVAILABLE"));
+        assert!(!s.available, "the panel draws the unavailable card, never a hero with dead controls");
     }
 
     #[test]

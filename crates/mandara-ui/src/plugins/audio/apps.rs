@@ -388,6 +388,10 @@ pub(super) struct RowCx<'a> {
     /// stream's volume would not last: the player puts its own level back
     /// on the stream whenever playback starts or stops.
     pub player: Option<(&'a str, f32)>,
+    /// The group whose playing track the sound panel's hero pill
+    /// already states: its row omits the media sub-line, so the track
+    /// appears once.
+    pub hero_host: Option<&'a str>,
 }
 
 /// The player's own volume when `g` is the media player's app
@@ -563,7 +567,13 @@ fn output_button(g: &AppGroup, rc: &RowCx<'_>) -> Option<AnyElement> {
 /// What a row says under the name: the title (or "Paused"), plus the
 /// output when it isn't the default one.
 fn subtitle(g: &AppGroup, rc: &RowCx<'_>, cx: &App) -> SharedString {
-    let title: SharedString = if g.corked { t("Paused").into() } else { g.media.clone() };
+    let title: SharedString = if rc.hero_host.is_some_and(|k| k == g.key) {
+        SharedString::from("")
+    } else if g.corked {
+        t("Paused").into()
+    } else {
+        g.media.clone()
+    };
     let elsewhere = rc.default_sink.is_some_and(|d| d != g.sink);
     let Some(device) = rc.outputs.iter().find(|d| d.index == g.sink).filter(|_| elsewhere) else { return title };
     let cfg = crate::state::config(cx).read(cx).get();

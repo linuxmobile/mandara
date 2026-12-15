@@ -182,6 +182,10 @@ pub struct Look {
     /// The thick slider's design; `None` follows `style.slider_design`
     /// (Studio's previews draw each design whatever is set).
     pub design: Option<SliderDesign>,
+    /// Solid fill override, for a slider drawn on a primary-toned card
+    /// (a poster hero) where the primary fill would vanish into its
+    /// ground. `None` follows the palette roles as everywhere else.
+    pub fill: Option<mandara_theme::Color>,
 }
 
 thread_local! {
@@ -415,7 +419,10 @@ pub fn slider<R: IntoWrite>(id: ElementId, value: f32, size: Size, look: Look, p
     // into a lightening fill.
     let (from, to) = match (large, look.muted) {
         (_, true) => (palette.on_surface_variant.with_alpha(MUTED_FILL.0), palette.on_surface_variant.with_alpha(MUTED_FILL.1)),
-        (_, false) => (palette.primary, palette.primary),
+        (_, false) => match look.fill {
+            Some(fill) => (fill, fill),
+            None => (palette.primary, palette.primary),
+        },
     };
     let inactive = if large { crate::plugins::panel_fx::wash(crate::plugins::panel_fx::WASH_TRACK, palette) } else { palette.surface_container_high };
     let on_fill = if look.muted { palette.on_surface } else { palette.on_primary };
