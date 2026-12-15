@@ -2,7 +2,7 @@
 
 #[test]
 fn capture_keeps_its_public_boolean_signature() {
-    let _: fn(bool, &mut gpui::App) -> async_channel::Receiver<Result<String, String>> = mandara_ui::snip::capture_now;
+    let _: fn(bool, &mut gpui::App) -> async_channel::Receiver<Result<mandara_ui::snip::CaptureOutcome, String>> = mandara_ui::snip::capture_now;
 }
 
 #[test]

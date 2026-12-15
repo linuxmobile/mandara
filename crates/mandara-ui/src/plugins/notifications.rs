@@ -8,7 +8,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::hash::{Hash, Hasher};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -152,44 +152,16 @@ const POSTER_HOVER_LIFT: f32 = 0.04;
 /// The no-icon fallback badge's pastel turn: one kind, one pastel.
 const POSTER_BADGE_TURN: u32 = 0;
 
-// Poster centre panel (the curtain): the giant word, the newest-arrival
-// strip and separated pill rows, in the shipped posters' anatomy.
+// Poster centre curtain: the triage pill row and separated pill rows.
+// No giant word and no spotlight strip: the header sub-line carries the
+// totals once, the pills their slice counts, and each row its own facts.
 const CENTRE_GAP_PX: f32 = tokens::MD;
 const POSTER_HEADER_H_PX: f32 = 36.0;
 const POSTER_BANNER_H_PX: f32 = 60.0;
-const GIANT_EYEBROW_GAP_PX: f32 = tokens::SM;
-const GIANT_LEADING: f32 = 1.15;
-const GIANT_CHAR_W: f32 = 0.86;
-const GIANT_MIN_PX: f32 = 20.0;
-const GIANT_MAX_PX: f32 = 44.0;
-const EYEBROW_H_PX: f32 = 16.0;
-const SUBROW_GAP_PX: f32 = 6.0;
-const SUBROW_H_PX: f32 = 18.0;
-const STRIP_PAD_PX: f32 = 14.0;
-const STRIP_RADIUS_PX: f32 = 17.0;
-const STRIP_EYEBROW_H_PX: f32 = 16.0;
-/// The strip's big word by kind: a summary wraps, an until-time is a numeral.
-const STRIP_BIG_TEXT_PX: f32 = 27.0;
-const STRIP_BIG_TEXT_ROW_H_PX: f32 = 34.0;
-const STRIP_BIG_TIME_PX: f32 = 44.0;
-const STRIP_BIG_TIME_ROW_H_PX: f32 = 50.0;
-const STRIP_BIG_REASON_PX: f32 = 23.0;
-const STRIP_BIG_REASON_ROW_H_PX: f32 = 30.0;
-const STRIP_PILL_H_PX: f32 = 32.0;
-const STRIP_PILL_PAD_X_PX: f32 = 14.0;
-const STRIP_PILL_TEXT_PX: f32 = 12.5;
-const STRIP_PILL_CHAR_W: f32 = 0.55;
-const STRIP_BIG_CHAR_W: f32 = 0.72;
-const STRIP_SIDE_BIG_PX: f32 = 34.0;
-const STRIP_SIDE_SUB_PX: f32 = 9.5;
-const STRIP_SIDE_EST_W_PX: f32 = 96.0;
-const STRIP_TINT_ALPHA: f32 = 0.62;
-const STRIP_SUNNY_PX: f32 = 200.0;
-const STRIP_SUNNY_BLEED_PX: f32 = 46.0;
-const STRIP_SUNNY_ALPHA: f32 = 0.16;
-/// The bad strip's pill: dark coral fill, pale ink (the popup strip's pair).
-const STRIP_BAD_PILL_L: f32 = 0.3;
-const STRIP_BAD_PILL_INK_L: f32 = 0.92;
+const TRIAGE_PILL_H_PX: f32 = 34.0;
+const TRIAGE_PILL_TEXT_PX: f32 = 12.5;
+const TRIAGE_CHIP_H_PX: f32 = 18.0;
+const TRIAGE_CHIP_ALPHA: f32 = 0.18;
 /// Separated pill rows in the centre and the sidebar tab.
 const LIST_ROW_RADIUS_PX: f32 = 20.0;
 const LIST_ROW_PAD_Y_PX: f32 = 11.0;
@@ -198,25 +170,30 @@ const LIST_ROW_PAD_R_PX: f32 = 14.0;
 const LIST_ROW_PAD_L_PX: f32 = 10.0;
 const LIST_BADGE_PX: f32 = 38.0;
 const LIST_BADGE_SIDEBAR_PX: f32 = 34.0;
+/// An image notification's preview thumb, in place of the badge.
+const PREVIEW_PX: f32 = 64.0;
+const PREVIEW_SIDEBAR_PX: f32 = 52.0;
 const LIST_ACTION_H_PX: f32 = 30.0;
-const LIST_RIGHT_W_PX: f32 = 52.0;
-/// The right column's height: its ago line, the dot row and the dismiss
-/// button with their gaps — it, not the title stack, sets a short row.
-const LIST_RIGHT_H_PX: f32 = 14.0 + 6.0 + 7.0 + 6.0 + 26.0;
+const LIST_RIGHT_W_PX: f32 = 64.0;
+/// The right column's height: the age-and-dismiss row, its gap and the
+/// dot row — it, not the title stack, sets a short row.
+const LIST_RIGHT_H_PX: f32 = 26.0 + 6.0 + 7.0;
 const LIST_GROUP_HEAD_H_PX: f32 = 26.0;
 const LIST_GAP_PX: f32 = tokens::SM;
-const EMPTY_ROW_H_PX: f32 = 78.0;
 const FOOTER_PILL_H_PX: f32 = 38.0;
 const FOOTER_PILL_TEXT_PX: f32 = 13.0;
-/// The strip's retarget spring, and how far it travels while settling.
-const STRIP_ANIM: Duration = Duration::from_millis(420);
-const ANIM_OFFSET_PX: f32 = 6.0;
-const ANIM_MIN_OPACITY: f32 = 0.35;
+const FOOTER_ICON_PX: f32 = 14.0;
+/// The empty inbox's giant word, sized like the other posters' giants.
+const GIANT_CHAR_W: f32 = 0.86;
+const GIANT_MIN_PX: f32 = 20.0;
+const GIANT_MAX_PX: f32 = 44.0;
+const GIANT_LEADING: f32 = 1.15;
 const TICK_W_PX: f32 = 26.0;
 const TICK_H_PX: f32 = 5.0;
-const EMPTY_BADGE_PX: f32 = 46.0;
-const FOOTER_ICON_PX: f32 = 14.0;
-const STRIP_PILL_GAP_PX: f32 = tokens::SM;
+const SUBROW_GAP_PX: f32 = 6.0;
+const SUBROW_H_PX: f32 = 18.0;
+/// The newest image's strip: a full-width bite of the picture itself.
+const IMAGE_STRIP_H_PX: f32 = 150.0;
 
 // Card height estimate (sizes the panel before layout).
 const EST_TITLE_H: f32 = 20.0;
@@ -566,7 +543,7 @@ pub fn notification_card_styled(n: &Notification, palette: &MandaraPalette, styl
     if style.poster {
         return poster_card(n, palette, style);
     }
-    poster_list_card(n, palette, style, false)
+    poster_list_card(n, palette, style, false, false, false)
 }
 
 /// A bare filled shape painted into its box (the critical strip's flower).
@@ -907,15 +884,6 @@ fn poster_card(n: &Notification, palette: &MandaraPalette, style: &CardStyle) ->
         .into_any_element()
 }
 
-/// One shape per app kind for the list rows' fallback badges, rotated by
-/// the app's own turn below.
-const LIST_BADGE_FITS: [panel_fx::BadgeFit; 4] = [
-    panel_fx::BADGE_APP,
-    (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0),
-    (mandara_core::shape::Shape::Squircle, 0.55, 0.0),
-    (mandara_core::shape::Shape::Cookie { lobes: 12, depth: 0.3 }, 0.5, 0.0),
-];
-
 /// An app's stable badge turn: a small byte hash of its name, so the same
 /// app keeps the same pastel turn on every surface without stored state.
 fn app_turn(app: &str) -> u32 {
@@ -928,10 +896,11 @@ fn app_turn(app: &str) -> u32 {
 
 /// The list row's app seat: the real app icon when there is one (identity
 /// is never replaced by a random shape); a shell glyph on the app's own
-/// pastel shape badge when there is not.
-fn list_badge(n: &Notification, side: f32, palette: &MandaraPalette) -> AnyElement {
+/// pastel arch badge when there is not — the one fit measured for app
+/// glyphs, so the glyph sits centred in its dome.
+fn list_badge(n: &Notification, side: f32, palette: &MandaraPalette, force_glyph: bool) -> AnyElement {
     let path = n.icon.strip_prefix("file://").unwrap_or(&n.icon);
-    match resolve_icon(path, &n.app_name) {
+    match if force_glyph { None } else { resolve_icon(path, &n.app_name) } {
         Some(p) => img(thumbnail_source(p))
             .size(px(side))
             .flex_none()
@@ -940,18 +909,35 @@ fn list_badge(n: &Notification, side: f32, palette: &MandaraPalette) -> AnyEleme
             .into_any_element(),
         None => {
             let glyph = crate::icons::ICON_NAMES.iter().find(|name| **name == path).copied().unwrap_or("bell");
-            let turn = app_turn(&n.app_name);
-            let fit = LIST_BADGE_FITS[(turn / 40) as usize % LIST_BADGE_FITS.len()];
-            panel_fx::shape_badge(glyph, side, fit, turn, palette).into_any_element()
+            panel_fx::shape_badge(glyph, side, panel_fx::BADGE_APP, app_turn(&n.app_name), palette).into_any_element()
         }
     }
+}
+
+/// The row's leading seat: the notification's own image as a preview
+/// thumb when it carries one, else the app badge. The newest row swaps
+/// its thumb for the badge when the image strip above already shows
+/// the picture once.
+fn list_seat(n: &Notification, sidebar: bool, suppress_preview: bool, palette: &MandaraPalette) -> AnyElement {
+    if !suppress_preview && let Some(path) = preview_path(n) {
+        let side = if sidebar { PREVIEW_SIDEBAR_PX } else { PREVIEW_PX };
+        return img(thumbnail_source(Arc::from(path)))
+            .size(px(side))
+            .flex_none()
+            .rounded(px(crate::style::radius(side * 0.25)))
+            .object_fit(ObjectFit::Cover)
+            .into_any_element();
+    }
+    // Suppressed (the newest row under its image strip): force the glyph
+    // badge, or the badge would resolve the same file back in as an icon.
+    list_badge(n, if sidebar { LIST_BADGE_SIDEBAR_PX } else { LIST_BADGE_PX }, palette, suppress_preview)
 }
 
 /// One notification as a separated pill row in the centre (or, tighter, in
 /// the sidebar tab): the app's badge, one bold title line, the body, and
 /// the age, unread dot and dismiss in a right column. The first action is
 /// the row's one filled button (coral on a critical row).
-fn poster_list_card(n: &Notification, palette: &MandaraPalette, style: &CardStyle, sidebar: bool) -> AnyElement {
+fn poster_list_card(n: &Notification, palette: &MandaraPalette, style: &CardStyle, sidebar: bool, suppress_preview: bool, hide_ago: bool) -> AnyElement {
     let id = n.id;
     let critical = n.urgency == Urgency::Critical;
     let accent = readable(palette.primary, palette);
@@ -1004,7 +990,6 @@ fn poster_list_card(n: &Notification, palette: &MandaraPalette, style: &CardStyl
     let can_open = style.click_action && activation::available(n);
     let target = activation::Source::from(n);
     let show_body = !n.body.is_empty() && !style.hide_body;
-    let badge_side = if sidebar { LIST_BADGE_SIDEBAR_PX } else { LIST_BADGE_PX };
     let pad_y = if sidebar { LIST_ROW_PAD_Y_SIDEBAR_PX } else { LIST_ROW_PAD_Y_PX };
     div()
         .id(("notification", id))
@@ -1026,7 +1011,7 @@ fn poster_list_card(n: &Notification, palette: &MandaraPalette, style: &CardStyl
                 activation::open(target.clone(), cx);
             }
         })
-        .child(list_badge(n, badge_side, palette))
+        .child(list_seat(n, sidebar, suppress_preview, palette))
         .child(
             div()
                 .flex_1()
@@ -1084,17 +1069,40 @@ fn poster_list_card(n: &Notification, palette: &MandaraPalette, style: &CardStyl
                 .when_some(n.progress, |el, pct| {
                     let v = f32::from(pct) / PERCENT;
                     let design = crate::style::progress_design();
-                    if design != crate::components::ProgressDesign::Classic {
-                        return el.child(div().mt(px(TEXT_GAP_PX)).w_full().child(crate::components::progress::bar_flow(("notif-progress", n.id as usize), v, PROGRESS_H_PX, accent, accent, palette.on_surface.with_alpha(COUNT_FILL_ALPHA), design, true)));
-                    }
-                    el.child(
+                    let bar: AnyElement = if design != crate::components::ProgressDesign::Classic {
                         div()
-                            .mt(px(TEXT_GAP_PX))
+                            .child(crate::components::progress::bar_flow(("notif-progress", n.id as usize), v, PROGRESS_H_PX, accent, accent, palette.on_surface.with_alpha(COUNT_FILL_ALPHA), design, true))
+                            .into_any_element()
+                    } else {
+                        div()
                             .w_full()
                             .h(px(PROGRESS_H_PX))
                             .rounded_full()
                             .bg(palette.on_surface.with_alpha(COUNT_FILL_ALPHA).hsla())
-                            .child(div().h_full().w(gpui::relative(v)).rounded_full().bg(accent.hsla())),
+                            .child(div().h_full().w(gpui::relative(v)).rounded_full().bg(accent.hsla()))
+                            .into_any_element()
+                    };
+                    el.child(
+                        div()
+                            .mt(px(TEXT_GAP_PX))
+                            .flex()
+                            .flex_col()
+                            .gap(px(TEXT_GAP_PX))
+                            .child(
+                                div()
+                                    .flex()
+                                    .justify_end()
+                                    .child(
+                                        div()
+                                            .font_family(style.mono.clone())
+                                            .font_features(tabular_nums())
+                                            .text_size(px(text::LABEL))
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(accent.hsla())
+                                            .child(ltr_isolate(&format!("{pct}%"))),
+                                    ),
+                            )
+                            .child(div().w_full().child(bar)),
                     )
                 })
                 .when(has_actions, |el| {
@@ -1115,29 +1123,39 @@ fn poster_list_card(n: &Notification, palette: &MandaraPalette, style: &CardStyl
                 .gap(px(ACTION_GAP_PX))
                 .child(
                     div()
-                        .font_family(style.mono.clone())
-                        .font_features(tabular_nums())
-                        .text_size(px(text::CAPTION))
-                        .text_color(palette.on_surface_variant.hsla())
-                        .child(ltr_isolate(&ago(n.timestamp))),
+                        .row()
+                        .items_center()
+                        .gap(px(ACTION_GAP_PX))
+                        .when(!hide_ago, |el| {
+                            el.child(
+                                div()
+                                    .font_family(style.mono.clone())
+                                    .font_features(tabular_nums())
+                                    .text_size(px(text::CAPTION))
+                                    .text_color(palette.on_surface_variant.hsla())
+                                    .child(ltr_isolate(&ago(n.timestamp))),
+                            )
+                        })
+                        .child(icon_button(("dismiss", id), "close", DISMISS_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |_, cx| {
+                            cx.stop_propagation();
+                            send(cx, NotificationCommand::Dismiss(id));
+                        })),
                 )
                 .child(
                     div()
+                        .w_full()
                         .h(px(UNREAD_DOT_PX))
                         .flex()
+                        .justify_end()
                         .items_center()
                         .when(!n.read, |el| el.child(div().size(px(UNREAD_DOT_PX)).rounded_full().bg(accent.hsla()))),
-                )
-                .child(icon_button(("dismiss", id), "close", DISMISS_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |_, cx| {
-                    cx.stop_propagation();
-                    send(cx, NotificationCommand::Dismiss(id));
-                })),
+                ),
         )
         .into_any_element()
 }
 
 /// Rough rendered height of a poster list row (for sizing the panel).
-fn card_height(n: &Notification) -> f32 {
+fn card_height(n: &Notification, suppress_preview: bool) -> f32 {
     /// A body takes at least one and at most the compact clamp of lines.
     const BODY_LINES: (f32, f32) = (1.0, BODY_LINES_COMPACT as f32);
     let body = if n.body.is_empty() {
@@ -1150,10 +1168,11 @@ fn card_height(n: &Notification) -> f32 {
     } else {
         0.0
     };
-    let progress = if n.progress.is_some() { TEXT_GAP_PX + PROGRESS_H_PX } else { 0.0 };
-    // Vertical padding plus the taller of the title stack and the right
-    // column (age, dot, dismiss), which sets every short row's height.
+    let progress = if n.progress.is_some() { TEXT_GAP_PX + PROGRESS_H_PX + 14.0 } else { 0.0 };
+    // Vertical padding plus the taller of the title stack, the right
+    // column (age, dot, dismiss) and the leading seat.
     let main = EST_TITLE_H + body + progress + actions;
+    let main = main.max(if !suppress_preview && preview_path(n).is_some() { PREVIEW_PX } else { LIST_BADGE_PX });
     (LIST_ROW_PAD_Y_PX * 2.0 + main.max(LIST_RIGHT_H_PX)).max(EST_MIN_CARD_H)
 }
 
@@ -1231,242 +1250,181 @@ fn seat(icon_name: &'static str, side: f32, fill: mandara_theme::Color, ink: man
         .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
 }
 
-/// Which moment the strip carries: the newest arrival, the time quiet
-/// ends, or the reason quiet holds.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum StripKind {
-    Newest,
-    QuietUntil,
-    QuietReason,
+/// The centre's triage filter: which slice of the list is showing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum FilterKind {
+    #[default]
+    All,
+    Critical,
+    Reply,
+    Progress,
 }
 
-/// The strip's facts: one item (or the quiet state) spotlit, the side
-/// figure that belongs with it. Every fact here appears nowhere else in
-/// the panel; the hero row below repeats the item, as posters do.
-#[derive(Clone, Debug, PartialEq)]
-struct StripFacts {
-    kind: StripKind,
-    bad: bool,
-    eyebrow: String,
-    big: String,
-    pill: String,
-    side_label: String,
-    side_big: String,
-    side_sub: Option<String>,
-}
-
-/// The centre panel's chrome facts: the giant word, its sub-row and the
-/// strip, each fact in exactly one seat.
-#[derive(Clone, Debug, PartialEq)]
-struct PosterFacts {
-    giant_left: String,
-    giant_right: String,
-    giant_quiet: bool,
-    fig_apps: String,
-    subrow_sentence: String,
-    tick_coral: bool,
-    strip: Option<StripFacts>,
-}
-
-/// What the strip's dark pill offers on the newest arrival: a reply when
-/// one is possible, else its first action, its progress, else its app.
-fn newest_pill(n: &Notification) -> String {
-    if n.can_reply() {
-        return t("Reply available").to_string();
-    }
-    if let Some((_, label)) = n.actions.iter().find(|(k, _)| k != "default" && k != mandara_services::notifications::INLINE_REPLY) {
-        return label.clone();
-    }
-    if let Some(pct) = n.progress {
-        return format!("{pct}%");
-    }
-    if n.app_name.is_empty() {
-        t("System").to_string()
-    } else {
-        n.app_name.clone()
+impl FilterKind {
+    fn matches(self, n: &Notification) -> bool {
+        match self {
+            FilterKind::All => true,
+            FilterKind::Critical => n.urgency == Urgency::Critical,
+            FilterKind::Reply => n.can_reply(),
+            FilterKind::Progress => n.progress.is_some(),
+        }
     }
 }
 
-/// The strip retargets (and springs) when its subject changes: the newest
-/// arrival, or the quiet state it swaps to.
-fn strip_key(state: &NotificationsState) -> String {
-    format!(
-        "{}|{}|{}|{:?}",
-        state.items.first().map_or(0, |n| n.id),
-        if state.quiet() { "q" } else { "" },
-        state.dnd_until.unwrap_or(0),
-        state.auto_dnd.first()
-    )
+/// How many kept notifications each triage pill stands for. Each count
+/// lives only in its pill; the header sub-line carries the totals.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct TriageCounts {
+    critical: usize,
+    reply: usize,
+    progress: usize,
 }
 
-fn poster_facts(state: &NotificationsState) -> PosterFacts {
-    let total = state.items.len();
-    let unread = state.unread();
-    let mut apps: Vec<&str> = Vec::new();
+fn triage_counts(state: &NotificationsState) -> TriageCounts {
+    let mut counts = TriageCounts::default();
     for n in &state.items {
-        if !apps.contains(&n.app_name.as_str()) {
-            apps.push(&n.app_name);
+        counts.critical += usize::from(n.urgency == Urgency::Critical);
+        counts.reply += usize::from(n.can_reply());
+        counts.progress += usize::from(n.progress.is_some());
+    }
+    counts
+}
+
+impl TriageCounts {
+    fn any(self) -> bool {
+        self.critical > 0 || self.reply > 0 || self.progress > 0
+    }
+
+    fn of(self, kind: FilterKind) -> usize {
+        match kind {
+            FilterKind::All => 0,
+            FilterKind::Critical => self.critical,
+            FilterKind::Reply => self.reply,
+            FilterKind::Progress => self.progress,
         }
     }
-    // Kept criticals, not unread ones: opening the panel marks all read,
-    // so an unread figure here would always fall to zero under the reader.
-    let critical_kept = state.items.iter().filter(|n| n.urgency == Urgency::Critical).count();
-    let fig_apps = tf("{count} apps", &[("count", &format!("{:02}", apps.len()))]);
-    let newest = state.items.first();
-    let snippet = newest
-        .and_then(|n| n.body.lines().next())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string);
-    // An empty body leaves the unread count as the sub-row's only sentence.
-    let snippet_or_unread = snippet.clone().unwrap_or_else(|| tf("{n} unread", &[("n", &unread)]));
-    let kept_sub = tf("{count} kept", &[("count", &total)]);
+}
+
+/// The filter in effect: a slice whose count has fallen to zero (its
+/// pill is gone) falls back to showing everything.
+fn effective_filter(selected: FilterKind, counts: TriageCounts) -> FilterKind {
+    if counts.of(selected) > 0 { selected } else { FilterKind::All }
+}
+
+/// The file behind a notification's own image, when it carries one: a
+/// screenshot's saved path, or any tool's `image-path` hint. Theme and
+/// app icons are badges, not previews.
+fn preview_path(n: &Notification) -> Option<PathBuf> {
+    let spec = n.icon.strip_prefix("file://").unwrap_or(&n.icon);
+    if !spec.starts_with('/') {
+        return None;
+    }
+    let path = Path::new(spec);
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    if !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif" | "avif" | "bmp") {
+        return None;
+    }
+    path.exists().then(|| path.to_path_buf())
+}
+
+/// The panel header's supporting line: the quiet sentence while quiet,
+/// the sorting sentence while there is a list, and nothing when empty
+/// (the empty giant below says that once, on its own).
+fn header_sub(state: &NotificationsState) -> String {
     if state.quiet() {
-        if let Some(until) = state.dnd_until {
-            let time = Local.timestamp_opt(until, 0).single().map(|d| d.format("%H:%M").to_string()).unwrap_or_default();
-            let pill = state.auto_dnd.first().map(|r| auto_reason(*r)).unwrap_or_else(|| t("Do not disturb").to_string());
-            let strip = StripFacts {
-                kind: StripKind::QuietUntil,
-                bad: false,
-                eyebrow: t("Quiet until").to_string(),
-                big: time,
-                pill,
-                side_label: t("Critical").to_string(),
-                side_big: critical_kept.to_string(),
-                side_sub: Some(kept_sub),
-            };
-            return PosterFacts {
-                giant_left: t("Quiet").to_string(),
-                giant_right: t("on").to_string(),
-                giant_quiet: true,
-                fig_apps,
-                subrow_sentence: t("Do not disturb is on").to_string(),
-                tick_coral: critical_kept > 0,
-                strip: Some(strip),
-            };
-        }
-        let big = state.auto_dnd.first().map(|r| auto_reason(*r)).unwrap_or_else(|| t("Do not disturb").to_string());
-        let strip = StripFacts {
-            kind: StripKind::QuietReason,
-            bad: false,
-            eyebrow: t("Quiet now").to_string(),
-            big,
-            pill: t("Held silent").to_string(),
-            side_label: t("Critical").to_string(),
-            side_big: critical_kept.to_string(),
-            side_sub: Some(kept_sub),
-        };
-        let sentence = if newest.is_some() {
-            snippet_or_unread
-        } else {
-            t("Do not disturb is on").to_string()
-        };
-        return PosterFacts {
-            giant_left: t("Quiet").to_string(),
-            giant_right: t("on").to_string(),
-            giant_quiet: true,
-            fig_apps,
-            subrow_sentence: sentence,
-            tick_coral: critical_kept > 0,
-            strip: Some(strip),
-        };
-    }
-    let Some(n) = newest else {
-        return PosterFacts {
-            giant_left: t("All caught").to_string(),
-            giant_right: t("Done").to_string(),
-            giant_quiet: false,
-            fig_apps,
-            subrow_sentence: t("You're all caught up").to_string(),
-            tick_coral: false,
-            strip: None,
-        };
-    };
-    let app_display = if n.app_name.is_empty() {
-        t("System").to_string()
+        sidebar_subtitle(state).to_string()
+    } else if state.items.is_empty() {
+        String::new()
     } else {
-        n.app_name.clone()
-    };
-    let pill = newest_pill(n);
-    let side_sub = (pill != app_display).then_some(app_display);
-    let strip = StripFacts {
-        kind: StripKind::Newest,
-        bad: n.urgency == Urgency::Critical,
-        eyebrow: tf("Newest · {ago}", &[("ago", &ago(n.timestamp))]),
-        big: n.summary.clone(),
-        pill,
-        side_label: t("Critical").to_string(),
-        side_big: critical_kept.to_string(),
-        side_sub,
-    };
-    PosterFacts {
-        giant_left: t("Kept").to_string(),
-        giant_right: total.to_string(),
-        giant_quiet: false,
-        fig_apps,
-        subrow_sentence: snippet_or_unread,
-        tick_coral: critical_kept > 0,
-        strip: Some(strip),
+        t("Newest first, grouped by app").to_string()
     }
 }
 
-/// The pastel tick under the giant word.
-fn tick(color: mandara_theme::Color) -> Div {
-    div().w(px(TICK_W_PX)).h(px(TICK_H_PX)).flex_none().rounded_full().bg(color.hsla())
+/// The giant word's facts: a state word and the one figure that says
+/// something new — the attention count when anything needs you, the
+/// kept total when calm, quiet while do-not-disturb holds. Empty uses
+/// [`empty_giant`] instead.
+#[derive(Clone, Debug, PartialEq)]
+struct GiantFacts {
+    left: String,
+    right: String,
+    right_coral: bool,
+    right_quiet: bool,
+    subrow: Option<String>,
+    tick_coral: bool,
 }
 
-/// The eyebrow row over the giant word: its label at the left, the
-/// figure at the right.
-fn eyebrow_row(label: &str, fig: &str, mono: &SharedString, palette: &MandaraPalette) -> Div {
-    div()
-        .h(px(EYEBROW_H_PX))
-        .flex_none()
-        .row()
-        .items_center()
-        .justify_between()
-        .child(
-            div()
-                .font_family(mono.clone())
-                .text_size(px(text::CAPTION))
-                .font_weight(FontWeight::BOLD)
-                .text_color(palette.on_surface_variant.hsla())
-                .child(label.to_uppercase()),
-        )
-        .child(
-            div()
-                .flex_none()
-                .font_family(mono.clone())
-                .font_features(tabular_nums())
-                .text_size(px(text::CAPTION))
-                .font_weight(FontWeight::BOLD)
-                .text_color(palette.on_surface.hsla())
-                .child(ltr_isolate(&fig.to_uppercase())),
-        )
+/// Kept notifications needing a decision: critical, or offering a reply
+/// (an item that is both counts once).
+fn attention_count(state: &NotificationsState) -> usize {
+    state.items.iter().filter(|n| n.urgency == Urgency::Critical || n.can_reply()).count()
 }
 
-/// The giant word: the kept total (or the quiet / caught-up word) sized
-/// to the panel, with its sub-row. Returns the element and its height.
-fn giant_block(facts: &PosterFacts, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
-    let chars = facts.giant_left.chars().count() + facts.giant_right.chars().count() + 4;
+fn giant_facts(state: &NotificationsState) -> GiantFacts {
+    let attention = attention_count(state);
+    if state.quiet() {
+        return GiantFacts {
+            left: t("Quiet").to_string(),
+            right: t("on").to_string(),
+            right_coral: false,
+            right_quiet: true,
+            subrow: None,
+            tick_coral: attention > 0,
+        };
+    }
+    if attention > 0 {
+        let mut apps: Vec<&str> = Vec::new();
+        for n in &state.items {
+            if !apps.contains(&n.app_name.as_str()) {
+                apps.push(&n.app_name);
+            }
+        }
+        return GiantFacts {
+            left: t("Attention").to_string(),
+            right: attention.to_string(),
+            right_coral: true,
+            right_quiet: false,
+            subrow: Some(if apps.len() == 1 {
+                tf("{count} kept", &[("count", &state.items.len())])
+            } else {
+                tf("{total} kept · {apps} apps", &[("total", &state.items.len()), ("apps", &apps.len())])
+            }),
+            tick_coral: true,
+        };
+    }
+    GiantFacts {
+        left: t("Inbox").to_string(),
+        right: state.items.len().to_string(),
+        right_coral: false,
+        right_quiet: false,
+        subrow: state.items.first().map(|n| tf("Newest · {ago}", &[("ago", &ago(n.timestamp))])),
+        tick_coral: false,
+    }
+}
+
+/// The giant word (no arrow: the two words are the statement, the
+/// figure its weight), with its one-line sub-row when it has one.
+/// Returns the element and its exact height.
+fn giant_block(facts: &GiantFacts, palette: &MandaraPalette) -> (AnyElement, f32) {
+    let chars = facts.left.chars().count() + facts.right.chars().count() + 1;
     let inner_w = PANEL_W - PAD * 2.0;
     let size_px = (inner_w / (GIANT_CHAR_W * chars as f32)).clamp(GIANT_MIN_PX, GIANT_MAX_PX);
     let giant_h = size_px * GIANT_LEADING;
     let accent = readable(palette.primary, palette);
-    let tick_color = if facts.tick_coral {
+    let right_color = if facts.right_coral {
         readable(palette.urgent_coral, palette)
-    } else if facts.giant_quiet {
+    } else if facts.right_quiet {
         palette.on_surface_variant
     } else {
         accent
     };
-    let right_color = if facts.giant_quiet { palette.on_surface_variant } else { accent };
+    let tick_color = if facts.tick_coral { readable(palette.urgent_coral, palette) } else { accent };
+    let sub_h = facts.subrow.as_ref().map_or(0.0, |_| SUBROW_GAP_PX + SUBROW_H_PX);
     let el = div()
         .flex()
         .flex_col()
-        .child(eyebrow_row(t("Inbox"), &facts.fig_apps, mono, palette))
         .child(
             div()
-                .mt(px(GIANT_EYEBROW_GAP_PX))
                 .h(px(giant_h))
                 .flex_none()
                 .row()
@@ -1476,196 +1434,144 @@ fn giant_block(facts: &PosterFacts, palette: &MandaraPalette, mono: &SharedStrin
                 .text_size(px(size_px))
                 .line_height(px(giant_h))
                 .font_weight(FontWeight::BLACK)
-                .child(div().flex_none().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(facts.giant_left.clone()))
-                .child(div().flex_none().text_color(accent.hsla()).child("→"))
-                .child(div().flex_none().whitespace_nowrap().text_color(right_color.hsla()).child(ltr_isolate(&facts.giant_right))),
+                .child(div().flex_none().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(facts.left.clone()))
+                .child(div().flex_none().whitespace_nowrap().text_color(right_color.hsla()).child(ltr_isolate(&facts.right))),
+        )
+        .when_some(facts.subrow.clone(), |el, sentence| {
+            el.child(
+                div()
+                    .mt(px(SUBROW_GAP_PX))
+                    .h(px(SUBROW_H_PX))
+                    .flex_none()
+                    .row()
+                    .items_center()
+                    .gap(px(tokens::SM))
+                    .child(div().w(px(TICK_W_PX)).h(px(TICK_H_PX)).flex_none().rounded_full().bg(tick_color.hsla()))
+                    .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(sentence)),
+            )
+        });
+    (el.into_any_element(), giant_h + sub_h)
+}
+
+/// The newest notification's own image, full-width: the picture itself
+/// is the strip (its row below keeps the badge and the words, once).
+fn image_strip(path: &Path, palette: &MandaraPalette, mono: &SharedString) -> AnyElement {
+    div()
+        .relative()
+        .overflow_hidden()
+        .h(px(IMAGE_STRIP_H_PX))
+        .flex_none()
+        .rounded(px(crate::style::radius(tokens::LG)))
+        .bg(palette.surface_container_high.hsla())
+        .child(
+            img(thumbnail_source(Arc::from(path.to_path_buf())))
+                .absolute()
+                .inset_0()
+                .size_full()
+                .object_fit(ObjectFit::Cover),
         )
         .child(
             div()
-                .mt(px(SUBROW_GAP_PX))
-                .h(px(SUBROW_H_PX))
-                .flex_none()
-                .row()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .row()
-                        .items_center()
-                        .gap(px(tokens::SM))
-                        .child(tick(tick_color))
-                        .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(facts.subrow_sentence.clone())),
-                ),
-        );
-    let hgt = EYEBROW_H_PX + GIANT_EYEBROW_GAP_PX + giant_h + SUBROW_GAP_PX + SUBROW_H_PX;
-    (el.into_any_element(), hgt)
+                .absolute()
+                .left(px(tokens::MD))
+                .top(px(tokens::MD))
+                .rounded_full()
+                .bg(palette.surface_container_high.hsla())
+                .px(px(tokens::SM))
+                .py(px(tokens::XS))
+                .font_family(mono.clone())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.on_surface.hsla())
+                .child(t("Newest").to_uppercase()),
+        )
+        .into_any_element()
 }
 
-/// Cubic ease-out over `t` in 0..=1 (the strip's retarget spring).
-fn ease_out(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    1.0 - (1.0 - t).powi(3)
-}
-
-/// The strip's statement pill: contrasting fill, one line.
-fn strip_pill_centre(text: String, fill: mandara_theme::Color, ink: mandara_theme::Color) -> Div {
+/// One triage pill: filled primary while selected, tonal otherwise
+/// (coral ink on the critical pill), its count in a small chip.
+fn triage_pill(
+    id: &'static str,
+    label: String,
+    count: Option<usize>,
+    selected: bool,
+    critical: bool,
+    palette: &MandaraPalette,
+    on_click: impl Fn(&mut Window, &mut App) + 'static,
+) -> gpui::Stateful<Div> {
+    let fill = if selected { palette.primary } else { palette.surface_container_high };
+    let ink = if selected {
+        palette.on_primary
+    } else if critical {
+        readable(palette.urgent_coral, palette)
+    } else {
+        palette.on_surface_variant
+    };
+    let hover_fill = fill.lighten(POSTER_HOVER_LIFT);
     div()
-        .h(px(STRIP_PILL_H_PX))
+        .id(id)
+        .h(px(TRIAGE_PILL_H_PX))
+        .px(px(tokens::LG))
         .flex_none()
         .rounded_full()
         .bg(fill.hsla())
-        .px(px(STRIP_PILL_PAD_X_PX))
-        .flex()
+        .hover(move |s| s.bg(hover_fill.hsla()))
+        .active(|s| s.rounded(px(crate::style::radius(tokens::MD))))
+        .row()
         .items_center()
-        .child(
-            div()
-                .min_w(px(0.0))
-                .truncate()
-                .text_size(px(STRIP_PILL_TEXT_PX))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(ink.hsla())
-                .child(text),
-        )
-}
-
-/// The primary strip: the newest arrival (or the quiet state) spotlit,
-/// its offer in the dark pill, the unread count at the right, over the
-/// primary fill (coral pastel when the newest is critical) with the
-/// sunny shape bleeding off the top-right corner clear of the figure.
-/// Returns the element and its estimated height; a long big word drops
-/// the pill under it at full width instead of squeezing either.
-fn strip_el(facts: &StripFacts, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
-    let hue = palette.urgent_coral.hue();
-    let (fill, ink, pill_fill, pill_ink) = if facts.bad {
-        (
-            mandara_theme::Color::oklch(POSTER_STRIP_FILL_L, POSTER_STRIP_CHROMA, hue),
-            mandara_theme::Color::oklch(POSTER_STRIP_INK_L, 0.05, hue),
-            mandara_theme::Color::oklch(STRIP_BAD_PILL_L, POSTER_STRIP_CHROMA, hue),
-            mandara_theme::Color::oklch(STRIP_BAD_PILL_INK_L, 0.04, hue),
-        )
-    } else {
-        (palette.primary, palette.on_primary, palette.on_primary, palette.primary)
-    };
-    let tint = ink.with_alpha(STRIP_TINT_ALPHA);
-    let (big_px, row_h, nowrap) = match facts.kind {
-        StripKind::QuietUntil => (STRIP_BIG_TIME_PX, STRIP_BIG_TIME_ROW_H_PX, true),
-        StripKind::QuietReason => (STRIP_BIG_REASON_PX, STRIP_BIG_REASON_ROW_H_PX, false),
-        StripKind::Newest => (STRIP_BIG_TEXT_PX, STRIP_BIG_TEXT_ROW_H_PX, false),
-    };
-    let inner_w = PANEL_W - PAD * 2.0 - STRIP_PAD_PX * 2.0 - STRIP_SIDE_EST_W_PX - tokens::MD;
-    let big_w = facts.big.chars().count() as f32 * big_px * STRIP_BIG_CHAR_W;
-    let pill_w = facts.pill.chars().count() as f32 * STRIP_PILL_TEXT_PX * STRIP_PILL_CHAR_W + STRIP_PILL_PAD_X_PX * 2.0;
-    let beside = big_w + pill_w + tokens::MD <= inner_w;
-    let avail = if beside { inner_w - pill_w - tokens::MD } else { inner_w }.max(1.0);
-    let lines = if nowrap { 1.0 } else { (big_w / avail).ceil().clamp(1.0, 3.0) };
-    let main_h = STRIP_EYEBROW_H_PX + tokens::XS + lines * row_h + if beside { 0.0 } else { STRIP_PILL_GAP_PX + STRIP_PILL_H_PX };
-    let side_h = STRIP_EYEBROW_H_PX + tokens::XS + STRIP_SIDE_BIG_PX + facts.side_sub.as_ref().map_or(0.0, |_| tokens::XS + STRIP_SIDE_SUB_PX);
-    let est_h = STRIP_PAD_PX * 2.0 + main_h.max(side_h);
-    let make_pill = || strip_pill_centre(facts.pill.clone(), pill_fill, pill_ink);
-    let big_el = div()
-        .font_family(UNBOUNDED)
-        .text_size(px(big_px))
-        .line_height(px(row_h))
-        .font_weight(FontWeight::BLACK)
+        .justify_center()
+        .gap(px(tokens::SM))
+        .cursor_pointer()
+        .text_size(px(TRIAGE_PILL_TEXT_PX))
+        .font_weight(FontWeight::SEMIBOLD)
         .text_color(ink.hsla())
-        .when(nowrap, |el| el.flex_none().whitespace_nowrap().font_features(tabular_nums()).child(ltr_isolate(&facts.big)))
-        .when(!nowrap, |el| el.flex_1().min_w(px(0.0)).child(facts.big.clone()));
-    let mut main_children: Vec<AnyElement> = vec![
-        div()
-            .h(px(STRIP_EYEBROW_H_PX))
-            .flex_none()
-            .font_family(mono.clone())
-            .text_size(px(text::CAPTION))
-            .font_weight(FontWeight::BOLD)
-            .text_color(tint.hsla())
-            .whitespace_nowrap()
-            .truncate()
-            .child(facts.eyebrow.to_uppercase())
-            .into_any_element(),
-        div()
-            .mt(px(tokens::XS))
-            .flex_none()
-            .row()
-            .items_center()
-            .gap(px(tokens::MD))
-            .child(big_el)
-            .when(beside, |el| el.child(make_pill()))
-            .into_any_element(),
-    ];
-    if !beside {
-        main_children.push(
-            div()
-                .mt(px(STRIP_PILL_GAP_PX))
-                .h(px(STRIP_PILL_H_PX))
-                .flex_none()
-                .row()
-                .items_center()
-                .child(div().flex_1().min_w(px(0.0)).flex().child(make_pill()))
-                .into_any_element(),
-        );
-    }
-    let main = div().flex_1().min_w(px(0.0)).flex().flex_col().children(main_children);
-    let side = div()
-        .flex_none()
-        .flex()
-        .flex_col()
-        .items_end()
-        .child(
-            div()
-                .h(px(STRIP_EYEBROW_H_PX))
-                .flex_none()
-                .font_family(mono.clone())
-                .text_size(px(STRIP_SIDE_SUB_PX))
-                .font_weight(FontWeight::BOLD)
-                .text_color(tint.hsla())
-                .whitespace_nowrap()
-                .child(facts.side_label.to_uppercase()),
-        )
-        .child(
-            div()
-                .mt(px(tokens::XS))
-                .flex_none()
-                .font_family(UNBOUNDED)
-                .text_size(px(STRIP_SIDE_BIG_PX))
-                .line_height(px(STRIP_SIDE_BIG_PX))
-                .font_weight(FontWeight::BLACK)
-                .text_color(ink.hsla())
-                .child(ltr_isolate(&facts.side_big)),
-        )
-        .when_some(facts.side_sub.clone(), |el, sub| {
+        .child(label)
+        .when_some(count, |el, n| {
             el.child(
                 div()
-                    .mt(px(tokens::XS))
-                    .flex_none()
-                    .font_family(mono.clone())
-                    .text_size(px(STRIP_SIDE_SUB_PX))
+                    .h(px(TRIAGE_CHIP_H_PX))
+                    .px(px(tokens::SM))
+                    .rounded_full()
+                    .bg(ink.with_alpha(TRIAGE_CHIP_ALPHA).hsla())
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .font_features(tabular_nums())
+                    .text_size(px(text::CAPTION))
                     .font_weight(FontWeight::BOLD)
-                    .text_color(tint.hsla())
-                    .whitespace_nowrap()
-                    .child(sub.to_uppercase()),
+                    .child(ltr_isolate(&n.to_string())),
             )
-        });
-    let el = div()
-        .relative()
-        .overflow_hidden()
-        .flex_none()
-        .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
-        .bg(fill.hsla())
-        .child(
-            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
-                .absolute()
-                .right(px(-STRIP_SUNNY_BLEED_PX))
-                .top(px(-STRIP_SUNNY_BLEED_PX)),
-        )
-        .child(div().relative().p(px(STRIP_PAD_PX)).row().items_start().gap(px(tokens::MD)).child(main).child(side));
-    (el.into_any_element(), est_h)
+        })
+        .on_click(move |_, window, cx| on_click(window, cx))
+}
+
+/// The triage pill row: All always; each slice with anything in it
+/// carries its count. Clicking sets the shared filter cell.
+fn triage_pills(counts: TriageCounts, effective: FilterKind, palette: &MandaraPalette, cell: &Rc<Cell<FilterKind>>) -> AnyElement {
+    let mut row = div().flex().flex_wrap().gap(px(tokens::SM));
+    let pill = |id: &'static str, label: String, count: Option<usize>, kind: FilterKind, critical: bool, row: Div| {
+        let cell = cell.clone();
+        row.child(triage_pill(id, label, count, effective == kind, critical, palette, move |window, _| {
+            cell.set(kind);
+            window.refresh();
+        }))
+    };
+    row = pill("notif-filter-all", t("All").to_string(), None, FilterKind::All, false, row);
+    if counts.critical > 0 {
+        row = pill("notif-filter-critical", t("Critical").to_string(), Some(counts.critical), FilterKind::Critical, true, row);
+    }
+    if counts.reply > 0 {
+        row = pill("notif-filter-reply", t("Replies").to_string(), Some(counts.reply), FilterKind::Reply, false, row);
+    }
+    if counts.progress > 0 {
+        row = pill("notif-filter-progress", t("In progress").to_string(), Some(counts.progress), FilterKind::Progress, false, row);
+    }
+    row.into_any_element()
 }
 
 /// The poster panel's header: the arch bell badge (the moon, muted, while
-/// quiet), the mono eyebrow and the one sorting sub-line.
-fn poster_header(quiet: bool, palette: &MandaraPalette, mono: &SharedString) -> Div {
+/// quiet), the mono eyebrow and the one supporting sub-line.
+fn poster_header(quiet: bool, sub: String, palette: &MandaraPalette, mono: &SharedString) -> Div {
     let badge: AnyElement = if quiet {
         div()
             .size(px(POSTER_HEADER_H_PX))
@@ -1706,7 +1612,7 @@ fn poster_header(quiet: bool, palette: &MandaraPalette, mono: &SharedString) -> 
                         .text_size(px(text::BODY_S))
                         .text_color(palette.on_surface_variant.hsla())
                         .truncate()
-                        .child(t("Newest first, grouped by app")),
+                        .child(sub),
                 ),
         )
 }
@@ -1715,7 +1621,7 @@ fn poster_header(quiet: bool, palette: &MandaraPalette, mono: &SharedString) -> 
 /// as a pill in the poster panel and the older block in the sidebar.
 fn daemon_banner(palette: &MandaraPalette, poster: bool, radius: f32) -> (AnyElement, f32) {
     let (hgt, rad, pad_x, pad_y) = if poster {
-        (POSTER_BANNER_H_PX, tokens::LG, STRIP_PAD_PX, tokens::MD)
+        (POSTER_BANNER_H_PX, tokens::LG, tokens::LG, tokens::MD)
     } else {
         (BANNER_H, radius, BANNER_PAD_X_PX, BANNER_PAD_Y_PX)
     };
@@ -1751,7 +1657,8 @@ fn daemon_banner(palette: &MandaraPalette, poster: bool, radius: f32) -> (AnyEle
 }
 
 /// The sidebar card's supporting line: the quiet sentence while quiet,
-/// else the unread or total count, as the centre has always said it.
+/// else the unread or total count; nothing when empty, where the
+/// card's own empty state below says it once.
 fn sidebar_subtitle(state: &NotificationsState) -> SharedString {
     if state.dnd && let Some(until) = state.dnd_until {
         tf("Do not disturb until {time}", &[("time", &Local.timestamp_opt(until, 0).single().map(|d| d.format("%H:%M").to_string()).unwrap_or_default())]).into()
@@ -1760,7 +1667,7 @@ fn sidebar_subtitle(state: &NotificationsState) -> SharedString {
     } else if let Some(reason) = state.auto_dnd.first() {
         auto_reason(*reason).into()
     } else if state.items.is_empty() {
-        t("You're all caught up").into()
+        String::new().into()
     } else if state.unread() > 0 {
         tf("{n} unread", &[("n", &state.unread())]).into()
     } else {
@@ -1768,29 +1675,31 @@ fn sidebar_subtitle(state: &NotificationsState) -> SharedString {
     }
 }
 
-/// The panel's empty row: the bell badge with the nothing-new pair of
-/// lines, in one separated pill.
-fn empty_row(palette: &MandaraPalette) -> AnyElement {
-    div()
+/// The empty inbox's giant word, sized to the panel like the other
+/// posters' giants: the caught-up state said once, as the panel's one
+/// expressive moment, with nothing under it repeating it. Returns the
+/// element and its exact height.
+fn empty_giant(palette: &MandaraPalette) -> (AnyElement, f32) {
+    let left = t("Inbox");
+    let right = t("zero");
+    let chars = left.chars().count() + right.chars().count() + 1;
+    let inner_w = PANEL_W - PAD * 2.0;
+    let size_px = (inner_w / (GIANT_CHAR_W * chars as f32)).clamp(GIANT_MIN_PX, GIANT_MAX_PX);
+    let h = size_px * GIANT_LEADING;
+    let accent = readable(palette.primary, palette);
+    let el = div()
+        .h(px(h))
         .flex_none()
-        .rounded(px(crate::style::radius(LIST_ROW_RADIUS_PX)))
-        .bg(palette.surface_container_low.hsla())
-        .px(px(STRIP_PAD_PX))
-        .py(px(tokens::MD))
         .row()
         .items_center()
-        .gap(px(tokens::MD))
-        .child(panel_fx::shape_badge("bell", EMPTY_BADGE_PX, panel_fx::BADGE_APP, POSTER_BADGE_TURN, palette))
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .child(div().font_weight(FontWeight::BOLD).text_size(px(POSTER_TITLE_PX)).text_color(palette.on_surface.hsla()).child(t("Nothing new")))
-                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(t("Notifications from your apps land here"))),
-        )
-        .into_any_element()
+        .gap(px(tokens::SM))
+        .font_family(UNBOUNDED)
+        .text_size(px(size_px))
+        .line_height(px(h))
+        .font_weight(FontWeight::BLACK)
+        .child(div().flex_none().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(left))
+        .child(div().flex_none().whitespace_nowrap().text_color(accent.hsla()).child(ltr_isolate(right)));
+    (el.into_any_element(), h)
 }
 
 /// A footer pill button, flex-centred: filled primary while its state
@@ -1903,42 +1812,45 @@ fn panel_header(quiet: bool, subtitle: SharedString, palette: &MandaraPalette, c
 }
 
 /// The grouped list used by the panel and the sidebar card, showing at
-/// most `limit` cards. The panel is the poster (header, giant, strip,
-/// grouped pill rows); the sidebar keeps its compact header and takes
-/// the same rows tighter. Returns the element, its estimated height
-/// and whether more cards exist past the limit.
-fn center(state: &NotificationsState, palette: &MandaraPalette, mono: &SharedString, p: Option<&PanelCx>, radius: f32, limit: usize, swipe: Option<&swipe::Frame>, strip_progress: f32) -> (AnyElement, f32, bool) {
+/// most `limit` cards in the selected triage slice. The panel's giant
+/// carries the one figure that matters now, the pills their slice
+/// counts, a newest image its strip, and each row its own facts; the
+/// sidebar keeps its compact header and takes the same pills and rows
+/// tighter. Returns the element, its estimated height and whether
+/// more cards exist past the limit.
+fn center(state: &NotificationsState, palette: &MandaraPalette, mono: &SharedString, p: Option<&PanelCx>, radius: f32, limit: usize, swipe: Option<&swipe::Frame>, filter_cell: &Rc<Cell<FilterKind>>) -> (AnyElement, f32, bool) {
     let is_panel = p.is_some();
     let mut style = CardStyle::list(&mandara_config::alerts::NotificationsConfig::default());
     style.mono = mono.clone();
+    let counts = triage_counts(state);
+    let effective = effective_filter(filter_cell.get(), counts);
     let mut col = div().flex().flex_col().gap(px(CENTRE_GAP_PX));
     let mut h = 0.0_f32;
     let mut idx = 0_usize;
     if is_panel {
-        let facts = poster_facts(state);
-        col = add_block(col, &mut h, poster_header(state.quiet(), palette, mono).into_any_element(), POSTER_HEADER_H_PX, p, idx);
+        col = add_block(col, &mut h, poster_header(state.quiet(), header_sub(state), palette, mono).into_any_element(), POSTER_HEADER_H_PX, p, idx);
         idx += 1;
         if !state.active {
             let (banner, bh) = daemon_banner(palette, true, radius);
             col = add_block(col, &mut h, banner, bh, p, idx);
             idx += 1;
         }
-        let (giant_el, giant_h) = giant_block(&facts, palette, mono);
+        if state.items.is_empty() {
+            let (giant_el, giant_h) = empty_giant(palette);
+            col = add_block(col, &mut h, giant_el, giant_h, p, idx);
+            return (col.into_any_element(), h, false);
+        }
+        let facts = giant_facts(state);
+        let (giant_el, giant_h) = giant_block(&facts, palette);
         col = add_block(col, &mut h, giant_el, giant_h, p, idx);
         idx += 1;
-        if let Some(strip) = &facts.strip {
-            let (strip_el, strip_h) = strip_el(strip, palette, mono);
-            let strip_el = if strip_progress < 1.0 {
-                div().relative().top(px((1.0 - strip_progress) * ANIM_OFFSET_PX)).opacity(ANIM_MIN_OPACITY + (1.0 - ANIM_MIN_OPACITY) * strip_progress).child(strip_el).into_any_element()
-            } else {
-                strip_el
-            };
-            col = add_block(col, &mut h, strip_el, strip_h, p, idx);
+        if counts.any() {
+            col = add_block(col, &mut h, triage_pills(counts, effective, palette, filter_cell), TRIAGE_PILL_H_PX, p, idx);
             idx += 1;
         }
-        if state.items.is_empty() {
-            col = add_block(col, &mut h, empty_row(palette), EMPTY_ROW_H_PX, p, idx);
-            return (col.into_any_element(), h, false);
+        if let Some(path) = state.items.first().and_then(preview_path) {
+            col = add_block(col, &mut h, image_strip(&path, palette, mono), IMAGE_STRIP_H_PX, p, idx);
+            idx += 1;
         }
     } else {
         let dnd = state.dnd;
@@ -1961,19 +1873,30 @@ fn center(state: &NotificationsState, palette: &MandaraPalette, mono: &SharedStr
             col = add_block(col, &mut h, banner, bh, p, idx);
             idx += 1;
         }
+        if counts.any() {
+            col = add_block(col, &mut h, triage_pills(counts, effective, palette, filter_cell), TRIAGE_PILL_H_PX, p, idx);
+            idx += 1;
+        }
         if state.items.is_empty() {
             col = add_block(col, &mut h, empty_state("bell", t("Nothing new"), t("Notifications from your apps land here"), EMPTY_H, palette).into_any_element(), EMPTY_H, p, idx);
             return (col.into_any_element(), h, false);
         }
     }
-    // Group by app, preserving newest-first order of first appearance.
+    // Group the filtered slice by app, preserving newest-first order of
+    // first appearance within the slice.
     let mut groups: Vec<(&str, Vec<&Notification>)> = Vec::new();
-    for n in &state.items {
+    for n in state.items.iter().filter(|n| effective.matches(n)) {
         match groups.iter_mut().find(|(app, _)| *app == n.app_name) {
             Some((_, list)) => list.push(n),
             None => groups.push((&n.app_name, vec![n])),
         }
     }
+    // The newest row defers to the hero above it: its image already
+    // fills the strip, and in the calm state its age already sits in
+    // the giant's sub-row — each said once, in the hero's seat.
+    let newest_id = state.items.first().map(|n| n.id);
+    let strip_newest = if is_panel { state.items.first().filter(|n| preview_path(n).is_some()).map(|n| n.id) } else { None };
+    let calm_age_in_subrow = is_panel && !state.quiet() && attention_count(state) == 0;
     let mut budget = limit;
     let mut hidden = false;
     for (gi, (app, list)) in groups.into_iter().enumerate() {
@@ -1984,12 +1907,12 @@ fn center(state: &NotificationsState, palette: &MandaraPalette, mono: &SharedStr
         }
         budget -= take;
         let shown = &list[..take];
-        let rows_h: f32 = shown.iter().map(|n| card_height(n)).sum();
+        let rows_h: f32 = shown.iter().map(|n| card_height(n, Some(n.id) == strip_newest)).sum();
         let gaps_h = LIST_GAP_PX * (shown.len().saturating_sub(1) as f32);
         let group_h = LIST_GROUP_HEAD_H_PX + LIST_GAP_PX + rows_h + gaps_h;
         let mut group = div().flex().flex_col().gap(px(LIST_GAP_PX)).child(group_eyebrow(gi, app, list.len(), palette, mono));
         for n in shown {
-            let card = poster_list_card(n, palette, &style, !is_panel);
+            let card = poster_list_card(n, palette, &style, !is_panel, Some(n.id) == strip_newest, calm_age_in_subrow && Some(n.id) == newest_id);
             group = group.child(match swipe {
                 Some(swipe) => swipe.card(n.id, card),
                 None => card,
@@ -2177,10 +2100,9 @@ pub fn register(r: &mut PluginRegistry) {
         let marked = Rc::new(Cell::new(false));
         // Cards shown in the panel; panel-only state, reset on close.
         let page = Rc::new(Cell::new(PAGE_SIZE));
-        // The strip's subject springs once when it changes (a new arrival,
-        // or quiet starting and ending), panel-only state.
-        let strip_anim: Rc<RefCell<Option<(String, Instant)>>> = Rc::new(RefCell::new(None));
-        let sa = strip_anim.clone();
+        // The triage filter in effect; panel-only state, reset on close.
+        let filter = Rc::new(Cell::new(FilterKind::All));
+        let fc = filter.clone();
         // The history's overlay scroll bar (per panel instance).
         let (scroll, scroll_bar) = (gpui::ScrollHandle::new(), crate::scrollbar::ScrollbarState::new());
         let swipe = swipe::Controller::new(cx);
@@ -2197,6 +2119,7 @@ pub fn register(r: &mut PluginRegistry) {
                 } else if p.progress() < CLOSED_PROGRESS {
                     marked.set(false);
                     page.set(PAGE_SIZE);
+                    fc.set(FilterKind::All);
                 }
                 let hub = hub(cx);
                 if p.progress() > 0.0
@@ -2213,35 +2136,8 @@ pub fn register(r: &mut PluginRegistry) {
                 let alive = swipe.read(cx).id().is_none_or(|id| hub.read(cx).notifications.items.iter().any(|n| n.id == id));
                 let frame = swipe::Controller::frame(&swipe, alive, window, cx);
                 let mono = crate::fonts::fonts(cx).mono;
-                let reduced = cx.reduce_motion() || crate::state::config(cx).read(cx).get().motion.reduced(mandara_core::spring::system_reduced_motion());
-                let key = strip_key(&hub.read(cx).notifications);
-                let changed = {
-                    let mut a = sa.borrow_mut();
-                    if a.as_ref().map(|(k, _)| k.as_str()) != Some(key.as_str()) {
-                        *a = Some((key, Instant::now()));
-                        true
-                    } else {
-                        false
-                    }
-                };
-                if changed && !reduced {
-                    let view = window.current_view();
-                    cx.spawn(async move |cx| {
-                        cx.background_executor().timer(STRIP_ANIM).await;
-                        cx.update(|cx| cx.notify(view));
-                    })
-                    .detach();
-                }
-                let strip_progress = if reduced {
-                    1.0
-                } else {
-                    match &*sa.borrow() {
-                        Some((_, t)) => ease_out(t.elapsed().as_secs_f32() / STRIP_ANIM.as_secs_f32()),
-                        None => 1.0,
-                    }
-                };
                 // Borrow this frame's history instead of cloning it.
-                let (body, h, more) = center(&hub.read(cx).notifications, palette, &mono, Some(&p), r, page.get(), Some(&frame), strip_progress);
+                let (body, h, more) = center(&hub.read(cx).notifications, palette, &mono, Some(&p), r, page.get(), Some(&frame), &fc);
                 let h = if more { h + MORE_H } else { h } + CENTRE_GAP_PX + FOOTER_PILL_H_PX + if composer.is_some() { REPLY_H + tokens::MD } else { 0.0 };
                 sc.set(size(px(PANEL_W), px((PAD * 2.0 + h).min(MAX_PANEL_H))));
                 let list = div()
@@ -2269,6 +2165,9 @@ pub fn register(r: &mut PluginRegistry) {
         );
         let swipe = swipe::Controller::new(cx);
         let observed = swipe.clone();
+        // The sidebar tab's own triage filter (same pills, tighter).
+        let side_filter = Rc::new(Cell::new(FilterKind::All));
+        let sfc = side_filter.clone();
         let sidebar = domain_view_observing(Domains::NOTIFICATIONS,
             None,
             move |cx| Some(cx.observe(&observed, |_, _, cx| cx.notify())),
@@ -2282,7 +2181,7 @@ pub fn register(r: &mut PluginRegistry) {
                 let frame = swipe::Controller::frame(&swipe, alive, window, cx);
                 let mono = crate::fonts::fonts(cx).mono;
                 card(palette).relative()
-                    .child(center(&hub.read(cx).notifications, palette, &mono, None, SIDEBAR_RADIUS_PX, SIDEBAR_LIMIT, Some(&frame), 1.0).0)
+                    .child(center(&hub.read(cx).notifications, palette, &mono, None, SIDEBAR_RADIUS_PX, SIDEBAR_LIMIT, Some(&frame), &sfc).0)
                     .children(frame.listeners()).into_any_element()
             },
             window,
@@ -2506,94 +2405,96 @@ mod tests {
     }
 
     #[test]
-    fn busy_facts_give_each_fact_one_seat() {
-        let mut newest = note(2, "Mail", "Flight delayed", "Gate changed to B12.\nBoarding soon.", Urgency::Critical, false);
-        newest.actions.push((mandara_services::notifications::INLINE_REPLY.to_string(), "Reply".into()));
+    fn counts_match_their_slices_and_filter_falls_back_when_empty() {
+        let mut critical = note(3, "Mail", "Flight delayed", "", Urgency::Critical, false);
+        critical.actions.push((mandara_services::notifications::INLINE_REPLY.to_string(), "Reply".into()));
+        let mut uploading = note(2, "Files", "Uploading", "", Urgency::Normal, false);
+        uploading.progress = Some(40);
         let state = NotificationsState {
-            items: vec![newest, note(1, "Calendar", "Review moved", "Room 4.", Urgency::Normal, true)],
+            items: vec![critical.clone(), uploading.clone(), note(1, "Mail", "Price drop", "", Urgency::Normal, true)],
             active: true,
             ..Default::default()
         };
-        let f = poster_facts(&state);
-        assert_eq!((f.giant_left.as_str(), f.giant_right.as_str()), ("Kept", "2"));
-        assert_eq!(f.fig_apps, "02 apps");
-        assert_eq!(f.subrow_sentence, "Gate changed to B12.");
-        assert!(f.tick_coral, "a kept critical turns the tick coral");
-        let strip = f.strip.expect("busy has a strip");
-        assert_eq!(strip.kind, StripKind::Newest);
-        assert!(strip.bad, "a critical newest arrival wears the coral strip");
-        assert_eq!(strip.eyebrow, "Newest · now");
-        assert_eq!(strip.big, "Flight delayed");
-        assert_eq!(strip.pill, "Reply available");
-        assert_eq!(strip.side_label, "Critical");
-        assert_eq!(strip.side_big, "1", "one kept critical (unread would clear on open)");
-        assert_eq!(strip.side_sub.as_deref(), Some("Mail"));
+        let counts = triage_counts(&state);
+        assert_eq!(counts, TriageCounts { critical: 1, reply: 1, progress: 1 });
+        assert!(counts.any());
+        assert!(FilterKind::Critical.matches(&critical));
+        assert!(FilterKind::Reply.matches(&critical));
+        assert!(FilterKind::Progress.matches(&uploading));
+        assert!(!FilterKind::Critical.matches(&uploading));
+        assert_eq!(effective_filter(FilterKind::Reply, counts), FilterKind::Reply);
+        assert_eq!(effective_filter(FilterKind::Critical, TriageCounts::default()), FilterKind::All, "an emptied slice shows everything again");
+        assert!(!TriageCounts::default().any());
     }
 
     #[test]
-    fn dnd_until_facts_carry_the_time_only_in_the_strip() {
+    fn header_sub_carries_each_fact_once() {
+        let busy = NotificationsState {
+            items: vec![
+                note(2, "Mail", "One", "", Urgency::Normal, false),
+                note(1, "Calendar", "Two", "", Urgency::Normal, true),
+            ],
+            active: true,
+            ..Default::default()
+        };
+        assert_eq!(header_sub(&busy), "Newest first, grouped by app", "totals are trivia the pills and rows make unnecessary");
+        let empty = NotificationsState { active: true, ..Default::default() };
+        assert_eq!(header_sub(&empty), "", "the empty giant below says it once");
+        assert_eq!(sidebar_subtitle(&empty), "", "the sidebar's empty state says it once too");
         let until = Local::now().timestamp() + 3600;
-        let state = NotificationsState {
-            items: vec![note(1, "Mail", "Flight delayed", "Gate B12.", Urgency::Normal, false)],
+        let quiet = NotificationsState {
+            items: vec![note(1, "Mail", "One", "", Urgency::Normal, false)],
             active: true,
             dnd: true,
             dnd_until: Some(until),
-            auto_dnd: vec![AutoDnd::QuietHours],
             ..Default::default()
         };
-        let f = poster_facts(&state);
-        assert_eq!((f.giant_left.as_str(), f.giant_right.as_str()), ("Quiet", "on"));
-        assert_eq!(f.subrow_sentence, "Do not disturb is on", "no time repeated beside the strip");
-        assert!(!f.tick_coral);
-        let strip = f.strip.expect("quiet has a strip");
-        assert_eq!(strip.kind, StripKind::QuietUntil);
         let expect_time = Local.timestamp_opt(until, 0).single().map(|d| d.format("%H:%M").to_string()).unwrap();
-        assert_eq!(strip.big, expect_time);
-        assert_eq!(strip.pill, "Quiet hours");
-        assert_eq!(strip.side_label, "Critical");
-        assert_eq!(strip.side_big, "0");
-        assert_eq!(strip.side_sub.as_deref(), Some("1 kept"));
+        assert_eq!(header_sub(&quiet), format!("Do not disturb until {expect_time}"), "the until-time lives only here");
     }
 
     #[test]
-    fn dnd_indefinite_facts_carry_the_reason_only_in_the_strip() {
-        let state = NotificationsState {
-            items: vec![note(1, "Mail", "Flight delayed", "Gate B12.", Urgency::Normal, false)],
+    fn giant_carries_the_attention_count_or_the_total() {
+        let mut critical = note(3, "Mail", "Flight delayed", "", Urgency::Critical, false);
+        critical.actions.push((mandara_services::notifications::INLINE_REPLY.to_string(), "Reply".into()));
+        let attention = NotificationsState {
+            items: vec![critical, note(2, "Mail", "Price drop", "", Urgency::Normal, true), note(1, "Files", "Upload", "", Urgency::Normal, false)],
             active: true,
-            dnd: true,
             ..Default::default()
         };
-        let f = poster_facts(&state);
-        assert_eq!((f.giant_left.as_str(), f.giant_right.as_str()), ("Quiet", "on"));
-        assert_eq!(f.subrow_sentence, "Gate B12.", "the sub-row keeps the newest body line");
-        let strip = f.strip.expect("quiet has a strip");
-        assert_eq!(strip.kind, StripKind::QuietReason);
-        assert_eq!(strip.big, "Do not disturb");
-        assert_eq!(strip.pill, "Held silent");
-    }
-
-    #[test]
-    fn empty_facts_are_all_caught_up_without_a_strip() {
-        let state = NotificationsState { active: true, ..Default::default() };
-        let f = poster_facts(&state);
-        assert_eq!((f.giant_left.as_str(), f.giant_right.as_str()), ("All caught", "Done"));
-        assert_eq!(f.fig_apps, "00 apps");
-        assert_eq!(f.subrow_sentence, "You're all caught up");
-        assert!(f.strip.is_none());
-    }
-
-    #[test]
-    fn the_strip_key_retargets_on_a_new_arrival_or_quiet() {
-        let mut state = NotificationsState {
+        let f = giant_facts(&attention);
+        assert_eq!((f.left.as_str(), f.right.as_str()), ("Attention", "1"), "critical+reply on one item counts once");
+        assert!(f.right_coral && f.tick_coral);
+        assert_eq!(f.subrow.as_deref(), Some("3 kept · 2 apps"));
+        let one_app = NotificationsState { items: vec![attention.items[0].clone()], ..attention.clone() };
+        assert_eq!(giant_facts(&one_app).subrow.as_deref(), Some("1 kept"), "one app reads without a plural");
+        let calm = NotificationsState {
             items: vec![note(1, "Mail", "One", "", Urgency::Normal, false)],
             active: true,
             ..Default::default()
         };
-        let first = strip_key(&state);
-        state.items.insert(0, note(2, "Mail", "Two", "", Urgency::Normal, false));
-        assert_ne!(strip_key(&state), first, "a newer arrival retargets the strip");
-        state.dnd = true;
-        assert_ne!(strip_key(&state), first, "quiet swaps the strip");
+        let f = giant_facts(&calm);
+        assert_eq!((f.left.as_str(), f.right.as_str()), ("Inbox", "1"));
+        assert_eq!(f.subrow.as_deref(), Some("Newest · now"), "the newest age lives in the sub-row, not its row");
+        let quiet = NotificationsState { dnd: true, ..attention.clone() };
+        let f = giant_facts(&quiet);
+        assert_eq!((f.left.as_str(), f.right.as_str()), ("Quiet", "on"));
+        assert!(f.right_quiet && f.subrow.is_none(), "the header already carries the quiet sentence");
+    }
+
+    #[test]
+    fn preview_path_only_for_existing_image_files() {
+        let dir = std::env::temp_dir();
+        let png = dir.join("mandara-nc-preview-test.png");
+        std::fs::write(&png, [0_u8]).expect("temp preview");
+        let mut n = note(1, "Screenshot", "Screenshot taken", "", Urgency::Normal, false);
+        n.icon = png.display().to_string();
+        assert_eq!(preview_path(&n).as_deref(), Some(png.as_path()));
+        let _ = std::fs::remove_file(&png);
+        n.icon = "/nonexistent/mandara-nc-missing.png".into();
+        assert_eq!(preview_path(&n), None, "a missing file previews nothing");
+        n.icon = "camera".into();
+        assert_eq!(preview_path(&n), None, "a theme icon name is a badge, not a preview");
     }
 
     #[test]

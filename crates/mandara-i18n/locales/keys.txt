@@ -476,7 +476,6 @@ Alignment applies to the header in this layout.
 All
 All apps
 All articles
-All caught
 All caught up
 All cleanup items
 All clear
@@ -2939,7 +2938,6 @@ Height in the center
 Height of each cell in the bar's task light
 Height on the screen
 Height when attached
-Held silent
 Helper
 Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the classic stacked-digits clock
 Hibernate
@@ -3221,6 +3219,7 @@ In Mandara: progress in the panel and Mandara's password dialog. In a terminal: 
 In a terminal
 In entry
 In logical pixels; apps and the compositor scale it on HiDPI screens
+In progress
 In result
 In the bar
 In the middle
@@ -4848,7 +4847,6 @@ On for {time} · started by screen sharing
 On mains power
 On mains power · {profile}
 On mains power — the mains timeouts apply
-On screen
 On the desktop (later ones on top)
 On this system
 On this tab
@@ -5532,8 +5530,6 @@ Quiet hours
 Quiet hours end
 Quiet hours start
 Quiet in do not disturb
-Quiet now
-Quiet until
 Quiet while a fullscreen app is focused
 Quiet while an app shares or records your screen (screen-cast portal and Mandara's recorder)
 Quiet while media plays
@@ -5832,8 +5828,8 @@ Repeat the password
 Replace my settings?
 Replace the live configuration with a full JSON document (used by Studio)
 Replay
+Replies
 Reply
-Reply available
 Reply to {app}: {summary}
 Reply tokens
 Report a problem
@@ -9269,6 +9265,7 @@ yes
 yet
 your compositor
 your default
+zero
 {account} is already added
 {action} didn't work
 {action} failed ({call}): {error}
@@ -9327,7 +9324,6 @@ your default
 {count} conflicted
 {count} connected
 {count} contributions in the last year · {days}-day streak
-{count} critical
 {count} databases
 {count} days
 {count} devices also connected
@@ -9345,7 +9341,6 @@ your default
 {count} in your list
 {count} items
 {count} items stay untouched
-{count} kept
 {count} lines · {errors} on stderr
 {count} listening · {exposed} reachable from the network
 {count} live
@@ -9660,6 +9655,7 @@ your default
 {tool} isn't installed, so Mandara can't add system packages. Add these with your system's own tools: {packages}
 {tool} rejected the result, so nothing was changed: {report}
 {total} frames drawn since start
+{total} kept · {apps} apps
 {unit}: {error}
 {url} has no known checksum, so Mandara can't tell whether it is what its author published. Install it only from a source you trust; it is checked like any theme and nothing in it is run.
 {url} isn't pinned to a checksum, so Mandara can't vouch for it. Run the command again with {flag} to install it anyway.

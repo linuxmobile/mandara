@@ -6,7 +6,7 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, give the session menu a Poster style of separated pill buttons in Fetch's poster language, redesign the Translator panel as a Fetch-style poster with its languages in one giant hero line and a springing picker sheet, redesign the CI status panel as a poster with a page per repository and a page per run showing its jobs and steps (and keep its last check on disk so reopening it is instant), redesign the Clock panel as a poster with the selected day as one giant word and the ticking time and what's next on a primary strip, redesign the notification popups as posters with an app masthead and a coral strip for critical ones, redesign the Clipboard panel as a poster with the newest copy on a primary strip, redesign the Network panel as a poster with the connection as a giant word and the live throughput on a primary strip, redesign the Sound panel as a poster with the output device as a giant word, device pill rows to switch output and microphone, and a bottom-aligned spectrum visualizer with peak caps, redesign the Brightness panel as a poster with the first display as a giant word and one slider card per display, redesign the Bluetooth panel as a poster with the first connected device as a giant word and separated pill rows, redesign the notification center as a poster with the kept total as a giant word and the newest arrival on a strip, redesign the Weather panel as a poster opening on its animated sky, with the temperature as a giant figure and the wettest hour on a primary strip, connect Google and CalDAV calendar accounts in Studio → Date, time & location so their events sit beside your subscriptions, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, desktop clocks freezing while a minimized window sat on the workspace or seconds clocks standing still until the next minute when no wallpaper picture was loaded, Arabic font syncing, night light staying warm after sleep until toggled off, on and off again, Stash reliability, Clipboard memory usage and click-paste, VPN switches crashing the shell, dock clicks bouncing between two windows, systemd-homed users missing from the login and lock screens, and GTK 3 apps ignoring Mandara's colours.
+Customize the lock screen with morphing password symbols, bring Steam games and non-MPRIS audio to every visualizer, complete a command line with Tab in the launcher, dim this panel and your external monitors separately from the bar, give the session menu a Poster style of separated pill buttons in Fetch's poster language, redesign the Translator panel as a Fetch-style poster with its languages in one giant hero line and a springing picker sheet, redesign the CI status panel as a poster with a page per repository and a page per run showing its jobs and steps (and keep its last check on disk so reopening it is instant), redesign the Clock panel as a poster with the selected day as one giant word and the ticking time and what's next on a primary strip, redesign the notification popups as posters with an app masthead and a coral strip for critical ones, redesign the Clipboard panel as a poster with the newest copy on a primary strip, redesign the Network panel as a poster with the connection as a giant word and the live throughput on a primary strip, redesign the Sound panel as a poster with the output device as a giant word, device pill rows to switch output and microphone, and a bottom-aligned spectrum visualizer with peak caps, redesign the Brightness panel as a poster with the first display as a giant word and one slider card per display, redesign the Bluetooth panel as a poster with the first connected device as a giant word and separated pill rows, redesign the notification center curtain with triage filters and screenshot previews, redesign the Weather panel as a poster opening on its animated sky, with the temperature as a giant figure and the wettest hour on a primary strip, connect Google and CalDAV calendar accounts in Studio → Date, time & location so their events sit beside your subscriptions, and fix zero panel close-delay freezes, Esc closing the snipping tool, dock and desktop surfaces across monitor hotplug/DPMS, desktop clocks freezing while a minimized window sat on the workspace or seconds clocks standing still until the next minute when no wallpaper picture was loaded, Arabic font syncing, night light staying warm after sleep until toggled off, on and off again, Stash reliability, Clipboard memory usage and click-paste, VPN switches crashing the shell, dock clicks bouncing between two windows, systemd-homed users missing from the login and lock screens, and GTK 3 apps ignoring Mandara's colours.
 
 ### New
 
@@ -38,15 +38,20 @@ Customize the lock screen with morphing password symbols, bring Steam games and 
   applies in the joined-to-the-bar drawer and ink-bubble styles too;
   every popup setting — width, scale, timeouts, compact, privacy —
   works as before.
-- **The notification center is a poster.** The curtain that drops from
-  the bar now opens at poster width with the kept total as one giant
-  word (`Kept → 14`), the newest arrival spotlit on a primary strip —
-  coral when it is critical, the kept critical count at its right —
-  and do-not-disturb as its own quiet form with the until-time on the
-  strip. Notifications sit in separated pill rows grouped by app, the
-  sidebar tab takes the same rows, and a joined-to-the-bar drawer gains
-  a head strip naming its newest popup. History, grouping, swipe,
-  replies, rules and every `notifications` command work as before.
+- **The notification center is a poster curtain.** The curtain that
+  drops from the bar now opens at poster width with triage at its top:
+  filter pills (All, Critical, Replies, In progress) carrying their
+  counts for slicing the list, under a giant word carrying the
+  attention count when something needs you (or the kept total when
+  calm). An empty inbox closes with one giant word instead of a card
+  saying the same thing three ways. Notifications sit in separated
+  pill rows grouped by app — a newest screenshot fills a strip with
+  the image itself, and other screenshot notifications preview it in
+  their row — with do-not-disturb and clear-all pinned in the footer.
+  The sidebar tab takes the same pills and rows, and a
+  joined-to-the-bar drawer gains a head strip with just its on-screen
+  count. History, grouping, swipe, replies, rules and every
+  `notifications` command work as before.
 - **The Clipboard panel is a poster.** At poster width, the newest
   copy — what is on your clipboard right now — sits on a primary strip
   with its age, what it holds and how big it is, and pressing ↑↓ springs

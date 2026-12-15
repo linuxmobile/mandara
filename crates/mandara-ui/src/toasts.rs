@@ -117,10 +117,8 @@ const DRAWER_HEAD_H_PX: f32 = 62.0;
 const DRAWER_HEAD_PAD_X_PX: f32 = 14.0;
 const DRAWER_HEAD_GAP_PX: f32 = 12.0;
 const DRAWER_HEAD_EYEBROW_PX: f32 = 10.5;
-const DRAWER_HEAD_BIG_PX: f32 = 20.0;
 const DRAWER_HEAD_SIDE_PX: f32 = 28.0;
-const DRAWER_HEAD_PILL_H_PX: f32 = 28.0;
-const DRAWER_HEAD_PILL_TEXT_PX: f32 = 12.0;
+const DRAWER_HEAD_BADGE_PX: f32 = 36.0;
 const DRAWER_HEAD_TINT_ALPHA: f32 = 0.62;
 const DRAWER_HEAD_SUNNY_PX: f32 = 170.0;
 const DRAWER_HEAD_BLEED_PX: f32 = 52.0;
@@ -577,17 +575,13 @@ fn popup_root(fonts: crate::fonts::Fonts) -> gpui::Div {
     div().size_full().relative().font_family(fonts.panels)
 }
 
-/// The joined drawer's head strip: the newest popup named at the bar
-/// end of the drawer, its offer in the dark pill, the on-screen count
-/// at the right — the centre panel's strip, at toast scale.
-fn drawer_head(newest: &Notification, on_screen: usize, palette: &mandara_theme::MandaraPalette, mono: &SharedString, scale: f32) -> AnyElement {
+/// The joined drawer's head strip: only what the cards below do not
+/// say — that this drawer hangs in the bar, and how many popups are
+/// on screen. Titles, apps and ages stay in their cards, once.
+fn drawer_head(on_screen: usize, palette: &mandara_theme::MandaraPalette, mono: &SharedString, scale: f32) -> AnyElement {
     let ink = palette.on_primary;
     let tint = ink.with_alpha(DRAWER_HEAD_TINT_ALPHA);
-    let pill_text = match newest.progress {
-        Some(pct) => format!("{pct}%"),
-        None if newest.app_name.is_empty() => t("System").to_string(),
-        None => newest.app_name.clone(),
-    };
+    let badge_side = DRAWER_HEAD_BADGE_PX * scale;
     div()
         .relative()
         .overflow_hidden()
@@ -635,68 +629,39 @@ fn drawer_head(newest: &Notification, on_screen: usize, palette: &mandara_theme:
                                 .gap(px(DRAWER_HEAD_GAP_PX * scale))
                                 .child(
                                     div()
-                                        .flex_1()
-                                        .min_w(px(0.0))
-                                        .truncate()
+                                        .flex_none()
                                         .font_family(crate::fonts::UNBOUNDED)
-                                        .text_size(px(DRAWER_HEAD_BIG_PX * scale))
+                                        .font_features(crate::fonts::tabular_nums())
+                                        .text_size(px(DRAWER_HEAD_SIDE_PX * scale))
+                                        .line_height(px(DRAWER_HEAD_SIDE_PX * scale))
                                         .font_weight(gpui::FontWeight::BLACK)
                                         .text_color(ink.hsla())
-                                        .child(newest.summary.clone()),
+                                        .child(format!("{on_screen:02}")),
                                 )
                                 .child(
                                     div()
-                                        .h(px(DRAWER_HEAD_PILL_H_PX * scale))
-                                        .px(px(DRAWER_HEAD_PAD_X_PX * scale))
-                                        .flex_none()
-                                        .rounded_full()
-                                        .bg(palette.on_primary.hsla())
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .child(
-                                            div()
-                                                .min_w(px(0.0))
-                                                .truncate()
-                                                .text_size(px(DRAWER_HEAD_PILL_TEXT_PX * scale))
-                                                .font_weight(gpui::FontWeight::BOLD)
-                                                .text_color(palette.primary.hsla())
-                                                .child(pill_text),
-                                        ),
+                                        .font_family(mono.clone())
+                                        .text_size(px(DRAWER_HEAD_EYEBROW_PX * scale))
+                                        .font_weight(gpui::FontWeight::BOLD)
+                                        .text_color(tint.hsla())
+                                        .child(t("Popups").to_uppercase()),
                                 ),
                         ),
                 )
                 .child(
                     div()
+                        .relative()
+                        .size(px(badge_side))
                         .flex_none()
-                        .flex()
-                        .flex_col()
-                        .items_end()
+                        .child(crate::plugins::notifications::shape_div(mandara_core::shape::Shape::Arch, badge_side, ink))
                         .child(
                             div()
-                                .font_family(mono.clone())
-                                .text_size(px(DRAWER_HEAD_EYEBROW_PX * scale))
-                                .font_weight(gpui::FontWeight::BOLD)
-                                .text_color(tint.hsla())
-                                .child(t("On screen").to_uppercase()),
-                        )
-                        .child(
-                            div()
-                                .font_family(crate::fonts::UNBOUNDED)
-                                .font_features(crate::fonts::tabular_nums())
-                                .text_size(px(DRAWER_HEAD_SIDE_PX * scale))
-                                .line_height(px(DRAWER_HEAD_SIDE_PX * scale))
-                                .font_weight(gpui::FontWeight::BLACK)
-                                .text_color(ink.hsla())
-                                .child(format!("{on_screen:02}")),
-                        )
-                        .child(
-                            div()
-                                .font_family(mono.clone())
-                                .text_size(px(DRAWER_HEAD_EYEBROW_PX * scale))
-                                .font_weight(gpui::FontWeight::BOLD)
-                                .text_color(tint.hsla())
-                                .child(t("Popups").to_uppercase()),
+                                .absolute()
+                                .inset_0()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(crate::icons::icon("bell", DRAWER_HEAD_BADGE_PX * scale * 0.5, palette.primary)),
                         ),
                 ),
         )
@@ -1046,16 +1011,15 @@ impl Render for ToastView {
                 // of the bar's edge and swipe out of the drawer's side.
                 let body = div().absolute().left(px(x)).top(px(y)).w(px(dw)).h(px(reach)).clip_rounded();
                 let body = if bottom { body.rounded_t(px(radius)) } else { body.rounded_b(px(radius)) };
-                let newest = self.items.iter().find(|i| !i.leaving).map(|i| &i.n).or_else(|| self.items.first().map(|i| &i.n));
-                let head = newest.map(|n| {
-                    let on_screen = self.items.iter().filter(|i| !i.leaving).count();
+                let on_screen = self.items.iter().filter(|i| !i.leaving).count();
+                let head = (!self.items.is_empty()).then(|| {
                     div()
                         .absolute()
                         .left(px(pad))
                         .right(px(pad))
                         .when(bottom, |el| el.bottom(px(pad)))
                         .when(!bottom, |el| el.top(px(pad)))
-                        .child(drawer_head(n, on_screen, &palette, &mono, scale))
+                        .child(drawer_head(on_screen, &palette, &mono, scale))
                         .into_any_element()
                 });
                 root.child(shape).child(body.child(self.mask.region()).when_some(head, |el, h| el.child(h)).children(toasts))

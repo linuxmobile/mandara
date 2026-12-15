@@ -226,12 +226,13 @@ fn capture(mode: &str, cx: &mut App) -> Option<async_channel::Receiver<Result<St
         _ => {
             let target = match mode { "all" => crate::snip::CaptureTarget::All, "window" => crate::snip::CaptureTarget::Window, _ => crate::snip::CaptureTarget::Screen };
             let rx = crate::snip::capture_target(target, cx);
-            // Fan the result out to a notification and to the caller.
+            // Fan the result out to a notification and to the caller
+            // (whose reply channel carries only the summary line).
             let (tx, out) = async_channel::bounded(1);
             cx.spawn(async move |cx| {
                 let result = rx.recv().await.unwrap_or_else(|_| Err("capture thread ended".into()));
                 cx.update(|cx| crate::snip::report(result.clone(), cx));
-                let _ = tx.send(result).await;
+                let _ = tx.send(result.map(|o| o.text)).await;
             })
             .detach();
             Some(out)

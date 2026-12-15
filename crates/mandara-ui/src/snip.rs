@@ -17,6 +17,7 @@ mod session;
 
 pub(crate) use session::{Job, begin};
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -219,14 +220,27 @@ pub struct SnipView {
     closing: bool,
 }
 
+/// One finished capture: the human summary line, and the saved file
+/// when there is one (so its notification can preview the image itself
+/// instead of naming only its path).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CaptureOutcome {
+    pub text: String,
+    pub image: Option<PathBuf>,
+}
+
 /// Tells the user how a capture went (saved path / copied, or the error).
-pub fn report(result: Result<String, String>, cx: &mut App) {
-    let (summary, body) = match &result {
-        Ok(text) => (t("Screenshot taken").to_string(), text.clone()),
-        Err(err) => (t("Screenshot failed").to_string(), err.clone()),
+pub fn report(result: Result<CaptureOutcome, String>, cx: &mut App) {
+    let (summary, body, icon) = match &result {
+        Ok(o) => (
+            t("Screenshot taken").to_string(),
+            o.text.clone(),
+            o.image.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "camera".to_string()),
+        ),
+        Err(err) => (t("Screenshot failed").to_string(), err.clone(), "camera".to_string()),
     };
     match &result {
-        Ok(t) => tracing::info!("{t}"),
+        Ok(o) => tracing::info!("{}", o.text),
         Err(e) => tracing::error!("screenshot: {e}"),
     }
     let shot = ScreenshotSettings::from_plugins(&crate::state::config(cx).read(cx).get().plugins);
@@ -237,7 +251,7 @@ pub fn report(result: Result<String, String>, cx: &mut App) {
     if result.is_ok() && !shot.notify {
         return;
     }
-    crate::plugins::notifications::send(cx, mandara_services::NotificationCommand::Post { app: t("Screenshot").into(), icon: "camera".into(), summary, body });
+    crate::plugins::notifications::send(cx, mandara_services::NotificationCommand::Post { app: t("Screenshot").into(), icon, summary, body });
 }
 
 impl SnipView {
@@ -487,7 +501,7 @@ impl SnipView {
             mandara_plugins::guard("screenshot encode", || {
                 let mut image = crate::capture_pixels::crop(&capture, frozen.as_bytes(0).unwrap_or_default(), (r.x, r.y, r.w, r.h));
                 annotate(&mut image, &shapes);
-                let delivered = deliver_with(&image, &shot, save, copy).map(|res| describe(&res));
+                let delivered = deliver_with(&image, &shot, save, copy).map(|res| CaptureOutcome { text: describe(&res), image: res.path });
                 if delivered.is_ok() {
                     shutter();
                 }
@@ -1181,12 +1195,12 @@ pub fn close(cx: &mut App) {
 pub(crate) enum CaptureTarget { Window, Screen, All }
 
 /// Captures the focused window (`true`) or its screen (`false`).
-pub fn capture_now(window_only: bool, cx: &mut App) -> async_channel::Receiver<Result<String, String>> {
+pub fn capture_now(window_only: bool, cx: &mut App) -> async_channel::Receiver<Result<CaptureOutcome, String>> {
     capture_target(if window_only { CaptureTarget::Window } else { CaptureTarget::Screen }, cx)
 }
 
 /// Non-interactive capture for commands and the screenshot panel.
-pub(crate) fn capture_target(target: CaptureTarget, cx: &mut App) -> async_channel::Receiver<Result<String, String>> {
+pub(crate) fn capture_target(target: CaptureTarget, cx: &mut App) -> async_channel::Receiver<Result<CaptureOutcome, String>> {
     let focus = crate::capture_output::Focus::snapshot(cx);
     let cfg = crate::state::config(cx).read(cx).snapshot();
     let shot = ScreenshotSettings::from_plugins(&cfg.plugins);
@@ -1194,7 +1208,7 @@ pub(crate) fn capture_target(target: CaptureTarget, cx: &mut App) -> async_chann
     let shutter = crate::alerts::deferred_sound(mandara_services::sounds::SoundEvent::Screenshot, cx);
     let (tx, rx) = async_channel::bounded(1);
     std::thread::spawn(move || {
-        let result = mandara_plugins::guard("screenshot", || -> Result<String, String> {
+        let result = mandara_plugins::guard("screenshot", || -> Result<CaptureOutcome, String> {
             let captures = mandara_services::screencopy::capture_all_with(shot.cursor).map_err(|e| format!("{e:#}"))?;
             captures.first().ok_or(t("no outputs"))?;
             let image = if target == CaptureTarget::All {
@@ -1208,7 +1222,7 @@ pub(crate) fn capture_target(target: CaptureTarget, cx: &mut App) -> async_chann
                     cap.to_image()
                 }
             };
-            let delivered = deliver_with(&image, &shot, save, copy).map(|r| describe(&r));
+            let delivered = deliver_with(&image, &shot, save, copy).map(|r| CaptureOutcome { text: describe(&r), image: r.path });
             if delivered.is_ok() {
                 shutter();
             }
