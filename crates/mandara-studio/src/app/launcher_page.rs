@@ -1,5 +1,5 @@
 //! Studio → Launcher. The page reads top to bottom as the launcher is set
-//! up: the ready-made looks (Classic, Grid, Beacon; a card each with a
+//! up: the ready-made looks (Classic, Grid, Beacon, Poster; a card each with a
 //! miniature, all the same size), where it opens (a small screen diagram of
 //! the seven placements), the bar's launcher button, search & results,
 //! behaviour, your apps (your own names and icons, `[launcher.overrides]`),
@@ -96,6 +96,27 @@ fn look_mini(preset: &LauncherLookPreset, w: f32, p: &MandaraPalette) -> gpui::D
     let line = |w: f32, c: mandara_theme::Color| div().h(px(MINI_LINE_H_PX)).w(px(w)).rounded_full().bg(c.hsla());
     let screen = div().relative().w(px(w)).h(px(MINI_H_PX)).flex_none().rounded(px(MINI_RADIUS_PX)).overflow_hidden().bg(p.surface_dim.hsla());
     match (preset.style, preset.layout) {
+        (LauncherStyle::Poster, _) => {
+            // The poster card in the middle: a giant field pill, the
+            // bright strip under it, then separated result pills.
+            let cw = w * MINI_CARD_W;
+            let mut rows = div().row().flex_col().gap(px(SPACE_3_PX)).child(div().h(px(MINI_SEARCH_H_PX)).w_full().rounded_full().bg(p.primary.with_alpha(ALPHA_30).hsla()));
+            rows = rows.child(div().h(px(MINI_ROW_H_PX + SPACE_3_PX)).w_full().rounded(px(RADIUS_3_PX)).bg(p.primary.hsla()).row().items_center().px(px(SPACE_3_PX)).child(line(cw * 0.3, p.on_primary)));
+            for _ in 0..2 {
+                rows = rows.child(line(cw * 0.42, p.on_surface.with_alpha(ALPHA_40)));
+            }
+            let inner_h = MINI_SEARCH_H_PX + SPACE_3_PX + (MINI_ROW_H_PX + SPACE_3_PX) + SPACE_3_PX + 2.0 * (MINI_LINE_H_PX + SPACE_3_PX);
+            let card = div()
+                .absolute()
+                .left(px((w - cw) / 2.0))
+                .top(px((MINI_H_PX - (2.0 * SPACE_6_PX + inner_h)) / 2.0))
+                .w(px(cw))
+                .p(px(SPACE_6_PX))
+                .rounded(px(RADIUS_8_PX))
+                .bg(surface.hsla())
+                .child(rows);
+            screen.child(card)
+        }
         (LauncherStyle::Beacon, _) => {
             let bar_w = w * MINI_BAR_W;
             let step = MINI_BAR_H_PX + SPACE_3_PX;

@@ -17,6 +17,7 @@
 //!   rounded buttons whose corner radius morphs on focus / press.
 
 mod launcher_looks;
+mod launcher_poster;
 mod beacon_keyboard;
 mod launcher_agent;
 mod launcher_complete;
@@ -1803,12 +1804,22 @@ impl LauncherView {
 
     /// Places the caret at the character nearest to `x` (window coords).
     fn caret_at(&mut self, x: gpui::Pixels, window: &mut Window, cx: &App) {
+        let query = self.query.clone();
+        self.caret_at_in(x, window, cx, &query, &fonts(cx).ui.clone(), 0);
+    }
+
+    /// [`Self::caret_at`] for a field that draws only part of the query
+    /// (the Poster's hero, whose prefix sits in a token beside the text)
+    /// in its own font: `offset` is the char index where `text` starts
+    /// in the query.
+    fn caret_at_in(&mut self, x: gpui::Pixels, window: &mut Window, _cx: &App, text: &str, family: &gpui::SharedString, offset: usize) {
         let Some(bounds) = self.text_bounds.get() else { return };
-        let font = gpui::font(fonts(cx).ui.clone());
-        let run = gpui::TextRun { len: self.query.len(), font, color: gpui::black(), background_color: None, underline: None, strikethrough: None };
-        let line = window.text_system().shape_line(self.query.clone().into(), px(self.field_px), &[run], None);
+        let font = gpui::font(family.clone());
+        let run = gpui::TextRun { len: text.len(), font, color: gpui::black(), background_color: None, underline: None, strikethrough: None };
+        let line = window.text_system().shape_line(text.to_string().into(), px(self.field_px), &[run], None);
         let byte = line.closest_index_for_x(x - bounds.origin.x);
-        self.caret = self.query[..byte.min(self.query.len())].chars().count();
+        let caret = offset + text[..byte.min(text.len())].chars().count();
+        self.caret = caret.min(self.query.chars().count());
         self.select_all = false;
         self.blink_from = Instant::now();
     }
@@ -1951,7 +1962,7 @@ impl LauncherView {
     fn grid_active(&self) -> bool {
         use mandara_config::workflow::{LauncherLayout, LauncherStyle};
         match self.look.style {
-            LauncherStyle::Classic => self.look.layout == LauncherLayout::Grid && launcher_looks::is_plain(&self.query, &self.ctx.providers),
+            LauncherStyle::Classic | LauncherStyle::Poster => self.look.layout == LauncherLayout::Grid && launcher_looks::is_plain(&self.query, &self.ctx.providers),
             LauncherStyle::Beacon => self.agent.is_none() && self.mode == Some(BeaconMode::Apps),
         }
     }
@@ -2434,8 +2445,16 @@ impl LauncherView {
     /// after each edit), the selection, or `placeholder` while empty;
     /// `size` px type. Records where the text lies (click-to-place-caret).
     fn query_field(&self, size: f32, placeholder: gpui::SharedString, palette: &MandaraPalette, focused: bool) -> gpui::Div {
+        self.query_field_in(size, &self.query, self.caret, placeholder, palette, focused)
+    }
+
+    /// [`Self::query_field`] drawing `text` with its caret after `caret`
+    /// chars of it (the Poster's hero draws the query without its prefix,
+    /// which sits in a token beside the field). The font is inherited
+    /// from the field's parent, as everywhere else.
+    fn query_field_in(&self, size: f32, text: &str, caret: usize, placeholder: gpui::SharedString, palette: &MandaraPalette, focused: bool) -> gpui::Div {
         let caret_on = focused && (self.blink_from.elapsed().as_millis() / CARET_BLINK.as_millis()).is_multiple_of(2);
-        let caret = div().w(px(2.0)).h(px(size + 5.0)).rounded(px(crate::style::radius(1.0))).flex_none().bg(palette.primary.hsla()).when(!caret_on, |el| el.opacity(0.0));
+        let caret_el = div().w(px(2.0)).h(px(size + 5.0)).rounded(px(crate::style::radius(1.0))).flex_none().bg(palette.primary.hsla()).when(!caret_on, |el| el.opacity(0.0));
         let bounds = self.text_bounds.clone();
         let field = div()
             .flex_1()
@@ -2447,16 +2466,17 @@ impl LauncherView {
             .cursor_text()
             .text_size(px(size))
             .child(gpui::canvas(move |b, _, _| bounds.set(Some(b)), |_, _, _, _| {}).absolute().inset_0());
-        if self.query.is_empty() {
-            field.child(caret).child(div().pl(px(2.0)).truncate().text_color(palette.on_surface_variant.with_alpha(0.7).hsla()).child(placeholder))
+        if text.is_empty() {
+            field.child(caret_el).child(div().pl(px(2.0)).truncate().text_color(palette.on_surface_variant.with_alpha(0.7).hsla()).child(placeholder))
         } else if self.select_all {
-            field.child(div().px(px(1.0)).rounded(px(crate::style::radius(3.0))).bg(palette.primary.with_alpha(0.28).hsla()).text_color(palette.on_surface.hsla()).child(self.query.clone()))
+            field.child(div().px(px(1.0)).rounded(px(crate::style::radius(3.0))).bg(palette.primary.with_alpha(0.28).hsla()).text_color(palette.on_surface.hsla()).child(text.to_string()))
         } else {
-            let (head, tail) = self.query.split_at(self.caret_byte());
+            let byte = text.char_indices().nth(caret).map(|(i, _)| i).unwrap_or(text.len());
+            let (head, tail) = text.split_at(byte.min(text.len()));
             field
                 .text_color(palette.on_surface.hsla())
                 .when(!head.is_empty(), |el| el.child(head.to_string()))
-                .child(caret)
+                .child(caret_el)
                 .when(!tail.is_empty(), |el| el.child(tail.to_string()))
         }
     }
@@ -2589,6 +2609,9 @@ impl Render for LauncherView {
         let _motion = mandara_core::spring::MotionScope::new(mandara_config::motion::surface_speed(cfg.motion.surfaces.launcher));
         if self.look.style == mandara_config::workflow::LauncherStyle::Beacon {
             return self.render_beacon(window, cx);
+        }
+        if self.look.style == mandara_config::workflow::LauncherStyle::Poster {
+            return self.render_poster(window, cx);
         }
         let look = self.look.clone();
         let viewport = window.viewport_size();

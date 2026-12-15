@@ -2,7 +2,7 @@
 
 use gpui::{AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, SharedString, StatefulInteractiveElement, Styled, div, px, prelude::FluentBuilder as _};
 use mandara_config::{BarLayout, BarPosition, ShellConfig};
-use mandara_config::workflow::{LauncherAlign, LauncherEdge, LauncherPosition};
+use mandara_config::workflow::{LauncherAlign, LauncherEdge, LauncherPosition, LauncherStyle};
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tr};
 use mandara_theme::MandaraPalette;
@@ -74,6 +74,10 @@ impl StudioView {
         let width = MAP_WIDTH.min((self.page.column_w - SPACE_14_PX * 2.0).max(DIM_180_PX));
         let height = map_height(width);
         let current = cfg.launcher.look.position;
+        // Beacon centres itself in the upper screen: placement does not
+        // apply there, so the diagram's targets are inert (the registry
+        // locks the Placement row the same way).
+        let beacon = cfg.launcher.look.style == LauncherStyle::Beacon;
         let (bar_x, bar_w) = horizontal_span(cfg, width);
         // A dim screen with the wallpaper's tint, so the launcher reads as a
         // floating surface over content rather than a hole in the card.
@@ -109,40 +113,47 @@ impl StudioView {
                 .child(div().size(px(DIM_6_PX)).flex_none().rounded(px(RADIUS_1_5_PX)).bg(p.primary.with_alpha(if row == 0 { ALPHA_60 } else { ALPHA_30 }).hsla()))
                 .child(div().h(px(DIM_5_PX)).w(gpui::relative(if row == 0 { MINI_ROW_HIT_W } else { MINI_ROW_W })).rounded_full().bg(p.on_surface_variant.with_alpha(ALPHA_30).hsla()))
         });
-        map = map.child(
-            div()
-                .absolute()
-                .left(px(preview_x))
-                .top(px(preview_y))
-                .w(px(preview_w))
-                .h(px(preview_h))
-                .rounded(px(RADIUS_9_PX))
-                .bg(p.primary_container.hsla())
-                .border_1()
-                .border_color(p.primary.with_alpha(ALPHA_30).hsla())
-                .p(px(SPACE_3_PX))
-                .row()
-                .flex_col()
-                .gap(px(SPACE_3_PX))
-                .child(div().h(px(MINI_SEARCH_H_PX)).w_full().flex_none().rounded_full().bg(p.surface_dim.hsla()))
-                .children(mini_rows),
-        );
+        if !beacon {
+            map = map.child(
+                div()
+                    .absolute()
+                    .left(px(preview_x))
+                    .top(px(preview_y))
+                    .w(px(preview_w))
+                    .h(px(preview_h))
+                    .rounded(px(RADIUS_9_PX))
+                    .bg(p.primary_container.hsla())
+                    .border_1()
+                    .border_color(p.primary.with_alpha(ALPHA_30).hsla())
+                    .p(px(SPACE_3_PX))
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_3_PX))
+                    .child(div().h(px(MINI_SEARCH_H_PX)).w_full().flex_none().rounded_full().bg(p.surface_dim.hsla()))
+                    .children(mini_rows),
+            );
+        }
         for (index, position) in LauncherPosition::ALL.into_iter().enumerate() {
             let (x, y) = target(cfg, position, width);
             let selected = position == current;
             let (fill, ink) = if selected { (p.primary, p.on_primary) } else { (p.surface_container_high, p.on_surface_variant) };
-            map = map.child(div().id(("launcher-place", index)).absolute().left(px(x)).top(px(y)).size(px(TARGET)).rounded_full().focusable().tab_index(0).flex().items_center().justify_center().cursor_pointer().bg(fill.hsla()).when(!selected, |control| control.hover(|s| s.bg(p.primary_container.hsla()))).border_2().border_color(gpui::transparent_black()).focus_visible(|s| s.border_color(p.primary.hsla())).tooltip(tip(label(position), p)).child(icon(if selected { "check" } else { "search" }, ICON_12_PX, ink)).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| update_config(cx, |cfg| cfg.launcher.look.position = position))).on_key_down(cx.listener(move |_, event: &KeyDownEvent, _, cx| {
-                if matches!(event.keystroke.key.as_str(), "enter" | "space") { update_config(cx, |cfg| cfg.launcher.look.position = position); cx.stop_propagation(); }
+            let tip_text: SharedString = if beacon { t("Beacon places itself").into() } else { label(position) };
+            map = map.child(div().id(("launcher-place", index)).absolute().left(px(x)).top(px(y)).size(px(TARGET)).rounded_full().when(!beacon, |control| control.focusable().tab_index(0)).flex().items_center().justify_center().when(!beacon, |control| control.cursor_pointer()).bg(fill.hsla()).when(!selected && !beacon, |control| control.hover(|s| s.bg(p.primary_container.hsla()))).border_2().border_color(gpui::transparent_black()).focus_visible(|s| s.border_color(p.primary.hsla())).tooltip(tip(tip_text, p)).child(icon(if selected { "check" } else { "search" }, ICON_12_PX, ink)).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                if !beacon { update_config(cx, |cfg| cfg.launcher.look.position = position); }
+            })).on_key_down(cx.listener(move |_, event: &KeyDownEvent, _, cx| {
+                if !beacon && matches!(event.keystroke.key.as_str(), "enter" | "space") { update_config(cx, |cfg| cfg.launcher.look.position = position); cx.stop_propagation(); }
             })));
         }
         let at_bar = current.edge().is_some_and(|edge| !cfg.bar.position.is_vertical() && (edge == LauncherEdge::Top) == (cfg.bar.position == BarPosition::Top));
-        let description = match current.edge() {
+        let description = if beacon {
+            t("Beacon places itself in the upper part of the screen, so placement choices don't apply to it.")
+        } else { match current.edge() {
             None => t("Floats in the middle of the screen and scales in."),
             Some(_) if cfg.bar.position.is_vertical() => t("A side bar shares no edge with the launcher: it opens from the bare screen edge, beside the bar."),
             Some(_) if !at_bar => t("The bar is on the other edge: the launcher opens from the bare screen edge instead of growing out of the bar."),
             Some(_) if cfg.bar.layout.is_attached() => t("Pours out of the bar with curved flares, like its panels."),
             Some(_) => t("A floating card under the bar, the panels' gap away from it."),
-        };
+        } };
         let setting = registry::in_section(registry::Section::Launcher).find(|setting| setting.path == LAUNCHER_POSITION_PATH).expect("launcher placement is registered");
         let room = if self.stack_rows { self.page.column_w - SPACE_14_PX * 2.0 } else { self.page.column_w - width - SPACE_22_PX - SPACE_14_PX * 2.0 };
         let chooser = self.control(setting, choice::Room::under(room.max(DIM_180_PX)), cfg, p, cx);

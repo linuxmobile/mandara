@@ -311,6 +311,12 @@ pub enum LauncherStyle {
     /// mode buttons beside it; results open in their own glass card under
     /// it once you type (the placement doesn't apply).
     Beacon,
+    /// A poster card (the Fetch / Session panels' language): a giant
+    /// search field on top, the selected result as a primary strip under
+    /// it, and results as separated pills (or icon-first grid tiles).
+    /// Placement and sizes apply exactly as Classic's; the search field
+    /// always sits on top.
+    Poster,
 }
 
 impl LauncherStyle {
@@ -318,6 +324,7 @@ impl LauncherStyle {
         match self {
             LauncherStyle::Classic => "classic",
             LauncherStyle::Beacon => "beacon",
+            LauncherStyle::Poster => "poster",
         }
     }
 }
@@ -468,7 +475,7 @@ pub struct LauncherLookPreset {
 }
 
 /// The shipped launcher looks; the first (Classic) is the default.
-pub const LAUNCHER_LOOKS: [LauncherLookPreset; 3] = [
+pub const LAUNCHER_LOOKS: [LauncherLookPreset; 4] = [
     LauncherLookPreset {
         id: "classic",
         name: mandara_i18n::tk("Classic"),
@@ -522,6 +529,29 @@ pub const LAUNCHER_LOOKS: [LauncherLookPreset; 3] = [
         center_width: defaults::LAUNCHER_CENTER_WIDTH_PX,
         center_height: defaults::LAUNCHER_CENTER_HEIGHT_PX,
         dim: defaults::LAUNCHER_DIM,
+    },
+    LauncherLookPreset {
+        id: "poster",
+        name: mandara_i18n::tk("Poster"),
+        blurb: mandara_i18n::tk("A poster card: your word as the giant search field, the result Enter opens as a bright strip, the rest as pills — or large icons with the Grid layout"),
+        style: LauncherStyle::Poster,
+        layout: LauncherLayout::List,
+        position: LauncherPosition::Center,
+        search_position: SearchPosition::Top,
+        compact: false,
+        group_results: true,
+        hints: true,
+        grid_columns: defaults::LAUNCHER_GRID_COLUMNS,
+        // Icon-first tiles: no card behind the icon, so the icon reads
+        // large at this size (the slider range still governs it).
+        grid_icon_size: 64.0,
+        grid_categories: true,
+        center_width: 640.0,
+        // The poster's chrome (header, hero field, strip) is taller than
+        // a plain list's, so the card starts taller: rows still clamp by
+        // what fits, exactly as Classic's do.
+        center_height: 800.0,
+        dim: 0.2,
     },
 ];
 
@@ -1039,7 +1069,7 @@ mod tests {
         let default = LauncherLook::default();
         assert_eq!(LauncherLookPreset::active(&default).map(|l| l.id), Some("classic"), "today's launcher is Classic");
         let ids: Vec<&str> = LAUNCHER_LOOKS.iter().map(|l| l.id).collect();
-        assert_eq!(ids, ["classic", "grid", "beacon"]);
+        assert_eq!(ids, ["classic", "grid", "beacon", "poster"]);
         for preset in &LAUNCHER_LOOKS {
             let mut look = default.clone();
             look.width = 700.0;

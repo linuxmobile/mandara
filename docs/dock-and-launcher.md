@@ -90,11 +90,13 @@ The launcher button in the bar shows Mandara's logo in colour. Studio → Launch
 
 Every app icon in the launcher, the dock, and its Applications drawer sits on one shape, a squircle by default. Theme icons drawn as squares, circles, or free shapes then read as one set. Pick Circle, or Theme's own to keep each icon as drawn (Studio → Launcher → App icon shape, `[appearance] app_icon_shape`).
 
-### Three looks
+### Launcher looks
 
-Studio → Launcher → Launcher looks switches between three looks, one click each. `mandara msg launcher look classic|grid|beacon` does the same from a script, and `launcher looks` lists them.
+Studio → Launcher → Launcher looks switches between four looks, one click each. `mandara msg launcher look classic|grid|beacon|poster` does the same from a script, and `launcher looks` lists them.
 
 Classic is the list drawer described above, and it is the default. Grid shows every app as a large icon with its name, in as many columns as fit, with All, Pinned, and category chips on top. Arrow keys move in two dimensions in Grid, Tab switches the category, and the tiles reflow with a spring as you type. Beacon is a centred glass search bar in the upper part of the screen, in the style of macOS Spotlight. Round mode buttons sit beside it (Apps, Files, Actions, Clipboard, or Ctrl+1–4), and results appear under it once you type, under a Top hit and headings by kind.
+
+Poster is a poster card. Your word is the giant search field at the top, with the result count at its right end. Under it, a bright strip shows the result Enter opens right now, verb and all. The rest are separated pills, or large icons with no card behind them when you pick the Grid layout. Placement, sizes, grouping, hints, the keyboard and every provider work exactly as in Classic. Settings that do not apply to the current style are shown locked in Studio, with the reason.
 
 Any look's settings can change afterwards: grid icon size, grouping, keyboard hints, and the bar's width and height on the screen. The launcher keeps only the icons it shows decoded, 8 MiB at most, and frees them all when it closes.
 

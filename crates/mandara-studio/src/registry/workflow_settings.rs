@@ -56,7 +56,7 @@ pub const POSITIONS: &[(&str, &str)] = &[
 ];
 const SEARCH_POSITIONS: &[(&str, &str)] = &[("auto", tk("Next to the edge")), ("top", tk("Top")), ("bottom", tk("Bottom"))];
 pub const LAYOUTS: &[(&str, &str)] = &[("list", tk("List")), ("grid", tk("Grid"))];
-const STYLES_LAUNCHER: &[(&str, &str)] = &[("classic", tk("Classic")), ("beacon", tk("Beacon (centred search bar)"))];
+const STYLES_LAUNCHER: &[(&str, &str)] = &[("classic", tk("Classic")), ("beacon", tk("Beacon (centred search bar)")), ("poster", tk("Poster (answer poster)"))];
 const RUNNING_APPS: &[(&str, &str)] = &[("focus", tk("Focus running window")), ("launch", tk("Always launch"))];
 /// The Beacon style's own rows.
 pub const BEACON: &str = tk("Beacon search bar");
@@ -76,8 +76,35 @@ const TASKBAR_INDICATORS: &[(&str, &str)] = &[("line", tk("Line")), ("dot", tk("
 const TASKBAR_FOCUS: &[(&str, &str)] = &[("tint", tk("Tint")), ("raised", tk("Raised")), ("accent", tk("Accent")), ("none", tk("None"))];
 const TASKBAR_LABELS: &[(&str, &str)] = &[("none", tk("Icons only")), ("focused", tk("Focused app")), ("running", tk("Running apps"))];
 
-/// Why a dock or taskbar setting doesn't apply under `cfg` right now.
+/// Why a dock, taskbar or launcher setting doesn't apply under `cfg` now.
 pub(super) fn locked(path: &str, cfg: &mandara_config::ShellConfig) -> Option<&'static str> {
+    use mandara_config::workflow::{LauncherLayout, LauncherStyle};
+    let look = &cfg.launcher.look;
+    match path {
+        // Launcher: Beacon centres itself, so placement and the attached
+        // sizes do nothing there; its bar width/top do nothing elsewhere.
+        "/launcher/look/position" | "/launcher/look/align_to_button" | "/launcher/look/width" | "/launcher/look/height" | "/launcher/look/center_width"
+            if look.style == LauncherStyle::Beacon =>
+        {
+            Some(tk("Beacon places itself"))
+        }
+        "/launcher/look/beacon_width" | "/launcher/look/beacon_top" if look.style != LauncherStyle::Beacon => Some(tk("For the Beacon style")),
+        // The search field's side is Classic's alone: Beacon's bar and
+        // the Poster's hero field both stay on top.
+        "/launcher/look/search_position" if look.style == LauncherStyle::Poster => Some(tk("The Poster's field stays on top")),
+        "/launcher/look/search_position" if look.style == LauncherStyle::Beacon => Some(tk("Beacon's bar stays on top")),
+        // Grid sizes apply to the Grid layout (and, in Beacon, its Apps
+        // mode, which is a grid whatever the layout choice says).
+        "/launcher/look/grid_columns" | "/launcher/look/grid_icon_size" | "/launcher/look/grid_categories"
+            if look.layout != LauncherLayout::Grid && look.style != LauncherStyle::Beacon =>
+        {
+            Some(tk("For the Grid layout"))
+        }
+        _ => locked_dock(path, cfg),
+    }
+}
+
+fn locked_dock(path: &str, cfg: &mandara_config::ShellConfig) -> Option<&'static str> {
     let d = &cfg.dock;
     match path {
         "/dock/gloss" | "/dock/refraction" if d.material != mandara_config::dock::DockMaterial::Liquid => Some(tk("For Liquid glass")),
@@ -99,6 +126,7 @@ pub(super) fn locked(path: &str, cfg: &mandara_config::ShellConfig) -> Option<&'
         _ => None,
     }
 }
+
 const HIDING: &[(&str, &str)] = &[("never", tk("Off")), ("always", tk("On")), ("smart", tk("When a window overlaps"))];
 /// Stack layouts and orders (Studio → Dock → Stacks).
 pub const STACK_VIEWS: &[(&str, &str)] = &[("auto", tk("Automatic")), ("fan", tk("Fan")), ("grid", tk("Grid")), ("list", tk("List"))];
@@ -156,7 +184,7 @@ pub fn entries() -> Vec<Setting> {
         s(Launcher, LOOK, "/launcher/look/height", tk("Height when attached"), tk("Tallest it grows; fewer rows show when this is low"), px_range(launcher::LAUNCHER_HEIGHT_RANGE_PX)),
         s(Launcher, LOOK, "/launcher/look/center_width", tk("Width in the center"), tk("Size of the floating card in the middle of the screen"), px_range(launcher::LAUNCHER_CENTER_WIDTH_RANGE_PX)),
         s(Launcher, LOOK, "/launcher/look/center_height", tk("Height in the center"), tk("Tallest the floating card grows"), px_range(launcher::LAUNCHER_HEIGHT_RANGE_PX)),
-        s(Launcher, RESULTS, "/launcher/look/style", tk("Style"), tk("Classic: one surface with the search field and results. Beacon: a centred search bar with results under it once you type"), Choice(STYLES_LAUNCHER)),
+        s(Launcher, RESULTS, "/launcher/look/style", tk("Style"), tk("Classic: one surface with the search field and results. Beacon: a centred search bar with results under it once you type. Poster: a giant search field with the selected result as a bright strip"), Choice(STYLES_LAUNCHER)),
         s(Launcher, RESULTS, "/launcher/look/layout", tk("Layout"), tk("Grid shows app icons while browsing and while you type plain words; prefixed searches stay a list"), Choice(LAYOUTS)),
         s(Launcher, RESULTS, "/launcher/max_results", tk("Visible results"), tk("Rows shown before the list scrolls"), slider(3.0, 12.0, 1.0, "")),
         s(Launcher, RESULTS, "/appearance/launcher_icons", tk("App icons"), tk("How app icons are drawn"), Choice(super::ICON_STYLES)),
@@ -331,6 +359,41 @@ mod tests {
 
     fn shown(choices: &[(&str, &str)]) -> BTreeSet<String> {
         choices.iter().map(|(id, _)| id.to_string()).collect()
+    }
+
+    /// Settings that cannot apply under the current launcher style/layout
+    /// are locked with a reason, never left editable-but-dead.
+    #[test]
+    fn launcher_settings_lock_under_the_styles_that_ignore_them() {
+        use mandara_config::workflow::{LauncherLayout, LauncherStyle};
+        let mut cfg = mandara_config::ShellConfig::default();
+        // Classic + List: Beacon's and the Grid's rows are locked.
+        for path in ["/launcher/look/beacon_width", "/launcher/look/beacon_top", "/launcher/look/grid_columns", "/launcher/look/grid_icon_size", "/launcher/look/grid_categories"] {
+            assert!(super::locked(path, &cfg).is_some(), "{path} should lock under Classic/List");
+        }
+        for path in ["/launcher/look/position", "/launcher/look/search_position", "/launcher/look/width", "/launcher/look/center_height"] {
+            assert!(super::locked(path, &cfg).is_none(), "{path} applies under Classic");
+        }
+        // Poster: the field stays on top; planning sizes still apply.
+        cfg.launcher.look.style = LauncherStyle::Poster;
+        assert!(super::locked("/launcher/look/search_position", &cfg).is_some());
+        assert!(super::locked("/launcher/look/position", &cfg).is_none());
+        assert!(super::locked("/launcher/look/center_width", &cfg).is_none());
+        // Poster + Grid unlocks the grid rows.
+        cfg.launcher.look.layout = LauncherLayout::Grid;
+        assert!(super::locked("/launcher/look/grid_icon_size", &cfg).is_none());
+        // Beacon: placement and attached sizes lock; its own rows unlock,
+        // and the grid rows stay live for its Apps mode.
+        cfg.launcher.look.style = LauncherStyle::Beacon;
+        cfg.launcher.look.layout = LauncherLayout::List;
+        for path in ["/launcher/look/position", "/launcher/look/align_to_button", "/launcher/look/width", "/launcher/look/height", "/launcher/look/center_width", "/launcher/look/search_position"] {
+            assert!(super::locked(path, &cfg).is_some(), "{path} should lock under Beacon");
+        }
+        for path in ["/launcher/look/beacon_width", "/launcher/look/beacon_top", "/launcher/look/grid_columns", "/launcher/look/center_height"] {
+            assert!(super::locked(path, &cfg).is_none(), "{path} applies under Beacon");
+        }
+        // The Style choice offers exactly the config's styles.
+        assert_eq!(shown(super::STYLES_LAUNCHER), ["classic", "poster", "beacon"].into_iter().map(str::to_string).collect::<BTreeSet<_>>());
     }
 
     /// Every dock, taskbar and grain choice Studio offers is a value the

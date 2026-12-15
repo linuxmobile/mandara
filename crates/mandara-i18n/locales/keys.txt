@@ -213,6 +213,7 @@ A plain header, boxed settings and restrained controls.
 A plugin is a folder with a manifest and a WebAssembly component. This example contains every field and every setting type.
 A popup under the pointer doesn't time out
 A post and its comments as JSON
+A poster card: your word as the giant search field, the result Enter opens as a bright strip, the rest as pills — or large icons with the Grid layout
 A process using this much CPU (percent of one core) is highlighted
 A profile card, quick toggles and volume and brightness sliders on the desktop
 A progress bar, value from 0 to 1
@@ -289,6 +290,7 @@ A “Mandara” color scheme in ~/.config/wezterm/colors
 A “Mandara” editor theme
 A “mandara” btop theme
 AI Shell Agent
+AI agent
 AI usage
 AM
 API key
@@ -691,6 +693,7 @@ Apps with a camera open
 Apps with an urgent window or a critical notification animate; pick the style on the Motion page
 Apps you trust, e.g. a voice assistant that always listens. Case-insensitive regular expressions.
 Apps you used lately, after the running ones
+Apps, settings & commands
 Apps, settings, commands
 Apps, settings, commands, “/” slash commands and skills, “=” calculator; off disables the keybind, edge and menu entry
 Aqua
@@ -730,6 +733,7 @@ Ask applications to leave decorations to Umbriel; they read this when they conne
 Ask for KeePassXC at login
 Ask for a new one at next login
 Ask for your password, then run {command}
+Ask the AI agent
 Ask the app for its menu
 Ask the compositor to reload its config
 Ask your local model. Mandara clears this chat when you close the panel. Your server may keep its own history.
@@ -877,7 +881,10 @@ Battery · low
 Be the first: publish yours by tagging the repository mandara-plugin (see PLUGINS.md).
 Beacon
 Beacon (centred search bar)
+Beacon places itself
+Beacon places itself in the upper part of the screen, so placement choices don't apply to it.
 Beacon search bar
+Beacon's bar stays on top
 Beam: a quick sideways sweep
 Before the end group
 Behaviour
@@ -1233,6 +1240,7 @@ Check that GRUB's menu can be rebuilt
 Check that the shell is running
 Check that {device} shows the same code.
 Check the encrypted backup repository's integrity
+Check the spelling — or clear the word
 Check the watched repositories now
 Checked apps stay in the Dock
 Checked just now
@@ -1330,7 +1338,7 @@ Classic clock
 Classic glass
 Classic glass, or liquid glass: a translucent body with a bright top edge, light gathered inside its edges and a soft lens across the top
 Classic list
-Classic: one surface with the search field and results. Beacon: a centred search bar with results under it once you type
+Classic: one surface with the search field and results. Beacon: a centred search bar with results under it once you type. Poster: a giant search field with the selected result as a bright strip
 Classic: profile cards above the battery card. Poster: the charge as one giant figure, a primary strip with the active profile and battery health, separated profile pills, and the technical details folded away
 Claude Code today
 Claude Code's tokens today and this week, read from its local logs once you switch it on
@@ -2259,6 +2267,7 @@ Enter copy + save
 Enter one literal Lua value for this shortcut field.
 Enter one native value for this shortcut field.
 Enter one shortcut alternative without a line break or tab.
+Enter opens
 Enter password
 Enter save
 Enter some text to translate
@@ -2275,6 +2284,7 @@ Entries matching every word: text, kind, language, host, app or collection
 Entries of one kind, optionally matching a search
 Esc
 Esc cancels and releases the agent
+Esc closes
 Escape key
 Essentials
 Estimated cost
@@ -2314,6 +2324,7 @@ Every on-screen display kind and whether it is on
 Every opening shows the first tab instead of the one you used last
 Every output and app is silent
 Every page of Studio, by group
+Every prefix still works — “/” commands, “=” maths, “:” emoji and the rest.
 Every shortcut: chord, keys, action, description, group and source file (JSON)
 Every system package Mandara needs is already part of this system.
 Every task with its progress, elapsed time, ETA and status (JSON)
@@ -2656,8 +2667,10 @@ For scores, comment counts, reply threads and more requests, connect a free app 
 For sessions that don't start them (MangoWM, Niri, Hyprland without uwsm). Skipped when systemd's xdg-autostart does; leave off if your compositor config starts the same apps
 For supported SSDs and thin-provisioned storage
 For terminal apps; empty uses your preferred terminal (Applications), then $TERMINAL, then the first installed one
+For the Beacon style
 For the Cards style
 For the Custom quality
+For the Grid layout
 For the Latest notification chip
 For the Lift hover (Motion → Dock)
 For the Numbers, Sparkline and Chart chips; the rings follow Refresh every
@@ -4513,6 +4526,7 @@ No login manager is enabled
 No longer trusted
 No lyrics for this song
 No lyrics found
+No match
 No matches
 No matching apps
 No menu
@@ -4858,6 +4872,7 @@ One click sets the bar, its own desktop widgets, colors, fonts and roundness tog
 One continuous track with a short grip inside the end of the fill
 One dot
 One entry per app
+One exact answer
 One island
 One light line, stacked hours over minutes, or a small clock
 One line
@@ -5365,6 +5380,7 @@ Position on screen
 Post a notification from the shell (--low / --critical for urgency)
 Post a notification when a task is done or fails
 Poster
+Poster (answer poster)
 Postpone the break by N minutes (default 5)
 Pours out of the bar with curved flares, like its panels.
 Power
@@ -6016,6 +6032,7 @@ Run again
 Run an approved plugin live-wallpaper request from Studio
 Run an event's hooks now with MANDARA_TEST=1 and report the results
 Run any script that comes with a theme
+Run anything
 Run anything after some idle time, and something else when you're back. Commands run directly, without a shell — write sh -c '…' for pipes.
 Run anything that comes with a theme
 Run checks
@@ -6985,6 +7002,7 @@ TONAL RAMP · OKLCH
 TOP APPS
 TOP APPS TODAY
 Tab
+Tab category
 Tab name
 Tab: results · ↑↓: select · Enter: paste
 Tabbed
@@ -7134,6 +7152,7 @@ The Mediterranean horizon with waves and sun glitter
 The Nerd Fonts archive had no CaskaydiaCove Mono faces
 The OPML file
 The Plymouth theme's folder and its .plymouth file have different names
+The Poster's field stays on top
 The QR code isn't a 2FA (otpauth://) code
 The Qur'an service's index is incomplete
 The Qur'an service's index is out of order
@@ -7427,7 +7446,7 @@ The provider returned no translation
 The public IP endpoint must be an http(s) URL
 The reader
 The reader shows a clean copy of the article, without scripts, frames or trackers
-The ready-made launcher looks (Classic, Grid, Beacon) and which one is applied
+The ready-made launcher looks (Classic, Grid, Beacon, Poster) and which one is applied
 The recitation download is incomplete or is not an MP3 file
 The recitation needs the downloaded Qur'an index
 The recitation timing could not be matched to the recording
@@ -7876,7 +7895,9 @@ Try All types or another filter
 Try a name, image, compose project or ID
 Try a name, part of a command line or a PID
 Try a port number or a process name
+Try a prefix
 Try a shell command…
+Try a shorter word
 Try again
 Try another name or repository
 Try another sort or community
@@ -7952,6 +7973,7 @@ Type ! in the launcher to preview local shell commands
 Type /trigger and your words in the launcher. Actions: url:<address with {query}> opens the browser, mandara:<command> runs a Mandara command (see `mandara commands`), exec:<shell command> runs a program; {query} is replaced by what you typed.
 Type a database password in Mandara's dialog
 Type a natural language shell command…
+Type a word — the strip is what Enter does
 Type the PIN for {device} (often 0000 or 1234, or shown on its screen).
 Type the app password first
 Type the program to run
@@ -8710,7 +8732,9 @@ about {time} left
 absolute file paths, then --yes (skip the confirmation), --no-path-shim, --dry-run
 absolute position
 account id
+action
 action key (default: "default")
+actions
 activating
 active
 after
@@ -8723,11 +8747,15 @@ an excluded app is focused
 an exported settings file
 another architecture
 another image to preview (default: the current wallpaper)
+answer
+answers
+app
 app id, e.g. firefox
 app name
 app name (a regular expression)
 appearance
 approval token returned by the review
+apps
 archive, folder, https link or image, then options: --yes, --background RRGGBB, --accent RRGGBB, --spinner ring|dots|none, --scale 0.1–0.8, --position center|upper, --fill, --screen WxH, --menu WxH
 at list price
 auto (DHCP) or manual
@@ -8746,6 +8774,7 @@ by {author}
 by {author} · v{version}
 by {author} · {stars} stars
 by {developer}
+calculate
 cargo build
 catalog id or theme name
 catalog id, theme name, or none
@@ -8761,8 +8790,11 @@ changes or full (default)
 checked {span} ago
 city name or zone id
 city name, Arabic name or zone id
-classic, grid or beacon
+classic, grid, beacon or poster
 click to copy
+clip
+clipboard
+clips
 closes
 closes a group it never opened
 collection id or name
@@ -8825,6 +8857,7 @@ e.g. Mandara hotspot
 e.g. scrolling
 eSuru++
 edited
+emoji
 enabled
 ends with a lone backslash
 entry id
@@ -8844,6 +8877,8 @@ expected a port between 1 and 65535
 expected a unit name
 fades out over the last {n} s
 failed
+file
+files
 folder name or path of the repository
 folder path, name or index
 folder to write into (made if missing)
@@ -9105,7 +9140,12 @@ send SIGKILL instead of SIGTERM
 session action
 settings
 short or long (default: the one due, else short)
+shortcut
+shortcuts
+skill
+skills
 slash command /{trigger}: unknown action {action} (use url:, mandara: or exec:)
+slash commands
 source:app template id
 start: screen, region or window; screen: a display name; mic: on, off or toggle
 started {span} ago
@@ -9212,7 +9252,9 @@ user@host
 username
 volume-change, notification, notification-critical, power-plug, screenshot, login, battery-low… or a sound name
 waits for it
+wallpaper
 wallpaper & widgets
+wallpapers
 wf-recorder can't pause: stop, and start a new recording
 wf-recorder isn't installed
 wf-recorder records one sound source at a time
@@ -9243,7 +9285,9 @@ which sound
 widget id (config get /desktop/widgets/items)
 widgets
 wifi, bluetooth, dnd, night-light, keep-awake, dark, mute
+window
 window id
+windows
 words to look for
 workspace
 wpa_supplicant didn't add the network
@@ -9379,6 +9423,7 @@ zero
 {count} waiting · checked {span} ago
 {count} wallpapers · {folder}
 {count} wallpapers, shown in the slideshow's order
+{count} {kind}
 {cycles} cycles
 {days} d ago
 {days} d {hours} h
@@ -9677,6 +9722,7 @@ zero
 ~/Pictures/Screenshots · off = clipboard only
 “/” slash commands
 “=” calculate
+“=” calculates — it searches nothing
 “Clear all” asks once more
 “{change}” would use an edge where Stash catches drags. Which one keeps the edge?
 “{code}” isn't a currency code
@@ -9688,6 +9734,7 @@ zero
 “{prefix}” clipboard
 “{prefix}” emoji
 “{prefix}” files
+“{prefix}” searches only {provider}
 “{prefix}” wallpapers
 “{prefix}” windows
 “{repo}” isn't an owner/name repository
@@ -9700,7 +9747,9 @@ zero
 …in its own systemd scope (app-mandara-firefox-<pid>.scope).
 …or a command, e.g. syncthing serve --no-browser
 …or an image path, e.g. ~/Pictures/logo.svg
+←↑↓→ move
 ↑ ↓ move · Enter runs · Esc closes
 ↑ ↓ move · number keys run · Esc closes
 ↑/↓ change · enter select · esc cancel
+↑↓ move
 ≈ {size}

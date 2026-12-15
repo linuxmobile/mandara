@@ -8585,13 +8585,14 @@
     "section": "Launcher",
     "group": "Results",
     "label": "Style",
-    "help": "Classic: one surface with the search field and results. Beacon: a centred search bar with results under it once you type",
+    "help": "Classic: one surface with the search field and results. Beacon: a centred search bar with results under it once you type. Poster: a giant search field with the selected result as a bright strip",
     "kind": "value-enum",
     "minimum": null,
     "maximum": null,
     "values": [
       "classic",
-      "beacon"
+      "beacon",
+      "poster"
     ]
   },
   {
