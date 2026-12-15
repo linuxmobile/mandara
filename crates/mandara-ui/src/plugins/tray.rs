@@ -6,12 +6,15 @@
 //! and disabled entries; opened from the chip itself it lists every item
 //! (passive ones included).
 //!
-//! The panel follows Material 3 Expressive: tonal cards instead of lines
-//! (`surface_container_low` for cards, `surface_container_high` for nested
-//! seats), one strong `primary_container` tone in the header, app rows with
-//! their icon seat and label, pill controls, and a menu that reads like a
-//! modern context menu (leading seat, shortcut pill, trailing chevron, no
-//! dividers).
+//! The panel is a poster page (the Fetch / CI language): a giant state
+//! word from the real status counts, separated pill rows per app with the
+//! app's own icon seated on its status shape, and a coral strip only
+//! while an app needs attention — the one app the strip spotlights is
+//! the one fact allowed to appear twice. Every other fact has one home:
+//! the role line in the header, the running share in the eyebrow figure,
+//! the attention tooltip in the sub-row, per-app tooltips in their rows.
+//! The item page keeps its menu as separated rows (leading seat,
+//! shortcut pill, trailing chevron, no dividers).
 //!
 //! The watcher / host actor starts the first time the plugin is placed.
 //! `[plugins.settings.tray] show_icons = false` leaves one arrow in the bar
@@ -26,21 +29,20 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, AppContext as _, Entity, FontWeight, Global, ImageSource, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ObjectFit, ParentElement, RenderImage,
-    ScrollDelta, ScrollEvent, StatefulInteractiveElement as _, Styled, StyledImage as _, div, img, prelude::FluentBuilder as _, px, size,
+    AnyElement, App, AppContext as _, Div, Entity, FontWeight, Global, ImageSource, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ObjectFit, ParentElement, RenderImage,
+    ScrollDelta, ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled, StyledImage as _, canvas, div, img, prelude::FluentBuilder as _, px, size,
 };
-use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui};
+use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui, oklab_gradient};
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
-use mandara_services::tray::{ItemStatus, MenuNode, Pixmap, ToggleKind, TrayCommand, TrayItem, TrayService, TrayState};
+use mandara_services::tray::{ItemStatus, MenuNode, Pixmap, ToggleKind, TrayCommand, TrayItem, TrayMenu, TrayRole, TrayService, TrayState};
 use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
-use super::panel_fx::{PILL_H_PX, SMALL_ICON_PX, WASH_FAINT, WASH_SOFT, empty_state, pill_button, readable, rim, wash};
+use super::panel_fx::{ANGLE_DOWN_DEG, BADGE_APP, BadgeFit, PILL_H_PX, SMALL_ICON_PX, WASH_FAINT, WASH_SOFT, alpha, empty_state, pill_button, readable, shape_badge, wash};
 use super::{FnView, json};
-use crate::bidi::{Bidi as _, dir_icon};
-use crate::components::surfaces::{CardSurface as _, Fill};
-use crate::fonts::tabular_nums;
+use crate::bidi::{Bidi as _, dir_icon, ltr_isolate};
+use crate::fonts::{UNBOUNDED, fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::{reveal, text, tokens};
 use crate::state::{config, shell};
@@ -54,56 +56,115 @@ pub const ID: &str = "tray";
 
 const ICON: f32 = 16.0;
 const CELL: f32 = 22.0;
-const PANEL_W: f32 = 348.0;
+/// Narrower than the other posters' 500: a tray is a list of app
+/// names, and at poster width the giant word and pill rows carry
+/// air instead of information.
+const PANEL_W: f32 = 400.0;
 /// The panel's inner padding and the gap between its blocks.
 const PAD: f32 = tokens::LG;
-const GAP: f32 = tokens::MD;
-/// Outer tonal cards: their radius and inner padding.
-const CARD_RADIUS: f32 = 20.0;
-const CARD_PAD: f32 = tokens::SM;
-/// A nested block (a row, a seat): radius. A row sits `CARD_PAD` inside a
-/// card, so this is the card radius less that padding (concentric).
-const INNER_RADIUS: f32 = 12.0;
-const SEAT_RADIUS: f32 = 12.0;
-/// A glyph's size as a share of its seat.
-const SEAT_GLYPH_SHARE: f32 = 0.5;
+const BLOCK_GAP: f32 = tokens::SM;
 
-// Header.
-const HEADER_H: f32 = 48.0;
-const HEADER_SEAT: f32 = 40.0;
-const HEADER_GAP: f32 = tokens::MD;
-const HEADER_LINE_GAP: f32 = 1.0;
+/// Header row: the app badge, the mono eyebrow and the role sub-line.
+const HEADER_ROW_H: f32 = 44.0;
+const HEADER_BADGE_PX: f32 = 28.0;
+const HEADER_GAP_PX: f32 = tokens::MD;
+const HEADER_TITLE_PX: f32 = 15.0;
 
-// Overview: app rows with their icon seat and label.
-const ITEM_ROW_H: f32 = 56.0;
-const ITEM_GAP: f32 = 2.0;
-const ITEM_PAD_X: f32 = tokens::SM;
-const ITEM_TILE: f32 = 36.0;
-const ITEM_TILE_RADIUS: f32 = 12.0;
-const ITEM_ICON: f32 = 20.0;
-const ITEM_TEXT_GAP: f32 = 2.0;
-const ITEM_DETAIL_GAP: f32 = tokens::XS + 1.0;
-const ITEM_DETAIL_ICON: f32 = 12.0;
-const MAX_LIST_H: f32 = 600.0;
+/// The eyebrow row above the giant word (and its figure at the right),
+/// and the sub-line under the giant word with its pastel ticks.
+const EYEBROW_H: f32 = 16.0;
+const GIANT_LEADING: f32 = 1.15;
+const GIANT_CHAR_W: f32 = 0.86;
+const GIANT_MIN_PX: f32 = 24.0;
+const GIANT_MAX_PX: f32 = 40.0;
+const SUBROW_GAP_PX: f32 = 6.0;
+const SUBROW_H: f32 = 18.0;
+const TICK_W_PX: f32 = 26.0;
+const TICK_H_PX: f32 = 5.0;
 
-// Item view: the back pill, the app hero card and its menu.
+/// The attention strip: the coral band, its shrink-to-fit name tiers
+/// (by character count), the action pill under the name, the app's
+/// seat at the right and the decorative shape bleeding off the corner.
+const STRIP_RADIUS_PX: f32 = 17.0;
+const STRIP_PAD_PX: f32 = 14.0;
+const STRIP_EYEBROW_H: f32 = 15.0;
+const STRIP_EYEBROW_GAP_PX: f32 = 4.0;
+const STRIP_NAME_XL_MAX: usize = 8;
+const STRIP_NAME_L_MAX: usize = 12;
+const STRIP_NAME_M_MAX: usize = 18;
+const STRIP_BIG_XL_PX: f32 = 32.0;
+const STRIP_BIG_L_PX: f32 = 27.0;
+const STRIP_BIG_M_PX: f32 = 22.0;
+const STRIP_BIG_S_PX: f32 = 19.0;
+const STRIP_BIG_LEADING: f32 = 1.15;
+const STRIP_PILL_ROW_H: f32 = 34.0;
+const STRIP_PILL_ROW_GAP: f32 = 10.0;
+const STRIP_SEAT_PX: f32 = 60.0;
+const STRIP_SEAT_ICON_PX: f32 = 36.0;
+const STRIP_SUNNY_PX: f32 = 200.0;
+const STRIP_SUNNY_BLEED_PX: f32 = 46.0;
+const STRIP_SUNNY_ALPHA: f32 = 0.16;
+/// The strip's pastel: the urgent coral at strip lightness, and the
+/// dark ink written on it (both at the coral's hue).
+const STRIP_BAD_L: f32 = 0.8;
+const STRIP_BAD_C: f32 = 0.09;
+const STRIP_BAD_INK_L: f32 = 0.27;
+const STRIP_BAD_INK_C: f32 = 0.05;
+const STRIP_HOVER_LIFT: f32 = 0.04;
+
+/// Separated app pills on the overview: the app icon's seat shape per
+/// status, and the detail line that only carries non-status facts.
+const APP_PILL_H: f32 = 54.0;
+/// An app with no detail fact gets a one-line pill — no empty second
+/// line kept for alignment's sake.
+const APP_PILL_COMPACT_H: f32 = 40.0;
+const APP_PILL_GAP: f32 = 8.0;
+const APP_SEAT_PX: f32 = 38.0;
+const APP_ICON_PX: f32 = 22.0;
+const APP_DETAIL_ICON_PX: f32 = 12.0;
+const APP_DETAIL_GAP_PX: f32 = tokens::XS + 1.0;
+const LINE_GAP_PX: f32 = 2.0;
+/// A passive app's icon dims on its seat (it is not in the bar).
+const PASSIVE_SEAT_ALPHA: f32 = 0.55;
+const PILL_HOVER: (f32, f32) = (0.06, 0.05);
+/// Status seats: one shape per status (running an arch, needing
+/// attention a flower burst, idle a square — the poster kinds' fits).
+const BADGE_TRAY_ATTENTION: BadgeFit = (mandara_core::shape::Shape::Flower { petals: 8, depth: 0.35 }, 0.5, 0.0);
+const BADGE_TRAY_IDLE: BadgeFit = (mandara_core::shape::Shape::Rect { radius: 9.0 }, 0.58, 0.0);
+/// A status pastel's lightness and chroma (the desktop stats cards').
+const PASTEL_L: f32 = 0.88;
+const PASTEL_C: f32 = 0.07;
+/// Rows visible before a list scrolls, and the fade over its end.
+const LIST_MAX_H: f32 = 420.0;
+const LIST_FADE_PX: f32 = 22.0;
+
+/// The item page's identity block: the big seat, eyebrow, title lines
+/// and status sub-line. Titles wrap one estimated line at a time and
+/// never show more than three.
+const IDENTITY_SEAT_PX: f32 = 48.0;
+const IDENTITY_ICON_PX: f32 = 28.0;
+const IDENTITY_TITLE_PX: f32 = 20.0;
+const IDENTITY_LEADING: f32 = 1.25;
+const IDENTITY_TITLE_LINE_H: f32 = IDENTITY_TITLE_PX * IDENTITY_LEADING;
+const IDENTITY_TITLE_CHARS: usize = 26;
+const IDENTITY_TITLE_MAX_LINES: usize = 3;
+const IDENTITY_SUB_H: f32 = 17.0;
+
+/// The footer: oversized poster pills and the mono hint on their line.
+const FOOTER_BTN_H: f32 = 38.0;
+const FOOTER_BTN_PAD: f32 = 16.0;
+const FOOTER_HINT_PX: f32 = 11.0;
+
+/// The back pill (to all apps, and one menu level at a time inside).
 const BACK_H: f32 = 36.0;
 const BACK_PAD_X: f32 = tokens::MD;
 const BACK_GAP: f32 = tokens::SM;
-const HERO_PAD: f32 = tokens::MD + 2.0;
-const HERO_SEAT: f32 = 48.0;
-const HERO_SEAT_RADIUS: f32 = 14.0;
-const HERO_ICON: f32 = 24.0;
-const HERO_GAP: f32 = tokens::MD;
-const HERO_TEXT_GAP: f32 = 2.0;
-const HERO_DETAIL_GAP: f32 = tokens::XS + 1.0;
-const HERO_DETAIL_ICON: f32 = 12.0;
-/// The hero card: its padding and one row.
-const HERO_H: f32 = HERO_PAD * 2.0 + HERO_SEAT;
 
 // Menu: a modern context menu.
 const ROW_H: f32 = 48.0;
-const ROW_RADIUS: f32 = 12.0;
+const ROW_RADIUS: f32 = 16.0;
+/// Gap between separated menu rows (a separator is one such gap plus its group space).
+const ROW_LIST_GAP: f32 = 2.0;
 const ROW_PAD_X: f32 = tokens::SM;
 const ROW_GAP: f32 = tokens::SM + 2.0;
 const LEAD_SLOT: f32 = 28.0;
@@ -115,15 +176,11 @@ const SHORTCUT_H: f32 = 20.0;
 const SHORTCUT_PAD_X: f32 = 7.0;
 /// A separator is a group gap, not a line: M3E tells groups apart by space.
 const SEP_H: f32 = 8.0;
-/// Padding inside the menu card (and the matching height allowance).
-const MENU_CARD_PAD: f32 = tokens::SM;
 /// The height of an empty or loading menu level (one row).
 const STATUS_ROW_H: f32 = ROW_H;
 /// Disabled entries fade but keep their full size.
 const ROW_DISABLED_OPACITY: f32 = 0.42;
-/// Horizontal padding of an action pill, and the gap between its glyph and
-/// its label.
-const ACTION_PAD_X: f32 = tokens::MD;
+/// Gap between an action pill's glyph and its label.
 const ACTION_GAP: f32 = tokens::XS + 1.0;
 
 // Bar.
@@ -141,12 +198,14 @@ const CHECK_RADIUS_PX: f32 = 5.0;
 const MIXED_ALPHA: f32 = 0.35;
 
 // Empty and initial sizes.
-/// Height of the empty states.
+/// Height of the menu-less app's empty state.
 const EMPTY_H: f32 = 150.0;
-/// The overview's empty card: its padding plus the empty state.
-const EMPTY_CARD_H: f32 = CARD_PAD * 2.0 + EMPTY_H;
-/// Panel height before the first render sizes it.
-const INITIAL_PANEL_H: f32 = PAD * 2.0 + HEADER_H + GAP + EMPTY_CARD_H;
+/// The overview's empty block: its badge with air above it. Nothing
+/// else — the giant already said the state, the sub-row the future.
+const EMPTY_BADGE_PX: f32 = 54.0;
+const EMPTY_BADGE_BLOCK_H: f32 = 18.0 + EMPTY_BADGE_PX + 26.0;
+/// Panel height before the first render sizes it (the empty overview).
+const INITIAL_PANEL_H: f32 = PAD * 2.0 + HEADER_ROW_H + BLOCK_GAP + EYEBROW_H + BLOCK_GAP + GIANT_MAX_PX * GIANT_LEADING + SUBROW_GAP_PX + SUBROW_H + BLOCK_GAP + EMPTY_BADGE_BLOCK_H;
 /// Panel size changes smaller than this are ignored.
 const SIZE_EPSILON_PX: f32 = 0.5;
 /// M3E DefaultSpatial (ζ 0.8, stiffness 380): the tray drill-in's slide and
@@ -754,7 +813,7 @@ fn toggle_mark(kind: ToggleKind, on: Option<bool>, palette: &MandaraPalette) -> 
 /// menu's per-page row tag). At rest the settled page always uses the
 /// canonical ids.
 fn menu_row(node: &MenuNode, lead_slot: bool, monochrome: bool, palette: &MandaraPalette, interactive: bool, second: bool) -> AnyElement {
-    let hover = wash(WASH_SOFT, palette);
+    let hover = palette.on_surface.with_alpha(alpha(PILL_HOVER, palette));
     let enabled = node.enabled;
     let clickable = interactive && enabled;
     let lead: Option<AnyElement> = if node.toggle != ToggleKind::None {
@@ -772,6 +831,9 @@ fn menu_row(node: &MenuNode, lead_slot: bool, monochrome: bool, palette: &Mandar
         .flex_none()
         .px(px(ROW_PAD_X))
         .rounded(px(crate::style::radius(ROW_RADIUS)))
+        // Opaque: a translucent fill lets the compositor's blur halo
+        // frame every row against the panel.
+        .bg(palette.surface_container_high.with_alpha(1.0).hsla())
         .row()
         .items_center()
         .gap(px(ROW_GAP))
@@ -785,7 +847,7 @@ fn menu_row(node: &MenuNode, lead_slot: bool, monochrome: bool, palette: &Mandar
                     .flex()
                     .items_center()
                     .justify_center()
-                    .when(has_lead && node.toggle == ToggleKind::None, |el| el.rounded(px(crate::style::radius(LEAD_SEAT_RADIUS))).bg(palette.surface_container_high.hsla()))
+                    .when(has_lead && node.toggle == ToggleKind::None, |el| el.rounded(px(crate::style::radius(LEAD_SEAT_RADIUS))).bg(palette.surface_container.hsla()))
                     .when_some(lead, |el, l| el.child(l)),
             )
         })
@@ -805,7 +867,7 @@ fn menu_row(node: &MenuNode, lead_slot: bool, monochrome: bool, palette: &Mandar
                     .px(px(SHORTCUT_PAD_X))
                     .flex_none()
                     .rounded_full()
-                    .bg(palette.surface_container_high.hsla())
+                    .bg(palette.surface_container.hsla())
                     .flex()
                     .items_center()
                     .font_features(tabular_nums())
@@ -882,16 +944,23 @@ fn parent_row(label: String, palette: &MandaraPalette, interactive: bool, second
 /// [`level_rows`]) and whether it has any. Shared so the panel-height
 /// arithmetic and the built rows can never disagree.
 fn level_rows_height(node: &MenuNode) -> (f32, bool) {
-    let (mut h, mut has_rows, mut pending_sep) = (0.0, false, false);
+    // Elements (rows and tidied separators) with the separated rows'
+    // list gap between them, exactly as [`level_rows`] lays them out.
+    let (mut h, mut has_rows, mut pending_sep, mut elems) = (0.0, false, false, 0usize);
     for c in node.children.iter().filter(|c| c.visible) {
         if c.separator {
             pending_sep = has_rows;
             continue;
         }
         if pending_sep {
-            h += SEP_H;
+            h += SEP_H + if elems > 0 { ROW_LIST_GAP } else { 0.0 };
+            elems += 1;
             pending_sep = false;
         }
+        if elems > 0 {
+            h += ROW_LIST_GAP;
+        }
+        elems += 1;
         has_rows = true;
         h += ROW_H;
     }
@@ -927,199 +996,536 @@ fn tooltip_line(item: &TrayItem) -> Option<String> {
     [tip.title.as_str(), tip.body.as_str()].into_iter().map(str::trim).find(|s| !s.is_empty() && !s.eq_ignore_ascii_case(&name)).map(|s| s.lines().next().unwrap_or(s).to_string())
 }
 
-/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
-/// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
-fn seat(icon_name: &'static str, side: f32, radius: f32, fill: Color, ink: Color) -> gpui::Div {
+/// The detail line's height, kept fixed so app names align whether or
+/// not the app has a detail worth showing.
+const DETAIL_LINE_H: f32 = 17.0;
+
+/// One status shape per kind, kept on every surface (the poster fits).
+fn status_fit(status: ItemStatus) -> BadgeFit {
+    match status {
+        ItemStatus::Active => BADGE_APP,
+        ItemStatus::NeedsAttention => BADGE_TRAY_ATTENTION,
+        ItemStatus::Passive => BADGE_TRAY_IDLE,
+    }
+}
+
+/// An app pill's height: compact when it has no detail fact.
+fn app_pill_h(item: &TrayItem, is_spotlight: bool) -> f32 {
+    if app_detail(item, is_spotlight).is_empty() {
+        APP_PILL_COMPACT_H
+    } else {
+        APP_PILL_H
+    }
+}
+
+/// The app's own icon centred on its status shape in `fill`,
+/// recoloured with `tint` when the icon is a monochrome glyph (a
+/// light tint on a light pastel would wash it out entirely).
+fn seat_with_icon(item: &TrayItem, side: f32, icon_px: f32, fill: Color, tint: Color, monochrome: bool, palette: &MandaraPalette) -> Div {
+    let (shape, _, _) = status_fit(item.status);
+    let dim = item.status == ItemStatus::Passive;
     div()
+        .relative()
         .size(px(side))
         .flex_none()
-        .rounded(px(crate::style::radius(radius)))
-        .bg(fill.hsla())
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
+        .child(
+            canvas(
+                move |_, _, _| {},
+                move |b, _, window, _| {
+                    if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
+                        window.paint_path(path, fill.hsla());
+                    }
+                },
+            )
+            .absolute()
+            .inset_0(),
+        )
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(div().flex_none().when(dim, |el| el.opacity(PASSIVE_SEAT_ALPHA)).child(item_icon(item, icon_px, tint, monochrome, palette))),
+        )
 }
 
-/// A flat tonal card: the current card design's corners and rim over one
-/// palette fill (no gradient sheen).
-fn tonal_card(fill: Color, palette: &MandaraPalette) -> gpui::Div {
-    div().clipped_card_surface(crate::style::radius(CARD_RADIUS), Fill(fill, None), rim(palette), palette)
+/// A bare filled shape (the strip's decorative sunny), painted into
+/// its box without a glyph.
+fn shape_fill(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+    div().relative().size(px(side)).flex_none().child(
+        canvas(
+            move |_, _, _| {},
+            move |b, _, window, _| {
+                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
+                    window.paint_path(path, fill.hsla());
+                }
+            },
+        )
+        .absolute()
+        .inset_0(),
+    )
 }
 
-/// The panel header: the one strong tone on the glyph seat, the title and
-/// the supporting count.
-fn panel_header(subtitle: String, palette: &MandaraPalette) -> gpui::Div {
-    let accent = readable(palette.primary, palette);
+/// A mono eyebrow with its figure at the right (the poster's section row).
+fn eyebrow_row(label: String, fig: Option<String>, mono: &SharedString, palette: &MandaraPalette) -> Div {
     div()
-        .h(px(HEADER_H))
+        .h(px(EYEBROW_H))
+        .flex_none()
         .row()
         .items_center()
-        .gap(px(HEADER_GAP))
-        .child(seat("grid", HEADER_SEAT, SEAT_RADIUS, palette.primary_container, accent))
+        .justify_between()
+        .child(
+            div()
+                .font_family(mono.clone())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.on_surface_variant.hsla())
+                .child(label.to_uppercase()),
+        )
+        .when_some(fig, |el, fig| {
+            el.child(
+                div()
+                    .font_family(mono.clone())
+                    .font_features(tabular_nums())
+                    .text_size(px(text::CAPTION))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(palette.on_surface.hsla())
+                    .child(ltr_isolate(&fig)),
+            )
+        })
+}
+
+/// The pastel tick under a giant word's halves.
+fn tick(color: Color) -> Div {
+    div().w(px(TICK_W_PX)).h(px(TICK_H_PX)).flex_none().rounded_full().bg(color.hsla())
+}
+
+/// The right sub-line's tick: the accent turned by hue.
+fn tick_pastel(palette: &MandaraPalette) -> Color {
+    Color::oklch(0.82, 0.09, palette.primary.hue() + 70.0)
+}
+
+/// A column of page blocks, `BLOCK_GAP` apart, with its exact height.
+fn column(blocks: Vec<(AnyElement, f32)>) -> (AnyElement, f32) {
+    let h: f32 = blocks.iter().map(|b| b.1).sum::<f32>() + BLOCK_GAP * blocks.len().saturating_sub(1) as f32;
+    (div().flex().flex_col().gap(px(BLOCK_GAP)).children(blocks.into_iter().map(|b| b.0)).into_any_element(), h)
+}
+
+/// The tray's numbers: total, running, needing attention, idle.
+struct TrayCounts {
+    total: usize,
+    active: usize,
+    attention: usize,
+    passive: usize,
+}
+
+fn counts(state: &TrayState) -> TrayCounts {
+    let (mut active, mut attention, mut passive) = (0, 0, 0);
+    for item in &state.items {
+        match item.status {
+            ItemStatus::Active => active += 1,
+            ItemStatus::NeedsAttention => attention += 1,
+            ItemStatus::Passive => passive += 1,
+        }
+    }
+    TrayCounts { total: state.items.len(), active, attention, passive }
+}
+
+/// What the giant word says and carries, decided once from the counts
+/// so the builder and the height arithmetic can never disagree. Each
+/// fact appears once: the running share is the figure, the attention
+/// count is the giant's right word (running needs no right word at
+/// all — the figure already carries its count), the spotlight
+/// tooltip is the sub-line, and the empty state has neither figure
+/// nor right word.
+struct GiantWords {
+    word: String,
+    right: String,
+    bad: bool,
+    muted: bool,
+    fig: Option<String>,
+    sub_left: String,
+    sub_right: Option<String>,
+}
+
+fn giant_words(state: &TrayState) -> GiantWords {
+    let c = counts(state);
+    if c.total == 0 {
+        return GiantWords {
+            word: t("Nothing").to_string(),
+            right: t("yet").to_string(),
+            bad: false,
+            muted: false,
+            fig: None,
+            sub_left: t("Apps that support the system tray appear here").to_string(),
+            sub_right: None,
+        };
+    }
+    let fig = Some(format!("{:02} / {:02}", c.active, c.total));
+    if c.attention > 0 {
+        let first = state.items.iter().find(|i| i.status == ItemStatus::NeedsAttention);
+        GiantWords {
+            word: t("Attention").to_string(),
+            right: format!("{:02}", c.attention),
+            bad: true,
+            muted: false,
+            fig,
+            sub_left: first.and_then(tooltip_line).unwrap_or_else(|| t("An app is waiting for you").to_string()),
+            sub_right: Some(t("Needs attention").to_uppercase()),
+        }
+    } else if c.active > 0 {
+        GiantWords {
+            word: t("Running").to_string(),
+            right: String::new(),
+            bad: false,
+            muted: false,
+            fig,
+            sub_left: if c.passive > 0 { tf("{count} idle", &[("count", &c.passive)]) } else { t("No app is idle").to_string() },
+            sub_right: Some(t("Running").to_uppercase()),
+        }
+    } else {
+        GiantWords {
+            word: t("All idle").to_string(),
+            right: format!("{:02}", c.passive),
+            bad: false,
+            muted: true,
+            fig,
+            sub_left: t("They appear in the bar when they become active").to_string(),
+            sub_right: Some(t("Idle").to_uppercase()),
+        }
+    }
+}
+
+fn giant_px(words: &GiantWords) -> f32 {
+    let chars = words.word.chars().count() + words.right.chars().count() + 4;
+    let inner_w = PANEL_W - PAD * 2.0;
+    (inner_w / (GIANT_CHAR_W * chars as f32)).clamp(GIANT_MIN_PX, GIANT_MAX_PX)
+}
+
+fn giant_block_h(words: &GiantWords) -> f32 {
+    EYEBROW_H + BLOCK_GAP + giant_px(words) * GIANT_LEADING + SUBROW_GAP_PX + SUBROW_H
+}
+
+/// The overall state as the poster's giant word, its sub-line saying
+/// the one consequence the figure and strip do not already say.
+fn giant_block(words: &GiantWords, mono: &SharedString, palette: &MandaraPalette) -> (AnyElement, f32) {
+    let size_px = giant_px(words);
+    let giant_h = size_px * GIANT_LEADING;
+    let right_color = if words.bad {
+        readable(palette.urgent_coral, palette)
+    } else if words.muted {
+        palette.on_surface_variant
+    } else {
+        readable(palette.primary, palette)
+    };
+    let el = div()
+        .flex()
+        .flex_col()
+        .child(eyebrow_row(t("Background apps").to_string(), words.fig.clone(), mono, palette))
+        .child(
+            div()
+                .mt(px(BLOCK_GAP))
+                .h(px(giant_h))
+                .flex_none()
+                .row()
+                .items_center()
+                .gap(px(tokens::SM))
+                .font_family(UNBOUNDED)
+                .text_size(px(size_px))
+                .line_height(px(giant_h))
+                .font_weight(FontWeight::BLACK)
+                .child(div().flex_none().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(words.word.clone()))
+                .when(!words.right.is_empty(), |el| {
+                    el.child(div().flex_none().text_color(right_color.hsla()).child("→"))
+                        .child(div().flex_none().whitespace_nowrap().text_color(right_color.hsla()).child(ltr_isolate(&words.right)))
+                }),
+        )
+        .child(
+            div()
+                .mt(px(SUBROW_GAP_PX))
+                .h(px(SUBROW_H))
+                .flex_none()
+                .row()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::SM))
+                        .child(tick(right_color))
+                        .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(words.sub_left.clone())),
+                )
+                .when_some(words.sub_right.clone(), |el, sub_right| {
+                    el.child(
+                        div()
+                            .flex_none()
+                            .row()
+                            .items_center()
+                            .gap(px(tokens::SM))
+                            .child(tick(tick_pastel(palette)))
+                            .child(
+                                div()
+                                    .font_family(mono.clone())
+                                    .text_size(px(text::CAPTION))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(palette.on_surface_variant.hsla())
+                                    .child(sub_right),
+                            ),
+                    )
+                }),
+        );
+    (el.into_any_element(), giant_block_h(words))
+}
+
+/// The header sub-line: the watcher role, a fact shown nowhere else.
+fn role_line(state: &TrayState) -> String {
+    match state.role {
+        TrayRole::Watcher => t("Hosting the tray for every app").to_string(),
+        TrayRole::Host => t("Another watcher hosts the tray").to_string(),
+        TrayRole::Offline => t("Not connected to the session bus yet").to_string(),
+    }
+}
+
+/// The poster header: the app badge, the mono eyebrow, the role line.
+fn header_row(state: &TrayState, mono: &SharedString, palette: &MandaraPalette) -> AnyElement {
+    div()
+        .h(px(HEADER_ROW_H))
+        .flex_none()
+        .row()
+        .items_center()
+        .gap(px(HEADER_GAP_PX))
+        .child(shape_badge("grid", HEADER_BADGE_PX, BADGE_APP, 0, palette))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .gap(px(HEADER_LINE_GAP))
-                .text_start()
-                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(t("System tray")))
-                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle)),
+                .child(
+                    div()
+                        .font_family(mono.clone())
+                        .text_size(px(text::CAPTION))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(palette.on_surface_variant.hsla())
+                        .child(t("System tray").to_uppercase()),
+                )
+                .child(
+                    div()
+                        .text_size(px(HEADER_TITLE_PX))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .whitespace_nowrap()
+                        .truncate()
+                        .text_color(palette.on_surface.hsla())
+                        .child(role_line(state)),
+                ),
         )
-}
-
-/// The one filled action of a panel: a primary pill.
-fn primary_pill(id: &'static str, label: &'static str, palette: &MandaraPalette, interactive: bool, on_click: impl Fn(&mut gpui::Window, &mut App) + 'static) -> gpui::Stateful<gpui::Div> {
-    let fill = palette.primary;
-    let ink = palette.on_primary;
-    let hover = fill.mix(ink, crate::kit::alpha::HOVER_FILLED);
-    div()
-        .id(id)
-        .h(px(PILL_H_PX))
-        .px(px(ACTION_PAD_X))
-        .flex_none()
-        .rounded_full()
-        .row()
-        .items_center()
-        .justify_center()
-        .gap(px(ACTION_GAP))
-        .when(interactive, |el| el.cursor_pointer())
-        .bg(fill.hsla())
-        .text_size(px(text::LABEL))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(ink.hsla())
-        .when(interactive, move |el| el.hover(move |s| s.bg(hover.hsla())))
-        .child(label)
-        .when(interactive, |el| el.on_click(move |_, window, cx| on_click(window, cx)))
-}
-
-/// A quiet menu-level note (an empty level, a menu still loading).
-fn status_row(icon_name: &'static str, label: impl Into<gpui::SharedString>, palette: &MandaraPalette) -> AnyElement {
-    div()
-        .h(px(STATUS_ROW_H))
-        .px(px(ROW_PAD_X))
-        .flex_none()
-        .row()
-        .items_center()
-        .gap(px(ROW_GAP))
-        .text_size(px(text::BODY_S))
-        .text_color(palette.on_surface_variant.hsla())
-        .child(icon(icon_name, LEAD_ICON, palette.on_surface_variant))
-        .child(div().min_w(px(0.0)).truncate().child(label.into()))
         .into_any_element()
 }
 
-/// The app's hero card: its icon seat, name and status line, and the one
-/// filled action.
-fn item_header(item: &TrayItem, monochrome: bool, palette: &MandaraPalette, interactive: bool, second: bool) -> AnyElement {
+/// The strip name's size tier by character count: long names shrink
+/// in steps instead of truncating mid-name beside the seat.
+fn strip_name_px(chars: usize) -> f32 {
+    if chars <= STRIP_NAME_XL_MAX {
+        STRIP_BIG_XL_PX
+    } else if chars <= STRIP_NAME_L_MAX {
+        STRIP_BIG_L_PX
+    } else if chars <= STRIP_NAME_M_MAX {
+        STRIP_BIG_M_PX
+    } else {
+        STRIP_BIG_S_PX
+    }
+}
+
+fn strip_main_h(name_chars: usize) -> f32 {
+    STRIP_EYEBROW_H + STRIP_EYEBROW_GAP_PX + strip_name_px(name_chars) * STRIP_BIG_LEADING + STRIP_PILL_ROW_GAP + STRIP_PILL_ROW_H
+}
+
+fn strip_h_for(item: &TrayItem) -> f32 {
+    STRIP_PAD_PX * 2.0 + strip_main_h(item.display_name().chars().count()).max(STRIP_SEAT_PX)
+}
+
+/// The attention strip: the one app that needs you, at poster size —
+/// its name, the action pill, its seat — opening its page (or
+/// activating it) like its list row does. Shown only while some app
+/// needs attention; a quiet tray has no such app to spotlight.
+fn strip_el(item: &TrayItem, idx: usize, monochrome: bool, palette: &MandaraPalette, mono: &SharedString, interactive: bool, second: bool) -> (AnyElement, f32) {
+    let hue = palette.urgent_coral.hue();
+    let fill = Color::oklch(STRIP_BAD_L, STRIP_BAD_C, hue);
+    let ink = Color::oklch(STRIP_BAD_INK_L, STRIP_BAD_INK_C, hue);
+    let on_tint = ink.with_alpha(0.62);
+    let name = item.display_name();
+    let chars = name.chars().count();
+    let big_px = strip_name_px(chars);
+    let pill_text = if item.menu.is_some() { t("Open its menu") } else { t("Open the app") };
+    let h = strip_h_for(item);
+    let base = div()
+        .relative()
+        .overflow_hidden()
+        .h(px(h))
+        .flex_none()
+        .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
+        .bg(fill.hsla())
+        .child(
+            shape_fill(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+                .absolute()
+                .right(px(-STRIP_SUNNY_BLEED_PX))
+                .top(px(-STRIP_SUNNY_BLEED_PX)),
+        )
+        .child(
+            div()
+                .relative()
+                .h_full()
+                .p(px(STRIP_PAD_PX))
+                .row()
+                .items_center()
+                .gap(px(tokens::MD))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .h(px(STRIP_EYEBROW_H))
+                                .font_family(mono.clone())
+                                .text_size(px(text::CAPTION))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(on_tint.hsla())
+                                .child(t("Over to you").to_uppercase()),
+                        )
+                        .child(
+                            div()
+                                .mt(px(STRIP_EYEBROW_GAP_PX))
+                                .min_w(px(0.0))
+                                .truncate()
+                                .font_family(UNBOUNDED)
+                                .text_size(px(big_px))
+                                .line_height(px(big_px * STRIP_BIG_LEADING))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(ink.hsla())
+                                .child(name),
+                        )
+                        .child(
+                            div()
+                                .mt(px(STRIP_PILL_ROW_GAP))
+                                .h(px(STRIP_PILL_ROW_H))
+                                .row()
+                                .items_center()
+                                .child(
+                                    div()
+                                        .min_w(px(0.0))
+                                        .overflow_hidden()
+                                        .rounded_full()
+                                        .bg(ink.hsla())
+                                        .px(px(FOOTER_BTN_PAD))
+                                        .py(px(tokens::SM))
+                                        .child(div().min_w(px(0.0)).truncate().text_size(px(FOOTER_HINT_PX + 2.0)).font_weight(FontWeight::SEMIBOLD).text_color(fill.hsla()).child(pill_text)),
+                                ),
+                        ),
+                )
+                .child(seat_with_icon(item, STRIP_SEAT_PX, STRIP_SEAT_ICON_PX, Color::oklch(PASTEL_L, PASTEL_C, hue), crate::plugins::panel_fx::on_pastel(), monochrome, palette)),
+        );
+    let el = if interactive {
+        let hover_fill = Color::oklch((STRIP_BAD_L + STRIP_HOVER_LIFT).min(0.95), STRIP_BAD_C, hue);
+        let key = item.key.clone();
+        base.id((if second { "tray-strip-deep" } else { "tray-strip" }, idx))
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover_fill.hsla()))
+            .on_click(move |_, _, cx| {
+                let item = model(cx).read(cx).state.items.iter().find(|i| i.key == key).cloned();
+                if let Some(item) = item {
+                    if item.menu.is_some() {
+                        open_menu(&item.key, cx);
+                    } else {
+                        close_panel(cx);
+                        primary(&item, 0.0, 0.0, cx);
+                    }
+                }
+            })
+            .into_any_element()
+    } else {
+        base.into_any_element()
+    };
+    (el, h)
+}
+
+/// An app pill's detail line: only facts its mono status word does
+/// not already say — a tooltip, or (passive) where it stays hidden.
+/// The spotlight app's tooltip lives in the giant sub-row instead.
+fn app_detail(item: &TrayItem, is_spotlight: bool) -> String {
+    if is_spotlight {
+        return String::new();
+    }
+    match item.status {
+        ItemStatus::Passive => tooltip_line(item).unwrap_or_else(|| t("Hidden from the bar").to_string()),
+        _ => tooltip_line(item).unwrap_or_default(),
+    }
+}
+
+/// One app as a separated pill button on the overview.
+fn app_pill(i: usize, item: &TrayItem, monochrome: bool, palette: &MandaraPalette, mono: &SharedString, interactive: bool, second: bool, is_spotlight: bool) -> AnyElement {
+    let hover = palette.on_surface.with_alpha(alpha(PILL_HOVER, palette));
+    let key = item.key.clone();
     let attention = item.status == ItemStatus::NeedsAttention;
-    let (glyph, status) = match item.status {
+    let (glyph, word) = match item.status {
         ItemStatus::NeedsAttention => ("alert", t("Needs attention")),
         ItemStatus::Passive => ("pause", t("Idle")),
         ItemStatus::Active => ("check", t("Running")),
     };
-    let line = match tooltip_line(item) {
-        Some(detail) => format!("{status} · {detail}"),
-        None => status.to_string(),
-    };
-    let key = item.key.clone();
-    let can_activate = !item.item_is_menu;
-    tonal_card(palette.surface_container_low, palette)
-        .p(px(HERO_PAD))
-        .row()
-        .items_center()
-        .gap(px(HERO_GAP))
-        .child(
-            div()
-                .size(px(HERO_SEAT))
-                .flex_none()
-                .rounded(px(crate::style::radius(HERO_SEAT_RADIUS)))
-                .bg(palette.surface_container_high.hsla())
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(item_icon(item, HERO_ICON, palette.on_surface, monochrome, palette)),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .gap(px(HERO_TEXT_GAP))
-                .text_start()
-                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).truncate().child(item.display_name()))
-                .child(
-                    div()
-                        .row()
-                        .items_center()
-                        .gap(px(HERO_DETAIL_GAP))
-                        .text_size(px(text::BODY_S))
-                        .text_color(palette.on_surface_variant.hsla())
-                        .child(icon(glyph, HERO_DETAIL_ICON, if attention { palette.urgent_coral } else { palette.on_surface_variant }))
-                        .child(div().min_w(px(0.0)).truncate().child(line)),
-                ),
-        )
-        .when(can_activate, |el| {
-            el.child(primary_pill(if second { "tray-open-deep" } else { "tray-open" }, t("Open"), palette, interactive, move |_, cx| {
-                send(cx, TrayCommand::Activate { item: key.clone(), x: 0, y: 0 });
-                close_panel(cx);
-            }))
-        })
-        .into_any_element()
-}
-
-fn overview_row(i: usize, item: &TrayItem, monochrome: bool, palette: &MandaraPalette, interactive: bool, second: bool) -> AnyElement {
-    let hover = wash(WASH_SOFT, palette);
-    let key = item.key.clone();
-    let attention = item.status == ItemStatus::NeedsAttention;
-    let (glyph, detail) = match item.status {
-        ItemStatus::NeedsAttention => ("alert", t("Needs attention").to_string()),
-        ItemStatus::Passive => ("pause", t("Idle · hidden from the bar").to_string()),
-        ItemStatus::Active => ("check", tooltip_line(item).unwrap_or_else(|| t("Running").to_string())),
+    let glyph_color = if attention { readable(palette.urgent_coral, palette) } else { palette.on_surface_variant };
+    let detail = app_detail(item, is_spotlight);
+    let pill_h = if detail.is_empty() { APP_PILL_COMPACT_H } else { APP_PILL_H };
+    let detail_row = if detail.is_empty() {
+        div().into_any_element()
+    } else {
+        div()
+            .h(px(DETAIL_LINE_H))
+            .row()
+            .items_center()
+            .gap(px(APP_DETAIL_GAP_PX))
+            .child(icon(glyph, APP_DETAIL_ICON_PX, glyph_color))
+            .child(div().min_w(px(0.0)).truncate().child(detail))
+            .into_any_element()
     };
     div()
         .id((if second { "tray-overview-deep" } else { "tray-overview" }, i))
-        .h(px(ITEM_ROW_H))
+        .h(px(pill_h))
         .flex_none()
-        .px(px(ITEM_PAD_X))
-        .rounded(px(crate::style::radius(INNER_RADIUS)))
+        .px(px(tokens::SM))
+        .pr(px(tokens::MD))
+        .rounded_full()
+        // Opaque, like the menu rows: no blur halo around the pill.
+        .bg(palette.surface_container_high.with_alpha(1.0).hsla())
         .row()
         .items_center()
         .gap(px(tokens::MD))
         .when(interactive, move |el| el.cursor_pointer().hover(move |s| s.bg(hover.hsla())))
-        .child(
-            div()
-                .size(px(ITEM_TILE))
-                .flex_none()
-                .rounded(px(crate::style::radius(ITEM_TILE_RADIUS)))
-                .bg(palette.surface_container_high.hsla())
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(item_icon(item, ITEM_ICON, palette.on_surface, monochrome, palette)),
-        )
+        .child(seat_with_icon(item, APP_SEAT_PX, APP_ICON_PX, palette.surface_container_high.with_alpha(1.0), palette.on_surface, monochrome, palette))
         .child(
             div()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex()
                 .flex_col()
-                .gap(px(ITEM_TEXT_GAP))
+                .gap(px(LINE_GAP_PX))
                 .text_start()
-                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).truncate().child(item.display_name()))
-                .child(
-                    div()
-                        .row()
-                        .items_center()
-                        .gap(px(ITEM_DETAIL_GAP))
-                        .text_size(px(text::LABEL))
-                        .text_color(if attention { palette.urgent_coral.hsla() } else { palette.on_surface_variant.hsla() })
-                        .child(icon(glyph, ITEM_DETAIL_ICON, if attention { palette.urgent_coral } else { palette.on_surface_variant }))
-                        .child(div().min_w(px(0.0)).truncate().child(detail)),
-                ),
+                .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(item.display_name()))
+                .child(div().text_size(px(text::LABEL)).text_color(glyph_color.hsla()).child(detail_row)),
+        )
+        .child(
+            div()
+                .flex_none()
+                .font_family(mono.clone())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(glyph_color.hsla())
+                .child(word.to_uppercase()),
         )
         .when(item.menu.is_some(), |el| el.child(icon(dir_icon("chevron-right"), CHEVRON_PX, palette.on_surface_variant)))
         .when(interactive, |el| {
@@ -1136,6 +1542,133 @@ fn overview_row(i: usize, item: &TrayItem, monochrome: bool, palette: &MandaraPa
             })
         })
         .into_any_element()
+}
+
+/// The one filled action of a panel: a primary pill.
+fn primary_pill(id: &'static str, label: &'static str, palette: &MandaraPalette, interactive: bool, on_click: impl Fn(&mut gpui::Window, &mut App) + 'static) -> gpui::Stateful<gpui::Div> {
+    let fill = palette.primary;
+    let ink = palette.on_primary;
+    let hover = fill.mix(ink, crate::kit::alpha::HOVER_FILLED);
+    div()
+        .id(id)
+        .occlude()
+        .h(px(FOOTER_BTN_H))
+        .px(px(FOOTER_BTN_PAD))
+        .flex_none()
+        .rounded_full()
+        .row()
+        .items_center()
+        .justify_center()
+        .gap(px(ACTION_GAP))
+        .when(interactive, |el| el.cursor_pointer())
+        .bg(fill.hsla())
+        .text_size(px(text::LABEL))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(ink.hsla())
+        .when(interactive, move |el| el.hover(move |s| s.bg(hover.hsla())))
+        .child(label)
+        .when(interactive, |el| el.on_click(move |_, window, cx| on_click(window, cx)))
+}
+
+/// A quiet menu-level note (an empty level, a menu still loading),
+/// dressed as one menu row so a level never changes shape around it.
+fn status_row(icon_name: &'static str, label: impl Into<gpui::SharedString>, palette: &MandaraPalette) -> AnyElement {
+    div()
+        .h(px(STATUS_ROW_H))
+        .px(px(ROW_PAD_X))
+        .flex_none()
+        .rounded(px(crate::style::radius(ROW_RADIUS)))
+        // Opaque: a translucent fill lets the compositor's blur halo
+        // frame every row against the panel.
+        .bg(palette.surface_container_high.with_alpha(1.0).hsla())
+        .row()
+        .items_center()
+        .gap(px(ROW_GAP))
+        .text_size(px(text::BODY_S))
+        .text_color(palette.on_surface_variant.hsla())
+        .child(icon(icon_name, LEAD_ICON, palette.on_surface_variant))
+        .child(div().min_w(px(0.0)).truncate().child(label.into()))
+        .into_any_element()
+}
+
+/// How many lines an identity title takes (estimated, capped).
+fn identity_lines(title: &str) -> usize {
+    title.chars().count().div_ceil(IDENTITY_TITLE_CHARS).clamp(1, IDENTITY_TITLE_MAX_LINES)
+}
+
+fn identity_h_for(title: &str) -> f32 {
+    let col_h = EYEBROW_H + BLOCK_GAP / 2.0 + IDENTITY_TITLE_LINE_H * identity_lines(title) as f32 + BLOCK_GAP / 2.0 + IDENTITY_SUB_H;
+    IDENTITY_SEAT_PX.max(col_h)
+}
+
+/// The item page's identity: big seat, mono eyebrow, title and the
+/// status sub-line, with the one filled Open action at the right.
+fn identity_block(item: &TrayItem, title: &str, eyebrow: String, mono: &SharedString, monochrome: bool, palette: &MandaraPalette, interactive: bool, second: bool) -> (AnyElement, f32) {
+    let attention = item.status == ItemStatus::NeedsAttention;
+    let (glyph, status) = match item.status {
+        ItemStatus::NeedsAttention => ("alert", t("Needs attention")),
+        ItemStatus::Passive => ("pause", t("Idle")),
+        ItemStatus::Active => ("check", t("Running")),
+    };
+    let glyph_color = if attention { readable(palette.urgent_coral, palette) } else { palette.on_surface_variant };
+    let phrase = match tooltip_line(item) {
+        Some(detail) if detail != status => format!("{status} · {detail}"),
+        _ => status.to_string(),
+    };
+    let shown_title: String = title.chars().take(IDENTITY_TITLE_CHARS * IDENTITY_TITLE_MAX_LINES).collect();
+    let h = identity_h_for(title);
+    let key = item.key.clone();
+    let el = div()
+        .h(px(h))
+        .flex_none()
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(seat_with_icon(item, IDENTITY_SEAT_PX, IDENTITY_ICON_PX, palette.surface_container_high, palette.on_surface, monochrome, palette))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .h(px(EYEBROW_H))
+                        .font_family(mono.clone())
+                        .text_size(px(text::CAPTION))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(palette.on_surface_variant.hsla())
+                        .truncate()
+                        .child(eyebrow.to_uppercase()),
+                )
+                .child(
+                    div()
+                        .mt(px(BLOCK_GAP / 2.0))
+                        .text_size(px(IDENTITY_TITLE_PX))
+                        .line_height(px(IDENTITY_TITLE_LINE_H))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.on_surface.hsla())
+                        .child(shown_title),
+                )
+                .child(
+                    div()
+                        .mt(px(BLOCK_GAP / 2.0))
+                        .h(px(IDENTITY_SUB_H))
+                        .row()
+                        .items_center()
+                        .gap(px(APP_DETAIL_GAP_PX))
+                        .child(icon(glyph, APP_DETAIL_ICON_PX, glyph_color))
+                        .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(phrase)),
+                ),
+        )
+        .when(!item.item_is_menu, |el| {
+            el.child(primary_pill(if second { "tray-open-deep" } else { "tray-open" }, t("Open"), palette, interactive, move |_, cx| {
+                send(cx, TrayCommand::Activate { item: key.clone(), x: 0, y: 0 });
+                close_panel(cx);
+            }))
+        })
+        .into_any_element();
+    (el, h)
 }
 
 /// One tray level: the overview (`selected` none), an item's root menu, or
@@ -1157,42 +1690,88 @@ impl LevelKey {
     }
 }
 
-/// The natural height of `key`'s page (panel padding included), exactly as
-/// [`level_page`] lays it out: long lists keep today's scroll caps.
+/// Follows the drill-down path as far as it still exists: the level
+/// reached and the labels taken to get there.
+fn resolved_level<'a>(menu: &'a TrayMenu, stack: &[i32]) -> (&'a MenuNode, Vec<&'a str>) {
+    let mut level = &menu.root;
+    let mut crumbs: Vec<&str> = Vec::new();
+    for id in stack {
+        match level.children.iter().find(|c| c.id == *id) {
+            Some(next) => {
+                crumbs.push(&next.label);
+                level = next;
+            }
+            None => break,
+        }
+    }
+    (level, crumbs)
+}
+
+/// A loaded level's full list height: its rows (or the empty note),
+/// plus the parent back row and its separator with their list gaps.
+fn menu_body_h(level: &MenuNode, drilled: bool) -> f32 {
+    let (rows_h, has_rows) = level_rows_height(level);
+    let base = if has_rows { rows_h } else { STATUS_ROW_H };
+    if drilled {
+        base + BACK_H + SEP_H + ROW_LIST_GAP * 2.0
+    } else {
+        base
+    }
+}
+
+/// Visible non-separator entries of a level (the Menu eyebrow's figure).
+fn menu_entry_count(level: &MenuNode) -> usize {
+    level.children.iter().filter(|c| c.visible && !c.separator).count()
+}
+
+/// The identity title for a page: the drilled level's label when
+/// inside a submenu, else the app's name.
+fn identity_title(item: &TrayItem, crumbs: &[&str]) -> String {
+    crumbs.last().map_or_else(|| item.display_name(), |s| s.to_string())
+}
+
+fn blocks_h(heights: &[f32]) -> f32 {
+    heights.iter().sum::<f32>() + BLOCK_GAP * heights.len().saturating_sub(1) as f32
+}
+
+/// The natural height of `key`'s page (panel padding included), exactly
+/// as [`level_page`] lays it out from the same measurement helpers:
+/// long lists scroll at [`LIST_MAX_H`].
 fn page_height(key: &LevelKey, state: &TrayState) -> f32 {
-    let n = state.items.len();
     match key.selected.as_ref().and_then(|k| state.items.iter().find(|i| &i.key == k)) {
         None => {
-            if n == 0 {
-                PAD * 2.0 + HEADER_H + GAP + EMPTY_CARD_H
-            } else {
-                let rows_h = n as f32 * ITEM_ROW_H + n.saturating_sub(1) as f32 * ITEM_GAP;
-                PAD * 2.0 + HEADER_H + GAP + CARD_PAD * 2.0 + rows_h.min(MAX_LIST_H)
+            let c = counts(state);
+            let mut hs = vec![HEADER_ROW_H, giant_block_h(&giant_words(state))];
+            if c.attention > 0
+                && let Some(item) = state.items.iter().find(|i| i.status == ItemStatus::NeedsAttention)
+            {
+                hs.push(strip_h_for(item));
             }
+            if c.total == 0 {
+                hs.push(EMPTY_BADGE_BLOCK_H);
+            } else {
+                let spotlight = state.items.iter().position(|i| i.status == ItemStatus::NeedsAttention);
+                let pills_h = state.items.iter().enumerate().map(|(i, it)| app_pill_h(it, Some(i) == spotlight)).sum::<f32>() + c.total.saturating_sub(1) as f32 * APP_PILL_GAP;
+                hs.push(EYEBROW_H);
+                hs.push(pills_h.min(LIST_MAX_H));
+            }
+            PAD * 2.0 + blocks_h(&hs)
         }
         Some(item) => {
-            if item.menu.is_none() {
-                PAD * 2.0 + BACK_H + GAP + HERO_H + GAP + CARD_PAD * 2.0 + EMPTY_H + GAP + PILL_H_PX
-            } else if let Some(menu) = state.menu.as_ref().filter(|mm| mm.key == item.key) {
-                // Follow the drill-down path as far as it still exists.
-                let mut level = &menu.root;
-                let mut back = false;
-                for id in &key.stack {
-                    match level.children.iter().find(|c| c.id == *id) {
-                        Some(next) => {
-                            level = next;
-                            back = true;
-                        }
-                        None => break,
-                    }
+            let menu = state.menu.as_ref().filter(|mm| mm.key == item.key);
+            let (title, body) = match (item.menu.is_none(), menu) {
+                (true, _) => (item.display_name(), vec![EMPTY_H, PILL_H_PX]),
+                (false, None) => (item.display_name(), vec![STATUS_ROW_H]),
+                (false, Some(menu)) => {
+                    let (level, crumbs) = resolved_level(menu, &key.stack);
+                    let body_h = menu_body_h(level, !crumbs.is_empty()).min(LIST_MAX_H);
+                    let title = identity_title(item, &crumbs);
+                    (title, vec![EYEBROW_H, body_h])
                 }
-                let (rows_h, has_rows) = level_rows_height(level);
-                let body_h = if has_rows { rows_h } else { STATUS_ROW_H } + if back { BACK_H + SEP_H } else { 0.0 };
-                PAD * 2.0 + BACK_H + GAP + HERO_H + GAP + body_h.min(MAX_LIST_H) + MENU_CARD_PAD * 2.0
-            } else {
-                // Same height as a one-row menu so the panel doesn't jump when it loads.
-                PAD * 2.0 + BACK_H + GAP + HERO_H + GAP + STATUS_ROW_H + MENU_CARD_PAD * 2.0
-            }
+            };
+            let mut hs = vec![BACK_H, identity_h_for(&title)];
+            hs.extend(body);
+            PAD * 2.0 + blocks_h(&hs)
         }
     }
 }
@@ -1390,119 +1969,158 @@ impl PageAnim {
     }
 }
 
+/// Air above the empty overview's badge, inside its block.
+const EMPTY_BADGE_TOP_PX: f32 = 18.0;
+
 /// One whole level's content (the column under the panel padding): the
-/// overview header and list, or an item's back pill, hero and current
-/// menu level. `interactive` is false on a drill-in's outgoing page;
+/// poster overview, or an item's back pill, identity and current menu
+/// level. `interactive` is false on a drill-in's outgoing page;
 /// `second` gives the deeper page of a transition its suffixed ids.
-fn level_page(key: &LevelKey, state: &TrayState, monochrome: bool, palette: &MandaraPalette, p: &PanelCx, interactive: bool, second: bool) -> AnyElement {
-    let accent = readable(palette.primary, palette);
+fn level_page(
+    key: &LevelKey,
+    state: &TrayState,
+    monochrome: bool,
+    palette: &MandaraPalette,
+    mono: &SharedString,
+    p: &PanelCx,
+    interactive: bool,
+    second: bool,
+) -> AnyElement {
     let item = key.selected.as_ref().and_then(|k| state.items.iter().find(|i| &i.key == k));
-    let mut col = div().flex().flex_col();
+    let mut blocks: Vec<(AnyElement, f32)> = Vec::new();
     match item {
         None => {
-            let n = state.items.len();
-            let subtitle = match n {
-                0 => t("No apps in the tray").to_string(),
-                1 => t("1 app").to_string(),
-                n => tf("{n} apps", &[("n", &n)]),
-            };
-            col = col.child(reveal(p, 0, panel_header(subtitle, palette)));
-            if n == 0 {
-                col = col.child(div().h(px(GAP))).child(reveal(
-                    p,
-                    1,
-                    tonal_card(palette.surface_container_low, palette)
-                        .p(px(CARD_PAD))
-                        .child(empty_state("grid", t("Nothing here yet"), t("Apps that support the system tray appear here"), EMPTY_H, palette)),
+            let c = counts(state);
+            blocks.push((reveal(p, 0, header_row(state, mono, palette)), HEADER_ROW_H));
+            let words = giant_words(state);
+            let (giant, giant_h) = giant_block(&words, mono, palette);
+            blocks.push((reveal(p, 1, giant), giant_h));
+            let spotlight = state.items.iter().position(|i| i.status == ItemStatus::NeedsAttention);
+            if let Some(idx) = spotlight {
+                let (strip, strip_h) = strip_el(&state.items[idx], idx, monochrome, palette, mono, interactive, second);
+                blocks.push((reveal(p, 2, strip), strip_h));
+            }
+            if c.total == 0 {
+                blocks.push((
+                    div()
+                        .h(px(EMPTY_BADGE_BLOCK_H))
+                        .flex_none()
+                        .flex()
+                        .justify_center()
+                        .child(div().mt(px(EMPTY_BADGE_TOP_PX)).flex_none().child(shape_badge("grid", EMPTY_BADGE_PX, BADGE_APP, 0, palette)))
+                        .into_any_element(),
+                    EMPTY_BADGE_BLOCK_H,
                 ));
             } else {
-                let rows_h = n as f32 * ITEM_ROW_H + n.saturating_sub(1) as f32 * ITEM_GAP;
-                let list_h = rows_h.min(MAX_LIST_H);
-                col = col.child(div().h(px(GAP))).child(reveal(
-                    p,
-                    1,
-                    tonal_card(palette.surface_container_low, palette).p(px(CARD_PAD)).child(
+                let at = if blocks.len() > 2 { 3 } else { 2 };
+                blocks.push((eyebrow_row(t("Apps").to_string(), None, mono, palette).into_any_element(), EYEBROW_H));
+                let pills_h = state.items.iter().enumerate().map(|(i, it)| app_pill_h(it, Some(i) == spotlight)).sum::<f32>() + c.total.saturating_sub(1) as f32 * APP_PILL_GAP;
+                let shown = pills_h.min(LIST_MAX_H);
+                let fill = crate::shell::frame_color(palette);
+                let list = div()
+                    .relative()
+                    .h(px(shown))
+                    .flex_none()
+                    .child(
                         div()
                             .id(if second { "tray-overview-list-deep" } else { "tray-overview-list" })
-                            .h(px(list_h))
+                            .size_full()
                             .overflow_y_scroll()
                             .flex()
                             .flex_col()
-                            .gap(px(ITEM_GAP))
-                            .children(state.items.iter().enumerate().map(|(i, it)| overview_row(i, it, monochrome, palette, interactive, second))),
-                    ),
-                ));
+                            .gap(px(APP_PILL_GAP))
+                            .children(state.items.iter().enumerate().map(|(i, it)| app_pill(i, it, monochrome, palette, mono, interactive, second, Some(i) == spotlight))),
+                    )
+                    .when(pills_h > LIST_MAX_H + SIZE_EPSILON_PX, |el| {
+                        el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill)))
+                    })
+                    .into_any_element();
+                blocks.push((reveal(p, at, list), shown));
             }
         }
         Some(item) => {
-            // Back to the list of apps, the way a menu leads back to its
-            // level.
-            col = col
-                .child(reveal(p, 0, back_row("tray-back-list", "tray-back-list-deep", t("System tray").to_string(), palette, interactive, second, open_overview)))
-                .child(div().h(px(GAP)))
-                .child(reveal(p, 1, item_header(item, monochrome, palette, interactive, second)));
+            let accent = readable(palette.primary, palette);
+            blocks.push((reveal(
+                p,
+                0,
+                back_row("tray-back-list", "tray-back-list-deep", t("System tray").to_string(), palette, interactive, second, open_overview),
+            ), BACK_H));
             let menu = state.menu.as_ref().filter(|mm| mm.key == item.key);
+            let (level, crumbs) = match (item.menu.is_none(), menu) {
+                (false, Some(menu)) => {
+                    let (level, crumbs) = resolved_level(menu, &key.stack);
+                    (Some(level), crumbs)
+                }
+                _ => (None, Vec::new()),
+            };
+            let (title, eyebrow) = match crumbs.last() {
+                Some(label) => (label.to_string(), format!("{} · {}", item.display_name(), t("Menu"))),
+                None => (item.display_name(), t("Background app").to_string()),
+            };
+            let (identity, identity_h) = identity_block(item, &title, eyebrow, mono, monochrome, palette, interactive, second);
+            blocks.push((reveal(p, 1, identity), identity_h));
             if item.menu.is_none() {
                 let item_key = item.key.clone();
-                col = col.child(div().h(px(GAP))).child(reveal(
-                    p,
-                    2,
-                    tonal_card(palette.surface_container_low, palette)
-                        .p(px(CARD_PAD))
+                blocks.push((reveal(p, 2, empty_state("grid", t("No menu"), t("This app doesn't share a menu with the shell"), EMPTY_H, palette)), EMPTY_H));
+                blocks.push((
+                    div()
+                        .h(px(PILL_H_PX))
+                        .flex_none()
                         .flex()
-                        .flex_col()
-                        .items_center()
-                        .gap(px(GAP))
-                        .child(empty_state("grid", t("No menu"), t("This app doesn't share a menu with the shell"), EMPTY_H, palette))
+                        .justify_center()
                         .child(pill_button(if second { "tray-ctx-deep" } else { "tray-ctx" }, None, t("Ask the app for its menu"), accent, palette, move |_, cx| {
                             if interactive {
                                 send(cx, TrayCommand::ContextMenu { item: item_key.clone(), x: 0, y: 0 });
                                 close_panel(cx);
                             }
-                        })),
+                        }))
+                        .into_any_element(),
+                    PILL_H_PX,
                 ));
-            } else if let Some(menu) = menu {
-                // Follow the drill-down path as far as it still exists.
-                let mut level = &menu.root;
-                let mut crumbs: Vec<&str> = Vec::new();
-                for id in &key.stack {
-                    match level.children.iter().find(|c| c.id == *id) {
-                        Some(next) => {
-                            crumbs.push(&next.label);
-                            level = next;
-                        }
-                        None => break,
-                    }
-                }
-                let (rows, rows_h) = level_rows(level, monochrome, palette, interactive, second);
-                let back = !crumbs.is_empty();
-                let body_h = if rows.is_empty() { STATUS_ROW_H } else { rows_h } + if back { BACK_H + SEP_H } else { 0.0 };
-                let list_h = body_h.min(MAX_LIST_H);
-                let mut list = div().id(if second { "tray-menu-list-deep" } else { "tray-menu-list" }).h(px(list_h)).overflow_y_scroll().flex().flex_col();
-                if back {
+            } else if let (Some(level), menu) = (level, menu) {
+                let _ = menu;
+                blocks.push((eyebrow_row(t("Menu").to_string(), Some(format!("{:02}", menu_entry_count(level))), mono, palette).into_any_element(), EYEBROW_H));
+                let (rows, _) = level_rows(level, monochrome, palette, interactive, second);
+                let drilled = !crumbs.is_empty();
+                let body_h = menu_body_h(level, drilled);
+                let shown = body_h.min(LIST_MAX_H);
+                let mut elems: Vec<AnyElement> = Vec::new();
+                if drilled {
                     let parent = crumbs.iter().rev().nth(1).map_or_else(|| item.display_name(), |s| s.to_string());
-                    list = list.child(parent_row(parent, palette, interactive, second)).child(separator());
+                    elems.push(parent_row(parent, palette, interactive, second));
+                    elems.push(separator());
                 }
                 if rows.is_empty() {
-                    list = list.child(status_row("info", t("Empty"), palette));
+                    elems.push(status_row("info", t("Empty"), palette));
                 } else {
-                    list = list.children(rows);
+                    elems.extend(rows);
                 }
-                // A drilled-in level sits one tone deeper: submenus nest
-                // by tone, not by indentation lines.
-                let fill = if back { palette.surface_container } else { palette.surface_container_low };
-                col = col.child(div().h(px(GAP))).child(reveal(p, 2, tonal_card(fill, palette).p(px(MENU_CARD_PAD)).child(list)));
+                let fill = crate::shell::frame_color(palette);
+                let list = div()
+                    .relative()
+                    .h(px(shown))
+                    .flex_none()
+                    .child(
+                        div()
+                            .id(if second { "tray-menu-list-deep" } else { "tray-menu-list" })
+                            .size_full()
+                            .overflow_y_scroll()
+                            .flex()
+                            .flex_col()
+                            .gap(px(ROW_LIST_GAP))
+                            .children(elems),
+                    )
+                    .when(body_h > LIST_MAX_H + SIZE_EPSILON_PX, |el| {
+                        el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill)))
+                    })
+                    .into_any_element();
+                blocks.push((reveal(p, 2, list), shown));
             } else {
-                // Same height as a one-row menu so the panel doesn't jump when it loads.
-                col = col.child(div().h(px(GAP))).child(reveal(
-                    p,
-                    2,
-                    tonal_card(palette.surface_container_low, palette).p(px(MENU_CARD_PAD)).child(status_row("refresh", t("Loading menu…"), palette)),
-                ));
+                blocks.push((reveal(p, 2, status_row("refresh", t("Loading menu…"), palette)), STATUS_ROW_H));
             }
         }
     }
-    col.into_any_element()
+    column(blocks).0
 }
 
 fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl Fn(&MandaraPalette, &mut gpui::Window, &mut App) -> AnyElement {
@@ -1569,6 +2187,7 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
         // page mid-flight moves no opacity either). The outgoing page is inert;
         // the incoming one already takes clicks, so turning back
         // mid-slide retargets from here.
+        let mono = fonts(cx).mono;
         let dir = if crate::bidi::rtl() { -1.0 } else { 1.0 };
         let mut col = div().size_full().p(px(PAD)).flex().flex_col().overflow_hidden();
         if two {
@@ -1587,7 +2206,7 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
                             .top(px(0.0))
                             .w(px(PAGE_INNER_W))
                             .opacity((1.0 - fade_t.abs()).clamp(0.0, 1.0))
-                            .child(level_page(&shallow_key, shallow_state.as_deref().unwrap_or(&state), monochrome, palette, &p, !target_deep, false)),
+                            .child(level_page(&shallow_key, shallow_state.as_deref().unwrap_or(&state), monochrome, palette, &mono, &p, !target_deep, false)),
                     )
                     .child(
                         div()
@@ -1596,11 +2215,11 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
                             .top(px(0.0))
                             .w(px(PAGE_INNER_W))
                             .opacity((1.0 - (fade_t - 1.0).abs()).clamp(0.0, 1.0))
-                            .child(level_page(&deep_key, deep_state.as_deref().unwrap_or(&state), monochrome, palette, &p, target_deep, true)),
+                            .child(level_page(&deep_key, deep_state.as_deref().unwrap_or(&state), monochrome, palette, &mono, &p, target_deep, true)),
                     ),
             );
         } else {
-            col = col.child(level_page(&target_key, &state, monochrome, palette, &p, true, false));
+            col = col.child(level_page(&target_key, &state, monochrome, palette, &mono, &p, true, false));
         }
         if (f32::from(size_cell.get().height) - h).abs() > SIZE_EPSILON_PX {
             size_cell.set(size(px(PANEL_W), px(h)));

@@ -6,7 +6,7 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Redesign every panel in the poster language — the launcher search as a giant word, the clock day, weather, notifications, clipboard, network, sound, brightness and Bluetooth as posters with one hero and separated pill rows, and the Translator as a poster window with a sheet picker — give the session menu a Poster style, make the on-screen displays a travelling wave, connect Google, CalDAV and local calendar accounts in Studio, dim the panel and external monitors separately from the bar, complete a command line with Tab in the launcher, show your live OpenCode sessions, turn your system into a poster window, and fix desktop clocks freezing while a minimised window sat on the workspace, night light staying warm after sleep, panels staying open on the monitor you left, and log spam from zero-size icons.
+Redesign every panel in the poster language — the launcher search as a giant word, the clock day, weather, notifications, clipboard, network, sound, brightness, Bluetooth and the system tray as posters with one hero and separated pill rows, and the Translator as a poster window with a sheet picker — give the session menu a Poster style, make the on-screen displays a travelling wave, connect Google, CalDAV and local calendar accounts in Studio, dim the panel and external monitors separately from the bar, complete a command line with Tab in the launcher, show your live OpenCode sessions, turn your system into a poster window, and fix desktop clocks freezing while a minimised window sat on the workspace, night light staying warm after sleep, panels staying open on the monitor you left, and log spam from zero-size icons.
 
 
 ### New
@@ -30,6 +30,15 @@ Redesign every panel in the poster language — the launcher search as a giant w
   and cached once the run finishes. ‹ pills go back, closing the panel
   returns to the overview, and the last check is kept on disk, so the
   panel opens instantly on last-known data instead of reloading.
+- **The system tray panel is a poster.** It opens at poster width with
+  the tray's state as one giant word (`Attention → 01`, `Running →
+  now`, `All idle → 02`), the running share as its figure, and every
+  background app as a separated pill row with its own icon seated on
+  its status shape. When an app needs your attention, a coral strip
+  spotlights it and opens its menu in one click; a quiet tray needs
+  no strip, so there is none. Each app's menu opens as its own page,
+  exactly as before, and the bar icons, clicks, wheel scrolling,
+  settings and `tray` commands are unchanged.
 - **The Clock panel is a poster.** The selected day is one giant word
   (`Saturday → 12`, its ISO week as the figure), and the ticking local
   time sits on a primary strip with the event in progress or next up

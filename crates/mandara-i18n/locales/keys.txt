@@ -490,6 +490,7 @@ All done
 All filesystems
 All good
 All good — checked {when} with {compositor}
+All idle
 All interfaces
 All lists
 All plugins
@@ -559,6 +560,7 @@ An AUR package didn't build. The log shows why; it often needs a fix from its ma
 An HOTP link needs a counter
 An absolute path on this computer or a mounted backup drive. Initialize a new repository from the Backups panel.
 An action is still running
+An app is waiting for you
 An app needs administrator rights
 An app starts or stops using the microphone, camera or screen
 An app wants access to the keyring “Login”, but it is locked (preview: nothing is unlocked)
@@ -597,6 +599,7 @@ Another application already uses this shortcut. Choose a different key.
 Another compositor shortcut already uses this key. Edit that shortcut or choose a different key.
 Another notification daemon (e.g. mako) is running. Mandara takes over app notifications as soon as it exits.
 Another program is using the package manager. Wait for it to finish (or close it), then try again.
+Another watcher hosts the tray
 Answer a notification that offers an inline reply
 Answered in {ms} ms
 Anti-banding dither
@@ -816,6 +819,8 @@ Back up
 Back up now
 Backed up to {folder}
 Background
+Background app
+Background apps
 Background blur
 Background blur behind translucent windows (MangoWM, Hyprland, Niri 26.04+)
 Background interval
@@ -2960,6 +2965,7 @@ Hidden
 Hidden apps
 Hidden by default. Blurred shows them covered until you choose to see one
 Hidden docks come back when the pointer touches their screen edge
+Hidden from the bar
 Hide
 Hide and show speed
 Hide code
@@ -3025,6 +3031,7 @@ Horizontal offset
 Horizontal position
 Host files
 Host imports
+Hosting the tray for every app
 Hosts status icons and their menus (StatusNotifier)
 Hot
 Hot CPU at
@@ -3197,7 +3204,6 @@ Idle notifications are not available
 Idle stages are back on
 Idle stages, battery, the session menu and hooks
 Idle state: idle time, inhibitors, power source and the stages to come (JSON)
-Idle · hidden from the bar
 Idle — no inference worker
 If you added Mandara to PATH, open a new terminal before running these commands.
 Ignore lists are matched locally and stay on this computer.
@@ -4426,12 +4432,12 @@ No account {id}
 No accounts yet
 No active connection
 No adapter found
+No app is idle
 No app matches “{query}”
 No app opens {type} files — choose one in Studio → Applications → Defaults
 No apps are playing sound
 No apps here
 No apps ignored yet.
-No apps in the tray
 No apps match “{query}”
 No articles yet
 No audio server
@@ -4693,6 +4699,7 @@ Not available here
 Not charging
 Not checked yet
 Not connected
+Not connected to the session bus yet
 Not enough arguments; usage: {usage}
 Not enough disk space
 Not enough space in {dir}.
@@ -4962,6 +4969,7 @@ Open in Mandara Studio
 Open in Studio
 Open in editor
 Open in terminal
+Open its menu
 Open link
 Open maximized
 Open notes as preview
@@ -4978,6 +4986,7 @@ Open tasks the bar item counts: every list, or one list's name
 Open terminal
 Open that setting
 Open the annotation editor instead of saving at once
+Open the app
 Open the app picker over the dock to add apps by searching
 Open the app you want to exclude, then come back here
 Open the calendar
@@ -5076,6 +5085,7 @@ Outputs
 Outputs as the compositor sees them
 Over fullscreen apps
 Over the bottom group
+Over to you
 Overall state
 Overlay
 Override
@@ -7100,7 +7110,6 @@ Text fields
 Text fields in Studio and the shell, and the search boxes in panels
 Text goes to this provider once you stop typing
 Text is sent once you stop typing for this long; Enter pastes the translation into the window you came from
-Text is sent only when you press Translate or Enter. Shift+Enter starts a new line.
 Text recognition
 Text recognition failed: {error}
 Text recognition models aren't installed yet ({models}) — download them in Studio → Maintenance
@@ -7620,6 +7629,7 @@ These displays do not support power control
 These files go back to how they were before (files you edited since keep your edits; only Mandara's lines are reverted), and the menu or initramfs is rebuilt.
 These files move to the Trash:
 These values would change the structure of the shortcut configuration.
+They appear in the bar when they become active
 They'll be asked to choose a password the first time they sign in.
 They'll choose a new password at their next login.
 Thickness
@@ -7908,9 +7918,7 @@ Try All types or another filter
 Try a name, image, compose project or ID
 Try a name, part of a command line or a PID
 Try a port number or a process name
-Try a prefix
 Try a shell command…
-Try a shorter word
 Try again
 Try another name or repository
 Try another sort or community
@@ -9385,6 +9393,7 @@ zero
 {count} found
 {count} h
 {count} hours
+{count} idle
 {count} ignored
 {count} images
 {count} in the last 7 days
