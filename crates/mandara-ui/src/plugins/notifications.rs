@@ -1562,8 +1562,9 @@ fn triage_pills(counts: TriageCounts, effective: FilterKind, palette: &MandaraPa
 }
 
 /// The poster panel's header: the arch bell badge (the moon, muted, while
-/// quiet), the mono eyebrow and the one supporting sub-line.
-fn poster_header(quiet: bool, sub: String, palette: &MandaraPalette, mono: &SharedString) -> Div {
+/// quiet), the mono eyebrow and the one supporting sub-line, and clear-all
+/// at the trailing edge while anything is kept.
+fn poster_header(quiet: bool, sub: String, palette: &MandaraPalette, mono: &SharedString, show_clear: bool) -> Div {
     let badge: AnyElement = if quiet {
         div()
             .size(px(POSTER_HEADER_H_PX))
@@ -1607,6 +1608,7 @@ fn poster_header(quiet: bool, sub: String, palette: &MandaraPalette, mono: &Shar
                         .child(sub),
                 ),
         )
+        .when(show_clear, |el| el.child(clear_all_pill(palette)))
 }
 
 /// The "another daemon" note: the warning seat and the exact sentence,
@@ -1729,8 +1731,38 @@ fn footer_pill(
         .on_click(move |_, window, cx| on_click(window, cx))
 }
 
-/// The poster panel's footer: the swipe hint at the left, the
-/// do-not-disturb toggle (filled while quiet) and clear-all at the right.
+/// The header's clear-all: a labeled pill in the urgent tint at the
+/// header's own height, so the one destructive command reads as a button
+/// (and says what it clears) before the list it empties.
+fn clear_all_pill(palette: &MandaraPalette) -> gpui::Stateful<Div> {
+    let ink = readable(palette.urgent_coral, palette);
+    let fill = palette.urgent_coral.with_alpha(ACTION_FILL_ALPHA);
+    let hover_fill = palette.urgent_coral.with_alpha(ACTION_HOVER_ALPHA);
+    div()
+        .id("notif-clear")
+        .h(px(POSTER_HEADER_H_PX))
+        .px(px(tokens::LG))
+        .flex_none()
+        .rounded_full()
+        .bg(fill.hsla())
+        .hover(move |s| s.bg(hover_fill.hsla()))
+        .active(|s| s.rounded(px(crate::style::radius(tokens::MD))))
+        .row()
+        .items_center()
+        .justify_center()
+        .gap(px(tokens::SM))
+        .cursor_pointer()
+        .text_size(px(FOOTER_PILL_TEXT_PX))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(ink.hsla())
+        .child(icon("trash", FOOTER_ICON_PX, ink))
+        .child(t("Clear all"))
+        .on_click(|_, _, cx| send(cx, NotificationCommand::DismissAll))
+}
+
+/// The poster panel's footer: the swipe hint at the left and the
+/// do-not-disturb toggle (filled while quiet) at the right. Clear-all
+/// sits in the header, where the list it empties begins.
 fn panel_footer(state: &NotificationsState, palette: &MandaraPalette, mono: &SharedString) -> AnyElement {
     let dnd = state.dnd;
     let quiet = state.quiet();
@@ -1757,12 +1789,7 @@ fn panel_footer(state: &NotificationsState, palette: &MandaraPalette, mono: &Sha
                 .gap(px(tokens::SM))
                 .child(footer_pill("notif-dnd", "moon", t("Do not disturb").to_string(), quiet, palette, move |_, cx| {
                     send(cx, NotificationCommand::SetDnd(!dnd));
-                }))
-                .when(!empty, |el| {
-                    el.child(footer_pill("notif-clear", "trash", t("Clear all").to_string(), false, palette, |_, cx| {
-                        send(cx, NotificationCommand::DismissAll);
-                    }))
-                }),
+                })),
         )
         .into_any_element()
 }
@@ -1820,7 +1847,7 @@ fn center(state: &NotificationsState, palette: &MandaraPalette, mono: &SharedStr
     let mut h = 0.0_f32;
     let mut idx = 0_usize;
     if is_panel {
-        col = add_block(col, &mut h, poster_header(state.quiet(), header_sub(state), palette, mono).into_any_element(), POSTER_HEADER_H_PX, p, idx);
+        col = add_block(col, &mut h, poster_header(state.quiet(), header_sub(state), palette, mono, !state.items.is_empty()).into_any_element(), POSTER_HEADER_H_PX, p, idx);
         idx += 1;
         if !state.active {
             let (banner, bh) = daemon_banner(palette, true, radius);
@@ -1852,7 +1879,7 @@ fn center(state: &NotificationsState, palette: &MandaraPalette, mono: &SharedStr
                 send(cx, NotificationCommand::SetDnd(!dnd))
             }))
             .when(!state.items.is_empty(), |el| {
-                el.child(icon_button("notif-clear", "trash", CLEAR_ALL_PX, palette.on_surface_variant, Some(palette.surface_container_high), |_, cx| send(cx, NotificationCommand::DismissAll)))
+                el.child(icon_button("notif-clear", "trash", CLEAR_ALL_PX, readable(palette.urgent_coral, palette), Some(palette.surface_container_high), |_, cx| send(cx, NotificationCommand::DismissAll)))
             });
         col = add_block(col, &mut h, panel_header(quiet, sidebar_subtitle(state), palette, controls.into_any_element()).into_any_element(), HEADER_H_PX, p, idx);
         idx += 1;

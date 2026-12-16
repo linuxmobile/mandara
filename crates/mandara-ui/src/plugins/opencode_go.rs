@@ -4,7 +4,7 @@
 //! and then coral as it runs out) plus how many sessions are running; the
 //! panel is a poster: a giant state word over a primary strip carrying the
 //! session that matters (its ticking elapsed and wavy context meter), one
-//! pill per session and one per plan limit; clicking a session replaces
+//! pill per other session and one per plan limit; clicking a session replaces
 //! the panel with its detail — the same strip as the live state, context
 //! buckets, token tiles and an estimated cost from the model's list prices.cost from the model's list prices. The plan meters follow below.
 //!
@@ -1856,6 +1856,14 @@ fn giant_block(eyebrow: String, fig: String, word: String, right: String, bad: b
     (el.into_any_element(), h)
 }
 
+/// The session the overview's strip carries: the first waiting for the
+/// person, else the first running. The strip opens the same detail as
+/// its pill would, so the pill list below carries every other session
+/// and this one is shown once, large.
+fn spotlight_index(sessions: &[SessionCard]) -> Option<usize> {
+    sessions.iter().position(|s| s.state == SessState::Waiting).or_else(|| sessions.iter().position(|s| s.state == SessState::Running))
+}
+
 /// The sessions overview's giant word: a blocked session outranks running
 /// ones, and the sub-line names the spotlight session (the strip carries
 /// its clock and pill, so neither repeats here).
@@ -3180,32 +3188,34 @@ impl View {
             (el, h, true)
         } else if !mb.sessions.is_empty() {
             // Sessions lead: the giant state word, the strip carrying the
-            // session that matters, one pill per session, then the plan.
+            // session that matters, one pill per other session, then the plan.
             let mut blocks: Vec<(AnyElement, f32)> = Vec::new();
             blocks.push(sessions_giant(&mb, &mono, palette));
-            let spotlight = mb
-                .sessions
-                .iter()
-                .position(|s| s.state == SessState::Waiting)
-                .or_else(|| mb.sessions.iter().position(|s| s.state == SessState::Running));
+            let spotlight = spotlight_index(&mb.sessions);
             if let Some(i) = spotlight {
                 blocks.push(session_strip(&mb.sessions[i], now_ms, palette, &mono, Some(m), false));
             }
-            blocks.push((eyebrow_row(t("Sessions").to_string(), None, &mono, palette).into_any_element(), EYEBROW_H));
-            let pills: Vec<AnyElement> = mb.sessions.iter().map(|s| session_pill(s, now_ms, palette, &mono, m)).collect();
-            let total = pills_h(mb.sessions.len(), SESS_PILL_H);
-            let shown = total.min(SESS_LIST_MAX_H);
-            let fill = crate::shell::frame_color(palette);
-            let list = div()
-                .relative()
-                .h(px(shown))
-                .flex_none()
-                .child(div().id("ocg-sessions").size_full().overflow_y_scroll().flex().flex_col().gap(px(PILL_GAP_PX)).children(pills))
-                .when(total > SESS_LIST_MAX_H + SIZE_EPSILON_PX, |el| {
-                    el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill)))
-                })
-                .into_any_element();
-            blocks.push((list, shown));
+            // Every session but the strip's own: its pill would repeat the
+            // strip directly underneath it. With nothing left the section
+            // (eyebrow included) is gone rather than empty.
+            let listed: Vec<usize> = (0..mb.sessions.len()).filter(|i| Some(*i) != spotlight).collect();
+            if !listed.is_empty() {
+                blocks.push((eyebrow_row(t("Sessions").to_string(), None, &mono, palette).into_any_element(), EYEBROW_H));
+                let pills: Vec<AnyElement> = listed.iter().map(|&i| session_pill(&mb.sessions[i], now_ms, palette, &mono, m)).collect();
+                let total = pills_h(listed.len(), SESS_PILL_H);
+                let shown = total.min(SESS_LIST_MAX_H);
+                let fill = crate::shell::frame_color(palette);
+                let list = div()
+                    .relative()
+                    .h(px(shown))
+                    .flex_none()
+                    .child(div().id("ocg-sessions").size_full().overflow_y_scroll().flex().flex_col().gap(px(PILL_GAP_PX)).children(pills))
+                    .when(total > SESS_LIST_MAX_H + SIZE_EPSILON_PX, |el| {
+                        el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill)))
+                    })
+                    .into_any_element();
+                blocks.push((list, shown));
+            }
             if !mb.meters.is_empty() {
                 blocks.push((eyebrow_row(t("Plan").to_string(), None, &mono, palette).into_any_element(), EYEBROW_H));
                 let pairs: Vec<(&Meter, &Row)> = mb.meters.iter().zip(&mb.rows).collect();
@@ -3550,6 +3560,40 @@ mod tests {
         assert_eq!(hero_index(&limits), Some(1), "the first of equal maxima");
         assert_eq!(hero_index(&[meter(Kind::Monthly, 99.0, None)]), Some(0));
         assert_eq!(hero_index(&[]), None);
+    }
+
+    /// The strip carries a waiting session over a running one, and no
+    /// session at all when none is live — the pill list skips whichever
+    /// index this names, so it never repeats under the strip.
+    #[test]
+    fn the_spotlight_is_the_waiting_session_over_a_running_one() {
+        fn card(state: SessState) -> SessionCard {
+            SessionCard {
+                id: "ses".into(),
+                title: String::new(),
+                project: String::new(),
+                agent: String::new(),
+                model_id: String::new(),
+                provider_id: String::new(),
+                state,
+                outcome: None,
+                tokens: Tokens::default(),
+                billed: 0.0,
+                created_ms: 0,
+                updated_ms: 0,
+                busy_ms: 0,
+                permission: None,
+                ctx: None,
+                estimate: None,
+                free_model: false,
+            }
+        }
+        let sessions = vec![card(SessState::Running), card(SessState::Idle), card(SessState::Waiting), card(SessState::Running)];
+        assert_eq!(spotlight_index(&sessions), Some(2), "waiting outranks running");
+        let running = vec![card(SessState::Idle), card(SessState::Running)];
+        assert_eq!(spotlight_index(&running), Some(1));
+        assert_eq!(spotlight_index(&[card(SessState::Idle)]), None, "idle sessions get no strip");
+        assert_eq!(spotlight_index(&[]), None);
     }
 
     /// The settings are clamped and parsed into the limits the chip shows.

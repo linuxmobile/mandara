@@ -35,7 +35,7 @@ Redesign every panel in the poster language — the launcher search as a giant w
   `Running → 2 live`, or your tightest limit's spend when no session is
   running), a primary strip carrying the session that matters — its
   ticking elapsed clock and the wavy context meter, still travelling,
-  inside the strip — and one separated pill per session and per plan
+  inside the strip — and one separated pill per other session and per plan
   limit, each with its reset countdown. A session's detail keeps the
   same strip as its live state, with the context buckets, token tiles
   and cost below it. Settings, commands, the bar chip and polling are
@@ -86,8 +86,8 @@ Redesign every panel in the poster language — the launcher search as a giant w
   calm). An empty inbox closes with one giant word instead of a card
   saying the same thing three ways. Notifications sit in separated
   pill rows grouped by app — screenshot notifications preview the
-  saved image in their row — with do-not-disturb and clear-all pinned
-  in the footer.
+  saved image in their row — with clear-all at the top in the header
+  and do-not-disturb pinned in the footer.
   The sidebar tab takes the same pills and rows, and a
   joined-to-the-bar drawer gains a head strip with just its on-screen
   count. History, grouping, swipe, replies, rules and every
@@ -507,6 +507,18 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **Clear all sits at the top of the notification center.** It moved out
+  of the footer into the header, as a labeled pill in the urgent tint, so
+  the one command that empties the list reads clearly before you scroll.
+  The sidebar tab's clear icon takes the same coral ink. Do not disturb
+  stays pinned in the footer.
+- **OpenCode Go no longer shows its spotlight session twice.** The session
+  on the big strip no longer repeats as the first pill directly under it;
+  the strip opens the same detail, so the list below it carries every
+  other session only.
+- **On-screen display percentages match their numbers.** The percent sign
+  now takes the figure's own size and sits on its baseline, instead of a
+  smaller raised run beside it, in both the horizontal and vertical pills.
 - **Your own Looks with a wallpaper palette apply again.** A saved look
   that unset the theme source's variant or seed made its whole set of
   changes fail to apply (and the look disappeared from the gallery):

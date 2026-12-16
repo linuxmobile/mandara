@@ -82,13 +82,11 @@ const WAVE_GROWTH_PER_LEVEL: f32 = 3.0;
 /// stays a container tone the on-surface ink reads on.
 const WAVE_MUTED_ALPHA: f32 = 0.30;
 const BOOST_WAVE_MIX_MAX: f32 = 0.55;
-/// The hero numeral (Unbounded): horizontal size and the smaller
-/// raised percent run beside it, as shares of the numeral size so the
-/// vertical pill's smaller figure keeps the same proportions.
+/// The hero numeral (Unbounded): horizontal size, the vertical pill's
+/// smaller figure, and the smaller share a word value ("Muted") takes in
+/// the same seat.
 const NUMERAL_PX: f32 = 25.0;
 const VNUMERAL_PX: f32 = 16.0;
-const NUMERAL_PCT_SHARE: f32 = 0.52;
-const NUMERAL_PCT_RISE_SHARE: f32 = 0.32;
 const NUMERAL_WORD_SHARE: f32 = 0.6;
 const NUMERAL_MIN_W_PX: f32 = 80.0;
 const NUMERAL_LEADING: f32 = 1.0;
@@ -1009,35 +1007,23 @@ fn wave_fill(event: &OsdEvent, level: f32, phase: f32, s: f32, rtl: bool, vertic
     .inset_0()
 }
 
-/// The hero numeral in the display face: the figure at `main_px`, with
-/// the percent raised smaller beside it; a word value ("Muted") takes
-/// the same seat at a smaller share. `min_w` holds the figure's column
-/// so stepping never shifts what precedes it.
+/// The hero numeral in the display face: a figure and its percent as one
+/// run at one size, so the percent matches the digits and shares their
+/// baseline; a word value ("Muted") takes the same seat at a smaller
+/// share. `min_w` holds the figure's column so stepping never shifts
+/// what precedes it.
 fn numeral(value: &str, ink: Color, look: &Look, s: f32, main_px: f32, min_w: Option<f32>) -> Div {
     let main = if value.ends_with('%') && value.len() > 1 {
-        let (number, _) = value.split_at(value.len() - 1);
-        div().row().items_start()
-            .child(
-                div()
-                    .font_family(look.display.clone())
-                    .font_weight(FontWeight::BLACK)
-                    .font_features(tabular_nums())
-                    .line_height(gpui::relative(NUMERAL_LEADING))
-                    .text_size(px(main_px * s))
-                    .text_color(ink.hsla())
-                    .child(number.to_string()),
-            )
-            .child(
-                div()
-                    .relative()
-                    .top(px(-main_px * NUMERAL_PCT_RISE_SHARE * s))
-                    .font_family(look.display.clone())
-                    .font_weight(FontWeight::BOLD)
-                    .line_height(gpui::relative(NUMERAL_LEADING))
-                    .text_size(px(main_px * NUMERAL_PCT_SHARE * s))
-                    .text_color(ink.hsla())
-                    .child("%"),
-            )
+        div().child(
+            div()
+                .font_family(look.display.clone())
+                .font_weight(FontWeight::BLACK)
+                .font_features(tabular_nums())
+                .line_height(gpui::relative(NUMERAL_LEADING))
+                .text_size(px(main_px * s))
+                .text_color(ink.hsla())
+                .child(value.to_string()),
+        )
     } else {
         div().child(
             div()

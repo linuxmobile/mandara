@@ -256,7 +256,7 @@ alone) and turns amber past three quarters and coral at the limit; the panel
 shows all three meters with reset countdowns and the headroom each leaves per
 day. The panel is a poster: the overall state as one giant word, the session
 that matters on a primary strip with its ticking clock and wavy context meter,
-and one pill row per session and per limit. Clicking a session opens its
+and one pill row per other session and per limit. Clicking a session opens its
 detail page with the same strip as its live state. A key whose workspace has no Go plan is reported as that, not as a
 failure, and a rejected or expired key says so.
 
