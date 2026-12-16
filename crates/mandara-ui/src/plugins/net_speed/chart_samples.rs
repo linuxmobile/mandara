@@ -18,13 +18,19 @@ pub(super) fn chart_samples(
     })
 }
 
-/// Pads missing older columns without materializing a contiguous sample buffer.
+/// Samples in chronological order from the left, padding the slots the
+/// history has not reached yet on the right, without materializing a
+/// contiguous sample buffer. A window still filling reads as a recording
+/// in progress, growing rightward from its first sample.
 pub(super) fn chart_columns(
     samples: &VecDeque<(f64, f64)>,
     capacity: usize,
 ) -> impl Iterator<Item = Option<(f64, f64)>> + '_ {
-    std::iter::repeat_n(None, capacity.saturating_sub(samples.len()))
-        .chain(samples.iter().copied().map(Some))
+    samples
+        .iter()
+        .copied()
+        .map(Some)
+        .chain(std::iter::repeat_n(None, capacity.saturating_sub(samples.len())))
         .take(capacity)
 }
 
@@ -62,11 +68,11 @@ mod tests {
         assert_eq!(
             chart_columns(short, 5).collect::<Vec<_>>(),
             [
-                None,
-                None,
                 Some((3.75, 4.5)),
                 Some((5.25, 6.75)),
-                Some((7.5, 8.25))
+                Some((7.5, 8.25)),
+                None,
+                None,
             ]
         );
         assert_eq!(

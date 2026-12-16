@@ -1400,6 +1400,7 @@ Click or scroll to set them
 Click pastes · right-click copies
 Click the Stash bar item, or the shelf's icon in the tray, to bring them back
 Click the bin again to remove this account
+Click the public address to copy it
 Click the scan button to look again
 Click through empty space
 Click to end and put everything back
@@ -1789,6 +1790,7 @@ Current conditions and forecast as JSON
 Current conditions under the date
 Current connection
 Current download / upload rates (bytes per second) and per-interface figures
+Current link
 Current local date and time
 Current password
 Current theme
@@ -3579,6 +3581,7 @@ Large leading top and trailing bottom corners, small ones between
 Larger screens are scaled down to fit; smaller ones keep their size
 Largest image
 Largest text
+Last 60 s
 Last signed in on {date}
 Last {count} lines
 Late frames
@@ -3689,6 +3692,7 @@ Lines of code, CSS and Markdown shown in a row (0 = one line)
 Lines of lyrics shown around the one being sung
 Link
 Link copied
+Link up · nothing moving this second
 Links
 Links it into ~/.config/Kvantum and runs kvantummanager --set Mandara
 Linux & open source
@@ -4068,6 +4072,7 @@ Maximized to edges
 Maximum generated tokens; the server owns its model and hardware limits
 Maximum height
 Maximum width
+Measuring
 Measuring…
 Media
 Media & capture
@@ -4539,12 +4544,14 @@ No install job {id}
 No installed app opens these.
 No installed app {id}
 No installed app {name} (use its desktop id, e.g. org.gnome.Nautilus)
+No interfaces to measure right now
 No journal entries for this unit
 No key file
 No keyring PAM module is installed.
 No keyring service
 No keyring service: {error}
 No leftovers found.
+No link
 No load data
 No local network: connect to Wi-Fi or Ethernet first
 No local sessions right now
@@ -5211,6 +5218,7 @@ Paused {name}
 Paused: offline mode is on
 Paused: {reason}
 Pausing…
+Peak down
 Peak size of the icon under the pointer
 Peek on workspace switch
 Pen
@@ -5612,6 +5620,7 @@ Ranking
 Rarely needed, e.g. pc105
 Rates by ExchangeRate-API · {date}
 Rates in bytes (MB/s) or bits (Mb/s)
+Rates sample every {count} s while this panel is open
 Raw compositor dispatch (MangoWM function, Hyprland dispatcher, Niri or Umbriel action, Sway or River command)
 Ray detail
 Re-derive the theme (Material You) from each wallpaper you pick
@@ -7913,6 +7922,7 @@ Touchpad
 Trace trap
 Track in the bar
 Tracking is paused
+Traffic flowing
 Transition
 Transition length
 Transition origin
@@ -8357,6 +8367,7 @@ Waiting for admin approval
 Waiting for approval, then applying… Rebuilding an initramfs can take a minute.
 Waiting for authorization…
 Waiting for its hours: next change at {time}
+Waiting for the first sample
 Waiting for the model…
 Waiting for you
 Waiting for your password…
@@ -9131,7 +9142,6 @@ path to the profile file
 paths, file:// or https:// links, or text:…
 pause
 paused
-peak {rate}
 peer name, MagicDNS name or IP, or none
 pending
 percent
@@ -9424,6 +9434,7 @@ zero
 {count} in the last 7 days
 {count} in the last 7 days · {new} new
 {count} in your list
+{count} interfaces
 {count} items
 {count} items stay untouched
 {count} kept

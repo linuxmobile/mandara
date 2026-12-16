@@ -40,6 +40,13 @@ Redesign every panel in the poster language — the launcher search as a giant w
   same strip as its live state, with the context buckets, token tiles
   and cost below it. Settings, commands, the bar chip and polling are
   unchanged.
+- **Network speed is a poster.** The panel opens at poster width with
+  your current link as one giant word (`wlan0 → Wi-Fi`), the live
+  download and upload rates on a primary strip with the peaks at its
+  side, and every interface as a separated pill row. The mirrored
+  history and the speed test keep their gauges and words, the totals sit
+  in two cells, and every setting and `net-speed` command works as
+  before.
 - **The system tray panel is a poster.** It opens at poster width with
   the tray's state as one giant word (`Attention → 01`, `Running →
   now`, `All idle → 02`), the running share as its figure, and every
