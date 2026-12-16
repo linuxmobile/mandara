@@ -86,10 +86,11 @@ const PREFIX_PILL_INNER_GAP: f32 = 5.0;
 /// The primary strip: Fetch's band, radius and padding.
 const STRIP_RADIUS_PX: f32 = 17.0;
 const STRIP_PAD_PX: f32 = 14.0;
-/// The eyebrow row (eyebrow left, kind badge + label right), driven by
-/// the badge's height.
+/// The eyebrow row (eyebrow left, kind label right).
 const STRIP_HEAD_ROW_H: f32 = 30.0;
-const STRIP_BADGE_PX: f32 = 28.0;
+/// The lead visual's side, sized to the big row it leads (its height
+/// minus a hair top and bottom) so icon, word and arrow share one line.
+const STRIP_LEAD_PX: f32 = 44.0;
 const STRIP_EYEBROW_GAP_PX: f32 = 4.0;
 const STRIP_BIG_PX: f32 = 34.0;
 const STRIP_BIG_SMALL_PX: f32 = 26.0;
@@ -375,7 +376,7 @@ fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> gpui:
     )
 }
 
-/// A kind badge for the strip's side: its shape filled with the strip's
+/// A kind badge for the strip's lead: its shape filled with the strip's
 /// ink (so it reads on the primary band), its glyph in the band's colour.
 fn poster_badge(kind: PosterKind, glyph: AnyElement, side: f32, ink: Color, on_ink: Color) -> gpui::Div {
     let (shape, ..) = kind.fit();
@@ -407,22 +408,26 @@ fn poster_badge(kind: PosterKind, glyph: AnyElement, side: f32, ink: Color, on_i
         )
 }
 
-/// The strip side's leading visual: an app's (or picture's) own plate at
-/// full size; anything else wears its kind's shape badge.
-fn poster_side_visual(view: &mut LauncherView, item: &Item, side: f32, palette: &MandaraPalette, cx: &mut Context<LauncherView>) -> AnyElement {
+/// The strip's leading visual, ahead of its big word: an app's (or
+/// picture's) own plate at full size; anything else wears its kind's
+/// shape badge. Two kinds lead with nothing: an emoji's word already is
+/// its glyph, and a calculator's "=" badge before its expression would
+/// read as the answer's prefix.
+fn poster_lead_visual(view: &mut LauncherView, item: &Item, side: f32, palette: &MandaraPalette, cx: &mut Context<LauncherView>) -> Option<AnyElement> {
     let kind = PosterKind::of(item);
     let ink = palette.on_primary;
     let on_ink = palette.primary;
     let glyph_side = side * 0.52;
     match item {
-        Item::App(_) => view.lead(item, side, palette, cx),
-        Item::Calc { .. } => poster_badge(kind, div().text_size(px(glyph_side)).font_weight(FontWeight::BLACK).child("=").into_any_element(), side, ink, on_ink).into_any_element(),
+        Item::App(_) => Some(view.lead(item, side, palette, cx)),
+        Item::Calc { .. } => None,
+        Item::Hit(h) if h.provider == "emoji" => None,
         Item::Hit(h) => match &h.lead {
             crate::launcher_ext::Lead::Glyph(g) => {
-                poster_badge(kind, div().text_size(px(glyph_side)).child(g.clone()).into_any_element(), side, ink, on_ink).into_any_element()
+                Some(poster_badge(kind, div().text_size(px(glyph_side)).child(g.clone()).into_any_element(), side, ink, on_ink).into_any_element())
             }
-            crate::launcher_ext::Lead::Icon(name) => poster_badge(kind, icon(name, glyph_side, on_ink).into_any_element(), side, ink, on_ink).into_any_element(),
-            _ => view.lead(item, side, palette, cx),
+            crate::launcher_ext::Lead::Icon(name) => Some(poster_badge(kind, icon(name, glyph_side, on_ink).into_any_element(), side, ink, on_ink).into_any_element()),
+            _ => Some(view.lead(item, side, palette, cx)),
         },
         Item::Entry(_) => {
             // The kind's own glyph, not the entry's: a command's chevron
@@ -431,18 +436,19 @@ fn poster_side_visual(view: &mut LauncherView, item: &Item, side: f32, palette: 
                 PosterKind::Slash => "globe",
                 _ => "zap",
             };
-            poster_badge(kind, icon(glyph_name, glyph_side, on_ink).into_any_element(), side, ink, on_ink).into_any_element()
+            Some(poster_badge(kind, icon(glyph_name, glyph_side, on_ink).into_any_element(), side, ink, on_ink).into_any_element())
         }
     }
 }
 
 /// The strip word's size: shrunk to fit its column, leaving the
-/// bottom-right corner clear for the arrow (down to
-/// [`STRIP_BIG_MIN_PX`], then ellipsized by the layout itself).
-fn poster_strip_layout(big: &str, inner_w: f32) -> f32 {
+/// bottom-right corner clear for the arrow and `lead_w` for the leading
+/// visual ahead of it (down to [`STRIP_BIG_MIN_PX`], then ellipsized by
+/// the layout itself).
+fn poster_strip_layout(big: &str, inner_w: f32, lead_w: f32) -> f32 {
     let base = if big.chars().count() > 22 { STRIP_BIG_SMALL_PX } else { STRIP_BIG_PX };
     let est = big.chars().count() as f32 * base * STRIP_BIG_CHAR_W;
-    let avail = inner_w - STRIP_ARROW_PX - tokens::MD;
+    let avail = inner_w - STRIP_ARROW_PX - tokens::MD - lead_w;
     if est <= avail { base } else { (base * avail.max(1.0) / est).max(STRIP_BIG_MIN_PX) }
 }
 
@@ -634,7 +640,12 @@ impl LauncherView {
             palette.on_primary
         };
         let on_tint = ink.with_alpha(0.62);
-        let big_px = poster_strip_layout(&big, inner_w);
+        let lead_visual: Option<AnyElement> = match item {
+            Some(item) => poster_lead_visual(self, item, STRIP_LEAD_PX, palette, cx),
+            None => Some(poster_badge(side_kind, icon("search", STRIP_LEAD_PX * 0.52, palette.primary).into_any_element(), STRIP_LEAD_PX, ink, fill).into_any_element()),
+        };
+        let lead_w = if lead_visual.is_some() { STRIP_LEAD_PX + tokens::MD } else { 0.0 };
+        let big_px = poster_strip_layout(&big, inner_w, lead_w);
         let big_el = div()
             .min_w(px(0.0))
             .truncate()
@@ -644,6 +655,7 @@ impl LauncherView {
             .font_weight(FontWeight::BLACK)
             .font_features(tabular_nums())
             .text_color(ink.hsla())
+            .when(lead_visual.is_some(), |el| el.ml(px(tokens::MD)))
             .child(ltr_isolate(&big));
         let eyebrow_el = div()
             .font_family(mono.clone())
@@ -651,12 +663,8 @@ impl LauncherView {
             .font_weight(FontWeight::BOLD)
             .text_color(on_tint.hsla())
             .child(eyebrow.to_uppercase());
-        let side_visual: AnyElement = match item {
-            Some(item) => poster_side_visual(self, item, STRIP_BADGE_PX, palette, cx),
-            None => poster_badge(side_kind, icon("search", STRIP_BADGE_PX * 0.52, palette.primary).into_any_element(), STRIP_BADGE_PX, ink, fill).into_any_element(),
-        };
-        // The head row: the moment at the left, the kind's badge and
-        // label at the right.
+        // The head row: the moment at the left, the kind's label alone at
+        // the right (its visual leads the word below instead).
         let head_row = div()
             .h(px(STRIP_HEAD_ROW_H))
             .row()
@@ -667,30 +675,25 @@ impl LauncherView {
             .child(
                 div()
                     .flex_none()
-                    .row()
-                    .items_center()
-                    .gap(px(tokens::SM))
-                    .child(side_visual)
-                    .child(
-                        div()
-                            .min_w(px(0.0))
-                            .max_w(px(STRIP_SIDE_LABEL_MAX_W))
-                            .truncate()
-                            .font_family(mono.clone())
-                            .text_size(px(EYEBROW_PX))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(on_tint.hsla())
-                            .child(side_label.to_uppercase()),
-                    ),
+                    .min_w(px(0.0))
+                    .max_w(px(STRIP_SIDE_LABEL_MAX_W))
+                    .truncate()
+                    .font_family(mono.clone())
+                    .text_size(px(EYEBROW_PX))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(on_tint.hsla())
+                    .child(side_label.to_uppercase()),
             )
             .into_any_element();
-        // The big row: the word, then its arrow at the word's own size
-        // immediately beside it (nothing to open: no arrow).
+        // The big row: the lead visual, the word, then its arrow at the
+        // word's own size immediately beside it (nothing to open: no
+        // arrow).
         let mut big_row = div()
             .mt(px(STRIP_EYEBROW_GAP_PX))
             .h(px(STRIP_BIG_ROW_H))
             .row()
             .items_center()
+            .when_some(lead_visual, |el, lead| el.child(lead))
             .child(big_el);
         if !bad {
             // A text arrow in the display face at the word's weight:
@@ -1371,13 +1374,20 @@ mod tests {
     #[test]
     fn the_strip_word_shrinks_to_fit_its_column() {
         // Short and medium names keep their sizes (the strip height
-        // never changes with the selection).
-        assert_eq!(poster_strip_layout("Terminal", 576.0), STRIP_BIG_PX);
-        assert_eq!(poster_strip_layout("Helium Browser", 576.0), STRIP_BIG_PX);
+        // never changes with the selection), with the lead visual's
+        // width and its gap already reserved ahead of the word.
+        let lead_w = STRIP_LEAD_PX + tokens::MD;
+        assert_eq!(poster_strip_layout("Terminal", 576.0, lead_w), STRIP_BIG_PX);
+        assert_eq!(poster_strip_layout("Helium Browser", 576.0, lead_w), STRIP_BIG_PX);
         // A long command name shrinks to fit beside the corner arrow,
         // never below the floor.
-        let px = poster_strip_layout("display brightness <output> <percent>", 576.0);
+        let px = poster_strip_layout("display brightness <output> <percent>", 576.0, lead_w);
         assert!((STRIP_BIG_MIN_PX..STRIP_BIG_PX).contains(&px), "px={px}");
+        let est = 37.0 * px * STRIP_BIG_CHAR_W;
+        assert!(est <= 576.0 - STRIP_ARROW_PX - tokens::MD - lead_w + 1.0, "est {est} must fit beside the arrow");
+        // With no lead (a calculator, an emoji), the word keeps the
+        // width the lead would have taken.
+        let px = poster_strip_layout("display brightness <output> <percent>", 576.0, 0.0);
         let est = 37.0 * px * STRIP_BIG_CHAR_W;
         assert!(est <= 576.0 - STRIP_ARROW_PX - tokens::MD + 1.0, "est {est} must fit beside the arrow");
     }

@@ -507,6 +507,10 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **The launcher strip's icon leads its word.** In the Poster look, the
+  selected result's icon now sits at the start of the big word's own row,
+  instead of as a small badge in the far corner — icon, name and arrow
+  read as one line. The kind keeps its label at the top right.
 - **Clear all sits at the top of the notification center.** It moved out
   of the footer into the header, as a labeled pill in the urgent tint, so
   the one command that empties the list reads clearly before you scroll.
