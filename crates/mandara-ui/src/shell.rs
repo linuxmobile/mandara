@@ -1004,7 +1004,7 @@ impl ShellView {
         let width = ranges::SIDEBAR_WIDTH.clamp(cfg.sidebar.width, mandara_config::defaults::SIDEBAR_WIDTH_PX);
         let right = cfg.sidebar_on_right();
         let beside_bar = if m.vertical && (m.position == BarPosition::Right) == right { layout::exclusive_zone(m) } else { 0.0 };
-        Some(layout::sidebar_span(self.surface.0, width, cfg.sidebar.look.inset_with(&cfg.bar), beside_bar, right))
+        Some(layout::sidebar_span(self.surface.0, width, sidebar_edge_inset(cfg, &self.monitor, m), beside_bar, right))
     }
 
     /// A right-click on empty bar space at `at` (surface px): the main menu
@@ -1712,10 +1712,15 @@ impl Render for ShellView {
         let right_bar = cfg.bar.position == BarPosition::Right;
         // The band the bar reserves; the sidebar fills the rest of the
         // screen's height (below a top bar, above a bottom one; inside the
-        // screen frame beside a side bar).
+        // screen frame beside a side bar). On an output with no bar there
+        // is no band and no screen frame to sit inside: the sidebar floats
+        // free, like a barless panel (`barless_panel`).
         let (band_y, band_h) = layout::reserved_band(&m, self.surface.1);
-        let top = if bottom { 0.0 } else { band_h } + m.screen_frame;
-        let free_h = self.surface.1 - band_h - m.screen_frame * 2.0;
+        let bar_here = cfg.bar_on_output(&self.monitor);
+        let side_band_h = if bar_here { band_h } else { 0.0 };
+        let side_frame = if bar_here { m.screen_frame } else { 0.0 };
+        let top = if bottom { 0.0 } else { side_band_h } + side_frame;
+        let free_h = self.surface.1 - side_band_h - side_frame * 2.0;
         // Auto-hide slides every bar piece off its edge.
         self.bar_shift = px_snap_shift(self.autohide.shift(&cfg, band_h), window.scale_factor());
         let shift = self.bar_shift;
@@ -1733,7 +1738,7 @@ impl Render for ShellView {
         let panel_radius = crate::style::panel_radius(&cfg.bar);
         let side_look = &cfg.sidebar.look;
         let side_radius = crate::style::side_panel_radius(side_look);
-        let side_inset = side_look.inset_with(&cfg.bar);
+        let side_inset = sidebar_edge_inset(&cfg, &self.monitor, &m);
         // Glass rim and soft shadow of the bar's floating shapes.
         let rim_k = ranges::INTENSITY.clamp(cfg.bar.rim_intensity, 1.0) * if crate::style::borders() { 1.0 } else { 0.0 };
         let bar_rim = mandara_core::glass_rim_width(
@@ -1778,7 +1783,7 @@ impl Render for ShellView {
         // Flush, the sidebar is a piece of the bar's frame: the edge frame,
         // the hairline, the notch or a side bar (shared fill, fillets where
         // it meets the bar and the screen edges). It floats otherwise.
-        let side_attached = attached && !side_look.floats_with(&cfg.bar) && !m.floating_frame;
+        let side_attached = attached && bar_here && !side_look.floats_with(&cfg.bar) && !m.floating_frame;
         // The sidebar's box: the free height beside the bar, inset all
         // round while floating.
         let (side_top, side_h) = (top + side_inset, (free_h - side_inset * 2.0).max(0.0));
@@ -2069,7 +2074,7 @@ impl Render for ShellView {
             }
         } else if sidebar_p > HIDDEN_EPSILON {
             let side_fill = fill.with_alpha(fill.alpha() * side_alpha).hsla();
-            let floating_side = side_look.floats_with(&cfg.bar);
+            let floating_side = side_look.floats_with(&cfg.bar) || !bar_here;
             root = root.child(
                 div()
                     .absolute()
@@ -2243,7 +2248,6 @@ impl Render for ShellView {
         // A panel hangs from its bar only where there is one: on an output
         // left out of `[displays.surfaces.bar]` it floats free, round on
         // every side (the same shape a floating bar's panel has).
-        let bar_here = cfg.bar_on_output(&self.monitor);
         let (p_attached, p_vertical, p_right, p_bottom) = (pm.attached() && bar_here, pm.vertical, pm.position == BarPosition::Right, pm.position == BarPosition::Bottom);
         let p_pill_radius = panel_side.map_or(f32::from(pill_radius), |s| self.sides[s].pill_radius());
         // A separate side bar's panel takes that bar's own fill.
@@ -3059,6 +3063,14 @@ pub fn sidebar_may_reserve(cfg: &ShellConfig) -> bool {
     cfg.sidebar_active() && cfg.sidebar.mode.reserves_space()
 }
 
+/// The sidebar's inset from its screen edge on this output: its floating
+/// margin where it floats beside a bar, or — with no bar to hang from —
+/// the floating frame's side gap, the same float `barless_panel` gives a
+/// drop-down panel.
+fn sidebar_edge_inset(cfg: &ShellConfig, monitor: &str, m: &layout::Metrics) -> f32 {
+    if cfg.bar_on_output(monitor) { cfg.sidebar.look.inset_with(&cfg.bar) } else { m.side_gap.max(0.0) }
+}
+
 /// Whether the sidebar reserves its width right now: always when pinned,
 /// while open in Push mode, never in Float mode (it floats as an overlay).
 pub fn sidebar_reserves_space(cfg: &ShellConfig, open: bool) -> bool {
@@ -3093,7 +3105,7 @@ impl Render for SidebarExclusionView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let cfg = self.config.read(cx).snapshot();
         let open = self.shell.read(cx).sidebar_visible_on(&self.monitor);
-        let zone = if sidebar_reserves_space(&cfg, open) && cfg.sidebar_on_right() == self.right { cfg.sidebar.width + cfg.sidebar.look.inset_with(&cfg.bar) } else { 0.0 };
+        let zone = if sidebar_reserves_space(&cfg, open) && cfg.sidebar_on_right() == self.right { cfg.sidebar.width + sidebar_edge_inset(&cfg, &self.monitor, &layout::Metrics::of(&cfg, crate::style::radius_scale())) } else { 0.0 };
         if (zone - self.applied).abs() > ZONE_EPSILON_PX {
             window.set_exclusive_zone(px(zone));
             window.set_input_region(Some(&[]));
@@ -3227,6 +3239,17 @@ fn panel_opacity(base: f32, opacity: f32, over_sidebar: bool) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_barless_output_floats_the_sidebar_at_the_side_gap() {
+        let mut cfg = ShellConfig::default();
+        cfg.bar.monitors = "HDMI-A-1".into();
+        let m = Metrics::of(&cfg, 1.0);
+        assert!(cfg.bar_on_output("HDMI-A-1"));
+        assert!(!cfg.bar_on_output("DP-1"));
+        assert_eq!(sidebar_edge_inset(&cfg, "DP-1", &m), m.side_gap.max(0.0));
+        assert_eq!(sidebar_edge_inset(&cfg, "HDMI-A-1", &m), cfg.sidebar.look.inset_with(&cfg.bar));
+    }
 
     #[test]
     fn sidebar_overlap_overrides_both_bar_and_panel_opacity() {
