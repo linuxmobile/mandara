@@ -47,6 +47,14 @@ Redesign every panel in the poster language — the launcher search as a giant w
   history and the speed test keep their gauges and words, the totals sit
   in two cells, and every setting and `net-speed` command works as
   before.
+- **Screen time is a poster.** The panel opens at poster width with
+  today's total as one giant word (`Today → 3h 42m`), your top app on
+  a primary strip, the last seven days as one chart, and your apps as
+  separated pill rows — and the header now says which app is counting
+  right now. A daily limit reads as the time left (or over) in one
+  line, an app limit shows on its own row, and Pause and Resume sit in
+  the footer. Every setting, notification and `screentime` command
+  works as before.
 - **The system tray panel is a poster.** It opens at poster width with
   the tray's state as one giant word (`Attention → 01`, `Running →
   now`, `All idle → 02`), the running share as its figure, and every

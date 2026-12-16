@@ -306,6 +306,7 @@ About
 Above 1 makes the colours behind a window richer
 Above fullscreen windows
 Above or below the results
+Above your 7-day average
 Absolute folder paths, separated by commas. The backup repository itself is excluded.
 Abu Bakr Ash-Shatri
 Abyssal Mediterranean blue, sea-glass turquoise and sun-warmed limestone.
@@ -807,6 +808,8 @@ Available login screens
 Available models or workspaces on your configured AI server (JSON)
 Available to pair
 Avatar shape
+Avg {avg}
+Avg —
 Awaiting PR
 Awake while media plays
 Away · the clock waits
@@ -902,6 +905,7 @@ Behind Fit and Center (hex)
 Bell and badge
 Below the hardware floor, dimming is software-based
 Below this, notifications go straight to the history
+Below your 7-day average
 Beside the ring
 Between focus sessions
 Between the others
@@ -3563,7 +3567,6 @@ Killed {name} ({pid})
 Kind
 Knots
 Kufic calligraphy
-LAST 7 DAYS
 LUKS passphrase (visible in the process list — prefer the panel)
 Labels
 Landscape
@@ -3582,6 +3585,7 @@ Larger screens are scaled down to fit; smaller ones keep their size
 Largest image
 Largest text
 Last 60 s
+Last 7 days
 Last signed in on {date}
 Last {count} lines
 Late frames
@@ -4449,6 +4453,7 @@ No account {id}
 No accounts yet
 No active connection
 No adapter found
+No app in focus
 No app is idle
 No app matches “{query}”
 No app opens {type} files — choose one in Studio → Applications → Defaults
@@ -4781,6 +4786,7 @@ Nothing new
 Nothing on your list. Type a task and press Enter.
 Nothing playing
 Nothing recorded yet
+Nothing recorded yet today
 Nothing running
 Nothing running · {checked}
 Nothing saved yet
@@ -4796,7 +4802,6 @@ Nothing to show
 Nothing to watch yet
 Nothing was installed
 Nothing was installed ({reasons})
-Nothing yet today
 Notification
 Notification + OSD
 Notification badges
@@ -4842,6 +4847,7 @@ Obsidian
 Ocean
 Of shell sounds only
 Of this limit
+Of today
 Off
 Off and out of your bar and sidebar. Restore one to bring it back where it was.
 Off by default. Only the list on screen refreshes, and only while the panel is open
@@ -5107,6 +5113,7 @@ Output, input, per-app volume and media
 Outputs
 Outputs as the compositor sees them
 Over fullscreen apps
+Over limit
 Over the bottom group
 Over to you
 Overall state
@@ -5498,7 +5505,7 @@ Privacy
 Privacy at a glance
 Privacy indicators
 Private community
-Private: recorded only on this computer
+Private · recorded only on this computer
 Problem
 Procedural wallpapers and seamless video loops, made on your machine in any size
 Process hunter
@@ -7050,7 +7057,6 @@ TB
 TCP
 TONAL RAMP · OKLCH
 TOP APPS
-TOP APPS TODAY
 Tab
 Tab category
 Tab name
@@ -7833,7 +7839,6 @@ Time for an eye break
 Time format
 Time in a shape
 Time span of the battery charge sparkline
-Time spent in each app shows up here
 Time to focus for {minutes} minutes.
 Time to plug in after the warning appears
 Time to stand up and stretch
@@ -7862,10 +7867,10 @@ To-Do {done}/{total}
 To-do
 To-dos aren't available
 Today
-Today · stays on this computer
 Today's events disappear once they end
 Today's range next to the temperature
 Today's screen time per app
+Today's total
 Today's total, the last days and your top apps (needs the Screen time plugin)
 Toggle a home control or run a scene, script or button
 Toggle design
@@ -7899,6 +7904,8 @@ Toolbar position
 Toolbar size
 Tools
 Top
+Top app today
+Top apps today
 Top center
 Top edge
 Top hit
@@ -7918,6 +7925,7 @@ Topic name
 Topics in order, with their folders and note counts
 Torn paper
 Total and streak
+Totals won't change while paused
 Touchpad
 Trace trap
 Track in the bar
@@ -9100,7 +9108,6 @@ now
 of one core · avg {average}% · {cores} cores
 of the last {count} frames
 of {cores} cores
-of {limit} daily limit
 of {total}
 of {total} loaded
 off, or HH:MM-HH:MM
@@ -9379,6 +9386,7 @@ zero
 {app} was uninstalled; {count} items moved to the Trash
 {app} wasn't installed
 {app} · minimized
+{app} · recording now
 {app}: daily limit reached
 {bytes} / 8192 bytes
 {call} ms per call, {init} ms for init
@@ -9748,6 +9756,8 @@ zero
 {theme} wasn't installed by Mandara, so it stays
 {theme}: {error}
 {time} left
+{time} left of today's limit
+{time} over today's limit
 {time} today
 {time} · {temp}
 {tool} couldn't add the packages. Add them later with: {command}
