@@ -26,10 +26,10 @@ use mandara_services::sysupdate::{self, FailureKind, Phase, System};
 use mandara_theme::{Color, MandaraPalette};
 
 use super::super::panel_fx::{
-    PILL_H_PX, SECTION_H_PX, SMALL_ICON_PX, TINT_FILL, TINT_HOVER, WASH_SOFT,
-    alpha, meter_flow, percent_text, pill_button, readable, section, wash,
+    PILL_H_PX, SMALL_ICON_PX, TINT_FILL, TINT_HOVER, WASH_SOFT,
+    alpha, meter, percent_text, pill_button, readable, wash,
 };
-use super::{Shared, alive, notify, seat, tonal_card};
+use super::{Shared, StripParts, alive, notify, seat, strip_shell, tonal_card};
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::fonts::tabular_nums;
 use crate::icons::icon;
@@ -38,9 +38,7 @@ use crate::kit::text;
 const CARD_PAD_PX: f32 = 14.0;
 const CARD_GAP_PX: f32 = 10.0;
 const TITLE_ROW_H: f32 = 44.0;
-const BAR_H: f32 = 10.0;
 const META_ROW_H: f32 = 18.0;
-const BUTTON_ROW_H: f32 = PILL_H_PX;
 const ICON_DISC_PX: f32 = 36.0;
 const LOG_LINE_H: f32 = 15.0;
 const LOG_PAD_PX: f32 = 8.0;
@@ -58,16 +56,24 @@ const INPUT_ROW_H: f32 = 22.0;
 const INPUTS_SHOWN: usize = 4;
 const INLINE_GAP_PX: f32 = 6.0;
 const ROW_RADIUS_PX: f32 = 12.0;
+/// The running job's progress meter inside the strip.
+const JOB_BAR_H: f32 = 6.0;
+const JOB_BAR_ALPHA: f32 = 0.85;
 /// NixOS view.
-const SETUP_H: f32 = 64.0;
-const MODES_H: f32 = 34.0;
+const MODES_H: f32 = 38.0;
 const MODE_CHIP_PAD_X_PX: f32 = 10.0;
 /// The connected mode group's outer padding and the gap between its chips.
 const MODE_GROUP_PAD_PX: f32 = 2.0;
 const MODE_HINT_H: f32 = 18.0;
-const GEN_ROW_H: f32 = 44.0;
-const GEN_ROW_GAP: f32 = 2.0;
+const GEN_ROW_H: f32 = 54.0;
+const GEN_ROW_GAP: f32 = 8.0;
+/// Generation pill rows: side padding, and the selected row's actions
+/// indent (past the number and its gap).
+const GEN_PAD_X: f32 = 16.0;
+const GEN_ACTIONS_PAD_L: f32 = 56.0;
 const GEN_ACTIONS_H: f32 = 36.0;
+/// The confirmation bar's corner radius.
+const CONFIRM_RADIUS: f32 = 14.0;
 /// Generation rows visible before the list scrolls.
 const GEN_VISIBLE: f32 = 5.5;
 const GEN_VISIBLE_COMPACT: f32 = 3.5;
@@ -262,22 +268,6 @@ fn failure_title(kind: FailureKind) -> &'static str {
     }
 }
 
-fn phase_icon(phase: Phase) -> &'static str {
-    match phase {
-        Phase::Authorizing => "key",
-        Phase::Refreshing => "refresh",
-        Phase::Downloading => "download",
-        Phase::Verifying => "shield",
-        Phase::Installing | Phase::Preparing => "package",
-        Phase::Hooks => "workflow",
-        Phase::Building => "box",
-        Phase::Activating => "zap",
-        Phase::Cleaning => "trash",
-        Phase::Flatpak => "box",
-        Phase::AurBuild => "box",
-        Phase::Finished => "check",
-    }
-}
 
 /// A glyph on its tonal seat (the job, setup and comparison cards).
 fn disc(icon_name: &'static str, tint: Color, palette: &MandaraPalette) -> AnyElement {
@@ -359,13 +349,28 @@ fn signed_size(bytes: i64) -> String {
     )
 }
 
-/// The card of the current job and its height; `None` without a job.
-pub(super) fn job_card(
-    m: &Shared,
-    card_r: f32,
-    palette: &MandaraPalette,
-    cx: &App,
-) -> Option<(AnyElement, f32)> {
+/// How a finished job ended, for the giant's sub-row voice.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum FinishedTone {
+    Done,
+    Cancelled,
+    Failed,
+}
+
+/// A job's poster parts: the strip that takes the panel's spotlight,
+/// the blocks under it (restart banner, advice, inputs, log), its
+/// footer buttons, and — when finished — the headline the giant's
+/// sub-row speaks.
+pub(super) struct JobParts {
+    pub strip: AnyElement,
+    pub strip_h: f32,
+    pub below: Vec<(AnyElement, f32)>,
+    pub footer: Vec<AnyElement>,
+    pub finished: Option<(String, FinishedTone)>,
+}
+
+/// The current job's poster parts; `None` without a job.
+pub(super) fn job_parts(m: &Shared, palette: &MandaraPalette, cx: &App, mono: &SharedString) -> Option<JobParts> {
     let job = active()?;
     let log_open = m.borrow().log_open;
     // The visible log lines, re-copied only when the job changed.
@@ -380,11 +385,11 @@ pub(super) fn job_card(
         });
         m.borrow_mut().log_cache = (revision, lines);
     }
-    let el = job.with(|s| match &s.finished {
-        None => running_card(&job, s, m, log_open, card_r, palette, cx),
-        Some(f) => finished_card(s, f, m, log_open, card_r, palette, cx),
+    let parts = job.with(|s| match &s.finished {
+        None => running_strip(&job, s, m, log_open, palette, cx, mono),
+        Some(f) => finished_strip(s, f, m, log_open, palette, cx, mono),
     });
-    Some(el)
+    Some(parts)
 }
 
 fn log_box(m: &Shared, palette: &MandaraPalette, cx: &App) -> AnyElement {
@@ -455,16 +460,15 @@ fn full_log_button(palette: &MandaraPalette) -> AnyElement {
     .into_any_element()
 }
 
-fn running_card(
+fn running_strip(
     job: &Job,
     s: &JobState,
     m: &Shared,
     log_open: bool,
-    card_r: f32,
     palette: &MandaraPalette,
     cx: &App,
-) -> (AnyElement, f32) {
-    let accent = readable(palette.primary, palette);
+    mono: &SharedString,
+) -> JobParts {
     let phase = s.phase();
     // The program at work: the package manager, or the AUR helper.
     let what = match s.manager() {
@@ -474,7 +478,6 @@ fn running_card(
         ),
         _ => phase.label().to_string(),
     };
-    // The item being worked on; the title already names the phase.
     let current = s.tracker.current.clone();
     let step = if s.steps > 1 {
         tf(
@@ -490,27 +493,60 @@ fn running_card(
         .flatten()
         .collect::<Vec<_>>()
         .join(" · ");
+    let side_sub = if meta.is_empty() { t("Elapsed").to_string() } else { meta };
     let elapsed = crate::kit::format_duration(s.started.elapsed().as_secs());
-    let readout = ltr_isolate(&format!("{} · {elapsed}", percent_text(s.overall())));
-    let cancel: AnyElement = if s.cancellable() {
+    let ink = palette.on_primary;
+    let meter_el = meter(
+        "updates-job",
+        s.overall(),
+        JOB_BAR_H,
+        ink.with_alpha(JOB_BAR_ALPHA),
+        ink,
+        palette,
+    )
+    .into_any_element();
+    let (strip, strip_h) = strip_shell(
+        StripParts {
+            fill: palette.primary,
+            ink,
+            eyebrow: what,
+            big: percent_text(s.overall()).to_string(),
+            pill: (!current.is_empty()).then_some(current),
+            side_big: elapsed,
+            side_sub,
+            bottom: Some(meter_el),
+            bottom_h: JOB_BAR_H,
+        },
+        palette,
+        mono,
+    );
+    let mut footer: Vec<AnyElement> = vec![log_toggle(m, log_open, palette)];
+    if log_open {
+        footer.push(full_log_button(palette));
+    }
+    if s.cancellable() {
         let job = job.clone();
-        pill_button(
-            "upd-cancel",
-            Some("close"),
-            t("Cancel"),
-            readable(palette.urgent_coral, palette),
-            palette,
-            move |_, _| {
-                job.cancel();
-            },
-        )
-        .into_any_element()
+        footer.push(
+            pill_button(
+                "upd-cancel",
+                Some("close"),
+                t("Cancel"),
+                readable(palette.urgent_coral, palette),
+                palette,
+                move |_, _| {
+                    job.cancel();
+                },
+            )
+            .into_any_element(),
+        );
     } else if s.cancel_requested {
-        div()
-            .text_size(px(text::LABEL))
-            .text_color(palette.on_surface_variant.hsla())
-            .child(t("Stopping…"))
-            .into_any_element()
+        footer.push(
+            div()
+                .text_size(px(text::LABEL))
+                .text_color(palette.on_surface_variant.hsla())
+                .child(t("Stopping…"))
+                .into_any_element(),
+        );
     } else if s.cancel_refused
         || matches!(
             phase,
@@ -521,149 +557,206 @@ fn running_card(
                 | Phase::Cleaning
         )
     {
-        div()
-            .text_size(px(text::LABEL))
-            .text_color(palette.on_surface_variant.hsla())
-            .child(t("Can't stop now"))
-            .into_any_element()
-    } else {
-        div().into_any_element()
-    };
-    let mut h = CARD_PAD_PX * 2.0
-        + TITLE_ROW_H
-        + CARD_GAP_PX
-        + BAR_H
-        + CARD_GAP_PX
-        + META_ROW_H
-        + CARD_GAP_PX
-        + BUTTON_ROW_H;
-    if log_open {
-        h += CARD_GAP_PX + LOG_H;
-    }
-    let el = tonal_card(palette.surface_container_low, card_r, palette)
-        .p(px(CARD_PAD_PX))
-        .flex()
-        .flex_col()
-        .gap(px(CARD_GAP_PX))
-        .child(
+        footer.push(
             div()
-                .h(px(TITLE_ROW_H))
-                .row()
-                .items_center()
-                .gap(px(CARD_GAP_PX))
-                .child(disc(phase_icon(phase), accent, palette))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div()
-                                .text_size(px(text::TITLE))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .truncate()
-                                .child(what),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(text::LABEL))
-                                .text_color(palette.on_surface_variant.hsla())
-                                .truncate()
-                                .child(current),
-                        ),
-                )
-                .child(cancel),
-        )
-        .child(meter_flow(
-            "updates-system",
-            s.overall(),
-            BAR_H,
-            palette.primary,
-            palette.accent_gradient_end,
-            palette,
-        ))
-        .child(
-            div()
-                .h(px(META_ROW_H))
-                .row()
-                .justify_between()
-                .font_features(tabular_nums())
                 .text_size(px(text::LABEL))
                 .text_color(palette.on_surface_variant.hsla())
-                .child(meta)
-                .child(readout),
-        )
-        .child(
-            div()
-                .h(px(BUTTON_ROW_H))
-                .row()
-                .items_center()
-                .gap(px(PILL_GAP_PX))
-                .child(log_toggle(m, log_open, palette))
-                .when(log_open, |el| el.child(full_log_button(palette))),
-        )
-        .when(log_open, |el| el.child(log_box(m, palette, cx)))
-        .into_any_element();
-    (el, h)
+                .child(t("Can't stop now"))
+                .into_any_element(),
+        );
+    }
+    let below = if log_open { vec![(log_box(m, palette, cx), LOG_H)] } else { Vec::new() };
+    JobParts { strip, strip_h, below, footer, finished: None }
 }
 
-fn finished_card(
+fn updated_text(changed: u32) -> String {
+    if changed == 1 {
+        t("Updated 1 package").to_string()
+    } else {
+        tf("Updated {count} packages", &[("count", &changed)])
+    }
+}
+
+fn finished_strip(
     s: &JobState,
     f: &Finished,
     m: &Shared,
     log_open: bool,
-    card_r: f32,
     palette: &MandaraPalette,
     cx: &App,
-) -> (AnyElement, f32) {
+    mono: &SharedString,
+) -> JobParts {
     let (headline, detail) = summary_text(&s.request, f);
-    let (glyph, tint) = match &f.outcome {
-        JobOutcome::Done { .. } => ("check", readable(palette.success_emerald, palette)),
-        JobOutcome::Cancelled => ("close", palette.on_surface_variant),
-        JobOutcome::Failed(_) => ("alert", readable(palette.urgent_coral, palette)),
+    let tone = match &f.outcome {
+        JobOutcome::Done { .. } => FinishedTone::Done,
+        JobOutcome::Cancelled => FinishedTone::Cancelled,
+        JobOutcome::Failed(_) => FinishedTone::Failed,
     };
-    let failure_detail = match &f.outcome {
-        JobOutcome::Failed(failure) if !failure.detail.is_empty() => Some(failure.detail.clone()),
-        _ => None,
+    let failed = tone == FinishedTone::Failed;
+    let (fill, ink) = match tone {
+        FinishedTone::Done => (palette.primary_container, palette.primary_container.best_on(palette.on_primary, palette.on_surface)),
+        FinishedTone::Cancelled => (palette.primary, palette.on_primary),
+        FinishedTone::Failed => (palette.urgent_coral, palette.on_primary),
     };
-    let failed = matches!(f.outcome, JobOutcome::Failed(_));
-    // A failure's advice gets two lines of its own; other details fit the
-    // subtitle.
-    let advice = failed.then(|| detail.clone());
-    let sub = [
-        Some(crate::kit::format_duration(f.elapsed_secs)),
-        Some(detail).filter(|d| !d.is_empty() && f.restart.is_none() && !failed),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>()
-    .join(" · ");
-    let request = s.request.clone();
-    let mut h = CARD_PAD_PX * 2.0 + TITLE_ROW_H + CARD_GAP_PX + BUTTON_ROW_H;
+    let (eyebrow, big, pill): (String, String, Option<String>) = match &f.outcome {
+        JobOutcome::Done { .. } if f.changed > 0 => (
+            t("Update finished").to_string(),
+            f.changed.to_string(),
+            Some(if f.changed == 1 { t("package updated").to_string() } else { t("packages updated").to_string() }),
+        ),
+        JobOutcome::Done { .. } => (t("Update finished").to_string(), "0".to_string(), Some(headline.clone())),
+        JobOutcome::Cancelled => (
+            t("Update cancelled").to_string(),
+            if f.changed > 0 { f.changed.to_string() } else { "–".to_string() },
+            Some(if f.changed > 0 { updated_text(f.changed) } else { t("Nothing was installed").to_string() }),
+        ),
+        JobOutcome::Failed(failure) => (
+            failure_title(failure.kind).to_string(),
+            "–".to_string(),
+            s.manager().filter(|x| !x.is_empty()).map(|x| x.to_string()),
+        ),
+    };
+    let elapsed = crate::kit::format_duration(f.elapsed_secs);
+    let (strip, strip_h) = strip_shell(
+        StripParts {
+            fill,
+            ink,
+            eyebrow,
+            big,
+            pill,
+            side_big: elapsed,
+            side_sub: t("Took").to_string(),
+            bottom: None,
+            bottom_h: 0.0,
+        },
+        palette,
+        mono,
+    );
+
+    let mut below: Vec<(AnyElement, f32)> = Vec::new();
     let restart = f
         .restart
         .clone()
         .filter(|_| !matches!(f.outcome, JobOutcome::Failed(_)));
-    if restart.is_some() {
-        h += CARD_GAP_PX + BANNER_H;
+    if let Some(reason) = restart {
+        let warn = readable(palette.warning_amber, palette);
+        let banner = div()
+            .h(px(BANNER_H))
+            .flex_none()
+            .px(px(BANNER_PAD_X_PX))
+            .rounded(px(crate::style::radius(super::PKG_BLOCK_RADIUS)))
+            .bg(warn.with_alpha(alpha(TINT_FILL, palette)).hsla())
+            .row()
+            .items_center()
+            .gap(px(INLINE_GAP_PX))
+            .child(icon("refresh", SMALL_ICON_PX, warn))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .truncate()
+                    .text_size(px(text::BODY_S))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(tf("Restart to finish: {reason}", &[("reason", &reason)])),
+            )
+            .child(pill_button(
+                "upd-restart",
+                Some("refresh"),
+                t("Restart…"),
+                warn,
+                palette,
+                |_, cx| {
+                    let registry = cx
+                        .global::<mandara_plugins::PluginRegistry>()
+                        .commands
+                        .clone();
+                    let words: Vec<String> =
+                        ["session", "menu", "open"].map(String::from).to_vec();
+                    if let Err(e) = registry.execute(&words, cx) {
+                        tracing::warn!("updates: {e}");
+                    }
+                },
+            ))
+            .into_any_element();
+        below.push((banner, BANNER_H));
     }
-    if failure_detail.is_some() {
-        h += CARD_GAP_PX + META_ROW_H;
+    if failed && !detail.is_empty() {
+        let advice = div()
+            .h(px(ADVICE_H))
+            .flex_none()
+            .line_clamp(ADVICE_LINES)
+            .text_size(px(text::BODY_S))
+            .child(detail.clone())
+            .into_any_element();
+        below.push((advice, ADVICE_H));
     }
-    if advice.is_some() {
-        h += CARD_GAP_PX + ADVICE_H;
+    let failure_detail = match &f.outcome {
+        JobOutcome::Failed(failure) if !failure.detail.is_empty() => Some(failure.detail.clone()),
+        _ => None,
+    };
+    if let Some(d) = failure_detail {
+        let detail_el = div()
+            .h(px(META_ROW_H))
+            .flex_none()
+            .truncate()
+            .font_family(crate::fonts::fonts(cx).mono.clone())
+            .text_size(px(LOG_TEXT_PX))
+            .text_color(palette.on_surface_variant.hsla())
+            .child(d)
+            .into_any_element();
+        below.push((detail_el, META_ROW_H));
     }
     let inputs: Vec<_> = f.inputs.iter().take(INPUTS_SHOWN).cloned().collect();
     if !inputs.is_empty() {
-        h += CARD_GAP_PX + inputs.len() as f32 * INPUT_ROW_H;
+        let rows: Vec<AnyElement> = inputs
+            .iter()
+            .map(|i| {
+                let old = i
+                    .old
+                    .as_ref()
+                    .map(|o| short(&o.rev).to_string())
+                    .unwrap_or_else(|| "∅".into());
+                let new = i
+                    .new
+                    .as_ref()
+                    .map(|n| short(&n.rev).to_string())
+                    .unwrap_or_else(|| "∅".into());
+                let when = i
+                    .new
+                    .as_ref()
+                    .map(|n| ago(n.last_modified))
+                    .unwrap_or_default();
+                div()
+                    .h(px(INPUT_ROW_H))
+                    .flex_none()
+                    .row()
+                    .items_center()
+                    .gap(px(INLINE_GAP_PX))
+                    .text_size(px(text::BODY_S))
+                    .child(div().font_weight(FontWeight::MEDIUM).child(i.name.clone()))
+                    .child(div().flex_1())
+                    .child(
+                        div()
+                            .font_features(tabular_nums())
+                            .text_color(palette.on_surface_variant.hsla())
+                            .child(ltr_isolate(&format!("{old} → {new}"))),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(text::LABEL))
+                            .text_color(palette.on_surface_variant.hsla())
+                            .child(when),
+                    )
+                    .into_any_element()
+            })
+            .collect();
+        let h = inputs.len() as f32 * INPUT_ROW_H;
+        below.push((div().flex().flex_col().children(rows).into_any_element(), h));
     }
     if log_open {
-        h += CARD_GAP_PX + LOG_H;
+        below.push((log_box(m, palette, cx), LOG_H));
     }
-    let warn = readable(palette.warning_amber, palette);
-    let m2 = m.clone();
-    let retry_m = m.clone();
+
     // An AUR failure that needs a person: the helper's own command in your
     // terminal, where it can ask.
     let terminal = match (&f.outcome, s.failed_step, s.helper) {
@@ -674,198 +767,72 @@ fn finished_card(
         ) if sysupdate::aur::needs_terminal(failure.kind) => Some(helper.terminal_command()),
         _ => None,
     };
+    let mut footer: Vec<AnyElement> = vec![log_toggle(m, log_open, palette)];
+    if log_open {
+        footer.push(full_log_button(palette));
+    }
     let terminal_m = m.clone();
-    let el = tonal_card(palette.surface_container_low, card_r, palette)
-        .p(px(CARD_PAD_PX))
-        .flex()
-        .flex_col()
-        .gap(px(CARD_GAP_PX))
-        .child(
-            div()
-                .h(px(TITLE_ROW_H))
-                .row()
-                .items_center()
-                .gap(px(CARD_GAP_PX))
-                .child(disc(glyph, tint, palette))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div()
-                                .text_size(px(text::TITLE))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .truncate()
-                                .child(headline),
-                        )
-                        .child(
-                            div()
-                                .font_features(tabular_nums())
-                                .text_size(px(text::LABEL))
-                                .text_color(palette.on_surface_variant.hsla())
-                                .truncate()
-                                .child(sub),
-                        ),
-                ),
+    if let Some(command) = terminal {
+        footer.push(
+            pill_button(
+                "upd-aur-terminal",
+                Some("terminal"),
+                t("Open in terminal"),
+                readable(palette.primary, palette),
+                palette,
+                move |_, cx| {
+                    let _ = super::run_in_terminal(Some(&terminal_m), command, cx);
+                    notify(&terminal_m, cx);
+                },
+            )
+            .into_any_element(),
+        );
+    }
+    if failed {
+        let retry_m = m.clone();
+        let request = s.request.clone();
+        footer.push(
+            pill_button(
+                "upd-retry",
+                Some("refresh"),
+                t("Try again"),
+                readable(palette.primary, palette),
+                palette,
+                move |_, cx| {
+                    dismiss();
+                    if let Err(e) = start(request.clone(), cx) {
+                        tracing::warn!("updates: {e}");
+                    }
+                    notify(&retry_m, cx);
+                },
+            )
+            .into_any_element(),
+        );
+    }
+    let m2 = m.clone();
+    footer.push(
+        pill_button(
+            "upd-done",
+            Some("check"),
+            t("Done"),
+            readable(palette.primary, palette),
+            palette,
+            move |_, cx| {
+                dismiss();
+                notify(&m2, cx);
+            },
         )
-        .when_some(advice, |el, a| {
-            el.child(
-                div()
-                    .h(px(ADVICE_H))
-                    .line_clamp(ADVICE_LINES)
-                    .text_size(px(text::BODY_S))
-                    .child(a),
-            )
-        })
-        .when_some(failure_detail, |el, d| {
-            el.child(
-                div()
-                    .h(px(META_ROW_H))
-                    .truncate()
-                    .font_family(crate::fonts::fonts(cx).mono.clone())
-                    .text_size(px(LOG_TEXT_PX))
-                    .text_color(palette.on_surface_variant.hsla())
-                    .child(d),
-            )
-        })
-        .when(!inputs.is_empty(), |el| {
-            el.child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .children(inputs.into_iter().map(|i| {
-                        let old = i
-                            .old
-                            .as_ref()
-                            .map(|o| short(&o.rev).to_string())
-                            .unwrap_or_else(|| "∅".into());
-                        let new = i
-                            .new
-                            .as_ref()
-                            .map(|n| short(&n.rev).to_string())
-                            .unwrap_or_else(|| "∅".into());
-                        let when = i
-                            .new
-                            .as_ref()
-                            .map(|n| ago(n.last_modified))
-                            .unwrap_or_default();
-                        div()
-                            .h(px(INPUT_ROW_H))
-                            .row()
-                            .items_center()
-                            .gap(px(INLINE_GAP_PX))
-                            .text_size(px(text::BODY_S))
-                            .child(div().font_weight(FontWeight::MEDIUM).child(i.name))
-                            .child(div().flex_1())
-                            .child(
-                                div()
-                                    .font_features(tabular_nums())
-                                    .text_color(palette.on_surface_variant.hsla())
-                                    .child(ltr_isolate(&format!("{old} → {new}"))),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(text::LABEL))
-                                    .text_color(palette.on_surface_variant.hsla())
-                                    .child(when),
-                            )
-                    })),
-            )
-        })
-        .when_some(restart, |el, reason| {
-            el.child(
-                div()
-                    .h(px(BANNER_H))
-                    .px(px(BANNER_PAD_X_PX))
-                    .rounded(px(crate::style::radius(ROW_RADIUS_PX)))
-                    .bg(warn.with_alpha(alpha(TINT_FILL, palette)).hsla())
-                    .row()
-                    .items_center()
-                    .gap(px(CARD_GAP_PX))
-                    .child(icon("refresh", SMALL_ICON_PX, warn))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .truncate()
-                            .text_size(px(text::BODY_S))
-                            .child(tf("Restart to finish: {reason}", &[("reason", &reason)])),
-                    )
-                    .child(pill_button(
-                        "upd-restart",
-                        Some("refresh"),
-                        t("Restart…"),
-                        warn,
-                        palette,
-                        |_, cx| {
-                            let registry = cx
-                                .global::<mandara_plugins::PluginRegistry>()
-                                .commands
-                                .clone();
-                            let words: Vec<String> =
-                                ["session", "menu", "open"].map(String::from).to_vec();
-                            if let Err(e) = registry.execute(&words, cx) {
-                                tracing::warn!("updates: {e}");
-                            }
-                        },
-                    )),
-            )
-        })
-        .child(
-            div()
-                .h(px(BUTTON_ROW_H))
-                .row()
-                .items_center()
-                .gap(px(PILL_GAP_PX))
-                .child(log_toggle(m, log_open, palette))
-                .when(log_open, |el| el.child(full_log_button(palette)))
-                .child(div().flex_1())
-                .when_some(terminal, |el, command| {
-                    el.child(pill_button(
-                        "upd-aur-terminal",
-                        Some("terminal"),
-                        t("Open in terminal"),
-                        readable(palette.primary, palette),
-                        palette,
-                        move |_, cx| {
-                            let _ = super::run_in_terminal(Some(&terminal_m), command, cx);
-                            notify(&terminal_m, cx);
-                        },
-                    ))
-                })
-                .when(failed, |el| {
-                    el.child(pill_button(
-                        "upd-retry",
-                        Some("refresh"),
-                        t("Try again"),
-                        readable(palette.primary, palette),
-                        palette,
-                        move |_, cx| {
-                            dismiss();
-                            if let Err(e) = start(request.clone(), cx) {
-                                tracing::warn!("updates: {e}");
-                            }
-                            notify(&retry_m, cx);
-                        },
-                    ))
-                })
-                .child(pill_button(
-                    "upd-done",
-                    Some("check"),
-                    t("Done"),
-                    readable(palette.primary, palette),
-                    palette,
-                    move |_, cx| {
-                        dismiss();
-                        notify(&m2, cx);
-                    },
-                )),
-        )
-        .when(log_open, |el| el.child(log_box(m, palette, cx)))
-        .into_any_element();
-    (el, h)
+        .into_any_element(),
+    );
+
+    let subrow = match tone {
+        FinishedTone::Done => headline,
+        FinishedTone::Cancelled => {
+            if f.changed > 0 { updated_text(f.changed) } else { t("Nothing was installed").to_string() }
+        }
+        FinishedTone::Failed => headline,
+    };
+    JobParts { strip, strip_h, below, footer, finished: Some((subrow, tone)) }
 }
 
 /// What the NixOS view shows (loaded off the UI thread while a panel is
@@ -910,6 +877,27 @@ impl NixState {
 
 /// Default number of generations a clean-up keeps.
 pub(super) const DEFAULT_KEEP: u32 = 5;
+
+/// The setup title for the header line: the flake or channel the
+/// generations are built from.
+pub(super) fn nix_setup_title(m: &Shared) -> String {
+    match &m.borrow().nix.setup {
+        Some(Setup::Flake { dir, .. }) => tf("Flake · {path}", &[("path", &dir.display())]),
+        Some(Setup::Channels { channel: Some(c) }) => tf("Channels · {channel}", &[("channel", c)]),
+        Some(Setup::Channels { channel: None }) => t("Channels").to_string(),
+        None => t("NixOS").to_string(),
+    }
+}
+
+/// The current generation's number, NixOS version and kernel, and
+/// whether generations finished loading — the giant's texts.
+pub(super) fn nix_headline(m: &Shared) -> (Option<(u32, String, String)>, bool) {
+    let mb = m.borrow();
+    (
+        mb.nix.gens.iter().find(|g| g.current).map(|g| (g.number, g.nixos_version.clone(), g.kernel.clone())),
+        mb.nix.loaded,
+    )
+}
 
 /// Loads the generations for an open panel.
 pub(super) fn load_nix(m: &Shared, cx: &mut App) {
@@ -1058,12 +1046,12 @@ fn nix_allowed(m: &Shared, action: NixAction) -> bool {
         .is_some_and(|availability| availability.reason(action).is_none())
 }
 
-/// The NixOS view and its height.
+/// The NixOS view and its height: the mode actions under the giant,
+/// then generations, cleanup and Home Manager.
 pub(super) fn nix_view(
     m: &Shared,
-    card_r: f32,
-    row_r: f32,
     palette: &MandaraPalette,
+    mono: &SharedString,
 ) -> (Vec<AnyElement>, f32) {
     let accent = readable(palette.primary, palette);
     let busy = running();
@@ -1071,13 +1059,12 @@ pub(super) fn nix_view(
     let rebuild_allowed = nix_allowed(m, NixAction::Rebuild(RebuildMode::Switch));
     let rollback_allowed = nix_allowed(m, NixAction::Rollback);
     let cleanup_allowed = nix_allowed(m, NixAction::Clean(Cleanup::KeepLatest(DEFAULT_KEEP)));
-    let (gens, home, setup, selected, confirm, mode, keep, diff, diff_loading, loaded) = {
+    let (gens, home, selected, confirm, mode, keep, diff, diff_loading, _loaded) = {
         let mb = m.borrow();
         let n = &mb.nix;
         (
             n.gens.clone(),
             n.home.clone(),
-            n.setup.clone(),
             n.selected,
             n.confirm,
             n.mode.unwrap_or(RebuildMode::Switch),
@@ -1098,74 +1085,6 @@ pub(super) fn nix_view(
         out.push(el);
     };
 
-    let current = gens.iter().find(|g| g.current);
-    let booted = gens.iter().find(|g| g.booted);
-    let (setup_title, setup_icon) = match &setup {
-        Some(Setup::Flake { dir, .. }) => (
-            tf("Flake · {path}", &[("path", &dir.display())]),
-            "git-branch",
-        ),
-        Some(Setup::Channels { channel: Some(c) }) => {
-            (tf("Channels · {channel}", &[("channel", c)]), "rss")
-        }
-        Some(Setup::Channels { channel: None }) => (t("Channels").to_string(), "rss"),
-        None => (t("NixOS").to_string(), "box"),
-    };
-    let setup_sub = match current {
-        Some(g) => tf(
-            "Generation {n} · NixOS {version} · kernel {kernel}",
-            &[
-                ("n", &g.number),
-                ("version", &g.nixos_version),
-                ("kernel", &g.kernel),
-            ],
-        ),
-        None if loaded => t("No system generations found").to_string(),
-        None => t("Reading generations…").to_string(),
-    };
-    let pending_boot = booted
-        .zip(current)
-        .filter(|(b, c)| b.number != c.number)
-        .map(|(b, _)| b.number);
-    let setup_card = tonal_card(palette.surface_container_low, card_r, palette)
-        .h(px(SETUP_H))
-        .px(px(CARD_PAD_PX))
-        .row()
-        .items_center()
-        .gap(px(CARD_GAP_PX))
-        .child(disc(setup_icon, accent, palette))
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .text_size(px(text::BODY))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(palette.on_surface.hsla())
-                        .truncate()
-                        .child(setup_title),
-                )
-                .child(
-                    div()
-                        .font_features(tabular_nums())
-                        .text_size(px(text::LABEL))
-                        .text_color(palette.on_surface_variant.hsla())
-                        .truncate()
-                        .child(setup_sub),
-                ),
-        )
-        .when_some(pending_boot, |el, b| {
-            el.child(badge(
-                tf("Booted: {n}", &[("n", &b)]),
-                readable(palette.tertiary, palette),
-                palette,
-            ))
-        })
-        .into_any_element();
-    push(setup_card, SETUP_H, &mut out, &mut h);
 
     // A connected pill group: the chosen mode fills its segment.
     let modes = div()
@@ -1286,7 +1205,7 @@ pub(super) fn nix_view(
         let bar = div()
             .h(px(CONFIRM_H))
             .px(px(CARD_PAD_PX))
-            .rounded(px(row_r))
+            .rounded(px(crate::style::radius(CONFIRM_RADIUS)))
             .bg(danger.with_alpha(alpha(TINT_FILL, palette)).hsla())
             .row()
             .items_center()
@@ -1341,17 +1260,32 @@ pub(super) fn nix_view(
     .when(busy || !rollback_allowed, |el| el.opacity(DISABLED_OPACITY))
     .into_any_element();
     push(
-        section(t("Generations"), palette, Some(rollback)).into_any_element(),
-        SECTION_H_PX.max(PILL_H_PX),
+        div()
+            .h(px(PILL_H_PX))
+            .flex_none()
+            .row()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .font_family(mono.clone())
+                    .text_size(px(text::CAPTION))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(palette.on_surface_variant.hsla())
+                    .child(t("Generations").to_uppercase()),
+            )
+            .child(rollback)
+            .into_any_element(),
+        PILL_H_PX,
         &mut out,
         &mut h,
     );
     let mut rows: Vec<AnyElement> = Vec::new();
     let mut rows_h = 0.0;
-    let current_n = current.map(|g| g.number);
+    let current_n = gens.iter().find(|g| g.current).map(|g| g.number);
     for g in &gens {
         let is_sel = selected == Some(g.number);
-        rows.push(gen_row(m, g, is_sel, row_r, palette));
+        rows.push(gen_row(m, g, is_sel, palette, mono));
         rows_h += GEN_ROW_H + GEN_ROW_GAP;
         if is_sel {
             rows.push(gen_actions(m, g, current_n, busy, palette));
@@ -1386,7 +1320,7 @@ pub(super) fn nix_view(
     }
 
     if diff_loading || diff.is_some() {
-        let (el, dh) = diff_card(diff.as_ref(), diff_loading, card_r, palette);
+        let (el, dh) = diff_card(diff.as_ref(), diff_loading, palette);
         push(el, dh, &mut out, &mut h);
     }
 
@@ -1464,8 +1398,19 @@ pub(super) fn nix_view(
 
     if !home.is_empty() {
         push(
-            section(t("Home Manager"), palette, None).into_any_element(),
-            SECTION_H_PX,
+            div()
+                .h(px(super::EYEBROW_H_PX))
+                .flex_none()
+                .child(
+                    div()
+                        .font_family(mono.clone())
+                        .text_size(px(text::CAPTION))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(palette.on_surface_variant.hsla())
+                        .child(t("Home Manager").to_uppercase()),
+                )
+                .into_any_element(),
+            super::EYEBROW_H_PX,
             &mut out,
             &mut h,
         );
@@ -1506,11 +1451,11 @@ fn gen_row(
     m: &Shared,
     g: &Generation,
     selected: bool,
-    radius: f32,
     palette: &MandaraPalette,
+    mono: &SharedString,
 ) -> AnyElement {
     let accent = readable(palette.primary, palette);
-    let hover = palette.on_surface.with_alpha(alpha(ROW_HOVER, palette));
+    let hover = palette.surface_container_low.mix(palette.on_surface, alpha(ROW_HOVER, palette));
     let n = g.number;
     let m = m.clone();
     let detail = [
@@ -1526,13 +1471,13 @@ fn gen_row(
         .id(("nix-gen", n as usize))
         .h(px(GEN_ROW_H))
         .flex_none()
-        .px(px(CARD_GAP_PX))
-        .rounded(px(radius))
+        .px(px(GEN_PAD_X))
+        .rounded_full()
+        .bg(if selected { palette.surface_container_high.hsla() } else { palette.surface_container_low.hsla() })
         .row()
         .items_center()
         .gap(px(CARD_GAP_PX))
         .cursor_pointer()
-        .when(selected, |el| el.bg(palette.surface_container_high.hsla()))
         .when(!selected, |el| el.hover(move |s| s.bg(hover.hsla())))
         .child(
             div()
@@ -1556,7 +1501,7 @@ fn gen_row(
                 .flex_col()
                 .child(
                     div()
-                        .font_features(tabular_nums())
+                        .font_family(mono.clone())
                         .text_size(px(text::BODY_S))
                         .font_weight(FontWeight::MEDIUM)
                         .truncate()
@@ -1607,7 +1552,7 @@ fn gen_actions(
     div()
         .h(px(GEN_ACTIONS_H))
         .flex_none()
-        .pad_start(px(GEN_BADGE_PX + CARD_GAP_PX * 2.0))
+        .pad_start(px(GEN_ACTIONS_PAD_L))
         .row()
         .items_center()
         .gap(px(PILL_GAP_PX))
@@ -1656,7 +1601,6 @@ fn gen_actions(
 fn diff_card(
     diff: Option<&(u32, u32, Result<Diff, String>)>,
     loading: bool,
-    card_r: f32,
     palette: &MandaraPalette,
 ) -> (AnyElement, f32) {
     let accent = readable(palette.primary, palette);
@@ -1728,7 +1672,7 @@ fn diff_card(
     if !rows.is_empty() {
         h += CARD_GAP_PX + rows.len() as f32 * DIFF_ROW_H;
     }
-    let el = tonal_card(palette.surface_container_low, card_r, palette)
+    let el = tonal_card(palette.surface_container_low, crate::style::radius(super::PKG_BLOCK_RADIUS), palette)
         .p(px(CARD_PAD_PX))
         .flex()
         .flex_col()

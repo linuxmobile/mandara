@@ -518,7 +518,7 @@ pub fn launcher() -> Option<FakeLauncher> {
         _ => BackendId::Nix,
     };
     let aur = aur_from_env();
-    let replay = Replay { backend, scenario, delay, hold, flake_dir: Some(nix.etc_nixos.clone()), aur_scenario: aur.map_or(Scenario::Success, |(_, s)| s) };
+    let replay = Replay { backend, scenario, delay, hold, flake_dir: Some(nix.etc_nixos.clone()), aur_scenario: aur.map_or(Scenario::Success, |(_, s)| s), base_scenario: None };
     let mut launcher = FakeLauncher::new(system, replay, nix);
     launcher.aur = aur.map(|(h, _)| h);
     Some(launcher)

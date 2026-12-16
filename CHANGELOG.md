@@ -55,6 +55,15 @@ Redesign every panel in the poster language — the launcher search as a giant w
   line, an app limit shows on its own row, and Pause and Resume sit in
   the footer. Every setting, notification and `screentime` command
   works as before.
+- **Updates is a poster.** The panel opens at poster width with the
+  pending count as one giant word (`Updates → 23`), the source with
+  the most updates on a primary strip, and every source as a separated
+  pill row you can expand to its packages, old → new versions with
+  the changed part lit. The tile grid and the repeated counts are
+  gone — each count and state is stated once — a running job takes
+  over the strip with its progress, and Update all sits in the
+  footer. On NixOS the generation becomes the giant word. Every
+  setting, command and the bar chip work as before.
 - **The system tray panel is a poster.** It opens at poster width with
   the tray's state as one giant word (`Attention → 01`, `Running →
   now`, `All idle → 02`), the running share as its figure, and every

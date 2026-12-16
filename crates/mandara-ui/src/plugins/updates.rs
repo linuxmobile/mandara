@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, AppContext as _, Div, ElementId, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px, size,
+    SharedString, StatefulInteractiveElement, Styled, Window, canvas, div, prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::{ToGpui, oklab_gradient};
 use mandara_i18n::{t, tf, tk};
@@ -40,12 +40,12 @@ use serde_json::json;
 
 use super::model_view as fn_view;
 use super::panel_fx::{
-    ANGLE_DOWN_DEG, EXPIRY_MARGIN, HEADER_CHIP_PX, HEADER_H, PILL_H_PX, PanelShape, SMALL_ICON_PX, TINT_FILL, TINT_HOVER, ViewSet, alpha,
-    empty_state, glow, readable, redraw_in, rim,
+    ANGLE_DOWN_DEG, BADGE_APP, BadgeFit, EXPIRY_MARGIN, PILL_H_PX, SMALL_ICON_PX, TINT_FILL, TINT_HOVER, ViewSet, alpha, glow, readable, redraw_in,
+    rim, shape_badge,
 };
 use crate::bidi::{Bidi as _, dir_icon, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
-use crate::fonts::tabular_nums;
+use crate::fonts::{UNBOUNDED, fonts, tabular_nums};
 use crate::icons::icon;
 use crate::kit::{icon_button, reveal, text, tokens};
 use crate::text_field::TextField;
@@ -74,8 +74,6 @@ const NEWS_TTL: Duration = Duration::from_secs(3600);
 const SPIN: Duration = Duration::from_millis(900);
 /// Search appears once there are more packages than this.
 const SEARCH_MIN: usize = 12;
-/// Source tiles per row.
-const TILES_PER_ROW: usize = 3;
 /// Package rows rendered at most (per group).
 const ROWS_PER_GROUP: usize = 150;
 /// Log lines `updates job` returns.
@@ -88,45 +86,127 @@ pub const AUR_HELPER_AUTO: &str = "auto";
 /// Cached last result (survives shell restarts so it isn't re-announced).
 const CACHE_FILE: &str = "updates.json";
 
-const PANEL_W: f32 = 560.0;
-const PAD: f32 = 14.0;
-const GAP: f32 = 12.0;
-const TILE_H: f32 = 70.0;
-const TILE_GAP: f32 = 8.0;
-const NEWS_H: f32 = 60.0;
-const CONTROLS_H: f32 = 40.0;
-const GROUP_H: f32 = 56.0;
-const ROW_H: f32 = 44.0;
-const ROW_GAP: f32 = 2.0;
-/// Rows visible before the list scrolls (the cut half row hints at more).
-const VISIBLE_ROWS: f32 = 7.5;
-/// Visible list height before it scrolls (the cut row hints at more).
-const LIST_MAX_H: f32 = VISIBLE_ROWS * (ROW_H + ROW_GAP);
-const EMPTY_H: f32 = 196.0;
+const PANEL_W: f32 = 500.0;
+const PAD: f32 = tokens::LG;
+const GAP: f32 = tokens::MD;
+/// Zero, named so `px()` never carries a bare literal.
+const ZERO_PX: f32 = 0.0;
 const BUTTON_H: f32 = PILL_H_PX;
 const OLD_VERSION_MAX_W: f32 = 120.0;
 /// Height changes smaller than this don't resize the panel.
 const SIZE_EPSILON_PX: f32 = 0.5;
 
-// The hero: the update situation, the panel's one expressive moment.
-const HERO_ROW_H: f32 = 64.0;
-const HERO_PAD_PX: f32 = 12.0;
-const HERO_H: f32 = HERO_ROW_H + HERO_PAD_PX * 2.0;
-const HERO_SEAT_PX: f32 = 48.0;
-/// The count's size while updates are pending (a headline, not a label).
-const HERO_COUNT_PX: f32 = text::HEADLINE;
+/// The header: height, badge, the gap to the titles, and the circular
+/// check button.
+const HEADER_H: f32 = 36.0;
+const HEADER_BADGE_PX: f32 = 36.0;
+const HEADER_TURN: u32 = 0;
+const HEADER_GAP: f32 = tokens::MD;
+const HEAD_LINE_GAP: f32 = 1.0;
+const CHECK_CIRCLE_PX: f32 = 36.0;
+const CHECK_CIRCLE_PRESS_RADIUS_PX: f32 = 12.0;
+/// The check glyph dims while a check runs.
+const CHECKING_OPACITY: f32 = 0.85;
+/// Hover lift for tonal fills (OKLCH lightness).
+const FOOTER_HOVER_LIFT: f32 = 0.04;
+
+/// The giant count: eyebrow, leading, the character-width estimate that
+/// sizes the word to the panel, and the sub-row under it with its tick.
+const EYEBROW_H_PX: f32 = 16.0;
+const SECTION_GAP_PX: f32 = tokens::SM;
+const GIANT_EYEBROW_GAP_PX: f32 = tokens::SM;
+const GIANT_LEADING: f32 = 1.15;
+const GIANT_CHAR_W: f32 = 0.86;
+const GIANT_MIN_PX: f32 = 20.0;
+const GIANT_MAX_PX: f32 = 44.0;
+const SUBROW_GAP_PX: f32 = 6.0;
+const SUBROW_H_PX: f32 = 18.0;
+const TICK_W_PX: f32 = 26.0;
+const TICK_H_PX: f32 = 5.0;
+/// The giant's first-paint estimate, corrected on the first render.
+const GIANT_EST_PX: f32 = 42.0;
+const GIANT_EST_H: f32 = EYEBROW_H_PX + GIANT_EYEBROW_GAP_PX + GIANT_EST_PX * GIANT_LEADING + SUBROW_GAP_PX + SUBROW_H_PX;
+
+/// The strip: padding, radius, its big figure, the statement pill, the
+/// side figure, the shape bleeding off its corner clear of the figure,
+/// and the width estimates that drop the pill under the figure.
+const STRIP_PAD_PX: f32 = 14.0;
+const STRIP_RADIUS_PX: f32 = 17.0;
+const STRIP_EYEBROW_H_PX: f32 = 15.0;
+const STRIP_EYEBROW_GAP_PX: f32 = tokens::XS;
+const STRIP_BIG_PX: f32 = 36.0;
+const STRIP_BIG_ROW_H_PX: f32 = 42.0;
+const STRIP_MAIN_H_PX: f32 = STRIP_EYEBROW_H_PX + STRIP_EYEBROW_GAP_PX + STRIP_BIG_ROW_H_PX;
+const STRIP_PILL_TEXT_PX: f32 = 13.0;
+const STRIP_PILL_PAD_X_PX: f32 = 14.0;
+const STRIP_PILL_ROW_H_PX: f32 = 34.0;
+const STRIP_PILL_GAP_PX: f32 = tokens::SM;
+const STRIP_MAIN_WRAPPED_H_PX: f32 = STRIP_MAIN_H_PX + STRIP_PILL_GAP_PX + STRIP_PILL_ROW_H_PX;
+const STRIP_SIDE_PX: f32 = 32.0;
+const STRIP_SIDE_SUB_PX: f32 = 9.5;
+const STRIP_SIDE_SUB_H_PX: f32 = 13.0;
+const STRIP_SIDE_H_PX: f32 = STRIP_SIDE_PX + STRIP_EYEBROW_GAP_PX + STRIP_SIDE_SUB_H_PX;
+const STRIP_SUNNY_PX: f32 = 200.0;
+const STRIP_SUNNY_BLEED_PX: f32 = 46.0;
+const STRIP_SUNNY_ALPHA: f32 = 0.16;
+const STRIP_BIG_CHAR_W: f32 = 0.7;
+const STRIP_PILL_CHAR_W: f32 = 0.5;
+/// The least room the side figure gets in the wrap estimate.
+const STRIP_SIDE_EST_W: f32 = 110.0;
+const STRIP_TINT_ALPHA: f32 = 0.62;
+/// Gap above a strip's bottom meter (a running job's progress).
+const STRIP_BOTTOM_GAP_PX: f32 = tokens::SM;
+/// First-paint strip estimate (the wrapped form, corrected on first paint).
+const STRIP_EST_H: f32 = STRIP_PAD_PX * 2.0 + STRIP_MAIN_WRAPPED_H_PX.max(STRIP_SIDE_H_PX);
+
+/// Separated source pill rows: height, the gap between rows, side
+/// padding, the badge, and the state caps beside the count.
+const SRC_ROW_H: f32 = 60.0;
+const SRC_GAP: f32 = tokens::SM;
+const SRC_SEAT_PX: f32 = 38.0;
+const SRC_PAD_L: f32 = 10.0;
+const SRC_PAD_R: f32 = 12.0;
+const SRC_STATE_TEXT_PX: f32 = 9.0;
+const SRC_STATE_GAP_PX: f32 = 2.0;
+
+/// Expanded package rows: the block's padding and radius, each row's
+/// height, radius and gap.
+const PKG_BLOCK_PAD_PX: f32 = 6.0;
+const PKG_BLOCK_RADIUS: f32 = 20.0;
+const PKG_ROW_H: f32 = 42.0;
+const PKG_RADIUS: f32 = 12.0;
+const PKG_GAP: f32 = 2.0;
+const PKG_PAD_X: f32 = 12.0;
+
+/// The news pill row and the search pill.
+const NEWS_ROW_H: f32 = 58.0;
+const NEWS_BADGE_PX: f32 = 38.0;
+const SEARCH_H: f32 = 44.0;
+
+/// The designed empty block: a disc alone, or disc, title and hint.
+const DISC_PX: f32 = 52.0;
+const DISC_BLOCK_PAD: f32 = 34.0;
+const DISC_TEXT_GAP_PX: f32 = 10.0;
+const DISC_TITLE_H: f32 = 20.0;
+const DISC_LINE_GAP_PX: f32 = 6.0;
+/// The hint wraps to at most two lines inside the block.
+const DISC_HINT_H: f32 = 36.0;
+const DISC_BLOCK_H: f32 = DISC_BLOCK_PAD * 2.0 + DISC_PX;
+const DISC_TEXT_BLOCK_H: f32 = DISC_BLOCK_H + DISC_TEXT_GAP_PX + DISC_TITLE_H + DISC_LINE_GAP_PX + DISC_HINT_H;
+
+/// Visible list height before it scrolls (the cut row hints at more).
+const LIST_MAX_H: f32 = 345.0;
+/// The list still gives up rows while job blocks show, so the panel
+/// stays within the screen.
+const LIST_MIN_H: f32 = 150.0;
+/// The footer row (hint and action pills).
+const FOOTER_H: f32 = 38.0;
 
 // Visual tokens of this panel (px unless noted; alpha pairs are
 // `(dark, light)`).
 /// A glyph seat's corner as a share of its side, and its glyph.
 const SEAT_RADIUS_SHARE: f32 = 0.34;
 const SEAT_GLYPH_SHARE: f32 = 0.5;
-/// The panel header's gap to its titles and between title and subtitle.
-const HEADER_GAP_PX: f32 = tokens::MD;
-const HEADER_TITLE_GAP_PX: f32 = 1.0;
-/// The radius of a card nested one level inside the panel (the M3E inner
-/// shape), capped by the panel's own card radius where it is small.
-const INNER_RADIUS_PX: f32 = 16.0;
 /// Small tinted label badge (repo names, counts).
 const BADGE_H_PX: f32 = 18.0;
 const BADGE_PAD_X_PX: f32 = 7.0;
@@ -135,45 +215,21 @@ const BADGE_TINT: (f32, f32) = (0.14, 0.1);
 /// Label size of buttons: half a step above the label size.
 const BUTTON_TEXT_PX: f32 = text::LABEL + 0.5;
 const BUTTON_PAD_X_PX: f32 = 12.0;
-const CHECK_PAD_X_PX: f32 = 11.0;
 const BUTTON_GAP_PX: f32 = 6.0;
-const CHECK_GAP_PX: f32 = 5.0;
 /// Update buttons dim while a system update runs.
 const BUSY_OPACITY: f32 = 0.5;
-/// The check button dims while a check runs.
-const CHECKING_OPACITY: f32 = 0.85;
 /// Old version text alpha and the arrow glyph between versions.
 const OLD_VERSION_ALPHA: f32 = 0.85;
 const ARROW_ICON_PX: f32 = 11.0;
-/// Package rows: their inset past the group's seat and their right padding,
-/// the gap between a row's parts and the guide tying it to its group.
-const ROW_PAD_L_PX: f32 = GROUP_PAD_X_PX + GROUP_SEAT_PX + ROW_INNER_GAP_PX;
-const ROW_PAD_R_PX: f32 = 12.0;
+/// The gap between a row's parts, and a row's hover wash.
 const ROW_INNER_GAP_PX: f32 = 10.0;
-const GUIDE_INSET_PX: f32 = 12.0;
-const GUIDE_ALPHA: f32 = 0.09;
 const ROW_HOVER: (f32, f32) = (0.05, 0.04);
-const GROUP_PAD_X_PX: f32 = 8.0;
-/// Source seat of a group row.
-const GROUP_SEAT_PX: f32 = 36.0;
 const LINE_GAP_PX: f32 = 1.0;
 const INLINE_GAP_PX: f32 = 6.0;
 /// Chevron box.
 const CHEVRON_BOX_PX: f32 = 16.0;
-/// Source tiles: padding, seat, big number size / line height, caption.
-const TILE_PAD_X_PX: f32 = 12.0;
-const TILE_PAD_Y_PX: f32 = 10.0;
-const TILE_SEAT_PX: f32 = 28.0;
-const TILE_VALUE_PX: f32 = text::TITLE;
-const TILE_VALUE_LINE_PX: f32 = 18.0;
-const TILE_VALUE_GAP_PX: f32 = 6.0;
-const TILE_CAPTION_PAD_PX: f32 = 2.0;
-const TILE_CAPTION_PX: f32 = text::LABEL;
-/// News card: padding, hover wash, bell seat and external-link glyph.
-const NEWS_PAD_X_PX: f32 = 12.0;
-const NEWS_GAP_PX: f32 = 10.0;
+/// News row: hover wash and external-link glyph.
 const NEWS_HOVER_ALPHA: f32 = 0.03;
-const NEWS_SEAT_PX: f32 = 32.0;
 const NEWS_LINK_ICON_PX: f32 = 13.0;
 /// Search field: start / end padding, glyph, clear button and the gap
 /// between its parts.
@@ -196,9 +252,6 @@ const TOAST_ICON_FILL_ALPHA: f32 = 0.16;
 const TOAST_SIDE_PADS: f32 = 4.0;
 /// Height of the fade over a clipped list's last row.
 const LIST_FADE_H_PX: f32 = 22.0;
-/// Rows sit this far inside the card radius, never rounder than the min.
-const ROW_RADIUS_INSET_PX: f32 = 2.0;
-const MIN_ROW_RADIUS_PX: f32 = 10.0;
 /// Chip: glyph, dim alphas while a check runs (its count:
 /// `crate::bar::badge`).
 const CHIP_ICON_PX: f32 = 15.0;
@@ -580,26 +633,380 @@ fn tonal_card(fill: Color, radius: f32, palette: &MandaraPalette) -> Div {
     div().clipped_card_surface(radius, Fill(fill, None), rim(palette), palette)
 }
 
-/// The panel header: a glyph seat in the one strong tone, the title and
-/// the supporting line, and an optional trailing action.
-fn panel_header(title: impl Into<SharedString>, subtitle: impl Into<SharedString>, trailing: Option<AnyElement>, palette: &MandaraPalette) -> Div {
+/// A mono eyebrow with its figure at the right (the poster's section row).
+fn eyebrow_row(label: String, fig: Option<String>, mono: &SharedString, palette: &MandaraPalette) -> Div {
+    div()
+        .h(px(EYEBROW_H_PX))
+        .flex_none()
+        .row()
+        .items_center()
+        .justify_between()
+        .child(
+            div()
+                .font_family(mono.clone())
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.on_surface_variant.hsla())
+                .child(label.to_uppercase()),
+        )
+        .when_some(fig, |el, fig| {
+            el.child(
+                div()
+                    .font_family(mono.clone())
+                    .font_features(tabular_nums())
+                    .text_size(px(text::CAPTION))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(palette.on_surface.hsla())
+                    .child(ltr_isolate(&fig)),
+            )
+        })
+}
+
+/// The pastel tick under the giant word.
+fn tick_el(color: Color) -> Div {
+    div().w(px(TICK_W_PX)).h(px(TICK_H_PX)).flex_none().rounded_full().bg(color.hsla())
+}
+
+/// A bare filled shape (the strip's decorative sunny), painted into its
+/// box without a glyph.
+pub(super) fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+    div().relative().size(px(side)).flex_none().child(
+        canvas(
+            move |_, _, _| {},
+            move |b, _, window, _| {
+                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
+                    window.paint_path(path, fill.hsla());
+                }
+            },
+        )
+        .absolute()
+        .inset_0(),
+    )
+}
+
+/// The giant word's size for its texts, and whether the word truncates
+/// inside its flex share (the count figure never truncates).
+fn giant_px(word: &str, right: &str) -> (f32, bool) {
+    let chars = word.chars().count() + right.chars().count() + 4;
+    let inner_w = PANEL_W - PAD * 2.0;
+    let size_px = (inner_w / (GIANT_CHAR_W * chars as f32)).clamp(GIANT_MIN_PX, GIANT_MAX_PX);
+    let long = chars as f32 * GIANT_MIN_PX * GIANT_CHAR_W > inner_w;
+    (size_px, long)
+}
+
+/// The giant's texts, computed by the render from the check state.
+struct GiantParts {
+    eyebrow: String,
+    fig: Option<String>,
+    word: String,
+    right: String,
+    right_bad: bool,
+    sub: String,
+    caps: String,
+    tick: Color,
+    caps_bad: bool,
+}
+
+/// The giant word with its consequence sub-row. Returns the element and
+/// its exact height.
+fn giant_block(parts: GiantParts, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
+    let (size_px, long) = giant_px(&parts.word, &parts.right);
+    let giant_h = size_px * GIANT_LEADING;
+    let accent = readable(palette.primary, palette);
+    let word_el = if long {
+        div().flex_1().min_w(px(ZERO_PX)).truncate().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(parts.word.clone())
+    } else {
+        div().flex_none().whitespace_nowrap().text_color(palette.on_surface.hsla()).child(parts.word.clone())
+    };
+    let el = div()
+        .flex()
+        .flex_col()
+        .child(eyebrow_row(parts.eyebrow, parts.fig, mono, palette))
+        .child(
+            div()
+                .mt(px(GIANT_EYEBROW_GAP_PX))
+                .h(px(giant_h))
+                .flex_none()
+                .row()
+                .items_center()
+                .gap(px(tokens::SM))
+                .font_family(UNBOUNDED)
+                .text_size(px(size_px))
+                .line_height(px(giant_h))
+                .font_weight(FontWeight::BLACK)
+                .child(word_el)
+                .child(div().flex_none().text_color(accent.hsla()).child("→"))
+                .child(
+                    div()
+                        .flex_none()
+                        .whitespace_nowrap()
+                        .text_color(if parts.right_bad { readable(palette.urgent_coral, palette).hsla() } else { accent.hsla() })
+                        .child(ltr_isolate(&parts.right)),
+                ),
+        )
+        .child(
+            div()
+                .mt(px(SUBROW_GAP_PX))
+                .h(px(SUBROW_H_PX))
+                .flex_none()
+                .row()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(ZERO_PX))
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::SM))
+                        .child(tick_el(parts.tick))
+                        .child(div().min_w(px(ZERO_PX)).truncate().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(parts.sub)),
+                )
+                .when(!parts.caps.is_empty(), |el| {
+                    el.child(
+                        div()
+                            .flex_none()
+                            .font_family(mono.clone())
+                            .text_size(px(text::CAPTION))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(if parts.caps_bad { readable(palette.urgent_coral, palette).hsla() } else { palette.on_surface_variant.hsla() })
+                            .child(parts.caps.to_uppercase()),
+                    )
+                }),
+        );
+    let hgt = EYEBROW_H_PX + GIANT_EYEBROW_GAP_PX + giant_h + SUBROW_GAP_PX + SUBROW_H_PX;
+    (el.into_any_element(), hgt)
+}
+
+/// The strip's texts and fills, computed by its builder.
+pub(super) struct StripParts {
+    fill: Color,
+    ink: Color,
+    eyebrow: String,
+    big: String,
+    pill: Option<String>,
+    side_big: String,
+    side_sub: String,
+    bottom: Option<AnyElement>,
+    bottom_h: f32,
+}
+
+/// The primary strip: the big figure, its dark pill and the side figure
+/// over a pastel fill, with the sunny shape bleeding off the top-right
+/// corner clear of the figure. Returns the element and its exact
+/// height; a long pill drops under the figure.
+pub(super) fn strip_shell(parts: StripParts, _palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
+    let ink = parts.ink;
+    let on_tint = ink.with_alpha(STRIP_TINT_ALPHA);
+    let inner_w = PANEL_W - PAD * 2.0 - STRIP_PAD_PX * 2.0;
+    let big_w = parts.big.chars().count() as f32 * STRIP_BIG_PX * STRIP_BIG_CHAR_W;
+    let pill_w = parts.pill.as_ref().map_or(0.0, |p| p.chars().count() as f32 * STRIP_PILL_TEXT_PX * STRIP_PILL_CHAR_W + STRIP_PILL_PAD_X_PX * 2.0);
+    let wrapped = parts.pill.is_some() && big_w + tokens::MD + pill_w + STRIP_SIDE_EST_W > inner_w;
+    let make_pill = |text: String| {
+        div()
+            .min_w(px(ZERO_PX))
+            .overflow_hidden()
+            .rounded_full()
+            .bg(parts.ink.hsla())
+            .px(px(STRIP_PILL_PAD_X_PX))
+            .py(px(tokens::SM))
+            .child(
+                div()
+                    .min_w(px(ZERO_PX))
+                    .truncate()
+                    .text_size(px(STRIP_PILL_TEXT_PX))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(parts.fill.hsla())
+                    .child(text),
+            )
+    };
+    let big_el = div()
+        .flex_none()
+        .font_family(UNBOUNDED)
+        .text_size(px(STRIP_BIG_PX))
+        .line_height(px(STRIP_BIG_ROW_H_PX))
+        .font_weight(FontWeight::BLACK)
+        .font_features(tabular_nums())
+        .text_color(ink.hsla())
+        .whitespace_nowrap()
+        .child(ltr_isolate(&parts.big));
+    let eyebrow_el = div()
+        .h(px(STRIP_EYEBROW_H_PX))
+        .flex_none()
+        .font_family(mono.clone())
+        .text_size(px(text::CAPTION))
+        .font_weight(FontWeight::BOLD)
+        .text_color(on_tint.hsla())
+        .whitespace_nowrap()
+        .truncate()
+        .child(parts.eyebrow.to_uppercase());
+    let main_h = if wrapped { STRIP_MAIN_WRAPPED_H_PX } else { STRIP_MAIN_H_PX };
+    let mut main_children: Vec<AnyElement> = vec![
+        eyebrow_el.into_any_element(),
+        div()
+            .mt(px(STRIP_EYEBROW_GAP_PX))
+            .h(px(STRIP_BIG_ROW_H_PX))
+            .flex_none()
+            .row()
+            .items_center()
+            .gap(px(tokens::MD))
+            .child(big_el)
+            .when(!wrapped, |el| {
+                el.when_some(parts.pill.clone(), |el, text| el.child(div().flex_1().min_w(px(ZERO_PX)).flex().child(make_pill(text))))
+            })
+            .into_any_element(),
+    ];
+    if wrapped {
+        main_children.push(
+            div()
+                .mt(px(STRIP_PILL_GAP_PX))
+                .h(px(STRIP_PILL_ROW_H_PX))
+                .flex_none()
+                .row()
+                .items_center()
+                .child(div().flex_1().min_w(px(ZERO_PX)).flex().child(make_pill(parts.pill.clone().unwrap_or_default())))
+                .into_any_element(),
+        );
+    }
+    let main = div().flex_1().min_w(px(ZERO_PX)).h(px(main_h)).flex().flex_col().children(main_children);
+    let side_el = div()
+        .flex_none()
+        .flex()
+        .flex_col()
+        .items_end()
+        .child(
+            div()
+                .flex_none()
+                .font_family(UNBOUNDED)
+                .text_size(px(STRIP_SIDE_PX))
+                .line_height(px(STRIP_SIDE_PX))
+                .font_weight(FontWeight::BLACK)
+                .font_features(tabular_nums())
+                .text_color(ink.hsla())
+                .child(ltr_isolate(&parts.side_big)),
+        )
+        .child(
+            div()
+                .mt(px(STRIP_EYEBROW_GAP_PX))
+                .flex_none()
+                .font_family(mono.clone())
+                .text_size(px(STRIP_SIDE_SUB_PX))
+                .font_weight(FontWeight::BOLD)
+                .text_color(on_tint.hsla())
+                .whitespace_nowrap()
+                .child(parts.side_sub.to_uppercase()),
+        );
+    let bottom_h = parts.bottom.as_ref().map_or(0.0, |_| STRIP_BOTTOM_GAP_PX + parts.bottom_h);
+    let strip_h = STRIP_PAD_PX * 2.0 + main_h.max(STRIP_SIDE_H_PX) + bottom_h;
+    let el = div()
+        .relative()
+        .overflow_hidden()
+        .h(px(strip_h))
+        .flex_none()
+        .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
+        .bg(parts.fill.hsla())
+        .child(
+            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+                .absolute()
+                .right(px(-STRIP_SUNNY_BLEED_PX))
+                .top(px(-STRIP_SUNNY_BLEED_PX)),
+        )
+        .child(
+            div()
+                .relative()
+                .h_full()
+                .p(px(STRIP_PAD_PX))
+                .flex()
+                .flex_col()
+                .child(div().flex_1().row().items_center().child(main).child(side_el))
+                .when_some(parts.bottom, |el, bottom| el.child(div().mt(px(STRIP_BOTTOM_GAP_PX)).h(px(parts.bottom_h)).flex_none().child(bottom))),
+        );
+    (el.into_any_element(), strip_h)
+}
+
+/// A source kind's badge fit and pastel turn: one shape and tint per
+/// kind, kept consistent on every surface.
+fn kind_badge(kind: SourceKind) -> (BadgeFit, u32) {
+    use mandara_core::shape::Shape;
+    match kind {
+        SourceKind::Pacman => ((Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0), 0),
+        SourceKind::Aur => ((Shape::Cookie { lobes: 6, depth: 0.15 }, 0.5, 0.0), 150),
+        SourceKind::Flatpak => ((Shape::Squircle, 0.54, 0.0), 270),
+        SourceKind::Apt => ((Shape::Squircle, 0.54, 0.0), 60),
+        SourceKind::Dnf => ((Shape::Rect { radius: 9.0 }, 0.58, 0.0), 180),
+        SourceKind::Zypper => ((Shape::Polygon { sides: 6, radius: 7.0 }, 0.52, 0.0), 210),
+        SourceKind::Xbps => ((Shape::Rect { radius: 7.0 }, 0.56, 0.0), 90),
+        SourceKind::Apk => ((Shape::Squircle, 0.54, 0.0), 120),
+        SourceKind::Pkg => ((Shape::Pill, 0.48, 0.0), 300),
+    }
+}
+
+/// The circular check action: refresh while idle, a spinning inert
+/// glyph while a check runs.
+fn check_circle_button(m: &Shared, checking: bool, palette: &MandaraPalette) -> AnyElement {
+    let accent = readable(palette.primary, palette);
+    let hovering = palette.surface_container_high.with_lightness((palette.surface_container_high.lightness() + FOOTER_HOVER_LIFT).min(1.0));
+    let m = m.clone();
+    let glyph = if checking {
+        gpui::svg()
+            .path("icons/refresh.svg")
+            .size(px(SMALL_ICON_PX + 2.0))
+            .flex_none()
+            .text_color(accent.hsla())
+            .with_animation("upd-spin", Animation::new(SPIN).repeat(), |svg, delta| svg.with_transformation(gpui::Transformation::rotate(gpui::radians(delta * std::f32::consts::TAU))))
+            .into_any_element()
+    } else {
+        icon("refresh", SMALL_ICON_PX + 2.0, accent).into_any_element()
+    };
+    div()
+        .id("upd-check")
+        .size(px(CHECK_CIRCLE_PX))
+        .flex_none()
+        .rounded_full()
+        .bg(palette.surface_container_high.hsla())
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .hover(move |s| s.bg(hovering.hsla()))
+        .active(|s| s.rounded(px(crate::style::radius(CHECK_CIRCLE_PRESS_RADIUS_PX))))
+        .when(checking, |el| el.opacity(CHECKING_OPACITY))
+        .child(glyph)
+        .when(!checking, |el| {
+            el.on_click(move |_, _, cx| start_check(&m, None, cx))
+        })
+        .into_any_element()
+}
+
+/// The panel header: the arch package badge, the mono eyebrow, the one
+/// checked line, and the circular check action.
+fn panel_header(subtitle: String, trailing: AnyElement, palette: &MandaraPalette, mono: &SharedString) -> Div {
     div()
         .h(px(HEADER_H))
         .row()
         .items_center()
-        .gap(px(HEADER_GAP_PX))
-        .child(seat("package", HEADER_CHIP_PX, palette.primary_container, readable(palette.primary, palette)))
+        .gap(px(HEADER_GAP))
+        .child(shape_badge("package", HEADER_BADGE_PX, BADGE_APP, HEADER_TURN, palette))
         .child(
             div()
                 .flex_1()
-                .min_w(px(0.0))
+                .min_w(px(ZERO_PX))
                 .flex()
                 .flex_col()
-                .gap(px(HEADER_TITLE_GAP_PX))
-                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().truncate().text_color(palette.on_surface.hsla()).child(title.into()))
-                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(subtitle.into())),
+                .gap(px(HEAD_LINE_GAP))
+                .child(
+                    div()
+                        .font_family(mono.clone())
+                        .text_size(px(text::CAPTION))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(palette.on_surface_variant.hsla())
+                        .whitespace_nowrap()
+                        .truncate()
+                        .child(t("Updates").to_uppercase()),
+                )
+                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).whitespace_nowrap().truncate().child(subtitle)),
         )
-        .when_some(trailing, |el, t| el.child(t))
+        .child(trailing)
 }
 
 fn badge(label: impl Into<SharedString>, tint: Color, palette: &MandaraPalette) -> AnyElement {
@@ -627,14 +1034,6 @@ enum UpdateAction {
     /// Opens the terminal with this command (image-based systems, or the
     /// "Terminal" setting).
     Terminal(String),
-}
-
-/// The hero's Update all: what it runs, and whether it takes the filled
-/// style (the panel's one filled button; on NixOS the generations view has
-/// its own primary action).
-struct HeroAction {
-    action: UpdateAction,
-    filled: bool,
 }
 
 /// Whether Mandara's own update job updates `kind` on `system`: Flatpak
@@ -759,35 +1158,31 @@ fn version_cell(p: &Package, palette: &MandaraPalette) -> AnyElement {
     .into_any_element()
 }
 
-/// One package; `index` is its position in the list (a cheap element id
-/// instead of formatting the name into one on every frame).
-fn package_row(index: usize, p: &Package, radius: f32, palette: &MandaraPalette) -> AnyElement {
-    // Rows only show under an open group: they share its tonal block, a
-    // step below its header, with no dividers between them.
-    let bg = palette.surface_container_low;
+/// One package row inside its source's block; `index` is its position
+/// in the list (a cheap element id instead of formatting the name into
+/// one on every frame).
+fn package_row(index: usize, p: &Package, palette: &MandaraPalette) -> AnyElement {
+    let bg = palette.surface_container;
     let hover = bg.mix(palette.on_surface, alpha(ROW_HOVER, palette));
     div()
         .id(ElementId::named_usize("upd-pkg", index))
-        .h(px(ROW_H))
+        .h(px(PKG_ROW_H))
         .flex_none()
-        .pad_start(px(ROW_PAD_L_PX))
-        .pad_end(px(ROW_PAD_R_PX))
-        .rounded(px(radius))
+        .px(px(PKG_PAD_X))
+        .rounded(px(crate::style::radius(PKG_RADIUS)))
         .bg(bg.hsla())
         .row()
         .items_center()
         .gap(px(ROW_INNER_GAP_PX))
         .hover(move |s| s.bg(hover.hsla()))
-        // A guide line ties the rows to their group.
-        .child(div().w(px(2.0)).h(px(ROW_H - GUIDE_INSET_PX)).flex_none().rounded_full().bg(palette.on_surface.with_alpha(GUIDE_ALPHA).hsla()))
         .child(
             div()
                 .flex_1()
-                .min_w(px(0.0))
+                .min_w(px(ZERO_PX))
                 .flex()
                 .items_center()
                 .gap(px(INLINE_GAP_PX))
-                .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).child(p.name.clone()))
+                .child(div().min_w(px(ZERO_PX)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).child(p.name.clone()))
                 .when_some(p.repo.clone(), |el, r| el.child(badge(r, readable(palette.tertiary, palette), palette))),
         )
         .child(version_cell(p, palette))
@@ -812,69 +1207,90 @@ fn chevron(expanded: bool, kind: SourceKind, palette: &MandaraPalette) -> AnyEle
         .into_any_element()
 }
 
-fn group_row(report: &SourceReport, shown: usize, expanded: bool, action: UpdateAction, m: &Shared, radius: f32, palette: &MandaraPalette) -> AnyElement {
+/// One source as a separated pill row: its kind badge, name over the
+/// state detail (the command, or the error/hint), the count with a
+/// state caps word only where pending isn't already implied, its
+/// Update pill and chevron. Clicking toggles its package block.
+fn source_row(report: &SourceReport, shown: usize, expanded: bool, action: UpdateAction, m: &Shared, palette: &MandaraPalette, mono: &SharedString) -> AnyElement {
     let kind = report.kind;
     let n = report.packages.len();
-    let accent = readable(palette.primary, palette);
-    let (tint, detail): (Color, String) = if let Some(e) = &report.error {
-        (readable(palette.urgent_coral, palette), e.clone())
+    // The sub-line: the command (in mono, left-to-right in every
+    // language), or the problem in its voice.
+    let (tint, detail, command_font): (Color, String, bool) = if let Some(e) = &report.error {
+        (readable(palette.urgent_coral, palette), e.clone(), false)
     } else if let Some(h) = &report.hint {
-        (readable(palette.warning_amber, palette), h.clone())
-    } else if n == 0 {
-        (readable(palette.success_emerald, palette), t("Up to date").to_string())
+        (readable(palette.warning_amber, palette), h.clone(), false)
     } else {
-        // A command reads left to right even in a right-to-left panel.
-        (palette.on_surface_variant, ltr_isolate(&report.command))
+        (palette.on_surface_variant, ltr_isolate(&report.command), true)
     };
-    let hover = palette.on_surface.with_alpha(alpha(ROW_HOVER, palette));
-    let m2 = m.clone();
-    let lead_tint = if report.error.is_some() { palette.urgent_coral } else { palette.primary };
-    let open = expanded && n > 0;
-    // A problem tints its seat (like a badge); an open group takes the
-    // panel's one strong tone.
-    let seat_fill = if report.error.is_some() {
-        palette.urgent_coral.with_alpha(alpha(TINT_FILL, palette))
+    let (count_text, state_caps, state_color): (String, Option<String>, Color) = if report.error.is_some() {
+        ("–".to_string(), Some(t("Failed").to_uppercase()), readable(palette.urgent_coral, palette))
     } else if report.hint.is_some() {
-        palette.warning_amber.with_alpha(alpha(TINT_FILL, palette))
-    } else if open {
-        palette.primary_container
+        ("–".to_string(), Some(t("Needs pacman-contrib").to_uppercase()), readable(palette.warning_amber, palette))
+    } else if n == 0 {
+        ("0".to_string(), Some(t("Up to date").to_uppercase()), readable(palette.success_emerald, palette))
+    } else if shown < n {
+        (format!("{shown}/{n}"), None, palette.on_surface_variant)
     } else {
-        palette.surface_container_high
+        (n.to_string(), None, palette.on_surface_variant)
     };
+    let hover = palette.surface_container_low.mix(palette.on_surface, alpha(ROW_HOVER, palette));
+    let m2 = m.clone();
+    let open = expanded && n > 0;
+    let (fit, turn) = kind_badge(kind);
     div()
         .id(ElementId::Name(SharedString::new_static(kind.id())))
-        .h(px(GROUP_H))
+        .h(px(SRC_ROW_H))
         .flex_none()
-        .px(px(GROUP_PAD_X_PX))
-        .rounded(px(radius))
+        .pl(px(SRC_PAD_L))
+        .pr(px(SRC_PAD_R))
+        .rounded_full()
+        .bg(if open { palette.surface_container_high.hsla() } else { palette.surface_container_low.hsla() })
         .row()
         .items_center()
-        .gap(px(ROW_INNER_GAP_PX))
+        .gap(px(tokens::MD))
         .when(n > 0, |el| el.cursor_pointer())
-        .when(open, |el| el.bg(palette.surface_container_high.hsla()))
         .when(!open, |el| el.when(n > 0, |el| el.hover(move |s| s.bg(hover.hsla()))))
-        .child(seat(source_icon(kind), GROUP_SEAT_PX, seat_fill, readable(lead_tint, palette)))
+        .child(shape_badge(source_icon(kind), SRC_SEAT_PX, fit, turn, palette))
         .child(
             div()
                 .flex_1()
-                .min_w(px(0.0))
+                .min_w(px(ZERO_PX))
                 .flex()
                 .flex_col()
                 .gap(px(LINE_GAP_PX))
+                .child(div().min_w(px(ZERO_PX)).truncate().whitespace_nowrap().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(kind.label()))
                 .child(
                     div()
-                        .row()
-                        .items_center()
-                        .gap(px(INLINE_GAP_PX))
-                        .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).child(kind.label()))
-                        .when(n > 0, |el| {
-                            let label = if shown < n { format!("{shown}/{n}") } else { n.to_string() };
-                            el.child(badge(label, accent, palette)).child(chevron(expanded, kind, palette))
-                        }),
-                )
-                .child(div().text_size(px(text::BODY_S)).text_color(tint.hsla()).truncate().child(detail)),
+                        .min_w(px(ZERO_PX))
+                        .truncate()
+                        .whitespace_nowrap()
+                        .text_size(px(text::BODY_S))
+                        .text_color(tint.hsla())
+                        .when(command_font, |el| el.font_family(mono.clone()))
+                        .child(detail),
+                ),
         )
-        .when(n > 0, |el| el.child(update_button("upd-run".into(), t("Update"), action, m, palette, false)))
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .items_end()
+                .child(div().font_features(tabular_nums()).text_size(px(text::LABEL + 1.0)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(ltr_isolate(&count_text)))
+                .when_some(state_caps, |el, caps| {
+                    el.mt(px(SRC_STATE_GAP_PX)).child(
+                        div()
+                            .font_family(mono.clone())
+                            .text_size(px(SRC_STATE_TEXT_PX))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(state_color.hsla())
+                            .whitespace_nowrap()
+                            .child(caps),
+                    )
+                }),
+        )
+        .when(n > 0, |el| el.child(update_button("upd-run".into(), t("Update"), action, m, palette, false)).child(chevron(expanded, kind, palette)))
         .on_click(move |_, window, _| {
             if n == 0 {
                 return;
@@ -890,58 +1306,22 @@ fn group_row(report: &SourceReport, shown: usize, expanded: bool, action: Update
         .into_any_element()
 }
 
+/// The expanded package block under an open source row.
+fn package_block(rows: Vec<AnyElement>, palette: &MandaraPalette) -> AnyElement {
+    div()
+        .rounded(px(crate::style::radius(PKG_BLOCK_RADIUS)))
+        .bg(palette.surface_container_low.hsla())
+        .p(px(PKG_BLOCK_PAD_PX))
+        .flex()
+        .flex_col()
+        .gap(px(PKG_GAP))
+        .children(rows)
+        .into_any_element()
+}
+
 /// The group open by default: the first source with packages.
 fn first_open(result: Option<&CheckResult>) -> Option<SourceKind> {
     result?.sources.iter().find(|s| !s.packages.is_empty()).map(|s| s.kind)
-}
-
-fn tile(report: &SourceReport, radius: f32, palette: &MandaraPalette) -> AnyElement {
-    let n = report.packages.len();
-    let (tint, detail) = if report.error.is_some() {
-        (readable(palette.urgent_coral, palette), t("Check failed").to_string())
-    } else if report.hint.is_some() {
-        (readable(palette.warning_amber, palette), t("Needs pacman-contrib").to_string())
-    } else if n == 0 {
-        (readable(palette.success_emerald, palette), t("Up to date").to_string())
-    } else {
-        // The big number already says how many; the caption says what.
-        (readable(palette.primary, palette), t("pending").to_string())
-    };
-    let count = if report.error.is_some() || report.hint.is_some() { "–".to_string() } else { n.to_string() };
-    tonal_card(palette.surface_container_low, radius, palette)
-        .flex_1()
-        .min_w(px(0.0))
-        .h(px(TILE_H))
-        .px(px(TILE_PAD_X_PX))
-        .py(px(TILE_PAD_Y_PX))
-        .flex()
-        .flex_col()
-        .justify_between()
-        .child(
-            div()
-                .row()
-                .items_center()
-                .gap(px(INLINE_GAP_PX))
-                .child(seat(source_icon(report.kind), TILE_SEAT_PX, palette.surface_container_high, tint))
-                .child(div().text_size(px(text::LABEL)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface_variant.hsla()).truncate().child(report.kind.label())),
-        )
-        .child(
-            div()
-                .row()
-                .items_end()
-                .gap(px(TILE_VALUE_GAP_PX))
-                .child(
-                    div()
-                        .font_features(tabular_nums())
-                        .text_size(px(TILE_VALUE_PX))
-                        .line_height(px(TILE_VALUE_LINE_PX))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(palette.on_surface.hsla())
-                        .child(ltr_isolate(&count)),
-                )
-                .child(div().pb(px(TILE_CAPTION_PAD_PX)).min_w(px(0.0)).truncate().text_size(px(TILE_CAPTION_PX)).text_color(tint.hsla()).child(detail)),
-        )
-        .into_any_element()
 }
 
 /// News cards shown for up to `count` headlines (one card while loading,
@@ -953,8 +1333,9 @@ fn news_shown(m: &Shared, count: usize) -> usize {
     }
 }
 
-/// The `i`-th news card.
-fn news_card(m: &Shared, i: usize, radius: f32, palette: &MandaraPalette) -> AnyElement {
+/// The `i`-th news pill row (the section eyebrow carries the feed's
+/// name, so the sub-line is just the date).
+fn news_row(m: &Shared, i: usize, palette: &MandaraPalette) -> AnyElement {
     let (item, loading, error) = {
         let mb = m.borrow();
         match &mb.news {
@@ -963,39 +1344,45 @@ fn news_card(m: &Shared, i: usize, radius: f32, palette: &MandaraPalette) -> Any
             None => (None, true, None),
         }
     };
-    let accent = readable(palette.tertiary, palette);
     let (title, sub) = match (&item, &error) {
         (Some(n), _) => {
             let when = n.published.map(|ts| {
                 use chrono::TimeZone as _;
                 chrono::Local.timestamp_opt(ts, 0).single().map(|d| d.format("%d %b %Y").to_string()).unwrap_or_default()
             });
-            (n.title.clone(), when.map(|w| tf("Arch Linux news · {date}", &[("date", &w)])).unwrap_or_else(|| t("Arch Linux news").to_string()))
+            (n.title.clone(), when.unwrap_or_default())
         }
         (None, Some(e)) => (t("News unavailable").to_string(), e.clone()),
         (None, None) if loading => (t("Loading Arch news…").to_string(), "archlinux.org".to_string()),
         (None, None) => (t("No news").to_string(), "archlinux.org".to_string()),
     };
     let link = item.map(|n| n.link).filter(|l| !l.is_empty());
-    let hover = palette.on_surface.with_alpha(NEWS_HOVER_ALPHA);
-    tonal_card(palette.surface_container_low, radius, palette)
+    let hover = palette.surface_container_low.mix(palette.on_surface, NEWS_HOVER_ALPHA);
+    // The bell seat takes the tertiary hue's pastel turn.
+    let turn = (palette.tertiary.hue() - palette.primary.hue()).rem_euclid(360.0) as u32;
+    const NEWS_FIT: BadgeFit = (mandara_core::shape::Shape::Squircle, 0.54, 0.0);
+    div()
         .id(("upd-news", i))
-        .h(px(NEWS_H))
-        .px(px(NEWS_PAD_X_PX))
+        .h(px(NEWS_ROW_H))
+        .flex_none()
+        .pl(px(SRC_PAD_L))
+        .pr(px(tokens::LG))
+        .rounded_full()
+        .bg(palette.surface_container_low.hsla())
         .row()
         .items_center()
-        .gap(px(NEWS_GAP_PX))
+        .gap(px(tokens::MD))
         .when(link.is_some(), |el| el.cursor_pointer().hover(move |s| s.bg(hover.hsla())))
-        .child(seat("bell", NEWS_SEAT_PX, palette.surface_container_high, accent))
+        .child(shape_badge("bell", NEWS_BADGE_PX, NEWS_FIT, turn, palette))
         .child(
             div()
                 .flex_1()
-                .min_w(px(0.0))
+                .min_w(px(ZERO_PX))
                 .flex()
                 .flex_col()
                 .gap(px(LINE_GAP_PX))
-                .child(div().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).truncate().child(title))
-                .child(div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).truncate().child(sub)),
+                .child(div().min_w(px(ZERO_PX)).truncate().whitespace_nowrap().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(title))
+                .child(div().min_w(px(ZERO_PX)).truncate().whitespace_nowrap().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(sub)),
         )
         .when(link.is_some(), |el| el.child(icon("external", NEWS_LINK_ICON_PX, palette.on_surface_variant)))
         .on_click(move |_, _, _| {
@@ -1010,43 +1397,52 @@ fn news_card(m: &Shared, i: usize, radius: f32, palette: &MandaraPalette) -> Any
         .into_any_element()
 }
 
-fn check_button(m: &Shared, checking: bool, palette: &MandaraPalette) -> AnyElement {
-    use crate::components::buttons::{Ink, designed};
+/// The designed empty block: a tinted disc alone, or with its title and
+/// hint where those facts live nowhere else. Returns the element and
+/// its exact height.
+fn disc_block(icon_name: &'static str, title: Option<String>, hint: Option<String>, spinning: bool, palette: &MandaraPalette) -> (AnyElement, f32) {
     let accent = readable(palette.primary, palette);
-    let hover = accent.with_alpha(alpha(TINT_HOVER, palette));
-    let spinner = gpui::svg()
-        .path("icons/refresh.svg")
-        .size(px(SMALL_ICON_PX))
-        .flex_none()
-        .text_color(accent.hsla())
-        .with_animation("upd-spin", Animation::new(SPIN).repeat(), |svg, delta| svg.with_transformation(gpui::Transformation::rotate(gpui::radians(delta * std::f32::consts::TAU))));
-    let m = m.clone();
-    let fill = accent.with_alpha(alpha(TINT_FILL, palette));
-    // While checking it is inert: no hover.
-    let ink_of = Ink { bg: Some(fill), hover: if checking { fill } else { hover }, outline: None };
-    let el = div().id("upd-check").h(px(BUTTON_H)).px(px(CHECK_PAD_X_PX)).flex_none();
-    designed(el, "upd-check", BUTTON_H, false, ink_of, Some(palette), |el| el.rounded_full().bg(fill.hsla()).when(!checking, |el| el.hover(move |s| s.bg(hover.hsla()))))
-        .row()
+    let glyph: AnyElement = if spinning {
+        gpui::svg()
+            .path("icons/refresh.svg")
+            .size(px(DISC_PX * 0.42))
+            .flex_none()
+            .text_color(accent.hsla())
+            .with_animation("upd-spin-disc", Animation::new(SPIN).repeat(), |svg, delta| svg.with_transformation(gpui::Transformation::rotate(gpui::radians(delta * std::f32::consts::TAU))))
+            .into_any_element()
+    } else {
+        icon(icon_name, DISC_PX * 0.42, accent).into_any_element()
+    };
+    let with_text = title.is_some();
+    let h = if with_text { DISC_TEXT_BLOCK_H } else { DISC_BLOCK_H };
+    let el = div()
+        .h(px(h))
+        .rounded(px(crate::style::radius(PKG_BLOCK_RADIUS)))
+        .bg(palette.surface_container_low.hsla())
+        .p(px(DISC_BLOCK_PAD))
+        .flex()
+        .flex_col()
         .items_center()
-        .gap(px(CHECK_GAP_PX))
-        .text_size(px(BUTTON_TEXT_PX))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(accent.hsla())
-        .when(checking, |el| el.opacity(CHECKING_OPACITY).child(spinner).child(t("Checking…")))
-        .when(!checking, |el| {
-            // start_check notifies the plugin's views itself.
-            el.cursor_pointer().child(icon("refresh", SMALL_ICON_PX, accent)).child(t("Check now")).on_click(move |_, _, cx| start_check(&m, None, cx))
+        .justify_center()
+        .child(div().size(px(DISC_PX)).flex_none().rounded_full().bg(palette.surface_container_high.hsla()).flex().items_center().justify_center().child(glyph))
+        .when_some(title, |el, title| {
+            el.child(div().mt(px(DISC_TEXT_GAP_PX)).h(px(DISC_TITLE_H)).flex_none().min_w(px(ZERO_PX)).truncate().whitespace_nowrap().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(title))
         })
-        .into_any_element()
+        .when_some(hint, |el, hint| {
+            el.child(div().mt(px(DISC_LINE_GAP_PX)).h(px(DISC_HINT_H)).flex_none().min_w(px(ZERO_PX)).line_clamp(2).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).text_center().child(hint))
+        })
+        .into_any_element();
+    (el, h)
 }
+
 
 fn search_box(field: &Entity<TextField>, query: &str, palette: &MandaraPalette, cx: &mut App) -> AnyElement {
     let f = field.clone();
     let focused = crate::components::inputs::embed(field, cx);
-    crate::components::inputs::search_frame(div(), CONTROLS_H / 2.0, focused, palette)
+    crate::components::inputs::search_frame(div(), SEARCH_H / 2.0, focused, palette)
         .flex_1()
         .min_w(px(0.0))
-        .h(px(CONTROLS_H))
+        .h(px(SEARCH_H))
         .pad_start(px(SEARCH_PAD_L_PX))
         .pad_end(px(SEARCH_PAD_R_PX))
         .row()
@@ -1100,48 +1496,6 @@ fn toast(ok: bool, msg: String, palette: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
-/// The hero: the update situation (the pending count, or a failed check) as
-/// the panel's expressive moment, carrying its one filled action.
-fn situation_hero(total: usize, checked_at: Option<i64>, errors: bool, action: Option<HeroAction>, m: &Shared, palette: &MandaraPalette, radius: f32) -> AnyElement {
-    let (glyph, tint, title, count) = if total > 0 {
-        ("download", readable(palette.primary, palette), if total == 1 { t("1 update").to_string() } else { tf("{count} updates", &[("count", &total)]) }, true)
-    } else if errors {
-        ("alert", readable(palette.warning_amber, palette), t("Check failed").to_string(), false)
-    } else {
-        ("check", readable(palette.success_emerald, palette), t("Everything is up to date").to_string(), false)
-    };
-    let support = checked_at.map(checked_label).unwrap_or_default();
-    // The pending count is the strong moment; the calm states sit on a
-    // neutral seat.
-    let seat_fill = if total > 0 { palette.primary_container } else { palette.surface_container_high };
-    tonal_card(palette.surface_container, radius, palette)
-        .h(px(HERO_H))
-        .p(px(HERO_PAD_PX))
-        .row()
-        .items_center()
-        .gap(px(tokens::MD))
-        .child(seat(glyph, HERO_SEAT_PX, seat_fill, tint))
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .gap(px(LINE_GAP_PX))
-                .child(
-                    div()
-                        .text_size(px(if count { HERO_COUNT_PX } else { text::TITLE }))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(palette.on_surface.hsla())
-                        .whitespace_nowrap()
-                        .truncate()
-                        .child(title),
-                )
-                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).truncate().child(support)),
-        )
-        .when_some(action, |el, a| el.child(update_button("upd-run-all".into(), t("Update all"), a.action, m, palette, a.filled)))
-        .into_any_element()
-}
 
 /// How often an open panel checks (without re-rendering) whether the
 /// host has closed it.
@@ -1201,19 +1555,33 @@ impl View {
     }
 
     /// The reopened panel while its result reloads: the header and a
-    /// placeholder at the last height (no reflow when it lands).
-    fn reloading(&self, checked_at: i64, checking: bool, palette: &MandaraPalette) -> AnyElement {
-        let body_h = (f32::from(self.size_cell.get().height) - PAD * 2.0 - HEADER_H - GAP).max(EMPTY_H);
-        let head = panel_header(t("Updates"), checked_label(checked_at), Some(check_button(&self.m, checking, palette)), palette);
+    /// placeholder disc at the last height (no reflow when it lands).
+    fn reloading(&self, checked_at: i64, checking: bool, palette: &MandaraPalette, mono: &SharedString) -> AnyElement {
+        let body_h = (f32::from(self.size_cell.get().height) - PAD * 2.0 - HEADER_H - GAP).max(DISC_BLOCK_H);
+        let head = panel_header(checked_label(checked_at), check_circle_button(&self.m, checking, palette), palette, mono);
+        let accent = readable(palette.primary, palette);
         div()
             .relative()
             .size_full()
             .p(px(PAD))
             .flex()
             .flex_col()
+            .gap(px(GAP))
             .child(reveal(&self.p, 0, head))
-            .child(div().h(px(GAP)))
-            .child(reveal(&self.p, 1, empty_state("package", checked_label(checked_at), SharedString::default(), body_h, palette)))
+            .child(
+                reveal(
+                    &self.p,
+                    1,
+                    div()
+                        .h(px(body_h))
+                        .rounded(px(crate::style::radius(PKG_BLOCK_RADIUS)))
+                        .bg(palette.surface_container_low.hsla())
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(div().size(px(DISC_PX)).flex_none().rounded_full().bg(palette.surface_container_high.hsla()).flex().items_center().justify_center().child(icon("package", DISC_PX * 0.42, accent))),
+                ),
+            )
             .into_any_element()
     }
 
@@ -1225,6 +1593,7 @@ impl View {
         if visible {
             self.watch_close(cx);
         }
+        let mono = fonts(cx).mono;
         let (freed_at, checking) = {
             let mb = m.borrow();
             (mb.checked_at.filter(|_| mb.result.is_none()), mb.checking)
@@ -1233,11 +1602,8 @@ impl View {
             if visible {
                 reload_result(m, cx);
             }
-            return self.reloading(at, checking, palette);
+            return self.reloading(at, checking, palette, &mono);
         }
-        let shape = PanelShape::of(cx);
-        let card_r = shape.inner(PAD);
-        let row_r = (card_r - ROW_RADIUS_INSET_PX).max(MIN_ROW_RADIUS_PX);
         let query = self.field.read(cx).value.clone();
         let q = query.trim().to_string();
 
@@ -1263,40 +1629,206 @@ impl View {
         let has_pacman = reports.iter().any(|r| r.kind == SourceKind::Pacman);
         let nixos = system == Some(System::NixOs);
         let show_news = s.news && has_pacman && !nixos;
+        let failed_count = reports.iter().filter(|r| r.error.is_some() || r.hint.is_some()).count();
+        let pending_kinds: Vec<SourceKind> = reports.iter().filter(|r| !r.packages.is_empty()).map(|r| r.kind).collect();
+        let accent = readable(palette.primary, palette);
 
-        let job = system::job_card(m, card_r, palette, cx);
+        let job = system::job_parts(m, palette, cx, &mono);
         let nix_view = nixos.then(|| {
             if visible {
                 system::load_nix(m, cx);
             }
             m.borrow_mut().nix.keep.get_or_insert(s.nixos_keep);
-            system::nix_view(m, card_r, row_r, palette)
+            system::nix_view(m, palette, &mono)
         });
         if visible && show_news {
             fetch_news(m, cx);
         }
 
-        // The count is the hero's job; the header carries the check state.
-        let subtitle = match (&result, checking) {
-            (_, true) => t("Checking for updates…").to_string(),
-            (Some(r), false) => checked_label(r.checked_at),
-            (None, false) => t("Not checked yet").to_string(),
+        let subtitle = if nixos {
+            system::nix_setup_title(m)
+        } else {
+            match (&result, checking) {
+                (_, true) => t("Checking for updates…").to_string(),
+                (Some(r), false) => checked_label(r.checked_at),
+                (None, false) => t("Not checked yet").to_string(),
+            }
         };
-        let head = panel_header(t("Updates"), subtitle, Some(check_button(m, checking, palette)), palette);
+        let head = panel_header(subtitle, check_circle_button(m, checking, palette), palette, &mono);
 
-        let tile_r = crate::style::radius(INNER_RADIUS_PX).min(card_r);
-        let tile_rows: Vec<AnyElement> = reports
-            .chunks(TILES_PER_ROW)
-            .map(|chunk| div().flex().gap(px(TILE_GAP)).children(chunk.iter().map(|r| tile(r, tile_r, palette))).into_any_element())
-            .collect();
-        let tiles_h = if tile_rows.is_empty() { 0.0 } else { tile_rows.len() as f32 * TILE_H + (tile_rows.len() - 1) as f32 * TILE_GAP };
+        // The giant's texts, by state. Each fact is stated once here or
+        // in the header.
+        let fig_sources = |n: usize| if n == 1 { t("1 source").to_string() } else { tf("{count} sources", &[("count", &n)]) };
+        let giant_parts = if nixos {
+            let (current, loaded) = system::nix_headline(m);
+            match current {
+                Some((num, version, kernel)) => GiantParts {
+                    eyebrow: t("NixOS").to_string(),
+                    fig: None,
+                    word: t("Generation").to_string(),
+                    right: num.to_string(),
+                    right_bad: false,
+                    sub: tf("NixOS {version} · kernel {kernel}", &[("version", &version), ("kernel", &kernel)]),
+                    caps: t("Current").to_string(),
+                    tick: accent,
+                    caps_bad: false,
+                },
+                None => GiantParts {
+                    eyebrow: t("NixOS").to_string(),
+                    fig: None,
+                    word: t("Generation").to_string(),
+                    right: "—".to_string(),
+                    right_bad: false,
+                    sub: if loaded { t("No system generations found").to_string() } else { t("Reading generations…").to_string() },
+                    caps: String::new(),
+                    tick: palette.on_surface_variant,
+                    caps_bad: false,
+                },
+            }
+        } else if checking && result.is_none() {
+            GiantParts {
+                eyebrow: t("Checking now").to_string(),
+                fig: Some("—".to_string()),
+                word: t("Updates").to_string(),
+                right: "—".to_string(),
+                right_bad: false,
+                sub: t("Asking each package manager").to_string(),
+                caps: t("Checking").to_string(),
+                tick: accent,
+                caps_bad: false,
+            }
+        } else if let Some((sub_text, tone)) = job.as_ref().and_then(|j| j.finished.clone()) {
+            let (caps, tick, caps_bad) = match tone {
+                system::FinishedTone::Done => (t("Done").to_string(), readable(palette.success_emerald, palette), false),
+                system::FinishedTone::Cancelled => (t("Cancelled").to_string(), palette.on_surface_variant, false),
+                system::FinishedTone::Failed => (t("Failed").to_string(), readable(palette.urgent_coral, palette), true),
+            };
+            GiantParts {
+                eyebrow: t("Last update").to_string(),
+                fig: Some(fig_sources(reports.len())),
+                word: t("Updates").to_string(),
+                right: total.to_string(),
+                right_bad: false,
+                sub: sub_text,
+                caps,
+                tick,
+                caps_bad,
+            }
+        } else if result.is_none() {
+            GiantParts {
+                eyebrow: t("Update state").to_string(),
+                fig: Some("—".to_string()),
+                word: t("Updates").to_string(),
+                right: "—".to_string(),
+                right_bad: false,
+                sub: t("Press Check now to look for updates").to_string(),
+                caps: t("Not checked").to_string(),
+                tick: palette.on_surface_variant,
+                caps_bad: false,
+            }
+        } else if total > 0 {
+            let joined = pending_kinds.iter().map(|k| k.label()).collect::<Vec<_>>().join(", ");
+            GiantParts {
+                eyebrow: t("Update state").to_string(),
+                fig: Some(fig_sources(pending_kinds.len())),
+                word: t("Updates").to_string(),
+                right: total.to_string(),
+                right_bad: false,
+                sub: tf("Pending in {sources}", &[("sources", &joined)]),
+                caps: t("Pending").to_string(),
+                tick: if failed_count > 0 { readable(palette.urgent_coral, palette) } else { accent },
+                caps_bad: false,
+            }
+        } else if failed_count > 0 {
+            GiantParts {
+                eyebrow: t("Update state").to_string(),
+                fig: Some(fig_sources(reports.len())),
+                word: t("Updates").to_string(),
+                right: "0".to_string(),
+                right_bad: true,
+                sub: if failed_count == 1 { t("1 source couldn't be checked").to_string() } else { tf("{count} sources couldn't be checked", &[("count", &failed_count)]) },
+                caps: t("Check failed").to_string(),
+                tick: readable(palette.urgent_coral, palette),
+                caps_bad: true,
+            }
+        } else {
+            GiantParts {
+                eyebrow: t("Update state").to_string(),
+                fig: Some(fig_sources(reports.len())),
+                word: t("Updates").to_string(),
+                right: "0".to_string(),
+                right_bad: false,
+                sub: t("Everything is up to date").to_string(),
+                caps: t("Current").to_string(),
+                tick: readable(palette.success_emerald, palette),
+                caps_bad: false,
+            }
+        };
+        let (giant_el, giant_h) = giant_block(giant_parts, palette, &mono);
 
+        // The strip: the job while one shows, else the failed source,
+        // else the biggest pending source.
+        let mut below: Vec<(AnyElement, f32)> = Vec::new();
+        let mut job_footer: Vec<AnyElement> = Vec::new();
+        let strip: Option<(AnyElement, f32)> = if let Some(parts) = job {
+            job_footer = parts.footer;
+            below = parts.below;
+            Some((parts.strip, parts.strip_h))
+        } else if failed_count > 0 && !nixos {
+            let bad = reports.iter().find(|r| r.error.is_some()).or_else(|| reports.iter().find(|r| r.hint.is_some())).expect("a failed source");
+            Some(strip_shell(
+                StripParts {
+                    fill: palette.urgent_coral,
+                    ink: palette.on_primary,
+                    eyebrow: t("Check failed").to_string(),
+                    big: "–".to_string(),
+                    pill: Some(bad.kind.label().to_string()),
+                    side_big: failed_count.to_string(),
+                    side_sub: if failed_count == 1 { t("Source failed").to_string() } else { t("Sources failed").to_string() },
+                    bottom: None,
+                    bottom_h: 0.0,
+                },
+                palette,
+                &mono,
+            ))
+        } else if total > 0 && !nixos {
+            let top = reports.iter().max_by_key(|r| r.packages.len()).expect("pending packages");
+            let share = (top.packages.len() as f64 / total as f64 * 100.0).round() as u64;
+            Some(strip_shell(
+                StripParts {
+                    fill: palette.primary,
+                    ink: palette.on_primary,
+                    eyebrow: t("Biggest source").to_string(),
+                    big: top.packages.len().to_string(),
+                    pill: Some(top.kind.label().to_string()),
+                    side_big: format!("{share}%"),
+                    side_sub: t("Of all pending").to_string(),
+                    bottom: None,
+                    bottom_h: 0.0,
+                },
+                palette,
+                &mono,
+            ))
+        } else {
+            None
+        };
+        let strip_h = strip.as_ref().map(|(_, h)| *h);
+        let below_h: f32 = below.iter().map(|(_, h)| GAP + *h).sum();
+
+        // Sources and their packages (today's expand/search semantics).
         let searching = !q.is_empty();
         let open = expanded.unwrap_or_else(|| first_open(result.as_deref()).into_iter().collect());
         let mut rows: Vec<AnyElement> = Vec::new();
-        let mut list_h = 0.0;
+        let mut content_h = 0.0f32;
         let mut matches = 0usize;
         let mut package_index = 0usize;
+        let push_row = |el: AnyElement, h: f32, rows: &mut Vec<AnyElement>, content_h: &mut f32| {
+            if !rows.is_empty() {
+                *content_h += SRC_GAP;
+            }
+            *content_h += h;
+            rows.push(el);
+        };
         for r in reports {
             let hits = matching(r, &q);
             matches += hits.len();
@@ -1304,132 +1836,182 @@ impl View {
                 continue;
             }
             let is_open = !r.packages.is_empty() && (searching || open.contains(&r.kind));
-            rows.push(group_row(r, hits.len(), is_open, source_action(r.kind, &r.command, system, s.in_mandara, helper), m, row_r, palette));
-            list_h += GROUP_H + ROW_GAP;
+            let row_el = source_row(r, hits.len(), is_open, source_action(r.kind, &r.command, system, s.in_mandara, helper), m, palette, &mono);
+            push_row(row_el, SRC_ROW_H, &mut rows, &mut content_h);
             if is_open {
-                for p in hits.iter().take(ROWS_PER_GROUP) {
-                    rows.push(package_row(package_index, p, row_r, palette));
+                let shown: Vec<AnyElement> = hits.iter().take(ROWS_PER_GROUP).map(|p| {
+                    let el = package_row(package_index, p, palette);
                     package_index += 1;
-                    list_h += ROW_H + ROW_GAP;
-                }
+                    el
+                }).collect();
+                let n = shown.len() as f32;
+                let block_h = PKG_BLOCK_PAD_PX * 2.0 + n * PKG_ROW_H + (n - 1.0).max(0.0) * PKG_GAP;
+                let block = package_block(shown, palette);
+                push_row(block, block_h, &mut rows, &mut content_h);
             }
         }
-        let errors = reports.iter().any(|r| r.error.is_some() || r.hint.is_some());
-        let empty_kind: Option<(&'static str, String, String)> = if result.is_none() {
-            Some(if checking {
-                ("refresh", t("Checking for updates…").to_string(), t("Asking each package manager").to_string())
-            } else {
-                ("package", t("Not checked yet").to_string(), t("Press Check now to look for updates").to_string())
-            })
+        enum EmptyKind {
+            Disc,
+            DiscText(String, String),
+        }
+        let empty_kind: Option<(&'static str, EmptyKind)> = if result.is_none() {
+            Some(if checking { ("refresh", EmptyKind::Disc) } else { ("package", EmptyKind::Disc) })
         } else if reports.is_empty() {
-            Some(("package", t("No package manager found").to_string(), t("Supports pacman, AUR helpers, APT, DNF, Zypper, XBPS, apk and Flatpak").to_string()))
+            Some(("package", EmptyKind::DiscText(t("No package manager found").to_string(), t("Supports pacman, AUR helpers, APT, DNF, Zypper, XBPS, apk and Flatpak").to_string())))
         } else if searching && matches == 0 {
-            Some(("search", tf("No package matches \u{201c}{query}\u{201d}", &[("query", &q)]), t("Try another name or repository").to_string()))
-        } else if total == 0 && !errors {
-            Some(("check", t("Everything is up to date").to_string(), result.as_ref().map(|r| checked_label(r.checked_at)).unwrap_or_default()))
+            Some(("search", EmptyKind::DiscText(tf("No package matches \u{201c}{query}\u{201d}", &[("query", &q)]), t("Try another name or repository").to_string())))
         } else {
             None
         };
-        // Up-to-date sources stay listed under the empty state only when
-        // something needs attention (errors / hints).
-        let list_h = match &empty_kind {
-            Some(_) => EMPTY_H,
-            None => list_h.min(LIST_MAX_H),
+        let (list_el, list_h): (Option<AnyElement>, f32) = match &empty_kind {
+            Some((glyph, EmptyKind::Disc)) => {
+                let (el, h) = disc_block(glyph, None, None, *glyph == "refresh", palette);
+                (Some(el), h)
+            }
+            Some((glyph, EmptyKind::DiscText(title, hint))) => {
+                let (el, h) = disc_block(glyph, Some(title.clone()), Some(hint.clone()), false, palette);
+                (Some(el), h)
+            }
+            None => {
+                let list_cap = if below_h > 0.0 { (LIST_MAX_H - below_h).max(LIST_MIN_H) } else { LIST_MAX_H };
+                let clipped_h = content_h.min(list_cap);
+                let fill = crate::shell::frame_color(palette);
+                let clipped = content_h > list_cap + SIZE_EPSILON_PX;
+                let el = div()
+                    .relative()
+                    .h(px(clipped_h))
+                    .child(div().id("upd-list").size_full().overflow_y_scroll().flex().flex_col().gap(px(SRC_GAP)).children(rows))
+                    .when(clipped, |el| el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_H_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill))))
+                    .into_any_element();
+                (Some(el), clipped_h)
+            }
         };
         // On NixOS the generations view replaces the package list; only
         // pending Flatpak updates are listed below it.
         let show_list = !nixos || total > 0;
+        let sources_el: Option<AnyElement> = if empty_kind.is_some() {
+            list_el
+        } else {
+            list_el.map(|list| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(eyebrow_row(t("Sources").to_string(), None, &mono, palette))
+                    .child(div().mt(px(SECTION_GAP_PX)).child(list))
+                    .into_any_element()
+            })
+        };
+        let sources_h = if show_list {
+            if empty_kind.is_some() { list_h } else { EYEBROW_H_PX + SECTION_GAP_PX + list_h }
+        } else {
+            0.0
+        };
 
-        let kinds: Vec<SourceKind> = reports.iter().filter(|r| !r.packages.is_empty()).map(|r| r.kind).collect();
-        let all = all_action(&kinds, helper, system, s.in_mandara);
-        let show_hero = total > 0 || (result.is_some() && errors);
-        let hero_action = if total > 0 { Some(HeroAction { action: all, filled: !nixos }) } else { None };
-        let hero = show_hero.then(|| situation_hero(total, result.as_ref().map(|r| r.checked_at), errors, hero_action, m, palette, card_r));
-
-        let show_controls = total > 0;
-        let controls = div()
-            .h(px(CONTROLS_H))
-            .flex()
-            .items_center()
-            .gap(px(tokens::SM))
-            .when(total > SEARCH_MIN, |el| el.child(search_box(&self.field, &query, palette, cx)))
-            .when(total <= SEARCH_MIN, |el| {
-                el.child(
-                    div()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .truncate()
-                        .text_size(px(text::BODY_S))
-                        .text_color(palette.on_surface_variant.hsla())
-                        .child(tf("{count} packages from {sources} sources", &[("count", &total), ("sources", &kinds.len())])),
-                )
-            });
-
-        let mut height = PAD * 2.0 + HEADER_H;
-        if show_hero {
-            height += GAP + HERO_H;
-        }
-        let tiles_h = if nixos { 0.0 } else { tiles_h };
-        if let Some((_, h)) = &job {
-            height += GAP + h;
-        }
-        if let Some((_, h)) = &nix_view {
-            height += GAP + h;
-        }
-        if tiles_h > 0.0 {
-            height += GAP + tiles_h;
-        }
+        let show_search = total > SEARCH_MIN;
         let news_n = if show_news { news_shown(m, s.news_count) } else { 0 };
-        if news_n > 0 {
-            height += GAP + news_n as f32 * NEWS_H + (news_n - 1) as f32 * TILE_GAP;
-        }
-        if show_controls {
-            height += GAP + CONTROLS_H;
-        }
-        if show_list {
-            height += GAP + list_h;
-        }
+        let news_h = if news_n > 0 { EYEBROW_H_PX + SECTION_GAP_PX + news_n as f32 * NEWS_ROW_H + (news_n - 1) as f32 * SRC_GAP } else { 0.0 };
+        let nix_h = nix_view.as_ref().map_or(0.0, |(_, h)| *h);
+
+        let height = panel_height(giant_h, strip_h, below_h, show_search, news_h, if show_list { sources_h } else { 0.0 }, nix_h);
         if (f32::from(self.size_cell.get().height) - height).abs() > SIZE_EPSILON_PX {
             self.size_cell.set(size(px(PANEL_W), px(height)));
         }
 
-        let list: AnyElement = match empty_kind {
-            Some((icon_name, title, hint)) => empty_state(icon_name, title, hint, EMPTY_H, palette).into_any_element(),
-            None => {
-                let fill = crate::shell::frame_color(palette);
-                let clipped = list_h >= LIST_MAX_H - SIZE_EPSILON_PX;
+        let kinds: Vec<SourceKind> = pending_kinds.clone();
+        let footer_el = {
+            let hint: AnyElement = if job_footer.is_empty() {
                 div()
-                    .relative()
-                    .h(px(list_h))
-                    .child(div().id("upd-list").size_full().overflow_y_scroll().flex().flex_col().gap(px(ROW_GAP)).children(rows))
-                    .when(clipped, |el| el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_H_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill))))
+                    .flex_1()
+                    .min_w(px(ZERO_PX))
+                    .truncate()
+                    .whitespace_nowrap()
+                    .font_family(mono.clone())
+                    .text_size(px(text::CAPTION))
+                    .text_color(palette.on_surface_variant.hsla())
+                    .child(t("Right-click the chip to check again"))
                     .into_any_element()
+            } else {
+                div().flex_1().min_w(px(ZERO_PX)).into_any_element()
+            };
+            let mut btns: Vec<AnyElement> = job_footer;
+            if btns.is_empty() && total > 0 && !nixos {
+                btns.push(update_button("upd-run-all".into(), t("Update all"), all_action(&kinds, helper, system, s.in_mandara), m, palette, true));
             }
+            div()
+                .h(px(FOOTER_H))
+                .flex_none()
+                .row()
+                .items_center()
+                .justify_between()
+                .gap(px(tokens::MD))
+                .child(hint)
+                .child(div().flex().flex_none().row().items_center().gap(px(tokens::SM)).children(btns))
+                .into_any_element()
         };
 
+        let mut blocks: Vec<AnyElement> = vec![head.into_any_element(), giant_el];
+        if let Some((strip_el, _)) = strip {
+            blocks.push(strip_el);
+        }
+        for (el, _) in below {
+            blocks.push(el);
+        }
+        if let Some((parts, _)) = nix_view {
+            blocks.push(div().flex().flex_col().gap(px(GAP)).children(parts).into_any_element());
+        }
+        if show_search {
+            blocks.push(search_box(&self.field, &query, palette, cx));
+        }
+        if show_list && let Some(el) = sources_el {
+            blocks.push(el);
+        }
+        if news_n > 0 {
+            blocks.push(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(eyebrow_row(t("Arch Linux news").to_string(), None, &mono, palette))
+                    .child(div().mt(px(SECTION_GAP_PX)).flex().flex_col().gap(px(SRC_GAP)).children((0..news_n).map(|i| news_row(m, i, palette))))
+                    .into_any_element(),
+            );
+        }
+        blocks.push(footer_el);
+
         let p = &self.p;
-        let mut index = 0;
-        let mut next = || {
-            index += 1;
-            index
-        };
         div()
             .relative()
             .size_full()
             .p(px(PAD))
             .flex()
             .flex_col()
-            .child(reveal(p, 0, head))
-            .when_some(hero, |el, h| el.child(div().h(px(GAP))).child(reveal(p, next(), h)))
-            .when_some(job, |el, (card, _)| el.child(div().h(px(GAP))).child(reveal(p, next(), card)))
-            .when_some(nix_view, |el, (parts, _)| el.child(div().h(px(GAP))).child(reveal(p, next(), div().flex().flex_col().gap(px(GAP)).children(parts))))
-            .when(tiles_h > 0.0, |el| el.child(div().h(px(GAP))).child(reveal(p, next(), div().flex().flex_col().gap(px(TILE_GAP)).children(tile_rows))))
-            .when(news_n > 0, |el| el.child(div().h(px(GAP))).child(reveal(p, next(), div().flex().flex_col().gap(px(TILE_GAP)).children((0..news_n).map(|i| news_card(m, i, card_r, palette))))))
-            .when(show_controls, |el| el.child(div().h(px(GAP))).child(reveal(p, next(), controls)))
-            .when(show_list, |el| el.child(div().h(px(GAP))).child(reveal(p, next(), list)))
+            .gap(px(GAP))
+            .children(blocks.into_iter().enumerate().map(|(i, b)| reveal(p, i, b)))
             .when_some(status, |el, (ok, msg, _)| el.child(toast(ok, msg, palette)))
             .into_any_element()
     }
+}
+
+/// The panel's exact height: padding plus every block and the gaps
+/// between them (GPUI heights here are content-box, so each block is
+/// accounted). `below_h` already carries its own leading gaps.
+fn panel_height(giant_h: f32, strip_h: Option<f32>, below_h: f32, search: bool, news_h: f32, list_h: f32, nix_h: f32) -> f32 {
+    let mut h = PAD * 2.0 + HEADER_H + GAP + giant_h + below_h;
+    if let Some(s) = strip_h {
+        h += GAP + s;
+    }
+    if search {
+        h += GAP + SEARCH_H;
+    }
+    if news_h > 0.0 {
+        h += GAP + news_h;
+    }
+    if nix_h > 0.0 {
+        h += GAP + nix_h;
+    }
+    if list_h > 0.0 {
+        h += GAP + list_h;
+    }
+    h + GAP + FOOTER_H
 }
 
 fn chip(m: &Shared, palette: &MandaraPalette, window: &Window, cx: &App) -> AnyElement {
@@ -1481,7 +2063,7 @@ pub fn register(r: &mut PluginRegistry) {
         let field = cx.new(|cx| TextField::new(String::new(), t("Filter packages…"), true, Rc::new(move |_, _, cx| views.notify(cx)), cx));
         let bar_m = m.clone();
         let bar = fn_view(None, move |palette, window, cx| chip(&bar_m, palette, window, cx), window, cx);
-        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(EMPTY_H + HEADER_H + PAD * 2.0 + GAP))));
+        let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(panel_height(GIANT_EST_H, Some(STRIP_EST_H), 0.0, false, 0.0, DISC_BLOCK_H, 0.0)))));
         let secondary_m = m.clone();
         let view = View { p: panel_cx.clone(), m, field, size_cell: size_cell.clone(), watch: CloseWatch::default() };
         let panel = fn_view(None, move |palette, window, cx| view.render(palette, window, cx), window, cx);
@@ -1774,6 +2356,18 @@ mod tests {
         assert_eq!(checked_label(now), t("Checked just now"));
         assert!(checked_label(now - 5 * 60).contains('5'));
         assert!(checked_label(now - 2 * SECS_PER_HOUR).contains('2'));
+    }
+
+    #[test]
+    fn panel_height_is_the_sum_of_its_blocks() {
+        let bare = panel_height(50.0, None, 0.0, false, 0.0, 0.0, 0.0);
+        assert_eq!(bare, PAD * 2.0 + HEADER_H + GAP + 50.0 + GAP + FOOTER_H);
+        assert_eq!(panel_height(50.0, Some(90.0), 0.0, false, 0.0, 0.0, 0.0), bare + GAP + 90.0);
+        assert_eq!(panel_height(50.0, None, 30.0, false, 0.0, 0.0, 0.0), bare + 30.0);
+        assert_eq!(panel_height(50.0, None, 0.0, true, 0.0, 0.0, 0.0), bare + GAP + SEARCH_H);
+        assert_eq!(panel_height(50.0, None, 0.0, false, 120.0, 0.0, 0.0), bare + GAP + 120.0);
+        assert_eq!(panel_height(50.0, None, 0.0, false, 0.0, 200.0, 0.0), bare + GAP + 200.0);
+        assert_eq!(panel_height(50.0, None, 0.0, false, 0.0, 0.0, 300.0), bare + GAP + 300.0);
     }
 
     #[test]

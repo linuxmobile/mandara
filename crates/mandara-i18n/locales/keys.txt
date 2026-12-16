@@ -47,9 +47,10 @@
 1 problem — checked {when} with {compositor}
 1 px glass edge highlight
 1 session
+1 source
+1 source couldn't be checked
 1 star
 1 thing to look at
-1 update
 1-100
 100% CPU
 100% GPU
@@ -714,7 +715,6 @@ Arabic news
 Arabic text recognition
 Arcade
 Arch Linux news
-Arch Linux news · {date}
 Arch news
 Arch news request failed: {error}
 Architecture
@@ -911,6 +911,7 @@ Between focus sessions
 Between the others
 Between the sides
 Bigger images aren't recorded
+Biggest source
 Bind Alt+Tab
 Bitrate
 Bits · Mb/s
@@ -962,7 +963,6 @@ Boot loader
 Boot look
 Boot menu
 Booted
-Booted: {n}
 Border grab area
 Border width
 Both
@@ -1268,6 +1268,7 @@ Checking Tailscale…
 Checking data and metadata…
 Checking for updates…
 Checking large saved text entries
+Checking now
 Checking packages
 Checking repository…
 Checking the plugin…
@@ -2841,8 +2842,8 @@ Generated wallpapers in the output folder, newest first
 Generated wallpapers in {folder}; the picker lists them too.
 Generating…
 Generating… {percent}%
+Generation
 Generation {a} → {b}
-Generation {n} · NixOS {version} · kernel {kernel}
 Generations
 Generations to keep
 Generator
@@ -3587,6 +3588,7 @@ Largest text
 Last 60 s
 Last 7 days
 Last signed in on {date}
+Last update
 Last {count} lines
 Late frames
 Latest Arch Linux news headlines
@@ -4420,6 +4422,7 @@ Niri, Umbriel
 NixOS
 NixOS system generations (and home-manager's), newest first
 NixOS {version}
+NixOS {version} · kernel {kernel}
 NixOS: how many of the newest generations a clean-up keeps (the running and booted ones always stay)
 No
 No API key saved for this server
@@ -4724,6 +4727,7 @@ Not authorized: the request was cancelled or the password was wrong
 Not available
 Not available here
 Not charging
+Not checked
 Not checked yet
 Not connected
 Not connected to the session bus yet
@@ -4845,6 +4849,7 @@ OSD
 OUTPUT
 Obsidian
 Ocean
+Of all pending
 Of shell sounds only
 Of this limit
 Of today
@@ -5229,6 +5234,8 @@ Peak down
 Peak size of the icon under the pointer
 Peek on workspace switch
 Pen
+Pending
+Pending in {sources}
 Pending package updates from pacman, the AUR, APT, DNF, Zypper, XBPS, apk and Flatpak, installed with live progress; NixOS generations
 Pending updates by source (the last check; runs one if there is none)
 Pentagon
@@ -6012,6 +6019,7 @@ Right-click empty desktop to open it; changes apply the next time it opens.
 Right-click on empty bar space
 Right-click the bar battery to cycle profiles
 Right-click the bar icon toggles power
+Right-click the chip to check again
 Right-clicking between a split bar's pieces opens the main menu; the rest of the desktop, and Main menu → Apps & tools → Desktop menu, still open the desktop's menu
 Right-clicking empty bar space opens the desktop's menu
 Rim brightness
@@ -6771,8 +6779,11 @@ Sounds
 Soundscapes
 Source
 Source code
+Source failed
 Source folders
 Source language
+Sources
+Sources failed
 Space
 Space above and below each item's content
 Space between a floating bar and its panels
@@ -7899,6 +7910,7 @@ Too many arguments; usage: {usage}
 Too many attempts — try again later
 Too many live wallpaper requests. Try again.
 Too weak
+Took
 Took {time}
 Toolbar position
 Toolbar size
@@ -8205,9 +8217,11 @@ Upcoming events listed under the calendar
 Update
 Update all
 Update cancelled
+Update finished
 Update installed
 Update it from Studio → Plugins.
 Update now
+Update state
 Update template
 Update the system in Mandara, with progress and Mandara's password dialog (system, AUR and Flatpak, or one)
 Updated 1 package
@@ -9142,6 +9156,8 @@ otpauth://totp/…
 output name (default: the focused one)
 p95 interval {ms}
 p95 {p95} · p99 {p99}
+package updated
+packages updated
 palette source
 part of a name, e.g. cairo
 part of a unit name or description
@@ -9150,7 +9166,6 @@ paths, file:// or https:// links, or text:…
 pause
 paused
 peer name, MagicDNS name or IP, or none
-pending
 percent
 percent (40, 40%) or count (3/10)
 percent, default: Studio → Audio & media → Volume step
@@ -9463,7 +9478,6 @@ zero
 {count} open sound themes, downloaded on demand from their upstream releases, checked against a pinned checksum and installed to ~/.local/share/sounds
 {count} packages changed
 {count} packages changed · closure {size}
-{count} packages from {sources} sources
 {count} pages
 {count} plugin updates
 {count} plugins
@@ -9480,6 +9494,8 @@ zero
 {count} selected
 {count} sessions
 {count} shortcuts
+{count} sources
+{count} sources couldn't be checked
 {count} staged
 {count} stars
 {count} stopped containers — show All to start one
@@ -9488,7 +9504,6 @@ zero
 {count} unread
 {count} unread notifications
 {count} untracked
-{count} updates
 {count} updates available
 {count} variants
 {count} waiting
