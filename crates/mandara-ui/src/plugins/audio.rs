@@ -60,10 +60,6 @@ const CARD_PAD: f32 = 14.0;
 /// the slider and spectrum heights, and the gap between a card's rows.
 const HEAD_H_PX: f32 = 44.0;
 const BADGE_MIC_PX: f32 = 36.0;
-/// A glyph seat's corner radius and the glyph's share of its side (the
-/// sidebar card's seats).
-const SEAT_RADIUS: f32 = 13.0;
-const SEAT_GLYPH_SHARE: f32 = 0.48;
 const SLIDER_H: f32 = 40.0;
 const VIZ_H: f32 = 36.0;
 const ROW_GAP: f32 = tokens::SM;
@@ -126,9 +122,17 @@ const SIDEBAR_MAX_APPS: usize = 3;
 const SIDEBAR_LINE_H: f32 = 20.0;
 const SIDEBAR_APP_ICON_PX: f32 = 16.0;
 const SIDEBAR_APP_ROW_H: f32 = SIDEBAR_LINE_H + SIDEBAR_ROW_GAP_PX + apps::ROW_SLIDER_H;
-/// A sidebar channel's identity line (seat, device name, level).
-const SIDE_IDENTITY_H: f32 = 32.0;
-const SIDE_SEAT_PX: f32 = 32.0;
+/// The sidebar output strip (the panel hero compressed): its radius and
+/// padding, the device word row and numeral, the head row and the
+/// dropped-in trigger row while all sound is muted.
+const SIDE_STRIP_RADIUS_PX: f32 = 17.0;
+const SIDE_STRIP_PAD_PX: f32 = 14.0;
+const SIDE_WORD_PX: f32 = 17.0;
+const SIDE_NUMERAL_PX: f32 = 29.0;
+const SIDE_NUMERAL_W_PX: f32 = 104.0;
+const SIDE_WORD_ROW_H_PX: f32 = 36.0;
+const SIDE_HEAD_H_PX: f32 = 28.0;
+const SIDE_TRIGGER_H_PX: f32 = 40.0;
 /// Sidebar card opacity while the audio server is unavailable.
 const UNAVAILABLE_OPACITY: f32 = 0.6;
 
@@ -246,20 +250,6 @@ fn write(cx: &mut App, command: AudioCommand) -> crate::slider_model::Write {
 /// slider `key` (a fraction of `lim`), else the server's.
 fn shown_volume(key: &'static str, ch: &Channel, lim: f32) -> f32 {
     crate::slider_model::held(&key.into()).map_or(ch.volume, |frac| frac * lim)
-}
-
-/// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
-/// `ink` at [`SEAT_GLYPH_SHARE`] of its side.
-fn seat(icon_name: &'static str, side: f32, fill: Color, ink: Color) -> Div {
-    div()
-        .size(px(side))
-        .flex_none()
-        .rounded(px(crate::style::radius(SEAT_RADIUS)))
-        .bg(fill.hsla())
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(icon_name, side * SEAT_GLYPH_SHARE, ink))
 }
 
 /// A tonal card: the shared card designs (corners, elevation, grain) over a
@@ -1026,6 +1016,180 @@ fn sidebar_apps(rows: &[(apps::AppGroup, f32)], rc: &RowCx<'_>) -> AnyElement {
     div().flex().flex_col().children(items).into_any_element()
 }
 
+/// The sidebar's output strip: the panel hero compressed — the OUTPUT
+/// eyebrow (count only when there is a choice) and the output's mute
+/// pill, the short device word (its picker trigger; the full name stands
+/// in the picker list) beside the level numeral, one statement pill,
+/// and the slider inside the strip. While all sound is muted the word
+/// becomes "Muted" and the trigger drops to its own row, as on the panel.
+fn sidebar_output_strip(s: &AudioState, devices: device_picker::Controls, lim: f32, facts: &HeroFacts, mono: &SharedString, palette: &MandaraPalette) -> Div {
+    let o = &s.output;
+    let volume = shown_volume(SIDE_OUT_SLIDER, o, lim);
+    let hue = palette.urgent_coral.hue();
+    let (fill, ink) = if facts.bad {
+        (Color::oklch(STRIP_BAD_L, STRIP_BAD_C, hue), Color::oklch(STRIP_BAD_INK_L, STRIP_BAD_INK_C, hue))
+    } else {
+        (palette.primary, palette.on_primary)
+    };
+    let on_tint = ink.with_alpha(STRIP_TINT_ALPHA);
+    let device_picker::Controls { name: dev_name, list: dev_list, .. } = devices;
+    let mut dev_name = Some(dev_name);
+    let word_left: AnyElement = if facts.bad {
+        div().flex_1().min_w(px(0.0)).truncate().whitespace_nowrap().child(facts.word.clone()).into_any_element()
+    } else {
+        div().flex_1().min_w(px(0.0)).flex().child(dev_name.take().expect("the device trigger moves into the word row")).into_any_element()
+    };
+    let mut col = div()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .h(px(SIDE_HEAD_H_PX))
+                .flex_none()
+                .row()
+                .items_center()
+                .justify_between()
+                .gap(px(tokens::SM))
+                .child(
+                    div()
+                        .flex()
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::SM))
+                        .child(
+                            div()
+                                .font_family(mono.clone())
+                                .text_size(px(text::CAPTION))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(on_tint.hsla())
+                                .child(t("OUTPUT")),
+                        )
+                        .when_some(facts.fig.clone(), |el, fig| {
+                            el.child(
+                                div()
+                                    .font_family(mono.clone())
+                                    .font_features(tabular_nums())
+                                    .text_size(px(text::CAPTION))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(ink.hsla())
+                                    .child(ltr_isolate(&fig)),
+                            )
+                        }),
+                )
+                .child(pill_button(
+                    "side-out-mute",
+                    Some(if o.muted { "volume-mute" } else { "volume-high" }),
+                    if o.muted { t("Muted") } else { t("Mute") },
+                    ink,
+                    palette,
+                    |_, cx| send(cx, AudioCommand::ToggleMute),
+                )),
+        )
+        .child(div().h(px(ROW_GAP)))
+        .child(
+            div()
+                .h(px(SIDE_WORD_ROW_H_PX))
+                .flex_none()
+                .row()
+                .items_center()
+                .gap(px(tokens::MD))
+                .font_family(UNBOUNDED)
+                .text_size(px(SIDE_WORD_PX))
+                .font_weight(FontWeight::BLACK)
+                .text_color(ink.hsla())
+                .child(word_left)
+                .child(
+                    div()
+                        .w(px(SIDE_NUMERAL_W_PX))
+                        .flex_none()
+                        .text_end()
+                        .font_family(UNBOUNDED)
+                        .text_size(px(SIDE_NUMERAL_PX))
+                        .line_height(px(SIDE_WORD_ROW_H_PX))
+                        .font_weight(FontWeight::BLACK)
+                        .font_features(tabular_nums())
+                        .whitespace_nowrap()
+                        .child(ltr_isolate(&facts.numeral)),
+                ),
+        );
+    if facts.bad {
+        col = col
+            .child(div().h(px(ROW_GAP)))
+            .child(div().h(px(SIDE_TRIGGER_H_PX)).flex_none().flex().child(dev_name.take().expect("the device trigger drops below the Muted word")));
+    }
+    if let Some(text) = &facts.pill {
+        let pill = if facts.bad {
+            strip_pill(text.clone(), ink, fill)
+        } else if facts.pill_bad {
+            strip_pill(text.clone(), Color::oklch(STRIP_BAD_INK_L, STRIP_BAD_C, hue), Color::oklch(0.92, 0.03, hue))
+        } else {
+            strip_pill(text.clone(), palette.on_primary, palette.primary)
+        };
+        col = col
+            .child(div().h(px(ROW_GAP)))
+            .child(div().h(px(STRIP_PILL_ROW_H_PX)).flex_none().row().child(div().flex_1().min_w(px(0.0)).flex().child(pill)));
+    }
+    if let Some(list) = dev_list {
+        col = col.child(div().h(px(ROW_GAP))).child(list);
+    }
+    col = col
+        .child(div().h(px(ROW_GAP)))
+        .child(crate::slider::slider(
+            SIDE_OUT_SLIDER.into(),
+            o.volume / lim,
+            crate::slider::Size::Large,
+            crate::slider::Look { icon: Some(volume_icon(volume, o.muted)), muted: o.muted, fill: Some(ink), ..Default::default() },
+            palette,
+            move |v, _, cx| write(cx, AudioCommand::SetVolume(v * lim)),
+        ));
+    tonal_card(fill, SIDE_STRIP_RADIUS_PX, palette)
+        .relative()
+        .overflow_hidden()
+        .child(
+            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+                .absolute()
+                .right(px(-STRIP_SUNNY_BLEED_PX))
+                .top(px(-STRIP_SUNNY_BLEED_PX)),
+        )
+        .child(div().relative().p(px(SIDE_STRIP_PAD_PX)).flex().flex_col().child(col))
+}
+
+/// The sidebar's microphone block: its device trigger, its level stated
+/// once at the right of the head row (the word "Muted" while muted, never
+/// a percent beside it), and its slider.
+fn sidebar_mic_block(s: &AudioState, devices: device_picker::Controls, lim: f32, palette: &MandaraPalette) -> Div {
+    let i = &s.input;
+    let volume = shown_volume(SIDE_IN_SLIDER, i, lim);
+    let glyph = if i.muted { "mic-off" } else { "mic" };
+    tonal_card(palette.surface_container_low, CARD_RADIUS, palette)
+        .p(px(CARD_PAD))
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .h(px(HEAD_H_PX))
+                .row()
+                .items_center()
+                .gap(px(HEAD_GAP_PX))
+                .child(shape_badge(glyph, BADGE_MIC_PX, BADGE_MIC, TURN_MIC, palette))
+                .child(div().flex_1().min_w(px(0.0)).flex().child(devices.name))
+                .child(
+                    div()
+                        .w(px(MIC_READOUT_W_PX))
+                        .flex_none()
+                        .text_end()
+                        .font_features(tabular_nums())
+                        .text_size(px(text::LABEL))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(if i.muted { palette.urgent_coral.hsla() } else { palette.on_surface.hsla() })
+                        .child(ltr_isolate(&if i.muted { t("Muted").to_string() } else { volume_text(volume).to_string() })),
+                ),
+        )
+        .when_some(devices.list, |el, list| el.child(div().h(px(ROW_GAP))).child(list))
+        .child(div().h(px(ROW_GAP)))
+        .child(big_slider(SIDE_IN_SLIDER, i.volume / lim, glyph, i.muted, palette, move |v, _, cx| write(cx, AudioCommand::SetMicVolume(v * lim))))
+}
+
 pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, tk("Audio"), tk("Volume and microphone"), Some(Zone::Right)), |window, cx, panel_cx| {
         let bar = domain_view(Domains::AUDIO.union(Domains::MEDIA),
@@ -1094,59 +1258,75 @@ pub fn register(r: &mut PluginRegistry) {
             move |palette, window, cx| {
                 let snapshot = AppsTap::snapshot(&apps_tap, window, cx);
                 super::panel_fx::redraw_in(apps::KEEPALIVE, window, cx);
+                let playing_count = snapshot.groups.iter().filter(|g| !g.corked).count();
                 let playing: Vec<apps::AppGroup> = snapshot.groups.iter().filter(|g| !g.corked).take(SIDEBAR_MAX_APPS).cloned().collect();
                 let app_rows = side_presence.borrow_mut().frame(&playing, window);
                 let lim = limit(cx);
-                let names = {
-                    let s = &hub(cx).read(cx).audio;
-                    (device_name(&s.output, t("Output"), cx), device_name(&s.input, t("Microphone"), cx))
-                };
+                let mono = fonts(cx).mono.clone();
                 let s = &hub(cx).read(cx).audio;
-                let row = |id: &'static str, ch: &Channel, devices: device_picker::Controls, set: fn(f32) -> AudioCommand, mic: bool| {
-                    let volume = shown_volume(id, ch, lim);
-                    let icon_name = match (mic, ch.muted) {
-                        (true, true) => "mic-off",
-                        (true, false) => "mic",
-                        (false, muted) => volume_icon(volume, muted),
-                    };
-                    div()
+                let subtitle: SharedString = if !s.available {
+                    t("Audio server unavailable").into()
+                } else if playing_count == 1 {
+                    t("1 app is playing sound").into()
+                } else if playing_count > 1 {
+                    tf("{count} apps playing sound", &[("count", &playing_count)]).into()
+                } else {
+                    t("No apps are playing sound").into()
+                };
+                let header = panel_header(audio_icon(s), subtitle, palette, &mono, None);
+                if !s.available {
+                    return card(palette)
                         .flex()
                         .flex_col()
-                        .gap(px(SIDEBAR_ROW_GAP_PX))
+                        .gap(px(tokens::MD))
+                        .child(header)
                         .child(
-                            div()
-                                .h(px(SIDE_IDENTITY_H))
-                                .row()
-                                .items_center()
-                                .gap(px(tokens::SM))
-                                .child(seat(icon_name, SIDE_SEAT_PX, palette.surface_container_high, if ch.muted { palette.urgent_coral } else { palette.primary }))
-                                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).child(devices.name))
-                                .child(div().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(ltr_isolate(&volume_text(volume)))),
+                            tonal_card(palette.surface_container_low, CARD_RADIUS, palette)
+                                .p(px(CARD_PAD))
+                                .flex()
+                                .flex_col()
+                                .gap(px(ROW_GAP))
+                                .child(
+                                    div()
+                                        .h(px(HEAD_H_PX - tokens::SM))
+                                        .row()
+                                        .items_center()
+                                        .gap(px(tokens::SM))
+                                        .child(shape_badge("volume-off", BADGE_MIC_PX, BADGE_APP, HEADER_TURN, palette))
+                                        .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(t("Sound off"))),
+                                )
+                                .child(div().text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(t("No audio server is running"))),
                         )
-                        .children(devices.list)
-                        .child(big_slider(id, ch.volume / lim, icon_name, ch.muted, palette, move |v, _, cx| write(cx, set(v * lim))))
-                };
-                let out_devices = device_picker::controls("side-out-device", device_picker::Kind::Output, names.0, &snapshot, &side_picker, palette, cx);
-                let in_devices = device_picker::controls("side-in-device", device_picker::Kind::Input, names.1, &snapshot, &side_picker, palette, cx);
+                        .into_any_element();
+                }
+                let names = (device_name(&s.output, t("Output"), cx), device_name(&s.input, t("Microphone"), cx));
+                let out_vol = shown_volume(SIDE_OUT_SLIDER, &s.output, lim);
+                let player_id = hub(cx).read(cx).media.as_ref().filter(|m| m.status == mandara_services::PlaybackStatus::Playing).map(|m| m.identity.clone());
+                let host_group = spectrum_host(&snapshot.groups, player_id.as_deref());
+                let host_label: Option<(String, String)> = host_group.map(|g| (g.name.to_string(), g.media.to_string()));
+                let facts = hero_facts(s, &names.0, out_vol, visible_outputs(&snapshot.outputs, cx).len(), host_label.as_ref().map(|(n, m)| (n.as_str(), m.as_str())));
+                let out_devices = device_picker::controls("side-out-device", device_picker::Kind::Output, SharedString::from(short_device_name(&names.0)), &snapshot, &side_picker, palette, cx);
+                let in_devices = device_picker::controls("side-in-device", device_picker::Kind::Input, names.1.clone(), &snapshot, &side_picker, palette, cx);
                 let player = player_level(&snapshot.groups, hub(cx).read(cx).media.as_ref());
                 let rc = RowCx { tap: &apps_tap, limit: lim, all_muted: s.all_muted, outputs: &[], default_sink: None, palette, id_prefix: "side-app", player, hero_host: None };
-                let app_list = (!app_rows.is_empty()).then(|| sidebar_apps(&app_rows, &rc));
+                let app_fig = format!("{:02}", playing.len());
                 card(palette)
                     .flex()
                     .flex_col()
                     .gap(px(tokens::MD))
-                    .child(
-                        div()
-                            .row()
-                            .items_center()
-                            .gap(px(tokens::SM))
-                            .child(seat(audio_icon(s), SIDE_SEAT_PX, palette.primary_container, readable(palette.primary, palette)))
-                            .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).child(t("Sound"))),
-                    )
-                    .child(row(SIDE_OUT_SLIDER, &s.output, out_devices, AudioCommand::SetVolume, false))
-                    .child(row(SIDE_IN_SLIDER, &s.input, in_devices, AudioCommand::SetMicVolume, true))
-                    .when_some(app_list, |el, list| el.child(list))
-                    .when(!s.available, |el| el.opacity(UNAVAILABLE_OPACITY))
+                    .child(header)
+                    .child(sidebar_output_strip(s, out_devices, lim, &facts, &mono, palette))
+                    .child(sidebar_mic_block(s, in_devices, lim, palette))
+                    .when(!app_rows.is_empty(), |el| {
+                        el.child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(SECTION_GAP_PX))
+                                .child(eyebrow_row(t("APPS").to_string(), Some(&app_fig), &mono, palette))
+                                .child(sidebar_apps(&app_rows, &rc)),
+                        )
+                    })
                     .into_any_element()
             },
             window,

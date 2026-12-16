@@ -499,6 +499,7 @@ All processes
 All shelves
 All sound
 All sound muted
+All sound muted · your own mutes are kept
 All systems up
 All time
 All types
@@ -930,6 +931,7 @@ Bluetooth device
 Bluetooth devices
 Bluetooth did not respond in time
 Bluetooth isn't available
+Bluetooth isn't available here
 Bluetooth needs the shell
 Bluetooth off
 Bluetooth on
@@ -1564,6 +1566,7 @@ Connected · Paired
 Connected · Wi-Fi
 Connected · Wired
 Connecting
+Connecting to Wi-Fi…
 Connecting to the engine…
 Connecting to the shell…
 Connecting {name}…
@@ -2033,6 +2036,7 @@ Disk warning at
 Dismiss one notification by id
 Display
 Display as
+Display brightness
 Display configuration isn't available
 Display controls are busy; try again in a moment
 Display font
@@ -2450,6 +2454,7 @@ Feeds · History
 Feeds · Reading
 Feeds · Refreshing
 Feeds · Sidebar card
+Feels like {feels} · Humidity {humidity}
 Feels like {feels} · Humidity {humidity} · {sun} {time}
 Felucca drift
 Fetch
@@ -4491,6 +4496,7 @@ No cursor theme matches.
 No desktop widget {id}
 No device matching "{query}"
 No devices yet
+No display brightness on this machine
 No display can dim: this machine has no backlight and no monitor answers DDC/CI
 No display named {name}
 No download for this system in the release
@@ -6718,8 +6724,10 @@ Soft restart
 Soft wash
 Softens the background
 Softness
+Software
 Software cursor
 Software dimming
+Software dimming {amount}%
 Solid
 Solid color
 Solid pill
@@ -8519,6 +8527,7 @@ Whose sound is recorded as system sound
 Wi-Fi
 Wi-Fi and wired connectivity
 Wi-Fi is off
+Wi-Fi is on
 Wi-Fi on
 Wi-Fi radio
 Wi-Fi, Bluetooth, do not disturb and more; shapes that change when on
@@ -9582,6 +9591,7 @@ zero
 {name} won't be able to sign in any more. This can't be undone.
 {name} {pct}%
 {name} · changed
+{name} · connected
 {name} · on the desktop
 {n} accounts · {backend}
 {n} apps

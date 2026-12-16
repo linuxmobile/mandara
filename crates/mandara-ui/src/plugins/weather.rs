@@ -39,7 +39,7 @@ use serde_json::json;
 
 use super::domain_view;
 use crate::hub::Domains;
-use super::panel_fx::{ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, ANGLE_RIGHT_DEG, BadgeFit, SMALL_ICON_PX, empty_state, on_pastel, pastel, pill_button, readable, shape_badge};
+use super::panel_fx::{ANGLE_DIAGONAL_DEG, ANGLE_DOWN_DEG, ANGLE_RIGHT_DEG, BadgeFit, empty_state, on_pastel, pastel, pill_button, readable, shape_badge};
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::{fonts, tabular_nums};
@@ -132,31 +132,10 @@ const STRIP_BAD_INK_C: f32 = 0.05;
 const FOOTER_HINT_LEADING: f32 = 1.5;
 /// The height of the panel's no-data state (its old hero height).
 const PANEL_EMPTY_H_PX: f32 = 188.0;
-/// Sidebar hero height and temperature size.
-const SIDEBAR_HERO_H_PX: f32 = 152.0;
-const SIDEBAR_HERO_TEMP_PX: f32 = 46.0;
-/// Sidebar placeholder height.
+/// Sidebar sky temperature size: the panel's giant figure at sidebar width.
+const SIDEBAR_TEMP_PX: f32 = 58.0;
+/// Sidebar placeholder height (its empty state's height under the header).
 const SIDEBAR_PLACEHOLDER_H_PX: f32 = 120.0;
-/// The hero height at which the scene art is drawn 1:1.
-const ART_BASE_H_PX: f32 = 180.0;
-
-/// Hero inset, its top row, and the chips over the art.
-const HERO_INSET_PX: f32 = tokens::LG;
-const HERO_TOP_H_PX: f32 = 30.0;
-const HERO_CHIP_H_PX: f32 = 24.0;
-const HERO_CHIP_PAD_X_PX: f32 = tokens::SM + 1.0;
-const HERO_CHIP_GAP_PX: f32 = tokens::XS + 1.0;
-/// The translucent white fill of a chip over the art.
-const HERO_CHIP_FILL_ALPHA: f32 = 0.18;
-/// The place chip's widest, so a long name truncates instead of pushing
-/// the range and the settings action out.
-const HERO_PLACE_MAX_W_PX: f32 = 176.0;
-/// Temperature line height relative to its size: a hair over the glyphs so
-/// the degree sign never clips.
-const HERO_TEMP_LINE: f32 = 1.05;
-/// The condition row's icon and the gap above it.
-const HERO_CONDITION_ICON_PX: f32 = 16.0;
-const HERO_CONDITION_GAP_PX: f32 = tokens::XS;
 
 /// Hours in the panel strip and in the sidebar strip.
 const PANEL_HOURS: usize = 8;
@@ -205,8 +184,7 @@ const HOURLY_PAD_Y_PX: f32 = tokens::SM;
 const CHIP_ICON_PX: f32 = 15.0;
 const CHIP_GAP_PX: f32 = 5.0;
 
-/// The settings button in the hero (issue #14) and its backdrop over the art.
-const SETTINGS_BUTTON_PX: f32 = 28.0;
+/// The settings button's backdrop over the art.
 const SETTINGS_BUTTON_BG: f32 = 0.22;
 /// The settings actions of the panel header and the sidebar hero.
 const SETTINGS_ID_PANEL: &str = "weather-panel-settings";
@@ -851,6 +829,9 @@ struct Labels {
     /// The poster sub-row sentence: feels-like, humidity and the next
     /// sun event as one line (the old stat tiles' facts, distributed).
     sentence: SharedString,
+    /// The sidebar sky's sub-row sentence: feels-like and humidity only
+    /// (the sun event stays on the panel).
+    sidebar_sentence: SharedString,
     wind: SharedString,
     /// The strip's spotlight: the wettest of the panel's hours. Empty
     /// when the forecast carries no hours (the strip is then absent).
@@ -912,6 +893,7 @@ fn build_labels(key: (i64, *const ShellConfig, Lang), w: &Weather, cfg: &Arc<She
     let humidity = ltr_value(format!("{}%", w.humidity).into());
     // Each reading is isolated; the template's own words order the line.
     let sentence: SharedString = mandara_i18n::tf("Feels like {feels} · Humidity {humidity} · {sun} {time}", &[("feels", &feels), ("humidity", &humidity), ("sun", &sun_word), ("time", &sun_time)]).into();
+    let sidebar_sentence: SharedString = mandara_i18n::tf("Feels like {feels} · Humidity {humidity}", &[("feels", &feels), ("humidity", &humidity)]).into();
     // The wettest hour in the panel's strip range (`max_by_key` keeps
     // the last peak on a tie: the hour by which it has arrived).
     let (strip_eyebrow, strip_pct, strip_pill, strip_bad): (SharedString, SharedString, SharedString, bool) = match w.hours.iter().take(PANEL_HOURS).max_by_key(|h| h.precip) {
@@ -944,6 +926,7 @@ fn build_labels(key: (i64, *const ShellConfig, Lang), w: &Weather, cfg: &Arc<She
             mandara_i18n::tf("H {high}  L {low}", &[("high", &ltr_value(deg(units, d.max))), ("low", &ltr_value(deg(units, d.min)))]).into()
         }),
         sentence,
+        sidebar_sentence,
         wind: wind(units, w.wind, cfg.weather.wind_unit).into(),
         strip_eyebrow,
         strip_pct,
@@ -976,23 +959,6 @@ fn hero_scrim() -> Color {
     Color::from_rgba8(0, 0, 0, 255).with_alpha(SETTINGS_BUTTON_BG)
 }
 
-/// A translucent pill over the hero art: an optional glyph and a label.
-fn hero_chip(icon_name: Option<&'static str>, label: SharedString) -> Div {
-    div()
-        .h(px(HERO_CHIP_H_PX))
-        .px(px(HERO_CHIP_PAD_X_PX))
-        .rounded_full()
-        .bg(hero_ink().with_alpha(HERO_CHIP_FILL_ALPHA).hsla())
-        .row()
-        .items_center()
-        .gap(px(HERO_CHIP_GAP_PX))
-        .text_size(px(text::LABEL))
-        .font_weight(FontWeight::MEDIUM)
-        .font_features(tabular_nums())
-        .when_some(icon_name, |el, i| el.child(icon(i, SMALL_ICON_PX, hero_ink())))
-        .child(div().min_w(px(0.0)).truncate().child(label))
-}
-
 /// A bare shape of one fill (the strip's cropped sunny shape), drawn
 /// from the shared core outline.
 fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
@@ -1018,7 +984,7 @@ fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
 /// the mono eyebrow and its sub-line, and the settings action. On the
 /// sky (`on_sky`) the ink is the hero's white over its scrim button;
 /// on the panel surface it is the palette's tonal pair.
-fn poster_header(glyph: &'static str, subline: SharedString, mono: &SharedString, palette: &MandaraPalette, on_sky: bool) -> Div {
+fn poster_header(glyph: &'static str, subline: SharedString, mono: &SharedString, palette: &MandaraPalette, on_sky: bool, settings_id: &'static str) -> Div {
     let (eyebrow_ink, sub_ink, action_ink, action_bg) = if on_sky {
         (hero_ink().with_alpha(SKY_EYEBROW_ALPHA), hero_ink().with_alpha(SKY_SUB_ALPHA), hero_ink(), hero_scrim())
     } else {
@@ -1046,7 +1012,7 @@ fn poster_header(glyph: &'static str, subline: SharedString, mono: &SharedString
                 )
                 .child(div().text_size(px(text::BODY_S)).text_color(sub_ink.hsla()).whitespace_nowrap().truncate().child(subline)),
         )
-        .child(icon_button(SETTINGS_ID_PANEL, "sliders", SKY_ACTION_PX, action_ink, Some(action_bg), |_, cx| open_weather_settings(cx)))
+        .child(icon_button(settings_id, "sliders", SKY_ACTION_PX, action_ink, Some(action_bg), |_, cx| open_weather_settings(cx)))
 }
 
 /// The sky card: the animated sky with the header over it,
@@ -1099,7 +1065,7 @@ fn sky_section(w: &Weather, l: &Labels, palette: &MandaraPalette, mono: &SharedS
                 .flex()
                 .flex_col()
                 .gap(px(SKY_GAP_PX))
-                .child(poster_header(glyph, l.header_sub.clone(), mono, palette, true))
+                .child(poster_header(glyph, l.header_sub.clone(), mono, palette, true, SETTINGS_ID_PANEL))
                 .child(
                     div()
                         .h(px(EYEBROW_H_PX))
@@ -1346,63 +1312,125 @@ fn panel_footer(refresh_minutes: u32, palette: &MandaraPalette, mono: &SharedStr
         .child(pill_button("weather-panel-refresh", Some("refresh"), mandara_i18n::t("Refresh"), palette.on_surface, palette, |_, cx| refresh_weather(cx)))
 }
 
-/// The sidebar hero: the animated sky as a card, with the current
-/// temperature, the condition as icon and word, the place chip and the
-/// range the card has room for. (The panel's sky is the poster ground
-/// in [`sky_section`]; the sidebar has no poster to ground it in.)
-#[allow(clippy::too_many_arguments)]
-fn hero(settings_id: &'static str, w: &Weather, l: &Labels, palette: &MandaraPalette, height: f32, big: f32, display: SharedString) -> AnyElement {
+/// The sidebar hero: the animated sky as a card in the panel sky's
+/// anatomy, compressed to sidebar height — the badge header (place and
+/// checked time), the temperature figure with its condition pill, and
+/// the sub-row (the feels/humidity sentence, today's range at the
+/// right). Legibility scrims keep the ink readable over the art, as on
+/// the panel sky.
+fn hero(settings_id: &'static str, w: &Weather, l: &Labels, palette: &MandaraPalette, display: SharedString, mono: &SharedString) -> AnyElement {
     let ink = hero_ink();
+    let glyph = condition_icon(w.condition, w.is_day);
     div()
         .relative()
         .w_full()
-        .h(px(height))
         .rounded(px(crate::style::radius(CARD_RADIUS_PX)))
         .overflow_hidden()
-        .child(scene(w.condition, w.is_day, palette, l.animate, height / ART_BASE_H_PX))
+        .child(scene(w.condition, w.is_day, palette, l.animate, SKY_ART_SCALE))
         .child(
             div()
                 .absolute()
-                .inset_0()
-                .p(px(HERO_INSET_PX))
+                .top_0()
+                .left_0()
+                .right_0()
+                .h(px(SKY_TOP_SCRIM_H_PX))
+                .bg(linear_gradient(
+                    ANGLE_DOWN_DEG,
+                    linear_color_stop(Color::from_rgba8(0, 0, 0, 255).with_alpha(SKY_TOP_SCRIM_ALPHA).hsla(), 0.0),
+                    linear_color_stop(Color::from_rgba8(0, 0, 0, 255).with_alpha(0.0).hsla(), 1.0),
+                )),
+        )
+        .child(
+            div()
+                .absolute()
+                .bottom_0()
+                .left_0()
+                .right_0()
+                .h(px(SKY_BOTTOM_SCRIM_H_PX))
+                .bg(linear_gradient(
+                    ANGLE_DOWN_DEG,
+                    linear_color_stop(Color::from_rgba8(0, 0, 0, 255).with_alpha(0.0).hsla(), 0.0),
+                    linear_color_stop(Color::from_rgba8(0, 0, 0, 255).with_alpha(SKY_BOTTOM_SCRIM_ALPHA).hsla(), 1.0),
+                )),
+        )
+        .child(
+            div()
+                .relative()
+                .px(px(SKY_INSET_X_PX))
+                .pt(px(SKY_INSET_X_PX))
+                .pb(px(SKY_PAD_BOTTOM_PX))
                 .flex()
                 .flex_col()
-                .justify_between()
-                .text_color(ink.hsla())
+                .gap(px(SKY_GAP_PX))
+                .child(poster_header(glyph, l.header_sub.clone(), mono, palette, true, settings_id))
                 .child(
                     div()
-                        .h(px(HERO_TOP_H_PX))
-                        .row()
+                        .h(px(EYEBROW_H_PX))
+                        .flex_none()
+                        .flex()
                         .items_center()
-                        .gap(px(HERO_CHIP_GAP_PX))
-                        .child(div().max_w(px(HERO_PLACE_MAX_W_PX)).child(hero_chip(Some("pin"), l.place.clone())))
-                        .child(div().flex_1())
-                        .child(icon_button(settings_id, "sliders", SETTINGS_BUTTON_PX, ink, Some(hero_scrim()), |_, cx| open_weather_settings(cx))),
+                        .font_family(mono.clone())
+                        .text_size(px(text::CAPTION))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(ink.with_alpha(SKY_EYEBROW_ALPHA).hsla())
+                        .child(mandara_i18n::t("Current conditions").to_uppercase()),
                 )
                 .child(
                     div()
                         .flex()
-                        .flex_col()
-                        .gap(px(HERO_CONDITION_GAP_PX))
+                        .flex_wrap()
+                        .items_center()
+                        .gap(px(tokens::MD))
                         .child(
                             div()
+                                .flex_none()
                                 .font_family(display)
-                                .text_size(px(big))
-                                .line_height(px(big * HERO_TEMP_LINE))
-                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_size(px(SIDEBAR_TEMP_PX))
+                                .line_height(px(SIDEBAR_TEMP_PX * TEMP_LEADING))
+                                .font_weight(FontWeight::BLACK)
                                 .font_features(tabular_nums())
+                                .text_color(ink.hsla())
                                 .child(l.temp.clone()),
                         )
                         .child(
                             div()
-                                .row()
+                                .flex()
                                 .items_center()
-                                .gap(px(HERO_CHIP_GAP_PX))
-                                .child(icon(condition_icon(w.condition, w.is_day), HERO_CONDITION_ICON_PX, ink))
-                                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).child(w.condition.label())),
+                                .gap(px(tokens::SM))
+                                .h(px(COND_PILL_H_PX))
+                                .px(px(COND_PILL_PAD_X_PX))
+                                .rounded_full()
+                                .bg(ink.with_alpha(COND_PILL_BG_ALPHA).hsla())
+                                .flex_none()
+                                .child(icon(glyph, COND_PILL_ICON_PX, on_pastel()))
+                                .child(div().text_size(px(text::BODY)).font_weight(FontWeight::SEMIBOLD).text_color(on_pastel().hsla()).child(w.condition.label())),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(tokens::SM))
+                        .child(div().w(px(TICK_W_PX)).h(px(TICK_H_PX)).flex_none().rounded_full().bg(tick_color(w.condition, w.is_day).hsla()))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .text_size(px(text::BODY_S))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(ink.with_alpha(SKY_SENTENCE_ALPHA).hsla())
+                                .child(l.sidebar_sentence.clone()),
                         )
-                        .when_some(l.hi_lo.clone(), |el, range| {
-                            el.child(div().text_size(px(text::BODY_S)).font_features(tabular_nums()).child(range))
+                        .when_some(l.hi_lo.clone(), |el, hl| {
+                            el.child(
+                                div()
+                                    .flex_none()
+                                    .font_family(mono.clone())
+                                    .text_size(px(text::CAPTION))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(ink.with_alpha(SKY_HL_ALPHA).hsla())
+                                    .child(hl.to_uppercase()),
+                            )
                         }),
                 ),
         )
@@ -1533,16 +1561,23 @@ fn placeholder_text(state: &WeatherState, place: SharedString) -> (&'static str,
     }
 }
 
-/// The sidebar's designed waiting / error state: the shared ringed
-/// empty state on its tonal card.
-fn placeholder(state: &WeatherState, palette: &MandaraPalette, height: f32, place: SharedString) -> AnyElement {
-    let (glyph, title, hint) = placeholder_text(state, place);
+/// The sidebar's designed waiting / error state: the poster header over
+/// the shared ringed empty state on its tonal card. The header's
+/// sub-line carries the place, so the empty state's hint (the place
+/// again, in the panel's placeholder) is dropped here.
+fn placeholder(state: &WeatherState, palette: &MandaraPalette, height: f32, place: SharedString, settings_id: &'static str, mono: &SharedString) -> AnyElement {
+    let (glyph, title, _) = placeholder_text(state, place.clone());
     div()
         .w_full()
         .rounded(px(crate::style::radius(CARD_RADIUS_PX)))
         .bg(palette.surface_container_low.hsla())
         .px(px(tokens::LG))
-        .child(empty_state(glyph, title, hint, height, palette))
+        .py(px(tokens::MD))
+        .flex()
+        .flex_col()
+        .gap(px(tokens::MD))
+        .child(poster_header(glyph, place, mono, palette, false, settings_id))
+        .child(empty_state(glyph, title, "", height, palette))
         .into_any_element()
 }
 
@@ -1555,7 +1590,7 @@ fn panel_empty(state: &WeatherState, palette: &MandaraPalette, mono: &SharedStri
         .flex()
         .flex_col()
         .gap(px(tokens::MD))
-        .child(poster_header(glyph, place, mono, palette, false))
+        .child(poster_header(glyph, place, mono, palette, false, SETTINGS_ID_PANEL))
         .child(empty_state(glyph, title, hint, PANEL_EMPTY_H_PX, palette))
         .child(panel_footer(refresh_minutes, palette, mono))
 }
@@ -1682,6 +1717,7 @@ pub fn register(r: &mut PluginRegistry) {
                     let state = &hub(cx).read(cx).weather;
                     let cfg = config(cx).read(cx).snapshot();
                     let place: SharedString = location_name(&cfg).into();
+                    let mono = fonts(cx).mono.clone();
                     match &state.weather {
                         Some(w) => {
                             let mut cache = side_cache.borrow_mut();
@@ -1691,11 +1727,11 @@ pub fn register(r: &mut PluginRegistry) {
                                 .flex()
                                 .flex_col()
                                 .gap(px(tokens::SM))
-                                .child(hero(SETTINGS_ID_SIDEBAR, w, l, palette, SIDEBAR_HERO_H_PX, SIDEBAR_HERO_TEMP_PX, display))
+                                .child(hero(SETTINGS_ID_SIDEBAR, w, l, palette, display, &mono))
                                 .child(tonal_card(palette.surface_container_low, palette).px(px(CARD_PAD_PX)).py(px(HOURLY_PAD_Y_PX)).child(hourly(&w.hours, &l.hours, SIDEBAR_HOURS, palette)))
                                 .into_any_element()
                         }
-                        None => placeholder(state, palette, SIDEBAR_PLACEHOLDER_H_PX, place),
+                        None => placeholder(state, palette, SIDEBAR_PLACEHOLDER_H_PX, place, SETTINGS_ID_SIDEBAR, &mono),
                     }
                 },
                 window,

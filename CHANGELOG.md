@@ -504,6 +504,16 @@ Redesign every panel in the poster language — the launcher search as a giant w
   Refresh button in the footer fetches the forecast on demand. The
   bar chip, the sidebar card and every setting and command work as
   before.
+- **The sidebar cards are posters too.** Quick settings opens with the
+  Wi-Fi network in its header; on toggles are filled tiles with a check, off tiles
+  carry no state word, and brightness is one bright strip with its
+  percentage stated once. The Weather card now headers its sky with
+  the place and check time, puts the condition in a pill beside the
+  temperature and the day's high and low at the right of its line, and
+  the Sound card is the panel's output hero in miniature: the device
+  and its level on a bright strip with the slider inside, the
+  microphone and playing apps under it. Every toggle, slider, picker,
+  command and setting works as before.
 
 ### Fixed
 
