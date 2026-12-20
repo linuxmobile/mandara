@@ -33,7 +33,7 @@ fn the_library_lists_videos_with_images() {
     std::fs::write(sub.join("c.ivf"), b"x").unwrap();
     std::fs::write(sub.join("d.mkv"), b"x").unwrap();
     let names: Vec<String> = list(dir.path()).iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
-    assert_eq!(names, ["a.WEBM", "b.jpg", "c.ivf", "d.mkv"], "AV1 containers listed, other videos not");
+    assert_eq!(names, ["a.WEBM", "b.jpg", "c.ivf", "clip.mp4", "d.mkv"], "video wallpapers (converted when needed) and images listed, other files not");
 }
 
 #[test]

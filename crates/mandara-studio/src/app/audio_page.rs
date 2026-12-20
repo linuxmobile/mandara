@@ -361,6 +361,8 @@ impl StudioView {
     pub(super) fn audio_page(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         Self::ensure_mixer(cx);
         let mixer = state(cx).mixer.clone();
+        let outputs = mixer.as_ref().and_then(|m| m.as_ref().ok()).map(|m| m.outputs.clone()).unwrap_or_default();
+        let equalizer = self.equalizer_card(cfg, &outputs, p, cx);
         let hero = output_hero(mixer.as_ref(), cfg, p);
         // Everything that needs the audio server: global mute, the per-app
         // mixer, the device pickers and the routing rules.
@@ -407,6 +409,7 @@ impl StudioView {
             .gap(px(GROUP_SECTION_GAP_PX))
             .child(hero)
             .children(mixer_body)
+            .child(equalizer)
             .child(volume)
             .child(preview)
             .child(rows)

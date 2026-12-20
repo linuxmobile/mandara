@@ -1784,6 +1784,12 @@ pub enum PickerStyle {
     Slices,
     /// Floating cards; the focused one large in the middle.
     Carousel,
+    /// Long wedges fanning out from a hub at the top centre, the focused
+    /// one widest, pointing straight down.
+    Rays,
+    /// Tilted cards along a shallow arc at the bottom under a large
+    /// preview, over the focused wallpaper blurred.
+    Arc,
 }
 
 /// The app launcher overlay.

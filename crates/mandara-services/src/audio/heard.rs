@@ -74,6 +74,12 @@ pub fn raw_prop(props: &protocol::Props, key: &str) -> Option<String> {
     props.iter().find(|(k, _)| k.to_bytes() == key.as_bytes()).map(|(_, v)| String::from_utf8_lossy(v.strip_suffix(&[0]).unwrap_or(v)).trim().to_string()).filter(|s| !s.is_empty())
 }
 
+/// Whether a sink or stream is one of Mandara's equalizer's own nodes
+/// (`mandara.equalizer = true`, see `crate::equalizer::conf`).
+pub fn is_equalizer(props: &protocol::Props) -> bool {
+    raw_prop(props, crate::equalizer::conf::MARKER).as_deref() == Some("true")
+}
+
 /// The negotiated codec of a sink or source, normalized for display.
 /// `aac` → `"AAC"`, `sbc_xq` → `"SBC-XQ"` and the like; anything unknown is
 /// uppercased. Wired devices have no codec property and return `None`.

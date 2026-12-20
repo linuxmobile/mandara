@@ -57,6 +57,7 @@ mod activity;
 mod app_templates;
 pub mod apps_page;
 mod audio_page;
+mod equalizer_card;
 mod auth_widgets;
 mod boot_page;
 mod choice;
@@ -335,6 +336,7 @@ impl StudioView {
             self.agent_page = None;
             self.motion_preview = None;
             if section == Section::Maintenance { self.maint.invalidate(); }
+            if section == Section::Audio { equalizer_card::visited(cx); }
             self.content_scroll.set_offset(gpui::point(px(0.0), px(0.0)));
             self.themes = None;
             self.app_templates = Default::default();

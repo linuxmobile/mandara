@@ -11,6 +11,10 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### New
 
+- **Rays and Arc join the wallpaper picker**, and MP4, MOV and other
+  video wallpapers now play after a one-time conversion to AV1. The new
+  Equalizer brings ten bands, presets, a preset per output and automatic
+  clipping protection, run by PipeWire.
 - **The launcher has a Poster look.** A fourth ready-made look (and a new
   Style choice in Studio) sets your word as the giant search field at the
   top of a poster card, with the result Enter opens right now on a bright

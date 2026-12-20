@@ -837,7 +837,7 @@ fn build() -> Vec<Setting> {
         // The classic clock itself (style, place, date pill, audio ring) is
         // a desktop widget: Studio → Desktop → Widgets.
         s(Wallpaper, tk("Picker"), "/wallpaper/picker", tk("Enable wallpaper picker"), tk("The carousel opened from the bar, the main menu or `mandara msg wallpaper picker toggle`"), Toggle),
-        s(Wallpaper, tk("Picker"), "/wallpaper/picker_style", tk("Layout"), tk("Slices: slanted strips around a big preview (Omarchy-style). Carousel: floating cards"), Choice(const { &[("slices", tk("Slices")), ("carousel", tk("Carousel"))] })),
+        s(Wallpaper, tk("Picker"), "/wallpaper/picker_style", tk("Layout"), tk("Slices: slanted strips around a big preview. Carousel: floating cards. Rays: wedges fanning out from the top. Arc: tilted cards along a curve under a big preview"), Choice(const { &[("slices", tk("Slices")), ("carousel", tk("Carousel")), ("rays", tk("Rays")), ("arc", tk("Arc"))] })),
         s(Wallpaper, tk("Picker"), "/wallpaper/picker_size", tk("Tile size"), tk("Scales every tile"), slider(0.6, 1.6, 0.05, "×")),
         s(Wallpaper, tk("Picker"), "/wallpaper/picker_focus", tk("Focused tile size"), tk("Carousel: how much bigger the middle wallpaper is"), slider(1.5, 4.0, 0.1, "×")),
         s(Wallpaper, tk("Picker"), "/wallpaper/picker_names", tk("Show names"), tk("The focused wallpaper's name under the picker"), Toggle),

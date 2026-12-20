@@ -470,13 +470,15 @@
     "section": "Wallpaper",
     "group": "Picker",
     "label": "Layout",
-    "help": "Slices: slanted strips around a big preview (Omarchy-style). Carousel: floating cards",
+    "help": "Slices: slanted strips around a big preview. Carousel: floating cards. Rays: wedges fanning out from the top. Arc: tilted cards along a curve under a big preview",
     "kind": "value-enum",
     "minimum": null,
     "maximum": null,
     "values": [
       "slices",
-      "carousel"
+      "carousel",
+      "rays",
+      "arc"
     ]
   },
   {

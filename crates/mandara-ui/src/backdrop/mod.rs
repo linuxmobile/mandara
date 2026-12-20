@@ -53,7 +53,7 @@ pub mod widgets;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{Hash as _, Hasher as _};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc;
 use std::sync::Arc;
@@ -268,6 +268,18 @@ pub(crate) fn outputs(cx: &App) -> Vec<String> {
 }
 
 /// Whether the software renderer is running in this process.
+/// Whether widgets keep animating while the desktop is covered: the
+/// `[desktop.widgets] animate_while_covered` setting and an unheld session.
+pub(crate) fn live_while_covered(cfg: &mandara_config::ShellConfig, held: impl FnOnce() -> bool) -> bool {
+    cfg.desktop.widgets.animate_while_covered && !held()
+}
+
+/// The session is locked or its screens are off: no desktop can be seen,
+/// covered or not.
+pub(crate) fn session_held(cx: &App) -> bool {
+    crate::lock::is_locked() || crate::powerctl::idle::manager(cx).is_some_and(|m| m.read(cx).screens_off())
+}
+
 pub fn running(cx: &App) -> bool {
     cx.has_global::<GlobalBackdrop>()
 }
@@ -442,6 +454,12 @@ fn overlay_reply(out: u32, serial: u64, reply: overlay::Reply, cx: &mut App) {
 }
 
 /// Rebuilds the scene and posts it if it changed.
+/// A picture that failed before now can be read (a converted copy exists):
+/// rebuild the scene so it is tried again.
+pub(crate) fn retry(_path: &Path, cx: &mut App) {
+    refresh(cx);
+}
+
 pub(crate) fn refresh(cx: &mut App) {
     let Some(driver) = cx.try_global::<GlobalBackdrop>().map(|g| g.0.clone()) else { return };
     let outputs = driver.borrow().outputs.clone();

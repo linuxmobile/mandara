@@ -178,6 +178,7 @@ mod tests {
         "cursors",
         "dock",
         "drives",
+        "equalizer",
         "feeds",
         "fetch",
         "git-repos",

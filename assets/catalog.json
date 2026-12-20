@@ -628,5 +628,13 @@
     "motif": "lattice",
     "angle": 6,
     "panel": null
+  },
+  {
+    "id": "equalizer",
+    "name": "Equalizer",
+    "palette": "twilight",
+    "motif": "bars",
+    "angle": -5,
+    "panel": null
   }
 ]

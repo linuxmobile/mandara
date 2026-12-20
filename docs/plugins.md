@@ -17,7 +17,7 @@ Switching a plugin off clears its snapshots, and a late refresh cannot bring the
 </tr>
 </table>
 
-The 77 first-party plugins (47 of them ship switched off, marked _opt-in_):
+The 78 first-party plugins (48 of them ship switched off, marked _opt-in_):
 
 | Plugin                        | What it does                                                                                                                                                                                                                                                                                                                                                                       |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -44,6 +44,7 @@ The 77 first-party plugins (47 of them ship switched off, marked _opt-in_):
 | **Network**                   | Wi-Fi and wired connectivity as a poster: the connection as a giant word, live throughput on a primary strip, a switch per saved VPN                                                                                                                                                                                                                                                                                                                          |
 | **Bluetooth**                 | Bluetooth devices as a poster: the first connected device as a giant word with its battery, a primary strip spotlighting it, and separated pill rows to connect, with the battery ring on every connected device                                                                                                                                                                                                                                                                                                                                                                  |
 | **Audio**                     | Output/input selection, volume and microphone as a poster: one output hero with the device, its level and its slider (the live spectrum inside it only while something plays), a compact microphone card, device rows to switch, and per-app cards only while apps are playing                                                                                                                                                                                                                      |
+| **Equalizer**                 | A ten-band equalizer for everything you hear, run by PipeWire: built-in and your own presets, a preset per output, a response curve and automatic clipping protection _(opt-in)_                                                                                                                                                                                                                                                                    |
 | **Quick settings**            | Poster toggle card for the sidebar: the Wi-Fi network in its header, filled tiles with a check when on, and brightness as one bright strip; plus an optional brightness chip for the bar                                                                                                                                                                |
 | **Brightness**                | Screen brightness as a poster: the first display on a light hero that brightens with its level, its name and level stated once with its slider inside, and a compact slider card per remaining display (this panel's backlight and every external monitor over DDC/CI); scroll the bar icon to dim everything, and the brightness keys, the OSD and this panel always agree                                                                         |
 | **Screenshot**                | Region, window and screen capture, and screen recording (GPU Screen Recorder, wf-recorder or the built-in AV1 encoder) with pause, sound and recent recordings                                                                                                                                                                                                                     |
@@ -342,6 +343,77 @@ nothing and leaves the desktop's sound settings alone.
   `/usr/local/share/sounds` (FreeBSD ports) and `/usr/share/sounds`.
 - Commands: `mandara msg sound list|install|apply|remove|import|play`
   (see [commands](commands.md)).
+
+## Equalizer
+
+The **Equalizer** plugin (opt-in) shapes everything you hear with ten bands
+(31 Hz to 16 kHz, ±12 dB) and a preamp. It needs only PipeWire: no separate
+effects app.
+
+- **Presets.** Flat, Bass boost, Vocal, Night (softer lows and highs for
+  late listening), Treble boost, Loudness, Rock and Laptop speakers are built
+  in.
+  Moving a band on one of them makes it *Custom*; save that as a preset of
+  yours, then rename, delete, import or export it. An output can have its
+  own preset (headphones and speakers rarely want the same curve), so
+  switching outputs switches the curve.
+- **The panel.** On / off, the presets, the response curve of the curve you
+  hear, ten upright band sliders and the preamp. *Automatic preamp* (on by
+  default) lowers the level by the curve's highest point, so a boost never clips;
+  switch it off to set the preamp yourself. Right-click the bar icon to
+  turn the equalizer on or off.
+- **Studio → Audio & Media → Equalizer** holds the same switches, the
+  per-output presets and your presets (save, rename, delete, import and
+  export). The launcher finds it by name or by words like *bass* and *eq*,
+  and offers to switch the plugin on when it's off.
+- **How it runs.** While it's on, Mandara starts a small `pipewire -c`
+  process with PipeWire's filter-chain module and its built-in biquad
+  filters (a low shelf, eight peaking bands and a high shelf, plus the
+  preamp). It adds an output named *Mandara Equalizer* that plays to your
+  real output, and makes it the default; the volume keys still change the
+  real output. Turning the equalizer off, or quitting the shell, gives the
+  default back, waits a moment for your apps' sound to follow it (so
+  players keep playing), then stops that process. The process can't outlive the shell
+  (it gets SIGTERM when the shell goes), and a leftover from a crash is
+  cleaned up at the next start. Its config lives in
+  `$XDG_RUNTIME_DIR/mandara/`; nothing is written to `~/.config/pipewire`.
+- **Live changes.** Presets and bands apply at once (`pw-cli set-param`),
+  without a gap in the sound; plugging in or switching outputs restarts the
+  process on the new output. If it stops unexpectedly it is restarted after
+  1, 2, 4, 8 and 16 s, then a notification says it gave up; like an
+  unplugged output, a crash may pause what was playing.
+- **When it can't run.** Without the `pipewire` program the equalizer stays
+  off and says so. The filter-chain module and its biquads come with
+  PipeWire on most distributions; where they're split out, `mandara install`
+  adds them (Arch `pipewire-audio`, Alpine `pipewire-filter-graph` and
+  `pipewire-filter-graph-builtin`; `pw-cli` comes from Fedora's
+  `pipewire-utils` and Alpine's `pipewire-tools`).
+- **Resources.** Off (as shipped), nothing runs and nothing is kept. On,
+  the shell keeps one small worker thread, and the audio work happens in
+  the separate PipeWire process.
+
+### Preset files
+
+Exported presets are small TOML files named `<name>.equalizer.toml`
+(at most 16 KiB; unknown keys are refused):
+
+```toml
+# Mandara equalizer preset (docs/plugins.md#equalizer)
+format = "mandara-equalizer-preset"
+version = 1
+name = "Warm speakers"
+preamp_db = -4.0
+bands_hz = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+gains_db = [4.0, 3.0, 1.5, 0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.0]
+```
+
+`gains_db` holds ten gains from −12 to 12 dB, `preamp_db` −24 to 6 dB (used
+when automatic preamp is off), and `bands_hz` is optional but must list
+the ten bands above when present. Names are up to 48 characters, can't be
+a built-in preset's name, and an import whose name you already use gets a
+number added. Settings live in `[plugins.settings.equalizer]`
+([configuration](configuration.md)). Commands: `mandara msg equalizer …`
+([commands](commands.md)).
 
 ## The plugin system
 

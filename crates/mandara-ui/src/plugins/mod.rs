@@ -57,6 +57,7 @@ pub mod session;
 pub mod taskbar;
 pub mod window;
 pub mod workspaces;
+pub mod equalizer;
 pub mod extras;
 pub mod world_clock;
 pub mod net_speed;
@@ -143,6 +144,7 @@ pub fn register_builtin(registry: &mut PluginRegistry) {
     crate::keyring_prompt::register(registry);
     crate::keepassxc_prompt::register(registry);
     workspaces::register(registry);
+    equalizer::register(registry);
     feeds::register(registry);
     reddit::register(registry);
     stash::register(registry);

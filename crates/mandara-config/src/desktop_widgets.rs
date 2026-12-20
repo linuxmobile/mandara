@@ -127,13 +127,17 @@ pub struct DesktopWidgetsConfig {
     /// without switching any off: the desktop menu's "Hide desktop widgets"
     /// (`mandara msg desktop widgets hide`). Edit mode shows them anyway.
     pub hidden: bool,
+    /// Keep the desktop's widgets (and the spectrum tap) live while windows
+    /// cover it: off by default, which freezes them on their last frame.
+    #[serde(default)]
+    pub animate_while_covered: bool,
     /// Widgets in paint order (later ones on top).
     pub items: Vec<DesktopWidget>,
 }
 
 impl Default for DesktopWidgetsConfig {
     fn default() -> Self {
-        Self { version: WIDGETS_VERSION, migrated: false, hidden: false, items: Vec::new() }
+        Self { version: WIDGETS_VERSION, migrated: false, hidden: false, animate_while_covered: false, items: Vec::new() }
     }
 }
 
