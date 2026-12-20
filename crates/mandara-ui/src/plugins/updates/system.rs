@@ -11,6 +11,7 @@
 
 use std::cell::RefCell;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use gpui::{
     AnyElement, App, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString,
@@ -143,6 +144,10 @@ fn clear_follow_up_cargo_for(generation: u64) {
     });
 }
 
+/// A lookup whose install has not reached admission yet: it occupies the
+/// single job slot so no other update starts in the meantime.
+static PENDING: AtomicBool = AtomicBool::new(false);
+
 /// The current job, if any.
 pub(super) fn active() -> Option<Job> {
     ACTIVE.with(|a| a.borrow().clone())
@@ -189,6 +194,10 @@ pub(super) fn start(request: Request, cx: &mut App) -> Result<(), String> {
     if running() {
         return Err(t("An update is already running").to_string());
     }
+    start_inner(request, cx)
+}
+
+fn start_inner(request: Request, cx: &mut App) -> Result<(), String> {
     let (tx, rx) = async_channel::bounded::<()>(1);
     let ping: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
         let _ = tx.try_send(());
