@@ -12,8 +12,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
-    Styled, Window, div, prelude::FluentBuilder as _, px, size,
+    AnyElement, App, Div, EntityId, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px, size,
 };
 use mandara_config::ShellConfig;
 use mandara_core::ToGpui;
@@ -399,7 +399,7 @@ fn pairing_block(device: &Device, pending: bool, p: &MandaraPalette) -> AnyEleme
 
 /// One device: the hero (large name, state and battery meter) or a compact
 /// card, with every action it supports and the ids they always had.
-fn device_block(device: &Device, pending: bool, confirm: &Rc<RefCell<Option<String>>>, low: u8, hero: bool, p: &MandaraPalette) -> AnyElement {
+fn device_block(device: &Device, pending: bool, confirm: &Rc<RefCell<Option<String>>>, low: u8, hero: bool, view: EntityId, p: &MandaraPalette) -> AnyElement {
     if device.incoming_pair && !device.paired {
         return pairing_block(device, pending, p);
     }
@@ -491,9 +491,9 @@ fn device_block(device: &Device, pending: bool, confirm: &Rc<RefCell<Option<Stri
             actions = actions.child(action_button(device, Action::Unpair, t("Forget device"), "close", p, false));
             let confirm = confirm.clone();
             actions = actions.child(
-                pill_button(SharedString::from(format!("phone-cancel-{id}")), None, t("Cancel"), p.on_surface_variant, p, move |window, cx| {
+                pill_button(SharedString::from(format!("phone-cancel-{id}")), None, t("Cancel"), p.on_surface_variant, p, move |_, cx| {
                     *confirm.borrow_mut() = None;
-                    cx.notify(window.current_view());
+                    cx.notify(view);
                 })
                 .focusable()
                 .tab_index(0),
@@ -501,9 +501,9 @@ fn device_block(device: &Device, pending: bool, confirm: &Rc<RefCell<Option<Stri
         } else {
             let confirm = confirm.clone();
             actions = actions.child(
-                pill_button(SharedString::from(format!("phone-forget-{id}")), None, t("Forget…"), p.on_surface_variant, p, move |window, cx| {
+                pill_button(SharedString::from(format!("phone-forget-{id}")), None, t("Forget…"), p.on_surface_variant, p, move |_, cx| {
                     *confirm.borrow_mut() = Some(id.clone());
-                    cx.notify(window.current_view());
+                    cx.notify(view);
                 })
                 .focusable()
                 .tab_index(0),
@@ -559,6 +559,7 @@ fn panel(context: &PanelCx, confirm: &Rc<RefCell<Option<String>>>, p: &MandaraPa
     let cfg = crate::state::config(cx).read(cx).snapshot();
     let data = data();
     data.borrow().views.track(window);
+    let view = window.current_view();
     if context.progress() > 0.0 {
         refresh(false, &cfg, cx);
         redraw_in(refresh_interval(&cfg) + EXPIRY_MARGIN, window, cx);
@@ -610,7 +611,7 @@ fn panel(context: &PanelCx, confirm: &Rc<RefCell<Option<String>>>, p: &MandaraPa
             .gap(px(GAP))
             .children(visible.iter().enumerate().map(|(i, device)| {
                 let low = cfg.power.peripheral_threshold(&device.name, &device.id);
-                device_block(device, actions.busy(), confirm, low, i == hero, p)
+                device_block(device, actions.busy(), confirm, low, i == hero, view, p)
             }))
             .into_any_element()
     };

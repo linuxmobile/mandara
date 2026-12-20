@@ -74,5 +74,7 @@ tempfile.workspace = true
 # tests/video_wallpaper.rs encodes its AV1 clip in pure Rust.
 rav1e.workspace = true
 usvg = { version = "0.46", default-features = false }
+# tests/event_handler_views.rs parses the sources to find click handlers.
+syn = { version = "2", default-features = false, features = ["full", "parsing", "visit"] }
 [lints]
 workspace = true
