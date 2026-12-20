@@ -1161,7 +1161,7 @@ fn installed_bins(installed: &[InstalledCrate], name: &str) -> Option<Vec<String
 /// long-running check must not recreate a tool its owner removed.
 pub fn cargo_installed(name: &str) -> Result<bool, String> {
     let Some(path) = crates2_path() else {
-        return Ok(false);
+        return Ok(None);
     };
     let text = std::fs::read_to_string(&path).map_err(|e| {
         tf(
@@ -1170,7 +1170,13 @@ pub fn cargo_installed(name: &str) -> Result<bool, String> {
         )
     })?;
     let installed = parse_crates2_inner(&text, None)?;
-    Ok(installed.iter().any(|item| item.name == name))
+    Ok(installed_bins(&installed, name))
+}
+
+fn installed_bins(installed: &[InstalledCrate], name: &str) -> Option<Vec<String>> {
+    let mut records = installed.iter().filter(|item| item.name == name).peekable();
+    records.peek()?;
+    Some(records.flat_map(|item| item.options.bins.iter().cloned()).collect())
 }
 
 /// A target of a cargo update: the crate name and its recorded options.
@@ -1902,6 +1908,24 @@ mod tests {
                 },
             ],
             "git and path installs are skipped, the newest overlapping duplicate wins, distinct binaries stay"
+        );
+    }
+
+    #[test]
+    fn installed_bins_follow_the_current_record() {
+        let record = |bins: &[&str]| InstalledCrate {
+            name: "foo".into(),
+            version: "1.0.0".into(),
+            options: CargoOptions {
+                bins: bins.iter().map(|b| b.to_string()).collect(),
+                ..Default::default()
+            },
+        };
+        assert_eq!(installed_bins(&[record(&["tool-b"])], "foo"), Some(vec!["tool-b".to_string()]));
+        assert_eq!(installed_bins(&[record(&["tool-b"])], "bar"), None);
+        assert_eq!(
+            installed_bins(&[record(&["tool-a"]), record(&["tool-b"])], "foo"),
+            Some(vec!["tool-a".to_string(), "tool-b".to_string()])
         );
     }
 
