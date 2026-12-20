@@ -607,6 +607,12 @@ pub fn in_section(section: Section) -> impl Iterator<Item = &'static Setting> {
     settings().iter().filter(move |s| s.section == section)
 }
 
+/// Motion's accessibility switches: they never wait behind the plugin.
+pub const MOTION_ACCESSIBILITY: [&str; 3] = ["/motion/follow_system", "/motion/intensity", "/motion/reduce_motion"];
+
+/// The bar clock's date switch stays with the bar clock, not Date & time.
+const BAR_SHOW_DATE: &str = "/datetime/bar_show_date";
+
 /// The opt-in plugin a setting belongs to: its rows show only while that
 /// plugin is on (Wallhaven's search options, the cursor settings).
 pub fn required_plugin(path: &str) -> Option<&'static str> {
@@ -616,6 +622,21 @@ pub fn required_plugin(path: &str) -> Option<&'static str> {
         Some(mandara_config::upgrade::CURSORS_ID)
     } else if path == "/sounds/desktop_sync" {
         Some(mandara_config::upgrade::SOUND_THEMES_ID)
+    } else if path.starts_with("/privacy/") {
+        // Offline mode (`/general/offline`) stays reachable while Privacy
+        // center is off: it is a safety switch.
+        Some(mandara_ui::plugins::privacy_center::ID)
+    } else if path.starts_with("/switcher/") {
+        Some(mandara_ui::plugins::window_switcher::ID)
+    } else if path.starts_with("/typography/") {
+        Some(mandara_ui::plugins::typography::ID)
+    } else if path.starts_with("/datetime/") && path != BAR_SHOW_DATE {
+        // The clock's formats (the 24-hour clock and week start stay with
+        // General, the bar clock's seconds and date with the bar clock).
+        Some(mandara_ui::plugins::date_time::ID)
+    } else if path.starts_with("/motion/") && !MOTION_ACCESSIBILITY.contains(&path) {
+        // The accessibility switches stay reachable while Motion is off.
+        Some(mandara_ui::plugins::motion::ID)
     } else {
         None
     }
@@ -1814,6 +1835,34 @@ mod tests {
         assert_eq!(descriptions.len(), WallpaperTransition::ALL.len(), "each effect says something different");
         cfg.wallpaper.random_transition = true;
         assert!(note(transition, &cfg).is_none(), "the picker is locked during a random run, so it keeps its help");
+    }
+
+    #[test]
+    fn plugin_rows_wait_for_their_plugin_but_shared_ones_stay() {
+        let owner = |path: &str| required_plugin(path);
+        for path in ["/privacy/indicators", "/privacy/screen_share"] {
+            assert_eq!(owner(path), Some(mandara_ui::plugins::privacy_center::ID), "{path}");
+        }
+        assert_eq!(owner("/general/offline"), None, "offline mode is a safety switch");
+        for path in ["/switcher/enabled", "/switcher/style"] {
+            assert_eq!(owner(path), Some(mandara_ui::plugins::window_switcher::ID), "{path}");
+        }
+        for path in ["/typography/ui_font", "/typography/scale"] {
+            assert_eq!(owner(path), Some(mandara_ui::plugins::typography::ID), "{path}");
+        }
+        for path in ["/datetime/bar_time_format", "/datetime/leading_zero_12h"] {
+            assert_eq!(owner(path), Some(mandara_ui::plugins::date_time::ID), "{path}");
+        }
+        for path in ["/bar/show_seconds", BAR_SHOW_DATE, "/general/clock_24h", "/general/week_start", "/location/name", "/weather/enabled", "/calendar/enabled"] {
+            assert_eq!(owner(path), None, "{path}");
+        }
+        for path in ["/motion/preset_desktop", "/motion/choreography/entrance", "/motion/surfaces/bar"] {
+            assert_eq!(owner(path), Some(mandara_ui::plugins::motion::ID), "{path}");
+        }
+        for path in MOTION_ACCESSIBILITY {
+            assert_eq!(owner(path), None, "{path}");
+        }
+        assert_eq!(owner("/dock/motion/hover"), None, "the dock's own animations");
     }
 
     #[test]

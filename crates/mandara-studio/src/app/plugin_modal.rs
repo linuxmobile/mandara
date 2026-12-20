@@ -181,7 +181,9 @@ const PERMISSION_TILE: f32 = 34.0;
 /// `/plugins/settings/<id>/` table: exact paths, or prefixes ending in `/`.
 const OWNED_SETTINGS: &[(&str, &[&str])] = &[
     ("weather", &["/general/units", "/weather/", "/location/shared"]),
-    ("privacy", &["/privacy/"]),
+    // The privacy indicators' settings are Privacy center's
+    // (`registry::required_plugin`); its page links the chip.
+    ("privacy-center", &["/general/offline"]),
     ("clock", &["/general/clock_24h", "/general/week_start", "/datetime/leading_zero_12h", "/bar/show_seconds", "/datetime/bar_show_date", "/datetime/bar_time_format", "/datetime/bar_date_format", "/datetime/time_locale", "/datetime/week_numbers", "/datetime/weekend"]),
     ("wallpaper", &["/wallpaper/"]),
     ("launcher", &["/launcher/", "/appearance/launcher_icon", "/appearance/launcher_icons", "/edges/launcher_bottom"]),
