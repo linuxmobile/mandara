@@ -416,7 +416,7 @@ fn settings(cx: &App) -> Settings {
     let s = &cfg.plugins;
     Settings {
         interval_secs: s.setting(ID, "interval_hours", DEFAULT_INTERVAL_HOURS).clamp(MIN_INTERVAL_HOURS, MAX_INTERVAL_HOURS) * SECS_PER_HOUR,
-        opts: CheckOptions { aur: s.setting(ID, "aur", true), flatpak: s.setting(ID, "flatpak", true) },
+        opts: CheckOptions { aur: s.setting(ID, "aur", true), flatpak: s.setting(ID, "flatpak", true), cargo: s.setting(ID, "cargo", true) },
         notify: s.setting(ID, "notify", true),
         news: s.setting(ID, "arch_news", true),
         news_count: (s.setting(ID, "news_count", DEFAULT_NEWS_COUNT as f64).round().max(1.0) as usize).min(MAX_NEWS_COUNT),
@@ -602,6 +602,7 @@ fn source_icon(kind: SourceKind) -> &'static str {
     match kind {
         SourceKind::Aur => "globe",
         SourceKind::Flatpak => "box",
+        SourceKind::Cargo => "package",
         _ => "package",
     }
 }
@@ -1959,7 +1960,7 @@ impl View {
         let empty_kind: Option<(&'static str, EmptyKind)> = if result.is_none() {
             Some(if checking { ("refresh", EmptyKind::Disc) } else { ("package", EmptyKind::Disc) })
         } else if reports.is_empty() {
-            Some(("package", EmptyKind::DiscText(t("No package manager found").to_string(), t("Supports pacman, AUR helpers, APT, DNF, Zypper, XBPS, apk and Flatpak").to_string())))
+            Some(("package", EmptyKind::DiscText(t("No package manager found").to_string(), t("Supports pacman, AUR helpers, APT, DNF, Zypper, XBPS, apk, Cargo and Flatpak").to_string())))
         } else if searching && matches == 0 {
             Some(("search", EmptyKind::DiscText(tf("No package matches \u{201c}{query}\u{201d}", &[("query", &q)]), t("Try another name or repository").to_string())))
         } else {
@@ -2163,7 +2164,7 @@ fn check_now(cx: &mut App) -> Output {
 }
 
 pub fn register(r: &mut PluginRegistry) {
-    r.register(PluginManifest::builtin(ID, tk("Updates"), tk("Pending package updates from pacman, the AUR, APT, DNF, Zypper, XBPS, apk and Flatpak, installed with live progress; NixOS generations"), None).opt_in(), |window, cx, panel_cx| {
+    r.register(PluginManifest::builtin(ID, tk("Updates"), tk("Pending package updates from pacman, the AUR, APT, DNF, Zypper, XBPS, apk, Cargo and Flatpak, installed with live progress; NixOS generations"), None).opt_in(), |window, cx, panel_cx| {
         let m = shared(cx);
         // Typing re-renders this plugin's views only.
         let views = m.borrow().views.clone();
@@ -2644,6 +2645,32 @@ fn apply_request(what: &str, system: System, flatpak: bool, aur: Option<AurHelpe
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tile_counts_fill_rows_evenly() {
+        assert_eq!(tile_counts(0), Vec::<usize>::new());
+        assert_eq!(tile_counts(1), vec![1]);
+        assert_eq!(tile_counts(3), vec![3]);
+        assert_eq!(tile_counts(4), vec![4]);
+        assert_eq!(tile_counts(5), vec![3, 2]);
+        assert_eq!(tile_counts(6), vec![3, 3]);
+        assert_eq!(tile_counts(7), vec![4, 3]);
+        assert_eq!(tile_counts(8), vec![4, 4]);
+        for n in 1..=20 {
+            let rows = tile_counts(n);
+            assert_eq!(rows.iter().sum::<usize>(), n);
+            assert!(rows.iter().all(|&c| c > 0 && c <= TILE_MAX_COLS));
+            assert!(rows.iter().max().unwrap() - rows.iter().min().unwrap() <= 1);
+        }
+    }
+
+    #[test]
+    fn tile_widths_share_the_panel_evenly() {
+        assert_eq!(tile_width(1), PANEL_W - PAD * 2.0);
+        assert_eq!(tile_width(2), (PANEL_W - PAD * 2.0 - TILE_GAP) / 2.0);
+        assert_eq!(tile_width(4), (PANEL_W - PAD * 2.0 - 3.0 * TILE_GAP) / 4.0);
+    }
+
 
     #[test]
     fn update_all_runs_in_mandara_only_when_the_job_covers_every_source() {

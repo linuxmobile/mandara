@@ -1606,6 +1606,7 @@ fn build() -> Vec<Setting> {
             Value::from(mandara_ui::plugins::updates::AUR_HELPER_AUTO),
         ),
         sd(Plugins, tk("Updates"), "/plugins/settings/updates/flatpak", "Flatpak", tk("Also check Flatpak apps and runtimes"), Toggle, Value::from(true)),
+        sd(Plugins, tk("Updates"), "/plugins/settings/updates/cargo", "Cargo", tk("Also check packages installed with cargo install against crates.io"), Toggle, Value::from(true)),
         sd(Plugins, tk("Updates"), "/plugins/settings/updates/notify", tk("Notify about updates"), tk("A notification when new updates appear"), Toggle, Value::from(true)),
         sd(Plugins, tk("Updates"), "/plugins/settings/updates/arch_news", tk("Arch news"), tk("Latest archlinux.org news headline (fetched only while the panel is open)"), Toggle, Value::from(true)),
         sd(Plugins, tk("Updates"), "/plugins/settings/updates/news_count", tk("News headlines"), tk("How many of the latest Arch news posts the panel lists"), slider(1.0, 5.0, 1.0, ""), Value::from(1)),

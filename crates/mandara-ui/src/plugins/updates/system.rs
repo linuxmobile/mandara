@@ -390,6 +390,23 @@ fn failure_title(kind: FailureKind) -> &'static str {
     }
 }
 
+fn phase_icon(phase: Phase) -> &'static str {
+    match phase {
+        Phase::Authorizing => "key",
+        Phase::Refreshing => "refresh",
+        Phase::Downloading => "download",
+        Phase::Verifying => "shield",
+        Phase::Installing | Phase::Preparing => "package",
+        Phase::Hooks => "workflow",
+        Phase::Building => "box",
+        Phase::Activating => "zap",
+        Phase::Cleaning => "trash",
+        Phase::Flatpak => "box",
+        Phase::AurBuild => "box",
+        Phase::Cargo => "package",
+        Phase::Finished => "check",
+    }
+}
 
 /// A glyph on its tonal seat (the job, setup and comparison cards).
 fn disc(icon_name: &'static str, tint: Color, palette: &MandaraPalette) -> AnyElement {
