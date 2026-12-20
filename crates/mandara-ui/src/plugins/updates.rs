@@ -29,12 +29,17 @@ use gpui::{
 };
 use mandara_core::{ToGpui, oklab_gradient};
 use mandara_i18n::{t, tf, tk};
-use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry};
+use mandara_plugins::{
+    ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest,
+    PluginRegistry,
+};
 use mandara_services::sysupdate::aur::AurHelper;
 use mandara_services::sysupdate::job::Request;
 use mandara_services::sysupdate::nixos::{self as nix, NixAction};
 use mandara_services::sysupdate::{self, System};
-use mandara_services::updates::{self, CargoTarget, CheckOptions, CheckResult, NewsItem, Package, SourceKind, SourceReport};
+use mandara_services::updates::{
+    self, CargoTarget, CheckOptions, CheckResult, NewsItem, Package, SourceKind, SourceReport,
+};
 use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
@@ -415,17 +420,43 @@ fn settings(cx: &App) -> Settings {
     let cfg = crate::state::config(cx).read(cx).snapshot();
     let s = &cfg.plugins;
     Settings {
-        interval_secs: s.setting(ID, "interval_hours", DEFAULT_INTERVAL_HOURS).clamp(MIN_INTERVAL_HOURS, MAX_INTERVAL_HOURS) * SECS_PER_HOUR,
-        opts: CheckOptions { aur: s.setting(ID, "aur", true), flatpak: s.setting(ID, "flatpak", true), cargo: s.setting(ID, "cargo", true) },
+        interval_secs: s
+            .setting(ID, "interval_hours", DEFAULT_INTERVAL_HOURS)
+            .clamp(MIN_INTERVAL_HOURS, MAX_INTERVAL_HOURS)
+            * SECS_PER_HOUR,
+        opts: CheckOptions {
+            aur: s.setting(ID, "aur", true),
+            flatpak: s.setting(ID, "flatpak", true),
+            cargo: s.setting(ID, "cargo", true),
+        },
         notify: s.setting(ID, "notify", true),
         news: s.setting(ID, "arch_news", true),
-        news_count: (s.setting(ID, "news_count", DEFAULT_NEWS_COUNT as f64).round().max(1.0) as usize).min(MAX_NEWS_COUNT),
-        first_check_delay: Duration::from_secs((s.setting(ID, "first_check_delay_s", DEFAULT_FIRST_CHECK_DELAY_S as f64).round().max(0.0) as u64).min(MAX_FIRST_CHECK_DELAY_S)),
+        news_count: (s
+            .setting(ID, "news_count", DEFAULT_NEWS_COUNT as f64)
+            .round()
+            .max(1.0) as usize)
+            .min(MAX_NEWS_COUNT),
+        first_check_delay: Duration::from_secs(
+            (s.setting(
+                ID,
+                "first_check_delay_s",
+                DEFAULT_FIRST_CHECK_DELAY_S as f64,
+            )
+            .round()
+            .max(0.0) as u64)
+                .min(MAX_FIRST_CHECK_DELAY_S),
+        ),
         // The plugin's own terminal, else Studio → Applications' choice.
-        terminal: Some(s.setting(ID, "terminal", String::new())).filter(|t| !t.trim().is_empty()).unwrap_or_else(|| cfg.apps.terminal_command().unwrap_or_default()),
+        terminal: Some(s.setting(ID, "terminal", String::new()))
+            .filter(|t| !t.trim().is_empty())
+            .unwrap_or_else(|| cfg.apps.terminal_command().unwrap_or_default()),
         in_mandara: s.setting(ID, "run_in", String::from(RUN_IN_MANDARA)) != RUN_IN_TERMINAL,
         aur_helper: AurHelper::from_id(&s.setting(ID, "aur_helper", String::from(AUR_HELPER_AUTO))),
-        nixos_keep: (s.setting(ID, "nixos_keep", f64::from(system::DEFAULT_KEEP)).round().max(1.0) as u32).min(*nix::KEEP_RANGE.end()),
+        nixos_keep: (s
+            .setting(ID, "nixos_keep", f64::from(system::DEFAULT_KEEP))
+            .round()
+            .max(1.0) as u32)
+            .min(*nix::KEEP_RANGE.end()),
     }
 }
 
@@ -443,7 +474,13 @@ fn shared(cx: &mut App) -> Shared {
     // The cached result (file read + JSON parse) and the AUR helper lookup
     // stay off the UI thread.
     let preferred = settings(cx).aur_helper;
-    let load = cx.background_executor().spawn(async move { (load_cache(), updates::aur_helper_preferring(preferred), sysupdate::current_system()) });
+    let load = cx.background_executor().spawn(async move {
+        (
+            load_cache(),
+            updates::aur_helper_preferring(preferred),
+            sysupdate::current_system(),
+        )
+    });
     let weak = Rc::downgrade(&m);
     cx.spawn(async move |cx| {
         let (cached, helper, system) = load.await;
@@ -488,7 +525,11 @@ fn result_json(r: &CheckResult) -> String {
 }
 
 /// Starts a check unless one is running; `reply` receives the result.
-fn start_check(m: &Shared, reply: Option<async_channel::Sender<Result<String, String>>>, cx: &mut App) {
+fn start_check(
+    m: &Shared,
+    reply: Option<async_channel::Sender<Result<String, String>>>,
+    cx: &mut App,
+) {
     {
         let mut mb = m.borrow_mut();
         mb.waiters.extend(reply);
@@ -498,7 +539,11 @@ fn start_check(m: &Shared, reply: Option<async_channel::Sender<Result<String, St
         mb.checking = true;
         mb.nix.free();
     }
-    let Settings { opts, aur_helper: preferred, .. } = settings(cx);
+    let Settings {
+        opts,
+        aur_helper: preferred,
+        ..
+    } = settings(cx);
     // Check, cache write and helper lookup all run off the UI thread.
     let task = cx.background_executor().spawn(async move {
         let result = updates::check(opts);
@@ -533,13 +578,25 @@ fn absorb(m: &Shared, result: CheckResult, cx: &mut App) {
         }
         grew
     };
-    let body = (grew && settings(cx).notify)
-        .then(|| result.sources.iter().filter(|s| !s.packages.is_empty()).map(|s| format!("{} {}", s.kind.label(), s.packages.len())).collect::<Vec<_>>().join(" · "));
+    let body = (grew && settings(cx).notify).then(|| {
+        result
+            .sources
+            .iter()
+            .filter(|s| !s.packages.is_empty())
+            .map(|s| format!("{} {}", s.kind.label(), s.packages.len()))
+            .collect::<Vec<_>>()
+            .join(" · ")
+    });
     m.borrow_mut().set_result(result);
     if let Some(body) = body {
         crate::plugins::notifications::send(
             cx,
-            mandara_services::NotificationCommand::Post { app: t("Updates").into(), icon: "package".into(), summary: tf("{count} updates available", &[("count", &total)]), body },
+            mandara_services::NotificationCommand::Post {
+                app: t("Updates").into(),
+                icon: "package".into(),
+                summary: tf("{count} updates available", &[("count", &total)]),
+                body,
+            },
         );
     }
 }
@@ -550,7 +607,10 @@ fn run_in_terminal(m: Option<&Shared>, command: &str, cx: &mut App) -> Result<St
     let result = updates::open_terminal(&settings(cx).terminal, command);
     if let Some(m) = m {
         let msg = match &result {
-            Ok(term) => tf("Opened {terminal}: {command}", &[("terminal", term), ("command", &command)]),
+            Ok(term) => tf(
+                "Opened {terminal}: {command}",
+                &[("terminal", term), ("command", &command)],
+            ),
             Err(e) => e.clone(),
         };
         m.borrow_mut().status = Some((result.is_ok(), msg, Instant::now()));
@@ -566,7 +626,9 @@ fn fetch_news(m: &Shared, cx: &mut App) {
         }
         mb.news_loading = true;
     }
-    let task = cx.background_executor().spawn(async move { updates::fetch_news() });
+    let task = cx
+        .background_executor()
+        .spawn(async move { updates::fetch_news() });
     let weak = Rc::downgrade(m);
     cx.spawn(async move |cx| {
         let news = task.await;
@@ -592,7 +654,11 @@ fn checked_label(ts: i64) -> String {
         SECS_PER_HOUR..SECS_PER_DAY => tf("Checked {n} h ago", &[("n", &(secs / SECS_PER_HOUR))]),
         _ => {
             use chrono::TimeZone as _;
-            let date = chrono::Local.timestamp_opt(ts, 0).single().map(|d| d.format("%d %b").to_string()).unwrap_or_default();
+            let date = chrono::Local
+                .timestamp_opt(ts, 0)
+                .single()
+                .map(|d| d.format("%d %b").to_string())
+                .unwrap_or_default();
             tf("Checked {date}", &[("date", &date)])
         }
     }
@@ -614,7 +680,16 @@ fn matching<'a>(report: &'a SourceReport, q: &str) -> Vec<&'a Package> {
         return report.packages.iter().collect();
     }
     let q = q.to_lowercase();
-    report.packages.iter().filter(|p| p.name.to_lowercase().contains(&q) || p.repo.as_deref().is_some_and(|r| r.to_lowercase().contains(&q))).collect()
+    report
+        .packages
+        .iter()
+        .filter(|p| {
+            p.name.to_lowercase().contains(&q)
+                || p.repo
+                    .as_deref()
+                    .is_some_and(|r| r.to_lowercase().contains(&q))
+        })
+        .collect()
 }
 
 /// A glyph on its tonal seat: a rounded square in `fill`, the glyph in
@@ -1054,7 +1129,13 @@ fn job_covers(kind: SourceKind, system: Option<System>, aur: Option<AurHelper>) 
         (SourceKind::Aur, Some(System::Managed(B::Pacman))) => aur.is_some(),
         (_, Some(System::Managed(backend))) => matches!(
             (kind, backend),
-            (SourceKind::Pacman, B::Pacman) | (SourceKind::Apt, B::Apt) | (SourceKind::Dnf, B::Dnf) | (SourceKind::Zypper, B::ZypperDup | B::ZypperUpdate) | (SourceKind::Xbps, B::Xbps) | (SourceKind::Apk, B::Apk) | (SourceKind::Pkg, B::Pkg)
+            (SourceKind::Pacman, B::Pacman)
+                | (SourceKind::Apt, B::Apt)
+                | (SourceKind::Dnf, B::Dnf)
+                | (SourceKind::Zypper, B::ZypperDup | B::ZypperUpdate)
+                | (SourceKind::Xbps, B::Xbps)
+                | (SourceKind::Apk, B::Apk)
+                | (SourceKind::Pkg, B::Pkg)
         ),
         _ => false,
     }
@@ -1241,7 +1322,10 @@ fn version_cell(p: &Package, palette: &MandaraPalette) -> AnyElement {
     let dim = palette.on_surface_variant;
     let cell = div().flex_none().ltr_row().items_center().gap(px(INLINE_GAP_PX)).font_features(tabular_nums()).text_size(px(text::BODY_S));
     if p.old.is_empty() && p.new.is_empty() {
-        return cell.text_color(dim.hsla()).child(t("update available")).into_any_element();
+        return cell
+            .text_color(dim.hsla())
+            .child(t("update available"))
+            .into_any_element();
     }
     let (same, changed) = updates::version_split(&p.old, &p.new);
     cell.when(!p.old.is_empty(), |el| {
@@ -1396,7 +1480,9 @@ fn source_row(report: &SourceReport, shown: usize, expanded: bool, action: Updat
             }
             let mut mb = m2.borrow_mut();
             let first = first_open(mb.result.as_deref());
-            let set = mb.expanded.get_or_insert_with(|| first.into_iter().collect());
+            let set = mb
+                .expanded
+                .get_or_insert_with(|| first.into_iter().collect());
             if !set.remove(&kind) {
                 set.insert(kind);
             }
@@ -1420,7 +1506,11 @@ fn package_block(rows: Vec<AnyElement>, palette: &MandaraPalette) -> AnyElement 
 
 /// The group open by default: the first source with packages.
 fn first_open(result: Option<&CheckResult>) -> Option<SourceKind> {
-    result?.sources.iter().find(|s| !s.packages.is_empty()).map(|s| s.kind)
+    result?
+        .sources
+        .iter()
+        .find(|s| !s.packages.is_empty())
+        .map(|s| s.kind)
 }
 
 /// News cards shown for up to `count` headlines (one card while loading,
@@ -1447,12 +1537,19 @@ fn news_row(m: &Shared, i: usize, palette: &MandaraPalette) -> AnyElement {
         (Some(n), _) => {
             let when = n.published.map(|ts| {
                 use chrono::TimeZone as _;
-                chrono::Local.timestamp_opt(ts, 0).single().map(|d| d.format("%d %b %Y").to_string()).unwrap_or_default()
+                chrono::Local
+                    .timestamp_opt(ts, 0)
+                    .single()
+                    .map(|d| d.format("%d %b %Y").to_string())
+                    .unwrap_or_default()
             });
             (n.title.clone(), when.unwrap_or_default())
         }
         (None, Some(e)) => (t("News unavailable").to_string(), e.clone()),
-        (None, None) if loading => (t("Loading Arch news…").to_string(), "archlinux.org".to_string()),
+        (None, None) if loading => (
+            t("Loading Arch news…").to_string(),
+            "archlinux.org".to_string(),
+        ),
         (None, None) => (t("No news").to_string(), "archlinux.org".to_string()),
     };
     let link = item.map(|n| n.link).filter(|l| !l.is_empty());
@@ -1483,7 +1580,13 @@ fn news_row(m: &Shared, i: usize, palette: &MandaraPalette) -> AnyElement {
                 .child(div().min_w(px(ZERO_PX)).truncate().whitespace_nowrap().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(title))
                 .child(div().min_w(px(ZERO_PX)).truncate().whitespace_nowrap().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(sub)),
         )
-        .when(link.is_some(), |el| el.child(icon("external", NEWS_LINK_ICON_PX, palette.on_surface_variant)))
+        .when(link.is_some(), |el| {
+            el.child(icon(
+                "external",
+                NEWS_LINK_ICON_PX,
+                palette.on_surface_variant,
+            ))
+        })
         .on_click(move |_, _, _| {
             if let Some(link) = link.clone() {
                 std::thread::spawn(move || {
@@ -1550,16 +1653,30 @@ fn search_box(field: &Entity<TextField>, query: &str, palette: &MandaraPalette, 
         .child(icon("search", SEARCH_ICON_PX, palette.on_surface_variant))
         .child(div().flex_1().min_w(px(0.0)).child(field.clone()))
         .when(!query.is_empty(), |el| {
-            el.child(icon_button("upd-clear", "close", CLEAR_BUTTON_PX, palette.on_surface_variant, None, move |window, cx| {
-                f.update(cx, |f, _| f.set(""));
-                window.refresh();
-            }))
+            el.child(icon_button(
+                "upd-clear",
+                "close",
+                CLEAR_BUTTON_PX,
+                palette.on_surface_variant,
+                None,
+                move |window, cx| {
+                    f.update(cx, |f, _| f.set(""));
+                    window.refresh();
+                },
+            ))
         })
         .into_any_element()
 }
 
 fn toast(ok: bool, msg: String, palette: &MandaraPalette) -> AnyElement {
-    let tint = readable(if ok { palette.success_emerald } else { palette.urgent_coral }, palette);
+    let tint = readable(
+        if ok {
+            palette.success_emerald
+        } else {
+            palette.urgent_coral
+        },
+        palette,
+    );
     div()
         .absolute()
         .left(px(PAD))
@@ -1590,7 +1707,14 @@ fn toast(ok: bool, msg: String, palette: &MandaraPalette) -> AnyElement {
                         .justify_center()
                         .child(icon(if ok { "check" } else { "alert" }, SMALL_ICON_PX, tint)),
                 )
-                .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).child(msg)),
+                .child(
+                    div()
+                        .min_w(px(0.0))
+                        .truncate()
+                        .text_size(px(text::BODY_S))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(msg),
+                ),
         )
         .into_any_element()
 }
@@ -1710,18 +1834,38 @@ impl View {
         let status = {
             let mut mb = m.borrow_mut();
             let toast_for = crate::state::config(cx).read(cx).snapshot().panels.toast();
-            if mb.status.as_ref().is_some_and(|(_, _, at)| at.elapsed() >= toast_for) {
+            if mb
+                .status
+                .as_ref()
+                .is_some_and(|(_, _, at)| at.elapsed() >= toast_for)
+            {
                 mb.status = None;
             }
             mb.status.clone()
         };
         if let Some((_, _, at)) = &status {
-            redraw_in(crate::state::config(cx).read(cx).snapshot().panels.toast().saturating_sub(at.elapsed()) + EXPIRY_MARGIN, window, cx);
+            redraw_in(
+                crate::state::config(cx)
+                    .read(cx)
+                    .snapshot()
+                    .panels
+                    .toast()
+                    .saturating_sub(at.elapsed())
+                    + EXPIRY_MARGIN,
+                window,
+                cx,
+            );
         }
 
         let (result, checking, expanded, helper, system) = {
             let mb = m.borrow();
-            (mb.result.clone(), mb.checking, mb.expanded.clone(), mb.helper, mb.system)
+            (
+                mb.result.clone(),
+                mb.checking,
+                mb.expanded.clone(),
+                mb.helper,
+                mb.system,
+            )
         };
         let reports: &[SourceReport] = result.as_ref().map_or(&[], |r| &r.sources);
         let total: usize = reports.iter().map(|r| r.packages.len()).sum();
@@ -2128,12 +2272,37 @@ fn chip(m: &Shared, palette: &MandaraPalette, window: &Window, cx: &App) -> AnyE
         mb.views.track(window);
         (mb.count, mb.checking)
     };
-    let fg = if checking { palette.on_surface.with_alpha(CHIP_CHECKING_ICON_ALPHA) } else if count > 0 { palette.primary } else { palette.on_surface };
+    let fg = if checking {
+        palette.on_surface.with_alpha(CHIP_CHECKING_ICON_ALPHA)
+    } else if count > 0 {
+        palette.primary
+    } else {
+        palette.on_surface
+    };
     let size = crate::style::bar_icon(CHIP_ICON_PX);
     // While checking, the old count stays, faded (over the bar's own colour,
     // so the badge stays one solid tone on the item's shape).
-    let fill = if checking { palette.primary.with_alpha(CHIP_CHECKING_BADGE_ALPHA).over(crate::shell::frame_color(palette)) } else { palette.primary };
-    crate::bar::badge::counted(icon("package", size, fg), size, count, crate::bar::badge::Badge { fill, ink: palette.on_primary, glow: None }, ID, palette, cx)
+    let fill = if checking {
+        palette
+            .primary
+            .with_alpha(CHIP_CHECKING_BADGE_ALPHA)
+            .over(crate::shell::frame_color(palette))
+    } else {
+        palette.primary
+    };
+    crate::bar::badge::counted(
+        icon("package", size, fg),
+        size,
+        count,
+        crate::bar::badge::Badge {
+            fill,
+            ink: palette.on_primary,
+            glow: None,
+        },
+        ID,
+        palette,
+        cx,
+    )
 }
 
 /// A blocking job on a thread, answered as a pending JSON text result.
@@ -2185,17 +2354,28 @@ pub fn register(r: &mut PluginRegistry) {
     });
     r.command(
         ID,
-        CommandSpec::new_output("updates list", tk("Pending updates by source (the last check; runs one if there is none)"), |_, cx| {
-            if let Some(r) = alive().and_then(|m| m.borrow().result.clone()) {
-                return Ok(Output::Value(super::json(&*r)));
-            }
-            if let Some(r) = load_cache() {
-                return Ok(Output::Value(super::json(r)));
-            }
-            Ok(check_now(cx))
-        }),
+        CommandSpec::new_output(
+            "updates list",
+            tk("Pending updates by source (the last check; runs one if there is none)"),
+            |_, cx| {
+                if let Some(r) = alive().and_then(|m| m.borrow().result.clone()) {
+                    return Ok(Output::Value(super::json(&*r)));
+                }
+                if let Some(r) = load_cache() {
+                    return Ok(Output::Value(super::json(r)));
+                }
+                Ok(check_now(cx))
+            },
+        ),
     );
-    r.command(ID, CommandSpec::new_output("updates check", tk("Check every package source now (read-only)"), |_, cx| Ok(check_now(cx))));
+    r.command(
+        ID,
+        CommandSpec::new_output(
+            "updates check",
+            tk("Check every package source now (read-only)"),
+            |_, cx| Ok(check_now(cx)),
+        ),
+    );
     r.command(
         ID,
         CommandSpec::new("updates sources", tk("Detected package sources, their checkers and update commands"), |_, cx| {
@@ -2276,16 +2456,33 @@ pub fn register(r: &mut PluginRegistry) {
     );
     r.command(
         ID,
-        CommandSpec::new_output("updates nixos diff", tk("What changed between two NixOS generations (packages and closure size)"), |a, _| {
-            let num = |i: usize| a.get(i).and_then(|n| n.parse::<u32>().ok()).ok_or_else(|| t("Expected a number").to_string());
-            let (from, to) = (num(0)?, num(1)?);
-            Ok(pending(move || {
-                let paths = sysupdate::nix_paths();
-                nix::closure_diff(&paths.generation_link(from), &paths.generation_link(to)).map(|d| serde_json::to_string_pretty(&d).unwrap_or_default())
-            }))
-        })
-        .arg(ArgSpec::required("from", ArgKind::Integer, tk("older generation")))
-        .arg(ArgSpec::required("to", ArgKind::Integer, tk("newer generation")))
+        CommandSpec::new_output(
+            "updates nixos diff",
+            tk("What changed between two NixOS generations (packages and closure size)"),
+            |a, _| {
+                let num = |i: usize| {
+                    a.get(i)
+                        .and_then(|n| n.parse::<u32>().ok())
+                        .ok_or_else(|| t("Expected a number").to_string())
+                };
+                let (from, to) = (num(0)?, num(1)?);
+                Ok(pending(move || {
+                    let paths = sysupdate::nix_paths();
+                    nix::closure_diff(&paths.generation_link(from), &paths.generation_link(to))
+                        .map(|d| serde_json::to_string_pretty(&d).unwrap_or_default())
+                }))
+            },
+        )
+        .arg(ArgSpec::required(
+            "from",
+            ArgKind::Integer,
+            tk("older generation"),
+        ))
+        .arg(ArgSpec::required(
+            "to",
+            ArgKind::Integer,
+            tk("newer generation"),
+        ))
         .example("updates nixos diff 41 44"),
     );
     r.command(
@@ -2309,9 +2506,16 @@ pub fn register(r: &mut PluginRegistry) {
     );
     r.command(
         ID,
-        CommandSpec::new_output("updates news", tk("Latest Arch Linux news headlines"), |_, _| {
-            Ok(pending(|| updates::fetch_news().map(|items| serde_json::to_string_pretty(&items).unwrap_or_default())))
-        }),
+        CommandSpec::new_output(
+            "updates news",
+            tk("Latest Arch Linux news headlines"),
+            |_, _| {
+                Ok(pending(|| {
+                    updates::fetch_news()
+                        .map(|items| serde_json::to_string_pretty(&items).unwrap_or_default())
+                }))
+            },
+        ),
     );
 }
 
@@ -2625,19 +2829,35 @@ fn queue_cargo_follow_up(packages: Vec<CargoTarget>) {
 /// What `updates apply <what>` starts on `system` (`aur`: the AUR helper,
 /// on Arch). Systems Mandara doesn't update are explained here, before the
 /// helper is prepared or a password is asked for.
-fn apply_request(what: &str, system: System, flatpak: bool, aur: Option<AurHelper>) -> Result<Request, String> {
+fn apply_request(
+    what: &str,
+    system: System,
+    flatpak: bool,
+    aur: Option<AurHelper>,
+) -> Result<Request, String> {
     use mandara_services::sysupdate::plan::BackendId;
     let arch = system == System::Managed(BackendId::Pacman);
     match (what, system) {
         ("flatpak", _) => Ok(Request::Flatpak),
         ("aur", _) => match aur.filter(|_| arch) {
-            Some(helper) => Ok(Request::Aur { helper, flatpak: false }),
-            None if arch => Err(t("No AUR helper is installed (paru, yay, pikaur, Aura, trizen or Shelly)").into()),
+            Some(helper) => Ok(Request::Aur {
+                helper,
+                flatpak: false,
+            }),
+            None if arch => Err(t(
+                "No AUR helper is installed (paru, yay, pikaur, Aura, trizen or Shelly)",
+            )
+            .into()),
             None => Err(t("AUR packages are for Arch Linux").into()),
         },
         ("system" | "all", System::NixOs) => Err(t("On NixOS, use `updates nixos update`").into()),
-        ("all", System::Managed(_)) if arch && aur.is_some() => Ok(Request::SystemAur { flatpak, helper: aur.unwrap_or(AurHelper::Paru) }),
-        (_, System::Managed(_)) => Ok(Request::System { flatpak: flatpak && what != "system" }),
+        ("all", System::Managed(_)) if arch && aur.is_some() => Ok(Request::SystemAur {
+            flatpak,
+            helper: aur.unwrap_or(AurHelper::Paru),
+        }),
+        (_, System::Managed(_)) => Ok(Request::System {
+            flatpak: flatpak && what != "system",
+        }),
         (_, other) => Err(other.explanation().unwrap_or_default()),
     }
 }
@@ -2671,20 +2891,48 @@ mod tests {
         assert_eq!(tile_width(4), (PANEL_W - PAD * 2.0 - 3.0 * TILE_GAP) / 4.0);
     }
 
-
     #[test]
     fn update_all_runs_in_mandara_only_when_the_job_covers_every_source() {
         use SourceKind::*;
         use mandara_services::sysupdate::ImageTool;
-        let pacman = Some(System::Managed(mandara_services::sysupdate::plan::BackendId::Pacman));
+        let pacman = Some(System::Managed(
+            mandara_services::sysupdate::plan::BackendId::Pacman,
+        ));
         let paru = Some(AurHelper::Paru);
-        assert_eq!(all_action(&[Pacman, Flatpak], &[], paru, pacman, true), UpdateAction::Job(Request::System { flatpak: true }));
+        assert_eq!(
+            all_action(&[Pacman, Flatpak], &[], paru, pacman, true),
+            UpdateAction::Job(Request::System { flatpak: true })
+        );
         // pacman as root, then the AUR helper as you, then Flatpak: one job.
-        assert_eq!(all_action(&[Pacman, Aur, Flatpak], &[], paru, pacman, true), UpdateAction::Job(Request::SystemAur { flatpak: true, helper: AurHelper::Paru }));
-        assert_eq!(all_action(&[Pacman, Aur], &[], Some(AurHelper::Shelly), pacman, true), UpdateAction::Job(Request::SystemAur { flatpak: false, helper: AurHelper::Shelly }));
+        assert_eq!(
+            all_action(&[Pacman, Aur, Flatpak], &[], paru, pacman, true),
+            UpdateAction::Job(Request::SystemAur {
+                flatpak: true,
+                helper: AurHelper::Paru
+            })
+        );
+        assert_eq!(
+            all_action(&[Pacman, Aur], &[], Some(AurHelper::Shelly), pacman, true),
+            UpdateAction::Job(Request::SystemAur {
+                flatpak: false,
+                helper: AurHelper::Shelly
+            })
+        );
         // Only the AUR pending: no root step, one password.
-        assert_eq!(all_action(&[Aur], &[], paru, pacman, true), UpdateAction::Job(Request::Aur { helper: AurHelper::Paru, flatpak: false }));
-        assert_eq!(all_action(&[Aur, Flatpak], &[], Some(AurHelper::Yay), pacman, true), UpdateAction::Job(Request::Aur { helper: AurHelper::Yay, flatpak: true }));
+        assert_eq!(
+            all_action(&[Aur], &[], paru, pacman, true),
+            UpdateAction::Job(Request::Aur {
+                helper: AurHelper::Paru,
+                flatpak: false
+            })
+        );
+        assert_eq!(
+            all_action(&[Aur, Flatpak], &[], Some(AurHelper::Yay), pacman, true),
+            UpdateAction::Job(Request::Aur {
+                helper: AurHelper::Yay,
+                flatpak: true
+            })
+        );
         // Without an installed helper, nothing can update the AUR in Mandara.
         let both = [Pacman, Aur];
         assert!(matches!(all_action(&both, &[], None, pacman, true), UpdateAction::Blocked(_)));
@@ -2707,7 +2955,16 @@ mod tests {
         assert_eq!(source_action(SourceKind::Aur, "paru -Sua", pacman, true, None), UpdateAction::Blocked(String::new()));
         assert!(job_covers(SourceKind::Aur, pacman, Some(AurHelper::Yay)));
         assert!(!job_covers(SourceKind::Aur, pacman, None));
-        assert!(!job_covers(SourceKind::Aur, Some(System::Managed(mandara_services::sysupdate::plan::BackendId::Apt)), Some(AurHelper::Paru)), "the AUR only on Arch");
+        assert!(
+            !job_covers(
+                SourceKind::Aur,
+                Some(System::Managed(
+                    mandara_services::sysupdate::plan::BackendId::Apt
+                )),
+                Some(AurHelper::Paru)
+            ),
+            "the AUR only on Arch"
+        );
     }
 
     #[test]
@@ -2720,26 +2977,71 @@ mod tests {
         let pending = [SourceKind::Apt, SourceKind::Dnf];
         assert!(matches!(all_action(&pending, &[], None, debian, true), UpdateAction::Blocked(_)));
         let suse = Some(System::Managed(BackendId::ZypperDup));
-        assert_eq!(source_action(SourceKind::Zypper, "sudo zypper dup", suse, true, None), UpdateAction::Job(Request::System { flatpak: false }));
+        assert_eq!(
+            source_action(SourceKind::Zypper, "sudo zypper dup", suse, true, None),
+            UpdateAction::Job(Request::System { flatpak: false })
+        );
     }
 
     #[test]
     fn apply_asks_for_no_password_on_systems_mandara_doesnt_update() {
         use mandara_services::sysupdate::ImageTool;
         let pacman = System::Managed(mandara_services::sysupdate::plan::BackendId::Pacman);
-        assert_eq!(apply_request("system", pacman, true, None), Ok(Request::System { flatpak: false }));
-        assert_eq!(apply_request("all", pacman, true, None), Ok(Request::System { flatpak: true }));
-        assert_eq!(apply_request("all", pacman, false, None), Ok(Request::System { flatpak: false }));
-        assert_eq!(apply_request("all", pacman, true, Some(AurHelper::Yay)), Ok(Request::SystemAur { flatpak: true, helper: AurHelper::Yay }));
-        assert_eq!(apply_request("system", pacman, true, Some(AurHelper::Yay)), Ok(Request::System { flatpak: false }), "system means the repositories only");
-        assert_eq!(apply_request("aur", pacman, true, Some(AurHelper::Paru)), Ok(Request::Aur { helper: AurHelper::Paru, flatpak: false }));
-        assert!(apply_request("aur", pacman, true, None).is_err(), "no helper installed");
-        for other in [System::ImageBased(ImageTool::RpmOstree), System::Unsupported] {
+        assert_eq!(
+            apply_request("system", pacman, true, None),
+            Ok(Request::System { flatpak: false })
+        );
+        assert_eq!(
+            apply_request("all", pacman, true, None),
+            Ok(Request::System { flatpak: true })
+        );
+        assert_eq!(
+            apply_request("all", pacman, false, None),
+            Ok(Request::System { flatpak: false })
+        );
+        assert_eq!(
+            apply_request("all", pacman, true, Some(AurHelper::Yay)),
+            Ok(Request::SystemAur {
+                flatpak: true,
+                helper: AurHelper::Yay
+            })
+        );
+        assert_eq!(
+            apply_request("system", pacman, true, Some(AurHelper::Yay)),
+            Ok(Request::System { flatpak: false }),
+            "system means the repositories only"
+        );
+        assert_eq!(
+            apply_request("aur", pacman, true, Some(AurHelper::Paru)),
+            Ok(Request::Aur {
+                helper: AurHelper::Paru,
+                flatpak: false
+            })
+        );
+        assert!(
+            apply_request("aur", pacman, true, None).is_err(),
+            "no helper installed"
+        );
+        for other in [
+            System::ImageBased(ImageTool::RpmOstree),
+            System::Unsupported,
+        ] {
             for what in ["system", "all"] {
-                assert_eq!(apply_request(what, other, true, None), Err(other.explanation().unwrap()), "{what} on {other:?}");
+                assert_eq!(
+                    apply_request(what, other, true, None),
+                    Err(other.explanation().unwrap()),
+                    "{what} on {other:?}"
+                );
             }
-            assert_eq!(apply_request("flatpak", other, true, None), Ok(Request::Flatpak), "Flatpak needs no root");
-            assert!(apply_request("aur", other, true, Some(AurHelper::Paru)).is_err(), "the AUR is Arch's");
+            assert_eq!(
+                apply_request("flatpak", other, true, None),
+                Ok(Request::Flatpak),
+                "Flatpak needs no root"
+            );
+            assert!(
+                apply_request("aur", other, true, Some(AurHelper::Paru)).is_err(),
+                "the AUR is Arch's"
+            );
         }
         assert!(apply_request("system", System::NixOs, true, None).is_err());
     }
@@ -2747,7 +3049,16 @@ mod tests {
     fn report(kind: SourceKind, names: &[&str]) -> SourceReport {
         SourceReport {
             kind,
-            packages: names.iter().map(|n| Package { name: (*n).into(), old: "1.0".into(), new: "1.1".into(), repo: Some("extra".into()), cargo: None }).collect(),
+            packages: names
+                .iter()
+                .map(|n| Package {
+                    name: (*n).into(),
+                    old: "1.0".into(),
+                    new: "1.1".into(),
+                    repo: Some("extra".into()),
+                    cargo: None,
+                })
+                .collect(),
             error: None,
             hint: None,
             command: String::new(),
@@ -2765,7 +3076,13 @@ mod tests {
 
     #[test]
     fn first_group_with_packages_opens() {
-        let result = CheckResult { sources: vec![report(SourceKind::Pacman, &[]), report(SourceKind::Flatpak, &["org.gnome.Platform"])], checked_at: 0 };
+        let result = CheckResult {
+            sources: vec![
+                report(SourceKind::Pacman, &[]),
+                report(SourceKind::Flatpak, &["org.gnome.Platform"]),
+            ],
+            checked_at: 0,
+        };
         assert_eq!(first_open(Some(&result)), Some(SourceKind::Flatpak));
         assert_eq!(first_open(None), None);
     }
@@ -2792,7 +3109,10 @@ mod tests {
 
     #[test]
     fn cache_round_trips() {
-        let r = CheckResult { sources: vec![report(SourceKind::Aur, &["paru"])], checked_at: 42 };
+        let r = CheckResult {
+            sources: vec![report(SourceKind::Aur, &["paru"])],
+            checked_at: 42,
+        };
         let bytes = serde_json::to_vec(&r).unwrap();
         let back: CheckResult = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(back, r);
