@@ -260,8 +260,13 @@ fn load_mono_sprite(instance_id: u32) -> MonochromeSprite {
     );
 }
 
+// Mandara patch 16: one cut of a polychrome sprite.
+fn read_clip_plane(cursor: ptr<function, InstanceCursor>) -> ClipPlane {
+    return ClipPlane(read_vec2_f32(cursor), read_f32(cursor), read_f32(cursor));
+}
+
 fn load_poly_sprite(instance_id: u32) -> PolychromeSprite {
-    var cursor = instance_cursor(instance_id * 28u);
+    var cursor = instance_cursor(instance_id * 42u);
     return PolychromeSprite(
         read_word(&cursor),
         read_word(&cursor),
@@ -271,5 +276,8 @@ fn load_poly_sprite(instance_id: u32) -> PolychromeSprite {
         read_bounds(&cursor),
         read_content_mask(&cursor),
         read_corners(&cursor),
+        read_transformation(&cursor),
+        read_clip_plane(&cursor),
+        read_clip_plane(&cursor),
     );
 }

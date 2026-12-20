@@ -451,6 +451,33 @@ over and over. It no longer touches them; `release_transitions` clears them
 where they really go stale: a replaced surface, a GPU error that clears the
 atlas, and the idle release.
 
+## 22. Turned and cut image sprites (`shaders.wgsl`, `shaders_webgl.wgsl`, `wgpu_renderer.rs`)
+
+The GPU half of `vendor/gpui`'s patch 16. `PolychromeSprite` gained
+`transformation: TransformationMatrix` and `clip_planes: [ClipPlane; 2]`, so
+its record grew from 112 to 168 bytes (42 words), but the shader still
+declared the old struct: every polychrome sprite after the first was read at
+the wrong stride (the storage array's element size comes from the shader),
+and turned or cut images were drawn upright and whole. The wallpaper
+picker's Rays and Arc layouts paint each picture turned and cut into its
+wedge, so their cards came out as overlapping full rectangles with wrong or
+missing pictures, and other image sprites in the same frame read their
+neighbours' data too.
+
+`shaders.wgsl` now declares the transformation and both planes, draws a
+turned image whole and clips it to its content mask per fragment (a turned
+quad can't be cut to a rectangle by moving its corners), keeps the
+texture-coordinate clamp for the one-pixel margin past a turned image's
+edge, measures rounded corners in the image's own frame and applies the two
+half-plane cuts in the fragment stage. The WebGL transport
+(`shaders_webgl.wgsl`) reads the same fields, 42 words per record. An
+upright, uncut image takes the existing vertex-stage clip path unchanged.
+
+The headless `poly_sprites_are_cut_and_turned` test draws a wedge cut along
+two lines and a turned rounded bar: the wedge keeps only the pixels between
+its cuts, the bar is drawn turned with its rounded corners in its own frame,
+and a 45° square's edge fades across the pixel it crosses.
+
 ## Tests
 
 - New `paths_render_through_bounding_box_textures` (headless renderer): a solid
