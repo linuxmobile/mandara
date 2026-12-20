@@ -36,11 +36,32 @@ pub trait CompositorBackend: Send + Sync {
     fn dispatch_raw(&self, cmd: &str, args: &[&str]) -> Result<()>;
     fn reload_config(&self) -> Result<()>;
 
+    /// Lets the user pick a window with the pointer and returns its id.
+    /// Backends without a picker answer `None`.
+    fn pick_window(&self) -> Result<Option<u64>> {
+        Ok(None)
+    }
+
     /// Switches to the next keyboard layout. MangoWM's dispatcher by
     /// default; Niri, Hyprland and Umbriel override it with their own
     /// requests.
     fn switch_keyboard_layout(&self) -> Result<()> {
         self.dispatch_raw("switch_keyboard_layout", &[])
+    }
+
+    /// Whether the compositor captures windows itself
+    /// ([`CompositorBackend::capture_window`]): for compositors that report
+    /// no window positions to crop by (Niri, for tiled windows). Makes no
+    /// request, so it can be asked on the UI thread.
+    fn captures_windows(&self) -> bool {
+        false
+    }
+
+    /// Captures window `id` (the focused one when `None`) with the
+    /// compositor's own screenshot, as a PNG at the absolute `path`, and
+    /// returns where it was written.
+    fn capture_window(&self, _id: Option<u64>, _show_pointer: bool, _path: &std::path::Path) -> Result<std::path::PathBuf> {
+        anyhow::bail!("this compositor doesn't capture windows itself")
     }
 
     /// Closes the compositor's own overview, or moves focus inside it.

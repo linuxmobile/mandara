@@ -23,6 +23,8 @@ rav1e = { workspace = true, optional = true }
 image.workspace = true
 libc.workspace = true
 tracing.workspace = true
+# The conversion cache's folder, when a caller has no path of its own.
+dirs.workspace = true
 
 [dev-dependencies]
 # Synthetic test clips are encoded in pure Rust and muxed by the sink above.

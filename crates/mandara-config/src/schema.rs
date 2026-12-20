@@ -967,6 +967,11 @@ pub struct PluginsConfig {
     /// shell checks every request against this table when it arrives.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub grants: BTreeMap<String, PluginGrant>,
+    /// The latest switch-off mark of each plugin ever switched off (see
+    /// [`crate::plugin_switches`]): only grows, so a reader that saw an
+    /// earlier mark still sees a later switch-off.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub switch_offs: BTreeMap<String, u64>,
 }
 
 /// The person's grants for one third-party plugin.
@@ -1043,6 +1048,7 @@ impl Default for PluginsConfig {
             removed_places: BTreeMap::new(),
             settings: BTreeMap::new(),
             grants: BTreeMap::new(),
+            switch_offs: BTreeMap::new(),
         }
     }
 }
@@ -1085,6 +1091,11 @@ impl PluginsConfig {
     /// Whether `id` was removed (see [`PluginsConfig::removed`]).
     pub fn is_removed(&self, id: &str) -> bool {
         self.removed.iter().any(|r| r == id)
+    }
+
+    /// `id`'s latest switch-off mark (0: never switched off).
+    pub fn switch_offs(&self, id: &str) -> u64 {
+        self.switch_offs.get(id).copied().unwrap_or(0)
     }
 
     /// Reads a typed setting for `plugin`, falling back to `default`.

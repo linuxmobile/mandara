@@ -153,6 +153,7 @@ pub fn keep_plugin_authority(next: &mut ShellConfig, current: &ShellConfig) {
     next.plugins.grants = current.plugins.grants.clone();
     next.plugins.enabled = current.plugins.enabled.clone();
     next.plugins.disabled = current.plugins.disabled.clone();
+    next.plugins.switch_offs = current.plugins.switch_offs.clone();
 }
 
 /// `cfg` with `profile` applied. Plugin permissions and which plugins are

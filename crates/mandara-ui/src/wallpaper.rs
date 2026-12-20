@@ -57,7 +57,7 @@ const POSTER_QUALITY: u8 = 95;
 /// Whether `path` is a wallpaper the library lists: an image, or an AV1
 /// video clip (`.webm`, `.mkv`, `.ivf`).
 pub fn is_wallpaper(path: &Path) -> bool {
-    path.extension().and_then(|x| x.to_str()).is_some_and(|x| EXTENSIONS.contains(&x.to_ascii_lowercase().as_str())) || mandara_media::is_video(path)
+    path.extension().and_then(|x| x.to_str()).is_some_and(|x| EXTENSIONS.contains(&x.to_ascii_lowercase().as_str())) || mandara_media::is_native_video(path)
 }
 
 /// Whether `path` is a video wallpaper (by extension).

@@ -296,6 +296,7 @@ fn export_at(
         &cache,
         &locations.config,
         &mut ledger,
+        &|| cancel.load(Ordering::Acquire),
     );
     if targets.gtk {
         use mandara_theme::templates::{gtk, gtk_flatpak_directories, install_gtk_stylesheet};
@@ -319,6 +320,7 @@ fn export_at(
         &locations.config,
         &locations.data,
         &mut ledger,
+        &|| cancel.load(Ordering::Acquire),
     ));
     ledger.store(&ledger_path)?;
     // Built-in KDE / Qt switches write the scheme files above; apply them so

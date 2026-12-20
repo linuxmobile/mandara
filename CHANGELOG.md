@@ -689,6 +689,10 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Improved
 
+- **Updated to upstream Mandara 0.61.0**, keeping this fork's own
+  designs, plugin set and configuration: the compositor, theme, media and
+  translation improvements of the release are in, and the skwir file
+  manager and the companion binaries are not.
 - **Studio's Desktop → Widgets page opens without the hitch.** The widget
   previews and gallery pictures are now painted in the background instead of
   all at once while the page opens, so the page appears straight away and

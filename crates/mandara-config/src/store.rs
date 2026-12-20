@@ -316,6 +316,7 @@ impl ConfigStore {
         if crate::plugin_grants::changed(&self.current.plugins, &merged.plugins) {
             crate::plugin_grants::reconcile(&self.current.plugins, &mut Arc::make_mut(&mut merged).plugins);
         }
+        crate::plugin_switches::keep_greater(&disk.plugins, &mut merged);
         Ok(merged)
     }
 
@@ -325,6 +326,7 @@ impl ConfigStore {
         let mut next = (*self.current).clone();
         f(&mut next);
         crate::plugin_grants::reconcile(&self.current.plugins, &mut next.plugins);
+        crate::plugin_switches::reconcile(&self.current.plugins, &mut next.plugins);
         if next == *self.current {
             return false;
         }
@@ -433,6 +435,7 @@ impl ConfigStore {
         if crate::plugin_grants::changed(&self.current.plugins, &next.plugins) {
             crate::plugin_grants::reconcile(&self.current.plugins, &mut Arc::make_mut(&mut next).plugins);
         }
+        crate::plugin_switches::keep_greater(&cfg.plugins, &mut next);
         // A previous rename may have published these edits before its sync failed.
         if self.dirty && next == cfg { confirm_saved(&self.path)?; }
         self.load_error = None;
