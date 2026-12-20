@@ -9600,6 +9600,7 @@ dependencies = [
  "roxmltree 0.21.2",
  "rustix",
  "rustybuzz",
+ "ruzstd",
  "serde",
  "serde_json",
  "serde_yaml_ng",
@@ -9607,9 +9608,12 @@ dependencies = [
  "tar",
  "tempfile",
  "toml 1.2.0+spec-1.1.0",
+ "toml_edit 0.25.18+spec-1.1.0",
+ "ureq",
  "wayland-client",
  "wayland-protocols-wlr",
  "zbus",
+ "zstd",
 ]
 
 [[package]]

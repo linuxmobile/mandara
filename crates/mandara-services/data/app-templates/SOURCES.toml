@@ -1,0 +1,37 @@
+# The app templates built into Mandara (Studio → Templates), written by
+# `cargo xtask templates sync` with bundle.bin. Don't edit it by hand: sync again.
+# Refresh it with `cargo xtask templates sync` when upstream moves.
+format = 1
+
+[[catalog]]
+id = "community"
+repository = "https://github.com/noctalia-dev/community-templates"
+path = ""
+commit = "a86865816f37812fd2838dea73a7b859d2b34832"
+folders = 129
+files = 491
+bytes = 1644400
+packed = 350440
+notice = "Each template is the work of its authors in the repository above, bundled unchanged except that screenshots and preview images no template uses are left out. The repository has no licence file of its own; each folder's README.md credits and documents its template."
+
+[[catalog]]
+id = "official"
+repository = "https://github.com/noctalia-dev/noctalia"
+path = "assets/templates"
+commit = "b6a727bcd7397487c30e06906abc685f99f11b38"
+folders = 20
+files = 63
+bytes = 128709
+packed = 28555
+notice = "MIT licence, copyright the repository's authors: see LICENSE-official (bundled with the templates as well)."
+
+[[catalog]]
+id = "assets"
+repository = "https://github.com/noctalia-dev/noctalia"
+path = "assets/firefox_theme/css"
+commit = "b6a727bcd7397487c30e06906abc685f99f11b38"
+folders = 1
+files = 3
+bytes = 8839
+packed = 2510
+notice = "MIT licence, copyright the repository's authors: see LICENSE-official. Installed with the Firefox template, with its LICENSE."

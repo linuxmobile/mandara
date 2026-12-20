@@ -11,6 +11,13 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### New
 
+- **App templates come with Mandara.** The community and official app
+  templates in Studio → Templates now ship inside Mandara, compressed, so
+  the catalog opens instantly, works offline and never contacts another
+  server. Templates you already enabled keep working as installed (the
+  first update from the built-in catalog asks for a fresh review), catalogs
+  you added yourself keep downloading as before, and your config keeps the
+  built-in catalogs in the form older versions read.
 - **Rays and Arc join the wallpaper picker**, and MP4, MOV and other
   video wallpapers now play after a one-time conversion to AV1. The new
   Equalizer brings ten bands, presets, a preset per output and automatic
