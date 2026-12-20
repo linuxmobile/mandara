@@ -148,6 +148,10 @@ pub struct NotificationsConfig {
     pub dnd_allow_critical: bool,
     /// Do not disturb while the screen is being shared or recorded.
     pub dnd_screen_share: bool,
+    /// Watch the screen for do not disturb: sharing counts only with this
+    /// on too (off by default; older saves carry [`Self::dnd_screen_share`]).
+    #[serde(default)]
+    pub dnd_watch_screen_share: bool,
     /// Do not disturb while the focused window is fullscreen.
     pub dnd_fullscreen: bool,
     /// Do not disturb every day between `quiet_from` and `quiet_to`.
@@ -192,6 +196,7 @@ impl Default for NotificationsConfig {
             keep_dismissed: false,
             dnd_allow_critical: true,
             dnd_screen_share: true,
+            dnd_watch_screen_share: false,
             dnd_fullscreen: false,
             quiet_hours: false,
             quiet_from: defaults::QUIET_FROM.into(),

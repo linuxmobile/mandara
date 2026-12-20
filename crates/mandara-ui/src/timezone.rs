@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::state::config;
 
 /// Owner id of the time commands.
-const OWNER: &str = "core";
+const OWNER: &str = crate::plugins::date_time::ID;
 /// Pending-reply channel size.
 const REPLY_QUEUE: usize = 1;
 

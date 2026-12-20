@@ -20,6 +20,8 @@ pub mod desktop_menu;
 pub mod desktop_widgets;
 pub mod dock;
 pub mod doctor;
+#[expect(dead_code, reason = "the greeter reads a damaged config through salvage; the store repair path that uses the rest is not merged")]
+pub mod salvage;
 pub mod equalizer;
 pub mod floating;
 pub mod grain;

@@ -39,6 +39,7 @@ pub mod ddc;
 pub mod desktop_feeds;
 pub mod desktop_notify;
 pub mod drives;
+pub mod radio;
 pub mod video_convert;
 pub mod equalizer;
 pub mod editor;

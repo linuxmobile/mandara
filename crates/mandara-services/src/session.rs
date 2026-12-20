@@ -101,7 +101,7 @@ impl SessionAction {
         // active VT switched back to text shows a login prompt and kernel
         // messages until the machine powers off. No-op on non-VT terminals.
         if matches!(self, SessionAction::Reboot | SessionAction::Shutdown) {
-            crate::vt::prepare();
+            crate::vt::prepare(crate::vt::Rgb::BLACK);
         }
         let err = |e: zbus::Error| tf("{action} failed ({call}): {error}", &[("action", &self.label()), ("call", &self.describe()), ("error", &e)]);
         if self == SessionAction::Logout {

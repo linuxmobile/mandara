@@ -17,7 +17,7 @@ Switching a plugin off clears its snapshots, and a late refresh cannot bring the
 </tr>
 </table>
 
-The 78 first-party plugins (48 of them ship switched off, marked _opt-in_):
+The 88 first-party plugins (49 of them ship switched off, marked _opt-in_):
 
 | Plugin                        | What it does                                                                                                                                                                                                                                                                                                                                                                       |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -45,6 +45,16 @@ The 78 first-party plugins (48 of them ship switched off, marked _opt-in_):
 | **Bluetooth**                 | Bluetooth devices as a poster: the first connected device as a giant word with its battery, a primary strip spotlighting it, and separated pill rows to connect, with the battery ring on every connected device                                                                                                                                                                                                                                                                                                                                                                  |
 | **Audio**                     | Output/input selection, volume and microphone as a poster: one output hero with the device, its level and its slider (the live spectrum inside it only while something plays), a compact microphone card, device rows to switch, and per-app cards only while apps are playing                                                                                                                                                                                                                      |
 | **Equalizer**                 | A ten-band equalizer for everything you hear, run by PipeWire: built-in and your own presets, a preset per output, a response curve and automatic clipping protection _(opt-in)_                                                                                                                                                                                                                                                                    |
+| **Performance** | Studio → Performance: the shell's live CPU, memory and video memory, Studio's own usage, and frame-time and memory diagnostics while the page is open. Switched off or removed (even with the page open), the page stops sampling and polling at once, drops the history it kept (all but the newest reading, which Home's Shell status keeps showing, and any still on their way, even if you switch it straight back on) and offers the plugin; Restart shell and Quit Mandara stay below the offer, `diagnostics …` keeps answering for bug reports, and Home's Shell status keeps its own sample (switched off while Home shows, Home keeps its CPU trend, but Performance switched back on graphs nothing older than the newest reading, nor one still on its way). It saves nothing, so switching it off loses nothing |
+| **Profiles & backups** | Studio → Profiles & Backups: recent changes with Undo, saved profiles, export and import, page resets and the support report, plus `profile list\|save\|apply\|delete`. Switched off or removed, `profile …` is refused, Studio keeps no history of changes and lets go of the copies it held, and the page offers the plugin. Saved profiles stay on disk, “Reset a page” stays below the offer, and `config export\|import\|reset` always work |
+| **Maintenance** | Studio → Maintenance: health checks with safe repairs, optional downloads (OCR and depth models, the Qur'an text), cache size and clearing, and backups to restore. Switched off or removed, no new check or storage scan starts (one already running finishes its remaining checks and its cache scan in the background, and Studio throws the results away), Studio drops the last results at once (even if you never reopen the page, and even if the plugin is switched off and straight back on from the terminal) and the page offers the plugin; “Back up now” and “Factory reset” stay below the offer, with the result of the last job (where a backup went, or why it failed), and downloaded models, data and backups stay on disk for the plugins that use them. A repair, download, removal or cache clean-up still running finishes its current step, then stops (a Hadith library download is handed to the Hadith plugin as it starts, and goes on in its panel): a file being written is written whole first (a download's half-done part is thrown away), and nothing after that step runs and no check runs, though a step that finished still tells the plugin using its files (a removed Qur'an download leaves the Qur'an panel too). A backup, restore or factory reset always finishes |
+| **Privacy center** | Studio → Privacy: Offline mode, what the privacy indicators watch and the apps they never report, and the privacy monitor itself (it watches only while the Privacy plugin above is on too). Switched off or removed, the microphone and camera aren't watched, nor the screen unless Presentation mode is set to follow screen sharing (it keeps watching the screen for itself, so sharing still shows its notice) or Notifications → *Watch for screen sharing* is switched on (off until you turn it on; it keeps watching the screen too, quietly, so do not disturb still starts while an app shares it; *While sharing the screen* alone starts no watch), and the page says which of them still watches and offers the plugin. Screen sharing counts only on the desktop portal's own word (and a session's own creator closing it), so other apps can't fake or end a share, and only shares that start while the watching runs are seen. Studio warns when the running shell is older than Privacy center (its switch wouldn't stop the watching there) and offers to restart it; Offline mode keeps its saved value, so switching it off never lets Mandara go back online |
+| **Date, time & location** | Studio → Date, Time & Location's clock side: the system time zone and network time (with a fix when they disagree with your location), the clock and date formats, and `time`, `time zone`, `time zones`, `time auto`. The clock is essential, so switching it off or removing it changes nothing you see: the formats and time zone keep applying and the clock still redraws when the system time changes. The system clock card is released the moment it goes off, the format rows wait behind the plugin's offer and the time commands are refused; the 24-hour clock, week start, location, weather and calendar events stay on the page, and the bar clock's *Show seconds* (also on the Bar page) and *Date in the bar* stay with the Clock plugin. The format rows waiting are *Leading zero*, the bar and lock screen time and date formats, *Date language*, *Week numbers*, *Weekend*, *Hijri dates* and *Eastern Arabic numerals*. The Clock plugin's settings list the bar clock's and its calendar's among them (all but the lock screen formats) while Date, time & location is on. Switched off or removed, its own settings offer it back instead of an empty list. Its details list its access: the system time zone and network time through systemd-timedated (each change asks for your password) and, while Weather is on, a time zone lookup for your location at open-meteo.com |
+| **Typography** | Studio → Typography: interface, display, Arabic and monospace fonts, size and weight, and System font sync. Fonts are essential, so switching it off or removing it changes nothing you see: the shell keeps drawing with the fonts already chosen and the page shows them under the plugin's offer. Automatic font sync pushes nothing more, and a sync already waiting or under way stops before its next group of targets (Fontconfig with browsers and Flatpak apps, then GTK, Qt and KDE): a group it has started finishes, every Flatpak app's drop-in included, and what it already wrote stays; a restore of fonts it set, for sync switched off or a target deselected, runs to its end once it has started and otherwise waits for the next one; `mandara msg fonts sync` still syncs on demand). The settings wait behind the offer, but the page still offers to authorize a Fontconfig folder owned by root, which `fonts sync` sends you there for. If that folder holds a drop-in at Mandara's file name that Mandara didn't write, the page keeps it and asks you to move or rename it instead of offering to authorize |
+| **Motion** | Studio → Motion: animation presets with a live preview, choreography and per-surface speeds, plus `motion presets` / `motion preset`. Motion is essential, so switching it off or removing it changes nothing you see: every spring and speed already chosen keeps applying. The presets, their preview and the tuning rows wait behind the plugin's offer and the preset commands are refused; Follow system preference, Motion intensity, Reduce motion, the dock's animations and the window animation style and speed always stay reachable |
+| **Radio** | Internet radio: curated stations by genre, your own stations and favourites, with live now-playing *(opt-in)* |
+| **Window switcher** | Alt+Tab between your windows with live previews, optionally grouped by workspace (`switcher open --grouped` opens that view on its own), and Studio → Window Switcher. Switched off or removed, an open switcher closes, its kept previews are dropped and `switcher …` is refused, so Alt+Tab opens nothing; your Alt+Tab binding and switcher settings stay as they are, and `window …` commands keep working. Screen time shares the page and is unaffected |
+| **Keyboard shortcuts** | Studio → Keyboard Shortcuts: Mandara's own shortcuts (press the keys to set one; chords your compositor already uses are flagged) and the Compositor tab that edits your compositor's native shortcuts with a backup and undo. Not the cheatsheet above. Shortcuts must keep working, so switching it off or removing it never touches a binding: Mandara's stay in its compositor drop-in and your compositor's stay in its config (River's live mappings stay applied; its `init` is never changed). Only the editing stops: the page offers the plugin and the shortcut scan, conflict lists and any unsaved edit are released at once (the undo of a saved edit is kept). A **Save** or **Undo** in the Compositor tab still waiting to write when it goes off, from Studio or the terminal (even off and straight back on), stops and writes nothing of its own; one already writing is published completely or rolled back and keeps its undo. If a file can't be put back, the transaction record is kept and the next save or undo puts it back first, even one the switch-off stops, and the error (with the backup) still reaches you as a notification. A save that applied but couldn't remove that record reports the error and offers no undo |
 | **Quick settings**            | Poster toggle card for the sidebar: the Wi-Fi network in its header, filled tiles with a check when on, and brightness as one bright strip; plus an optional brightness chip for the bar                                                                                                                                                                |
 | **Brightness**                | Screen brightness as a poster: the first display on a light hero that brightens with its level, its name and level stated once with its slider inside, and a compact slider card per remaining display (this panel's backlight and every external monitor over DDC/CI); scroll the bar icon to dim everything, and the brightness keys, the OSD and this panel always agree                                                                         |
 | **Screenshot**                | Region, window and screen capture, and screen recording (GPU Screen Recorder, wf-recorder or the built-in AV1 encoder) with pause, sound and recent recordings                                                                                                                                                                                                                     |
@@ -414,6 +424,59 @@ a built-in preset's name, and an import whose name you already use gets a
 number added. Settings live in `[plugins.settings.equalizer]`
 ([configuration](configuration.md)). Commands: `mandara msg equalizer …`
 ([commands](commands.md)).
+
+## Radio
+
+The **Radio** plugin (opt-in) plays internet radio in pure Rust: MP3, AAC
+and Ogg Vorbis streams, `.pls` and `.m3u` playlists and redirects, with the
+song title the station sends (ICY metadata). It plays to your sound server
+as "Mandara Radio" and offers itself to media keys, the media panel and
+other apps' controls (MPRIS), so the media island and the lock screen show
+what plays.
+
+- **Stations.** It ships about seventy stations on thirteen shelves (News,
+  Talk, Pop, Rock, Jazz, Classical, Electronic, Lo-fi & chill, Ambient,
+  World, Arabic, Qur'an recitation and Kids). Every one is a public, free
+  stream, and each was checked to connect and play on the date in the
+  source (`mandara-services/src/radio/station.rs`). Search them by name,
+  shelf, country or language, tap the heart to keep favourites (reorder
+  them with *Reorder*), and add your own by address in the *Add* tab:
+  Mandara listens for a moment first, so a station that wouldn't play is
+  never saved.
+- **The panel.** A large now-playing card (the station's art, a live
+  badge, the title, format, bitrate and buffer health, and a level meter),
+  previous / play / next, a favourite button, a sleep timer that fades the
+  sound out, and the volume slider in your chosen slider design.
+- **The bar** shows the station's art, a live dot and the title, which
+  scrolls only when it doesn't fit and stays still with reduced motion.
+  Right-click it to play or pause.
+- **The sidebar card** is a compact player: the station's art, what plays
+  with a live dot, a favourite heart, previous / play / next through your
+  favourites and the volume in your slider design. Put it on any sidebar tab
+  in Studio → Bars → Sidebars → **Tabs** (or
+  `mandara msg sidebar tab …`).
+- **The directory** (off until you switch it on) searches
+  [radio-browser.info](https://www.radio-browser.info) from the *Stations*
+  tab. Nothing is sent until you press its search button; results are kept
+  for ten minutes, then forgotten.
+- **When it drops.** A stream that drops reconnects on its own, waiting a
+  little longer each time, up to the number of tries you set; a wrong
+  address or an unsupported stream says why instead of retrying.
+- **Resources.** Nothing runs until you press play. While a station plays,
+  two threads stream and decode it through a buffer of a few seconds
+  (sized from the station's bitrate, so it never grows); pausing or
+  stopping ends them and frees the buffer. HLS (`.m3u8`) and Opus streams
+  aren't supported yet.
+
+Its settings (Studio → Plugins → Radio) cover the usual station and
+resuming at login, volume per station, reconnecting and the buffer, the
+sleep timer's length, notifications when the song changes, media keys, the
+bar item's style, the scrolling title's speed and width, the station art's
+colours, the level meter and stream details, which shelves appear, and the
+directory. Your favourites and stations live in
+`~/.local/state/mandara/radio.toml`. Commands: `mandara msg radio …`
+([commands](commands.md)).
+
 
 ## The plugin system
 

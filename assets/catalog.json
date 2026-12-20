@@ -54,7 +54,12 @@
     "motif": "globe",
     "angle": -1,
     "panel": "docs/screenshots/language.png",
-    "crop": [2, 2, 628, 1414],
+    "crop": [
+      2,
+      2,
+      628,
+      1414
+    ],
     "radius": 39
   },
   {
@@ -64,7 +69,12 @@
     "motif": "waves",
     "angle": 2,
     "panel": "docs/screenshots/media.png",
-    "crop": [2, 2, 646, 790],
+    "crop": [
+      2,
+      2,
+      646,
+      790
+    ],
     "radius": 39
   },
   {
@@ -111,7 +121,12 @@
     "motif": "sound",
     "angle": -2,
     "panel": "docs/screenshots/audio.png",
-    "crop": [2, 2, 586, 733],
+    "crop": [
+      2,
+      2,
+      586,
+      733
+    ],
     "radius": 39
   },
   {
@@ -160,7 +175,12 @@
     "motif": "bell",
     "angle": 1,
     "panel": "docs/screenshots/notifications.png",
-    "crop": [2, 2, 622, 673],
+    "crop": [
+      2,
+      2,
+      622,
+      673
+    ],
     "radius": 39
   },
   {
@@ -186,7 +206,12 @@
     "motif": "focus",
     "angle": -2,
     "panel": "docs/screenshots/pomodoro.png",
-    "crop": [2, 2, 466, 517],
+    "crop": [
+      2,
+      2,
+      466,
+      517
+    ],
     "radius": 39
   },
   {
@@ -196,7 +221,12 @@
     "motif": "sun",
     "angle": 2,
     "panel": "docs/screenshots/weather.png",
-    "crop": [2, 2, 646, 885],
+    "crop": [
+      2,
+      2,
+      646,
+      885
+    ],
     "radius": 39
   },
   {
@@ -229,7 +259,12 @@
     "motif": "waves",
     "angle": 1,
     "panel": "docs/screenshots/soundscapes.png",
-    "crop": [2, 2, 622, 910],
+    "crop": [
+      2,
+      2,
+      622,
+      910
+    ],
     "radius": 39
   },
   {
@@ -239,7 +274,12 @@
     "motif": "globe",
     "angle": 2,
     "panel": "docs/screenshots/world-clock.png",
-    "crop": [2, 2, 622, 850],
+    "crop": [
+      2,
+      2,
+      622,
+      850
+    ],
     "radius": 39
   },
   {
@@ -314,7 +354,12 @@
     "motif": "shelf",
     "angle": -2,
     "panel": "docs/screenshots/dock.png",
-    "crop": [0, 0, 763, 96],
+    "crop": [
+      0,
+      0,
+      763,
+      96
+    ],
     "radius": 1
   },
   {
@@ -635,6 +680,86 @@
     "palette": "twilight",
     "motif": "bars",
     "angle": -5,
+    "panel": null
+  },
+  {
+    "id": "radio",
+    "name": "Radio",
+    "palette": "twilight",
+    "motif": "signal",
+    "angle": -4,
+    "panel": null
+  },
+  {
+    "id": "privacy-center",
+    "name": "Privacy center",
+    "palette": "obsidian",
+    "motif": "circuit",
+    "angle": -4,
+    "panel": null
+  },
+  {
+    "id": "window-switcher",
+    "name": "Window switcher",
+    "palette": "twilight",
+    "motif": "frame",
+    "angle": 5,
+    "panel": null
+  },
+  {
+    "id": "profiles",
+    "name": "Profiles & backups",
+    "palette": "corniche",
+    "motif": "paper",
+    "angle": -3,
+    "panel": null
+  },
+  {
+    "id": "performance",
+    "name": "Performance",
+    "palette": "obsidian",
+    "motif": "radar",
+    "angle": 6,
+    "panel": null
+  },
+  {
+    "id": "maintenance",
+    "name": "Maintenance",
+    "palette": "corniche",
+    "motif": "package",
+    "angle": -5,
+    "panel": null
+  },
+  {
+    "id": "typography",
+    "name": "Typography",
+    "palette": "twilight",
+    "motif": "paper",
+    "angle": 4,
+    "panel": null
+  },
+  {
+    "id": "motion",
+    "name": "Motion",
+    "palette": "corniche",
+    "motif": "waves",
+    "angle": -6,
+    "panel": null
+  },
+  {
+    "id": "date-time",
+    "name": "Date, time & location",
+    "palette": "twilight",
+    "motif": "timer",
+    "angle": -4,
+    "panel": null
+  },
+  {
+    "id": "shortcuts",
+    "name": "Keyboard shortcuts",
+    "palette": "obsidian",
+    "motif": "frame",
+    "angle": 5,
     "panel": null
   }
 ]

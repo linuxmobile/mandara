@@ -1606,6 +1606,460 @@
     "values": []
   },
   {
+    "path": "/plugins/settings/radio/usual",
+    "section": "Plugins",
+    "group": "Radio playback",
+    "label": "Usual station",
+    "help": "What the play button starts when no station is chosen yet",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "last",
+      "favourite"
+    ]
+  },
+  {
+    "path": "/plugins/settings/radio/resume_on_login",
+    "section": "Plugins",
+    "group": "Radio playback",
+    "label": "Resume on login",
+    "help": "Start the usual station when Mandara starts",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/radio/per_station_volume",
+    "section": "Plugins",
+    "group": "Radio playback",
+    "label": "Volume per station",
+    "help": "Each station remembers its own volume",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/radio/auto_reconnect",
+    "section": "Plugins",
+    "group": "Radio playback",
+    "label": "Reconnect when a stream drops",
+    "help": "Try again, waiting a little longer each time",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/radio/reconnect_attempts",
+    "section": "Plugins",
+    "group": "Radio playback",
+    "label": "Reconnection attempts",
+    "help": "Tries before giving up on a station that dropped",
+    "kind": "integer",
+    "minimum": 1.0,
+    "maximum": 30.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/radio/buffer_seconds",
+    "section": "Plugins",
+    "group": "Radio playback",
+    "label": "Buffer",
+    "help": "Audio held ahead of what you hear: longer rides out a shaky connection, shorter starts sooner",
+    "kind": "integer",
+    "minimum": 2.0,
+    "maximum": 10.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/radio/sleep_minutes",
+    "section": "Plugins",
+    "group": "Radio playback",
+    "label": "Sleep timer",
+    "help": "How long the panel's sleep timer runs before the radio fades out",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      15,
+      30,
+      45,
+      60,
+      90
+    ]
+  },
+  {
+    "path": "/plugins/settings/radio/media_controls",
+    "section": "Plugins",
+    "group": "Radio playback",
+    "label": "Media keys and controls",
+    "help": "Show the radio to media keys, the media panel and other apps' controls",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/radio/notify_now_playing",
+    "section": "Plugins",
+    "group": "Radio playback",
+    "label": "Now-playing notifications",
+    "help": "A quiet notification when the song changes",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/radio/bar_style",
+    "section": "Plugins",
+    "group": "Radio look",
+    "label": "In the bar",
+    "help": "What the bar item shows while a station plays",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "full",
+      "compact",
+      "icon"
+    ]
+  },
+  {
+    "path": "/plugins/settings/radio/marquee_speed",
+    "section": "Plugins",
+    "group": "Radio look",
+    "label": "Scrolling title",
+    "help": "How fast a long title scrolls in the bar (it stays still with reduced motion)",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "off",
+      "slow",
+      "normal",
+      "fast"
+    ]
+  },
+  {
+    "path": "/plugins/settings/radio/bar_width",
+    "section": "Plugins",
+    "group": "Radio look",
+    "label": "Title width",
+    "help": "Room for the title in the bar",
+    "kind": "integer",
+    "minimum": 80.0,
+    "maximum": 320.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/radio/art_style",
+    "section": "Plugins",
+    "group": "Radio look",
+    "label": "Station art",
+    "help": "Colours of the art drawn for each station",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "vivid",
+      "soft",
+      "theme"
+    ]
+  },
+  {
+    "path": "/plugins/settings/radio/show_meter",
+    "section": "Plugins",
+    "group": "Radio look",
+    "label": "Level meter",
+    "help": "Bars that move with the sound in the now-playing card",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/radio/show_details",
+    "section": "Plugins",
+    "group": "Radio look",
+    "label": "Stream details",
+    "help": "Format, bitrate and buffer health in the now-playing card",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/radio/directory",
+    "section": "Plugins",
+    "group": "Radio stations",
+    "label": "Station directory",
+    "help": "Search radio-browser.info from the panel; nothing is sent until you search",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/radio/directory_limit",
+    "section": "Plugins",
+    "group": "Radio stations",
+    "label": "Directory results",
+    "help": "Stations shown per directory search",
+    "kind": "integer",
+    "minimum": 10.0,
+    "maximum": 50.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/uptime/checks",
+    "section": "Plugins",
+    "group": "Uptime monitor",
+    "label": "Checks",
+    "help": "Comma-separated https:// or http:// addresses, or host:port for a TCP check; name one with Name=target",
+    "kind": "string",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/uptime/interval_s",
+    "section": "Plugins",
+    "group": "Uptime monitor",
+    "label": "Check every",
+    "help": "How often every check runs in the background",
+    "kind": "integer",
+    "minimum": 10.0,
+    "maximum": 3600.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/uptime/notify",
+    "section": "Plugins",
+    "group": "Uptime monitor",
+    "label": "Notify on changes",
+    "help": "Send a notification when a check goes down or comes back up",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/share/minutes",
+    "section": "Plugins",
+    "group": "Share to phone",
+    "label": "Stop sharing after",
+    "help": "The link stops working after this long",
+    "kind": "integer",
+    "minimum": 1.0,
+    "maximum": 120.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/share/once",
+    "section": "Plugins",
+    "group": "Share to phone",
+    "label": "Stop after the first download",
+    "help": "The link stops working once your phone has downloaded the item",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/progress/notify",
+    "section": "Plugins",
+    "group": "Task progress",
+    "label": "Notify when tasks finish",
+    "help": "Post a notification when a task is done or fails",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/progress/show_when_idle",
+    "section": "Plugins",
+    "group": "Task progress",
+    "label": "Show idle light in the bar",
+    "help": "When no task is running, draw a quiet dim light instead of leaving the pill empty",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/progress/light_width",
+    "section": "Plugins",
+    "group": "Task progress",
+    "label": "Light cell width",
+    "help": "Width of each cell in the bar's task light",
+    "kind": "number",
+    "minimum": 2.0,
+    "maximum": 6.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/progress/light_height",
+    "section": "Plugins",
+    "group": "Task progress",
+    "label": "Light cell height",
+    "help": "Height of each cell in the bar's task light",
+    "kind": "integer",
+    "minimum": 4.0,
+    "maximum": 16.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/progress/light_gap",
+    "section": "Plugins",
+    "group": "Task progress",
+    "label": "Light cell spacing",
+    "help": "Gap between the cells of the task light",
+    "kind": "number",
+    "minimum": 0.0,
+    "maximum": 6.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/progress/light_period",
+    "section": "Plugins",
+    "group": "Task progress",
+    "label": "Breath period",
+    "help": "Seconds for one full breath of the task light",
+    "kind": "number",
+    "minimum": 0.5,
+    "maximum": 5.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/progress/light_phase",
+    "section": "Plugins",
+    "group": "Task progress",
+    "label": "Ripple offset",
+    "help": "Phase offset between neighbouring cells; spread of the ripple",
+    "kind": "number",
+    "minimum": 0.0,
+    "maximum": 0.8,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/progress/light_min_alpha",
+    "section": "Plugins",
+    "group": "Task progress",
+    "label": "Dim brightness",
+    "help": "Dimmest brightness while the task light breathes, from 0 to 1",
+    "kind": "number",
+    "minimum": 0.0,
+    "maximum": 1.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/progress/light_max_alpha",
+    "section": "Plugins",
+    "group": "Task progress",
+    "label": "Bright brightness",
+    "help": "Brightest brightness while the task light breathes, from 0 to 1",
+    "kind": "number",
+    "minimum": 0.1,
+    "maximum": 1.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/progress/light_idle_alpha",
+    "section": "Plugins",
+    "group": "Task progress",
+    "label": "Idle brightness",
+    "help": "Brightness of the light row when nothing is running, from 0 to 1",
+    "kind": "number",
+    "minimum": 0.0,
+    "maximum": 1.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/breaks/every_min",
+    "section": "Plugins",
+    "group": "Eye breaks",
+    "label": "Break every",
+    "help": "Minutes of active work between short breaks; time away from the keyboard doesn't count",
+    "kind": "integer",
+    "minimum": 5.0,
+    "maximum": 120.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/breaks/short_s",
+    "section": "Plugins",
+    "group": "Eye breaks",
+    "label": "Short break length",
+    "help": "How long to look at something 6 metres away",
+    "kind": "integer",
+    "minimum": 10.0,
+    "maximum": 120.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/breaks/long_every_min",
+    "section": "Plugins",
+    "group": "Eye breaks",
+    "label": "Long break every",
+    "help": "Minutes of active work between longer breaks (0 = no long breaks)",
+    "kind": "integer",
+    "minimum": 0.0,
+    "maximum": 240.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/breaks/long_min",
+    "section": "Plugins",
+    "group": "Eye breaks",
+    "label": "Long break length",
+    "help": "Time to stand up, stretch and rest your eyes",
+    "kind": "integer",
+    "minimum": 1.0,
+    "maximum": 30.0,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/breaks/style",
+    "section": "Plugins",
+    "group": "Eye breaks",
+    "label": "Reminder",
+    "help": "A notification, or a soft dimmed screen with a countdown (it never takes the keyboard)",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "notification",
+      "overlay"
+    ]
+  },
+  {
+    "path": "/plugins/settings/breaks/skip_fullscreen",
+    "section": "Plugins",
+    "group": "Eye breaks",
+    "label": "Wait during fullscreen",
+    "help": "Hold reminders while a fullscreen window (a game, a video) has focus",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/plugins/settings/presentation/auto_screen_share",
+    "section": "Plugins",
+    "group": "Presentation mode",
+    "label": "Start when sharing the screen",
+    "help": "Turn on while an app shares your screen, and off again when sharing stops. Applies to shares that start after it's on and the shell is running",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
     "path": "/plugins/settings/tray/show_icons",
     "section": "Plugins",
     "group": "System tray",

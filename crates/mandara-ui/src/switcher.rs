@@ -127,6 +127,24 @@ impl Thumbs {
     }
 }
 
+/// Stops the switcher: cancels the open overlay and lets go of the
+/// previews and remembered switches kept between openings.
+pub fn stop(cx: &mut App) {
+    if is_open(cx) {
+        let _ = with_view(cx, |v, cx| v.cancel(cx));
+    }
+    if cx.has_global::<Thumbs>() {
+        let thumbs = cx.global_mut::<Thumbs>();
+        thumbs.0.clear();
+        thumbs.0.shrink_to_fit();
+    }
+    if cx.has_global::<Switcher>() {
+        let switcher = cx.global_mut::<Switcher>();
+        switcher.switches.clear();
+        switcher.switches.shrink_to_fit();
+    }
+}
+
 /// Release closed-window previews on native window-list events, even while hidden.
 pub(crate) fn retain_previews(live: &[Toplevel], cx: &mut App) {
     // Once the compositor reports the switched-to window as focused, the
@@ -838,7 +856,7 @@ pub fn bind_alt_tab(cx: &mut App) -> Result<Vec<String>, String> {
 /// `switcher next|prev|open|commit|cancel|demo|status|bind`.
 pub fn register(r: &mut PluginRegistry) {
     r.command(
-        OWNER,
+        crate::plugins::window_switcher::ID,
         CommandSpec::new("switcher", tk("Alt-Tab window switcher: next / prev open it or move the selection (releasing Alt switches); commit, cancel; open stays until Enter; demo previews without grabbing the keyboard"), |a, cx| {
             match a.str(0)? {
                 "next" => show(mode_for(crate::dismiss::origin(cx)), true, cx),

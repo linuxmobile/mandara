@@ -4282,7 +4282,7 @@ dependencies = [
 
 [[package]]
 name = "mandara-greeter"
-version = "0.49.1"
+version = "0.58.0"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4403,6 +4403,7 @@ dependencies = [
  "hkdf",
  "hmac",
  "hound",
+ "httparse",
  "image",
  "lewton",
  "libc",
@@ -4432,6 +4433,7 @@ dependencies = [
  "rqrr",
  "rustfft",
  "rustix",
+ "rustls",
  "ruzstd",
  "semver",
  "serde",
@@ -4457,6 +4459,7 @@ dependencies = [
  "wayland-protocols-misc",
  "wayland-protocols-plasma",
  "wayland-protocols-wlr",
+ "webpki-roots",
  "wl-clipboard-rs",
  "zbus",
  "zeroize",
