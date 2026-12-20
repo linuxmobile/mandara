@@ -2232,7 +2232,7 @@ pub fn register(r: &mut PluginRegistry) {
             let what = a.get(0).unwrap_or("all").to_string();
             start_apply(&what, cx)
         })
-        .arg(ArgSpec::optional("what", ArgKind::String, tk("all (default), system, aur, flatpak or cargo")).choices(&["all", "system", "aur", "flatpak", "cargo"]))
+        .arg(ArgSpec::optional("what", ArgKind::String, tk("all (default: system sources), system, aur, flatpak or cargo")).choices(&["all", "system", "aur", "flatpak", "cargo"]))
         .example("updates apply"),
     );
     r.command(
@@ -2747,7 +2747,7 @@ mod tests {
     fn report(kind: SourceKind, names: &[&str]) -> SourceReport {
         SourceReport {
             kind,
-            packages: names.iter().map(|n| Package { name: (*n).into(), old: "1.0".into(), new: "1.1".into(), repo: Some("extra".into()) }).collect(),
+            packages: names.iter().map(|n| Package { name: (*n).into(), old: "1.0".into(), new: "1.1".into(), repo: Some("extra".into()), cargo: None }).collect(),
             error: None,
             hint: None,
             command: String::new(),
