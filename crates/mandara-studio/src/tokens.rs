@@ -395,10 +395,6 @@ pub struct CardGrid {
     pub gap: f32,
 }
 
-/// Themes → designed theme cards (preview + name + blurb).
-pub const THEME_GRID: CardGrid = CardGrid { min_w: 260.0, max_w: 440.0, gap: SPACE_18_PX };
-/// Height of a theme card's shell preview per unit of its width.
-pub const THEME_PREVIEW_ASPECT: f32 = 9.0 / 16.0;
 /// Plugins → Installed tiles and Marketplace results.
 pub const PLUGIN_GRID: CardGrid = CardGrid { min_w: 300.0, max_w: 480.0, gap: SPACE_12_PX };
 /// Plugins → Discover / Community: store cards (cover art, name, pitch,

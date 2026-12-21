@@ -20,13 +20,11 @@ pub struct UiState {
     pub collapsed: BTreeSet<String>,
     /// The Applications page's last tab (`installed`, `defaults`, …).
     pub apps_tab: String,
-    /// Themes → Looks and Designed themes as the compact list instead of
-    /// the large preview cards (previews are the default). Replaces the
-    /// `looks_previews` / `themes_previews` keys of 0.26, which almost
-    /// every state file saved as off: they are ignored, so everyone starts
-    /// with previews.
+    /// Themes → Looks as the compact list instead of the large preview
+    /// cards (previews are the default). Replaces the `looks_previews`
+    /// key of 0.26, which almost every state file saved as off: it is
+    /// ignored, so everyone starts with previews.
     pub looks_compact: bool,
-    pub themes_compact: bool,
     /// Page sections you opened (`true`) or closed (`false`), by
     /// `Section/group`; others use their default (the first open).
     pub sections: BTreeMap<String, bool>,
@@ -231,13 +229,13 @@ mod tests {
         let file = dir.join("studio-ui.toml");
         std::fs::write(&file, "looks_previews = false\nthemes_previews = false\napps_tab = \"defaults\"\n").unwrap();
         let old = load_from(&file);
-        assert!(!old.looks_compact && !old.themes_compact, "previews on");
+        assert!(!old.looks_compact, "previews on");
         assert_eq!(old.apps_tab, "defaults", "the rest of the file still loads");
         let mut state = old;
         state.looks_compact = true;
         save_to(&file, &state).unwrap();
         let back = load_from(&file);
-        assert!(back.looks_compact && !back.themes_compact);
+        assert!(back.looks_compact);
         assert!(!std::fs::read_to_string(&file).unwrap().contains("looks_previews"), "the old key is gone once saved");
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -1,4 +1,4 @@
-//! Compact, scannable rows for Themes → Looks and Designed themes: a small
+//! Compact, scannable rows for Themes → Looks: a small
 //! swatch (the palette's surface holding its four accents), the name and
 //! one line of detail, the current one marked. Hovering a row previews it
 //! in a tooltip (the big mock is drawn only then); "Show previews" brings
@@ -21,9 +21,8 @@ pub(super) const SWATCH_GRID: CardGrid = CardGrid { min_w: 236.0, max_w: 380.0, 
 const SWATCH_W_PX: f32 = DIM_52_PX;
 const SWATCH_H_PX: f32 = DIM_34_PX;
 const SWATCH_DOT_PX: f32 = DIM_10_PX;
-/// The hover preview's mock size.
+/// The hover preview's mock width (its height follows the mock's aspect).
 pub(super) const TIP_MOCK_W_PX: f32 = 280.0;
-pub(super) const TIP_MOCK_H_PX: f32 = 168.0;
 
 /// The accents a swatch shows, in order.
 fn accents(tp: &MandaraPalette) -> [Color; 4] {

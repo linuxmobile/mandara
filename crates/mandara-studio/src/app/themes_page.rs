@@ -5,9 +5,6 @@
 //!   panel, a media card and the dock) drawn in the current palette over
 //!   the current wallpaper, beside the theme's name, palette strip, text
 //!   contrast and the light / dark switch.
-//! * **Designed themes** — every catalog theme as a card: a mock in the
-//!   current mode with the other mode inset in its corner, a palette strip
-//!   and the description. Palettes are computed once per visit.
 //! * **Colors from your wallpaper** — the wallpaper thumbnail, its seed
 //!   colors (pick the lead) and every scheme style as a palette strip
 //!   generated from the lead seed (cached per seed and mode).
@@ -20,7 +17,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, StyledImage as _, div, img, prelude::FluentBuilder as _, px};
+use gpui::{AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, StyledImage as _, div, img, prelude::FluentBuilder as _, px};
 use mandara_config::ShellConfig;
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tr};
@@ -30,7 +27,7 @@ use mandara_ui::icons::icon;
 use mandara_ui::state::update_config;
 use mandara_ui::theme_names::{ThemeName as _, localized_description};
 
-use super::{StudioView, apps_page, grid, swatch_list};
+use super::{StudioView, grid};
 use crate::registry;
 use crate::tokens::*;
 
@@ -95,31 +92,25 @@ const HERO_SPLIT_MIN_W_PX: f32 = 760.0;
 /// Share of the row the preview takes when side by side.
 const HERO_MOCK_GROW: f32 = 3.0;
 const HERO_INFO_GROW: f32 = 2.0;
-/// Palette strips: the preview's and a card's.
+/// Palette strips: the preview's.
 const STRIP_H_PX: f32 = 28.0;
-const CARD_STRIP_H_PX: f32 = 8.0;
-
-/// The other-mode inset: this share of the card's mock width.
-const INSET_SHARE: f32 = 0.28;
-/// Ring around the inset (the card's own surface).
-const INSET_RING_PX: f32 = 2.0;
 
 const STYLE_GRID: CardGrid = CardGrid { min_w: 104.0, max_w: 180.0, gap: SPACE_8_PX };
 const STYLE_STRIP_H_PX: f32 = 34.0;
 const SEED_SWATCH_PX: f32 = DIM_44_PX;
 
-/// Every theme with its palette in the current mode and the other one
+/// Every theme with its palette in the current mode
 /// (Studio → Themes and Home), read once per visit.
 #[derive(Clone)]
 pub(super) struct ThemeGallery {
     dark: bool,
-    themes: Rc<[(catalog::ThemeDef, MandaraPalette, MandaraPalette)]>,
+    themes: Rc<[(catalog::ThemeDef, MandaraPalette)]>,
 }
 
 impl ThemeGallery {
     /// Each theme with its palette in the current mode.
     pub(super) fn themes_iter(&self) -> impl Iterator<Item = (&catalog::ThemeDef, &MandaraPalette)> {
-        self.themes.iter().map(|(def, now, _)| (def, now))
+        self.themes.iter().map(|(def, now)| (def, now))
     }
 
     /// Uses this visit's catalog to label the resolved preset. While a requested
@@ -153,15 +144,6 @@ fn style_palettes(seed: Color, dark: bool) -> Rc<[[Color; 5]]> {
     })
 }
 
-
-/// Makes `id` the theme (the wallpaper sync would switch straight back,
-/// so it turns off).
-pub(super) fn apply_theme(id: String, cx: &mut App) {
-    update_config(cx, |c| {
-        c.theme.source = ThemeSource::Preset { preset: id };
-        c.wallpaper.match_colors = false;
-    });
-}
 
 /// A palette's signature colors, for strips (accents only: surfaces would
 /// vanish into the card they sit on).
@@ -309,7 +291,7 @@ impl StudioView {
         match &self.themes {
             Some(g) if g.dark == dark => g.clone(),
             _ => {
-                let g = ThemeGallery { dark, themes: catalog::all().into_iter().map(|t| { let (now, other) = (t.palette(dark), t.palette(!dark)); (t, now, other) }).collect() };
+                let g = ThemeGallery { dark, themes: catalog::all().into_iter().map(|t| { let now = t.palette(dark); (t, now) }).collect() };
                 self.themes = Some(g.clone());
                 g
             }
@@ -403,124 +385,6 @@ impl StudioView {
             .child(mock)
             .child(info)
             .into_any_element()
-    }
-
-    /// The designed themes: a compact list (swatch, name, description, a
-    /// hover preview of the shell in it), or with "Show previews" the grid
-    /// of large cards (current mode, the other mode inset).
-    pub(super) fn designed_themes(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
-        let fonts = mandara_ui::fonts::fonts(cx);
-        let dark = cfg.theme.mode.is_dark();
-        let active = match &cfg.theme.source {
-            ThemeSource::Preset { preset } => Some(preset.clone()),
-            _ => None,
-        };
-        let gallery = self.theme_gallery(dark);
-        let count = gallery.themes.len();
-        let previews = !self.ui.themes_compact;
-        let toggle = swatch_list::previews_chip("themes-previews", previews, p)
-            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.ui.themes_compact = !this.ui.themes_compact;
-                crate::ui_state::save(&this.ui);
-                cx.notify();
-            }))
-            .into_any_element();
-        let folder = apps_page::tilde(&catalog::user_theme_dir());
-        // The title is the fold's (looks_page.rs); here the count and the
-        // previews switch.
-        let head = div()
-            .px(px(SPACE_6_PX))
-            .row()
-            .flex_wrap()
-            .items_center()
-            .justify_between()
-            .gap(px(SPACE_10_PX))
-            .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(tf("{count} themes · add your own in {folder}", &[("count", &count), ("folder", &folder)])))
-            .child(toggle);
-        if !previews {
-            let rows: Vec<AnyElement> = gallery
-                .themes
-                .iter()
-                .map(|(def, tp, _)| {
-                    let id = def.id.clone();
-                    let tip_palette = tp.clone();
-                    swatch_list::row(SharedString::from(format!("theme-row-{}", def.id)), tp, def.localized_name().into(), Some(fonts.display.clone()), localized_description(def), active.as_deref() == Some(def.id.as_str()), p)
-                        .tooltip(swatch_list::preview_tip(p, move || shell_mock(&tip_palette, None, swatch_list::TIP_MOCK_W_PX, swatch_list::TIP_MOCK_H_PX, RADIUS_12_PX, false).into_any_element()))
-                        .on_click(move |_: &ClickEvent, _, cx| apply_theme(id.clone(), cx))
-                        .into_any_element()
-                })
-                .collect();
-            let list = grid::fit(self.page.column_w, swatch_list::SWATCH_GRID).balanced(rows.len()).render(rows);
-            return div().row().flex_col().gap(px(SPACE_14_PX)).child(head).child(list).into_any_element();
-        }
-        let fit = grid::fit(self.page.column_w, THEME_GRID);
-        let preview_w = (fit.card_w - 2.0 * (SPACE_8_PX + BORDER_2_PX)).max(0.0);
-        let preview_h = fit.aspect_h(THEME_PREVIEW_ASPECT, SPACE_8_PX + BORDER_2_PX);
-        let inset_w = (preview_w * INSET_SHARE).floor();
-        let inset_h = (inset_w * preview_h / preview_w.max(1.0)).floor();
-        let cards = gallery.themes.iter().map(|(def, tp, other)| {
-            let is_active = active.as_deref() == Some(def.id.as_str());
-            let id = def.id.clone();
-            let inset = div()
-                .absolute()
-                .inset_start(px(SPACE_8_PX))
-                .bottom(px(SPACE_8_PX))
-                .rounded(px(RADIUS_10_PX))
-                .p(px(INSET_RING_PX))
-                .bg(tp.surface_base.hsla())
-                .child(shell_mock(other, None, inset_w, inset_h, RADIUS_8_PX, false))
-                .child(div().absolute().top(px(SPACE_4_PX)).inset_start(px(SPACE_4_PX)).size(px(DIM_16_PX)).rounded_full().bg(other.surface_base.hsla()).row().items_center().justify_center().child(icon(if dark { "sun" } else { "moon" }, ICON_10_PX, other.primary)));
-            div()
-                .id(SharedString::from(format!("theme-{}", def.id)))
-                .flex_1()
-                .p(px(SPACE_8_PX))
-                .rounded(px(RADIUS_22_PX))
-                .cursor_pointer()
-                .bg(tp.surface_base.hsla())
-                .border_2()
-                .border_color(if is_active { p.primary.hsla() } else { tp.outline.with_alpha(ALPHA_18).hsla() })
-                .hover(|s| s.border_color(p.primary.with_alpha(ALPHA_55).hsla()))
-                .child(
-                    div()
-                        .relative()
-                        .child(shell_mock(tp, None, preview_w, preview_h, RADIUS_15_PX, false))
-                        .child(inset)
-                        .when(is_active, |el| {
-                            el.child(
-                                div()
-                                    .absolute()
-                                    .bottom(px(SPACE_8_PX))
-                                    .inset_end(px(SPACE_8_PX))
-                                    .px(px(SPACE_8_PX))
-                                    .h(px(DIM_20_PX))
-                                    .rounded_full()
-                                    .row()
-                                    .items_center()
-                                    .gap(px(SPACE_4_PX))
-                                    .bg(p.primary.hsla())
-                                    .text_color(p.on_primary.hsla())
-                                    .text_size(px(TEXT_10_5_PX))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(icon("check", ICON_11_PX, p.on_primary))
-                                    .child(t("Active")),
-                            )
-                        }),
-                )
-                .child(
-                    div()
-                        .px(px(SPACE_6_PX))
-                        .pt(px(SPACE_12_PX))
-                        .pb(px(SPACE_6_PX))
-                        .row()
-                        .flex_col()
-                        .gap(px(SPACE_8_PX))
-                        .child(div().truncate().text_start().font_family(fonts.display.clone()).text_size(px(TEXT_15_PX)).font_weight(FontWeight::SEMIBOLD).text_color(tp.on_surface.hsla()).child(def.localized_name()))
-                        .child(palette_strip(&strip_colors(tp), CARD_STRIP_H_PX, RADIUS_4_PX))
-                        .child(div().h(px(DIM_32_PX)).text_size(px(TEXT_11_5_PX)).line_height(px(LEADING_16_PX)).text_color(tp.on_surface_variant.hsla()).line_clamp(2).child(mandara_ui::bidi::paragraph(localized_description(def)))),
-                )
-                .on_click(move |_: &ClickEvent, _, cx| apply_theme(id.clone(), cx))
-        });
-        div().row().flex_col().gap(px(SPACE_14_PX)).child(head).child(fit.render(cards)).into_any_element()
     }
 
     /// Material You from the wallpaper: on / off, the thumbnail, the seed
@@ -665,8 +529,7 @@ mod preview_tests {
     /// Build a retained gallery without reading any user theme files.
     fn gallery(theme: catalog::ThemeDef, dark: bool) -> ThemeGallery {
         let now = theme.palette(dark);
-        let other = theme.palette(!dark);
-        ThemeGallery { dark, themes: vec![(theme, now, other)].into() }
+        ThemeGallery { dark, themes: vec![(theme, now)].into() }
     }
 
     fn corniche() -> catalog::ThemeDef {

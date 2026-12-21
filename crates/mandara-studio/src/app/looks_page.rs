@@ -448,25 +448,20 @@ impl StudioView {
     }
 
     /// Themes → Colors & style: the live preview (with light / dark), looks,
-    /// the designed themes, the wallpaper's colors and schemes, then
-    /// tuning, style, icons and
+    /// the wallpaper's colors and schemes, then tuning, style, icons and
     /// app themes. Rows the galleries already show (light / dark, the
     /// wallpaper scheme) stay out of the list but remain searchable.
     fn themes_colors(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let display = mandara_ui::fonts::fonts(cx).display.clone();
         let preview = self.theme_preview(cfg, p, cx);
         let looks = self.looks_gallery(cfg, p, display.clone(), cx);
-        let head = super::fold::FoldHead { icon: None, title: t("Designed themes").into(), preview: t("Hand-made palettes, Mandara's own and community favourites").to_string(), badge: None, trailing: None, closed: true };
-        let themes = self.fold("Designed themes", head, p, cx, |this, cx| {
-            this.designed_themes(cfg, p, cx)
-        });
         let wallpaper = self.wallpaper_schemes(cfg, p, cx);
         let tune_head = section_head(t("Fine-tune"), t("Schedule, tuning, style and icons"), Vec::new(), display, p);
         // Cursor rows sit in the Cursor section, component designs in
         // theirs, app themes in their grid.
         let rows = self.rows(registry::in_section(Section::Themes).filter(|s| !SHOWN_ABOVE.contains(&s.path) && s.group != CURSOR && s.group != APP_THEMES_GROUP && s.group != COMPONENTS && s.group != registry::studio_settings::GROUP && !registry::grain_settings::GROUPS.contains(&s.group)), cfg, p, cx);
         let tune = div().row().flex_col().gap(px(SPACE_14_PX)).child(tune_head).child(rows);
-        div().row().flex_col().gap(px(PAGE_SECTION_GAP_PX)).child(preview).child(looks).child(themes).child(wallpaper).child(tune).into_any_element()
+        div().row().flex_col().gap(px(PAGE_SECTION_GAP_PX)).child(preview).child(looks).child(wallpaper).child(tune).into_any_element()
     }
 
     /// Looks as a compact list (swatch, name in the look's face, its line,

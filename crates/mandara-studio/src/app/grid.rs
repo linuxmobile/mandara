@@ -258,7 +258,6 @@ mod tests {
     #[test]
     fn token_grids_fill_their_rows() {
         for (name, g) in [
-            ("THEME", THEME_GRID),
             ("PLUGIN", PLUGIN_GRID),
             ("STORE_CARD", STORE_CARD_GRID),
             ("REMOVED", REMOVED_GRID),
@@ -311,7 +310,7 @@ mod tests {
                     + super::super::studio_frame::sidebar_width(Some(&frame), page.rail)
                     + page.column_w;
                 assert!(occupied <= width, "{look:?} at {width}: {occupied}");
-                for spec in [THEME_GRID, ICON_TILE_GRID, CHIP_GRID] {
+                for spec in [PLUGIN_GRID, ICON_TILE_GRID, CHIP_GRID] {
                     assert!(fit(page.column_w, spec).balanced(9).width <= page.column_w);
                 }
             }

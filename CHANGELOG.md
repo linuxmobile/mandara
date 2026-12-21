@@ -805,6 +805,10 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Removed
 
+- **The Designed themes gallery is gone.** Themes → Colors & style no
+  longer lists every catalog theme as its own card or row: pick a Look, a
+  wallpaper scheme, or tune the palette, and the live preview shows the
+  result. A config that still names a preset theme keeps loading it.
 - **The wallpaper depth effect is gone.** The Wallpaper depth plugin, its
   depth model download and the `depth` commands have left the shell, and
   desktop widgets no longer sit behind the wallpaper's subject: every
