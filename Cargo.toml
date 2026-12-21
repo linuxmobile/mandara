@@ -11,6 +11,7 @@ members = [
   "crates/mandara-services",
   "crates/mandara-studio",
   "crates/mandara-config",
+  "crates/mandara-dux",
   "crates/mandara-theme",
   "crates/mandara-ui",
   "crates/mandara-i18n",

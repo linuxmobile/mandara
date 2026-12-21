@@ -1,0 +1,13 @@
+Dux Icons port
+==============
+
+The Rust code in this crate is a port of Dux Icons
+(https://github.com/duxlabs-dev/dux-icons), MIT License,
+Copyright (c) 2026 Dux Icons contributors.
+
+Portions of the logo cutout code and tests: Copyright (c) 2025 Avenge Media LLC
+
+The embedded assets under `assets/` (SVG templates and artwork, recipe and
+palette JSON) come from the same project under the same license. Type marks
+on folders and file types are adapted from Material Symbols,
+Apache-2.0, Copyright Google LLC.
