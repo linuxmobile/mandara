@@ -344,6 +344,16 @@ pub enum ThemesTab {
 impl ThemesTab {
     pub const ALL: [ThemesTab; 5] = [ThemesTab::Colors, ThemesTab::Cursors, ThemesTab::Icons, ThemesTab::Boot, ThemesTab::Sounds];
 
+    /// Whether the tab's plugin is on: a disabled plugin's tab isn't shown.
+    fn available(self, cfg: &ShellConfig) -> bool {
+        match self {
+            ThemesTab::Cursors => cfg.cursors_enabled(),
+            ThemesTab::Boot => cfg.plugins.opted_in(mandara_ui::plugins::boot_look::ID),
+            ThemesTab::Sounds => cfg.sound_themes_enabled(),
+            _ => true,
+        }
+    }
+
     /// Deep-link name (`mandara studio themes/components`).
     pub fn slug(self) -> &'static str {
         match self {
@@ -430,8 +440,9 @@ impl StudioView {
     /// The Themes page: its tabs, then the selected one ([`Self::themes_colors`]
     /// or the Components designs).
     pub(super) fn themes_page(&mut self, cfg: &ShellConfig, p: &MandaraPalette, window: &mut gpui::Window, cx: &mut Context<Self>) -> AnyElement {
-        let tab = self.themes_tab;
-        let tabs = super::page_tabs::bar("themes-tabs", &ThemesTab::ALL, tab, p, |view, tab, _, _, cx| view.show_themes_tab(tab, cx), window, cx);
+        let shown: Vec<ThemesTab> = ThemesTab::ALL.into_iter().filter(|tab| tab.available(cfg)).collect();
+        let tab = if shown.contains(&self.themes_tab) { self.themes_tab } else { ThemesTab::Colors };
+        let tabs = super::page_tabs::bar("themes-tabs", &shown, tab, p, |view, tab, _, _, cx| view.show_themes_tab(tab, cx), window, cx);
         if let Some(body) = super::page_tabs::plugin_body("themes-tabs", super::grid::PageMetrics::of(window, cx).column_w, p, window, cx) {
             return div().row().flex_col().gap(px(SPACE_22_PX)).child(tabs).child(body).into_any_element();
         }
