@@ -51,6 +51,7 @@ type_complexity = "allow"
 # Internal crates
 mandara-core = { path = "crates/mandara-core" }
 mandara-config = { path = "crates/mandara-config" }
+mandara-dux = { path = "crates/mandara-dux" }
 mandara-theme = { path = "crates/mandara-theme" }
 mandara-compositor = { path = "crates/mandara-compositor" }
 mandara-services = { path = "crates/mandara-services" }

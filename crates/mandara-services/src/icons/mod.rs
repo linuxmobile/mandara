@@ -12,6 +12,7 @@
 
 pub mod apply;
 pub mod catalog;
+pub mod dux;
 pub mod install;
 
 use std::path::{Path, PathBuf};

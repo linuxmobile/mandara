@@ -62,6 +62,7 @@ mandara-vet.workspace = true
 mandara-media.workspace = true
 wayland-protocols-plasma.workspace = true
 mandara-theme.workspace = true
+mandara-dux.workspace = true
 mandara-config.workspace = true
 mandara-i18n.workspace = true
 zbus.workspace = true
