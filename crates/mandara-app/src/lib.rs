@@ -590,11 +590,12 @@ fn run_shell() -> Result<()> {
         // Studio is its own process; the shell only launches it.
         cx.set_global(mandara_ui::state::StudioHook(std::rc::Rc::new(|section, _| spawn_studio(section))));
 
-        mandara_ui::icon_theme::set_theme_override(cfg.appearance.icon_theme.clone());
+        mandara_ui::icon_theme::set_theme_override(mandara_ui::dux_icons::effective_icon_theme(&cfg));
+        mandara_ui::dux_icons::init(cx);
         // Re-resolve fonts / icon theme when appearance settings change.
         let mut typography = cfg.typography.clone();
         cx.observe(&config, move |config, cx| {
-            mandara_ui::icon_theme::set_theme_override(config.read(cx).get().appearance.icon_theme.clone());
+            mandara_ui::icon_theme::set_theme_override(mandara_ui::dux_icons::effective_icon_theme(config.read(cx).get()));
             let next = config.read(cx).get().typography.clone();
             if next != typography {
                 cx.set_global(Fonts::resolve(&next, cx));

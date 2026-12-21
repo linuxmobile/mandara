@@ -23,6 +23,8 @@ pub mod defaults {
     pub const EDGE_DWELL_MS: u64 = 140;
     /// Left sidebar width, logical px.
     pub const SIDEBAR_WIDTH_PX: f32 = 392.0;
+    /// Dux Icons finish strength: gradient, highlight and shadow, 0..=100.
+    pub const DUX_FINISH_STRENGTH: f64 = 50.0;
     /// Palette cross-fade when the theme changes, ms (CLAUDE.md: 450 ms).
     pub const THEME_TRANSITION_MS: u64 = 450;
     /// Light / dark travels between the shell and the desktop.
@@ -652,6 +654,55 @@ pub enum AppIconShape {
     Original,
 }
 
+/// Dux Icons: the icon theme generated from Mandara's Material palette.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DuxIconsConfig {
+    /// Generate the theme from the palette and use it for Mandara's icons.
+    pub enabled: bool,
+    /// The tile shape: a Dux template name (`squircle`, `circle`, `rounded`, …).
+    pub shape: String,
+    /// How app artwork is drawn: `color`, `tinted`, `themed`, `monochrome` or `glass`.
+    pub app_style: String,
+    /// How folders and file types are drawn: `standard` or `color`.
+    pub files_style: String,
+    /// Shades the tile from lighter at the top to darker at the bottom.
+    pub gradient: bool,
+    /// A thin rim just inside the tile edge, lit at the top.
+    pub highlight: bool,
+    /// The 3D finish: tiles a little smaller over a soft shadow.
+    pub shadow: bool,
+    /// `0..=100`: how strong the gradient, highlight and shadow are.
+    pub finish_strength: f64,
+    /// Also writes 16, 22 and 24 pixel panel icons.
+    pub small_sizes: bool,
+    /// Also writes symbolic icons panels can recolor.
+    pub symbolic: bool,
+    /// Also writes `folder-red`, `folder-blue`… variants.
+    pub folder_colors: bool,
+    /// Draws an app with no icon as its initial.
+    pub monograms: bool,
+}
+
+impl Default for DuxIconsConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            shape: "squircle".into(),
+            app_style: "color".into(),
+            files_style: "standard".into(),
+            gradient: true,
+            highlight: true,
+            shadow: true,
+            finish_strength: defaults::DUX_FINISH_STRENGTH,
+            small_sizes: true,
+            symbolic: true,
+            folder_colors: false,
+            monograms: true,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppearanceConfig {
@@ -664,11 +715,20 @@ pub struct AppearanceConfig {
     pub launcher_icon: String,
     /// The plate every app icon sits on in the launcher and the dock.
     pub app_icon_shape: AppIconShape,
+    /// Dux Icons: the icon theme generated from the palette.
+    pub dux_icons: DuxIconsConfig,
 }
 
 impl Default for AppearanceConfig {
     fn default() -> Self {
-        Self { icon_theme: None, bar_icons: IconStyle::Monochrome, launcher_icons: IconStyle::Color, launcher_icon: "mandara".into(), app_icon_shape: AppIconShape::Squircle }
+        Self {
+            icon_theme: None,
+            bar_icons: IconStyle::Monochrome,
+            launcher_icons: IconStyle::Color,
+            launcher_icon: "mandara".into(),
+            app_icon_shape: AppIconShape::Squircle,
+            dux_icons: DuxIconsConfig::default(),
+        }
     }
 }
 

@@ -228,7 +228,7 @@ impl StudioView {
         s.loading_lists = false;
         s.generation += 1;
         // Icons can't be cached across installs: the lookup may change.
-        mandara_ui::icon_theme::set_theme_override(mandara_ui::state::config(cx).read(cx).get().appearance.icon_theme.clone());
+        mandara_ui::icon_theme::set_theme_override(mandara_ui::dux_icons::effective_icon_theme(mandara_ui::state::config(cx).read(cx).get()));
     }
 
     /// The preview files of installed theme `name`, found off the UI

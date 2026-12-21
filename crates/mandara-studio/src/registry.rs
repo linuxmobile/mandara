@@ -557,6 +557,18 @@ const POWER_PANEL_STYLES: &[(&str, &str)] = &[("classic", tk("Classic")), ("post
 const MENU_DEFAULTS: &[(&str, &str)] = &[("lock", tk("Lock")), ("suspend", tk("Sleep")), ("logout", tk("Log out")), ("reboot", tk("Restart")), ("shutdown", tk("Shut down"))];
 /// The plate under app icons in the launcher and the dock.
 const APP_ICON_SHAPES: &[(&str, &str)] = &[("squircle", tk("Squircle")), ("circle", tk("Circle")), ("original", tk("Theme's own"))];
+/// The shapes Dux Icons draws its tiles in (its template names).
+const DUX_SHAPES: &[(&str, &str)] = &[
+    ("squircle", tk("Squircle")),
+    ("rounded", tk("Rounded square")),
+    ("circle", tk("Circle")),
+    ("cookie", tk("Cookie")),
+    ("clover", tk("Clover")),
+    ("hexagon", tk("Hexagon")),
+    ("square", tk("Square")),
+];
+const DUX_APP_STYLES: &[(&str, &str)] = &[("color", tk("App colors")), ("tinted", tk("Tinted")), ("themed", tk("Themed")), ("monochrome", tk("Monochrome")), ("glass", tk("Glass"))];
+const DUX_FILES_STYLES: &[(&str, &str)] = &[("standard", tk("On the tile")), ("color", tk("Full color"))];
 const BOOL_SCHEMES: &[(&str, &str)] = &[("tonal-spot", tk("Tonal spot")), ("vibrant", tk("Vibrant")), ("expressive", tk("Expressive")), ("fidelity", tk("Fidelity")), ("fruit-salad", tk("Fruit salad")), ("monochrome", tk("Monochrome"))];
 
 /// The AUR helper choices (program names are proper nouns).
@@ -822,7 +834,19 @@ fn build() -> Vec<Setting> {
         s(Themes, tk("Tuning"), "/theme/adjustments/rim_intensity", tk("Specular rim"), tk("Strength of glass edge highlights"), slider(0.0, 2.0, 0.05, "×")),
         s(Themes, tk("Tuning"), "/theme/transition_ms", tk("Theme crossfade"), tk("Duration of the OKLCH palette transition"), slider(0.0, 1500.0, 25.0, " ms")),
         s(Themes, tk("Icons"), "/appearance/bar_icons", tk("Bar app icons"), tk("Monochrome symbolic icons tint with the theme"), Choice(ICON_STYLES)),
-        s(Themes, tk("Icons"), "/appearance/icon_theme", tk("Icon theme"), tk("Leave empty to follow the desktop's icon theme"), OptionalText { placeholder: "Tela-circle-red-dark" }),
+        s(Themes, tk("Icons"), "/appearance/icon_theme", tk("Icon theme"), tk("Leave empty to follow the desktop's icon theme; Dux Icons below takes over when it is on"), OptionalText { placeholder: "Tela-circle-red-dark" }),
+        s(Themes, tk("Dux icons"), "/appearance/dux_icons/enabled", tk("Generate my icon theme"), tk("Draw the icon theme from your palette with Dux's tiles; the launcher and dock follow it live"), Toggle),
+        s(Themes, tk("Dux icons"), "/appearance/dux_icons/shape", tk("Tile shape"), tk("The shape every app icon sits on"), Choice(DUX_SHAPES)),
+        s(Themes, tk("Dux icons"), "/appearance/dux_icons/app_style", tk("App style"), tk("How app artwork is drawn on its tile"), Choice(DUX_APP_STYLES)),
+        s(Themes, tk("Dux icons"), "/appearance/dux_icons/files_style", tk("Files and folders"), tk("How folders and file types are drawn"), Choice(DUX_FILES_STYLES)),
+        s(Themes, tk("Dux icons"), "/appearance/dux_icons/gradient", tk("Shade the tile"), tk("Lighter at the top, darker at the bottom"), Toggle),
+        s(Themes, tk("Dux icons"), "/appearance/dux_icons/highlight", tk("Edge light"), tk("A thin rim just inside the tile edge, lit at the top"), Toggle),
+        s(Themes, tk("Dux icons"), "/appearance/dux_icons/shadow", tk("Depth shadow"), tk("Tiles a little smaller over a soft shadow"), Toggle),
+        s(Themes, tk("Dux icons"), "/appearance/dux_icons/finish_strength", tk("Finish strength"), tk("How strong the gradient, edge light and shadow are"), slider(0.0, 100.0, 5.0, "")),
+        s(Themes, tk("Dux icons"), "/appearance/dux_icons/small_sizes", tk("Small panel icons"), tk("Also writes 16, 22 and 24 pixel icons"), Toggle),
+        s(Themes, tk("Dux icons"), "/appearance/dux_icons/symbolic", tk("Symbolic icons"), tk("Also writes icons panels can recolor"), Toggle),
+        s(Themes, tk("Dux icons"), "/appearance/dux_icons/folder_colors", tk("Folder colors"), tk("Also writes folder-red, folder-blue… variants"), Toggle),
+        s(Themes, tk("Dux icons"), "/appearance/dux_icons/monograms", tk("Initials"), tk("An app with no icon drawn as its first letter"), Toggle),
         // No default: with a designed theme no scheme chip is lit, and
         // picking one switches to the wallpaper's colors.
         s(Themes, tk("Wallpaper colors"), "/theme/source/variant", tk("Wallpaper scheme"), tk("Material You variant used for wallpaper themes"), Choice(BOOL_SCHEMES)),

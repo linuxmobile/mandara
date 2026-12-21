@@ -93,10 +93,14 @@ pub fn options(palette: &MandaraPalette, settings: &DuxSettings, out: &Path) -> 
 
 /// Generates the theme into `out`, replacing the previous one.
 pub fn generate_into(out: &Path, palette: &MandaraPalette, settings: &DuxSettings) -> Result<(), String> {
-    let opts = options(palette, settings, out);
+    generate_with(options(palette, settings, out), out, palette, settings)
+}
+
+fn generate_with(opts: Options, out: &Path, palette: &MandaraPalette, settings: &DuxSettings) -> Result<(), String> {
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
-    run(opts, &mut stdout, &mut stderr).map_err(|err| err.to_string())
+    run(opts, &mut stdout, &mut stderr).map_err(|err| err.to_string())?;
+    std::fs::write(out.join(STAMP_FILE), stamp_of(palette, settings)).map_err(|err| err.to_string())
 }
 
 /// Generates the theme into [`theme_dir`] and returns its path.
@@ -109,6 +113,30 @@ pub fn generate(palette: &MandaraPalette, settings: &DuxSettings) -> Result<Path
 /// Whether `dir` holds a theme this module generated.
 pub fn is_generated(dir: &Path) -> bool {
     std::fs::read_to_string(dir.join(mandara_dux::xdg::MARKER)).is_ok_and(|marker| marker == MARKER_TEXT)
+}
+
+/// Records what a generated theme was built from, beside it.
+const STAMP_FILE: &str = "dux-build.txt";
+
+/// The stamp of a build: the two colours it paints and its settings.
+fn stamp_of(palette: &MandaraPalette, settings: &DuxSettings) -> String {
+    format!("{}|{}|{settings:?}", hex(palette.primary), hex(palette.on_primary))
+}
+
+/// Whether `dir` already holds a theme built from `palette` and `settings`.
+pub fn is_current(dir: &Path, palette: &MandaraPalette, settings: &DuxSettings) -> bool {
+    is_generated(dir) && std::fs::read_to_string(dir.join(STAMP_FILE)).is_ok_and(|stamp| stamp == stamp_of(palette, settings))
+}
+
+/// Generates the theme into `dir` when it is stale, returning whether it
+/// wrote.
+pub fn ensure_current(dir: &Path, palette: &MandaraPalette, settings: &DuxSettings) -> Result<bool, String> {
+    if is_current(dir, palette, settings) {
+        return Ok(false);
+    }
+    generate_into(dir, palette, settings)?;
+    std::fs::write(dir.join(STAMP_FILE), stamp_of(palette, settings)).map_err(|err| err.to_string())?;
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -144,15 +172,17 @@ mod tests {
         let palette = mandara_theme::engine::default_palette(false);
         let settings = DuxSettings { symbolic: true, folder_colors: true, ..Default::default() };
         let opts = options_with_env(&palette, &settings, &out, temp_env(&base));
-        let mut stdout = Vec::new();
-        let mut stderr = Vec::new();
-        run(opts, &mut stdout, &mut stderr).expect("generate");
+        generate_with(opts, &out, &palette, &settings).expect("generate");
         assert!(is_generated(&out));
         assert!(out.join("index.theme").is_file());
         assert!(out.join("scalable/places/user-home.svg").is_file());
         assert!(out.join("scalable/mimetypes/text-x-generic.svg").is_file());
         assert!(out.join("scalable/apps").is_dir());
-        assert!(stdout.windows(9).any(|w| w == b"published"));
+        assert!(is_current(&out, &palette, &settings));
+        assert!(!ensure_current(&out, &palette, &settings).unwrap(), "a current theme is not rebuilt");
+        let other = mandara_theme::engine::default_palette(true);
+        assert!(ensure_current(&out, &other, &settings).unwrap(), "a new palette rebuilds");
+        assert!(is_current(&out, &other, &settings));
         let _ = std::fs::remove_dir_all(&base);
     }
 }

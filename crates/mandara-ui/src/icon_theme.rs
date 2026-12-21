@@ -122,6 +122,11 @@ static FILE_REVISION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU6
 static CHAINS: OnceLock<Mutex<HashMap<(u64, String), std::sync::Arc<[PathBuf]>>>> = OnceLock::new();
 static ICON_CACHE: OnceLock<Mutex<ResolveCache>> = OnceLock::new();
 
+/// Drops the icon lookup caches so changed theme files are seen.
+pub fn refresh() {
+    refresh_files();
+}
+
 /// Installed applications can add icons and theme directories together.
 pub(crate) fn refresh_files() {
     FILE_REVISION.fetch_add(1, std::sync::atomic::Ordering::AcqRel);

@@ -154,10 +154,10 @@ pub fn run(section: Option<String>, demo: bool) -> Result<()> {
         cx.set_global(registry);
         let (config, _shell) = mandara_ui::init_state(store, cx);
         mark(started, &last, "state initialized (theme)");
-        mandara_ui::icon_theme::set_theme_override(cfg.appearance.icon_theme.clone());
+        mandara_ui::icon_theme::set_theme_override(mandara_ui::dux_icons::effective_icon_theme(&cfg));
         let mut typography = studio_typography(&cfg);
         cx.observe(&config, move |config, cx| {
-            mandara_ui::icon_theme::set_theme_override(config.read(cx).get().appearance.icon_theme.clone());
+            mandara_ui::icon_theme::set_theme_override(mandara_ui::dux_icons::effective_icon_theme(config.read(cx).get()));
             let next = studio_typography(config.read(cx).get());
             if next != typography {
                 cx.set_global(mandara_ui::Fonts::resolve(&next, cx));

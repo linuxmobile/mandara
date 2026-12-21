@@ -135,8 +135,157 @@
     "section": "Themes",
     "group": "Icons",
     "label": "Icon theme",
-    "help": "Leave empty to follow the desktop's icon theme",
+    "help": "Leave empty to follow the desktop's icon theme; Dux Icons below takes over when it is on",
     "kind": "string",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/appearance/dux_icons/enabled",
+    "section": "Themes",
+    "group": "Dux icons",
+    "label": "Generate my icon theme",
+    "help": "Draw the icon theme from your palette with Dux's tiles; the launcher and dock follow it live",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/appearance/dux_icons/shape",
+    "section": "Themes",
+    "group": "Dux icons",
+    "label": "Tile shape",
+    "help": "The shape every app icon sits on",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "squircle",
+      "rounded",
+      "circle",
+      "cookie",
+      "clover",
+      "hexagon",
+      "square"
+    ]
+  },
+  {
+    "path": "/appearance/dux_icons/app_style",
+    "section": "Themes",
+    "group": "Dux icons",
+    "label": "App style",
+    "help": "How app artwork is drawn on its tile",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "color",
+      "tinted",
+      "themed",
+      "monochrome",
+      "glass"
+    ]
+  },
+  {
+    "path": "/appearance/dux_icons/files_style",
+    "section": "Themes",
+    "group": "Dux icons",
+    "label": "Files and folders",
+    "help": "How folders and file types are drawn",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "standard",
+      "color"
+    ]
+  },
+  {
+    "path": "/appearance/dux_icons/gradient",
+    "section": "Themes",
+    "group": "Dux icons",
+    "label": "Shade the tile",
+    "help": "Lighter at the top, darker at the bottom",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/appearance/dux_icons/highlight",
+    "section": "Themes",
+    "group": "Dux icons",
+    "label": "Edge light",
+    "help": "A thin rim just inside the tile edge, lit at the top",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/appearance/dux_icons/shadow",
+    "section": "Themes",
+    "group": "Dux icons",
+    "label": "Depth shadow",
+    "help": "Tiles a little smaller over a soft shadow",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/appearance/dux_icons/finish_strength",
+    "section": "Themes",
+    "group": "Dux icons",
+    "label": "Finish strength",
+    "help": "How strong the gradient, edge light and shadow are",
+    "kind": "integer",
+    "minimum": 0.0,
+    "maximum": 100.0,
+    "values": []
+  },
+  {
+    "path": "/appearance/dux_icons/small_sizes",
+    "section": "Themes",
+    "group": "Dux icons",
+    "label": "Small panel icons",
+    "help": "Also writes 16, 22 and 24 pixel icons",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/appearance/dux_icons/symbolic",
+    "section": "Themes",
+    "group": "Dux icons",
+    "label": "Symbolic icons",
+    "help": "Also writes icons panels can recolor",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/appearance/dux_icons/folder_colors",
+    "section": "Themes",
+    "group": "Dux icons",
+    "label": "Folder colors",
+    "help": "Also writes folder-red, folder-blue… variants",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
+    "path": "/appearance/dux_icons/monograms",
+    "section": "Themes",
+    "group": "Dux icons",
+    "label": "Initials",
+    "help": "An app with no icon drawn as its first letter",
+    "kind": "bool",
     "minimum": null,
     "maximum": null,
     "values": []
