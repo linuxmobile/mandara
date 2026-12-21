@@ -551,13 +551,18 @@ pub const HALF_TURN_DEG: f32 = 180.0;
 pub const ANGLE_DIAGONAL_DEG: f32 = 135.0;
 
 /// A chromatic-glass card: one tonal container fill and the specular rim.
-pub fn glass_card(palette: &MandaraPalette) -> Div {
-    let base = palette.surface_container;
+/// A glass card on another surface role: a toast or popup floats above the
+/// panels, so it sits on a higher container.
+pub fn glass_card_on(palette: &MandaraPalette, base: Color) -> Div {
     let top = if palette.is_dark { SHEEN_DARK } else { SHEEN_LIGHT };
     // Children (art, hover fills, bands) are clipped to the rounded corners.
-    // Shaped and lifted in the card designs of Themes → Components.
     use crate::components::surfaces::{CardSurface as _, Fill};
     div().clipped_card_surface(crate::style::radius(CARD_RADIUS_PX), Fill(base.lighten(top), None), rim(palette), palette)
+}
+
+/// The standard glass card on [`MandaraPalette::surface_container`].
+pub fn glass_card(palette: &MandaraPalette) -> Div {
+    glass_card_on(palette, palette.surface_container)
 }
 
 /// A soft coloured glow behind an element (SDF shadow, no hard edge).

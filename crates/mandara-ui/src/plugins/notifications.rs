@@ -690,7 +690,7 @@ fn poster_card(n: &Notification, palette: &MandaraPalette, style: &CardStyle) ->
     let show_body = !n.body.is_empty() && !style.hide_body;
     let mono = style.mono.clone();
     let eyebrow_ago = ago(n.timestamp);
-    panel_fx::glass_card(palette)
+    panel_fx::glass_card_on(palette, palette.surface_container_high)
         .rounded(z(POSTER_RADIUS_PX))
         .id(("notification", id))
         .relative()
