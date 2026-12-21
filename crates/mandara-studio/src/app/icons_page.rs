@@ -365,22 +365,27 @@ impl StudioView {
             display,
             p,
         );
-        let dux = self.icons_dux(cfg, p, cx);
-        // The icon settings sit with the icons, right under the Dux card,
-        // instead of on Colors & style.
+        let dux = self.icons_dux(cfg, &lists, p, window, cx);
+        // The Dux card previews the theme when it is in use; another theme
+        // keeps its own card.
+        let yours = (!dux_in_use(cfg, &lists)).then(|| self.icons_yours(cfg, &lists, p, window, cx));
         let settings = self.rows(registry::in_section(Section::Themes).filter(|s| s.group == ICON_SETTINGS_GROUP || s.path.starts_with(DUX_SETTINGS_PREFIX)), cfg, p, cx);
-        let yours = self.icons_yours(cfg, &lists, p, window, cx);
         let import = self.import_panel(ImportKind::Icons, p, cx);
         let others = self.icons_others(&lists, p, window, cx);
-        div().row().flex_col().gap(px(SPACE_16_PX)).child(head).child(dux).child(settings).child(yours).child(import).children(others).into_any_element()
+        div().row().flex_col().gap(px(SPACE_16_PX)).child(head).child(dux).children(yours).child(settings).child(import).children(others).into_any_element()
     }
 
-    /// The Dux Icons card: what it draws with, and what it can do.
-    fn icons_dux(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+    /// The Dux Icons card: what it looks like when in use, what it draws
+    /// with, and what it can do.
+    fn icons_dux(&mut self, cfg: &ShellConfig, lists: &Lists, p: &MandaraPalette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let fonts = mandara_ui::fonts::fonts(cx);
         let dux_cfg = cfg.appearance.dux_icons.clone();
         let settings = mandara_ui::dux_icons::settings(cfg);
         let on = dux_cfg.enabled;
+        let own = mandara_ui::dux_icons::effective_icon_theme(cfg);
+        let shown = own.clone().or_else(|| lists.desktop.clone());
+        let dux_shown = shown.as_deref() == Some(dux::THEME_NAME);
+        let desktop_follows = shown.is_some() && lists.applied == shown;
         let palette = p.clone();
         let settings_for_button = settings.clone();
         let primary_label = if on { t("Regenerate") } else { t("Use Dux icons") };
@@ -399,6 +404,20 @@ impl StudioView {
             .child(badge(tf("Apps: {style}", &[("style", &cap(&dux_cfg.app_style))]), p.on_surface_variant))
             .child(badge(tf("Files: {style}", &[("style", &cap(&dux_cfg.files_style))]), p.on_surface_variant))
             .when(dux_cfg.gradient || dux_cfg.highlight || dux_cfg.shadow, |el| el.child(badge(t("Finishes"), p.tertiary)));
+        let preview = dux_shown.then(|| {
+            div()
+                .py(px(SPACE_8_PX))
+                .child(self.icon_row(dux::THEME_NAME, icons::PREVIEW.len(), HERO_ICON_PX, true, p, window, cx))
+                .into_any_element()
+        });
+        let status = dux_shown.then(|| {
+            div()
+                .text_size(px(TEXT_11_5_PX))
+                .line_height(px(LEADING_16_PX))
+                .text_color(p.on_surface_variant.hsla())
+                .child(mandara_ui::bidi::paragraph(icons_status(&own, desktop_follows)))
+                .into_any_element()
+        });
         let note = st(cx).note.clone();
         div()
             .rounded(px(RADIUS_22_PX))
@@ -419,39 +438,30 @@ impl StudioView {
                     .when(on, |el| el.child(badge(t("In use"), p.success_emerald))),
             )
             .child(summary)
+            .children(preview)
+            .children(status)
             .child(div().row().items_center().gap(px(SPACE_6_PX)).child(primary).children(apply))
             .children(note.map(|(n, error)| div().text_size(px(TEXT_11_5_PX)).line_height(px(LEADING_16_PX)).text_color(if error { p.urgent_coral.hsla() } else { p.warning_amber.hsla() }).child(mandara_ui::bidi::paragraph(n))))
             .into_any_element()
     }
 
-    /// "Your icons": the theme in use, drawn large, and where it applies.
+    /// "Your icons": the theme in use when it isn't Dux's, drawn large, and
+    /// where it applies.
     fn icons_yours(&mut self, cfg: &ShellConfig, lists: &Lists, p: &MandaraPalette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let fonts = mandara_ui::fonts::fonts(cx);
-        // What Mandara actually draws with: Dux's theme when it is on.
         let own = mandara_ui::dux_icons::effective_icon_theme(cfg);
         let shown = own.clone().or_else(|| lists.desktop.clone());
-        let dux_shown = shown.as_deref() == Some(dux::THEME_NAME);
-        let title = if dux_shown {
-            t("Dux Icons").to_string()
-        } else {
-            match (&own, &shown) {
-                (Some(name), _) => name.clone(),
-                (None, Some(name)) => tf("Your desktop's: {theme}", &[("theme", name)]),
-                (None, None) => t("Your desktop's icons").to_string(),
-            }
+        let title = match (&own, &shown) {
+            (Some(name), _) => name.clone(),
+            (None, Some(name)) => tf("Your desktop's: {theme}", &[("theme", name)]),
+            (None, None) => t("Your desktop's icons").to_string(),
         };
         let row = match &shown {
             Some(name) => self.icon_row(name, icons::PREVIEW.len(), HERO_ICON_PX, true, p, window, cx).into_any_element(),
             None => div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("No icon theme is set; apps use their fallback icons.")).into_any_element(),
         };
-        // The desktop follows only when the theme it was set to is the one
-        // shown (not a stale earlier pick).
         let desktop_follows = shown.is_some() && lists.applied == shown;
-        let status = match (&own, desktop_follows) {
-            (Some(_), true) => t("Mandara's launcher, dock and tray use it, and GTK, Qt and KDE apps follow (apps already open may need a restart)."),
-            (Some(_), false) => t("Mandara's launcher, dock and tray use it."),
-            (None, _) => t("Mandara and your apps follow your desktop's icon theme."),
-        };
+        let status = icons_status(&own, desktop_follows);
         div()
             .rounded(px(RADIUS_22_PX))
             .bg(p.surface_container.hsla())
@@ -473,10 +483,7 @@ impl StudioView {
                             .flex_col()
                             .gap(px(SPACE_3_PX))
                             .child(div().text_size(px(TEXT_12_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(t("Your icons")))
-                            .child(div().truncate().font_family(fonts.display.clone()).text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).child(title))
-                            .when(dux_shown, |el| {
-                                el.child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(tf("Generated by Mandara · {theme}", &[("theme", &dux::THEME_NAME)])))
-                            }),
+                            .child(div().truncate().font_family(fonts.display.clone()).text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).child(title)),
                     )
                     .when(desktop_follows, |el| el.child(badge(t("Desktop follows"), p.success_emerald))),
             )
@@ -542,6 +549,20 @@ impl StudioView {
                 .child(fit.render(cards))
                 .into_any_element(),
         )
+    }
+}
+
+/// Whether the theme in use is the generated Dux one.
+fn dux_in_use(cfg: &ShellConfig, lists: &Lists) -> bool {
+    mandara_ui::dux_icons::effective_icon_theme(cfg).or_else(|| lists.desktop.clone()).as_deref() == Some(dux::THEME_NAME)
+}
+
+/// Where the icon theme in use applies: Mandara, and the desktop's apps.
+fn icons_status(own: &Option<String>, desktop_follows: bool) -> &'static str {
+    match (own.is_some(), desktop_follows) {
+        (true, true) => t("Mandara's launcher, dock and tray use it, and GTK, Qt and KDE apps follow (apps already open may need a restart)."),
+        (true, false) => t("Mandara's launcher, dock and tray use it."),
+        (false, _) => t("Mandara and your apps follow your desktop's icon theme."),
     }
 }
 
