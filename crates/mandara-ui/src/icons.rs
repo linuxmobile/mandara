@@ -286,16 +286,21 @@ fn icon_path(name: &'static str) -> SharedString {
 
 /// A circular progress ring: the M3 Expressive wavy indicator from gpui-m3
 /// over its track, drawn still.
-pub fn ring(value: f32, diameter: f32, stroke: f32, color: Color, track: Color) -> impl IntoElement {
+/// Below this diameter the wave (1.6 px amplitude) is most of the ring's
+/// radius and reads as noise: small rings draw as a plain arc.
+const WAVY_RING_MIN_PX: f32 = 28.0;
+
+/// A progress ring, plain when it is small (bar chips, badges) and the
+/// Material 3 Expressive wave when it has room to read (hero timers).
+pub fn ring(value: f32, diameter: f32, stroke: f32, color: Color, track: Color) -> gpui::AnyElement {
     use crate::components::progress::{color_key, param_id};
     let value = value.clamp(0.0, 1.0);
     let id = param_id("m3-ring", (value.to_bits(), diameter.to_bits(), stroke.to_bits(), color_key(color), color_key(track)));
-    gpui_m3::WavyCircularProgress::new(id, Some(value))
-        .size(px(diameter))
-        .stroke(stroke)
-        .color(color.hsla())
-        .track_color(track.hsla())
-        .still(true)
+    if diameter < WAVY_RING_MIN_PX {
+        gpui_m3::Ring::new(id, value).size(px(diameter)).stroke(stroke).color(color.hsla()).track_color(track.hsla()).into_any_element()
+    } else {
+        gpui_m3::WavyCircularProgress::new(id, Some(value)).size(px(diameter)).stroke(stroke).color(color.hsla()).track_color(track.hsla()).still(true).into_any_element()
+    }
 }
 
 /// Horizontal battery with a fill proportional to `value`.
