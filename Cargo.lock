@@ -4313,6 +4313,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mandara-dux"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "image",
+ "serde_json",
+]
+
+[[package]]
 name = "mandara-greeter"
 version = "0.58.0"
 dependencies = [

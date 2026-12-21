@@ -301,6 +301,12 @@ pub fn harmonize(hue: f64, source: f64) -> f64 {
 
 /// Replaces `@tile`, `@glyph` and `@back` tokens in `text` from `palette`.
 pub fn paint_tokens(text: &str, palette: &HashMap<&'static str, String>) -> String {
+    paint_tokens_with(text, |token| palette.get(token).cloned())
+}
+
+/// Replaces `@tile`, `@glyph` and `@back` tokens in `text` with `lookup`'s
+/// values; a token it does not resolve is left in place.
+pub fn paint_tokens_with(text: &str, lookup: impl Fn(&str) -> Option<String>) -> String {
     const TOKENS: [&str; 3] = ["tile", "glyph", "back"];
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -310,8 +316,8 @@ pub fn paint_tokens(text: &str, palette: &HashMap<&'static str, String>) -> Stri
         let token = TOKENS.iter().find(|token| tail.starts_with(**token));
         match token {
             Some(token) if tail[token.len()..].chars().next().is_none_or(|c| !is_word_char(c)) => {
-                match palette.get(token) {
-                    Some(replacement) => out.push_str(replacement),
+                match lookup(token) {
+                    Some(replacement) => out.push_str(&replacement),
                     None => {
                         out.push('@');
                         out.push_str(token);

@@ -16,8 +16,10 @@
 //! Ported from [Dux Icons](https://github.com/duxlabs-dev/dux-icons) (MIT);
 //! see `NOTICE` in this crate's root.
 
+pub mod assets;
 pub mod color;
 pub mod error;
 pub mod raster;
+pub mod template;
 
 pub use error::{DuxError, Result};

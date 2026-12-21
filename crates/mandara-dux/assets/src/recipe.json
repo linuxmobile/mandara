@@ -1,0 +1,55 @@
+{
+  "template": "squircle",
+  "appStyle": "color",
+  "monoContrast": 2.2,
+  "gradient": false,
+  "highlight": true,
+  "shadow": false,
+  "finishStrength": 50,
+  "smallSizes": true,
+  "symbolic": true,
+  "folderColors": true,
+  "filesStyle": "standard",
+  "ownTile": "theme",
+  "initials": true,
+  "opticalSize": true,
+  "plateBleed": true,
+  "minRaster": 0,
+  "shapes": {
+    "rounded": { "vendorPadding": 0.09 },
+    "squircle": { "vendorPadding": 0.09 },
+    "square": { "vendorPadding": 0.09 },
+    "clover": { "vendorPadding": 0.2, "ownPadding": 0.18 },
+    "cookie": { "vendorPadding": 0.18, "ownPadding": 0.16 },
+    "hexagon": { "vendorPadding": 0.18, "ownPadding": 0.16 }
+  },
+  "vendorThemes": ["Papirus", "breeze", "Adwaita", "AdwaitaLegacy", "oxygen", "gnome"],
+  "tokens": {
+    "tile": "primary",
+    "glyph": "on_primary"
+  },
+  "layout": {
+    "vendorPadding": 0.14,
+    "ownPadding": 0.12,
+    "offset": [0, 0]
+  },
+  "overrides": [
+    {
+      "match": ["places/folder", "places/folder-*", "places/user-home", "places/user-desktop", "status/folder-open"],
+      "offset": [0, -1.6]
+    },
+    {
+      "match": ["apps/slack", "apps/com.slack.Slack"],
+      "scale": 0.9
+    },
+    {
+      "match": ["apps/com.mitchellh.ghostty", "apps/ghostty"],
+      "scale": 0.88
+    },
+    {
+      "match": ["apps/Alacritty", "apps/com.alacritty.Alacritty"],
+      "scale": 0.86
+    }
+  ],
+  "inherits": ["Adwaita", "hicolor"]
+}
