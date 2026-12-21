@@ -12,7 +12,7 @@ use crate::error::{DuxError, Result};
 use crate::raster;
 
 /// A file to read: from disk, or from the asset tree.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct SourceFile {
     pub disk_path: Option<PathBuf>,
     /// Path inside the asset tree (with its `src/` prefix).

@@ -581,6 +581,15 @@ pub fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// Validates a PNG header against the decode limits: nonzero sides, the side cap and the pixel cap.
+pub fn png_check(data: &[u8]) -> Result<(u32, u32)> {
+    let (w, h) = png_size(data)?;
+    if w == 0 || w > MAX_RASTER_SIDE || h == 0 || h > MAX_RASTER_SIDE || u64::from(w) * u64::from(h) > MAX_DECODE_PIXELS {
+        return Err(crate::error::DuxError::skip("bad-image-size"));
+    }
+    Ok((w, h))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
