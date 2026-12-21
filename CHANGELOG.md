@@ -557,6 +557,9 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **A lost app theme backup no longer warns forever.** When the saved copy of
+  one of your app theme files is gone, Mandara now takes back the theme file it
+  wrote (or keeps the one you edited) and stops retrying it on every theme sync.
 - **The launcher strip's icon leads its word.** In the Poster look, the
   selected result's icon now sits at the start of the big word's own row,
   instead of as a small badge in the far corner — icon, name and arrow

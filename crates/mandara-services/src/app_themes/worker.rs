@@ -555,10 +555,9 @@ mod tests {
         std::fs::remove_file(entry.backup.as_ref().unwrap()).unwrap();
         inputs.integrations.ghostty = false;
         let report = export_at(&inputs, &locations, &AtomicBool::new(false), &||false).unwrap();
-        assert_eq!(report.errors.len(), 1);
-        assert!(report.errors.values().next().unwrap().contains("backup is missing"));
-        assert!(target.exists());
-        assert_eq!(Ledger::read(&ledger_path).unwrap().files.len(), 1);
+        assert!(report.errors.is_empty(), "{:?}", report.errors);
+        assert!(!target.exists());
+        assert!(Ledger::read(&ledger_path).unwrap().files.is_empty());
     }
 
     #[test]

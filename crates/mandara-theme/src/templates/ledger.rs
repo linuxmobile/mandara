@@ -201,7 +201,26 @@ impl Ledger {
         let mut ledger: Self = toml::from_str(&text).map_err(std::io::Error::other)?;
         ledger.record = Some(path.into());
         ledger.settle()?;
+        ledger.prune_unrestorable();
         Ok(ledger)
+    }
+
+    /// Drops owned files with nothing left to restore: both the destination
+    /// and the original backup are gone. Keeping them would block the path
+    /// with an impossible undo for every later sync.
+    fn prune_unrestorable(&mut self) {
+        let before = self.files.len();
+        self.files.retain(|key, entry| {
+            let keep = exists(Path::new(key))
+                || entry.backup.as_ref().is_some_and(|backup| exists(backup));
+            if !keep {
+                remove_empty(&entry.created_dirs);
+            }
+            keep
+        });
+        if self.files.len() != before {
+            self.dirty = true;
+        }
     }
 
     /// Restore an earlier ownership record after its files were rolled back.
@@ -709,7 +728,27 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_original_backup_does_not_delete_the_only_remaining_copy() {
+    fn reading_forgets_entries_with_neither_a_destination_nor_a_backup() {
+        let root = tempfile::tempdir().unwrap();
+        let record = root.path().join("ledger.toml");
+        let absent = root.path().join("absent");
+        let present = root.path().join("present");
+        std::fs::write(&present,"original").unwrap();
+        let mut ledger = Ledger::default();
+        ledger.put_file("app",&absent,"themed").unwrap();
+        ledger.put_file("app",&present,"themed").unwrap();
+        ledger.store(&record).unwrap();
+        std::fs::remove_file(&absent).unwrap();
+        let mut loaded = Ledger::read(&record).unwrap();
+        assert!(!loaded.files.contains_key(absent.to_str().unwrap()));
+        assert!(loaded.files.contains_key(present.to_str().unwrap()));
+        loaded.store(&record).unwrap();
+        assert!(!std::fs::read_to_string(&record).unwrap().contains("absent"));
+        assert_eq!(std::fs::read_to_string(&present).unwrap(),"themed");
+    }
+
+    #[test]
+    fn a_missing_original_backup_takes_back_mandaras_file_and_forgets_the_entry() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("colors");
         std::fs::write(&path,"original").unwrap();
@@ -719,11 +758,26 @@ mod tests {
         let saved = std::fs::read(&backup).unwrap();
         std::fs::remove_file(&backup).unwrap();
         ledger.take_back("app");
-        assert_eq!(std::fs::read_to_string(&path).unwrap(),"generated");
-        assert!(ledger.has("app"));
+        assert!(!path.exists());
+        assert!(!ledger.has("app"));
+        // A backup that reappears later is no longer Mandara's to consume.
         std::fs::write(backup,saved).unwrap();
         ledger.take_back("app");
-        assert_eq!(std::fs::read_to_string(path).unwrap(),"original");
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn a_missing_original_backup_keeps_a_file_changed_since() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("colors");
+        std::fs::write(&path,"original").unwrap();
+        let mut ledger = Ledger::default();
+        ledger.put_file("app",&path,"generated").unwrap();
+        let backup = ledger.files.values().next().unwrap().backup.clone().unwrap();
+        std::fs::remove_file(&backup).unwrap();
+        std::fs::write(&path,"my edit").unwrap();
+        ledger.take_back("app");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(),"my edit");
         assert!(!ledger.has("app"));
     }
 

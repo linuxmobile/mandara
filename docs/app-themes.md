@@ -263,7 +263,7 @@ per file. The original backup used by managed-file undo is kept separately.
 
 Owned files and import lines record their recovery information before they change. Interrupted apply or undo resumes at the next sync. Read or save failures keep that information for another try; recovered files, backups and removals are synchronized before the record is cleared. Failed record deletions also retry their directory sync. Restored originals keep their file identity, including symlinks.
 
-Conflicts preserve personal edits, and import updates refuse to claim an existing personal line. A missing original backup is reported for repair. If a compositor check and its rollback both fail, the error keeps the original diagnostic and points to the pre-edit backup when one exists.
+Conflicts preserve personal edits, and import updates refuse to claim an existing personal line. When a managed file's original backup is missing, Mandara takes back its own generated file, keeps a file you changed since, and stops managing that path instead of warning on every sync. If a compositor check and its rollback both fail, the error keeps the original diagnostic and points to the pre-edit backup when one exists.
 
 Browser CSS requests recheck the active integration after waiting for the theme worker, so a queued request cannot re-enable styling after it has been switched off. Catalog and review controls follow the interface’s reading direction.
 

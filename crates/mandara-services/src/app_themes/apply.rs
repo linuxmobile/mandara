@@ -644,7 +644,7 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_retirement_is_reported_and_keeps_its_undo_record() {
+    fn an_updated_retirement_takes_back_the_old_file_and_keeps_its_undo_record() {
         let root = tempfile::tempdir().unwrap();
         let locations = locations(root.path());
         let path = locations.home.join("old.css");
@@ -659,9 +659,11 @@ mod tests {
         std::fs::remove_file(backup).unwrap();
         config.user.get_mut("editor").unwrap().output_path = Paths::One(locations.home.join("new.css"));
         let report = sync(&config, &theme(), &locations, &cancel, &||false).unwrap();
-        assert!(report.errors["user/editor"].contains("old app theme destinations"));
-        assert!(Ledger::read(&locations.ledger()).unwrap().files.contains_key(path.to_str().unwrap()));
-        assert_eq!(std::fs::read_to_string(path).unwrap(), "themed");
+        assert!(report.errors.is_empty(), "{:?}", report.errors);
+        assert!(!Ledger::read(&locations.ledger()).unwrap().files.contains_key(path.to_str().unwrap()));
+        assert!(!path.exists());
+        let applied: Applied = serde_json::from_str(&read_text(&locations.applied()).unwrap()).unwrap();
+        assert!(applied.entries.contains_key("user/editor"));
     }
 
     #[test]
