@@ -18,5 +18,6 @@
 
 pub mod color;
 pub mod error;
+pub mod raster;
 
 pub use error::{DuxError, Result};
