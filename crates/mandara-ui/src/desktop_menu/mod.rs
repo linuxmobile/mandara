@@ -104,13 +104,14 @@ const POSTER_PAD_X: f32 = 10.0;
 const POSTER_PAD_BOT: f32 = 10.0;
 const POSTER_GAP: f32 = 8.0;
 const POSTER_HEADER_H: f32 = 30.0;
-const POSTER_ROW_H: f32 = 34.0;
+/// gpui-m3's `MenuItem` minimum height, so the card height below matches
+/// what the grouped menu draws.
+const POSTER_ROW_H: f32 = 36.0;
 const POSTER_ROW_GAP: f32 = 2.0;
 const POSTER_GRP_PAD: f32 = 4.0;
+/// gpui-m3's gap between group cards.
+const POSTER_GROUP_GAP: f32 = 4.0;
 const POSTER_CARD_R: f32 = 22.0;
-const POSTER_GRP_R: f32 = 16.0;
-const POSTER_PILL_R: f32 = 12.0;
-const POSTER_PILL_HOT_R: f32 = 16.0;
 const POSTER_BADGE_PX: f32 = 24.0;
 const POSTER_BACK_H: f32 = 29.0;
 const POSTER_ID_BADGE_PX: f32 = 30.0;
@@ -119,8 +120,6 @@ const POSTER_EYEBROW_PX: f32 = 10.5;
 const POSTER_FIG_PX: f32 = 11.0;
 const POSTER_HINT_PX: f32 = 9.5;
 const POSTER_ID_TITLE_PX: f32 = 17.0;
-const POSTER_ROW_PAD_L: f32 = 7.0;
-const POSTER_ROW_PAD_R: f32 = 12.0;
 const POSTER_BADGE_GAP: f32 = 9.0;
 const POSTER_BACK_PAD_X: f32 = 12.0;
 const POSTER_ID_SUB_PX: f32 = 12.0;
@@ -528,7 +527,7 @@ pub(crate) fn poster_fit(action: &Action) -> (BadgeFit, u32) {
 
 /// Height of the poster card's group container holding `n` rows.
 fn poster_group_h(n: usize) -> f32 {
-    if n == 0 { 0.0 } else { 2.0 * POSTER_GRP_PAD + n as f32 * POSTER_ROW_H + (n - 1) as f32 * POSTER_ROW_GAP }
+    if n == 0 { 0.0 } else { 2.0 * POSTER_GRP_PAD + n as f32 * POSTER_ROW_H }
 }
 
 /// The grouped containers' height for `entries`: one container per run
@@ -546,7 +545,7 @@ fn poster_groups_h(entries: &[Entry]) -> f32 {
         rows_h += poster_group_h(j - i);
         i = j;
     }
-    rows_h + groups.saturating_sub(1) as f32 * POSTER_GAP
+    rows_h + groups.saturating_sub(1) as f32 * POSTER_GROUP_GAP
 }
 
 /// The poster home page's card height: header, then its groups.
@@ -723,9 +722,9 @@ pub(super) fn hint_el(h: &Hint, palette: &MandaraPalette) -> gpui::AnyElement {
 }
 
 /// A poster row's right-hand hint: mono caps for a value, key caps for a
-/// keybind, dark ink on the filled (pointed-at) row.
-fn poster_hint_el(h: &Hint, palette: &MandaraPalette, hot: bool, mono: &SharedString) -> gpui::AnyElement {
-    let dim = if hot { palette.on_primary.with_alpha(HINT_ALPHA) } else { palette.on_surface_variant.with_alpha(HINT_ALPHA) };
+/// keybind.
+fn poster_hint_el(h: &Hint, palette: &MandaraPalette, mono: &SharedString) -> gpui::AnyElement {
+    let dim = palette.on_surface_variant.with_alpha(HINT_ALPHA);
     match h {
         Hint::Text(s) => div()
             .flex_none()
@@ -737,8 +736,8 @@ fn poster_hint_el(h: &Hint, palette: &MandaraPalette, hot: bool, mono: &SharedSt
             .child(s.to_uppercase())
             .into_any_element(),
         Hint::Keys(keys) => {
-            let cap_bg = if hot { palette.on_primary.with_alpha(KEY_ALPHA + 0.09) } else { palette.on_surface.with_alpha(KEY_ALPHA) };
-            let cap_fg = if hot { palette.on_primary } else { palette.on_surface_variant.with_alpha(HINT_ALPHA) };
+            let cap_bg = palette.on_surface.with_alpha(KEY_ALPHA);
+            let cap_fg = palette.on_surface_variant.with_alpha(HINT_ALPHA);
             div()
                 .flex_none()
                 .ltr_row()
@@ -762,53 +761,33 @@ fn poster_hint_el(h: &Hint, palette: &MandaraPalette, hot: bool, mono: &SharedSt
     }
 }
 
-/// One poster row: a pill segment with its kind's shape badge, morphing
-/// to the one filled primary pill while pointed at (or focused).
+/// One poster row: a gpui-m3 [`MenuItem`](gpui_m3::MenuItem) with its kind's
+/// shape badge leading and its hint (and submenu chevron) trailing.
 #[allow(clippy::too_many_arguments)]
 fn poster_row<V: 'static>(key: &'static str, i: usize, e: &Entry, hot: bool, palette: &MandaraPalette, mono: &SharedString, cx: &mut Context<V>, on_pick: OnRow<V>, on_hover: OnHover<V>) -> impl IntoElement {
     let (fit, turn) = poster_fit(&e.action);
-    let filled = hot && e.enabled;
-    let fill = if filled { palette.primary } else { palette.surface_container_high.with_alpha(1.0) };
-    let fg = if filled {
-        palette.on_primary
-    } else if e.danger {
-        palette.urgent_coral
-    } else {
-        palette.on_surface
+    let trailing = match (e.hint.as_ref().map(|h| poster_hint_el(h, palette, mono)), e.submenu) {
+        (Some(hint), true) => Some(div().row().items_center().gap(px(POSTER_BADGE_GAP)).child(hint).child(icon(crate::bidi::dir_icon("chevron-right"), GLYPH, palette.on_surface_variant)).into_any_element()),
+        (Some(hint), false) => Some(hint),
+        (None, true) => Some(icon(crate::bidi::dir_icon("chevron-right"), GLYPH, palette.on_surface_variant).into_any_element()),
+        (None, false) => None,
     };
-    let radius = if filled { POSTER_PILL_HOT_R } else { POSTER_PILL_R };
-    let hint = e.hint.as_ref().map(|h| poster_hint_el(h, palette, filled, mono));
-    div()
-        .id((key, i))
-        .h(px(POSTER_ROW_H))
-        .pl(px(POSTER_ROW_PAD_L))
-        .pr(px(POSTER_ROW_PAD_R))
-        .rounded(px(crate::style::radius(radius)))
-        .row()
-        .items_center()
-        .gap(px(POSTER_BADGE_GAP))
-        .bg(fill.hsla())
-        .when(!e.enabled, |el| el.opacity(DISABLED_ALPHA))
-        .when(e.enabled, |el| el.cursor_pointer())
-        .on_hover(cx.listener(move |this, h: &bool, _, cx| {
-            if *h {
-                on_hover(this, i, cx);
-            }
-        }))
-        .when(e.enabled, |el| el.on_click(cx.listener(move |this, _, window, cx| on_pick(this, i, window, cx))))
-        .child(shape_badge(e.icon, POSTER_BADGE_PX, fit, turn, palette))
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .truncate()
-                .text_size(px(text::BODY))
-                .font_weight(if filled { FontWeight::BOLD } else { FontWeight::SEMIBOLD })
-                .text_color(fg.hsla())
-                .child(e.label.clone()),
-        )
-        .children(hint)
-        .when(e.submenu, |el| el.child(icon(crate::bidi::dir_icon("chevron-right"), GLYPH, if filled { palette.on_primary.with_alpha(HINT_ALPHA) } else { palette.on_surface_variant })))
+    let view = cx.entity().downgrade();
+    let pick = on_pick.clone();
+    let mut item = gpui_m3::MenuItem::new((key, i), e.label.clone()).leading(shape_badge(e.icon, POSTER_BADGE_PX, fit, turn, palette)).disabled(!e.enabled).danger(e.danger).highlighted(hot);
+    if let Some(trailing) = trailing {
+        item = item.trailing(trailing);
+    }
+    if e.enabled {
+        item = item.on_click(move |_, window, cx| {
+            let _ = view.update(cx, |this, cx| pick(this, i, window, cx));
+        });
+    }
+    div().id(SharedString::from(format!("{key}-hover-{i}"))).on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+        if *hovered {
+            on_hover(this, i, cx);
+        }
+    })).child(item)
 }
 
 /// The poster home header: the menu's badge, its name, and the one
@@ -844,12 +823,16 @@ fn poster_header(shown: usize, configured: usize, palette: &MandaraPalette, mono
         )
 }
 
-/// A poster page's rows grouped into tonal containers: consecutive runs
-/// of one group (home), or one container for a drilled page.
+/// A poster page's rows in gpui-m3's grouped menu: consecutive runs of one
+/// group (home) or one group (a drilled page) as separate tonal cards.
 #[allow(clippy::too_many_arguments)]
 fn poster_groups<V: 'static>(key: &'static str, entries: &[Entry], grouped: bool, hover: Option<usize>, palette: &MandaraPalette, mono: &SharedString, cx: &mut Context<V>, on_pick: OnRow<V>, on_hover: OnHover<V>) -> Div {
-    let mut col = div().flex().flex_col().gap(px(POSTER_GAP));
+    if entries.is_empty() {
+        return div();
+    }
+    let mut menu = gpui_m3::Menu::new(key).grouped(true).width(POSTER_W - 2.0 * POSTER_PAD_X);
     let mut start = 0;
+    let mut first = true;
     while start < entries.len() {
         let mut end = start + 1;
         if grouped {
@@ -859,22 +842,17 @@ fn poster_groups<V: 'static>(key: &'static str, entries: &[Entry], grouped: bool
         } else {
             end = entries.len();
         }
-        let mut grp = div()
-            .flex_none()
-            .rounded(px(crate::style::radius(POSTER_GRP_R)))
-            .bg(palette.surface_container_low.with_alpha(1.0).hsla())
-            .p(px(POSTER_GRP_PAD))
-            .flex()
-            .flex_col()
-            .gap(px(POSTER_ROW_GAP));
+        if !first {
+            menu = menu.separator();
+        }
+        first = false;
         for (j, e) in entries[start..end].iter().enumerate() {
             let i = start + j;
-            grp = grp.child(poster_row(key, i, e, hover == Some(i), palette, mono, cx, on_pick.clone(), on_hover.clone()));
+            menu = menu.item(poster_row(key, i, e, hover == Some(i), palette, mono, cx, on_pick.clone(), on_hover.clone()));
         }
-        col = col.child(grp);
         start = end;
     }
-    col
+    div().w_full().child(menu)
 }
 
 /// A drilled page's head: an optional back pill (naming the page it
