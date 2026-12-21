@@ -121,7 +121,8 @@ impl Default for LockLook {
 }
 
 fn widget_fonts(t: &mandara_config::TypographyConfig) -> crate::backdrop::paint::FontNames {
-    let mut names = crate::backdrop::paint::FontNames::new(&t.ui_font, &t.display_font, crate::fonts::ARABIC_FALLBACKS[0], &t.mono_font);
+    let mono = if t.mono_font.trim().is_empty() { crate::fonts::system_mono() } else { t.mono_font.clone().into() };
+    let mut names = crate::backdrop::paint::FontNames::new(&t.ui_font, &t.display_font, &crate::fonts::arabic_face(), &mono);
     names.widgets = mandara_config::TypographyConfig::or(&t.widgets_font, &t.display_font).to_string();
     names
 }

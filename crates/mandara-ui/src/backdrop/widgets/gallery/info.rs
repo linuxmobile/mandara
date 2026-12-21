@@ -268,7 +268,7 @@ mod tests {
     /// light and dark; `MANDARA_INFO_PREVIEW_DUMP=<dir>` saves them.
     #[test]
     fn info_thumbnails_fill_their_tile_in_light_and_dark() {
-        let fonts = crate::backdrop::paint::FontNames::new("Inter", "Alexandria", "Amiri", "JetBrains Mono");
+        let fonts = crate::backdrop::paint::FontNames::new("Inter", "Alexandria", "Amiri", "Noto Sans Mono");
         let mut painter = crate::lock::paint::TextPainter::new();
         let mut all: Vec<(&str, WidgetKind)> = kinds().into_iter().map(|k| (k.id(), k)).collect();
         // The separated stats cards, each of its measure on its own.

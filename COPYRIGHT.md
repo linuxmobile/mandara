@@ -16,18 +16,15 @@ FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
 SPDX-License-Identifier: `GPL-3.0-or-later`
 
 Third-party material keeps its own license: vendored code under `vendor/`
-keeps the license stated in its directory, and fonts and models that
-Mandara downloads on demand keep theirs (SIL Open Font License for Google
-Fonts; Apache-2.0 for the PaddleOCR models). The Kufic words on the main menu's tiles are glyph outlines
+keeps the license stated in its directory, and models that Mandara
+downloads on demand keep theirs (Apache-2.0 for the PaddleOCR models). The Kufic words on the main menu's tiles are glyph outlines
 from Reem Kufi (SIL Open Font License 1.1, its text in
-`crates/mandara-ui/assets/calligraphy/OFL.txt`). Ink Rush's comic display face is
-Bangers by Vernon Adams (SIL Open Font License 1.1, its text in
-`assets/fonts/bangers/OFL.txt`), downloaded on demand like the other Google
-Fonts. The bundled interface face is Google Sans Flex and the bundled display
-face is Unbounded (both SIL Open Font License 1.1, their texts in
-`crates/mandara-ui/assets/fonts/`). The bundled icon glyphs are Material
-Symbols Outlined (Apache License 2.0, Copyright 2026 Google LLC), converted
-to SVG paths in `crates/mandara-ui/src/icons_material.rs` from
+`crates/mandara-ui/assets/calligraphy/OFL.txt`). The bundled interface face
+is Google Sans Flex and the bundled display face is Unbounded (both SIL Open
+Font License 1.1, their texts in `crates/mandara-ui/assets/fonts/`). The
+bundled icon glyphs are Material Symbols Outlined (Apache License 2.0,
+Copyright 2026 Google LLC), converted to SVG paths in
+`crates/mandara-ui/src/icons_material.rs` from
 `google/material-design-icons`.
 
 The full license text is in [LICENSE.md](LICENSE.md).

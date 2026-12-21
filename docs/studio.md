@@ -763,8 +763,8 @@ divider lines, and expressive controls.
   only, or everything), export (only what changed, personal values
   redacted) and import, reset any page to defaults, and a redacted support
   report.
-- **Maintenance**: health checks with one-click repair, model and font
-  downloads, cache cleanup, backups and factory reset. Its icon-theme check
+- **Maintenance**: health checks with one-click repair, model downloads,
+  cache cleanup, backups and factory reset. Its icon-theme check
   flags a missing selected theme; **Themes** opens **Themes → Icons** so
   you can choose another. **Repair all** leaves that choice alone.
 - **Performance**: the shell's own CPU, RAM and threads, and a supervisor

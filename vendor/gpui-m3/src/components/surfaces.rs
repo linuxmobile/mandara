@@ -18,7 +18,7 @@ use crate::motion::{
     replay, request_frame,
 };
 use crate::shapes::Tone;
-use crate::theme::{MONO_FONT_FAMILY, Scheme, Theme, alpha, font_family, mix};
+use crate::theme::{Scheme, Theme, alpha, font_family, mix, mono_font_family};
 
 /// Shadow for menus and popovers .
 pub fn shadow_pop(s: &Scheme) -> Vec<BoxShadow> {
@@ -1168,7 +1168,7 @@ impl RenderOnce for MenuItem {
             row = row.child(
                 div()
                     .flex_none()
-                    .font_family(MONO_FONT_FAMILY)
+                    .font_family(mono_font_family())
                     .text_size(px(11.))
                     .font_weight(FontWeight(400.))
                     .text_color(s.outline)

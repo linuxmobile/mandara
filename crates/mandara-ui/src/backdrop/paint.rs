@@ -773,7 +773,7 @@ mod tests {
     #[test]
     fn decor_planes_are_snapped_and_inside_the_output() {
         let cfg = WallpaperConfig::default();
-        let fonts = FontNames::new("Inter", "Inter", "Cairo", "JetBrains Mono");
+        let fonts = FontNames::new("Inter", "Inter", "Cairo", "Noto Sans Mono");
         let date = DateLine { gregorian: "Tuesday, 27 October".into(), weather: Some(("sun", "23°".into(), "Clear".into())) };
         let lines = vec!["21".to_string(), "05".to_string()];
         let ink = desktop::ink_for(None, Color::oklch(0.6, 0.1, 200.0));

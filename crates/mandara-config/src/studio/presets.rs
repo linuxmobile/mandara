@@ -69,8 +69,8 @@ const LOOKS: [StudioLookDef; 9] = [
         dark: false,
         components: ComponentPreset::Minimal,
         frame: FrameDesign::Header,
-        ui_font: "Ubuntu Sans",
-        display_font: "Ubuntu Sans",
+        ui_font: "Google Sans Flex",
+        display_font: "Google Sans Flex",
     },
     StudioLookDef {
         id: StudioLook::Gtk,
@@ -80,8 +80,8 @@ const LOOKS: [StudioLookDef; 9] = [
         dark: false,
         components: ComponentPreset::Minimal,
         frame: FrameDesign::Header,
-        ui_font: "Adwaita Sans",
-        display_font: "Adwaita Sans",
+        ui_font: "Google Sans Flex",
+        display_font: "Google Sans Flex",
     },
     StudioLookDef {
         id: StudioLook::Arcade,
@@ -92,7 +92,7 @@ const LOOKS: [StudioLookDef; 9] = [
         components: ComponentPreset::BrutalistSoft,
         frame: FrameDesign::Chassis,
         ui_font: "Google Sans Flex",
-        display_font: "JetBrains Mono",
+        display_font: "Unbounded",
     },
     StudioLookDef {
         id: StudioLook::Comic,
@@ -103,7 +103,7 @@ const LOOKS: [StudioLookDef; 9] = [
         components: ComponentPreset::Expressive,
         frame: FrameDesign::Comic,
         ui_font: "Google Sans Flex",
-        display_font: "Bangers",
+        display_font: "Unbounded",
     },
     StudioLookDef {
         id: StudioLook::Paper,
@@ -114,7 +114,7 @@ const LOOKS: [StudioLookDef; 9] = [
         components: ComponentPreset::Minimal,
         frame: FrameDesign::Editorial,
         ui_font: "Google Sans Flex",
-        display_font: "DejaVu Serif",
+        display_font: "Google Sans Flex",
     },
     StudioLookDef {
         id: StudioLook::Telemetry,
@@ -127,7 +127,7 @@ const LOOKS: [StudioLookDef; 9] = [
         components: ComponentPreset::Minimal,
         frame: FrameDesign::Console,
         ui_font: "Google Sans Flex",
-        display_font: "JetBrains Mono",
+        display_font: "Unbounded",
     },
     StudioLookDef {
         id: StudioLook::Terminal,
@@ -137,8 +137,8 @@ const LOOKS: [StudioLookDef; 9] = [
         dark: true,
         components: ComponentPreset::Minimal,
         frame: FrameDesign::Terminal,
-        ui_font: "JetBrains Mono",
-        display_font: "JetBrains Mono",
+        ui_font: "Google Sans Flex",
+        display_font: "Unbounded",
     },
 ];
 

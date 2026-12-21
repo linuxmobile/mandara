@@ -23,6 +23,9 @@ fonts of its own:
 - `theme::FONT_FAMILY` and `theme::ROBOTO_FONT_FAMILY` are both
   `"Google Sans Flex"` (Roboto was the display face; one family keeps headings
   and body text consistent).
+- `theme::MONO_FONT_FAMILY` is `theme::mono_font_family()`, set by the app
+  with `set_mono_font_family`: Mandara picks it from the desktop's own
+  monospace (fontconfig), not a hard-coded DejaVu / Consolas / Menlo.
 - `init` no longer loads font bytes; it registers the baseline theme, the
   motion settings and the key bindings only.
 - `assets/fonts/` (Inter and Roboto with their OFL files) is removed.

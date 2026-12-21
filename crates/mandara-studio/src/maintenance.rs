@@ -1,5 +1,5 @@
-//! Studio → Maintenance: health checks with one-click repairs, downloads
-//! (models, fonts), configuration backups and factory reset. Everything
+//! Studio → Maintenance: health checks with one-click repairs, model
+//! downloads, configuration backups and factory reset. Everything
 //! here is blocking and runs on background threads; shell-side work
 //! (re-syncing the compositor drop-in, re-exporting app themes, reloading
 //! config) goes through the shell's IPC.
@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 use mandara_config::compositor::{Target, include_installed, install_include};
 use mandara_config::paths;
 use mandara_i18n::{t, tf, tk};
-use sha2::Digest as _;
 
 mod icons;
 
@@ -44,13 +43,12 @@ pub enum CheckId {
     CompositorDropIn,
     CompositorConflicts,
     AppThemes,
-    Fonts,
     Icons,
     PluginDirs,
 }
 
 impl CheckId {
-    pub const ALL: [CheckId; 8] = [CheckId::Config, CheckId::CompositorInclude, CheckId::CompositorDropIn, CheckId::CompositorConflicts, CheckId::AppThemes, CheckId::Fonts, CheckId::Icons, CheckId::PluginDirs];
+    pub const ALL: [CheckId; 7] = [CheckId::Config, CheckId::CompositorInclude, CheckId::CompositorDropIn, CheckId::CompositorConflicts, CheckId::AppThemes, CheckId::Icons, CheckId::PluginDirs];
 
     /// English; display with `tr()`.
     pub fn title(self) -> &'static str {
@@ -60,7 +58,6 @@ impl CheckId {
             CheckId::CompositorDropIn => tk("Compositor drop-in"),
             CheckId::CompositorConflicts => tk("Compositor conflicts"),
             CheckId::AppThemes => tk("App theme files"),
-            CheckId::Fonts => tk("Mandara fonts"),
             CheckId::Icons => tk("Icon theme"),
             CheckId::PluginDirs => tk("Plugin folders"),
         }
@@ -72,7 +69,6 @@ impl CheckId {
             CheckId::Config => "note",
             CheckId::CompositorInclude | CheckId::CompositorDropIn | CheckId::CompositorConflicts => "monitor",
             CheckId::AppThemes => "sun",
-            CheckId::Fonts => "keyboard",
             CheckId::Icons => "grid",
             CheckId::PluginDirs => "grid",
         }
@@ -86,7 +82,6 @@ impl CheckId {
             CheckId::CompositorDropIn => tk("Regenerate"),
             CheckId::CompositorConflicts => tk("Retire"),
             CheckId::AppThemes => tk("Re-export"),
-            CheckId::Fonts => tk("Download"),
             CheckId::Icons => tk("Themes"),
             CheckId::PluginDirs => tk("Create"),
         }
@@ -95,125 +90,6 @@ impl CheckId {
 
 fn target() -> Option<Target> {
     mandara_compositor::detected().map(mandara_compositor::CompositorKind::target)
-}
-
-/// How a font is packaged for download.
-#[derive(Clone, Copy, Debug)]
-pub enum FontPackage {
-    /// A single `.ttf` / variable font file written as [`Font::file`].
-    File,
-    /// A Nerd Fonts `.tar.xz` (CascadiaCode): Mono faces unpack into [`fonts_dir`].
-    NerdTarXz,
-}
-
-/// A font Mandara's design uses, downloadable (OFL / OFL-compatible).
-pub struct Font {
-    pub family: &'static str,
-    /// Marker file under [`fonts_dir`] once installed (or the sole `.ttf`).
-    pub file: &'static str,
-    pub url: &'static str,
-    /// Expected download size (progress total; archive or file).
-    pub size: u64,
-    pub package: FontPackage,
-    /// Extra family names fontconfig may report for the same faces.
-    pub aliases: &'static [&'static str],
-    /// Lowercase hex SHA-256 of the download (file or archive); a mismatch is refused.
-    pub sha256: &'static str,
-}
-
-/// Largest font download accepted (Nerd Font CascadiaCode.tar.xz is ~3.5 MiB).
-const FONT_MAX_BYTES: u64 = 16 << 20;
-/// Unpacked CaskaydiaCove Mono faces from CascadiaCode.tar.xz (v3.5.1) total ~34 MiB.
-const NERD_EXTRACT_MAX_BYTES: u64 = 40 << 20;
-/// Whole-request timeout of a font download (archives need a little longer).
-const DOWNLOAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
-/// Installation marker face — written last so a partial unpack stays retriable.
-const CASKAYDIA_MARKER: &str = "CaskaydiaCoveNerdFontMono-Regular.ttf";
-/// Mono faces extracted from CascadiaCode.tar.xz (Nerd Fonts v3.5.1).
-const CASKAYDIA_MONO_MEMBERS: &[&str] = &[
-    "CaskaydiaCoveNerdFontMono-Regular.ttf",
-    "CaskaydiaCoveNerdFontMono-Bold.ttf",
-    "CaskaydiaCoveNerdFontMono-Italic.ttf",
-    "CaskaydiaCoveNerdFontMono-BoldItalic.ttf",
-    "CaskaydiaCoveNerdFontMono-Light.ttf",
-    "CaskaydiaCoveNerdFontMono-LightItalic.ttf",
-    "CaskaydiaCoveNerdFontMono-SemiBold.ttf",
-    "CaskaydiaCoveNerdFontMono-SemiBoldItalic.ttf",
-    "CaskaydiaCoveNerdFontMono-SemiLight.ttf",
-    "CaskaydiaCoveNerdFontMono-SemiLightItalic.ttf",
-    "CaskaydiaCoveNerdFontMono-ExtraLight.ttf",
-    "CaskaydiaCoveNerdFontMono-ExtraLightItalic.ttf",
-];
-
-/// A file of the google/fonts repository at the commit the checksums below
-/// were taken from: a branch name (`main`) would let the download change
-/// under them. To update a font, take its URL and `sha256sum` from a newer
-/// commit together.
-macro_rules! font_url {
-    ($path:literal) => {
-        concat!("https://raw.githubusercontent.com/google/fonts/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/", $path)
-    };
-}
-
-pub const FONTS: &[Font] = &[
-    // Default monospace. Missing → shell substitutes another Nerd Font /
-    // Cascadia / JetBrains; Download unpacks the Nerd Fonts archive.
-    Font {
-        family: "CaskaydiaCove Nerd Font Mono",
-        file: "CaskaydiaCoveNerdFontMono-Regular.ttf",
-        url: "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/CascadiaCode.tar.xz",
-        size: 3_592_604,
-        package: FontPackage::NerdTarXz,
-        aliases: &["CaskaydiaCove Nerd Font", "CaskaydiaCove NF"],
-        sha256: "ae598e9401e2846aa3ee364513715de0490b844a4b54f0768991f45f23aa8369",
-    },
-    Font {
-        family: "JetBrains Mono",
-        file: "JetBrainsMono[wght].ttf",
-        url: font_url!("jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf"),
-        size: 187_208,
-        package: FontPackage::File,
-        aliases: &["JetBrainsMono Nerd Font", "JetBrainsMono Nerd Font Mono"],
-        sha256: "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda",
-    },
-    Font {
-        family: "Bangers",
-        file: "Bangers-Regular.ttf",
-        url: font_url!("bangers/Bangers-Regular.ttf"),
-        size: 93_148,
-        package: FontPackage::File,
-        aliases: &[],
-        sha256: "4160a7311de9342674cce9160cde9fcbb30f48190397d86ff1b70b455af65824",
-    },
-
-];
-
-pub fn fonts_dir() -> PathBuf {
-    paths::data_home().join("fonts").join("mandara")
-}
-
-fn font_family_match(font: &Font, installed: &[String]) -> bool {
-    let has = |name: &str| installed.iter().any(|n| n.eq_ignore_ascii_case(name));
-    has(font.family) || font.aliases.iter().copied().any(has)
-}
-
-fn font_present_in(font: &Font, installed: &[String], dir: &Path) -> bool {
-    match font.package {
-        // Archive installs: the Regular marker means Mandara's own unpack is
-        // complete, and a family the system already has (a distribution's
-        // CaskaydiaCove package) is just as present: downloading it again
-        // would only duplicate it.
-        FontPackage::NerdTarXz | FontPackage::File => font_family_match(font, installed) || dir.join(font.file).exists(),
-    }
-}
-
-fn font_present(font: &Font, installed: &[String]) -> bool {
-    font_present_in(font, installed, &fonts_dir())
-}
-
-/// Families not installed, given the system's font family names.
-pub fn missing_fonts(installed: &[String]) -> Vec<&'static Font> {
-    FONTS.iter().filter(|f| !font_present(f, installed)).collect()
 }
 
 /// The folders Maintenance works on: the user's XDG folders, or a
@@ -250,13 +126,13 @@ impl Roots {
     }
 }
 
-/// Runs one check. `installed_fonts` comes from the text system.
-pub fn check(id: CheckId, installed_fonts: &[String]) -> Health {
-    check_in(&Roots::user(), id, installed_fonts)
+/// Runs one check.
+pub fn check(id: CheckId) -> Health {
+    check_in(&Roots::user(), id)
 }
 
 /// [`check`] against `roots`.
-pub fn check_in(roots: &Roots, id: CheckId, installed_fonts: &[String]) -> Health {
+pub fn check_in(roots: &Roots, id: CheckId) -> Health {
     match id {
         CheckId::Config => {
             let path = roots.config_file();
@@ -297,20 +173,6 @@ pub fn check_in(roots: &Roots, id: CheckId, installed_fonts: &[String]) -> Healt
             let n = std::fs::read_dir(&dir).map(|d| d.count()).unwrap_or(0);
             if n > 0 { Health::Ok(tf("{n} theme files in {folder}", &[("n", &n), ("folder", &dir.display())])) } else { Health::Warn(t("Not exported yet — Ghostty, GTK, Qt, Zed and btop follow Mandara once exported").into()) }
         }
-        CheckId::Fonts => {
-            let missing = missing_fonts(installed_fonts);
-            if missing.is_empty() {
-                Health::Ok(t("CaskaydiaCove Nerd Font Mono, JetBrains Mono and Bangers are installed").into())
-            } else {
-                let names = missing.iter().map(|f| f.family).collect::<Vec<_>>().join(", ");
-                let detail = if missing.iter().any(|f| f.family == "CaskaydiaCove Nerd Font Mono") {
-                    tf("Missing {fonts} — another Nerd Font or JetBrains Mono is substituted until you Download", &[("fonts", &names)])
-                } else {
-                    tf("Missing {fonts} — fallbacks in use", &[("fonts", &names)])
-                };
-                Health::Warn(detail)
-            }
-        }
         CheckId::PluginDirs => {
             let dirs = roots.plugin_dirs();
             let missing: Vec<_> = dirs.iter().filter(|d| !d.exists()).collect();
@@ -332,12 +194,12 @@ fn cmd(words: &[&str]) -> Vec<String> {
 }
 
 /// Applies the fix for `id`. Returns a message and shell commands to run.
-pub fn fix(id: CheckId, installed_fonts: &[String], progress: &dyn Fn(u64, u64)) -> Result<(String, Followups), String> {
-    fix_in(&Roots::user(), id, installed_fonts, progress)
+pub fn fix(id: CheckId) -> Result<(String, Followups), String> {
+    fix_in(&Roots::user(), id)
 }
 
 /// [`fix`] against `roots`.
-pub fn fix_in(roots: &Roots, id: CheckId, installed_fonts: &[String], progress: &dyn Fn(u64, u64)) -> Result<(String, Followups), String> {
+pub fn fix_in(roots: &Roots, id: CheckId) -> Result<(String, Followups), String> {
     match id {
         CheckId::Config => {
             let backup = backup_in(roots, "before-repair")?;
@@ -388,33 +250,6 @@ pub fn fix_in(roots: &Roots, id: CheckId, installed_fonts: &[String], progress: 
             ))
         }
         CheckId::AppThemes => Ok((t("Exporting app themes").into(), vec![cmd(&["theme", "export"])])),
-        CheckId::Fonts => {
-            let missing = missing_fonts(installed_fonts);
-            let total: u64 = missing.iter().map(|f| f.size).sum();
-            let dir = fonts_dir();
-            std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-            let mut done = 0;
-            for f in &missing {
-                let bytes = download(f.url, FONT_MAX_BYTES)?;
-                if format!("{:x}", sha2::Sha256::digest(&bytes)) != f.sha256 {
-                    return Err(tf("download failed: {error}", &[("error", &t("the file doesn't match its checksum"))]));
-                }
-                match f.package {
-                    FontPackage::File => {
-                        let path = dir.join(f.file);
-                        mandara_config::store::write_atomic(&path, &bytes).map_err(|e| format!("{}: {e:#}", path.display()))?;
-                    }
-                    FontPackage::NerdTarXz => install_nerd_tar_xz(&bytes, &dir)?,
-                }
-                done += f.size;
-                progress(done, total);
-            }
-            let _ = std::process::Command::new("fc-cache").arg("-f").arg(&dir).status();
-            Ok((
-                tf("Installed {fonts} into {folder} — restart the shell to use them", &[("fonts", &missing.iter().map(|f| f.family).collect::<Vec<_>>().join(", ")), ("folder", &dir.display())]),
-                Vec::new(),
-            ))
-        }
         CheckId::PluginDirs => {
             for d in roots.plugin_dirs() {
                 std::fs::create_dir_all(&d).map_err(|e| format!("{}: {e}", d.display()))?;
@@ -423,71 +258,6 @@ pub fn fix_in(roots: &Roots, id: CheckId, installed_fonts: &[String], progress: 
         }
         CheckId::Icons => Err(icons::check(roots).detail().into()),
     }
-}
-
-fn download(url: &str, limit: u64) -> Result<Vec<u8>, String> {
-    use std::io::Read;
-    mandara_services::offline::check()?;
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(DOWNLOAD_TIMEOUT)).build().into();
-    let mut response = agent.get(url).header("User-Agent", concat!("mandara-studio/", env!("CARGO_PKG_VERSION"))).call().map_err(|e| tf("download failed: {error}", &[("error", &e)]))?;
-    let mut out = Vec::new();
-    response.body_mut().with_config().limit(limit).reader().read_to_end(&mut out).map_err(|e| tf("download failed: {error}", &[("error", &e)]))?;
-    Ok(out)
-}
-
-/// Unpacks CaskaydiaCove Mono faces from a Nerd Fonts CascadiaCode.tar.xz into `dir`.
-fn install_nerd_tar_xz(archive: &[u8], dir: &Path) -> Result<(), String> {
-    use std::sync::atomic::AtomicBool;
-
-    use mandara_services::app_install::archive::{self, ExtractOptions};
-    use mandara_services::app_install::detect::Format;
-
-    let staging = std::env::temp_dir().join(format!("mandara-fonts-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
-    let _ = std::fs::remove_dir_all(&staging);
-    std::fs::create_dir_all(&staging).map_err(|e| format!("{}: {e}", staging.display()))?;
-    let archive_path = staging.join("CascadiaCode.tar.xz");
-    let unpack = staging.join("out");
-    mandara_config::store::write_atomic(&archive_path, archive).map_err(|e| format!("{}: {e:#}", archive_path.display()))?;
-    let keep = |rel: &Path| {
-        rel.file_name().and_then(|n| n.to_str()).is_some_and(|name| CASKAYDIA_MONO_MEMBERS.contains(&name))
-    };
-    let opts = ExtractOptions { max_bytes: NERD_EXTRACT_MAX_BYTES, max_entries: 64, keep: Some(&keep) };
-    archive::extract_with(&archive_path, Format::TarXz, &unpack, &opts, &AtomicBool::new(false), &|_| {}).map_err(|e| tf("unpack failed: {error}", &[("error", &e)]))?;
-    let mut faces = walkdir_ttf(&unpack)?;
-    // Marker face last: a mid-write failure leaves the package retriable.
-    faces.sort_by_key(|p| p.file_name().and_then(|n| n.to_str()) == Some(CASKAYDIA_MARKER));
-    let mut written = 0usize;
-    for entry in faces {
-        let name = entry.file_name().and_then(|n| n.to_str()).ok_or_else(|| t("font archive member has no name").to_string())?;
-        let dest = dir.join(name);
-        let bytes = std::fs::read(&entry).map_err(|e| format!("{}: {e}", entry.display()))?;
-        mandara_config::store::write_atomic(&dest, &bytes).map_err(|e| format!("{}: {e:#}", dest.display()))?;
-        written += 1;
-    }
-    let _ = std::fs::remove_dir_all(&staging);
-    if written == 0 {
-        return Err(t("The Nerd Fonts archive had no CaskaydiaCove Mono faces").into());
-    }
-    Ok(())
-}
-
-fn walkdir_ttf(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let mut out = Vec::new();
-    fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
-        for entry in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
-            let entry = entry.map_err(|e| e.to_string())?;
-            let path = entry.path();
-            if path.is_dir() {
-                walk(&path, out)?;
-            } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("ttf")) {
-                out.push(path);
-            }
-        }
-        Ok(())
-    }
-    walk(root, &mut out)?;
-    out.sort();
-    Ok(out)
 }
 
 fn write_config_in(roots: &Roots, cfg: &mandara_config::ShellConfig) -> Result<(), String> {
@@ -614,26 +384,6 @@ pub fn clear_caches_in(roots: &Roots) -> Result<u64, String> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn fonts_have_https_urls_and_sizes() {
-        assert!(FONTS.iter().all(|f| f.url.starts_with("https://") && f.size > 0));
-        assert!(FONTS.iter().all(|f| f.sha256.len() == 64 && f.sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))), "each font is pinned by a SHA-256");
-        assert!(FONTS.iter().filter(|f| matches!(f.package, FontPackage::File)).all(|f| !f.url.contains("/main/")), "file fonts come from a pinned commit, not a branch");
-        let names: Vec<String> = FONTS.iter().map(|f| f.family.to_string()).collect();
-        assert!(missing_fonts(&names).iter().all(|f| matches!(f.package, FontPackage::NerdTarXz)));
-        let caskaydia = FONTS.iter().find(|f| f.family == "CaskaydiaCove Nerd Font Mono").expect("default mono is downloadable");
-        assert!(matches!(caskaydia.package, FontPackage::NerdTarXz));
-        assert!(caskaydia.url.contains("CascadiaCode.tar.xz"));
-        assert!(font_family_match(caskaydia, &["CaskaydiaCove Nerd Font".into()]));
-        let empty = tempfile::tempdir().unwrap();
-        assert!(!font_present_in(caskaydia, &[], empty.path()), "neither installed nor unpacked");
-        assert!(font_present_in(caskaydia, &["CaskaydiaCove Nerd Font Mono".into()], empty.path()), "a system-installed family counts");
-        std::fs::write(empty.path().join(caskaydia.file), b"marker").unwrap();
-        assert!(font_present_in(caskaydia, &[], empty.path()));
-        let jetbrains = FONTS.iter().find(|f| f.family == "JetBrains Mono").unwrap();
-        assert!(font_present_in(jetbrains, &["JetBrains Mono".into()], empty.path()));
-    }
-
     /// A sandbox: nothing here touches the user's own folders.
     pub(super) fn sandbox() -> (tempfile::TempDir, Roots) {
         let dir = tempfile::tempdir().unwrap();
@@ -646,18 +396,16 @@ mod tests {
         std::fs::write(path, text).unwrap();
     }
 
-    fn no_progress(_: u64, _: u64) {}
-
     #[test]
     fn config_check_and_salvaging_repair() {
         let (_dir, roots) = sandbox();
-        assert!(matches!(check_in(&roots, CheckId::Config, &[]), Health::Warn(_)), "no file yet");
+        assert!(matches!(check_in(&roots, CheckId::Config), Health::Warn(_)), "no file yet");
         write(&roots.config_file(), "[bar]\nheight = 31.0\nlayout = \"sideways\"\n[general]\nclock_24h = false\n");
-        assert!(matches!(check_in(&roots, CheckId::Config, &[]), Health::Broken(_)));
-        let (message, followups) = fix_in(&roots, CheckId::Config, &[], &no_progress).unwrap();
+        assert!(matches!(check_in(&roots, CheckId::Config), Health::Broken(_)));
+        let (message, followups) = fix_in(&roots, CheckId::Config).unwrap();
         assert!(message.contains("bar.layout"), "{message}");
         assert_eq!(followups, vec![cmd(&["config", "reload"])]);
-        assert!(check_in(&roots, CheckId::Config, &[]).is_ok());
+        assert!(check_in(&roots, CheckId::Config).is_ok());
         let fixed: mandara_config::ShellConfig = toml::from_str(&std::fs::read_to_string(roots.config_file()).unwrap()).unwrap();
         assert_eq!(fixed.bar.height, 31.0, "good values survive the repair");
         assert!(!fixed.general.clock_24h);
@@ -669,30 +417,17 @@ mod tests {
     #[test]
     fn plugin_dirs_and_app_themes_checks() {
         let (_dir, roots) = sandbox();
-        assert!(matches!(check_in(&roots, CheckId::PluginDirs, &[]), Health::Warn(_)));
-        fix_in(&roots, CheckId::PluginDirs, &[], &no_progress).unwrap();
-        assert!(check_in(&roots, CheckId::PluginDirs, &[]).is_ok());
+        assert!(matches!(check_in(&roots, CheckId::PluginDirs), Health::Warn(_)));
+        fix_in(&roots, CheckId::PluginDirs).unwrap();
+        assert!(check_in(&roots, CheckId::PluginDirs).is_ok());
         assert!(roots.data.join("plugins").is_dir() && roots.data.join("plugins-dev").is_dir());
-        assert!(matches!(check_in(&roots, CheckId::AppThemes, &[]), Health::Warn(_)));
+        assert!(matches!(check_in(&roots, CheckId::AppThemes), Health::Warn(_)));
         write(&roots.themes().join("ghostty"), "x");
-        assert!(check_in(&roots, CheckId::AppThemes, &[]).is_ok());
-        let (_, followups) = fix_in(&roots, CheckId::AppThemes, &[], &no_progress).unwrap();
+        assert!(check_in(&roots, CheckId::AppThemes).is_ok());
+        let (_, followups) = fix_in(&roots, CheckId::AppThemes).unwrap();
         assert_eq!(followups, vec![cmd(&["theme", "export"])], "the shell re-exports");
-        let (_, followups) = fix_in(&roots, CheckId::CompositorDropIn, &[], &no_progress).unwrap();
+        let (_, followups) = fix_in(&roots, CheckId::CompositorDropIn).unwrap();
         assert_eq!(followups, vec![cmd(&["compositor", "sync"])], "the shell regenerates the drop-in");
-    }
-
-    #[test]
-    fn fonts_check_follows_the_installed_families() {
-        let (_dir, roots) = sandbox();
-        let all: Vec<String> = FONTS.iter().map(|f| f.family.to_string()).collect();
-        assert!(check_in(&roots, CheckId::Fonts, &all).is_ok());
-        let some: Vec<String> = all.iter().skip(1).cloned().collect();
-        match check_in(&roots, CheckId::Fonts, &some) {
-            Health::Warn(detail) => assert!(detail.contains(FONTS[0].family) || !fonts_dir().join(FONTS[0].file).exists(), "{detail}"),
-            Health::Ok(_) => assert!(fonts_dir().join(FONTS[0].file).exists(), "only an installed file makes a missing family OK"),
-            Health::Broken(d) => panic!("{d}"),
-        }
     }
 
     #[test]

@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use super::{Icon, child_id};
 use crate::motion::key;
-use crate::theme::{MONO_FONT_FAMILY, Scheme, Theme};
+use crate::theme::{Scheme, Theme, mono_font_family};
 
 /// A JSON value as a tree you can fold: objects and arrays open and close with a click on
 /// their row, and long ones show their first [`max_items`](JsonView::max_items) entries and a
@@ -301,7 +301,7 @@ impl RenderOnce for JsonView {
                     .overflow_y_scroll()
                     .py(px(6.))
                     .px(px(4.))
-                    .font_family(MONO_FONT_FAMILY)
+                    .font_family(mono_font_family())
                     .text_size(px(11.5))
                     .line_height(px(17.))
                     .text_color(s.on_surface)

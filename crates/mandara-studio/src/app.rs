@@ -717,10 +717,14 @@ impl StudioView {
                 })
                 .into_any_element(),
             Control::Font { follows } => {
-                let fallback = follows.map(|path| {
-                    registry::by_path(path).map(|s| registry::get(cfg, s)).and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
-                });
                 let current = value.as_str().unwrap_or_default().to_string();
+                // An empty field means the control's default (the interface
+                // font, the desktop's monospace, …): offer that row back.
+                let fallback = follows
+                    .map(|path| {
+                        registry::by_path(path).map(|s| registry::get(cfg, s)).and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
+                    })
+                    .or_else(|| current.trim().is_empty().then(String::new));
                 let picker = self.font_selects.entry(setting.path).or_insert_with(|| {
                     let s = setting.clone();
                     let studio = cx.entity().downgrade();

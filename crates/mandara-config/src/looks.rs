@@ -298,7 +298,7 @@ pub const LOOKS: [LookDef; 19] = [
         variant: SchemeVariant::Monochrome,
         bar: plain(BarLayout::Hairline, BarPosition::Top, false, 1.0),
         zones: ZONES_HAIRLINE,
-        ui_font: "JetBrains Mono",
+        ui_font: "Google Sans Flex",
         display_font: "Google Sans Flex",
         radius_scale: 0.6,
         calendar: Some(Anchor::TopRight),
@@ -439,8 +439,8 @@ pub const LOOKS: [LookDef; 19] = [
         seed: (0.8, 0.17, 145.0),
         bar: LookBar::Style(BarStyle::SystemMonitor),
         zones: BarStyle::SystemMonitor.zones(),
-        ui_font: "JetBrains Mono",
-        display_font: "JetBrains Mono",
+        ui_font: "Google Sans Flex",
+        display_font: "Google Sans Flex",
         radius_scale: 0.3,
         clock: Some((ClockFace::DotMatrix, Anchor::TopLeft)),
         components: ComponentPreset::BrutalistSoft,
@@ -544,9 +544,8 @@ pub const LOOKS: [LookDef; 19] = [
         toasts: Some(ToastPosition::TopRight),
         ink: Some(crate::desktop::InkStyle { outline: 3.0, shadow: 5.0, texture: crate::desktop::SurfaceTexture::Halftone, bubbles: true }),
         inked_widgets: true,
-        // The comic display face (Studio → Maintenance fetches it; until
-        // then the usual display face stands in).
-        display_font: "Bangers",
+        // The comic display face: Unbounded's bold rounded shapes carry it.
+        display_font: "Unbounded",
         ..KEEP
     },
     LookDef {

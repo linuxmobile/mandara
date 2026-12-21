@@ -2373,10 +2373,10 @@ mod tests {
     #[test]
     fn toast_style_is_the_poster_and_lists_are_the_poster_row() {
         let cfg = mandara_config::alerts::NotificationsConfig::default();
-        let toast = CardStyle::toast(&cfg, SharedString::from("JetBrains Mono"));
+        let toast = CardStyle::toast(&cfg, SharedString::from("Noto Sans Mono"));
         assert!(toast.poster, "popups draw the poster card");
         assert!(!toast.poster_list);
-        assert_eq!(toast.mono.as_ref(), "JetBrains Mono");
+        assert_eq!(toast.mono.as_ref(), "Noto Sans Mono");
         let list = CardStyle::list(&cfg);
         assert!(!list.poster, "lists are not popups");
         assert!(list.poster_list, "the center and sidebar draw poster list rows");

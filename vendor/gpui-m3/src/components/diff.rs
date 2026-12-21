@@ -16,7 +16,7 @@ use similar::{ChangeTag, DiffTag, TextDiff};
 use super::child_id;
 use crate::cache::{Lru, content_key};
 use crate::motion::key;
-use crate::theme::{MONO_FONT_FAMILY, Scheme, Theme, alpha, font_family};
+use crate::theme::{Scheme, Theme, alpha, font_family, mono_font_family};
 
 /// Whether a diff line was added, removed or kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -632,7 +632,7 @@ impl RenderOnce for DiffView {
                         .flex_none()
                         .flex()
                         .gap(px(6.))
-                        .font_family(MONO_FONT_FAMILY)
+                        .font_family(mono_font_family())
                         .child(
                             div()
                                 .text_color(s.success)
@@ -679,7 +679,7 @@ impl RenderOnce for DiffView {
             .flex_col()
             .min_w_0()
             .overflow_hidden()
-            .font_family(MONO_FONT_FAMILY)
+            .font_family(mono_font_family())
             .text_size(px(12.))
             .line_height(px(LINE_H))
             .text_color(s.on_surface)

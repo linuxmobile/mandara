@@ -1581,10 +1581,10 @@ fn image_host(image: ImageSystem, family: Family, programs: &[&str], lacking: &[
 fn bazzite_layers_only_what_its_image_lacks_in_one_transaction() {
     let f = Fixture::new();
     let programs = ["rpm-ostree", "rpm", "dnf", "sudo", "systemctl", "kwin_wayland"];
-    let lacking = ["papirus-icon-theme", "i2c-tools", "google-noto-sans-telugu-fonts", "greetd", "cage"];
+    let lacking = ["papirus-icon-theme", "i2c-tools", "google-noto-color-emoji-fonts", "greetd", "cage"];
     let repositories = |host: &mut FakeHost| {
-        // The repositories have no google-noto-sans-telugu-fonts here: it is skipped, not layered.
-        let argv = ImageSystem::RpmOstree.available_argv(&["google-noto-sans-telugu-fonts", "papirus-icon-theme", "i2c-tools"], |p| p == "dnf").unwrap();
+        // The repositories have no google-noto-color-emoji-fonts here: it is skipped, not layered.
+        let argv = ImageSystem::RpmOstree.available_argv(&["google-noto-color-emoji-fonts", "papirus-icon-theme", "i2c-tools"], |p| p == "dnf").unwrap();
         host.stdout.insert(argv.join(" "), "papirus-icon-theme\ni2c-tools\n".into());
         host.stdout.insert(OstreeStatus::argv().join(" "), STATUS_BOOTED.into());
     };
@@ -1595,7 +1595,7 @@ fn bazzite_layers_only_what_its_image_lacks_in_one_transaction() {
     run(&mut host, &FakeProbe::default(), facts.clone(), dry(InstallArgs::default())).unwrap();
     let text = host.text();
     assert!(text.contains("Bazzite is image-based"), "{text}");
-    assert!(text.contains("skipped google-noto-sans-telugu-fonts (not available)"), "{text}");
+    assert!(text.contains("skipped google-noto-color-emoji-fonts (not available)"), "{text}");
     assert!(text.contains("would run: sudo rpm-ostree install --idempotent greetd cage papirus-icon-theme i2c-tools\n"), "{text}");
     assert_eq!(text.matches("rpm-ostree install").count(), 1, "one transaction\n{text}");
     assert!(text.contains("would ask: Add 4 packages with rpm-ostree?"), "{text}");
@@ -1713,9 +1713,9 @@ fn aeon_uses_transactional_update() {
 fn vanilla_adds_with_abroot_then_applies_once() {
     let f = Fixture::new();
     let programs = ["abroot", "dpkg-query", "sudo", "kwin_wayland"];
-    let mut host = image_host(ImageSystem::Abroot, Family::Debian, &programs, &["fonts-jetbrains-mono", "i2c-tools", "libvulkan1", "greetd", "cage"]);
+    let mut host = image_host(ImageSystem::Abroot, Family::Debian, &programs, &["fonts-noto-color-emoji", "i2c-tools", "libvulkan1", "greetd", "cage"]);
     // abroot checks each package against the repositories as it records it.
-    host.failing.insert("sudo abroot pkg add fonts-jetbrains-mono".into());
+    host.failing.insert("sudo abroot pkg add fonts-noto-color-emoji".into());
     let facts = f.image_facts(VANILLA, ImageSystem::Abroot);
     assert_eq!(facts.family, Family::Debian);
     run(&mut host, &FakeProbe::default(), facts, InstallArgs { yes: true, ..Default::default() }).unwrap();
@@ -1727,7 +1727,7 @@ fn vanilla_adds_with_abroot_then_applies_once() {
     assert!(ran.iter().any(|c| c.contains(ADMIN_EXE)), "{ran:#?}");
     assert!(!ran.iter().any(|c| c.contains("apt-get") || c.contains("greeter use")), "{ran:#?}");
     let text = host.text();
-    assert!(text.contains("skipped fonts-jetbrains-mono (not available)"), "{text}");
+    assert!(text.contains("skipped fonts-noto-color-emoji (not available)"), "{text}");
     assert!(text.contains("Restart your computer") && text.contains("Mandara Login's packages arrive with the next boot"), "{text}");
 }
 
@@ -1737,14 +1737,14 @@ fn vanilla_adds_with_abroot_then_applies_once() {
 fn steamos_installs_into_the_home_folder_only() {
     let f = Fixture::new();
     let programs = ["pacman", "sudo", "steamos-readonly", "kwin_wayland"];
-    let mut host = image_host(ImageSystem::SteamOs, Family::Arch, &programs, &["ttf-jetbrains-mono", "power-profiles-daemon"]);
+    let mut host = image_host(ImageSystem::SteamOs, Family::Arch, &programs, &["noto-fonts-emoji", "power-profiles-daemon"]);
     let facts = f.image_facts(STEAMOS, ImageSystem::SteamOs);
     assert_eq!(facts.family, Family::Arch);
     run(&mut host, &FakeProbe::default(), facts, InstallArgs { yes: true, ..Default::default() }).unwrap();
     let ran = host.ran();
     assert!(!ran.iter().any(|c| c.contains("pacman -S") || c.contains("steamos-readonly") || c.contains(ADMIN_EXE) || c.contains("greeter use")), "{ran:#?}");
     let text = host.text();
-    assert!(text.contains("SteamOS keeps its system image read-only") && text.contains("Not available here: ttf-jetbrains-mono power-profiles-daemon"), "{text}");
+    assert!(text.contains("SteamOS keeps its system image read-only") && text.contains("Not available here: noto-fonts-emoji power-profiles-daemon"), "{text}");
     assert!(text.contains("SteamOS replaces its system files with every update"), "{text}");
     assert!(f.paths_binary_exists(), "the home-folder parts are installed");
 }
@@ -1787,10 +1787,10 @@ fn atomic_groups_are_copied_into_etc_group() {
 fn abroots_first_call_keeps_the_terminal() {
     let f = Fixture::new();
     let programs = ["abroot", "dpkg-query", "sudo", "kwin_wayland", "greetd", "cage"];
-    let mut host = image_host(ImageSystem::Abroot, Family::Debian, &programs, &["fonts-jetbrains-mono", "i2c-tools"]);
+    let mut host = image_host(ImageSystem::Abroot, Family::Debian, &programs, &["fonts-noto-color-emoji", "i2c-tools"]);
     run(&mut host, &FakeProbe::default(), f.image_facts(VANILLA, ImageSystem::Abroot), InstallArgs { yes: true, no_greeter: true, ..Default::default() }).unwrap();
     let adds: Vec<&Cmd> = host.ran.iter().filter(|c| c.argv.iter().any(|a| a == "abroot")).collect();
-    assert_eq!(adds.iter().map(|c| c.display()).collect::<Vec<_>>(), ["sudo abroot pkg add fonts-jetbrains-mono", "sudo abroot pkg add i2c-tools", "sudo abroot pkg apply"]);
+    assert_eq!(adds.iter().map(|c| c.display()).collect::<Vec<_>>(), ["sudo abroot pkg add fonts-noto-color-emoji", "sudo abroot pkg add i2c-tools", "sudo abroot pkg apply"]);
     assert_eq!(adds[0].io, Io::Inherit);
     assert_eq!(adds[1].io, Io::Quiet);
 }
@@ -1799,11 +1799,11 @@ fn abroots_first_call_keeps_the_terminal() {
 #[test]
 fn steamos_is_never_promised_packages() {
     let f = Fixture::new();
-    let mut host = image_host(ImageSystem::SteamOs, Family::Arch, &["pacman", "sudo", "kwin_wayland"], &["ttf-jetbrains-mono"]);
+    let mut host = image_host(ImageSystem::SteamOs, Family::Arch, &["pacman", "sudo", "kwin_wayland"], &["noto-fonts-emoji"]);
     run(&mut host, &FakeProbe::default(), f.image_facts(STEAMOS, ImageSystem::SteamOs), dry(InstallArgs::default())).unwrap();
     let text = host.text();
     assert!(!text.contains("is image-based: Mandara goes into your home folder") && !text.contains("steamos-update"), "{text}");
-    assert!(text.contains("Not available here: ttf-jetbrains-mono"), "{text}");
+    assert!(text.contains("Not available here: noto-fonts-emoji"), "{text}");
 }
 
 /// The closing line names only the login packages the image lacked:

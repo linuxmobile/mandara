@@ -21,7 +21,7 @@ use gpui::{
 
 use super::code_buffer::{BufferPos, BufferSelection, CodeBuffer};
 use crate::motion::continuous_at;
-use crate::theme::{MONO_FONT_FAMILY, Theme, alpha};
+use crate::theme::{Theme, alpha, mono_font_family};
 
 mod keys {
     gpui::actions!(
@@ -803,7 +803,7 @@ impl CodeEditor {
         let scroll_x = self.scroll_x;
         let base = TextRun {
             len: 0,
-            font: font(MONO_FONT_FAMILY),
+            font: font(mono_font_family()),
             color: s.on_surface,
             background_color: None,
             underline: None,
@@ -1145,7 +1145,7 @@ impl EntityInputHandler for CodeEditor {
 impl Render for CodeEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let s = *Theme::of(cx);
-        let mono = font(MONO_FONT_FAMILY);
+        let mono = font(mono_font_family());
         let font_id = window.text_system().resolve_font(&mono);
         if let Ok(advance) = window.text_system().advance(font_id, self.font_size, 'm') {
             self.char_width = advance.width;
@@ -1173,7 +1173,7 @@ impl Render for CodeEditor {
             .relative()
             .size_full()
             .overflow_hidden()
-            .font_family(MONO_FONT_FAMILY)
+            .font_family(mono_font_family())
             .text_size(self.font_size)
             .text_color(s.on_surface)
             .on_action(cx.listener(Self::backspace))

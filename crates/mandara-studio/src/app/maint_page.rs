@@ -154,10 +154,9 @@ impl StudioView {
         }
         self.maint.checking = true;
         let generation = self.maint.generation;
-        let fonts = cx.text_system().all_font_names();
         let icons = mandara_ui::state::config(cx).read(cx).get().appearance.icon_theme.clone();
         let task = cx.background_executor().spawn(async move {
-            let results: HashMap<CheckId, Health> = CheckId::ALL.iter().map(|id| (*id, if *id == CheckId::Icons { m::icon_theme(icons.as_deref()) } else { m::check(*id, &fonts) })).collect();
+            let results: HashMap<CheckId, Health> = CheckId::ALL.iter().map(|id| (*id, if *id == CheckId::Icons { m::icon_theme(icons.as_deref()) } else { m::check(*id) })).collect();
             (results, m::cache_size(), m::backups())
         });
         cx.spawn(async move |this, cx| {
@@ -227,10 +226,7 @@ impl StudioView {
             self.show(crate::registry::Section::Themes, cx);
             return;
         }
-        let fonts = cx.text_system().all_font_names();
-        self.maint_job(format!("check:{id:?}"), cx, move |p| {
-            m::fix(id, &fonts, &move |done, total| p.store(u32::try_from(done * PERMILLE / total.max(1)).unwrap_or(u32::MAX - 1), Ordering::Relaxed))
-        });
+        self.maint_job(format!("check:{id:?}"), cx, move |_| m::fix(id));
     }
 
     /// Repair eligible checks; icon-theme choices remain an explicit Themes action.
@@ -546,9 +542,6 @@ mod tests {
         let mut state = Maint { results: HashMap::from([(CheckId::Icons, Health::Warn("missing".into()))]), ..Default::default() };
         assert!(!state.can_repair(true, false));
         assert!(state.can_repair(true, true));
-        state.results.insert(CheckId::Fonts, Health::Warn("missing".into()));
-        assert!(state.can_repair(true, false));
-        state.results.remove(&CheckId::Fonts);
         state.results.insert(CheckId::CompositorConflicts, Health::Warn("unavailable".into()));
         assert!(!state.can_repair(false, false));
         assert!(state.can_repair(true, false));

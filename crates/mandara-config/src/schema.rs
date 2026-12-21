@@ -1602,6 +1602,8 @@ impl Default for FontSyncConfig {
 pub struct TypographyConfig {
     pub ui_font: String,
     pub display_font: String,
+    /// Monospace face for code and terminals (empty: the desktop's
+    /// monospace, as fontconfig resolves it).
     pub mono_font: String,
     /// Per-surface families (empty = the interface font; the clocks follow
     /// the display font). Any name works: one that isn't installed falls
@@ -1636,7 +1638,7 @@ impl Default for TypographyConfig {
         Self {
             ui_font: "Google Sans Flex".into(),
             display_font: "Google Sans Flex".into(),
-            mono_font: "CaskaydiaCove Nerd Font Mono".into(),
+            mono_font: String::new(),
             bar_font: String::new(),
             panels_font: String::new(),
             studio_font: String::new(),

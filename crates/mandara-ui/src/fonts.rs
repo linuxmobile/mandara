@@ -91,8 +91,18 @@ pub fn emoji_only(text: &str) -> bool {
     any
 }
 
+/// A generic CSS family (`monospace`, `sans-serif`, …) as fontconfig
+/// resolves it, if the desktop has a face for it.
+fn generic_family(wanted: &str) -> Option<String> {
+    const GENERIC: [&str; 5] = ["monospace", "sans-serif", "serif", "cursive", "fantasy"];
+    let wanted = wanted.trim().to_ascii_lowercase();
+    GENERIC.contains(&wanted.as_str()).then(|| mandara_services::system_fonts::preferred_family(&wanted)).flatten()
+}
+
 fn pick(installed: &[String], wanted: &str, fallbacks: &[&str]) -> SharedString {
+    let generic = generic_family(wanted);
     std::iter::once(wanted)
+        .chain(generic.as_deref())
         .chain(fallbacks.iter().copied())
         .find(|name| installed.iter().any(|f| f.eq_ignore_ascii_case(name)))
         .or_else(|| installed.first().map(String::as_str))
@@ -106,60 +116,68 @@ pub fn display_family(installed: &[String], wanted: &str) -> SharedString {
     pick(installed, wanted, &["Google Sans Flex", "Unbounded", "Noto Sans", "DejaVu Sans"])
 }
 
-/// Arabic-script families for right-to-left *content* (song titles, place
-/// names in their own script), best first. Each must cover the whole Arabic
-/// block with real joining (GSUB `init`/`medi`/`fina`); weights a family
-/// lacks are matched to its nearest weight instead of escaping to an
-/// unrelated face (e.g. a decorative Kufi that happens to ship a SemiBold).
-pub const ARABIC_FALLBACKS: &[&str] = &["Noto Sans Arabic", "Noto Sans Arabic UI", "Noto Naskh Arabic", "Noto Kufi Arabic"];
+/// Language tag Arabic-script content is matched with.
+const ARABIC_LANG: &str = "ar";
 
-/// The fallback chain for glyphs a primary font lacks: [`ARABIC_FALLBACKS`],
-/// keeping installed families only.
-pub fn fallback_chain(installed: &[String]) -> Vec<String> {
-    let mut chain: Vec<String> = Vec::new();
-    for name in ARABIC_FALLBACKS.iter().copied() {
-        let Some(family) = installed.iter().find(|f| f.eq_ignore_ascii_case(name)) else { continue };
-        if !chain.contains(family) {
-            chain.push(family.clone());
-        }
-    }
-    chain
+/// `families` that the system has, in the same order.
+fn installed_families(families: Vec<String>, installed: &[String]) -> Vec<String> {
+    families.into_iter().filter(|family| installed.iter().any(|f| f.eq_ignore_ascii_case(family))).collect()
 }
 
-/// Faces for the interface language's script, best first, tried after the
-/// Arabic chain. Without them cosmic-text's own fallback takes a face only
-/// at the exact weight asked for, so semibold Korean or Japanese escaped to
-/// whatever installed face has a 600 (Noto Serif CJK), and Han characters
-/// took the system locale's glyph forms (Simplified Chinese in a Japanese
-/// interface). In the chain each family is asked for its nearest weight.
-pub fn script_families(lang: mandara_i18n::Lang) -> &'static [&'static str] {
+/// The Arabic-script families the desktop has, best first, for right-to-left
+/// *content* (song titles, place names in their own script): what fontconfig
+/// matches for Arabic, keeping installed families only.
+///
+/// Each must cover the whole Arabic block with real joining (GSUB
+/// `init`/`medi`/`fina`); weights a family lacks are matched to its nearest
+/// weight instead of escaping to an unrelated face (e.g. a decorative Kufi
+/// that happens to ship a SemiBold).
+pub fn fallback_chain(installed: &[String]) -> Vec<String> {
+    installed_families(mandara_services::system_fonts::families_for_language(ARABIC_LANG), installed)
+}
+
+/// The desktop's first Arabic-script family, else the bundled UI face.
+pub fn arabic_face() -> SharedString {
+    mandara_services::system_fonts::families_for_language(ARABIC_LANG).into_iter().next().map(SharedString::from).unwrap_or_else(|| GOOGLE_SANS_FLEX.into())
+}
+
+/// The desktop's monospace family, else the bundled UI face.
+pub fn system_mono() -> SharedString {
+    mandara_services::system_fonts::preferred_family("monospace").map(SharedString::from).unwrap_or_else(|| GOOGLE_SANS_FLEX.into())
+}
+
+/// The language tag whose script the interface needs beyond Latin, if any.
+fn script_lang(lang: mandara_i18n::Lang) -> Option<&'static str> {
     use mandara_i18n::Lang;
     match lang {
-        Lang::Ko => &["Noto Sans CJK KR", "Noto Sans KR", "Source Han Sans KR", "Source Han Sans K", "NanumGothic", "UnDotum"],
-        Lang::Ja => &["Noto Sans CJK JP", "Noto Sans JP", "Source Han Sans JP", "Source Han Sans", "IPAexGothic", "IPAGothic"],
-        Lang::Zh => &["Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "Source Han Sans CN", "WenQuanYi Micro Hei", "WenQuanYi Zen Hei"],
-        Lang::Hi | Lang::Mr => &["Noto Sans Devanagari", "Noto Sans Devanagari UI", "Lohit Devanagari"],
-        Lang::Bn => &["Noto Sans Bengali", "Noto Sans Bengali UI", "Hind Siliguri", "Lohit Bengali"],
-        Lang::Te => &["Noto Sans Telugu", "Noto Sans Telugu UI", "Lohit Telugu"],
-        _ => &[],
+        Lang::Ko | Lang::Ja | Lang::Zh | Lang::Hi | Lang::Mr | Lang::Bn | Lang::Te => Some(lang.code()),
+        _ => None,
     }
 }
 
 /// The process-wide fallback chain for an interface in `lang`: the Arabic
-/// chain ([`fallback_chain`]), then the language's script faces
-/// ([`script_families`]). Installed families only, each once. The chain is
-/// consulted by coverage, so the Arabic faces never draw Hangul and the CJK
-/// faces never draw Arabic. Arabic-script *content* (titles, place names in
-/// their own script) rides the Arabic chain in every interface language.
-/// Noto Nastaliq Urdu can't join the chain: the text system loads only
-/// faces with a Latin `m` (it measures with it), and Nastaliq's 1.9 em
-/// ascent would push every mixed row's baseline down.
+/// chain ([`fallback_chain`]), then the desktop's faces for the language's
+/// script. Installed families only, each once. The chain is consulted by
+/// coverage, so the Arabic faces never draw Hangul and the CJK faces never
+/// draw Arabic. Arabic-script *content* (titles, place names in their own
+/// script) rides the Arabic chain in every interface language.
+///
+/// Faces are asked for by the text system one family at a time, and inside a
+/// family it uses the nearest weight: without the chain, semibold Korean or
+/// Japanese escaped to whatever installed face has a 600 (Noto Serif CJK),
+/// and Han characters took the system locale's glyph forms (Simplified
+/// Chinese in a Japanese interface).
 pub fn language_chain(lang: mandara_i18n::Lang, installed: &[String]) -> Vec<String> {
-    let find = |name: &str| installed.iter().find(|f| f.eq_ignore_ascii_case(name)).cloned();
-    let mut chain = fallback_chain(installed);
-    for family in script_families(lang).iter().filter_map(|n| find(n)) {
-        if !chain.contains(&family) {
-            chain.push(family);
+    language_chain_with(lang, installed, &mandara_services::system_fonts::families_for_language)
+}
+
+fn language_chain_with(lang: mandara_i18n::Lang, installed: &[String], families: &dyn Fn(&str) -> Vec<String>) -> Vec<String> {
+    let mut chain = installed_families(families(ARABIC_LANG), installed);
+    if let Some(tag) = script_lang(lang) {
+        for family in installed_families(families(tag), installed) {
+            if !chain.iter().any(|c| c.eq_ignore_ascii_case(&family)) {
+                chain.push(family);
+            }
         }
     }
     chain
@@ -189,45 +207,24 @@ pub fn pick_hadith(installed: &[String], arabic: &SharedString) -> SharedString 
     HADITH_FAMILIES.iter().find_map(|name| installed.iter().find(|f| f.eq_ignore_ascii_case(name))).map(|f| SharedString::from(f.clone())).unwrap_or_else(|| arabic.clone())
 }
 
-/// Monospace families tried after the configured one, best first. GPUI
-/// resolves fonts by family *name*, so a generic `monospace` never matches:
-/// without one of these the code would fall back to the UI's sans font.
+/// The configured monospace family when installed, else the desktop's
+/// monospace (`preferred_mono`), else any installed family whose faces are
+/// fixed-pitch (`fixed_pitch`, asked only then), else the interface face.
 ///
-/// Prefer other Nerd Font monospace faces when CaskaydiaCove is missing, then
-/// Cascadia / JetBrains, so icons and code keep a close substitute until
-/// Maintenance downloads the Mandara default.
-pub const MONO_FALLBACKS: &[&str] = &[
-    "CaskaydiaCove Nerd Font Mono",
-    "CaskaydiaCove Nerd Font",
-    "CaskaydiaCove NF",
-    "JetBrainsMono Nerd Font Mono",
-    "JetBrainsMono Nerd Font",
-    "MesloLGS Nerd Font Mono",
-    "MesloLGM Nerd Font Mono",
-    "SauceCodePro Nerd Font Mono",
-    "FiraCode Nerd Font Mono",
-    "Cascadia Mono",
-    "Cascadia Code",
-    "JetBrains Mono",
-    "Fira Code",
-    "Source Code Pro",
-    "Hack",
-    "Noto Sans Mono",
-    "DejaVu Sans Mono",
-    "Liberation Mono",
-    "Ubuntu Mono",
-    "Adwaita Mono",
-];
-
-/// The configured monospace family when installed, else the first
-/// installed [`MONO_FALLBACKS`] family, else any installed family whose
-/// faces are fixed-pitch (`fixed_pitch`, asked only then).
-fn pick_mono(installed: &[String], wanted: &str, fixed_pitch: impl FnOnce() -> Option<String>) -> SharedString {
+/// GPUI resolves fonts by family *name*, so a generic `monospace` never
+/// matches: the desktop's monospace family has to be looked up.
+fn pick_mono(installed: &[String], wanted: &str, preferred_mono: impl FnOnce() -> Option<String>, fixed_pitch: impl FnOnce() -> Option<String>, ui: &SharedString) -> SharedString {
     let has = |name: &str| installed.iter().find(|f| f.eq_ignore_ascii_case(name));
-    if let Some(found) = std::iter::once(wanted).chain(MONO_FALLBACKS.iter().copied()).find_map(has) {
+    let wanted = wanted.trim();
+    if !wanted.is_empty()
+        && let Some(found) = has(wanted)
+    {
         return found.clone().into();
     }
-    fixed_pitch().unwrap_or_else(|| wanted.to_string()).into()
+    if let Some(found) = preferred_mono().and_then(|family| has(&family)) {
+        return found.clone().into();
+    }
+    fixed_pitch().map(SharedString::from).unwrap_or_else(|| ui.clone())
 }
 
 /// The first fixed-pitch family among the system's fonts (scans the font
@@ -252,7 +249,7 @@ impl Fonts {
         let ui = pick(&installed, &cfg.ui_font, &UI_FALLBACKS);
         let surface = |family: &str| if family.trim().is_empty() { ui.clone() } else { pick(&installed, family.trim(), &UI_FALLBACKS) };
         let display = display_family(&installed, &cfg.display_font);
-        let arabic = ARABIC_FALLBACKS.iter().find_map(|name| installed.iter().find(|f| f.eq_ignore_ascii_case(name))).map(|f| SharedString::from(f.as_str())).unwrap_or_else(|| ui.clone());
+        let arabic = fallback_chain(&installed).first().cloned().map(SharedString::from).unwrap_or_else(|| ui.clone());
         Self {
             bar: surface(&cfg.bar_font),
             panels: surface(&cfg.panels_font),
@@ -265,7 +262,7 @@ impl Fonts {
             scripture: pick_scripture(&installed, &arabic),
             hadith: pick_hadith(&installed, &arabic),
             arabic,
-            mono: pick_mono(&installed, &cfg.mono_font, system_fixed_pitch_family),
+            mono: pick_mono(&installed, &cfg.mono_font, || mandara_services::system_fonts::preferred_family("monospace"), system_fixed_pitch_family, &ui),
             emoji: EMOJI_FAMILIES.iter().find(|name| installed.iter().any(|f| f.eq_ignore_ascii_case(name))).map(|f| SharedString::from(*f)),
         }
     }
@@ -349,23 +346,23 @@ mod tests {
     #[test]
     fn mono_resolves_to_an_installed_monospace_family() {
         let installed: Vec<String> = ["Inter", "DejaVu Sans Mono", "Noto Sans Mono"].iter().map(|s| s.to_string()).collect();
+        let ui = SharedString::from("Inter");
         // The configured family wins when installed (any case).
-        assert_eq!(pick_mono(&installed, "dejavu sans mono", || None).as_ref(), "DejaVu Sans Mono");
-        // A missing CaskaydiaCove falls to another Nerd Font when present.
-        let with_nerd: Vec<String> = ["Inter", "JetBrainsMono Nerd Font Mono"].iter().map(|s| (*s).to_string()).collect();
-        assert_eq!(pick_mono(&with_nerd, "CaskaydiaCove Nerd Font Mono", || panic!("not needed")).as_ref(), "JetBrainsMono Nerd Font Mono");
-        // Else an installed monospace family, never a name GPUI can't load
-        // (which would draw the sans UI font).
-        assert_eq!(pick_mono(&installed, "CaskaydiaCove Nerd Font Mono", || panic!("not needed")).as_ref(), "Noto Sans Mono");
+        assert_eq!(pick_mono(&installed, "dejavu sans mono", || panic!("not needed"), || None, &ui).as_ref(), "DejaVu Sans Mono");
+        // An empty or missing configured family takes the desktop's monospace.
+        assert_eq!(pick_mono(&installed, "", || Some("Noto Sans Mono".into()), || None, &ui).as_ref(), "Noto Sans Mono");
+        assert_eq!(pick_mono(&installed, "Missing Mono", || Some("DejaVu Sans Mono".into()), || None, &ui).as_ref(), "DejaVu Sans Mono");
+        // Else any installed fixed-pitch family, else the interface face:
+        // never a name the text system can't load.
         let bare: Vec<String> = vec!["Inter".into()];
-        assert_eq!(pick_mono(&bare, "CaskaydiaCove Nerd Font Mono", || Some("Terminus".into())).as_ref(), "Terminus");
-        assert_eq!(pick_mono(&bare, "CaskaydiaCove Nerd Font Mono", || None).as_ref(), "CaskaydiaCove Nerd Font Mono");
+        assert_eq!(pick_mono(&bare, "", || None, || Some("Terminus".into()), &ui).as_ref(), "Terminus");
+        assert_eq!(pick_mono(&bare, "Missing Mono", || None, || None, &ui).as_ref(), "Inter");
     }
 
     #[test]
     fn arabic_in_a_latin_font_uses_the_arabic_chain_at_every_weight() {
         let Some((_chain_lock, system, chain)) = system_with_chain() else { return };
-        for family in ["Inter", "JetBrains Mono"] {
+        for family in ["Inter", "Noto Sans"] {
             if !system.all_font_names().iter().any(|f| f == family) {
                 continue;
             }
@@ -373,7 +370,7 @@ mod tests {
                 let faces = arabic_faces(&system, family, weight);
                 assert!(!faces.is_empty(), "{family} {weight:?}: no Arabic runs");
                 for (face, _, substitutions) in faces {
-                    assert_eq!(face, chain[0], "{family} {weight:?}: Arabic escaped to {face}");
+                    assert!(chain.iter().any(|c| c.eq_ignore_ascii_case(&face)), "{family} {weight:?}: Arabic escaped to {face} outside {chain:?}");
                     for feature in JOINING {
                         assert!(substitutions.iter().any(|s| s == feature), "{face} lacks GSUB {feature}");
                     }
@@ -509,20 +506,31 @@ mod tests {
     fn the_chain_follows_the_interface_language() {
         use mandara_i18n::Lang;
         let installed: Vec<String> = ["Inter", "Noto Sans Arabic", "Noto Sans CJK KR", "Noto Sans CJK JP", "Noto Sans Bengali", "Noto Sans Devanagari", "Noto Sans Telugu"].map(String::from).to_vec();
+        let families = |tag: &str| -> Vec<String> {
+            match tag {
+                "ar" => vec!["Noto Sans Arabic".into()],
+                "ko" => vec!["Noto Sans CJK KR".into()],
+                "ja" => vec!["Noto Sans CJK JP".into()],
+                "bn" => vec!["Noto Sans Bengali".into()],
+                "hi" | "mr" => vec!["Noto Sans Devanagari".into()],
+                "te" => vec!["Noto Sans Telugu".into()],
+                _ => Vec::new(),
+            }
+        };
         // Arabic-script content always rides the Arabic chain.
-        assert_eq!(language_chain(Lang::En, &installed), ["Noto Sans Arabic"]);
-        assert_eq!(language_chain(Lang::De, &installed), ["Noto Sans Arabic"]);
+        assert_eq!(language_chain_with(Lang::En, &installed, &families), ["Noto Sans Arabic"]);
+        assert_eq!(language_chain_with(Lang::De, &installed, &families), ["Noto Sans Arabic"]);
         // Korean and Bengali add their script after the Arabic chain.
-        assert_eq!(language_chain(Lang::Ko, &installed), ["Noto Sans Arabic", "Noto Sans CJK KR"]);
-        assert_eq!(language_chain(Lang::Ja, &installed).last().map(String::as_str), Some("Noto Sans CJK JP"));
-        assert_eq!(language_chain(Lang::Bn, &installed).last().map(String::as_str), Some("Noto Sans Bengali"));
+        assert_eq!(language_chain_with(Lang::Ko, &installed, &families), ["Noto Sans Arabic", "Noto Sans CJK KR"]);
+        assert_eq!(language_chain_with(Lang::Ja, &installed, &families).last().map(String::as_str), Some("Noto Sans CJK JP"));
+        assert_eq!(language_chain_with(Lang::Bn, &installed, &families).last().map(String::as_str), Some("Noto Sans Bengali"));
         // Marathi shares Hindi's Devanagari faces. Telugu has its own.
-        assert_eq!(language_chain(Lang::Mr, &installed).last().map(String::as_str), Some("Noto Sans Devanagari"));
-        assert_eq!(language_chain(Lang::Hi, &installed).last().map(String::as_str), Some("Noto Sans Devanagari"));
-        assert_eq!(language_chain(Lang::Te, &installed).last().map(String::as_str), Some("Noto Sans Telugu"));
+        assert_eq!(language_chain_with(Lang::Mr, &installed, &families).last().map(String::as_str), Some("Noto Sans Devanagari"));
+        assert_eq!(language_chain_with(Lang::Hi, &installed, &families).last().map(String::as_str), Some("Noto Sans Devanagari"));
+        assert_eq!(language_chain_with(Lang::Te, &installed, &families).last().map(String::as_str), Some("Noto Sans Telugu"));
         // Nothing installed for a script: the Arabic chain alone (here, empty).
         let bare: Vec<String> = ["Inter"].map(String::from).to_vec();
-        assert!(language_chain(Lang::Ko, &bare).is_empty());
+        assert!(language_chain_with(Lang::Ko, &bare, &|_| Vec::new()).is_empty());
     }
 
     /// Hangul and Bengali render with real glyphs at every weight, in the
@@ -539,8 +547,9 @@ mod tests {
         ];
         if !installed.iter().any(|f| f == "Inter") { eprintln!("Inter not installed; skipping"); return; }
         for (lang, text) in cases {
+            let Some(tag) = script_lang(lang) else { continue };
             let chain = language_chain(lang, &installed);
-            let Some(script_face) = script_families(lang).iter().find_map(|n| chain.iter().find(|c| c.eq_ignore_ascii_case(n)).cloned()) else {
+            let Some(script_face) = mandara_services::system_fonts::families_for_language(tag).into_iter().find(|f| installed.iter().any(|i| i.eq_ignore_ascii_case(f))) else {
                 eprintln!("{lang:?}: no face for its script installed; skipping");
                 continue;
             };
@@ -572,8 +581,9 @@ mod tests {
     #[test]
     fn chain_keeps_installed_arabic_faces_only() {
         let installed: Vec<String> = ["Inter", "Noto Sans Arabic", "Noto Naskh Arabic"].map(String::from).to_vec();
-        assert_eq!(fallback_chain(&installed), ["Noto Sans Arabic", "Noto Naskh Arabic"]);
-        assert!(fallback_chain(&["Inter".to_string()]).is_empty());
+        let families = |tag: &str| if tag == "ar" { vec!["Noto Sans Arabic".to_string(), "Uninstalled Face".to_string(), "Noto Naskh Arabic".to_string()] } else { Vec::new() };
+        assert_eq!(language_chain_with(mandara_i18n::Lang::En, &installed, &families), ["Noto Sans Arabic", "Noto Naskh Arabic"]);
+        assert!(language_chain_with(mandara_i18n::Lang::En, &["Inter".to_string()], &families).is_empty());
     }
 
     #[test]

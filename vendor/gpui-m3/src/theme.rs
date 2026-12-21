@@ -38,13 +38,28 @@ pub fn set_font_family(family: &'static str) {
     *CURRENT_FONT.write().unwrap_or_else(|e| e.into_inner()) = family;
 }
 
-/// Monospace family for shortcuts and code (the platform's own; none is bundled).
-#[cfg(target_os = "windows")]
-pub const MONO_FONT_FAMILY: &str = "Consolas";
-#[cfg(target_os = "macos")]
-pub const MONO_FONT_FAMILY: &str = "Menlo";
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
-pub const MONO_FONT_FAMILY: &str = "DejaVu Sans Mono";
+/// Monospace family for shortcuts and code: the host's own monospace,
+/// chosen with [`set_mono_font_family`] (none is bundled).
+static CURRENT_MONO: std::sync::RwLock<Option<gpui::SharedString>> = std::sync::RwLock::new(None);
+
+/// The monospace family components draw with, else the platform's own.
+pub fn mono_font_family() -> gpui::SharedString {
+    CURRENT_MONO.read().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_else(|| {
+        if cfg!(target_os = "windows") {
+            "Consolas"
+        } else if cfg!(target_os = "macos") {
+            "Menlo"
+        } else {
+            "DejaVu Sans Mono"
+        }
+        .into()
+    })
+}
+
+/// Switches the monospace family every component uses from the next frame on.
+pub fn set_mono_font_family(family: gpui::SharedString) {
+    *CURRENT_MONO.write().unwrap_or_else(|e| e.into_inner()) = Some(family);
+}
 
 /// M3 corner scale (0 · 4 · 8 · 12 · 16 · 20 · 28 · 32 · 48 · full).
 pub mod corner {

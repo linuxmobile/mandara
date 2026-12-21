@@ -120,10 +120,11 @@ pub struct Families {
 
 impl Families {
     pub fn from_typography(t: &mandara_config::TypographyConfig) -> Self {
+        let mono = t.mono_font.trim();
         Self {
             ui: t.ui_font.trim().to_string(),
             display: t.display_font.trim().to_string(),
-            mono: t.mono_font.trim().to_string(),
+            mono: if mono.is_empty() { crate::system_fonts::preferred_family("monospace").unwrap_or_default() } else { mono.to_string() },
         }
     }
 
@@ -2374,7 +2375,7 @@ mod tests {
     }
 
     fn families() -> Families {
-        Families { ui: "Google Sans Flex".into(), display: "Google Sans Flex".into(), mono: "CaskaydiaCove Nerd Font Mono".into() }
+        Families { ui: "Google Sans Flex".into(), display: "Google Sans Flex".into(), mono: "Noto Sans Mono".into() }
     }
 
     #[test]
@@ -2583,7 +2584,7 @@ mod tests {
         let f = families();
         let body = fontconfig_body(&f);
         assert!(body.contains("<family>Google Sans Flex</family>"));
-        assert!(body.contains("<family>CaskaydiaCove Nerd Font Mono</family>"));
+        assert!(body.contains("<family>Noto Sans Mono</family>"));
         assert!(!body.contains("mandara_ar"), "no Arabic-script override rules");
         assert!(!body.contains("Adwaita Sans"), "no Arabic fallback appends");
 
@@ -2809,7 +2810,7 @@ mod tests {
 
         assert!(admin::Action::parse(&[]).is_err());
         assert!(admin::Action::parse(&["apply".into(), "--ui".into(), "Inter".into()]).is_err());
-        assert!(admin::Action::parse(&["apply".into(), "--ui".into(), "".into(), "--display".into(), "Inter".into(), "--mono".into(), "JetBrains Mono".into()]).is_err());
+        assert!(admin::Action::parse(&["apply".into(), "--ui".into(), "".into(), "--display".into(), "Inter".into(), "--mono".into(), "Fira Code".into()]).is_err());
         assert!(admin::Action::parse(&["restore".into(), "--config-dir".into(), "../etc".into()]).is_err());
 
         let args = [
@@ -2819,7 +2820,7 @@ mod tests {
             "--display",
             "Google Sans Flex",
             "--mono",
-            "CaskaydiaCove Nerd Font Mono",
+            "Noto Sans Mono",
             "--config-dir",
             "/home/u/.config",
         ]
@@ -3297,14 +3298,14 @@ mod tests {
         let mut cfg = mandara_config::ShellConfig::default();
         cfg.typography.ui_font = " Google Sans Flex ".into();
         cfg.typography.display_font = " Unbounded ".into();
-        cfg.typography.mono_font = " JetBrains Mono ".into();
+        cfg.typography.mono_font = " Fira Code ".into();
         cfg.typography.sync.enabled = true;
         cfg.typography.sync.fontconfig = true;
 
         let derived = Families::from_typography(&cfg.typography);
         assert_eq!(derived.ui, "Google Sans Flex");
         assert_eq!(derived.display, "Unbounded");
-        assert_eq!(derived.mono, "JetBrains Mono");
+        assert_eq!(derived.mono, "Fira Code");
 
         let parsed = admin::Action::parse(&[
             "apply".into(),

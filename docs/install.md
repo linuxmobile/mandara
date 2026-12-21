@@ -568,7 +568,7 @@ With `programs.mandara.enable` you get:
 | Lock screen     | the `mandara-lock` PAM service `mandara lock` checks your password with                                                                                |
 | polkit          | enabled; Mandara is your session's authentication agent, so don't run another one                                                                      |
 | Desktop portals | `xdg.portal` with GTK's portal as the fallback; your compositor's NixOS module adds its own                                                            |
-| Fonts and icons | JetBrains Mono, Noto (with CJK and colour emoji), Papirus icons, the freedesktop sound theme (the interface faces ship inside Mandara)                                                    |
+| Fonts and icons | colour emoji, Papirus icons, the freedesktop sound theme (the interface faces ship inside Mandara; other scripts use your desktop's fonts)                                                    |
 | Services        | AccountsService, GeoClue, UDisks2, UPower, power-profiles-daemon (unless TLP or auto-cpufreq is on) and GNOME Keyring, each a default you can override |
 
 | Option                                      | Default                 | Meaning                                                                                                                                      |

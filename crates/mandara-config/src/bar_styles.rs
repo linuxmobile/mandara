@@ -673,7 +673,7 @@ impl BarStyle {
         bar.floating_frame = false;
         bar.style = Some(self);
         if l.mono {
-            cfg.typography.bar_font.clone_from(&cfg.typography.mono_font);
+            cfg.typography.bar_font = if cfg.typography.mono_font.trim().is_empty() { "monospace".into() } else { cfg.typography.mono_font.clone() };
         }
         if let Some(rail) = self.rail_look() {
             let sb = &mut cfg.side_bars;

@@ -886,7 +886,7 @@ mod tests {
     #[test]
     fn arabic_uses_the_fallback_chain_at_every_weight() {
         let mut painter = TextPainter::new();
-        let Some(first) = painter.fallbacks.first().cloned() else { return };
+        if painter.fallbacks.is_empty() { return }
         let sample = "الساعة المظهر";
         for weight in [300, 400, 500, 600, 700] {
             let font = Font { family: "Inter", size: 16.0, weight, tabular: false, tracking: 0.0, roundness: 0.0 };
@@ -895,7 +895,7 @@ mod tests {
             for run in buffer.layout_runs() {
                 for glyph in run.glyphs.iter().filter(|g| !sample[g.start..].starts_with(' ')) {
                     let face = painter.fonts.db().face(glyph.font_id).expect("face");
-                    assert_eq!(face.families[0].0, first, "weight {weight}: Arabic drawn with {}", face.post_script_name);
+                    assert!(painter.fallbacks.iter().any(|f| f == &face.families[0].0), "weight {weight}: Arabic drawn with {} outside {:?}", face.post_script_name, painter.fallbacks);
                     assert_ne!(glyph.glyph_id, 0, "weight {weight}: .notdef");
                 }
             }
@@ -993,7 +993,7 @@ mod tests {
         let text = "Hi العربية";
         // Even if `primary` happens to carry Arabic glyphs, a non-Arabic
         // primary family still routes the Arabic span to the configured fallback.
-        let runs = painter.script_runs(text, arabic_face, "JetBrains Mono");
+        let runs = painter.script_runs(text, arabic_face, "Noto Sans Mono");
         let ar_start = text.find('ا').expect("alef");
         assert!(runs.iter().any(|(range, slot)| range.contains(&ar_start) && *slot == Some(0)), "{runs:?}");
     }

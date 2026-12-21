@@ -367,8 +367,9 @@ Mandara is design-first: it should never look like an unstyled toolkit.
   speed settings.
 - **Typography.** Tabular numerals (`fonts::tabular_nums`) on clocks,
   percentages and counters so widths never jitter. Google Sans Flex is
-  the bundled interface face (JetBrains Mono for code); it and Unbounded
-  ship inside Mandara, so nothing has to be installed.
+  the bundled interface face and Unbounded the bundled display face;
+  code uses the desktop's monospace and other scripts its own fonts
+  (fontconfig), so nothing has to be installed.
 - **Right to left text.** The interface is left to right in every language
   (the Arabic-script languages were removed in this fork), but right-to-left
   *content* still shapes and wraps correctly. Use the `Bidi`

@@ -32,8 +32,6 @@ mandara-app = { path = "../mandara-app" }
 mandara-services = { workspace = true, default-features = false }
 mandara-version.workspace = true
 toml = { workspace = true, features = ["display"] }
-ureq.workspace = true
-sha2.workspace = true
 chrono.workspace = true
 chrono-tz = "0.10"
 dirs.workspace = true

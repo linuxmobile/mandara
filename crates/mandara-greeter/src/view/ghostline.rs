@@ -78,8 +78,8 @@ const MARKER_W: f32 = 30.0;
 const MARKER_H: f32 = 2.0;
 const MINUTES_PER_DAY: f32 = 1440.0;
 #[cfg(test)]
-/// Monospace digits advance this share of the size (JetBrains Mono's 600
-/// units per em; other monospace families are close).
+/// Monospace digits advance this share of the size (600 units per em,
+/// which every common monospace family is close to).
 pub(super) const MONO_ADVANCE: f32 = 0.6;
 /// Between the digits and the date line under them.
 pub(super) const DATE_GAP: f32 = 14.0;

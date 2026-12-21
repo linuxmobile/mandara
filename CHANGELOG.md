@@ -742,6 +742,13 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Changed
 
+- **Mandara now uses your desktop's fonts beyond its own two.** Google
+  Sans Flex and Unbounded are the only text faces bundled: code uses your
+  desktop's monospace, and every other script (Arabic, CJK, Devanagari,
+  Bengali, Telugu) uses the fonts fontconfig already picks for it. The
+  Maintenance font downloads (CaskaydiaCove, JetBrains Mono, Bangers) are
+  gone, and Looks that named those faces use the bundled ones instead.
+
 - **Some desktop widgets are gone.** The system monitor, decorations,
   visualizers, fun and productivity desktop widgets, and the stacked,
   progress, day and text clock families, have been removed. Widgets you had

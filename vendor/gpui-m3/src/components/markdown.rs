@@ -21,7 +21,7 @@ use pulldown_cmark::{Alignment, CodeBlockKind, Event, Options, Parser, Tag, TagE
 use super::{CodeBlock, Icon, Selection, group_for, selectable_block, selection_root};
 use crate::cache::{Lru, content_key};
 use crate::motion::key;
-use crate::theme::{MONO_FONT_FAMILY, Scheme, Theme, alpha, font_family, text};
+use crate::theme::{Scheme, Theme, alpha, font_family, mono_font_family, text};
 
 /* ─────────── Model ─────────── */
 
@@ -968,7 +968,7 @@ impl Render<'_> {
                     len: range.len(),
                     font: Font {
                         family: if style.code {
-                            MONO_FONT_FAMILY.into()
+                            mono_font_family()
                         } else {
                             font_family().into()
                         },

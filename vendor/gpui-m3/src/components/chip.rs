@@ -13,7 +13,7 @@ use super::{ButtonVariant, ClickHandler, Icon, RoundedExt, all};
 use crate::interaction::{interactive, keyboard_focus, state_layer, use_interaction};
 use crate::motion::{Spring, animate_color, animate_f32, continuous_at, entrance, key};
 use crate::shapes::Tone;
-use crate::theme::{MONO_FONT_FAMILY, Scheme, Theme, alpha, font_family};
+use crate::theme::{Scheme, Theme, alpha, font_family, mono_font_family};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum ChipKind {
@@ -340,7 +340,7 @@ impl RenderOnce for Chip {
             .when(truncate, |d| d.min_w_0().overflow_hidden())
             .when(!truncate, |d| d.flex_none())
             .when(self.mono, |d| {
-                d.font_family(MONO_FONT_FAMILY)
+                d.font_family(mono_font_family())
                     .font_weight(FontWeight(400.))
             })
             .child(
@@ -877,9 +877,9 @@ impl RenderOnce for Badge {
             .bg(bg)
             .text_color(fg)
             .font_family(if self.mono {
-                MONO_FONT_FAMILY
+                mono_font_family()
             } else {
-                font_family()
+                font_family().into()
             })
             .text_size(px(11.))
             .font_weight(FontWeight(if self.mono { 400. } else { weight }))

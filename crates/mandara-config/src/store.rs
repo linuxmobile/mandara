@@ -1006,7 +1006,7 @@ mod tests {
             cfg.sidebar.width = 431.0;
             cfg.sidebar.look.card_padding = 19.0;
             cfg.side_bars.enabled = true;
-            cfg.typography.studio_font = "JetBrains Mono".into();
+            cfg.typography.studio_font = "Noto Sans Mono".into();
             cfg.typography.scale = 1.15;
             cfg.plugins.enabled = vec!["notes".into(), "todo".into()];
             cfg.plugins.disabled = vec!["weather".into()];

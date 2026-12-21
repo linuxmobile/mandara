@@ -92,6 +92,7 @@ fn current_palette(cx: &App) -> MandaraPalette {
 /// whenever the palette or the motion settings change.
 pub fn install(palette: &MandaraPalette, cx: &mut App) {
     gpui_m3::theme::set_font_family(crate::fonts::GOOGLE_SANS_FLEX);
+    gpui_m3::theme::set_mono_font_family(cx.try_global::<crate::fonts::Fonts>().map(|fonts| fonts.mono.clone()).unwrap_or_else(crate::fonts::system_mono));
     let profile = mandara_core::spring::motion_profile();
     cx.set_global(gpui_m3::MotionSettings { time_scale: mandara_core::spring::time_scale(), reduced: profile.reduce });
     gpui_m3::Theme::set_scheme(scheme(palette), palette.is_dark, cx);

@@ -13,7 +13,7 @@ use gpui::{
 use super::{ChangeHandler, ClickHandler, Icon, RoundedExt, Tooltip, all, child_id};
 use crate::interaction::{interactive, state_layer, use_interaction};
 use crate::motion::{Spring, animate_color, animate_f32, key};
-use crate::theme::{MONO_FONT_FAMILY, Theme, alpha, font_family};
+use crate::theme::{Theme, alpha, font_family, mono_font_family};
 
 /// Indentation per tree level.
 const TREE_INDENT: f32 = 14.;
@@ -392,7 +392,7 @@ impl RenderOnce for ListItem {
                     .rounded(px(badge_radius))
                     .bg(background)
                     .text_color(color)
-                    .font_family(MONO_FONT_FAMILY)
+                    .font_family(mono_font_family())
                     .text_size(px(11.))
                     .font_weight(FontWeight(700.))
                     .child(label),

@@ -467,9 +467,10 @@ impl StudioView {
     /// Looks as a compact list (swatch, name in the look's face, its line,
     /// a hover preview of its mock), or with "Show previews" the large
     /// cards.
-    fn looks_list(&self, cfg: &ShellConfig, p: &MandaraPalette, yours: &[UserLook]) -> AnyElement {
+    fn looks_list(&self, cfg: &ShellConfig, p: &MandaraPalette, yours: &[UserLook], installed: &[String]) -> AnyElement {
         let active = cfg.looks.active.as_str();
         let keep = cfg.looks.keep_components;
+        let face = |name: &str| Some(mandara_ui::fonts::display_family(installed, name));
         let own = yours.iter().enumerate().filter_map(|(i, mine)| {
             let parent = mine.parent()?;
             let view = user_view(mine, parent);
@@ -477,7 +478,7 @@ impl StudioView {
             let (tip_palette, apply) = (lp.clone(), mine.clone());
             let line = format!("{} · {}", t("Yours"), tf("From {look}", &[("look", &parent.name)]));
             Some(
-                swatch_list::row(("look-row-yours", i), &lp, mine.name.clone().into(), Some(parent.display_font.into()), line, mine.id == active, p)
+                swatch_list::row(("look-row-yours", i), &lp, mine.name.clone().into(), face(parent.display_font), line, mine.id == active, p)
                     .tooltip(swatch_list::preview_tip(p, move || {
                     div().w(px(swatch_list::TIP_MOCK_W_PX)).child(thumbnail(&view, &tip_palette)).into_any_element()
                 }))
@@ -490,7 +491,7 @@ impl StudioView {
             let tip_palette = lp.clone();
             // Its line says which component designs it brings along.
             let line = if keep { blurb(look) } else { format!("{} · {}", components_line(look), blurb(look)) };
-            swatch_list::row(("look-row", i), &lp, look.name.into(), Some(look.display_font.into()), line, look.id == active, p)
+            swatch_list::row(("look-row", i), &lp, look.name.into(), face(look.display_font), line, look.id == active, p)
                 .tooltip(swatch_list::preview_tip(p, move || {
                 div().w(px(swatch_list::TIP_MOCK_W_PX)).child(thumbnail(look, &tip_palette)).into_any_element()
             }))
@@ -511,8 +512,10 @@ impl StudioView {
             }))
             .into_any_element();
         let yours = super::looks_yours::looks(cx).unwrap_or_else(|| Rc::from(Vec::new()));
+        let installed = cx.text_system().all_font_names();
+        let face = |name: &str| mandara_ui::fonts::display_family(&installed, name);
         if !previews {
-            let list = self.looks_list(cfg, p, &yours);
+            let list = self.looks_list(cfg, p, &yours, &installed);
             return self.looks_section(cfg, p, display, list, toggle, cx);
         }
         let active = cfg.looks.active.as_str();
@@ -530,7 +533,7 @@ impl StudioView {
                 .row()
                 .items_center()
                 .gap(px(SPACE_8_PX))
-                .child(div().flex_1().min_w(px(0.0)).truncate().text_start().when(lp.is_some(), |el| el.font_family(look.display_font)).font_weight(FontWeight::SEMIBOLD).text_size(px(TEXT_15_PX)).child(look.name))
+                .child(div().flex_1().min_w(px(0.0)).truncate().text_start().when(lp.is_some(), |el| el.font_family(face(look.display_font))).font_weight(FontWeight::SEMIBOLD).text_size(px(TEXT_15_PX)).child(look.name))
                 .when(on, |el| el.child(badge(t("Active"), p.primary)))
                 .when_some(lp.as_ref(), |el, lp| {
                     el.child(div().row().gap(px(SPACE_3_PX)).child(dot(lp.primary)).child(dot(lp.secondary)).child(dot(lp.tertiary)))
@@ -585,7 +588,7 @@ impl StudioView {
                 .row()
                 .items_center()
                 .gap(px(SPACE_8_PX))
-                .child(div().flex_1().min_w(px(0.0)).truncate().text_start().when(lp.is_some(), |el| el.font_family(look.display_font)).font_weight(FontWeight::SEMIBOLD).text_size(px(TEXT_15_PX)).child(mine.name.clone()))
+                .child(div().flex_1().min_w(px(0.0)).truncate().text_start().when(lp.is_some(), |el| el.font_family(face(look.display_font))).font_weight(FontWeight::SEMIBOLD).text_size(px(TEXT_15_PX)).child(mine.name.clone()))
                 .when(on, |el| el.child(badge(t("Active"), p.primary)))
                 .when_some(lp.as_ref(), |el, lp| {
                     el.child(div().row().gap(px(SPACE_3_PX)).child(dot(lp.primary)).child(dot(lp.secondary)).child(dot(lp.tertiary)))

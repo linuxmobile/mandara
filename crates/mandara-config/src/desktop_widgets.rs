@@ -746,7 +746,7 @@ pub enum FontRole {
     Ui,
     /// Arabic-script content face (Noto Sans Arabic, when installed).
     Arabic,
-    /// Monospace face (CaskaydiaCove Nerd Font Mono by default).
+    /// Monospace face (empty: the desktop's monospace).
     Mono,
     /// A Qur'anic Naskh for scripture (Amiri Quran, then Amiri, Noto Naskh
     /// Arabic or the Arabic face).

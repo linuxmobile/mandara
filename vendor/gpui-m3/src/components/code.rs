@@ -14,7 +14,7 @@ use super::{Selection, all, child_id, group_for, selectable_block, selection_roo
 use crate::interaction::{interactive, state_layer, use_interaction};
 use crate::motion::{Spring, animate_color, key};
 use crate::syntax::{SyntaxPalette, highlight_cached, language};
-use crate::theme::{MONO_FONT_FAMILY, Theme, alpha, font_family};
+use crate::theme::{Theme, alpha, font_family, mono_font_family};
 
 /// How long "Copied" stays after copying a code block.
 pub const COPIED_FOR: Duration = Duration::from_millis(1400);
@@ -293,7 +293,7 @@ impl RenderOnce for CodeOutput {
                     .py(px(7.))
                     .flex()
                     .gap(px(6.))
-                    .font_family(MONO_FONT_FAMILY)
+                    .font_family(mono_font_family())
                     .text_size(px(11.5))
                     .line_height(px(17.))
                     .text_color(if self.error { s.error } else { s.on_surface })
@@ -455,7 +455,7 @@ impl RenderOnce for CodeBlock {
                             .overflow_hidden()
                             .whitespace_nowrap()
                             .text_ellipsis()
-                            .font_family(MONO_FONT_FAMILY)
+                            .font_family(mono_font_family())
                             .child(info.label),
                     )
                     .child(CopyPill::new(child_id(&self.id, "copy"), self.code.clone())),
@@ -469,7 +469,7 @@ impl RenderOnce for CodeBlock {
                     .flex()
                     .px(px(12.))
                     .py(px(10.))
-                    .font_family(MONO_FONT_FAMILY)
+                    .font_family(mono_font_family())
                     .text_size(px(12.5))
                     .line_height(relative(1.55))
                     .text_color(s.on_surface)

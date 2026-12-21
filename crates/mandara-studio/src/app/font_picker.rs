@@ -311,7 +311,7 @@ mod tests {
 
     #[test]
     fn search_matches_every_word_prefixes_first() {
-        let names: Vec<String> = ["Noto Sans Arabic", "Inter", "Inter Display", "JetBrains Mono", "Cairo", "Noto Sans"].map(String::from).to_vec();
+        let names: Vec<String> = ["Noto Sans Arabic", "Inter", "Inter Display", "Mononoki", "Cairo", "Noto Sans"].map(String::from).to_vec();
         assert_eq!(matches(&names, "inter"), [&names[1], &names[2]]);
         assert_eq!(matches(&names, "sans noto"), [&names[0], &names[5]]);
         assert_eq!(matches(&names, "no"), [&names[0], &names[5], &names[3]], "prefix matches first");

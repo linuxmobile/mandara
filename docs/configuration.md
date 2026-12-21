@@ -177,7 +177,7 @@ Use the Studio picker or `studio look apply` to save its complete recipe.
 `theme` starts dark, with a coastal seed, `tonal-spot`, neutral adjustments
 and a 450 ms transition. `style` starts with Classic components.
 `typography` uses the bundled Google Sans Flex for interface and display
-text and CaskaydiaCove Nerd Font Mono at weight 400. `typography.sync` (system font sync) is off by
+text, the desktop's monospace for code, at weight 400. `typography.sync` (system font sync) is off by
 default. `motion` starts at stiffness 280, damping 24 and mass 1, with
 reduced motion off. These tables reuse the shell's named choices and control ranges.
 
