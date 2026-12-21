@@ -11,6 +11,11 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### New
 
+- **Dux Icons, built in.** Your icon theme is now generated from your
+  palette inside Mandara: apps sit on Material tiles, folders and file types
+  take your colors, and the launcher and dock follow your theme live. The
+  Icons page in Studio → Themes sets its shape, app and file styles,
+  finishes and more, and can apply it to GTK, Qt and KDE apps too.
 - **App templates come with Mandara.** The community and official app
   templates in Studio → Templates now ship inside Mandara, compressed, so
   the catalog opens instantly, works offline and never contacts another

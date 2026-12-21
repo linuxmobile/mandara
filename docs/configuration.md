@@ -1512,6 +1512,32 @@ still controls their size. Only drawn icons are decoded, at the display scale.
 For example, `mandara msg config set /appearance/launcher_icon mandara:teal-hourglass`
 selects the bundled hourglass without relying on an installed icon theme.
 
+### Dux Icons
+
+`[appearance.dux_icons]` draws your icon theme from the palette with
+[Dux Icons](https://github.com/duxlabs-dev/dux-icons), generated in Rust
+inside Mandara. `enabled = false`: when you turn it on, Mandara's launcher,
+dock and tray use the generated theme (`~/.local/share/icons/dux-icons`)
+instead of `appearance.icon_theme`, and it is rebuilt in the background
+whenever your palette or a setting changes.
+
+| Key               | Default        | What it is                                                                                |
+| ----------------- | -------------- | ----------------------------------------------------------------------------------------- |
+| `shape`           | `"squircle"`   | Tile shape: `squircle`, `rounded`, `circle`, `cookie`, `clover`, `hexagon` or `square`     |
+| `app_style`       | `"color"`      | How app artwork is drawn: `color`, `tinted`, `themed`, `monochrome` or `glass`             |
+| `files_style`     | `"standard"`   | How folders and file types are drawn: `standard` (on the tile) or `color`                  |
+| `gradient`        | `true`         | Shades the tile lighter at the top, darker at the bottom                                   |
+| `highlight`       | `true`         | A thin rim just inside the tile edge, lit at the top                                       |
+| `shadow`          | `true`         | Tiles a little smaller over a soft shadow                                                 |
+| `finish_strength` | `50.0`         | 0–100: how strong the gradient, rim and shadow are                                         |
+| `small_sizes`     | `true`         | Also writes 16, 22 and 24 pixel panel icons                                                |
+| `symbolic`        | `true`         | Also writes symbolic icons panels can recolor                                              |
+| `folder_colors`   | `false`        | Also writes `folder-red`, `folder-blue`… variants                                         |
+| `monograms`       | `true`         | An app with no icon drawn as its first letter                                              |
+
+The Icons page in Studio → Themes has the actions: generate and use it,
+apply it to GTK, Qt and KDE apps too, or follow your desktop's icons again.
+
 ## Local command agent
 
 `[launcher.agent]` is opt-in. `enabled = false`. `engine = "function-gemma"`
