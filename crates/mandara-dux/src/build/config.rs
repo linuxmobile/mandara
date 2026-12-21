@@ -417,7 +417,7 @@ pub fn truthy(value: Option<&Value>) -> bool {
     }
 }
 
-fn as_finite_float(value: &Value) -> Option<f64> {
+pub fn as_finite_float(value: &Value) -> Option<f64> {
     value.as_f64().filter(|f| f.is_finite())
 }
 
@@ -465,7 +465,7 @@ fn bad_theme_rune(ch: char) -> bool {
     ch < '\u{20}' || ch == '\u{7f}' || matches!(ch, '/' | '\\' | ',' | ';' | '=' | '"') || ch.is_whitespace()
 }
 
-fn resolve_inherits(themes: &[String], recipe: &Map<String, Value>) -> Result<Vec<String>> {
+pub fn resolve_inherits(themes: &[String], recipe: &Map<String, Value>) -> Result<Vec<String>> {
     let themes = if themes.is_empty() { recipe_strings(recipe, "inherits", &["hicolor".to_string()]) } else { themes.to_vec() };
     inherit_chain(&themes)
 }
@@ -476,7 +476,7 @@ pub fn default_inherits(assets: &Assets) -> Result<Vec<String>> {
     resolve_inherits(&[], &recipe)
 }
 
-fn recipe_strings(recipe: &Map<String, Value>, key: &str, fallback: &[String]) -> Vec<String> {
+pub fn recipe_strings(recipe: &Map<String, Value>, key: &str, fallback: &[String]) -> Vec<String> {
     match recipe.get(key) {
         Some(Value::Array(items)) if !items.is_empty() => items.iter().map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string())).collect(),
         _ => fallback.to_vec(),

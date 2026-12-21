@@ -341,7 +341,7 @@ fn lab_distance(a: [f64; 3], b: [f64; 3]) -> f64 {
 ///
 /// Returns the transformed SVG markup and the fit mode (`bleed`, `mark`,
 /// `reach`, `plate`, `optical` or `none`).
-pub fn fit_vendor<'a>(
+pub fn fit_vendor(
     content: &str,
     ink: Option<&Ink>,
     slot: Slot,
@@ -351,7 +351,7 @@ pub fn fit_vendor<'a>(
     style: &str,
     optical: bool,
     bleed: bool,
-    mark_fn: Option<&dyn Fn() -> Option<(String, &'a Ink)>>,
+    mark_fn: Option<&dyn Fn() -> Option<(String, Ink)>>,
 ) -> (String, &'static str) {
     let inset = tmpl.map_or(template::INSET_DEFAULT, Templates::inset);
     let fallback;
@@ -386,7 +386,7 @@ pub fn fit_vendor<'a>(
                 if near <= MARK_NEAR[0]
                     && let Some((alone_content, alone_ink)) = mark_fn()
                 {
-                    let scale = mark_scale(plate, alone_ink, zone, at, anchor);
+                    let scale = mark_scale(plate, &alone_ink, zone, at, anchor);
                     return (masked(&placed(&alone_content, scale, anchor, center), tmpl), "mark");
                 }
             }

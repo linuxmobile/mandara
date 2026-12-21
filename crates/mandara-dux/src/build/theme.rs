@@ -357,14 +357,14 @@ fn is_glyph_style(style: &str) -> bool {
     color::GLYPH_STYLES.contains(&style)
 }
 
-fn tile_or_palette(tile: Option<&Tile>, palette: &Palette) -> Tile {
+pub fn tile_or_palette(tile: Option<&Tile>, palette: &Palette) -> Tile {
     match tile {
         Some(tile) => tile.clone(),
         None => Tile { tile: palette.tile.clone(), glyph: palette.glyph.clone(), back: palette.back.clone(), ..Default::default() },
     }
 }
 
-fn report_tile(report: &mut Report, tile: &Tile) {
+pub fn report_tile(report: &mut Report, tile: &Tile) {
     if !tile.ring.is_empty() {
         report.count("tiles-ring");
     }

@@ -807,8 +807,8 @@ mod tests {
         }))
         .expect("framed art ink");
         assert!(framed_art_ink.plate.is_some());
-        let mark_only_ink = Ink::new(&rgba_grid(64, |x, y| if is_mark_a(x, y) { [255, 122, 0, 255] } else { [0, 0, 0, 0] })).expect("mark only ink");
-        let mark_fn = || Some((String::from(r##"<path fill="#ff7a00"/>"##), &mark_only_ink));
+        let mark_grid = rgba_grid(64, |x, y| if is_mark_a(x, y) { [255, 122, 0, 255] } else { [0, 0, 0, 0] });
+        let mark_fn = || Some((String::from(r##"<path fill="#ff7a00"/>"##), Ink::new(&mark_grid).expect("mark ink")));
         let mark_tile = Tile { tile: "#203040".into(), ..Tile::default() };
         let mark_shapes: [(&str, &Templates, &[f64]); 3] =
             [("squircle", &squircle_tmpl, squircle_zone.as_slice()), ("circle", &circle_tmpl, circle_zone.as_slice()), ("hexagon", &hex_tmpl, hex_zone.as_slice())];
@@ -820,7 +820,7 @@ mod tests {
             let (tx, ty, sc) = parse_transform(&content);
             assert!(sc > 1.0, "{name}: mark scale = {sc}");
             let k = slot.size / color::CANVAS;
-            for &p in mark_only_ink.edge() {
+            for &p in Ink::new(&mark_grid).expect("mark ink").edge() {
                 let dx = tx + sc * (slot.x + k * p[0]) - 32.0;
                 let dy = ty + sc * (slot.y + k * p[1]) - 32.0;
                 let limit = zone_radius(zone, dx, dy) - OPTICAL_MARGIN + 1e-3;
@@ -831,7 +831,7 @@ mod tests {
         let far_tile = Tile { tile: "#b03040".into(), ..Tile::default() };
         assert_eq!(fit_vendor("<g/>", Some(&framed_art_ink), slot, Some(&far_tile), Some(&squircle_tmpl), &squircle_zone, "color", true, true, Some(&mark_fn)).1, "plate");
         // A declined markFn falls back to the plate.
-        let declined = || None::<(String, &Ink)>;
+        let declined = || None::<(String, Ink)>;
         assert_eq!(fit_vendor("<g/>", Some(&framed_art_ink), slot, Some(&mark_tile), Some(&squircle_tmpl), &squircle_zone, "color", true, true, Some(&declined)).1, "plate");
 
         // SmallGrowth respects ring width and cap.

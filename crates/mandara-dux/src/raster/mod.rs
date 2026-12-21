@@ -551,7 +551,7 @@ pub fn png_dims(path: &Path) -> Option<(u32, u32)> {
     png_size(&data).ok()
 }
 
-fn jpeg_size(data: &[u8]) -> Result<(u32, u32)> {
+pub fn jpeg_size(data: &[u8]) -> Result<(u32, u32)> {
     image::ImageReader::with_format(Cursor::new(data), image::ImageFormat::Jpeg).into_dimensions().map_err(|_| DuxError::skip("bad-jpeg"))
 }
 
