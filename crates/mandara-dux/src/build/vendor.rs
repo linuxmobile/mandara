@@ -128,7 +128,8 @@ pub fn prepare_vendor_contents<'a>(
     }
     let data = read_source_bytes(assets, &source)?;
     if raster::sniff(&data) == "svg" {
-        let doc = Document::parse(&data)?;
+        let mut doc = Document::parse(&data)?;
+        tighten_view_box(&mut doc)?;
         let markups = svg::inline_svg_slots(&doc, &slots, true)?;
         return Ok(("svg", Box::new(move || Ok(markups))));
     }
@@ -165,6 +166,35 @@ pub fn prepare_vendor_contents<'a>(
         }
         raster_markups(&mime, &data, w, h, &slots)
     })))
+}
+
+/// How far the art must fall short of its canvas before the viewBox is
+/// tightened: a little padding is normal optical spacing.
+pub const TIGHTEN_BELOW: f64 = 0.88;
+
+/// Replaces the root viewBox with the drawn extent when the art leaves a real
+/// margin around itself, so a logo drawn small in a big canvas still fills its
+/// tile. Clamped to the original box; unknown geometry is left alone.
+pub fn tighten_view_box(doc: &mut Document) -> Result<()> {
+    let root = doc.root();
+    let Some(vb) = color::parse_view_box(doc.attr(root, "viewBox")) else { return Ok(()) };
+    if vb[2] <= 0.0 || vb[3] <= 0.0 {
+        return Ok(());
+    }
+    let Some(extent) = svg::svg_extent(doc)? else { return Ok(()) };
+    let x0 = extent[0].max(vb[0]);
+    let y0 = extent[1].max(vb[1]);
+    let x1 = extent[2].min(vb[0] + vb[2]);
+    let y1 = extent[3].min(vb[1] + vb[3]);
+    if x1 <= x0 || y1 <= y0 {
+        return Ok(());
+    }
+    let (w, h) = (x1 - x0, y1 - y0);
+    if w.max(h) >= TIGHTEN_BELOW * vb[2].max(vb[3]) {
+        return Ok(());
+    }
+    doc.set_attr(root, "viewBox", &format!("{} {} {} {}", color::fmt_num(x0, 4), color::fmt_num(y0, 4), color::fmt_num(w, 4), color::fmt_num(h, 4)));
+    Ok(())
 }
 
 fn raster_markups(mime: &str, data: &[u8], w: u32, h: u32, slots: &[Slot]) -> Result<Vec<String>> {
@@ -1305,6 +1335,23 @@ mod tests {
         assert_eq!(symbolic_icon(&effect).unwrap_err().skip_reason(), Some("symbolic-effects"));
         let empty = Document::parse(br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="20" height="20" fill="none"/></svg>"##).unwrap();
         assert_eq!(symbolic_icon(&empty).unwrap_err().skip_reason(), Some("empty"));
+    }
+
+    #[test]
+    fn tight_art_fills_its_box() {
+        let parse = |markup: &str| Document::parse(markup.as_bytes()).unwrap();
+        let mut padded = parse(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="30" y="30" width="40" height="40" fill="#000"/></svg>"##);
+        tighten_view_box(&mut padded).unwrap();
+        assert_eq!(padded.attr(padded.root(), "viewBox"), "30 30 40 40");
+        let mut full = parse(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="0" y="0" width="100" height="100" fill="#000"/></svg>"##);
+        tighten_view_box(&mut full).unwrap();
+        assert_eq!(full.attr(full.root(), "viewBox"), "0 0 100 100");
+        let mut bare = parse(r##"<svg xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="4" height="4" fill="#000"/></svg>"##);
+        tighten_view_box(&mut bare).unwrap();
+        assert!(bare.attr(bare.root(), "viewBox").is_empty(), "no viewBox to tighten");
+        let mut text = parse(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="40" y="40">x</text></svg>"##);
+        tighten_view_box(&mut text).unwrap();
+        assert_eq!(text.attr(text.root(), "viewBox"), "0 0 100 100", "unknown geometry is left alone");
     }
 
     #[test]
