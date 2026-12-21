@@ -45,13 +45,6 @@ fn view_box_attr(head: &str) -> Option<String> {
     Some(head[start..end].to_string())
 }
 
-fn name_matches(name: &str) -> bool {
-    let mut chars = name.chars();
-    let Some(first) = chars.next() else { return false };
-    let head_ok = first.is_ascii_alphanumeric() || first == '_' || first == '+';
-    head_ok && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '+' | '@' | '-'))
-}
-
 fn has_reserved_id(text: &str) -> bool {
     let mut from = 0;
     while let Some(idx) = text[from..].find("id=\"") {
@@ -110,7 +103,7 @@ pub fn shapes(assets: &Assets) -> Vec<String> {
 /// Reads and validates a template SVG under `src/templates/<name>.svg`,
 /// keeping its tokens intact. Returns its path and text.
 pub fn read_template(assets: &Assets, name: &str) -> Result<(String, String)> {
-    if !name_matches(name) {
+    if !color::valid_name(name) {
         return Err(DuxError::build(format!("bad shape name: {name:?}")));
     }
     let rel = format!("src/templates/{name}.svg");

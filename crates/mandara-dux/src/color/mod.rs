@@ -214,6 +214,14 @@ pub fn lab_to_rgb_float(lab: [f64; 3]) -> [f64; 3] {
     ]
 }
 
+/// Whether `text` is a valid icon or shape name
+/// (`[A-Za-z0-9_+][A-Za-z0-9_.+@-]*`).
+pub fn valid_name(text: &str) -> bool {
+    let mut chars = text.chars();
+    let Some(first) = chars.next() else { return false };
+    (first.is_ascii_alphanumeric() || first == '_' || first == '+') && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '+' | '@' | '-'))
+}
+
 fn mod360(deg: f64) -> f64 {
     let mut m = deg % 360.0;
     if m < 0.0 {
