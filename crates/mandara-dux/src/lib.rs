@@ -23,5 +23,6 @@ pub mod error;
 pub mod raster;
 pub mod svg;
 pub mod template;
+pub mod xdg;
 
 pub use error::{DuxError, Result};

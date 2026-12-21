@@ -4320,6 +4320,7 @@ dependencies = [
  "flate2",
  "image",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]
