@@ -14,10 +14,14 @@ use crate::raster::MAX_SOURCE_BYTES;
 
 mod clip;
 mod css;
+mod analyze;
+mod geometry;
 mod inline;
 
 pub use clip::*;
 pub use css::*;
+pub use analyze::*;
+pub use geometry::*;
 pub use inline::*;
 
 /// Caps element walks, `<use>` expansions and stylesheet rule matching per
@@ -115,7 +119,7 @@ impl Document {
         } else {
             data.to_vec()
         };
-        let document = parse_xml(&data)?;
+        let document = parse_xml_document(&data)?;
         let root = document.root();
         let root_el = document.element(root);
         if root_el.local != "svg" || (!root_el.space.is_empty() && root_el.space != color::SVG_NS) {
@@ -245,7 +249,7 @@ impl Document {
         Ok(())
     }
 
-    fn remove_child(&mut self, parent: NodeId, child: NodeId) -> bool {
+    pub(super) fn remove_child(&mut self, parent: NodeId, child: NodeId) -> bool {
         let children = &mut self.nodes[parent].children;
         if let Some(pos) = children.iter().position(|&c| c == child) {
             children.remove(pos);
@@ -382,7 +386,7 @@ fn is_aspect_align(word: &str) -> bool {
     valid(&word[1..4]) && valid(&word[5..8])
 }
 
-fn parse_xml(data: &[u8]) -> Result<Document> {
+pub(super) fn parse_xml_document(data: &[u8]) -> Result<Document> {
     let text = std::str::from_utf8(data).map_err(|_| DuxError::skip("invalid-xml"))?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut parser = XmlParser { text, pos: 0, entities: HashMap::new(), nodes: Vec::new(), root: None };

@@ -419,7 +419,7 @@ fn css_blocks(css: &str) -> Vec<(String, String)> {
     blocks
 }
 
-fn moves_geometry(props: &HashMap<String, String>) -> bool {
+pub(super) fn moves_geometry(props: &HashMap<String, String>) -> bool {
     props.iter().any(|(key, val)| is_geometry_prop(key) && !val.trim().eq_ignore_ascii_case("none"))
 }
 
