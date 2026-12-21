@@ -2,10 +2,8 @@
 //! frame of every style preset (Expressive, Tile dock, Rail, Segmented,
 //! System monitor, Stanley Bridge, Pharos Beam, Raml Tram and the shipped
 //! bar) fits its zones, places every item's tile and every workspace / tag
-//! button in the bar's shapes, walks the discs of its round shapes and its
-//! screen frame from fixed arrays, iterators and plain numbers. The shapes'
-//! unit discs are worked out once and kept, so only the first frame builds
-//! them.
+//! button in the bar's shapes, walks the outlines of its round shapes and its
+//! screen frame from fixed arrays, iterators and plain numbers.
 
 use std::hint::black_box;
 
@@ -46,8 +44,8 @@ fn frame(m: &Metrics, look: &ItemLook, tags: Option<&TagButtons>, palette: &Mand
             let placed = b.place(along + t, i, TAGS.len());
             sum += f32::from(items::wash_corners(&placed).top_left) + f32::from(placed.bounds.size.width);
             if let Tile::Shape(shape) = placed.tile {
-                for disc in shapes::discs(shape, 0.0, 0.0, f32::from(placed.bounds.size.width)) {
-                    sum += disc.x + disc.y + disc.r;
+                for &(x, y) in shape.unit_points() {
+                    sum += x + y;
                 }
             }
         }
@@ -74,8 +72,8 @@ fn frame(m: &Metrics, look: &ItemLook, tags: Option<&TagButtons>, palette: &Mand
             let placed = items::tile(look, r, k, count);
             sum += f32::from(items::wash_corners(&placed).top_left) + m.content_inset(w);
             if let Tile::Shape(shape) = placed.tile {
-                for disc in shapes::discs(shape, f32::from(placed.bounds.origin.x), f32::from(placed.bounds.origin.y), f32::from(placed.bounds.size.width)) {
-                    sum += disc.x + disc.y + disc.r;
+                for &(x, y) in shape.unit_points() {
+                    sum += x + y;
                 }
             }
             let fill = items::icon_color(mandara_config::surfaces::BarIconFill::Accent, palette.surface_container_high, palette);
@@ -133,9 +131,9 @@ fn every_bar_style_lays_out_and_shapes_its_frames_without_allocating() {
     let m = Metrics::of(&plain, 1.0);
     assert!(items::tag_buttons(&plain, false, "workspaces").is_none(), "the shipped bar keeps its liquid pills");
     setups.push(("shipped", m, ItemLook { item: plain.bar.item_shape, icon: plain.bar.icon_shape, radius: m.radius, vertical: false }, None));
-    // Every shape's unit discs, worked out once (as the first frame does).
+    // Every shape's unit outline (kept by the library after the first use).
     for shape in shapes::Shape::ALL {
-        black_box(shapes::unit(shape));
+        black_box(shape.unit_points());
     }
     for (name, m, look, tags) in &setups {
         let counted = allocations(|| {
@@ -145,9 +143,9 @@ fn every_bar_style_lays_out_and_shapes_its_frames_without_allocating() {
         });
         assert_eq!(counted, (0, 0), "{name}: no allocation over {FRAMES} frames");
     }
-    // A positive control: collecting the same discs does allocate.
+    // A positive control: collecting the same points does allocate.
     let control = allocations(|| {
-        black_box(shapes::discs(shapes::Shape::Burst, 0.0, 0.0, 40.0).collect::<Vec<_>>());
+        black_box(shapes::Shape::Burst.unit_points().iter().map(|&(x, y)| x + y).collect::<Vec<_>>());
         black_box(Color::hex("#ffffff").to_hex());
     });
     assert!(control.0 >= 2, "the counter sees allocations ({control:?})");

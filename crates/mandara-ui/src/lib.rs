@@ -41,6 +41,7 @@ pub mod keepassxc_prompt;
 pub mod keyring_prompt;
 pub mod kit;
 pub mod components;
+pub mod m3;
 pub mod launcher_icons;
 pub mod launcher_ext;
 pub mod launcher_place;

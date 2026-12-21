@@ -1,0 +1,32 @@
+[package]
+name = "gpui-m3"
+version = "0.2.4"
+edition = "2024"
+rust-version = "1.88"
+description = "Material 3 Expressive components for GPUI: shape morphing, spring motion and dynamic color"
+authors = ["chrx3"]
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Vendored into Mandara's tree but built as its own package root.
+[workspace]
+
+[dependencies]
+# The same GPUI the workspace uses, through [patch.crates-io].
+gpui = "0.2.2"
+image = { version = "0.25", default-features = false, features = ["png"] }
+log = "0.4"
+material-colors = "0.4"
+pulldown-cmark = { version = "0.13", default-features = false }
+mermaid-rs-renderer = { version = "0.3", default-features = false, optional = true }
+serde_json = { version = "1", optional = true }
+resvg = { version = "0.45", default-features = false, features = ["text", "system-fonts"], optional = true }
+usvg = { version = "0.45", default-features = false, features = ["text"], optional = true }
+similar = { version = "2", default-features = false, features = ["text"] }
+syntect = { version = "5", default-features = false, features = ["default-syntaxes", "regex-fancy", "yaml-load"] }
+unicode-segmentation = "1"
+
+[features]
+frame-stats = []
+mermaid = ["dep:mermaid-rs-renderer", "dep:resvg", "dep:usvg"]
+json = ["dep:serde_json"]

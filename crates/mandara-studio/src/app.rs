@@ -252,6 +252,8 @@ impl StudioView {
         }).detach();
         cx.observe(&config(cx), |_, _, cx| cx.notify()).detach();
         cx.observe(&mandara_core::theme_entity(cx), |_, _, cx| cx.notify()).detach();
+        // Material 3 widgets (gpui-m3) draw with the same live palette.
+        mandara_ui::m3::follow_theme(cx);
         profiles_page::track_history(cx);
         let perf = perf::new(cx);
         cx.observe(&perf, |this: &mut Self, _, cx| {

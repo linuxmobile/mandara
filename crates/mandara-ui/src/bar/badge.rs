@@ -183,13 +183,17 @@ pub fn inline(n: usize, badge: Badge) -> Option<AnyElement> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::components::shapes::{Shape, unit};
+    use crate::components::shapes::Shape;
 
-    /// Whether a point (from the shape's centre, y down) is inside `shape`
-    /// drawn `square` across.
-    fn in_shape(shape: Shape, square: f32, x: f32, y: f32) -> bool {
-        let r = square / 2.0;
-        unit(shape).iter().any(|d| (x / r - d.x).hypot(y / r - d.y) <= d.r + 1e-3)
+    /// How far `shape` (radius 1) reaches in the direction of `(x, y)`.
+    fn reach(shape: Shape, x: f32, y: f32) -> f32 {
+        let len = x.hypot(y).max(1e-3);
+        let (ux, uy) = (x / len, y / len);
+        shape
+            .unit_points()
+            .iter()
+            .map(|&(px, py)| ((px - 0.5) * 2.0) * ux + ((py - 0.5) * 2.0) * uy)
+            .fold(f32::MIN, f32::max)
     }
 
     #[test]
@@ -243,7 +247,7 @@ mod tests {
                     // Every shape reaches out under it: the badge is anchored
                     // to the shape, not floating beside it.
                     for shape in Shape::ALL {
-                        assert!(in_shape(shape, square, cx * 0.85, cy * 0.85), "{what}: the {shape:?} reaches the badge");
+                        assert!(reach(shape, cx, cy) * r >= r * 0.75, "{what}: the {shape:?} reaches the badge");
                     }
                 }
             }

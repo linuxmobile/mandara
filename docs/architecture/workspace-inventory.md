@@ -33,7 +33,7 @@ library itself compiles.
 ## The workspace
 
 `Cargo.toml` declares seventeen member crates plus `xtask`, with `resolver = "2"`
-and edition 2024. Three trees are deliberately **not** members, each with its
+and edition 2024. Four trees are deliberately **not** members, each with its
 own root:
 
 | Excluded tree         | Why                                                             | Own `Cargo.lock` |
@@ -41,8 +41,9 @@ own root:
 | `plugins/`            | Example third-party plugins build for `wasm32-wasip2` alone     | yes              |
 | `tools/mandara-delta` | Plugin authors install it with `cargo install` without GPUI     | yes              |
 | `vendor/xkbcommon`    | Patched `xkbcommon` bindings, built only where Cargo needs them | no               |
+| `vendor/gpui-m3`      | Material 3 components ported to the pinned GPUI revision        | no               |
 
-`vendor/gpui`, `vendor/gpui_linux`, `vendor/gpui_wgpu` and
+`vendor/gpui`, `vendor/gpui_linux`, `vendor/gpui_wgpu`, `vendor/gpui-m3` and
 `vendor/pure-onnx-ocr` are workspace members or patches, not separate
 projects: they are compiled as part of the shell.
 
@@ -90,6 +91,7 @@ Two numbers stand out and drive later phases:
 | `vendor/gpui`          | `gpui`                      | Rounded content masks, `.hover()` without `.id()`, narrowed image decoders |
 | `vendor/gpui_linux`    | `gpui_linux`                | `wl_touch` into GPUI's touch recognizer                                    |
 | `vendor/gpui_wgpu`     | `gpui_wgpu`                 | Per-window GPU memory, MSAA/present mode, atlas sizes, Vulkan-first        |
+| `vendor/gpui-m3`      | `gpui-m3` (path)            | Ported to the pinned GPUI revision, Material Symbols icons, Google Sans Flex |
 | `vendor/xkbcommon`     | `xkbcommon` (crates.io)     | Patched bindings                                                           |
 | `vendor/pure-onnx-ocr` | `pure-onnx-ocr` (crates.io) | Manifest only: no `image` default features                                 |
 

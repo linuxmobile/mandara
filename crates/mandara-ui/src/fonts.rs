@@ -13,12 +13,16 @@ pub const GOOGLE_SANS_FLEX: &str = "Google Sans Flex";
 /// The bundled display face: Unbounded (variable, SIL Open Font License).
 /// Studio sets page titles and hero moments in it.
 pub const UNBOUNDED: &str = "Unbounded";
+/// The bundled icon face: Material Symbols Rounded (variable, Apache-2.0),
+/// from google/material-design-icons' own tree, not its older release.
+pub const MATERIAL_SYMBOLS: &str = "Material Symbols Rounded";
 
 /// The font files embedded in the binary (see `assets/fonts`, which also
 /// ships their licenses).
 const BUNDLED_FONTS: &[&[u8]] = &[
     include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/google-sans-flex.ttf")),
     include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/unbounded.ttf")),
+    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/material-symbols-rounded.ttf")),
 ];
 
 /// Registers the bundled faces with the text system, once per process.

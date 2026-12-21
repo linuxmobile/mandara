@@ -8,6 +8,8 @@ authors.workspace = true
 
 [dependencies]
 gpui.workspace = true
+# Material 3 Expressive widgets, bridged to Mandara's palette (src/m3.rs).
+gpui-m3.workspace = true
 # Own-process toplevels opened from inside the shell (the Fetch window).
 gpui_platform.workspace = true
 # Font fallback chain for Arabic and other scripts (vendored patch 6).

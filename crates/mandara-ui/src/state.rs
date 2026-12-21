@@ -557,6 +557,8 @@ pub fn init_state(config_store: ConfigStore, cx: &mut App) -> (Entity<ConfigStor
     cx.set_global(GlobalShell(shell.clone()));
     let theme = mandara_core::init_theme(cfg.theme.source.clone(), cfg.theme.mode.is_dark(), cfg.theme.adjustments, cx);
     theme.update(cx, |engine, _| engine.set_duration(theme_transition(&cfg)));
+    // Material 3 widgets (gpui-m3) draw with the same live palette.
+    crate::m3::follow_theme(cx);
     (config, shell)
 }
 

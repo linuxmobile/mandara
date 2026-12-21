@@ -2,7 +2,7 @@
 resolver = "2"
 # Example plugins build on their own for wasm32-wasip2; the delta-update
 # tool is its own root so plugin authors can `cargo install` it alone.
-exclude = ["plugins", "tools/mandara-delta", "vendor/xkbcommon"]
+exclude = ["plugins", "tools/mandara-delta", "vendor/xkbcommon", "vendor/gpui-m3"]
 members = [
   "crates/mandara-app",
   "crates/mandara-compositor",
@@ -86,6 +86,9 @@ gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "ec86047d
   "wayland",
   "font-kit",
 ] }
+# Material 3 Expressive widgets (progress, shapes, spring motion), bridged to
+# Mandara's palette and typeface in crates/mandara-ui/src/m3.rs.
+gpui-m3 = { path = "vendor/gpui-m3" }
 # The renderer itself (patched below): Mandara sets its font fallback chain.
 gpui_wgpu = { git = "https://github.com/zed-industries/zed", rev = "ec86047d67acd6fddd81392f44ed6ebcc6e7f531", default-features = false, features = [
   "vulkan",
@@ -231,6 +234,9 @@ khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42
 # on every codec (and the AVIF encoder) in the whole shell:
 # vendor/pure-onnx-ocr/MANDARA-PATCHES.md.
 pure-onnx-ocr = { path = "vendor/pure-onnx-ocr" }
+# gpui-m3 asks for the published GPUI; resolve it to the same vendored copy the
+# shell uses, so the binary has one GPUI (two copies' types do not mix).
+gpui = { path = "vendor/gpui" }
 
 # GPUI's wgpu renderer with Mandara's per-window GPU-memory patches (lazy,
 # bounding-box-sized path/MSAA textures, tunable MSAA / present mode, smaller

@@ -206,6 +206,11 @@ pub struct MandaraAssets;
 
 impl AssetSource for MandaraAssets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
+        // gpui-m3's own icons, under its `m3/` prefix so they never clash
+        // with the shell's set.
+        if path.starts_with(gpui_m3::ICON_PREFIX) {
+            return Ok(gpui_m3::Assets::load_icon(path).map(Cow::Borrowed));
+        }
         // Plugin artwork (monochrome masks, tinted like icons).
         if let Some(name) = path.strip_prefix("art/").and_then(|p| p.strip_suffix(".svg")) {
             let svg = crate::plugins::main_menu::ornament::asset(name);
@@ -226,6 +231,9 @@ impl AssetSource for MandaraAssets {
     }
 
     fn list(&self, path: &str) -> anyhow::Result<Vec<SharedString>> {
+        if path.starts_with("m3") {
+            return Ok(gpui_m3::Assets::icon_names().map(|n| SharedString::from(format!("{}{n}.svg", gpui_m3::ICON_PREFIX))).collect());
+        }
         if path.trim_end_matches('/') == "icons" {
             Ok(ICON_NAMES.iter().map(|n| SharedString::from(format!("icons/{n}.svg"))).collect())
         } else {
@@ -315,8 +323,20 @@ pub fn ring(value: f32, diameter: f32, stroke: f32, color: Color, track: Color) 
 /// arc and track with a gap between them, Wavy's arc as a wave, or
 /// Segmented's twelve steps ([`crate::components::progress::ring_arcs`]).
 pub fn ring_as(design: crate::components::ProgressDesign, value: f32, diameter: f32, stroke: f32, color: Color, track: Color) -> impl IntoElement {
-    use crate::components::progress::{ArcKind, ring_arcs};
+    use crate::components::progress::{ArcKind, color_key, param_id, ring_arcs};
     let value = value.clamp(0.0, 1.0);
+    // Material 3's ring and its Expressive wave come from gpui-m3; Classic
+    // and Segmented stay the shell's own drawing below.
+    let id = param_id("m3-ring", (value.to_bits(), diameter.to_bits(), stroke.to_bits(), color_key(color), color_key(track), design));
+    match design {
+        crate::components::ProgressDesign::Material => {
+            return gpui_m3::Ring::new(id, value).size(px(diameter)).stroke(stroke).color(color.hsla()).track_color(track.hsla()).into_any_element();
+        }
+        crate::components::ProgressDesign::Wavy => {
+            return gpui_m3::WavyCircularProgress::new(id, Some(value)).size(px(diameter)).stroke(stroke).color(color.hsla()).track_color(track.hsla()).still(true).into_any_element();
+        }
+        _ => {}
+    }
     canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
@@ -340,6 +360,7 @@ pub fn ring_as(design: crate::components::ProgressDesign, value: f32, diameter: 
     )
     .size(px(diameter))
     .flex_none()
+    .into_any_element()
 }
 
 /// The wavy ring's line as a share of the ring's stroke.

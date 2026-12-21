@@ -24,7 +24,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use gpui::{Bounds, Div, ElementId, ParentElement as _, Pixels, Styled, canvas, div, point, px};
+use gpui::{Bounds, Div, ElementId, IntoElement as _, ParentElement as _, Pixels, SharedString, Styled, canvas, div, point, px};
 use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui as _, oklab_gradient};
 use mandara_theme::Color;
 
@@ -69,6 +69,22 @@ const HALF_TURN_DEG: f32 = 180.0;
 /// design, so changing designs never moves what sits around a meter.
 pub fn height(_design: ProgressDesign, h: f32) -> f32 {
     h
+}
+
+/// Identity of an m3 indicator built from its parameters: a still meter or a
+/// ring has no id of its own, and sharing one id would mix their spring
+/// states. Equal parameters mean equal looks, so sharing is harmless there.
+pub(crate) fn param_id(prefix: &'static str, parts: impl std::hash::Hash) -> ElementId {
+    use std::hash::Hasher as _;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    parts.hash(&mut h);
+    ElementId::NamedInteger(SharedString::new_static(prefix), h.finish())
+}
+
+/// A colour as hashable bits (its Hsla components) for [`param_id`].
+pub(crate) fn color_key(c: Color) -> [u32; 4] {
+    let c = c.hsla();
+    [c.h.to_bits(), c.s.to_bits(), c.l.to_bits(), c.a.to_bits()]
 }
 
 /// The wave's stroke (and the wavy track's thickness) for a bar `h` thick.
@@ -222,7 +238,9 @@ fn glided_in(id: &ElementId, target: f32, now: Instant, profile: &mandara_core::
 /// `from → to` over the `track` colour, as wide as its parent, drawn at
 /// the value as it stands.
 pub fn bar(value: f32, h: f32, from: Color, to: Color, track: Color, design: ProgressDesign) -> Div {
-    bar_flow("progress-still", value, h, from, to, track, design, false)
+    // No stable identity here: the meter's parameters are its own.
+    let id = param_id("m3-meter", (h.to_bits(), color_key(from), color_key(to), color_key(track), design, value.to_bits()));
+    bar_flow(id, value, h, from, to, track, design, false)
 }
 
 /// [`bar`] whose displayed value glides to each new `value` and whose
@@ -233,6 +251,18 @@ pub fn bar(value: f32, h: f32, from: Color, to: Color, track: Color, design: Pro
 /// [`bar`] instead.
 pub fn bar_flow(id: impl Into<ElementId>, value: f32, h: f32, from: Color, to: Color, track: Color, design: ProgressDesign, flowing: bool) -> Div {
     let id: ElementId = id.into();
+    let shown_value = if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 };
+    // Material 3 and its Expressive wave are gpui-m3's components: one colour
+    // (no gradient), their own spring for the value, so the shell's glide is
+    // skipped there.
+    let m3: Option<gpui::AnyElement> = match design {
+        ProgressDesign::Material => Some(gpui_m3::LinearProgress::new(id.clone(), shown_value).height(px(h)).color(from.hsla()).track_color(track.hsla()).into_any_element()),
+        ProgressDesign::Wavy => Some(gpui_m3::WavyProgress::new(id.clone(), Some(shown_value)).height(px(h)).still(!flowing).color(from.hsla()).track_color(track.hsla()).into_any_element()),
+        _ => None,
+    };
+    if let Some(m3) = m3 {
+        return div().w_full().h(px(height(design, h))).child(m3);
+    }
     let rtl = crate::bidi::rtl();
     let angle = if rtl { ANGLE_START_TO_END_DEG + HALF_TURN_DEG } else { ANGLE_START_TO_END_DEG };
     let (shown, moving) = if flowing { glided(&id, value) } else { (value, false) };
