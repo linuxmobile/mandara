@@ -100,26 +100,6 @@ impl ChipDesign {
     pub const ALL: [ChipDesign; 3] = [ChipDesign::Classic, ChipDesign::Material, ChipDesign::Connected];
 }
 
-/// Progress bars and meters (`style.progress_design`).
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum ProgressDesign {
-    /// A rounded track with the fill over it.
-    #[default]
-    Classic,
-    /// Material 3: the fill, a small gap, then the track ending in a stop
-    /// dot.
-    Material,
-    /// Material 3 Expressive: the fill drawn as a gentle wave.
-    Wavy,
-    /// Ten rounded steps.
-    Segmented,
-}
-
-impl ProgressDesign {
-    pub const ALL: [ProgressDesign; 4] = [ProgressDesign::Classic, ProgressDesign::Material, ProgressDesign::Wavy, ProgressDesign::Segmented];
-}
-
 /// The corner family of cards and panels' inner surfaces
 /// (`style.surface_corners`); `style.radius_scale` still sets how large
 /// the corners are.
@@ -182,7 +162,6 @@ pub struct ComponentDesigns {
     pub toggle: ToggleDesign,
     pub input: InputDesign,
     pub chip: ChipDesign,
-    pub progress: ProgressDesign,
     pub corners: SurfaceCorners,
     pub card: CardStyle,
 }
@@ -200,7 +179,6 @@ impl ComponentPreset {
                 toggle: ToggleDesign::Classic,
                 input: InputDesign::Classic,
                 chip: ChipDesign::Classic,
-                progress: ProgressDesign::Classic,
                 corners: SurfaceCorners::Rounded,
                 card: CardStyle::Tonal,
             },
@@ -210,7 +188,6 @@ impl ComponentPreset {
                 toggle: ToggleDesign::Material,
                 input: InputDesign::Filled,
                 chip: ChipDesign::Material,
-                progress: ProgressDesign::Material,
                 corners: SurfaceCorners::Rounded,
                 card: CardStyle::Tonal,
             },
@@ -222,7 +199,6 @@ impl ComponentPreset {
                 toggle: ToggleDesign::Expressive,
                 input: InputDesign::Pill,
                 chip: ChipDesign::Connected,
-                progress: ProgressDesign::Wavy,
                 corners: SurfaceCorners::Asymmetric,
                 card: CardStyle::Raised,
             },
@@ -232,7 +208,6 @@ impl ComponentPreset {
                 toggle: ToggleDesign::Round,
                 input: InputDesign::Outlined,
                 chip: ChipDesign::Material,
-                progress: ProgressDesign::Material,
                 corners: SurfaceCorners::Squircle,
                 card: CardStyle::Outlined,
             },
@@ -242,7 +217,6 @@ impl ComponentPreset {
                 toggle: ToggleDesign::Material,
                 input: InputDesign::Outlined,
                 chip: ChipDesign::Connected,
-                progress: ProgressDesign::Segmented,
                 corners: SurfaceCorners::Cut,
                 card: CardStyle::Outlined,
             },
@@ -257,7 +231,6 @@ impl ComponentPreset {
         style.toggle_design = d.toggle;
         style.input_design = d.input;
         style.chip_design = d.chip;
-        style.progress_design = d.progress;
         style.surface_corners = d.corners;
         style.card_style = d.card;
     }
@@ -277,7 +250,6 @@ impl ComponentDesigns {
             toggle: style.toggle_design,
             input: style.input_design,
             chip: style.chip_design,
-            progress: style.progress_design,
             corners: style.surface_corners,
             card: style.card_style,
         }
@@ -299,7 +271,7 @@ mod tests {
         let old: crate::ShellConfig = toml::from_str("[style]\nradius_scale = 0.8\nshadows = false\nslider_design = \"wavy\"").unwrap();
         assert_eq!((old.style.radius_scale, old.style.shadows, old.style.slider_design), (0.8, false, SliderDesign::Wavy));
         let d = ComponentDesigns::of(&old.style);
-        assert_eq!((d.button, d.toggle, d.input, d.chip, d.progress, d.corners, d.card), (ButtonDesign::Classic, ToggleDesign::Classic, InputDesign::Classic, ChipDesign::Classic, ProgressDesign::Classic, SurfaceCorners::Rounded, CardStyle::Tonal));
+        assert_eq!((d.button, d.toggle, d.input, d.chip, d.corners, d.card), (ButtonDesign::Classic, ToggleDesign::Classic, InputDesign::Classic, ChipDesign::Classic, SurfaceCorners::Rounded, CardStyle::Tonal));
         assert_eq!(ComponentPreset::current(&old.style), None, "a lone wavy slider is no preset");
         let saved = toml::to_string(&old.style).unwrap();
         let back: StyleConfig = toml::from_str(&saved).unwrap();
@@ -322,12 +294,11 @@ mod tests {
         check(&ToggleDesign::ALL, &["classic", "material", "expressive", "round"]);
         check(&InputDesign::ALL, &["classic", "filled", "outlined", "pill"]);
         check(&ChipDesign::ALL, &["classic", "material", "connected"]);
-        check(&ProgressDesign::ALL, &["classic", "material", "wavy", "segmented"]);
         check(&SurfaceCorners::ALL, &["rounded", "asymmetric", "square", "squircle", "cut"]);
         check(&CardStyle::ALL, &["tonal", "raised", "outlined"]);
         // Each design's default is its first, classic one.
         assert_eq!((ButtonDesign::default(), ToggleDesign::default(), InputDesign::default()), (ButtonDesign::ALL[0], ToggleDesign::ALL[0], InputDesign::ALL[0]));
-        assert_eq!((ChipDesign::default(), ProgressDesign::default(), SurfaceCorners::default(), CardStyle::default()), (ChipDesign::ALL[0], ProgressDesign::ALL[0], SurfaceCorners::ALL[0], CardStyle::ALL[0]));
+        assert_eq!((ChipDesign::default(), SurfaceCorners::default(), CardStyle::default()), (ChipDesign::ALL[0], SurfaceCorners::ALL[0], CardStyle::ALL[0]));
     }
 
     /// Presets are distinct, each is recognised once applied, and applying

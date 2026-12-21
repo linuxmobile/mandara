@@ -54,7 +54,7 @@ use serde_json::json;
 
 use super::bar_chip;
 use super::model_view as fn_view;
-use super::panel_fx::{self, ANGLE_DOWN_DEG, alpha, empty_state, meter_flow, meter_flow_as, on_pastel, pill_button, readable, redraw_in, rim, shape_badge, BadgeFit, BADGE_APP};
+use super::panel_fx::{self, ANGLE_DOWN_DEG, alpha, empty_state, meter_flow, on_pastel, pill_button, readable, redraw_in, rim, shape_badge, BadgeFit, BADGE_APP};
 use crate::bidi::{Bidi as _, dir_icon, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::{UNBOUNDED, fonts, tabular_nums};
@@ -2167,9 +2167,8 @@ fn strip_frame(
             .relative()
             .h(px(STRIP_WAVE_H))
             .flex_none()
-            .child(meter_flow_as(
+            .child(meter_flow(
                 panel_fx::named_id("ocg-strip-wave", wave_key),
-                crate::components::ProgressDesign::Wavy,
                 frac,
                 STRIP_WAVE_H,
                 ink,

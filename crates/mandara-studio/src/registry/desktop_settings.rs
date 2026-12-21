@@ -32,7 +32,7 @@ pub(crate) const BUTTON_DESIGN: &[(&str, &str)] = &[("classic", tk("Classic")), 
 pub(crate) const TOGGLE_DESIGN: &[(&str, &str)] = &[("classic", tk("Classic")), ("material", tk("Material")), ("expressive", tk("Expressive")), ("round", tk("Round"))];
 pub(crate) const INPUT_DESIGN: &[(&str, &str)] = &[("classic", tk("Classic")), ("filled", tk("Filled")), ("outlined", tk("Outlined")), ("pill", tk("Pill"))];
 pub(crate) const CHIP_DESIGN: &[(&str, &str)] = &[("classic", tk("Classic")), ("material", tk("Material")), ("connected", tk("Connected"))];
-pub(crate) const PROGRESS_DESIGN: &[(&str, &str)] = &[("classic", tk("Classic")), ("material", tk("Material")), ("wavy", tk("Wavy")), ("segmented", tk("Segmented"))];
+
 pub(crate) const SURFACE_CORNERS: &[(&str, &str)] = &[("rounded", tk("Rounded")), ("asymmetric", tk("Asymmetric")), ("square", tk("Square")), ("squircle", tk("Squircle")), ("cut", tk("Cut"))];
 pub(crate) const CARD_STYLE: &[(&str, &str)] = &[("tonal", tk("Tonal")), ("raised", tk("Raised")), ("outlined", tk("Outlined"))];
 /// Themes' group of component designs (its own section on the page).
@@ -231,7 +231,6 @@ pub(super) fn entries() -> Vec<Setting> {
         s(Themes, COMPONENTS, "/style/toggle_design", tk("Toggle design"), tk("How switches, check boxes and radio buttons look and move"), Choice(TOGGLE_DESIGN)),
         s(Themes, COMPONENTS, "/style/input_design", tk("Text field design"), tk("How text fields and search boxes are drawn"), Choice(INPUT_DESIGN)),
         s(Themes, COMPONENTS, "/style/chip_design", tk("Chip design"), tk("How chips and choices between options look"), Choice(CHIP_DESIGN)),
-        s(Themes, COMPONENTS, "/style/progress_design", tk("Progress design"), tk("How meters and progress bars are drawn"), Choice(PROGRESS_DESIGN)),
         s(Themes, COMPONENTS, "/style/surface_corners", tk("Card corners"), tk("The corner family of cards; Corner roundness still sets their size"), Choice(SURFACE_CORNERS)),
         s(Themes, COMPONENTS, "/style/card_style", tk("Card style"), tk("How cards stand off their panel: tonal, raised on a shadow or outlined"), Choice(CARD_STYLE)),
         s(Themes, COMPONENTS, "/looks/keep_components", tk("Keep my component designs when changing looks"), tk("Off: picking a look also brings its component designs, which you can change afterwards"), Toggle),

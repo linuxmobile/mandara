@@ -4990,22 +4990,6 @@
     ]
   },
   {
-    "path": "/style/progress_design",
-    "section": "Themes",
-    "group": "Components",
-    "label": "Progress design",
-    "help": "How meters and progress bars are drawn",
-    "kind": "value-enum",
-    "minimum": null,
-    "maximum": null,
-    "values": [
-      "classic",
-      "material",
-      "wavy",
-      "segmented"
-    ]
-  },
-  {
     "path": "/style/surface_corners",
     "section": "Themes",
     "group": "Components",
@@ -12876,22 +12860,6 @@
       "classic",
       "material",
       "connected"
-    ]
-  },
-  {
-    "path": "/studio/style/progress_design",
-    "section": "Themes",
-    "group": "Studio design",
-    "label": "Progress design",
-    "help": "Changes Studio only. Desktop Looks keep their own settings.",
-    "kind": "value-enum",
-    "minimum": null,
-    "maximum": null,
-    "values": [
-      "classic",
-      "material",
-      "wavy",
-      "segmented"
     ]
   },
   {

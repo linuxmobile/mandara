@@ -40,7 +40,6 @@ const LIMIT_H: f32 = 46.0;
 const BATTERY_INNER_GAP: f32 = 10.0;
 /// Charge ring geometry.
 const RING_D: f32 = 88.0;
-const RING_DOTS: usize = 40;
 const RING_DOT: f32 = 3.2;
 /// Sparkline columns across the history span.
 const HISTORY_BUCKETS: usize = 48;
@@ -294,7 +293,7 @@ fn battery_card(d: &PowerDevice, history: Option<&(Instant, Duration, Vec<Histor
         .child(div().font_features(tabular_nums()).text_size(px(RING_VALUE_PX)).line_height(px(RING_VALUE_LINE_PX)).font_weight(FontWeight::MEDIUM).child(percent_text(frac)))
         .when(d.state.is_charging(), |el| el.child(icon("zap", SMALL_ICON_PX, from)))
         .into_any_element();
-    let ring = dot_ring(frac, RING_D, RING_DOTS, RING_DOT, from, to, track, ring_inner);
+    let ring = dot_ring(frac, RING_D, RING_DOT, from, track, ring_inner);
     let rate = (d.energy_rate > 0.0).then(|| format!("{:.1} W", d.energy_rate));
     let headline = div()
         .flex_1()

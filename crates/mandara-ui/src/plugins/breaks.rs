@@ -42,7 +42,7 @@ use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
 use super::extras::caption;
-use super::panel_fx::{EXPIRY_MARGIN, HEADER_H, PILL_H_PX, chip, dot_ring, duration_short, glass_card, header, partner, pill_button, readable, redraw_in, wash, WASH_IDLE_BAR};
+use super::panel_fx::{EXPIRY_MARGIN, HEADER_H, PILL_H_PX, chip, dot_ring, duration_short, glass_card, header, pill_button, readable, redraw_in, wash, WASH_IDLE_BAR};
 use super::{fn_view, follow};
 use crate::fonts::{fonts, tabular_nums};
 use crate::icons::{icon, ring};
@@ -79,7 +79,6 @@ const GAP: f32 = 12.0;
 const HERO_H: f32 = 164.0;
 const HERO_PAD_PX: f32 = 16.0;
 const HERO_RING_PX: f32 = 132.0;
-const HERO_DOTS: usize = 48;
 const HERO_DOT_PX: f32 = 4.0;
 const HERO_CLOCK_PX: f32 = 30.0;
 const HERO_STAT_GAP_PX: f32 = 10.0;
@@ -96,7 +95,6 @@ const VEIL_DEPTH: f32 = 0.6;
 const VEIL_BASE_HEX: &str = "#000000";
 const FADE_IN: Duration = Duration::from_millis(700);
 const OVERLAY_RING_PX: f32 = 220.0;
-const OVERLAY_DOTS: usize = 60;
 const OVERLAY_DOT_PX: f32 = 5.0;
 const OVERLAY_CLOCK_PX: f32 = 46.0;
 const OVERLAY_TITLE_PX: f32 = 22.0;
@@ -536,7 +534,7 @@ fn panel_view(p: &PanelCx, palette: &MandaraPalette, window: &mut Window, cx: &m
         .child(div().font_family(display).font_features(tabular_nums()).text_size(px(HERO_CLOCK_PX)).font_weight(FontWeight::MEDIUM).child(clock))
         .child(caption(under, palette).text_center())
         .into_any_element();
-    let dial = dot_ring(n.frac, HERO_RING_PX, HERO_DOTS, HERO_DOT_PX, ring_color, partner(ring_color).with_lightness(ring_color.lightness()), wash(WASH_IDLE_BAR, palette), inner);
+    let dial = dot_ring(n.frac, HERO_RING_PX, HERO_DOT_PX, ring_color, wash(WASH_IDLE_BAR, palette), inner);
     let long = match n.long_in {
         Some(d) if n.kind != Kind::Long => duration_short(i64::try_from(d.as_secs()).unwrap_or(0)),
         Some(_) => t("Next").to_string(),
@@ -654,7 +652,7 @@ impl Render for BreakOverlay {
             .gap(px(OVERLAY_GAP_PX))
             .opacity(eased)
             .text_color(palette.on_surface.hsla())
-            .child(dot_ring(frac, OVERLAY_RING_PX, OVERLAY_DOTS, OVERLAY_DOT_PX, accent, partner(accent).with_lightness(accent.lightness()), wash(WASH_IDLE_BAR, &palette), inner))
+            .child(dot_ring(frac, OVERLAY_RING_PX, OVERLAY_DOT_PX, accent, wash(WASH_IDLE_BAR, &palette), inner))
             .child(div().text_size(px(OVERLAY_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_center().child(title))
             .child(div().text_size(px(text::BODY)).text_color(palette.on_surface_variant.hsla()).text_center().child(hint))
             .child(

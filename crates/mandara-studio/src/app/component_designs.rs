@@ -22,7 +22,7 @@ use mandara_core::ToGpui;
 use mandara_i18n::{t, tk, tr};
 use mandara_theme::MandaraPalette;
 use mandara_ui::bidi::Bidi as _;
-use mandara_ui::components::{ButtonDesign, CardStyle, ChipDesign, InputDesign, ProgressDesign, SurfaceCorners, ToggleDesign};
+use mandara_ui::components::{ButtonDesign, CardStyle, ChipDesign, InputDesign, SurfaceCorners, ToggleDesign};
 use mandara_ui::slider::{Look, Size, SliderDesign};
 use serde_json::Value;
 
@@ -49,8 +49,7 @@ const CAPTION_LINES: usize = 3;
 const PRESET_STRIP_H_PX: f32 = DIM_88_PX;
 /// The icon the slider previews carry inside their fill.
 const PREVIEW_ICON: &str = "volume-high";
-/// A meter preview's thickness, and a card preview's height and radius.
-const PREVIEW_METER_PX: f32 = DIM_6_PX;
+/// A card preview's height and radius.
 const PREVIEW_CARD_H_PX: f32 = DIM_48_PX;
 const PREVIEW_CARD_RADIUS_PX: f32 = RADIUS_12_PX;
 /// The check box and radio in a toggle preview.
@@ -157,19 +156,6 @@ pub(super) const COMPONENTS: &[Component] = &[
         ],
         rows: &[],
         preview: chip_preview,
-    },
-    Component {
-        title: tk("Progress"),
-        detail: tk("Meters for disks, temperatures, batteries and processes, and Studio's progress bars"),
-        path: "/style/progress_design",
-        blurbs: &[
-            tk("A rounded track with the fill over it"),
-            tk("The fill, a small gap, then the track ending in a dot"),
-            tk("The fill drawn as a gentle wave, flat when nearly empty or full"),
-            tk("Ten rounded steps"),
-        ],
-        rows: &[],
-        preview: progress_preview,
     },
     Component {
         title: tk("Card corners"),
@@ -303,13 +289,6 @@ fn chip_preview(this: &mut StudioView, index: usize, p: &MandaraPalette, cx: &mu
     choice::segmented_as(design, choice::Room::beside(DIM_220_PX), &choice::SETTING_CHOICE, items, p)
 }
 
-/// A meter in design `index` at the slider previews' value.
-fn progress_preview(this: &mut StudioView, index: usize, p: &MandaraPalette, _: &mut Context<StudioView>) -> AnyElement {
-    let design = nth(&ProgressDesign::ALL, index);
-    let to = mandara_ui::plugins::panel_fx::partner(p.primary).with_lightness(p.primary.lightness());
-    div().w_full().child(mandara_ui::plugins::panel_fx::meter_still(design, this.component_preview, PREVIEW_METER_PX, p.primary, to, p)).into_any_element()
-}
-
 /// A small card in corner family `index` (and the current card style).
 fn corners_preview(_: &mut StudioView, index: usize, p: &MandaraPalette, _: &mut Context<StudioView>) -> AnyElement {
     let family = nth(&SurfaceCorners::ALL, index);
@@ -383,11 +362,10 @@ impl StudioView {
     fn presets_card(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let inner = (self.page.column_w - 2.0 * SPACE_18_PX).max(0.0);
         let current = ComponentPreset::current(&cfg.style);
-        let to = mandara_ui::plugins::panel_fx::partner(p.primary).with_lightness(p.primary.lightness());
         let tiles = ComponentPreset::ALL.into_iter().zip(PRESETS).enumerate().map(|(i, (preset, (name, line)))| {
             let d = preset.designs();
             let on = current == Some(preset);
-            // The preset's button and switch, its meter under them.
+            // The preset's button and switch.
             let strip = div()
                 .h(px(PRESET_STRIP_H_PX))
                 .px(px(SPACE_12_PX))
@@ -397,8 +375,7 @@ impl StudioView {
                 .flex_col()
                 .justify_center()
                 .gap(px(SPACE_10_PX))
-                .child(div().row().items_center().gap(px(SPACE_10_PX)).child(button_as(d.button, "preset-button", "check", t("Apply"), true, p)).child(mandara_ui::plugins::panel_fx::switch_as(d.toggle, true, p)))
-                .child(div().w_full().child(mandara_ui::plugins::panel_fx::meter_still(d.progress, PREVIEW_VALUE, PREVIEW_METER_PX, p.primary, to, p)));
+                .child(div().row().items_center().gap(px(SPACE_10_PX)).child(button_as(d.button, "preset-button", "check", t("Apply"), true, p)).child(mandara_ui::plugins::panel_fx::switch_as(d.toggle, true, p)));
             div()
                 .id(("component-preset", i))
                 .rounded(px(RADIUS_18_PX))
@@ -515,7 +492,6 @@ mod tests {
         lines_up("/style/toggle_design", &ToggleDesign::ALL);
         lines_up("/style/input_design", &InputDesign::ALL);
         lines_up("/style/chip_design", &ChipDesign::ALL);
-        lines_up("/style/progress_design", &ProgressDesign::ALL);
         lines_up("/style/surface_corners", &SurfaceCorners::ALL);
         lines_up("/style/card_style", &CardStyle::ALL);
         // Every Components setting has its card (or sits under one).

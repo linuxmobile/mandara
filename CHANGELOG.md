@@ -701,10 +701,9 @@ Redesign every panel in the poster language — the launcher search as a giant w
 ### Improved
 
 - **Material progress and bar shapes come from the Material 3 library.**
-  The Material and Wavy progress designs (meters and ring gauges) and the
-  bar's round icon shapes are drawn by gpui-m3, the M3 Expressive component
-  library, in Mandara's own colours and typeface; Classic and Segmented stay
-  as they were.
+  Every meter and progress ring is Material 3 Expressive now, drawn by
+  gpui-m3 in Mandara's own colours and typeface, and the Progress design
+  setting is gone; the bar's round icon shapes come from the same library.
 - **Updated to upstream Mandara 0.61.0**, keeping this fork's own
   designs, plugin set and configuration: the compositor, theme, media and
   translation improvements of the release are in, and the skwir file

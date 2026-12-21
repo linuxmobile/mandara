@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-pub use crate::components::{ButtonDesign, CardStyle, ChipDesign, InputDesign, ProgressDesign, SurfaceCorners, ToggleDesign};
+pub use crate::components::{ButtonDesign, CardStyle, ChipDesign, InputDesign, SurfaceCorners, ToggleDesign};
 pub use crate::grain::{Grain, GrainStyle, GrainTint};
 
 /// Default values of this module, in one place.
@@ -821,7 +821,6 @@ pub struct StyleConfig {
     pub toggle_design: ToggleDesign,
     pub input_design: InputDesign,
     pub chip_design: ChipDesign,
-    pub progress_design: ProgressDesign,
     pub surface_corners: SurfaceCorners,
     pub card_style: CardStyle,
     /// Hand-inked surfaces: outlines, a hard offset shadow and a texture
@@ -896,7 +895,6 @@ impl Default for StyleConfig {
             toggle_design: ToggleDesign::Classic,
             input_design: InputDesign::Classic,
             chip_design: ChipDesign::Classic,
-            progress_design: ProgressDesign::Classic,
             surface_corners: SurfaceCorners::Rounded,
             card_style: CardStyle::Tonal,
             ink: InkStyle::default(),

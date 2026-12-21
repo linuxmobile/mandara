@@ -578,6 +578,7 @@ pub struct WavyProgress {
     still: bool,
     color: Option<Hsla>,
     track_color: Option<Hsla>,
+    dot_color: Option<Hsla>,
     height: Pixels,
 }
 
@@ -589,6 +590,7 @@ impl WavyProgress {
             still: false,
             color: None,
             track_color: None,
+            dot_color: None,
             height: px(12.),
         }
     }
@@ -620,6 +622,12 @@ impl WavyProgress {
         self.height = height;
         self
     }
+
+    /// Color of the end point (`color` by default).
+    pub fn dot_color(mut self, color: Hsla) -> Self {
+        self.dot_color = Some(color);
+        self
+    }
 }
 
 impl RenderOnce for WavyProgress {
@@ -637,6 +645,7 @@ impl RenderOnce for WavyProgress {
         );
         let active = self.color.unwrap_or(s.primary);
         let track = self.track_color.unwrap_or(s.secondary_container);
+        let dot = self.dot_color.unwrap_or(active);
         // Material's geometry is for a 12 px indicator; a shorter one scales
         // its stroke, gap, amplitude and wavelength down together.
         let k = (f32::from(self.height) / 12.).max(0.01);
@@ -690,7 +699,7 @@ impl RenderOnce for WavyProgress {
                 paint_dot(
                     point(px(x0 + w - stroke / 2.), px(cy)),
                     stroke / 2.,
-                    active,
+                    dot,
                     window,
                 );
 

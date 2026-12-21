@@ -117,7 +117,7 @@ use super::extras::{Flash, caption, toast};
 use super::model_view as fn_view;
 use super::panel_fx::{
     EXPIRY_MARGIN, PILL_H_PX, SECTION_H_PX, SMALL_ICON_PX, ViewSet, alpha, dot_ring,
-    duration_short, empty_state, partner, percent_text, pill_button, readable, redraw_in, rim,
+    duration_short, empty_state, percent_text, pill_button, readable, redraw_in, rim,
     section,
 };
 use crate::bidi::Bidi as _;
@@ -163,7 +163,6 @@ const MODEL_LINE_HEIGHT: f32 = 1.2;
 
 /// The GPU ring: diameter, dots, dot size, readout and the unlit track.
 const RING_D_PX: f32 = 64.0;
-const RING_DOTS: usize = 28;
 const RING_DOT_PX: f32 = 3.5;
 const RING_TEXT_PX: f32 = 14.0;
 /// The unlit (CPU) part of the ring: `(dark, light)` alpha.
@@ -649,10 +648,8 @@ fn loaded_card(i: usize, m: &Loaded, unloading: bool, palette: &MandaraPalette) 
     let ring = dot_ring(
         share,
         RING_D_PX,
-        RING_DOTS,
         RING_DOT_PX,
         accent,
-        partner(accent),
         cpu.with_alpha(alpha(RING_TRACK, palette)),
         div()
             .text_size(px(RING_TEXT_PX))

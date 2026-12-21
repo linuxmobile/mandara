@@ -31,4 +31,4 @@ pub mod surfaces;
 pub mod tonal;
 pub mod toggles;
 
-pub use mandara_config::components::{ButtonDesign, CardStyle, ChipDesign, ComponentPreset, InputDesign, ProgressDesign, SurfaceCorners, ToggleDesign};
+pub use mandara_config::components::{ButtonDesign, CardStyle, ChipDesign, ComponentPreset, InputDesign, SurfaceCorners, ToggleDesign};

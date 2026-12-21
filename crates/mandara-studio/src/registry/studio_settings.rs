@@ -39,7 +39,6 @@ const MIRRORS: &[(&str, &str)] = &[
     ("/style/toggle_design", "/studio/style/toggle_design"),
     ("/style/input_design", "/studio/style/input_design"),
     ("/style/chip_design", "/studio/style/chip_design"),
-    ("/style/progress_design", "/studio/style/progress_design"),
     ("/style/surface_corners", "/studio/style/surface_corners"),
     ("/style/card_style", "/studio/style/card_style"),
     ("/theme/mode", "/studio/theme/mode"),

@@ -865,102 +865,27 @@ pub fn named_id(prefix: &'static str, key: &str) -> ElementId {
     ElementId::NamedInteger(SharedString::new_static(prefix), h.finish())
 }
 
-/// A horizontal meter: rounded track plus an OKLab gradient fill, in the
-/// progress design picked under Themes → Components
-/// (`style.progress_design`), drawn at the value as it stands. `id` is
-/// the meter's stable identity (one per row or device). Gauges (disk,
-/// VRAM, battery levels) use this: a level is not progress, so its wave
-/// stays still.
+/// A horizontal meter: the M3 Expressive wavy indicator, still at the
+/// value as it stands. `id` is the meter's stable identity (one per row or
+/// device). Gauges (disk, VRAM, battery levels) use this.
 pub fn meter(id: impl Into<ElementId>, value: f32, height: f32, from: Color, to: Color, palette: &MandaraPalette) -> Div {
-    meter_as(id, crate::style::progress_design(), value, height, from, to, palette)
+    crate::components::progress::bar_flow(id, value, height, from, to, wash(WASH_TRACK, palette), false)
 }
 
-/// [`meter`] in `design`.
-pub fn meter_as(_id: impl Into<ElementId>, design: crate::components::ProgressDesign, value: f32, height: f32, from: Color, to: Color, palette: &MandaraPalette) -> Div {
-    if design != crate::components::ProgressDesign::Classic {
-        return crate::components::progress::bar(value, height, from, to, wash(WASH_TRACK, palette), design);
-    }
-    let v = value.clamp(0.0, 1.0);
-    div()
-        .w_full()
-        .h(px(height))
-        .rounded_full()
-        .bg(wash(WASH_TRACK, palette).hsla())
-        .child(div().h_full().w(gpui::relative(v)).min_w(px(if v > 0.0 { height } else { 0.0 })).rounded_full().bg(oklab_gradient(ANGLE_RIGHT_DEG, from, to)))
-}
-
-/// [`meter`] whose displayed value glides to each new reading and whose
-/// wave keeps traveling while it shows: for progress moving toward done
-/// (session context filling, downloads, installs), not for level gauges
-/// (see [`meter`]).
+/// [`meter`] whose wave keeps traveling while it shows: for progress moving
+/// toward done (session context filling, downloads, installs), not for level
+/// gauges.
 pub fn meter_flow(id: impl Into<ElementId>, value: f32, height: f32, from: Color, to: Color, palette: &MandaraPalette) -> Div {
-    meter_flow_as(id, crate::style::progress_design(), value, height, from, to, palette)
+    crate::components::progress::bar_flow(id, value, height, from, to, wash(WASH_TRACK, palette), true)
 }
 
-/// [`meter_flow`] in `design`.
-pub fn meter_flow_as(id: impl Into<ElementId>, design: crate::components::ProgressDesign, value: f32, height: f32, from: Color, to: Color, palette: &MandaraPalette) -> Div {
-    if design != crate::components::ProgressDesign::Classic {
-        return crate::components::progress::bar_flow(id, value, height, from, to, wash(WASH_TRACK, palette), design, true);
-    }
-    meter_as(id, design, value, height, from, to, palette)
-}
-
-/// [`meter_as`] with the value still: design previews (Studio's picker
-/// cards) show each design as a picture, not a perpetual animation.
-pub fn meter_still(design: crate::components::ProgressDesign, value: f32, height: f32, from: Color, to: Color, palette: &MandaraPalette) -> Div {
-    if design != crate::components::ProgressDesign::Classic {
-        return crate::components::progress::bar(value, height, from, to, wash(WASH_TRACK, palette), design);
-    }
-    meter_as("progress-still", design, value, height, from, to, palette)
-}
-
-/// The leading dot of a [`dot_ring`] is this much larger than the others.
-const RING_HEAD_SCALE: f32 = 1.9;
-/// Glow under the leading dot: alpha and blur.
-const RING_HEAD_GLOW: (f32, f32) = (0.55, 8.0);
-
-/// A ring of `count` dots (SDF circles) filled clockwise from 12 o'clock up
-/// to `frac`, coloured `from → to` along the lit arc; the leading dot is
-/// larger and glows. `inner` is centred inside the ring.
-#[allow(clippy::too_many_arguments)]
-pub fn dot_ring(frac: f32, diameter: f32, count: usize, dot: f32, from: Color, to: Color, track: Color, inner: AnyElement) -> Div {
-    let frac = frac.clamp(0.0, 1.0);
-    // Themes → Components → Progress: the dots are the classic ring; the
-    // other designs draw the shared ring as thick as a dot.
-    let design = crate::style::progress_design();
-    if design != crate::components::ProgressDesign::Classic {
-        return div()
-            .relative()
-            .size(px(diameter))
-            .flex_none()
-            .child(crate::icons::ring_as(design, frac, diameter, dot, from, track))
-            .child(div().absolute().top_0().left_0().size_full().flex().flex_col().items_center().justify_center().child(inner));
-    }
-    let half = diameter / 2.0;
-    let r = half - dot;
-    let lit = (frac * count as f32).round() as usize;
-    let head = lit.saturating_sub(1);
-    let dots = (0..count).map(move |i| {
-        let a = -std::f32::consts::FRAC_PI_2 + std::f32::consts::TAU * i as f32 / count as f32;
-        let on = i < lit;
-        let is_head = on && i == head;
-        let d = if is_head { dot * RING_HEAD_SCALE } else { dot };
-        let c = if on { from.mix(to, i as f32 / count.max(1) as f32) } else { track };
-        let (x, y) = (half + r * a.cos() - d / 2.0, half + r * a.sin() - d / 2.0);
-        div()
-            .absolute()
-            .left(px(x))
-            .top(px(y))
-            .size(px(d))
-            .rounded_full()
-            .bg(c.hsla())
-            .when(is_head, |el| el.shadow(vec![glow(c.with_alpha(RING_HEAD_GLOW.0), RING_HEAD_GLOW.1, 1.0, 0.0)]))
-    });
+/// A progress ring with `inner` centred inside it, drawn still.
+pub fn dot_ring(frac: f32, diameter: f32, dot: f32, from: Color, track: Color, inner: AnyElement) -> Div {
     div()
         .relative()
         .size(px(diameter))
         .flex_none()
-        .children(dots)
+        .child(crate::icons::ring(frac.clamp(0.0, 1.0), diameter, dot, from, track))
         .child(div().absolute().top_0().left_0().size_full().flex().flex_col().items_center().justify_center().child(inner))
 }
 

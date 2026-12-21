@@ -7,14 +7,12 @@
 //! encode live values.
 
 use std::borrow::Cow;
-use std::f32::consts::{FRAC_PI_2, TAU};
 
 #[path = "icons_material.rs"]
 mod icons_material;
 
 use gpui::{
-    AssetSource, Bounds, IntoElement, ParentElement as _, PathBuilder, Pixels, SharedString, Styled, Window, canvas, div,
-    point, px, svg,
+    AssetSource, IntoElement, ParentElement as _, SharedString, Styled, div, px, svg,
 };
 use mandara_core::ToGpui;
 use mandara_theme::Color;
@@ -286,109 +284,19 @@ fn icon_path(name: &'static str) -> SharedString {
     })
 }
 
-fn circle_points(center: (f32, f32), r: f32, from: f32, sweep: f32) -> impl Iterator<Item = (f32, f32)> {
-    // ~4° per segment keeps arcs smooth at bar sizes.
-    let steps = ((sweep.abs() / TAU) * 90.0).ceil().max(2.0) as usize;
-    (0..=steps).map(move |i| {
-        let a = from + sweep * i as f32 / steps as f32;
-        (center.0 + r * a.cos(), center.1 + r * a.sin())
-    })
-}
-
-pub(crate) fn stroke_arc(window: &mut Window, bounds: Bounds<Pixels>, width: f32, from: f32, sweep: f32, color: Color) {
-    let size = f32::from(bounds.size.width).min(f32::from(bounds.size.height));
-    let r = (size - width) / 2.0;
-    let c = (f32::from(bounds.origin.x) + size / 2.0, f32::from(bounds.origin.y) + size / 2.0);
-    let mut builder = PathBuilder::stroke(px(width));
-    for (i, (x, y)) in circle_points(c, r, from, sweep).enumerate() {
-        if i == 0 {
-            builder.move_to(point(px(x), px(y)));
-        } else {
-            builder.line_to(point(px(x), px(y)));
-        }
-    }
-    if let Ok(path) = builder.build() {
-        window.paint_path(path, color.hsla());
-    }
-}
-
-/// A circular progress ring: faint track plus a value arc from 12 o'clock,
-/// in the progress design picked under Themes → Components
-/// (`style.progress_design`).
+/// A circular progress ring: the M3 Expressive wavy indicator from gpui-m3
+/// over its track, drawn still.
 pub fn ring(value: f32, diameter: f32, stroke: f32, color: Color, track: Color) -> impl IntoElement {
-    ring_as(crate::style::progress_design(), value, diameter, stroke, color, track)
-}
-
-/// [`ring`] in `design`: Classic's track with the arc over it, Material's
-/// arc and track with a gap between them, Wavy's arc as a wave, or
-/// Segmented's twelve steps ([`crate::components::progress::ring_arcs`]).
-pub fn ring_as(design: crate::components::ProgressDesign, value: f32, diameter: f32, stroke: f32, color: Color, track: Color) -> impl IntoElement {
-    use crate::components::progress::{ArcKind, color_key, param_id, ring_arcs};
+    use crate::components::progress::{color_key, param_id};
     let value = value.clamp(0.0, 1.0);
-    // Material 3's ring and its Expressive wave come from gpui-m3; Classic
-    // and Segmented stay the shell's own drawing below.
-    let id = param_id("m3-ring", (value.to_bits(), diameter.to_bits(), stroke.to_bits(), color_key(color), color_key(track), design));
-    match design {
-        crate::components::ProgressDesign::Material => {
-            return gpui_m3::Ring::new(id, value).size(px(diameter)).stroke(stroke).color(color.hsla()).track_color(track.hsla()).into_any_element();
-        }
-        crate::components::ProgressDesign::Wavy => {
-            return gpui_m3::WavyCircularProgress::new(id, Some(value)).size(px(diameter)).stroke(stroke).color(color.hsla()).track_color(track.hsla()).still(true).into_any_element();
-        }
-        _ => {}
-    }
-    canvas(
-        |_, _, _| {},
-        move |bounds, _, window, _| {
-            if design == crate::components::ProgressDesign::Classic {
-                stroke_arc(window, bounds, stroke, 0.0, TAU, track);
-                if value > 0.005 {
-                    stroke_arc(window, bounds, stroke, -FRAC_PI_2, TAU * value, color);
-                }
-                return;
-            }
-            // The wave swings inside the stroke band: a thinner line.
-            let thin = stroke * WAVE_STROKE_SHARE;
-            for arc in ring_arcs(design, value) {
-                match arc.kind {
-                    ArcKind::Track => stroke_arc(window, bounds, stroke, arc.from, arc.sweep, track),
-                    ArcKind::Fill => stroke_arc(window, bounds, stroke, arc.from, arc.sweep, color),
-                    ArcKind::Wave => stroke_wave(window, bounds, stroke, thin, arc.from, arc.sweep, color),
-                }
-            }
-        },
-    )
-    .size(px(diameter))
-    .flex_none()
-    .into_any_element()
+    let id = param_id("m3-ring", (value.to_bits(), diameter.to_bits(), stroke.to_bits(), color_key(color), color_key(track)));
+    gpui_m3::WavyCircularProgress::new(id, Some(value))
+        .size(px(diameter))
+        .stroke(stroke)
+        .color(color.hsla())
+        .track_color(track.hsla())
+        .still(true)
 }
-
-/// The wavy ring's line as a share of the ring's stroke.
-const WAVE_STROKE_SHARE: f32 = 0.6;
-
-/// A wavy arc: the ring's mid line swinging inside a band `band` wide,
-/// drawn `width` thick.
-fn stroke_wave(window: &mut Window, bounds: Bounds<Pixels>, band: f32, width: f32, from: f32, sweep: f32, color: Color) {
-    let size = f32::from(bounds.size.width).min(f32::from(bounds.size.height));
-    let r = (size - band) / 2.0;
-    let c = (f32::from(bounds.origin.x) + size / 2.0, f32::from(bounds.origin.y) + size / 2.0);
-    let swing = ((band - width) / 2.0).max(0.0);
-    // Finer steps than a plain arc: the wave needs them to stay smooth.
-    let steps = ((sweep.abs() / TAU) * WAVE_POINTS_PER_TURN).ceil().max(2.0) as usize;
-    let mut builder = PathBuilder::stroke(px(width));
-    for i in 0..=steps {
-        let a = from + sweep * i as f32 / steps as f32;
-        let rr = crate::components::progress::ring_wave_radius(a, r, swing);
-        let p = point(px(c.0 + rr * a.cos()), px(c.1 + rr * a.sin()));
-        if i == 0 { builder.move_to(p) } else { builder.line_to(p) }
-    }
-    if let Ok(path) = builder.build() {
-        window.paint_path(path, color.hsla());
-    }
-}
-
-/// Points per turn of a wavy ring.
-const WAVE_POINTS_PER_TURN: f32 = 240.0;
 
 /// Horizontal battery with a fill proportional to `value`.
 pub fn battery(value: f32, charging: bool, color: Color, outline: Color) -> impl IntoElement {

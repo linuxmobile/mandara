@@ -864,29 +864,18 @@ fn poster_card(n: &Notification, palette: &MandaraPalette, style: &CardStyle) ->
                 })
                 .when_some(n.progress, |el, pct| {
                     let v = f32::from(pct) / PERCENT;
-                    let design = crate::style::progress_design();
                     let bar_fill = if critical { coral_ink } else { accent };
-                    let bar: AnyElement = if design != crate::components::ProgressDesign::Classic {
-                        div()
-                            .child(crate::components::progress::bar_flow(
-                                ("notif-progress", n.id as usize),
-                                v,
-                                f32::from(z(POSTER_PROGRESS_H_PX)),
-                                bar_fill,
-                                bar_fill,
-                                palette.on_surface.with_alpha(COUNT_FILL_ALPHA),
-                                design,
-                                true,
-                            ))
-                            .into_any_element()
-                    } else {
-                        div()
-                            .h(z(POSTER_PROGRESS_H_PX))
-                            .rounded_full()
-                            .bg(palette.on_surface.with_alpha(COUNT_FILL_ALPHA).hsla())
-                            .child(div().h_full().w(gpui::relative(v)).rounded_full().bg(bar_fill.hsla()))
-                            .into_any_element()
-                    };
+                    let bar: AnyElement = div()
+                        .child(crate::components::progress::bar_flow(
+                            ("notif-progress", n.id as usize),
+                            v,
+                            f32::from(z(POSTER_PROGRESS_H_PX)),
+                            bar_fill,
+                            bar_fill,
+                            palette.on_surface.with_alpha(COUNT_FILL_ALPHA),
+                            true,
+                        ))
+                        .into_any_element();
                     el.child(
                         div()
                             .mt(z(TEXT_GAP_PX))
@@ -1095,20 +1084,9 @@ fn poster_list_card(n: &Notification, palette: &MandaraPalette, style: &CardStyl
                 })
                 .when_some(n.progress, |el, pct| {
                     let v = f32::from(pct) / PERCENT;
-                    let design = crate::style::progress_design();
-                    let bar: AnyElement = if design != crate::components::ProgressDesign::Classic {
-                        div()
-                            .child(crate::components::progress::bar_flow(("notif-progress", n.id as usize), v, PROGRESS_H_PX, accent, accent, palette.on_surface.with_alpha(COUNT_FILL_ALPHA), design, true))
-                            .into_any_element()
-                    } else {
-                        div()
-                            .w_full()
-                            .h(px(PROGRESS_H_PX))
-                            .rounded_full()
-                            .bg(palette.on_surface.with_alpha(COUNT_FILL_ALPHA).hsla())
-                            .child(div().h_full().w(gpui::relative(v)).rounded_full().bg(accent.hsla()))
-                            .into_any_element()
-                    };
+                    let bar: AnyElement = div()
+                        .child(crate::components::progress::bar_flow(("notif-progress", n.id as usize), v, PROGRESS_H_PX, accent, accent, palette.on_surface.with_alpha(COUNT_FILL_ALPHA), true))
+                        .into_any_element();
                     el.child(
                         div()
                             .mt(px(TEXT_GAP_PX))

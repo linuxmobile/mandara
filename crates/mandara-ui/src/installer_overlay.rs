@@ -26,7 +26,6 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::f32::consts::{FRAC_PI_2, TAU};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -145,9 +144,6 @@ const PHASE_DOT_PX: f32 = 6.0;
 /// The check badge on a finished icon.
 const CHECK_BADGE_PX: f32 = 22.0;
 const CHECK_GLYPH_PX: f32 = 13.0;
-/// Indeterminate ring: sweep and turns per second.
-const SPIN_SWEEP: f32 = 0.28;
-const SPIN_HZ: f32 = 0.9;
 /// The elapsed time ticks this often while installing.
 const ELAPSED_TICK: Duration = Duration::from_secs(1);
 // Colours.
@@ -370,7 +366,6 @@ pub struct InstallerOverlay {
     mask: InputMaskRegistry,
     /// Phases seen per job (to start the bounce once).
     seen: HashMap<u64, Phase>,
-    spin_started: Instant,
     last_sheet: Sheet,
     /// Open disclosures, for the job they belong to.
     open: (u64, u8),
@@ -404,7 +399,6 @@ impl InstallerOverlay {
             card_h: Rc::new(Cell::new(CARD_GUESS_H_PX)),
             mask: InputMaskRegistry::new(),
             seen: HashMap::new(),
-            spin_started: Instant::now(),
             last_sheet: Sheet::Nothing,
             open: (0, 0),
             focused: None,
@@ -521,8 +515,6 @@ impl Render for InstallerOverlay {
         self.card_h_anim.set_target(self.card_h.get().min(CARD_MAX_H_PX));
         let dt = self.clock.tick(Instant::now());
         let moving = [self.appear.step(dt), self.morph.step(dt), self.bounce.step(dt), self.ring.step(dt), self.check.step(dt), self.pill_h.step(dt), self.card_h_anim.step(dt)].contains(&true);
-        let reduce = mandara_core::spring::motion_profile().reduce;
-        let spinning = !reduce && jobs.iter().any(|j| !j.background && j.fraction.is_none() && matches!(j.phase, Phase::Inspect | Phase::Install | Phase::Integrate));
         if !showing && self.appear.value() <= GONE {
             self.forget_images(cx);
             self.tick = None;
@@ -530,7 +522,7 @@ impl Render for InstallerOverlay {
             cx.set_global(OverlayWindow(None));
             return div().into_any_element();
         }
-        if moving || spinning {
+        if moving {
             window.request_animation_frame();
         } else {
             self.clock.idle();
@@ -556,13 +548,12 @@ impl Render for InstallerOverlay {
         let w = lerp(CARD_W_PX, PILL_W_PX);
         let h = lerp(card_h, pill_h);
         let radius = lerp(CARD_RADIUS_PX, PILL_RUN_H_PX / 2.0);
-        let spin = self.spin_started.elapsed().as_secs_f32() * SPIN_HZ * TAU;
         let mut shadows = glass_rim(p.specular_rim_light, p.specular_rim_shadow);
         shadows.push(shadow(Color::hex("#000000").with_alpha(SHADOW_ALPHA).hsla(), SHADOW_BLUR_PX, SHADOW_Y_PX));
         let sheet_body: Option<AnyElement> = if m < 1.0 - GONE {
             match drawn {
                 Sheet::Card(id) => job(id).map(|j| if j.phase == Phase::Failed { self.failure(&j, &p, &f, cx) } else { self.card(&j, &p, &f, cx) }),
-                Sheet::Queue(batch) => Some(self.queue_sheet(batch, &jobs, spin, &p, &f, cx)),
+                Sheet::Queue(batch) => Some(self.queue_sheet(batch, &jobs, &p, &f, cx)),
                 _ => None,
             }
         } else {
@@ -595,7 +586,7 @@ impl Render for InstallerOverlay {
                 )
         });
         let count = jobs.iter().filter(|j| !j.background).count();
-        let pill_layer = pill_job.filter(|_| m > GONE).map(|j| div().absolute().top_0().left_0().w(px(PILL_W_PX)).h(px(pill_h)).opacity(fade(m)).child(self.pill(&j, count, spin, &p, cx)));
+        let pill_layer = pill_job.filter(|_| m > GONE).map(|j| div().absolute().top_0().left_0().w(px(PILL_W_PX)).h(px(pill_h)).opacity(fade(m)).child(self.pill(&j, count, &p, cx)));
         let container = div()
             .id("installer-surface")
             .occlude()
@@ -776,8 +767,19 @@ fn info_row(glyph: &'static str, title: impl Into<SharedString>, detail: Option<
         .children(trailing)
 }
 
-/// A progress ring: determinate from 12 o'clock, else a spinning arc.
-fn ring(fraction: Option<f32>, spin: f32, color: Color, track: Color, inner: AnyElement) -> AnyElement {
+/// A progress ring: the M3 Expressive wavy indicator, determinate from its
+/// fraction, or spinning while there is none yet.
+fn ring(fraction: Option<f32>, color: Color, track: Color, inner: AnyElement) -> AnyElement {
+    use crate::components::progress::{color_key, param_id};
+    // Stable across value changes so the indicator's own spring moves it;
+    // each ring sits under a different parent, so equal looks may share it.
+    let id = param_id("installer-ring", (color_key(color), color_key(track), RING_PX.to_bits(), fraction.is_some()));
+    let indicator = gpui_m3::WavyCircularProgress::new(id, fraction.map(|v| v.clamp(0.0, 1.0)))
+        .size(px(RING_PX))
+        .stroke(RING_STROKE_PX)
+        .color(color.hsla())
+        .track_color(track.hsla())
+        .still(fraction.is_some());
     div()
         .relative()
         .size(px(RING_PX))
@@ -785,34 +787,7 @@ fn ring(fraction: Option<f32>, spin: f32, color: Color, track: Color, inner: Any
         .flex()
         .items_center()
         .justify_center()
-        .child(
-            canvas(
-                |_, _, _| {},
-                move |bounds, _, window, _| {
-                    // A known fraction follows the progress design; the
-                    // spinner (no fraction yet) keeps its own arc.
-                    let design = crate::style::progress_design();
-                    if let (Some(v), false) = (fraction, design == crate::components::ProgressDesign::Classic) {
-                        use crate::components::progress::{ArcKind, ring_arcs};
-                        for arc in ring_arcs(design, v) {
-                            let ink = if arc.kind == ArcKind::Track { track } else { color };
-                            crate::icons::stroke_arc(window, bounds, RING_STROKE_PX, arc.from, arc.sweep, ink);
-                        }
-                        return;
-                    }
-                    crate::icons::stroke_arc(window, bounds, RING_STROKE_PX, 0.0, TAU, track);
-                    match fraction {
-                        Some(v) if v > 0.0 => crate::icons::stroke_arc(window, bounds, RING_STROKE_PX, -FRAC_PI_2, TAU * v.min(1.0), color),
-                        Some(_) => {}
-                        None => crate::icons::stroke_arc(window, bounds, RING_STROKE_PX, spin - FRAC_PI_2, TAU * SPIN_SWEEP, color),
-                    }
-                },
-            )
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full(),
-        )
+        .child(div().absolute().top_0().left_0().child(indicator))
         .child(inner)
         .into_any_element()
 }
@@ -1275,7 +1250,7 @@ impl InstallerOverlay {
     }
 
     /// Several files dropped together: one row each, then Install all.
-    fn queue_sheet(&mut self, batch: u64, jobs: &[Job], spin: f32, p: &MandaraPalette, f: &crate::fonts::Fonts, cx: &mut Context<Self>) -> AnyElement {
+    fn queue_sheet(&mut self, batch: u64, jobs: &[Job], p: &MandaraPalette, f: &crate::fonts::Fonts, cx: &mut Context<Self>) -> AnyElement {
         let batch_jobs: Vec<&Job> = jobs.iter().filter(|j| j.batch == batch).collect();
         let ready = batch_jobs.iter().filter(|j| j.phase == Phase::Confirm && j.plan.as_ref().is_some_and(|p| p.can_install())).count();
         let inspecting = batch_jobs.iter().filter(|j| j.phase == Phase::Inspect).count();
@@ -1306,7 +1281,7 @@ impl InstallerOverlay {
                 if v.is_empty() { pl.badge() } else { format!("{} · {v}", pl.badge()) }
             });
             let lead: AnyElement = if j.phase == Phase::Inspect {
-                ring(None, spin, p.primary, p.on_surface.with_alpha(TRACK_ALPHA), div().into_any_element())
+                ring(None, p.primary, p.on_surface.with_alpha(TRACK_ALPHA), div().into_any_element())
             } else {
                 div().size(px(QUEUE_TILE_PX)).flex_none().rounded(px(crate::style::radius(QUEUE_TILE_RADIUS_PX))).bg(p.surface_container_high.hsla()).flex().items_center().justify_center().child(app_image(j.icon.as_deref(), QUEUE_ICON_PX, p)).into_any_element()
             };
@@ -1356,7 +1331,7 @@ impl InstallerOverlay {
         sheet_frame("installer-queue", body, div().row().justify_end().gap(px(ROW_GAP_PX)).children(actions).into_any_element())
     }
 
-    fn pill(&mut self, j: &Job, count: usize, spin: f32, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+    fn pill(&mut self, j: &Job, count: usize, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let id = j.id;
         let dry = was_dry_run(j);
         let done = j.phase == Phase::Done && !dry;
@@ -1397,7 +1372,7 @@ impl InstallerOverlay {
             })
             .into_any_element();
         let fraction = if j.fraction.is_none() && matches!(j.phase, Phase::Inspect | Phase::Install | Phase::Integrate) { None } else { Some(self.ring.value()) };
-        let ring_el = ring(fraction, spin, tint, p.on_surface.with_alpha(TRACK_ALPHA), inner);
+        let ring_el = ring(fraction, tint, p.on_surface.with_alpha(TRACK_ALPHA), inner);
         let elapsed = clock(j.elapsed());
         let headline = match j.phase {
             Phase::Done if dry => t("Dry run: nothing was installed").to_string(),

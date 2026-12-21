@@ -35,7 +35,7 @@ use serde_json::{Value, json};
 use super::extras::{Flash, caption, toast};
 use super::model_view as fn_view;
 use super::panel_fx::{
-    EXPIRY_MARGIN, SMALL_ICON_PX, ViewSet, alpha, dot_ring, empty_state, partner, pill_button, readable, redraw_in, rim,
+    EXPIRY_MARGIN, SMALL_ICON_PX, ViewSet, alpha, dot_ring, empty_state, pill_button, readable, redraw_in, rim,
 };
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
@@ -89,7 +89,6 @@ const QR_DARK: (u8, u8, u8) = (17, 17, 17);
 const QR_CARD_H: f32 = CARD_PAD * 2.0 + QR_SIDE_PX;
 /// The column beside the QR code: countdown ring and its text.
 const RING_D_PX: f32 = 96.0;
-const RING_DOTS: usize = 30;
 const RING_DOT_PX: f32 = 4.0;
 const RING_TEXT_PX: f32 = 18.0;
 const RING_TRACK: (f32, f32) = (0.12, 0.1);
@@ -486,10 +485,8 @@ fn side_column(a: &Active, armed: bool, palette: &MandaraPalette) -> AnyElement 
     let ring = dot_ring(
         left.as_secs_f32() / total,
         RING_D_PX,
-        RING_DOTS,
         RING_DOT_PX,
         accent,
-        partner(accent),
         palette.on_surface.with_alpha(alpha(RING_TRACK, palette)),
         div()
             .flex()

@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 
 use gpui::{App, FontWeight};
 use mandara_config::ShellConfig;
-use mandara_config::desktop::{ButtonDesign, CardStyle, ChipDesign, InputDesign, ProgressDesign, SliderDesign, SurfaceCorners, ToggleDesign};
+use mandara_config::desktop::{ButtonDesign, CardStyle, ChipDesign, InputDesign, SliderDesign, SurfaceCorners, ToggleDesign};
 use mandara_config::surfaces;
 mod source;
 use source::{Desktop, Studio, StyleSource};
@@ -49,7 +49,6 @@ static BUTTON_DESIGN: AtomicU8 = AtomicU8::new(0);
 static TOGGLE_DESIGN: AtomicU8 = AtomicU8::new(0);
 static INPUT_DESIGN: AtomicU8 = AtomicU8::new(0);
 static CHIP_DESIGN: AtomicU8 = AtomicU8::new(0);
-static PROGRESS_DESIGN: AtomicU8 = AtomicU8::new(0);
 static SURFACE_CORNERS: AtomicU8 = AtomicU8::new(0);
 static CARD_STYLE: AtomicU8 = AtomicU8::new(0);
 /// Body text weight, CSS scale.
@@ -199,11 +198,6 @@ pub fn chip_design() -> ChipDesign {
     design(&CHIP_DESIGN, &ChipDesign::ALL)
 }
 
-/// The design of progress bars and meters (`style.progress_design`).
-pub fn progress_design() -> ProgressDesign {
-    design(&PROGRESS_DESIGN, &ProgressDesign::ALL)
-}
-
 /// The corner family of cards (`style.surface_corners`).
 pub fn surface_corners() -> SurfaceCorners {
     design(&SURFACE_CORNERS, &SurfaceCorners::ALL)
@@ -253,7 +247,6 @@ fn apply_from<S: StyleSource>(cfg: &ShellConfig) {
     store_design(&TOGGLE_DESIGN, &ToggleDesign::ALL, &st.toggle_design);
     store_design(&INPUT_DESIGN, &InputDesign::ALL, &st.input_design);
     store_design(&CHIP_DESIGN, &ChipDesign::ALL, &st.chip_design);
-    store_design(&PROGRESS_DESIGN, &ProgressDesign::ALL, &st.progress_design);
     store_design(&SURFACE_CORNERS, &SurfaceCorners::ALL, &st.surface_corners);
     store_design(&CARD_STYLE, &CardStyle::ALL, &st.card_style);
     WEIGHT.store(u32::from(S::typography(cfg).weight.clamp(MIN_WEIGHT, MAX_WEIGHT)), Ordering::Relaxed);
@@ -416,13 +409,13 @@ mod tests {
             assert_eq!(slider_design(), design);
         }
         apply(&ShellConfig::default());
-        let classic = (button_design(), toggle_design(), input_design(), chip_design(), progress_design(), surface_corners(), card_style());
-        assert_eq!(classic, (ButtonDesign::Classic, ToggleDesign::Classic, InputDesign::Classic, ChipDesign::Classic, ProgressDesign::Classic, SurfaceCorners::Rounded, CardStyle::Tonal), "every component starts classic");
+        let classic = (button_design(), toggle_design(), input_design(), chip_design(), surface_corners(), card_style());
+        assert_eq!(classic, (ButtonDesign::Classic, ToggleDesign::Classic, InputDesign::Classic, ChipDesign::Classic, SurfaceCorners::Rounded, CardStyle::Tonal), "every component starts classic");
         for preset in mandara_config::components::ComponentPreset::ALL {
             preset.apply(&mut cfg.style);
             apply(&cfg);
             let d = preset.designs();
-            assert_eq!((button_design(), toggle_design(), input_design(), chip_design(), progress_design(), surface_corners(), card_style()), (d.button, d.toggle, d.input, d.chip, d.progress, d.corners, d.card), "{preset:?}");
+            assert_eq!((button_design(), toggle_design(), input_design(), chip_design(), surface_corners(), card_style()), (d.button, d.toggle, d.input, d.chip, d.corners, d.card), "{preset:?}");
         }
         apply(&ShellConfig::default());
     }

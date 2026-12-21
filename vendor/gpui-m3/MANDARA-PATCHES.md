@@ -83,12 +83,14 @@ behaviour; the pinned revision's signature is named):
 - `text_area::Layout` is not `Clone` (`WrappedLine` is not): it is taken out of
   the prepaint state with `mem::take`.
 
-## 4. Colours on `LinearProgress`
+## 4. Colours on `LinearProgress`, `WavyProgress`'s end point
 
 `LinearProgress` took only a height and drew the scheme's `primary` on
 `secondary_container`. Mandara's meters pass their own fill and track colours
 (a media gradient's start colour, a translucent track over glass), so it gains
-`color` / `track_color` setters, like `WavyProgress`.
+`color` / `track_color` setters, like `WavyProgress`. `WavyProgress` also
+gains `dot_color` for its end point (the same colour by default): Mandara's
+meters give the point their second accent colour.
 
 ## 5. Height on `WavyProgress`
 

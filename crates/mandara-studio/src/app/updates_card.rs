@@ -120,21 +120,10 @@ pub(super) fn describe(r: &ApplyReport) -> String {
     s
 }
 
-/// A thin progress bar, in the progress design picked under Themes →
-/// Components.
+/// A thin progress bar.
 pub(super) fn progress_bar(done: u64, total: u64, p: &MandaraPalette) -> AnyElement {
     let fraction = if total > 0 { (done as f32 / total as f32).clamp(0.0, 1.0) } else { 0.0 };
-    let design = mandara_ui::style::progress_design();
-    if design != mandara_ui::components::ProgressDesign::Classic {
-        return mandara_ui::components::progress::bar_flow("studio-update", fraction, DIM_6_PX, p.primary, p.primary, p.surface_container_high, design, true).into_any_element();
-    }
-    div()
-        .h(px(DIM_6_PX))
-        .w_full()
-        .rounded_full()
-        .bg(p.surface_container_high.hsla())
-        .child(div().h_full().rounded_full().bg(p.primary.hsla()).w(gpui::relative(fraction)))
-        .into_any_element()
+    mandara_ui::components::progress::bar_flow("studio-update", fraction, DIM_6_PX, p.primary, p.primary, p.surface_container_high, true).into_any_element()
 }
 
 /// Polls `job` until it has a result, repainting, then hands it to `done`;
