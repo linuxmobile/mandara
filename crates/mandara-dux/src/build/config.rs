@@ -11,6 +11,11 @@ use crate::error::{DuxError, Result};
 use crate::template::match_glob;
 use crate::xdg::{self, Dirs};
 
+/// The theme's icon-paths listing.
+pub const PATHS_FILE: &str = "icon-paths.json";
+/// The marker a published theme directory carries.
+pub const MARKER_TEXT: &str = "dux-icons 1\n";
+
 /// Configures a Dux Icons build, fingerprint or source dump.
 #[derive(Clone, Debug, Default)]
 pub struct Options {
@@ -50,6 +55,8 @@ pub struct Options {
     pub verbose: bool,
     pub env: Vec<String>,
     pub src_dir: Option<PathBuf>,
+    /// The checkout `--out` must stay out of.
+    pub root_dir: String,
 }
 
 /// How vendor art is fitted into its tile.

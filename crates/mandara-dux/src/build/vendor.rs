@@ -338,12 +338,12 @@ pub fn monogram_markup(letter: &str, fill: &str, size: f64) -> String {
     )
 }
 
-fn is_fit_style(style: &str) -> bool {
+pub fn is_fit_style(style: &str) -> bool {
     ink::FIT_STYLES.contains(&style)
 }
 
 /// Whether a glyph style is one of the glyph drawing styles.
-fn is_glyph_style(style: &str) -> bool {
+pub fn is_glyph_style(style: &str) -> bool {
     color::GLYPH_STYLES.contains(&style)
 }
 
