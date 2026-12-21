@@ -17,6 +17,7 @@
 //! see `NOTICE` in this crate's root.
 
 pub mod assets;
+pub mod build;
 pub mod color;
 pub mod error;
 pub mod raster;

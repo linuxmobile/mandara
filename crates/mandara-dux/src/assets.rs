@@ -43,17 +43,24 @@ impl Assets {
         }
     }
 
-    /// The names of the files directly under `rel_dir`, sorted.
+    /// The names of the files and directories directly under `rel_dir`,
+    /// sorted.
     pub fn read_dir(&self, rel_dir: &str) -> Vec<String> {
-        let prefix = format!("{}/", rel_dir.trim_end_matches('/'));
+        let prefix = if rel_dir.is_empty() { String::new() } else { format!("{}/", rel_dir.trim_end_matches('/')) };
         let mut names: Vec<String> = match &self.dir {
             Some(dir) => std::fs::read_dir(dir.join(rel_dir))
-                .map(|entries| entries.flatten().filter(|e| e.path().is_file()).filter_map(|e| e.file_name().into_string().ok()).collect())
+                .map(|entries| entries.flatten().filter_map(|e| e.file_name().into_string().ok()).collect())
                 .unwrap_or_default(),
-            None => FILES.iter().filter_map(|(name, _)| name.strip_prefix(&prefix)).filter(|rest| !rest.contains('/')).map(str::to_string).collect(),
+            None => FILES.iter().filter_map(|(name, _)| name.strip_prefix(&prefix)).filter_map(|rest| rest.split('/').next()).map(str::to_string).collect(),
         };
         names.sort();
+        names.dedup();
         names
+    }
+
+    /// The directory files are read from, when not embedded.
+    pub fn dir(&self) -> Option<&std::path::Path> {
+        self.dir.as_deref()
     }
 }
 
@@ -102,6 +109,7 @@ static FILES: &[(&str, &[u8])] = &[
     ("src/templates/rounded.svg", include_bytes!("../assets/src/templates/rounded.svg")),
     ("src/templates/square.svg", include_bytes!("../assets/src/templates/square.svg")),
     ("src/templates/squircle.svg", include_bytes!("../assets/src/templates/squircle.svg")),
+    ("index.theme.in", include_bytes!("../assets/index.theme.in")),
 ];
 
 #[cfg(test)]
