@@ -8,8 +8,10 @@ use crate::assets::Assets;
 use crate::color::{self, Tile};
 use crate::error::{DuxError, Result};
 
+mod coloricon;
 mod constants;
 
+pub use coloricon::*;
 pub use constants::*;
 
 fn lock<T>(cache: &Mutex<T>) -> MutexGuard<'_, T> {

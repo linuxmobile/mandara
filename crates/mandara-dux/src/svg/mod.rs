@@ -249,6 +249,18 @@ impl Document {
         Ok(())
     }
 
+    /// Appends a shallow copy of `id` (its attributes, no text or children)
+    /// to the arena without a parent, and returns its address.
+    pub fn shallow_copy(&mut self, id: NodeId) -> NodeId {
+        let mut node = self.nodes[id].clone();
+        node.children = Vec::new();
+        node.parent = None;
+        node.text = String::new();
+        node.tail = String::new();
+        self.nodes.push(node);
+        self.nodes.len() - 1
+    }
+
     pub(super) fn remove_child(&mut self, parent: NodeId, child: NodeId) -> bool {
         let children = &mut self.nodes[parent].children;
         if let Some(pos) = children.iter().position(|&c| c == child) {
