@@ -20,10 +20,13 @@ pub const MATERIAL_SYMBOLS: &str = "Material Symbols Rounded";
 /// The font files embedded in the binary (see `assets/fonts`, which also
 /// ships their licenses).
 const BUNDLED_FONTS: &[&[u8]] = &[
-    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/google-sans-flex.ttf")),
+    GOOGLE_SANS_FLEX_BYTES,
     include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/unbounded.ttf")),
     include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/material-symbols-rounded.ttf")),
 ];
+
+/// The bundled interface face's bytes.
+pub(crate) const GOOGLE_SANS_FLEX_BYTES: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/google-sans-flex.ttf"));
 
 /// Registers the bundled faces with the text system, once per process.
 /// Every entry point that resolves fonts gets them, so a family name in the

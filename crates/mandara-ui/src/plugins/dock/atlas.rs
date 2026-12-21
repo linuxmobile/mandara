@@ -88,9 +88,14 @@ fn key(source: &Arc<Path>, edge: u32, squircle: bool) -> CacheKey {
     (source.clone(), edge, squircle)
 }
 
+/// Bumped when the bake itself changes (the renderer, the squircle maths),
+/// so tiles cached by an older build are not reused.
+const BAKE_VERSION: u32 = 2;
+
 /// Content-addressed cache path for a source file + bake options.
 pub fn cache_path(source: &Path, edge: u32, squircle: bool) -> PathBuf {
     let mut h = Sha256::new();
+    h.update(BAKE_VERSION.to_le_bytes());
     h.update(source.to_string_lossy().as_bytes());
     if let Ok(meta) = fs::metadata(source) {
         h.update(meta.len().to_le_bytes());
@@ -354,7 +359,7 @@ pub fn normalize_file(path: &Path, edge: u32, auto_squircle: bool) -> Option<ima
 }
 
 fn render_svg(bytes: &[u8], edge: u32) -> Option<image::RgbaImage> {
-    let tree = resvg::usvg::Tree::from_data(bytes, &resvg::usvg::Options::default()).ok()?;
+    let tree = resvg::usvg::Tree::from_data(bytes, &crate::icon_raster::svg_options()).ok()?;
     let size = tree.size();
     let k = edge as f32 / size.width().max(size.height()).max(1.0);
     let (w, h) = (((size.width() * k).round() as u32).max(1), ((size.height() * k).round() as u32).max(1));

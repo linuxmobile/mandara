@@ -150,9 +150,32 @@ fn decode(path: &Path, edge: u32) -> Result<Arc<RenderImage>, ImageCacheError> {
     Ok(Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(to_bgra(rgba))])))
 }
 
+/// SVG options for icons: text uses Mandara's interface face, and embedded
+/// PNGs that don't decode are dropped.
+pub(crate) fn svg_options() -> resvg::usvg::Options<'static> {
+    static FONTS: std::sync::OnceLock<Arc<fontdb::Database>> = std::sync::OnceLock::new();
+    let fonts = FONTS.get_or_init(|| {
+        let mut db = fontdb::Database::new();
+        db.load_font_source(fontdb::Source::Binary(Arc::new(crate::fonts::GOOGLE_SANS_FLEX_BYTES.to_vec())));
+        db.set_sans_serif_family(crate::fonts::GOOGLE_SANS_FLEX);
+        Arc::new(db)
+    });
+    let mut options = resvg::usvg::Options { fontdb: fonts.clone(), ..Default::default() };
+    let data = options.image_href_resolver.resolve_data;
+    options.image_href_resolver.resolve_data = Box::new(move |mime, bytes, opts| {
+        let kind = data(mime, bytes.clone(), opts)?;
+        let decodes = match &kind {
+            resvg::usvg::ImageKind::PNG(data) => image::load_from_memory(&data[..]).is_ok(),
+            _ => true,
+        };
+        decodes.then_some(kind)
+    });
+    options
+}
+
 /// The SVG fitted into an `edge`² canvas (aspect kept, centred).
 fn render_svg(bytes: &[u8], edge: u32) -> Result<image::RgbaImage, ImageCacheError> {
-    let tree = resvg::usvg::Tree::from_data(bytes, &resvg::usvg::Options::default()).map_err(|e| ImageCacheError::Asset(e.to_string().into()))?;
+    let tree = resvg::usvg::Tree::from_data(bytes, &svg_options()).map_err(|e| ImageCacheError::Asset(e.to_string().into()))?;
     let size = tree.size();
     let k = edge as f32 / size.width().max(size.height()).max(1.0);
     let (w, h) = (((size.width() * k).round() as u32).max(1), ((size.height() * k).round() as u32).max(1));
