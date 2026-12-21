@@ -336,7 +336,16 @@ mod tests {
         let p = probe(&tcp_target("127.0.0.1", port), TIMEOUT);
         assert!(p.up, "{p:?}");
         drop(listener);
-        let p = probe(&tcp_target("127.0.0.1", port), TIMEOUT);
-        assert!(!p.up);
+        // The freed port can be handed to a listener another test opens a
+        // moment later; wait (up to two seconds) for it to be let go.
+        let mut p = probe(&tcp_target("127.0.0.1", port), TIMEOUT);
+        for _ in 0..200 {
+            if !p.up {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            p = probe(&tcp_target("127.0.0.1", port), TIMEOUT);
+        }
+        assert!(!p.up, "{p:?}");
     }
 }
