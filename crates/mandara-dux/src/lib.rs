@@ -20,6 +20,7 @@ pub mod assets;
 pub mod color;
 pub mod error;
 pub mod raster;
+pub mod svg;
 pub mod template;
 
 pub use error::{DuxError, Result};
