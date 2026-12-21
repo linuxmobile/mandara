@@ -2083,7 +2083,7 @@ impl Render for StudioView {
         let gutter = self.page.gutter;
         let rail = self.rail;
 
-        let nav = self.nav(rail, studio_frame.as_ref(), window, &p, cx);
+        let nav = self.nav(rail, studio_frame.as_ref(), &p, cx);
 
         // The folds of this frame's page, counted as the body builds them.
         self.fold_keys.clear();

@@ -42,9 +42,6 @@ use crate::tokens::*;
 
 /// …and towards the reading direction's end when collapsed (RTL: a half turn).
 const CHEVRON_RTL_RAD: f32 = std::f32::consts::PI;
-/// Leading accent bar on the active row while the sidebar has focus.
-const FOCUS_BAR_W_PX: f32 = 3.0;
-const FOCUS_BAR_H_PX: f32 = 14.0;
 /// Angle of the Home hero's accent wash over the wallpaper: from the
 /// reading start (opaque, under the text) to the end (the wallpaper
 /// showing through).
@@ -248,7 +245,7 @@ impl StudioView {
             .into_any_element()
     }
 
-    fn nav_item(&self, section: Section, rail: bool, frame: Option<&mandara_config::studio::StudioFrame>, hits: Option<&HashMap<Section, usize>>, focused: bool, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+    fn nav_item(&self, section: Section, rail: bool, frame: Option<&mandara_config::studio::StudioFrame>, hits: Option<&HashMap<Section, usize>>, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let item_h = frame.map_or(NAV_ITEM_H_PX, |f| f.nav_height);
         // The active destination is a full pill (the frame may square it).
         let item_radius = frame.map_or(item_h / 2.0, |f| f.nav_radius);
@@ -271,20 +268,6 @@ impl StudioView {
             .when(active, |el| el.bg(p.primary_container.hsla()).text_color(p.primary.hsla()))
             .when(!active, |el| el.hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_6).hsla())))
             .when(count == Some(0), |el| el.opacity(NAV_NO_MATCH_ALPHA))
-            // Keyboard focus: a short accent bar at the row's leading edge.
-            .when(active && focused, |el| {
-                el.child(
-                    div()
-                        .absolute()
-                        .top(px((item_h - FOCUS_BAR_H_PX) / 2.0))
-                        .when(rtl, |el| el.right_0())
-                        .when(!rtl, |el| el.left_0())
-                        .w(px(FOCUS_BAR_W_PX))
-                        .h(px(FOCUS_BAR_H_PX))
-                        .rounded_full()
-                        .bg(p.primary.hsla()),
-                )
-            })
             .child(icon(section.icon(), NAV_ICON_PX, if active { p.primary } else { p.on_surface_variant }))
             .when(!rail, |el| {
                 el.child(
@@ -333,8 +316,7 @@ impl StudioView {
     }
 
     /// Search, Home and page groups. Branding belongs to the window title bar.
-    pub(super) fn nav(&mut self, rail: bool, frame: Option<&mandara_config::studio::StudioFrame>, window: &mut Window, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
-        let focused = self.nav_focus.is_focused(window);
+    pub(super) fn nav(&mut self, rail: bool, frame: Option<&mandara_config::studio::StudioFrame>, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let searching = !self.query.is_empty();
         let hits = searching.then(|| search_hits(&self.query));
         let mut nav = super::studio_frame::sidebar(div(), frame, p)
@@ -356,7 +338,7 @@ impl StudioView {
             // The rail moves the search into the page header; keep the
             // child count stable for scroll-into-view.
             .child(div().flex_none().when(!rail, |el| el.pb(px(SPACE_10_PX)).child(self.search_pill(p, cx))))
-            .child(self.nav_item(Section::Home, rail, frame, hits.as_ref(), focused, p, cx));
+            .child(self.nav_item(Section::Home, rail, frame, hits.as_ref(), p, cx));
         for group in NavGroup::ALL {
             let open = searching || rail || !self.ui.is_collapsed(group);
             // The group's morph: rows unfold in a cascade under a turning
@@ -386,7 +368,7 @@ impl StudioView {
                         .overflow_hidden()
                         .h(px(item_h * frac))
                         .mb(px(cancel))
-                        .children((frac > 0.0).then(|| self.nav_item(section, rail, frame, hits.as_ref(), focused, p, cx))),
+                        .children((frac > 0.0).then(|| self.nav_item(section, rail, frame, hits.as_ref(), p, cx))),
                 );
             }
         }
