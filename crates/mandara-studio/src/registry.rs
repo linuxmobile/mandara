@@ -569,6 +569,7 @@ const DUX_SHAPES: &[(&str, &str)] = &[
 ];
 const DUX_APP_STYLES: &[(&str, &str)] = &[("color", tk("App colors")), ("tinted", tk("Tinted")), ("themed", tk("Themed")), ("monochrome", tk("Monochrome")), ("glass", tk("Glass"))];
 const DUX_FILES_STYLES: &[(&str, &str)] = &[("standard", tk("On the tile")), ("color", tk("Full color"))];
+const DUX_SCHEMES: &[(&str, &str)] = &[("system", tk("System")), ("light", tk("Light")), ("dark", tk("Dark"))];
 const BOOL_SCHEMES: &[(&str, &str)] = &[("tonal-spot", tk("Tonal spot")), ("vibrant", tk("Vibrant")), ("expressive", tk("Expressive")), ("fidelity", tk("Fidelity")), ("fruit-salad", tk("Fruit salad")), ("monochrome", tk("Monochrome"))];
 
 /// The AUR helper choices (program names are proper nouns).
@@ -836,6 +837,7 @@ fn build() -> Vec<Setting> {
         s(Themes, tk("Icons"), "/appearance/bar_icons", tk("Bar app icons"), tk("Monochrome symbolic icons tint with the theme"), Choice(ICON_STYLES)),
         s(Themes, tk("Icons"), "/appearance/icon_theme", tk("Icon theme"), tk("Leave empty to follow the desktop's icon theme; Dux Icons below takes over when it is on"), OptionalText { placeholder: "Tela-circle-red-dark" }),
         s(Themes, tk("Dux icons"), "/appearance/dux_icons/enabled", tk("Generate my icon theme"), tk("Draw the icon theme from your palette with Dux's tiles; the launcher and dock follow it live"), Toggle),
+        s(Themes, tk("Dux icons"), "/appearance/dux_icons/scheme", tk("Light & dark"), tk("Follow the shell, or always draw the light or dark icons"), Choice(DUX_SCHEMES)),
         s(Themes, tk("Dux icons"), "/appearance/dux_icons/shape", tk("Tile shape"), tk("The shape every app icon sits on"), Choice(DUX_SHAPES)),
         s(Themes, tk("Dux icons"), "/appearance/dux_icons/app_style", tk("App style"), tk("How app artwork is drawn on its tile"), Choice(DUX_APP_STYLES)),
         s(Themes, tk("Dux icons"), "/appearance/dux_icons/files_style", tk("Files and folders"), tk("How folders and file types are drawn"), Choice(DUX_FILES_STYLES)),

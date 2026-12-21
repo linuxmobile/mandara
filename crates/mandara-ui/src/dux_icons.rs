@@ -11,6 +11,7 @@ use gpui::App;
 
 use mandara_config::ShellConfig;
 use mandara_services::icons::dux::{self, DuxSettings};
+use mandara_theme::{MandaraPalette, PaletteAdjustments, ThemeSource};
 
 use crate::state::config;
 
@@ -54,12 +55,24 @@ pub fn init(cx: &mut App) {
     cx.observe(&config(cx), move |_, cx| rebuild(cx, &state)).detach();
 }
 
+/// How long a change settles before a build starts: a wallpaper theme
+/// resolves right after startup, and the first build should already see it.
+const BUILD_SETTLE: std::time::Duration = std::time::Duration::from_millis(150);
+
 #[derive(Default)]
 struct State {
-    /// What the last started build was made from.
+    /// What the last requested build was made from.
     stamp: Option<String>,
-    /// Bumped per build, so a slow older one never wins.
-    generation: u64,
+    /// A build is running; the newest request waits for it.
+    running: bool,
+    waiting: Option<Job>,
+}
+
+struct Job {
+    palette: MandaraPalette,
+    other: Option<(bool, ThemeSource, PaletteAdjustments)>,
+    settings: DuxSettings,
+    dir: std::path::PathBuf,
 }
 
 fn rebuild(cx: &mut App, state: &Rc<RefCell<State>>) {
@@ -67,38 +80,103 @@ fn rebuild(cx: &mut App, state: &Rc<RefCell<State>>) {
     if !cfg.appearance.dux_icons.enabled {
         return;
     }
-    let palette = mandara_core::theme_entity(cx).read(cx).target().clone();
+    let scheme = cfg.appearance.dux_icons.scheme.clone();
     let settings = settings(&cfg);
-    let stamp = format!("{}|{}|{settings:?}", palette.primary.to_hex_rgb_bare(), palette.on_primary.to_hex_rgb_bare());
-    let generation = {
-        let mut state = state.borrow_mut();
-        if state.stamp.as_deref() == Some(stamp.as_str()) {
+    let (palette, other) = {
+        let engine = mandara_core::theme_entity(cx).read(cx);
+        // A wallpaper theme shows a stand-in until it resolves: wait for
+        // its colours instead of building from the stand-in.
+        if !engine.is_resolved() {
             return;
         }
-        state.stamp = Some(stamp);
-        state.generation += 1;
-        state.generation
+        let other = forced_dark(&scheme, engine.is_dark()).map(|dark| (dark, engine.source().clone(), *engine.adjustments()));
+        (engine.target().clone(), other)
     };
+    let stamp = format!("{scheme}|{}|{}|{settings:?}", palette.primary_container.to_hex_rgb_bare(), palette.primary.to_hex_rgb_bare());
     let Some(dir) = dux::theme_dir() else { return };
+    let mut s = state.borrow_mut();
+    if s.stamp.as_deref() == Some(stamp.as_str()) {
+        return;
+    }
+    s.stamp = Some(stamp);
+    let job = Job { palette, other, settings, dir };
+    if s.running {
+        s.waiting = Some(job);
+        return;
+    }
+    s.running = true;
+    drop(s);
+    start(cx, state, job);
+}
+
+/// Builds `job`, then the newest waiting one, until nothing waits: one
+/// build at a time, so an older palette can never land after a newer one.
+fn start(cx: &mut App, state: &Rc<RefCell<State>>, job: Job) {
     let state = state.clone();
     cx.spawn(async move |cx| {
-        let built = cx.background_executor().spawn(async move { dux::ensure_current(&dir, &palette, &settings) }).await;
-        if state.borrow().generation != generation {
-            return;
-        }
-        if built.is_ok() {
-            cx.update(|cx| {
-                // The theme was rebuilt under the same paths: its decoded
-                // bitmaps and the dock's baked tiles must go for the new
-                // ones to be drawn.
-                crate::icon_raster::forget_all(cx);
-                crate::plugins::workspaces::clear_icon_cache();
-                crate::icon_theme::refresh();
-                cx.refresh_windows();
-            });
+        let mut job = job;
+        let mut dirty = false;
+        loop {
+            cx.background_executor().timer(BUILD_SETTLE).await;
+            if let Some(next) = state.borrow_mut().waiting.take() {
+                job = next;
+            }
+            let Job { palette, other, settings, dir } = job;
+            let built = cx
+                .background_executor()
+                .spawn(async move {
+                    let palette = match other {
+                        Some((dark, source, adjustments)) => source.resolve(dark).map(|resolved| resolved.palette.adjusted(&adjustments)).unwrap_or(palette),
+                        None => palette,
+                    };
+                    dux::ensure_current(&dir, &palette, &settings)
+                })
+                .await;
+            if let Err(error) = &built {
+                tracing::warn!("dux icons: {error}");
+            }
+            dirty |= built.is_ok();
+            let next = {
+                let mut state = state.borrow_mut();
+                match state.waiting.take() {
+                    Some(next) => Some(next),
+                    None => {
+                        state.running = false;
+                        None
+                    }
+                }
+            };
+            match next {
+                Some(next) => job = next,
+                None => {
+                    if dirty {
+                        cx.update(|cx| {
+                            // The theme was rebuilt under the same paths: its
+                            // decoded bitmaps and the dock's baked tiles must
+                            // go for the new ones to be drawn.
+                            crate::icon_raster::forget_all(cx);
+                            crate::plugins::workspaces::clear_icon_cache();
+                            crate::icon_theme::refresh();
+                            cx.refresh_windows();
+                        });
+                    }
+                    return;
+                }
+            }
         }
     })
     .detach();
+}
+
+/// The mode a [`DuxIconsConfig::scheme`] forces when it differs from the
+/// shell's own look (`system`, light and dark included).
+fn forced_dark(scheme: &str, shell_dark: bool) -> Option<bool> {
+    let dark = match scheme {
+        "light" => false,
+        "dark" => true,
+        _ => return None,
+    };
+    (dark != shell_dark).then_some(dark)
 }
 
 #[cfg(test)]
@@ -116,5 +194,15 @@ mod tests {
         assert_eq!(effective_icon_theme(&cfg), cfg.appearance.icon_theme);
         cfg.appearance.dux_icons.enabled = true;
         assert_eq!(effective_icon_theme(&cfg).as_deref(), Some(dux::THEME_NAME));
+    }
+
+    #[test]
+    fn schemes_only_force_the_other_mode() {
+        assert_eq!(forced_dark("system", true), None);
+        assert_eq!(forced_dark("system", false), None);
+        assert_eq!(forced_dark("dark", true), None);
+        assert_eq!(forced_dark("light", false), None);
+        assert_eq!(forced_dark("dark", false), Some(true));
+        assert_eq!(forced_dark("light", true), Some(false));
     }
 }

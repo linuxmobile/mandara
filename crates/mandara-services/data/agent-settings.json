@@ -153,6 +153,21 @@
     "values": []
   },
   {
+    "path": "/appearance/dux_icons/scheme",
+    "section": "Themes",
+    "group": "Dux icons",
+    "label": "Light & dark",
+    "help": "Follow the shell, or always draw the light or dark icons",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "system",
+      "light",
+      "dark"
+    ]
+  },
+  {
     "path": "/appearance/dux_icons/shape",
     "section": "Themes",
     "group": "Dux icons",

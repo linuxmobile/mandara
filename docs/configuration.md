@@ -1521,8 +1521,15 @@ dock and tray use the generated theme (`~/.local/share/icons/dux-icons`)
 instead of `appearance.icon_theme`, and it is rebuilt in the background
 whenever your palette or a setting changes.
 
+Icons are drawn Material You style: a container tone behind the shape. A
+dark look gets dark tiles with a light shape, a light look light tiles with
+a dark one. `scheme` follows the shell by default; `light` or `dark` keeps
+the icons in that look even when the shell is in the other one.
+
 | Key               | Default        | What it is                                                                                |
 | ----------------- | -------------- | ----------------------------------------------------------------------------------------- |
+| `enabled`         | `false`        | Generate the theme and use it for Mandara's icons                                          |
+| `scheme`          | `"system"`     | Which look the icons take: `system` (the shell's light or dark), `light` or `dark`          |
 | `shape`           | `"squircle"`   | Tile shape: `squircle`, `rounded`, `circle`, `cookie`, `clover`, `hexagon` or `square`     |
 | `app_style`       | `"color"`      | How app artwork is drawn: `color`, `tinted`, `themed`, `monochrome` or `glass`             |
 | `files_style`     | `"standard"`   | How folders and file types are drawn: `standard` (on the tile) or `color`                  |

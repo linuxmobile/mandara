@@ -66,8 +66,8 @@ fn hex(c: Color) -> String {
 pub fn options_with_env(palette: &MandaraPalette, settings: &DuxSettings, out: &Path, env: Vec<String>) -> Options {
     Options {
         out: out.display().to_string(),
-        tile: hex(palette.primary),
-        glyph: hex(palette.on_primary),
+        tile: hex(palette.primary_container),
+        glyph: hex(palette.primary),
         shape: settings.shape.clone(),
         app_style: settings.app_style.clone(),
         files_style: settings.files_style.clone(),
@@ -120,7 +120,7 @@ const STAMP_FILE: &str = "dux-build.txt";
 
 /// The stamp of a build: the two colours it paints and its settings.
 fn stamp_of(palette: &MandaraPalette, settings: &DuxSettings) -> String {
-    format!("{}|{}|{settings:?}", hex(palette.primary), hex(palette.on_primary))
+    format!("{}|{}|{settings:?}", hex(palette.primary_container), hex(palette.primary))
 }
 
 /// Whether `dir` already holds a theme built from `palette` and `settings`.
@@ -163,8 +163,8 @@ mod tests {
     fn options_follow_the_palette() {
         let palette = mandara_theme::engine::default_palette(true);
         let opts = options(&palette, &DuxSettings::default(), Path::new("/tmp/dux"));
-        assert_eq!(opts.tile, hex(palette.primary));
-        assert_eq!(opts.glyph, hex(palette.on_primary));
+        assert_eq!(opts.tile, hex(palette.primary_container));
+        assert_eq!(opts.glyph, hex(palette.primary));
         assert_eq!(opts.shape, "squircle");
         assert!(opts.auto_cutout);
         assert_eq!(opts.finish_strength, Some(50.0));

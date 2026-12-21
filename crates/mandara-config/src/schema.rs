@@ -660,6 +660,9 @@ pub enum AppIconShape {
 pub struct DuxIconsConfig {
     /// Generate the theme from the palette and use it for Mandara's icons.
     pub enabled: bool,
+    /// Which palette the icons are drawn from: `system` (the shell's current
+    /// light or dark look), `light` or `dark`.
+    pub scheme: String,
     /// The tile shape: a Dux template name (`squircle`, `circle`, `rounded`, …).
     pub shape: String,
     /// How app artwork is drawn: `color`, `tinted`, `themed`, `monochrome` or `glass`.
@@ -688,6 +691,7 @@ impl Default for DuxIconsConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            scheme: "system".into(),
             shape: "squircle".into(),
             app_style: "color".into(),
             files_style: "standard".into(),
